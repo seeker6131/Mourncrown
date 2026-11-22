@@ -25,6 +25,9 @@ WINGS = {   # tier: L = Legend (no aura) · S = SL (thin aura, code) · X = Limi
     'ltd': 'large dark blue and violet feathered storm wings, thin bright cyan lightning lines running along the wing edges',
     'x_cosmos': 'large cosmic wings filled with a deep purple and blue night sky, small bright stars and a pink nebula glow inside the feathers',
     'x_time': 'large hourglass wings of time: brass and gold clockwork gears and thin golden frames form the wing bones, flowing golden sand pours down between them like feathers, small glowing blue clock faces set into the gold frames, nothing between the two wings',   # (🎟 season 1)
+    # 🎁 Secret Box only (director 23 Nov: new SL / Limited wings with a strong aura — the aura itself is drawn by the game)
+    's_seraph': 'large six-feathered seraph wings, three pairs of pure white feathered wings stacked, glowing gold feather tips and faint pale violet runes on the feathers',
+    'x_heaven': 'large fallen heaven crystal wings, translucent violet and gold crystal feathers cracked like stained glass with bright white light shining through the cracks, a glowing gold rim',
     'x_fallen': 'large fallen angel wings, the left wing pure white feathers and the right wing pure black feathers, a thin golden edge on both',
 }
 # the other views (W, SW, NW = mirrored E, SE, NE). Colours come from the approved front picture (color_image).
