@@ -413,7 +413,7 @@ export const handlers = {
   fox: (s: GameState, a: { on: boolean }) => setFox(s, !!a.on),
   foxHunt: (s: GameState, _a: Record<string, never>, c: Ctx) => foxHunt(s, mem.map, c.now),
   paraSpend: (s: GameState, a: { k: ParaKey; n?: number }) => paraSpend(s, a.k, a.n),   // (⭐ glory stars)
-  offStart: (s: GameState, a: { n: number }, c: Ctx) => offStart(s, a.n, c.now),   // (🌙 offline farming)
+  offStart: (s: GameState, a: { n: number; tonic?: boolean }, c: Ctx) => offStart(s, a.n, c.now, a.tonic !== false),   // (🌙 offline farming)
   offStop: (s: GameState, _a: Record<string, never>, c: Ctx) => offSettle(s, c.now, c.rnd) ?? { refused: 'off' },
   paraReset: (s: GameState, _a: Record<string, never>) => paraReset(s),   // (🦊 the server knows the map)
   // 👥 characters on the account (systems/chars.ts) — online the server's own checks (unique names, the shown name) run first

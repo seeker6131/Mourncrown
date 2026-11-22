@@ -4,6 +4,7 @@
 import { runtime, bus, EV } from '../core/events';
 import { actServer, isOnline, refused } from '../net/client';
 import { OFF_LV, OFF_HOURS, offMapFor } from '../systems/offFarm';
+import { energyLeft, huntLeft, energy, TONIC_DAY } from '../systems/economy';
 import { STAGES } from '../world/stages';
 import { vipActive } from '../systems/premium';
 import { supplyPerHour } from '../systems/supplies';
@@ -29,15 +30,18 @@ export function openOffFarm(here: number) {
   const vip = vipActive(s), hours = vip ? OFF_HOURS.vip : OFF_HOURS.free, cur = offOf();
   if (cur) { offBadge(); return; }
   const low = s.level < OFF_LV, n = low ? 0 : offMapFor(s, here || (s as { tdMaxMap?: number }).tdMaxMap || 999);
-  const st = n ? STAGES[n - 1] : null, food = n ? supplyPerHour(s, n) : 0;
+  const st = n ? STAGES[n - 1] : null, food = n ? supplyPerHour(s, n) : 0, tonics = s.inventory.filter(i => i.id === 'tonic_stamina').reduce((a, i) => a + i.qty, 0);
   const w = box('mc-off', `<b style="font-size:18px;color:#c8c0ff">🌙 ฟาร์มออฟไลน์</b>
     <span>ปิดเกมได้เลย ฮีโร่จะล่ามอนต่อเอง กลับมาเปิดเกมเมื่อไหร่ ได้ EXP ทอง ของดรอป และไม้/หิน/เนื้อ ตามเวลาที่หายไป</span>
     ${low ? `<b style="color:#ff8a6a">🔒 ต้อง Lv${OFF_LV} ขึ้นไป</b>` : `
     <div style="background:#120e18;border-radius:8px;padding:8px 10px;font-size:13px">
       📍 แผนที่: <b>${n} ${esc(st?.land.name ?? '')}</b>${here && here !== n ? ' (แผนที่สูงสุดที่เข้าได้)' : ''}<br>
       ⏱ นับเวลาได้สูงสุด <b>${hours} ชั่วโมง</b>${vip ? ' 👑 VIP' : ` (VIP ${OFF_HOURS.vip} ชม. + ล่าได้มากกว่า)`}<br>
-      ${food > 0 ? `🍖 กินเสบียงราว <b>${num(food)}</b> ต่อชั่วโมง (มี ${num(s.res.food)}) — ไม่พอ = ล่าได้น้อยลง` : '🍖 แผนที่นี้ไม่ต้องใช้เสบียง'}
+      ${food > 0 ? `🍖 กินเสบียงราว <b>${num(food)}</b> ต่อชั่วโมง (มี ${num(s.res.food)})${vip ? ' — 👑 ไม่พอ ระบบซื้อให้เองด้วยทอง' : ' — ไม่พอ = ล่าได้น้อยลง (👑 VIP ระบบซื้อให้เอง)'}` : '🍖 แผนที่นี้ไม่ต้องใช้เสบียง'}<br>
+      ⚡ แรงเก็บของ ${num(energyLeft(s))} • แรงล่า ${num(huntLeft(s))} — ไม้/หิน/เนื้อที่ได้ระหว่างฟาร์มใช้แรง หมดแรง = ได้น้อยลง (แรงฟื้นเองระหว่างที่หายไป)
     </div>
+    <label style="display:flex;gap:8px;align-items:center;font-size:13px;cursor:pointer"><input type="checkbox" class="tonic" checked style="width:18px;height:18px">
+      <span>🧪 ดื่มยาฟื้นแรงอัตโนมัติเมื่อหมดแรง (มี ${num(tonics)} ขวด • ใช้ได้อีก ${Math.max(0, TONIC_DAY - (energy(s).tonic ?? 0))} ขวดวันนี้) — ฟื้นเยอะกว่าพักหลายชั่วโมง</span></label>
     <span style="font-size:12px;color:#c8b898">• ได้น้อยกว่าเล่นเองเปิดจอ แต่ของทุกระดับยังดรอปได้ • กระเป๋าเต็ม = ของที่เกินขายให้ร้านเป็นทอง<br>• กลับมาตีมอน เก็บของ หรือเข้าแผนที่มอนเมื่อไหร่ = จบรอบฟาร์มและรับของทันที</span>`}
     ${btn('go', '🌙 เริ่มฟาร์มออฟไลน์', '#3a2a7a', low || !isOnline())}${btn('close', 'ปิด')}
     <span class="e" style="min-height:16px;font-size:13px;color:#ff8a6a">${isOnline() ? '' : 'ต้องต่อเซิร์ฟก่อน'}</span>`);
@@ -45,7 +49,7 @@ export function openOffFarm(here: number) {
   const go = w.querySelector('.go') as HTMLButtonElement, e = w.querySelector('.e') as HTMLElement;
   go.onclick = async () => {
     go.disabled = true; e.textContent = 'กำลังเริ่ม...';
-    const r = await actServer('offStart', { n }) as unknown;
+    const r = await actServer('offStart', { n, tonic: !!(w.querySelector('.tonic') as HTMLInputElement | null)?.checked }) as unknown;
     if (refused(r as never)) { go.disabled = false; const why = (r as { refused: string }).refused; e.textContent = why === 'level' ? `ต้อง Lv${OFF_LV}` : why === 'on' ? 'กำลังฟาร์มอยู่แล้ว' : 'เริ่มไม่ได้ ลองใหม่'; return; }
     const ok = r as { n: number; hours: number };
     (s as { off?: Off }).off = { at: Date.now(), n: ok.n }; saveGame(s);
@@ -78,7 +82,7 @@ export function offBadge() {
   draw(); if (!badgeT) badgeT = setInterval(draw, 20000);
 }
 
-type OffRes = { mins: number; kills: number; n: number; vip: boolean; exp: number; gold: number; levels: number; wood: number; stone: number; meat: number; food: number; hungry: boolean; items: { id: string; qty: number; rar: number }[]; sold: number; soldGold: number };
+type OffRes = { mins: number; kills: number; n: number; vip: boolean; exp: number; gold: number; levels: number; wood: number; stone: number; meat: number; food: number; hungry: boolean; bought?: number; boughtGold?: number; tonics?: number; tired?: boolean; items: { id: string; qty: number; rar: number }[]; sold: number; soldGold: number };
 /** the results card (also when the server paid the trip on connect / when the hero played again) */
 export function offResult(r: OffRes) {
   document.getElementById('mc-offbadge')?.remove();
@@ -92,6 +96,9 @@ export function offResult(r: OffRes) {
       ${r.levels ? `<span style="color:#ffd84a">⬆ เลเวลขึ้น <b>${r.levels}</b></span>` : ''}
       <span>🪵 +${num(r.wood)} • 🪨 +${num(r.stone)}</span><span>🍖 +${num(r.meat)} (กินไป ${num(r.food)})</span>
     </div>
+    ${r.bought ? `<span style="font-size:13px;color:#c8e8ff">👑 VIP ซื้อเสบียงให้ ${num(r.bought)} (−${num(r.boughtGold ?? 0)} ทอง)</span>` : ''}
+    ${r.tonics ? `<span style="font-size:13px;color:#c8e8ff">🧪 ดื่มยาฟื้นแรงไป ${r.tonics} ขวด</span>` : ''}
+    ${r.tired ? '<span style="color:#ffb080;font-size:13px">⚡ หมดแรงระหว่างทาง — ไม้/หิน/เนื้อได้น้อยลง (พกยาฟื้นแรงรอบหน้า)</span>' : ''}
     ${r.hungry ? '<span style="color:#ffb080;font-size:13px">😫 เสบียงไม่พอทั้งรอบ — ล่าได้น้อยลง (เติมเนื้อก่อนออกฟาร์มรอบหน้า)</span>' : ''}
     ${items ? `<div style="font-size:13px"><b>🎁 ของที่ได้</b><br>${items}${r.items.length > 24 ? ` <span style="color:#c8b898">และอีก ${r.items.length - 24} อย่าง</span>` : ''}</div>` : ''}
     ${r.sold ? `<span style="font-size:12px;color:#c8b898">🎒 กระเป๋าเต็ม — ขายของที่เกิน ${num(r.sold)} ชิ้น ได้ ${num(r.soldGold)} ทอง (รวมในทองด้านบนแล้ว)</span>` : ''}

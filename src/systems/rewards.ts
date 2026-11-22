@@ -19,6 +19,8 @@ export interface KillResult {
   cleared: boolean;
 }
 
+/** ⚡ stamina tonic drop chances (director 23 Nov: brew / shop / monster drops) */
+export const TONIC_DROP = 0.002, TONIC_DROP_ELITE = 0.03, TONIC_DROP_BOSS = 0.15;
 /** guaranteed SL after this many gear drops without one */
 export const SL_PITY = 15000;
 const between = (rnd: () => number, a: number, b: number) => a + Math.floor(rnd() * (b - a + 1));
@@ -44,6 +46,8 @@ export function applyKill(s: GameState, stageN: number, mon: StageMon, boss: boo
   // crafting materials from the monster's drop table
   const mats: KillResult['mats'] = [];
   if (animal && rnd() < 0.35 && give('wolf_pelt', 1)) mats.push({ id: 'wolf_pelt', qty: 1 });   // hides for building upgrades
+  // ⚡ the stamina tonic now and then from any monster (a golden one / a boss more often) — never shown as a rate
+  if (!animal && rnd() < (boss ? TONIC_DROP_BOSS : elite ? TONIC_DROP_ELITE : TONIC_DROP) && give('tonic_stamina', 1)) mats.push({ id: 'tonic_stamina', qty: 1 });
   for (const dr of base.drops) {
     if (isGear(itemDef(dr.id)) || rnd() >= dr.chance) continue;
     const qty = dr.min ? between(rnd, dr.min, dr.max ?? dr.min) : 1;

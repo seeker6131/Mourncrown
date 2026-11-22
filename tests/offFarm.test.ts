@@ -19,3 +19,23 @@ describe('🌙 offline farming (server rules)', () => {
     const s = hero(15); const r = offStart(s, 50, 0) as { n: number }; expect(r.n).toBeLessThan(50); expect(r.n).toBeGreaterThan(0);
   });
 });
+
+import { energy, TONIC_DAY } from '../src/systems/economy';
+import { addItem } from '../src/systems/inventory';
+describe('🌙 offline farming: VIP food, tiredness, stamina tonics (director 23 Nov)', () => {
+  it('VIP: food that runs short is bought with gold; others go hungry', () => {
+    const now = 1e12, v = hero(40) as ReturnType<typeof hero> & { vipUntil?: number }; v.vipUntil = now + 864e5; v.res.food = 0; v.gold = 1e6;
+    offStart(v, 30, now); const r = offSettle(v, now + 6 * 3600000, rnd)!;
+    expect(r.bought).toBeGreaterThan(0); expect(r.hungry).toBe(false); expect(v.gold).toBeLessThan(1e6 + r.gold + r.soldGold);
+    const f = hero(40); f.res.food = 0; f.gold = 1e6; offStart(f, 30, now); const q = offSettle(f, now + 6 * 3600000, rnd)!;
+    expect(q.bought).toBe(0); expect(q.hungry).toBe(true);
+  });
+  it('a long trip tires the hero; tonics in the bag are drunk (daily limit) when allowed', () => {
+    const now = 1e12, a = hero(90); energy(a, now).gather = 1100; energy(a, now).hunt = 480; addItem(a, 'tonic_stamina', 5);
+    offStart(a, 40, now, true); const r = offSettle(a, now + 8 * 3600000, rnd)!;
+    expect(r.tonics).toBeGreaterThan(0); expect(r.tonics).toBeLessThanOrEqual(TONIC_DAY);
+    const b = hero(90); energy(b, now).gather = 1100; energy(b, now).hunt = 480; addItem(b, 'tonic_stamina', 5);
+    offStart(b, 40, now, false); const q = offSettle(b, now + 8 * 3600000, rnd)!;
+    expect(q.tonics).toBe(0); expect(q.tired).toBe(true); expect(q.wood + q.stone).toBeLessThan(r.wood + r.stone);
+  });
+});

@@ -10,7 +10,8 @@ import { applyKill } from './rewards';
 import { vipActive } from './premium';
 import { supplyPerHour } from './supplies';
 import { addItem, sellPrice } from './inventory';
-import { clampRes } from './economy';
+import { clampRes, energy, restoreEnergy, energyLeft, huntLeft, TONIC_DAY, TONIC_GATHER, TONIC_HUNT } from './economy';
+import { itemDef } from '../data/items';
 
 export const OFF_LV = 15;
 /** monsters a minute while away (playing by hand is several times more) */
@@ -19,10 +20,14 @@ export const OFF_KPM = { free: 2, vip: 3.5 };
 export const OFF_HOURS = { free: 8, vip: 12 };
 /** 🪵🪨🍖 what the hero gathers on the way, a minute (grows with the level; VIP x1.75) — far less than gathering by hand */
 export const OFF_RES = { wood: 1.2, stone: 1, food: 0.8 };
+/** ⚡ (director 23 Nov) tiredness counts on a trip too: wood / stone cost gather energy, meat hunt energy (units per point) */
+export const OFF_GATHER_PER = 2, OFF_MEAT_PER = 3;
+/** 👑 VIP: food that runs short on a trip is bought from the shop with gold (the ration's price) */
+export const OFF_FOOD_PRICE = itemDef('ration').price / (itemDef('ration').food ?? 20);
 /** at most this many kills worked out in one go (server time) */
 export const OFF_MAX_KILLS = 3000;
 
-type OS = GameState & { off?: { at: number; n: number }; tdUnlockAll?: boolean };
+type OS = GameState & { off?: { at: number; n: number; tonic?: boolean }; tdUnlockAll?: boolean };
 export const offOn = (s: GameState) => !!(s as OS).off;
 /** the map an offline trip would use: this one if it is a monster map the hero may enter, else the highest open one */
 export function offMapFor(s: GameState, n: number) {
@@ -32,24 +37,29 @@ export function offMapFor(s: GameState, n: number) {
   return 0;
 }
 /** (server) start: the hero goes hunting on map n while the game is closed */
-export function offStart(s: GameState, n: number, now: number): { ok: true; n: number; hours: number } | { refused: string } {
+export function offStart(s: GameState, n: number, now: number, tonic = true): { ok: true; n: number; hours: number } | { refused: string } {
   if (s.level < OFF_LV) return { refused: 'level' };
   if (offOn(s)) return { refused: 'on' };
   const m = offMapFor(s, Math.floor(Number(n) || 0)); if (!m) return { refused: 'map' };
-  (s as OS).off = { at: now, n: m };
+  (s as OS).off = { at: now, n: m, tonic: !!tonic };
   return { ok: true, n: m, hours: vipActive(s, now) ? OFF_HOURS.vip : OFF_HOURS.free };
 }
-export interface OffResult { mins: number; kills: number; n: number; vip: boolean; exp: number; gold: number; levels: number; wood: number; stone: number; meat: number; food: number; hungry: boolean; items: { id: string; qty: number; rar: number }[]; sold: number; soldGold: number }
+export interface OffResult { mins: number; kills: number; n: number; vip: boolean; exp: number; gold: number; levels: number; wood: number; stone: number; meat: number; food: number; hungry: boolean; bought: number; boughtGold: number; tonics: number; tired: boolean; items: { id: string; qty: number; rar: number }[]; sold: number; soldGold: number }
 /** (server) back: pay the trip and stop (null = no trip running) */
 export function offSettle(s: GameState, now: number, rnd: () => number = Math.random): OffResult | null {
   const o = (s as OS).off; if (!o) return null;
   delete (s as OS).off;
   const vip = vipActive(s, now), st = STAGES[o.n - 1];
   const mins = Math.max(0, Math.min(now - o.at, (vip ? OFF_HOURS.vip : OFF_HOURS.free) * 3600000)) / 60000;
-  const res: OffResult = { mins: Math.floor(mins), kills: 0, n: o.n, vip, exp: 0, gold: 0, levels: 0, wood: 0, stone: 0, meat: 0, food: 0, hungry: false, items: [], sold: 0, soldGold: 0 };
+  const res: OffResult = { mins: Math.floor(mins), kills: 0, n: o.n, vip, exp: 0, gold: 0, levels: 0, wood: 0, stone: 0, meat: 0, food: 0, hungry: false, bought: 0, boughtGold: 0, tonics: 0, tired: false, items: [], sold: 0, soldGold: 0 };
   if (!st || mins < 1) return res;
   // the trip's food (the same rule as hunting on that map); not enough = only part of the trip was hunted
-  const need = supplyPerHour(s, o.n, now) * mins / 60, eat = Math.min(s.res.food, Math.ceil(need));
+  const need = supplyPerHour(s, o.n, now) * mins / 60;
+  if (vip && need > s.res.food) {   // 👑 VIP: the shortfall is bought with gold, as far as the gold goes
+    const buy = Math.min(Math.ceil(need - s.res.food), Math.floor(s.gold / OFF_FOOD_PRICE)), cost = Math.ceil(buy * OFF_FOOD_PRICE);
+    if (buy > 0) { s.gold -= cost; s.res.food += buy; res.bought = buy; res.boughtGold = cost; }
+  }
+  const eat = Math.min(s.res.food, Math.ceil(need));
   s.res.food -= eat; res.food = eat; const part = need > 0 ? Math.max(0.25, eat / need) : 1; res.hungry = part < 1;
   const kills = Math.min(OFF_MAX_KILLS, Math.floor(mins * (vip ? OFF_KPM.vip : OFF_KPM.free) * part));
   const got: { id: string; qty: number; gear?: { rar?: number; aff?: { k: string; v: number }[]; set?: string } }[] = [];
@@ -62,7 +72,21 @@ export function offSettle(s: GameState, now: number, rnd: () => number = Math.ra
   res.kills = kills;
   { // 🪵🪨🍖 gathered on the way (the warehouse's room still limits it)
     const k = mins * (1 + s.level / 50) * (vip ? 1.75 : 1), w0 = s.res.wood, s0 = s.res.stone, f0 = s.res.food;
-    s.res.wood += Math.floor(OFF_RES.wood * k); s.res.stone += Math.floor(OFF_RES.stone * k); s.res.food += Math.floor(OFF_RES.food * k); clampRes(s);
+    let wood = Math.floor(OFF_RES.wood * k), stone = Math.floor(OFF_RES.stone * k), meat = Math.floor(OFF_RES.food * k);
+    // ⚡ tiredness (energy() has already given back what the hours away restored): a stamina tonic from the bag is drunk
+    //  when the energy runs short (if the player allowed it; the daily limit holds) — a tonic gives far more than resting
+    const gNeed = () => (wood + stone) / OFF_GATHER_PER, hNeed = () => meat / OFF_MEAT_PER;
+    const en = energy(s, now);
+    while (o.tonic !== false && (gNeed() > energyLeft(s, now) || hNeed() > huntLeft(s, now)) && (en.tonic ?? 0) < TONIC_DAY) {
+      const t = s.inventory.find(i => i.id === 'tonic_stamina'); if (!t) break;
+      t.qty -= 1; if (t.qty <= 0) s.inventory.splice(s.inventory.indexOf(t), 1);
+      en.tonic = (en.tonic ?? 0) + 1; restoreEnergy(s, TONIC_GATHER, TONIC_HUNT, now); res.tonics++;
+    }
+    const gl = energyLeft(s, now), hl = huntLeft(s, now);
+    if (gNeed() > gl) { const f = gl / gNeed(); wood = Math.floor(wood * f); stone = Math.floor(stone * f); res.tired = true; }
+    if (hNeed() > hl) { meat = Math.floor(meat * hl / hNeed()); res.tired = true; }
+    en.gather += (wood + stone) / OFF_GATHER_PER; en.hunt += meat / OFF_MEAT_PER;
+    s.res.wood += wood; s.res.stone += stone; s.res.food += meat; clampRes(s);
     res.wood = s.res.wood - w0; res.stone = s.res.stone - s0; res.meat = s.res.food - f0;
   }
   // into the bag; what does not fit is sold to the shop (the gold is in the result)

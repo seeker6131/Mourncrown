@@ -2040,7 +2040,7 @@ export class Panels implements GuildHost {
     const kl = levelOf(s, 'kitchen'), el = activeElixir(s);
     c.add(k.text(x + 14, y + 30, `ครัว Lv${kl} • 💰${s.gold.toLocaleString()} • 🍖${s.res.food}` + (el ? `   ✨ ${el.name} เหลือ ${Math.ceil((el.until - Date.now()) / 60000)} นาที` : '   แร่หาได้จาก 🌿 ป่าดงดิบ (เหมือง)'), 8.5, el ? '#ff9cff' : '#ffe7a0'));
     c.add(k.text(x + W - 14, y + 30, 'ยาใหม่จะแทนที่ยาเก่า', 7.5, '#a89878').setOrigin(1, 0));
-    const cols = 2, top = y + 46, cw = (W - 28 - 6) / cols, ch = (H - 56 - 4 * 4) / 5;
+    const cols = 2, rows = Math.ceil(RECIPES.length / cols), top = y + 46, cw = (W - 28 - 6) / cols, ch = (H - 56 - 4 * (rows - 1)) / rows;   // (the stamina tonic made it 11 recipes)
     RECIPES.forEach((r, i) => {
       const d = itemDef(r.out), cx = x + 14 + (i % cols) * (cw + 6), cy = top + Math.floor(i / cols) * (ch + 4);
       const f = canBrew(s, r), rc = '#' + RARITY_COLORS[d.rarity].toString(16).padStart(6, '0');
@@ -2049,7 +2049,7 @@ export class Panels implements GuildHost {
       if (ui.textures.exists(`icon_${d.icon}`)) c.add(this.ico(cx + 21, cy + ch / 2, `icon_${d.icon}`, 34));
       const have = countItem(s, r.out);
       c.add(k.text(cx + 44, cy + 3, d.name + (have ? ` (มี ${have})` : ''), 9, rc));
-      c.add(k.text(cx + 44, cy + 15, d.desc, 7, '#e8dcc0', { wordWrap: { width: cw - 100 } }));
+      c.add(k.text(cx + 44, cy + 15, d.stamina ? 'ฟื้นแรงเก็บของ 300 + แรงล่า 100 • วันละ 3 ขวด' : d.desc, 7, '#e8dcc0', { wordWrap: { width: cw - 100 } }));
       let nx = cx + 44; const ny = cy + ch - 15;
       for (const [id, n] of Object.entries(r.need)) {
         const ok = countItem(s, id) >= n, dd = itemDef(id);

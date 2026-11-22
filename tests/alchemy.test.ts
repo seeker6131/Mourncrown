@@ -52,6 +52,6 @@ describe('alchemy', () => {
     expect(brew(s, 'elix_iron')).toBe('kitchen');
   });
   it('every recipe uses real items', () => {
-    for (const r of RECIPES) { expect(itemDef(r.out).elixir).toBeTruthy(); for (const id of Object.keys(r.need)) expect(itemDef(id).type).toBe('material'); }
+    for (const r of RECIPES) { expect(itemDef(r.out).elixir || itemDef(r.out).stamina).toBeTruthy(); for (const id of Object.keys(r.need)) expect(itemDef(id).type).toBe('material'); }
   });
 });

@@ -1,6 +1,8 @@
 // Alchemy recipes (brewed at the village kitchen). Ores come only from mining; rare gems make the 'god' elixirs.
 export interface Recipe { out: string; qty: number; need: Record<string, number>; gold: number; food: number; kitchen: number }
 export const RECIPES: Recipe[] = [
+  // ⚡ (director 23 Nov) the stamina tonic: brewed yourself (cheaper than the shop's 5,000), also drops from monsters
+  { out: 'tonic_stamina', qty: 1, need: { spore_cap: 3, slime_gel: 3, ore_iron: 2 }, gold: 500, food: 15, kitchen: 1 },
   { out: 'elix_iron', qty: 1, need: { ore_iron: 6 }, gold: 30, food: 4, kitchen: 1 },
   { out: 'elix_silver', qty: 1, need: { ore_silver: 6 }, gold: 50, food: 4, kitchen: 1 },
   { out: 'elix_obsidian', qty: 1, need: { ore_obsidian: 6 }, gold: 70, food: 5, kitchen: 2 },
