@@ -95,6 +95,14 @@ export class TdUIScene extends Phaser.Scene {
   offText?: Phaser.GameObjects.Text; offSince = 0; offShown = false; chatLog: { id: string; name: string; text: string }[] = [];
   chatLines: { line: string; t: number }[] = []; chatText?: Phaser.GameObjects.Text;
   /** the last chat lines (fade 15 s after the newest) */
+  /** a left-side button shows its picture (art-source/pixellab/hudbtn → ui_hb_<key>) instead of the emoji — director 22 Nov */
+  hudIcon(b: Phaser.GameObjects.Container, key: string) {
+    if (!this.textures.exists('ui_hb_' + key)) return b;
+    (b.getData('label') as Phaser.GameObjects.Text | undefined)?.setText('');
+    const im = this.add.image(b.width / 2, b.height / 2, 'ui_hb_' + key); im.setScale(Math.min(17 / im.width, (b.height - 4) / im.height));
+    b.addAt(im, Math.max(0, b.length - 1));   // (under the touch zone)
+    return b;
+  }
   drawChat() { if (!this.chatText) return; const live = this.chatLines.filter(l => this.time.now - l.t < 15000); this.chatText.setText(live.map(l => l.line).join('\n')).setAlpha(live.length ? 1 : 0); }
   potBtns: { kind: 'hp' | 'mp'; c: Phaser.GameObjects.Container; n: Phaser.GameObjects.Text; cd: Phaser.GameObjects.Graphics; r: number }[] = [];
   skillBtns: { id: string; icon: Phaser.GameObjects.Image; glow: Phaser.GameObjects.Arc; cd: Phaser.GameObjects.Graphics; cdText: Phaser.GameObjects.Text; mp: Phaser.GameObjects.Text; c: Phaser.GameObjects.Container; x: number; y: number; r: number }[] = [];
@@ -343,13 +351,13 @@ export class TdUIScene extends Phaser.Scene {
     this.root.add(this.offText); this.offSince = 0;
     // chat with the players in this map (net/room.ts): 💬 opens the typing box, the last lines show under it
     this.chatLines = [];
-    { const cb = k.button(8, 94, 30, 20, '💬', () => {
+    { const cb = this.hudIcon(k.button(8, 94, 34, 20, '💬', () => {
         // 📜 the chat window: live, scrolls back, channels this map / the whole world (Lv5+) / my guild (director)
         const link = () => (this.td as unknown as { link?: { chat(t: string): void; online: boolean; me: string } }).link, s = S() as { level: number; guildId?: string };
         openChat({ send: (t, ch) => { if (ch === 'map') link()?.chat(t); else if (ch === 'party') void partySay(t); else chatHub.send(ch, t); }, me: () => link()?.me ?? chatHub.world?.me ?? '',
           open: () => ({ map: !!link()?.online, world: chatHub.online('world'), guild: chatHub.online('guild'), party: !!party.p }),
           why: { map: 'ที่นี่ไม่มีแชตแมพ (ในอาคาร / ดันเจี้ยน)', world: s.level < WORLD_LV ? `แชตโลกเปิดที่เลเวล ${WORLD_LV}` : 'กำลังเชื่อมต่อแชตโลก...', guild: s.guildId ? 'กำลังเชื่อมต่อแชตกิลด์...' : 'ยังไม่มีกิลด์', party: 'ยังไม่มีปาร์ตี้ — กด 🤝 เพื่อชวนเพื่อน' } });
-      }, { size: 10, color: 0x2a4a5a }); this.root.add(cb); }
+      }, { size: 10, color: 0x2a4a5a }), 'chat'); this.root.add(cb); }
     this.chatText = k.text(44, 96, '', 7, '#e8f4ff', { lineSpacing: 2, backgroundColor: 'rgba(0,0,0,0.35)', padding: { x: 3, y: 2 }, wordWrap: { width: 230 } }).setAlpha(0);
     this.root.add(this.chatText);
     const onChat = (e: { id: string; name: string; text: string; ch?: 'map' | 'world' | 'guild' | 'party'; old?: boolean }) => {
@@ -359,18 +367,18 @@ export class TdUIScene extends Phaser.Scene {
       if (e.id && e.id !== link?.me) this.chatLog = [...this.chatLog, { id: e.id, name: e.name, text: e.text }].slice(-10);   // (for 🚩 reports)
     };
     // 👥 my characters (switch / new / send items) — on the game screen, not hidden in a menu (director)
-    { const pb = k.button(8, 140, 30, 20, '👥', () => this.panels.open('chars'), { size: 10, color: 0x2a3a6a }); this.root.add(pb); }
+    { const pb = this.hudIcon(k.button(8, 140, 34, 20, '👥', () => this.panels.open('chars'), { size: 10, color: 0x2a3a6a }), 'chars'); this.root.add(pb); }
     // 🗺 choose a map from anywhere — no walking back to a gate or the village (player feedback 14 Nov)
-    { const mb = k.button(8, 164, 30, 20, '🗺', () => {
+    { const mb = this.hudIcon(k.button(8, 164, 34, 20, '🗺', () => {
         const td = this.td as unknown as { dungeon?: unknown; raid?: unknown; defense?: unknown; townRaid?: boolean; warSide?: unknown; dead?: boolean; stageSelect(): void };
         if (td.dungeon || td.raid || td.defense || td.townRaid || td.warSide || td.dead) { sfx.error(); bus.emit(EV.TOAST, 'ตอนนี้เลือกแผนที่ไม่ได้ — จบกิจกรรมที่ทำอยู่ก่อน', '#ffb08a'); return; }
         td.stageSelect();
-      }, { size: 10, color: 0x3a5a2a }); this.root.add(mb); }
+      }, { size: 10, color: 0x3a5a2a }), 'map'); this.root.add(mb); }
     // 🤝 the party (net/party.ts): the window, an invite card, and the members under the buttons (where each one is)
     { const link = () => (this.td as unknown as { link?: { online: boolean; me: string; others: Map<string, { name: string; lv: number }> } }).link, myId = () => accountId() || link()?.me || '';
       const open = () => openParty({ me: myId, online: () => !!link()?.online, nearby: () => [...(link()?.others ?? new Map()).entries()].map(([id, o]) => ({ id, name: o.name, lv: o.lv })) });
-      const pb = k.button(8, 188, 30, 20, '🤝', open, { size: 10, color: 0x2a5a4a }); this.root.add(pb);
-      if (PASS_FLAGS.open || isAdmin()) this.root.add(k.button(8, 212, 30, 20, '🎟', () => { void openPass(); }, { size: 10, color: 0x6a4a10 }));   // (🎟 the season pass — open to everyone: director 22 Nov)
+      const pb = this.hudIcon(k.button(8, 188, 34, 20, '🤝', open, { size: 10, color: 0x2a5a4a }), 'party'); this.root.add(pb);
+      if (PASS_FLAGS.open || isAdmin()) this.root.add(this.hudIcon(k.button(8, 212, 34, 20, '🎟', () => { void openPass(); }, { size: 10, color: 0x6a4a10 }), 'pass'));   // (🎟 the season pass — open to everyone: director 22 Nov)
       const pt = k.text(8, 236, '', 7, '#8fffa8', { lineSpacing: 2, backgroundColor: 'rgba(0,0,0,0.4)', padding: { x: 4, y: 3 } }).setInteractive({ useHandCursor: true }); this.root.add(pt);
       pt.on('pointerup', open);
       const draw = () => {
@@ -382,7 +390,7 @@ export class TdUIScene extends Phaser.Scene {
       bus.on('party:changed', draw); bus.on('party:inv', onInv); this.events.once('shutdown', () => { bus.off('party:changed', draw); bus.off('party:inv', onInv); });
       this.time.addEvent({ delay: 5000, loop: true, callback: draw }); draw(); }
     // 🚩 report a chat line (net/report.ts)
-    { const rb = k.button(8, 118, 30, 18, '🚩', () => { const link = (this.td as unknown as { link?: { room: string } }).link; openReport([...this.chatLog].reverse(), link?.room ?? '', (t, c) => this.toast(t, c)); }, { size: 9, color: 0x4a2a2a }); this.root.add(rb); }
+    { const rb = this.hudIcon(k.button(8, 118, 34, 18, '🚩', () => { const link = (this.td as unknown as { link?: { room: string } }).link; openReport([...this.chatLog].reverse(), link?.room ?? '', (t, c) => this.toast(t, c)); }, { size: 9, color: 0x4a2a2a }), 'report'); this.root.add(rb); }
     bus.on('td:chat', onChat); bus.on('chat:line', onChat); this.events.once('shutdown', () => { bus.off('td:chat', onChat); bus.off('chat:line', onChat); });
 
     // top-right menu: icon buttons
