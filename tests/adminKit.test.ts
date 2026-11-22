@@ -23,3 +23,15 @@ describe("the director's account (no test buttons in the game)", () => {
     void adminForm;
   });
 });
+
+describe('👤 the admin plays like everyone (director 22 Nov)', () => {
+  it('once: a fresh hero with 10,000 diamonds and 10,000 gold, name and kept things stay', async () => {
+    const { adminPlain } = await import('../src/systems/adminKit');
+    const { newGameState } = await import('../src/core/state');
+    const s = newGameState() as ReturnType<typeof newGameState> & { name?: string; diamonds?: number; wings?: string[] };
+    Object.assign(s, { level: 100, gold: 99_000_000, diamonds: 193000, name: 'ToeyDev', wings: ['legend', 'x_cosmos'] });
+    const n = adminPlain(s, 5) as typeof s & { adminPlain?: number };
+    expect(n.level).toBe(1); expect(n.gold).toBe(10000); expect(n.diamonds).toBe(10000); expect(n.name).toBe('ToeyDev'); expect(n.wings).toEqual(['x_cosmos']);
+    expect(adminPlain(n, 6)).toBeNull();
+  });
+});

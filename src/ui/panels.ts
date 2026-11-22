@@ -987,7 +987,7 @@ export class Panels implements GuildHost {
     const { x, y } = this.window(c, W, H, o.title);
     { // switch between the two wheels (both reachable from the top bar's 🎡 button)
       const gold = this.cur === 'wheel', other = gold ? 'dwheel' : 'wheel'; this.lastWheel = this.cur as 'wheel' | 'dwheel';
-      if (gold ? DWHEEL_OPEN || isAdmin() : WHEEL_OPEN || isAdmin()) c.add(k.button(x + W - 140, y + 6, 104, 20, gold ? '💎 กงล้อเพชร ▸' : '🎡 กงล้อทอง ▸', () => this.open(other), { size: 8.5, color: gold ? 0x3a2a6a : 0x6a4a10 }));
+      if (gold ? DWHEEL_OPEN : WHEEL_OPEN) c.add(k.button(x + W - 140, y + 6, 104, 20, gold ? '💎 กงล้อเพชร ▸' : '🎡 กงล้อทอง ▸', () => this.open(other), { size: 8.5, color: gold ? 0x3a2a6a : 0x6a4a10 }));
     }
     // 🎡 painted rim, pointer and centre cap (art-source/pixellab/wheel — director 22 Nov: no more drawn wheels); the rim's
     //  hole is 40 of its 128 px, the outside 57 — the coloured slices sit just under the hole
@@ -1303,14 +1303,12 @@ export class Panels implements GuildHost {
     const { x, y } = this.window(c, W, H, 'เมนู');
     let n = 0;
     const b = (label: string, cb: () => void, color?: number) => { const col = n % 2, row = Math.floor(n / 2); c.add(k.button(x + 16 + col * (colW + 14), y + 34 + row * 26, colW, 22, label, cb, { size: 8.5, color })); n++; };
-    { const n = mailWaiting(s); b(`📬 จดหมาย${n ? ` (${n})` : ''}`, () => this.open('mail'), n ? 0x7a4a10 : 0x4a3a10); }
-    b('👥 ตัวละครของฉัน (สลับ / สร้างใหม่)', () => this.open('chars'), 0x2a4a6a);
     if (charList(s).length > 1) b('📤 ส่งของให้ตัวละคร', () => this.open('charsend'), 0x1f4a5a);
     b(`📅 ล็อกอินรายวัน${loginInfo(s).ready ? ' (รับได้!)' : ''}`, () => this.open('login'), 0x4a3a10);
     b('🏛 กิลด์ & หมู่บ้านกิลด์', () => this.openGuild('home'), 0x4a3a10);
     b('📜 กระดานค่าหัว (บอสเร่ร่อน)', () => this.open('bounty'), 0x4a3a10);
     b('🐎 สัตว์ขี่', () => this.open('mounts'), 0x4a3a10);
-    if (SUP_OPEN || isAdmin()) b('👑 ผู้ร่วมสร้างตำนาน', () => this.open('sup'), 0x6a4a10);
+    if (SUP_OPEN) b('👑 ผู้ร่วมสร้างตำนาน', () => this.open('sup'), 0x6a4a10);
     if (CBT_ACTIVE) b(`🎁 ของขวัญ CBT${cbtReady(s) ? ' (รับได้!)' : ''}`, () => this.open('cbt'), 0x5a2a6a);
     b(`🏆 สะสม & ฉายา${ACHS.some(a => !titlesOf(s).includes(a.id) && achProgress(s, a) >= a.need) ? ' (รับได้!)' : ''}`, () => this.open('collection'), 0x4a3a10);
     // a guest links a Google account here and keeps everything (director)
@@ -1326,30 +1324,24 @@ export class Panels implements GuildHost {
     if (accountToken()) b('📱 เล่นบนอีกเครื่อง (รับโค้ด)', () => { saveGame(s); this.close(); openShowCode(); }, 0x1f4a6a);
     b('📱 ใส่โค้ดจากอีกเครื่อง', () => { saveGame(s); this.close(); openEnterCode(() => location.reload()); }, 0x2a4a5a);
     if (prevHeroes().length) b('↩ ตัวละครเดิมบนเครื่องนี้', () => { saveGame(s); this.close(); openPrev(() => location.reload()); }, 0x3a3a5a);
-    b('💾 บันทึกเกม', () => { const ok = saveGame(s); bus.emit(EV.TOAST, ok ? 'บันทึกเกมแล้ว' : 'บันทึกไม่สำเร็จ', ok ? '#9fffb0' : '#ff8a8a'); this.close(); }, 0x1f4a2a);
-    b('📂 โหลดเกมล่าสุด', () => {
+    if (!isOnline()) b('💾 บันทึกเกม', () => { const ok = saveGame(s); bus.emit(EV.TOAST, ok ? 'บันทึกเกมแล้ว' : 'บันทึกไม่สำเร็จ', ok ? '#9fffb0' : '#ff8a8a'); this.close(); }, 0x1f4a2a);
+    if (!isOnline()) b('📂 โหลดเกมล่าสุด', () => {
       const st = loadGame();
       if (!st) { bus.emit(EV.TOAST, 'ไม่พบเซฟ', '#ff8a8a'); return; }
       runtime.state = st;
       this.close();
       ui.reloadWorld();
     });
-    b(`🔊 เสียง: ${s.sfx ? Math.round(uiOpt(s).vol * 100) + '%' : 'ปิด'} (แตะเพื่อปรับ)`, () => this.open('uiopt'));
-    b('⛶ เต็มจอ', () => { this.close(); ui.toggleFullscreen(); });
     b('🖥 ปรับ UI & เสียง (แถบเลื่อน)', () => this.open('uiopt'), 0x2a4a5a);
     b(lang() === 'en' ? '🌐 ภาษาไทย' : '🌐 Language: English', () => { saveGame(s); setLang(lang() === 'en' ? 'th' : 'en'); location.reload(); }, 0x2a4a5a);
     b('🤝 เชิญเพื่อน รับเพชร + ปีก Limited', () => this.open('refer'), 0x1f5a2a);
-    if (WSLOT_OPEN || isAdmin()) b(WSLOT_OPEN ? '🎰 ตู้สุ่มปีก' : '🎰 ตู้สุ่มปีก (แอดมินทดสอบ — ผู้เล่นยังไม่เห็น)', () => this.open('wslot'), 0x6a2a6a);
-    if (DWHEEL_OPEN || isAdmin()) b(DWHEEL_OPEN ? '💎 กงล้อเพชร' : '💎 กงล้อเพชร (แอดมินทดสอบ — ผู้เล่นยังไม่เห็น)', () => this.open('dwheel'), 0x3a2a6a);
-    if (WHEEL_OPEN || isAdmin()) b(WHEEL_OPEN ? '🎡 กงล้อนำโชค' : '🎡 กงล้อนำโชค (แอดมินทดสอบ — ผู้เล่นยังไม่เห็น)', () => this.open('wheel'), 0x6a4a10);
-    if (isAdmin()) b('👑 แอดมิน: เปลี่ยนอาชีพ / ร่าง', () => this.open('forms'), 0x5a4a10);   // (the director's account only)
-    if (isAdmin()) b('👑 เว็บหลังบ้าน (ดูทุกอย่างในเกม)', () => { window.open('./admin.html', '_blank'); }, 0x5a4a10);
+    if (isAdmin()) b('👑 เปลี่ยนอาชีพ / ร่าง (เทสสกิล)', () => this.open('forms'), 0x5a4a10);   // (the director's account only — to test skills and moves)
     // sign out (Google accounts only — a guest who signs out could never come back to that hero)
     if (googleLinked()) {
       if (!this.confirmOut) b('🚪 ออกจากระบบ', () => { this.confirmOut = true; this.rebuild(); }, 0x4a2a2a);
       else b('⚠ ยืนยันออกจากระบบ (ตัวละครอยู่กับ Google)', () => { saveGame(s); showWait(); signOut().then(() => location.reload()); }, 0x8a1a1a);
     }
-    if (!this.confirmNew) b('🆕 เริ่มเกมใหม่', () => { this.confirmNew = true; this.rebuild(); }, 0x5a1a1a);
+    if (isOnline()) { /* (online: new heroes come from 👥 my characters) */ } else if (!this.confirmNew) b('🆕 เริ่มเกมใหม่', () => { this.confirmNew = true; this.rebuild(); }, 0x5a1a1a);
     else b('⚠ ยืนยัน! ลบเซฟและเริ่มใหม่', () => { deleteSave(); location.reload(); }, 0x8a1a1a);
     c.add(k.text(x + W / 2, y + H - 16, `เวลาเล่น ${Math.floor(s.playTime / 60)} นาที  •  v0.3`, 7.5, '#8a7a60').setOrigin(0.5));
   }

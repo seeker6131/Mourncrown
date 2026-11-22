@@ -9,6 +9,7 @@ import { grantVip, grantDiamonds } from './premium';
 import { FORM_LEVEL, type ClassId } from '../data/classes';
 import { derive } from './stats';
 import { GEAR_SLOTS } from '../data/items';
+import { wipeSave, KEEP_OPTS } from './obtWipe';
 
 /** raise when the kit grows: the next connection tops the account up again */
 export const ADMIN_KIT_V = 1;
@@ -36,9 +37,19 @@ export function grantAdminKit(s: GameState, now = Date.now(), rnd: () => number 
   a.adminKit = ADMIN_KIT_V;
   return true;
 }
-/** (admin) wear any class and form */
+/** 👤 (director 22 Nov, after the OBT wipe: "make my account like a real player — 10,000 diamonds, 10,000 gold, a normal
+ *  level; I am one of the players") the kit above is no longer given. Once: the admin's hero starts over like everyone after
+ *  the wipe (name, look and the kept things stay) with 💎10,000 and 💰10,000. Returns the new character, or null if done. */
+export const ADMIN_PLAIN_V = 1;
+export function adminPlain(s: GameState, now = Date.now()): GameState | null {
+  if (((s as { adminPlain?: number }).adminPlain ?? 0) >= ADMIN_PLAIN_V) return null;
+  const n = wipeSave(s as unknown as Record<string, unknown>, KEEP_OPTS.filter(o => o.def).map(o => o.id), now) as unknown as GameState & { diamonds?: number; adminPlain?: number };
+  n.diamonds = 10000; n.gold = 10000; n.adminPlain = ADMIN_PLAIN_V;
+  return n;
+}
+/** (admin) wear any class and form — to look at skills and moves; the level stays as it is (director 22 Nov) */
 export function adminForm(s: GameState, cls: ClassId, tier: number) {
-  s.cls = cls; s.tier = Math.max(0, Math.min(3, tier)); s.useTier = s.tier; s.level = Math.max(s.level, FORM_LEVEL[s.tier]);
+  s.cls = cls; s.tier = Math.max(0, Math.min(FORM_LEVEL.length - 1, tier)); s.useTier = s.tier;
   const best = s.inventory.filter(i => ITEMS[i.id]?.type === 'weapon' && ITEMS[i.id].cls === cls).sort((x, y) => ITEMS[y.id].rarity - ITEMS[x.id].rarity)[0];
   if (best) s.equip.weapon = best.uid;
   const d = derive(s); s.hp = d.maxHp; s.mp = d.maxMp;

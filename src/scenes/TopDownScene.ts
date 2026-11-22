@@ -1305,7 +1305,7 @@ export class TopDownScene extends Phaser.Scene {
     }
     if (isPvp(n)) {   // ⚔ the PvP battlefield (systems/pvp.ts): Lv40+, open hours, an entry fee — checked again by the server
       const br = brRound(), paid = (s as { brPaid?: number }).brPaid === br?.id, nx = brNext();
-      const why = s.level < PVP_REQ ? `ต้องเลเวล ${PVP_REQ} ขึ้นไป` : (!br || br.phase !== 'lobby') && !isAdmin() ? (br ? `รอบนี้เริ่มสู้แล้ว — รอบหน้าเปิดรับในอีก ${Math.ceil(nx / 60000)} นาที` : `สมรภูมิทีมเปิด ${PVP_HOURS.map(([a, b]) => `${a}:00–${b}:00`).join(' และ ')} น. (รอบละ 20 นาที เข้าได้ช่วง 3 นาทีแรก)`) : !paid && s.gold < PVP_FEE ? `ค่าเข้า 💰${PVP_FEE.toLocaleString()} — ทองไม่พอ` : '';
+      const why = s.level < PVP_REQ ? `ต้องเลเวล ${PVP_REQ} ขึ้นไป` : (!br || br.phase !== 'lobby') ? (br ? `รอบนี้เริ่มสู้แล้ว — รอบหน้าเปิดรับในอีก ${Math.ceil(nx / 60000)} นาที` : `สมรภูมิทีมเปิด ${PVP_HOURS.map(([a, b]) => `${a}:00–${b}:00`).join(' และ ')} น. (รอบละ 20 นาที เข้าได้ช่วง 3 นาทีแรก)`) : !paid && s.gold < PVP_FEE ? `ค่าเข้า 💰${PVP_FEE.toLocaleString()} — ทองไม่พอ` : '';
       if (why) { sfx.error(); bus.emit(EV.TOAST, `⚔ ${why}`, '#ff8a6a'); return; }
       if (s.outfit === 'gather') s.outfit = 'hunt';
       bus.emit(EV.TOAST, `⚔ เข้าสมรภูมิทีม (ค่าเข้า 💰${PVP_FEE.toLocaleString()}) — ตั้งทีมก่อนเริ่ม • ทีมสุดท้ายที่รอดชนะ`, '#ff9a6a');

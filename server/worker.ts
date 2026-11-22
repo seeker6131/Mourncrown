@@ -15,7 +15,7 @@ import { invSize, newGameState, type GameState } from '../src/core/state';
 import { addItem } from '../src/systems/inventory';
 import { MARKET_FEE, type Listing } from '../src/systems/market';
 import { startNewGame } from '../src/core/save';
-import { grantAdminKit } from '../src/systems/adminKit';
+import { adminPlain } from '../src/systems/adminKit';
 import { goalProgress, rivals, type GuildState, rivalOf, raidedBy, weekOf, hallLv, type RaidHit, type Rival, botGuild, maxGuild } from '../src/systems/guild';
 import { startWar, warTick, warDone, WAR_SECS } from '../src/systems/war';
 import { dayKey } from '../src/systems/daily';
@@ -1601,8 +1601,8 @@ export class Player {
       for (const old of this.state.getWebSockets()) { try { old.close(4000, 'again'); } catch { /* gone */ } }   // one game per player
       const pair = new WebSocketPair(), client = pair[0], server = pair[1] as WSX;
       this.state.acceptWebSocket(server, [id]); server.serializeAttachment({ id });
-      // the director's account: everything in the game, given once by the server (src/systems/adminKit.ts)
-      if (this.st && (this.env.ADMINS ?? '').split(',').includes(id)) { const eb = this.eSnap(); if (grantAdminKit(this.st as unknown as GameState)) { this.eAdd('adminKit', eb); await this.later(); } }
+      // the director's account plays like everyone (director 22 Nov): once, a fresh hero with 💎10,000 💰10,000 (src/systems/adminKit.ts)
+      if (this.st && (this.env.ADMINS ?? '').split(',').includes(id)) { const eb = this.eSnap(), n = adminPlain(this.st as unknown as GameState); if (n) { this.st = n as unknown as typeof this.st; this.eAdd('adminPlain', eb); await this.later(); } }
       if (this.st && ensureHomeVillage(this.st as unknown as GameState)) await this.later();
       if (this.st && blackHorseFix(this.st as unknown as GameState)) await this.later();   // (the black horse prize without the horse — 18 Nov)
       if (this.st) { const hf = homeFix(this.st as unknown as GameState); if (hf) await this.later(); if (hf === 2) addMail(this.st as unknown as GameState, { id: 'homefix', from: 'ทีมงาน Mourncrown', title: '🏠 ขออภัยเรื่องบ้านหาย', text: 'บ้านที่สร้างไว้หายหลังอัปเดตเพราะบั๊กของเรา — ทีมงานสร้างบ้าน Lv1 คืนให้แล้ว (เควสต่อจากนี้ทำต่อได้เลย) ขออภัยในความไม่สะดวกครับ 🙏' }); }   // (the lost-house bug: src/systems/settlement.ts homeFix)   // the home village's NPC buildings live here too (they used to exist on the device only)

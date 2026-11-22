@@ -378,7 +378,7 @@ export class TdUIScene extends Phaser.Scene {
     { const link = () => (this.td as unknown as { link?: { online: boolean; me: string; others: Map<string, { name: string; lv: number }> } }).link, myId = () => accountId() || link()?.me || '';
       const open = () => openParty({ me: myId, online: () => !!link()?.online, nearby: () => [...(link()?.others ?? new Map()).entries()].map(([id, o]) => ({ id, name: o.name, lv: o.lv })) });
       const pb = this.hudIcon(k.button(8, 188, 34, 20, '🤝', open, { size: 10, color: 0x2a5a4a }), 'party'); this.root.add(pb);
-      if (PASS_FLAGS.open || isAdmin()) this.root.add(this.hudIcon(k.button(8, 212, 34, 20, '🎟', () => { void openPass(); }, { size: 10, color: 0x6a4a10 }), 'pass'));   // (🎟 the season pass — open to everyone: director 22 Nov)
+      if (PASS_FLAGS.open) this.root.add(this.hudIcon(k.button(8, 212, 34, 20, '🎟', () => { void openPass(); }, { size: 10, color: 0x6a4a10 }), 'pass'));   // (🎟 the season pass — open to everyone: director 22 Nov)
       const pt = k.text(8, 236, '', 7, '#8fffa8', { lineSpacing: 2, backgroundColor: 'rgba(0,0,0,0.4)', padding: { x: 4, y: 3 } }).setInteractive({ useHandCursor: true }); this.root.add(pt);
       pt.on('pointerup', open);
       const draw = () => {
