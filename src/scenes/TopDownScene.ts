@@ -2579,8 +2579,7 @@ export class TopDownScene extends Phaser.Scene {
     // joystick (screen space)
     const g = this.joyG; g.clear();
     const bx2 = this.scale.width - R * 1.3, by2 = this.scale.height - R * 1.3;
-    g.fillStyle(0x0b0f0c, 0.35).fillCircle(bx2, by2, R * 0.75).lineStyle(3, 0xe8e0c8, this.attacking ? 0.9 : 0.5).strokeCircle(bx2, by2, R * 0.75);
-    g.lineStyle(4, 0xe8e0c8, 0.8).lineBetween(bx2 - R * 0.3, by2 + R * 0.3, bx2 + R * 0.3, by2 - R * 0.3).lineBetween(bx2 - R * 0.36, by2 + R * 0.12, bx2 - R * 0.12, by2 + R * 0.36);
+    if (!this.ui) { g.fillStyle(0x0b0f0c, 0.35).fillCircle(bx2, by2, R * 0.75).lineStyle(3, 0xe8e0c8, this.attacking ? 0.9 : 0.5).strokeCircle(bx2, by2, R * 0.75); }   // (⚔ the round attack button is drawn by the UI scene — TdUIScene.buildAttack)
     if (this.joy.id >= 0) {
       const bx = this.joy.x, by = this.joy.y;
       const l = Math.min(R, Math.hypot(this.joy.dx, this.joy.dy)), a = Math.atan2(this.joy.dy, this.joy.dx);

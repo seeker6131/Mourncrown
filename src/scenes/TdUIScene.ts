@@ -107,6 +107,24 @@ export class TdUIScene extends Phaser.Scene {
     }
   }
 
+  /** ⚔ the attack button (director 22 Nov: "make it pretty"): round, the class's own metal ring like the skills, the
+   *  weapon in your hand painted inside; it glows while you swing. The touch itself is still read by TopDownScene. */
+  atkBtn: { c: Phaser.GameObjects.Container; glow: Phaser.GameObjects.Arc; key: string } | null = null;
+  buildAttack() {
+    this.atkBtn?.c.destroy(); this.atkBtn = null;
+    const s = S(), bs = uiOpt(s).btn, R9 = this.VH / 9 * bs, ax = this.VW - R9 * 1.3, ay = this.VH - R9 * 1.3, R = R9 * 0.7;
+    const cls = s.cls ?? 'novice', letter = cls === 'cleric' ? 't' : cls === 'novice' || !s.tier ? 'v' : cls[0];
+    const tierNow = (s as { useTier?: number }).useTier ?? s.tier ?? 0, look = ringLook(letter + (tierNow >= 4 ? '5' : '1'));   // (form 5: the gold ring with stars)
+    const c = this.add.container(ax, ay), glow = this.add.circle(0, 0, R * 1.4, look.glow, 0).setBlendMode(Phaser.BlendModes.ADD);
+    const g = this.add.graphics(); drawRing(g, R, look);
+    g.fillStyle(look.glow, 0.1).fillCircle(0, 0, R); g.fillStyle(look.glow, 0.14).fillCircle(0, 0, R * 0.62); g.fillStyle(0xffffff, 0.08).fillCircle(-R * 0.18, -R * 0.2, R * 0.38);   // (lit from the top-left, the class colour inside)
+    const wu = s.equip?.weapon, w = wu != null ? s.inventory.find(i => i.uid === wu) : null, tex = w ? 'icon_' + itemDef(w.id).icon : '';
+    c.add([glow, g]);
+    if (tex && this.textures.exists(tex)) { const im = this.add.image(0, 0, tex); im.setScale(R * 1.7 / Math.max(im.width, im.height)); c.add(im); }
+    else { const t = this.add.graphics(); t.lineStyle(Math.max(3, R * 0.12), look.light, 0.95).lineBetween(-R * 0.4, R * 0.4, R * 0.4, -R * 0.4).lineBetween(-R * 0.48, R * 0.16, -R * 0.16, R * 0.48); c.add(t); }
+    c.setDepth(-1); this.root.add(c);
+    this.atkBtn = { c, glow, key: `${tex}|${letter}|${look.f5}|${bs}` };
+  }
   /** three skill buttons around the attack button (stages only) */
   buildSkills() {
     this.skillBtns.forEach(b => b.c.destroy()); this.skillBtns = [];
@@ -186,6 +204,12 @@ export class TdUIScene extends Phaser.Scene {
       b.c.setAlpha(n ? 1 : 0.55);
     }
     if (currentSkills(s).join(',') !== this.skillSet) this.buildSkills();
+    if (this.atkBtn) {   // ⚔ the attack button: rebuilt when the weapon / class changes; glows and dips while swinging
+      const wu = s.equip?.weapon, w = wu != null ? s.inventory.find(i => i.uid === wu) : null, tex = w ? 'icon_' + itemDef(w.id).icon : '';
+      if (!this.atkBtn.key.startsWith(tex + '|') || this.atkBtn.key.split('|')[1] !== ((s.cls ?? 'novice') === 'cleric' ? 't' : (s.cls ?? 'novice') === 'novice' || !s.tier ? 'v' : (s.cls ?? 'v')[0])) this.buildAttack();
+      const on = !!(this.td as unknown as { attacking?: boolean }).attacking;
+      this.atkBtn.glow.setFillStyle(this.atkBtn.glow.fillColor, on ? 0.32 : 0.1 + 0.05 * Math.sin(now / 400)); this.atkBtn.c.setScale(on ? 0.94 : 1);
+    }
     for (const b of this.skillBtns) {
       const sk = SKILL_BY_ID[b.id], left = (this.td.skillReady[b.id] ?? 0) - now, R = b.r;
       b.cd.clear();
@@ -419,7 +443,7 @@ export class TdUIScene extends Phaser.Scene {
     this.scale.on('resize', this.onResize, this);
     this.events.once('shutdown', () => this.scale.off('resize', this.onResize, this));
     this.refresh();
-    this.buildSkills();
+    this.buildSkills(); this.buildAttack();
     this.time.delayedCall(60, hideWait);
     this.time.delayedCall(6000, () => {   // 🤝 came through a friend's link: the server takes the code once (it checks the rules)
       let code = ''; try { code = localStorage.getItem(REF_KEY) ?? ''; } catch { /* storage blocked */ }
