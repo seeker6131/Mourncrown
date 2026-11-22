@@ -2,7 +2,7 @@
 Nothing is built. Only a teaser was posted. Design it again with the director before any code or PixelLab art.
 
 ## The first draft (discussed, not decided)
-- 1 season = 30 days, 50 levels; pass points from daily / weekly missions (kills, dungeon, village raid, PvP, login) — counted on the server.
+- 1 season = 28 days (director 23 Nov), 50 levels × 88 points (done in 20 days at the 220 day cap); pass points from daily / weekly missions (kills, dungeon, village raid, PvP, login) — counted on the server.
 - Two rows: free (gold, potions, scrolls, mana shards, a small look every 10 levels) and premium — **director 22 Nov: the premium pass is bought with REAL MONEY (THB, the slip top-up), not diamonds**:
   looks only for that season (never again later) + comfort items + some diamonds back (≤30% of the price).
 - No power, nothing random. The admin opens a season in the back office.

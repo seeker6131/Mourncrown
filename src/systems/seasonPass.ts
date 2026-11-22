@@ -12,7 +12,7 @@ import { grantDiamonds } from './premium';
 export const PASS_FLAGS = { open: true };
 export const PASS_THB = 199;
 export const PASS_LEVELS = 50;
-export const PASS_PER_LV = 100;
+export const PASS_PER_LV = 88;   // (director 23 Nov: done in 20 days at the day cap — 50 × 88 = 4,400 = 20 × 220; seasons 28 days)
 /** points a day at most (all sources together) */
 export const PASS_DAY_CAP = 220;
 export const PASS_POINTS = { kill: 1, wb: 10, dungeon: 25, login: 30, raid: 25 } as const;
