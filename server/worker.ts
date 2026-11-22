@@ -25,7 +25,8 @@ import { addMail, takeMailAll, cleanGift, giftText, mailOf, type Gift } from '..
 import { CBT_ACTIVE, cbtGot } from '../src/systems/cbtGift';
 import { GUILD_MAX } from '../src/data/guild';
 import { packOf, packDiamonds, qrCheck, qrWithAmount, slipVerdict, SLIP_PER_HOUR, type SlipData } from '../src/systems/topup';
-import { grantDiamonds, grantVip } from '../src/systems/premium';
+import { grantDiamonds, grantVip, vipTier } from '../src/systems/premium';
+import { activePet, activeFox, activeNameColor, cosOwned, auraOf } from '../src/systems/cosmetics';
 import { charList, createChar, switchChar } from '../src/systems/chars';
 import { supCount, supSeasonOn, supSet, supTier, type SupSeason } from '../src/systems/supporter';
 import { KEEP_OPTS, ALWAYS_KEEP, wipeSave, wipeSummary } from '../src/systems/obtWipe';
@@ -57,6 +58,12 @@ let passC: { at: number; z: PassSeason | null } | null = null;
 async function passSeason(env: Env) {
   if (!passC || Date.now() - passC.at > 60000) { let z: PassSeason | null = null; try { const v = await kvGet(env, 'pass_season'); z = v ? JSON.parse(v) : null; } catch { z = null; } passC = { at: Date.now(), z }; }
   setPassSeason(passC.z); return passC.z;
+}
+/** 🛡 what a hero really owns / wears, for the map rooms (a hacked game can't show others wings, mounts, auras... it hasn't got) */
+type Looks = { w: string[]; m: string[]; pe: number; fo: number; nc: number; sk: number; wu: number; a: number };
+function ownLooks(s: GameState): Looks {
+  const p = s as GameState & { wings?: string[]; mounts?: string[] }, wpn = s.equip?.weapon != null ? s.inventory.find(i => i.uid === s.equip.weapon)?.upg ?? 0 : 0;
+  return { w: p.wings ?? [], m: p.mounts ?? [], pe: activePet(s) ? 1 : 0, fo: activeFox(s) ? 1 : 0, nc: activeNameColor(s) ? 1 : 0, sk: cosOwned(s, 'horse') ? 1 : 0, wu: wpn >= 10 ? 2 : wpn >= 5 ? 1 : 0, a: auraOf(s, vipTier(s)) };
 }
 /** 🤖 how many of the village's own heroes may live in one room (src/systems/bots.ts) — D1 kv 'bots' ('0' = none), kept a minute */
 let botsC: { at: number; n: number } | null = null;
@@ -120,6 +127,8 @@ async function byToken(env: Env, t: string) {
 let maintC: { at: number; v: { on: boolean; msg: string; since: number } | null } = { at: 0, v: null };
 async function maintOf(env: Env) { if (Date.now() - maintC.at > 10000) { try { const v = await kvGet(env, 'maint'); maintC = { at: Date.now(), v: v ? JSON.parse(v) : null }; } catch { maintC.at = Date.now() - 5000; } } return maintC.v?.on ? maintC.v : null; }
 let wipeC = { at: 0, v: 0 };
+/** the Thai day of the OBT wipe ('' before any) */
+const obtDayOf = (t: number) => (t ? new Date(t + 7 * 3600000).toISOString().slice(0, 10) : '');
 async function wipeAt(env: Env) { if (Date.now() - wipeC.at > 10000) { try { wipeC = { at: Date.now(), v: Number(await kvGet(env, 'wipe_at')) || 0 }; } catch { wipeC.at = Date.now() - 5000; } } return wipeC.v; }
 const isAdminId = (env: Env, id: string) => (env.ADMINS ?? '').split(',').includes(id);
 async function gate(env: Env, id: string): Promise<{ ok: boolean; why?: string; n?: number; max?: number; msg?: string }> {
@@ -384,7 +393,8 @@ export default {
         }
         if (path === '/admin/econ') {   // 💰 the economy: what there is now, where gold comes from / goes, who earns, market prices
           const days = Math.max(1, Math.min(30, Number(url.searchParams.get('days')) || 7)), thai = (t: number) => new Date(t + 7 * 3600000).toISOString().slice(0, 10);
-          const today = thai(now), since = thai(now - (days - 1) * 86400000), prevSince = thai(now - (2 * days - 1) * 86400000);
+          const obt = await wipeAt(env), obtDay = obt ? thai(obt) : '';   // (📊 the back office shows the OBT only — director 22 Nov: everything from before the wipe is CBT)
+          const mx = (d: string) => (d > obtDay ? d : obtDay), today = thai(now), since = mx(thai(now - (days - 1) * 86400000)), prevSince = mx(thai(now - (2 * days - 1) * 86400000));
           const adm = (env.ADMINS ?? '').split(',').filter(Boolean), noAdm = adm.length ? ` AND a.id NOT IN (${adm.map(() => '?').join(',')})` : '';
           const W = `a.id = e.id ${noAdm} AND NOT ${TEST}`, J = 'FROM econ e JOIN accounts a ON a.id = e.id LEFT JOIN saves s ON s.id = e.id';
           // what the real players hold now → today's snapshot (the trend: does gold pile up?)
@@ -395,16 +405,16 @@ export default {
             .bind(today, now, held.length, sum('gold'), sum('dia'), sum('wood'), sum('stone'), sum('food'), med, sum('items')).run();
           const F = 'SUM(e.g_in) AS g_in, SUM(e.g_out) AS g_out, SUM(e.d_in) AS d_in, SUM(e.d_out) AS d_out, SUM(e.wood) AS wood, SUM(e.stone) AS stone, SUM(e.food) AS food, SUM(e.n) AS n, COUNT(DISTINCT e.id) AS who';
           const bySrc = await all(`SELECT e.src, ${F} ${J} WHERE e.day >= ? AND ${W} GROUP BY e.src ORDER BY SUM(e.g_in) + SUM(e.g_out) DESC`, since, ...adm);
-          const byDay = await all(`SELECT e.day, ${F} ${J} WHERE e.day >= ? AND ${W} GROUP BY e.day ORDER BY e.day`, thai(now - 29 * 86400000), ...adm);
+          const byDay = await all(`SELECT e.day, ${F} ${J} WHERE e.day >= ? AND ${W} GROUP BY e.day ORDER BY e.day`, mx(thai(now - 29 * 86400000)), ...adm);
           const top = await all<{ id: string; name: string; g_in: number; g_out: number; n: number; pt: number; lv: number }>(`SELECT e.id, a.name, SUM(e.g_in) AS g_in, SUM(e.g_out) AS g_out, SUM(e.n) AS n, json_extract(s.data,'$.playTime') AS pt, json_extract(s.data,'$.level') AS lv ${J} WHERE e.day >= ? AND ${W} GROUP BY e.id ORDER BY SUM(e.g_in) DESC LIMIT 30`, since, ...adm);
           const ids = top.map(t => t.id), mains = ids.length ? await all<{ id: string; src: string; g: number }>(`SELECT id, src, SUM(g_in) AS g FROM econ WHERE day >= ? AND id IN (${ids.map(() => '?').join(',')}) GROUP BY id, src`, since, ...ids) : [];
           const rich = held.slice().sort((x, y) => (Number(y.gold) || 0) - (Number(x.gold) || 0)).slice(0, 10).map(r => ({ id: r.id, name: r.name, gold: r.gold, dia: r.dia }));
           // market prices: this period against the one before (what costs more = inflation on items)
-          const sold = await all<{ item: string; price: number; at: number }>("SELECT item, price, at FROM market WHERE status = 'sold' AND at > ?", now - 2 * days * 86400000);
+          const sold = await all<{ item: string; price: number; at: number }>("SELECT item, price, at FROM market WHERE status = 'sold' AND at > ?", Math.max(obt, now - 2 * days * 86400000));
           const mk: Record<string, { n: number; sum: number; pn: number; psum: number }> = {};
           for (const r of sold) { let id = '?'; try { id = JSON.parse(r.item).id; } catch { /* bad row */ } const m = (mk[id] ??= { n: 0, sum: 0, pn: 0, psum: 0 }); if (thai(r.at) >= since) { m.n++; m.sum += r.price; } else { m.pn++; m.psum += r.price; } }
           return json(req, { days, since, today, now: { players: held.length, gold: sum('gold'), dia: sum('dia'), wood: sum('wood'), stone: sum('stone'), food: sum('food'), items: sum('items'), med },
-            snaps: await all('SELECT * FROM econ_snap ORDER BY day DESC LIMIT 30'), bySrc, byDay, top: top.map(t => ({ ...t, main: mains.filter(m => m.id === t.id).sort((x, y) => y.g - x.g)[0]?.src ?? '' })), rich,
+            snaps: await all('SELECT * FROM econ_snap WHERE day >= ? ORDER BY day DESC LIMIT 30', obtDay), bySrc, byDay, top: top.map(t => ({ ...t, main: mains.filter(m => m.id === t.id).sort((x, y) => y.g - x.g)[0]?.src ?? '' })), rich,
             market: Object.entries(mk).map(([id, m]) => ({ id, name: ITEMS[id]?.name ?? id, n: m.n, avg: m.n ? Math.round(m.sum / m.n) : 0, pn: m.pn, pavg: m.pn ? Math.round(m.psum / m.pn) : 0 })).sort((x, y) => y.n - x.n).slice(0, 30), prevSince });
         }
         if (path === '/admin/players') {
@@ -415,20 +425,20 @@ export default {
           return json(req, { rows });
         }
         if (path === '/admin/player') {
-          const id = url.searchParams.get('id') ?? '';
+          const id = url.searchParams.get('id') ?? ''; await wipeAt(env);
           const acc = await one(`SELECT ${pick} FROM accounts a LEFT JOIN saves s ON s.id = a.id WHERE a.id = ?`, id);
           const save = await one<{ data: string; at: number; rev: number }>('SELECT data, at, rev FROM saves WHERE id = ?', id);
           return json(req, { acc, save: save ? { at: save.at, rev: save.rev, data: JSON.parse(save.data) } : null,
-            flags: await all('SELECT at, what, detail FROM flags WHERE id = ? ORDER BY at DESC LIMIT 50', id),
-            econ: await all("SELECT src, SUM(g_in) AS g_in, SUM(g_out) AS g_out, SUM(d_in) AS d_in, SUM(d_out) AS d_out, SUM(wood) AS wood, SUM(stone) AS stone, SUM(food) AS food, SUM(n) AS n FROM econ WHERE id = ? AND day >= ? GROUP BY src ORDER BY SUM(g_in) + SUM(g_out) DESC", id, new Date(now + 7 * 3600000 - 6 * 86400000).toISOString().slice(0, 10)),
-            reports: await all('SELECT r.at, r.room, r.text, b.name AS by_name FROM reports r LEFT JOIN accounts b ON b.id = r.by_id WHERE r.target = ? ORDER BY r.at DESC LIMIT 50', id),
-            market: await all('SELECT id, item, price, status, until, at FROM market WHERE seller = ? ORDER BY at DESC LIMIT 30', id),
+            flags: await all('SELECT at, what, detail FROM flags WHERE id = ? AND at >= ? ORDER BY at DESC LIMIT 50', id, await wipeAt(env)),
+            econ: await all("SELECT src, SUM(g_in) AS g_in, SUM(g_out) AS g_out, SUM(d_in) AS d_in, SUM(d_out) AS d_out, SUM(wood) AS wood, SUM(stone) AS stone, SUM(food) AS food, SUM(n) AS n FROM econ WHERE id = ? AND day >= ? GROUP BY src ORDER BY SUM(g_in) + SUM(g_out) DESC", id, (() => { const d7 = new Date(now + 7 * 3600000 - 6 * 86400000).toISOString().slice(0, 10), o = obtDayOf(wipeC.v); return d7 > o ? d7 : o; })()),   // (OBT only)
+            reports: await all('SELECT r.at, r.room, r.text, b.name AS by_name FROM reports r LEFT JOIN accounts b ON b.id = r.by_id WHERE r.target = ? AND r.at >= ? ORDER BY r.at DESC LIMIT 50', id, await wipeAt(env)),
+            market: await all('SELECT id, item, price, status, until, at FROM market WHERE seller = ? AND at >= ? ORDER BY at DESC LIMIT 30', id, await wipeAt(env)),
             refs: await all('SELECT r.invitee, r.at, r.lv10, r.lv30, a.name FROM referrals r LEFT JOIN accounts a ON a.id = r.invitee WHERE r.inviter = ? ORDER BY r.at', id) });
         }
         if (path === '/admin/guilds') return json(req, { rows: await all('SELECT g.id, g.name, g.members, g.hall, g.score, g.week, g.shield, g.at, a.name AS leader_name FROM guilds g LEFT JOIN accounts a ON a.id = g.leader ORDER BY g.score DESC, g.members DESC LIMIT 200') });
-        if (path === '/admin/market') return json(req, { rows: await all("SELECT id, seller_name, item, type, rar, price, until, status, buyer, at FROM market ORDER BY at DESC LIMIT 200") });
-        if (path === '/admin/flags') return json(req, { rows: await all('SELECT f.at, f.what, f.detail, f.id, a.name FROM flags f LEFT JOIN accounts a ON a.id = f.id ORDER BY f.at DESC LIMIT 200') });
-        if (path === '/admin/reports') return json(req, { rows: await all('SELECT r.at, r.room, r.text, r.target, t.name AS target_name, t.muted_until, b.name AS by_name FROM reports r LEFT JOIN accounts t ON t.id = r.target LEFT JOIN accounts b ON b.id = r.by_id ORDER BY r.at DESC LIMIT 200') });
+        if (path === '/admin/market') return json(req, { rows: await all("SELECT id, seller_name, item, type, rar, price, until, status, buyer, at FROM market WHERE at >= ? ORDER BY at DESC LIMIT 200", await wipeAt(env)) });   // (OBT only)
+        if (path === '/admin/flags') return json(req, { rows: await all('SELECT f.at, f.what, f.detail, f.id, a.name FROM flags f LEFT JOIN accounts a ON a.id = f.id WHERE f.at >= ? ORDER BY f.at DESC LIMIT 200', await wipeAt(env)) });   // (OBT only)
+        if (path === '/admin/reports') return json(req, { rows: await all('SELECT r.at, r.room, r.text, r.target, t.name AS target_name, t.muted_until, b.name AS by_name FROM reports r LEFT JOIN accounts t ON t.id = r.target LEFT JOIN accounts b ON b.id = r.by_id WHERE r.at >= ? ORDER BY r.at DESC LIMIT 200', await wipeAt(env)) });   // (OBT only)
         if (path === '/admin/items') return json(req, { items: Object.values(ITEMS).map(i => ({ id: i.id, name: i.name, type: i.type, rarity: i.rarity, stack: !!i.stack })) });
         // 💳 top-ups: the record, the QR to receive money (uploaded once, kept in D1 — never in the code), open / closed for players
         if (path === '/admin/movehero' && req.method === 'POST') {   // 🔁 a player changed devices without Google: their old hero moves to their new account
@@ -726,7 +736,7 @@ const SOLO_MONSTERS = true;
 const roomCap = (room: string) => room === 'chat-world' ? 5000 : room.startsWith('m300') ? 50 : room.startsWith('m500') ? 200 : room.startsWith('chat') ? 60 : room.startsWith('w') ? 100 : room.startsWith('m') ? 30 : 50;
 // Positions are relayed as they come (the sender is rate-limited), chat is filtered. Uses the hibernation WebSocket
 // API so an idle room costs nothing. Monsters are still each player's own (step 3 moves combat here).
-interface Who { id: string; room: string; name: string; lv?: number; lvT?: number; /** 👑 supporter tier (from the Player, every 10 min) */ sup?: number; supT?: number; /** 🎟 the season plate worn (5) */ pl?: number; p?: Record<string, unknown>; n: number; win: number; chatT: number; join: number; bud: number; budT: number;
+interface Who { id: string; room: string; name: string; lv?: number; lvT?: number; /** 👑 supporter tier (from the Player, every 10 min) */ sup?: number; supT?: number; /** 🎟 the season plate worn (5) */ pl?: number; /** 🛡 what the hero really owns (Player /lv) */ own?: Looks | null; p?: Record<string, unknown>; n: number; win: number; chatT: number; join: number; bud: number; budT: number;
   /** ⚔ PvP: the hero's fighting numbers (from its Player), server-side HP, last hit sent, fallen at */ pv?: { pw: number; atk: number; matk: number; def: number; hp: number; crit: number; iv: number; cls: string; lv: number; t: number }; php?: number; phT?: number; paT?: number; dead?: number; /** 📦 the chest this game was shown / hinted about */ pcs?: number; pch?: number; /** ⚔ the round this game was sent the teams of */ brSeen?: number }
 const RUDE = ['fuck', 'shit', 'bitch', 'dick', 'เหี้ย', 'ควย', 'สัส', 'เย็ด', 'ระยำ', 'ชาติหมา', 'หี', 'แตด'];
 const cleanChat = (t: string) => { let o = t.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 90); for (const w of RUDE) o = o.split(w).join('*'.repeat(w.length)); return o; };
@@ -749,8 +759,8 @@ export class Room {
   }
   /** 👑 the supporter tier others see on this hero's name plate — from the server's character, never from the game */
   private async supOf(ws: WebSocket, me: Who, now: number) {
-    if (me.supT === undefined || now - me.supT > 600000) {
-      try { const r = (await (await this.env.PLAYER.get(this.env.PLAYER.idFromName(me.id)).fetch(new Request('https://p/lv?id=' + me.id))).json()) as { lv: number; sup?: number; pl?: number }; me.sup = Math.max(0, Math.min(7, Number(r.sup) || 0)); me.pl = r.pl === 5 ? 5 : 0; me.lv = r.lv; me.lvT = now; } catch { me.sup = me.sup ?? 0; }
+    if (me.supT === undefined || now - me.supT > 120000) {
+      try { const r = (await (await this.env.PLAYER.get(this.env.PLAYER.idFromName(me.id)).fetch(new Request('https://p/lv?id=' + me.id))).json()) as { lv: number; sup?: number; pl?: number; own?: Looks | null }; me.sup = Math.max(0, Math.min(7, Number(r.sup) || 0)); me.pl = r.pl === 5 ? 5 : 0; me.own = r.own ?? null; me.lv = r.lv; me.lvT = now; } catch { me.sup = me.sup ?? 0; }
       me.supT = now; (ws as WSX).serializeAttachment(me);
     }
     return me.sup ?? 0;
@@ -1203,6 +1213,11 @@ export class Room {
     if (m.t === 'p') {   // where I am / what I look like
       const num = (v: unknown, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.round(Number(v) || 0)));
       const p = { x: num(m.x, 0, 4000), y: num(m.y, 0, 4000), d: num(m.d, 0, 7), f: String(m.f ?? 'hero').slice(0, 8), mv: m.mv ? 1 : 0, hp: num(m.hp, 0, 100), a: num(m.a, 0, 4), r: String(m.r ?? '').slice(0, 8), lv: num(m.lv, 1, 999), pe: m.pe ? 1 : 0, fo: m.fo ? 1 : 0, nc: m.nc ? 1 : 0, sk: m.sk ? 1 : 0, wu: num(m.wu, 0, 2), wg: String(m.wg ?? '').replace(/[^a-z_]/g, '').slice(0, 12), ...(m.ts !== undefined ? { ts: num(m.ts, 0, 4e9) } : {}) };   // (ts: the sender's clock, for smooth movement)
+      if (me.supT === undefined) await this.supOf(ws, me, now);   // (🛡 know what the hero owns before passing its looks on)
+      { const o = me.own; if (o) {   // 🛡 only what the hero really has (the game may show less — never more)
+        if (p.wg && !o.w.includes(p.wg)) p.wg = ''; if (p.r && !o.m.includes(p.r)) p.r = '';
+        if (!o.pe) p.pe = 0; if (!o.fo) p.fo = 0; if (!o.nc) p.nc = 0; if (!o.sk) p.sk = 0; p.wu = Math.min(p.wu, o.wu); if (p.a && p.a !== o.a) p.a = 0;
+      } }
       me.p = p; (ws as WSX).serializeAttachment(me);
       if (isPvp(mapOfRoom(room))) {
         const b = await this.brGet(room); b.names[me.id] = me.name;
@@ -1356,6 +1371,14 @@ export class Player {
     const realG = (st as { guildId?: string }).guildId ? st.guild : undefined;
     const admin = (this.env.ADMINS ?? '').split(',').includes(this.id);
     let r: unknown; try { r = fn(st, args ?? {}, { now: Date.now(), rnd: Math.random, admin }); } catch (e) { r = { refused: 'error', detail: String(e).slice(0, 120) }; }
+    { // 🛡 a safety net: an action that leaves gold / diamonds / resources / level broken (junk numbers from a hacked game) is undone
+      const v = st as { gold?: unknown; diamonds?: unknown; level?: unknown; res?: Record<string, unknown> }, ok = (x: unknown, opt = false) => (opt && x === undefined) || (typeof x === 'number' && Number.isFinite(x) && x >= 0);
+      if (!ok(v.gold) || !ok(v.diamonds, true) || !ok(v.level) || !['wood', 'stone', 'food'].every(k => ok(v.res?.[k]))) {
+        for (const [k, j] of before) st[k] = JSON.parse(j); for (const k of Object.keys(st)) if (!CLIENT_KEYS.has(k) && !before.has(k)) delete st[k];
+        void flag(this.env, this.id, 'badNumbers', `${name} ${JSON.stringify(args ?? {}).slice(0, 160)}`);
+        r = { refused: 'bad' };
+      }
+    }
     if (realG !== undefined) {   // a real guild changes only through its own object — but goal progress (kills, ore...) is sent there
       const nowG = st.guild as { goals?: { list?: { kind: string; have: number }[] } } | undefined, oldL = (realG as typeof nowG)?.goals?.list ?? [];
       const ups = (nowG?.goals?.list ?? []).map(q => ({ kind: q.kind, n: q.have - (oldL.find(o => o.kind === q.kind)?.have ?? q.have) })).filter(d => d.n > 0);
@@ -1730,7 +1753,7 @@ export class Player {
       const n = Math.max(0, Math.min(3, Math.floor(Number((JSON.parse(await req.text()) as { n?: number }).n) || 0)));
       this.mem.pnear = n; this.mem.pnearT = Date.now(); this.send({ t: 'pnear', n, until: Date.now() + PNEAR_MS }); return new Response('{}');
     }
-    if (u.pathname === '/lv') return new Response(JSON.stringify({ lv: Number(this.st?.level) || 1, sup: this.st && !(this.st as { supHide?: boolean }).supHide ? supTier(this.st as unknown as GameState) : 0, pl: (this.st as { plateOn?: string } | null)?.plateOn === 's1' ? 5 : 0 }));   // (🎟 pl: the season plate worn)   // (rooms ask: the damage cap uses the server's level)
+    if (u.pathname === '/lv') return new Response(JSON.stringify({ own: this.st ? ownLooks(this.st as unknown as GameState) : null, lv: Number(this.st?.level) || 1, sup: this.st && !(this.st as { supHide?: boolean }).supHide ? supTier(this.st as unknown as GameState) : 0, pl: (this.st as { plateOn?: string } | null)?.plateOn === 's1' ? 5 : 0 }));   // (🎟 pl: the season plate worn)   // (rooms ask: the damage cap uses the server's level)
     if (u.pathname === '/merge') {   // the game's save: only the harmless fields are taken (the first save of a new account seeds it)
       const body = JSON.parse(await req.text()) as { data?: St };
       if (!body.data || typeof body.data !== 'object' || typeof body.data.version !== 'number') return new Response(JSON.stringify({ error: 'data' }), { status: 400 });
@@ -1738,7 +1761,15 @@ export class Player {
         this.st = startNewGame() as unknown as St; ensureHomeVillage(this.st as unknown as GameState);
         for (const k of CLIENT_KEYS) if (k in body.data) this.st[k] = body.data[k];
       }
-      else for (const k of CLIENT_KEYS) if (k in body.data) this.st[k] = body.data[k];
+      else {
+        const was = this.st.name;
+        for (const k of CLIENT_KEYS) if (k in body.data) this.st[k] = body.data[k];
+        // 🛡 the name: only a name this account owns (its account name / one of its characters) — never someone else's
+        if (this.st.name !== was) { const n = String(this.st.name ?? '').slice(0, 16), key = n.toLowerCase(); let ok = false;
+          try { ok = !!(await this.env.DB.prepare('SELECT 1 AS x FROM accounts WHERE id = ? AND name_key = ? UNION SELECT 1 AS x FROM char_names WHERE id = ? AND name_key = ?').bind(this.id, key, this.id, key).first()); } catch { ok = false; }
+          if (!ok) this.st.name = was; }
+      }
+      { const g = this.st as unknown as GameState, d = derive(g); g.hp = Math.max(0, Math.min(Number(g.hp) || 0, d.maxHp)); g.mp = Math.max(0, Math.min(Number(g.mp) || 0, d.maxMp)); }   // (🛡 HP / MP never above the max)
       const cbtNew = this.cbtLetter();   // (a game that only saves — idle, or its socket never came back — gets the CBT letter too)
       this.dirty = true; await this.persist();
       if (cbtNew) this.send({ t: 'note', own: { mail: (this.st as { mail?: unknown }).mail }, text: '📬 ของขวัญ CBT (VIP 7 วัน) รออยู่ในกล่องจดหมาย — กดซองจดหมายด้านบน' });

@@ -30,7 +30,7 @@ export function listItem(s: GameState, uid: number, qty: number, price: number, 
   if (itemDef(it.id).pick !== undefined) return 'missing';   // (🎡 selector chests cannot be sold: they have no fair price)
   if (myListings(s).length >= MAX_LISTINGS) return 'full';
   if (listedToday(s, now) >= DAILY_LISTINGS) return 'daily';
-  const n = Math.max(1, Math.min(qty, it.qty)), pr = priceRange(it, n);
+  const q = Math.floor(Number(qty)), n = Math.max(1, Math.min(Number.isFinite(q) ? q : 1, it.qty)), pr = priceRange(it, n);   // (🛡 junk numbers = 1)
   if (!(price >= pr.min && price <= pr.max)) return 'price';
   (s as MS & { mkDay?: { d: number; n: number } }).mkDay = { d: dayOf(now), n: listedToday(s, now) + 1 };
   const l: Listing = { id: `L${now}${uid}`, seller: 'คุณ', item: { id: it.id, qty: n, upg: it.upg, rar: it.rar, aff: it.aff }, price: Math.round(price), until: now + LISTING_HOURS * 3600000 };

@@ -153,7 +153,7 @@ export function dismantle(s: GameState, uid: number): { shards: number; cores: n
 export function sellUid(s: GameState, uid: number, qty = 1): number {
   const it = s.inventory.find(i => i.uid === uid);
   if (!it || isEquipped(s, uid)) return 0;
-  const n = Math.max(1, Math.min(qty, it.qty));
+  const q = Math.floor(Number(qty)), n = Math.max(1, Math.min(Number.isFinite(q) ? q : 1, it.qty));   // (🛡 a junk number from a hacked game = 1)
   const gold = sellPrice(it) * n;
   removeUid(s, uid, n); s.gold += gold;
   return gold;

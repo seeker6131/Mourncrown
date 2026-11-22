@@ -55,6 +55,15 @@ export class TitleScene extends Phaser.Scene {
     const cx = art ? Math.max(90, this.artMid) : VW / 2;
     const sub = k.text(cx, art ? 220 : 104, lang() === 'en' ? 'Lift the curse • defend the last village' : 'ป่าต้องสาป • ชำระคำสาป ปกป้องหมู่บ้านสุดท้าย', 12, '#f3e6c4').setOrigin(0.5);
     sub.setShadow(0, 2, '#000000', 4, true, true);
+    { // ✨ OPEN BETA (director 22 Nov: the cover says it) — a gold badge under the logo with a soft pulsing glow
+      const by = art ? 110 : 128, bw = 132, bh = 22, g = this.add.graphics();
+      const glow = this.add.image(cx, by, 'fx_glow').setTint(0xffc84a).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.55); glow.setScale(bw * 1.6 / Math.max(1, glow.width), bh * 3 / Math.max(1, glow.height));
+      g.fillStyle(0x1a0f06, 0.88).fillRoundedRect(cx - bw / 2, by - bh / 2, bw, bh, 6).lineStyle(1.5, 0xffd84a, 1).strokeRoundedRect(cx - bw / 2, by - bh / 2, bw, bh, 6).lineStyle(1, 0x8a5a1a, 1).strokeRoundedRect(cx - bw / 2 + 3, by - bh / 2 + 3, bw - 6, bh - 6, 4);
+      const bt = k.text(cx, by, 'OPEN BETA', 13, '#ffe7a0', { fontFamily: 'Georgia, serif', fontStyle: 'bold', stroke: '#3a1a04', strokeThickness: 4 }).setOrigin(0.5);
+      bt.setShadow(0, 0, '#ffb030', 8, true, true);
+      this.tweens.add({ targets: glow, alpha: { from: 0.3, to: 0.75 }, duration: 1300, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      this.tweens.add({ targets: bt, scale: { from: 1, to: 1.05 }, duration: 1300, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    }
     if (!art) { const lg = this.add.graphics(); k.diamond(lg, VW / 2 - 150, 70, 6); k.diamond(lg, VW / 2 + 150, 70, 6); lg.lineStyle(1, 0xd9b45a, 1).lineBetween(VW / 2 - 120, 120, VW / 2 + 120, 120); }
     this.tweens.add({ targets: title, scale: { from: 1, to: 1.03 }, duration: 1600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
 
