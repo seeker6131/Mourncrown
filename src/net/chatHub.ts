@@ -3,12 +3,12 @@
 import { SERVER, accountToken } from './cloud';
 import { bus, runtime } from '../core/events';
 
-export type ChatCh = 'map' | 'world' | 'guild';
+export type ChatCh = 'map' | 'world' | 'guild' | 'party';
 export interface ChatLine { ch: ChatCh; id: string; name: string; text: string; at?: number }
 /** 📜 the chat history this game keeps, per channel (director: scroll back like the big games) — the world and guild
  *  channels also bring the server's last 100 lines on connect; the map's starts when you arrive */
 export const CHAT_KEEP = 200;
-export const chatStore: Record<ChatCh, ChatLine[]> = { map: [], world: [], guild: [] };
+export const chatStore: Record<ChatCh, ChatLine[]> = { map: [], world: [], guild: [], party: [] };
 function keep(l: ChatLine) {
   const list = chatStore[l.ch], at = l.at ?? Date.now();
   if (l.at && list.some(q => q.at === l.at && q.id === l.id && q.text === l.text)) return;   // (history sent again on a reconnect)

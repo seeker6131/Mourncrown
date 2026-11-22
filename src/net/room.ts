@@ -22,7 +22,7 @@ export class RoomLink {
   private last = ''; private lastT = 0; private wait = 1000;
   /** the map's base room; full rooms send us on to base-2, base-3 ... (30 players a room) */
   private shard = 1;
-  constructor(public base: string, private on: (e: RoomEvent) => void) { this.open(); }
+  constructor(public base: string, private on: (e: RoomEvent) => void, shard = 1) { this.shard = Math.max(1, Math.min(50, Math.floor(shard) || 1)); this.open(); }   // (shard: 👥 the room a party friend is in)
   get room() { return this.shard > 1 ? `${this.base}-${this.shard}` : this.base; }
   get online() { return !!this.ws && this.ws.readyState === WebSocket.OPEN; }
   private open() {

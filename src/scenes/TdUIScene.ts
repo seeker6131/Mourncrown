@@ -39,6 +39,10 @@ import { potCount, POT_CD } from '../systems/potions';
 import { openReport } from '../net/report';
 import { openChat } from '../ui/chatDom';
 import { chatHub, WORLD_LV } from '../net/chatHub';
+import { party, partySay, roomLabel } from '../net/party';
+import { openParty, inviteCard } from '../ui/partyDom';
+import { accountId } from '../net/cloud';
+import { partyExpBonus } from '../systems/party';
 import { play } from '../net/play';
 import { accountToken, SERVER, googleLinked, accountName } from '../net/cloud';
 import { askName } from '../net/namePrompt';
@@ -310,14 +314,14 @@ export class TdUIScene extends Phaser.Scene {
     { const cb = k.button(8, 94, 30, 20, '💬', () => {
         // 📜 the chat window: live, scrolls back, channels this map / the whole world (Lv5+) / my guild (director)
         const link = () => (this.td as unknown as { link?: { chat(t: string): void; online: boolean; me: string } }).link, s = S() as { level: number; guildId?: string };
-        openChat({ send: (t, ch) => { if (ch === 'map') link()?.chat(t); else chatHub.send(ch, t); }, me: () => link()?.me ?? chatHub.world?.me ?? '',
-          open: () => ({ map: !!link()?.online, world: chatHub.online('world'), guild: chatHub.online('guild') }),
-          why: { map: 'ที่นี่ไม่มีแชตแมพ (ในอาคาร / ดันเจี้ยน)', world: s.level < WORLD_LV ? `แชตโลกเปิดที่เลเวล ${WORLD_LV}` : 'กำลังเชื่อมต่อแชตโลก...', guild: s.guildId ? 'กำลังเชื่อมต่อแชตกิลด์...' : 'ยังไม่มีกิลด์' } });
+        openChat({ send: (t, ch) => { if (ch === 'map') link()?.chat(t); else if (ch === 'party') void partySay(t); else chatHub.send(ch, t); }, me: () => link()?.me ?? chatHub.world?.me ?? '',
+          open: () => ({ map: !!link()?.online, world: chatHub.online('world'), guild: chatHub.online('guild'), party: !!party.p }),
+          why: { map: 'ที่นี่ไม่มีแชตแมพ (ในอาคาร / ดันเจี้ยน)', world: s.level < WORLD_LV ? `แชตโลกเปิดที่เลเวล ${WORLD_LV}` : 'กำลังเชื่อมต่อแชตโลก...', guild: s.guildId ? 'กำลังเชื่อมต่อแชตกิลด์...' : 'ยังไม่มีกิลด์', party: 'ยังไม่มีปาร์ตี้ — กด 🤝 เพื่อชวนเพื่อน' } });
       }, { size: 10, color: 0x2a4a5a }); this.root.add(cb); }
     this.chatText = k.text(44, 96, '', 7, '#e8f4ff', { lineSpacing: 2, backgroundColor: 'rgba(0,0,0,0.35)', padding: { x: 3, y: 2 }, wordWrap: { width: 230 } }).setAlpha(0);
     this.root.add(this.chatText);
-    const onChat = (e: { id: string; name: string; text: string; ch?: 'map' | 'world' | 'guild'; old?: boolean }) => {
-      const tag = e.ch === 'world' ? '[โลก] ' : e.ch === 'guild' ? '[กิลด์] ' : '';
+    const onChat = (e: { id: string; name: string; text: string; ch?: 'map' | 'world' | 'guild' | 'party'; old?: boolean }) => {
+      const tag = e.ch === 'world' ? '[โลก] ' : e.ch === 'guild' ? '[กิลด์] ' : e.ch === 'party' ? '[ปาร์ตี้] ' : '';
       if (!e.old) { this.chatLines = [...this.chatLines, { line: `${tag}${e.name}: ${e.text}`, t: this.time.now }].slice(-4); this.drawChat(); }
       const link = (this.td as unknown as { link?: { me: string } }).link;
       if (e.id && e.id !== link?.me) this.chatLog = [...this.chatLog, { id: e.id, name: e.name, text: e.text }].slice(-10);   // (for 🚩 reports)
@@ -330,6 +334,20 @@ export class TdUIScene extends Phaser.Scene {
         if (td.dungeon || td.raid || td.defense || td.townRaid || td.warSide || td.dead) { sfx.error(); bus.emit(EV.TOAST, 'ตอนนี้เลือกแผนที่ไม่ได้ — จบกิจกรรมที่ทำอยู่ก่อน', '#ffb08a'); return; }
         td.stageSelect();
       }, { size: 10, color: 0x3a5a2a }); this.root.add(mb); }
+    // 🤝 the party (net/party.ts): the window, an invite card, and the members under the buttons (where each one is)
+    { const link = () => (this.td as unknown as { link?: { online: boolean; me: string; others: Map<string, { name: string; lv: number }> } }).link, myId = () => accountId() || link()?.me || '';
+      const open = () => openParty({ me: myId, online: () => !!link()?.online, nearby: () => [...(link()?.others ?? new Map()).entries()].map(([id, o]) => ({ id, name: o.name, lv: o.lv })) });
+      const pb = k.button(8, 188, 30, 20, '🤝', open, { size: 10, color: 0x2a5a4a }); this.root.add(pb);
+      const pt = k.text(8, 212, '', 7, '#8fffa8', { lineSpacing: 2, backgroundColor: 'rgba(0,0,0,0.4)', padding: { x: 4, y: 3 } }).setInteractive({ useHandCursor: true }); this.root.add(pt);
+      pt.on('pointerup', open);
+      const draw = () => {
+        const p = party.p, me = myId(); if (!p) { pt.setText('').setVisible(false); return; }
+        const n = party.nearNow(), rows = p.members.filter(m => m.id !== me).map(m => `${m.id === p.leader ? '👑' : '•'} ${m.name} Lv${m.lv} · ${tr(roomLabel(m.room))}`);
+        pt.setData('noTr', true).setText([...rows, n ? `✨ EXP +${partyExpBonus(n)}%` : ''].filter(Boolean).join('\n') || tr('รอเพื่อนตอบรับ...')).setVisible(true);
+      };
+      const onInv = () => inviteCard();
+      bus.on('party:changed', draw); bus.on('party:inv', onInv); this.events.once('shutdown', () => { bus.off('party:changed', draw); bus.off('party:inv', onInv); });
+      this.time.addEvent({ delay: 5000, loop: true, callback: draw }); draw(); }
     // 🚩 report a chat line (net/report.ts)
     { const rb = k.button(8, 118, 30, 18, '🚩', () => { const link = (this.td as unknown as { link?: { room: string } }).link; openReport([...this.chatLog].reverse(), link?.room ?? '', (t, c) => this.toast(t, c)); }, { size: 9, color: 0x4a2a2a }); this.root.add(rb); }
     bus.on('td:chat', onChat); bus.on('chat:line', onChat); this.events.once('shutdown', () => { bus.off('td:chat', onChat); bus.off('chat:line', onChat); });

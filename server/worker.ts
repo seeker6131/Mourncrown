@@ -36,6 +36,7 @@ import { TOWN_BLDS, TOWN_NAME, setTown, repairNeed, repairPoints, repairProgress
 import { RAID_SECS, RAID_MIN_KILLS, raidChest, nextRaid, type RaidPlan } from '../src/systems/townRaid';
 import { gainExp, derive } from '../src/systems/stats';
 import type { RaidRun } from '../src/server/mapSim';
+import { newBook, invite as pInvite, answer as pAnswer, leave as pLeave, partyOf, sweep as pSweep, view as pView, bookJson, bookFrom, PARTY_NEAR, PNEAR_MS, type PartyBook } from '../src/systems/party';
 // Step 1 (now): accounts (a guest account per device, Google login links it so any device loads the same hero) and the
 // save kept on the server. ⚠️ The save is still WRITTEN by the game on the player's device — the server stores it but does
 // not yet decide the rules; step 2 moves src/server/handlers.ts here (docs/ONLINE_RISKS.md).
@@ -848,8 +849,96 @@ export class Room {
     this.use.mins += ms / 60000;
     if (now - this.useT > 60000) { this.useT = now; this.store.put('use', this.use).catch(() => undefined); }   // (written once a minute at most)
   }
+  // ---------------------------------------------------------------- 👥 parties (src/systems/party.ts), in the chat-world room
+  pbook: PartyBook | null = null; pchatT = new Map<string, number>();
+  private async pLoad() { if (!this.pbook) this.pbook = bookFrom(await this.store.get('party').catch(() => null)); return this.pbook; }
+  private pSave() { if (this.pbook) this.store.put('party', bookJson(this.pbook)).catch(() => undefined); }
+  /** a note to a hero's game (through its Player object: the game's own socket) */
+  private pNote(ids: string[], o: unknown) {
+    const body = JSON.stringify(o);
+    for (const id of ids) this.state.waitUntil?.(this.env.PLAYER.get(this.env.PLAYER.idFromName(id)).fetch(new Request('https://p/pnote?id=' + id, { method: 'POST', body })).catch(() => undefined));
+  }
+  /** every member's game gets the party as it is now */
+  private pTell(p: { members: string[] } | null | undefined, extra: Record<string, unknown> = {}) { if (p && this.pbook) this.pNote(p.members, { t: 'party', p: pView(this.pbook, p as never), ...extra }); }
+  private async partyOp(a: Record<string, unknown>) {
+    const now = Date.now(), bk = await this.pLoad(), id = String(a.id ?? ''), op = String(a.op ?? '');
+    if (!id) return { refused: 'id' };
+    const me = bk.info.get(id) ?? { name: '', lv: 1, room: '', seen: now };
+    me.name = String(a.name ?? me.name ?? '').slice(0, 16) || 'ผู้กล้า#' + id.slice(0, 4); me.lv = Math.max(1, Math.min(999, Number(a.lv) || me.lv)); me.seen = now; bk.info.set(id, me);
+    let changed = false;
+    for (const g of pSweep(bk, now)) { changed = true; this.pTell(g.broke ? null : g.party); if (g.broke) this.pNote(g.party.members, { t: 'party', p: null }); }
+    const out = await (async () => {
+      if (op === 'info') return { ok: true, p: pView(bk, partyOf(bk, id)) };
+      if (op === 'where') {   // (the game says which room it is in — shown to friends only; the EXP bonus uses the map room's own count)
+        const room = String(a.room ?? ''); if (!/^[a-z0-9-]{0,32}$/.test(room)) return { refused: 'room' };
+        const p = partyOf(bk, id); if (me.room !== room) { me.room = room; if (p) this.pTell(p, { quiet: 1 }); } return { ok: true };
+      }
+      if (op === 'invite') {
+        const to = String(a.to ?? '').slice(0, 40);
+        await this.useLoad(now); for (const [k, t] of this.online) if (now - t > 5 * 60000) this.online.delete(k);
+        if (!this.online.has(to)) return { refused: 'offline' };
+        const r = pInvite(bk, id, to, now); if ('refused' in r) return r;
+        changed = true; this.pNote([to], { t: 'pinv', from: id, name: me.name, lv: me.lv, until: now + 60000 });
+        this.pTell(r.party); return { ok: true, p: pView(bk, r.party) };
+      }
+      if (op === 'answer') {
+        const inv = bk.invites.get(id), r = pAnswer(bk, id, !!a.yes, now); if ('refused' in r) return r;
+        changed = true;
+        if (!a.yes) { if (inv) this.pNote([inv.from], { t: 'pno', name: me.name }); const p = inv ? bk.parties.get(inv.party) : null; if (inv && !p) this.pNote([inv.from], { t: 'party', p: null }); return { ok: true, p: null }; }
+        this.pTell(r.party, { joined: me.name }); return { ok: true, p: pView(bk, r.party) };
+      }
+      if (op === 'leave' || op === 'kick') {
+        const who = op === 'kick' ? String(a.to ?? '') : id, before = partyOf(bk, who)?.members ?? [];
+        const r = pLeave(bk, who, id); if ('refused' in r) return r;
+        changed = true;
+        if (r.left) this.pTell(r.left, { gone: bk.info.get(who)?.name ?? '?', kicked: op === 'kick' });
+        else this.pNote(before.filter(m => m !== who), { t: 'party', p: null, broke: 1 });
+        if (who !== id) this.pNote([who], { t: 'party', p: null, kicked: 1 });
+        return { ok: true, p: op === 'kick' ? pView(bk, r.left) : null };
+      }
+      if (op === 'say') {
+        const p = partyOf(bk, id); if (!p) return { refused: 'none' };
+        if (now - (this.pchatT.get(id) ?? 0) < 1500) return { refused: 'rate' }; this.pchatT.set(id, now); if (this.pchatT.size > 5000) this.pchatT.clear();
+        const text = cleanChat(String(a.text ?? '')); if (!text) return { refused: 'text' };
+        this.pNote(p.members, { t: 'pchat', id, name: me.name, text, at: now }); return { ok: true };
+      }
+      return { refused: 'op' };
+    })();
+    if (changed) this.pSave();
+    return out;
+  }
+  // 👥 (a map room) party friends near each other: every 5 s the room counts, for each hero in a party, the friends within
+  // PARTY_NEAR here (alive) and tells that hero's Player (the EXP bonus on its kills) — only when it changed, or again every
+  // ~20 s while it lasts. Which heroes are in a party comes from the chat-world room (asked at most every 15 s).
+  pT = 0; pg: { t: number; g: Record<string, string[]> } | null = null; pn = new Map<string, { n: number; t: number }>();
+  private partyTick(room: string, now: number) {
+    if (now - this.pT < 5000) return; this.pT = now;
+    const ps = this.players();
+    this.state.waitUntil?.((async () => {
+      if (ps.length >= 2 && (!this.pg || now - this.pg.t > 15000)) {
+        try { const j = await (await this.env.ROOM.get(this.env.ROOM.idFromName('chat-world')).fetch(new Request('https://r/pgroups', { method: 'POST', body: JSON.stringify({ room, ps: ps.map(p => ({ id: p.id, lv: p.lv })) }) }))).json() as { g: Record<string, string[]> }; this.pg = { t: now, g: j.g ?? {} }; }
+        catch { this.pg = { t: now, g: {} }; }
+      }
+      const g = ps.length >= 2 ? this.pg?.g ?? {} : {};
+      const ids = new Set([...ps.map(p => p.id), ...this.pn.keys()]);
+      for (const id of ids) {
+        const p = ps.find(q => q.id === id), mem = g[id] ?? [];
+        const n = !p || p.hp <= 0 ? 0 : ps.filter(q => q.id !== id && q.hp > 0 && mem.includes(q.id) && Math.hypot(q.x - p.x, q.y - p.y) <= PARTY_NEAR).length;
+        const last = this.pn.get(id);
+        if ((last?.n ?? 0) === n && (n === 0 || now - (last?.t ?? 0) < 20000)) continue;
+        if (n) this.pn.set(id, { n, t: now }); else this.pn.delete(id);
+        await this.env.PLAYER.get(this.env.PLAYER.idFromName(id)).fetch(new Request('https://p/pnear?id=' + id, { method: 'POST', body: JSON.stringify({ n }) })).catch(() => undefined);
+      }
+    })());
+  }
   async fetch(req: Request) {
     const u = new URL(req.url), id = u.searchParams.get('id') ?? '', name = (u.searchParams.get('name') || 'ผู้กล้า#' + id.slice(0, 4)).slice(0, 16);
+    if (u.pathname === '/party') return new Response(JSON.stringify(await this.partyOp(await req.json() as Record<string, unknown>)));   // 👥 (a Player) invite / answer / leave / kick / say / info
+    if (u.pathname === '/pgroups') {   // 👥 (a map room) which of these heroes are in a party, with whom — and where they are now
+      const b = await req.json() as { room?: string; ps?: { id: string; lv: number }[] }, now = Date.now(), bk = await this.pLoad(), g: Record<string, string[]> = {};
+      for (const q of (b.ps ?? []).slice(0, 300)) { const p = partyOf(bk, String(q.id)); if (!p) continue; g[q.id] = p.members; const i = bk.info.get(q.id); if (i) { i.room = String(b.room ?? '').slice(0, 32); i.lv = Math.max(1, Math.min(999, Number(q.lv) || i.lv)); i.seen = now; } }
+      return new Response(JSON.stringify({ g }));
+    }
     if (u.pathname === '/wbnote') {   // (from a map room) a roaming boss came / left / fell: everyone in world chat hears it
       const b = await req.json() as { n: number; k: string; name: string; by?: string }, now = Date.now();
       if (b.k === 'spawn') this.bosses.set(b.n, { name: b.name, until: now + 8 * 60000 }); else this.bosses.delete(b.n);
@@ -882,7 +971,9 @@ export class Room {
       if (this.online.size > 20000) this.online.clear();
       let gone = false; for (const [k, t] of this.online) if (now - t > 5 * 60000) { this.online.delete(k); gone = true; }   // (a game says hello every 2 minutes: 5 without one = gone)
       this.saveOnline(now, gone || had !== this.online.has(String(b.id)));
-      return new Response(JSON.stringify({ n: this.online.size, ...(this.ann && this.ann.until > now ? { ann: this.ann } : {}) }));
+      let party: unknown;   // 👥 still here (a member who closes the game leaves the party after PARTY_IDLE_MS); the party for the game's screen
+      if (u.pathname === '/hello') { const bk = await this.pLoad(), i = bk.info.get(String(b.id)); if (i) { i.seen = now; party = pView(bk, partyOf(bk, String(b.id))); } }
+      return new Response(JSON.stringify({ n: this.online.size, ...(this.ann && this.ann.until > now ? { ann: this.ann } : {}), ...(party ? { party } : {}) }));
     }
     if (u.pathname === '/ann') {   // (the back office) set / clear the announcement, or read it
       const now = Date.now(); await this.useLoad(now);
@@ -1082,6 +1173,7 @@ export class Room {
       }
       const sp = isPvp(mapOfRoom(room)) || chat ? 0 : await this.supOf(ws, me, now);   // (no plates on the battlefield — director)
       this.others(ws, JSON.stringify({ t: 'p', id: me.id, name: me.name, ...p, ...(sp ? { sp } : {}) }));
+      if (shared && !isPvp(mapOfRoom(room))) this.partyTick(room, now);   // (👥 the party EXP bonus: friends near each other)
       // a sleeping room wakes only for a reason: a boss is due (a missed alarm) or someone came near the standing boss
       // (not on every position — that kept the room awake all the time)
       if (this.sim && !this.timer && ((!SOLO_MONSTERS) || (this.sim.quietUntil(now) === 0 && !this.sim.boss()) || this.sim.bossNear(now, this.players()))) this.start();
@@ -1592,6 +1684,11 @@ export class Player {
       this.send({ t: 'note', own: this.diff(b), text: `🤝 เพื่อน ${String(j.name).slice(0, 16)} ถึง Lv30! ได้ 💎${REF_INVITER_DIA}${wing ? ' + 🪽 ปีกพายุอสนี (Limited)!' : ''}` });
       return new Response('{}');
     }
+    if (u.pathname === '/pnote') { this.send(JSON.parse(await req.text())); return new Response('{}'); }   // 👥 (the chat-world room) a party note for the game
+    if (u.pathname === '/pnear') {   // 👥 (the map room) this many party friends are near right now
+      const n = Math.max(0, Math.min(3, Math.floor(Number((JSON.parse(await req.text()) as { n?: number }).n) || 0)));
+      this.mem.pnear = n; this.mem.pnearT = Date.now(); this.send({ t: 'pnear', n, until: Date.now() + PNEAR_MS }); return new Response('{}');
+    }
     if (u.pathname === '/lv') return new Response(JSON.stringify({ lv: Number(this.st?.level) || 1, sup: this.st && !(this.st as { supHide?: boolean }).supHide ? supTier(this.st as unknown as GameState) : 0 }));   // (rooms ask: the damage cap uses the server's level)
     if (u.pathname === '/merge') {   // the game's save: only the harmless fields are taken (the first save of a new account seeds it)
       const body = JSON.parse(await req.text()) as { data?: St };
@@ -1689,6 +1786,7 @@ export class Player {
       : m.name === 'refInfo' || m.name === 'refUse' ? await this.refer(m.name, (m.args ?? {}) as Record<string, unknown>)
       : m.name === 'townDonate' ? await this.townDonate((m.args ?? {}) as Record<string, unknown>)
       : m.name === 'townInfo' ? { r: await this.townView(), own: {} }
+      : m.name.startsWith('party') ? { r: await this.party(m.name, (m.args ?? {}) as Record<string, unknown>), own: {} }
       : gid && GUILD_ACTS.has(m.name) ? await this.guildAct(gid, m.name, m.args) : this.run(m.name, m.args);
     this.eAdd(m.name, eb);
     if (Object.keys(out.own).length) { await this.later(); await this.eFlush(); }
@@ -1696,6 +1794,13 @@ export class Player {
     if (m.name === 'kill') await this.killNote((out.r as { refused?: string } | null)?.refused);
   }
   async webSocketClose(ws: WebSocket) { try { ws.close(); } catch { /* already */ } await this.persist(); await this.eFlush(true); if (!this.state.getWebSockets().filter(w => w !== ws).length) await this.hello('/bye'); }
+  /** 👥 party actions go to the parties' book in the chat-world room, with this hero's own name and level (never the game's) */
+  private async party(name: string, a: Record<string, unknown>) {
+    const op = ({ partyInvite: 'invite', partyAnswer: 'answer', partyLeave: 'leave', partyKick: 'kick', partySay: 'say', partyInfo: 'info', partyWhere: 'where' } as Record<string, string>)[name];
+    if (!op || !this.st) return { refused: 'action' };
+    const body = { op, id: this.id, name: String(this.st.name ?? ''), lv: Number(this.st.level) || 1, to: typeof a.to === 'string' ? a.to.slice(0, 40) : undefined, yes: !!a.yes, text: typeof a.text === 'string' ? a.text.slice(0, 90) : undefined, room: typeof a.room === 'string' ? a.room.slice(0, 32) : undefined };
+    try { return await (await this.env.ROOM.get(this.env.ROOM.idFromName('chat-world')).fetch(new Request('https://r/party', { method: 'POST', body: JSON.stringify(body) }))).json(); } catch { return { refused: 'offline' }; }
+  }
   /** the online counter (a map in the chat-world room): hello on connect and now and then while playing, bye on leaving */
   helloT = 0;
   private async hello(path: '/hello' | '/bye') {
@@ -1703,6 +1808,7 @@ export class Player {
     try {
       const j = await (await this.env.ROOM.get(this.env.ROOM.idFromName('chat-world')).fetch(new Request('https://r' + path, { method: 'POST', body: JSON.stringify({ id: this.id }) }))).json() as { n?: number; ann?: { id: number; text: string; until: number } };
       if (path === '/hello' && typeof j.n === 'number') this.send({ t: 'on', n: j.n });
+      if (path === '/hello') this.send({ t: 'party', p: (j as { party?: unknown }).party ?? null, quiet: 1 });   // (👥 the party, fresh on connect and every 2 minutes)
       if (path === '/hello') this.send({ t: 'town', ...(await this.townView()) });
       if (path === '/hello') await this.refCheck().catch(() => undefined);   // (🤝 referral rewards, when earned)   // (🏘 the central buildings + the next raid: the game's warning bar)
       if (path === '/hello' && j.ann) this.send({ t: 'ann', id: j.ann.id, text: j.ann.text, until: j.ann.until });   // (📢 the admin's announcement: the game shows it once)   // (the 🟢 online count on the game's screen: fresh every 2 minutes, no extra request)

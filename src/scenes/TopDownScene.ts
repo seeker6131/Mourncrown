@@ -52,6 +52,7 @@ import { potOf, pickPotion, POT_CD, autoOf, potCount } from '../systems/potions'
 import { farmGoal, farmLeft, farmDone, FARM_KEYS, FARM_NAMES, type FarmGoal } from '../systems/farm';
 import { accountName } from '../net/cloud';
 import { RoomLink } from '../net/room';
+import { partyRoom, friendShard } from '../net/party';
 import { TEST_HOOKS } from '../core/testHooks';
 import { OtherPlayers } from '../world/others';
 import { formName } from '../data/classes';
@@ -469,7 +470,7 @@ export class TopDownScene extends Phaser.Scene {
     { const nm = accountName(); if (nm && S().name !== nm) { S().name = nm; saveGame(S()); } }   // the name chosen on the server
     // the map room: other real players in this map (not in the private dungeon, a building, raids or the war)
     this.peers?.destroy(); this.link?.close(); this.link = undefined; this.peers = undefined;
-    { const rid = this.roomId(); if (rid) {
+    { const rid = this.roomId(); if (!rid) partyRoom(this.dungeon ? 'dng' : ''); if (rid) {
       const shared = rid === 'w' || rid.startsWith('m');   // monster maps and the Deepwild: one set of monsters for the room
       const link = new RoomLink(rid, e => {
         // the room runs the map's monsters: this game sends the map's walls and shows what the room says
@@ -482,8 +483,9 @@ export class TopDownScene extends Phaser.Scene {
         if (e.t === 'php' || e.t === 'pkill' || e.t === 'pdrop' || e.t === 'pgone') { this.pvpEvent(e, link.me); return; }
         if (e.t === 'pchint' || e.t === 'pchest' || e.t === 'pcopen' || e.t === 'pcstop' || e.t === 'pcgone') { this.chestEvent(e, link.me); return; }
         this.peers?.event(e, t => this.heroSay(t)); if (e.t === 'c') bus.emit('td:chat', e);
-      });
+      }, isPvp(this.stageN) ? 1 : friendShard(rid));   // (👥 the same room of this map as a party friend)
       this.link = link; this.peers = new OtherPlayers(this, link);
+      this.time.delayedCall(3000, () => { if (this.link === link) partyRoom(link.room); });   // (👥 friends see where I am — after a full room may have moved me on)
       if (shared) this.combat.net = link;
     } }
     this.events.once('shutdown', () => { this.peers?.destroy(); this.link?.close(); this.peers = undefined; this.link = undefined; });

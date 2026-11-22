@@ -44,6 +44,7 @@ import {
 } from '../systems/guild';
 import { RAID_SECS, REST_EXP, GUILD_BLD, type DefenseId, type GuildBld, type GuardType } from '../data/guild';
 import { gainExp, expToNext } from '../systems/stats';
+import { partyExpBonus, PNEAR_MS } from '../systems/party';
 import { upSkill, advanceClass, lastRefund, bonusSkillPt } from '../systems/stats';
 import { adminForm } from '../systems/adminKit';
 import { listItem, cancelListing } from '../systems/market';
@@ -79,7 +80,7 @@ const cleanWreck = (w?: Wreck): Wreck | undefined => {
 };
 /** one player's server memory (spawns, drops, damage budget, map...): the game server keeps one per player and swaps it
  *  in before each action (useMem); handlers run synchronously, so this is safe even with many players in one process */
-export function newMem() { return { /** the first monster number registered since this memory began (older ones were spawned before a restart) */ sidLow: 0, /** forgotten monsters already paid (each counts once) */ forgot: new Set<number>(), raid: null as null | { rival: Rival; start: number; hp: number }, drops: new Map<number, Drop>(), did: 1, dungeon: null as null | { li: number; start: number; kills: number; /** the dungeon monsters seen dying (counted even when a kill's pay is refused) */ sids?: Set<number> }, spawns: new Map<number, { key: string; elite: boolean; boss: boolean; bounty?: number; /** rolled by this server (not copied from the room) */ srv?: boolean }>(), sid: 1, dmg: 0, dmgT: 0, map: 0, supAt: 0, nodes: new Map<number, { hits: number; until: number }>(), rate: new Map<string, number[]>() }; }
+export function newMem() { return { /** the first monster number registered since this memory began (older ones were spawned before a restart) */ sidLow: 0, /** forgotten monsters already paid (each counts once) */ forgot: new Set<number>(), raid: null as null | { rival: Rival; start: number; hp: number }, drops: new Map<number, Drop>(), did: 1, dungeon: null as null | { li: number; start: number; kills: number; /** the dungeon monsters seen dying (counted even when a kill's pay is refused) */ sids?: Set<number> }, spawns: new Map<number, { key: string; elite: boolean; boss: boolean; bounty?: number; /** rolled by this server (not copied from the room) */ srv?: boolean }>(), sid: 1, dmg: 0, dmgT: 0, map: 0, supAt: 0, nodes: new Map<number, { hits: number; until: number }>(), rate: new Map<string, number[]>(), /** 👥 party friends near (from the map room) and when it was said */ pnear: 0, pnearT: 0 }; }
 export type Mem = ReturnType<typeof newMem>;
 let mem: Mem = newMem();
 export function useMem(m: Mem) { mem = m; }
@@ -260,8 +261,11 @@ export const handlers = {
     // rested in your own bed: extra EXP for a number of kills (docs/GUILD_WAR.md 5)
     let restExp = 0; const hm0 = homeOf(s);
     if (!base.animal && hm0.rest > 0 && r.exp > 0) { restExp = Math.round(r.exp * REST_EXP / 100); hm0.rest--; r.levels += gainExp(s, restExp); }
+    // 👥 party friends near (the map room counts them from real positions): extra EXP on your own kill — nobody else's loot
+    let partyExp = 0;
+    if (!base.animal && r.exp > 0 && mem.pnear > 0 && c.now - mem.pnearT < PNEAR_MS) { partyExp = Math.round(r.exp * partyExpBonus(mem.pnear) / 100); r.levels += gainExp(s, partyExp); }
     goalProgress(s, base.animal ? 'animal' : 'kill', 1, c.now);
-    return { ...r, drops, restExp };   // (VIP auto-sell removed — director 2026-11-12)
+    return { ...r, drops, restExp, partyExp };   // (VIP auto-sell removed — director 2026-11-12)
   },
   /** pick up a drop from the ground (first come, first served) */
   pickup(s: GameState, a: { did: number; dis?: number | number[]; dset?: boolean }, c: Ctx) {

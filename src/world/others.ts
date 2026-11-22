@@ -21,8 +21,9 @@ import { playSkill } from '../audio/skillSfx';
 import { fx2, hasFx2 } from './fx2';
 import { SupPlate, plateOver } from './supPlate';
 import { headStack } from './headStack';
+import { party } from '../net/party';
 
-interface View { sp: Phaser.GameObjects.Sprite; sh: Phaser.GameObjects.Image; tag: Phaser.GameObjects.Text; bubble?: Phaser.GameObjects.Text; bubbleT: number; form: string; aura: number; glow?: Phaser.FX.Glow; busy: number; dir: number; moving: boolean; ride?: Riding; pet?: StormCloud; gold?: boolean; ring?: UpgRing; wing?: WingView; lift?: number; plate?: SupPlate }
+interface View { sp: Phaser.GameObjects.Sprite; sh: Phaser.GameObjects.Image; tag: Phaser.GameObjects.Text; bubble?: Phaser.GameObjects.Text; bubbleT: number; form: string; aura: number; glow?: Phaser.FX.Glow; busy: number; dir: number; moving: boolean; ride?: Riding; pet?: StormCloud; gold?: boolean; ring?: UpgRing; wing?: WingView; lift?: number; plate?: SupPlate; /** 👥 a party friend (green name) */ pt?: boolean }
 
 /** how far in the past other players are shown (a bit more than the 0.2 s between their updates) */
 
@@ -104,7 +105,7 @@ export class OtherPlayers {
       const fight = /^[mw]/.test(this.link.room), head = v.ride ? v.ride.headY() : o.y - headH(this.sc, form) * v.sp.scaleY - (v.lift ?? 0);
       v.pet?.update(o.x, o.y, o.d, now, true, head - (fight ? 6 : 1));
       { const t = Math.max(0, Math.min(2, o.wu ?? 0)); if (v.ring && v.ring.tier !== t) { v.ring.destroy(); v.ring = undefined; } if (t && !v.ring) v.ring = new UpgRing(this.sc, t); v.ring?.update(Math.round(o.x), Math.round(o.y), now, true); }   // (⚔ their +5 / +10 weapon circle)
-      if (!!o.nc !== !!v.gold) { v.gold = !!o.nc; nameStyle(v.tag, v.gold, '#bfe8ff', '#06121a'); }
+      { const pt = party.has(o.id); if (!!o.nc !== !!v.gold || pt !== !!v.pt) { v.gold = !!o.nc; v.pt = pt; nameStyle(v.tag, v.gold, pt ? '#8fffa8' : '#bfe8ff', '#06121a'); } }   // (👥 party friends: green names)
       const hs = headStack(head, fight, false);   // (bar → name → bubble — director 22 Nov)
       if (fight) hpBar(this.bars, o.x, hs.bar, o.hp / 100, 22);
       v.tag.setText(o.name).setPosition(Math.round(o.x), Math.round(hs.name));
