@@ -45,6 +45,7 @@ import { chatHub, WORLD_LV } from '../net/chatHub';
 import { party, partySay, roomLabel } from '../net/party';
 import { openParty, inviteCard } from '../ui/partyDom';
 import { openPass } from '../ui/passDom';
+import { openOffFarm } from '../ui/offFarmDom';
 import { PASS_FLAGS } from '../systems/seasonPass';
 import { accountId, isAdmin } from '../net/cloud';
 import { partyExpBonus } from '../systems/party';
@@ -325,6 +326,15 @@ export class TdUIScene extends Phaser.Scene {
       const z = this.add.zone(0, 0, 54, 26).setInteractive();
       z.on('pointerup', () => { sfx.click(); this.td.toggleAuto(); });
       this.autoBtn.add([this.autoBg, this.autoTx, z]); this.root.add(this.autoBtn);
+      // 🌙 offline farming on the game screen (director 22 Nov: "clear on the screen; VIP has an aura") — next to AUTO
+      { const ob = this.add.container(x, y - 31), og = this.add.graphics(), vip = vipActive(S());   // (above AUTO: the mount button sits on its left)
+        const glow = vip && this.textures.exists('fx_glow') ? this.add.image(0, 0, 'fx_glow').setTint(0xffd84a).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.6) : null;
+        if (glow) { glow.setScale(90 / Math.max(1, glow.width), 46 / Math.max(1, glow.height)); this.tweens.add({ targets: glow, alpha: { from: 0.3, to: 0.8 }, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' }); }
+        og.fillStyle(0x2a1d4a, 0.92).fillRoundedRect(-30, -13, 60, 26, 7).lineStyle(1.5, vip ? 0xffd84a : 0x9a8ad8, 1).strokeRoundedRect(-30, -13, 60, 26, 7);
+        const on = !!(S() as { off?: unknown }).off, ot = k.text(0, 0, on ? '🌙 กำลังฟาร์ม' : '🌙 ออฟไลน์', 8, vip ? '#ffe7a0' : '#e0d8ff').setOrigin(0.5);
+        const oz = this.add.zone(0, 0, 60, 26).setInteractive();
+        oz.on('pointerup', () => { sfx.click(); saveGame(S()); openOffFarm((this.td as unknown as { stageN?: number }).stageN ?? 0); });
+        ob.add([...(glow ? [glow] : []), og, ot, oz]); this.root.add(ob); }
       // guild war: switch between watching / fighting in our village and the enemy's (shown only while a war is on)
       this.warBtn = this.add.container(x - 28, y - 34); this.warBg = this.add.graphics(); this.warTx = k.text(0, 0, '', 8.5, '#ffffff').setOrigin(0.5);
       const wz = this.add.zone(0, 0, 110, 26).setInteractive(); wz.on('pointerup', () => { sfx.click(); bus.emit('td:warSwap'); });
