@@ -7,6 +7,7 @@ SRC = os.path.join(ROOT, 'art-source', 'pixellab', 'skillicons3'); OUT = os.path
 PICK = {   # id: the try picked (director 22 Nov: round, none alike)
     's5_heaven': 2, 's5_storm': 6, 's5_wings': 11, 'a5_sky': 2, 'a5_star': 7, 'a5_gale': 4,
     'm5_comet': 1, 'm5_galaxy': 9, 'm5_nova': 5, 'a2_fan': 0, 'm3_chain': 2, 't2_recover': 0,
+    't5_wrath': 10, 't5_sanct': 2, 't5_judge': 9, 's2_guard': 4, 's3_valor': 9, 't2_slam': 2, 't3_bulwark': 3, 'a3_pierce': 6,
 }
 if __name__ == '__main__':
     for sid, n in PICK.items():
