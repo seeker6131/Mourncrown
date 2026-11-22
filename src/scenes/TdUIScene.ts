@@ -596,8 +596,8 @@ export class TdUIScene extends Phaser.Scene {
   village(names: boolean) { for (const n of (this.td as unknown as { village?: { npcs: { tag: Phaser.GameObjects.Text; hidden: boolean }[] } }).village?.npcs ?? []) n.tag.setVisible(names); }
 
   toast(text: string, color = '#ffe7a0') {
-    const t = this.kit.text(this.VW / 2, 92, text, 10, color).setOrigin(0.5).setAlpha(0);
-    this.root.add(t);
+    // (above every window — director 23 Nov: inside a window, e.g. the diamond shop, a buy looked like it did nothing: the message was drawn under it)
+    const t = this.kit.text(this.VW / 2, 92, text, 10, color, { stroke: '#120a04', strokeThickness: 3, backgroundColor: 'rgba(14,8,4,0.82)', padding: { x: 8, y: 3 } }).setOrigin(0.5).setAlpha(0).setDepth(10500);
     this.toasts.push(t);
     this.toasts.forEach((o, i) => { if (o !== t) this.tweens.add({ targets: o, y: 92 - (this.toasts.length - 1 - i) * 13, duration: 150 }); });
     this.tweens.add({ targets: t, alpha: 1, duration: 150 });

@@ -1366,7 +1366,7 @@ export class Panels implements GuildHost {
     if (this.premTab === 'ticket') {   // 🎟 extra daily-dungeon tickets for gold (handlers dungeonTicket)
       const d = act('dungeonInfo', {}) as unknown as { used: number; max: number; extra?: number }, n = d.extra ?? 0, price = TICKET_PRICES[n];
       g.fillStyle(0x22180f, 0.95).fillRoundedRect(x + 14, top, W - 28, H - 76, 6).lineStyle(1.5, 0xd9b45a, 1).strokeRoundedRect(x + 14, top, W - 28, H - 76, 6);
-      c.add(k.text(x + W / 2, top + 12, '🎟', 30).setOrigin(0.5, 0));
+      c.add(this.ico(x + W / 2, top + 28, 'icon_shop_ticket', 40));
       c.add(k.text(x + W / 2, top + 54, 'ตั๋วดันเจี้ยนรายวัน (เพิ่ม 1 รอบ)', 12, '#ffe7a0').setOrigin(0.5, 0));
       c.add(k.text(x + W / 2, top + 76, `วันนี้เข้าแล้ว ${d.used}/${d.max} รอบ • ซื้อตั๋วเพิ่มแล้ว ${n}/${TICKET_PRICES.length} ใบ`, 9, '#c8b898').setOrigin(0.5, 0));
       c.add(k.text(x + W / 2, top + 96, TICKET_PRICES.map((p, i) => `ใบที่ ${i + 1}: 💰${p.toLocaleString()}`).join('   •   '), 9, '#9fe8ff').setOrigin(0.5, 0));
@@ -1389,7 +1389,7 @@ export class Panels implements GuildHost {
         const cx = cx0 + i * (cw + 6), per = (v.thb / v.days).toFixed(1);
         g.fillStyle(0x2a1d12, 0.95).fillRoundedRect(cx, top, cw, 150, 6).lineStyle(2, [0xc0a060, 0xffd84a, 0xff8a3a][i], 1).strokeRoundedRect(cx, top, cw, 150, 6);
         c.add(k.text(cx + cw / 2, top + 10, `VIP ${v.days} วัน`, 12, '#ffd84a').setOrigin(0.5, 0));
-        c.add(k.text(cx + cw / 2, top + 36, '👑', 26).setOrigin(0.5, 0));
+        c.add(this.ico(cx + cw / 2, top + 54, `icon_shop_vip${i + 1}`, 38));
         c.add(k.text(cx + cw / 2, top + 78, `฿${v.thb}`, 16, '#ffffff', { fontStyle: 'bold' }).setOrigin(0.5, 0));
         c.add(k.text(cx + cw / 2, top + 100, `ตกวันละ ฿${per}`, 7.5, i ? '#9fffb0' : '#c8b898').setOrigin(0.5, 0));
         if (i) c.add(k.text(cx + cw / 2, top + 112, `ประหยัด ${Math.round((1 - v.thb / v.days / (VIP_CARDS[0].thb / 3)) * 100)}%`, 7.5, '#ffb070').setOrigin(0.5, 0));
@@ -1402,7 +1402,7 @@ export class Panels implements GuildHost {
       DIAMOND_PACKS.forEach((p, i) => {
         const cx = x + 14 + i * (cw + 6);
         g.fillStyle(0x16222a, 0.95).fillRoundedRect(cx, top, cw, 170, 6).lineStyle(1.5, 0x5ac8e8, 1).strokeRoundedRect(cx, top, cw, 170, 6);
-        c.add(k.text(cx + cw / 2, top + 14, '💎'.repeat(Math.min(3, i + 1)), 14).setOrigin(0.5, 0));
+        c.add(this.ico(cx + cw / 2, top + 28, `icon_shop_dia${Math.min(5, i + 1)}`, 40));
         c.add(k.text(cx + cw / 2, top + 50, p.diamonds.toLocaleString(), 15, '#8fe8ff', { fontStyle: 'bold' }).setOrigin(0.5, 0));
         if (p.bonus) c.add(k.text(cx + cw / 2, top + 72, `+${p.bonus} โบนัส`, 8, '#9fffb0').setOrigin(0.5, 0));
         c.add(k.text(cx + cw / 2, top + 100, `฿${p.thb.toLocaleString()}`, 13, '#ffffff').setOrigin(0.5, 0));
@@ -1412,14 +1412,16 @@ export class Panels implements GuildHost {
       c.add(k.text(x + 14, top + 214, 'กดเติม → สแกน QR ด้วยแอปธนาคาร (ยอดขึ้นเอง) → อัปโหลดสลิป → ระบบตรวจและส่งเพชรให้อัตโนมัติ', 8, '#9fe8ff', { wordWrap: { width: W - 28 } }));
     } else {
       const cols = 3, cw = (W - 28 - (cols - 1) * 6) / cols, ch = 56;
-      const pageN = Math.ceil(DIAMOND_SHOP.length / 12); this.premPage = Math.min(this.premPage, pageN - 1);
-      DIAMOND_SHOP.slice(this.premPage * 12, this.premPage * 12 + 12).forEach((it, i) => {
+      const fxHave = (s as unknown as { fxOwned?: string[] }).fxOwned ?? [], shelf = DIAMOND_SHOP.filter(it => !it.soon || (it.id.startsWith('fx_') && fxHave.includes(it.id)));   // (no 'coming soon' cards)
+      const pageN = Math.ceil(shelf.length / 12); this.premPage = Math.min(this.premPage, pageN - 1);
+      shelf.slice(this.premPage * 12, this.premPage * 12 + 12).forEach((it, i) => {
         const cx = x + 14 + (i % cols) * (cw + 6), cy = top + Math.floor(i / cols) * (ch + 4);
         const owned = it.id.startsWith('fx_') && ((s as unknown as { fxOwned?: string[] }).fxOwned ?? []).includes(it.id), worn = (s as unknown as { fx?: string }).fx === it.id;
         g.fillStyle(it.soon ? 0x15120e : 0x22301f, 0.95).fillRoundedRect(cx, cy, cw, ch, 4).lineStyle(1, worn ? 0xffd84a : 0x5a4a3a, 1).strokeRoundedRect(cx, cy, cw, ch, 4);
-        if (it.id.startsWith('fx_')) g.fillStyle(FX_COLOR[it.id], 1).fillCircle(cx + 12, cy + 12, 5);
-        c.add(k.text(cx + (it.id.startsWith('fx_') ? 22 : 8), cy + 5, it.name, 8.5, it.soon ? '#8a7a60' : '#ffe7a0', { wordWrap: { width: cw - 30 } }));
-        c.add(k.text(cx + 8, cy + 24, it.desc, 6.8, '#c8b898', { wordWrap: { width: cw - 84 } }));
+        if (it.id.startsWith('fx_')) g.fillStyle(FX_COLOR[it.id], 1).fillCircle(cx + 22, cy + ch / 2, 9).lineStyle(2, 0xffffff, 0.5).strokeCircle(cx + 22, cy + ch / 2, 9);
+        else if (it.icon) c.add(this.ico(cx + 22, cy + ch / 2, `icon_${it.icon}`, 34));
+        c.add(k.text(cx + 44, cy + 5, it.name, 8.5, '#ffe7a0', { wordWrap: { width: cw - 50 } }));
+        c.add(k.text(cx + 44, cy + 24, it.desc, 6.8, '#c8b898', { wordWrap: { width: cw - 120 } }));
         const label = owned ? (worn ? 'ใช้อยู่' : 'ใช้') : it.soon ? 'เร็วๆ นี้' : `💎 ${it.price}`;
         c.add(k.button(cx + cw - 72, cy + ch - 26, 66, 20, label, () => {
           const r = act('buyDiamond', { id: it.id });

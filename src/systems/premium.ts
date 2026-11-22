@@ -32,21 +32,17 @@ export const VIP_PERKS = [
   'สะสมเวลาบัพยา/อาหารชนิดเดียวกันได้ถึง 3 ชม. (ปกติ 1 ชม.)',
 ];
 /** things diamonds buy — comfort and looks only */
-export interface DiamondItem { id: string; name: string; desc: string; price: number; soon?: boolean }
+export interface DiamondItem { id: string; name: string; desc: string; price: number; soon?: boolean; /** its picture (icon atlas) */ icon?: string }
+// (director 23 Nov: the 'coming soon' shelves are gone; the sword effects show only to someone who owns one — won on the diamond wheel — to wear it)
 export const DIAMOND_SHOP: DiamondItem[] = [
-  { id: 'bag10', name: 'ขยายกระเป๋า +10 ช่อง (ถาวร)', desc: 'เก็บของได้มากขึ้น ซื้อซ้ำได้สูงสุด 5 ครั้ง', price: 120 },
-  { id: 'fx_gold', name: 'เอฟเฟกต์ดาบ: เปลวทอง', desc: 'รอยฟันและแสงโจมตีเป็นสีทอง (ความสวยอย่างเดียว)', price: 300, soon: true },
-  { id: 'fx_void', name: 'เอฟเฟกต์ดาบ: ม่วงทมิฬ', desc: 'รอยฟันและแสงโจมตีเป็นสีม่วงเข้ม', price: 300, soon: true },
-  { id: 'fx_frost', name: 'เอฟเฟกต์ดาบ: น้ำแข็ง', desc: 'รอยฟันและแสงโจมตีเป็นสีฟ้าน้ำแข็ง', price: 300, soon: true },
-  { id: 'fx_blood', name: 'เอฟเฟกต์ดาบ: เลือดชาด', desc: 'รอยฟันและแสงโจมตีเป็นสีแดงเลือด', price: 300, soon: true },
-  { id: 'abyss1', name: '💠 ผลึกอเวจี x1', desc: `ปลุกพลังอุปกรณ์ SL เกิน +10 (Lv100) • ซื้อได้วันละ ${ABYSS_DIA_DAY} ชิ้น`, price: ABYSS_DIA },
-  { id: 'scroll10', name: 'ม้วนกลับหมู่บ้าน x10', desc: 'ประหยัดเวลาเดินกลับ', price: 40 },
-  { id: 'build_now', name: 'สร้าง/อัปอาคารเสร็จทันที', desc: 'ข้ามเวลารอก่อสร้างทุกหลังที่กำลังสร้างอยู่', price: 30 },
-  { id: 'costume', name: 'ชุดแฟชั่น (สกินตัวละคร)', desc: 'เปลี่ยนรูปลักษณ์ ไม่เพิ่มค่าพลัง', price: 600, soon: true },
-  { id: 'pet', name: 'สัตว์เลี้ยงติดตาม', desc: 'เดินตามตัว เก็บของให้อัตโนมัติ (ไม่เพิ่มพลัง)', price: 800, soon: true },
-  { id: 'house_skin', name: 'สกินบ้าน / ของแต่งหมู่บ้าน', desc: 'แต่งบ้านของคุณให้ไม่เหมือนใคร', price: 400, soon: true },
-  { id: 'title', name: 'ฉายา + สีชื่อ', desc: 'โชว์บนหัวตัวละครในโหมดออนไลน์', price: 150, soon: true },
-  { id: 'rename', name: 'เปลี่ยนชื่อตัวละคร', desc: 'ใช้ได้เมื่อระบบออนไลน์เปิด', price: 200, soon: true },
+  { id: 'bag10', name: 'ขยายกระเป๋า +10 ช่อง (ถาวร)', desc: 'ซื้อซ้ำได้ สูงสุด 5 ครั้ง', price: 120, icon: 'shop_bag' },
+  { id: 'fx_gold', name: 'เอฟเฟกต์ดาบ: เปลวทอง', desc: 'แสงโจมตี สีทอง (ความสวย)', price: 300, soon: true },
+  { id: 'fx_void', name: 'เอฟเฟกต์ดาบ: ม่วงทมิฬ', desc: 'แสงโจมตี สีม่วงเข้ม', price: 300, soon: true },
+  { id: 'fx_frost', name: 'เอฟเฟกต์ดาบ: น้ำแข็ง', desc: 'แสงโจมตี สีฟ้าน้ำแข็ง', price: 300, soon: true },
+  { id: 'fx_blood', name: 'เอฟเฟกต์ดาบ: เลือดชาด', desc: 'แสงโจมตี สีแดงเลือด', price: 300, soon: true },
+  { id: 'abyss1', name: 'ผลึกอเวจี x1', desc: `ปลุกพลัง SL เกิน +10 วันละ ${ABYSS_DIA_DAY} ชิ้น`, price: ABYSS_DIA, icon: 'abyss' },
+  { id: 'scroll10', name: 'ม้วนกลับหมู่บ้าน x10', desc: 'ประหยัดเวลาเดินกลับ', price: 40, icon: 'scroll_return' },
+  { id: 'build_now', name: 'สร้าง/อัปอาคารเสร็จทันที', desc: 'ข้ามเวลารอ ทุกหลัง ที่กำลังสร้าง', price: 30, icon: 'shop_build' },
 ];
 
 type PS = GameState & { diamonds?: number; vipUntil?: number; vipTier?: number; auraOff?: boolean; vipGift?: string; bagPlus?: number; fxOwned?: string[]; fx?: string };
