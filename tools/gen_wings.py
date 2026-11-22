@@ -24,7 +24,7 @@ WINGS = {   # tier: L = Legend (no aura) · S = SL (thin aura, code) · X = Limi
     's_gold': 'large armoured wings of polished gold metal feathers with white inner feathers, holy paladin style',
     'ltd': 'large dark blue and violet feathered storm wings, thin bright cyan lightning lines running along the wing edges',
     'x_cosmos': 'large cosmic wings filled with a deep purple and blue night sky, small bright stars and a pink nebula glow inside the feathers',
-    'x_time': 'large hourglass wings of time: brass and gold clockwork gears and thin golden frames form the wing bones, flowing golden sand pours down between them like feathers, two small glowing blue clock faces near the wing roots',   # (🎟 season 1)
+    'x_time': 'large hourglass wings of time: brass and gold clockwork gears and thin golden frames form the wing bones, flowing golden sand pours down between them like feathers, small glowing blue clock faces set into the gold frames, nothing between the two wings',   # (🎟 season 1)
     'x_fallen': 'large fallen angel wings, the left wing pure white feathers and the right wing pure black feathers, a thin golden edge on both',
 }
 # the other views (W, SW, NW = mirrored E, SE, NE). Colours come from the approved front picture (color_image).

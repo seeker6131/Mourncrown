@@ -22,10 +22,10 @@ def plate5():
                  96, 32, out, 'side'); return 'ok'
 
 def monument():
-    out = os.path.join(OUT, 'monument.png')
+    out = os.path.join(OUT, 'monument2.png')   # (the first came out turned to a corner — redone facing the viewer)
     if os.path.exists(out): return 'skip'
     import gen_buildings as B
-    P.map_object('a tall carved stone monument on a square stepped plinth, a golden royal crown on its top, a large polished gold plaque on the front engraved with rows of tiny names, '
+    P.map_object('a tall carved stone monument facing straight at the viewer, front face flat and symmetrical, no corner facing the viewer, on a wide stepped stone base, a golden royal crown on its top, a large polished shining gold plaque on the front face engraved with rows of tiny names, '
                  'two small purple and gold banners hanging at its sides, a few candles at its base' + HOUSE, 96, 128, out, 'high top-down', color_image=B.CI); return 'ok'
 
 def aura():
@@ -55,7 +55,30 @@ def pet():
     else: return 'zip failed'
     open(os.path.join(OUT, 'pet_fox.zip'), 'wb').write(z); d['zip'] = 1; json.dump(d, open(st, 'w')); return 'ok'
 
-JOBS = {'plate5': plate5, 'monument': monument, 'fx_sup_aura': aura, 'x_time': wing, 'pet_fox': pet}
+def pet_walk():
+    st = os.path.join(OUT, 'pet_fox.json'); d = json.load(open(st))
+    if d.get('walk') == 'done': return 'skip'
+    r = P.call('POST', '/characters/animations', {'character_id': d['cid'], 'action_description': 'the little fox trots forward happily, four legs stepping in turn, its fluffy flaming tail swaying', 'animation_name': 'walk', 'mode': 'pixminimax', 'frame_count': 8,
+                                                  'directions': ['south', 'south-east', 'east', 'north-east', 'north', 'north-west', 'west', 'south-west']})
+    res = []
+    for jid in r['background_job_ids']:
+        for _ in range(200):
+            j = P.call('GET', f'/background-jobs/{jid}')
+            if j.get('status') in ('completed', 'failed'): break
+            time.sleep(5)
+        res.append(j.get('status'))
+    d['walk'] = 'done' if all(x == 'completed' for x in res) else 'partial'; json.dump(d, open(st, 'w'))
+    for _ in range(60):
+        try: z = urllib.request.urlopen(urllib.request.Request(f'{P.API}/characters/{d["cid"]}/zip', headers=P.HDR), timeout=300).read(); break
+        except Exception: time.sleep(10)
+    else: return 'zip failed ' + str(res)
+    open(os.path.join(OUT, 'pet_fox.zip'), 'wb').write(z); return 'ok ' + str(res)
+
+def wing_views():
+    import gen_wings as W
+    return ' '.join(W.one(('x_time', v))[2] for v in ('n', 'e', 'se', 'ne'))
+
+JOBS = {'wing_views': wing_views, 'pet_walk': pet_walk, 'plate5': plate5, 'monument': monument, 'fx_sup_aura': aura, 'x_time': wing, 'pet_fox': pet}
 if __name__ == '__main__':
     only = sys.argv[1:] or list(JOBS)
     b0 = P.call('GET', '/balance')['credits']['usd']
