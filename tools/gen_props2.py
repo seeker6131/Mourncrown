@@ -125,6 +125,15 @@ JOBS = [
     ('pp_vil_logstack', 'a neat stack of cut firewood under a small roof', 56),
     ('pp_vil_flowerbed', 'a small flower bed with sunflowers', 48),
     ('pp_vil_scarecrow', 'a friendly scarecrow with a straw hat in a field', 56),
+    # Fallen Heaven (the big shared Lv100+ map, director 22 Nov, theme A): temple ruins, broken angels, violet crystals
+    ('pp_heaven_pillar', 'a broken white marble temple column with faded gold rings and a cracked jagged top', 64),
+    ('pp_heaven_statue', 'a headless angel statue with broken stone wings standing on a cracked pedestal', 80),
+    ('pp_heaven_crystal', 'a cluster of glowing pale violet crystals growing out of white marble rubble', 40),
+    ('pp_heaven_altar', 'a cracked white marble altar with a small dim golden flame in a bowl on top', 56),
+    ('pp_heaven_arch', 'a broken half-fallen white marble archway with faded gold trim', 96),
+    ('pp_heaven_rubble', 'a pile of broken white marble rubble with a fallen golden ornament', 40),
+    ('pp_heaven_feathers', 'a few large scattered grey and gold angel feathers lying flat', 32),
+    ('pp_heaven_tree', 'a dead petrified white tree with a few glowing pale violet crystal leaves', 96),
     # war (the PvP battlefield, director 15 Nov): wrecked siege gear, barricades, banners — big / along the paths / small
     ('pp_war_catapult', 'a wrecked wooden catapult siege engine, broken arm and snapped ropes, scorched', 80),
     ('pp_war_tower', 'a burnt broken wooden siege tower leaning, charred planks, torn red cloth', 88),
