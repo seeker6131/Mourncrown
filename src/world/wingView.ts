@@ -41,7 +41,7 @@ export class WingView {
     this.sp = sc.add.sprite(0, 0, 'wing_' + this.id, 0);
     if (!this.effects || gfx.low || d.fx === 'none') return;
     px(sc);
-    const strong = d.tier === 'X';
+    const strong = d.tier === 'X' || !!d.box;
     if (this.sp.preFX) this.glow = this.sp.preFX.addGlow(d.col, strong ? 2.2 : 1.1, 0, false, 0.1, strong ? 6 : 3);
     if (d.fx === 'thin') {   // SL: a few sparks drifting up from the wings
       this.em = sc.add.particles(0, 0, 'wpx_dot', { speedY: { min: -18, max: -8 }, speedX: { min: -6, max: 6 }, lifespan: 900, alpha: { start: 0.8, end: 0 }, scale: { start: 1, end: 0.3 }, tint: [d.col, d.col2], frequency: 260, blendMode: Phaser.BlendModes.ADD, emitZone: { type: 'random', source: new Phaser.Geom.Rectangle(-16, -12, 32, 18) } as never });
@@ -52,6 +52,14 @@ export class WingView {
       this.halo = sc.add.image(0, 0, 'td_glow').setTint(d.col).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.35);
       this.em = sc.add.particles(0, 0, 'wpx_star', { speed: { min: 2, max: 10 }, lifespan: 1600, alpha: { start: 0, end: 1, ease: 'Sine.easeInOut' }, scale: { start: 0.4, end: 1 }, tint: [0xffffff, d.col2, 0xc8b8ff], frequency: 140, blendMode: Phaser.BlendModes.ADD, emitZone: { type: 'random', source: new Phaser.Geom.Rectangle(-26, -22, 52, 34) } as never });
       this.em.addParticleProcessor?.({ update: (p: Phaser.GameObjects.Particles.Particle) => { p.alpha = Math.min(1, Math.sin(Math.PI * (1 - p.lifeCurrent / p.life)) * 1.2); } } as never);
+    } else if (d.fx === 'naga') {   // 🎁 naga: an emerald-gold glow behind, gold and emerald sparkles coiling up, a gold ring of dots
+      this.halo = sc.add.image(0, 0, 'td_glow').setTint(d.col).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.45);
+      this.em = sc.add.particles(0, 0, 'wpx_star', { speedY: { min: -26, max: -12 }, speedX: { min: -12, max: 12 }, lifespan: 1300, alpha: { start: 1, end: 0 }, scale: { start: 0.9, end: 0.3 }, tint: [d.col, d.col2, 0xffffff], frequency: 70, blendMode: Phaser.BlendModes.ADD, emitZone: { type: 'random', source: new Phaser.Geom.Rectangle(-26, -18, 52, 28) } as never });
+      this.em2 = sc.add.particles(0, 0, 'wpx_dot', { speed: { min: 4, max: 14 }, lifespan: 900, alpha: { start: 0.9, end: 0 }, tint: d.col2, frequency: 110, blendMode: Phaser.BlendModes.ADD, emitZone: { type: 'edge', source: new Phaser.Geom.Ellipse(0, -4, 56, 34), quantity: 24 } as never });
+    } else if (d.fx === 'garuda') {   // 🎁 garuda: a blazing red-gold glow, flames licking up off the wings, gold embers
+      this.halo = sc.add.image(0, 0, 'td_glow').setTint(d.col).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.5);
+      this.em = sc.add.particles(0, 0, 'wpx_dot', { speedY: { min: -40, max: -18 }, speedX: { min: -8, max: 8 }, lifespan: 700, alpha: { start: 1, end: 0 }, scale: { start: 2.2, end: 0.4 }, tint: [0xffffff, d.col2, d.col, 0xff2a10], frequency: 35, blendMode: Phaser.BlendModes.ADD, emitZone: { type: 'random', source: new Phaser.Geom.Rectangle(-28, -14, 56, 22) } as never });
+      this.em2 = sc.add.particles(0, 0, 'wpx_star', { speedY: { min: -20, max: -6 }, speedX: { min: -16, max: 16 }, lifespan: 1400, alpha: { start: 1, end: 0 }, scale: { start: 0.8, end: 0.2 }, tint: d.col2, frequency: 160, blendMode: Phaser.BlendModes.ADD, emitZone: { type: 'random', source: new Phaser.Geom.Rectangle(-30, -20, 60, 30) } as never });
     } else if (d.fx === 'fallen') {   // black and white feathers drifting down, a pale halo over the head
       this.halo = sc.add.image(0, 0, 'td_glow').setTint(0xfff8e0).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.3).setScale(0.5, 0.25);
       this.em = sc.add.particles(0, 0, 'wpx_feather', { speedY: { min: 6, max: 14 }, speedX: { min: -10, max: 10 }, rotate: { min: -40, max: 40 }, lifespan: 1800, alpha: { start: 0.95, end: 0 }, tint: 0xffffff, frequency: 300, emitZone: { type: 'random', source: new Phaser.Geom.Rectangle(-22, -18, 18, 20) } as never });
@@ -66,7 +74,7 @@ export class WingView {
     const sc = (body * 1.25) / m.w, y = feet - lift - body * 0.58;
     sp.setFrame(ri * m.frames + f).setScale(mir ? -sc : sc, sc).setOrigin(mid[0] / m.cw, mid[1] / m.ch)
       .setPosition(Math.round(x), Math.round(y)).setDepth(feet + (info.front ? 0.6 : -0.6)).setVisible(visible);
-    if (this.glow) this.glow.outerStrength = (this.def.tier === 'X' ? 2 : 1) + Math.sin((time + this.seed) / 260) * (this.def.tier === 'X' ? 0.8 : 0.3);
+    if (this.glow) { const big = this.def.box || this.def.tier === 'X'; this.glow.outerStrength = (this.def.box ? 2.6 : big ? 2 : 1) + Math.sin((time + this.seed) / 260) * (big ? 0.9 : 0.3); }
     const ex = Math.round(x), ey = Math.round(y), dep = feet + 1;
     this.em?.setPosition(ex, ey).setDepth(dep).setVisible(visible); if (this.em) this.em.emitting = visible;
     this.em2?.setPosition(ex, ey).setDepth(dep).setVisible(visible); if (this.em2) this.em2.emitting = visible;

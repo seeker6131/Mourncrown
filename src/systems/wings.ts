@@ -69,7 +69,7 @@ export function wingsOffForCloud(s: GameState) { (s as WS).wingOn = 'none'; }
 export interface WPrize { wing?: string; item?: { id: string; qty: number }; gold?: number; stars?: number; text: string }
 function roll(rnd: () => number, ltd: boolean): string | null {
   let r = rnd() * 10000;
-  for (const w of WINGS) { if (w.season || (w.tier === 'X' && !ltd)) continue; r -= WEIGHT[w.tier]; if (r < 0) return w.id; }
+  for (const w of WINGS) { if (w.season || w.box || (w.tier === 'X' && !ltd)) continue; r -= WEIGHT[w.tier]; if (r < 0) return w.id; }
   return null;
 }
 /** spin the machine 1 or 10 times (server) */

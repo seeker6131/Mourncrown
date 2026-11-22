@@ -45,7 +45,9 @@ export interface SboxResult { n: number; wings: { id: string; tier: WingTier; st
 export function sboxGive(s: GameState, n: number, tiers: WingTier[], rnd: () => number): SboxResult {
   const p = s as GameState & { wings?: string[]; stars?: number }, res: SboxResult = { n, wings: [], items: [], gold: 0 };
   for (const t of tiers) {
-    const pool = WINGS.filter(w => w.tier === t && !w.season), fresh = pool.filter(w => !(p.wings ?? []).includes(w.id)), w = (fresh.length ? fresh : pool)[Math.floor(rnd() * (fresh.length ? fresh : pool).length)];
+    // the box's own wing of this tier first; owned → another wing of the tier the hero lacks; all owned → star coins
+    const own = (id: string) => (p.wings ?? []).includes(id), boxW = WINGS.filter(w => w.tier === t && w.box), pool = WINGS.filter(w => w.tier === t && !w.season);
+    const fresh = boxW.some(w => !own(w.id)) ? boxW.filter(w => !own(w.id)) : pool.filter(w => !own(w.id)), w = fresh.length ? fresh[Math.floor(rnd() * fresh.length)] : (boxW[0] ?? pool[0]);
     if ((p.wings ?? []).includes(w.id)) { p.stars = (p.stars ?? 0) + DUP[t]; res.wings.push({ id: w.id, tier: t, stars: DUP[t] }); }
     else { (p.wings ??= []).push(w.id); res.wings.push({ id: w.id, tier: t }); }
   }

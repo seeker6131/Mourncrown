@@ -3,8 +3,8 @@
 // best looking; kept for OBT). Only from the 🎰 wing slot machine (systems/wings.ts). No chances are ever shown.
 // Pictures: art-source/pixellab/wings → tools/build_wings.py → src/assets/td/wings/<id>.webp + wings.json.
 export type WingTier = 'L' | 'SL' | 'X';
-export type WingFx = 'none' | 'thin' | 'storm' | 'cosmos' | 'fallen';
-export interface WingDef { id: string; name: string; tier: WingTier; /** aura / glow colour */ col: number; /** a second colour for the effect */ col2: number; fx: WingFx; /** 🎟 a season pass wing: never in the slot machine */ season?: boolean; /** its own walking speed (beats the tier's) */ speed?: number }
+export type WingFx = 'none' | 'thin' | 'storm' | 'cosmos' | 'fallen' | 'naga' | 'garuda';
+export interface WingDef { id: string; name: string; tier: WingTier; /** aura / glow colour */ col: number; /** a second colour for the effect */ col2: number; fx: WingFx; /** 🎟 a season pass wing: never in the slot machine */ season?: boolean; /** 🎁 only from the Secret Box (never in the slot machine): a strong aura */ box?: boolean; /** its own walking speed (beats the tier's) */ speed?: number }
 export const WINGS: WingDef[] = [
   { id: 'legend', name: 'ปีกนางฟ้าขาว', tier: 'L', col: 0xfff2c8, col2: 0xffd27a, fx: 'none' },
   { id: 'l_hawk', name: 'ปีกเหยี่ยวทอง', tier: 'L', col: 0xd8a060, col2: 0x8a5a2a, fx: 'none' },
@@ -19,6 +19,9 @@ export const WINGS: WingDef[] = [
   { id: 'ltd', name: 'ปีกพายุอสนี', tier: 'X', col: 0x6a8aff, col2: 0x8af0ff, fx: 'storm' },
   { id: 'x_cosmos', name: 'ปีกจักรวาล', tier: 'X', col: 0xb06aff, col2: 0xff8ad8, fx: 'cosmos' },
   { id: 'x_fallen', name: 'ปีกเทวาตกสวรรค์', tier: 'X', col: 0xffffff, col2: 0x1a1020, fx: 'fallen' },
+  // 🎁 Secret Box only (director 23 Nov: "like nobody else's" — Thai mythology), each with its own strong aura
+  { id: 's_naga', name: 'ปีกนาคราช', tier: 'SL', col: 0x3ad8a0, col2: 0xffd84a, fx: 'naga', box: true },
+  { id: 'x_garuda', name: 'ปีกพญาครุฑ', tier: 'X', col: 0xff5a2a, col2: 0xffd84a, fx: 'garuda', box: true },
   { id: 'x_time', name: 'ปีกนาฬิกาทราย', tier: 'X', col: 0xffd27a, col2: 0x9ad8ff, fx: 'thin', season: true, speed: 1.15 },   // (🎟 season 1 pass, level 50 — director 22 Nov: faster than every other wing)
 ];
 export const WING_BY_ID: Record<string, WingDef> = Object.fromEntries(WINGS.map(w => [w.id, w]));
