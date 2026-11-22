@@ -15,6 +15,7 @@ import { buyMount, selectMount, grantMount, hasMount } from '../systems/mounts';
 import { setCosmetic, setFox, type CosKind } from '../systems/cosmetics';
 import { foxHunt } from '../systems/foxPet';
 import { paraSpend, paraReset, type ParaKey } from '../systems/paragon';
+import { ABYSS_LV, ABYSS_KILL, ABYSS_BOSS_HELP } from '../systems/abyss';
 import { createChar, switchChar, buySlot, nameOk, giveToChar } from '../systems/chars';
 import { fodderList, fuseBonus } from '../systems/fusion';
 import { townBroken, plotTown } from '../systems/town';
@@ -37,7 +38,7 @@ import { spinWheel, openPick, WHEEL_OPEN } from '../systems/wheel';
 import { spinDiamond, starTrade, DWHEEL_OPEN } from '../systems/diamondWheel';
 import { spinWings, spinMounts, WSLOT_OPEN } from '../systems/wings';
 import { rollMountDrop, GOLDEN_MOUNT, WB_MOUNT } from '../systems/mountDrop';
-import { itemDef, SHOP_STOCK, SHOP_SHARD_DAILY } from '../data/items';
+import { itemDef, SHOP_STOCK, SHOP_SHARD_DAILY, MAX_UPGRADE } from '../data/items';
 import { build, upgrade, collect, craft, cook, tick as settleTick } from '../systems/settlement';
 import {
   guildOf, homeOf, donate, upgradeVillage, collectVillage, setRole, simInvite, kick, defBuild, defUpgrade, defRepair, defRemove, createGuild, joinGuild,
@@ -188,6 +189,8 @@ export const handlers = {
       const b = pickBase(c.rnd, rar, s.cls, slot), g = makeGear(c.rnd, b.id), did = mem.did++;
       mem.drops.set(did, { id: b.id, qty: 1, gear: g, until: c.now + 120000 }); drops.push({ did, id: b.id, qty: 1, rar: g.rar ?? b.rarity }); gear.push({ id: b.id, rar: g.rar ?? b.rarity });
     }
+    // 💠 the Fallen Heaven's boss: an abyss crystal for a Lv100+ hero (always the one who strikes it down; helpers sometimes)
+    if (isHeaven(n) && s.level >= ABYSS_LV && (a.killer || (share >= 0.05 && c.rnd() < ABYSS_BOSS_HELP))) { const did = mem.did++; mem.drops.set(did, { id: 'abyss_shard', qty: 1, until: c.now + 120000 }); drops.push({ did, id: 'abyss_shard', qty: 1, rar: itemDef('abyss_shard').rarity }); }
     // 🐎 a mount now and then (director 16 Nov: a fair rate) — the one who strikes it down, helpers by their share
     const mount = rollMountDrop(s, c.rnd, WB_MOUNT, a.killer ? 1 : share);
     pstats(s).kills++;
@@ -271,6 +274,7 @@ export const handlers = {
     if (!base.animal && r.exp > 0 && mem.pnear > 0 && c.now - mem.pnearT < PNEAR_MS) { partyExp = Math.round(r.exp * partyExpBonus(mem.pnear) / 100); r.levels += gainExp(s, partyExp); }
     goalProgress(s, base.animal ? 'animal' : 'kill', 1, c.now);
     if (!base.animal) passAdd(s, PASS_SEASON, 'kill', c.now);   // (🎟 season pass points)
+    if (isHeaven(n) && s.level >= ABYSS_LV && c.rnd() < ABYSS_KILL) give('abyss_shard', 1);   // (💠 Fallen Heaven, Lv100+)
     return { ...r, drops, restExp, partyExp };   // (VIP auto-sell removed — director 2026-11-12)
   },
   /** pick up a drop from the ground (first come, first served) */
@@ -368,7 +372,8 @@ export const handlers = {
   /** ⚒ +1 at the forge; fodder = spare gear sacrificed for a better chance (systems/fusion.ts) — gone whatever the result */
   upgradeItem: (s: GameState, a: { uid: number; fodder?: number[] }, c: Ctx) => {
     if (townBroken.has('forge')) return 'broken' as const;   // (🏘 the shared forge is broken: docs/VILLAGE_RAID.md)
-    const list = fodderList(s, a.fodder, a.uid); if (!list) return 'invalid' as const;
+    const awake = (s.inventory.find(i => i.uid === a.uid)?.upg ?? 0) >= MAX_UPGRADE;   // (💠 awakening: no fusion, nothing sacrificed)
+    const list = awake ? [] : fodderList(s, a.fodder, a.uid); if (!list) return 'invalid' as const;
     const bonus = fuseBonus(s, list, a.uid), r = tryUpgrade(s, a.uid, c.rnd, bonus);
     if ((r === 'ok' || r === 'fail') && bonus > 0) for (const u of list) { const it = s.inventory.find(i => i.uid === u); if (it) s.inventory.splice(s.inventory.indexOf(it), 1); }
     return r;

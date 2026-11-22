@@ -33,7 +33,7 @@ Follow the house rules in HANDOFF §1: Thai, short replies; no deploy until "อ
   Store the board in the Room/KV (e.g. kv `tower:<week>`), never let the client write it.
 - Art: reuse the existing dungeon tiles. Optional single PixelLab sample (talk to the director before generating any image).
 
-## C. 💠 Awakening SL gear: +11 to +15 (gives gold and crystal a sink)
+## C. 💠 Awakening SL gear: +11 to +15 — ✅ BUILT 22 Nov (items.ts maxUpgrade/AWAKE_MAX, inventory.tryUpgrade 'no_abyss', systems/abyss.ts: crystals from Fallen Heaven Lv100+ kills/boss + diamond shop 💎40 x5/day; tower source later)
 - Only for SL (rar 5) gear and Lv100 heroes. Raise `MAX_UPGRADE` per item: `maxUpg(it) = it.rar >= 5 && level >= 100 ? 15 : 10`
   (`inventory.ts:118` uses `MAX_UPGRADE` now, so change it to use the function).
 - Each step costs `abyss_shard` (from B) plus gold, with a low success chance. On failure the level **does not drop** (players hate losing

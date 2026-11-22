@@ -4,6 +4,7 @@
 import type { GameState } from '../core/state';
 import { addItem } from './inventory';
 import { dayKey } from './daily';
+import { ABYSS_DIA, ABYSS_DIA_DAY, abyssBoughtToday, abyssBuyMark } from './abyss';
 
 export const DIAMOND_PACKS = [
   { id: 'd60', diamonds: 60, bonus: 0, thb: 29 },
@@ -39,6 +40,7 @@ export const DIAMOND_SHOP: DiamondItem[] = [
   { id: 'fx_void', name: 'เอฟเฟกต์ดาบ: ม่วงทมิฬ', desc: 'รอยฟันและแสงโจมตีเป็นสีม่วงเข้ม', price: 300, soon: true },
   { id: 'fx_frost', name: 'เอฟเฟกต์ดาบ: น้ำแข็ง', desc: 'รอยฟันและแสงโจมตีเป็นสีฟ้าน้ำแข็ง', price: 300, soon: true },
   { id: 'fx_blood', name: 'เอฟเฟกต์ดาบ: เลือดชาด', desc: 'รอยฟันและแสงโจมตีเป็นสีแดงเลือด', price: 300, soon: true },
+  { id: 'abyss1', name: '💠 ผลึกอเวจี x1', desc: `ปลุกพลังอุปกรณ์ SL เกิน +10 (Lv100) • ซื้อได้วันละ ${ABYSS_DIA_DAY} ชิ้น`, price: ABYSS_DIA },
   { id: 'scroll10', name: 'ม้วนกลับหมู่บ้าน x10', desc: 'ประหยัดเวลาเดินกลับ', price: 40 },
   { id: 'build_now', name: 'สร้าง/อัปอาคารเสร็จทันที', desc: 'ข้ามเวลารอก่อสร้างทุกหลังที่กำลังสร้างอยู่', price: 30 },
   { id: 'costume', name: 'ชุดแฟชั่น (สกินตัวละคร)', desc: 'เปลี่ยนรูปลักษณ์ ไม่เพิ่มค่าพลัง', price: 600, soon: true },
@@ -80,14 +82,16 @@ export function claimVipGift(s: GameState, now = Date.now()) {
 }
 export const vipGiftReady = (s: GameState, now = Date.now()) => vipActive(s, now) && (s as PS).vipGift !== dayKey(now);
 
-export type BuyResult = 'ok' | 'diamonds' | 'soon' | 'owned' | 'max';
+export type BuyResult = 'ok' | 'diamonds' | 'soon' | 'owned' | 'max' | 'bag';
 export function buyDiamondItem(s: GameState, id: string, now = Date.now()): BuyResult {
   const p = s as PS, it = DIAMOND_SHOP.find(q => q.id === id);
   if (!it) return 'soon';
   if (id.startsWith('fx_') && (p.fxOwned ?? []).includes(id)) { p.fx = id; return 'owned'; }   // (one already owned can still be worn while the shelf is closed)
   if (it.soon) return 'soon';
   if (id === 'bag10' && (p.bagPlus ?? 0) >= 50) return 'max';
+  if (id === 'abyss1' && abyssBoughtToday(s, now) >= ABYSS_DIA_DAY) return 'max';   // (💠 a few a day)
   if (diamonds(s) < it.price) return 'diamonds';
+  if (id === 'abyss1') { if (!addItem(s, 'abyss_shard', 1)) return 'bag'; abyssBuyMark(s, now); }
   p.diamonds = diamonds(s) - it.price;
   if (id === 'bag10') p.bagPlus = (p.bagPlus ?? 0) + 10;
   else if (id.startsWith('fx_')) { p.fxOwned = [...(p.fxOwned ?? []), id]; p.fx = id; }

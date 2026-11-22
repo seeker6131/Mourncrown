@@ -33,7 +33,7 @@ import { formKeyOf, loadIdle } from '../world/chars';
 import { ensureDaily, dailyProgress, DAILY_NAMES, dayKey } from '../systems/daily';
 import { derive, expToNext, MAX_LEVEL } from '../systems/stats';
 import { rarOf, rarMult, affixText, isGear, GEAR_BASES } from '../systems/loot';
-import { SHOP_SHARD_DAILY, itemDef, RARITY_COLORS, RARITY_NAMES, SHOP_STOCK, upgradeCost, upgradeChance, upgradeMult, MAX_UPGRADE, type ItemDef } from '../data/items';
+import { SHOP_SHARD_DAILY, itemDef, RARITY_COLORS, RARITY_NAMES, SHOP_STOCK, upgradeCost, upgradeChance, upgradeMult, MAX_UPGRADE, maxUpgrade, type ItemDef } from '../data/items';
 import { clampVitals, isEquipped, sellPrice, countItem } from '../systems/inventory';
 import { QUESTS, QUEST_BY_ID } from '../data/quests';
 import { activeQuest, nextAvailable, refreshCollect } from '../systems/quests';
@@ -448,11 +448,11 @@ export class Panels implements GuildHost {
       c.add(k.text(x + 6, by + 4, eq ? '⚠ ใส่อยู่ — ถอดก่อนจึงจะขายได้' : `ราคาขายชิ้นละ ${price.toLocaleString()} G • มี ${it.qty} ชิ้น`, 7.5, eq ? '#ff9a8a' : '#ffe7a0'));
     } else if (mode === 'smith') {
       if (isGearType(def.type)) {
-        if (it.upg >= MAX_UPGRADE) btn('ระดับสูงสุดแล้ว', () => undefined, undefined, true);
+        if (it.upg >= maxUpgrade(def.rarity, s.level)) btn(it.upg >= MAX_UPGRADE && def.rarity >= 5 && s.level < 100 ? '💠 ปลุกพลังเกิน +10 ได้เมื่อ Lv100' : 'ระดับสูงสุดแล้ว', () => undefined, undefined, true);
         else {
           const cost = upgradeCost(it.upg, def);
           // 🔥 fusion: spare gear sacrificed for luck (systems/fusion.ts) — slots by the forge's level; luck shown as a meter, never a number
-          const slots = fuseSlots(s), sure = upgradeChance(it.upg) >= 1;
+          const awake = it.upg >= MAX_UPGRADE, slots = awake ? 0 : fuseSlots(s), sure = upgradeChance(it.upg) >= 1;   // (💠 awakening: no fusion)
           if (slots && !sure) {
             const fy = y + h - 150, bonus = fuseBonus(s, this.fodder, it.uid), fz = 24;
             c.add(k.text(x + 6, fy, '🔥 สังเวยของ (เพิ่มโชค)', 8.5, '#ffb070'));
@@ -467,13 +467,14 @@ export class Panels implements GuildHost {
             const mw = w - 12, my = fy + 44, r = bonus / FUSE_CAP;
             g.fillStyle(0x0a0705, 1).fillRoundedRect(x + 6, my, mw, 8, 3).fillStyle(r >= 1 ? 0xffd84a : 0x9fffb0, 1).fillRoundedRect(x + 6, my, Math.max(0, mw * r), 8, 3);
             c.add(k.text(x + 6, my + 10, `🍀 โชค: ${r <= 0 ? 'ปกติ' : r < 0.4 ? 'เพิ่มขึ้นเล็กน้อย' : r < 0.8 ? 'เพิ่มขึ้นมาก' : 'เต็มที่!'}`, 7.5, r > 0 ? '#9fffb0' : '#a89878'));
-          } else if (!slots) c.add(k.text(x + 6, y + h - 120, '🔥 สร้างโรงหลอมเพื่อสังเวยของเพิ่มโชค', 7.5, '#a89878', { wordWrap: { width: w - 12 } }));
+          } else if (awake) c.add(k.text(x + 6, y + h - 120, '💠 ปลุกพลัง SL (+11 ถึง +15): ยากมาก — ล้มเหลวไม่ลดระดับ เสียแค่วัตถุดิบ', 7.5, '#c8a8ff', { wordWrap: { width: w - 12 } }));
+          else if (!slots) c.add(k.text(x + 6, y + h - 120, '🔥 สร้างโรงหลอมเพื่อสังเวยของเพิ่มโชค', 7.5, '#a89878', { wordWrap: { width: w - 12 } }));
           // success chances are never shown to players (director: rates stay behind the scenes)
-          c.add(k.text(x + 6, y + h - 74, `ค่าใช้จ่าย: ${cost.gold} G\nผลึกมานา: ${cost.shards} (มี ${countItem(s, 'mana_shard')})\n${it.upg >= 6 ? '⚠ ยิ่งบวกสูงยิ่งเสี่ยง' : ''}`, 8, '#ffe7a0', { lineSpacing: 2 }));
+          c.add(k.text(x + 6, y + h - 74, awake ? `ค่าใช้จ่าย: ${cost.gold} G\n💠 ผลึกอเวจี: ${cost.abyss} (มี ${countItem(s, 'abyss_shard')})` : `ค่าใช้จ่าย: ${cost.gold} G\nผลึกมานา: ${cost.shards} (มี ${countItem(s, 'mana_shard')})\n${it.upg >= 6 ? '⚠ ยิ่งบวกสูงยิ่งเสี่ยง' : ''}`, 8, '#ffe7a0', { lineSpacing: 2 }));
           const nf = upgradeChance(it.upg) >= 1 ? 0 : this.fodder.length;
           if (nf && !this.fuseConfirm) btn(`ตีบวก +${it.upg + 1} (สังเวย ${nf} ชิ้น)`, () => { this.fuseConfirm = true; this.rebuild(); }, 0x6a3a10);
           else if (nf) btn(`⚠ ยืนยัน — ของที่สังเวยจะหายเสมอ`, () => { this.fuseConfirm = false; this.doUpgrade(it.uid); }, 0x8a2a10);
-          else btn(`ตีบวก → +${it.upg + 1}`, () => this.doUpgrade(it.uid), 0x6a3a10);
+          else btn(awake ? `💠 ปลุกพลัง → +${it.upg + 1}` : `ตีบวก → +${it.upg + 1}`, () => this.doUpgrade(it.uid), awake ? 0x4a2a7a : 0x6a3a10);
         }
       }
     }
@@ -491,7 +492,7 @@ export class Panels implements GuildHost {
     const s = S();
     const msg: Record<string, [string, string]> = {
       ok: ['ตีบวกสำเร็จ!', '#9fffb0'], fail: ['ตีบวกล้มเหลว... (เสียวัตถุดิบ)', '#ff8a8a'], max: ['ระดับสูงสุดแล้ว', '#ffe7a0'],
-      no_gold: ['ทองไม่พอ', '#ff8a8a'], no_shard: ['ผลึกมานาไม่พอ (ดรอปจากมอนสเตอร์/ซื้อที่ร้าน)', '#ff8a8a'], invalid: ['ตีบวกไม่ได้', '#ff8a8a'],
+      no_gold: ['ทองไม่พอ', '#ff8a8a'], no_shard: ['ผลึกมานาไม่พอ (ดรอปจากมอนสเตอร์/ซื้อที่ร้าน)', '#ff8a8a'], no_abyss: ['💠 ผลึกอเวจีไม่พอ (ด่านเทวาล่มสลาย Lv100+ / ร้านเพชร)', '#ff8a8a'], invalid: ['ตีบวกไม่ได้', '#ff8a8a'],
     };
     let [t, col] = msg[r];
     // (player report 15 Nov: "it does not show what level it is now — I have to leave and look") the result says the level
@@ -1413,7 +1414,7 @@ export class Panels implements GuildHost {
         c.add(k.button(cx + cw - 72, cy + ch - 26, 66, 20, label, () => {
           const r = act('buyDiamond', { id: it.id });
           if (r === 'ok' || r === 'owned') { sfx.coin(); bus.emit(EV.TOAST, r === 'ok' ? `ซื้อ ${it.name} แล้ว` : `ใช้ ${it.name}`, '#9fffb0'); saveGame(s); bus.emit(EV.STATE_CHANGED); }
-          else bus.emit(EV.TOAST, r === 'diamonds' ? 'เพชรไม่พอ — เติมเพชรได้ที่แท็บ 💳 เติมเพชร' : r === 'max' ? 'ขยายครบแล้ว' : 'เร็วๆ นี้', '#ff9a6a');
+          else bus.emit(EV.TOAST, r === 'diamonds' ? 'เพชรไม่พอ — เติมเพชรได้ที่แท็บ 💳 เติมเพชร' : r === 'max' ? (it.id === 'abyss1' ? 'วันนี้ซื้อครบแล้ว — พรุ่งนี้มาใหม่' : 'ขยายครบแล้ว') : r === 'bag' ? 'กระเป๋าเต็ม' : 'เร็วๆ นี้', '#ff9a6a');
           this.rebuild();
         }, { size: 8.5, color: it.soon && !owned ? 0x2a2420 : 0x1f4a5a, disabled: worn }));   // (a closed shelf: tapping says 'coming soon' — director)
       });

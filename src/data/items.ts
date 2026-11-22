@@ -173,6 +173,7 @@ export const ITEMS: Record<string, ItemDef> = {
   pick_rare: { id: 'pick_rare', name: 'หีบเลือกอุปกรณ์ Rare', type: 'consumable', icon: 'pick_rare', desc: 'เปิดแล้วเลือกอุปกรณ์ระดับ Rare ได้ 1 ชิ้น (อาวุธ/เกราะ/เครื่องประดับ ตรงอาชีพตัวเอง)', price: 0, rarity: 2, pick: 2, stack: true },
   pick_sr: { id: 'pick_sr', name: 'หีบเลือกอุปกรณ์ Super Rare', type: 'consumable', icon: 'pick_sr', desc: 'เปิดแล้วเลือกอุปกรณ์ระดับ Super Rare ได้ 1 ชิ้น (อาวุธ/เกราะ/เครื่องประดับ ตรงอาชีพตัวเอง)', price: 0, rarity: 3, pick: 3, stack: true },
   pick_legend: { id: 'pick_legend', name: 'หีบเลือกอุปกรณ์ Legend', type: 'consumable', icon: 'pick_legend', desc: 'เปิดแล้วเลือกอุปกรณ์ระดับ Legend ได้ 1 ชิ้น (อาวุธ/เกราะ/เครื่องประดับ ตรงอาชีพตัวเอง)', price: 0, rarity: 4, pick: 4, stack: true },
+  abyss_shard: { id: 'abyss_shard', name: 'ผลึกอเวจี', type: 'material', icon: 'ore_obsidian', desc: 'ใช้ปลุกพลังอุปกรณ์ SL เกิน +10 (ต้อง Lv100) • ได้จากด่านเทวาล่มสลาย (Lv100+) และร้านเพชร', price: 600, rarity: 4, stack: true },
   mana_shard: { id: 'mana_shard', name: 'ผลึกมานา', type: 'material', icon: 'shard', desc: 'ใช้ในการตีบวกอุปกรณ์', price: 40, rarity: 1, stack: true },
 };
 // apply the rarity stat tables to every piece of gear (stats written in the item list above are replaced)
@@ -196,13 +197,18 @@ export const SHOP_STOCK = ['hp_potion', 'hp_potion_l', 'mp_potion', 'scroll_retu
 export const SHOP_SHARD_DAILY = 5;
 
 export const MAX_UPGRADE = 10;
-/** Success chance for upgrading from +n to +n+1 */
+/** 💠 awakening (docs/ENDGAME.md C — director 22 Nov): SL gear of a Lv100 hero goes on to +15 with abyss crystals */
+export const AWAKE_MAX = 15;
+/** the highest + this item can reach for this hero */
+export const maxUpgrade = (rarity: number, level: number) => rarity >= 5 && level >= 100 ? AWAKE_MAX : MAX_UPGRADE;
+/** Success chance for upgrading from +n to +n+1 (never shown to players) */
 export function upgradeChance(n: number): number {
-  return [1, 1, 1, 0.85, 0.7, 0.55, 0.45, 0.35, 0.25, 0.15][n] ?? 0;
+  return [1, 1, 1, 0.85, 0.7, 0.55, 0.45, 0.35, 0.25, 0.15, 0.3, 0.25, 0.2, 0.15, 0.1][n] ?? 0;
 }
-export function upgradeCost(n: number, def: ItemDef): { gold: number; shards: number } {
-  // grows fast: the main gold sink for high upgrades
-  return { gold: Math.round((def.price * 0.4 + 40) * Math.pow(1.65, n)), shards: 1 + Math.floor(n / 2) + Math.floor(n / 6) * 2 };
+export function upgradeCost(n: number, def: ItemDef): { gold: number; shards: number; abyss: number } {
+  // grows fast: the main gold sink for high upgrades; past +10 abyss crystals instead of mana crystals
+  if (n >= MAX_UPGRADE) return { gold: Math.round((def.price * 0.4 + 40) * Math.pow(1.65, MAX_UPGRADE) * (1 + (n - MAX_UPGRADE) * 0.25)), shards: 0, abyss: n - MAX_UPGRADE + 1 };
+  return { gold: Math.round((def.price * 0.4 + 40) * Math.pow(1.65, n)), shards: 1 + Math.floor(n / 2) + Math.floor(n / 6) * 2, abyss: 0 };
 }
-/** Upgrade multiplier applied to main stat of the item */
-export function upgradeMult(n: number): number { return 1 + n * 0.12; }
+/** Upgrade multiplier applied to main stat of the item (+12% a step to +10, then +4% a step: awakening can't run away) */
+export function upgradeMult(n: number): number { return 1 + Math.min(n, MAX_UPGRADE) * 0.12 + Math.max(0, n - MAX_UPGRADE) * 0.04; }

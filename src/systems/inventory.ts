@@ -4,7 +4,7 @@ import type { GameState, InvItem } from '../core/state';
 import { dismantleYield } from './lootOpt';
 import { invSize } from '../core/state';
 import { baseTier, isGear } from './loot';
-import { itemDef, MAX_UPGRADE, upgradeChance, upgradeCost, type EquipSlot } from '../data/items';
+import { itemDef, MAX_UPGRADE, maxUpgrade, upgradeChance, upgradeCost, type EquipSlot } from '../data/items';
 import { derive } from './stats';
 import { buffCap, buffFull, sameBuff, stackUntil, type Incoming } from './buffs';
 import { GEAR_SLOTS, isGearType } from '../data/items';
@@ -109,20 +109,22 @@ export function equippedLook(s: GameState, slot: EquipSlot): number {
   return it ? itemDef(it.id).look ?? 0 : -1;
 }
 
-export type UpgradeResult = 'ok' | 'fail' | 'max' | 'no_gold' | 'no_shard' | 'invalid';
+export type UpgradeResult = 'ok' | 'fail' | 'max' | 'no_gold' | 'no_shard' | 'no_abyss' | 'invalid';
 
 export function tryUpgrade(s: GameState, uid: number, rnd: () => number = Math.random, bonus = 0): UpgradeResult {   // (bonus: points of chance from fusion — systems/fusion.ts)
   const it = s.inventory.find(i => i.uid === uid);
   if (!it) return 'invalid';
   const d = itemDef(it.id);
   if (!isGearType(d.type)) return 'invalid';
-  if (it.upg >= MAX_UPGRADE) return 'max';
-  const cost = upgradeCost(it.upg, d);
+  if (it.upg >= maxUpgrade(d.rarity, s.level)) return 'max';
+  const cost = upgradeCost(it.upg, d), awake = it.upg >= MAX_UPGRADE;   // (💠 past +10: abyss crystals; a failure never lowers it)
   if (s.gold < cost.gold) return 'no_gold';
   if (countItem(s, 'mana_shard') < cost.shards) return 'no_shard';
+  if (countItem(s, 'abyss_shard') < cost.abyss) return 'no_abyss';
   s.gold -= cost.gold;
-  removeItem(s, 'mana_shard', cost.shards);
-  if (rnd() < Math.min(1, upgradeChance(it.upg) + bonus / 100)) { it.upg++; return 'ok'; }
+  if (cost.shards) removeItem(s, 'mana_shard', cost.shards);
+  if (cost.abyss) removeItem(s, 'abyss_shard', cost.abyss);
+  if (rnd() < Math.min(1, upgradeChance(it.upg) + (awake ? 0 : bonus / 100))) { it.upg++; return 'ok'; }   // (fusion luck: not for awakening)
   return 'fail';
 }
 
