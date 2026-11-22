@@ -13,11 +13,11 @@ describe('diamond wheel looks', () => {
     setCosmetic(s, 'pet', false); expect(activePet(s)).toBeNull(); expect(cosOn(s, 'pet')).toBe(false);
     setCosmetic(s, 'pet', true); expect(activePet(s)).toBe('cloud'); expect('petOn' in s).toBe(false);
   });
-  it('the storm aura wins over the VIP card while it lasts; aura off hides both', () => {
+  it('VIP gives no aura (director 22 Nov); the storm aura shows while it lasts; aura off hides it', () => {
     const s = startNewGame() as ReturnType<typeof startNewGame> & Record<string, unknown>, now = 1e12;
-    expect(auraOf(s, 2, now)).toBe(2);
+    expect(auraOf(s, 2, now)).toBe(0);
     s.auraLtd = now + 1000; expect(auraOf(s, 2, now)).toBe(STORM_AURA); expect(auraOf(s, 0, now)).toBe(STORM_AURA);
-    expect(auraOf(s, 2, now + 2000)).toBe(2);
+    expect(auraOf(s, 2, now + 2000)).toBe(0);
     s.auraOff = true; expect(auraOf(s, 2, now)).toBe(0);
   });
   it('the black horse: faster than the horse, slower than the dragon', () => {

@@ -36,8 +36,8 @@ export function setCosmetic(s: GameState, k: CosKind, on: boolean): { ok: true }
   if (v === undefined) { if (k === 'pet') delete p.petOn; else if (k === 'name') delete p.nameColor; else delete p.horseSkin; }
   return { ok: true };
 }
-/** the aura colour to show: the storm aura while it lasts, otherwise the VIP card's (0 = none / turned off) */
-export function auraOf(s: GameState, vipTier: number, now = Date.now()) {
+/** the aura to show: the storm aura while it lasts (0 = none / turned off). (director 22 Nov: VIP no longer gives an aura) */
+export function auraOf(s: GameState, _vipTier: number, now = Date.now()) {
   if ((s as { auraOff?: boolean }).auraOff) return 0;
-  return stormAuraLeft(s, now) > 0 ? STORM_AURA : vipTier;
+  return stormAuraLeft(s, now) > 0 ? STORM_AURA : 0;
 }

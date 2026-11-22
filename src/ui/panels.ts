@@ -2000,7 +2000,7 @@ export class Panels implements GuildHost {
     c.add(k.text(x + W / 2, y + 30, 'ขอบคุณที่มาช่วยทดสอบเกม! รับได้บัญชีละ 1 ครั้ง', 9, '#ffe7a0').setOrigin(0.5, 0));
     const bx = x + 40, bw = W - 80, by = y + 52;
     g.fillStyle(got ? 0x1a2a1a : 0x3a2a10, 0.95).fillRoundedRect(bx, by, bw, 116, 6).lineStyle(2, got ? 0x7ad88a : 0xffd84a, 1).strokeRoundedRect(bx, by, bw, 116, 6);
-    ([['👑', `VIP ${CBT_VIP_DAYS} วัน (ออร่าม่วง)`], ['🏷', `ฉายา「${CBT_TITLE.title}」`], ['💰', `${CBT_PACK.gold.toLocaleString()} ทอง`], ['🧪', `ยาฟื้นพลังใหญ่ x${CBT_PACK.potL}`], ['📜', `ม้วนกลับหมู่บ้าน x${CBT_PACK.scroll}`]] as const)
+    ([['👑', `VIP ${CBT_VIP_DAYS} วัน`], ['🏷', `ฉายา「${CBT_TITLE.title}」`], ['💰', `${CBT_PACK.gold.toLocaleString()} ทอง`], ['🧪', `ยาฟื้นพลังใหญ่ x${CBT_PACK.potL}`], ['📜', `ม้วนกลับหมู่บ้าน x${CBT_PACK.scroll}`]] as const)
       .forEach(([ic, line], j) => { c.add(k.text(bx + 20, by + 10 + j * 20, ic, 9)); c.add(k.text(bx + 42, by + 10 + j * 20, line, 9, got ? '#9fb89a' : '#ffffff')); });   // (an emoji in front makes the line measure short and lose its end)
     c.add(k.text(x + W / 2, by + 124, '⚠ ตอนเปิด OBT ข้อมูลทั้งหมดจาก CBT จะถูกล้าง\n(ยกเว้นของ limited ที่จะประกาศภายหลัง)', 8, '#ff9a8a', { align: 'center', padding: { right: 6 } }).setOrigin(0.5, 0));
     const label = got ? '✔ รับแล้ว' : !online ? 'ต้องเล่นแบบออนไลน์' : '🎁 รับของขวัญ';
