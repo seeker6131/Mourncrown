@@ -173,7 +173,7 @@ export const ITEMS: Record<string, ItemDef> = {
   pick_rare: { id: 'pick_rare', name: 'หีบเลือกอุปกรณ์ Rare', type: 'consumable', icon: 'pick_rare', desc: 'เปิดแล้วเลือกอุปกรณ์ระดับ Rare ได้ 1 ชิ้น (อาวุธ/เกราะ/เครื่องประดับ ตรงอาชีพตัวเอง)', price: 0, rarity: 2, pick: 2, stack: true },
   pick_sr: { id: 'pick_sr', name: 'หีบเลือกอุปกรณ์ Super Rare', type: 'consumable', icon: 'pick_sr', desc: 'เปิดแล้วเลือกอุปกรณ์ระดับ Super Rare ได้ 1 ชิ้น (อาวุธ/เกราะ/เครื่องประดับ ตรงอาชีพตัวเอง)', price: 0, rarity: 3, pick: 3, stack: true },
   pick_legend: { id: 'pick_legend', name: 'หีบเลือกอุปกรณ์ Legend', type: 'consumable', icon: 'pick_legend', desc: 'เปิดแล้วเลือกอุปกรณ์ระดับ Legend ได้ 1 ชิ้น (อาวุธ/เกราะ/เครื่องประดับ ตรงอาชีพตัวเอง)', price: 0, rarity: 4, pick: 4, stack: true },
-  abyss_shard: { id: 'abyss_shard', name: 'ผลึกอเวจี', type: 'material', icon: 'ore_obsidian', desc: 'ใช้ปลุกพลังอุปกรณ์ SL เกิน +10 (ต้อง Lv100) • ได้จากด่านเทวาล่มสลาย (Lv100+) และร้านเพชร', price: 600, rarity: 4, stack: true },
+  abyss_shard: { id: 'abyss_shard', name: 'ผลึกอเวจี', type: 'material', icon: 'abyss', desc: 'ใช้ปลุกพลังอุปกรณ์ SL เกิน +10 (ต้อง Lv100) • ได้จากด่านเทวาล่มสลาย (Lv100+) และร้านเพชร', price: 600, rarity: 4, stack: true },
   mana_shard: { id: 'mana_shard', name: 'ผลึกมานา', type: 'material', icon: 'shard', desc: 'ใช้ในการตีบวกอุปกรณ์', price: 40, rarity: 1, stack: true },
 };
 // apply the rarity stat tables to every piece of gear (stats written in the item list above are replaced)

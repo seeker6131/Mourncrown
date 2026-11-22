@@ -61,6 +61,11 @@ ICONS = {
  'boots0': 'a pair of simple woven straw sandals', 'boots1': 'a pair of brown leather hiking boots', 'boots2': 'a pair of grey iron armoured greaves boots',
  'boots3': 'a pair of golden knight armoured boots with red trim', 'boots4': 'a pair of golden dragon scale boots with overlapping red-gold scales and small claws at the toes',
  'boots5': 'a big pair of legendary tall white and silver celestial plate boots with gold trim and small white feathered wings at the ankles, filling the frame',
+ # 💠 the abyss crystal (awakening past +10) and the gear choice chests (were drawn in code)
+ 'abyss': 'a jagged dark violet abyss crystal cluster with a swirling black void core and a cold purple glow',
+ 'pick_rare': 'a small wooden treasure chest with blue steel bands and a glowing blue sword emblem on the lid',
+ 'pick_sr': 'an ornate treasure chest with purple velvet panels, gold trim and a glowing violet sword emblem on the lid',
+ 'pick_legend': 'a grand golden treasure chest with orange glowing gems, ornate gold trim and a radiant sword emblem on the lid',
  'elix_god': 'a radiant ornate crystal elixir bottle with a golden crown stopper and swirling rainbow light', 'essence': 'a floating pale blue spirit wisp essence', 'shard': 'a glowing purple mana crystal shard',
 }
 def run(k):
