@@ -19,11 +19,13 @@ import { gfx } from '../core/uiOptions';
 import { SKILL_BY_ID } from '../data/skills';
 import { playSkill } from '../audio/skillSfx';
 import { SKILL_PFX, ensurePfx, playPfx } from './pfx';
+import { fx2 } from './fx2';
+import { SUP_AURA_TIER } from '../systems/supporter';
 import { SupPlate, plateOver } from './supPlate';
 import { headStack } from './headStack';
 import { party } from '../net/party';
 
-interface View { sp: Phaser.GameObjects.Sprite; sh: Phaser.GameObjects.Image; tag: Phaser.GameObjects.Text; bubble?: Phaser.GameObjects.Text; bubbleT: number; form: string; aura: number; glow?: Phaser.FX.Glow; busy: number; dir: number; moving: boolean; ride?: Riding; pet?: StormCloud; gold?: boolean; ring?: UpgRing; wing?: WingView; lift?: number; plate?: SupPlate; /** 👥 a party friend (green name) */ pt?: boolean }
+interface View { sp: Phaser.GameObjects.Sprite; sh: Phaser.GameObjects.Image; tag: Phaser.GameObjects.Text; bubble?: Phaser.GameObjects.Text; bubbleT: number; form: string; aura: number; glow?: Phaser.FX.Glow; busy: number; dir: number; moving: boolean; ride?: Riding; pet?: StormCloud; gold?: boolean; ring?: UpgRing; wing?: WingView; lift?: number; plate?: SupPlate; /** 👑 the supporter aura (tier 3+) */ supAura?: Phaser.GameObjects.Sprite | null; /** 👥 a party friend (green name) */ pt?: boolean }
 
 /** how far in the past other players are shown (a bit more than the 0.2 s between their updates) */
 
@@ -63,7 +65,7 @@ export class OtherPlayers {
     v.bubble.setData('noTr', true).setText(text);   // (what a player typed is shown as typed)
     v.bubbleT = this.sc.time.now + 4500;
   }
-  private drop(id: string) { const v = this.views.get(id); if (!v) return; v.sp.destroy(); v.sh.destroy(); v.tag.destroy(); v.bubble?.destroy(); v.ride?.destroy(); v.pet?.destroy(); v.ring?.destroy(); v.wing?.destroy(); v.plate?.destroy(); this.views.delete(id); }
+  private drop(id: string) { const v = this.views.get(id); if (!v) return; v.sp.destroy(); v.sh.destroy(); v.tag.destroy(); v.bubble?.destroy(); v.ride?.destroy(); v.pet?.destroy(); v.ring?.destroy(); v.wing?.destroy(); v.plate?.destroy(); v.supAura?.destroy(); this.views.delete(id); }
   update(dt: number) {
     const now = this.sc.time.now; this.bars.clear();
     for (const id of [...this.views.keys()]) if (!this.link.others.has(id)) this.drop(id);
@@ -112,6 +114,8 @@ export class OtherPlayers {
       if (fight) hpBar(this.bars, o.x, hs.bar, o.hp / 100, 22);
       v.tag.setText(o.name).setPosition(Math.round(o.x), Math.round(hs.name));
       // 👑 the supporter plate (the room never sends it on the battlefield); see-through when it covers someone
+      { const on = (o.sp ?? 0) >= SUP_AURA_TIER; if (on && !v.supAura) v.supAura = fx2(this.sc, 'fx_sup_aura', o.x, o.y, o.y - 4, 0.7)?.setAlpha(0.9) ?? null; else if (!on && v.supAura) { v.supAura.destroy(); v.supAura = null; }
+        v.supAura?.setPosition(Math.round(o.x), Math.round(o.y) + 2).setDepth(o.y - 4); }   // (👑 supporter tier 3+: the gold aura)
       { const t = o.sp ?? 0; if (t && !v.plate) v.plate = new SupPlate(this.sc); if (v.plate) { const me = (this.sc as unknown as { hero?: { x: number; y: number } }).hero; v.plate.update(v.tag, t, plateOver(v.tag.x, v.tag.y, spots ??= [...this.link.others.values(), ...(me ? [me] : [])], o), now); } }
       if (v.bubble) { if (now > v.bubbleT) { v.bubble.destroy(); v.bubble = undefined; } else v.bubble.setPosition(Math.round(o.x), Math.round(hs.bubble)); }
       // the VIP aura by card

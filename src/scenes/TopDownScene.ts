@@ -53,6 +53,10 @@ import { farmGoal, farmLeft, farmDone, FARM_KEYS, FARM_NAMES, type FarmGoal } fr
 import { accountName } from '../net/cloud';
 import { RoomLink } from '../net/room';
 import { partyRoom, friendShard, party } from '../net/party';
+import { openMonument } from '../ui/monumentDom';
+import monumentPng from '../assets/td/monument.png';
+/** 🗿 the supporters' monument on the west side of the plaza (supporter tier 4: names carved on it) */
+const MONUMENT = { x: 515, y: 545 };
 import { TEST_HOOKS } from '../core/testHooks';
 import { OtherPlayers } from '../world/others';
 import { formName } from '../data/classes';
@@ -85,7 +89,7 @@ import { UpgRing, upgTier, weaponUpg } from '../world/upgRing';
 import { nameStyle } from '../world/nameTag';
 import { SupPlate, plateOver, loadPlates } from '../world/supPlate';
 import { headStack } from '../world/headStack';
-import { supTier } from '../systems/supporter';
+import { supTier, SUP_AURA_TIER } from '../systems/supporter';
 import { activePet, activeNameColor, activeHorseSkin, auraOf, CLOUD_SPEED, rideSpeed } from '../systems/cosmetics';
 import { SERVER } from '../net/cloud';
 import { mountOn } from '../systems/mounts';
@@ -197,6 +201,7 @@ export function queueTd(sc: Phaser.Scene, o: { gv: boolean; room?: boolean; stag
   loadAtlas(sc, 'obj');   // every map object in one page (tools/pack_atlas.py)
   loadPlates(sc);   // 👑 the four supporter plates
   preloadFx2(sc, o.stageN || o.gv ? 'first' : 'village');   // guild village: raids / defence fight at once if (o.mount) preloadMounts(sc);
+  if (!o.gv && !o.room && !o.stageN && !sc.textures.exists('monument')) sc.load.image('monument', monumentPng);   // (🗿 the village only)
   if (o.gv || o.room) for (const [p, u] of Object.entries(ROOM_PNG)) if (!sc.textures.exists(baseName(p))) sc.load.image(baseName(p), u);
   const tiles: [string, string][] = [['td_tl1', tl1Wang], ['td_tl2', tl2Wang], ['td_tl3', tl3Wang], ['td_ft2', ft2Wang], ['td_ft3', ft3Wang], ['td_tl5', tl5Wang], ['td_tl6', tl6Wang], ['td_tl7', tl7Wang], ['td_tl8', tl8Wang], ['td_tl9', tl9Wang]];
   for (const [k, u] of tiles) if (!sc.textures.exists(k)) sc.load.image(k, u);
@@ -361,6 +366,7 @@ export class TopDownScene extends Phaser.Scene {
   /** VIP aura: flames behind the hero + a soft glow of the same flames over it */
   aura?: { key: string; on: Phaser.GameObjects.Sprite; glow: Phaser.FX.Glow; fire: Phaser.GameObjects.Particles.ParticleEmitter };
   heroRing?: Phaser.GameObjects.Sprite | null;
+  supAura?: Phaser.GameObjects.Sprite | null;
   /** riding a mount (world/mount.ts); fighting / gathering gets off for a moment */
   riding?: Riding; rideBlockT = 0; heroMoving = false;
   /** ⛈ the storm-cloud pet (systems/cosmetics.ts) and its lightning guide to the roaming boss */
@@ -501,6 +507,7 @@ export class TopDownScene extends Phaser.Scene {
     { const onPay = (e: { sid: number; r: ReturnType<typeof act<'kill'>> }) => this.combat.onPay(e.sid, e.r); bus.on('net:pay', onPay); this.events.once('shutdown', () => bus.off('net:pay', onPay)); }
     this.heroTag = this.add.text(0, 0, S().name ?? '', { fontFamily: 'sans-serif', fontSize: '7px', color: '#ffe7a0', stroke: '#1a1006', strokeThickness: 3, resolution: 6 }).setOrigin(0.5, 1).setDepth(99991); this.heroTag.setData('noTr', true).setText(S().name ?? '');
     this.riding = undefined; this.rideBlockT = 0; this.pet = undefined; this.guide = undefined; this.guideTx = undefined; this.heroTagGold = false; this.walkGoal = null; this.walkMark = undefined; this.upgRing = undefined; this.autoRing = undefined; this.navGo = null; this.wingView = undefined; this.wingLift = 0; this.heroPlate = undefined;   // (scene objects are made anew on restart)
+    { const st = S() as { supHide?: boolean }; this.supAura = !isPvp(this.stageN) && !st.supHide && supTier(S()) >= SUP_AURA_TIER ? fx2(this, 'fx_sup_aura', this.hero.x, this.hero.y, this.hero.y - 4, 0.7) ?? null : null; }   // (👑 supporter tier 3+: the gold aura at the feet)
     this.heroRing = fx2(this, 'fx_ring_hero', this.hero.x, this.hero.y, this.hero.y - 3, 0.42)?.setOrigin(0.5, 0.5).setAlpha(0.7).setVisible(false);
     if (this.stageN && !this.wild && !this.dungeon && !this.townRaid) this.time.delayedCall(300, () => this.joinRoom());
     { const hm = homeOf(S()); if (hm.sleptAt && this.roomKind !== 'house') { const r = act('wake', {}); if (r.gained > 0) this.time.delayedCall(600, () => bus.emit(EV.TOAST, `🛏 ตื่นแล้ว! พลังพักผ่อน +${r.gained} (มี ${r.rest}) — ล่ามอนได้ EXP เพิ่ม • ⚡ แรงเก็บของ ${energyLeft(S())}/1200`, '#9ad8ff')); } }
@@ -1447,6 +1454,12 @@ export class TopDownScene extends Phaser.Scene {
     // market stalls and village clutter around the plaza
     for (const [x, y] of [[600, 520], [652, 500], [436, 522]]) this.obj(pick('stall', 5), x, y, 0.8, 10);
     for (const [k, x, y] of [['well_0', 590, 318], ['sign_0', 880, 456]] as [string, number, number][]) this.obj(k, x, y, 0.7, 4);
+    if (this.textures.exists('monument')) {   // 🗿 the supporters' monument (its names: walk up to it)
+      const m = this.add.image(MONUMENT.x, MONUMENT.y, 'monument').setOrigin(0.5, 1).setScale(0.7).setDepth(MONUMENT.y);
+      for (let dy = -14; dy <= 2; dy++) for (let dx = -28; dx <= 28; dx++) this.block(MONUMENT.x + dx, MONUMENT.y + dy);
+      this.contact(MONUMENT.x, MONUMENT.y - 1, m.displayWidth * 0.8, 7, 0.4);
+      this.add.text(MONUMENT.x, MONUMENT.y - m.displayHeight - 4, '🗿 อนุสาวรีย์ผู้ร่วมสร้างตำนาน', { fontFamily: 'sans-serif', fontSize: '7px', color: '#ffd84a', stroke: '#1a1008', strokeThickness: 3, resolution: 8 }).setOrigin(0.5, 1).setDepth(99980).setData('mm', '🗿 อนุสาวรีย์').setData('mmAt', [MONUMENT.x, MONUMENT.y]);
+    }
     // each building gets its own working clutter at its sides (the front door stays clear)
     const DRESS: Record<string, [string, number, number][]> = {
       forge: [['ore_1', -86, -4], ['rock_2', -96, 10], ['barrel_2', 84, -2], ['crate_1', 96, 12], ['logs_1', 74, 22]],
@@ -2100,6 +2113,7 @@ export class TopDownScene extends Phaser.Scene {
       if (b && !underConstruction(b) && k !== 'empty') { offer(d + 20, i === HOME_PLOT ? '🚪 เข้าบ้านของฉัน' : `🚪 เข้า${BUILDINGS[b.type as BuildingId].name}`, () => this.enterMain(100 + i)); return; }   // (🏠 every building has an inside — its window is in there)
       offer(d + 20, k === 'empty' ? '🔨 สร้างบ้าน' : i === HOME_PLOT ? '🏠 บ้านของฉัน' : '🏛 อาคาร', () => ui.panels.openPlot(i));
     });
+    { const d = Math.hypot(MONUMENT.x - h.x, (MONUMENT.y + 14 - h.y) * 1.4); if (d < 50) offer(d, '🗿 ดูชื่อบนอนุสาวรีย์', () => openMonument()); }
     HOUSES.forEach(([n, x, y], i) => { const d = Math.hypot(x - h.x, (y + 14 - h.y) * 1.4); if (d < 56) offer(d + 20, n.startsWith('townhall') ? '🚪 เข้าบ้านผู้เฒ่า' : '🚪 เข้าบ้าน', () => this.enterMain(200 + i)); });
     const b = best as { d: number; label: string; cb: () => void } | null;
     ui.setAction(b?.label ?? null, b?.cb);
@@ -2526,6 +2540,7 @@ export class TopDownScene extends Phaser.Scene {
       if (on) { this.autoRing ??= this.add.graphics().setDepth(2); this.autoRing.clear().lineStyle(1.5, 0xffe07a, 0.28 + Math.sin(time / 400) * 0.08).strokeCircle(hm!.x, hm!.y, ar).setVisible(true); }
       else this.autoRing?.setVisible(false);
     }
+    if (this.supAura) this.supAura.setVisible(h.visible && !this.dead).setPosition(h.x, h.y + 2).setDepth(h.y - 4);
     if (this.heroRing) { const fight = (!!this.stageN && !this.wild) || !!this.raid || !!this.defense; this.heroRing.setVisible(fight && h.visible && !this.dead && !this.upgRing).setPosition(h.x, h.y - 1).setDepth(h.y - 3); }   // (centred on the feet — 2px lower read as floating, director)
     { // riding: on when a mount is chosen, outdoors, not in a fight / at work (attacks and gathering get off for 2.5 s)
       const want = activeWing(S()) || isPvp(this.stageN) ? null : mountOn(S()), can = !!want && this.inside < 0 && !this.dead && time > this.rideBlockT && mountReady(this, want);

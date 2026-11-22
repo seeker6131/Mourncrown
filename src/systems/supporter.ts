@@ -48,4 +48,6 @@ export function supCount(s: GameState, thb: number, packDia: number) {
 export function supSet(s: GameState, paid: number) { const p = s as SS; p.supPaid = Math.max(0, Math.floor(paid)); p.supTier = supTierOf(p.supPaid); }
 
 /** the name plate a tier shows over the head (0 = none) — 3 looks: copper (1-2), silver (3-4), gold (5-6), the top one (7) */
+/** the gold aura at the feet from this tier (tier 3: 'ออร่าผู้สนับสนุน') */
+export const SUP_AURA_TIER = 3;
 export const plateOf = (tier: number) => tier >= 7 ? 4 : tier >= 5 ? 3 : tier >= 3 ? 2 : tier >= 1 ? 1 : 0;
