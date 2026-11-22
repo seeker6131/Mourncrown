@@ -721,6 +721,7 @@ export class Combat {
     if (bty) { bus.emit(EV.TOAST, `👑 ปราบ ${bty.name}! ได้ค่าหัว 💰${bty.gold} + แก่นโบราณ`, '#ffb04a'); fx2(this.s, 'fx_raid_victory', m.x, m.y - 30, 99995, 1.3); }
     if ((r as { skillPt?: number }).skillPt) bus.emit(EV.TOAST, '✨ ปราบบอสแผนที่นี้ครั้งแรก — ได้แต้มสกิล +1!', '#9fffb0');
     for (const t of dailyToasts((r as { daily?: unknown }).daily)) bus.emit(EV.TOAST, t, '#9fffb0');   // (☀ counted by the server)
+    { const nb = (r as { sbox?: number }).sbox; if (nb) { bus.emit(EV.TOAST, `🎁 ได้กล่องลับเทวา x${nb}! (เปิดที่กระเป๋า)`, '#e0c8ff'); this.vfx.star(m.x, m.y - 20, 0xc08aff, 2); } }   // (🎁 Secret Box)
     if (r.elite) { bus.emit(EV.TOAST, `✨ ปราบมอนทอง! ทอง x5 EXP x3`, '#ffd84a'); this.vfx.star(m.x, m.y - 20, 0xffd84a, 2); }
     if (r.drops?.length) this.dropLoot(m.x, m.y, r.drops);
     if (r.gold) sfx.coinSoft();

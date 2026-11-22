@@ -20,3 +20,12 @@ describe('🎁 Secret Box: wings by the server-wide count (director 23 Nov)', ()
     expect(r.items.length + (r.gold > 0 ? 1 : 0)).toBeGreaterThan(1);
   });
 });
+
+import { sboxDayCap } from '../src/systems/secretBox';
+describe('📅 the whole server finds 100-200 boxes a day (director 23 Nov)', () => {
+  it('each day has its own number between 100 and 200, the same all day', () => {
+    const caps = Array.from({ length: 60 }, (_, i) => sboxDayCap(`2026-12-${i}`));
+    for (const c of caps) { expect(c).toBeGreaterThanOrEqual(100); expect(c).toBeLessThanOrEqual(200); }
+    expect(new Set(caps).size).toBeGreaterThan(10); expect(sboxDayCap('2026-11-23')).toBe(sboxDayCap('2026-11-23'));
+  });
+});

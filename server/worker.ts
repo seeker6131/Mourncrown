@@ -1,5 +1,5 @@
 // Mourncrown game server — Cloudflare Worker + D1 + Durable Objects (free plan). Deployed by tools/deploy_server.py.
-import { SBOX, SBOX_MAX, sboxMilestones, sboxGive } from '../src/systems/secretBox';
+import { SBOX, SBOX_MAX, sboxMilestones, sboxGive, sboxDayCap } from '../src/systems/secretBox';
 import { REF_NEW_DIA, REF_INVITER_DIA, REF_WING_AT, REF_WING, REF_MAX, REF_DAYS, REF_AGE, REF_KILLS, refCode } from '../src/systems/refer';
 import { loseWarBag, warBag, PVP_SHIELD_MS, pvpDamage } from '../src/systems/pvp';
 import { CHEST_LIFE, CHEST_OPEN_MS, CHEST_REACH, CHEST_SIGHT } from '../src/systems/pvpChest';
@@ -1562,6 +1562,18 @@ export class Player {
     return { own, text: [gold ? `🏪 ขายของในตลาดได้ ${sold.length} ชิ้น +${gold.toLocaleString()} 💰` : '', back ? `🏪 ของหมดเวลาขาย ${back} ชิ้น คืนเข้ากระเป๋าแล้ว` : ''].filter(Boolean).join(' • ') };
   }
   /** the players' market (shared by everyone, in the database) */
+  /** 🎁 a kill that would find Secret Boxes gets them only while the whole server's allowance for today lasts (100-200 a day,
+   *  director 23 Nov) — one atomic step in D1, so two players can never go past it */
+  private async sboxGrant(out: { r: unknown; own: St }) {
+    const r = out.r as { sboxWant?: number; sbox?: number } | null, want = Math.max(0, Math.min(5, Math.floor(r?.sboxWant ?? 0))); if (!r || !want || !this.st) return;
+    delete r.sboxWant;
+    { const st = this.st as unknown as GameState; if (!countItem(st, SBOX) && st.inventory.length >= invSize(st)) return; }   // (no room: not counted against today)
+    const day = dayKey(Date.now()), cap = sboxDayCap(day), k = 'sbox_day:' + day;
+    const row = await this.env.DB.prepare("INSERT INTO kv (k, v, at) VALUES (?1, ?2, ?3) ON CONFLICT(k) DO UPDATE SET v = CAST(kv.v AS INTEGER) + ?2, at = ?3 WHERE CAST(kv.v AS INTEGER) + ?2 <= ?4 RETURNING v").bind(k, String(want), Date.now(), cap).first<{ v: string }>().catch(() => null);
+    if (!row || Number(row.v) > cap) return;   // (today's boxes are all found)
+    if (!addItem(this.st as unknown as GameState, SBOX, want)) return;
+    r.sbox = want; out.own.inventory = (this.st as { inventory?: unknown }).inventory; this.dirty = true; await this.later();
+  }
   /** 🎁 open Secret Boxes (systems/secretBox.ts): the server-wide count decides which hold a wing — one atomic step in D1 */
   private async sboxOpen(a: Record<string, unknown>): Promise<{ r: unknown; own: St }> {
     const st = this.st as unknown as GameState, n = Math.max(1, Math.min(SBOX_MAX, Math.floor(Number(a.n) || 1)));
@@ -1802,7 +1814,7 @@ export class Player {
     }
     if ((u.pathname === '/pay' || u.pathname === '/payb' || u.pathname === '/raidpay') && this.st) await passSeason(this.env);   // (🎟)
     if (u.pathname === '/pay' && this.st) {   // the map room: a monster died and this player did a fair share
-      this.payOne(JSON.parse(await req.text())); await this.later();
+      await this.payOne(JSON.parse(await req.text())); await this.later();
       return new Response('{}');
     }
     if (u.pathname === '/adopt') {   // (the back office) this account takes over a hero moved from another account
@@ -1824,7 +1836,7 @@ export class Player {
     }
     if (u.pathname === '/payb' && this.st) {   // the map room: the kills of the last few seconds in one call (saves the daily quota)
       const b = JSON.parse(await req.text()) as { list?: unknown[] };
-      for (const p of (b.list ?? []).slice(0, 60)) this.payOne(p as never);
+      for (const p of (b.list ?? []).slice(0, 60)) await this.payOne(p as never);
       await this.later(); return new Response('{}');
     }
     return new Response('{}', { status: 404 });
@@ -1847,17 +1859,17 @@ export class Player {
     } catch { return false; }
   }
   /** one monster's reward for this player (the game gets a 'pay' note with the loot) */
-  private payOne(p: { n: number; sid: number; key: string; kind: string; boss: boolean; elite: boolean; share: number; wb?: boolean; lv?: number; killer?: boolean }) {
+  private async payOne(p: { n: number; sid: number; key: string; kind: string; boss: boolean; elite: boolean; share: number; wb?: boolean; lv?: number; killer?: boolean }) {
     if (p.wb) {
       if (this.mem.map !== p.n) { this.mem.map = p.n; this.mem.dmgT = Date.now() - 10000; }
       const eb = this.eSnap(), out = this.run('wbKill', { sid: p.sid, key: p.key, kind: p.kind, lv: p.lv, share: p.share, killer: !!p.killer });
-      this.eAdd('wbKill', eb); this.send({ t: 'pay', sid: p.sid, ...out }); return;
+      this.eAdd('wbKill', eb); await this.sboxGrant(out); this.send({ t: 'pay', sid: p.sid, ...out }); return;
     }
     const st = p.n === WILD ? null : isHeaven(p.n) ? heavenStage() : STAGES[p.n - 1], L = st?.land, mob = L ? [...L.mobs, L.boss].find(m => m.key === p.key) : null;
     this.mem.spawns.set(p.sid, { key: p.key, elite: p.elite, boss: p.boss }); if (this.mem.map !== p.n) { this.mem.map = p.n; this.mem.dmgT = Date.now() - 10000; }   // (memory lost / just arrived: a fresh 10 s of damage, never zero)
     this.mem.roomLv = isHeaven(p.n) ? Math.max(1, Math.min(120, Number(p.lv) || 0)) : 0;   // (🪽 the room says the monster's level — only on its own pay, never from a game)
     const eb = this.eSnap(), out = this.run('kill', { sid: p.sid, kind: p.kind, key: p.key, name: mob?.name ?? p.key, size: mob?.size ?? 40, boss: p.boss, share: p.share }); this.mem.roomLv = 0;
-    this.eAdd('roomKill', eb); this.send({ t: 'pay', sid: p.sid, ...out });
+    this.eAdd('roomKill', eb); await this.sboxGrant(out); this.send({ t: 'pay', sid: p.sid, ...out });
   }
   async webSocketMessage(ws: WebSocket, data: string | ArrayBuffer) {
     if (typeof data !== 'string' || data.length > 20000) return;
@@ -1890,6 +1902,7 @@ export class Player {
       : m.name.startsWith('party') ? { r: await this.party(m.name, (m.args ?? {}) as Record<string, unknown>), own: {} }
       : gid && GUILD_ACTS.has(m.name) ? await this.guildAct(gid, m.name, m.args) : this.run(m.name, m.args);
     this.eAdd(m.name, eb);
+    if (m.name === 'kill') await this.sboxGrant(out);
     if (Object.keys(out.own).length) { await this.later(); await this.eFlush(); }
     ws.send(JSON.stringify({ t: 'r', q: m.q, ...out }));
     if (m.name === 'kill') await this.killNote((out.r as { refused?: string } | null)?.refused);

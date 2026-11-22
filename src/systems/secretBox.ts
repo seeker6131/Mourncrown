@@ -14,6 +14,8 @@ export const SBOX_MAX = 100;
 /** drop chances (never shown): a Fallen Heaven monster; its boss gives the one who strikes it down a few, helpers maybe one */
 export const SBOX_DROP = 0.02, SBOX_BOSS_KILLER = 3, SBOX_BOSS_HELP = 0.35;
 
+/** 📅 (director 23 Nov) the whole server finds only 100-200 boxes a day — the day's number is picked from the day itself */
+export function sboxDayCap(day: string) { let h = 2166136261; for (const ch of day) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0; return 100 + (h % 101); }
 /** the wing tiers inside the boxes numbered prev+1 .. total (server-wide numbers) */
 export function sboxMilestones(prev: number, total: number): WingTier[] {
   const out: WingTier[] = [];

@@ -16,7 +16,7 @@ import { setCosmetic, setFox, type CosKind } from '../systems/cosmetics';
 import { foxHunt } from '../systems/foxPet';
 import { paraSpend, paraReset, type ParaKey } from '../systems/paragon';
 import { offStart, offSettle } from '../systems/offFarm';
-import { SBOX, SBOX_DROP, SBOX_BOSS_KILLER, SBOX_BOSS_HELP } from '../systems/secretBox';
+import { SBOX_DROP, SBOX_BOSS_KILLER, SBOX_BOSS_HELP } from '../systems/secretBox';
 import { ABYSS_LV, ABYSS_KILL, ABYSS_BOSS_HELP } from '../systems/abyss';
 import { createChar, switchChar, buySlot, nameOk, giveToChar } from '../systems/chars';
 import { fodderList, fuseBonus } from '../systems/fusion';
@@ -195,7 +195,7 @@ export const handlers = {
     // 💠 the Fallen Heaven's boss: an abyss crystal for a Lv100+ hero (always the one who strikes it down; helpers sometimes)
     if (isHeaven(n) && s.level >= ABYSS_LV && (a.killer || (share >= 0.05 && c.rnd() < ABYSS_BOSS_HELP))) { const did = mem.did++; mem.drops.set(did, { id: 'abyss_shard', qty: 1, until: c.now + 120000 }); drops.push({ did, id: 'abyss_shard', qty: 1, rar: itemDef('abyss_shard').rarity }); }
     // 🎁 Secret Boxes from the Fallen Heaven's boss: the one who strikes it down a few, helpers maybe one (systems/secretBox.ts)
-    if (isHeaven(n)) { const nb = a.killer ? SBOX_BOSS_KILLER : share >= 0.05 && c.rnd() < SBOX_BOSS_HELP ? 1 : 0; if (nb) { const did = mem.did++; mem.drops.set(did, { id: SBOX, qty: nb, until: c.now + 120000 }); drops.push({ did, id: SBOX, qty: nb, rar: itemDef(SBOX).rarity }); } }
+    const sboxWant = isHeaven(n) ? (a.killer ? SBOX_BOSS_KILLER : share >= 0.05 && c.rnd() < SBOX_BOSS_HELP ? 1 : 0) : 0;   // (the daily allowance decides: Player.sboxGrant)
     // 🐎 a mount now and then (director 16 Nov: a fair rate) — the one who strikes it down, helpers by their share
     const mount = rollMountDrop(s, c.rnd, WB_MOUNT, a.killer ? 1 : share);
     pstats(s).kills++;
@@ -203,7 +203,7 @@ export const handlers = {
     let skillPt = 0; { const bf = ((s as { bossFirst?: number[] }).bossFirst ??= []); if (!bf.includes(n)) { bf.push(n); bonusSkillPt(s); skillPt = 1; } }
     passAdd(s, PASS_SEASON, 'wb', c.now);   // (🎟)
     const daily = [...dailyProgress(s, 'kill', 1, c.now), ...dailyProgress(s, 'boss', 1, c.now)];
-    return { daily, skillPt, elite: false, gold, exp, levels, wood: 0, stone: 0, food: 0, mats: [] as { id: string; qty: number }[], gear, cleared: false, drops, restExp: 0, wb: { killer: !!a.killer, share }, mount };
+    return { sboxWant, daily, skillPt, elite: false, gold, exp, levels, wood: 0, stone: 0, food: 0, mats: [] as { id: string; qty: number }[], gear, cleared: false, drops, restExp: 0, wb: { killer: !!a.killer, share }, mount };
   },
   /** a monster / animal died — the server checks it can live on this map and that the hero could deal that much damage */
   /** (shared map) a monster the room's host spawned: known here too, so its kill can be paid */
@@ -281,7 +281,7 @@ export const handlers = {
     goalProgress(s, base.animal ? 'animal' : 'kill', 1, c.now);
     if (!base.animal) passAdd(s, PASS_SEASON, 'kill', c.now);   // (🎟 season pass points)
     if (isHeaven(n) && s.level >= ABYSS_LV && c.rnd() < ABYSS_KILL) give('abyss_shard', 1);   // (💠 Fallen Heaven, Lv100+)
-    if (isHeaven(n) && !base.animal && c.rnd() < SBOX_DROP) give(SBOX, 1);   // (🎁 a Secret Box now and then — director 23 Nov)
+    if (isHeaven(n) && !base.animal && c.rnd() < SBOX_DROP) (r as { sboxWant?: number }).sboxWant = 1;   // (🎁 a Secret Box now and then — the server's daily allowance decides: Player.sboxGrant)
     if (!base.animal) questKill(s, a.kind);   // (23 Nov audit: the elder's "kill N" quests were never counted — nothing called this)
     // ☀ daily tasks count HERE, on the server (23 Nov audit: they were only counted on the device, so they never finished)
     const daily: DailyTask[] = base.animal ? [] : [...dailyProgress(s, 'kill', 1, c.now), ...(a.boss || bounty ? dailyProgress(s, 'boss', 1, c.now) : [])];
