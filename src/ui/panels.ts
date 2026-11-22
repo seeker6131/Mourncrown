@@ -7,6 +7,8 @@ import { WINGS, WING_BY_ID, wingSpeed, TIER_NAME, TIER_COL } from '../data/wings
 import { activeWing, ownsWing, setWing, wingsOf, WSLOT_OPEN, WSLOT_LTD, WSLOT_PRICE, WSLOT_PRICE10, SLOT_SHARD, SLOT_SHARDS, SLOT_ELIXIR, SLOT_MOUNTS, SLOT_FILL, GOOD_IDS, type WPrize, type MPrize } from '../systems/wings';
 import { ensureAllWings } from '../world/wingView';
 import { ensureFox, FOX_KEY } from '../world/petFox';
+import { openPara } from './paraDom';
+import { paraView } from '../systems/paragon';
 import { hasSkin, panelFrame, skillIconKey } from './skin';
 // Modal panels: Bag/Equipment, Stats/Skills, Quests, Menu, NPC dialog, Shop, Blacksmith.
 import Phaser from 'phaser';
@@ -29,7 +31,7 @@ import { DWHEEL_SEGS, DWHEEL_PRICE, DWHEEL_PRICE10, DWHEEL_OPEN, DIAMOND_ODDS_SH
 import { SKILL_MAX, currentSkills, nextForm, activeTier } from '../systems/stats';
 import { formKeyOf, loadIdle } from '../world/chars';
 import { ensureDaily, dailyProgress, DAILY_NAMES, dayKey } from '../systems/daily';
-import { derive, expToNext } from '../systems/stats';
+import { derive, expToNext, MAX_LEVEL } from '../systems/stats';
 import { rarOf, rarMult, affixText, isGear, GEAR_BASES } from '../systems/loot';
 import { SHOP_SHARD_DAILY, itemDef, RARITY_COLORS, RARITY_NAMES, SHOP_STOCK, upgradeCost, upgradeChance, upgradeMult, MAX_UPGRADE, type ItemDef } from '../data/items';
 import { clampVitals, isEquipped, sellPrice, countItem } from '../systems/inventory';
@@ -566,7 +568,7 @@ export class Panels implements GuildHost {
     const d = derive(s);
     const lx = x + 14, ly = y + 32;
     g.fillStyle(0x0a0705, 0.6).fillRoundedRect(lx, ly, 250, H - 44, 4);
-    c.add(k.text(lx + 8, ly + 6, `${s.name} • ${formName(s.cls, activeTier(s))} (ร่าง ${activeTier(s) + 1})   Lv ${s.level}   EXP ${s.exp}/${expToNext(s.level)}`, 9, '#ffe7a0'));
+    c.add(k.text(lx + 8, ly + 6, `${s.name} • ${formName(s.cls, activeTier(s))} (ร่าง ${activeTier(s) + 1})   Lv ${s.level}   ${s.level >= MAX_LEVEL ? `⭐ ${paraView(s).lv}` : `EXP ${s.exp}/${expToNext(s.level)}`}`, 9, '#ffe7a0'));
     g.fillStyle(0x2a1d12, 1).fillRoundedRect(lx + 6, ly + 22, 238, 34, 4);
     g.lineStyle(1, GOLD, 1).strokeRoundedRect(lx + 6, ly + 22, 238, 34, 4);
     c.add(k.text(lx + 125, ly + 27, `พลังรบ  ${d.power.toLocaleString()}`, 15, '#ffd84a').setOrigin(0.5, 0));
@@ -581,6 +583,8 @@ export class Panels implements GuildHost {
       c.add(k.text(lx + 12 + col * 120, ly + 64 + row * 20, a, 8, '#b8a078'));
       c.add(k.text(lx + 118 + col * 120, ly + 64 + row * 20, v, 9, '#ffffff').setOrigin(1, 0));
     });
+    { const pv = paraView(s), on = s.level >= MAX_LEVEL;   // ⭐ glory stars (src/ui/paraDom.ts)
+      c.add(k.button(lx + 8, ly + 190, 234, 22, on ? `⭐ ดาวเกียรติยศ ${pv.lv}${pv.free ? `  •  แต้มว่าง ${pv.free}` : ''}` : '⭐ ดาวเกียรติยศ (ปลดล็อก Lv100)', () => { this.close(); openPara(); }, { size: 9, color: on && pv.free ? 0x6a4a10 : 0x2a1d12 })); }
     c.add(k.text(lx + 8, ly + H - 70, 'พลังมาจาก เลเวล (ปลดล็อกอุปกรณ์ขั้นสูง + แต้มสกิล) และอุปกรณ์ (ยิ่งแรร์ ขาว→เขียว→ฟ้า→ม่วง→ส้ม ยิ่งแรง)' + (s.buff && s.buff.until > Date.now() ? `\n🍲 บัฟอาหาร +${s.buff.pct}% เหลือ ${Math.ceil((s.buff.until - Date.now()) / 60000)} นาที` : ''), 7.5, '#d8ccb0', { wordWrap: { width: 232 } }));
     const rx = lx + 260, rw = x + W - 14 - rx;
     g.fillStyle(0x0a0705, 0.6).fillRoundedRect(rx, ly, rw, H - 44, 4);

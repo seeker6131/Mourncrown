@@ -31,7 +31,8 @@ import { bus, EV, S } from '../core/events';
 import { activeBuffs, clock } from '../systems/buffs';
 import { tr } from '../core/i18n';
 import { ringLook, drawRing } from '../ui/skillRing';
-import { derive, expToNext, nextForm, activeTier, currentSkills } from '../systems/stats';
+import { derive, expToNext, nextForm, activeTier, currentSkills, MAX_LEVEL } from '../systems/stats';
+import { paraView, paraExp, PARA_MAX } from '../systems/paragon';
 import { SKILL_BY_ID, skillInfo } from '../data/skills';
 import { tdQuest, rewardText } from '../systems/tdQuests';
 import { itemDef } from '../data/items';
@@ -528,11 +529,12 @@ export class TdUIScene extends Phaser.Scene {
     };
     bar(52, 10, 152, 9, s.hp / d.maxHp, 0xb8332c, 0xe0645a);
     bar(52, 21, 152, 6, (s.mp ?? 0) / d.maxMp, 0x2a6ac8, 0x6aa8f0);
-    bar(52, 30, 152, 5, need > 0 ? s.exp / need : 1, 0x6a4ab8, 0x9a7ae0);
+    const pv = s.level >= MAX_LEVEL ? paraView(s) : null, pn = paraExp();   // (⭐ Lv100: the bar fills glory stars)
+    if (pv) bar(52, 30, 152, 5, pv.lv >= PARA_MAX ? 1 : pv.exp / pn, 0xb88a1a, 0xffd84a); else bar(52, 30, 152, 5, need > 0 ? s.exp / need : 1, 0x6a4ab8, 0x9a7ae0);
     this.hpText.setText(`HP ${Math.round(s.hp)}/${d.maxHp}`);
-    this.expText.setText(`EXP ${Math.floor(s.exp)}/${need}`);
+    this.expText.setText(pv ? (pv.lv >= PARA_MAX ? `⭐ ${pv.lv} MAX` : `⭐ ${Math.floor(pv.exp / pn * 100)}%${pv.free ? ` • +${pv.free}` : ''}`) : `EXP ${Math.floor(s.exp)}/${need}`);
     this.mpText.setText(`MP ${Math.round(s.mp ?? 0)}/${d.maxMp}`);
-    this.lvText.setText(`Lv${s.level}${vipActive(s) ? ' 👑' : ''}`).setColor(vipActive(s) ? '#ffd84a' : '#ffe7a0');
+    this.lvText.setText(`Lv${s.level}${pv?.lv ? ` ⭐${pv.lv}` : ''}${vipActive(s) ? ' 👑' : ''}`).setColor(vipActive(s) ? '#ffd84a' : '#ffe7a0');
     [s.gold, s.res.wood, s.res.stone, s.res.food, diamonds(s)].forEach((v, i) => this.resTexts[i]?.setText(v >= 10000 ? Math.floor(v / 1000) + 'k' : String(v)));
     { const cap = resCap(s); [1, 2].forEach(i => this.resTexts[i]?.setColor([0, s.res.wood, s.res.stone][i] >= cap ? '#ff6a5a' : '#ffe7a0'));   // warehouse full = red
       this.resTexts[3]?.setColor((s as unknown as { hungry?: boolean }).hungry || s.res.food >= cap ? '#ff6a5a' : '#ffe7a0'); }

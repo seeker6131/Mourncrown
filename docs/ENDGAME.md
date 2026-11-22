@@ -9,7 +9,7 @@ Follow the house rules in HANDOFF §1: Thai, short replies; no deploy until "อ
 
 ---
 
-## A. ⭐ Glory stars (Paragon): EXP keeps working after 100 (smallest job, do first)
+## A. ⭐ Glory stars (Paragon): EXP keeps working after 100 — ✅ BUILT 22 Nov (src/systems/paragon.ts, src/ui/paraDom.ts; `s.para`, act paraSpend/paraReset, PvP half via /pvpstat derive(st, 0.5))
 - Rules file: new `src/systems/paragon.ts`. State: `s.para = { lv, exp, pts: {atk, hp, def, crit} }` (optional fields, old saves = 0).
 - In `gainExp`: when `s.level >= MAX_LEVEL`, add the EXP to `para.exp` instead. Each star needs `PARA_EXP = expToNext(99) * 1.0`, a flat
   cost so stars come at a steady pace. Each star gives 1 point.

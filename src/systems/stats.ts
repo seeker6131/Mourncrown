@@ -7,6 +7,7 @@ import { itemDef, upgradeMult, OFF_CLASS_MULT } from '../data/items';
 import { rarMult } from './loot';
 import { CLASSES, FORM_LEVEL, classSkills, type ClassId } from '../data/classes';
 import { GEAR_SLOTS } from '../data/items';
+import { paraBonus, paraGain } from './paragon';
 
 export interface Derived {
   maxHp: number; maxMp: number;
@@ -46,8 +47,9 @@ export function equippedItems(s: GameState) {
   return out;
 }
 
-/** Character power = small level growth + equipment (rarity, upgrades, affixes). */
-export function derive(s: GameState): Derived {
+/** Character power = small level growth + equipment (rarity, upgrades, affixes). paraK: how much of the ⭐ glory stars
+ *  counts (PvP: half — server/worker.ts /pvpstat) */
+export function derive(s: GameState, paraK = 1): Derived {
   const L = s.level;
   const g = { atk: 0, matk: 0, def: 0, hp: 0, mp: 0, crit: 0, aspd: 0, move: 0, leech: 0, mf: 0, exp: 0 } as Record<string, number>;
   for (const it of equippedItems(s)) {
@@ -79,11 +81,12 @@ export function derive(s: GameState): Derived {
   const sbOn = sb && sb.until > Date.now() ? sb : null;
   g.aspd += sbOn?.aspd ?? 0;
   const ab = starve * (buff && buff.stat === 'atk' ? 1 + buff.pct / 100 : 1) * (1 + (sbOn?.atk ?? 0) / 100) * (1 + (el?.atk ?? 0) / 100) * (1 + (sf.atk ?? 0) / 100) * (1 + tro.atk / 100), hb = buff?.stat === 'hp' ? 1 + buff.pct / 100 : 1;
-  const atk = Math.round((8 + L * 2.5 + g.atk) * ab * (1 + (cb.atk ?? 0) * tf / 100));
-  const matk = Math.round((6 + L * 2.5 + g.matk) * ab * (1 + (cb.matk ?? 0) * tf / 100));
-  const def = Math.round((L * 1 + g.def) * hb * (1 + ((cb.def ?? 0) * tf + (sbOn?.def ?? 0) + tow * 3 + (buff?.stat === 'def' ? buff.pct : 0) + (el?.def ?? 0) + (sf.def ?? 0) + tro.def) / 100));
-  const maxHp = Math.round((140 + L * 22 + g.hp) * hb * (1 + (el?.hp ?? 0) / 100) * (1 + (sf.hp ?? 0) / 100) * (1 + ((cb.hp ?? 0) * tf + tow * 2 + tro.hp) / 100));
-  const crit = Math.min(0.75, 0.05 + g.crit / 100);
+  const pa = paraBonus(s, paraK);   // (⭐ glory stars after Lv100)
+  const atk = Math.round((8 + L * 2.5 + g.atk) * ab * (1 + (cb.atk ?? 0) * tf / 100) * (1 + pa.atk / 100));
+  const matk = Math.round((6 + L * 2.5 + g.matk) * ab * (1 + (cb.matk ?? 0) * tf / 100) * (1 + pa.atk / 100));
+  const def = Math.round((L * 1 + g.def) * hb * (1 + ((cb.def ?? 0) * tf + (sbOn?.def ?? 0) + tow * 3 + (buff?.stat === 'def' ? buff.pct : 0) + (el?.def ?? 0) + (sf.def ?? 0) + tro.def + pa.def) / 100));
+  const maxHp = Math.round((140 + L * 22 + g.hp) * hb * (1 + (el?.hp ?? 0) / 100) * (1 + (sf.hp ?? 0) / 100) * (1 + ((cb.hp ?? 0) * tf + tow * 2 + tro.hp + pa.hp) / 100));
+  const crit = Math.min(0.75, 0.05 + (g.crit + pa.crit) / 100);
   const attackInterval = Math.max(300, Math.round(700 / (1 + g.aspd / 100)));
   return {
     maxHp, maxMp: Math.round(60 + L * 5 + g.mp), atk, matk, def, crit,
@@ -100,6 +103,9 @@ export function derive(s: GameState): Derived {
 /** Adds exp; returns number of levels gained. */
 export function gainExp(s: GameState, amount: number): number {
   let gained = 0;
+  if (s.level >= MAX_LEVEL) {   // ⭐ at the top the EXP turns into glory stars (what was saved up before them counts too)
+    const was = s.exp; s.exp = 0; paraGain(s, was + Math.round(amount)); return 0;
+  }
   s.exp += Math.round(amount);
   while (s.level < MAX_LEVEL && s.exp >= expToNext(s.level)) {
     s.exp -= expToNext(s.level);
