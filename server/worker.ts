@@ -1,4 +1,5 @@
 // Mourncrown game server — Cloudflare Worker + D1 + Durable Objects (free plan). Deployed by tools/deploy_server.py.
+import { SBOX, SBOX_MAX, sboxMilestones, sboxGive } from '../src/systems/secretBox';
 import { REF_NEW_DIA, REF_INVITER_DIA, REF_WING_AT, REF_WING, REF_MAX, REF_DAYS, REF_AGE, REF_KILLS, refCode } from '../src/systems/refer';
 import { loseWarBag, warBag, PVP_SHIELD_MS, pvpDamage } from '../src/systems/pvp';
 import { CHEST_LIFE, CHEST_OPEN_MS, CHEST_REACH, CHEST_SIGHT } from '../src/systems/pvpChest';
@@ -12,7 +13,7 @@ import { MONSTERS, type MonsterKind } from '../src/data/monsters';
 import { MapSim, mapOfRoom, gridOk, WB, type Grid, type SimPlayer } from '../src/server/mapSim';
 import { itemDef, ITEMS } from '../src/data/items';
 import { invSize, newGameState, type GameState } from '../src/core/state';
-import { addItem } from '../src/systems/inventory';
+import { addItem, countItem, removeItem } from '../src/systems/inventory';
 import { MARKET_FEE, type Listing } from '../src/systems/market';
 import { startNewGame } from '../src/core/save';
 import { adminPlain } from '../src/systems/adminKit';
@@ -1561,6 +1562,19 @@ export class Player {
     return { own, text: [gold ? `🏪 ขายของในตลาดได้ ${sold.length} ชิ้น +${gold.toLocaleString()} 💰` : '', back ? `🏪 ของหมดเวลาขาย ${back} ชิ้น คืนเข้ากระเป๋าแล้ว` : ''].filter(Boolean).join(' • ') };
   }
   /** the players' market (shared by everyone, in the database) */
+  /** 🎁 open Secret Boxes (systems/secretBox.ts): the server-wide count decides which hold a wing — one atomic step in D1 */
+  private async sboxOpen(a: Record<string, unknown>): Promise<{ r: unknown; own: St }> {
+    const st = this.st as unknown as GameState, n = Math.max(1, Math.min(SBOX_MAX, Math.floor(Number(a.n) || 1)));
+    if (countItem(st, SBOX) < n) return { r: { refused: 'box' }, own: {} };
+    if (st.inventory.length + 10 > invSize(st)) return { r: { refused: 'bag' }, own: {} };
+    const b = this.snap(), eb = this.eSnap(), now = Date.now();
+    removeItem(st, SBOX, n);
+    const row = await this.env.DB.prepare("INSERT INTO kv (k, v, at) VALUES ('sbox_n', ?1, ?2) ON CONFLICT(k) DO UPDATE SET v = CAST(v AS INTEGER) + ?1, at = ?2 RETURNING v").bind(String(n), now).first<{ v: string }>();
+    const total = Number(row?.v) || n, tiers = sboxMilestones(total - n, total), res = sboxGive(st, n, tiers, Math.random);
+    for (const w of res.wings) await flag(this.env, this.id, 'sbox:' + w.tier, `${w.id} at box #${total}`);
+    this.eAdd('sboxOpen', eb); await this.later();
+    return { r: { ok: true, ...res }, own: this.diff(b) };
+  }
   /** CBT gift: VIP 7 days + a small pack, once per account (marked in the account's character) */
   private async cbt(_name: string): Promise<{ r: unknown; own: St }> {
     const b = this.snap(), r = grantCbt(this.st as unknown as GameState, Date.now());
@@ -1870,6 +1884,7 @@ export class Player {
       : ['guildCreate', 'guildBrowse', 'guildJoinReal', 'guildLeave'].includes(m.name) ? await this.guildMeta(m.name, (m.args ?? {}) as Record<string, unknown>)
       : ['charCreate', 'charSwitch'].includes(m.name) ? await this.chars(m.name, (m.args ?? {}) as Record<string, unknown>)
       : m.name === 'refInfo' || m.name === 'refUse' ? await this.refer(m.name, (m.args ?? {}) as Record<string, unknown>)
+      : m.name === 'sboxOpen' ? await this.sboxOpen((m.args ?? {}) as Record<string, unknown>)
       : m.name === 'townDonate' ? await this.townDonate((m.args ?? {}) as Record<string, unknown>)
       : m.name === 'townInfo' ? { r: await this.townView(), own: {} }
       : m.name.startsWith('party') ? { r: await this.party(m.name, (m.args ?? {}) as Record<string, unknown>), own: {} }

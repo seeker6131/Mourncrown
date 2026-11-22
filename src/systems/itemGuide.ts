@@ -27,6 +27,7 @@ export function itemSources(d: ItemDef): string[] {
   if (d.id === 'ancient_core') out.push('ย่อยของแรร์ / บอส / บอสค่าหัว');
   if (d.id === 'wolf_pelt') out.push('ล่าสัตว์ในป่าดงดิบ');
   if (d.id === 'abyss_shard') out.push('ด่านเทวาล่มสลาย (Lv100+) / ร้านเพชร 💎');
+  if (d.id === 'secret_box') out.push('มอนด่านเทวาล่มสลาย (Lv30+) / บอสเทวา / ตลาดกลาง');
   if (d.id.startsWith('ore_')) out.push('ขุดเหมืองในป่าดงดิบ 🌿');
   if (d.id.startsWith('gem_')) out.push('ผลึกเรืองแสงในเหมืองป่าดงดิบ (หายาก)');
   if (d.pick !== undefined) out.push('🎡 กงล้อทอง / ตู้สุ่มปีก');

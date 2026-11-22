@@ -53,6 +53,7 @@ import { isAdmin, SERVER, accountToken, googleLinked, accountName, signOut, acco
 import { openLinkGoogle } from '../net/linkGoogle';
 import { openShowCode, openEnterCode, openPrev } from '../net/devices';
 import { openOffFarm } from './offFarmDom';
+import { openSbox } from './sboxDom';
 import { claimMainQuest } from './questClaim';
 import { showWait } from '../core/wait';
 import { askName } from '../net/namePrompt';
@@ -414,7 +415,8 @@ export class Panels implements GuildHost {
     };
     if (mode === 'bag') {
       const inc: Incoming | null = def.buff ? { slot: 'buff', stat: def.buff.stat, pct: def.buff.pct } : def.elixir ? { slot: 'elixir', name: def.name } : null, clash = inc ? buffClash(s, inc) : null, ask = !!clash && this.buffAsk !== `i${it.uid}`;
-      if (def.pick !== undefined) btn('🎁 เปิดหีบ เลือกอุปกรณ์', () => { sfx.click(); this.pickUid = it.uid; this.open('pick'); }, 0x6a4a10);
+      if (def.sbox) btn('🎁 เปิดกล่องลับ', () => { sfx.click(); this.close(); openSbox(); }, 0x6a3a9a);
+      else if (def.pick !== undefined) btn('🎁 เปิดหีบ เลือกอุปกรณ์', () => { sfx.click(); this.pickUid = it.uid; this.open('pick'); }, 0x6a4a10);
       else if (def.type === 'consumable') btn(ask || !clash ? 'ใช้' : '⚠ ยืนยัน ใช้ทับบัพเดิม', () => {
         if (ask) { sfx.click(); this.buffAsk = `i${it.uid}`; bus.emit(EV.TOAST, `⚠ จะทับบัพ ${clash} — คนละบัพจะทับกัน (บัพเดียวกันจะบวกเวลา) • แตะอีกครั้งเพื่อยืนยัน`, '#ffd84a'); this.rebuild(); return; }
         this.buffAsk = '';
