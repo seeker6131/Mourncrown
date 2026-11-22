@@ -1,5 +1,5 @@
 // Mourncrown game server — Cloudflare Worker + D1 + Durable Objects (free plan). Deployed by tools/deploy_server.py.
-import { SBOX, SBOX_MAX, sboxMilestones, sboxGive, sboxDayCap } from '../src/systems/secretBox';
+import { SBOX, SBOX_MAX, SBOX_PRICE, sboxMilestones, sboxGive, sboxDayCap } from '../src/systems/secretBox';
 import { REF_NEW_DIA, REF_INVITER_DIA, REF_WING_AT, REF_WING, REF_MAX, REF_DAYS, REF_AGE, REF_KILLS, refCode } from '../src/systems/refer';
 import { loseWarBag, warBag, PVP_SHIELD_MS, pvpDamage } from '../src/systems/pvp';
 import { CHEST_LIFE, CHEST_OPEN_MS, CHEST_REACH, CHEST_SIGHT } from '../src/systems/pvpChest';
@@ -1574,6 +1574,17 @@ export class Player {
     if (!addItem(this.st as unknown as GameState, SBOX, want)) return;
     r.sbox = want; out.own.inventory = (this.st as { inventory?: unknown }).inventory; this.dirty = true; await this.later();
   }
+  /** 💎 buy Secret Boxes, 10 diamonds each, no limit; they count toward the day's total (fewer drop that day) */
+  private async sboxBuy(a: Record<string, unknown>): Promise<{ r: unknown; own: St }> {
+    const st = this.st as unknown as GameState & { diamonds?: number }, n = Math.max(1, Math.min(SBOX_MAX, Math.floor(Number(a.n) || 1))), cost = n * SBOX_PRICE;
+    if ((st.diamonds ?? 0) < cost) return { r: { refused: 'diamonds' }, own: {} };
+    if (!countItem(st, SBOX) && st.inventory.length >= invSize(st)) return { r: { refused: 'bag' }, own: {} };
+    const b = this.snap(), eb = this.eSnap(), now = Date.now();
+    st.diamonds = (st.diamonds ?? 0) - cost; addItem(st, SBOX, n);
+    await this.env.DB.prepare("INSERT INTO kv (k, v, at) VALUES (?1, ?2, ?3) ON CONFLICT(k) DO UPDATE SET v = CAST(kv.v AS INTEGER) + ?2, at = ?3").bind('sbox_day:' + dayKey(now), String(n), now).run().catch(() => null);
+    this.eAdd('sboxBuy', eb); await this.later();
+    return { r: { ok: true, n, cost }, own: this.diff(b) };
+  }
   /** 🎁 open Secret Boxes (systems/secretBox.ts): the server-wide count decides which hold a wing — one atomic step in D1 */
   private async sboxOpen(a: Record<string, unknown>): Promise<{ r: unknown; own: St }> {
     const st = this.st as unknown as GameState, n = Math.max(1, Math.min(SBOX_MAX, Math.floor(Number(a.n) || 1)));
@@ -1897,6 +1908,7 @@ export class Player {
       : ['charCreate', 'charSwitch'].includes(m.name) ? await this.chars(m.name, (m.args ?? {}) as Record<string, unknown>)
       : m.name === 'refInfo' || m.name === 'refUse' ? await this.refer(m.name, (m.args ?? {}) as Record<string, unknown>)
       : m.name === 'sboxOpen' ? await this.sboxOpen((m.args ?? {}) as Record<string, unknown>)
+      : m.name === 'sboxBuy' ? await this.sboxBuy((m.args ?? {}) as Record<string, unknown>)
       : m.name === 'townDonate' ? await this.townDonate((m.args ?? {}) as Record<string, unknown>)
       : m.name === 'townInfo' ? { r: await this.townView(), own: {} }
       : m.name.startsWith('party') ? { r: await this.party(m.name, (m.args ?? {}) as Record<string, unknown>), own: {} }

@@ -3,7 +3,7 @@
 import { runtime, bus, EV } from '../core/events';
 import { callServer, isOnline, refused } from '../net/client';
 import { countItem } from '../systems/inventory';
-import { SBOX, SBOX_MAX } from '../systems/secretBox';
+import { SBOX, SBOX_MAX, SBOX_PRICE } from '../systems/secretBox';
 import { itemDef, RARITY_COLORS } from '../data/items';
 import { WING_BY_ID } from '../data/wings';
 import { saveGame } from '../core/save';
@@ -21,7 +21,7 @@ const btn = (cls: string, label: string, bg: string, dis = false) => `<button cl
 
 export function openSbox() {
   const s = runtime.state; if (!s) return;
-  const have = countItem(s, SBOX), max = Math.min(SBOX_MAX, have);
+  const have = countItem(s, SBOX), max = Math.min(SBOX_MAX, have), dia = (s as { diamonds?: number }).diamonds ?? 0;
   let n = Math.min(1, max);
   const sq = (cls: string, label: string) => `<button class="${cls}" style="width:46px;height:42px;font:800 20px system-ui;border:0;border-radius:9px;background:#3a2a5a;color:#fff">${label}</button>`;
   const w = box(`<b style="font-size:19px;color:#e0c8ff">🎁 ${itemDef(SBOX).name}</b>
@@ -30,7 +30,16 @@ export function openSbox() {
       <button class="all" style="height:42px;padding:0 14px;font:800 15px system-ui;border:0;border-radius:9px;background:#8a3aaa;color:#fff">ALL</button></div>
     <span style="font-size:12px;color:#c8b898">เปิดได้ครั้งละไม่เกิน ${SBOX_MAX} กล่อง • ขายในตลาดได้ • ย่อยไม่ได้</span>
     ${btn('go', '', '#6a3a9a', max < 1)}
+    <div style="border-top:1px solid rgba(255,255,255,.12);padding-top:8px;display:grid;gap:6px"><span style="font-size:13px">💎 ซื้อกล่อง <b>${SBOX_PRICE} เพชร</b> ต่อกล่อง (มี 💎${dia}) • ซื้อได้ไม่จำกัด</span>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px">${btn('b1', `ซื้อ 1 (💎${SBOX_PRICE})`, '#1f4a6a', dia < SBOX_PRICE)}${btn('b10', `ซื้อ 10 (💎${SBOX_PRICE * 10})`, '#1f4a6a', dia < SBOX_PRICE * 10)}${btn('b50', `ซื้อ 50 (💎${SBOX_PRICE * 50})`, '#1f4a6a', dia < SBOX_PRICE * 50)}</div></div>
     <span class="e" style="min-height:16px;font-size:13px;color:#ff8a6a">${isOnline() ? '' : 'ต้องต่อเซิร์ฟก่อน'}</span>${btn('close', 'ปิด', '#4a3a2a')}`);
+  const buy = async (k: number) => {
+    if (!isOnline()) return; e.textContent = 'กำลังซื้อ...';
+    const r = await callServer('sboxBuy', { n: k }) as { ok?: boolean } | { refused: string };
+    if (refused(r)) { e.textContent = r.refused === 'diamonds' ? 'เพชรไม่พอ' : r.refused === 'bag' ? 'กระเป๋าเต็ม' : 'ซื้อไม่สำเร็จ ลองใหม่'; return; }
+    sfx.coin(); if (runtime.state) saveGame(runtime.state); bus.emit(EV.STATE_CHANGED); bus.emit(EV.TOAST, `🎁 ซื้อกล่องลับเทวา ${k} กล่อง (−💎${k * SBOX_PRICE})`, '#e0c8ff'); openSbox();
+  };
+  ([['b1', 1], ['b10', 10], ['b50', 50]] as const).forEach(([c, k]) => { (w.querySelector('.' + c) as HTMLElement).onclick = () => buy(k); });
   const cnt = w.querySelector('.cnt') as HTMLElement, goB = w.querySelector('.go') as HTMLButtonElement, e = w.querySelector('.e') as HTMLElement;
   const draw = () => { cnt.textContent = String(n); goB.textContent = `🎁 เปิด ${n} กล่อง`; goB.disabled = n < 1 || !isOnline(); goB.style.opacity = goB.disabled ? '0.4' : '1'; };
   const set = (v: number) => { n = Math.max(max ? 1 : 0, Math.min(max, v)); draw(); };

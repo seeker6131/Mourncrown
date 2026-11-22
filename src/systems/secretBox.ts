@@ -8,14 +8,19 @@ import { WINGS } from '../data/wings';
 import type { WingTier } from '../data/wings';
 
 export const SBOX = 'secret_box';
-export const SBOX_L = 10000, SBOX_SL = 30000, SBOX_X = 100000;
+/** (director 23 Nov, second take: about 300 boxes a day in the whole server → a wing every ~3 days) */
+export const SBOX_L = 900, SBOX_SL = 2700, SBOX_X = 9000;
+/** 💎 bought in the shop, as many as you like (they count toward the day's total too) */
+export const SBOX_PRICE = 10;
+/** boxes the whole server may find a day (drops + bought): drops stop once the day's total reaches it */
+export const SBOX_DAY = 300;
 /** at most this many boxes a press */
 export const SBOX_MAX = 100;
 /** drop chances (never shown): a Fallen Heaven monster; its boss gives the one who strikes it down a few, helpers maybe one */
-export const SBOX_DROP = 0.02, SBOX_BOSS_KILLER = 3, SBOX_BOSS_HELP = 0.35;
+export const SBOX_DROP = 0.003, SBOX_DROP_HEAVEN = 0.03, SBOX_BOSS_KILLER = 3, SBOX_BOSS_HELP = 0.35;   // (every monster map now — the day's total still caps it)
 
-/** 📅 (director 23 Nov) the whole server finds only 100-200 boxes a day — the day's number is picked from the day itself */
-export function sboxDayCap(day: string) { let h = 2166136261; for (const ch of day) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0; return 100 + (h % 101); }
+/** 📅 the day's total for the whole server (drops stop at it; bought boxes count in it) */
+export function sboxDayCap(_day: string) { return SBOX_DAY; }
 /** the wing tiers inside the boxes numbered prev+1 .. total (server-wide numbers) */
 export function sboxMilestones(prev: number, total: number): WingTier[] {
   const out: WingTier[] = [];
@@ -23,9 +28,9 @@ export function sboxMilestones(prev: number, total: number): WingTier[] {
   return out;
 }
 /** the small prizes (a mix: never ten of the same) */
-const FILL: { id: string; qty: [number, number]; w: number }[] = [   // (director 23 Nov: besides the wings only cheap things — "salt", a little gold, crystals)
-  { id: 'mana_shard', qty: [1, 2], w: 30 }, { id: 'hp_potion', qty: [1, 3], w: 18 }, { id: 'mp_potion', qty: [1, 3], w: 14 }, { id: 'scroll_return', qty: [1, 1], w: 8 },
-  { id: 'slime_gel', qty: [1, 3], w: 10 }, { id: 'spore_cap', qty: [1, 3], w: 10 }, { id: 'wolf_pelt', qty: [1, 2], w: 10 },
+const FILL: { id: string; qty: [number, number]; w: number }[] = [   // (director 23 Nov: cheap — and someone opening 10,000 at once must not get rich: ~10 gold and ~0.05 crystals a box on average)
+  { id: 'slime_gel', qty: [1, 1], w: 22 }, { id: 'spore_cap', qty: [1, 1], w: 22 }, { id: 'wolf_pelt', qty: [1, 1], w: 18 },
+  { id: 'hp_potion', qty: [1, 1], w: 15 }, { id: 'mp_potion', qty: [1, 1], w: 10 }, { id: 'scroll_return', qty: [1, 1], w: 4 }, { id: 'mana_shard', qty: [1, 1], w: 6 },
 ];
 const DUP: Record<WingTier, number> = { L: 15, SL: 40, X: 80 };
 export interface SboxResult { n: number; wings: { id: string; tier: WingTier; stars?: number }[]; items: { id: string; qty: number }[]; gold: number }
@@ -39,11 +44,11 @@ export function sboxGive(s: GameState, n: number, tiers: WingTier[], rnd: () => 
   }
   const sum = new Map<string, number>(), tot = FILL.reduce((a, f) => a + f.w, 0);
   for (let i = 0; i < n - tiers.length; i++) {
-    if (rnd() < 0.35) { const g = Math.round(40 + rnd() * 110); res.gold += g; continue; }   // (a little gold)
+    if (rnd() < 0.15) { const g = Math.round(10 + rnd() * 50); res.gold += g; continue; }   // (now and then a few coins)
     let r = rnd() * tot, f = FILL[0]; for (const q of FILL) { r -= q.w; if (r < 0) { f = q; break; } }
     const qty = f.qty[0] + Math.floor(rnd() * (f.qty[1] - f.qty[0] + 1)); sum.set(f.id, (sum.get(f.id) ?? 0) + qty);
   }
   s.gold += res.gold;
-  for (const [id, qty] of sum) { if (addItem(s, id, qty)) res.items.push({ id, qty }); else { res.gold += 30 * qty; s.gold += 30 * qty; } }   // (no room: a little gold instead)
+  for (const [id, qty] of sum) { if (addItem(s, id, qty)) res.items.push({ id, qty }); else { res.gold += 5 * qty; s.gold += 5 * qty; } }   // (no room: a few coins instead)
   return res;
 }
