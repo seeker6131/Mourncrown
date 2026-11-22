@@ -17,6 +17,8 @@ export type MonRow = [number, string, string, number, number, number, number, nu
 
 export class RoomLink {
   ws: WebSocket | null = null; me = ''; host = ''; others = new Map<string, Other>(); closed = false;
+  /** 🤖 village life (world/botCrowd.ts): how many heroes the server lets live here, and its clock (ms ahead of ours) */
+  botN = 0; botOff = 0;
   /** this game moves the map's monsters (the room's longest-staying player) */
   get isHost() { return this.online && !!this.me && this.host === this.me; }
   private last = ''; private lastT = 0; private wait = 1000;
@@ -44,7 +46,7 @@ export class RoomLink {
     else { const tr = new Track(); tr.add(now, tx, ty, o.ts); this.others.set(o.id, { x: 0, y: 0, d: 0, f: 'hero', mv: 0, hp: 100, a: 0, r: '', lv: 1, name: '', ...o, tx, ty, seen: now, tr } as Other); this.on({ t: 'join', id: o.id }); this.lastT = -1e9; }   // (someone new: they get my spot at once)
   }
   private got(m: Record<string, unknown>) {
-    if (m.t === 'hi') { this.me = String(m.you); this.host = String(m.host ?? ''); this.others.clear(); for (const p of (m.players as Other[]) ?? []) this.put(p); this.on(m.srv ? { t: 'srv', solo: !!m.solo } : { t: 'host', id: this.host }); }
+    if (m.t === 'hi') { this.botN = Math.max(0, Math.min(12, Number(m.bots) || 0)); if (typeof m.bt === 'number') this.botOff = m.bt - Date.now(); this.me = String(m.you); this.host = String(m.host ?? ''); this.others.clear(); for (const p of (m.players as Other[]) ?? []) this.put(p); this.on(m.srv ? { t: 'srv', solo: !!m.solo } : { t: 'host', id: this.host }); }
     else if (m.t === 'host') { this.host = String(m.id); this.on(m as unknown as RoomEvent); }
     else if (m.t === 'ms' || m.t === 'mhp' || m.t === 'mdead' || m.t === 'matk' || m.t === 'mfx' || m.t === 'grid?' || m.t === 'wb' || m.t === 'rs' || m.t === 'rend') this.on(m as unknown as RoomEvent);
     else if (m.t === 'p' && m.id !== this.me) this.put(m as unknown as Other);
@@ -55,7 +57,8 @@ export class RoomLink {
   pos(p: Pos) {
     if (!this.online) return;
     const now = performance.now(), key = JSON.stringify(p);
-    const gap = this.others.size ? 200 : 3000;   // 5 a second when someone can see me (smooth); alone: only a sign of life (the daily quota)
+    let real = 0; for (const o of this.others.values()) if (!(o as { bot?: number }).bot) real++;   // (🤖 the village's own heroes do not need my spot)
+    const gap = real ? 200 : 3000;   // 5 a second when someone can see me (smooth); alone: only a sign of life (the daily quota)
     if ((key === this.last && now - this.lastT < 3000) || now - this.lastT < gap) return;
     this.last = key; this.lastT = now; this.ws!.send(JSON.stringify({ t: 'p', ...p, ts: Math.round(now) }));   // (ts: my clock — the others space my spots by it)
   }

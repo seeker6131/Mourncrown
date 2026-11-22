@@ -36,6 +36,7 @@ import { TOWN_BLDS, TOWN_NAME, setTown, repairNeed, repairPoints, repairProgress
 import { RAID_SECS, RAID_MIN_KILLS, raidChest, nextRaid, type RaidPlan } from '../src/systems/townRaid';
 import { gainExp, derive } from '../src/systems/stats';
 import type { RaidRun } from '../src/server/mapSim';
+import { BOT_ROOM_MAX, botRoomOk } from '../src/systems/bots';
 import { newBook, invite as pInvite, answer as pAnswer, leave as pLeave, partyOf, sweep as pSweep, view as pView, bookJson, bookFrom, PARTY_NEAR, PNEAR_MS, type PartyBook } from '../src/systems/party';
 // Step 1 (now): accounts (a guest account per device, Google login links it so any device loads the same hero) and the
 // save kept on the server. ⚠️ The save is still WRITTEN by the game on the player's device — the server stores it but does
@@ -50,6 +51,13 @@ type WSX = WebSocket & { serializeAttachment(v: unknown): void; deserializeAttac
 
 /** small settings kept in D1 (the top-up QR, open / closed) */
 async function kvGet(env: Env, k: string) { return (await env.DB.prepare('SELECT v FROM kv WHERE k = ?').bind(k).first<{ v: string }>())?.v ?? ''; }
+/** 🤖 how many of the village's own heroes may live in one room (src/systems/bots.ts) — D1 kv 'bots' ('0' = none), kept a minute */
+let botsC: { at: number; n: number } | null = null;
+async function botsPerRoom(env: Env) {
+  if (botsC && Date.now() - botsC.at < 60000) return botsC.n;
+  let n = BOT_ROOM_MAX; try { const v = await kvGet(env, 'bots'); if (v !== '') n = Math.max(0, Math.min(12, Number(v) || 0)); } catch { /* the default */ }
+  botsC = { at: Date.now(), n }; return n;
+}
 /** 🏘 the central buildings + the next raid (D1), read at most every 20 s per server copy (shared by its objects) */
 let townC: { at: number; rows: TownRow[]; plan: RaidPlan | null } = { at: 0, rows: [], plan: null };
 async function townInfo(env: Env, fresh = false) {
@@ -995,7 +1003,8 @@ export class Room {
     if ((u.searchParams.get('room') ?? '').startsWith('chat')) { server.send(JSON.stringify({ t: 'hi', you: id, name, hist: this.hist })); return new Response(null, { status: 101, webSocket: client } as ResponseInit); }
     const others = this.state.getWebSockets().filter(w => w !== server).map(w => (w as WSX).deserializeAttachment() as Who).filter(o => o && o.id !== id && o.p);
     // srv: the room runs this map's monsters (the game sends the map's walls and only shows them)
-    server.send(JSON.stringify({ t: 'hi', you: id, name, host: '', srv: 1, solo: SOLO_MONSTERS && !isRaid(mapOfRoom(u.searchParams.get('room') ?? '')) && !isHeaven(mapOfRoom(u.searchParams.get('room') ?? '')) ? 1 : 0, players: others.map(o => ({ id: o.id, name: o.name, ...o.p })) }));
+    const bn = botRoomOk(u.searchParams.get('room') ?? '') ? await botsPerRoom(this.env) : 0;   // (🤖 + the server's clock: every game shows them alike)
+    server.send(JSON.stringify({ t: 'hi', bots: bn, bt: Date.now(), you: id, name, host: '', srv: 1, solo: SOLO_MONSTERS && !isRaid(mapOfRoom(u.searchParams.get('room') ?? '')) && !isHeaven(mapOfRoom(u.searchParams.get('room') ?? '')) ? 1 : 0, players: others.map(o => ({ id: o.id, name: o.name, ...o.p })) }));
     if (this.sim) { const ms = JSON.stringify({ t: 'ms', a: this.sim.rows(Date.now()) }); try { server.send(ms); } catch { /* closing */ } this.start(); }
     return new Response(null, { status: 101, webSocket: client } as ResponseInit);
   }

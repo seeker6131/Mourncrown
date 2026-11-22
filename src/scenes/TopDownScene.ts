@@ -53,6 +53,8 @@ import { farmGoal, farmLeft, farmDone, FARM_KEYS, FARM_NAMES, type FarmGoal } fr
 import { accountName } from '../net/cloud';
 import { RoomLink } from '../net/room';
 import { partyRoom, friendShard, party } from '../net/party';
+import { BotCrowd } from '../world/botCrowd';
+import { botRoomOk } from '../systems/bots';
 import { openMonument } from '../ui/monumentDom';
 import monumentPng from '../assets/td/monument.png';
 /** 🗿 the supporters' monument on the west side of the plaza (supporter tier 4: names carved on it) */
@@ -367,6 +369,8 @@ export class TopDownScene extends Phaser.Scene {
   aura?: { key: string; on: Phaser.GameObjects.Sprite; glow: Phaser.FX.Glow; fire: Phaser.GameObjects.Particles.ParticleEmitter };
   heroRing?: Phaser.GameObjects.Sprite | null;
   supAura?: Phaser.GameObjects.Sprite | null;
+  /** 🤖 the village's own heroes in this room */
+  bots?: BotCrowd;
   /** riding a mount (world/mount.ts); fighting / gathering gets off for a moment */
   riding?: Riding; rideBlockT = 0; heroMoving = false;
   /** ⛈ the storm-cloud pet (systems/cosmetics.ts) and its lightning guide to the roaming boss */
@@ -484,6 +488,7 @@ export class TopDownScene extends Phaser.Scene {
     this.heroBar = this.add.graphics().setDepth(99991);
     { const nm = accountName(); if (nm && S().name !== nm) { S().name = nm; saveGame(S()); } }   // the name chosen on the server
     // the map room: other real players in this map (not in the private dungeon, a building, raids or the war)
+    this.bots?.destroy(); this.bots = undefined;
     this.peers?.destroy(); this.link?.close(); this.link = undefined; this.peers = undefined;
     { const rid = this.roomId(); if (!rid) partyRoom(this.dungeon ? 'dng' : ''); if (rid) {
       const shared = rid === 'w' || rid.startsWith('m');   // monster maps and the Deepwild: one set of monsters for the room
@@ -500,6 +505,17 @@ export class TopDownScene extends Phaser.Scene {
         this.peers?.event(e, t => this.heroSay(t)); if (e.t === 'c') bus.emit('td:chat', e);
       }, isPvp(this.stageN) ? 1 : friendShard(rid));   // (👥 the same room of this map as a party friend)
       this.link = link; this.peers = new OtherPlayers(this, link);
+      if (botRoomOk(rid)) {   // 🤖 the heroes who live here (world/botCrowd.ts) — the same for everyone in this room
+        const sc = this, start = { x: this.hero.x, y: this.hero.y }, village = rid === 'v';
+        this.bots = new BotCrowd({
+          scene: this, village, mw: MW, mh: MH, mobs: this.st?.land.mobs.map(m => m.key) ?? [], peers: () => sc.peers,
+          get entry() { const g = sc.portals.find(p => p.to === 0) ?? sc.portals.find(p => p.to === 'select'); return village ? { x: PLAZA.x + 6, y: 112 } : g ? { x: g.x, y: g.y + 30 } : start; },
+          grid() { const g = (sc.grid ??= new PathGrid(MW, MH, (x, y) => sc.isBlocked(x, y))); if (!g.reach) { const e = this.entry; g.flood(e.x, e.y); } return g; },
+          spots: village ? [...PLOTS.slice(0, 9).map(p => ({ x: p.x, y: p.y + 34, door: true })), ...HOUSES.map(([, x, y]) => ({ x, y: y + 32, door: true })),
+            { x: 600, y: 548 }, { x: 652, y: 528 }, { x: 436, y: 550 }, { x: MONUMENT.x, y: MONUMENT.y + 30 }, { x: PLAZA.x - 40, y: PLAZA.y + 30 }, { x: PLAZA.x + 50, y: PLAZA.y + 10 }, { x: 590, y: 345 }]
+            : this.clearings.filter(c => !c.boss).map(c => ({ x: c.x, y: c.y, r: c.r })),   // (maps: the open clearings)
+        }, link, rid);
+      }
       this.time.delayedCall(3000, () => { if (this.link === link) partyRoom(link.room); });   // (👥 friends see where I am — after a full room may have moved me on)
       if (shared) this.combat.net = link;
     } }
@@ -2566,6 +2582,7 @@ export class TopDownScene extends Phaser.Scene {
     if (this.link) {
       const s0 = S(), d0 = derive(s0);
       this.link.pos({ x: Math.round(h.x), y: Math.round(h.y), d: this.dir, f: this.F.key, mv: this.heroMoving ? 1 : 0, hp: Math.round(100 * s0.hp / Math.max(1, d0.maxHp)), a: auraOf(s0, vipTier(s0)), r: this.riding?.id ?? '', lv: s0.level, pe: this.pet ? 1 : 0, nc: activeNameColor(s0) ? 1 : 0, sk: this.riding?.skin ? 1 : 0, wu: upgTier(weaponUpg(s0)), wg: this.wingView?.id ?? '' });
+      this.bots?.update();
       this.peers?.update(dt);
     }
     // the top of the head (director: the name sits ON the head, never over the face); the HP bar only where there is fighting

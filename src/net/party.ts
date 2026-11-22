@@ -4,6 +4,7 @@
 import { bus, EV } from '../core/events';
 import { play } from './play';
 import type { PView } from '../systems/party';
+import { isBotId, botById } from '../systems/bots';
 
 export const party = {
   p: null as PView | null,
@@ -24,7 +25,13 @@ async function act(name: string, args: Record<string, unknown> = {}) {
   if (r && 'p' in r) { party.p = r.p ?? null; bus.emit('party:changed'); }
   return r;
 }
-export const partyInvite = (to: string) => act('partyInvite', { to });
+export const partyInvite = (to: string) => {
+  if (isBotId(to)) {   // (🤖 a hero of the village: politely says no after a moment, like someone busy)
+    const b = botById(to); setTimeout(() => bus.emit(EV.TOAST, `${b?.name ?? '?'} ปฏิเสธคำเชิญปาร์ตี้`, '#ffd8a0'), 3000 + Math.random() * 6000);
+    return Promise.resolve({ ok: true } as { refused?: string; p?: PView | null });
+  }
+  return act('partyInvite', { to });
+};
 export const partyAnswer = (yes: boolean) => { party.inv = null; bus.emit('party:inv'); return act('partyAnswer', { yes }); };
 export const partyLeave = () => act('partyLeave');
 export const partyKick = (to: string) => act('partyKick', { to });

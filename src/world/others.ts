@@ -82,7 +82,8 @@ export class OtherPlayers {
       // smooth: shown a little in the past (DELAY), moving at an even pace between the spots they reported
       // (the usual way online games show other players — no stops and jumps between updates)
       const px = o.x, py = o.y, nowP = performance.now(), b = o.tr.buf;
-      { const q = o.tr.at(nowP, dt); o.x = q.x; o.y = q.y; }   // (net/interp.ts: the sender's clock, a little in the past, no stops / jumps)
+      if ((o as { bot?: number }).bot) { o.x = o.tx; o.y = o.ty; }   // (🤖 world/botCrowd.ts places them itself)
+      else { const q = o.tr.at(nowP, dt); o.x = q.x; o.y = q.y; }   // (net/interp.ts: the sender's clock, a little in the past, no stops / jumps)
       const dist = Math.hypot(o.x - px, o.y - py) / Math.max(1, dt) * 1000;   // (shown speed, px a second)
       const moving = dist > 12 || (!!o.mv && nowP - DELAY < (b[b.length - 1]?.t ?? 0) + 150);
       if (form !== v.form || (now > v.busy && (moving !== v.moving || o.d !== v.dir))) {

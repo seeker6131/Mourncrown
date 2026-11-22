@@ -3,7 +3,7 @@ Nothing is built. Only a teaser was posted. Design it again with the director be
 
 ## The first draft (discussed, not decided)
 - 1 season = 30 days, 50 levels; pass points from daily / weekly missions (kills, dungeon, village raid, PvP, login) — counted on the server.
-- Two rows: free (gold, potions, scrolls, mana shards, a small look every 10 levels) and premium (bought with diamonds, ~300💎 suggested):
+- Two rows: free (gold, potions, scrolls, mana shards, a small look every 10 levels) and premium — **director 22 Nov: the premium pass is bought with REAL MONEY (THB, the slip top-up), not diamonds**:
   looks only for that season (never again later) + comfort items + some diamonds back (≤30% of the price).
 - No power, nothing random. The admin opens a season in the back office.
 
@@ -15,3 +15,6 @@ Nothing is built. Only a teaser was posted. Design it again with the director be
 5. 🌀 Recall / warp effects (light pillar / portal / leaf storm) — ≈ $0.005 each
 6. 🪽 A season wing, e.g. "hourglass wings of time" (gold gears + flowing sand) — ≈ $0.1
 7. 🖼 Season name-plate frame — drawn in code, free
+
+## Decided so far
+- 22 Nov: premium pass = real money (a top-up pack of its own through the QR slip flow). Art made: hourglass wing (5 views), spirit fox pet (idle + walk 8 dirs), season plate (plate5) — art-source/pixellab/season1, wings, plates.
