@@ -15,6 +15,7 @@ import { buyMount, selectMount, grantMount, hasMount } from '../systems/mounts';
 import { setCosmetic, setFox, type CosKind } from '../systems/cosmetics';
 import { foxHunt } from '../systems/foxPet';
 import { paraSpend, paraReset, type ParaKey } from '../systems/paragon';
+import { offStart, offSettle } from '../systems/offFarm';
 import { ABYSS_LV, ABYSS_KILL, ABYSS_BOSS_HELP } from '../systems/abyss';
 import { createChar, switchChar, buySlot, nameOk, giveToChar } from '../systems/chars';
 import { fodderList, fuseBonus } from '../systems/fusion';
@@ -412,6 +413,8 @@ export const handlers = {
   fox: (s: GameState, a: { on: boolean }) => setFox(s, !!a.on),
   foxHunt: (s: GameState, _a: Record<string, never>, c: Ctx) => foxHunt(s, mem.map, c.now),
   paraSpend: (s: GameState, a: { k: ParaKey; n?: number }) => paraSpend(s, a.k, a.n),   // (⭐ glory stars)
+  offStart: (s: GameState, a: { n: number }, c: Ctx) => offStart(s, a.n, c.now),   // (🌙 offline farming)
+  offStop: (s: GameState, _a: Record<string, never>, c: Ctx) => offSettle(s, c.now, c.rnd) ?? { refused: 'off' },
   paraReset: (s: GameState, _a: Record<string, never>) => paraReset(s),   // (🦊 the server knows the map)
   // 👥 characters on the account (systems/chars.ts) — online the server's own checks (unique names, the shown name) run first
   charCreate: (s: GameState, a: { name: string }) => { const n = String(a.name ?? '').trim(); if (!nameOk(n)) return no('name'); return createChar(s, n); },

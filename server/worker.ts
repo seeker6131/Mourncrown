@@ -16,6 +16,7 @@ import { addItem } from '../src/systems/inventory';
 import { MARKET_FEE, type Listing } from '../src/systems/market';
 import { startNewGame } from '../src/core/save';
 import { adminPlain } from '../src/systems/adminKit';
+import { offSettle } from '../src/systems/offFarm';
 import { goalProgress, rivals, type GuildState, rivalOf, raidedBy, weekOf, hallLv, type RaidHit, type Rival, botGuild, maxGuild } from '../src/systems/guild';
 import { startWar, warTick, warDone, WAR_SECS } from '../src/systems/war';
 import { dayKey } from '../src/systems/daily';
@@ -1303,6 +1304,8 @@ export class Room {
 // buildings, diamonds, VIP...) is written ONLY here; the game's own save can only bring the harmless fields below.
 /** actions only the server itself may run (the map room's pay) — refused when a game sends them */
 const ROOM_ONLY = new Set(['wbKill']);
+/** 🌙 actions that mean the hero is playing again (they end an offline trip first) */
+const OFF_STOP = new Set(['kill', 'spawn', 'pickup', 'enterMap', 'gather', 'collect', 'foxHunt', 'dungeonStart', 'dungeonClear', 'mirror']);
 const MARKET = new Set(['marketList', 'marketCancel', 'marketBrowse', 'marketBuy', 'marketHistory']);
 /** actions that change the guild itself: run by the guild's own object on the one shared copy (all members see it) */
 const GUILD_ACTS = new Set(['guildSync', 'guildUpgrade', 'guildCollect', 'guildFlag', 'guildRole', 'guildKick', 'guildShop', 'guildInvite', 'donate', 'houseBuild', 'houseRepair', 'bldRepair', 'hireGuard', 'dismissGuard', 'defBuild', 'defUpgrade', 'defRepair', 'defRemove', 'seasonClaim', 'raidStart', 'raidEnd', 'warStart', 'warSync', 'warHit', 'warKill', 'warEnd', 'warDone']);
@@ -1366,6 +1369,7 @@ export class Player {
     // the test buttons (free VIP / diamonds / levels / kits / unlock-all) work only for the admin accounts (server/cf.json)
     if ((name === 'dev' || name === 'devTest') && !(this.env.ADMINS ?? '').split(',').includes(this.id)) return { r: { refused: 'dev' }, own: {} };
     if (!(this.env.ADMINS ?? '').split(',').includes(this.id)) delete st.tdUnlockAll;
+    if ((st as { off?: unknown }).off && OFF_STOP.has(name)) { const res = offSettle(st as unknown as GameState, Date.now()); if (res) this.send({ t: 'offres', res, own: { off: null } }); }   // (🌙 playing again ends the offline trip: never both at once)
     const before = new Map<string, string>(); for (const k of Object.keys(st)) if (!CLIENT_KEYS.has(k)) before.set(k, JSON.stringify(st[k]));
     useMem(this.mem);
     const realG = (st as { guildId?: string }).guildId ? st.guild : undefined;
@@ -1631,9 +1635,12 @@ export class Player {
       if (this.st) { const hf = homeFix(this.st as unknown as GameState); if (hf) await this.later(); if (hf === 2) addMail(this.st as unknown as GameState, { id: 'homefix', from: 'ทีมงาน Mourncrown', title: '🏠 ขออภัยเรื่องบ้านหาย', text: 'บ้านที่สร้างไว้หายหลังอัปเดตเพราะบั๊กของเรา — ทีมงานสร้างบ้าน Lv1 คืนให้แล้ว (เควสต่อจากนี้ทำต่อได้เลย) ขออภัยในความไม่สะดวกครับ 🙏' }); }   // (the lost-house bug: src/systems/settlement.ts homeFix)   // the home village's NPC buildings live here too (they used to exist on the device only)
       if (this.st && await this.mailAll()) await this.later();   // letters to everyone from the back office, not had yet
       if (this.cbtLetter()) await this.later();
+      // 🌙 back from offline farming: pay the trip now (the game shows the rewards as soon as it comes in)
+      const offRes = this.st ? offSettle(this.st as unknown as GameState, Date.now()) : null; if (offRes) await this.later();
       // on (re)connect the game gets the server's whole valuable state (anything edited on the device is put back)
       const own: St = {}; if (this.st) for (const k of Object.keys(this.st)) if (!CLIENT_KEYS.has(k)) own[k] = this.st[k];
       server.send(JSON.stringify({ t: 'hi', rev: this.rev, has: !!this.st, own }));
+      if (offRes) server.send(JSON.stringify({ t: 'offres', res: offRes }));
       await this.hello('/hello');
       if (this.st) { const c = await this.claim(); if (c.text) server.send(JSON.stringify({ t: 'note', own: c.own, text: c.text })); }   // sold while away
       const gid = (this.st as { guildId?: string } | null)?.guildId;
