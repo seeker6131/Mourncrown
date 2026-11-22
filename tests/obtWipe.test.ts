@@ -45,3 +45,13 @@ describe('🧹 OBT wipe start kit', () => {
     expect(n.inventory.map(i => i.id)).toEqual(['wood_sword', 'cloth_tunic', 'hp_potion', 'mp_potion']); expect(n.equip.weapon).not.toBeNull(); expect(n.hp).toBeGreaterThan(1);
   });
 });
+
+describe('🎟 a bought season pass survives the wipe', () => {
+  it('keeps premium, starts points and claims over; an unbought pass is dropped', async () => {
+    const { wipeSave } = await import('../src/systems/obtWipe');
+    const a = wipeSave({ pass: { id: 's1', pts: 900, day: 'x', dayPts: 50, prem: true, f: [1, 2], p: [1] } }, [], 1) as { pass?: unknown };
+    expect(a.pass).toEqual({ id: 's1', pts: 0, day: '', dayPts: 0, prem: true, f: [], p: [] });
+    const b = wipeSave({ pass: { id: 's1', pts: 900, f: [], p: [] } }, [], 1) as { pass?: unknown };
+    expect(b.pass).toBeUndefined();
+  });
+});

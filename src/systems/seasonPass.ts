@@ -8,8 +8,8 @@ import type { GameState } from '../core/state';
 import { addItem } from './inventory';
 import { grantDiamonds } from './premium';
 
-/** players can use it (director 22 Nov: not yet — only the admin account sees it, to look; nobody claims or buys) */
-export const PASS_FLAGS = { open: false };
+/** players can use it (director 22 Nov, later the same day: "open it" — the season's dates are set in the back office 👑) */
+export const PASS_FLAGS = { open: true };
 export const PASS_THB = 199;
 export const PASS_LEVELS = 50;
 export const PASS_PER_LV = 100;

@@ -36,6 +36,8 @@ export function wipeSave(old: Any, keep: string[], at: number): Any {
   equip(fresh, fresh.inventory[0].uid); equip(fresh, fresh.inventory[1].uid); { const d = derive(fresh); fresh.hp = d.maxHp; fresh.mp = d.maxMp; }
   const out = fresh as unknown as Any;
   for (const key of ALWAYS_KEEP) if (old[key] !== undefined) out[key] = old[key];
+  // 🎟 a season pass bought with real money stays bought (points and claimed rewards start over with the new character)
+  { const ps = old.pass as { id?: string; prem?: boolean } | undefined; if (ps?.prem && ps.id) out.pass = { id: ps.id, pts: 0, day: '', dayPts: 0, prem: true, f: [], p: [] }; }
   for (const o of KEEP_OPTS) if (k.has(o.id)) for (const key of o.keys) if (old[key] !== undefined) out[key] = old[key];
   // wings: all, or only the Limited ones
   const wings = Array.isArray(old.wings) ? (old.wings as string[]) : [];
