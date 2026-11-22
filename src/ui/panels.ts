@@ -252,9 +252,10 @@ export class Panels implements GuildHost {
     g.fillStyle(0x0a0705, 0.6).fillRoundedRect(ex, ey, 112, H - 44, 4);
     c.add(k.text(ex + 56, ey + 4, 'สวมใส่', 9, '#d9b45a').setOrigin(0.5, 0));
     const pr = this.ui.world.hero.portrait();
-    const heroImg = ui.add.image(ex + 56, ey + 62, pr.key, pr.frame).setScale(this.ui.world.hero.ai ? 0.75 : 1.8);
+    const heroImg = ui.add.image(ex + 56, ey + 78, pr.key, pr.frame).setScale(this.ui.world.hero.ai ? 0.9 : 2.2).setAlpha(0.35);   // (the hero stands faintly behind the slots)
     c.add(heroImg);
-    const slots: [keyof typeof s.equip, string, number, number][] = [['weapon', 'อาวุธ', ex + 8, ey + 100], ['armor', 'เกราะ', ex + 42, ey + 100], ['accessory', 'เครื่องประดับ', ex + 76, ey + 100], ['helmet', 'หมวก', ex + 4, ey + 30], ['boots', 'รองเท้า', ex + 80, ey + 30]];   // (🛡 helmet + boots beside the hero — 22 Nov)
+    // 🛡 laid out like the body (director 22 Nov): helmet on top, armour in the middle with the weapon and the accessory beside it, boots at the bottom
+    const slots: [keyof typeof s.equip, string, number, number][] = [['helmet', 'หมวก', ex + 42, ey + 20], ['weapon', 'อาวุธ', ex + 6, ey + 60], ['armor', 'เกราะ', ex + 42, ey + 60], ['accessory', 'เครื่องประดับ', ex + 78, ey + 60], ['boots', 'รองเท้า', ex + 42, ey + 100]];
     for (const [slot, label, sx, sy] of slots) {
       const uid = s.equip[slot];
       const it = uid != null ? s.inventory.find(i => i.uid === uid) : undefined;
