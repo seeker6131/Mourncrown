@@ -19,9 +19,26 @@ export function ensureFox(sc: Phaser.Scene, done: () => void = () => undefined) 
 /** screen direction (0 = south … clockwise, the game's order) of a move */
 const dirOf = (dx: number, dy: number) => (Math.round(Math.atan2(dx, dy) / (Math.PI / 4)) + 8) % 8;
 
+/** an errand: run to a spot, pick something up (it rides in the fox's mouth), bring it back to the owner */
+export interface FoxJob { x: number; y: number; pick: () => Phaser.GameObjects.Components.Transform | undefined; back: () => void; cancel?: () => void; carry?: Phaser.GameObjects.Components.Transform; going: boolean; t0: number }
+
 export class FoxPet {
   sp?: Phaser.GameObjects.Sprite; sh: Phaser.GameObjects.Ellipse; wisp?: Phaser.GameObjects.Particles.ParticleEmitter;
   x: number; y: number; d = 0; dead = false; side = Math.random() < 0.5 ? -1 : 1;
+  job?: FoxJob; mark?: Phaser.GameObjects.Text; markT = 0;
+  /** free for an errand */
+  get idle() { return !this.job && !!this.sp; }
+  /** send it on an errand (false = busy) */
+  errand(x: number, y: number, pick: FoxJob['pick'], back: () => void, cancel?: () => void) {
+    if (!this.idle) return false;
+    this.job = { x, y, pick, back, cancel, going: true, t0: this.sc.time.now }; return true;
+  }
+  /** a little "!" over its head and a hop (👃 it smelled something) */
+  yip(text = '!') {
+    this.mark?.destroy();
+    this.mark = this.sc.add.text(this.x, this.y - 30, text, { fontFamily: 'sans-serif', fontSize: '11px', fontStyle: 'bold', color: '#ffe27a', stroke: '#1a1430', strokeThickness: 3, resolution: 6 }).setOrigin(0.5);
+    this.markT = this.sc.time.now + 1800;
+  }
   constructor(public sc: Phaser.Scene, x: number, y: number, fancy = true) {
     this.x = x; this.y = y;
     this.sh = sc.add.ellipse(x, y, 16, 5, 0x000000, 0.22);
@@ -35,15 +52,33 @@ export class FoxPet {
   update(hx: number, hy: number, dir: number, visible = true) {
     // the spot: a step behind the owner and a little to one side (so it never hides under their feet)
     const a = (dir * Math.PI) / 4, bx = -Math.sin(a), by = -Math.cos(a);   // (dir 0 = south: behind = north)
-    const tx = hx + bx * 22 + by * this.side * 10, ty = hy + by * 14 - bx * this.side * 6;
-    const dx = tx - this.x, dy = ty - this.y, dist = Math.hypot(dx, dy), dt = this.sc.game.loop.delta;
+    let tx = hx + bx * 22 + by * this.side * 10, ty = hy + by * 14 - bx * this.side * 6;
+    const j = this.job, now = this.sc.time.now, dt = this.sc.game.loop.delta;
+    if (j) {   // 🐾 an errand: there and back at a run
+      if (now - j.t0 > 8000) { this.endJob(true); }   // (stuck: give up, the thing stays where it was)
+      else {
+        if (j.going) { tx = j.x; ty = j.y; } else { tx = hx; ty = hy - 2; }
+        const ddx = tx - this.x, ddy = ty - this.y, dd = Math.hypot(ddx, ddy), st = Math.min(dd, 0.2 * dt);
+        if (dd > 1) { this.x += (ddx / dd) * st; this.y += (ddy / dd) * st; this.d = dirOf(ddx, ddy); }
+        if (j.going && dd < 6) { j.going = false; j.carry = j.pick() as FoxJob['carry']; }
+        else if (!j.going && dd < 14) { const b = j.back; this.endJob(false); b(); }
+        return this.draw(visible, true);
+      }
+    }
+    const dx = tx - this.x, dy = ty - this.y, dist = Math.hypot(dx, dy);
     if (dist > 260) { this.x = tx; this.y = ty; }   // (a map change / teleport: jump to the owner)
     let moving = false;
     if (dist > 3) {
       const sp = Math.min(dist, Math.max(0.09, dist / 260) * dt * (dist > 40 ? 2.2 : 1.1));   // (runs to catch up, trots when close)
       this.x += (dx / dist) * sp; this.y += (dy / dist) * sp; moving = dist > 6; if (moving) this.d = dirOf(dx, dy);
     } else this.d = dir;
-    const x = Math.round(this.x), y = Math.round(this.y);
+    this.draw(visible, moving);
+  }
+  private endJob(cancel: boolean) { const j = this.job; this.job = undefined; if (cancel) j?.cancel?.(); }   // (what it carried belongs to whoever sent it: they tidy it in back / cancel)
+  private draw(visible: boolean, moving: boolean) {
+    const x = Math.round(this.x), y = Math.round(this.y), now = this.sc.time.now;
+    if (this.job?.carry) this.job.carry.setPosition(x + (this.d >= 1 && this.d <= 3 ? 7 : this.d >= 5 ? -7 : 0), y - 10); if (this.job?.carry && 'setDepth' in this.job.carry) (this.job.carry as unknown as Phaser.GameObjects.Components.Depth).setDepth(y + 1);   // (in its mouth)
+    if (this.mark) { if (now > this.markT) { this.mark.destroy(); this.mark = undefined; } else this.mark.setPosition(x, y - 26 - Math.abs(Math.sin(now / 90)) * 4).setDepth(y + 2); }
     this.sh.setPosition(x, y + 1).setDepth(y - 1).setVisible(visible);
     if (!this.sp) return;
     this.sp.setPosition(x, y).setDepth(y).setVisible(visible);
@@ -51,5 +86,5 @@ export class FoxPet {
     else { this.sp.anims.stop(); this.sp.setFrame(this.d * 10); }
     this.wisp?.setPosition(x, y - 10).setDepth(y + 0.5).setVisible(visible);
   }
-  destroy() { this.dead = true; this.sp?.destroy(); this.sh.destroy(); this.wisp?.destroy(); }
+  destroy() { this.dead = true; this.endJob(true); this.mark?.destroy(); this.sp?.destroy(); this.sh.destroy(); this.wisp?.destroy(); }
 }

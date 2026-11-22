@@ -21,3 +21,21 @@ describe('🦊 season fox', () => {
     s.pets = []; expect(grantAdminKit(s)).toBe(true); expect(s.pets).toEqual(['fox']);
   });
 });
+
+import { foxHunt, FOX_HUNT_MS, FOX_HUNT_DAY, foxMeat } from '../src/systems/foxPet';
+describe('🦊 fox hunt (server)', () => {
+  it('needs the fox out and a monster map; waits between hunts; a daily number', () => {
+    const s = newGame() as ReturnType<typeof newGame> & { pets?: string[]; foxOff?: boolean };
+    const t0 = Date.UTC(2026, 10, 22, 3);
+    expect(foxHunt(s, 3, t0)).toEqual({ refused: 'fox' });
+    s.pets = ['fox'];
+    expect(foxHunt(s, 0, t0)).toEqual({ refused: 'map' });
+    expect(foxHunt(s, 500, t0)).toEqual({ refused: 'map' });
+    const f0 = s.res.food, r = foxHunt(s, 25, t0);
+    expect(r).toMatchObject({ ok: true, food: foxMeat(25) }); expect(s.res.food).toBe(f0 + foxMeat(25));
+    expect(foxHunt(s, 25, t0 + 60000)).toEqual({ refused: 'wait' });
+    let t = t0; for (let i = 1; i < FOX_HUNT_DAY; i++) { t += FOX_HUNT_MS; expect(foxHunt(s, 25, t)).toMatchObject({ ok: true }); }
+    expect(foxHunt(s, 25, t + FOX_HUNT_MS)).toEqual({ refused: 'day' });
+    s.foxOff = true; expect(foxHunt(s, 25, t + 86400000)).toEqual({ refused: 'fox' });
+  });
+});

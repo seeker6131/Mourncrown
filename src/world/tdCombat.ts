@@ -11,6 +11,8 @@ import { monTarget, respawnMs, lowWater, SIGHT, SEEK_SPEED, SEEK_GIVEUP, packN, 
 import { RARITY_COLORS, RARITY_NAMES, itemDef } from '../data/items';
 import { S, bus, EV } from '../core/events';
 import { lootSkip, lootDis, lootDisSet } from '../systems/lootOpt';
+import type { FoxPet } from './petFox';
+import { FOX_REACH } from '../systems/foxPet';
 import { isGear } from '../systems/loot';
 import { saveGame } from '../core/save';
 import { derive, gainExp, calcDamage } from '../systems/stats';
@@ -42,6 +44,8 @@ export const LOOT_REACH = 150;
 export interface Host extends Phaser.Scene {
   /** a spot the hero can stand on (loot never lands in a tree / wall) */
   canStand?(x: number, y: number): boolean;
+  /** 🦊 the season fox, when it is out (src/world/petFox.ts) */
+  fox?: FoxPet;
   hero: Phaser.GameObjects.Sprite; dir: number; isBlocked(x: number, y: number): boolean; surfAt(x: number, y: number): string;
   burst(sp: Phaser.GameObjects.Sprite, soul: number): void; heroDie(): void; dead: boolean; stageN: number;
   /** an animal kicks back: push the hero away and stun for ms */
@@ -163,6 +167,13 @@ export class Combat {
       onUpdate: tw => { const t = tw.getValue() ?? 0, px = x0 + (h.x - x0) * t, py = y0 + (h.y - 14 - y0) * t; g.im.setPosition(px, py).setDepth(h.y + 2); g.aura.setPosition(px, py + 6); g.beam?.setPosition(px, py + 6); },
       onComplete: () => this.pickLoot(g) });
   }
+  /** 🐾 the fox runs to a drop, carries it in its mouth (glow and pillar stay hidden meanwhile) and brings it back */
+  foxFetch(g: Loot) {
+    const sc = this.s, fox = sc.fox!; g.busy = true;
+    const home = () => { g.busy = false; g.retryT = sc.time.now + 3000; g.im.setPosition(g.x, g.y - 6); g.aura.setPosition(g.x, g.y).setVisible(true); g.beam?.setPosition(g.x, g.y).setVisible(true); };
+    fox.errand(g.x, g.y, () => { if (!g.im.active) return undefined; sc.tweens.killTweensOf(g.im); g.aura.setVisible(false); g.beam?.setVisible(false); return g.im; },
+      () => { if (!g.im.active) return; g.aura.setVisible(true); g.beam?.setVisible(true); this.pickLoot(g); }, () => { if (g.im.active) home(); });
+  }
   pickLoot(g: Loot) {
     const dis = lootDis(S()), args = dis === undefined ? { did: g.did } : lootDisSet(S()) ? { did: g.did, dis, dset: true } : { did: g.did, dis };   // (👑 VIP auto-dismantle)
     if (isOnline()) { actServer('pickup', args).then(r => this.picked(g, r)); return; }   // the loot is the server's
@@ -195,6 +206,7 @@ export class Combat {
       const d = Math.hypot(g.x - h.x, g.y - h.y);
       if (g.skip === undefined) g.skip = lootSkip(S(), isGear(itemDef(g.id)), g.rar);   // 👑 VIP: gear below the chosen rarity stays on the ground
       if (!g.skip && !this.s.dead && time > g.retryT && d < LOOT_REACH) { this.flyLoot(g); continue; }   // (director: as far as a ranged skill reaches)
+      if (!g.skip && !this.s.dead && time > g.retryT && d < FOX_REACH && this.s.fox?.idle) { this.foxFetch(g); continue; }   // (🦊 a little further: the fox runs and carries it back)
       // left on the ground: someone else may take it
       if (time - g.born > 3500 && d > 110 && others.length) {
         const o = others.find(q => Math.hypot(q.x - g.x, q.y - g.y) < 16);

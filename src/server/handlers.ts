@@ -13,6 +13,7 @@ import { fillRooms, pickRoom } from '../systems/rooms';
 import { startWar, warTick, warHit, warKill, warEnd, warDone } from '../systems/war';
 import { buyMount, selectMount, grantMount, hasMount } from '../systems/mounts';
 import { setCosmetic, setFox, type CosKind } from '../systems/cosmetics';
+import { foxHunt } from '../systems/foxPet';
 import { createChar, switchChar, buySlot, nameOk, giveToChar } from '../systems/chars';
 import { fodderList, fuseBonus } from '../systems/fusion';
 import { townBroken, plotTown } from '../systems/town';
@@ -403,6 +404,7 @@ export const handlers = {
   mountSelect: (s: GameState, a: { id: MountId | null }) => selectMount(s, a.id),
   cosmetic: (s: GameState, a: { k: CosKind; on: boolean }) => setCosmetic(s, a.k, !!a.on),
   fox: (s: GameState, a: { on: boolean }) => setFox(s, !!a.on),
+  foxHunt: (s: GameState, _a: Record<string, never>, c: Ctx) => foxHunt(s, mem.map, c.now),   // (🦊 the server knows the map)
   // 👥 characters on the account (systems/chars.ts) — online the server's own checks (unique names, the shown name) run first
   charCreate: (s: GameState, a: { name: string }) => { const n = String(a.name ?? '').trim(); if (!nameOk(n)) return no('name'); return createChar(s, n); },
   charSwitch: (s: GameState, a: { slot: number }) => { const r = switchChar(s, Number(a.slot)); return 'refused' in r ? r : { ok: true as const, st: s }; },

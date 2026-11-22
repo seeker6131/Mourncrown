@@ -91,6 +91,7 @@ import { loadAtlas, unpackAtlas } from '../world/atlas';
 import { preloadMounts, createMountAnims, Riding, mountReady } from '../world/mount';
 import { StormCloud } from '../world/petCloud';
 import { FoxPet } from '../world/petFox';
+import { foxHuntState, FOX_HUNT_MS, FOX_HUNT_DAY } from '../systems/foxPet';
 import { UpgRing, upgTier, weaponUpg } from '../world/upgRing';
 import { nameStyle } from '../world/nameTag';
 import { SupPlate, plateOver, loadPlates } from '../world/supPlate';
@@ -379,7 +380,7 @@ export class TopDownScene extends Phaser.Scene {
   /** riding a mount (world/mount.ts); fighting / gathering gets off for a moment */
   riding?: Riding; rideBlockT = 0; heroMoving = false;
   /** ⛈ the storm-cloud pet (systems/cosmetics.ts) and its lightning guide to the roaming boss */
-  pet?: StormCloud; fox?: FoxPet; guide?: Phaser.GameObjects.Graphics; guideTx?: Phaser.GameObjects.Text; heroTagGold = false;
+  pet?: StormCloud; fox?: FoxPet; foxHuntAt = 0; foxSniffT = 0; foxSniffed = new Set<number>(); foxPoint: { sid: number; until: number; what: string } | null = null; foxArrow?: Phaser.GameObjects.Graphics; foxArrowTx?: Phaser.GameObjects.Text; guide?: Phaser.GameObjects.Graphics; guideTx?: Phaser.GameObjects.Text; heroTagGold = false;
   /** 🗺 tapped on the big map: walking there by itself (any move of the stick / AUTO cancels it) */
   walkGoal: { x: number; y: number; key: object } | null = null; walkMark?: Phaser.GameObjects.Graphics;
   /** ⚔ the +5 / +10 weapon circle under the feet (world/upgRing.ts) */
@@ -527,7 +528,7 @@ export class TopDownScene extends Phaser.Scene {
     this.events.once('shutdown', () => { this.peers?.destroy(); this.link?.close(); this.peers = undefined; this.link = undefined; });
     { const onPay = (e: { sid: number; r: ReturnType<typeof act<'kill'>> }) => this.combat.onPay(e.sid, e.r); bus.on('net:pay', onPay); this.events.once('shutdown', () => bus.off('net:pay', onPay)); }
     this.heroTag = this.add.text(0, 0, S().name ?? '', { fontFamily: 'sans-serif', fontSize: '7px', color: '#ffe7a0', stroke: '#1a1006', strokeThickness: 3, resolution: 6 }).setOrigin(0.5, 1).setDepth(99991); this.heroTag.setData('noTr', true).setText(S().name ?? '');
-    this.riding = undefined; this.rideBlockT = 0; this.pet = undefined; this.fox = undefined; this.guide = undefined; this.guideTx = undefined; this.heroTagGold = false; this.walkGoal = null; this.walkMark = undefined; this.upgRing = undefined; this.autoRing = undefined; this.navGo = null; this.wingView = undefined; this.wingLift = 0; this.heroPlate = undefined;   // (scene objects are made anew on restart)
+    this.riding = undefined; this.rideBlockT = 0; this.pet = undefined; this.fox = undefined; this.foxHuntAt = 0; this.foxSniffT = 0; this.foxSniffed = new Set(); this.foxPoint = null; this.foxArrow = undefined; this.foxArrowTx = undefined; this.guide = undefined; this.guideTx = undefined; this.heroTagGold = false; this.walkGoal = null; this.walkMark = undefined; this.upgRing = undefined; this.autoRing = undefined; this.navGo = null; this.wingView = undefined; this.wingLift = 0; this.heroPlate = undefined;   // (scene objects are made anew on restart)
     { const st = S() as { supHide?: boolean }; this.supAura = !isPvp(this.stageN) && !st.supHide && supTier(S()) >= SUP_AURA_TIER ? fx2(this, 'fx_sup_aura', this.hero.x, this.hero.y, this.hero.y - 4, 0.7) ?? null : null; }   // (👑 supporter tier 3+: the gold aura at the feet)
     this.heroRing = fx2(this, 'fx_ring_hero', this.hero.x, this.hero.y, this.hero.y - 3, 0.42)?.setOrigin(0.5, 0.5).setAlpha(0.7).setVisible(false);
     if (this.stageN && !this.wild && !this.dungeon && !this.townRaid) this.time.delayedCall(300, () => this.joinRoom());
@@ -1798,7 +1799,8 @@ export class TopDownScene extends Phaser.Scene {
     // 🦊 the season fox trotting behind (goes with wings / a mount / the cloud: it walks at the feet)
     { const fw = activeFox(s) && !this.dead;
       if (fw && !this.fox) this.fox = new FoxPet(this, h.x, h.y); else if (!fw && this.fox) { this.fox.destroy(); this.fox = undefined; }
-      this.fox?.update(h.x, h.y, this.dir, vis); }
+      this.fox?.update(h.x, h.y, this.dir, vis);
+      this.foxWork(time); }
     // the guide: an arrow of lightning round the hero pointing at the boss (hidden once it is on screen nearby)
     const wb = want && this.stageN ? this.combat.wbAt : null, boss = wb ? this.combat.mons.find(m => m.sid === wb.sid && m.alive) : undefined;
     const bx = boss?.x ?? wb?.x ?? 0, by = boss?.y ?? wb?.y ?? 0, dist = wb ? Math.hypot(bx - h.x, by - h.y) : 0;
@@ -1822,6 +1824,52 @@ export class TopDownScene extends Phaser.Scene {
         }
       }).catch(() => undefined);
     }
+  }
+  /** 🦊 the fox's work (systems/foxPet.ts): 🍖 brings back meat now and then on a monster map (the server counts it) and
+   *  👃 yips and points at a golden monster / the roaming boss nearby. (🐾 fetching drops: tdCombat foxFetch) */
+  foxWork(time: number) {
+    const f = this.fox, h = this.hero, s = S();
+    // 🍖 hunt
+    if (f?.idle && !this.dead && this.stageN >= 1 && this.stageN <= STAGES.length && time > this.foxHuntAt) {
+      const st = foxHuntState(s, Date.now()), wait = st.t + FOX_HUNT_MS - Date.now();
+      if (st.n >= FOX_HUNT_DAY) this.foxHuntAt = time + 600000;
+      else if (wait > 0) this.foxHuntAt = time + Math.min(wait, 60000);
+      else {
+        this.foxHuntAt = time + 30000;
+        let px = h.x, py = h.y;
+        for (let k = 0; k < 10; k++) { const a = Math.random() * Math.PI * 2, x = h.x + Math.cos(a) * 140, y = h.y + Math.sin(a) * 100; if (!this.canStand || this.canStand(x, y)) { px = x; py = y; break; } }
+        let meat: Phaser.GameObjects.Text | undefined;
+        f.errand(px, py, () => (meat = this.add.text(px, py, '🍖', { fontSize: '10px', resolution: 4 }).setOrigin(0.5)), () => {
+          meat?.destroy();
+          const done = (r: ReturnType<typeof act<'foxHunt'>>) => {
+            if (refused(r)) { this.foxHuntAt = this.time.now + (r.refused === 'day' ? 600000 : 20000); return; }
+            this.foxHuntAt = this.time.now + FOX_HUNT_MS; sfx.pickup();
+            this.combat.float(h.x, h.y - 52, `🦊 คาบเนื้อมาให้ +${r.food} 🍖`, '#ffc48a', 8); bus.emit(EV.STATE_CHANGED);
+          };
+          if (isOnline()) actServer('foxHunt', {}).then(done); else done(act('foxHunt', {}));
+        }, () => meat?.destroy());
+      }
+    }
+    // 👃 sniff: once per golden monster / roaming boss, when it is near but not right here
+    if (f && this.fightMap() && time > this.foxSniffT) {
+      this.foxSniffT = time + 1000;
+      const m = this.combat.mons.find(q => q.alive && (q.elite || q.wb) && !this.foxSniffed.has(q.sid) && Math.hypot(q.x - h.x, q.y - h.y) < 700 && Math.hypot(q.x - h.x, q.y - h.y) > 120);
+      if (m) {
+        this.foxSniffed.add(m.sid); f.yip('!'); sfx.pickup();
+        const what = m.wb ? `บอส ${m.m.name}` : 'มอนทอง';
+        this.foxPoint = { sid: m.sid, until: time + 6000, what };
+        bus.emit(EV.TOAST, `🦊 จิ้งจอกได้กลิ่น${what}อยู่ใกล้ ๆ!`, '#ffe27a');
+      }
+    }
+    // the paw arrow round the hero, pointing at what it smelled
+    const p = this.foxPoint, tg = p && time < p.until ? this.combat.mons.find(q => q.sid === p.sid && q.alive) : undefined;
+    if (!tg || !f) { this.foxPoint = tg ? p : null; this.foxArrow?.clear(); this.foxArrowTx?.setVisible(false); return; }
+    this.foxArrow ??= this.add.graphics().setDepth(99979);
+    this.foxArrowTx ??= this.add.text(0, 0, '', { fontFamily: 'sans-serif', fontSize: '8px', color: '#ffe27a', stroke: '#1a1430', strokeThickness: 3, resolution: 6 }).setOrigin(0.5).setDepth(99981);
+    const a = Math.atan2(tg.y - h.y, tg.x - h.x), r = 30, cx = h.x + Math.cos(a) * r, cy = h.y - 10 + Math.sin(a) * r, pl = 0.6 + Math.sin(time / 110) * 0.4;
+    const g = this.foxArrow.clear(), q = (d: number, o: number) => [cx + Math.cos(a) * d - Math.sin(a) * o, cy + Math.sin(a) * d + Math.cos(a) * o] as const;
+    g.fillStyle(0x8fd8ff, 0.35 * pl).fillCircle(cx, cy, 7); g.fillStyle(0xffe27a, pl).fillTriangle(...q(9, 0), ...q(1, -5), ...q(1, 5));
+    this.foxArrowTx.setText(`🐾 ${p!.what} ${Math.round(Math.hypot(tg.x - h.x, tg.y - h.y) / 16)}m`).setPosition(Math.round(h.x + Math.cos(a) * (r + 24)), Math.round(h.y - 10 + Math.sin(a) * (r + 14))).setVisible(true);
   }
   /** the VIP aura (director: a thin aura hugging the hero's outline, not a bonfire): a glow traced around the hero's own
    *  picture that pulses like breathing energy, and thin flame streaks rising off the body. Colour by VIP card (premium.ts). */

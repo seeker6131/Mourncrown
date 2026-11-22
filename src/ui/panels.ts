@@ -324,7 +324,7 @@ export class Panels implements GuildHost {
       // 🦊 the season fox (season pass): looks only, goes with anything (it walks at the feet)
       if (((s as { pets?: string[] }).pets ?? []).includes('fox')) {
         if (!ui.textures.exists(FOX_KEY)) ensureFox(ui, () => { if (this.cur === 'bag') this.rebuild(); });
-        list.push({ id: 'fox', name: '🦊 จิ้งจอกวิญญาณ', desc: 'เดินตามหลังตัวละคร ผู้เล่นคนอื่นเห็น\nใส่คู่กับปีก / พาหนะ / เมฆพายุได้\n🎟 ของรางวัลซีซั่นพาส 1', tex: FOX_KEY, frame: 0, emoji: '🦊', on: activeFox(s),
+        list.push({ id: 'fox', name: '🦊 จิ้งจอกวิญญาณ', desc: 'เดินตามหลังตัวละคร ผู้เล่นคนอื่นเห็น\n🍖 บนแมพมอน วิ่งไปล่าเนื้อมาให้เป็นระยะ\n🐾 วิ่งไปคาบของที่ตกไกล ๆ มาให้\n👃 ได้กลิ่นมอนทอง / บอส แล้วชี้ทาง\nใส่คู่กับปีก / พาหนะ / เมฆพายุได้\n🎟 ของรางวัลซีซั่นพาส 1', tex: FOX_KEY, frame: 0, emoji: '🦊', on: activeFox(s),
           use: () => act('fox', { on: true }), off: () => act('fox', { on: false }) });
       }
       // 🪽 wings (the slot machine): float, flap, walk faster
