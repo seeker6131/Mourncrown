@@ -1,11 +1,16 @@
 import { describe, it, expect } from 'vitest';
 import { startNewGame } from '../src/core/save';
-import { passAdd, passClaim, passBuy, passOf, passLevel, PASS_FREE, PASS_PREM, PASS_DAY_CAP, PASS_PER_LV, PASS_LEVELS, type PassSeason } from '../src/systems/seasonPass';
+import { PASS_FLAGS, passAdd, passClaim, passBuy, passOf, passLevel, PASS_FREE, PASS_PREM, PASS_DAY_CAP, PASS_PER_LV, PASS_LEVELS, type PassSeason } from '../src/systems/seasonPass';
 import { packOf } from '../src/systems/topup';
 
 const z: PassSeason = { id: 's1', name: 'test', from: 1000, to: 1e15 };
 const now = 1_800_000_000_000;
 describe('🎟 season pass (real money)', () => {
+  it('closed for players for now (director 22 Nov): no points, no claims', () => {
+    PASS_FLAGS.open = false; const s = startNewGame();
+    expect(passAdd(s, z, 'kill', now)).toBe(0); expect((passClaim(s, z, 1, 'f', now) as { refused: string }).refused).toBe('closed');
+    PASS_FLAGS.open = true;
+  });
   it('50 levels, a free and a premium reward each; looks + comfort + a few diamonds, no gear', () => {
     expect(PASS_FREE.length).toBe(PASS_LEVELS); expect(PASS_PREM.length).toBe(PASS_LEVELS);
     const dia = PASS_PREM.reduce((a, r) => a + (r.dia ?? 0), 0); expect(dia).toBeLessThanOrEqual(200);

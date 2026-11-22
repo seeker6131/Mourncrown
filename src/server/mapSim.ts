@@ -3,7 +3,7 @@
 // Same behaviour as the old single-player code (world/tdCombat.ts): peaceful until hit, a charge then a chase after the
 // one who hit them last, home again when that player gets away; bosses add a ground blast and a charge; game animals
 // bolt and now and then kick back. The map's walls come from the players' games (Grid, checked by the room).
-import { STAGES, WILD, WILD_GAME, LANDS, wildStage, scaleStats, gearHp, isHeaven, heavenStage, HEAVEN_LAND, HEAVEN_BOSS_MS, type Stage, type StageMon } from '../world/stages';
+import { STAGES, WILD, WILD_GAME, LANDS, wildStage, scaleStats, gearHp, isHeaven, heavenStage, HEAVEN_LAND, HEAVEN_BOSS_MS, bandOfRoom, heavenLevel, type Stage, type StageMon } from '../world/stages';
 import { MONSTERS } from '../data/monsters';
 import { monTarget, respawnMs, lowWater, SIGHT, SEEK_SPEED, SEEK_GIVEUP, packN, PACK_R, WANDER, CLUSTER } from '../systems/spawnRate';
 import { RAID_LAND, isRaid } from '../world/stages';
@@ -66,7 +66,8 @@ export class MapSim {
   /** each hero's one monster walking over to them (hero id → monster sid) */
   private seekers = new Map<string, number>();
   constructor(room: string, public grid: Grid, private rnd: () => number = Math.random) {
-    this.n = mapOfRoom(room); this.wild = this.n === WILD; this.stage = this.wild ? wildStage(1) : isHeaven(this.n) ? heavenStage() : STAGES[this.n - 1] ?? null;
+    this.n = mapOfRoom(room); this.wild = this.n === WILD; this.band = isHeaven(this.n) ? bandOfRoom(room) : -1;
+    this.stage = this.wild ? wildStage(1) : isHeaven(this.n) ? heavenStage(heavenLevel(this.band, [])) : STAGES[this.n - 1] ?? null;
     if (isRaid(this.n)) this.regular = false;   // (the raid's monsters come only from startRaid)
     this.sid = 1_000_000 + Math.floor(rnd() * 100_000_000);
   }
@@ -125,6 +126,7 @@ export class MapSim {
     const max = Math.max(1, Math.round(scaleStats(base, st.level, boss).hp * (elite ? 5 : 1) * (isHeaven(this.n) ? gearHp(st.level) : 1)));   // (🪽 as tough as a Lv110 map's monsters on the players' own games)
     const m: SMon = { sid: this.sid++, mob, boss, elite, animal: !!base.animal, hp: max, max, dmg: {}, alive: true, x: at.x, y: at.y, hx: at.x, hy: at.y, dir: 0, mv: false,
       atT: -1e9, last: -1e9, hitT: 0, wanderT: 0, idle: false, fleeT: 0, spT: -1e9, chT: -1e9, chargeEnd: 0, cvx: 0, cvy: 0, join: now, stuck: 0 };
+    if (isHeaven(this.n)) m.lv = st.level;   // (🪽 each game shows / is hit at this level; the pay uses it too)
     this.mons.set(m.sid, m); return m;
   }
   /** a player hit it: it turns on that player (game bolts away, and now and then kicks back) */
@@ -409,7 +411,12 @@ export class MapSim {
   }
   /** the players as of the last beat (for hits that land later) */
   lastPlayers: SimPlayer[] = [];
-  run(now: number, players: SimPlayer[]) { this.lastPlayers = players; return this.tick(now, players); }
+  /** 🪽 (Fallen Heaven) this room's level band (0-based); -1 elsewhere */
+  band = -1;
+  run(now: number, players: SimPlayer[]) {
+    if (this.band >= 0 && players.length) { const lv = heavenLevel(this.band, players.map(p => p.lv)); if (lv !== this.stage?.level) this.stage = heavenStage(lv); }   // (🪽 the monsters follow the heroes here, inside the band)
+    this.lastPlayers = players; return this.tick(now, players);
+  }
   /** the roaming boss here, alive (or null) */
   boss() { return [...this.mons.values()].find(m => m.alive && m.wb) ?? null; }
   /** someone is near the roaming boss or fighting it: the room must move it; nobody = it stands still and the room sleeps */

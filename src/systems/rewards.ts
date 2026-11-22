@@ -27,15 +27,15 @@ const between = (rnd: () => number, a: number, b: number) => a + Math.floor(rnd(
 /** elite = a golden monster (5x HP): 5x gold, 3x EXP, a sure gear drop one rarity higher, 15% chance it is a set piece */
 /** give = where loot goes (default: straight into the bag; the server drops it on the ground instead) */
 export type Give = (id: string, qty: number, gear?: { rar?: number; aff?: { k: string; v: number }[]; set?: string }) => boolean;
-export function applyKill(s: GameState, stageN: number, mon: StageMon, boss: boolean, lastOfStage: boolean, rnd: () => number = Math.random, elite = false, give: Give = (id, q, g) => addItem(s, id, q, 0, g)): KillResult {
-  const st = stageOf(stageN, s.level), base = MONSTERS[mon.kind], sc = scaleStats(base, st.level, boss), d = derive(s);
+export function applyKill(s: GameState, stageN: number, mon: StageMon, boss: boolean, lastOfStage: boolean, rnd: () => number = Math.random, elite = false, give: Give = (id, q, g) => addItem(s, id, q, 0, g), lvOver = 0): KillResult {
+  const st0 = stageOf(stageN, s.level), st = lvOver ? { ...st0, level: lvOver } : st0, base = MONSTERS[mon.kind], sc = scaleStats(base, st.level, boss), d = derive(s);   // (lvOver: 🪽 the heaven room's level)
   const animal = !!base.animal;
   const vip = ((s as GameState & { vipUntil?: number }).vipUntil ?? 0) > Date.now();
   const gold = animal || (!boss && !elite && rnd() >= 0.4) ? 0 : Math.round(between(rnd, sc.gold[0], sc.gold[1]) * (vip ? 1.3 : 1) * (elite ? 5 : 1)), exp = Math.round(sc.exp * d.expBonus * (base.animal ? 0.5 : 1) * (elite ? 3 : 1));
   s.gold += gold;
   (s as GameState & { tdKills?: number }).tdKills = ((s as GameState & { tdKills?: number }).tdKills ?? 0) + 1;
   const levels = gainExp(s, isRaid(stageN) ? Math.round(exp * RAID_EXP_MULT) : exp);   // (⚔ the raid: a quarter of the EXP)
-  const effN = isDungeon(stageN) ? (stageN - DUNGEON) * 10 + 5 : stageN === WILD ? 1 : isRaid(stageN) ? Math.max(1, Math.min(50, Math.round(s.level / 2.05))) : isHeaven(stageN) ? 50 : stageN;   // (🪽 Fallen Heaven: loot like the last map)   // (the raid: like a map of your level)   // map tier for drop rates
+  const effN = isDungeon(stageN) ? (stageN - DUNGEON) * 10 + 5 : stageN === WILD ? 1 : isRaid(stageN) ? Math.max(1, Math.min(50, Math.round(s.level / 2.05))) : isHeaven(stageN) ? Math.max(1, Math.min(50, Math.round(st.level / 2.05))) : stageN;   // (🪽 Fallen Heaven: loot like the last map)   // (the raid: like a map of your level)   // map tier for drop rates
   const k = stageN === WILD ? 1 + s.level / 25 : 1 + effN / 12;
   // monsters ≠ resources: wood / stone / meat come only from the Deepwild (animals + gathering); monsters give EXP, gold and items
   const wood = 0, stone = 0;

@@ -37,7 +37,7 @@ import { RAID_SECS, RAID_MIN_KILLS, raidChest, nextRaid, type RaidPlan } from '.
 import { gainExp, derive } from '../src/systems/stats';
 import type { RaidRun } from '../src/server/mapSim';
 import { BOT_ROOM_MAX, botRoomOk } from '../src/systems/bots';
-import { setPassSeason, passOn, passBuy, passAdd, PASS_SEASON, type PassSeason } from '../src/systems/seasonPass';
+import { setPassSeason, passOn, passBuy, passAdd, PASS_SEASON, PASS_FLAGS, type PassSeason } from '../src/systems/seasonPass';
 import { newBook, invite as pInvite, answer as pAnswer, leave as pLeave, partyOf, sweep as pSweep, view as pView, bookJson, bookFrom, PARTY_NEAR, PNEAR_MS, type PartyBook } from '../src/systems/party';
 // Step 1 (now): accounts (a guest account per device, Google login links it so any device loads the same hero) and the
 // save kept on the server. ⚠️ The save is still WRITTEN by the game on the player's device — the server stores it but does
@@ -307,7 +307,7 @@ export default {
         const first = !(await env.DB.prepare("SELECT 1 AS x FROM payments WHERE id = ? AND status = 'ok' AND pack LIKE 'd%' LIMIT 1").bind(me.id).first());   // (the first diamond top-up doubles; a VIP card does not use it up)
         if (path === '/pay/qr') {
           const p = packOf(String(url.searchParams.get('pack') ?? '')); if (!p) return json(req, { error: 'pack' }, 400);
-          if (p.id === 'pass' && !passOn(await passSeason(env), Date.now())) return json(req, { error: 'season' }, 400);   // (🎟 no season open: nothing to buy)
+          if (p.id === 'pass' && (!PASS_FLAGS.open || !passOn(await passSeason(env), Date.now()))) return json(req, { error: 'season' }, 400);   // (🎟 not open yet / no season: nothing to buy)   // (🎟 no season open: nothing to buy)
           return json(req, { qr: qrWithAmount(qr, p.thb), thb: p.thb, dia: p.days ? 0 : packDiamonds(p, first), days: p.days, first: first && !p.days });
         }
         if (req.method !== 'POST') return json(req, { error: 'method' }, 405);
@@ -1247,7 +1247,7 @@ export class Room {
         // the server pays: each player with a fair share gets their own reward in their own game on the server
         const n = mapOfRoom(room), need = r.boss ? 0.03 : 0.1;
         if (n) {
-          const pays = Object.entries(sh).filter(([, v]) => v >= need).map(([pid, v]) => ({ pid, p: { n, sid, key: r.mob.key, kind: r.mob.kind, boss: r.boss, elite: r.elite, share: v, ...(r.wb ? { wb: true, lv: r.lv, killer: pid === me.id } : {}) } }));
+          const pays = Object.entries(sh).filter(([, v]) => v >= need).map(([pid, v]) => ({ pid, p: { n, sid, key: r.mob.key, kind: r.mob.kind, boss: r.boss, elite: r.elite, share: v, ...(r.wb ? { wb: true, lv: r.lv, killer: pid === me.id } : isHeaven(n) && r.lv ? { lv: r.lv } : {}) } }));   // (🪽 heaven: the room's level for this monster)
           if (r.wb) await Promise.allSettled(pays.map(({ pid, p }) => this.payNow(pid, p)));   // (a roaming boss: at once — the killer's item)
           else for (const { pid, p } of pays) { const q = this.payQ.get(pid) ?? []; q.push(p); this.payQ.set(pid, q); if (q.length >= 10) this.flushPay(); }
         }
@@ -1789,7 +1789,8 @@ export class Player {
     }
     const st = p.n === WILD ? null : isHeaven(p.n) ? heavenStage() : STAGES[p.n - 1], L = st?.land, mob = L ? [...L.mobs, L.boss].find(m => m.key === p.key) : null;
     this.mem.spawns.set(p.sid, { key: p.key, elite: p.elite, boss: p.boss }); if (this.mem.map !== p.n) { this.mem.map = p.n; this.mem.dmgT = Date.now() - 10000; }   // (memory lost / just arrived: a fresh 10 s of damage, never zero)
-    const eb = this.eSnap(), out = this.run('kill', { sid: p.sid, kind: p.kind, key: p.key, name: mob?.name ?? p.key, size: mob?.size ?? 40, boss: p.boss, share: p.share });
+    this.mem.roomLv = isHeaven(p.n) ? Math.max(1, Math.min(120, Number(p.lv) || 0)) : 0;   // (🪽 the room says the monster's level — only on its own pay, never from a game)
+    const eb = this.eSnap(), out = this.run('kill', { sid: p.sid, kind: p.kind, key: p.key, name: mob?.name ?? p.key, size: mob?.size ?? 40, boss: p.boss, share: p.share }); this.mem.roomLv = 0;
     this.eAdd('roomKill', eb); this.send({ t: 'pay', sid: p.sid, ...out });
   }
   async webSocketMessage(ws: WebSocket, data: string | ArrayBuffer) {

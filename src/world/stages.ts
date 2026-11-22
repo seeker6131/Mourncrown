@@ -63,8 +63,24 @@ export const HEAVEN_LV = 110;
 export const HEAVEN_BOSS_MS = 10 * 60000;
 export const HEAVEN_LAND: Land = { id: 'heaven', name: 'ดินแดนเทวาล่มสลาย', ground: 'heaven', boss: M('bs6', 'seraph', 'เทวาผู้ร่วงหล่น', 128),
   mobs: [M('mo19', 'seraphknight', 'อัศวินฟ้าร่วง'), M('mo20', 'lightwraith', 'ภูตแสงแตกสลาย'), M('mo21', 'stonelion', 'สิงโตหินเฝ้าวิหาร', 64)] };
-export const heavenStage = (): Stage => ({ n: HEAVEN, land: HEAVEN_LAND, level: HEAVEN_LV, req: 1, count: 90, boss: false, minRar: 2, mf: 150 });
-export const stageOf = (n: number, level: number): Stage => n === WILD ? wildStage(level) : isDungeon(n) ? dungeonStage(n - DUNGEON, level) : isRaid(n) ? raidStage(level) : isPvp(n) ? pvpStage(level) : isHeaven(n) ? heavenStage() : STAGES[n - 1];
+export const heavenStage = (lv = HEAVEN_LV): Stage => ({ n: HEAVEN, land: HEAVEN_LAND, level: lv, req: 1, count: 90, boss: false, minRar: lv >= 100 ? 2 : lv >= 40 ? 1 : 0, mf: Math.round(150 * Math.min(1, lv / HEAVEN_LV)) });
+/** 🪽 Fallen Heaven by level bands (director 22 Nov): each band is its own room, the whole server's heroes of that band
+ *  together; the room sets its monsters' level from the heroes in it (kept inside the band) — nobody meets monsters far
+ *  above them. The top band (Lv100) keeps the Lv110 monsters. */
+export const HEAVEN_BANDS: [number, number][] = [[1, 20], [21, 40], [41, 60], [61, 80], [81, 99], [100, 999]];
+export const heavenBand = (level: number) => Math.max(0, HEAVEN_BANDS.findIndex(([lo, hi]) => level >= lo && level <= hi));
+export const heavenRoomOf = (level: number) => `m${HEAVEN}-b${heavenBand(level) + 1}`;
+/** the band of a room name ('m500-b3', 'm500-b3-2'), 0-based; the top band for an old plain 'm500' */
+export const bandOfRoom = (room: string) => { const m = /-b(\d)/.exec(room); return m ? Math.max(0, Math.min(HEAVEN_BANDS.length - 1, Number(m[1]) - 1)) : HEAVEN_BANDS.length - 1; };
+/** the monsters' level for these heroes in this band: their middle level, kept inside the band (the top band: Lv110) */
+export function heavenLevel(band: number, lvs: number[]) {
+  const [lo, hi] = HEAVEN_BANDS[band] ?? HEAVEN_BANDS[HEAVEN_BANDS.length - 1];
+  if (band >= HEAVEN_BANDS.length - 1) return HEAVEN_LV;
+  if (!lvs.length) return Math.round((lo + hi) / 2);
+  const s = [...lvs].sort((a, b) => a - b), med = s[Math.floor(s.length / 2)];
+  return Math.max(lo, Math.min(hi, med));
+}
+export const stageOf = (n: number, level: number): Stage => n === WILD ? wildStage(level) : isDungeon(n) ? dungeonStage(n - DUNGEON, level) : isRaid(n) ? raidStage(level) : isPvp(n) ? pvpStage(level) : isHeaven(n) ? heavenStage(heavenLevel(heavenBand(level), [level])) : STAGES[n - 1];
 /** mine pits of the Deepwild: each pit has its own ore, rare gem and the level needed to dig there */
 export const PITS = [
   { ore: 'ore_iron', gem: 'gem_emerald', req: 1, name: 'เหมืองเหล็ก' },

@@ -4,7 +4,7 @@
 // Today this module runs inside the game (net/client.ts calls it directly); when the server exists it runs there
 // unchanged (no Phaser, pure rules) with the player's state loaded from the database, and the client copy is deleted.
 // Rules here: never trust numbers from the client — only ids; check everything; random rolls happen here.
-import { PVP, isPvp, PVP_LAND, dungeonHpK, HEAVEN, isHeaven, HEAVEN_LAND } from '../world/stages';
+import { PVP, isPvp, PVP_LAND, dungeonHpK, HEAVEN, isHeaven, HEAVEN_LAND, heavenStage } from '../world/stages';
 import { PVP_REQ, PVP_FEE, PVP_GOLD, PVP_MON_HP, clearWarBag, warBag } from '../systems/pvp';
 import { brRound } from '../systems/br';
 import type { GameState } from '../core/state';
@@ -45,7 +45,7 @@ import {
 import { RAID_SECS, REST_EXP, GUILD_BLD, type DefenseId, type GuildBld, type GuardType } from '../data/guild';
 import { gainExp, expToNext } from '../systems/stats';
 import { partyExpBonus, PNEAR_MS } from '../systems/party';
-import { PASS_SEASON, passAdd, passClaim, passPlate, passOf, passOn } from '../systems/seasonPass';
+import { PASS_SEASON, PASS_FLAGS, passAdd, passClaim, passPlate, passOf, passOn } from '../systems/seasonPass';
 import { upSkill, advanceClass, lastRefund, bonusSkillPt } from '../systems/stats';
 import { adminForm } from '../systems/adminKit';
 import { listItem, cancelListing } from '../systems/market';
@@ -82,7 +82,7 @@ const cleanWreck = (w?: Wreck): Wreck | undefined => {
 };
 /** one player's server memory (spawns, drops, damage budget, map...): the game server keeps one per player and swaps it
  *  in before each action (useMem); handlers run synchronously, so this is safe even with many players in one process */
-export function newMem() { return { /** the first monster number registered since this memory began (older ones were spawned before a restart) */ sidLow: 0, /** forgotten monsters already paid (each counts once) */ forgot: new Set<number>(), raid: null as null | { rival: Rival; start: number; hp: number }, drops: new Map<number, Drop>(), did: 1, dungeon: null as null | { li: number; start: number; kills: number; /** the dungeon monsters seen dying (counted even when a kill's pay is refused) */ sids?: Set<number> }, spawns: new Map<number, { key: string; elite: boolean; boss: boolean; bounty?: number; /** rolled by this server (not copied from the room) */ srv?: boolean }>(), sid: 1, dmg: 0, dmgT: 0, map: 0, supAt: 0, nodes: new Map<number, { hits: number; until: number }>(), rate: new Map<string, number[]>(), /** 👥 party friends near (from the map room) and when it was said */ pnear: 0, pnearT: 0 }; }
+export function newMem() { return { /** the first monster number registered since this memory began (older ones were spawned before a restart) */ sidLow: 0, /** forgotten monsters already paid (each counts once) */ forgot: new Set<number>(), raid: null as null | { rival: Rival; start: number; hp: number }, drops: new Map<number, Drop>(), did: 1, dungeon: null as null | { li: number; start: number; kills: number; /** the dungeon monsters seen dying (counted even when a kill's pay is refused) */ sids?: Set<number> }, spawns: new Map<number, { key: string; elite: boolean; boss: boolean; bounty?: number; /** rolled by this server (not copied from the room) */ srv?: boolean }>(), sid: 1, dmg: 0, dmgT: 0, map: 0, supAt: 0, nodes: new Map<number, { hits: number; until: number }>(), rate: new Map<string, number[]>(), /** 👥 party friends near (from the map room) and when it was said */ pnear: 0, pnearT: 0, /** 🪽 the heaven room's level of the monster being paid (set only by the room's pay) */ roomLv: 0 }; }
 export type Mem = ReturnType<typeof newMem>;
 let mem: Mem = newMem();
 export function useMem(m: Mem) { mem = m; }
@@ -232,7 +232,7 @@ export const handlers = {
       const r = brRound(c.now); if (!r || r.phase !== 'fight' || (s as GameState & { brPaid?: number }).brPaid !== r.id) return no('round');
     }
     else { const L = STAGES[n - 1].land; if (base.animal || ![...L.mobs, ...(STAGES[n - 1].boss ? [L.boss] : [])].some(m => m.kind === a.kind && m.key === a.key && (m === L.boss) === a.boss)) return no('kind'); }
-    const st = stageOf(n, s.level), hp = scaleStats(base, st.level, a.boss).hp * (sp.elite ? 5 : sp.bounty !== undefined ? BOUNTY_HP : 1) * (isPvp(n) ? PVP_MON_HP : 1) * (isDungeon(n) && !a.boss ? dungeonHpK(st.level) : 1), dps = dpsOf(s);
+    const st = isHeaven(n) && mem.roomLv ? heavenStage(mem.roomLv) : stageOf(n, s.level), hp = scaleStats(base, st.level, a.boss).hp * (sp.elite ? 5 : sp.bounty !== undefined ? BOUNTY_HP : 1) * (isPvp(n) ? PVP_MON_HP : 1) * (isDungeon(n) && !a.boss ? dungeonHpK(st.level) : 1), dps = dpsOf(s);
     mem.dmg = Math.min(dps * 20 * 8, mem.dmg + (c.now - mem.dmgT) / 1000 * dps * 8); mem.dmgT = c.now;
     const part = hp * Math.max(0.5, Math.min(1, Number(a.share) || 1));   // (18 Nov audit: the game names its share — it was a way to pay a whole kill for 3% of the damage; the room's shared kills are paid by the room)
     if (!c.admin && mem.dmg < part) return no('dps');
@@ -243,7 +243,7 @@ export const handlers = {
     const give = (id: string, qty: number, gear?: Drop['gear']) => { const did = mem.did++; mem.drops.set(did, { id, qty, gear, until: c.now + 60000 }); drops.push({ did, id, qty, rar: gear?.rar ?? itemDef(id).rarity, set: gear?.set }); return true; };
     // (the slot of the spawn, not of now: a fight that runs past the 20-minute mark still pays — once per slot)
     const bounty = sp.bounty !== undefined && Math.floor(c.now / BOUNTY_SLOT) - sp.bounty <= 1 && (s as { bounty?: { slot: number } }).bounty?.slot !== sp.bounty;
-    const r = applyKill(s, n, { key: a.key, kind: a.kind, name: a.name, size: a.size }, a.boss || bounty, a.boss && !isDungeon(n), c.rnd, sp.elite, give);
+    const r = applyKill(s, n, { key: a.key, kind: a.kind, name: a.name, size: a.size }, a.boss || bounty, a.boss && !isDungeon(n), c.rnd, sp.elite, give, isHeaven(n) ? st.level : 0);   // (🪽 heaven: paid at the room's level)
     // the first time you beat a map's boss: +1 skill point (once per map)
     if (a.boss && n !== WILD && !isDungeon(n)) { const bf = ((s as { bossFirst?: number[] }).bossFirst ??= []); if (!bf.includes(n)) { bf.push(n); bonusSkillPt(s); (r as { skillPt?: number }).skillPt = 1; } }
     if (bounty) {
@@ -543,7 +543,12 @@ export const handlers = {
     return { gold, shards, gear };
   },
   /** 🎟 the season pass: the season, this hero's points / level / what was claimed */
-  passInfo: (s: GameState, _a: object, c: Ctx) => { const z = PASS_SEASON; if (!z || !passOn(z, c.now)) return { season: null }; const p = passOf(s, z); return { season: z, pts: p.pts, dayPts: p.dayPts, prem: !!p.prem, f: p.f, p: p.p }; },
+  passInfo: (s: GameState, _a: object, c: Ctx) => {
+    if (!PASS_FLAGS.open && !c.admin) return { season: null };   // (not open yet: only the admin looks — director 22 Nov)
+    const z = PASS_SEASON && passOn(PASS_SEASON, c.now) ? PASS_SEASON : !PASS_FLAGS.open ? { id: 'preview', name: 'นาฬิกาทรายแห่งกาลเวลา', from: c.now - 1, to: c.now + 30 * 86400000 } : null;
+    if (!z) return { season: null };
+    const p = passOf(s, z); return { season: z, pts: p.pts, dayPts: p.dayPts, prem: !!p.prem, f: p.f, p: p.p, preview: !PASS_FLAGS.open };
+  },
   passClaim: (s: GameState, a: { lv: number; row: 'f' | 'p' }, c: Ctx) => passClaim(s, PASS_SEASON, Number(a.lv), a.row === 'p' ? 'p' : 'f', c.now),
   passPlate: (s: GameState, a: { on: boolean }) => passPlate(s, !!a.on),
   dungeonInfo: (s: GameState, _a: object, c: Ctx) => ({ ...dungeonRuns(s, c.now), li: dungeonLand(s.level) }),

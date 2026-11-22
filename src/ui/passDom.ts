@@ -10,9 +10,10 @@ import wingPng from '../assets/pass/wing.png';
 import foxPng from '../assets/pass/fox.png';
 import platePng from '../assets/plates/plate5.png';
 
-type Info = { season: PassSeason | null; pts?: number; dayPts?: number; prem?: boolean; f?: number[]; p?: number[] };
+type Info = { season: PassSeason | null; pts?: number; dayPts?: number; prem?: boolean; f?: number[]; p?: number[]; /** the admin looking before it opens: nothing can be taken */ preview?: boolean };
 const ID = 'mc-pass';
 const esc = (t: string) => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
+const PREVIEW = { on: false };
 const BTN = 'border:0;border-radius:8px;color:#fff;font-weight:700;cursor:pointer';
 
 async function info(): Promise<Info> { const o = await play.send('passInfo', {}); return (o.r as Info) ?? { season: null }; }
@@ -30,7 +31,7 @@ export async function openPass() {
 export function closePass() { document.getElementById(ID)?.remove(); }
 
 function cell(r: PassReward, lv: number, reached: boolean, got: boolean, open: boolean, row: 'f' | 'p') {
-  const can = reached && !got && open, bg = got ? '#1a2a1a' : can ? (row === 'p' ? '#4a2a10' : '#2a3a1a') : '#1e1828';
+  const can = reached && !got && open && !PREVIEW.on, bg = got ? '#1a2a1a' : can ? (row === 'p' ? '#4a2a10' : '#2a3a1a') : '#1e1828';
   const border = can ? (row === 'p' ? '#ffd84a' : '#9fffb0') : r.big ? (row === 'p' ? '#b8862a' : '#5a8a4a') : '#3a3048';
   const icon = r.wing ? '🪽' : r.pet ? '🦊' : r.plate ? '🏷' : r.title ? '📜' : r.dia ? '💎' : r.gold && !r.items ? '💰' : r.items?.[0]?.id.includes('mp') ? '🔷' : r.items?.[0]?.id.includes('scroll') ? '📜' : r.items?.[0]?.id.includes('shard') ? '🔮' : r.items?.[0]?.id.includes('tonic') ? '✨' : '🧪';
   return `<button data-lv="${lv}" data-row="${row}" ${can ? '' : 'disabled'} title="${esc(tr(r.text))}" style="width:100%;height:74px;border-radius:9px;border:2px solid ${border};background:${bg};color:#f3e6c4;padding:3px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:${can ? 'pointer' : 'default'};${can ? `box-shadow:0 0 10px ${row === 'p' ? 'rgba(255,216,74,.55)' : 'rgba(159,255,176,.45)'};` : ''}position:relative">
@@ -56,9 +57,10 @@ function draw(p: HTMLElement, d: Info, offline = false) {
     box.innerHTML = banner + `<div style="padding:28px 18px;text-align:center;font-size:15px">${offline ? tr('ออฟไลน์ — ต่อเซิร์ฟก่อนนะ') : tr('ซีซั่นยังไม่เปิด — รอประกาศเร็วๆ นี้!')}</div>`;
     box.querySelector<HTMLButtonElement>('.x')!.onclick = closePass; return;
   }
+  PREVIEW.on = !!d.preview;
   const pts = d.pts ?? 0, lv = passLevel(pts), into = pts - lv * PASS_PER_LV, prem = !!d.prem, f = d.f ?? [], pr = d.p ?? [];
   const left = Math.max(0, d.season.to - Date.now()), days = Math.floor(left / 86400000), hrs = Math.floor(left / 3600000) % 24;
-  const canAny = Array.from({ length: lv }, (_, i) => i + 1).some(L => !f.includes(L) || (prem && !pr.includes(L)));
+  const canAny = !d.preview && Array.from({ length: lv }, (_, i) => i + 1).some(L => !f.includes(L) || (prem && !pr.includes(L)));
   box.innerHTML = banner + `
     <div style="padding:10px 14px 6px;display:flex;flex-wrap:wrap;align-items:center;gap:10px">
       <div style="flex:1;min-width:220px">
@@ -66,7 +68,7 @@ function draw(p: HTMLElement, d: Info, offline = false) {
         <div style="height:10px;border-radius:6px;background:#2a2236;overflow:hidden;margin-top:4px"><div style="height:100%;width:${lv >= PASS_LEVELS ? 100 : into / PASS_PER_LV * 100}%;background:linear-gradient(90deg,#d9b45a,#ffe9a0)"></div></div>
         <div style="font-size:11.5px;opacity:.7;margin-top:3px">${lv >= PASS_LEVELS ? tr('ครบทุกขั้นแล้ว!') : `${into} / ${PASS_PER_LV} ${tr('แต้มสู่ขั้นถัดไป')}`} • ${tr('วันนี้')} ${d.dayPts ?? 0} / ${PASS_DAY_CAP}</div>
       </div>
-      ${prem ? `<div style="padding:8px 12px;border-radius:8px;background:#3a2a08;border:1px solid #ffd84a;color:#ffd84a;font-weight:700">👑 ${tr('Premium แล้ว')}</div>` : `<button class="buy" style="${BTN};padding:10px 16px;background:linear-gradient(180deg,#f0b030,#b06a10);font-size:15px;box-shadow:0 0 12px rgba(255,190,60,.5)">👑 ${tr('ปลดล็อก Premium')} ฿${PASS_THB}</button>`}
+      ${d.preview ? `<div style="padding:8px 12px;border-radius:8px;background:#2a2238;border:1px solid #9a8ad8;color:#d8ccff;font-weight:700">👁 ${tr('ดูตัวอย่าง (แอดมิน) — ยังรับของ / ซื้อไม่ได้')}</div>` : prem ? `<div style="padding:8px 12px;border-radius:8px;background:#3a2a08;border:1px solid #ffd84a;color:#ffd84a;font-weight:700">👑 ${tr('Premium แล้ว')}</div>` : `<button class="buy" style="${BTN};padding:10px 16px;background:linear-gradient(180deg,#f0b030,#b06a10);font-size:15px;box-shadow:0 0 12px rgba(255,190,60,.5)">👑 ${tr('ปลดล็อก Premium')} ฿${PASS_THB}</button>`}
       <button class="all" ${canAny ? '' : 'disabled'} style="${BTN};padding:10px 14px;background:${canAny ? '#2f6a3a' : '#333'}">${tr('รับทั้งหมด')}</button>
     </div>
     <div class="track" style="overflow-x:auto;padding:4px 14px 10px;display:grid;grid-template-columns:62px repeat(${PASS_LEVELS},84px);grid-template-rows:20px 78px 78px;gap:4px;align-items:center">

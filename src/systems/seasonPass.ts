@@ -8,6 +8,8 @@ import type { GameState } from '../core/state';
 import { addItem } from './inventory';
 import { grantDiamonds } from './premium';
 
+/** players can use it (director 22 Nov: not yet — only the admin account sees it, to look; nobody claims or buys) */
+export const PASS_FLAGS = { open: false };
 export const PASS_THB = 199;
 export const PASS_LEVELS = 50;
 export const PASS_PER_LV = 100;
@@ -63,7 +65,7 @@ export function passOf(s: GameState, z: PassSeason): PS {
 export const passLevel = (pts: number) => Math.min(PASS_LEVELS, Math.floor(pts / PASS_PER_LV));
 /** (server) points for something done; returns what was added (0 when no season / the day's cap is reached) */
 export function passAdd(s: GameState, z: PassSeason | null | undefined, src: PassSource, now: number) {
-  if (!z || !passOn(z, now)) return 0;
+  if (!PASS_FLAGS.open || !z || !passOn(z, now)) return 0;
   const p = passOf(s, z), d = dayOf(now); if (p.day !== d) { p.day = d; p.dayPts = 0; }
   const n = Math.max(0, Math.min(PASS_POINTS[src], PASS_DAY_CAP - p.dayPts)); p.dayPts += n; p.pts += n;
   return n;
@@ -72,6 +74,7 @@ export function passAdd(s: GameState, z: PassSeason | null | undefined, src: Pas
 export function passBuy(s: GameState, z: PassSeason) { const p = passOf(s, z); if (p.prem) return false; p.prem = true; return true; }
 /** (server) claim one reward of a level reached */
 export function passClaim(s: GameState, z: PassSeason | null | undefined, lv: number, row: 'f' | 'p', now: number): { ok: true; got: string } | { refused: string } {
+  if (!PASS_FLAGS.open) return { refused: 'closed' };
   if (!z || !passOn(z, now)) return { refused: 'season' };
   const p = passOf(s, z), L = Math.floor(lv);
   if (L < 1 || L > PASS_LEVELS) return { refused: 'level' };

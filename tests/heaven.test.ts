@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { startNewGame } from '../src/core/save';
 import { handlers, useMem, newMem } from '../src/server/handlers';
 import { MapSim, type Grid, type SimPlayer } from '../src/server/mapSim';
-import { HEAVEN, HEAVEN_LAND, HEAVEN_LV, HEAVEN_BOSS_MS, stageOf, LANDS } from '../src/world/stages';
+import { HEAVEN, HEAVEN_LAND, HEAVEN_LV, HEAVEN_BOSS_MS, stageOf, LANDS, heavenRoomOf, bandOfRoom, heavenLevel } from '../src/world/stages';
 
 let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 const grid = (): Grid => { const c = 8, w = 384, h = 256; return { w, h, c, bits: new Uint8Array(Math.ceil(w * h / 8)), clear: [{ x: 600, y: 600, r: 90 }], gate: { x: 46, y: 1000 } }; };
@@ -12,7 +12,9 @@ describe('🪽 Fallen Heaven — one shared map for everyone, Lv110 monsters, a 
   it('any level may enter; the stage stays Lv110 whatever the hero', () => {
     useMem(newMem()); const s = startNewGame(); s.level = 3;
     expect(handlers.enterMap(s, { n: HEAVEN }, ctx(1))).toEqual({ ok: true });
-    expect(stageOf(HEAVEN, 3).level).toBe(HEAVEN_LV); expect(stageOf(HEAVEN, 100).level).toBe(HEAVEN_LV);
+    expect(stageOf(HEAVEN, 3).level).toBeLessThanOrEqual(20); expect(stageOf(HEAVEN, 100).level).toBe(HEAVEN_LV);   // (bands: a low hero meets low monsters)
+    expect(heavenRoomOf(5)).toBe('m500-b1'); expect(heavenRoomOf(35)).toBe('m500-b2'); expect(heavenRoomOf(100)).toBe('m500-b6');
+    expect(bandOfRoom('m500-b3-2')).toBe(2); expect(heavenLevel(1, [22, 30, 90])).toBe(30); expect(heavenLevel(1, [5])).toBe(21); expect(heavenLevel(5, [100])).toBe(HEAVEN_LV);
   });
   it('only its own monsters count there', () => {
     useMem(newMem()); const s = startNewGame(); s.level = 100; handlers.enterMap(s, { n: HEAVEN }, ctx(1));

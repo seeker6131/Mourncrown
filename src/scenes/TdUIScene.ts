@@ -43,7 +43,7 @@ import { chatHub, WORLD_LV } from '../net/chatHub';
 import { party, partySay, roomLabel } from '../net/party';
 import { openParty, inviteCard } from '../ui/partyDom';
 import { openPass } from '../ui/passDom';
-import { accountId } from '../net/cloud';
+import { accountId, isAdmin } from '../net/cloud';
 import { partyExpBonus } from '../systems/party';
 import { play } from '../net/play';
 import { accountToken, SERVER, googleLinked, accountName } from '../net/cloud';
@@ -368,7 +368,7 @@ export class TdUIScene extends Phaser.Scene {
     { const link = () => (this.td as unknown as { link?: { online: boolean; me: string; others: Map<string, { name: string; lv: number }> } }).link, myId = () => accountId() || link()?.me || '';
       const open = () => openParty({ me: myId, online: () => !!link()?.online, nearby: () => [...(link()?.others ?? new Map()).entries()].map(([id, o]) => ({ id, name: o.name, lv: o.lv })) });
       const pb = k.button(8, 188, 30, 20, '🤝', open, { size: 10, color: 0x2a5a4a }); this.root.add(pb);
-      this.root.add(k.button(8, 212, 30, 20, '🎟', () => { void openPass(); }, { size: 10, color: 0x6a4a10 }));   // (🎟 the season pass)
+      if (isAdmin()) this.root.add(k.button(8, 212, 30, 20, '🎟', () => { void openPass(); }, { size: 10, color: 0x6a4a10 }));   // (🎟 the season pass — only the admin sees it for now, to look: director 22 Nov)
       const pt = k.text(8, 236, '', 7, '#8fffa8', { lineSpacing: 2, backgroundColor: 'rgba(0,0,0,0.4)', padding: { x: 4, y: 3 } }).setInteractive({ useHandCursor: true }); this.root.add(pt);
       pt.on('pointerup', open);
       const draw = () => {
