@@ -127,7 +127,7 @@ export function calcDamage(atk: number, def: number, mult: number, critChance: n
 
 export const SKILL_MAX = 10;
 /** Skill damage/heal multiplier from its level (1 + 15% per level above 1). */
-export function skillMult(s: GameState, id: string) { return 1 + 0.15 * ((s.skillLv?.[id] ?? 1) - 1); }
+export function skillMult(s: GameState, id: string) { return (1 + 0.15 * ((s.skillLv?.[id] ?? 1) - 1)) * (activeTier(s) >= 4 ? 1.25 : 1); }   // (form 5 uses form 4's skills, 25% harder — director 22 Nov, until its own skills are made)
 export function upSkill(s: GameState, id: string): boolean {
   const lv = s.skillLv[id] ?? 1;
   if (s.skillPts < 1 || lv >= SKILL_MAX) return false;
@@ -138,7 +138,7 @@ export function upSkill(s: GameState, id: string): boolean {
 /** Next form the character can take (or null). */
 export function nextForm(s: GameState): number | null {
   const t = s.tier ?? 0;
-  if (t >= 3) return null;
+  if (t >= FORM_LEVEL.length - 1) return null;
   return s.level >= FORM_LEVEL[t + 1] ? t + 1 : null;
 }
 
