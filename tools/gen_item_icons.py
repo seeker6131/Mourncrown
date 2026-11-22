@@ -54,6 +54,13 @@ ICONS = {
  'gem4': 'a single phoenix feather glowing gold and orange with tiny embers',
  'gem5': 'a legendary radiant eye-shaped gemstone of dawn light, golden iris with white rays',
  'ring_c': 'a plain necklace of brown wooden beads on a thin cord',
+ # 🛡 helmets + boots (director 22 Nov: gear slots 3 -> 5) — the same look as the armour of each rarity
+ 'helm0': 'a simple plain linen hood cap', 'helm1': 'a brown leather hunter cap with a small feather', 'helm2': 'an empty grey iron soldier helmet with a nose guard and cheek plates, no head inside',
+ 'helm3': 'a golden knight helmet with a closed visor and a red plume', 'helm4': 'a golden dragon scale helmet with two curved horns and overlapping red-gold scales',
+ 'helm5': 'a legendary white and silver celestial helmet with thin gold trim, two small white feathered wings on the sides and a glowing blue gem on the brow',
+ 'boots0': 'a pair of simple woven straw sandals', 'boots1': 'a pair of brown leather hiking boots', 'boots2': 'a pair of grey iron armoured greaves boots',
+ 'boots3': 'a pair of golden knight armoured boots with red trim', 'boots4': 'a pair of golden dragon scale boots with overlapping red-gold scales and small claws at the toes',
+ 'boots5': 'a big pair of legendary tall white and silver celestial plate boots with gold trim and small white feathered wings at the ankles, filling the frame',
  'elix_god': 'a radiant ornate crystal elixir bottle with a golden crown stopper and swirling rainbow light', 'essence': 'a floating pale blue spirit wisp essence', 'shard': 'a glowing purple mana crystal shard',
 }
 def run(k):

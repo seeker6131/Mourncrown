@@ -79,6 +79,7 @@ import { sfx, audioState, setVolume } from '../audio/sfx';
 import { testBots, BOT_STEPS } from '../core/testBots';
 import { buildGuild, buildStash, buildTrophy, type GuildTab, type GuildHost } from './guildPanels';
 import type { DefenseId } from '../data/guild';
+import { GEAR_SLOTS, isGearType, SLOT_TH, type EquipSlot } from '../data/items';
 
 type PanelId = 'chars' | 'charsend' | 'wardrobe' | 'bag' | 'stats' | 'quest' | 'menu' | 'shop' | 'smith' | 'dialog' | 'plot' | 'job' | 'forms' | 'uiopt' | 'stages' | 'premium' | 'market' | 'alchemy' | 'login' | 'collection' | 'dungeon' | 'profile' | 'guild' | 'stash' | 'trophy' | 'bounty' | 'mounts' | 'potion' | 'farm' | 'cbt' | 'mail' | 'lootopt' | 'wheel' | 'pick' | 'dwheel' | 'wslot' | 'refer' | 'sup';
 
@@ -253,7 +254,7 @@ export class Panels implements GuildHost {
     const pr = this.ui.world.hero.portrait();
     const heroImg = ui.add.image(ex + 56, ey + 62, pr.key, pr.frame).setScale(this.ui.world.hero.ai ? 0.75 : 1.8);
     c.add(heroImg);
-    const slots: [keyof typeof s.equip, string, number, number][] = [['weapon', 'อาวุธ', ex + 8, ey + 100], ['armor', 'เกราะ', ex + 42, ey + 100], ['accessory', 'เครื่องประดับ', ex + 76, ey + 100]];
+    const slots: [keyof typeof s.equip, string, number, number][] = [['weapon', 'อาวุธ', ex + 8, ey + 100], ['armor', 'เกราะ', ex + 42, ey + 100], ['accessory', 'เครื่องประดับ', ex + 76, ey + 100], ['helmet', 'หมวก', ex + 4, ey + 30], ['boots', 'รองเท้า', ex + 80, ey + 30]];   // (🛡 helmet + boots beside the hero — 22 Nov)
     for (const [slot, label, sx, sy] of slots) {
       const uid = s.equip[slot];
       const it = uid != null ? s.inventory.find(i => i.uid === uid) : undefined;
@@ -295,7 +296,7 @@ export class Panels implements GuildHost {
         if (isEquipped(s, it.uid)) c.add(k.text(cx + 2, cy + 1, 'E', 8, '#ffd84a'));
         if (it.set) c.add(k.text(cx + cs - 2, cy + cs - 12, '◆', 8, '#' + SETS[it.set].col.toString(16).padStart(6, '0')).setOrigin(1, 0));
         const z = ui.add.zone(cx, cy, cs, cs).setOrigin(0).setInteractive();
-        z.on('pointerup', () => { if (this.dbl(it.uid) && ['weapon', 'armor', 'accessory'].includes(def.type)) { this.toggleWear(it.uid); return; } sfx.click(); this.selUid = it.uid; this.rebuild(); });   // double tap = wear / take off
+        z.on('pointerup', () => { if (this.dbl(it.uid) && isGearType(def.type)) { this.toggleWear(it.uid); return; } sfx.click(); this.selUid = it.uid; this.rebuild(); });   // double tap = wear / take off
         c.add(z);
       }
     }
@@ -379,11 +380,11 @@ export class Panels implements GuildHost {
     if (offCls) info += '\n⚠ ไม่ตรงสาย: ค่าพลังเหลือ 60%';
     const aff = (it.aff ?? []).map(a => '✦ ' + affixText(a as never)).join('\n');
     if (aff) info += '\n' + aff;
-    if (it.set) { const st = SETS[it.set], worn = (['weapon', 'armor', 'accessory'] as const).filter(sl => { const u = s.equip[sl]; return u != null && s.inventory.find(q => q.uid === u)?.set === it.set; }).length;
+    if (it.set) { const st = SETS[it.set], worn = GEAR_SLOTS.filter(sl => { const u = s.equip[sl]; return u != null && s.inventory.find(q => q.uid === u)?.set === it.set; }).length;
       info += `\n◆ ${st.name} (สวม ${worn}/3)\n  2 ชิ้น: ${fxText(st.b2)}\n  3 ชิ้น: ${fxText(st.b3)}`; }
     if (isGear(def) && mode === 'bag' && !isEquipped(s, it.uid)) {
       const cur = derive(s).power;
-      const slot = def.type as 'weapon' | 'armor' | 'accessory';
+      const slot = def.type as EquipSlot;
       const old = s.equip[slot];
       s.equip[slot] = it.uid; const nxt = derive(s).power; s.equip[slot] = old;
       const diff = nxt - cur;
@@ -413,7 +414,7 @@ export class Panels implements GuildHost {
         if (!s.inventory.find(i => i.uid === it.uid)) this.selUid = null; saveGame(s); bus.emit(EV.STATE_CHANGED);
         if (r.recall) { this.close(); bus.emit('td:recall'); } else this.rebuild();
       }, 0x1f4a2a);
-      if (def.type === 'weapon' || def.type === 'armor' || def.type === 'accessory') {
+      if (isGearType(def.type)) {
         if (isEquipped(s, it.uid)) btn('ถอดออก', () => { act('unequip', { uid: it.uid }); sfx.equip(); saveGame(s); bus.emit(EV.STATE_CHANGED); this.rebuild(); });
         else {
           btn('สวมใส่', () => { act('equip', { uid: it.uid }); sfx.equip(); bus.emit(EV.TOAST, `สวมใส่ ${def.name}`, '#ffe7a0'); saveGame(s); bus.emit(EV.STATE_CHANGED); this.rebuild(); }, 0x1f3a5a);   // the item jumps into its slot at once
@@ -436,7 +437,7 @@ export class Panels implements GuildHost {
       } else btn(`ขาย  (+${price.toLocaleString()} G)`, () => sell(1), 0x6a4a10, eq);
       c.add(k.text(x + 6, by + 4, eq ? '⚠ ใส่อยู่ — ถอดก่อนจึงจะขายได้' : `ราคาขายชิ้นละ ${price.toLocaleString()} G • มี ${it.qty} ชิ้น`, 7.5, eq ? '#ff9a8a' : '#ffe7a0'));
     } else if (mode === 'smith') {
-      if (def.type === 'weapon' || def.type === 'armor' || def.type === 'accessory') {
+      if (isGearType(def.type)) {
         if (it.upg >= MAX_UPGRADE) btn('ระดับสูงสุดแล้ว', () => undefined, undefined, true);
         else {
           const cost = upgradeCost(it.upg, def);
@@ -826,12 +827,12 @@ export class Panels implements GuildHost {
     }
     if (b.type === 'forge') {
       c.add(k.text(rx + 8, top + 6, `หลอมของ (ใช้ผลึกมานา ${b.level} ชิ้น • มี ${countItem(s, 'mana_shard')})`, 9, '#ffe7a0'));
-      (['weapon', 'armor', 'accessory'] as const).forEach((slot, i) => {
-        const r = forgeRecipe(b.level, slot), yy = top + 26 + i * 72;
-        g.fillStyle(0x2a1d12, 0.9).fillRoundedRect(rx + 6, yy, rw - 12, 66, 3);
-        c.add(k.text(rx + 12, yy + 4, `${['อาวุธ', 'เกราะ', 'เครื่องประดับ'][i]}  • ขั้นต่ำ ${RARITY_NAMES[r.minRarity]}`, 9, '#' + RARITY_COLORS[r.minRarity].toString(16).padStart(6, '0')));
-        this.addCost(c, rx + 12, yy + 20, rw - 110, r.cost);
-        c.add(k.button(rx + rw - 90, yy + 20, 78, 26, 'หลอม', () => {
+      GEAR_SLOTS.forEach((slot, i) => {
+        const r = forgeRecipe(b.level, slot), yy = top + 22 + i * 50;   // (5 slots — 22 Nov)
+        g.fillStyle(0x2a1d12, 0.9).fillRoundedRect(rx + 6, yy, rw - 12, 46, 3);
+        c.add(k.text(rx + 12, yy + 3, `${SLOT_TH[slot]}  • ขั้นต่ำ ${RARITY_NAMES[r.minRarity]}`, 9, '#' + RARITY_COLORS[r.minRarity].toString(16).padStart(6, '0')));
+        this.addCost(c, rx + 12, yy + 18, rw - 110, r.cost);
+        c.add(k.button(rx + rw - 90, yy + 12, 78, 24, 'หลอม', () => {
           if (isOnline()) { if (this.busyAct) return; this.busyAct = true; actServer('craft', { slot }).then(res => { this.busyAct = false; crafted(res); }); return; }   // the server rolls the dice
           crafted(act('craft', { slot }));
         }, { size: 10, color: 0x6a3a10 }));
@@ -1438,9 +1439,9 @@ export class Panels implements GuildHost {
     const rcol = (r: number) => '#' + RARITY_COLORS[r].toString(16).padStart(6, '0');
     const fakeInv = (it: Omit<InvItem, 'uid'>) => ({ ...it, uid: -1 }) as InvItem;
     if (this.mkTab === 'buy') {
-      const TYPES: [string, (t: string) => boolean][] = [['ทั้งหมด', () => true], ['อาวุธ', t => t === 'weapon'], ['เกราะ', t => t === 'armor'], ['เครื่องประดับ', t => t === 'accessory'], ['ของใช้/วัตถุดิบ', t => t === 'consumable' || t === 'material']];
-      TYPES.forEach(([n], i) => c.add(k.button(x + 14 + i * 74, top, 70, 18, n, () => { this.mkType = i; this.mkPage = 0; this.rebuild(); }, { size: 7.5, color: this.mkType === i ? 0x4a3a10 : 0x1a140e })));
-      c.add(k.button(x + 14 + 5 * 74 + 6, top, 104, 18, this.mkRar < 0 ? 'ทุกระดับ' : RARITY_NAMES[this.mkRar] + '+', () => { this.mkRar = this.mkRar >= 5 ? -1 : this.mkRar + 1; this.mkPage = 0; this.rebuild(); }, { size: 7.5 }));
+      const TYPES: [string, (t: string) => boolean][] = [['ทั้งหมด', () => true], ['อาวุธ', t => t === 'weapon'], ['เกราะ', t => t === 'armor'], ['เครื่องประดับ', t => t === 'accessory'], ['ของใช้/วัตถุดิบ', t => t === 'consumable' || t === 'material'], ['หมวก', t => t === 'helmet'], ['รองเท้า', t => t === 'boots']];
+      TYPES.forEach(([n], i) => c.add(k.button(x + 14 + i * 56, top, 53, 18, n, () => { this.mkType = i; this.mkPage = 0; this.rebuild(); }, { size: 7.5, color: this.mkType === i ? 0x4a3a10 : 0x1a140e })));
+      c.add(k.button(x + 14 + 7 * 56 + 4, top, 70, 18, this.mkRar < 0 ? 'ทุกระดับ' : RARITY_NAMES[this.mkRar] + '+', () => { this.mkRar = this.mkRar >= 5 ? -1 : this.mkRar + 1; this.mkPage = 0; this.rebuild(); }, { size: 7.5 }));
       // online: real players' listings from the server (one page at a time); offline: the sample market
       const online = isOnline(), key = `${this.mkType}/${this.mkRar}/${this.mkPage}`;
       if (online && this.mkKey !== key) { this.mkKey = key; this.mkLoaded = null; actServer('marketBrowse', { type: this.mkType, rar: this.mkRar, page: this.mkPage }).then(r => { if (this.mkKey !== key) return; this.mkLoaded = refused(r) ? { list: [], total: 0 } : r; if (this.cur === 'market') this.rebuild(); }); }
@@ -1465,9 +1466,9 @@ export class Panels implements GuildHost {
       c.add(k.button(x + 290, y + H - 30, 30, 18, '▶', () => { this.mkPage = (this.mkPage + 1) % pages; this.rebuild(); }, { size: 8 }));
     } else if (this.mkTab === 'hist') {
       // 📜 everything sold on the server, newest first — what sold, for how much, when (no buyer / seller names)
-      const TYPES = ['ทั้งหมด', 'อาวุธ', 'เกราะ', 'เครื่องประดับ', 'อื่นๆ'];
-      TYPES.forEach((n, i) => c.add(k.button(x + 14 + i * 74, top, 70, 18, n, () => { this.mkType = i; this.mkPage = 0; this.rebuild(); }, { size: 7.5, color: this.mkType === i ? 0x4a3a10 : 0x1a140e })));
-      c.add(k.button(x + 14 + 5 * 74 + 6, top, 104, 18, this.mkRar < 0 ? 'ทุกระดับ' : RARITY_NAMES[this.mkRar] + '+', () => { this.mkRar = this.mkRar >= 5 ? -1 : this.mkRar + 1; this.mkPage = 0; this.rebuild(); }, { size: 7.5 }));
+      const TYPES = ['ทั้งหมด', 'อาวุธ', 'เกราะ', 'เครื่องประดับ', 'อื่นๆ', 'หมวก', 'รองเท้า'];   // (the index = the server's market type)
+      TYPES.forEach((n, i) => c.add(k.button(x + 14 + i * 56, top, 53, 18, n, () => { this.mkType = i; this.mkPage = 0; this.rebuild(); }, { size: 7.5, color: this.mkType === i ? 0x4a3a10 : 0x1a140e })));
+      c.add(k.button(x + 14 + 7 * 56 + 4, top, 70, 18, this.mkRar < 0 ? 'ทุกระดับ' : RARITY_NAMES[this.mkRar] + '+', () => { this.mkRar = this.mkRar >= 5 ? -1 : this.mkRar + 1; this.mkPage = 0; this.rebuild(); }, { size: 7.5 }));
       const online = isOnline(), key = `h${this.mkType}/${this.mkRar}/${this.mkPage}`;
       if (online && this.mhKey !== key) { this.mhKey = key; this.mhLoaded = null; actServer('marketHistory', { type: this.mkType, rar: this.mkRar, page: this.mkPage }).then(r => { if (this.mhKey !== key) return; this.mhLoaded = refused(r) ? { list: [], total: 0 } : r; if (this.cur === 'market') this.rebuild(); }); }
       const shown = this.mhLoaded?.list ?? [], total = this.mhLoaded?.total ?? 0, pages = Math.max(1, Math.ceil(total / 7));
@@ -1788,7 +1789,7 @@ export class Panels implements GuildHost {
     const rows: [string, string][] = [['HP', d.maxHp.toLocaleString()], ['MP', d.maxMp.toLocaleString()], ['ATK', d.atk.toLocaleString()], ['MATK', d.matk.toLocaleString()], ['DEF', d.def.toLocaleString()],
       ['คริ', (d.crit * 100).toFixed(1) + '%'], ['ตีเร็ว', (1000 / d.attackInterval).toFixed(2) + '/วิ'], ['ดูดเลือด', Math.round(d.leech * 100) + '%'], ['🍀 โชค', '+' + Math.round(d.mf)], ['EXP', '+' + Math.round((d.expBonus - 1) * 100) + '%']];
     rows.forEach(([a, b], i) => { const ry = sy + 26 + i * 18; c.add(k.text(mx + 12, ry, a, 9, '#c8b898')); c.add(k.text(mx + mw - 12, ry, b, 9, '#ffffff').setOrigin(1, 0)); });
-    const sf = setBonus((['weapon', 'armor', 'accessory'] as const).map(sl => s.inventory.find(q => q.uid === s.equip[sl])?.set));
+    const sf = setBonus(GEAR_SLOTS.map(sl => s.inventory.find(q => q.uid === s.equip[sl])?.set));
     c.add(k.text(mx + 12, sy + 214, Object.keys(sf).length ? `◆ โบนัสเซ็ต: ${fxText(sf)}` : '◆ ยังไม่มีโบนัสเซ็ต', 8, Object.keys(sf).length ? '#7ad88a' : '#8a7a60', { wordWrap: { width: mw - 20 } }));
     // right: records
     const rx = mx + mw + 8, rw = x + W - 14 - rx;
@@ -2226,7 +2227,7 @@ export class Panels implements GuildHost {
       const dx = x + 14 + cols * (cs + 3) + 6;
       this.itemDetail(c, g, dx, top, x + W - 14 - dx, H - 66, 'sell');
       // quick bulk sale of unequipped gear up to a rarity (tap twice to confirm)
-      const junk = s.inventory.filter(it => { const d = itemDef(it.id); return (d.type === 'weapon' || d.type === 'armor' || d.type === 'accessory') && !isEquipped(s, it.uid) && (it.rar ?? 0) <= this.junkRar; });
+      const junk = s.inventory.filter(it => { const d = itemDef(it.id); return isGearType(d.type) && !isEquipped(s, it.uid) && (it.rar ?? 0) <= this.junkRar; });
       const jg = junk.reduce((a, it) => a + sellPrice(it) * it.qty, 0);
       if (this.multiSell) {   // the ticked items: whole stacks, never what is worn
         const picked = s.inventory.filter(it => this.multiPick.has(it.uid) && !isEquipped(s, it.uid));
@@ -2257,7 +2258,7 @@ export class Panels implements GuildHost {
     const s = S(), ui = this.ui, k = this.k;
     const W = Math.min(520, ui.VW - 20), H = 300;
     const { x, y, g } = this.window(c, W, H, 'โรงตีเหล็กของบรอม');
-    const gear = s.inventory.filter(i => ['weapon', 'armor', 'accessory'].includes(itemDef(i.id).type));
+    const gear = s.inventory.filter(i => isGearType(itemDef(i.id).type));
     c.add(k.text(x + 14, y + 30, `ผลึกมานา: ${countItem(s, 'mana_shard')}   ทอง: ${s.gold.toLocaleString()} G`, 9, '#ffe7a0'));
     const cols = 6, cs = 32, top = y + 48;
     gear.forEach((it, i) => {

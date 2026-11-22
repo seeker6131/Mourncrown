@@ -7,6 +7,7 @@ import { baseTier, isGear } from './loot';
 import { itemDef, MAX_UPGRADE, upgradeChance, upgradeCost, type EquipSlot } from '../data/items';
 import { derive } from './stats';
 import { buffCap, buffFull, sameBuff, stackUntil, type Incoming } from './buffs';
+import { GEAR_SLOTS, isGearType } from '../data/items';
 
 export function countItem(s: GameState, id: string): number {
   return s.inventory.filter(i => i.id === id).reduce((a, b) => a + b.qty, 0);
@@ -49,21 +50,21 @@ export function removeUid(s: GameState, uid: number, qty = 1) {
 }
 
 export function isEquipped(s: GameState, uid: number): boolean {
-  return s.equip.weapon === uid || s.equip.armor === uid || s.equip.accessory === uid;
+  return GEAR_SLOTS.some(k => s.equip[k] === uid);   // (all 5 slots — 22 Nov)
 }
 
 export function equip(s: GameState, uid: number): boolean {
   const it = s.inventory.find(i => i.uid === uid);
   if (!it) return false;
   const d = itemDef(it.id);
-  if (d.type !== 'weapon' && d.type !== 'armor' && d.type !== 'accessory') return false;
+  if (!isGearType(d.type)) return false;
   s.equip[d.type as EquipSlot] = uid;
   clampVitals(s);
   return true;
 }
 
 export function unequipUid(s: GameState, uid: number) {
-  for (const k of ['weapon', 'armor', 'accessory'] as const) if (s.equip[k] === uid) s.equip[k] = null;
+  for (const k of GEAR_SLOTS) if (s.equip[k] === uid) s.equip[k] = null;
   clampVitals(s);
 }
 
@@ -114,7 +115,7 @@ export function tryUpgrade(s: GameState, uid: number, rnd: () => number = Math.r
   const it = s.inventory.find(i => i.uid === uid);
   if (!it) return 'invalid';
   const d = itemDef(it.id);
-  if (d.type !== 'weapon' && d.type !== 'armor' && d.type !== 'accessory') return 'invalid';
+  if (!isGearType(d.type)) return 'invalid';
   if (it.upg >= MAX_UPGRADE) return 'max';
   const cost = upgradeCost(it.upg, d);
   if (s.gold < cost.gold) return 'no_gold';
@@ -160,7 +161,7 @@ export function sellJunk(s: GameState, maxRar: number) {
   let count = 0, gold = 0;
   for (const it of [...s.inventory]) {
     const d = itemDef(it.id);
-    if ((d.type !== 'weapon' && d.type !== 'armor' && d.type !== 'accessory') || isEquipped(s, it.uid) || d.rarity > maxRar) continue;
+    if (!isGearType(d.type) || isEquipped(s, it.uid) || d.rarity > maxRar) continue;
     gold += sellUid(s, it.uid, it.qty); count++;
   }
   return { count, gold };

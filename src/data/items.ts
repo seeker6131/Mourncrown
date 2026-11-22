@@ -1,7 +1,12 @@
 // Item database. Icons are generated in art/iconArt.ts using `icon` keys.
 
-export type ItemType = 'weapon' | 'armor' | 'accessory' | 'consumable' | 'material';
-export type EquipSlot = 'weapon' | 'armor' | 'accessory';
+export type ItemType = 'weapon' | 'armor' | 'helmet' | 'boots' | 'accessory' | 'consumable' | 'material';
+export type EquipSlot = 'weapon' | 'armor' | 'helmet' | 'boots' | 'accessory';
+/** 🛡 the gear slots (director 22 Nov: 3 → 5, + helmet + boots) — every list of slots in the game reads this one */
+export const GEAR_SLOTS: EquipSlot[] = ['weapon', 'armor', 'helmet', 'boots', 'accessory'];
+export const isGearType = (t: string): t is EquipSlot => (GEAR_SLOTS as string[]).includes(t);
+/** the slot names players see */
+export const SLOT_TH: Record<EquipSlot, string> = { weapon: 'อาวุธ', armor: 'เกราะ', helmet: 'หมวก', boots: 'รองเท้า', accessory: 'เครื่องประดับ' };
 
 export interface ItemDef {
   id: string;
@@ -57,7 +62,11 @@ const LINE: Record<string, Prof> = {
   mage: r => ({ matk: T(r, 1.15), atk: T(r, 0.15), mp: 20 + r * 20 }),
   archer: r => ({ atk: T(r, 0.95), crit: 3 + r * 2, aspd: r >= 2 ? r * 2 : 0 }),
   cleric: r => ({ atk: T(r, 0.8), def: Math.round(GEAR_D[r] * 0.6), hp: Math.round(GEAR_H[r] * 0.5) }),
-  armor: r => ({ def: GEAR_D[r], hp: GEAR_H[r], aspd: r >= 3 ? r : 0 }),
+  // (22 Nov rebalance: the body armour's defence is shared with the new helmet and boots — all three together give 15%
+  //  more than the armour alone did, so the monsters' numbers stay right)
+  armor: r => ({ def: Math.round(GEAR_D[r] * 0.6), hp: Math.round(GEAR_H[r] * 0.6), aspd: r >= 3 ? r : 0 }),
+  helmet: r => ({ def: Math.round(GEAR_D[r] * 0.3), hp: Math.round(GEAR_H[r] * 0.35), crit: r >= 2 ? r : 0 }),
+  boots: r => ({ def: Math.round(GEAR_D[r] * 0.25), hp: Math.round(GEAR_H[r] * 0.2), aspd: r >= 1 ? r + 1 : 0 }),
   accessory: r => ({ atk: T(r, 0.25), matk: T(r, 0.25), hp: Math.round(GEAR_H[r] * 0.5), crit: 2 + r, mf: 5 + r * 5 }),
 };
 /** accessories with their own flavour */
@@ -89,6 +98,20 @@ export const ITEMS: Record<string, ItemDef> = {
   leather_armor: { id: 'leather_armor', name: 'เกราะหนังพราน', type: 'armor', icon: 'armor1', desc: 'เกราะหนังเบา คล่องตัว', price: 200, rarity: 1, def: 7, hp: 40, aspd: 4, look: 1 },
   chain_mail: { id: 'chain_mail', name: 'เกราะโซ่ถัก', type: 'armor', icon: 'armor2', desc: 'เกราะโซ่ที่แข็งแรง', price: 700, rarity: 2, def: 15, hp: 90, look: 2 },
   knight_plate: { id: 'knight_plate', name: 'เกราะอัศวินทองคำ', type: 'armor', icon: 'armor3', desc: 'เกราะเต็มตัวประดับทอง พร้อมผ้าคลุมแดง', price: 2600, rarity: 3, def: 28, hp: 240, look: 3 },
+  // Helmets (22 Nov)
+  straw_hood: { id: 'straw_hood', name: 'ผ้าคลุมหัวป่าน', type: 'helmet', icon: 'helm0', desc: 'ผ้าคลุมหัวกันแดดของชาวบ้าน', price: 20, rarity: 0 },
+  leather_cap: { id: 'leather_cap', name: 'หมวกหนังพราน', type: 'helmet', icon: 'helm1', desc: 'หมวกหนังเบา ไม่บังสายตา', price: 200, rarity: 1 },
+  iron_helm: { id: 'iron_helm', name: 'หมวกเหล็กทหาร', type: 'helmet', icon: 'helm2', desc: 'หมวกเหล็กกันคมดาบ', price: 700, rarity: 2 },
+  knight_helm: { id: 'knight_helm', name: 'หมวกอัศวินขนนก', type: 'helmet', icon: 'helm3', desc: 'หมวกเกราะอัศวินประดับขนนกแดง', price: 2600, rarity: 3 },
+  dragon_helm: { id: 'dragon_helm', name: 'หมวกเขามังกร', type: 'helmet', icon: 'helm4', desc: 'หมวกเกล็ดมังกรทองมีเขาคู่', price: 9000, rarity: 4 },
+  celestial_crown: { id: 'celestial_crown', name: 'มงกุฎเทพสวรรค์', type: 'helmet', icon: 'helm5', desc: 'มงกุฎปีกแห่งสวรรค์ ส่องแสงศักดิ์สิทธิ์', price: 40000, rarity: 5 },
+  // Boots (22 Nov)
+  straw_sandals: { id: 'straw_sandals', name: 'รองเท้าฟางสาน', type: 'boots', icon: 'boots0', desc: 'รองเท้าฟางของชาวบ้าน', price: 20, rarity: 0 },
+  leather_boots: { id: 'leather_boots', name: 'รองเท้าหนังเดินป่า', type: 'boots', icon: 'boots1', desc: 'รองเท้าหนังเบา เดินไกลไม่เมื่อย', price: 200, rarity: 1 },
+  iron_greaves: { id: 'iron_greaves', name: 'รองเท้าเหล็กทหาร', type: 'boots', icon: 'boots2', desc: 'รองเท้าเหล็กหุ้มแข้ง', price: 700, rarity: 2 },
+  knight_sabatons: { id: 'knight_sabatons', name: 'รองเท้าอัศวินทอง', type: 'boots', icon: 'boots3', desc: 'รองเท้าเกราะอัศวินขอบทอง', price: 2600, rarity: 3 },
+  dragon_boots: { id: 'dragon_boots', name: 'รองเท้าเกล็ดมังกร', type: 'boots', icon: 'boots4', desc: 'รองเท้าเกล็ดมังกรทอง เดินบนลาวาได้', price: 9000, rarity: 4 },
+  celestial_boots: { id: 'celestial_boots', name: 'รองเท้าปีกสวรรค์', type: 'boots', icon: 'boots5', desc: 'รองเท้ามีปีกเล็กๆ เบาดั่งขนนก', price: 40000, rarity: 5 },
   // Accessories
   copper_ring: { id: 'copper_ring', name: 'แหวนทองแดง', type: 'accessory', icon: 'ring0', desc: 'เพิ่มโชคเล็กน้อย', price: 120, rarity: 1, crit: 4, mf: 10 },
   ruby_amulet: { id: 'ruby_amulet', name: 'สร้อยทับทิม', type: 'accessory', icon: 'amulet0', desc: 'เพิ่มพลังโจมตีและพลังชีวิต', price: 600, rarity: 2, atk: 10, hp: 60 },
@@ -154,8 +177,8 @@ export const ITEMS: Record<string, ItemDef> = {
 };
 // apply the rarity stat tables to every piece of gear (stats written in the item list above are replaced)
 for (const d of Object.values(ITEMS)) {
-  if (d.type !== 'weapon' && d.type !== 'armor' && d.type !== 'accessory') continue;
-  const prof = d.type === 'weapon' ? LINE[d.cls ?? 'sword'] : d.type === 'armor' ? LINE.armor : ACC[d.id] ?? LINE.accessory;
+  if (!isGearType(d.type)) continue;
+  const prof = d.type === 'weapon' ? LINE[d.cls ?? 'sword'] : d.type === 'armor' || d.type === 'helmet' || d.type === 'boots' ? LINE[d.type] : ACC[d.id] ?? LINE.accessory;
   for (const k of ['atk', 'matk', 'def', 'hp', 'mp', 'crit', 'aspd', 'mf'] as const) delete (d as unknown as Record<string, unknown>)[k];
   for (const [k, v] of Object.entries(prof(d.rarity))) if (v) (d as unknown as Record<string, number>)[k] = v;
   d.tier = d.rarity + 1;

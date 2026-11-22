@@ -1,5 +1,5 @@
 // Gear sets: one per land. Set pieces drop from that land's boss, golden monsters and the daily dungeon chest.
-// Wear 2 pieces (any of weapon / armour / accessory) for the first bonus, all 3 for the full bonus. Bonuses are %.
+// Wear 2 pieces (any gear slot: weapon / armour / helmet / boots / accessory) for the first bonus, 3 for the full bonus. Bonuses are %.
 export interface SetFx { atk?: number; def?: number; hp?: number; crit?: number; aspd?: number; exp?: number; mf?: number }
 export interface GearSet { id: string; name: string; land: string; b2: SetFx; b3: SetFx; col: number }
 export const SETS: Record<string, GearSet> = {

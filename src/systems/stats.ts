@@ -6,6 +6,7 @@ import type { GameState, InvItem } from '../core/state';
 import { itemDef, upgradeMult, OFF_CLASS_MULT } from '../data/items';
 import { rarMult } from './loot';
 import { CLASSES, FORM_LEVEL, classSkills, type ClassId } from '../data/classes';
+import { GEAR_SLOTS } from '../data/items';
 
 export interface Derived {
   maxHp: number; maxMp: number;
@@ -36,7 +37,7 @@ export function expToNext(level: number): number {
 
 export function equippedItems(s: GameState) {
   const out = [] as InvItem[];
-  for (const slot of ['weapon', 'armor', 'accessory'] as const) {
+  for (const slot of GEAR_SLOTS) {
     const uid = s.equip[slot];
     if (uid == null) continue;
     const it = s.inventory.find(i => i.uid === uid);

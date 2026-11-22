@@ -1,5 +1,5 @@
 // Loot / rarity / random affixes — power comes from gear, not stat points.
-import { ITEMS, itemDef, type ItemDef } from '../data/items';
+import { ITEMS, itemDef, isGearType, type ItemDef } from '../data/items';
 import type { InvItem } from '../core/state';
 
 export type AffixKey = 'atk' | 'matk' | 'def' | 'hp' | 'crit' | 'aspd' | 'move' | 'leech' | 'mf' | 'exp';
@@ -18,7 +18,7 @@ export function baseTier(d: ItemDef): number {
   return d.tier ?? (d.price < 100 ? 1 : d.price < 400 ? 2 : d.price < 1500 ? 3 : 4);
 }
 
-export function isGear(d: ItemDef) { return d.type === 'weapon' || d.type === 'armor' || d.type === 'accessory'; }
+export function isGear(d: ItemDef) { return isGearType(d.type); }
 
 export const GEAR_BASES = Object.values(ITEMS).filter(isGear);
 
@@ -38,6 +38,8 @@ export function rollRarity(rnd: () => number, mf = 0, min = 0): number {
 export function rollAffixes(rnd: () => number, d: ItemDef, rarity: number): Affix[] {
   const pool: AffixKey[] = d.type === 'weapon' ? ['atk', 'matk', 'crit', 'aspd', 'leech', 'mf', 'exp']
     : d.type === 'armor' ? ['def', 'hp', 'move', 'aspd', 'mf', 'exp', 'crit']
+    : d.type === 'helmet' ? ['def', 'hp', 'crit', 'matk', 'mf', 'exp']
+    : d.type === 'boots' ? ['def', 'hp', 'move', 'aspd', 'mf', 'exp']
       : ['atk', 'matk', 'hp', 'crit', 'leech', 'mf', 'exp', 'move'];
   const n = rarity >= 5 ? 6 : rarity; // common 0 ... legend 4, SL 6
   const tier = baseTier(d);

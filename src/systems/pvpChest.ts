@@ -9,6 +9,7 @@ import { invSize } from '../core/state';
 import { pickBase, makeGear } from './loot';
 import { warBag } from './pvp';
 import { grantMount, hasMount } from './mounts';
+import { GEAR_SLOTS } from '../data/items';
 
 /** a new chest comes this long after the last one was opened / went away (ms) */
 export const CHEST_GAP: [number, number] = [4 * 60000, 7 * 60000];
@@ -39,7 +40,7 @@ export function openChest(s: GameState, rnd: () => number): ChestPrize {
   const rar = (r -= P.sl) < 0 ? 5 : (r -= P.legend) < 0 ? 4 : -1;
   if (rar < 0) { const gold = Math.round(5000 + rnd() * 5000); s.gold += gold; warBag(s).gold += gold; return { kind: 'gold', gold }; }
   if (s.inventory.length >= invSize(s)) { const gold = 6000; s.gold += gold; warBag(s).gold += gold; return { kind: 'gold', gold }; }   // (a full bag: gold instead)
-  const slot = (['weapon', 'armor', 'accessory'] as const)[Math.floor(rnd() * 3)], b = pickBase(rnd, rar, s.cls, slot), g = makeGear(rnd, b.id);
+  const slot = GEAR_SLOTS[Math.floor(rnd() * GEAR_SLOTS.length)], b = pickBase(rnd, rar, s.cls, slot), g = makeGear(rnd, b.id);
   const it = { ...g, uid: s.nextUid++, qty: 1, upg: 0 } as InvItem; s.inventory.push(it);
   warBag(s).items.push({ id: it.id, qty: 1, uid: it.uid });
   return { kind: 'gear', rar: g.rar ?? rar, id: it.id, uid: it.uid };

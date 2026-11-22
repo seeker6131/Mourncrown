@@ -8,6 +8,7 @@ import { grantMount } from './mounts';
 import { grantVip, grantDiamonds } from './premium';
 import { FORM_LEVEL, type ClassId } from '../data/classes';
 import { derive } from './stats';
+import { GEAR_SLOTS } from '../data/items';
 
 /** raise when the kit grows: the next connection tops the account up again */
 export const ADMIN_KIT_V = 1;
@@ -28,7 +29,7 @@ export function grantAdminKit(s: GameState, now = Date.now(), rnd: () => number 
   }
   // wear the best of each for this class
   const best = (t: string) => s.inventory.filter(i => { const d = ITEMS[i.id]; return d?.type === t && (t !== 'weapon' || d.cls === s.cls); }).sort((x, y) => (ITEMS[y.id].rarity - ITEMS[x.id].rarity) || (ITEMS[y.id].price - ITEMS[x.id].price))[0];
-  for (const t of ['weapon', 'armor', 'accessory'] as const) { const it = best(t); if (it) s.equip[t] = it.uid; }
+  for (const t of GEAR_SLOTS) { const it = best(t); if (it) s.equip[t] = it.uid; }
   const d = derive(s); s.hp = d.maxHp; s.mp = d.maxMp;
   a.adminKit = ADMIN_KIT_V;
   return true;

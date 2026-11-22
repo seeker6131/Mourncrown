@@ -24,6 +24,7 @@ import { PALETTE, PATTERNS, PATTERN_NAMES, ICONS, ICON_NAMES, FLAG_W, FLAG_H, re
 import { flagStill } from '../world/flag';
 import { pctLeft, type War } from '../systems/war';
 import { WC } from '../world/warClient';
+import { isGearType } from '../data/items';
 
 /** the flag being designed (kept while the window rebuilds; saved only with the save button) */
 const fd = { px: '', mode: 'tpl' as 'tpl' | 'draw', tpl: { bg: 'cross', c1: 1, c2: 12, icon: 'crown', ic: 12 } as FlagTpl, color: 14, tool: 'pen' as 'pen' | 'fill', guild: '' };
@@ -373,7 +374,7 @@ export function buildTrophy(h: GuildHost, c: Phaser.GameObjects.Container) {
     } else c.add(k.text(bx + 8, top + 46, open ? 'ว่าง' : '🔒', 9, '#7a6a5a'));
   }
   c.add(k.text(L, top + 96, 'อุปกรณ์ Super Rare ขึ้นไปในกระเป๋า (แตะ = ตั้งโชว์ • ตั้งโชว์แล้วใส่ไม่ได้)', 8.5, '#ffe7a0'));
-  const pool = s.inventory.filter(it => !isEquipped(s, it.uid) && ['weapon', 'armor', 'accessory'].includes(itemDef(it.id).type) && (it.rar ?? itemDef(it.id).rarity) >= 3);
+  const pool = s.inventory.filter(it => !isEquipped(s, it.uid) && isGearType(itemDef(it.id).type) && (it.rar ?? itemDef(it.id).rarity) >= 3);
   pool.slice(0, 12).forEach((it, i) => {
     const d = itemDef(it.id), rar = it.rar ?? d.rarity, bx = L + (i % 6) * (CW / 6), by = top + 114 + Math.floor(i / 6) * 60;
     g.fillStyle(0x2a1d12, 0.95).fillRoundedRect(bx, by, CW / 6 - 6, 54, 4).lineStyle(1, RARITY_COLORS[rar], 1).strokeRoundedRect(bx, by, CW / 6 - 6, 54, 4);

@@ -157,8 +157,8 @@ describe('SL is the strongest rarity', () => {
   it('the test kit equips a full SL set for the class', () => {
     const s = startNewGame(); s.cls = 'archer'; s.tier = 1;
     const got = giveTestKit(s);
-    expect(got.length).toBe(3);
-    expect(s.inventory.filter(i => i.rar === 5).length).toBe(3);
+    expect(got.length).toBe(5);   // (5 slots — 22 Nov)
+    expect(s.inventory.filter(i => i.rar === 5).length).toBe(5);
     expect(derive(s).atk).toBeGreaterThan(200);
   });
 });

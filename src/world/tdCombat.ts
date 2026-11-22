@@ -30,6 +30,7 @@ import { CH, playAnim, setIdle, hasAnim, hitMs, animMs, preloadChars, createChar
 import { WB } from '../server/mapSim';
 import type { MonRow, RoomEvent } from '../net/room';
 import { STAGES, WILD, WILD_GAME, LANDS, wildStage, dungeonStage, DUNGEON_WAVES, scaleStats, type Stage, type StageMon, isRaid } from './stages';
+import { isGearType } from '../data/items';
 
 export interface Mon {
   sp: Phaser.GameObjects.Sprite; m: StageMon; hp: number; max: number; atk: number; def: number; exp: number; gold: [number, number];
@@ -182,7 +183,7 @@ export class Combat {
     const dz = (r as { dis?: { shards: number; cores: number } }).dis;
     if (dz) { this.float(sc.hero.x, sc.hero.y - 52, `⚙ ${def.name} → ${itemDef('mana_shard').name} x${dz.shards}${dz.cores ? ` + ${itemDef('ancient_core').name} x${dz.cores}` : ''}`, '#b8a8ff', 7.5); bus.emit(EV.STATE_CHANGED); return; }   // (👑 dismantled on pickup)
     this.float(sc.hero.x, sc.hero.y - 52, `+${def.name}${r.qty > 1 ? ' x' + r.qty : ''}`, col, 8);
-    const gear = ['weapon', 'armor', 'accessory'].includes(def.type);
+    const gear = isGearType(def.type);
     if ((gear && r.rar >= 2) || (!gear && r.rar >= 3)) bus.emit('loot:popup', { id: r.id, rar: r.rar, set: r.set });
     bus.emit(EV.STATE_CHANGED);
   }

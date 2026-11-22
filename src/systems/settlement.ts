@@ -6,6 +6,7 @@ import { villageUpkeep } from './supplies';
 import { buffCap, buffFull, sameBuff, stackUntil } from './buffs';
 import { rollRarity, makeGear, pickBase } from './loot';
 import { itemDef } from '../data/items';
+import { type EquipSlot } from '../data/items';
 
 export function canAfford(s: GameState, c: Cost): boolean {
   if ((c.gold ?? 0) > s.gold) return false;
@@ -113,7 +114,7 @@ export function forgeLevel(s: GameState) { return s.buildings.find(b => b.type =
 
 export type CraftResult = { ok: true; uid: number; rar: number; id: string } | { ok: false; reason: 'no_forge' | 'no_res' | 'no_shard' | 'bag_full' };
 
-export function craft(s: GameState, slot: 'weapon' | 'armor' | 'accessory', rnd: () => number = Math.random): CraftResult {
+export function craft(s: GameState, slot: EquipSlot, rnd: () => number = Math.random): CraftResult {
   const lv = forgeLevel(s);
   if (!lv) return { ok: false, reason: 'no_forge' };
   const r = forgeRecipe(lv, slot);

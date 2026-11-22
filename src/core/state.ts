@@ -76,7 +76,7 @@ export function newGameState(): GameState {
     hp: 1, mp: 1,
     gold: 50,
     inventory: [],
-    equip: { weapon: null, armor: null, accessory: null },
+    equip: { weapon: null, armor: null, helmet: null, boots: null, accessory: null },
     quests: [],
     kills: {},
     pos: { x: -1, y: -1 },

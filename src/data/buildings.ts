@@ -1,3 +1,4 @@
+import { type EquipSlot } from './items';
 // Village buildings — built and upgraded with materials earned by hunting. Each one makes the hero stronger.
 export type ResKey = 'wood' | 'stone' | 'food';
 export interface Cost { gold?: number; wood?: number; stone?: number; food?: number; items?: Record<string, number> }
@@ -142,8 +143,8 @@ export function storageCap(d: BuildingDef, level: number) { return Math.round(ra
 export function unlockedPlots(bossDefeated: number) { return 3 + (bossDefeated > 0 ? 3 : 0) + (bossDefeated >= 3 ? 3 : 0); }
 
 /** Forge recipes: cost and guaranteed minimum rarity scale with forge level. */
-export function forgeRecipe(forgeLevel: number, slot: 'weapon' | 'armor' | 'accessory') {
-  const base: Cost = slot === 'weapon' ? { gold: 80, wood: 30, stone: 40 } : slot === 'armor' ? { gold: 80, wood: 20, stone: 50 } : { gold: 120, stone: 30, food: 20 };
+export function forgeRecipe(forgeLevel: number, slot: EquipSlot) {
+  const base: Cost = slot === 'weapon' ? { gold: 80, wood: 30, stone: 40 } : slot === 'armor' ? { gold: 80, wood: 20, stone: 50 } : slot === 'helmet' ? { gold: 60, wood: 10, stone: 35 } : slot === 'boots' ? { gold: 60, wood: 20, stone: 25 } : { gold: 120, stone: 30, food: 20 };
   const m = 1 + (forgeLevel - 1) * 0.8;
   const cost: Cost = {};
   for (const [k, v] of Object.entries(base)) (cost as Record<string, number>)[k] = Math.round((v as number) * m);

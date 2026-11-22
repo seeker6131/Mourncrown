@@ -5,6 +5,7 @@ import type { GameState } from '../core/state';
 import { itemDef, upgradeChance } from '../data/items';
 import { isEquipped } from './inventory';
 import { rarOf } from './loot';
+import { isGearType } from '../data/items';
 
 /** added chance (percentage points) for one sacrificed piece, by rarity: Rare, Super Rare, Legend */
 export const FUSE_PCT: Record<number, number> = { 2: 3, 3: 6, 4: 12 };
@@ -14,7 +15,7 @@ export const fuseSlots = (s: GameState) => { const lv = s.buildings.find(b => b.
 /** can this piece be sacrificed for that target: gear, Rare–Legend, not worn, not a set piece, not the target */
 export function fodderOk(s: GameState, uid: number, target: number) {
   const it = s.inventory.find(i => i.uid === uid); if (!it || uid === target) return false;
-  const d = itemDef(it.id); if (d.type !== 'weapon' && d.type !== 'armor' && d.type !== 'accessory') return false;
+  const d = itemDef(it.id); if (!isGearType(d.type)) return false;
   return !isEquipped(s, uid) && !it.set && FUSE_PCT[rarOf(it)] !== undefined;
 }
 /** the bonus (0–FUSE_CAP points) for these pieces — 0 when the step is already sure */

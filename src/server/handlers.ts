@@ -59,6 +59,7 @@ import { pstats, claimAch, setTitle } from '../data/achievements';
 import { claimMail, readMail, deleteMail } from '../systems/mail';
 import type { BuildingId, MealId } from '../data/buildings';
 import type { ClassId } from '../data/classes';
+import { GEAR_SLOTS, type EquipSlot } from '../data/items';
 
 /** admin: the director's test accounts (server/cf.json) skip the speed / damage checks — nobody else ever does */
 export interface Ctx { now: number; rnd: () => number; admin?: boolean }
@@ -180,7 +181,7 @@ export const handlers = {
     s.gold += gold; const levels = gainExp(s, exp);
     const drops: { did: number; id: string; qty: number; rar: number; set?: string }[] = [], gear: { id: string; rar: number }[] = [];
     if (a.killer) for (let k = 0, cnt = c.rnd() < 0.35 ? 2 : 1; k < cnt; k++) {
-      const r = c.rnd(), rar = r < 0.01 ? 5 : r < 0.06 ? 4 : r < 0.3 ? 3 : 2, slot = (['weapon', 'armor', 'accessory'] as const)[Math.floor(c.rnd() * 3)];
+      const r = c.rnd(), rar = r < 0.01 ? 5 : r < 0.06 ? 4 : r < 0.3 ? 3 : 2, slot = GEAR_SLOTS[Math.floor(c.rnd() * GEAR_SLOTS.length)];
       const b = pickBase(c.rnd, rar, s.cls, slot), g = makeGear(c.rnd, b.id), did = mem.did++;
       mem.drops.set(did, { id: b.id, qty: 1, gear: g, until: c.now + 120000 }); drops.push({ did, id: b.id, qty: 1, rar: g.rar ?? b.rarity }); gear.push({ id: b.id, rar: g.rar ?? b.rarity });
     }
@@ -371,7 +372,7 @@ export const handlers = {
   equip: (s: GameState, a: { uid: number }) => equip(s, a.uid),
   unequip: (s: GameState, a: { uid: number }) => unequipUid(s, a.uid),
   useItem: (s: GameState, a: { uid: number }, c: Ctx) => { if (isRaid(mem.map) || raidFlag.on) { const it = s.inventory.find(i => i.uid === a.uid); if (it && itemDef(it.id).heal) return null; } return useItem(s, a.uid, c.now); },   // (⚔ the village raid: no healing potions)
-  craft: (s: GameState, a: { slot: 'weapon' | 'armor' | 'accessory' }, c: Ctx) => townBroken.has('forge') ? no('broken') : craft(s, a.slot, c.rnd),
+  craft: (s: GameState, a: { slot: EquipSlot }, c: Ctx) => townBroken.has('forge') ? no('broken') : craft(s, a.slot, c.rnd),
   cook: (s: GameState, a: { meal: MealId }, c: Ctx) => townBroken.has('kitchen') ? no('broken') : cook(s, a.meal, c.now),
   build: (s: GameState, a: { plot: number; id: BuildingId }, c: Ctx) => build(s, a.plot, a.id, c.now),
   // production runs here too (it used to run on the device only: the server's buildings never filled, so collecting was

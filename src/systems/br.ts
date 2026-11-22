@@ -15,6 +15,7 @@ import { PVP_HOURS } from './pvp';
 import { pickBase, makeGear } from './loot';
 import { grantMount, hasMount } from './mounts';
 import { expToNext, gainExp } from './stats';
+import { GEAR_SLOTS } from '../data/items';
 
 export const BR_LOBBY = 3 * 60000, BR_FIGHT = 15 * 60000, BR_END = 2 * 60000, BR_ROUND = BR_LOBBY + BR_FIGHT + BR_END;
 export const BR_TEAM_MAX = 4, BR_MIN_TEAMS = 2;
@@ -81,7 +82,7 @@ export function brRoll(s: GameState, rnd: () => number): BrPrize {
   }
   const rar = (r -= P.sl) < 0 ? 5 : (r -= P.legend) < 0 ? 4 : -1;
   if (rar < 0 || s.inventory.length >= invSize(s)) { const gold = Math.round(4000 + rnd() * 4000); s.gold += gold; return { kind: 'gold', gold }; }   // (a full bag: gold)
-  const slot = (['weapon', 'armor', 'accessory'] as const)[Math.floor(rnd() * 3)], b = pickBase(rnd, rar, s.cls, slot), g = makeGear(rnd, b.id);
+  const slot = GEAR_SLOTS[Math.floor(rnd() * GEAR_SLOTS.length)], b = pickBase(rnd, rar, s.cls, slot), g = makeGear(rnd, b.id);
   s.inventory.push({ ...g, uid: s.nextUid++, qty: 1, upg: 0 } as InvItem);
   return { kind: 'gear', rar: g.rar ?? rar, id: b.id };
 }

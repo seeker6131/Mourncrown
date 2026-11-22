@@ -20,6 +20,7 @@ import { itemDef } from '../data/items';
 import { addItem, isEquipped } from './inventory';
 import { pay } from './settlement';
 import { dayKey } from './daily';
+import { isGearType } from '../data/items';
 
 export type Role = 'leader' | 'deputy' | 'member';
 export interface GMember { id: string; name: string; role: Role; pts: number; house: number; houseLv: number; houseDone?: number; houseDmg?: number; cls: string; lv: number; sim?: boolean; joined: number; /** the form worn (refreshed on every guild action) and the look */ t?: number; lk?: 'm' | 'f' }
@@ -402,7 +403,7 @@ export function wake(s: GameState, now = Date.now()): { rest: number; gained: nu
 export function trophyPut(s: GameState, uid: number): R | { ok: true } {
   const h = homeOf(s), it = s.inventory.find(i => i.uid === uid); if (!it) return no('item');
   if (isEquipped(s, uid)) return no('equipped');
-  const rar = it.rar ?? itemDef(it.id).rarity; if (rar < 3 || !['weapon', 'armor', 'accessory'].includes(itemDef(it.id).type)) return no('rarity');
+  const rar = it.rar ?? itemDef(it.id).rarity; if (rar < 3 || !isGearType(itemDef(it.id).type)) return no('rarity');
   if (h.trophies.length >= trophySlots(houseLv(s))) return no('full');
   s.inventory.splice(s.inventory.indexOf(it), 1); h.trophies.push(it);
   return { ok: true };
