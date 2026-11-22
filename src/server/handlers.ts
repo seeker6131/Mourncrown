@@ -30,6 +30,7 @@ import { pickBase, makeGear, rollRarity, isGear } from '../systems/loot';
 import { WB } from './mapSim';
 import { LAND_SET } from '../data/sets';
 import { dayKey, dailyProgress, type DailyTask } from '../systems/daily';
+import { potLeft, potBought } from '../systems/shopCap';
 import { energy, gatherMult, huntMult, clampRes } from '../systems/economy';
 import { applyKill } from '../systems/rewards';
 import { gatherReward, brew, type Vein } from '../systems/alchemy';
@@ -359,24 +360,26 @@ export const handlers = {
     if (sd.shopDay?.d !== today) sd.shopDay = { d: today, shards: 0 };
     let n = Math.max(1, Math.min(def.stack ? 99 : 1, Math.floor(Number(a.qty) || 1)));   // (how many at once: stacks only)
     if (a.id === 'mana_shard') { if (sd.shopDay.shards >= SHOP_SHARD_DAILY) return no('cap'); n = Math.min(n, SHOP_SHARD_DAILY - sd.shopDay.shards); }
+    { const left = potLeft(s, a.id, c.now); if (left < 1) return no('cap'); n = Math.min(n, left); }   // (🧪 potions: a daily limit)
     if (s.gold < def.price * n) return no('gold');
     if (!addItem(s, a.id, n)) return no('bag');
-    s.gold -= def.price * n; if (a.id === 'mana_shard') sd.shopDay.shards += n;
+    s.gold -= def.price * n; if (a.id === 'mana_shard') sd.shopDay.shards += n; potBought(s, a.id, n, c.now);
     return { ok: true, qty: n };
   },
   /** VIP perk: buy a potion when out, by itself (the player's choice in the potion settings) */
   autoPotion(s: GameState, a: { id?: string }, c: Ctx) {
     const id = VIP_POTIONS.includes(a?.id ?? '') ? a.id! : 'hp_potion', price = itemDef(id).price;
-    if (!vipActive(s, c.now) || s.gold < price || !addItem(s, id, 1)) return no('vip'); s.gold -= price; return { ok: true };
+    if (!vipActive(s, c.now) || s.gold < price || potLeft(s, id, c.now) < 1 || !addItem(s, id, 1)) return no('vip'); s.gold -= price; potBought(s, id, 1, c.now); return { ok: true };
   },
   /** VIP perk: buy potions anywhere (no trip home) — shop price, up to 20 at a time */
   vipBuyPotion(s: GameState, a: { id: string; qty: number }, c: Ctx) {
     if (!vipActive(s, c.now)) return no('vip');
     if (!VIP_POTIONS.includes(a.id)) return no('item');
-    const qty = Math.max(1, Math.min(20, Math.floor(a.qty) || 1)), cost = itemDef(a.id).price * qty;
+    const qty = Math.max(1, Math.min(20, Math.floor(a.qty) || 1, potLeft(s, a.id, c.now))), cost = itemDef(a.id).price * qty;
+    if (potLeft(s, a.id, c.now) < 1) return no('cap');
     if (s.gold < cost) return no('gold');
     if (!addItem(s, a.id, qty)) return no('bag');
-    s.gold -= cost; return { ok: true, qty, cost };
+    s.gold -= cost; potBought(s, a.id, qty, c.now); return { ok: true, qty, cost };
   },
   sell: (s: GameState, a: { uid: number; qty: number }) => sellUid(s, a.uid, Math.max(1, Math.floor(a.qty))),
   sellJunk: (s: GameState, a: { maxRar: number }) => sellJunk(s, Math.min(2, a.maxRar)),

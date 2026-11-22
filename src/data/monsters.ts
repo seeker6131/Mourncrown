@@ -36,17 +36,17 @@ export const MONSTERS = <Record<MonsterKind, MonsterDef>><unknown>{
   slime: {
     kind: 'slime', name: 'สไลม์เขียว', level: 1, hp: 40, atk: 7, def: 1, exp: 9, gold: [2, 6], speed: 34, aggro: 70,
     attackRange: 18, attackCooldown: 1400, bodyRadius: 7,
-    drops: [{ id: 'slime_gel', chance: 0.6 }, { id: 'hp_potion', chance: 0.08 }, { id: 'mana_shard', chance: 0.03 }],
+    drops: [{ id: 'slime_gel', chance: 0.6 }, { id: 'hp_potion', chance: 0.03 }, { id: 'mana_shard', chance: 0.03 }],
   },
   shroom: {
     kind: 'shroom', name: 'เห็ดพิษ', level: 3, hp: 75, atk: 12, def: 3, exp: 17, gold: [4, 10], speed: 38, aggro: 80,
     attackRange: 18, attackCooldown: 1300, bodyRadius: 7,
-    drops: [{ id: 'spore_cap', chance: 0.55 }, { id: 'mp_potion', chance: 0.08 }, { id: 'mana_shard', chance: 0.05 }],
+    drops: [{ id: 'spore_cap', chance: 0.55 }, { id: 'mp_potion', chance: 0.03 }, { id: 'mana_shard', chance: 0.05 }],
   },
   wolf: {
     kind: 'wolf', name: 'หมาป่าเงา', level: 6, hp: 150, atk: 22, def: 6, exp: 34, gold: [8, 18], speed: 70, aggro: 110,
     attackRange: 22, attackCooldown: 1100, bodyRadius: 9,
-    drops: [{ id: 'wolf_pelt', chance: 0.5 }, { id: 'hp_potion', chance: 0.1 }, { id: 'mana_shard', chance: 0.07 }, { id: 'leather_armor', chance: 0.02 }],
+    drops: [{ id: 'wolf_pelt', chance: 0.5 }, { id: 'hp_potion', chance: 0.03 }, { id: 'mana_shard', chance: 0.07 }, { id: 'leather_armor', chance: 0.02 }],
   },
   goblin: {
     kind: 'goblin', name: 'ก็อบลินพราน', level: 8, hp: 190, atk: 26, def: 8, exp: 46, gold: [12, 26], speed: 46, aggro: 140,
@@ -56,7 +56,7 @@ export const MONSTERS = <Record<MonsterKind, MonsterDef>><unknown>{
   wisp: {
     kind: 'wisp', name: 'วิญญาณพงไพร', level: 11, hp: 240, atk: 34, def: 10, exp: 70, gold: [18, 34], speed: 40, aggro: 130,
     attackRange: 100, attackCooldown: 2000, ranged: true, bodyRadius: 7,
-    drops: [{ id: 'wisp_essence', chance: 0.5 }, { id: 'mp_potion', chance: 0.1 }, { id: 'mana_shard', chance: 0.12 }, { id: 'sage_pendant', chance: 0.02 }],
+    drops: [{ id: 'wisp_essence', chance: 0.5 }, { id: 'mp_potion', chance: 0.03 }, { id: 'mana_shard', chance: 0.12 }, { id: 'sage_pendant', chance: 0.02 }],
   },
   treant: {
     kind: 'treant', name: 'ผู้พิทักษ์ธอร์นวูด', level: 15, hp: 4200, atk: 48, def: 16, exp: 900, gold: [400, 600], speed: 34, aggro: 170,
@@ -79,7 +79,7 @@ export const MONSTERS = <Record<MonsterKind, MonsterDef>><unknown>{
 const R = (kind: MonsterKind, name: string, level: number, o: Partial<MonsterDef> = {}): MonsterDef => ({
   kind, name, level, hp: Math.round(60 * Math.pow(level, 1.35)), atk: Math.round(7 + level * 2.6), def: Math.round(level * 0.9),
   exp: Math.round(9 * Math.pow(level, 1.25)), gold: [level * 2, level * 4], speed: 44, aggro: 0, attackRange: 20, attackCooldown: 1300,
-  bodyRadius: 8, drops: [{ id: 'mana_shard', chance: 0.1 }, { id: 'hp_potion', chance: 0.05 }], ...o,   // (15 Nov: 10% → 5% — players held up to 7,000 small potions)
+  bodyRadius: 8, drops: [{ id: 'mana_shard', chance: 0.1 }, { id: 'hp_potion', chance: 0.006 }, { id: 'mp_potion', chance: 0.004 }], ...o,   // (15 Nov: 10% → 5%; 23 Nov: → 0.6% + 0.4% mana — CBT heroes held up to 10,846; potions now come from the shop's daily limit, the kitchen and the market)
 });
 Object.assign(MONSTERS, {
   rat: R('rat', 'หนูยักษ์ตาแดง', 4, { speed: 60, bodyRadius: 6 }),

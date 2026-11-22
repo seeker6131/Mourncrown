@@ -48,6 +48,7 @@ import { mountOn, hasMount } from '../systems/mounts';
 
 import { STAGES, LANDS, WILD, DUNGEON, DUNGEON_WAVES, DUNGEON_SECS, dungeonStage } from '../world/stages';
 import { RECIPES } from '../data/alchemy';
+import { potLeft, SHOP_POT_DAILY } from '../systems/shopCap';
 import { act, actServer, callServer, isOnline, refused } from '../net/client';
 import { isAdmin, SERVER, accountToken, googleLinked, accountName, signOut, accountId, prevHeroes } from '../net/cloud';
 import { openLinkGoogle } from '../net/linkGoogle';
@@ -1624,7 +1625,7 @@ export class Panels implements GuildHost {
       const cost = itemDef(id).price * q;
       c.add(k.button(x + 16 + j * (pw + 6), vy + 26, pw, 26, `${nm} x${q}  💰${cost}`, () => {
         const r = act('vipBuyPotion', { id, qty: q });
-        if (refused(r)) { sfx.error(); bus.emit(EV.TOAST, r.refused === 'gold' ? 'ทองไม่พอ' : r.refused === 'bag' ? 'กระเป๋าเต็ม' : 'เฉพาะ VIP', '#ff8a6a'); return; }
+        if (refused(r)) { sfx.error(); bus.emit(EV.TOAST, r.refused === 'gold' ? 'ทองไม่พอ' : r.refused === 'bag' ? 'กระเป๋าเต็ม' : r.refused === 'cap' ? 'วันนี้ร้านขายยานี้ครบแล้ว — หาซื้อในตลาด หรือปรุงที่ครัว' : 'เฉพาะ VIP', '#ff8a6a'); return; }
         sfx.coin(); bus.emit(EV.TOAST, `ซื้อ ${itemDef(id).name} x${q} แล้ว (-${cost}💰)`, '#9fffb0'); saveGame(s); bus.emit(EV.STATE_CHANGED); this.rebuild();
       }, { size: 8, color: 0x2a4a5a, disabled: !vip || s.gold < cost }));
     });
@@ -2210,14 +2211,15 @@ export class Panels implements GuildHost {
         c.add(k.text(cx + 38, cy + 20, statLines(def).join('  ') || def.desc, 7, '#c8b898', { wordWrap: { width: cw - 110 } }));
         const sd = (s as unknown as { shopDay?: { d: string; shards: number } }), today = dayKey();
         if (sd.shopDay?.d !== today) sd.shopDay = { d: today, shards: 0 };
-        const capped = id === 'mana_shard' && sd.shopDay.shards >= SHOP_SHARD_DAILY;
+        const pl = potLeft(s, id), capped = (id === 'mana_shard' && sd.shopDay.shards >= SHOP_SHARD_DAILY) || pl < 1;
         const can = s.gold >= def.price && !capped;
         if (id === 'mana_shard') c.add(k.text(cx + cw - 70, cy + ch - 9, `วันนี้ ${sd.shopDay.shards}/${SHOP_SHARD_DAILY}`, 6.5, capped ? '#ff8a6a' : '#c8b898').setOrigin(1, 0.5));
+        else if (SHOP_POT_DAILY[id]) c.add(k.text(cx + cw - 70, cy + ch - 9, `วันนี้เหลือ ${pl}/${SHOP_POT_DAILY[id]}`, 6.5, capped ? '#ff8a6a' : '#c8b898').setOrigin(1, 0.5));
         c.add(k.button(cx + cw - 66, cy + 9, 60, 22, `${def.price} G`, () => {
-          const most = Math.min(def.stack ? 99 : 1, Math.floor(s.gold / Math.max(1, def.price)), id === 'mana_shard' ? SHOP_SHARD_DAILY - sd.shopDay!.shards : 99);
+          const most = Math.min(def.stack ? 99 : 1, Math.floor(s.gold / Math.max(1, def.price)), id === 'mana_shard' ? SHOP_SHARD_DAILY - sd.shopDay!.shards : Math.min(99, pl));
           const buy = (n: number) => {
           const br = act('shopBuy', { id, qty: n });
-          if (refused(br)) { sfx.error(); bus.emit(EV.TOAST, ({ gold: 'ทองไม่พอ', bag: 'กระเป๋าเต็ม', cap: 'วันนี้ซื้อครบแล้ว' } as Record<string, string>)[br.refused] ?? 'ซื้อไม่ได้', '#ff8a8a'); return; }
+          if (refused(br)) { sfx.error(); bus.emit(EV.TOAST, ({ gold: 'ทองไม่พอ', bag: 'กระเป๋าเต็ม', cap: SHOP_POT_DAILY[id] ? 'วันนี้ร้านขายยานี้ครบแล้ว — หาซื้อในตลาด หรือปรุงที่ครัว' : 'วันนี้ซื้อครบแล้ว' } as Record<string, string>)[br.refused] ?? 'ซื้อไม่ได้', '#ff8a8a'); return; }
           sfx.coin(); bus.emit(EV.TOAST, `ซื้อ ${def.name}${n > 1 ? ' x' + n : ''}`, '#9fffb0'); saveGame(s); bus.emit(EV.STATE_CHANGED); this.rebuild();
           };
           if (most > 1) askQty({ title: `ซื้อ ${def.name} (ชิ้นละ ${def.price} G)`, price: def.price, max: most }, buy); else buy(1);   // (stacks: how many — director)

@@ -52,6 +52,18 @@ describe('alchemy', () => {
     expect(brew(s, 'elix_iron')).toBe('kitchen');
   });
   it('every recipe uses real items', () => {
-    for (const r of RECIPES) { expect(itemDef(r.out).elixir || itemDef(r.out).stamina).toBeTruthy(); for (const id of Object.keys(r.need)) expect(itemDef(id).type).toBe('material'); }
+    for (const r of RECIPES) { expect(itemDef(r.out).elixir || itemDef(r.out).stamina || itemDef(r.out).heal || itemDef(r.out).mana).toBeTruthy(); for (const id of Object.keys(r.need)) expect(itemDef(id).type).toBe('material'); }
+  });
+});
+
+import { potLeft, potBought, SHOP_POT_DAILY } from '../src/systems/shopCap';
+describe('potion shop daily limit', () => {
+  it('counts per Thai day and resets the next day', () => {
+    const s = { shopDay: undefined } as never, now = Date.UTC(2026, 10, 23, 5);
+    expect(potLeft(s, 'hp_potion', now)).toBe(SHOP_POT_DAILY.hp_potion);
+    potBought(s, 'hp_potion', 40, now); expect(potLeft(s, 'hp_potion', now)).toBe(0);
+    expect(potLeft(s, 'mp_potion', now)).toBe(SHOP_POT_DAILY.mp_potion);
+    expect(potLeft(s, 'hp_potion', now + 86400000)).toBe(SHOP_POT_DAILY.hp_potion);
+    expect(potLeft(s, 'scroll_return', now)).toBe(Infinity);
   });
 });
