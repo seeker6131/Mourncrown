@@ -987,7 +987,10 @@ export class Panels implements GuildHost {
       const gold = this.cur === 'wheel', other = gold ? 'dwheel' : 'wheel'; this.lastWheel = this.cur as 'wheel' | 'dwheel';
       if (gold ? DWHEEL_OPEN || isAdmin() : WHEEL_OPEN || isAdmin()) c.add(k.button(x + W - 140, y + 6, 104, 20, gold ? '💎 กงล้อเพชร ▸' : '🎡 กงล้อทอง ▸', () => this.open(other), { size: 8.5, color: gold ? 0x3a2a6a : 0x6a4a10 }));
     }
-    const R = 112, cx = x + 20 + R, cy = y + 40 + R + 6, N = o.segs.length, step = Math.PI * 2 / N;
+    // 🎡 painted rim, pointer and centre cap (art-source/pixellab/wheel — director 22 Nov: no more drawn wheels); the rim's
+    //  hole is 40 of its 128 px, the outside 57 — the coloured slices sit just under the hole
+    const art = ui.textures.exists('ui_wheel_rim'), R = art ? 92 : 112, RK = (R + 3) / 40, RO = art ? Math.round(57 * RK) : R;
+    const cx = art ? x + 14 + RO : x + 20 + R, cy = art ? y + 32 + RO : y + 40 + R + 6, N = o.segs.length, step = Math.PI * 2 / N;
     // the wheel: a container turned by the spin (segment i is centred at angle i*step from the top, clockwise)
     const wh = ui.add.container(cx, cy); c.add(wh); wh.rotation = this.wheelRot;
     const wg = ui.add.graphics(); wh.add(wg);
@@ -1002,13 +1005,19 @@ export class Panels implements GuildHost {
       const tag = gr >= 0 ? (gr >= 4 ? 'L' : gr >= 3 ? 'SR' : 'R') : sg.keep ? '🔒' : '';
       if (tag) { const t = k.text(Math.cos(am) * R * 0.38, Math.sin(am) * R * 0.38, tag, 9, '#ffffff', { fontStyle: 'bold', stroke: '#000000', strokeThickness: 3 }).setOrigin(0.5).setRotation(am + Math.PI / 2); wh.add(t); }
     });
+    if (art) {
+      const hub = ui.add.image(0, 0, 'ui_wheel_hub'); hub.setScale(34 / hub.width); wh.add(hub);
+      c.add(ui.add.image(cx, cy, 'ui_wheel_rim').setScale(RK));
+      const pt = ui.add.image(cx, cy - R + 12, 'ui_wheel_pointer').setOrigin(0.5, 1); pt.setScale(42 / pt.height); c.add(pt);
+    } else {
     wg.lineStyle(4, 0xd9b45a, 1).strokeCircle(0, 0, R).fillStyle(0x2a1d12, 1).fillCircle(0, 0, 16).lineStyle(2, 0xd9b45a, 1).strokeCircle(0, 0, 16);
     for (let i = 0; i < N; i++) { const a = -Math.PI / 2 + i * step - step / 2; wg.fillStyle(0xffe7a0, 1).fillCircle(Math.cos(a) * (R - 5), Math.sin(a) * (R - 5), 2.5); }
     { const pg = ui.add.graphics(); c.add(pg);   // (the pointer on top of the wheel — director: it was covered)
       pg.fillStyle(0x000000, 0.35).fillTriangle(cx - 12, cy - R - 13, cx + 12, cy - R - 13, cx + 1, cy - R + 13);
       pg.fillStyle(0xffd84a, 1).fillTriangle(cx - 12, cy - R - 16, cx + 12, cy - R - 16, cx, cy - R + 12).lineStyle(2.5, 0x5a3a10, 1).strokeTriangle(cx - 12, cy - R - 16, cx + 12, cy - R - 16, cx, cy - R + 12);
       pg.fillStyle(0xfff4c8, 1).fillCircle(cx, cy - R - 10, 3); }
-    const rx = cx + R + 24, rw = x + W - 14 - rx;
+    }
+    const rx = cx + (art ? RO + 8 : R + 24), rw = x + W - 14 - rx;
     c.add(k.text(rx, y + 36, o.line1, 10, '#ffe7a0'));
     c.add(k.text(rx, y + 52, o.line2, 8, '#c8b898'));
     const spin = (n: number) => {
