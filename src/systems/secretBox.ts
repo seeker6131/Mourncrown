@@ -23,9 +23,9 @@ export function sboxMilestones(prev: number, total: number): WingTier[] {
   return out;
 }
 /** the small prizes (a mix: never ten of the same) */
-const FILL: { id: string; qty: [number, number]; w: number }[] = [
-  { id: 'mana_shard', qty: [1, 3], w: 30 }, { id: 'hp_potion_l', qty: [1, 3], w: 16 }, { id: 'mp_potion', qty: [2, 4], w: 12 }, { id: 'scroll_return', qty: [1, 2], w: 10 },
-  { id: 'tonic_stamina', qty: [1, 1], w: 6 }, { id: 'tonic_exp', qty: [1, 1], w: 8 }, { id: 'abyss_shard', qty: [1, 1], w: 6 }, { id: 'ancient_core', qty: [1, 1], w: 4 }, { id: 'pick_rare', qty: [1, 1], w: 5 }, { id: 'pick_sr', qty: [1, 1], w: 1 },
+const FILL: { id: string; qty: [number, number]; w: number }[] = [   // (director 23 Nov: besides the wings only cheap things — "salt", a little gold, crystals)
+  { id: 'mana_shard', qty: [1, 2], w: 30 }, { id: 'hp_potion', qty: [1, 3], w: 18 }, { id: 'mp_potion', qty: [1, 3], w: 14 }, { id: 'scroll_return', qty: [1, 1], w: 8 },
+  { id: 'slime_gel', qty: [1, 3], w: 10 }, { id: 'spore_cap', qty: [1, 3], w: 10 }, { id: 'wolf_pelt', qty: [1, 2], w: 10 },
 ];
 const DUP: Record<WingTier, number> = { L: 15, SL: 40, X: 80 };
 export interface SboxResult { n: number; wings: { id: string; tier: WingTier; stars?: number }[]; items: { id: string; qty: number }[]; gold: number }
@@ -39,11 +39,11 @@ export function sboxGive(s: GameState, n: number, tiers: WingTier[], rnd: () => 
   }
   const sum = new Map<string, number>(), tot = FILL.reduce((a, f) => a + f.w, 0);
   for (let i = 0; i < n - tiers.length; i++) {
-    if (rnd() < 0.3) { const g = Math.round(150 + rnd() * 350); res.gold += g; continue; }
+    if (rnd() < 0.35) { const g = Math.round(40 + rnd() * 110); res.gold += g; continue; }   // (a little gold)
     let r = rnd() * tot, f = FILL[0]; for (const q of FILL) { r -= q.w; if (r < 0) { f = q; break; } }
     const qty = f.qty[0] + Math.floor(rnd() * (f.qty[1] - f.qty[0] + 1)); sum.set(f.id, (sum.get(f.id) ?? 0) + qty);
   }
   s.gold += res.gold;
-  for (const [id, qty] of sum) { if (addItem(s, id, qty)) res.items.push({ id, qty }); else { res.gold += 300 * qty; s.gold += 300 * qty; } }   // (no room: gold instead)
+  for (const [id, qty] of sum) { if (addItem(s, id, qty)) res.items.push({ id, qty }); else { res.gold += 30 * qty; s.gold += 30 * qty; } }   // (no room: a little gold instead)
   return res;
 }
