@@ -8,6 +8,7 @@ import { activeWing, ownsWing, setWing, wingsOf, WSLOT_OPEN, WSLOT_LTD, WSLOT_PR
 import { ensureAllWings } from '../world/wingView';
 import { ensureFox, FOX_KEY } from '../world/petFox';
 import { openPara } from './paraDom';
+import { itemGuide } from '../systems/itemGuide';
 import { paraView } from '../systems/paragon';
 import { hasSkin, panelFrame, skillIconKey } from './skin';
 // Modal panels: Bag/Equipment, Stats/Skills, Quests, Menu, NPC dialog, Shop, Blacksmith.
@@ -401,6 +402,7 @@ export class Panels implements GuildHost {
       info += `\n${diff >= 0 ? '▲' : '▼'} พลังรบ ${diff >= 0 ? '+' : ''}${diff}`;
     }
     info += (info ? '\n' : '') + def.desc;
+    if (mode === 'bag') info += '\n\n' + itemGuide(it).join('\n');   // (📖 what it is for / where it comes from / what the shop pays — director 22 Nov)
     c.add(k.text(x + 6, y + 42, info, 8, '#e8dcc0', { wordWrap: { width: w - 12 }, lineSpacing: 2 }));
     let by = y + h - 26;
     const bw = w - 12;
