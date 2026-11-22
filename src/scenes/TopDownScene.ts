@@ -91,6 +91,7 @@ import { loadAtlas, unpackAtlas } from '../world/atlas';
 import { preloadMounts, createMountAnims, Riding, mountReady } from '../world/mount';
 import { StormCloud } from '../world/petCloud';
 import { FoxPet } from '../world/petFox';
+import { openRoomMenu } from '../ui/roomMenuDom';
 import { foxHuntState, foxWait, FOX_HUNT_DAY } from '../systems/foxPet';
 import { UpgRing, upgTier, weaponUpg } from '../world/upgRing';
 import { nameStyle } from '../world/nameTag';
@@ -686,12 +687,12 @@ export class TopDownScene extends Phaser.Scene {
     if ('collect' in a) {
       const r = act('guildCollect', { type: a.collect });
       if (refused(r)) { sfx.error(); bus.emit(EV.TOAST, r.refused === 'cap' ? 'คลังหมู่บ้านเต็ม — อัปโกดังเพื่อขยาย' : 'ยังไม่มีของให้เก็บ', '#ff8a8a'); }
-      else { sfx.coin(); this.combat.float(this.hero.x, this.hero.y - 50, `+${r.amount} ${r.res === 'wood' ? '🪵' : r.res === 'stone' ? '🪨' : '🍖'} เข้าคลังหมู่บ้าน`, '#9fffb0', 10); bus.emit(EV.STATE_CHANGED); }
+      else { this.collectPop(this.hero.x, this.hero.y - 60, r.res, r.amount); saveGame(S()); bus.emit(EV.STATE_CHANGED); }   // (🎉 the clear pop-up)
     }
     else if ('mplot' in a) ui.panels.openPlot(a.mplot);
     else if ('mcollect' in a) {
       const r = act('collect', { plot: a.mcollect });
-      if (r && 'amount' in r) { sfx.coin(); this.combat.float(this.hero.x, this.hero.y - 50, `+${r.amount} ${RES_NAMES[r.res]}`, '#9fffb0', 10); saveGame(S()); bus.emit(EV.STATE_CHANGED); }
+      if (r && 'amount' in r) { this.collectPop(this.hero.x, this.hero.y - 60, r.res, r.amount); saveGame(S()); bus.emit(EV.STATE_CHANGED); }
       else { sfx.error(); bus.emit(EV.TOAST, 'ยังไม่มีของให้เก็บ', '#ff8a8a'); }
     }
     else if ('tab' in a) ui.panels.openGuild(a.tab);
@@ -707,7 +708,10 @@ export class TopDownScene extends Phaser.Scene {
   /** guild village actions offered by the town: enter a building, open a guild tab, a defense slot */
   townAct(what: string, arg?: number) {
     const ui = this.ui; if (!ui) return;
-    if (what === 'enter' && arg !== undefined) { this.portalCool = this.time.now + 99999; sfx.door(); this.cameras.main.fadeOut(200); this.time.delayedCall(210, () => showWait()); this.time.delayedCall(240, () => this.scene.restart({ stage: 0, guild: true, inside: arg })); }
+    if (what === 'enter' && arg !== undefined) {   // (director 22 Nov: no insides — what the room's furniture offered, as a menu)
+      const kind: RoomKind = arg >= 10 ? 'house' : roomOf(GUILD_BLD_AT[arg] ?? '') ?? 'hall', room = ROOMS[kind];
+      openRoomMenu(`${kind === 'house' ? '🏠 บ้านของฉัน' : room.name}`, room.furn.filter(f => f.act && f.label).map(f => ({ label: f.label!, cb: () => this.useHot(f.act!) })));
+    }
     else if (what === 'slot' && arg !== undefined) ui.panels.openGuild('defense', arg);
     else if (what.startsWith('tab:')) ui.panels.openGuild(what.slice(4) as never);
   }
@@ -1825,6 +1829,34 @@ export class TopDownScene extends Phaser.Scene {
       }).catch(() => undefined);
     }
   }
+  /** 📦 what a building made, waiting on its roof: the resource's picture, big, in a glowing ring that pulses and bobs */
+  readyBubble(x: number, y: number, res: string) {
+    const icon = res === 'gold' ? 'ui_res0' : res === 'wood' ? 'ui_res1' : res === 'stone' ? 'ui_res2' : 'ui_res3';
+    const bub = this.add.container(x, y).setDepth(99990), col = res === 'gold' ? 0xffd84a : res === 'wood' ? 0xd8a060 : res === 'stone' ? 0xc8d0e0 : 0xff9a7a;
+    const glow = this.add.image(0, 0, 'td_glow').setTint(col).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.7); glow.setScale(46 / Math.max(1, glow.width));
+    const ring = this.add.circle(0, 0, 14, 0x1a120c, 0.85).setStrokeStyle(2, col);
+    const im = this.textures.exists(icon) ? this.add.image(0, 0, icon) : null; if (im) im.setScale(20 / Math.max(im.width, im.height));
+    const tx = im ? null : this.add.text(0, 0, res === 'gold' ? '💰' : res === 'wood' ? '🪵' : res === 'stone' ? '🪨' : '🍖', { fontSize: '14px', resolution: 8 }).setOrigin(0.5);
+    const arrow = this.add.text(0, 19, '▼', { fontFamily: 'sans-serif', fontSize: '9px', color: '#ffffff', stroke: '#1a120c', strokeThickness: 3, resolution: 6 }).setOrigin(0.5, 0);
+    bub.add([glow, ring, ...(im ? [im] : []), ...(tx ? [tx] : []), arrow]);
+    this.tweens.add({ targets: bub, y: y - 5, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    this.tweens.add({ targets: glow, alpha: { from: 0.4, to: 0.9 }, scale: { from: glow.scale * 0.85, to: glow.scale * 1.15 }, duration: 700, yoyo: true, repeat: -1 });
+    return bub;
+  }
+  /** 🎉 taken from a building: a clear pop-up — the picture and "+N" with its name, bouncing in, then floating away */
+  collectPop(x: number, y: number, res: string, amount: number) {
+    sfx.coin();
+    const icon = res === 'gold' ? 'ui_res0' : res === 'wood' ? 'ui_res1' : res === 'stone' ? 'ui_res2' : 'ui_res3';
+    const c = this.add.container(x, y).setDepth(99995).setScale(0.3);
+    const bg = this.add.rectangle(0, 0, 120, 30, 0x1a120c, 0.88).setStrokeStyle(2, 0xffd84a);
+    const im = this.textures.exists(icon) ? this.add.image(-40, 0, icon) : null; if (im) im.setScale(22 / Math.max(im.width, im.height));
+    const t = this.add.text(im ? 8 : 0, 0, `รับแล้ว +${amount.toLocaleString()} ${RES_NAMES[res as keyof typeof RES_NAMES] ?? ''}`, { fontFamily: 'sans-serif', fontSize: '11px', fontStyle: 'bold', color: '#9fffb0', stroke: '#0b0f0c', strokeThickness: 3, resolution: 6 }).setOrigin(0.5);
+    bg.width = Math.max(110, t.width + (im ? 52 : 24)); if (im) im.x = -bg.width / 2 + 16;
+    c.add([bg, ...(im ? [im] : []), t]);
+    this.tweens.add({ targets: c, scale: 1, duration: 260, ease: 'Back.easeOut' });
+    this.tweens.add({ targets: c, y: y - 34, alpha: 0, delay: 1300, duration: 600, onComplete: () => c.destroy() });
+    bus.emit(EV.TOAST, `📦 รับแล้ว +${amount.toLocaleString()} ${RES_NAMES[res as keyof typeof RES_NAMES] ?? ''}`, '#9fffb0');
+  }
   /** 🏠 "my house" (director 22 Nov: some players can't find their own house): in the home village / the guild village a
    *  small arrow round the hero points at it with its distance while it is away, and a bobbing tag sits over it */
   updateHomeArrow(time: number) {
@@ -2165,15 +2197,12 @@ export class TopDownScene extends Phaser.Scene {
       const show = !!res && b!.stored >= 1;
       if (show && !v.bubble) {
         const m = OM[`${b!.type === 'home' ? 'house' : b!.type}_${artLv(b!.level)}`], top = P.y - (m ? m.foot - m.top : 120) - 14;
-        const bub = this.add.container(P.x, top).setDepth(99990);
-        bub.add([this.add.circle(0, 0, 8, 0xffffff, 0.95).setStrokeStyle(1.5, 0x3a8a3a), this.add.text(0, 0, res === 'gold' ? '💰' : res === 'wood' ? '🪵' : res === 'stone' ? '🪨' : '🍖', { fontSize: '9px', resolution: 8 }).setOrigin(0.5)]);
-        this.tweens.add({ targets: bub, y: top - 4, duration: 650, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-        v.bubble = bub;
+        v.bubble = this.readyBubble(P.x, top - 16, res!);   // (director 22 Nov: big, clear, a little aura — people see they should go and take it)
       } else if (!show && v.bubble) { v.bubble.destroy(); v.bubble = undefined; }
       // walk up to a building to collect what it made
       if (show && Math.hypot(P.x - this.hero.x, P.y + 10 - this.hero.y) < 46) {
         const r = act('collect', { plot: i });
-        if (r && 'amount' in r) { this.combat.float(P.x, P.y - 60, `+${r.amount} ${RES_NAMES[r.res]}`, '#9fffb0', 10); saveGame(s); bus.emit(EV.STATE_CHANGED); }
+        if (r && 'amount' in r) { this.collectPop(P.x, P.y - 70, r.res, r.amount); saveGame(s); bus.emit(EV.STATE_CHANGED); }
       }
     });
   }
@@ -2208,11 +2237,10 @@ export class TopDownScene extends Phaser.Scene {
     PLOTS.forEach((P, i) => {
       const d = Math.hypot(P.x - h.x, (P.y + 12 - h.y) * 1.4); if (d > 60) return;
       const k = this.plotViews[i]?.key, b = buildingAt(S(), i);
-      if (b && !underConstruction(b) && k !== 'empty') { offer(d + 20, i === HOME_PLOT ? '🚪 เข้าบ้านของฉัน' : `🚪 เข้า${BUILDINGS[b.type as BuildingId].name}`, () => this.enterMain(100 + i)); return; }   // (🏠 every building has an inside — its window is in there)
+      if (b && !underConstruction(b) && k !== 'empty') { const bd = BUILDINGS[b.type as BuildingId]; offer(d + 20, i === HOME_PLOT ? '🏠 บ้านของฉัน' : `${bd.icon} ${bd.name}`, () => ui.panels.openPlot(i)); return; }   // (director 22 Nov: no insides — the window opens right here)
       offer(d + 20, k === 'empty' ? '🔨 สร้างบ้าน' : i === HOME_PLOT ? '🏠 บ้านของฉัน' : '🏛 อาคาร', () => ui.panels.openPlot(i));
     });
     { const d = Math.hypot(MONUMENT.x - h.x, (MONUMENT.y + 14 - h.y) * 1.4); if (d < 50) offer(d, '🗿 ดูชื่อบนอนุสาวรีย์', () => openMonument()); }
-    HOUSES.forEach(([n, x, y], i) => { const d = Math.hypot(x - h.x, (y + 14 - h.y) * 1.4); if (d < 56) offer(d + 20, n.startsWith('townhall') ? '🚪 เข้าบ้านผู้เฒ่า' : '🚪 เข้าบ้าน', () => this.enterMain(200 + i)); });
     const b = best as { d: number; label: string; cb: () => void } | null;
     ui.setAction(b?.label ?? null, b?.cb);
   }

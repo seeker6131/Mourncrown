@@ -315,7 +315,7 @@ export class GuildTown {
       const P = L.doorOf(L.PLOT_OF[t]), d = Math.hypot(P.x - h.x, (P.y - h.y) * 1.4); if (d > 64) continue;
       const b = g.buildings.find(q => q.type === t)!;
       if (b.dmg) { const c = bldRepairCost(S(), b); offer(d + 5, `🔧 ซ่อม${GUILD_BLD[t].name} (คลังกิลด์ 🪵${c.wood} 🪨${c.stone})`, () => this.repair(t)); }
-      if (!isRuin(b)) offer(d + 10, `🚪 เข้า${GUILD_BLD[t].name}`, () => open('enter', L.PLOT_OF[t]));
+      if (!isRuin(b)) offer(d + 10, `📋 ${GUILD_BLD[t].name}`, () => open('enter', L.PLOT_OF[t]));
     }
     const me = meOf(S());
     for (const m of g.members) {
@@ -323,7 +323,7 @@ export class GuildTown {
       if (m.id !== g.me) { offer(d + 20, `🏠 บ้านของ ${m.name}`, () => bus.emit(EV.TOAST, `${m.name} • Lv${m.lv} • บ้าน Lv${m.houseLv} • แต้มบุญ ${m.pts}`, '#ffe7a0')); continue; }
       if (me?.houseDmg) { const c = houseRepairCost(S()); offer(d - 1, `🔧 ซ่อมบ้าน (ของคุณเอง 🪵${c.wood} 🪨${c.stone})`, () => this.repairHouse()); }
       if (me?.houseDmg && me.houseDmg >= 1) continue;
-      if ((me?.houseLv ?? 0) > 0 && !(me?.houseDone && Date.now() < me.houseDone)) offer(d, '🚪 เข้าบ้าน', () => open('enter', L.housePlot(m.house)));
+      if ((me?.houseLv ?? 0) > 0 && !(me?.houseDone && Date.now() < me.houseDone)) offer(d, '🏠 บ้านของฉัน', () => open('enter', L.housePlot(m.house)));
       else offer(d, (me?.houseDone && Date.now() < me.houseDone) ? '🔨 กำลังสร้างบ้าน' : '🔨 สร้างบ้าน', () => open('tab:home'));
     }
     L.SLOTS.forEach((P, i) => {

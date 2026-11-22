@@ -1376,7 +1376,7 @@ export class Panels implements GuildHost {
       g.fillStyle(on ? 0x3a2a08 : 0x1a140e, 0.9).fillRoundedRect(x + 14, top, 236, H - 76, 5).lineStyle(1.5, on ? 0xffd84a : 0x6a5a40, 1).strokeRoundedRect(x + 14, top, 236, H - 76, 5);
       c.add(k.text(x + 24, top + 8, on ? `👑 VIP เหลือ ${Math.floor(left / 86400000)} วัน ${Math.floor(left / 3600000) % 24} ชม.` : '👑 สิทธิ์ VIP', 10, '#ffd84a'));
       c.add(k.text(x + 24, top + 28, VIP_PERKS.map(p => '✔ ' + p).join('\n'), 7.8, '#f3e6c4', { lineSpacing: 3, wordWrap: { width: 220 } }));
-      if (on) c.add(k.button(x + 24, top + H - 110, 216, 24, vipGiftReady(s) ? '🎁 รับของขวัญ VIP วันนี้' : '🎁 รับแล้ววันนี้', () => { if (act('vipGift', {})) { sfx.levelUp(); bus.emit(EV.TOAST, 'ได้รับ ม้วนกลับหมู่บ้าน x3 + ยาฟื้นพลังใหญ่ x5', '#ffd84a'); saveGame(s); bus.emit(EV.STATE_CHANGED); this.rebuild(); } }, { size: 9, color: 0x6a4a10, disabled: !vipGiftReady(s) }));
+      // (director 22 Nov: the free daily VIP gift button is gone)
       const cx0 = x + 262, cw = (W - 276 - 12) / 3;
       VIP_CARDS.forEach((v, i) => {
         const cx = cx0 + i * (cw + 6), per = (v.thb / v.days).toFixed(1);

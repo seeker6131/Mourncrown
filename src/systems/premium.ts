@@ -26,7 +26,6 @@ export const VIP_PERKS = [
   'ฟาร์มทรัพยากรออโต้ในป่าดงดิบ (เลือกของและจำนวนเอง)',
   'กระเป๋า +20 ช่อง',
   'ซื้อยาได้ทุกที่ไม่ต้องกลับบ้าน + เลือกให้ระบบซื้อยาให้เองเมื่อหมด',
-  'ของขวัญรายวัน: ม้วนกลับหมู่บ้าน x3 + ยาฟื้นพลังใหญ่ x5',
   'ป้าย VIP สีทองบนแถบสถานะ',
   'เดินเร็วขึ้น 15% (ขี่ม้า/มังกรยังเร็วกว่า)',
   'ลงขายของในตลาดกลางได้ทุกที่ ไม่ต้องกลับหมู่บ้าน',
@@ -76,11 +75,12 @@ export function grantDiamonds(s: GameState, n: number) { const p = s as PS; p.di
 /** daily VIP gift; returns false if not VIP or already claimed today */
 export function claimVipGift(s: GameState, now = Date.now()) {
   const p = s as PS, d = dayKey(now);
+  return false;   // (director 22 Nov: the free daily VIP gift is gone)
   if (!vipActive(s, now) || p.vipGift === d) return false;
   p.vipGift = d; addItem(s, 'scroll_return', 3); addItem(s, 'hp_potion_l', 5);
   return true;
 }
-export const vipGiftReady = (s: GameState, now = Date.now()) => vipActive(s, now) && (s as PS).vipGift !== dayKey(now);
+export const vipGiftReady = (_s: GameState, _now = Date.now()) => false;   // (director 22 Nov: no free daily VIP gift)
 
 export type BuyResult = 'ok' | 'diamonds' | 'soon' | 'owned' | 'max' | 'bag';
 export function buyDiamondItem(s: GameState, id: string, now = Date.now()): BuyResult {
