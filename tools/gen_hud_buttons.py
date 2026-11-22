@@ -15,7 +15,22 @@ ICONS = {
   'party': 'two hands clasped in a handshake, warm skin tones with gold cuffs',
   'pass': 'a golden ticket with a small hourglass emblem in the middle',
 }
+# the top-right menu icons that were drawn in code (saved as src/assets/ui/<name>.webp -> 'ui_<name>', the keys the menu uses)
+TOP = {
+  'mail': 'a closed cream envelope with a red wax seal',
+  'fs': 'four golden corner brackets forming a square frame, fullscreen symbol',
+  'diamond': 'a brilliant cut sparkling light blue diamond gem',
+  'shop': 'a small wooden market stall with a red and white striped awning and goods on the counter',
+  'wheel': 'a small colourful prize wheel with red yellow blue and purple slices, a gold rim and a gold pointer on top',
+}
+def top():
+    raw = os.path.join(ROOT, 'art-source', 'pixellab', 'hudtop'); os.makedirs(raw, exist_ok=True)
+    for k, d in TOP.items():
+        out = os.path.join(raw, k + '.png')
+        if not os.path.exists(out): P.map_object(d + ST, 48, 48, out, 'side'); print(k, 'ok', flush=True)
+        im = Image.open(out).convert('RGBA'); im = im.crop(im.getbbox()); im.save(os.path.join(OUT, k + '.webp'), lossless=True)
 if __name__ == '__main__':
+    if sys.argv[1:2] == ['top']: top(); sys.exit()
     os.makedirs(RAW, exist_ok=True)
     keys = sys.argv[1:] or list(ICONS)
     for k in keys:
