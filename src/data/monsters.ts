@@ -1,6 +1,7 @@
 export type MonsterKind = 'slime' | 'shroom' | 'wolf' | 'goblin' | 'wisp' | 'treant' | 'deer' | 'boar'
   | 'rat' | 'skeleton' | 'skarcher' | 'ghost' | 'spider' | 'imp' | 'golem' | 'salamander' | 'icewolf' | 'yeti'
-  | 'stag' | 'dragon' | 'frostgiant' | 'skking' | 'jailer';
+  | 'stag' | 'dragon' | 'frostgiant' | 'skking' | 'jailer'
+  | 'seraphknight' | 'lightwraith' | 'stonelion' | 'seraph';   // (Fallen Heaven, director 22 Nov)
 
 export interface Drop { id: string; chance: number; min?: number; max?: number }
 
@@ -92,8 +93,13 @@ Object.assign(MONSTERS, {
   icewolf: R('icewolf', 'หมาป่าน้ำแข็ง', 63, { speed: 72, bodyRadius: 11 }),
   yeti: R('yeti', 'เยติ', 67, { speed: 36, bodyRadius: 13 }),
   jailer: R('jailer', 'ผู้คุมคุกโซ่ตรวน', 85, { speed: 34, bodyRadius: 12 }),
+  // 🪽 Fallen Heaven (the big shared map for everyone, Lv100+ — director 22 Nov)
+  seraphknight: R('seraphknight', 'อัศวินฟ้าร่วง', 105, { speed: 40, bodyRadius: 11, attackRange: 30 }),
+  lightwraith: R('lightwraith', 'ภูตแสงแตกสลาย', 108, { speed: 52, bodyRadius: 10, ranged: true, attackRange: 95, attackCooldown: 1800 }),
+  stonelion: R('stonelion', 'สิงโตหินเฝ้าวิหาร', 112, { speed: 34, bodyRadius: 16, attackRange: 34 }),
   stag: R('stag', 'กวางยักษ์คำสาป', 30, { boss: true, hp: 26000, speed: 40, attackRange: 50, bodyRadius: 26, exp: 6000, gold: [1500, 2500] }),
   dragon: R('dragon', 'มังกรลาวา', 60, { boss: true, hp: 160000, speed: 34, attackRange: 70, bodyRadius: 40, exp: 40000, gold: [8000, 12000] }),
   frostgiant: R('frostgiant', 'ยักษ์น้ำแข็ง', 70, { boss: true, hp: 240000, speed: 30, attackRange: 60, bodyRadius: 30, exp: 60000, gold: [10000, 15000] }),
   skking: R('skking', 'ราชาโครงกระดูก', 90, { boss: true, hp: 520000, speed: 36, attackRange: 56, bodyRadius: 26, exp: 150000, gold: [20000, 30000] }),
+  seraph: R('seraph', 'เทวาผู้ร่วงหล่น', 120, { boss: true, hp: 900000, speed: 34, attackRange: 64, bodyRadius: 30, exp: 260000, gold: [35000, 50000] }),
 });
