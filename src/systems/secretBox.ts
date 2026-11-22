@@ -20,11 +20,18 @@ export const SBOX_MAX = 100;
 export const SBOX_DROP = 0.003, SBOX_DROP_HEAVEN = 0.03, SBOX_BOSS_KILLER = 3, SBOX_BOSS_HELP = 0.35;   // (every monster map now — the day's total still caps it)
 
 /** 📅 the day's total for the whole server (drops stop at it; bought boxes count in it) */
-export function sboxDayCap(_day: string) { return SBOX_DAY; }
+const hash = (t: string) => { let h = 2166136261; for (const ch of t) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0; return h; };
+/** (director 23 Nov: not exactly 300 — people would see the pattern) each day its own total, 300-500, picked from the day */
+export function sboxDayCap(day: string) { return SBOX_DAY + (hash('d' + day) % 201); }
 /** the wing tiers inside the boxes numbered prev+1 .. total (server-wide numbers) */
+// (no pattern either: the wing box of each block of SBOX_L boxes sits at its own random place in the block)
+export const sboxWinAt = (block: number) => (block - 1) * SBOX_L + 1 + (hash('b' + block) % SBOX_L);
 export function sboxMilestones(prev: number, total: number): WingTier[] {
-  const out: WingTier[] = [];
-  for (let m = (Math.floor(prev / SBOX_L) + 1) * SBOX_L; m <= total; m += SBOX_L) out.push(m % SBOX_X === 0 ? 'X' : m % SBOX_SL === 0 ? 'SL' : 'L');
+  const out: WingTier[] = [], per = (t: number) => t / SBOX_L;
+  for (let b = Math.max(1, Math.floor(prev / SBOX_L)); b <= Math.floor(total / SBOX_L) + 1; b++) {
+    const at = sboxWinAt(b); if (at <= prev || at > total) continue;
+    out.push(b % per(SBOX_X) === 0 ? 'X' : 'SL');   // (director 23 Nov: only SL and Limited wings in the box)
+  }
   return out;
 }
 /** the small prizes (a mix: never ten of the same) */

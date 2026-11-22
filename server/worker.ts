@@ -988,6 +988,14 @@ export class Room {
       for (const q of (b.ps ?? []).slice(0, 300)) { const p = partyOf(bk, String(q.id)); if (!p) continue; g[q.id] = p.members; const i = bk.info.get(q.id); if (i) { i.room = String(b.room ?? '').slice(0, 32); i.lv = Math.max(1, Math.min(999, Number(q.lv) || i.lv)); i.seen = now; } }
       return new Response(JSON.stringify({ g }));
     }
+    if (u.pathname === '/sboxnote') {   // (from a player) 🎁 someone opened a wing: world chat + a big banner with an aura for everyone online
+      const b = await req.json() as { name: string; wing: string; tier: string }, now = Date.now(), tn = b.tier === 'X' ? 'Limited' : b.tier;
+      const text = `🎁🪽 ${b.name} เปิดกล่องลับเทวาได้ "${b.wing}" [${tn}]!`, line = { id: '', name: '📢 ประกาศ', text, at: now };
+      this.hist = [...this.hist, line].slice(-100);
+      const c = JSON.stringify({ t: 'c', id: '', name: line.name, text }), w = JSON.stringify({ t: 'sbw', name: b.name, wing: b.wing, tier: b.tier });
+      for (const ws of this.state.getWebSockets()) { try { ws.send(c); ws.send(w); } catch { /* closing */ } }
+      return new Response('{}');
+    }
     if (u.pathname === '/wbnote') {   // (from a map room) a roaming boss came / left / fell: everyone in world chat hears it
       const b = await req.json() as { n: number; k: string; name: string; by?: string }, now = Date.now();
       if (b.k === 'spawn') this.bosses.set(b.n, { name: b.name, until: now + 8 * 60000 }); else this.bosses.delete(b.n);
@@ -1594,7 +1602,11 @@ export class Player {
     removeItem(st, SBOX, n);
     const row = await this.env.DB.prepare("INSERT INTO kv (k, v, at) VALUES ('sbox_n', ?1, ?2) ON CONFLICT(k) DO UPDATE SET v = CAST(v AS INTEGER) + ?1, at = ?2 RETURNING v").bind(String(n), now).first<{ v: string }>();
     const total = Number(row?.v) || n, tiers = sboxMilestones(total - n, total), res = sboxGive(st, n, tiers, Math.random);
-    for (const w of res.wings) await flag(this.env, this.id, 'sbox:' + w.tier, `${w.id} at box #${total}`);
+    for (const w of res.wings) {
+      await flag(this.env, this.id, 'sbox:' + w.tier, `${w.id} at box #${total}`);
+      const name = String((st as { name?: string }).name ?? 'ผู้เล่น'), wing = WING_BY_ID[w.id]?.name ?? w.id;   // (📢 announced to everyone at once, with an aura — director 23 Nov)
+      this.state.waitUntil?.(this.env.ROOM.get(this.env.ROOM.idFromName('chat-world')).fetch(new Request('https://r/sboxnote', { method: 'POST', body: JSON.stringify({ name, wing, tier: w.tier }) })).catch(() => undefined));
+    }
     this.eAdd('sboxOpen', eb); await this.later();
     return { r: { ok: true, ...res }, own: this.diff(b) };
   }

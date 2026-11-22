@@ -25,7 +25,7 @@ export function openSbox() {
   let n = Math.min(1, max);
   const sq = (cls: string, label: string) => `<button class="${cls}" style="width:46px;height:42px;font:800 20px system-ui;border:0;border-radius:9px;background:#3a2a5a;color:#fff">${label}</button>`;
   const w = box(`<b style="font-size:19px;color:#e0c8ff">🎁 ${itemDef(SBOX).name}</b>
-    <span>มี <b>${have}</b> กล่อง • เปิดลุ้น <b style="color:#ffa53a">ปีก Legend</b> / <b style="color:#ff4a5a">SL</b> / <b style="color:#ff9cff">Limited</b> หรือของรางวัล</span>
+    <span>มี <b>${have}</b> กล่อง • เปิดลุ้น <b style="color:#ff4a5a">ปีก SL</b> / <b style="color:#ff9cff">Limited</b> หรือของรางวัล</span>
     <div style="display:flex;gap:8px;align-items:center;justify-content:center">${sq('dn', '−')}<div class="cnt" style="min-width:70px;font:900 26px system-ui;color:#ffe7a0"></div>${sq('up', '+')}
       <button class="all" style="height:42px;padding:0 14px;font:800 15px system-ui;border:0;border-radius:9px;background:#8a3aaa;color:#fff">ALL</button></div>
     <span style="font-size:12px;color:#c8b898">เปิดได้ครั้งละไม่เกิน ${SBOX_MAX} กล่อง • ขายในตลาดได้ • ย่อยไม่ได้</span>
@@ -67,3 +67,26 @@ function result(r: { n: number; wings: { id: string; tier: string; stars?: numbe
   (w.querySelector('.close') as HTMLElement).onclick = () => w.remove();
   (w.querySelector('.again') as HTMLElement).onclick = () => openSbox();
 }
+
+/** 📢 someone in the server opened a wing: a big banner on everyone's screen with a glowing aura (director 23 Nov) */
+function winBanner(m: { name?: string; wing?: string; tier?: string }) {
+  const [tn, c] = TIER[m.tier ?? 'L'] ?? TIER.L;
+  if (!document.getElementById('mc-sbw-css')) {
+    const st = document.createElement('style'); st.id = 'mc-sbw-css';
+    st.textContent = '@keyframes mcSbwIn{0%{transform:translate(-50%,-30px) scale(.8);opacity:0}15%{transform:translate(-50%,0) scale(1.05);opacity:1}25%{transform:translate(-50%,0) scale(1)}88%{opacity:1}100%{opacity:0;transform:translate(-50%,-10px)}}'
+      + '@keyframes mcSbwGlow{0%,100%{box-shadow:0 0 18px 4px var(--c),0 0 60px 10px var(--c)}50%{box-shadow:0 0 30px 10px var(--c),0 0 110px 30px var(--c)}}'
+      + '@keyframes mcSbwRays{to{transform:translate(-50%,-50%) rotate(360deg)}}';
+    document.head.append(st);
+  }
+  document.getElementById('mc-sbw')?.remove();
+  const b = document.createElement('div'); b.id = 'mc-sbw';
+  b.style.cssText = `--c:${c}88;position:fixed;left:50%;top:70px;z-index:58;pointer-events:none;animation:mcSbwIn 7s ease forwards;transform:translateX(-50%)`;
+  b.innerHTML = `<div style="position:absolute;left:50%;top:50%;width:420px;height:420px;transform:translate(-50%,-50%);background:repeating-conic-gradient(${c}33 0 10deg,transparent 10deg 20deg);border-radius:50%;animation:mcSbwRays 6s linear infinite;mask:radial-gradient(circle,#000 20%,transparent 65%);-webkit-mask:radial-gradient(circle,#000 20%,transparent 65%)"></div>
+    <div style="position:relative;padding:12px 26px;border-radius:14px;background:linear-gradient(135deg,rgba(40,20,60,.95),rgba(20,10,30,.95));border:2px solid ${c};animation:mcSbwGlow 1.4s ease-in-out infinite;text-align:center;font-family:system-ui,sans-serif;white-space:nowrap">
+      <div style="font:800 13px system-ui;color:#e0c8ff">🎁 กล่องลับเทวา</div>
+      <div style="font:900 20px system-ui;color:#fff;text-shadow:0 2px 0 #000">${(m.name ?? '').replace(/[<>&"]/g, '')} ได้ <span style="color:${c}">🪽 ${(m.wing ?? '').replace(/[<>&"]/g, '')}</span></div>
+      <div style="font:800 13px system-ui;color:${c}">[${tn}]</div></div>`;
+  document.body.append(b);
+  sfx.levelUp(); setTimeout(() => b.remove(), 7200);
+}
+bus.on('sbox:win', winBanner);

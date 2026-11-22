@@ -31,6 +31,7 @@ class ChatLink {
       let m: { t: string; you?: string; id?: string; name?: string; text?: string; at?: number; hist?: { id: string; name: string; text: string; at?: number }[] };
       try { m = JSON.parse(String(e.data)); } catch { return; }
       if (m.t === 'hi') { this.me = String(m.you ?? ''); for (const h of m.hist ?? []) bus.emit('chat:line', { ch: this.ch, ...h, old: true }); }
+      else if (m.t === 'sbw') bus.emit('sbox:win', m);   // (🎁 someone opened a wing — ui/sboxDom.ts shows the banner)
       else if (m.t === 'c') bus.emit('chat:line', { ch: this.ch, id: String(m.id ?? ''), name: String(m.name ?? ''), text: String(m.text ?? '') });
     };
     ws.onclose = () => { if (this.ws === ws) this.ws = null; if (this.closed) return; setTimeout(() => this.open(), this.wait); this.wait = Math.min(60000, this.wait * 2); };
