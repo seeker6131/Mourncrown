@@ -12,10 +12,12 @@ import { GEAR_SLOTS } from '../data/items';
 
 /** raise when the kit grows: the next connection tops the account up again */
 export const ADMIN_KIT_V = 1;
-type AS = GameState & { adminKit?: number; tdUnlockAll?: boolean; bagPlus?: number };
+type AS = GameState & { pets?: string[]; adminKit?: number; tdUnlockAll?: boolean; bagPlus?: number };
 
 export function grantAdminKit(s: GameState, now = Date.now(), rnd: () => number = Math.random) {
-  const a = s as AS; if ((a.adminKit ?? 0) >= ADMIN_KIT_V) return false;
+  const a = s as AS; let fox = false;
+  if (!(a.pets ??= []).includes('fox')) { a.pets.push('fox'); fox = true; }   // (🦊 the season fox, to look at — director 22 Nov)
+  if ((a.adminKit ?? 0) >= ADMIN_KIT_V) return fox;
   if (s.cls === 'novice') s.cls = 'sword';
   s.level = 100; s.exp = 0; s.tier = 3; s.useTier = 3; s.skillPts = Math.max(s.skillPts ?? 0, 120);
   s.gold = Math.max(s.gold, 99_000_000); s.res.wood = Math.max(s.res.wood, 99_999); s.res.stone = Math.max(s.res.stone, 99_999); s.res.food = Math.max(s.res.food, 99_999);

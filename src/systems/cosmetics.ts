@@ -4,7 +4,7 @@
 // the boss is not moved, the owner only learns where it is sooner — director 2026-11-14).
 import type { GameState } from '../core/state';
 
-type CS = GameState & { pets?: string[]; skins?: string[]; nameColors?: string[]; petOn?: string; nameColor?: string; horseSkin?: string; auraLtd?: number };
+type CS = GameState & { foxOff?: boolean; pets?: string[]; skins?: string[]; nameColors?: string[]; petOn?: string; nameColor?: string; horseSkin?: string; auraLtd?: number };
 export type CosKind = 'pet' | 'name' | 'horse';
 /** walking speed with the storm cloud out */
 export const CLOUD_SPEED = 1.05;
@@ -18,6 +18,14 @@ export const STORM_AURA = 4;
 const own = (l: string[] | undefined, id: string) => (l ?? []).includes(id);
 /** the pet floating with the hero ('cloud' or null) */
 export const activePet = (s: GameState): string | null => { const p = s as CS; return own(p.pets, 'cloud') && p.petOn !== 'none' ? 'cloud' : null; };
+/** 🦊 the season fox walking behind the hero (looks only; goes with wings / a mount / the cloud) */
+export const activeFox = (s: GameState) => own((s as CS).pets, 'fox') && !(s as CS).foxOff;
+/** (server) take the fox out / put it away (only an owned one) */
+export function setFox(s: GameState, on: boolean): { ok: true } | { refused: string } {
+  const p = s as CS; if (!own(p.pets, 'fox')) return { refused: 'owned' };
+  if (on) delete p.foxOff; else p.foxOff = true;
+  return { ok: true };
+}
 /** the name colour ('gold' or null) */
 export const activeNameColor = (s: GameState): string | null => { const p = s as CS; return own(p.nameColors, 'gold') && p.nameColor !== 'none' ? 'gold' : null; };
 /** the horse's skin ('horse_black' or null) */

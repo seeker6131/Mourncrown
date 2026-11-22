@@ -6,6 +6,7 @@ import { brRound, brNext } from '../systems/br';
 import { WINGS, WING_BY_ID, WING_SPEED, TIER_NAME, TIER_COL } from '../data/wings';
 import { activeWing, ownsWing, setWing, wingsOf, WSLOT_OPEN, WSLOT_LTD, WSLOT_PRICE, WSLOT_PRICE10, SLOT_SHARD, SLOT_SHARDS, SLOT_ELIXIR, SLOT_MOUNTS, SLOT_FILL, GOOD_IDS, type WPrize, type MPrize } from '../systems/wings';
 import { ensureAllWings } from '../world/wingView';
+import { ensureFox, FOX_KEY } from '../world/petFox';
 import { hasSkin, panelFrame, skillIconKey } from './skin';
 // Modal panels: Bag/Equipment, Stats/Skills, Quests, Menu, NPC dialog, Shop, Blacksmith.
 import Phaser from 'phaser';
@@ -65,7 +66,7 @@ import { askQty } from './qtyDom';
 import { fuseSlots, fodderOk, fuseBonus, FUSE_CAP } from '../systems/fusion';
 import { charList, slotCount, MAX_SLOTS, SLOT_PRICE } from '../systems/chars';
 import { TICKET_PRICES } from '../server/handlers';
-import { cosOwned, cosOn, stormAuraLeft, activeHorseSkin, rideSpeed, type CosKind } from '../systems/cosmetics';
+import { cosOwned, cosOn, activeFox, stormAuraLeft, activeHorseSkin, rideSpeed, type CosKind } from '../systems/cosmetics';
 import { SKIN_TINT } from '../world/mount';
 import { DIAMOND_PACKS, VIP_CARDS, VIP_PERKS, DIAMOND_SHOP, FX_COLOR, diamonds, vipLeftMs, vipGiftReady } from '../systems/premium';
 import { stageFood, supplyMinutes } from '../systems/supplies';
@@ -320,6 +321,12 @@ export class Panels implements GuildHost {
     if (pets) {
       if (cosOwned(s, 'pet')) list.push({ id: 'cloud', name: '⛈ เมฆพายุ', desc: 'ลอยเหนือหัว มีฟ้าแลบ ผู้เล่นคนอื่นเห็น\n💨 วิ่งเร็วขึ้น 5%\n⚡ ลูกศรชี้ทางไปบอสเร่ร่อน + จุดบนแผนที่เล็ก\n⚡ บอกเมื่อบอสโผล่แผนที่อื่น', tex: 'pet_cloud', frame: 0, emoji: '⛈', on: cosOn(s, 'pet'),
         use: () => { setWing(s, null); if (mountOn(s)) act('mountSelect', { id: null }); act('cosmetic', { k: 'pet', on: true }); }, off: () => act('cosmetic', { k: 'pet', on: false }) });   // (one at a time: mount / wings / cloud — director)
+      // 🦊 the season fox (season pass): looks only, goes with anything (it walks at the feet)
+      if (((s as { pets?: string[] }).pets ?? []).includes('fox')) {
+        if (!ui.textures.exists(FOX_KEY)) ensureFox(ui, () => { if (this.cur === 'bag') this.rebuild(); });
+        list.push({ id: 'fox', name: '🦊 จิ้งจอกวิญญาณ', desc: 'เดินตามหลังตัวละคร ผู้เล่นคนอื่นเห็น\nใส่คู่กับปีก / พาหนะ / เมฆพายุได้\n🎟 ของรางวัลซีซั่นพาส 1', tex: FOX_KEY, frame: 0, emoji: '🦊', on: activeFox(s),
+          use: () => act('fox', { on: true }), off: () => act('fox', { on: false }) });
+      }
       // 🪽 wings (the slot machine): float, flap, walk faster
       const owned = WINGS.filter(w => ownsWing(s, w.id));
       if (owned.length && owned.some(w => !ui.textures.exists('wing_' + w.id))) ensureAllWings(ui, owned.map(w => w.id), () => { if (this.cur === 'bag') this.rebuild(); });
@@ -341,7 +348,7 @@ export class Panels implements GuildHost {
     list.forEach((q, i) => {
       const cx = x + (i % 3) * (cs + gap), cy = y + Math.floor(i / 3) * (cs + gap + 12);
       k.iconSlot(g, cx, cy, cs, q.on ? 0xffd84a : 0x8a6a40, q === sel);
-      if (ui.textures.exists(q.tex)) { const im = ui.add.image(cx + cs / 2, cy + cs / 2 + (pets ? 0 : 6), q.tex, ui.textures.get(q.tex).has(String(q.frame)) || pets ? (pets && !q.tex.startsWith('wing_') ? undefined : q.frame) : undefined); im.setScale(Math.min((cs - 6) / im.width, (cs - 6) / im.height) * (pets ? 1.3 : 1.25)); if (q.tint) im.setTint(q.tint); c.add(im); }
+      if (ui.textures.exists(q.tex)) { const im = ui.add.image(cx + cs / 2, cy + cs / 2 + (pets ? 0 : 6), q.tex, ui.textures.get(q.tex).has(String(q.frame)) || pets ? (pets && !q.tex.startsWith('wing_') && q.tex !== FOX_KEY ? undefined : q.frame) : undefined); im.setScale(Math.min((cs - 6) / im.width, (cs - 6) / im.height) * (pets ? 1.3 : 1.25)); if (q.tint) im.setTint(q.tint); c.add(im); }
       else c.add(k.text(cx + cs / 2, cy + cs / 2, q.emoji ?? '🐎', 22).setOrigin(0.5));
       if (q.on) c.add(k.text(cx + 3, cy + 2, 'E', 9, '#ffd84a'));
       c.add(k.text(cx + cs / 2, cy + cs + 1, q.name.replace(/^[^\s]+ /, ''), 7, q.on ? '#ffd84a' : '#d9c8a0').setOrigin(0.5, 0));

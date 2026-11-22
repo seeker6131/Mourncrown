@@ -11,7 +11,7 @@ export const KEEP_OPTS: KeepOpt[] = [
   { id: 'name', label: 'ชื่อตัวละคร + หน้าตา (ชาย/หญิง)', def: true, keys: ['name', 'look'] },
   { id: 'vip', label: '👑 VIP วันที่เหลือ', def: false, keys: ['vipTier', 'vipUntil', 'vipGift'] },   // (director 21 Nov: VIP is not kept)
   { id: 'wheel', label: '🎡 ของจากกงล้อเพชร (เมฆพายุ สกินม้าดำ ชื่อทอง ออร่าพายุ เอฟเฟกต์ดาบ กระเป๋า+5 ดาว⭐)', def: true,
-    keys: ['pets', 'petOn', 'skins', 'horseSkin', 'nameColors', 'nameColor', 'auraLtd', 'fxOwned', 'fx', 'bagPlus', 'stars'] },
+    keys: ['pets', 'petOn', 'foxOff', 'skins', 'horseSkin', 'nameColors', 'nameColor', 'auraLtd', 'fxOwned', 'fx', 'bagPlus', 'stars'] },
   { id: 'wingLtd', label: '🪽 ปีก Limited (พายุอสนี / จักรวาล / เทวาตกสวรรค์)', def: true, keys: [] },
   { id: 'wingAll', label: '🪽 ปีกทุกแบบ (Legend / SL ด้วย)', def: false, keys: [] },
   { id: 'dragon', label: '🐉 มังกรเพลิงนิรันดร์ (Limited)', def: true, keys: [] },
