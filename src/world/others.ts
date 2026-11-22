@@ -57,6 +57,7 @@ export class OtherPlayers {
   say(v: View, text: string) {
     v.bubble?.destroy();
     v.bubble = this.sc.add.text(0, 0, text, { fontFamily: 'sans-serif', fontSize: '7px', color: '#1a1410', backgroundColor: '#f3ead6', padding: { x: 3, y: 2 }, wordWrap: { width: 110 }, resolution: 6 }).setOrigin(0.5, 1).setDepth(99993);
+    v.bubble.setData('noTr', true).setText(text);   // (what a player typed is shown as typed)
     v.bubbleT = this.sc.time.now + 4500;
   }
   private drop(id: string) { const v = this.views.get(id); if (!v) return; v.sp.destroy(); v.sh.destroy(); v.tag.destroy(); v.bubble?.destroy(); v.ride?.destroy(); v.pet?.destroy(); v.ring?.destroy(); v.wing?.destroy(); v.plate?.destroy(); this.views.delete(id); }
@@ -70,6 +71,7 @@ export class OtherPlayers {
       if (!v) {
         const sp = this.sc.add.sprite(o.tx, o.ty, `c_${form}_idle`, 0);
         v = { sp, sh: pxShadow(this.sc, o.tx, o.ty, 18, 6, 0.5), tag: this.sc.add.text(o.tx, o.ty, o.name, { fontFamily: 'sans-serif', fontSize: '7px', color: '#bfe8ff', stroke: '#06121a', strokeThickness: 3, resolution: 6 }).setOrigin(0.5, 1).setDepth(99990), bubbleT: 0, form: '', aura: 0, busy: 0, dir: o.d, moving: false };
+        v.tag.setData('noTr', true).setText(o.name);   // (a player's name is never translated)
         this.views.set(o.id, v); o.x = o.tx; o.y = o.ty;
       }
       // smooth: shown a little in the past (DELAY), moving at an even pace between the spots they reported

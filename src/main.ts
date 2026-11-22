@@ -13,7 +13,8 @@ catchRefLink();   // (🤝 opened through a friend's invite link)
 {
   const T = Phaser.GameObjects.Text.prototype as unknown as { setText(v: string | string[]): unknown };
   const orig = T.setText;
-  T.setText = function (this: unknown, v: string | string[]) { return orig.call(this, Array.isArray(v) ? v.map(tr) : typeof v === 'string' ? tr(v) : v); };
+  // (a player's name is never translated — 22 Nov: "ไก่ทอด" showed as "Henทอด"): name tags carry data noTr
+  T.setText = function (this: unknown, v: string | string[]) { if ((this as { getData?: (k: string) => unknown }).getData?.('noTr')) return orig.call(this, v); return orig.call(this, Array.isArray(v) ? v.map(tr) : typeof v === 'string' ? tr(v) : v); };
   document.title = tr(document.title);
   document.documentElement.lang = lang();
 }
