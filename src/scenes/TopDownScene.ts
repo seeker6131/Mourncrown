@@ -380,7 +380,7 @@ export class TopDownScene extends Phaser.Scene {
   /** riding a mount (world/mount.ts); fighting / gathering gets off for a moment */
   riding?: Riding; rideBlockT = 0; heroMoving = false;
   /** ⛈ the storm-cloud pet (systems/cosmetics.ts) and its lightning guide to the roaming boss */
-  pet?: StormCloud; fox?: FoxPet; foxHuntAt = 0; foxSniffT = 0; foxSniffed = new Set<number>(); foxPoint: { sid: number; until: number; what: string } | null = null; foxArrow?: Phaser.GameObjects.Graphics; foxArrowTx?: Phaser.GameObjects.Text; guide?: Phaser.GameObjects.Graphics; guideTx?: Phaser.GameObjects.Text; heroTagGold = false;
+  homeArr?: Phaser.GameObjects.Graphics; homeTx?: Phaser.GameObjects.Text; homeTag?: Phaser.GameObjects.Text; pet?: StormCloud; fox?: FoxPet; foxHuntAt = 0; foxSniffT = 0; foxSniffed = new Set<number>(); foxPoint: { sid: number; until: number; what: string } | null = null; foxArrow?: Phaser.GameObjects.Graphics; foxArrowTx?: Phaser.GameObjects.Text; guide?: Phaser.GameObjects.Graphics; guideTx?: Phaser.GameObjects.Text; heroTagGold = false;
   /** 🗺 tapped on the big map: walking there by itself (any move of the stick / AUTO cancels it) */
   walkGoal: { x: number; y: number; key: object } | null = null; walkMark?: Phaser.GameObjects.Graphics;
   /** ⚔ the +5 / +10 weapon circle under the feet (world/upgRing.ts) */
@@ -528,7 +528,7 @@ export class TopDownScene extends Phaser.Scene {
     this.events.once('shutdown', () => { this.peers?.destroy(); this.link?.close(); this.peers = undefined; this.link = undefined; });
     { const onPay = (e: { sid: number; r: ReturnType<typeof act<'kill'>> }) => this.combat.onPay(e.sid, e.r); bus.on('net:pay', onPay); this.events.once('shutdown', () => bus.off('net:pay', onPay)); }
     this.heroTag = this.add.text(0, 0, S().name ?? '', { fontFamily: 'sans-serif', fontSize: '7px', color: '#ffe7a0', stroke: '#1a1006', strokeThickness: 3, resolution: 6 }).setOrigin(0.5, 1).setDepth(99991); this.heroTag.setData('noTr', true).setText(S().name ?? '');
-    this.riding = undefined; this.rideBlockT = 0; this.pet = undefined; this.fox = undefined; this.foxHuntAt = 0; this.foxSniffT = 0; this.foxSniffed = new Set(); this.foxPoint = null; this.foxArrow = undefined; this.foxArrowTx = undefined; this.guide = undefined; this.guideTx = undefined; this.heroTagGold = false; this.walkGoal = null; this.walkMark = undefined; this.upgRing = undefined; this.autoRing = undefined; this.navGo = null; this.wingView = undefined; this.wingLift = 0; this.heroPlate = undefined;   // (scene objects are made anew on restart)
+    this.riding = undefined; this.rideBlockT = 0; this.homeArr = undefined; this.homeTx = undefined; this.homeTag = undefined; this.pet = undefined; this.fox = undefined; this.foxHuntAt = 0; this.foxSniffT = 0; this.foxSniffed = new Set(); this.foxPoint = null; this.foxArrow = undefined; this.foxArrowTx = undefined; this.guide = undefined; this.guideTx = undefined; this.heroTagGold = false; this.walkGoal = null; this.walkMark = undefined; this.upgRing = undefined; this.autoRing = undefined; this.navGo = null; this.wingView = undefined; this.wingLift = 0; this.heroPlate = undefined;   // (scene objects are made anew on restart)
     { const st = S() as { supHide?: boolean }; this.supAura = !isPvp(this.stageN) && !st.supHide && supTier(S()) >= SUP_AURA_TIER ? fx2(this, 'fx_sup_aura', this.hero.x, this.hero.y, this.hero.y - 4, 0.7) ?? null : null; }   // (👑 supporter tier 3+: the gold aura at the feet)
     this.heroRing = fx2(this, 'fx_ring_hero', this.hero.x, this.hero.y, this.hero.y - 3, 0.42)?.setOrigin(0.5, 0.5).setAlpha(0.7).setVisible(false);
     if (this.stageN && !this.wild && !this.dungeon && !this.townRaid) this.time.delayedCall(300, () => this.joinRoom());
@@ -1825,6 +1825,25 @@ export class TopDownScene extends Phaser.Scene {
       }).catch(() => undefined);
     }
   }
+  /** 🏠 "my house" (director 22 Nov: some players can't find their own house): in the home village / the guild village a
+   *  small arrow round the hero points at it with its distance while it is away, and a bobbing tag sits over it */
+  updateHomeArrow(time: number) {
+    const h = this.hero; let P: { x: number; y: number } | null = null, top = 0;
+    if (this.inside < 0 && !this.stageN && !this.gv) { P = PLOTS[HOME_PLOT]; const b = buildingAt(S(), PLOT_OF[HOME_PLOT] ?? HOME_PLOT); top = b && b.level > 0 ? 118 : 70; }
+    else if (this.inside < 0 && this.gv) { const m = meOf(S()); if (m && m.house >= 0) { P = GV.PLOTS[GV.housePlot(m.house)]; top = (m.houseLv ?? 0) > 0 ? 118 : 70; } }
+    if (!P || this.dead) { this.homeArr?.clear(); this.homeTx?.setVisible(false); this.homeTag?.setVisible(false); return; }
+    const st = { fontFamily: 'sans-serif', fontSize: '8px', color: '#9fffb0', stroke: '#0b1a10', strokeThickness: 3, resolution: 6 };
+    this.homeTag ??= this.add.text(0, 0, '▼ 🏠 บ้านฉัน', st).setOrigin(0.5, 1);
+    this.homeTag.setPosition(Math.round(P.x), Math.round(P.y - top + Math.sin(time / 260) * 2.5)).setDepth(P.y + 500).setVisible(true);
+    const dist = Math.hypot(P.x - h.x, P.y - h.y), cam = this.cameras.main.worldView, onScreen = cam.contains(P.x, P.y - top / 2);
+    if (onScreen || dist < 140) { this.homeArr?.clear(); this.homeTx?.setVisible(false); return; }
+    this.homeArr ??= this.add.graphics().setDepth(99978);
+    this.homeTx ??= this.add.text(0, 0, '', st).setOrigin(0.5).setDepth(99979);
+    const a = Math.atan2(P.y - h.y, P.x - h.x), r = 26, cx = h.x + Math.cos(a) * r, cy = h.y - 12 + Math.sin(a) * r, pl = 0.7 + Math.sin(time / 150) * 0.3;
+    const q = (d: number, o: number) => [cx + Math.cos(a) * d - Math.sin(a) * o, cy + Math.sin(a) * d + Math.cos(a) * o] as const;
+    this.homeArr.clear().fillStyle(0x0b1a10, 0.5 * pl).fillTriangle(...q(9, 0), ...q(-2, -6), ...q(-2, 6)).fillStyle(0x9fffb0, pl).fillTriangle(...q(7, 0), ...q(-1, -4), ...q(-1, 4));
+    this.homeTx.setText(`🏠 บ้านฉัน ${Math.round(dist / 16)}m`).setPosition(Math.round(h.x + Math.cos(a) * (r + 22)), Math.round(h.y - 12 + Math.sin(a) * (r + 12))).setVisible(true);
+  }
   /** 🦊 the fox's work (systems/foxPet.ts): 🍖 brings back meat now and then on a monster map (the server counts it) and
    *  👃 yips and points at a golden monster / the roaming boss nearby. (🐾 fetching drops: tdCombat foxFetch) */
   foxWork(time: number) {
@@ -2650,7 +2669,7 @@ export class TopDownScene extends Phaser.Scene {
     if (this.bv) { const now = Date.now(); this.bv.update(now); if (!this.dead && time > this.brZoneT && this.bv.outside(this.hero.x, this.hero.y, now)) { this.brZoneT = time + 3000; bus.emit(EV.TOAST, '⚠ คุณอยู่นอกวง! เลือดลดทุกวินาที — กลับเข้าวงสีแดง', '#ff6a5a'); } }
     if (this.pvpLoot.size && time > this.pvpPickT && !this.dead) { this.pvpPickT = time + 250; for (const [did, l] of this.pvpLoot) if (Math.hypot(l.x - h.x, l.y - h.y) < 30) this.link?.ppick(did); }
     this.updateAura();
-    this.updatePet(time);
+    this.updatePet(time); this.updateHomeArrow(time);
     if (this.link) {
       const s0 = S(), d0 = derive(s0);
       this.link.pos({ x: Math.round(h.x), y: Math.round(h.y), d: this.dir, f: this.F.key, mv: this.heroMoving ? 1 : 0, hp: Math.round(100 * s0.hp / Math.max(1, d0.maxHp)), a: auraOf(s0, vipTier(s0)), r: this.riding?.id ?? '', lv: s0.level, pe: this.pet ? 1 : 0, fo: this.fox ? 1 : 0, nc: activeNameColor(s0) ? 1 : 0, sk: this.riding?.skin ? 1 : 0, wu: upgTier(weaponUpg(s0)), wg: this.wingView?.id ?? '' });
