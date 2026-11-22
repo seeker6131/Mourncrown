@@ -12,7 +12,7 @@ export const WSLOT_OPEN = true;   // (opened 14 Nov 23:00 — director)
 /** Limited wings can come out of the machine — open now in CBT, and KEPT when the CBT data is wiped for OBT (director 14 Nov) */
 export const WSLOT_LTD = true;
 /** director 16 Nov: the machine takes GOLD now (farm hard to spin) — an active player earns ~150-500k a day */
-export const WSLOT_PRICE = 20000, WSLOT_PRICE10 = 180000;
+export const WSLOT_PRICE = 30, WSLOT_PRICE10 = 270;   // (💎 diamonds again — director 22 Nov: the old price, today's odds)
 /** per 10,000 spins, each wing of the tier (never shown to players) */
 const WEIGHT: Record<WingTier, number> = { L: 15, SL: 4, X: 2 };   // (16 Nov: harder — gold is easier to come by than diamonds; OBT must not be flooded)
 /** a wing already owned turns into ⭐ star coins */
@@ -51,7 +51,7 @@ function better(s: GameState, rnd: () => number, list: { item?: { id: string; qt
 /** the bag room a spin needs (a 10-spin can bring several new kinds) */
 const room = (n: number) => n === 10 ? 8 : 2;
 
-type WS = GameState & { wings?: string[]; wingOn?: string; petOn?: string; stars?: number };
+type WS = GameState & { wings?: string[]; wingOn?: string; petOn?: string; stars?: number; diamonds?: number };
 export const wingsOf = (s: GameState) => (s as WS).wings ?? [];
 export const ownsWing = (s: GameState, id: string) => wingsOf(s).includes(id);
 /** the wings out now (owned and chosen), or null */
@@ -73,12 +73,12 @@ function roll(rnd: () => number, ltd: boolean): string | null {
   return null;
 }
 /** spin the machine 1 or 10 times (server) */
-export function spinWings(s: GameState, n: number, rnd: () => number, ltd = WSLOT_LTD): 'gold' | 'bag' | 'n' | { prizes: WPrize[]; cost: number } {
+export function spinWings(s: GameState, n: number, rnd: () => number, ltd = WSLOT_LTD): 'diamonds' | 'bag' | 'n' | { prizes: WPrize[]; cost: number } {
   if (n !== 1 && n !== 10) return 'n';
   const p = s as WS, cost = n === 10 ? WSLOT_PRICE10 : WSLOT_PRICE;
-  if (s.gold < cost) return 'gold';
+  if ((p.diamonds ?? 0) < cost) return 'diamonds';
   if (s.inventory.length + room(n) > invSize(s)) return 'bag';
-  s.gold -= cost;
+  p.diamonds = (p.diamonds ?? 0) - cost;
   const prizes: WPrize[] = [], seen = new Map<string, number>();
   for (let i = 0; i < n; i++) {
     const id = roll(rnd, ltd);
@@ -99,12 +99,12 @@ import type { MountId } from '../data/mounts';
 export const SLOT_MOUNTS: { id: MountId; tier: WingTier }[] = [{ id: 'wolf', tier: 'L' }, { id: 'bear', tier: 'L' }, { id: 'stag', tier: 'SL' }, { id: 'panther', tier: 'SL' }, { id: 'gdragon', tier: 'X' }];
 export interface MPrize { mount?: MountId; item?: { id: string; qty: number }; gold?: number; stars?: number }
 /** spin the mount side 1 or 10 times (server); the same price, the same no-salt prizes */
-export function spinMounts(s: GameState, n: number, rnd: () => number): 'gold' | 'bag' | 'n' | { prizes: MPrize[]; cost: number } {
+export function spinMounts(s: GameState, n: number, rnd: () => number): 'diamonds' | 'bag' | 'n' | { prizes: MPrize[]; cost: number } {
   if (n !== 1 && n !== 10) return 'n';
   const p = s as WS, cost = n === 10 ? WSLOT_PRICE10 : WSLOT_PRICE;
-  if (s.gold < cost) return 'gold';
+  if ((p.diamonds ?? 0) < cost) return 'diamonds';
   if (s.inventory.length + room(n) > invSize(s)) return 'bag';
-  s.gold -= cost;
+  p.diamonds = (p.diamonds ?? 0) - cost;
   const prizes: MPrize[] = [], seen = new Map<string, number>();
   for (let i = 0; i < n; i++) {
     let r = rnd() * 10000, got: (typeof SLOT_MOUNTS)[number] | null = null;

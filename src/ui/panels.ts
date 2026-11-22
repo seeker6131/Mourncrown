@@ -1085,13 +1085,13 @@ export class Panels implements GuildHost {
     if (!this.slot.spinning && this.slot.lines.length) { scr.lineStyle(3, symCol(this.slot.sym), 1).strokeRoundedRect(wx - 7, wy - 7, ww + 14, wh + 14, 7); c.add(k.text(cx0, wy + wh + 10, label(this.slot.sym), 8, '#' + symCol(this.slot.sym).toString(16).padStart(6, '0')).setOrigin(0.5, 0)); }
     // the right side: price, what is inside, buttons, what came out
     const rx = mx + 128 * sc * 0.82, rwid = x + W - 14 - rx;
-    c.add(k.text(rx, y + 58, `หมุนครั้งละ 💰 ${WSLOT_PRICE.toLocaleString()}  •  10 ครั้ง 💰 ${WSLOT_PRICE10.toLocaleString()}`, 9, '#ffe7a0'));
-    c.add(k.text(rx, y + 74, `มี 💰 ${s.gold.toLocaleString()}  •  ${mt ? `พาหนะของฉัน ${SLOT_MOUNTS.filter(m => hasMount(s, m.id)).length}/${SLOT_MOUNTS.length}` : `ปีกของฉัน ${wingsOf(s).length}/${WINGS.length}`}`, 9, '#c8e8ff'));
+    c.add(k.text(rx, y + 58, `หมุนครั้งละ 💎 ${WSLOT_PRICE.toLocaleString()}  •  10 ครั้ง 💎 ${WSLOT_PRICE10.toLocaleString()}`, 9, '#ffe7a0'));
+    c.add(k.text(rx, y + 74, `มี 💎 ${((s as { diamonds?: number }).diamonds ?? 0).toLocaleString()}  •  ${mt ? `พาหนะของฉัน ${SLOT_MOUNTS.filter(m => hasMount(s, m.id)).length}/${SLOT_MOUNTS.length}` : `ปีกของฉัน ${wingsOf(s).length}/${WINGS.length}`}`, 9, '#c8e8ff'));
     c.add(k.text(rx, y + 90, mt ? `ในตู้: 🐎 หมาป่า / หมี (Legend +40%) • กวาง / เสือดำ (SL +45%) • มังกรทอง (Limited +50%) • 🎁 หีบเลือกอุปกรณ์ • ยาเทพ • แก่นโบราณ • ยาบัพ • ยา • ผลึกมานา ฯลฯ • หมุน 10 ครั้ง ได้ของดีอย่างน้อย 1 ชิ้น` : `ในตู้: 🪽 ปีก Legend / SL${WSLOT_LTD ? ' / Limited' : ''} • 🎁 หีบเลือกอุปกรณ์ • ยาเทพ • แก่นโบราณ • ยาบัพ • ยา • ผลึกมานา ฯลฯ • หมุน 10 ครั้ง ได้ของดีอย่างน้อย 1 ชิ้น\n🪽 ใส่แล้วตัวลอย วิ่งเร็วขึ้น: Legend +3% • SL +5% • Limited +10%`, 7.5, '#c8b898', { wordWrap: { width: rwid } }));
     const spin = (n: number) => {
       if (this.slot.spinning) return;
       const cost = n === 10 ? WSLOT_PRICE10 : WSLOT_PRICE;
-      if (s.gold < cost) { sfx.error(); bus.emit(EV.TOAST, `ทองไม่พอ (ต้องใช้ 💰${cost.toLocaleString()}) — ฟาร์มมอนแล้วมาลุ้นใหม่`, '#ff8a6a'); return; }
+      if (((s as { diamonds?: number }).diamonds ?? 0) < cost) { sfx.error(); bus.emit(EV.TOAST, `เพชรไม่พอ (ต้องใช้ 💎${cost.toLocaleString()})`, '#ff8a6a'); return; }
       this.slot.spinning = true; sfx.click();   // (no rebuild while it spins: the picture below keeps turning)
       const t0 = ui.time.now; let res: { prizes: WPrize[] } | null = null, err = '', step = 70;
       actServer(mt ? 'mountSlot' : 'wingSlot', { n }).then(r => { if (refused(r)) err = r.refused; else res = (mt ? { prizes: (r as unknown as { prizes: MPrize[] }).prizes.map(q => ({ ...q, mount: undefined, wing: q.mount ? 'm:' + q.mount : undefined, text: '' })) } : r) as unknown as { prizes: WPrize[] }; });
@@ -1099,7 +1099,7 @@ export class Panels implements GuildHost {
         const el = ui.time.now - t0, done = res || err, img = pic;
         if (!done || el < 1500) { if (img.active) { show(img, syms[Math.floor(Math.random() * syms.length)]); sfx.click(); } if (done) step = Math.min(260, step * 1.18); ui.time.delayedCall(step, tick); return; }
         this.slot.spinning = false;
-        if (err) { sfx.error(); bus.emit(EV.TOAST, err === 'gold' ? 'ทองไม่พอ' : err === 'bag' ? 'กระเป๋าเต็ม — เว้นช่องว่าง 2 ช่อง (หมุน 10 ครั้ง: 8 ช่อง)' : err === 'closed' ? 'ตู้ยังไม่เปิด' : 'หมุนไม่สำเร็จ ลองใหม่', '#ff8a6a'); this.rebuild(); return; }
+        if (err) { sfx.error(); bus.emit(EV.TOAST, err === 'gold' || err === 'diamonds' ? 'เพชรไม่พอ' : err === 'bag' ? 'กระเป๋าเต็ม — เว้นช่องว่าง 2 ช่อง (หมุน 10 ครั้ง: 8 ช่อง)' : err === 'closed' ? 'ตู้ยังไม่เปิด' : 'หมุนไม่สำเร็จ ลองใหม่', '#ff8a6a'); this.rebuild(); return; }
         const tierOf = (w: string) => w.startsWith('m:') ? SLOT_MOUNTS.find(m => m.id === w.slice(2))!.tier : WING_BY_ID[w].tier, nameOf = (w: string) => w.startsWith('m:') ? MOUNTS[w.slice(2) as MountId].name : WING_BY_ID[w].name, ico = (w: string) => w.startsWith('m:') ? '🐎' : '🪽';
         const ps = res!.prizes, rank = (p: WPrize) => p.wing ? (p.stars ? 3 : 10) + 'L SL X'.split(' ').indexOf(tierOf(p.wing)) : p.item && GOOD_IDS.has(p.item.id) ? 2 : p.item?.id === 'pick_rare' ? 1.5 : 1;
         const best = [...ps].sort((a, b) => rank(b) - rank(a))[0];
@@ -1112,8 +1112,8 @@ export class Panels implements GuildHost {
       ui.time.delayedCall(step, tick);
     };
     const busy = this.slot.spinning;
-    c.add(k.button(rx, y + 124, rwid, 26, `🎰 หมุน 1 ครั้ง  •  💰 ${WSLOT_PRICE.toLocaleString()}`, () => spin(1), { size: 9, color: 0x6a2a6a, disabled: busy }));
-    c.add(k.button(rx, y + 154, rwid, 26, `🎰 หมุน 10 ครั้ง  •  💰 ${WSLOT_PRICE10.toLocaleString()}`, () => spin(10), { size: 9, color: 0x8a3a1a, disabled: busy }));
+    c.add(k.button(rx, y + 124, rwid, 26, `🎰 หมุน 1 ครั้ง  •  💎 ${WSLOT_PRICE.toLocaleString()}`, () => spin(1), { size: 9, color: 0x6a2a6a, disabled: busy }));
+    c.add(k.button(rx, y + 154, rwid, 26, `🎰 หมุน 10 ครั้ง  •  💎 ${WSLOT_PRICE10.toLocaleString()}`, () => spin(10), { size: 9, color: 0x8a3a1a, disabled: busy }));
     this.slot.lines.slice(0, 10).forEach((l, i) => c.add(k.text(rx + (i >= 5 ? rwid / 2 : 0), y + 188 + (i % 5) * 13, l, 7.5, l.startsWith('🪽') || l.startsWith('🐎') ? '#ffd84a' : l.startsWith('🧪') ? '#ffb86a' : '#d9c8a0', { wordWrap: { width: rwid / (this.slot.lines.length > 5 ? 2 : 1) - 4 } })));
     c.add(k.button(rx, y + H - 36, rwid, 22, mt ? '🐎 พาหนะของฉัน (ขี่ / ลง)' : '🪽 ปีกของฉัน (ใส่ / ถอด)', () => { this.bagTab = mt ? 'mounts' : 'pets'; this.open('bag'); }, { size: 8.5, color: 0x2a4a5a }));
   }

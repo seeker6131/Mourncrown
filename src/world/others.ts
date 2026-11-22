@@ -85,7 +85,7 @@ export class OtherPlayers {
       if ((o as { bot?: number }).bot) { o.x = o.tx; o.y = o.ty; }   // (🤖 world/botCrowd.ts places them itself)
       else { const q = o.tr.at(nowP, dt); o.x = q.x; o.y = q.y; }   // (net/interp.ts: the sender's clock, a little in the past, no stops / jumps)
       const dist = Math.hypot(o.x - px, o.y - py) / Math.max(1, dt) * 1000;   // (shown speed, px a second)
-      const moving = dist > 12 || (!!o.mv && nowP - DELAY < (b[b.length - 1]?.t ?? 0) + 150);
+      const moving = (o as { bot?: number }).bot ? !!o.mv : dist > 12 || (!!o.mv && nowP - DELAY < (b[b.length - 1]?.t ?? 0) + 150);   // (🤖 a village hero says itself when it walks — botCrowd places it before this runs)
       if (form !== v.form || (now > v.busy && (moving !== v.moving || o.d !== v.dir))) {
         v.form = form; v.moving = moving; v.dir = o.d;
         if (moving && hasAnim(form, 'walk') && !(o.wg && !o.r)) playAnim(v.sp, form, 'walk', o.d, true); else setIdle(v.sp, form, o.d);   // (🪽 flying: legs still)

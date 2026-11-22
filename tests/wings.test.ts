@@ -4,14 +4,14 @@ import { spinWings, setWing, activeWing, ownsWing, WSLOT_PRICE, WSLOT_PRICE10 } 
 import { WINGS } from '../src/data/wings';
 
 let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-const rich = () => { const s = newGame() as ReturnType<typeof newGame> & { stars?: number; wings?: string[] }; s.gold = 1e12; return s; };
+const rich = () => { const s = newGame() as ReturnType<typeof newGame> & { stars?: number; wings?: string[]; diamonds?: number }; s.gold = 1e12; s.diamonds = 1e12; return s; };
 
 describe('🪽 wing slot machine (director 14 Nov)', () => {
-  it('costs gold (16 Nov), refuses without it, 10 spins = 10 prizes, never gold back', () => {
-    const s = rich(); s.gold = 10; expect(spinWings(s, 1, rnd)).toBe('gold');
-    s.gold = WSLOT_PRICE10; const r = spinWings(s, 10, rnd); expect(typeof r).toBe('object');
-    if (typeof r === 'object') { expect(r.prizes.length).toBe(10); expect(s.gold).toBe(0); expect(r.prizes.some(p => p.gold)).toBe(false); }
-    s.gold = WSLOT_PRICE; expect(typeof spinWings(s, 1, rnd)).toBe('object'); expect(spinWings(s, 3, rnd)).toBe('n');
+  it('costs diamonds again (22 Nov: the old price 30 / 270), refuses without them, 10 spins = 10 prizes, never gold back', () => {
+    const s = rich() as ReturnType<typeof rich> & { diamonds?: number }; s.diamonds = 10; expect(spinWings(s, 1, rnd)).toBe('diamonds');
+    s.diamonds = WSLOT_PRICE10; const r = spinWings(s, 10, rnd); expect(typeof r).toBe('object');
+    if (typeof r === 'object') { expect(r.prizes.length).toBe(10); expect(s.diamonds).toBe(0); expect(r.prizes.some(p => p.gold)).toBe(false); }
+    s.diamonds = WSLOT_PRICE; expect(typeof spinWings(s, 1, rnd)).toBe('object'); expect(spinWings(s, 3, rnd)).toBe('n'); expect(WSLOT_PRICE).toBe(30);
   });
   it('wings come out rarely, Limited never while closed, a second copy turns into stars', () => {
     const s = rich(); let wings = 0, ltd = 0;
