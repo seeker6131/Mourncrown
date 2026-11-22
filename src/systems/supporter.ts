@@ -17,7 +17,7 @@ export const SUP_TIERS: SupTier[] = [
 ];
 export const SUP_TITLES: Record<string, string> = { sup1: 'ผู้ร่วมสร้างตำนาน', sup7: 'ผู้ค้ำจุนแห่ง Mourncrown' };
 /** the window in the menu: closed until OBT (the admin sees it now, to check) — the counting itself follows the server's season */
-export const SUP_OPEN = false;
+export const SUP_OPEN = true;   // (opened with the OBT — director 22 Nov; counting still follows the season set in the back office)
 
 /** the season the payments count in (ms; from the back office). No season = nothing counts. */
 export interface SupSeason { from: number; to: number }

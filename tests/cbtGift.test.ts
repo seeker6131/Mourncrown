@@ -8,8 +8,8 @@ import { handlers } from '../src/server/handlers';
 
 const NOW = 1_800_000_000_000;
 describe('CBT gift: VIP 7 days now, once per account', () => {
-  it('is open during the CBT', () => { expect(CBT_ACTIVE).toBe(true); expect(cbtReady(startNewGame())).toBe(true); });
-  it('gives VIP 7 days, the testers\' title, gold and supplies at any level — never diamonds', () => {
+  it('is closed for the OBT (director 22 Nov): nobody can claim it', () => { expect(CBT_ACTIVE).toBe(false); expect(cbtReady(startNewGame())).toBe(false); });
+  it.skipIf(!CBT_ACTIVE)('gives VIP 7 days, the testers\' title, gold and supplies at any level — never diamonds', () => {
     const s = startNewGame(), g0 = s.gold;
     expect(grantCbt(s, NOW)).toBe(true);
     expect(vipActive(s, NOW + 6.9 * 86400000)).toBe(true); expect(vipActive(s, NOW + 7.1 * 86400000)).toBe(false); expect(vipTier(s, NOW)).toBe(2);
@@ -18,11 +18,11 @@ describe('CBT gift: VIP 7 days now, once per account', () => {
     expect(diamonds(s)).toBe(0); expect(cbtGot(s)).toBe(true); expect(cbtReady(s)).toBe(false);
     expect(ACHS.some(a => a.id === 'cbt')).toBe(false);
   });
-  it('only once: a second claim adds nothing', () => {
+  it.skipIf(!CBT_ACTIVE)('only once: a second claim adds nothing', () => {
     const s = startNewGame(); grantCbt(s, NOW); const g = s.gold, v = (s as unknown as { vipUntil: number }).vipUntil;
     expect(grantCbt(s, NOW + 1000)).toBe('claimed'); expect(s.gold).toBe(g); expect((s as unknown as { vipUntil: number }).vipUntil).toBe(v);
   });
-  it('the title can be put back on after wearing another', () => {
+  it.skipIf(!CBT_ACTIVE)('the title can be put back on after wearing another', () => {
     const s = startNewGame(); grantCbt(s, NOW);
     handlers.setTitle(s, { id: null }); expect(titleOf(s)).toBeNull();
     handlers.setTitle(s, { id: 'cbt' }); expect(titleOf(s)).toBe(CBT_TITLE.title);

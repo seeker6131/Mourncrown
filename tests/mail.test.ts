@@ -1,3 +1,4 @@
+import { CBT_ACTIVE } from '../src/systems/cbtGift';
 import { describe, it, expect } from 'vitest';
 import { startNewGame } from '../src/core/save';
 import { addMail, claimMail, deleteMail, mailOf, mailWaiting, takeMailAll, readMail } from '../src/systems/mail';
@@ -39,7 +40,7 @@ describe('the mailbox: gifts the player claims', () => {
   it('the game cannot make letters: the actions only claim / read / delete what is there', () => {
     const s = startNewGame(); expect(handlers.mailClaim(s, { id: 'none' }, { now: NOW, rnd: Math.random, admin: false })).toBe('missing');
   });
-  it('the CBT gift as a letter: claiming it gives VIP + title + pack once; claiming from the menu first closes the letter', async () => {
+  it.skipIf(!CBT_ACTIVE)('the CBT gift as a letter: claiming it gives VIP + title + pack once; claiming from the menu first closes the letter', async () => {
     const { vipActive } = await import('../src/systems/premium');
     const { grantCbt, cbtGot } = await import('../src/systems/cbtGift');
     const s = startNewGame(), g0 = s.gold;

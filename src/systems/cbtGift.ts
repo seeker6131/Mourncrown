@@ -8,7 +8,7 @@ import { grantVip } from './premium';
 import { titlesOf, SPECIAL_TITLES } from '../data/achievements';
 
 /** true while the CBT runs; set false (one server deploy) on OBT day, when the CBT data is wiped */
-export const CBT_ACTIVE = true;
+export const CBT_ACTIVE = false;   // (OBT — director 22 Nov)
 export const CBT_VIP_DAYS = 7;
 /** the CBT testers' title */
 export const CBT_TITLE = { id: 'cbt', title: SPECIAL_TITLES.cbt };

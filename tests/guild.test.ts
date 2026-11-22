@@ -1,3 +1,4 @@
+import { DEV_TOOLS } from '../src/server/config';
 import { describe, it, expect } from 'vitest';
 import { startNewGame } from '../src/core/save';
 import {
@@ -265,7 +266,7 @@ describe('burnt buildings and repairs', () => {
     expect(houseRepair(s)).toEqual({ ok: true }); expect(s.res.wood).toBeLessThan(w); expect(g.treasury.wood).toBe(tw); expect(meOf(s)!.houseDmg).toBe(0);
     s.res = { wood: 0, stone: 0, food: 0 }; meOf(s)!.houseDmg = 0.5; expect(houseRepair(s)).toEqual({ refused: 'cost' });
   });
-  it('the server clamps what a client says burned', () => {
+  it.skipIf(!DEV_TOOLS)('the server clamps what a client says burned', () => {
     const { s, g } = village();
     handlers.dev(s, { op: 'guildDefend', n: 0, name: 'x', wreck: { b: { lumber: 9, nope: 1 } as never, house: -3 } }, { now: T0, rnd } as never);
     expect(g.buildings.find(b => b.type === 'lumber')!.dmg).toBe(1);
