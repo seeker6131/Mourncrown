@@ -6,13 +6,13 @@ export interface MapInfo {
   key: string; w: number; h: number; hero: { x: number; y: number; dir: number };
   exits: { x: number; y: number; label: string }[];
   marks: { x: number; y: number; label: string; col: string }[];
-  dots: { x: number; y: number; kind: 'mon' | 'boss' | 'animal' | 'player' }[];
+  dots: { x: number; y: number; kind: 'mon' | 'boss' | 'animal' | 'player' | 'friend' }[];
   /** buildings and NPCs: tiny names on the small map (you see there is something), readable on the big one */
   names?: { x: number; y: number; label: string; npc: boolean }[];
 }
 interface Host { add: Phaser.GameObjects.GameObjectFactory; textures: Phaser.Textures.TextureManager; VW: number; VH: number; root: Phaser.GameObjects.Container; kit: { text(x: number, y: number, t: string, size: number, col?: string, st?: object): Phaser.GameObjects.Text } }
 
-const DOT: Record<MapInfo['dots'][number]['kind'], [number, number]> = { mon: [0xff5a4a, 1.2], boss: [0xff2a2a, 3], animal: [0xd8a060, 1.2], player: [0x8fd8ff, 1.4] };
+const DOT: Record<MapInfo['dots'][number]['kind'], [number, number]> = { mon: [0xff5a4a, 1.2], boss: [0xff2a2a, 3], animal: [0xd8a060, 1.2], player: [0x8fd8ff, 1.4], friend: [0x5aff7a, 2.2] };   // (👥 party friends: bigger, green)
 
 export class Minimap {
   big = false;
@@ -93,7 +93,7 @@ export class Minimap {
     const P = (px: number, py: number) => [x + Phaser.Math.Clamp(px, 0, m.w) * sx, y + Phaser.Math.Clamp(py, 0, m.h) * sy] as const;
     for (const e of m.marks) { const [a, b] = P(e.x, e.y); g.fillStyle(0xffb040, 1).fillRect(a - 2, b - 2, 4, 4); }
     for (const e of m.names ?? []) { const [a, b] = P(e.x, e.y); if (e.npc) g.fillStyle(0xfff0c0, 0.95).fillCircle(a, b, this.big ? 2.4 : 1.3); else g.fillStyle(0xffd060, 0.9).fillRect(a - (this.big ? 2.5 : 1.5), b - (this.big ? 2.5 : 1.5), this.big ? 5 : 3, this.big ? 5 : 3); }
-    for (const d of m.dots) { const [a, b] = P(d.x, d.y), [c, r] = DOT[d.kind]; g.fillStyle(c, d.kind === 'boss' ? 1 : 0.9).fillCircle(a, b, r * (this.big ? 1.6 : 1)); }
+    for (const d of m.dots) { const [a, b] = P(d.x, d.y), [c, r] = DOT[d.kind]; if (d.kind === 'friend') g.fillStyle(0x0b2a10, 1).fillCircle(a, b, r * (this.big ? 1.6 : 1) + 1); g.fillStyle(c, d.kind === 'boss' || d.kind === 'friend' ? 1 : 0.9).fillCircle(a, b, r * (this.big ? 1.6 : 1)); }
     void time;   // (exits no longer blink — a player: too many flashing dots)
     for (const e of m.exits) { const [a, b] = P(e.x, e.y); g.lineStyle(1, 0x9fffb0, 0.8).strokeCircle(a, b, this.big ? 4 : 2.5); g.fillStyle(0x3aff7a, 1).fillCircle(a, b, 1.5); }
     // the hero: an arrow pointing where they face

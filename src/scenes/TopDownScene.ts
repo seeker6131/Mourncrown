@@ -52,7 +52,7 @@ import { potOf, pickPotion, POT_CD, autoOf, potCount } from '../systems/potions'
 import { farmGoal, farmLeft, farmDone, FARM_KEYS, FARM_NAMES, type FarmGoal } from '../systems/farm';
 import { accountName } from '../net/cloud';
 import { RoomLink } from '../net/room';
-import { partyRoom, friendShard } from '../net/party';
+import { partyRoom, friendShard, party } from '../net/party';
 import { TEST_HOOKS } from '../core/testHooks';
 import { OtherPlayers } from '../world/others';
 import { formName } from '../data/classes';
@@ -1555,9 +1555,10 @@ export class TopDownScene extends Phaser.Scene {
     const exits = this.portals.map(p => ({ x: p.x, y: p.y, label: p.to === 0 ? 'หมู่บ้าน' : p.to === 'select' ? 'แผนที่มอน' : p.to === WILD ? 'ป่าดงดิบ' : p.to === 'starter' ? 'หมู่บ้านเริ่มต้น' : p.to === 'guild' ? 'หมู่บ้านกิลด์' : p.to === 'out' ? 'ทางออก' : `แผนที่ ${p.to}` }));
     const marks = this.wild ? this.pits.map(p => ({ x: p.x, y: p.y, label: `⛏ ${PITS[p.i].name} Lv${PITS[p.i].req}`, col: S().level >= PITS[p.i].req ? '#ffe8a0' : '#a89878' })) : [];
     { const wb = this.stageN && activePet(S()) ? this.combat.wbAt : null, m = wb ? this.combat.mons.find(q => q.sid === wb.sid && q.alive) : undefined; if (wb) marks.push({ x: m?.x ?? wb.x, y: m?.y ?? wb.y, label: `⚡ ${wb.name}`, col: '#fff27a' }); }   // (⛈ storm cloud: the roaming boss on the minimap)
-    const dots: { x: number; y: number; kind: 'mon' | 'boss' | 'animal' | 'player' }[] = [];
+    const dots: { x: number; y: number; kind: 'mon' | 'boss' | 'animal' | 'player' | 'friend' }[] = [];
     if (this.stageN) for (const m of this.combat.mons) if (m.alive) dots.push({ x: m.x, y: m.y, kind: m.boss ? 'boss' : m.animal ? 'animal' : 'mon' });
     for (const c of this.crowd?.list ?? []) dots.push({ x: c.x, y: c.y, kind: 'player' });
+    for (const o of this.link?.others.values() ?? []) dots.push({ x: o.x, y: o.y, kind: party.has(o.id) ? 'friend' : 'player' });   // (👥 party friends in green)
     // names of the buildings and NPCs (director 16 Nov: tiny on the small map, readable when it is opened)
     const names: { x: number; y: number; label: string; npc: boolean }[] = [];
     if (this.inside < 0) for (const o of this.children.list) {
