@@ -1,6 +1,6 @@
 import { tdQuest, rewardText } from '../systems/tdQuests';
 import { REF_NEW_DIA, REF_INVITER_DIA, REF_WING_AT, refLink } from '../systems/refer';
-import { PVP, isPvp } from '../world/stages';
+import { PVP, isPvp, HEAVEN } from '../world/stages';
 import { PVP_HOURS } from '../systems/pvp';
 import { brRound, brNext } from '../systems/br';
 import { WINGS, WING_BY_ID, WING_SPEED, TIER_NAME, TIER_COL } from '../data/wings';
@@ -1658,6 +1658,9 @@ export class Panels implements GuildHost {
     { const br = brRound(), lob = br?.phase === 'lobby'; c.add(k.button(x + 216, ty, 96, 20, lob ? '⚔ สมรภูมิทีม' : br ? `⚔ รอบหน้า ${Math.ceil(brNext() / 60000)} น.` : `⚔ PvP ${PVP_HOURS.map(([a]) => a + ':00').join('/')}`, () => go(PVP), { size: 8.5, color: lob ? 0x8a1a1a : 0x3a2a2a })); }   // (⚔ the battlefield: Lv40+, open hours, entry fee — systems/pvp.ts)
     { const di = act('dungeonInfo', {}); c.add(k.button(x + 108, ty, 104, 20, `⚔ ดันเจี้ยน ${di.max - di.used}/${di.max}`, () => this.open('dungeon'), { size: 8.5, color: 0x6a2a10 })); }
     const pw = 22, px0 = x + W - 14 - LANDS.length * (pw + 5);
+    // 🪽 Fallen Heaven (director 22 Nov): one big map for the whole server, any level, Lv110 monsters, a boss every 10 minutes
+    { const hw = Math.min(124, px0 - (x + 316) - 4), at = hw >= 70 ? { x: x + 316, y: ty } : { x: x + 12, y: y + 50 };
+      c.add(k.button(at.x, at.y, hw >= 70 ? hw : 120, 20, '🪽 เทวาล่มสลาย', () => go(HEAVEN), { size: 8.5, color: 0x4a2a7a })); }
     LANDS.forEach((_, i) => {
       const open = canEnter(STAGES[i * 10]), on = i === li, px = px0 + i * (pw + 5);
       g.fillStyle(open ? COL[i] : 0x1a1612, on ? 1 : 0.6).fillRoundedRect(px, ty + 2, pw, 16, 8);

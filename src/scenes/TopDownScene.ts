@@ -4,7 +4,7 @@
 // Open with ?td in the URL.
 import Phaser from 'phaser';
 import { Combat, MONSTER_PFX } from '../world/tdCombat';
-import { STAGES, WILD, PITS, DUNGEON, isDungeon, stageOf, DUNGEON_SECS, DUNGEON_WAVES, RAID, isRaid, raidStage, dungeonLand, PVP, isPvp } from '../world/stages';
+import { STAGES, WILD, PITS, DUNGEON, isDungeon, stageOf, DUNGEON_SECS, DUNGEON_WAVES, RAID, isRaid, raidStage, dungeonLand, PVP, isPvp, isHeaven } from '../world/stages';
 import { CLUSTER } from '../systems/spawnRate';
 import { CHEST_OPEN_MS, CHEST_REACH } from '../systems/pvpChest';
 import { brRound, brNext } from '../systems/br';
@@ -106,6 +106,7 @@ import tl5Wang from '../assets/td/tl5_wang.png';
 import tl6Wang from '../assets/td/tl6_wang.png';
 import tl7Wang from '../assets/td/tl7_wang.png';
 import tl8Wang from '../assets/td/tl8_wang.png';
+import tl9Wang from '../assets/td/tl9_wang.png';
 import ft3Wang from '../assets/td/ft3_wang.png';
 
 // hero forms (PixelLab characters listed in chars.json)
@@ -195,11 +196,11 @@ export function queueTd(sc: Phaser.Scene, o: { gv: boolean; stageN: number; st: 
   loadAtlas(sc, 'obj');   // every map object in one page (tools/pack_atlas.py)
   preloadFx2(sc, o.stageN || o.gv ? 'first' : 'village');   // guild village: raids / defence fight at once if (o.mount) preloadMounts(sc);
   if (o.gv) for (const [p, u] of Object.entries(ROOM_PNG)) if (!sc.textures.exists(baseName(p))) sc.load.image(baseName(p), u);
-  const tiles: [string, string][] = [['td_tl1', tl1Wang], ['td_tl2', tl2Wang], ['td_tl3', tl3Wang], ['td_ft2', ft2Wang], ['td_ft3', ft3Wang], ['td_tl5', tl5Wang], ['td_tl6', tl6Wang], ['td_tl7', tl7Wang], ['td_tl8', tl8Wang]];
+  const tiles: [string, string][] = [['td_tl1', tl1Wang], ['td_tl2', tl2Wang], ['td_tl3', tl3Wang], ['td_ft2', ft2Wang], ['td_ft3', ft3Wang], ['td_tl5', tl5Wang], ['td_tl6', tl6Wang], ['td_tl7', tl7Wang], ['td_tl8', tl8Wang], ['td_tl9', tl9Wang]];
   for (const [k, u] of tiles) if (!sc.textures.exists(k)) sc.load.image(k, u);
   // only the characters this scene shows: hero forms always; villagers + animals in the village;
   // the land's monsters, its boss (boss stages) and the wild game in a stage
-  const all = ['hero', 'heroF', ...Array.from({ length: 12 }, (_, i) => 'hr' + (i + 1))];
+  const all = ['hero', 'heroF', ...Array.from({ length: 16 }, (_, i) => 'hr' + (i + 1))];   // (hr13-16: form 5)
   const heroes = o.form ? [...new Set(['hero', 'hg', o.form])] : all;
   const keys = o.stageN === WILD ? [...heroes, 'hg', 'mo16', 'mo17'] : o.st ? [...heroes, ...o.st.land.mobs.map(m => m.key), ...(o.boss ? [o.st.land.boss.key] : [])]
     : [...heroes, ...Array.from({ length: 10 }, (_, i) => 'np' + (i + 1)), ...Array.from({ length: 5 }, (_, i) => 'an' + (i + 1))];
@@ -373,7 +374,7 @@ export class TopDownScene extends Phaser.Scene {
   resumePos: { x: number; y: number } | null = null; resumeFarm = false;
   init(data: { stage?: number; room?: number; guild?: boolean; inside?: number; at?: number; raid?: boolean; war?: 'home' | 'enemy'; pos?: { x: number; y: number }; farm?: boolean }) {
     this.resumePos = data?.pos && data.pos.x >= 0 ? data.pos : null; this.resumeFarm = !!data?.farm;
-    this.stageN = data?.stage ?? 0; this.roomPick = data?.room; MW = this.wild || isPvp(this.stageN) ? 2560 : this.stageN ? 2048 : 1280; MH = this.wild || isPvp(this.stageN) ? 1792 : this.stageN ? 1408 : 1024;   // (⚔ the team battlefield is big: chests take finding)
+    this.stageN = data?.stage ?? 0; this.roomPick = data?.room; MW = isHeaven(this.stageN) ? 3072 : this.wild || isPvp(this.stageN) ? 2560 : this.stageN ? 2048 : 1280; MH = isHeaven(this.stageN) ? 2048 : this.wild || isPvp(this.stageN) ? 1792 : this.stageN ? 1408 : 1024;   // (⚔ the team battlefield is big: chests take finding)
     const st0 = runtime.state;
     // (players 17 Nov: guild members always landed in the guild village — on start, after a recall, a death, a map's "village"
     //  gate. Now the home village is home for everyone; the guild village only when asked for: its gate, the guild menu, a war)
@@ -711,7 +712,7 @@ export class TopDownScene extends Phaser.Scene {
     const tl1 = src('td_ft3'), tl2 = src('td_ft2'), tl3 = src('td_ft3');
     const land = this.stageN && !this.wild ? this.st.land.ground : 'forest';
     // other lands: 32px PixelLab sets — haunt TL5 (forest floor / leaf trail), snow TL6 (snow / ice path), lava TL7 (basalt / lava pools), dungeon TL8 (flagstones / water channel)
-    const LAND: Record<string, { k: string; up: Ter[] } | undefined> = { haunt: { k: 'td_tl5', up: ['d', 'c'] }, snow: { k: 'td_tl6', up: ['g', 'w'] }, lava: { k: 'td_tl7', up: ['w'] }, dung: { k: 'td_tl8', up: ['g', 'd', 'c'] } };
+    const LAND: Record<string, { k: string; up: Ter[] } | undefined> = { heaven: { k: 'td_tl9', up: ['d', 'c'] }, haunt: { k: 'td_tl5', up: ['d', 'c'] }, snow: { k: 'td_tl6', up: ['g', 'w'] }, lava: { k: 'td_tl7', up: ['w'] }, dung: { k: 'td_tl8', up: ['g', 'd', 'c'] } };
     const LS = LAND[land];
     if (LS) {
       const img = src(LS.k), T2 = 32;
@@ -993,15 +994,17 @@ export class TopDownScene extends Phaser.Scene {
       dung: [['pillar', 'torch', 'statue'], ['chains', 'cage', 'rubble', 'bones', 'spike', 'barrel', 'rack', 'altar', 'coffin', 'irons', 'brazier', 'bookpile'], ['crystal']],
       war: [['catapult', 'tower', 'tent', 'ballista'], ['banner', 'barricade', 'weapons', 'cart', 'pike', 'palisade', 'brazier', 'crater', 'banner', 'barricade'], ['arrows', 'helmet', 'shield']],
       wild: [['totem', 'ruinhead', 'bigshroom'], ['vinerock', 'hollowlog', 'bush', 'flower', 'nest', 'pitcher'], ['shroomring', 'waterlily']],
+      heaven: [['statue', 'arch', 'tree', 'altar'], ['pillar', 'rubble', 'crystal', 'pillar', 'altar', 'rubble'], ['feathers', 'crystal']],   // (🪽 Fallen Heaven)
     };
     const set = L[land]; if (!set) return;
     const pre = `pp_${land}_`, ok = (k: string) => !!OM[pre + k];
     const [big, mid, small] = set.map(a => a.filter(ok));
-    const area = (MW * MH) / (1280 * 800), LIGHT = new Set(['pp_war_brazier', 'pp_haunt_lantern', 'pp_dung_torch', 'pp_lava_vent', 'pp_lava_crystal', 'pp_haunt_cauldron', 'pp_lava_geyser', 'pp_dung_brazier', 'pp_dung_crystal', 'pp_wild_bigshroom']);
+    const area = (MW * MH) / (1280 * 800), LIGHT = new Set(['pp_war_brazier', 'pp_haunt_lantern', 'pp_dung_torch', 'pp_lava_vent', 'pp_lava_crystal', 'pp_haunt_cauldron', 'pp_lava_geyser', 'pp_dung_brazier', 'pp_dung_crystal', 'pp_wild_bigshroom', 'pp_heaven_crystal', 'pp_heaven_altar']);
     const put = (k: string, x: number, y: number, fw: number, fd: number) => {
       const im = this.obj(k, x, y, fw, fd, true); if (!im) return;
       if (land === 'snow') im.setTint(0xa8c8ff);   // the colour reference warms whites to pink: cool the snow back down
-      if (LIGHT.has(k)) { const l = this.add.image(x, y - (OM[k].foot - OM[k].top) * 0.7, 'td_glow').setTint(k.includes('haunt') ? 0x8affc8 : 0xffa04a).setBlendMode(Phaser.BlendModes.ADD).setDepth(99990).setScale(0.8); this.lamps.push(l); }
+      if (land === 'heaven') im.setTint(0xc4c4f0);   // (🪽 same: the marble came out pinkish — cooled to pale violet-white)
+      if (LIGHT.has(k)) { const l = this.add.image(x, y - (OM[k].foot - OM[k].top) * 0.7, 'td_glow').setTint(k.includes('haunt') ? 0x8affc8 : k.includes('heaven') ? 0xb89aff : 0xffa04a).setBlendMode(Phaser.BlendModes.ADD).setDepth(99990).setScale(0.8); this.lamps.push(l); }
     };
     for (let n = 0, k = 0; k < 400 && n < (land === 'dung' ? 26 : 34) * area; k++) {   // big
       const x = 20 + rnd() * (MW - 40), y = 60 + rnd() * (MH - 70); if (!big.length || pathOff(x, y) < 96 || keepOut(x, y) || !free(x, y, 40)) continue;
@@ -1086,7 +1089,7 @@ export class TopDownScene extends Phaser.Scene {
   /** Farming map: dense forest between the trails, clearings where monsters gather, the village gate in the west. */
   placeStage(rnd: () => number, pick: (k: string, n: number) => string, free: (x: number, y: number, r: number) => boolean) {
     const st = this.st;
-    const tint: Record<string, number> = { forest: 0xffffff, haunt: 0xb8a8d8, lava: 0x8a5a50, snow: 0xe8f4ff, dung: 0x9aa8b8 };
+    const tint: Record<string, number> = { forest: 0xffffff, haunt: 0xb8a8d8, lava: 0x8a5a50, snow: 0xe8f4ff, dung: 0x9aa8b8, heaven: 0xc8c0e8 };
 
     const g = st.land.ground;
     const area = (MW * MH) / (1280 * 800);
@@ -1105,19 +1108,19 @@ export class TopDownScene extends Phaser.Scene {
       return true;
     });
     void pick;
-    if (g === 'dung' || g === 'lava') for (let k = 0; k < 260 * area; k++) {   // boulders and ore instead of a forest
+    if (g === 'dung' || g === 'lava' || g === 'heaven') for (let k = 0; k < (g === 'heaven' ? 36 : 260) * area; k++) {   // boulders and ore instead of a forest (🪽 heaven: scattered marble rocks)
       const x = 10 + rnd() * (MW - 20), y = 40 + rnd() * (MH - 50);
       if (this.trailOff(x, y) < 62 || inClear(x, y) || !free(x, y, 12)) continue;
-      const o = this.obj(rnd() < 0.7 ? pick('rock', 8) : pick('ore', 7), x, y, 0.6, 4); o?.setTint(g === 'lava' ? 0xd09080 : 0x9aa8b8);
+      const o = this.obj(rnd() < 0.7 ? pick('rock', 8) : pick('ore', 7), x, y, 0.6, 4); o?.setTint(g === 'lava' ? 0xd09080 : g === 'heaven' ? 0xb0a8d8 : 0x9aa8b8);
       void o;
     }
     this.placeLandProps(isPvp(this.stageN) ? 'war' : g, rnd, free, (x, y) => this.trailOff(x, y), inClear);
-    if (g !== 'dung') this.roadEdges(rnd, g === 'snow' ? 0xc8dcff : g === 'lava' ? 0x9a7060 : g === 'haunt' ? 0xa898c8 : 0xffffff);
+    if (g !== 'dung') this.roadEdges(rnd, g === 'snow' ? 0xc8dcff : g === 'lava' ? 0x9a7060 : g === 'haunt' || g === 'heaven' ? 0xa898c8 : 0xffffff);
     for (let k = 0; k < 220 * area; k++) {
       const x = 20 + rnd() * (MW - 40), y = 30 + rnd() * (MH - 40);
       if (!free(x, y, 8)) continue;
-      const r = rnd(), im = this.add.image(Math.round(x), Math.round(y), 'o_' + (r < 0.5 ? pick('rock', 8) : r < 0.75 ? pick('tuft', 2) : pick('pebble', 6))).setOrigin(0.5, 0.85).setDepth(y);
-      void im;
+      const r = rnd(), im = this.add.image(Math.round(x), Math.round(y), 'o_' + (r < 0.5 ? pick('rock', 8) : r < 0.75 && g !== 'heaven' ? pick('tuft', 2) : pick('pebble', 6))).setOrigin(0.5, 0.85).setDepth(y);
+      if (g === 'heaven') im.setTint(0xb8b0e0);   // (🪽 no green tufts in the fallen heaven; stones in its violet)
     }
     const gy = this.trailMain(24);
     this.gateSpots = [];   // (player report 14 Nov: a dungeon has no corner gates — the last map's spots put heroes inside its walls)
@@ -1218,6 +1221,11 @@ export class TopDownScene extends Phaser.Scene {
   /** going out costs supplies (food); stages 1-2 are free */
   enterStage(n: number, room?: number) {
     const s = S();
+    if (isHeaven(n)) {   // 🪽 Fallen Heaven: anyone may come, any level (its monsters stay Lv110 — a warning, not a lock)
+      if (s.outfit === 'gather') s.outfit = 'hunt';
+      if (s.level < 100) bus.emit(EV.TOAST, '⚠ ดินแดนเทวาล่มสลาย: มอน Lv110 — แข็งแกร่งพอค่อยลุยลึก ระวังตัวด้วย!', '#ffb08a');
+      saveGame(s); this.portalCool = this.time.now + 99999; this.cameras.main.fadeOut(250); this.time.delayedCall(260, () => showWait()); this.time.delayedCall(300, () => this.scene.restart({ stage: n })); return;
+    }
     if (isRaid(n)) {   // ⚔ the village raid: anyone may come, any level
       if (s.outfit === 'gather') s.outfit = 'hunt';
       saveGame(s); this.portalCool = this.time.now + 99999; this.cameras.main.fadeOut(250); this.time.delayedCall(260, () => showWait()); this.time.delayedCall(300, () => this.scene.restart({ stage: RAID })); return;

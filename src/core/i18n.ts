@@ -508,6 +508,8 @@ const EN: Record<string, string> = {
   '⚠ ยังไม่ผูก Google — เปลี่ยนเครื่องตัวละครจะหาย • แตะ': '⚠ Not linked to Google — your hero is lost on a new device • tap',
   'กลับ': 'Back', 'ยืนยัน': 'Confirm', 'เพื่อ': 'to', 'และ': 'and', 'หรือ': 'or',
   // 👑 supporter tiers (src/systems/supporter.ts)
+  '🪽 เทวาล่มสลาย': '🪽 Fallen Heaven', 'ดินแดนเทวาล่มสลาย': 'Fallen Heaven', 'อัศวินฟ้าร่วง': 'Fallen Sky Knight', 'ภูตแสงแตกสลาย': 'Shattered Light Wraith', 'สิงโตหินเฝ้าวิหาร': 'Temple Stone Lion', 'เทวาผู้ร่วงหล่น': 'The Fallen Seraph',
+  '⚠ ดินแดนเทวาล่มสลาย: มอน Lv110 — แข็งแกร่งพอค่อยลุยลึก ระวังตัวด้วย!': '⚠ Fallen Heaven: Lv110 monsters — only go deep when you are strong enough. Careful!',
   'เทพสงครามสวรรค์': 'Celestial War God', 'เทพธนูนภา': 'Sky Bow Deity', 'เทพแห่งดวงดาว': 'Star Deity', 'เทพผู้พิทักษ์': 'Guardian Deity',
   'ปิดปรับปรุงเซิร์ฟเวอร์': 'Server maintenance', 'กำลังอัปเดตเกม กลับมาเร็ว ๆ นี้': 'Updating the game — back soon', 'เกมจะเชื่อมต่อใหม่เองเมื่อเซิร์ฟเปิด': 'The game reconnects by itself when the server opens',
   '🐞 แก้แล้ว: ตีมอนตายแล้วขึ้น "เซิร์ฟไม่รับ" ไม่ได้ EXP / ทอง — ตอนนี้เซิร์ฟจ่ายให้ครบ (เน็ตสะดุดก็ส่งซ้ำให้เอง)': '🐞 Fixed: killing a monster sometimes showed "Server refused" with no EXP / gold — the server now pays every kill (and resends if your connection hiccups)',
