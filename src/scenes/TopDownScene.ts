@@ -56,6 +56,7 @@ import { partyRoom, friendShard, party } from '../net/party';
 import { BotCrowd } from '../world/botCrowd';
 import { botRoomOk } from '../systems/bots';
 import { openMonument } from '../ui/monumentDom';
+import { openMapSelect } from '../ui/mapSelectDom';
 import monumentPng from '../assets/td/monument.png';
 /** a normal swing's animation (9 frames at 18 a second) — the old pace of every hero's swings */
 const SWING_MS = 500;
@@ -68,7 +69,7 @@ import { bus, EV } from '../core/events';
 import { tick as settleTick, buildingAt, underConstruction, ensureNpcVillage, VILLAGE_PLOT_OF, VILLAGE_HOME_PLOT } from '../systems/settlement';
 import { BUILDINGS, RES_NAMES, type BuildingId } from '../data/buildings';
 import type { TdUIScene } from './TdUIScene';
-import { CH, preloadChars, createCharAnims, setIdle, playAnim, hasAnim, hitMs, formKeyOf, headH } from '../world/chars';
+import { CH, preloadChars, createCharAnims, setIdle, playAnim, hasAnim, hitMs, formKeyOf, headH, loadIdle } from '../world/chars';
 import objMeta from '../assets/td/obj/objs.json';
 import { GuildTown, gvTerrain, gvBridges } from '../world/guildTown';
 import { pxShadow } from '../world/pxShadow';
@@ -1344,7 +1345,13 @@ export class TopDownScene extends Phaser.Scene {
   bountyT = 0;
 
   /** the stage select is a TdUI panel (same skin as the other windows) */
-  stageSelect() { const u = this.ui; if (u) { u.panels.stSel = 0; u.panels.open('stages'); } this.portalCool = this.time.now + 600; }
+  stageSelect() {   // 🗺 the new map window (ui/mapSelectDom.ts — director 22 Nov: beautiful, modern, easy to pick and read)
+    const u = this.ui; this.portalCool = this.time.now + 600; if (!u) return;
+    const faces = new Map<string, string>(), tex = u.textures;
+    openMapSelect({ s: S(), dungeon: () => act('dungeonInfo', {}) as { used: number; max: number }, go: n => this.enterStage(n), openDungeon: () => u.panels.open('dungeon'),
+      load: (keys, done) => loadIdle(u, keys, done),
+      face: key => { if (faces.has(key)) return faces.get(key)!; const k = `c_${key}_idle`; if (!tex.exists(k)) return ''; try { const d = tex.getBase64(k, 0) as string; faces.set(key, d); return d; } catch { return ''; } } });
+  }
   selectUi: Phaser.GameObjects.GameObject[] | null = null;
   makingUi = false;
   uiCam!: Phaser.Cameras.Scene2D.Camera;
