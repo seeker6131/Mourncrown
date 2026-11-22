@@ -26,7 +26,8 @@ class PlayLink {
       if (m.t === 'hi') { this.full = null; this.wiped(m.own); this.apply(m.own); this.ready = !!m.has; this.delay = 1000; if (!m.has) setTimeout(() => this.retry(), 4000); return; }   // (no save on the server yet: the first upload seeds it)
       if (m.t === 'r') { this.apply(m.own); const f = this.wait.get(m.q!); this.wait.delete(m.q!); f?.({ r: m.r, own: m.own ?? {} }); return; }
       if (m.t === 'on') { bus.emit('net:online', Number((m as { n?: number }).n) || 0); return; }   // how many are playing now
-      if ((m as { t: string }).t === 'ann') { bus.emit('net:ann', m); return; }   // 📢 the admin's announcement
+      if ((m as { t: string }).t === 'ann') { bus.emit('net:ann', m); return; }
+      if ((m as { t: string }).t === 'offres') { this.apply(m.own); bus.emit('net:offres', (m as { res?: unknown }).res); return; }   // 🌙 an offline farming trip was paid (ui/offFarmDom.ts)   // 📢 the admin's announcement
       if ((m as { t: string }).t === 'town') { setTownView(m as unknown as TownView); return; }   // 🏘 the central buildings + the next raid
       if (m.t === 'party' || m.t === 'pinv' || m.t === 'pno' || m.t === 'pnear' || m.t === 'pchat') { bus.emit('net:' + m.t, m); return; }   // 👥 party notes (net/party.ts)
       if (m.t === 'pay') { this.apply(m.own); bus.emit('net:pay', { sid: m.sid, r: m.r }); }

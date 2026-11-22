@@ -1369,7 +1369,11 @@ export class Player {
     // the test buttons (free VIP / diamonds / levels / kits / unlock-all) work only for the admin accounts (server/cf.json)
     if ((name === 'dev' || name === 'devTest') && !(this.env.ADMINS ?? '').split(',').includes(this.id)) return { r: { refused: 'dev' }, own: {} };
     if (!(this.env.ADMINS ?? '').split(',').includes(this.id)) delete st.tdUnlockAll;
-    if ((st as { off?: unknown }).off && OFF_STOP.has(name)) { const res = offSettle(st as unknown as GameState, Date.now()); if (res) this.send({ t: 'offres', res, own: { off: null } }); }   // (🌙 playing again ends the offline trip: never both at once)
+    // (going home — enterMap 0, also sent when the trip starts on a monster map and the hero recalls — is not playing again)
+    if ((st as { off?: unknown }).off && OFF_STOP.has(name) && !(name === 'enterMap' && !Number((args as { n?: number } | null)?.n))) {
+      const res = offSettle(st as unknown as GameState, Date.now());
+      if (res) { const own: St = { off: null }; for (const k of Object.keys(st)) if (!CLIENT_KEYS.has(k)) own[k] = st[k]; this.dirty = true; this.send({ t: 'offres', res, own }); }   // (the whole valuable state: the trip changed gold / EXP / bag / resources before this action's own diff)
+    }   // (🌙 playing again ends the offline trip: never both at once)
     const before = new Map<string, string>(); for (const k of Object.keys(st)) if (!CLIENT_KEYS.has(k)) before.set(k, JSON.stringify(st[k]));
     useMem(this.mem);
     const realG = (st as { guildId?: string }).guildId ? st.guild : undefined;

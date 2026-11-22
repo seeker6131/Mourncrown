@@ -52,6 +52,7 @@ import { act, actServer, callServer, isOnline, refused } from '../net/client';
 import { isAdmin, SERVER, accountToken, googleLinked, accountName, signOut, accountId, prevHeroes } from '../net/cloud';
 import { openLinkGoogle } from '../net/linkGoogle';
 import { openShowCode, openEnterCode, openPrev } from '../net/devices';
+import { openOffFarm } from './offFarmDom';
 import { showWait } from '../core/wait';
 import { askName } from '../net/namePrompt';
 import { canBrew, activeElixir } from '../systems/alchemy';
@@ -1321,6 +1322,7 @@ export class Panels implements GuildHost {
       });
     }, 0x1f4a6a);
     // 📱 several devices (director 16 Nov): a code for the other device, a code from it, heroes played here before
+    b((s as { off?: unknown }).off ? '🌙 ฟาร์มออฟไลน์ (กำลังฟาร์มอยู่)' : '🌙 ฟาร์มออฟไลน์ (ปิดเกมแล้วยังได้ของ)', () => { saveGame(s); this.close(); openOffFarm((this.ui as unknown as { td?: { stageN?: number; wild?: boolean; dungeon?: unknown } }).td?.stageN ?? 0); }, 0x3a2a6a);
     if (accountToken()) b('📱 เล่นบนอีกเครื่อง (รับโค้ด)', () => { saveGame(s); this.close(); openShowCode(); }, 0x1f4a6a);
     b('📱 ใส่โค้ดจากอีกเครื่อง', () => { saveGame(s); this.close(); openEnterCode(() => location.reload()); }, 0x2a4a5a);
     if (prevHeroes().length) b('↩ ตัวละครเดิมบนเครื่องนี้', () => { saveGame(s); this.close(); openPrev(() => location.reload()); }, 0x3a3a5a);
