@@ -28,7 +28,7 @@ import { STAGES, WILD, PITS, stageOf, scaleStats, LANDS, DUNGEON, isDungeon, dun
 import { pickBase, makeGear, rollRarity, isGear } from '../systems/loot';
 import { WB } from './mapSim';
 import { LAND_SET } from '../data/sets';
-import { dayKey } from '../systems/daily';
+import { dayKey, dailyProgress, type DailyTask } from '../systems/daily';
 import { energy, gatherMult, huntMult, clampRes } from '../systems/economy';
 import { applyKill } from '../systems/rewards';
 import { gatherReward, brew, type Vein } from '../systems/alchemy';
@@ -55,7 +55,7 @@ import { adminForm } from '../systems/adminKit';
 import { listItem, cancelListing } from '../systems/market';
 import { buyDiamondItem, claimVipGift, grantVip, grantDiamonds, vipActive } from '../systems/premium';
 import { claimTdQuest } from '../systems/tdQuests';
-import { acceptQuest, completeQuest } from '../systems/quests';
+import { acceptQuest, completeQuest, onKill as questKill } from '../systems/quests';
 import { eatSupplies, heroFed } from '../systems/supplies';
 import { giveTestKit, testLevelUp } from '../systems/testKit';
 import { invSize } from '../core/state';
@@ -198,7 +198,8 @@ export const handlers = {
     // the first roaming boss you help beat on each map: +1 skill point (took over from the land bosses)
     let skillPt = 0; { const bf = ((s as { bossFirst?: number[] }).bossFirst ??= []); if (!bf.includes(n)) { bf.push(n); bonusSkillPt(s); skillPt = 1; } }
     passAdd(s, PASS_SEASON, 'wb', c.now);   // (🎟)
-    return { skillPt, elite: false, gold, exp, levels, wood: 0, stone: 0, food: 0, mats: [] as { id: string; qty: number }[], gear, cleared: false, drops, restExp: 0, wb: { killer: !!a.killer, share }, mount };
+    const daily = [...dailyProgress(s, 'kill', 1, c.now), ...dailyProgress(s, 'boss', 1, c.now)];
+    return { daily, skillPt, elite: false, gold, exp, levels, wood: 0, stone: 0, food: 0, mats: [] as { id: string; qty: number }[], gear, cleared: false, drops, restExp: 0, wb: { killer: !!a.killer, share }, mount };
   },
   /** a monster / animal died — the server checks it can live on this map and that the hero could deal that much damage */
   /** (shared map) a monster the room's host spawned: known here too, so its kill can be paid */
@@ -276,7 +277,10 @@ export const handlers = {
     goalProgress(s, base.animal ? 'animal' : 'kill', 1, c.now);
     if (!base.animal) passAdd(s, PASS_SEASON, 'kill', c.now);   // (🎟 season pass points)
     if (isHeaven(n) && s.level >= ABYSS_LV && c.rnd() < ABYSS_KILL) give('abyss_shard', 1);   // (💠 Fallen Heaven, Lv100+)
-    return { ...r, drops, restExp, partyExp };   // (VIP auto-sell removed — director 2026-11-12)
+    if (!base.animal) questKill(s, a.kind);   // (23 Nov audit: the elder's "kill N" quests were never counted — nothing called this)
+    // ☀ daily tasks count HERE, on the server (23 Nov audit: they were only counted on the device, so they never finished)
+    const daily: DailyTask[] = base.animal ? [] : [...dailyProgress(s, 'kill', 1, c.now), ...(a.boss || bounty ? dailyProgress(s, 'boss', 1, c.now) : [])];
+    return { ...r, drops, restExp, partyExp, daily };   // (VIP auto-sell removed — director 2026-11-12)
   },
   /** pick up a drop from the ground (first come, first served) */
   pickup(s: GameState, a: { did: number; dis?: number | number[]; dset?: boolean }, c: Ctx) {
@@ -321,6 +325,7 @@ export const handlers = {
     nd.hits++; const max = a.rare ? 6 : 4;
     if (nd.hits >= max) { nd.hits = 0; nd.until = c.now + (a.rare ? 240000 : 45000) - 1500; }
     mem.nodes.set(a.node, nd);
+    if (r.amt) (r as typeof r & { daily?: DailyTask[] }).daily = dailyProgress(s, a.kind === 'wood' ? 'wood' : 'stone', r.amt, c.now);   // (☀ daily: on the server)
     return r;
   },
   /** Deepwild rooms: 100 players each; until online the counts are simulated */
@@ -383,7 +388,7 @@ export const handlers = {
   equip: (s: GameState, a: { uid: number }) => equip(s, a.uid),
   unequip: (s: GameState, a: { uid: number }) => unequipUid(s, a.uid),
   useItem: (s: GameState, a: { uid: number }, c: Ctx) => { if (isRaid(mem.map) || raidFlag.on) { const it = s.inventory.find(i => i.uid === a.uid); if (it && itemDef(it.id).heal) return null; } return useItem(s, a.uid, c.now); },   // (⚔ the village raid: no healing potions)
-  craft: (s: GameState, a: { slot: EquipSlot }, c: Ctx) => townBroken.has('forge') ? no('broken') : craft(s, a.slot, c.rnd),
+  craft: (s: GameState, a: { slot: EquipSlot }, c: Ctx) => { if (townBroken.has('forge')) return no('broken'); const r = craft(s, a.slot, c.rnd); return r && typeof r === 'object' && 'ok' in r && r.ok ? Object.assign(r, { daily: dailyProgress(s, 'craft', 1, c.now) }) : r; },
   cook: (s: GameState, a: { meal: MealId }, c: Ctx) => townBroken.has('kitchen') ? no('broken') : cook(s, a.meal, c.now),
   build: (s: GameState, a: { plot: number; id: BuildingId }, c: Ctx) => build(s, a.plot, a.id, c.now),
   // production runs here too (it used to run on the device only: the server's buildings never filled, so collecting was
@@ -415,7 +420,9 @@ export const handlers = {
   paraSpend: (s: GameState, a: { k: ParaKey; n?: number }) => paraSpend(s, a.k, a.n),   // (⭐ glory stars)
   offStart: (s: GameState, a: { n: number; tonic?: boolean }, c: Ctx) => offStart(s, a.n, c.now, a.tonic !== false),   // (🌙 offline farming)
   offStop: (s: GameState, _a: Record<string, never>, c: Ctx) => offSettle(s, c.now, c.rnd) ?? { refused: 'off' },
-  paraReset: (s: GameState, _a: Record<string, never>) => paraReset(s),   // (🦊 the server knows the map)
+  paraReset: (s: GameState, _a: Record<string, never>) => paraReset(s),
+  /** skills cast (the main quest counts them): the game sends them every few seconds — kills paid by the map room carry none (23 Nov audit) */
+  casts(s: GameState, a: { n: number }, c: Ctx) { if (!rateOk('casts', 1, c.now)) return no('rate'); const n = Math.max(0, Math.min(20, Math.floor(Number(a.n) || 0))); const sv = s as GameState & { tdCasts?: number }; sv.tdCasts = (sv.tdCasts ?? 0) + n; return { ok: true }; },   // (🦊 the server knows the map)
   // 👥 characters on the account (systems/chars.ts) — online the server's own checks (unique names, the shown name) run first
   charCreate: (s: GameState, a: { name: string }) => { const n = String(a.name ?? '').trim(); if (!nameOk(n)) return no('name'); return createChar(s, n); },
   charSwitch: (s: GameState, a: { slot: number }) => { const r = switchChar(s, Number(a.slot)); return 'refused' in r ? r : { ok: true as const, st: s }; },

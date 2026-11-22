@@ -1,4 +1,5 @@
 import { MOUNTS } from '../data/mounts';
+import { dailyToasts } from '../systems/daily';
 import { raidAtk, raidFlag } from '../systems/townRaid';
 import { isPvp, stageOf, dungeonHpK, isHeaven } from './stages';
 import { PVP_MON_HP, PVP_MON_ATK } from '../systems/pvp';
@@ -719,6 +720,7 @@ export class Combat {
         if (!md.stars) { const pil = fx2(this.s, md.tier === 'SL' ? 'fx_drop_sl' : 'fx_drop_legend', m.x, m.y, m.y + 2, 1.1); this.s.time.delayedCall(3000, () => pil?.destroy()); this.s.cameras.main.flash(250, 255, 200, 80); } } }
     if (bty) { bus.emit(EV.TOAST, `👑 ปราบ ${bty.name}! ได้ค่าหัว 💰${bty.gold} + แก่นโบราณ`, '#ffb04a'); fx2(this.s, 'fx_raid_victory', m.x, m.y - 30, 99995, 1.3); }
     if ((r as { skillPt?: number }).skillPt) bus.emit(EV.TOAST, '✨ ปราบบอสแผนที่นี้ครั้งแรก — ได้แต้มสกิล +1!', '#9fffb0');
+    for (const t of dailyToasts((r as { daily?: unknown }).daily)) bus.emit(EV.TOAST, t, '#9fffb0');   // (☀ counted by the server)
     if (r.elite) { bus.emit(EV.TOAST, `✨ ปราบมอนทอง! ทอง x5 EXP x3`, '#ffd84a'); this.vfx.star(m.x, m.y - 20, 0xffd84a, 2); }
     if (r.drops?.length) this.dropLoot(m.x, m.y, r.drops);
     if (r.gold) sfx.coinSoft();

@@ -31,7 +31,7 @@ import { WHEEL_SEGS, WHEEL_PRICE, WHEEL_OPEN, pickChoices, type WheelPrize } fro
 import { DWHEEL_SEGS, DWHEEL_PRICE, DWHEEL_PRICE10, DWHEEL_OPEN, DIAMOND_ODDS_SHOWN, STAR_TRADE, dChance } from '../systems/diamondWheel';
 import { SKILL_MAX, currentSkills, nextForm, activeTier } from '../systems/stats';
 import { formKeyOf, loadIdle } from '../world/chars';
-import { ensureDaily, dailyProgress, DAILY_NAMES, dayKey } from '../systems/daily';
+import { ensureDaily, DAILY_NAMES, dayKey, dailyToasts } from '../systems/daily';
 import { derive, expToNext, MAX_LEVEL } from '../systems/stats';
 import { rarOf, rarMult, affixText, isGear, GEAR_BASES } from '../systems/loot';
 import { SHOP_SHARD_DAILY, itemDef, RARITY_COLORS, RARITY_NAMES, SHOP_STOCK, upgradeCost, upgradeChance, upgradeMult, MAX_UPGRADE, maxUpgrade, type ItemDef } from '../data/items';
@@ -53,6 +53,7 @@ import { isAdmin, SERVER, accountToken, googleLinked, accountName, signOut, acco
 import { openLinkGoogle } from '../net/linkGoogle';
 import { openShowCode, openEnterCode, openPrev } from '../net/devices';
 import { openOffFarm } from './offFarmDom';
+import { claimMainQuest } from './questClaim';
 import { showWait } from '../core/wait';
 import { askName } from '../net/namePrompt';
 import { canBrew, activeElixir } from '../systems/alchemy';
@@ -855,7 +856,7 @@ export class Panels implements GuildHost {
         const crafted = (res: ReturnType<typeof act<'craft'>>) => {
           if (refused(res)) { sfx.error(); bus.emit(EV.TOAST, '🔥 โรงหลอมกลางถูกทำลาย — ช่วยกันซ่อมที่หมู่บ้านกลางก่อน', '#ff9a6a'); return; }
           if (res.ok) {
-            for (const t of dailyProgress(s, 'craft')) bus.emit(EV.TOAST, `✔ ภารกิจประจำวัน: ${DAILY_NAMES[t.kind]} สำเร็จ! +${t.gold} G`, '#9fffb0');
+            for (const t of dailyToasts((res as { daily?: unknown }).daily)) bus.emit(EV.TOAST, t, '#9fffb0');   // (☀ counted by the server — 23 Nov audit)
             sfx.upgradeOk(); bus.emit('td:fx', res.rar >= 4 ? 'fx_ore_rare' : 'fx_upgrade_ok'); const col = '#' + RARITY_COLORS[res.rar].toString(16).padStart(6, '0');
             bus.emit(EV.TOAST, `หลอมได้ [${RARITY_NAMES[res.rar]}] ${itemDef(res.id).name}!`, col);
             const fl = ui.add.rectangle(0, 0, ui.VW, 360, RARITY_COLORS[res.rar], 0.35).setOrigin(0);
@@ -1261,8 +1262,8 @@ export class Panels implements GuildHost {
       c.add(k.text(x + 28 + bw, y + 70, `${t.cur}/${t.q.need}`, 9, '#f3e6c4'));
       c.add(k.text(x + 22, y + 86, `รางวัล: ${rewardText(t.q.reward, id => itemDef(id).name)}`, 8.5, '#e8d8b0', { wordWrap: { width: W - 170 } }));
       if (t.done) c.add(k.button(x + W - 136, y + 92, 112, 24, '🎁 รับรางวัล', () => {
-        const q = act('claimTdQuest', {}); if (!q) return;
-        bus.emit('td:fx', 'fx_quest'); sfx.levelUp(); bus.emit(EV.TOAST, `✔ ${q.title} — ได้รับ ${rewardText(q.reward, id => itemDef(id).name)}`, '#9fffb0'); saveGame(s); bus.emit(EV.STATE_CHANGED); this.rebuild();
+        claimMainQuest(q => { if (!q) return;
+        bus.emit('td:fx', 'fx_quest'); sfx.levelUp(); bus.emit(EV.TOAST, `✔ ${q.title} — ได้รับ ${rewardText(q.reward, id => itemDef(id).name)}`, '#9fffb0'); saveGame(s); bus.emit(EV.STATE_CHANGED); this.rebuild(); });
       }, { size: 9, color: 0x2f6a3a }));
       else c.add(k.button(x + W - 136, y + 92, 112, 24, '🧭 นำทาง', () => { this.close(); bus.emit('td:questNav'); }, { size: 9, color: 0x2a4a7a }));
     } else c.add(k.text(x + 22, y + 60, '🏆 ทำเควสต์หลักครบทุกข้อแล้ว!', 11, '#9fffb0'));

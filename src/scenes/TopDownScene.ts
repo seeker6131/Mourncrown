@@ -23,7 +23,7 @@ import { sfx } from '../audio/sfx';
 import { playSkill } from '../audio/skillSfx';
 import { PathGrid } from '../world/pathfind';
 import { ensurePfx, pfxFor } from '../world/pfx';
-import { act, actServer, isOnline, refused } from '../net/client';
+import { act, actServer, isOnline, refused, callServer } from '../net/client';
 import { TUT_STEPS, tutStep, tutActive } from '../systems/progress';
 import { titleOf } from '../data/achievements';
 import { energyLeft, resCap } from '../systems/economy';
@@ -37,6 +37,7 @@ import { derive } from '../systems/stats';
 import { Village, populateVillage } from '../world/npcs';
 import { activeTier, nextForm, currentSkills } from '../systems/stats';
 import { beginCast, castQ } from '../systems/skillCast';
+import { dailyToasts } from '../systems/daily';
 import { SKILL_BY_ID } from '../data/skills';
 
 import { vipActive, vipTier, VIP_AURA, VIP_WALK } from '../systems/premium';
@@ -459,6 +460,9 @@ export class TopDownScene extends Phaser.Scene {
     // return scroll: back to the village from any map
     const recall = () => { if (!this.stageN || this.dead) return; if (isPvp(this.stageN)) { bus.emit(EV.TOAST, '⚔ ในสมรภูมิใช้ม้วนกลับบ้านไม่ได้ — เดินไปที่ประตูทางออก', '#ff8a6a'); return; } this.portalCool = this.time.now + 99999; fx2(this, 'fx_recall', this.hero.x, this.hero.y + 6, this.hero.y + 1); sfx.cast(); this.time.delayedCall(650, () => this.cameras.main.fadeOut(250)); this.time.delayedCall(910, () => showWait()); this.time.delayedCall(950, () => this.scene.restart({ stage: 0 })); };
     bus.on('td:recall', recall); this.events.once('shutdown', () => bus.off('td:recall', recall));
+    // (23 Nov audit: the main quest's "use skills" counted here only — kills paid by the map room carry no casts) every 3 s
+    //  the casts go to the server too, so its count and the quest's match
+    this.time.addEvent({ delay: 3000, loop: true, callback: () => { if (castQ.n > 0 && isOnline()) { const n = castQ.n; castQ.n = 0; void callServer('casts', { n }); } } });
     const qNav = (spec?: NavSpec) => this.questNav(spec); bus.on('td:questNav', qNav); this.events.once('shutdown', () => bus.off('td:questNav', qNav));
     if (navAuto.on) { navAuto.on = false; if (this.stageN && !this.wild && !this.dungeon && !this.townRaid) this.time.delayedCall(1500, () => { if (this.sys.isActive() && !S().auto) this.toggleAuto(); }); }   // (🧭 quest guide: fight on arrival)
     const onFx = (k: string) => fx2(this, k, this.hero.x, this.hero.y - 18, 99993, 1);
@@ -2485,6 +2489,7 @@ export class TopDownScene extends Phaser.Scene {
     const gathered = (r: ReturnType<typeof act<'gather'>>) => {
       const s = S(), h = this.hero;
       if (!refused(r)) this.tutGathered = true;
+      if (!refused(r)) for (const t of dailyToasts((r as { daily?: unknown }).daily)) bus.emit(EV.TOAST, t, '#9fffb0');   // (☀ counted by the server)
       if (refused(r) && r.refused === 'tired' && this.farm) this.stopFarm('⚡ หมดแรง — หยุดฟาร์มออโต้ (ฟื้นแรง: นอนเตียงบ้าน / ยาฟื้นแรงที่ร้านค้า / รอฟื้นเองชั่วโมงละ 60)');
       if (refused(r) && r.refused === 'tired') { if (this.time.now > this.gatherTipT) { this.gatherTipT = this.time.now + 6000; bus.emit(EV.TOAST, '⚡ หมดแรงเก็บของ — ฟื้นแรงได้: นอนเตียงในบ้าน • ยาฟื้นแรง (ร้านค้า) • รอฟื้นเองชั่วโมงละ 60 • รีเซ็ตเที่ยงคืน', '#ffb080'); } return; }
       if (refused(r)) { if (r.refused === 'level') bus.emit(EV.TOAST, `ต้องเลเวล ${n.vein?.req} ถึงจะขุดแร่ที่นี่ได้`, '#ff8a6a'); return; }

@@ -39,6 +39,8 @@ export function ensureDaily(s: GameState, now = Date.now()) {
   return st.daily;
 }
 
+/** (game) the toasts for daily tasks the server says just finished */
+export const dailyToasts = (l: unknown) => (Array.isArray(l) ? l as DailyTask[] : []).map(t => `✔ ภารกิจประจำวัน: ${DAILY_NAMES[t.kind]} สำเร็จ! +${t.gold} G`);
 /** Record progress; returns tasks that just completed. */
 export function dailyProgress(s: GameState, kind: DailyKind, n = 1, now = Date.now()): DailyTask[] {
   const d = ensureDaily(s, now);
