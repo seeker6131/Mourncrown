@@ -16,7 +16,7 @@ function leaf(scene: Phaser.Scene) {
   scene.textures.addCanvas('amb_leaf', c);
 }
 
-export type Land = 'forest' | 'haunt' | 'lava' | 'snow' | 'dung' | 'village' | 'room';
+export type Land = 'forest' | 'haunt' | 'lava' | 'snow' | 'dung' | 'heaven' | 'village' | 'room';
 /** start the ambience; it follows the main camera until the scene shuts down */
 export function ambience(scene: Phaser.Scene, land: Land) {
   if (land === 'room' || gfx.low) return;   // (low graphics: no weather particles)

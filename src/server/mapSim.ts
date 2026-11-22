@@ -3,7 +3,7 @@
 // Same behaviour as the old single-player code (world/tdCombat.ts): peaceful until hit, a charge then a chase after the
 // one who hit them last, home again when that player gets away; bosses add a ground blast and a charge; game animals
 // bolt and now and then kick back. The map's walls come from the players' games (Grid, checked by the room).
-import { STAGES, WILD, WILD_GAME, LANDS, wildStage, scaleStats, gearHp, type Stage, type StageMon } from '../world/stages';
+import { STAGES, WILD, WILD_GAME, LANDS, wildStage, scaleStats, gearHp, isHeaven, heavenStage, HEAVEN_LAND, HEAVEN_BOSS_MS, type Stage, type StageMon } from '../world/stages';
 import { MONSTERS } from '../data/monsters';
 import { monTarget, respawnMs, lowWater, SIGHT, SEEK_SPEED, SEEK_GIVEUP, packN, PACK_R, WANDER, CLUSTER } from '../systems/spawnRate';
 import { RAID_LAND, isRaid } from '../world/stages';
@@ -45,9 +45,9 @@ export const WB = { first: [180000, 360000], gap: [480000, 840000], life: 480000
 export const wbGear = (lv: number) => Math.max(1, gearHp(lv) / 2.5);
 export const WB_KEYS = LANDS.map(l => l.boss.key);
 /** roaming boss level and HP for these players on this map */
-export function wbStats(stageLv: number, lvs: number[], mob: StageMon) {
+export function wbStats(stageLv: number, lvs: number[], mob: StageMon, maxPlayers: number = WB.maxPlayers) {
   const sorted = [...lvs].sort((a, b) => a - b), med = sorted.length ? sorted[Math.floor((sorted.length - 1) / 2)] : stageLv;
-  const lv = Math.max(stageLv, Math.min(100, stageLv + 10, med)), n = Math.max(1, Math.min(WB.maxPlayers, lvs.length));
+  const lv = Math.max(stageLv, Math.min(100, stageLv + 10, med)), n = Math.max(1, Math.min(maxPlayers, lvs.length));   // (🪽 the heaven boss grows with up to 40 heroes)
   const st = scaleStats(MONSTERS[mob.kind], lv, true);
   return { lv, hp: Math.round(st.hp * WB.hp * wbGear(lv) * (1 + WB.perPlayer * (n - 1))), atk: Math.round(st.atk * WB.atk) };
 }
@@ -66,7 +66,7 @@ export class MapSim {
   /** each hero's one monster walking over to them (hero id → monster sid) */
   private seekers = new Map<string, number>();
   constructor(room: string, public grid: Grid, private rnd: () => number = Math.random) {
-    this.n = mapOfRoom(room); this.wild = this.n === WILD; this.stage = this.wild ? wildStage(1) : STAGES[this.n - 1] ?? null;
+    this.n = mapOfRoom(room); this.wild = this.n === WILD; this.stage = this.wild ? wildStage(1) : isHeaven(this.n) ? heavenStage() : STAGES[this.n - 1] ?? null;
     if (isRaid(this.n)) this.regular = false;   // (the raid's monsters come only from startRaid)
     this.sid = 1_000_000 + Math.floor(rnd() * 100_000_000);
   }
@@ -122,7 +122,7 @@ export class MapSim {
   private make(mob: StageMon, boss: boolean, at: { x: number; y: number }, lv: number, now: number) {
     const base = MONSTERS[mob.kind], st = this.wild ? wildStage(lv) : this.stage!;
     const elite = !boss && !base.animal && !this.wild && this.rnd() < 0.03;   // golden: the server's roll
-    const max = Math.max(1, Math.round(scaleStats(base, st.level, boss).hp * (elite ? 5 : 1)));
+    const max = Math.max(1, Math.round(scaleStats(base, st.level, boss).hp * (elite ? 5 : 1) * (isHeaven(this.n) ? gearHp(st.level) : 1)));   // (🪽 as tough as a Lv110 map's monsters on the players' own games)
     const m: SMon = { sid: this.sid++, mob, boss, elite, animal: !!base.animal, hp: max, max, dmg: {}, alive: true, x: at.x, y: at.y, hx: at.x, hy: at.y, dir: 0, mv: false,
       atT: -1e9, last: -1e9, hitT: 0, wanderT: 0, idle: false, fleeT: 0, spT: -1e9, chT: -1e9, chargeEnd: 0, cvx: 0, cvy: 0, join: now, stuck: 0 };
     this.mons.set(m.sid, m); return m;
@@ -152,7 +152,7 @@ export class MapSim {
   /** it died: gone from the list, back after a while somewhere else (a boss after 5 minutes at its meadow) */
   died(sid: number, now: number, players: number) {
     const m = this.mons.get(sid); if (!m) return; m.alive = false; this.mons.delete(sid);
-    if (m.wb) { this.wbAt = now + this.between(WB.gap); return; }
+    if (m.wb) { this.wbAt = isHeaven(this.n) ? Math.ceil((now + 1) / HEAVEN_BOSS_MS) * HEAVEN_BOSS_MS : now + this.between(WB.gap); return; }   // (🪽 the next on the next 10th minute)
     if (m.boss) { this.bossAt = now + BOSS_RESPAWN; return; }
     this.pending.push({ m, at: now + respawnMs(m.animal ? 12000 : 8000 + this.rnd() * 6000, players) });
   }
@@ -180,7 +180,8 @@ export class MapSim {
   /** the roaming boss: comes, stays a while, goes (only on monster maps, only while somebody is there) */
   private roaming(now: number, players: SimPlayer[]) {
     if (this.wild || !this.stage || !players.length) return;
-    if (!this.wbAt) { this.wbAt = now + this.between(WB.first); return; }
+    const hv = isHeaven(this.n), next10 = (t: number) => Math.ceil((t + 1) / HEAVEN_BOSS_MS) * HEAVEN_BOSS_MS;   // (🪽 Fallen Heaven: its boss on every 10th minute of the clock — director 22 Nov)
+    if (!this.wbAt) { this.wbAt = hv ? next10(now) : now + this.between(WB.first); return; }
     const cur = [...this.mons.values()].find(m => m.wb);
     // director 15 Nov: the roaming boss drifts toward where most players are (its home moves ~100 px every 15 s, it walks there)
     if (cur && !cur.hitT && now > (cur.driftT ?? 0)) {
@@ -188,11 +189,11 @@ export class MapSim {
       if (c) { const dx = c.x - cur.hx, dy = c.y - cur.hy, dd = Math.hypot(dx, dy);
         if (dd > 260) { const k = Math.min(100, dd - 220) / dd, nx = cur.hx + dx * k, ny = cur.hy + dy * k; if (this.free(nx, ny)) { cur.hx = nx; cur.hy = ny; } } }
     }
-    if (cur) { if (!cur.hitT && (now > (cur.until ?? 0) || now - cur.join > WB.idle)) { this.mons.delete(cur.sid); this.ev.wb.push({ k: 'leave', sid: cur.sid, key: cur.mob.key, name: cur.mob.name, x: Math.round(cur.x), y: Math.round(cur.y) }); this.wbAt = now + this.between(WB.gap); } return; }
+    if (cur) { if (!cur.hitT && (now > (cur.until ?? 0) || now - cur.join > WB.idle)) { this.mons.delete(cur.sid); this.ev.wb.push({ k: 'leave', sid: cur.sid, key: cur.mob.key, name: cur.mob.name, x: Math.round(cur.x), y: Math.round(cur.y) }); this.wbAt = hv ? next10(now) : now + this.between(WB.gap); } return; }
     if (!this.warned && now >= this.wbAt - 60000) { this.warned = true; this.ev.wb.push({ k: 'warn', sid: 0, key: '', name: '', x: 0, y: 0 }); }   // a minute's warning
     if (now < this.wbAt) return;
     this.warned = false;
-    const mob = LANDS[Math.floor(this.rnd() * LANDS.length)].boss, w = wbStats(this.stage.level, players.map(p => p.lv), mob), at = this.nearCrowd(players) ?? this.spot(players);
+    const mob = hv ? HEAVEN_LAND.boss : LANDS[Math.floor(this.rnd() * LANDS.length)].boss, w = wbStats(this.stage.level, players.map(p => p.lv), mob, hv ? 40 : WB.maxPlayers), at = this.nearCrowd(players) ?? this.spot(players);
     const m: SMon = { sid: this.sid++, mob, boss: true, elite: false, animal: false, hp: w.hp, max: w.hp, dmg: {}, alive: true, x: at.x, y: at.y, hx: at.x, hy: at.y, dir: 0, mv: false,
       atT: -1e9, last: -1e9, hitT: 0, wanderT: 0, idle: false, fleeT: 0, spT: -1e9, chT: -1e9, chargeEnd: 0, cvx: 0, cvy: 0, join: now, stuck: 0, wb: true, lv: w.lv, until: now + WB.life };
     this.mons.set(m.sid, m);

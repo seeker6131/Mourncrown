@@ -4,7 +4,7 @@
 // Today this module runs inside the game (net/client.ts calls it directly); when the server exists it runs there
 // unchanged (no Phaser, pure rules) with the player's state loaded from the database, and the client copy is deleted.
 // Rules here: never trust numbers from the client — only ids; check everything; random rolls happen here.
-import { PVP, isPvp, PVP_LAND, dungeonHpK } from '../world/stages';
+import { PVP, isPvp, PVP_LAND, dungeonHpK, HEAVEN, isHeaven, HEAVEN_LAND } from '../world/stages';
 import { PVP_REQ, PVP_FEE, PVP_GOLD, PVP_MON_HP, clearWarBag, warBag } from '../systems/pvp';
 import { brRound } from '../systems/br';
 import type { GameState } from '../core/state';
@@ -118,7 +118,8 @@ export const handlers = {
       if (mem.map !== PVP) clearWarBag(s);
       mem.map = PVP; mem.dmg = dpsOf(s) * 5; mem.dmgT = c.now; return { ok: true };
     }
-    if (isRaid(a.n)) { mem.map = RAID; mem.dmg = dpsOf(s) * 5; mem.dmgT = c.now; return { ok: true }; }   // ⚔ the village raid (the room runs it; anyone may come)
+    if (isRaid(a.n)) { mem.map = RAID; mem.dmg = dpsOf(s) * 5; mem.dmgT = c.now; return { ok: true }; }
+    if (isHeaven(a.n)) { mem.map = HEAVEN; mem.supAt = c.now; mem.dmg = dpsOf(s) * 5; mem.dmgT = c.now; return { ok: true }; }   // 🪽 Fallen Heaven: any level (the room runs its monsters)   // ⚔ the village raid (the room runs it; anyone may come)
     if (isDungeon(a.n)) {   // daily dungeon: 2 runs a day (VIP 3), land by level
       const li = a.n - DUNGEON; if (li > dungeonLand(s.level)) return no('level');
       const d = dungeonRuns(s, c.now); if (d.used >= d.max) return no('runs');
@@ -133,7 +134,7 @@ export const handlers = {
   },
   /** time on a monster map eats supplies (server clock; a long pause counts as at most 2 minutes) */
   supplyTick(s: GameState, _a: object, c: Ctx) {
-    const n = mem.map; if (!n || n === WILD || isDungeon(n) || !STAGES[n - 1]) return { ate: 0, hungry: false, food: s.res.food };
+    const n = mem.map; if (!n || n === WILD || isDungeon(n) || (!STAGES[n - 1] && !isHeaven(n))) return { ate: 0, hungry: false, food: s.res.food };
     const ms = Math.min(120_000, c.now - (mem.supAt || c.now)); mem.supAt = c.now;
     return { ...eatSupplies(s, n, ms, c.now), food: s.res.food };
   },
@@ -162,8 +163,8 @@ export const handlers = {
   /** (map room) a roaming boss died: gold / EXP by your share of the damage; items only for the one who struck it down —
    *  Rare and up (Super Rare sometimes, Legend / SL rarely; never Common / Uncommon). Rates are never shown in the game. */
   wbKill(s: GameState, a: { sid: number; key: string; kind: MonsterKind; lv: number; share: number; killer: boolean }, c: Ctx) {
-    const n = mem.map; if (!n || n === WILD || isDungeon(n) || !STAGES[n - 1]) return no('map');
-    const L = LANDS.find(l => l.boss.key === a.key && l.boss.kind === a.kind), base = MONSTERS[a.kind]; if (!L || !base) return no('kind');
+    const n = mem.map; if (!n || n === WILD || isDungeon(n) || (!STAGES[n - 1] && !isHeaven(n))) return no('map');
+    const L = isHeaven(n) ? (HEAVEN_LAND.boss.key === a.key && HEAVEN_LAND.boss.kind === a.kind ? HEAVEN_LAND : null) : LANDS.find(l => l.boss.key === a.key && l.boss.kind === a.kind), base = MONSTERS[a.kind]; if (!L || !base) return no('kind');   // (🪽 Fallen Heaven: its own boss every 10 minutes)
     if (!rateOk('wb', 3, c.now)) return no('rate');
     const lv = Math.max(1, Math.min(100, Math.round(Number(a.lv) || 1))), share = Math.max(0, Math.min(1, Number(a.share) || 0)), st = scaleStats(base, lv, true), dps = dpsOf(s);
     mem.dmg = Math.min(dps * 20 * 8, mem.dmg + (c.now - mem.dmgT) / 1000 * dps * 8); mem.dmgT = c.now;
@@ -197,7 +198,7 @@ export const handlers = {
   kill(s: GameState, a: { sid: number; kind: MonsterKind; key: string; name: string; size: number; boss: boolean; share?: number; n?: number; c?: number }, c: Ctx) {
     // the server's memory of this player (map, spawned monsters) is lost whenever its object sleeps or the server restarts:
     // the game names the map it is on — taken when the hero's level may be there (a farming map or the Deepwild; never a dungeon)
-    if (!mem.map && a.n && (a.n === WILD || (STAGES[a.n - 1] && s.level >= STAGES[a.n - 1].req))) { mem.map = a.n; mem.dmg = dpsOf(s) * 5; mem.dmgT = c.now; }
+    if (!mem.map && a.n && (a.n === WILD || isHeaven(a.n) || (STAGES[a.n - 1] && s.level >= STAGES[a.n - 1].req))) { mem.map = a.n; mem.dmg = dpsOf(s) * 5; mem.dmgT = c.now; }
     const n = mem.map, base = MONSTERS[a.kind]; if (!n || !base) return no('map');
     // a monster spawned before this memory began (forgotten in a restart) counts as a plain one, once — never golden or a
     // boss; numbers from after the restart must have been registered (an invented / replayed kill is refused)
@@ -219,6 +220,7 @@ export const handlers = {
     if (n === WILD) { if (!base.animal) return no('kind'); }
     else if (isDungeon(n)) { const L = LANDS[n - DUNGEON]; if (base.animal || ![...L.mobs, L.boss].some(m => m.kind === a.kind && m.key === a.key && (m === L.boss) === a.boss)) return no('kind'); mem.dungeon?.sids?.add(a.sid); }   // (the wave counts even when this kill's pay is refused below: area skills drop a whole wave at once)
     else if (isRaid(n)) { if (base.animal || !RAID_LAND.mobs.some(m => m.kind === a.kind && m.key === a.key) || a.boss) return no('kind'); }
+    else if (isHeaven(n)) { if (base.animal || ![...HEAVEN_LAND.mobs, HEAVEN_LAND.boss].some(m => m.kind === a.kind && m.key === a.key && (m === HEAVEN_LAND.boss) === a.boss)) return no('kind'); }
     else if (isPvp(n)) {
       if (base.animal || !PVP_LAND.mobs.some(m => m.kind === a.kind && m.key === a.key) || a.boss) return no('kind');
       // (⚔ team round: monsters pay only during the fight, and only to a hero still in it — not in the lobby, not after a

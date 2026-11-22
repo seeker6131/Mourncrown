@@ -3,7 +3,7 @@ import type { MonsterKind } from '../data/monsters';
 import { expBase } from '../systems/stats';
 
 export interface StageMon { key: string; kind: MonsterKind; name: string; size: number }
-export interface Land { id: string; name: string; ground: 'forest' | 'haunt' | 'lava' | 'snow' | 'dung'; mobs: StageMon[]; boss: StageMon }
+export interface Land { id: string; name: string; ground: 'forest' | 'haunt' | 'lava' | 'snow' | 'dung' | 'heaven'; mobs: StageMon[]; boss: StageMon }
 /** a farming map: monsters respawn forever; `req` = hero level needed to enter (unlock by level, not by clearing) */
 export interface Stage { n: number; land: Land; level: number; req: number; count: number; boss: boolean; minRar: number; mf: number }
 
@@ -54,7 +54,17 @@ export const isPvp = (n: number) => n === PVP;
 export const PVP_LAND: Land = { id: 'war', name: 'สมรภูมิเลือด', ground: 'lava', boss: LANDS[2].boss,
   mobs: [LANDS[1].mobs[1], LANDS[1].mobs[2], LANDS[2].mobs[0], LANDS[2].mobs[1], LANDS[3].mobs[0]] };
 export const pvpStage = (level: number): Stage => ({ n: PVP, land: PVP_LAND, level: Math.max(20, Math.min(100, level)), req: 20, count: 60, boss: false, minRar: 2, mf: 60 });   // (the team battlefield is a big map)
-export const stageOf = (n: number, level: number): Stage => n === WILD ? wildStage(level) : isDungeon(n) ? dungeonStage(n - DUNGEON, level) : isRaid(n) ? raidStage(level) : isPvp(n) ? pvpStage(level) : STAGES[n - 1];
+/** 🪽 Fallen Heaven (ดินแดนเทวาล่มสลาย — director 22 Nov): ONE big map for the whole server, any level may enter, the
+ *  monsters stay Lv110 (how much you farm is down to how strong you are), a boss every 10 minutes. The room runs the monsters
+ *  so everyone fights the same ones — the point is to meet each other. */
+export const HEAVEN = 500;
+export const isHeaven = (n: number) => n === HEAVEN;
+export const HEAVEN_LV = 110;
+export const HEAVEN_BOSS_MS = 10 * 60000;
+export const HEAVEN_LAND: Land = { id: 'heaven', name: 'ดินแดนเทวาล่มสลาย', ground: 'heaven', boss: M('bs6', 'seraph', 'เทวาผู้ร่วงหล่น', 128),
+  mobs: [M('mo19', 'seraphknight', 'อัศวินฟ้าร่วง'), M('mo20', 'lightwraith', 'ภูตแสงแตกสลาย'), M('mo21', 'stonelion', 'สิงโตหินเฝ้าวิหาร', 64)] };
+export const heavenStage = (): Stage => ({ n: HEAVEN, land: HEAVEN_LAND, level: HEAVEN_LV, req: 1, count: 90, boss: false, minRar: 2, mf: 150 });
+export const stageOf = (n: number, level: number): Stage => n === WILD ? wildStage(level) : isDungeon(n) ? dungeonStage(n - DUNGEON, level) : isRaid(n) ? raidStage(level) : isPvp(n) ? pvpStage(level) : isHeaven(n) ? heavenStage() : STAGES[n - 1];
 /** mine pits of the Deepwild: each pit has its own ore, rare gem and the level needed to dig there */
 export const PITS = [
   { ore: 'ore_iron', gem: 'gem_emerald', req: 1, name: 'เหมืองเหล็ก' },
