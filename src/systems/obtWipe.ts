@@ -4,6 +4,8 @@
 import { newGameState } from '../core/state';
 import { addItem, equip } from './inventory';
 import { derive } from './stats';
+import { WING_BY_ID } from '../data/wings';
+import { MOUNTS } from '../data/mounts';
 
 export interface KeepOpt { id: string; label: string; def: boolean; keys: string[]; note?: string }
 /** the ticks in the back office (def = ticked at first). Wings / mounts / titles are partly kept by filters below. */
@@ -12,12 +14,12 @@ export const KEEP_OPTS: KeepOpt[] = [
   { id: 'vip', label: '👑 VIP วันที่เหลือ', def: false, keys: ['vipTier', 'vipUntil', 'vipGift'] },   // (director 21 Nov: VIP is not kept)
   { id: 'wheel', label: '🎡 ของจากกงล้อเพชร (เมฆพายุ สกินม้าดำ ชื่อทอง ออร่าพายุ เอฟเฟกต์ดาบ กระเป๋า+5 ดาว⭐)', def: true,
     keys: ['pets', 'petOn', 'foxOff', 'foxHunt', 'skins', 'horseSkin', 'nameColors', 'nameColor', 'auraLtd', 'fxOwned', 'fx', 'bagPlus', 'stars'] },
-  { id: 'wingLtd', label: '🪽 ปีก Limited (พายุอสนี / จักรวาล / เทวาตกสวรรค์)', def: true, keys: [] },
+  { id: 'wingLtd', label: '🪽 ปีก SL + Limited (เพลิงชาด / น้ำแข็ง / มังกร / จันทร์ / ทอง / พายุอสนี / จักรวาล / เทวาตกสวรรค์ / นาฬิกาทราย)', def: true, keys: [] },   // (director 22 Nov: SL wings too)
   { id: 'wingAll', label: '🪽 ปีกทุกแบบ (Legend / SL ด้วย)', def: false, keys: [] },
-  { id: 'dragon', label: '🐉 มังกรเพลิงนิรันดร์ (Limited)', def: true, keys: [] },
+  { id: 'dragon', label: '🐉 สัตว์ขี่ Limited (มังกรเพลิง / มังกรทอง) + ม้าศึก ถ้ามีสกินม้าดำนิล', def: true, keys: [] },   // (director 22 Nov)
   { id: 'mounts', label: '🐎 สัตว์ขี่ทุกตัว', def: false, keys: [] },
   { id: 'titleSp', label: '🏷 ฉายาพิเศษ (ผู้บุกเบิก / ผู้บุกเบิกพายุ / ผู้สนับสนุน)', def: true, keys: [] },
-  { id: 'titleAll', label: '🏷 ฉายาจากความสำเร็จทุกอัน', def: false, keys: [] },
+  { id: 'titleAll', label: '🏷 ฉายาจากความสำเร็จทุกอัน', def: true, keys: [] },   // (director 22 Nov: keep the titles)
   { id: 'slots', label: '👥 ช่องตัวละครที่ซื้อด้วยเพชร', def: true, keys: ['slotsBought'] },
   { id: 'settings', label: '⚙ การตั้งค่า (ปุ่ม เสียง ยาออโต้ เก็บของ)', def: true, keys: ['uiOpt', 'music', 'sfx', 'pot', 'lootOpt', 'introSeen'] },
   { id: 'guild', label: '🏛 กิลด์ (ไม่ติ๊ก = ยุบกิลด์ทั้งหมด)', def: false, keys: ['guild', 'guildId'] },
@@ -25,6 +27,10 @@ export const KEEP_OPTS: KeepOpt[] = [
 /** always kept, whatever is ticked: the money records + the diamonds (bought with real money — director 21 Nov) */
 export const ALWAYS_KEEP = ['diamonds', 'payRefs', 'topups', 'topupThb', 'supPaid', 'supTier'];
 export const LTD_WINGS = ['ltd', 'x_cosmos', 'x_fallen'];
+/** a wing kept by the 'SL + Limited' tick: SL and X (Limited / season) tiers */
+export const keepWing = (id: string) => LTD_WINGS.includes(id) || ['SL', 'X'].includes(WING_BY_ID[id]?.tier ?? '');
+/** a mount kept by the 'Limited' tick */
+export const keepMount = (id: string) => LTD_MOUNTS.includes(id) || !!(MOUNTS as Record<string, { limited?: string }>)[id]?.limited;
 export const SPECIAL_TITLE_IDS = ['cbt', 'storm', 'sup1', 'sup7'];
 export const LTD_MOUNTS = ['dragon'];
 
@@ -41,11 +47,12 @@ export function wipeSave(old: Any, keep: string[], at: number): Any {
   for (const o of KEEP_OPTS) if (k.has(o.id)) for (const key of o.keys) if (old[key] !== undefined) out[key] = old[key];
   // wings: all, or only the Limited ones
   const wings = Array.isArray(old.wings) ? (old.wings as string[]) : [];
-  const w = k.has('wingAll') ? wings : k.has('wingLtd') ? wings.filter(x => LTD_WINGS.includes(x)) : [];
+  const w = k.has('wingAll') ? wings : k.has('wingLtd') ? wings.filter(keepWing) : [];
   if (w.length) { out.wings = w; if (typeof old.wingOn === 'string' && w.includes(old.wingOn)) out.wingOn = old.wingOn; }
   // mounts: all, or only the Limited dragon
   const mounts = Array.isArray(old.mounts) ? (old.mounts as string[]) : [];
-  const m = k.has('mounts') ? mounts : k.has('dragon') ? mounts.filter(x => LTD_MOUNTS.includes(x)) : [];
+  const black = (Array.isArray(old.skins) ? (old.skins as string[]) : []).includes('horse_black') && k.has('wheel');   // (🐴 the black horse skin needs its horse)
+  const m = k.has('mounts') ? mounts : k.has('dragon') ? mounts.filter(x => keepMount(x) || (black && x === 'horse')) : [];
   if (m.length) { out.mounts = m; if (typeof old.mountLast === 'string' && m.includes(old.mountLast)) out.mountLast = old.mountLast; }
   // titles: all, or only the special ones
   const titles = Array.isArray(old.titles) ? (old.titles as string[]) : [];
