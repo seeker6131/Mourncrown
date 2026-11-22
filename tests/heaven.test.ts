@@ -9,12 +9,13 @@ const grid = (): Grid => { const c = 8, w = 384, h = 256; return { w, h, c, bits
 const ctx = (t: number) => ({ now: t, rnd: () => 0.5 });
 
 describe('🪽 Fallen Heaven — one shared map for everyone, Lv110 monsters, a boss every 10 minutes', () => {
-  it('any level may enter; the stage stays Lv110 whatever the hero', () => {
-    useMem(newMem()); const s = startNewGame(); s.level = 3;
-    expect(handlers.enterMap(s, { n: HEAVEN }, ctx(1))).toEqual({ ok: true });
-    expect(stageOf(HEAVEN, 3).level).toBeLessThanOrEqual(20); expect(stageOf(HEAVEN, 100).level).toBe(HEAVEN_LV);   // (bands: a low hero meets low monsters)
-    expect(heavenRoomOf(5)).toBe('m500-b1'); expect(heavenRoomOf(35)).toBe('m500-b2'); expect(heavenRoomOf(100)).toBe('m500-b6');
-    expect(bandOfRoom('m500-b3-2')).toBe(2); expect(heavenLevel(1, [22, 30, 90])).toBe(30); expect(heavenLevel(1, [5])).toBe(21); expect(heavenLevel(5, [100])).toBe(HEAVEN_LV);
+  it('Lv30+ may enter (director 23 Nov); five bands 30-45 / 46-60 / 61-75 / 76-90 / 91+', () => {
+    useMem(newMem()); const s = startNewGame(); s.level = 29;
+    expect(handlers.enterMap(s, { n: HEAVEN }, ctx(1))).toEqual({ refused: 'level' });
+    s.level = 30; expect(handlers.enterMap(s, { n: HEAVEN }, ctx(1))).toEqual({ ok: true });
+    const l35 = stageOf(HEAVEN, 35).level; expect(l35).toBeGreaterThanOrEqual(30); expect(l35).toBeLessThanOrEqual(45); expect(stageOf(HEAVEN, 100).level).toBeLessThanOrEqual(HEAVEN_LV);
+    expect(heavenRoomOf(35)).toBe('m500-b1'); expect(heavenRoomOf(50)).toBe('m500-b2'); expect(heavenRoomOf(100)).toBe('m500-b5');
+    expect(bandOfRoom('m500-b3-2')).toBe(2); expect(heavenLevel(1, [50, 55, 58])).toBe(55); expect(heavenLevel(1, [5])).toBe(46); expect(heavenLevel(4, [100])).toBe(HEAVEN_LV); expect(heavenLevel(4, [91])).toBe(101);
   });
   it('only its own monsters count there', () => {
     useMem(newMem()); const s = startNewGame(); s.level = 100; handlers.enterMap(s, { n: HEAVEN }, ctx(1));

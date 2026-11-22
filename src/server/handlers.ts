@@ -4,7 +4,7 @@
 // Today this module runs inside the game (net/client.ts calls it directly); when the server exists it runs there
 // unchanged (no Phaser, pure rules) with the player's state loaded from the database, and the client copy is deleted.
 // Rules here: never trust numbers from the client — only ids; check everything; random rolls happen here.
-import { PVP, isPvp, PVP_LAND, dungeonHpK, HEAVEN, isHeaven, HEAVEN_LAND, heavenStage } from '../world/stages';
+import { PVP, isPvp, PVP_LAND, dungeonHpK, HEAVEN, isHeaven, HEAVEN_LAND, heavenStage, HEAVEN_REQ, HEAVEN_MON } from '../world/stages';
 import { PVP_REQ, PVP_FEE, PVP_GOLD, PVP_MON_HP, clearWarBag, warBag } from '../systems/pvp';
 import { brRound } from '../systems/br';
 import type { GameState } from '../core/state';
@@ -16,6 +16,7 @@ import { setCosmetic, setFox, type CosKind } from '../systems/cosmetics';
 import { foxHunt } from '../systems/foxPet';
 import { paraSpend, paraReset, type ParaKey } from '../systems/paragon';
 import { offStart, offSettle } from '../systems/offFarm';
+import { SBOX, SBOX_DROP, SBOX_BOSS_KILLER, SBOX_BOSS_HELP } from '../systems/secretBox';
 import { ABYSS_LV, ABYSS_KILL, ABYSS_BOSS_HELP } from '../systems/abyss';
 import { createChar, switchChar, buySlot, nameOk, giveToChar } from '../systems/chars';
 import { fodderList, fuseBonus } from '../systems/fusion';
@@ -126,6 +127,7 @@ export const handlers = {
       mem.map = PVP; mem.dmg = dpsOf(s) * 5; mem.dmgT = c.now; return { ok: true };
     }
     if (isRaid(a.n)) { mem.map = RAID; mem.dmg = dpsOf(s) * 5; mem.dmgT = c.now; return { ok: true }; }
+    if (isHeaven(a.n) && s.level < HEAVEN_REQ && !c.admin) return no('level');   // (🔒 Lv30+ — director 23 Nov)
     if (isHeaven(a.n)) { mem.map = HEAVEN; mem.supAt = c.now; mem.dmg = dpsOf(s) * 5; mem.dmgT = c.now; return { ok: true }; }   // 🪽 Fallen Heaven: any level (the room runs its monsters)   // ⚔ the village raid (the room runs it; anyone may come)
     if (isDungeon(a.n)) {   // daily dungeon: 2 runs a day (VIP 3), land by level
       const li = a.n - DUNGEON; if (li > dungeonLand(s.level)) return no('level');
@@ -192,6 +194,8 @@ export const handlers = {
     }
     // 💠 the Fallen Heaven's boss: an abyss crystal for a Lv100+ hero (always the one who strikes it down; helpers sometimes)
     if (isHeaven(n) && s.level >= ABYSS_LV && (a.killer || (share >= 0.05 && c.rnd() < ABYSS_BOSS_HELP))) { const did = mem.did++; mem.drops.set(did, { id: 'abyss_shard', qty: 1, until: c.now + 120000 }); drops.push({ did, id: 'abyss_shard', qty: 1, rar: itemDef('abyss_shard').rarity }); }
+    // 🎁 Secret Boxes from the Fallen Heaven's boss: the one who strikes it down a few, helpers maybe one (systems/secretBox.ts)
+    if (isHeaven(n)) { const nb = a.killer ? SBOX_BOSS_KILLER : share >= 0.05 && c.rnd() < SBOX_BOSS_HELP ? 1 : 0; if (nb) { const did = mem.did++; mem.drops.set(did, { id: SBOX, qty: nb, until: c.now + 120000 }); drops.push({ did, id: SBOX, qty: nb, rar: itemDef(SBOX).rarity }); } }
     // 🐎 a mount now and then (director 16 Nov: a fair rate) — the one who strikes it down, helpers by their share
     const mount = rollMountDrop(s, c.rnd, WB_MOUNT, a.killer ? 1 : share);
     pstats(s).kills++;
@@ -239,7 +243,7 @@ export const handlers = {
       const r = brRound(c.now); if (!r || r.phase !== 'fight' || (s as GameState & { brPaid?: number }).brPaid !== r.id) return no('round');
     }
     else { const L = STAGES[n - 1].land; if (base.animal || ![...L.mobs, ...(STAGES[n - 1].boss ? [L.boss] : [])].some(m => m.kind === a.kind && m.key === a.key && (m === L.boss) === a.boss)) return no('kind'); }
-    const st = isHeaven(n) && mem.roomLv ? heavenStage(mem.roomLv) : stageOf(n, s.level), hp = scaleStats(base, st.level, a.boss).hp * (sp.elite ? 5 : sp.bounty !== undefined ? BOUNTY_HP : 1) * (isPvp(n) ? PVP_MON_HP : 1) * (isDungeon(n) && !a.boss ? dungeonHpK(st.level) : 1), dps = dpsOf(s);
+    const st = isHeaven(n) && mem.roomLv ? heavenStage(mem.roomLv) : stageOf(n, s.level), hp = (isHeaven(n) ? HEAVEN_MON.hp : 1) * scaleStats(base, st.level, a.boss).hp * (sp.elite ? 5 : sp.bounty !== undefined ? BOUNTY_HP : 1) * (isPvp(n) ? PVP_MON_HP : 1) * (isDungeon(n) && !a.boss ? dungeonHpK(st.level) : 1), dps = dpsOf(s);
     mem.dmg = Math.min(dps * 20 * 8, mem.dmg + (c.now - mem.dmgT) / 1000 * dps * 8); mem.dmgT = c.now;
     const part = hp * Math.max(0.5, Math.min(1, Number(a.share) || 1));   // (18 Nov audit: the game names its share — it was a way to pay a whole kill for 3% of the damage; the room's shared kills are paid by the room)
     if (!c.admin && mem.dmg < part) return no('dps');
@@ -277,6 +281,7 @@ export const handlers = {
     goalProgress(s, base.animal ? 'animal' : 'kill', 1, c.now);
     if (!base.animal) passAdd(s, PASS_SEASON, 'kill', c.now);   // (🎟 season pass points)
     if (isHeaven(n) && s.level >= ABYSS_LV && c.rnd() < ABYSS_KILL) give('abyss_shard', 1);   // (💠 Fallen Heaven, Lv100+)
+    if (isHeaven(n) && !base.animal && c.rnd() < SBOX_DROP) give(SBOX, 1);   // (🎁 a Secret Box now and then — director 23 Nov)
     if (!base.animal) questKill(s, a.kind);   // (23 Nov audit: the elder's "kill N" quests were never counted — nothing called this)
     // ☀ daily tasks count HERE, on the server (23 Nov audit: they were only counted on the device, so they never finished)
     const daily: DailyTask[] = base.animal ? [] : [...dailyProgress(s, 'kill', 1, c.now), ...(a.boss || bounty ? dailyProgress(s, 'boss', 1, c.now) : [])];

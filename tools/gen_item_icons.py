@@ -30,6 +30,7 @@ ICONS = {
  'scroll_return': 'a rolled parchment scroll glowing with a blue teleport rune', 'ration': 'a small burlap sack of travel rations with bread and dried meat',
  'tonic_atk': 'a small round flask of glowing red-orange strength tonic with a sword emblem', 'tonic_def': 'a small square flask of steel-blue defence tonic with a shield emblem',
  'tonic_exp': 'a small star-shaped flask of shimmering golden experience tonic',
+ 'secret_box': 'a mysterious ornate treasure box of white marble and gold with small feathered golden wings on its sides, a glowing violet keyhole and violet light leaking from the lid seams',
  'tonic_sta': 'a small round glass flask of bright yellow-green stamina tonic with a cork stopper and a glowing lightning bolt emblem',
 
  'ore_iron': 'a chunk of raw grey iron ore with rusty streaks', 'ore_silver': 'a chunk of raw silver ore with pale shiny veins', 'ore_obsidian': 'a sharp shard of glossy black obsidian with an orange glow inside',

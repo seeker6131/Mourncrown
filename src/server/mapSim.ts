@@ -3,7 +3,7 @@
 // Same behaviour as the old single-player code (world/tdCombat.ts): peaceful until hit, a charge then a chase after the
 // one who hit them last, home again when that player gets away; bosses add a ground blast and a charge; game animals
 // bolt and now and then kick back. The map's walls come from the players' games (Grid, checked by the room).
-import { STAGES, WILD, WILD_GAME, LANDS, wildStage, scaleStats, gearHp, isHeaven, heavenStage, HEAVEN_LAND, HEAVEN_BOSS_MS, bandOfRoom, heavenLevel, type Stage, type StageMon } from '../world/stages';
+import { STAGES, WILD, WILD_GAME, LANDS, wildStage, scaleStats, gearHp, isHeaven, heavenStage, HEAVEN_LAND, HEAVEN_MON, HEAVEN_BOSS, HEAVEN_BOSS_MS, bandOfRoom, heavenLevel, type Stage, type StageMon } from '../world/stages';
 import { MONSTERS } from '../data/monsters';
 import { monTarget, respawnMs, lowWater, SIGHT, SEEK_SPEED, SEEK_GIVEUP, packN, PACK_R, WANDER, CLUSTER } from '../systems/spawnRate';
 import { RAID_LAND, isRaid } from '../world/stages';
@@ -123,7 +123,7 @@ export class MapSim {
   private make(mob: StageMon, boss: boolean, at: { x: number; y: number }, lv: number, now: number) {
     const base = MONSTERS[mob.kind], st = this.wild ? wildStage(lv) : this.stage!;
     const elite = !boss && !base.animal && !this.wild && this.rnd() < 0.03;   // golden: the server's roll
-    const max = Math.max(1, Math.round(scaleStats(base, st.level, boss).hp * (elite ? 5 : 1) * (isHeaven(this.n) ? gearHp(st.level) : 1)));   // (🪽 as tough as a Lv110 map's monsters on the players' own games)
+    const max = Math.max(1, Math.round(scaleStats(base, st.level, boss).hp * (elite ? 5 : 1) * (isHeaven(this.n) ? gearHp(st.level) * HEAVEN_MON.hp : 1)));   // (💪 Fallen Heaven: tougher — director 23 Nov)   // (🪽 as tough as a Lv110 map's monsters on the players' own games)
     const m: SMon = { sid: this.sid++, mob, boss, elite, animal: !!base.animal, hp: max, max, dmg: {}, alive: true, x: at.x, y: at.y, hx: at.x, hy: at.y, dir: 0, mv: false,
       atT: -1e9, last: -1e9, hitT: 0, wanderT: 0, idle: false, fleeT: 0, spT: -1e9, chT: -1e9, chargeEnd: 0, cvx: 0, cvy: 0, join: now, stuck: 0 };
     if (isHeaven(this.n)) m.lv = st.level;   // (🪽 each game shows / is hit at this level; the pay uses it too)
@@ -195,7 +195,7 @@ export class MapSim {
     if (!this.warned && now >= this.wbAt - 60000) { this.warned = true; this.ev.wb.push({ k: 'warn', sid: 0, key: '', name: '', x: 0, y: 0 }); }   // a minute's warning
     if (now < this.wbAt) return;
     this.warned = false;
-    const mob = hv ? HEAVEN_LAND.boss : LANDS[Math.floor(this.rnd() * LANDS.length)].boss, w = wbStats(this.stage.level, players.map(p => p.lv), mob, hv ? 40 : WB.maxPlayers), at = this.nearCrowd(players) ?? this.spot(players);
+    const mob = hv ? HEAVEN_LAND.boss : LANDS[Math.floor(this.rnd() * LANDS.length)].boss, w0 = wbStats(this.stage.level, players.map(p => p.lv), mob, hv ? 40 : WB.maxPlayers), w = hv ? { ...w0, hp: Math.round(w0.hp * HEAVEN_BOSS.hp) } : w0, at = this.nearCrowd(players) ?? this.spot(players);
     const m: SMon = { sid: this.sid++, mob, boss: true, elite: false, animal: false, hp: w.hp, max: w.hp, dmg: {}, alive: true, x: at.x, y: at.y, hx: at.x, hy: at.y, dir: 0, mv: false,
       atT: -1e9, last: -1e9, hitT: 0, wanderT: 0, idle: false, fleeT: 0, spT: -1e9, chT: -1e9, chargeEnd: 0, cvx: 0, cvy: 0, join: now, stuck: 0, wb: true, lv: w.lv, until: now + WB.life };
     this.mons.set(m.sid, m);

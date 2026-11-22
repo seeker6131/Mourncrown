@@ -63,11 +63,15 @@ export const HEAVEN_LV = 110;
 export const HEAVEN_BOSS_MS = 10 * 60000;
 export const HEAVEN_LAND: Land = { id: 'heaven', name: 'ดินแดนเทวาล่มสลาย', ground: 'heaven', boss: M('bs6', 'seraph', 'เทวาผู้ร่วงหล่น', 128),
   mobs: [M('mo19', 'seraphknight', 'อัศวินฟ้าร่วง'), M('mo20', 'lightwraith', 'ภูตแสงแตกสลาย'), M('mo21', 'stonelion', 'สิงโตหินเฝ้าวิหาร', 64)] };
-export const heavenStage = (lv = HEAVEN_LV): Stage => ({ n: HEAVEN, land: HEAVEN_LAND, level: lv, req: 1, count: 90, boss: false, minRar: lv >= 100 ? 2 : lv >= 40 ? 1 : 0, mf: Math.round(150 * Math.min(1, lv / HEAVEN_LV)) });
+export const heavenStage = (lv = HEAVEN_LV): Stage => ({ n: HEAVEN, land: HEAVEN_LAND, level: lv, req: HEAVEN_REQ, count: 90, boss: false, minRar: lv >= 100 ? 2 : lv >= 40 ? 1 : 0, mf: Math.round(150 * Math.min(1, lv / HEAVEN_LV)) });
 /** 🪽 Fallen Heaven by level bands (director 22 Nov): each band is its own room, the whole server's heroes of that band
  *  together; the room sets its monsters' level from the heroes in it (kept inside the band) — nobody meets monsters far
  *  above them. The top band (Lv100) keeps the Lv110 monsters. */
-export const HEAVEN_BANDS: [number, number][] = [[1, 20], [21, 40], [41, 60], [61, 80], [81, 99], [100, 999]];
+export const HEAVEN_BANDS: [number, number][] = [[30, 45], [46, 60], [61, 75], [76, 90], [91, 999]];   // (director 23 Nov: Lv30+, five bands)
+/** 🔒 the level to enter (director 23 Nov) */
+export const HEAVEN_REQ = 30;
+/** 💪 harder than a normal map of the same level (director 23 Nov: "monsters strong"); its boss far harder */
+export const HEAVEN_MON = { hp: 1.35, atk: 1.25 }, HEAVEN_BOSS = { hp: 3, atk: 1.6 };
 export const heavenBand = (level: number) => Math.max(0, HEAVEN_BANDS.findIndex(([lo, hi]) => level >= lo && level <= hi));
 export const heavenRoomOf = (level: number) => `m${HEAVEN}-b${heavenBand(level) + 1}`;
 /** the band of a room name ('m500-b3', 'm500-b3-2'), 0-based; the top band for an old plain 'm500' */
@@ -75,7 +79,7 @@ export const bandOfRoom = (room: string) => { const m = /-b(\d)/.exec(room); ret
 /** the monsters' level for these heroes in this band: their middle level, kept inside the band (the top band: Lv110) */
 export function heavenLevel(band: number, lvs: number[]) {
   const [lo, hi] = HEAVEN_BANDS[band] ?? HEAVEN_BANDS[HEAVEN_BANDS.length - 1];
-  if (band >= HEAVEN_BANDS.length - 1) return HEAVEN_LV;
+  if (band >= HEAVEN_BANDS.length - 1) { if (!lvs.length) return HEAVEN_LV - 10; const s0 = [...lvs].sort((a, b) => a - b); return Math.max(lo, Math.min(HEAVEN_LV, s0[Math.floor(s0.length / 2)] + 10)); }   // (Lv91+: a little above the heroes, up to Lv110)
   if (!lvs.length) return Math.round((lo + hi) / 2);
   const s = [...lvs].sort((a, b) => a - b), med = s[Math.floor(s.length / 2)];
   return Math.max(lo, Math.min(hi, med));
