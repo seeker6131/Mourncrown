@@ -7,7 +7,7 @@ import pixellab_api as P
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'art-source', 'pixellab', 'wings'); os.makedirs(OUT, exist_ok=True)
 SEED = 4127
-SEEDS = {'l_hawk': 5203, 'l_bat': 5203, 's_dragon': 5203}   # (retries after a whole animal came out)   # (keep: the approved sample's seed is reused for the other directions)
+SEEDS = {'l_hawk': 5203, 'l_bat': 5203, 's_dragon': 5203, 'x_garuda': 5203}   # (retries after a whole animal came out)   # (keep: the approved sample's seed is reused for the other directions)
 TAIL = (', a pair of wings only, no person, no body, no head, an empty gap in the middle between the two wings where a back would be, '
         'symmetrical, both wings spread wide and slightly raised, seen from behind and slightly above like a classic 2D top-down RPG, '
         'not isometric, no ground, no background, pixel art, soft shading, readable at small size')
@@ -28,6 +28,9 @@ WINGS = {   # tier: L = Legend (no aura) · S = SL (thin aura, code) · X = Limi
     # 🎁 Secret Box only (director 23 Nov: new SL / Limited wings with a strong aura — the aura itself is drawn by the game)
     's_seraph': 'large six-feathered seraph wings, three pairs of pure white feathered wings stacked, glowing gold feather tips and faint pale violet runes on the feathers',
     'x_heaven': 'large fallen heaven crystal wings, translucent violet and gold crystal feathers cracked like stained glass with bright white light shining through the cracks, a glowing gold rim',
+    # (second try, director 23 Nov: "still ordinary — make them like nobody else's") Thai mythology, not seen in other games
+    's_naga': 'two wings made of golden Thai naga serpent scales, each wing shaped like a rearing naga with ornate flame-like Thai kanok pattern edges, emerald and gold, small red gems',
+    'x_garuda': 'a left wing and a right wing standing far apart with empty space between them, no bird, majestic Thai Garuda style wings of crimson and gold, each long feather ending in an ornate flame-shaped Thai kanok curl, tiny gold temple ornaments and green gems along the wing bones',
     'x_fallen': 'large fallen angel wings, the left wing pure white feathers and the right wing pure black feathers, a thin golden edge on both',
 }
 # the other views (W, SW, NW = mirrored E, SE, NE). Colours come from the approved front picture (color_image).
