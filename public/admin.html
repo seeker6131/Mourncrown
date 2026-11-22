@@ -205,6 +205,21 @@ async function show() {
   $('ttl').textContent = T[1] + ' ' + T[2]; $('tsub').textContent = T[3]; $('desc').textContent = T[4]; drawNav();
   if (!token) { main.innerHTML = '<div class="msg">ยังไม่ได้ล็อกอินในเครื่องนี้<br>เปิดเกมแล้ว<b>ล็อกอิน Google ด้วยบัญชีแอดมิน</b>ก่อน แล้วกลับมาหน้านี้</div>'; return; }
   try {
+    // 🤖 the bot count (server/worker.ts /admin/bots): max per room, how many are walking around right now
+    function drawBots(b) {
+      const box = $('botBox'); if (!box) return;
+      const where = r => r === 'v' ? 'หมู่บ้าน' : 'แมพ ' + r.slice(1);
+      box.innerHTML = `<div class="row" style="align-items:center;gap:8px;flex-wrap:wrap">
+          <b>สูงสุดต่อห้อง:</b> <button class="btn" id="botDn">−</button><b id="botN" style="font-size:20px;min-width:28px;text-align:center">${b.n}</b><button class="btn" id="botUp">+</button>
+          <button class="btn green" id="botSave">บันทึก</button><button class="btn" id="botOff">ปิดบอท (0)</button><button class="btn" id="botDef">ค่าเริ่ม (${b.def})</button>
+          <span class="dim">${b.n ? '🟢 ตอนนี้เดินอยู่ ' + b.now + ' ตัว ใน ' + b.rooms.length + ' ห้อง' : '⏸ ปิดอยู่'}</span></div>
+        <p class="dim" style="margin:6px 0 0">0–${b.max} ตัวต่อห้อง • บอทไม่นับเป็นคนออนไลน์ ไม่แย่งมอน/ของ • มีผลภายใน 1 นาที (คนที่อยู่ในห้องแล้วจะเห็นตอนเปลี่ยนแมพ)</p>
+        ${b.rooms.length ? `<div style="margin-top:6px">${b.rooms.map(q => `<span class="tag" style="margin:2px">${where(q.r)} • ${q.k}</span>`).join(' ')}</div>` : ''}`;
+      let n = b.n; const set = v => { n = Math.max(0, Math.min(b.max, v)); $('botN').textContent = n; };
+      $('botDn').onclick = () => set(n - 1); $('botUp').onclick = () => set(n + 1);
+      const save = async v => { drawBots(await api('/admin/bots', { n: v })); };
+      $('botSave').onclick = () => save(n); $('botOff').onclick = () => { if (confirm('ปิดบอททุกห้อง?')) save(0); }; $('botDef').onclick = () => save(b.def);
+    }
     if (tab === 'overview') {
       const o = await api('/admin/overview'), cap = o.limits.dayHours ? Math.min(100, o.hoursToday / o.limits.dayHours * 100) : 0;
       let unpaid = 0; try { const pd = await api('/admin/pay'); unpaid = (pd.rows || []).filter(r => r.status === 'paid').length; } catch {}
@@ -231,9 +246,12 @@ async function show() {
         ${card('🛡 กันโกงจับได้', `<span style="color:${o.flags ? 'var(--red)' : 'inherit'}">${num(o.flags)}</span>`, 'ใน 24 ชม.')}
         ${card('⛔ ถูกแบน', num(o.banned), 'บัญชีที่แบนอยู่')}
       </div>
+      <h2>🤖 ฮีโร่ในหมู่บ้าน (บอท)</h2>
+      <div class="card" id="botBox"><span class="dim">กำลังโหลด…</span></div>
       <h2>👹 บอสเร่ร่อนตอนนี้</h2>
       <div>${o.bosses.length ? o.bosses.map(b => `<span class="tag" style="background:#fde8e0;color:#a3341a;border-color:#f6c6b5;margin:2px;font-size:12px;padding:3px 10px">แผนที่ ${b.n} • ${esc(b.name)} • อีก ~${Math.max(1, Math.ceil(b.left / 60000))} นาที</span>`).join(' ') : '<span class="dim">ไม่มี</span>'}</div>
       <h2>🟢 ใครออนไลน์อยู่ (${o.who.length})</h2>${playerTable(o.who)}`;
+      api('/admin/bots').then(drawBots).catch(() => { $('botBox').textContent = 'โหลดไม่ได้'; });
       if (!paused) timer = setTimeout(show, 30000);
     } else if (tab === 'pay') {   // 💳 top-ups (server/worker.ts /admin/pay*, src/systems/topup.ts)
       const d = await api('/admin/pay'), WHY = { ok: '✅ ผ่าน', dup: 'สลิปซ้ำ', account: 'ไม่ได้โอนเข้าบัญชีเกม', amount: 'ยอดไม่ตรง', old: 'สลิปเก่า', bad: 'อ่านไม่ได้', image: 'รูปไม่ชัด/ไม่ใช่สลิป', service: '⚠️ ระบบตรวจสลิปขัดข้อง' };

@@ -36,7 +36,7 @@ import { TOWN_BLDS, TOWN_NAME, setTown, repairNeed, repairPoints, repairProgress
 import { RAID_SECS, RAID_MIN_KILLS, raidChest, nextRaid, type RaidPlan } from '../src/systems/townRaid';
 import { gainExp, derive } from '../src/systems/stats';
 import type { RaidRun } from '../src/server/mapSim';
-import { BOT_ROOM_MAX, botRoomOk } from '../src/systems/bots';
+import { BOT_ROOM_MAX, botRoomOk, botsIn } from '../src/systems/bots';
 import { setPassSeason, passOn, passBuy, passAdd, PASS_SEASON, PASS_FLAGS, type PassSeason } from '../src/systems/seasonPass';
 import { newBook, invite as pInvite, answer as pAnswer, leave as pLeave, partyOf, sweep as pSweep, view as pView, bookJson, bookFrom, PARTY_NEAR, PNEAR_MS, type PartyBook } from '../src/systems/party';
 // Step 1 (now): accounts (a guest account per device, Google login links it so any device loads the same hero) and the
@@ -590,6 +590,16 @@ export default {
           let zn: SupSeason | null = null; try { const v = await kvGet(env, 'sup_season'); zn = v ? JSON.parse(v) : null; } catch { zn = null; }
           return json(req, { season: zn, on: supSeasonOn(zn, now),
             rows: await all("SELECT s.id, a.name, CAST(json_extract(s.data, '$.supPaid') AS REAL) AS paid, CAST(json_extract(s.data, '$.supTier') AS INTEGER) AS tier, json_extract(s.data, '$.supWall') AS wall FROM saves s LEFT JOIN accounts a ON a.id = s.id WHERE json_extract(s.data, '$.supPaid') > 0 ORDER BY paid DESC LIMIT 300") });
+        }
+        // 🤖 how many village heroes (bots) one room may have (src/systems/bots.ts); 0 = none. Games read it when they enter a room.
+        if (path === '/admin/bots') {
+          if (req.method === 'POST') {
+            const b = await req.json().catch(() => ({})) as { n?: number }, n = Math.max(0, Math.min(12, Math.round(Number(b.n) || 0)));
+            await kvSet(env, 'bots', String(n)); botsC = null; await flag(env, me.id, 'admin:bots', String(n));
+          }
+          const n = await botsPerRoom(env), rooms = ['v', ...Array.from({ length: 50 }, (_, i) => 'm' + (i + 1))];
+          const per = rooms.map(r => ({ r, k: n ? botsIn(r, now, n).length : 0 })).filter(q => q.k);
+          return json(req, { n, max: 12, def: BOT_ROOM_MAX, now: per.reduce((a, q) => a + q.k, 0), rooms: per });
         }
         // 🎟 the season pass's season (src/systems/seasonPass.ts) + who bought it
         if (path === '/admin/pass') {
