@@ -50,6 +50,10 @@ export const SKILL_LIST: SkillDef[] = [
   S({ id: 's4_judgment', name: 'คำพิพากษาสวรรค์', icon: 'sk_thunder', desc: 'กระโดดฟาดลงพื้น ระเบิดแสงวงกว้าง 320% ATK', mp: 16, cooldown: 6000, kind: 'leap', stat: 'atk', power: 3.2, radius: 52, range: 110, color: 0xfff0a0 }),
   S({ id: 's4_blades', name: 'พายุดาบศักดิ์สิทธิ์', icon: 'sk_cyclone', desc: 'หมุนดาบแสงรอบตัว 4 ครั้ง ครั้งละ 190% ATK (ประชิดตัว)', mp: 22, cooldown: 8000, kind: 'spin', stat: 'atk', power: 1.9, count: 4, radius: 58, range: 50, color: 0x9ad8ff }),   // director: the knight has no ranged skills
   S({ id: 's4_aegis', name: 'โล่ทองคำ', icon: 'sk_heal', desc: 'โล่ดูดซับดาเมจ 40% ของ HP สูงสุด', mp: 18, cooldown: 25000, kind: 'shield', stat: 'atk', power: 0.4, range: 0, color: 0xffd860 }),
+  // ---- form 5 (Lv100, director 22 Nov: every form its own skills) ----
+  S({ id: 's5_heaven', name: 'ดาบฟ้าผ่าสวรรค์', icon: 'sk_thunder', desc: 'กระโดดฟาดดาบสายฟ้าลงพื้น ระเบิดวงกว้าง 380% ATK', mp: 20, cooldown: 6500, kind: 'leap', stat: 'atk', power: 3.8, radius: 66, range: 120, color: 0xfff6c0 }),
+  S({ id: 's5_storm', name: 'พายุดาบเทวะ', icon: 'sk_cyclone', desc: 'หมุนดาบเทวะรอบตัว 5 ครั้ง ครั้งละ 210% ATK (ประชิดตัว)', mp: 24, cooldown: 8500, kind: 'spin', stat: 'atk', power: 2.1, count: 5, radius: 64, range: 54, color: 0xffe6a0 }),
+  S({ id: 's5_wings', name: 'ปีกเทพสงคราม', icon: 'sk_heal', desc: 'ATK +40% DEF +20% ตีเร็ว +25% นาน 14 วินาที', mp: 18, cooldown: 24000, kind: 'buff', stat: 'atk', power: 0, range: 0, buff: { atk: 40, def: 20, aspd: 25, dur: 14000 }, color: 0xfff0b0 }),
   // ---- Archer line ----
   S({ id: 'a2_double', name: 'ยิงคู่', icon: 'sk_flame', desc: 'ยิงธนู 2 ดอกติดกัน ดอกละ 150% ATK', mp: 5, cooldown: 2500, kind: 'shot', stat: 'atk', power: 1.5, count: 2, spread: 0.06, proj: 'arrow', range: 130 }),
   S({ id: 'a2_fan', name: 'ธนูกระจาย', icon: 'sk_cyclone', desc: 'ยิงธนู 5 ดอกเป็นรูปพัด ดอกละ 110% ATK', mp: 8, cooldown: 4000, kind: 'shot', stat: 'atk', power: 1.1, count: 5, spread: 0.18, proj: 'arrow', range: 110 }),
@@ -60,6 +64,9 @@ export const SKILL_LIST: SkillDef[] = [
   S({ id: 'a4_spirit', name: 'ศรวิญญาณพงไพร', icon: 'sk_flame', desc: 'ยิงศรแสง 3 ดอกทะลุแนว ดอกละ 260% ATK', mp: 16, cooldown: 5000, kind: 'pierce', stat: 'atk', power: 2.6, count: 3, spread: 0.12, proj: 'arrow', range: 170, color: 0x9aff6a }),
   S({ id: 'a4_storm', name: 'พายุศรมรกต', icon: 'sk_thunder', desc: 'ศรมรกตตกใส่ศัตรู 8 ตัว ตัวละ 260% ATK', mp: 22, cooldown: 9000, kind: 'rain', stat: 'atk', power: 2.6, count: 8, radius: 150, fall: 'arrow', range: 140, color: 0x7aff5a }),
   S({ id: 'a4_wind', name: 'วายุราชันย์', icon: 'sk_heal', desc: 'ATK +35% ตีเร็ว +25% นาน 12 วินาที', mp: 16, cooldown: 22000, kind: 'buff', stat: 'atk', power: 0, range: 0, buff: { atk: 35, aspd: 25, dur: 12000 }, color: 0x9aff8a }),
+  S({ id: 'a5_sky', name: 'ศรทะลุนภา', icon: 'sk_thunder', desc: 'ยิงศรฟ้า 5 ดอกทะลุแนว ดอกละ 290% ATK', mp: 18, cooldown: 5500, kind: 'pierce', stat: 'atk', power: 2.9, count: 5, spread: 0.1, proj: 'arrow', range: 180, color: 0xa8f0ff }),
+  S({ id: 'a5_star', name: 'ศรดาวตก', icon: 'sk_flame', desc: 'ศรดาวตกใส่ศัตรู 10 ตัว ตัวละ 280% ATK', mp: 26, cooldown: 9500, kind: 'rain', stat: 'atk', power: 2.8, count: 10, radius: 160, fall: 'arrow', range: 150, color: 0xc8f8ff }),
+  S({ id: 'a5_gale', name: 'ลมหายใจนภา', icon: 'sk_heal', desc: 'ATK +40% ตีเร็ว +30% นาน 14 วินาที', mp: 18, cooldown: 24000, kind: 'buff', stat: 'atk', power: 0, range: 0, buff: { atk: 40, aspd: 30, dur: 14000 }, color: 0xb8f4ff }),
   // ---- Mage line ----
   S({ id: 'm2_bolt', name: 'ศรน้ำแข็ง', icon: 'sk_flame', desc: 'ยิงลูกเวทน้ำแข็ง 230% MATK', mp: 6, cooldown: 2200, kind: 'shot', stat: 'matk', power: 2.3, count: 1, proj: 'orb', range: 140, color: 0x8ad8ff }),
   S({ id: 'm2_fire', name: 'ลูกไฟอัคคี', icon: 'sk_flame', desc: 'ลูกไฟระเบิดวงกว้าง 220% MATK', mp: 10, cooldown: 3500, kind: 'shot', stat: 'matk', power: 2.2, count: 1, proj: 'fire', radius: 34, range: 150 }),
@@ -70,6 +77,9 @@ export const SKILL_LIST: SkillDef[] = [
   S({ id: 'm4_meteor', name: 'อุกกาบาตโลหิต', icon: 'sk_flame', desc: 'อุกกาบาตเลือดถล่มศัตรู 6 ตัว ตัวละ 300% MATK', mp: 26, cooldown: 9000, kind: 'rain', stat: 'matk', power: 3.0, count: 6, radius: 150, fall: 'meteor', range: 140, color: 0xff3a4a }),
   S({ id: 'm4_void', name: 'หอกแห่งความว่างเปล่า', icon: 'sk_thunder', desc: 'หอกเวทดำทะลุทุกตัวในแนว 340% MATK', mp: 18, cooldown: 4500, kind: 'pierce', stat: 'matk', power: 3.4, proj: 'dark', range: 170, color: 0xff3a5a }),
   S({ id: 'm4_dread', name: 'คลื่นมรณะ', icon: 'sk_cyclone', desc: 'คลื่นพลังมืดรอบตัว 280% MATK ดูดเลือด', mp: 20, cooldown: 7000, kind: 'nova', stat: 'matk', power: 2.8, radius: 64, range: 56, color: 0xc0203a }),
+  S({ id: 'm5_comet', name: 'ฝนดาวหาง', icon: 'sk_flame', desc: 'ดาวหางถล่มศัตรู 8 ตัว ตัวละ 320% MATK', mp: 30, cooldown: 9500, kind: 'rain', stat: 'matk', power: 3.2, count: 8, radius: 160, fall: 'meteor', range: 150, color: 0x9ad8ff }),
+  S({ id: 'm5_galaxy', name: 'หอกทางช้างเผือก', icon: 'sk_thunder', desc: 'หอกดวงดาวทะลุทุกตัวในแนว 380% MATK', mp: 20, cooldown: 4500, kind: 'pierce', stat: 'matk', power: 3.8, proj: 'orb', range: 180, color: 0xb08aff }),
+  S({ id: 'm5_nova', name: 'ซูเปอร์โนวา', icon: 'sk_cyclone', desc: 'ดาวระเบิดรอบตัว 320% MATK วงกว้าง', mp: 24, cooldown: 7000, kind: 'nova', stat: 'matk', power: 3.2, radius: 76, range: 60, color: 0xffd8ff }),
   // ---- Tank line ----
   S({ id: 't2_slam', name: 'ทุบโล่', icon: 'sk_cyclone', desc: 'กระแทกโล่ข้างหน้า 240% ATK ผลักกระเด็น', mp: 6, cooldown: 3000, kind: 'strike', stat: 'atk', power: 2.4, range: 34, color: 0xd0d0e0 }),
   S({ id: 't2_wall', name: 'กำแพงเหล็ก', icon: 'sk_heal', desc: 'DEF +60% นาน 10 วินาที', mp: 8, cooldown: 16000, kind: 'buff', stat: 'atk', power: 0, range: 0, buff: { def: 60, dur: 10000 }, color: 0xb0b8d0 }),
@@ -79,6 +89,9 @@ export const SKILL_LIST: SkillDef[] = [
   S({ id: 't3_bulwark', name: 'ป้อมโล่', icon: 'sk_heal', desc: 'โล่ดูดซับดาเมจ 35% ของ HP สูงสุด', mp: 14, cooldown: 20000, kind: 'shield', stat: 'atk', power: 0.35, range: 0, color: 0xb0c8ff }),
   S({ id: 't4_titan', name: 'ไททันกระแทก', icon: 'sk_thunder', desc: 'กระโดดทุบพื้น 300% ATK วงกว้าง', mp: 18, cooldown: 6500, kind: 'leap', stat: 'atk', power: 3.0, radius: 60, range: 100, color: 0xffa040 }),
   S({ id: 't4_fortress', name: 'ป้อมปราการ', icon: 'sk_heal', desc: 'DEF +80% ATK +20% นาน 12 วินาที', mp: 16, cooldown: 22000, kind: 'buff', stat: 'atk', power: 0, range: 0, buff: { def: 80, atk: 20, dur: 12000 }, color: 0xffa040 }),
+  S({ id: 't5_wrath', name: 'ค้อนเทพพิโรธ', icon: 'sk_thunder', desc: 'กระโดดทุบค้อนเทพลงพื้น 340% ATK วงกว้าง', mp: 20, cooldown: 6500, kind: 'leap', stat: 'atk', power: 3.4, radius: 70, range: 110, color: 0xffd060 }),
+  S({ id: 't5_sanct', name: 'วิหารศักดิ์สิทธิ์', icon: 'sk_heal', desc: 'โล่แสงดูดซับดาเมจ 50% ของ HP สูงสุด', mp: 20, cooldown: 25000, kind: 'shield', stat: 'atk', power: 0.5, range: 0, color: 0xfff0a0 }),
+  S({ id: 't5_judge', name: 'คลื่นพิทักษ์สวรรค์', icon: 'sk_cyclone', desc: 'คลื่นแสงศักดิ์สิทธิ์รอบตัว 280% ATK', mp: 20, cooldown: 6500, kind: 'nova', stat: 'atk', power: 2.8, radius: 70, range: 56, color: 0xffe080 }),
   S({ id: 't4_lion', name: 'คำรามสิงห์', icon: 'sk_cyclone', desc: 'หมุนค้อนรอบตัว 3 ครั้ง ครั้งละ 150% ATK', mp: 18, cooldown: 6000, kind: 'spin', stat: 'atk', power: 1.5, count: 3, radius: 50, range: 46, color: 0xffa040 }),
 ];
 

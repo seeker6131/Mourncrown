@@ -20,14 +20,14 @@ export const FORM_LEVEL = [1, 10, 40, 80, 100];   // (form 5, the god-like set, 
 export const CLASSES: Record<ClassId, ClassDef> = {
   novice: { id: 'novice', forms: ['ชาวบ้าน'], codes: ['V0'], desc: 'ชาวบ้านธรรมดากับดาบไม้', ranged: false, bonus: {}, skills: [['v_bash']], cloth: { h: 0.08, s: 0.45, v: 0.85 } },
   sword: { id: 'sword', forms: ['', 'นักดาบ', 'อัศวิน', 'ลอร์ดอัศวิน', 'เทพสงครามสวรรค์'], codes: ['V0', 'S2', 'S3', 'S4', 'S5'], desc: 'สายประชิดล้วน ฟันหนัก พุ่งชน ไม่มีเวท', ranged: false, bonus: { atk: 14, hp: 12 },
-    skills: [[], ['s2_cleave', 's2_whirl', 's2_guard'], ['s3_charge', 's3_crusade', 's3_valor'], ['s4_judgment', 's4_blades', 's4_aegis']], cloth: null },
+    skills: [[], ['s2_cleave', 's2_whirl', 's2_guard'], ['s3_charge', 's3_crusade', 's3_valor'], ['s4_judgment', 's4_blades', 's4_aegis'], ['s5_heaven', 's5_storm', 's5_wings']], cloth: null },
   archer: { id: 'archer', forms: ['', 'นักธนู', 'พรานป่า', 'เรนเจอร์ราชันย์', 'เทพธนูนภา'], codes: ['V0', 'A2', 'A3', 'A4', 'A5'], desc: 'สายระยะไกล ยิงไว คริติคอลสูง', ranged: 'arrow', bonus: { atk: 10, crit: 6, aspd: 12 },
-    skills: [[], ['a2_double', 'a2_fan', 'a2_focus'], ['a3_pierce', 'a3_rain', 'a3_trap'], ['a4_spirit', 'a4_storm', 'a4_wind']], cloth: { h: 0.3, s: 0.6, v: 0.8 } },
+    skills: [[], ['a2_double', 'a2_fan', 'a2_focus'], ['a3_pierce', 'a3_rain', 'a3_trap'], ['a4_spirit', 'a4_storm', 'a4_wind'], ['a5_sky', 'a5_star', 'a5_gale']], cloth: { h: 0.3, s: 0.6, v: 0.8 } },
   mage: { id: 'mage', forms: ['', 'จอมเวท', 'ปราชญ์เวท', 'อาร์คเมจทมิฬ', 'เทพแห่งดวงดาว'], codes: ['V0', 'M2', 'M3', 'M4', 'M5'], desc: 'สายเวท ระเบิดวงกว้าง พลังเวทสูงมาก แต่ตัวบาง', ranged: 'orb', bonus: { matk: 25 },
-    skills: [[], ['m2_bolt', 'm2_fire', 'm2_heal'], ['m3_chain', 'm3_arcane', 'm3_volley'], ['m4_meteor', 'm4_void', 'm4_dread']], cloth: { h: 0.76, s: 0.55, v: 0.75 } },
+    skills: [[], ['m2_bolt', 'm2_fire', 'm2_heal'], ['m3_chain', 'm3_arcane', 'm3_volley'], ['m4_meteor', 'm4_void', 'm4_dread'], ['m5_comet', 'm5_galaxy', 'm5_nova']], cloth: { h: 0.76, s: 0.55, v: 0.75 } },
   // id kept as 'cleric' for save compatibility; the class is the Tank line.
   cleric: { id: 'cleric', forms: ['', 'ผู้พิทักษ์', 'อัศวินเหล็กกล้า', 'ป้อมปราการมนุษย์', 'เทพผู้พิทักษ์'], codes: ['V0', 'T2', 'T3', 'T4', 'T5'], desc: 'สายแทงค์ เลือดหนามาก เกราะหนา ฟื้นตัวเองได้', ranged: false, bonus: { atk: 6, hp: 30, def: 20 },
-    skills: [[], ['t2_slam', 't2_wall', 't2_recover'], ['t3_quake', 't3_ram', 't3_bulwark'], ['t4_titan', 't4_fortress', 't4_lion']], cloth: { h: 0.0, s: 0.05, v: 0.7 } },
+    skills: [[], ['t2_slam', 't2_wall', 't2_recover'], ['t3_quake', 't3_ram', 't3_bulwark'], ['t4_titan', 't4_fortress', 't4_lion'], ['t5_wrath', 't5_sanct', 't5_judge']], cloth: { h: 0.0, s: 0.05, v: 0.7 } },
 };
 
 /** Skills of the current form only (each form has its own set). */

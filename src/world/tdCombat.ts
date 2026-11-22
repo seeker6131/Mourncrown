@@ -349,7 +349,7 @@ export class Combat {
     const fx = Math.cos(aim), fy = Math.sin(aim);
     if (near) this.s.dir = dirOf(fx, fy);
     // the 4th-form finishers get a big PixelLab effect on top (where the hero lands, or on each target hit)
-    const ULT: Record<string, [string, 'land' | 'targets', number]> = { s4_judgment: ['fx_ult_sword', 'land', 360], t4_titan: ['fx_ult_tank', 'land', 340], a4_storm: ['fx_ult_bow', 'targets', 600], m4_meteor: ['fx_ult_mage', 'targets', 650] };
+    const ULT: Record<string, [string, 'land' | 'targets', number]> = { s4_judgment: ['fx_ult_sword', 'land', 360], t4_titan: ['fx_ult_tank', 'land', 340], a4_storm: ['fx_ult_bow', 'targets', 600], m4_meteor: ['fx_ult_mage', 'targets', 650], s5_heaven: ['fx_ult_sword', 'land', 360], t5_wrath: ['fx_ult_tank', 'land', 340], a5_star: ['fx_ult_bow', 'targets', 600], m5_comet: ['fx_ult_mage', 'targets', 650] };   // (form 5's finishers too)
     const u = ULT[sk.id];
     if (u) {
       if (u[1] === 'land') { if (sk.kind !== 'leap') this.s.time.delayedCall(u[2], () => fx2(this.s, u[0], h.x, h.y + 4, h.y + 2, 1.3)); }   // (a leap's finisher starts in the leap, at the landing spot)
@@ -459,7 +459,7 @@ export class Combat {
           const fall = sk.fall ?? 'arrow';
           // finishers with a PixelLab effect (played by castSkill on these same targets): just the damage, nothing stacked
           if (designed) { this.s.time.delayedCall(440, () => { if (m.alive) this.hitSk(m, sk, 4); }); return; }   // its designed effect plays on this target
-          if ((sk.id === 'm4_meteor' || sk.id === 'a4_storm') && hasFx2('fx_ult_mage')) { this.s.time.delayedCall(sk.id === 'm4_meteor' ? 560 : 520, () => { if (m.alive) this.hitSk(m, sk, 4); }); return; }
+          if (['m4_meteor', 'a4_storm', 'm5_comet', 'a5_star'].includes(sk.id) && hasFx2('fx_ult_mage')) { this.s.time.delayedCall(sk.id === 'm4_meteor' || sk.id === 'm5_comet' ? 560 : 520, () => { if (m.alive) this.hitSk(m, sk, 4); }); return; }
           if (pf && (fall === 'meteor' || fall === 'bolt')) {
             const fxk = fall === 'meteor' ? 'meteor' : 'lightning-strike', u = SKILL_PFX[sk.id].find(q => q.fx === fxk);
             const t = playPfx(this.s, fxk, m.x, m.y + 2, { scale: u?.scale, flip: Math.random() < 0.5 });
@@ -517,7 +517,7 @@ export class Combat {
   /** pixelfx layer for a skill: on the hero, in front, on the targets (same picks as the skill), or where a dash / leap lands */
   skillPfx(sk: SkillDef, aim: number, fx: number, fy: number) {
     const uses = SKILL_PFX[sk.id]; if (!uses || hasFx2('fx_sk_' + sk.id)) return;   // a designed PixelLab effect replaces the pixelfx layer
-    if (['s4_judgment', 't4_titan', 'a4_storm', 'm4_meteor'].includes(sk.id) && hasFx2('fx_ult_sword')) return;   // PixelLab finisher instead
+    if (['s4_judgment', 't4_titan', 'a4_storm', 'm4_meteor', 's5_heaven', 't5_wrath', 'a5_star', 'm5_comet'].includes(sk.id) && hasFx2('fx_ult_sword')) return;   // PixelLab finisher instead
     const h = this.s.hero, left = fx < -0.2;
     const targets = (): { x: number; y: number }[] => {
       if (sk.kind === 'rain') return this.nearest(230).slice(0, sk.count ?? 5);

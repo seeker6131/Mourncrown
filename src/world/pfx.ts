@@ -52,6 +52,19 @@ export const SKILL_PFX: Record<string, Use[]> = {
   t4_titan: [U('ground-slam', 'land', { delay: 330, scale: 0.8 }), U('dirt-explosion', 'land', { delay: 340, scale: 0.55 })],
   t4_fortress: [U('blessing', 'hero', { scale: 1.2 }), U('divine-shield', 'hero', { scale: 1.3 })],
   t4_lion: [U('hammer-smash', 'hero', { scale: 0.9 }), U('spin-slash', 'hero', { delay: 300 })],
+  // form 5
+  s5_heaven: [U('smite', 'land', { delay: 300, scale: 1.3 }), U('lightning-strike', 'land', { delay: 320, scale: 0.8 })],
+  s5_storm: [U('spin-slash', 'hero', { scale: 1.6 }), U('holy-pillar', 'hero', { scale: 0.7, delay: 450 })],
+  s5_wings: [U('blessing', 'hero', { scale: 1.4 }), U('charge-up', 'hero', { scale: 1.1 })],
+  a5_sky: [U('hit-spark', 'target', { delay: 200, scale: 1.0 }), U('frost-nova', 'hero', { scale: 0.5 })],
+  a5_star: [U('lightning-strike', 'target', { delay: 650, scale: 0.4 })],
+  a5_gale: [U('leaf-storm', 'hero', { scale: 1.3 }), U('blessing', 'hero', { scale: 0.9 })],
+  m5_comet: [U('meteor', 'target', { scale: 0.6 }), U('ice-shatter', 'target', { delay: 600, scale: 0.5 })],
+  m5_galaxy: [U('mana-burst', 'target', { delay: 220, scale: 0.6 })],
+  m5_nova: [U('magic-circle-cast', 'hero', { scale: 0.7, behind: true }), U('sunburst', 'hero', { scale: 1.0, delay: 150 })],
+  t5_wrath: [U('hammer-smash', 'land', { delay: 320, scale: 1.0 }), U('ground-slam', 'land', { delay: 340, scale: 0.9 })],
+  t5_sanct: [U('holy-pillar', 'hero', { scale: 1.0 }), U('divine-shield', 'hero', { scale: 1.5 })],
+  t5_judge: [U('sunburst', 'hero', { scale: 1.2 }), U('holy-pillar', 'hero', { scale: 0.8, delay: 120 })],
 };
 export const COMMON_PFX = ['hit-spark', 'crit-hit'];
 export const pfxFor = (skills: (string | null | undefined)[]) => [...new Set([...COMMON_PFX, ...skills.flatMap(id => (id ? SKILL_PFX[id] ?? [] : []).map(u => u.fx))])];

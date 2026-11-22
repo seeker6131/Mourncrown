@@ -30,6 +30,7 @@ import { panelFrame } from '../ui/skin';
 import { bus, EV, S } from '../core/events';
 import { activeBuffs, clock } from '../systems/buffs';
 import { tr } from '../core/i18n';
+import { ringLook, drawRing } from '../ui/skillRing';
 import { derive, expToNext, nextForm, activeTier, currentSkills } from '../systems/stats';
 import { SKILL_BY_ID, skillInfo } from '../data/skills';
 import { tdQuest, rewardText } from '../systems/tdQuests';
@@ -93,7 +94,7 @@ export class TdUIScene extends Phaser.Scene {
   /** the last chat lines (fade 15 s after the newest) */
   drawChat() { if (!this.chatText) return; const live = this.chatLines.filter(l => this.time.now - l.t < 15000); this.chatText.setText(live.map(l => l.line).join('\n')).setAlpha(live.length ? 1 : 0); }
   potBtns: { kind: 'hp' | 'mp'; c: Phaser.GameObjects.Container; n: Phaser.GameObjects.Text; cd: Phaser.GameObjects.Graphics; r: number }[] = [];
-  skillBtns: { id: string; icon: Phaser.GameObjects.Image; cd: Phaser.GameObjects.Graphics; cdText: Phaser.GameObjects.Text; mp: Phaser.GameObjects.Text; c: Phaser.GameObjects.Container; x: number; y: number; r: number }[] = [];
+  skillBtns: { id: string; icon: Phaser.GameObjects.Image; glow: Phaser.GameObjects.Arc; cd: Phaser.GameObjects.Graphics; cdText: Phaser.GameObjects.Text; mp: Phaser.GameObjects.Text; c: Phaser.GameObjects.Container; x: number; y: number; r: number }[] = [];
   skillSet = '';
 
   preload() {
@@ -119,9 +120,12 @@ export class TdUIScene extends Phaser.Scene {
       const sk = SKILL_BY_ID[id]; if (!sk) return;
       const x = ax + pos[i][0], y = ay + pos[i][1], R = 17 * bs * this.VH / 400;
       const c = this.add.container(x, y);
-      const bg = this.add.circle(0, 0, R + 2, 0x0b0806, 0.8).setStrokeStyle(2, 0x8a6a40, 1);
+      // 🎯 the round frame in the class's own metal (ui/skillRing.ts); the picture fills the circle inside it (its own
+      // painted rim is cut off by the mask), a glow in the class colour breathes behind it while the skill is ready
+      const look = ringLook(id), glow = this.add.circle(0, 0, R * 1.45, look.glow, 0).setBlendMode(Phaser.BlendModes.ADD);
+      const bg = this.add.graphics(); drawRing(bg, R, look);
       const key = this.textures.exists('sk_' + id) ? 'sk_' + id : skillIconKey(this, sk);
-      const icon = this.add.image(0, 0, key); icon.setScale((R * 2 - 4) / Math.max(icon.width, icon.height));
+      const icon = this.add.image(0, 0, key); icon.setScale((R * 2) * 1.12 / Math.max(icon.width, icon.height));
       const mask = this.add.graphics().fillCircle(x, y, R).setVisible(false); icon.setMask(mask.createGeometryMask());
       const cd = this.add.graphics();
       const cdText = this.kit.text(0, 0, '', 9, '#ffffff').setOrigin(0.5);
@@ -131,9 +135,9 @@ export class TdUIScene extends Phaser.Scene {
       z.on('pointerdown', () => { c.setScale(0.92); this.td.castSkill(i); holdT = this.time.delayedCall(550, () => this.toast(`📖 ${tr(sk.name)}: ${tr(skillInfo(sk))} • MP ${sk.mp} • ${sk.cooldown / 1000}s`, '#ffe7a0')); });
       const up = () => { c.setScale(1); holdT?.remove(); holdT = null; };
       z.on('pointerup', up); z.on('pointerout', up);
-      c.add([bg, icon, cd, cdText, mp, z]);
+      c.add([glow, bg, icon, cd, cdText, mp, z]);
       this.root.add(c);
-      this.skillBtns.push({ id, icon, cd, cdText, mp, c, x, y, r: R });
+      this.skillBtns.push({ id, icon, glow, cd, cdText, mp, c, x, y, r: R });
     });
   }
   /** two potion buttons left of the skills (HP, MP) with the count; tap = drink, the small ⚙ = potion settings */
@@ -190,7 +194,8 @@ export class TdUIScene extends Phaser.Scene {
         b.cd.fillStyle(0x000000, 0.6).slice(0, 0, R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * f, false).fillPath();
         b.cdText.setText((left / 1000).toFixed(left < 1000 ? 1 : 0));
       } else b.cdText.setText('');
-      b.icon.setAlpha((s.mp ?? 0) >= sk.mp ? 1 : 0.4);
+      const mpOk = (s.mp ?? 0) >= sk.mp; b.icon.setAlpha(mpOk ? 1 : 0.4);
+      b.glow.setFillStyle(b.glow.fillColor, left <= 0 && mpOk ? 0.16 + 0.1 * Math.sin(now / 260) : 0);   // (ready: the class colour breathes)
     }
   }
 
