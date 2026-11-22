@@ -4,7 +4,7 @@
 // Pictures: art-source/pixellab/wings → tools/build_wings.py → src/assets/td/wings/<id>.webp + wings.json.
 export type WingTier = 'L' | 'SL' | 'X';
 export type WingFx = 'none' | 'thin' | 'storm' | 'cosmos' | 'fallen';
-export interface WingDef { id: string; name: string; tier: WingTier; /** aura / glow colour */ col: number; /** a second colour for the effect */ col2: number; fx: WingFx; /** 🎟 a season pass wing: never in the slot machine */ season?: boolean }
+export interface WingDef { id: string; name: string; tier: WingTier; /** aura / glow colour */ col: number; /** a second colour for the effect */ col2: number; fx: WingFx; /** 🎟 a season pass wing: never in the slot machine */ season?: boolean; /** its own walking speed (beats the tier's) */ speed?: number }
 export const WINGS: WingDef[] = [
   { id: 'legend', name: 'ปีกนางฟ้าขาว', tier: 'L', col: 0xfff2c8, col2: 0xffd27a, fx: 'none' },
   { id: 'l_hawk', name: 'ปีกเหยี่ยวทอง', tier: 'L', col: 0xd8a060, col2: 0x8a5a2a, fx: 'none' },
@@ -19,11 +19,13 @@ export const WINGS: WingDef[] = [
   { id: 'ltd', name: 'ปีกพายุอสนี', tier: 'X', col: 0x6a8aff, col2: 0x8af0ff, fx: 'storm' },
   { id: 'x_cosmos', name: 'ปีกจักรวาล', tier: 'X', col: 0xb06aff, col2: 0xff8ad8, fx: 'cosmos' },
   { id: 'x_fallen', name: 'ปีกเทวาตกสวรรค์', tier: 'X', col: 0xffffff, col2: 0x1a1020, fx: 'fallen' },
-  { id: 'x_time', name: 'ปีกนาฬิกาทราย', tier: 'X', col: 0xffd27a, col2: 0x9ad8ff, fx: 'thin', season: true },   // (🎟 season 1 pass, level 50)
+  { id: 'x_time', name: 'ปีกนาฬิกาทราย', tier: 'X', col: 0xffd27a, col2: 0x9ad8ff, fx: 'thin', season: true, speed: 1.15 },   // (🎟 season 1 pass, level 50 — director 22 Nov: faster than every other wing)
 ];
 export const WING_BY_ID: Record<string, WingDef> = Object.fromEntries(WINGS.map(w => [w.id, w]));
 /** walking faster with the wings out (not on a mount — a mount uses its own speed): Legend 3%, SL 5%, Limited 10% (director) */
 export const WING_SPEED: Record<WingTier, number> = { L: 1.03, SL: 1.05, X: 1.1 };
+/** a wing's walking speed (its own, else its tier's) */
+export const wingSpeed = (w: Pick<WingDef, 'tier' | 'speed'>) => w.speed ?? WING_SPEED[w.tier];
 export const TIER_NAME: Record<WingTier, string> = { L: 'Legend', SL: 'SL', X: 'Limited' };
 export const TIER_COL: Record<WingTier, number> = { L: 0xffa53a, SL: 0xff4a5a, X: 0xb06aff };
 /** how high a winged hero floats (px) */

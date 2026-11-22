@@ -3,7 +3,7 @@ import { REF_NEW_DIA, REF_INVITER_DIA, REF_WING_AT, refLink } from '../systems/r
 import { PVP, isPvp, HEAVEN } from '../world/stages';
 import { PVP_HOURS } from '../systems/pvp';
 import { brRound, brNext } from '../systems/br';
-import { WINGS, WING_BY_ID, WING_SPEED, TIER_NAME, TIER_COL } from '../data/wings';
+import { WINGS, WING_BY_ID, wingSpeed, TIER_NAME, TIER_COL } from '../data/wings';
 import { activeWing, ownsWing, setWing, wingsOf, WSLOT_OPEN, WSLOT_LTD, WSLOT_PRICE, WSLOT_PRICE10, SLOT_SHARD, SLOT_SHARDS, SLOT_ELIXIR, SLOT_MOUNTS, SLOT_FILL, GOOD_IDS, type WPrize, type MPrize } from '../systems/wings';
 import { ensureAllWings } from '../world/wingView';
 import { ensureFox, FOX_KEY } from '../world/petFox';
@@ -330,7 +330,7 @@ export class Panels implements GuildHost {
       // 🪽 wings (the slot machine): float, flap, walk faster
       const owned = WINGS.filter(w => ownsWing(s, w.id));
       if (owned.length && owned.some(w => !ui.textures.exists('wing_' + w.id))) ensureAllWings(ui, owned.map(w => w.id), () => { if (this.cur === 'bag') this.rebuild(); });
-      for (const w of owned) list.push({ id: 'wing:' + w.id, name: `🪽 ${w.name}`, desc: `[${TIER_NAME[w.tier]}] ใส่แล้วตัวลอย ปีกกระพือ ผู้เล่นคนอื่นเห็น\n💨 วิ่งเร็วขึ้น ${Math.round((WING_SPEED[w.tier] - 1) * 100)}%${w.tier === 'X' ? '\n✨ ออร่าพิเศษ' : w.tier === 'SL' ? '\n✨ ออร่าบาง' : ''}\nใส่ได้ทีละอย่าง: พาหนะ / ปีก / เมฆพายุ`, tex: 'wing_' + w.id, frame: 0, emoji: '🪽', on: activeWing(s)?.id === w.id,
+      for (const w of owned) list.push({ id: 'wing:' + w.id, name: `🪽 ${w.name}`, desc: `[${TIER_NAME[w.tier]}] ใส่แล้วตัวลอย ปีกกระพือ ผู้เล่นคนอื่นเห็น\n💨 วิ่งเร็วขึ้น ${Math.round((wingSpeed(w) - 1) * 100)}%${w.tier === 'X' ? '\n✨ ออร่าพิเศษ' : w.tier === 'SL' ? '\n✨ ออร่าบาง' : ''}\nใส่ได้ทีละอย่าง: พาหนะ / ปีก / เมฆพายุ`, tex: 'wing_' + w.id, frame: 0, emoji: '🪽', on: activeWing(s)?.id === w.id,
         use: () => { setWing(s, w.id); if (mountOn(s)) act('mountSelect', { id: null }); if (cosOn(s, 'pet')) act('cosmetic', { k: 'pet', on: false }); }, off: () => { setWing(s, null); } });
     } else {
       const ride = mountOn(s), black = !!activeHorseSkin(s);

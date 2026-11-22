@@ -31,3 +31,12 @@ describe('🪽 wing slot machine (director 14 Nov)', () => {
     setWing(s, null); expect(activeWing(s)).toBeNull();
   });
 });
+
+import { WINGS as ALL_WINGS, wingSpeed } from '../src/data/wings';
+describe('🪽 hourglass wing speed', () => {
+  it('is faster than every other wing (director 22 Nov) and slower than mounts', () => {
+    const t = ALL_WINGS.find(w => w.id === 'x_time')!;
+    for (const w of ALL_WINGS) if (w.id !== 'x_time') expect(wingSpeed(t)).toBeGreaterThan(wingSpeed(w));
+    expect(wingSpeed(t)).toBeLessThan(1.3);
+  });
+});

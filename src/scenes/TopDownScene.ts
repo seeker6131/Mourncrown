@@ -46,7 +46,7 @@ import { showWait, hideWait } from '../core/wait';
 import { stageFood, isHungry, heroHungry, supplyMinutes, SUPPLY_MINS } from '../systems/supplies';
 import { invSize } from '../core/state';
 import { activeWing } from '../systems/wings';
-import { WING_SPEED, WING_LIFT } from '../data/wings';
+import { wingSpeed, WING_LIFT } from '../data/wings';
 import { WingView, liftSprite } from '../world/wingView';
 import { potOf, pickPotion, POT_CD, autoOf, potCount } from '../systems/potions';
 import { farmGoal, farmLeft, farmDone, FARM_KEYS, FARM_NAMES, type FarmGoal } from '../systems/farm';
@@ -2597,7 +2597,7 @@ export class TopDownScene extends Phaser.Scene {
     if (this.dead) { /* dying */ } else if (time < this.stunUntil) { /* dazed */ } else if (this.attacking) { /* finish the swing first */ } else if (len > 0) {
       mx /= len; my /= len;
       const wg = this.riding || isPvp(this.stageN) ? null : activeWing(S());   // (⚔ battlefield: no speed bought with diamonds)   // (🪽 / ⛈: one at a time, never on a mount — director)
-      const sp = 108 * (this.riding ? rideSpeed(MOUNTS[this.riding.id].speed, this.riding.skin) : vipActive(S()) && !isPvp(this.stageN) ? VIP_WALK : 1) * (this.riding || isPvp(this.stageN) ? 1 : wg ? WING_SPEED[wg.tier] : activePet(S()) ? CLOUD_SPEED : 1) * dt / 1000;   // (⛈ storm cloud +5%)   // VIP walks x1.15 (mounts faster)   // director: a little faster (was 92); a mount faster still (dragon > horse)
+      const sp = 108 * (this.riding ? rideSpeed(MOUNTS[this.riding.id].speed, this.riding.skin) : vipActive(S()) && !isPvp(this.stageN) ? VIP_WALK : 1) * (this.riding || isPvp(this.stageN) ? 1 : wg ? wingSpeed(wg) : activePet(S()) ? CLOUD_SPEED : 1) * dt / 1000;   // (⛈ storm cloud +5%)   // VIP walks x1.15 (mounts faster)   // director: a little faster (was 92); a mount faster still (dragon > horse)
       this.heroMoving = true;
       const nx = h.x + mx * sp, ny = h.y + my * sp;
       const ok = (x: number, y: number) => this.canStand(x, y), x0 = h.x, y0 = h.y;
