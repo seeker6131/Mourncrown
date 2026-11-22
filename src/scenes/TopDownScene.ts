@@ -1588,20 +1588,20 @@ export class TopDownScene extends Phaser.Scene {
     if (this.dead || this.selectUi || this.ui?.panels.isOpen) return;
     const h = this.hero, near = (to: number | 'select') => this.portals.filter(p => p.to === to).sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y))[0];
     const tut = this.tutTarget(), dm = this.dungeon && !this.dDone ? this.combat.nearest(9999)[0] : null;
-    const list: { x: number; y: number; label: string; col: number }[] = [];
+    const list: { x: number; y: number; hy?: number; label: string; col: number }[] = [];
     if (tut) list.push({ x: tut.x, y: tut.y, label: tut.label, col: 0xffd24a });
-    else if (dm) list.push({ x: dm.x, y: dm.y, label: dm.boss ? `👑 ${dm.m.name}` : dm.m.name, col: 0xff8a5a });
+    else if (dm) list.push({ x: dm.x, y: dm.y, hy: dm.y - headH(this, dm.m.key) * dm.sp.scaleY - 10, label: dm.boss ? `👑 ${dm.m.name}` : dm.m.name, col: 0xff8a5a });
     else if (!this.townRaid) {
       const sel = near('select'), home = this.stageN ? near(0) : undefined;
       if (home) list.push({ x: home.x, y: home.y, label: '🏠 กลับบ้าน', col: 0x7aff9a });
       if (sel) list.push({ x: sel.x, y: sel.y, label: this.stageN ? '🗺 เลือกแผนที่' : 'ประตูแผนที่', col: 0xffd24a });
       const boss = this.stageN ? this.combat.mons.find(m => m.boss && m.alive) : null;
-      if (boss) list.push({ x: boss.x, y: boss.y, label: `${boss.wb ? '👹' : '👑'} ${boss.m.name}`, col: 0xff6a5a });
+      if (boss) list.push({ x: boss.x, y: boss.y, hy: boss.y - headH(this, boss.m.key) * boss.sp.scaleY - 10, label: `${boss.wb ? '👹' : '👑'} ${boss.m.name}`, col: 0xff6a5a });   // (hy: above its real head — director 22 Nov: never on the body)
     }
     const cam = this.cameras.main, z = cam.zoom, W = this.scale.width, H = this.scale.height;
     const sz = H / 36, m = sz * 2.4, top = H * 0.2;
     list.slice(0, 3).forEach((o, i) => {
-      const t = this.arrowTs[i], sx = (o.x - cam.worldView.x) * z, sy = (o.y - cam.worldView.y) * z;
+      const t = this.arrowTs[i], sx = (o.x - cam.worldView.x) * z, sy = (((o as { hy?: number }).hy ?? o.y) - cam.worldView.y) * z;
       const dist = Math.round(Math.hypot(o.x - h.x, o.y - h.y) / 16), bob = Math.sin(time / 180 + i) * sz * 0.25;
       if (sx > m && sx < W - m && sy - sz * 4.5 > top && sy < H - m) {   // on screen (below the top bar): a small bouncing arrow over it
         const ax = sx, ay = sy - sz * 3 + bob;
