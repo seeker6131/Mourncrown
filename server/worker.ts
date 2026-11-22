@@ -1063,7 +1063,7 @@ export class Room {
   private send(o: unknown) { const t = JSON.stringify(o); for (const w of this.state.getWebSockets()) { try { w.send(t); } catch { /* closing */ } } }
   private others(ws: WebSocket, msg: string) { for (const w of this.state.getWebSockets()) if (w !== ws) { try { w.send(msg); } catch { /* closing */ } } }
   async webSocketMessage(ws: WebSocket, data: string | ArrayBuffer) {
-    const me = (ws as WSX).deserializeAttachment() as Who; if (!me || typeof data !== 'string' || data.length > 24000) return;
+    const me = (ws as WSX).deserializeAttachment() as Who; if (!me || typeof data !== 'string' || data.length > 48000) return;   // (🪽 the Fallen Heaven's walls are a big map: ~33k characters)
     const now = Date.now(); if (now - me.win > 1000) { me.win = now; me.n = 0; }
     if (++me.n > 20) return;   // at most 20 messages a second
     let m: Record<string, unknown>; try { m = JSON.parse(data); } catch { return; }
