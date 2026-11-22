@@ -192,12 +192,12 @@ function surface(x: number, y: number) {
  *  form = the player's own hero form (null: every form — guild village, test bots, no state yet) */
 /** the storm cloud's boss sense: when it last asked, which bosses it already told about (kept across map changes) */
 const bossPoll = { next: 0, seen: new Set<string>() };
-export function queueTd(sc: Phaser.Scene, o: { gv: boolean; stageN: number; st: ReturnType<typeof stageOf> | null; boss: boolean; mount: boolean; form: string | null }) {
+export function queueTd(sc: Phaser.Scene, o: { gv: boolean; room?: boolean; stageN: number; st: ReturnType<typeof stageOf> | null; boss: boolean; mount: boolean; form: string | null }) {
   for (const [p, u] of Object.entries(VFX_FILES)) { const k = 'px_' + p.split('/').pop()!.replace('.png', ''); if (!sc.textures.exists(k)) sc.load.image(k, u); }   // PixelLab skill effects
   loadAtlas(sc, 'obj');   // every map object in one page (tools/pack_atlas.py)
   loadPlates(sc);   // 👑 the four supporter plates
   preloadFx2(sc, o.stageN || o.gv ? 'first' : 'village');   // guild village: raids / defence fight at once if (o.mount) preloadMounts(sc);
-  if (o.gv) for (const [p, u] of Object.entries(ROOM_PNG)) if (!sc.textures.exists(baseName(p))) sc.load.image(baseName(p), u);
+  if (o.gv || o.room) for (const [p, u] of Object.entries(ROOM_PNG)) if (!sc.textures.exists(baseName(p))) sc.load.image(baseName(p), u);
   const tiles: [string, string][] = [['td_tl1', tl1Wang], ['td_tl2', tl2Wang], ['td_tl3', tl3Wang], ['td_ft2', ft2Wang], ['td_ft3', ft3Wang], ['td_tl5', tl5Wang], ['td_tl6', tl6Wang], ['td_tl7', tl7Wang], ['td_tl8', tl8Wang], ['td_tl9', tl9Wang]];
   for (const [k, u] of tiles) if (!sc.textures.exists(k)) sc.load.image(k, u);
   // only the characters this scene shows: hero forms always; villagers + animals in the village;
@@ -284,7 +284,7 @@ export class TopDownScene extends Phaser.Scene {
 
   preload() {
     const st0 = runtime.state;   // (not there yet on the very first boot)
-    queueTd(this, { gv: this.gv, stageN: this.stageN, st: this.stageN && this.stageN !== WILD ? this.st : null, boss: !!(this.st?.boss || this.dungeon),
+    queueTd(this, { gv: this.gv, room: this.inside >= 0, stageN: this.stageN, st: this.stageN && this.stageN !== WILD ? this.st : null, boss: !!(this.st?.boss || this.dungeon),
       mount: !!(st0 && mountOn(st0)), form: this.gv || testBots.n || !st0 ? null : this.F.key });
   }
 
@@ -371,7 +371,15 @@ export class TopDownScene extends Phaser.Scene {
   upgRing?: UpgRing;
   raidMode = false;
   hot: { x: number; y: number; label: string; act: HotAct }[] = [];
-  get roomKind(): RoomKind | null { if (this.inside < 0) return null; if (this.inside >= 10) return 'house'; const t = GUILD_BLD_AT[this.inside]; return t ? roomOf(t) : null; }
+  /** 🏠 (the home village, director 22 Nov: every building has an inside) inside >= 100 = plot inside-100, >= 200 = NPC house */
+  get mainRoom(): { kind: RoomKind; plot: number; name: string } | null {
+    if (this.gv || this.inside < 100) return null;
+    if (this.inside >= 200) { const hn = HOUSES[this.inside - 200]?.[0] ?? ''; return hn.startsWith('townhall') ? { kind: 'hall', plot: -1, name: 'บ้านผู้เฒ่า' } : { kind: 'house', plot: -1, name: 'บ้านชาวบ้าน' }; }
+    const plot = this.inside - 100, b = buildingAt(S(), plot); if (!b) return null;
+    const t = b.type as BuildingId, kind = t === 'home' ? 'house' : t === 'tower' ? 'barracks' : roomOf(t);
+    return kind ? { kind, plot, name: t === 'home' ? 'บ้านของฉัน' : `${BUILDINGS[t].name} Lv${b.level}` } : null;
+  }
+  get roomKind(): RoomKind | null { if (this.inside < 0) return null; if (!this.gv) return this.mainRoom?.kind ?? null; if (this.inside >= 10) return 'house'; const t = GUILD_BLD_AT[this.inside]; return t ? roomOf(t) : null; }
   warSide: null | 'home' | 'enemy' = null; warT = 0; warShown = false;
   /** after a reload for an update: put the hero back on the spot, the Deepwild farm back on (core/resume.ts) */
   resumePos: { x: number; y: number } | null = null; resumeFarm = false;
@@ -382,13 +390,14 @@ export class TopDownScene extends Phaser.Scene {
     // (players 17 Nov: guild members always landed in the guild village — on start, after a recall, a death, a map's "village"
     //  gate. Now the home village is home for everyone; the guild village only when asked for: its gate, the guild menu, a war)
     this.gv = !this.stageN && !!data?.guild && !!(st0 && guildOf(st0));
-    this.inside = this.gv ? data?.inside ?? -1 : -1; this.arriveAt = data?.at ?? -1;
+    this.inside = this.gv || !this.stageN ? data?.inside ?? -1 : -1; this.arriveAt = data?.at ?? -1;   // (🏠 the home village has insides too: >= 100)
     this.warSide = this.gv && data?.war && WC.war && !WC.war.over ? data.war : null; WC.side = this.warSide; this.warShown = false; this.warT = 0;
     if (this.warSide === 'enemy' && WC.war) RAID_DATA = { rival: WC.war.rival, structs: rivalStructs(WC.war.rival), secs: Math.max(1, Math.round((WC.war.end - Date.now()) / 1000)), war: true };
     this.raidMode = this.gv && (!!(data as { raid?: boolean })?.raid || this.warSide === 'enemy') && !!RAID_DATA;
     this.defendNext = this.gv && !!(data as { defend?: boolean })?.defend; this.defense = undefined;
     if (this.raidMode) this.inside = -1;
     if (this.gv) { MW = this.inside >= 0 ? RW : GV.VW; MH = this.inside >= 0 ? RH : GV.VH; }
+    else if (!this.stageN && this.inside >= 100) { MW = RW; MH = RH; }
     if (this.dungeon) { MW = 1536; MH = 1024; }
     if (this.townRaid) { MW = RAID_W; MH = RAID_H; }
     if (this.wild) this.makeWild(); else if (this.dungeon) this.makeTrails((this.stageN - DUNGEON) * 10 + 2);
@@ -437,7 +446,7 @@ export class TopDownScene extends Phaser.Scene {
     if (navAuto.on) { navAuto.on = false; if (this.stageN && !this.wild && !this.dungeon && !this.townRaid) this.time.delayedCall(1500, () => { if (this.sys.isActive() && !S().auto) this.toggleAuto(); }); }   // (🧭 quest guide: fight on arrival)
     const onFx = (k: string) => fx2(this, k, this.hero.x, this.hero.y - 18, 99993, 1);
     bus.on('td:fx', onFx); this.events.once('shutdown', () => bus.off('td:fx', onFx));
-    this.village = this.stageN || this.gv ? undefined : new Village(this, MW, MH);
+    this.village = this.stageN || this.gv || this.inside >= 0 ? undefined : new Village(this, MW, MH);   // (🏠 indoors: no village crowd)
     const home = () => { this.portalCool = this.time.now + 99999; this.cameras.main.fadeOut(250); this.time.delayedCall(260, () => showWait()); this.time.delayedCall(300, () => this.scene.restart({ stage: 0, guild: true })); };
     bus.on('td:guildHome', home); this.events.once('shutdown', () => bus.off('td:guildHome', home));
     this.events.once('shutdown', () => { if (this.stageN && !this.wild && !this.dungeon && !this.townRaid) act('supplyTick', {}); });   // the last minutes on the map are eaten too
@@ -499,7 +508,7 @@ export class TopDownScene extends Phaser.Scene {
     if (this.village) { populateVillage(this.village, roadY); for (const n of this.village.npcs) this.castShadow(n.sp, true); }
     this.plotViews = []; this.heroKeyNow = this.F.key;
     if (this.wild) { const r = act('wildRooms', { bots: testBots.n }); this.room = r.room; this.online = r.players; this.onlineT = this.time.now + 30000; }
-    if (!this.stageN && !this.gv) { ensureNpcVillage(S(), PLOT_OF, HOME_PLOT); this.renderPlots(); }
+    if (!this.stageN && !this.gv) { ensureNpcVillage(S(), PLOT_OF, HOME_PLOT); if (this.inside < 0) this.renderPlots(); }
     if (this.raidMode && RAID_DATA) {
       this.raid = new RaidBattle(this as never, RAID_DATA); RAID_DATA = null; this.raid.build();
       if (this.raid.data.war && WC.war) { this.raid.applyWar(WC.war, true); bus.emit(EV.TOAST, `⚔ หมู่บ้าน ${this.raid.data.rival.name}: กองทัพเรากำลังบุก! ลงไปช่วยตีอาคารได้เลย`, '#ffd84a'); }
@@ -512,7 +521,7 @@ export class TopDownScene extends Phaser.Scene {
     }
     if (!this.scene.isActive('TdUI')) this.scene.launch('TdUI'); else this.scene.get('TdUI').scene.restart();
     this.scene.bringToTop('TdUI');
-    if (!this.stageN && !this.gv) {
+    if (!this.stageN && !this.gv && this.inside < 0) {
       this.addPortal(PLAZA.x + 6, 72, 'select', 'ประตูแผนที่ ▲'); this.addPortal(70, roadY(70), WILD, '◀ ป่าดงดิบ');
       if (S().level >= GUILD_UNLOCK_LV || guildOf(S())) this.addPortal(MW - 40, roadY(MW - 40), 'guild', guildOf(S()) ? 'หมู่บ้านกิลด์ ▶' : '🏛 กิลด์ ▶');
     }
@@ -602,8 +611,22 @@ export class TopDownScene extends Phaser.Scene {
   /** the furniture of the room; the pieces you can use become hotspots for the action button */
   placeRoom() {
     const kind = this.roomKind; if (!kind) return;
-    const g = guildOf(S());
-    for (const f of ROOMS[kind].furn) {
+    const g = this.gv ? guildOf(S()) : null, mr = this.mainRoom;
+    // 🏠 the home village uses the same rooms: the guild buttons become this building's own (its window, collect, the shop…)
+    let managed = false;
+    const mainAct = (f: { label?: string; act?: HotAct }): { label?: string; act?: HotAct } => {
+      if (!mr || !f.act) return f;
+      const a = f.act;
+      if (mr.plot < 0 && !('tab' in a && a.tab === 'shop')) return {};   // (an NPC's house: to look at — no chest / wardrobe of yours in there)
+      if ('tab' in a) { if (a.tab === 'shop') return { label: '🛒 ร้านค้า', act: { panel: 'shop' } }; if (mr.plot < 0 || managed) return {}; managed = true; return { label: `🏛 จัดการ${mr.name}`, act: { mplot: mr.plot } }; }
+      if ('collect' in a) return mr.plot >= 0 ? { label: '📦 เก็บของที่ผลิตได้', act: { mcollect: mr.plot } } : {};
+      if ('plot' in a) return mr.plot >= 0 ? { label: f.label, act: { mplot: mr.plot } } : {};
+      if ('sleep' in a) return mr.plot >= 0 ? f : {};   // (the bed only in your own home)
+      if ('panel' in a && a.panel === 'trophy') return {};   // (the trophy case is the guild's)
+      return f;
+    };
+    for (const f0 of ROOMS[kind].furn) {
+      const m = mainAct(f0), f: typeof f0 = mr && f0.act ? { ...f0, label: m.label, act: m.act } : f0;   // (once per piece: `managed` counts)
       const flat = f.k === 'fu_rug';
       const im = flat ? this.add.image(f.x, f.y, 'o_' + f.k).setOrigin(0.5, 0.5).setDepth(1.5).setScale(f.sc ?? 1) : this.obj(f.k, f.x, f.y, 0.8, 6, false, f.sc ?? 1);
       if (im && !flat) this.contact(f.x, f.y - 1, Math.max(12, im.displayWidth * 0.8), 7, 0.4);   // indoors: a soft contact shadow only (no sun)
@@ -614,8 +637,19 @@ export class TopDownScene extends Phaser.Scene {
     for (const f of ROOMS[kind].furn) if (['fu_fireplace', 'fu_furnace', 'fu_cauldron'].includes(f.k)) this.lamps.push(this.add.image(f.x, f.y - 20, 'td_glow').setBlendMode(Phaser.BlendModes.ADD).setDepth(99990).setScale(1.6));
     if (kind === 'hall') for (const x of [40, MW - 40]) fx2(this, 'fx_brazier', x, 140, 140);
     if (kind === 'barn') for (const [k, x, y] of [['an3', 200, 200], ['an2', 270, 250], ['an5', 150, 270], ['an4', 320, 270]] as [string, number, number][]) if (this.textures.exists(`c_${k}_idle`)) { const a = this.add.sprite(x, y, `c_${k}_idle`).setDepth(y); setIdle(a, k, Math.floor(Math.random() * 8)); this.contact(x, y, 22, 8, 0.4); }
-    const t = this.add.text(MW / 2, 14, `${ROOMS[kind].name}${g ? ` • ${g.name}` : ''}`, { fontFamily: 'sans-serif', fontSize: '8px', color: '#ffe7a0', stroke: '#0b0f0c', strokeThickness: 3, resolution: 8 }).setOrigin(0.5, 0).setDepth(99995);
+    if (mr && mr.plot >= 0 && !managed) this.hot.push({ x: DOOR.x + 60, y: DOOR.y - 40, label: `🏛 จัดการ${mr.name}`, act: { mplot: mr.plot } });   // (every building's window stays one step away)
+    const t = this.add.text(MW / 2, 14, `${mr ? mr.name : ROOMS[kind].name}${g ? ` • ${g.name}` : ''}`, { fontFamily: 'sans-serif', fontSize: '8px', color: '#ffe7a0', stroke: '#0b0f0c', strokeThickness: 3, resolution: 8 }).setOrigin(0.5, 0).setDepth(99995);
     void t;
+  }
+  /** 🏠 go into a building / house of the home village (inside codes: 100 + plot, 200 + house) */
+  enterMain(code: number) {
+    this.portalCool = this.time.now + 99999; sfx.door(); this.cameras.main.fadeOut(200);
+    this.time.delayedCall(210, () => showWait()); this.time.delayedCall(240, () => this.scene.restart({ stage: 0, guild: false, inside: code }));
+  }
+  /** where you come out of a home-village building: just below its door */
+  mainDoor(code: number) {
+    if (code >= 200) { const hs = HOUSES[code - 200]; return hs ? { x: hs[1], y: hs[2] + 34 } : { x: PLAZA.x, y: PLAZA.y + 40 }; }
+    const P = PLOTS[code - 100]; return P ? { x: P.x, y: P.y + 36 } : { x: PLAZA.x, y: PLAZA.y + 40 };
   }
   /** use a piece of furniture */
   useHot(a: HotAct) {
@@ -624,6 +658,12 @@ export class TopDownScene extends Phaser.Scene {
       const r = act('guildCollect', { type: a.collect });
       if (refused(r)) { sfx.error(); bus.emit(EV.TOAST, r.refused === 'cap' ? 'คลังหมู่บ้านเต็ม — อัปโกดังเพื่อขยาย' : 'ยังไม่มีของให้เก็บ', '#ff8a8a'); }
       else { sfx.coin(); this.combat.float(this.hero.x, this.hero.y - 50, `+${r.amount} ${r.res === 'wood' ? '🪵' : r.res === 'stone' ? '🪨' : '🍖'} เข้าคลังหมู่บ้าน`, '#9fffb0', 10); bus.emit(EV.STATE_CHANGED); }
+    }
+    else if ('mplot' in a) ui.panels.openPlot(a.mplot);
+    else if ('mcollect' in a) {
+      const r = act('collect', { plot: a.mcollect });
+      if (r && 'amount' in r) { sfx.coin(); this.combat.float(this.hero.x, this.hero.y - 50, `+${r.amount} ${RES_NAMES[r.res]}`, '#9fffb0', 10); saveGame(S()); bus.emit(EV.STATE_CHANGED); }
+      else { sfx.error(); bus.emit(EV.TOAST, 'ยังไม่มีของให้เก็บ', '#ff8a8a'); }
     }
     else if ('tab' in a) ui.panels.openGuild(a.tab);
     else if ('plot' in a) ui.panels.openPlot(PLOT_OF[a.plot]);
@@ -1567,7 +1607,8 @@ export class TopDownScene extends Phaser.Scene {
     const st = this.stageN ? STAGES[this.stageN - 1] : null; if (st) return `แผนที่ ${st.n} ${st.land.name} (มอน Lv${st.level})`;
     if (this.raid) return this.raid.title();
     if (this.defense && !this.defense.over) return this.defense.title();
-    const g = guildOf(S()); if (this.inside >= 0) return `🏠 ${this.roomKind === 'house' ? 'บ้านของฉัน' : ROOMS[this.roomKind ?? 'hall'].name} • ${g?.name ?? ''}`;
+    const g = guildOf(S()); if (this.inside >= 0 && !this.gv) return `🏠 ${this.mainRoom?.name ?? ''} • หมู่บ้านเอลเดอร์โกรฟ`;
+    if (this.inside >= 0) return `🏠 ${this.roomKind === 'house' ? 'บ้านของฉัน' : ROOMS[this.roomKind ?? 'hall'].name} • ${g?.name ?? ''}`;
     return this.gv && g ? `🏛 หมู่บ้านกิลด์ ${g.name}` : 'หมู่บ้านเอลเดอร์โกรฟ'; }
   /** golden burst when the hero levels up or changes form */
   levelUpFx(kind: 'level' | 'transform' = 'level') {
@@ -2035,7 +2076,7 @@ export class TopDownScene extends Phaser.Scene {
     const offer = (d: number, label: string, cb: () => void) => { if (!best || d < best.d) best = { d, label, cb }; };
     if (this.gathering()) { const nd = this.nearNode(); if (nd) offer(30, nd.kind === 'wood' ? '🪓 ตัดไม้' : '⛏ ขุดหิน', () => this.attack()); }
     if (this.stageN) { const b0 = best as { label: string; cb: () => void } | null; ui.setAction(b0?.label ?? null, b0?.cb); return; }
-    if (this.gv) {
+    if (this.gv || this.inside >= 0) {   // (🏠 a home-village room: its furniture only)
       for (const p of this.hot) { const d = Math.hypot(p.x - h.x, (p.y - h.y) * 1.3); if (d < 44) offer(d, p.label, () => this.useHot(p.act)); }
       if (!this.raid) this.town?.offers(h, offer, (what, arg) => this.townAct(what, arg));
       const b1 = best as { label: string; cb: () => void } | null; ui.setAction(b1?.label ?? null, b1?.cb); return;
@@ -2054,9 +2095,11 @@ export class TopDownScene extends Phaser.Scene {
     }
     PLOTS.forEach((P, i) => {
       const d = Math.hypot(P.x - h.x, (P.y + 12 - h.y) * 1.4); if (d > 60) return;
-      const k = this.plotViews[i]?.key;
+      const k = this.plotViews[i]?.key, b = buildingAt(S(), i);
+      if (b && !underConstruction(b) && k !== 'empty') { offer(d + 20, i === HOME_PLOT ? '🚪 เข้าบ้านของฉัน' : `🚪 เข้า${BUILDINGS[b.type as BuildingId].name}`, () => this.enterMain(100 + i)); return; }   // (🏠 every building has an inside — its window is in there)
       offer(d + 20, k === 'empty' ? '🔨 สร้างบ้าน' : i === HOME_PLOT ? '🏠 บ้านของฉัน' : '🏛 อาคาร', () => ui.panels.openPlot(i));
     });
+    HOUSES.forEach(([n, x, y], i) => { const d = Math.hypot(x - h.x, (y + 14 - h.y) * 1.4); if (d < 56) offer(d + 20, n.startsWith('townhall') ? '🚪 เข้าบ้านผู้เฒ่า' : '🚪 เข้าบ้าน', () => this.enterMain(200 + i)); });
     const b = best as { d: number; label: string; cb: () => void } | null;
     ui.setAction(b?.label ?? null, b?.cb);
   }
@@ -2552,7 +2595,7 @@ export class TopDownScene extends Phaser.Scene {
       else if (p.to === 0) { this.portalCool = time + 99999; this.cameras.main.fadeOut(250); this.time.delayedCall(260, () => showWait()); this.time.delayedCall(300, () => this.scene.restart({ stage: 0 })); }
       else if (p.to === 'leave') { this.portalCool = time + 99999; this.raid?.finish('leave'); }
       else if (p.to === 'starter' || p.to === 'out' || (p.to === 'guild' && guildOf(S()))) {
-        const data = p.to === 'starter' ? { stage: 0, guild: false } : p.to === 'out' ? { stage: 0, guild: true, at: this.inside } : { stage: 0, guild: true };
+        const data = p.to === 'starter' ? { stage: 0, guild: false } : p.to === 'out' ? (this.gv ? { stage: 0, guild: true, at: this.inside } : { stage: 0, guild: false, pos: this.mainDoor(this.inside) }) : { stage: 0, guild: true };
         this.portalCool = time + 99999; this.cameras.main.fadeOut(200); this.time.delayedCall(210, () => showWait()); this.time.delayedCall(240, () => this.scene.restart(data));
       }
       else if (p.to === 'guild') { this.ui?.panels.openGuild('home'); this.portalCool = time + 600; }

@@ -5,7 +5,8 @@ import type { GuildTab } from '../ui/guildPanels';
 
 export type RoomKind = 'hall' | 'warehouse' | 'barracks' | 'forge' | 'kitchen' | 'tavern' | 'market' | 'lumber' | 'quarry' | 'barn' | 'house';
 /** what a hotspot does: a guild window tab, one of the existing windows, or a house action */
-export type HotAct = { collect: 'lumber' | 'quarry' | 'barn' } | { tab: GuildTab } | { panel: 'smith' | 'shop' | 'market' | 'wardrobe' | 'alchemy' | 'stash' | 'trophy' | 'bounty' } | { plot: 'forge' | 'kitchen' } | { sleep: true };
+export type HotAct = { collect: 'lumber' | 'quarry' | 'barn' } | { tab: GuildTab } | { panel: 'smith' | 'shop' | 'market' | 'wardrobe' | 'alchemy' | 'stash' | 'trophy' | 'bounty' } | { plot: 'forge' | 'kitchen' } | { sleep: true }
+  /** (the home village) open this plot's building window / collect what it made */ | { mplot: number } | { mcollect: number };
 export interface Furn { k: string; x: number; y: number; label?: string; act?: HotAct; sc?: number }
 export interface Room { name: string; floor: 'plank' | 'stone'; wall: 'wood' | 'stone'; furn: Furn[]; win?: number[] }
 
