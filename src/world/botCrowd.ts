@@ -39,7 +39,13 @@ export class BotCrowd {
   // ---------------------------------------------------------------- the plan of one hero's block
   private target(s: Sim, from: P): (P & { door?: boolean }) {
     const r = s.r, g = this.h.grid();
-    if (this.h.village) return this.h.spots[Math.floor(r() * this.h.spots.length)] ?? from;
+    if (this.h.village) {   // (director 23 Nov: never into a building — stand outside its door like a real player) the spot moved to open ground
+      for (let k = 0; k < 6; k++) {
+        const c = this.h.spots[Math.floor(r() * this.h.spots.length)]; if (!c) break;
+        const q = g.rescue(c.x + (r() - 0.5) * 24, c.y + 10 + r() * 14, 30); if (q && Math.hypot(q.x - from.x, q.y - from.y) > 40) return { ...q, door: c.door };
+      }
+      return from;
+    }
     for (let k = 0; k < 8; k++) {   // a clearing where monsters live (out in the open, not under the trees), else somewhere nearby
       const c = this.h.spots.length && r() < 0.85 ? this.h.spots[Math.floor(r() * this.h.spots.length)] : null;
       if (c) { const a0 = r() * Math.PI * 2, d0 = r() * (c.r ?? 60) * 0.55, q0 = g.rescue(c.x + Math.cos(a0) * d0, c.y + Math.sin(a0) * d0, 12); if (q0 && Math.hypot(q0.x - from.x, q0.y - from.y) > 60) return q0; continue; }
@@ -49,7 +55,10 @@ export class BotCrowd {
     return from;
   }
   private walkLeg(s: Sim, from: P, to: P, t0: number, hp: number): Leg {
-    const raw = this.h.grid().find(from.x, from.y, to.x, to.y, 6000), path = raw && raw.length ? [from, ...raw] : [from, to];
+    const raw = this.h.grid().find(from.x, from.y, to.x, to.y, 6000);
+    // (no way round the walls: stay put a moment — never a straight line through a building)
+    if (!raw || !raw.length) return { k: 'idle', t0, t1: t0 + 2000 + s.r() * 3000, x: from.x, y: from.y, d: Math.floor(s.r() * 8), seed: s.r(), hp0: hp, hp1: hp };
+    const path = [from, ...raw];
     let len = 0; for (let i = 1; i < path.length; i++) len += Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y);
     const end = path[path.length - 1];
     return { k: 'walk', t0, t1: t0 + Math.max(400, len / s.speed * 1000), x: end.x, y: end.y, path, len, d: 0, seed: s.r(), hp0: hp, hp1: hp };
@@ -67,7 +76,8 @@ export class BotCrowd {
       if (last.k === 'walk') {
         if (this.h.village) {
           const door = (last as Leg & { door?: boolean }).door;
-          s.legs.push(door ? { k: 'enter', t0: last.t1, t1: last.t1 + 20000 + r() * 60000, x: at.x, y: at.y, d: 4, seed: r(), hp0: hp, hp1: 100 }
+          // at a building: stand at its door facing it a while (shopping / talking), like a real player — no going inside
+          s.legs.push(door ? { k: 'idle', t0: last.t1, t1: last.t1 + 15000 + r() * 45000, x: at.x, y: at.y, d: 4, seed: r(), hp0: hp, hp1: 100 }
             : { k: 'idle', t0: last.t1, t1: last.t1 + 4000 + r() * 16000, x: at.x, y: at.y, d: Math.floor(r() * 8), seed: r(), hp0: hp, hp1: hp });
         } else if (hp < 40 || r() < 0.18) s.legs.push({ k: 'idle', t0: last.t1, t1: last.t1 + 3000 + r() * 5000, x: at.x, y: at.y, d: Math.floor(r() * 8), seed: r(), hp0: hp, hp1: 100 });   // (rest / drink)
         else {
