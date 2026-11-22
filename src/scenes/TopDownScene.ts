@@ -91,7 +91,7 @@ import { loadAtlas, unpackAtlas } from '../world/atlas';
 import { preloadMounts, createMountAnims, Riding, mountReady } from '../world/mount';
 import { StormCloud } from '../world/petCloud';
 import { FoxPet } from '../world/petFox';
-import { foxHuntState, FOX_HUNT_MS, FOX_HUNT_DAY } from '../systems/foxPet';
+import { foxHuntState, foxWait, FOX_HUNT_DAY } from '../systems/foxPet';
 import { UpgRing, upgTier, weaponUpg } from '../world/upgRing';
 import { nameStyle } from '../world/nameTag';
 import { SupPlate, plateOver, loadPlates } from '../world/supPlate';
@@ -1830,8 +1830,8 @@ export class TopDownScene extends Phaser.Scene {
   foxWork(time: number) {
     const f = this.fox, h = this.hero, s = S();
     // 🍖 hunt
-    if (f?.idle && !this.dead && this.stageN >= 1 && this.stageN <= STAGES.length && time > this.foxHuntAt) {
-      const st = foxHuntState(s, Date.now()), wait = st.t + FOX_HUNT_MS - Date.now();
+    if (f?.idle && !this.dead && ((this.stageN >= 1 && this.stageN <= STAGES.length) || this.wild) && time > this.foxHuntAt) {   // (🌿 the Deepwild too: better there)
+      const st = foxHuntState(s, Date.now()), wait = st.t + foxWait(this.stageN) - Date.now();
       if (st.n >= FOX_HUNT_DAY) this.foxHuntAt = time + 600000;
       else if (wait > 0) this.foxHuntAt = time + Math.min(wait, 60000);
       else {
@@ -1843,7 +1843,7 @@ export class TopDownScene extends Phaser.Scene {
           meat?.destroy();
           const done = (r: ReturnType<typeof act<'foxHunt'>>) => {
             if (refused(r)) { this.foxHuntAt = this.time.now + (r.refused === 'day' ? 600000 : 20000); return; }
-            this.foxHuntAt = this.time.now + FOX_HUNT_MS; sfx.pickup();
+            this.foxHuntAt = this.time.now + foxWait(this.stageN); sfx.pickup();
             this.combat.float(h.x, h.y - 52, `🦊 คาบเนื้อมาให้ +${r.food} 🍖`, '#ffc48a', 8); bus.emit(EV.STATE_CHANGED);
           };
           if (isOnline()) actServer('foxHunt', {}).then(done); else done(act('foxHunt', {}));

@@ -39,3 +39,16 @@ describe('🦊 fox hunt (server)', () => {
     s.foxOff = true; expect(foxHunt(s, 25, t + 86400000)).toEqual({ refused: 'fox' });
   });
 });
+
+import { WILD } from '../src/world/stages';
+import { foxMeatWild, FOX_HUNT_WILD_MS } from '../src/systems/foxPet';
+describe('🦊 fox hunt in the Deepwild', () => {
+  it('more meat and a shorter wait there', () => {
+    const s = newGame() as ReturnType<typeof newGame> & { pets?: string[] }; s.pets = ['fox']; s.level = 40;
+    const t0 = Date.UTC(2026, 10, 22, 3), f0 = s.res.food;
+    expect(foxHunt(s, WILD, t0)).toMatchObject({ ok: true, food: foxMeatWild(40) }); expect(s.res.food).toBe(f0 + foxMeatWild(40));
+    expect(foxMeatWild(40)).toBeGreaterThan(foxMeat(40));
+    expect(foxHunt(s, WILD, t0 + FOX_HUNT_WILD_MS - 10000)).toEqual({ refused: 'wait' });
+    expect(foxHunt(s, WILD, t0 + FOX_HUNT_WILD_MS)).toMatchObject({ ok: true });
+  });
+});

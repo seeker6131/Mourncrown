@@ -6,7 +6,7 @@
 //     pickup as walking there, nothing extra);
 //  👃 sniff: it yips and points when a golden monster or the roaming boss is near (src/scenes/TopDownScene.ts, looks only).
 import type { GameState } from '../core/state';
-import { STAGES } from '../world/stages';
+import { STAGES, WILD } from '../world/stages';
 import { activeFox } from './cosmetics';
 import { clampRes } from './economy';
 import { dayKey } from './daily';
@@ -17,6 +17,11 @@ export const FOX_HUNT_MS = 180000;
 export const FOX_HUNT_DAY = 20;
 /** meat from one hunt on map n */
 export const foxMeat = (n: number) => 3 + Math.floor(n / 10);
+/** 🌿 the Deepwild (director 22 Nov: "the fox hunts better in the jungle"): more meat, a shorter wait — by the hero's level */
+export const FOX_HUNT_WILD_MS = 120000;
+export const foxMeatWild = (level: number) => 2 * (3 + Math.floor(level / 10));
+/** time between hunts on this map */
+export const foxWait = (map: number) => map === WILD ? FOX_HUNT_WILD_MS : FOX_HUNT_MS;
 /** drops it fetches: up to this far from the hero (the hero's own reach is tdCombat LOOT_REACH) */
 export const FOX_REACH = 320;
 
@@ -29,10 +34,10 @@ export function foxHuntState(s: GameState, now: number) {
 /** (server) the fox brings back meat; map = where the server knows the hero is */
 export function foxHunt(s: GameState, map: number, now: number): { ok: true; food: number; left: number } | { refused: string } {
   if (!activeFox(s)) return { refused: 'fox' };
-  if (!(map >= 1 && map <= STAGES.length)) return { refused: 'map' };
+  if (!(map >= 1 && map <= STAGES.length) && map !== WILD) return { refused: 'map' };
   const h = foxHuntState(s, now);
-  if (now - h.t < FOX_HUNT_MS - 5000) return { refused: 'wait' };   // (a few seconds' slack for the device's timer)
+  if (now - h.t < foxWait(map) - 5000) return { refused: 'wait' };   // (a few seconds' slack for the device's timer)
   if (h.n >= FOX_HUNT_DAY) return { refused: 'day' };
-  const food = foxMeat(map); s.res.food += food; clampRes(s); h.n++; h.t = now;
+  const food = map === WILD ? foxMeatWild(s.level) : foxMeat(map); s.res.food += food; clampRes(s); h.n++; h.t = now;
   return { ok: true, food, left: FOX_HUNT_DAY - h.n };
 }
