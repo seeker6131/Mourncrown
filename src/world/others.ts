@@ -18,7 +18,7 @@ import { raidFlag } from '../systems/townRaid';
 import { gfx } from '../core/uiOptions';
 import { SKILL_BY_ID } from '../data/skills';
 import { playSkill } from '../audio/skillSfx';
-import { fx2, hasFx2 } from './fx2';
+import { SKILL_PFX, ensurePfx, playPfx } from './pfx';
 import { SupPlate, plateOver } from './supPlate';
 import { headStack } from './headStack';
 import { party } from '../net/party';
@@ -48,10 +48,12 @@ export class OtherPlayers {
     const sk = SKILL_BY_ID[id]; if (!sk) return;
     const now = this.sc.time.now; if (now - this.fxT > 1500) this.fxBusy = 0;
     if (this.fxBusy >= 6) return; this.fxBusy++; this.fxT = now;
-    const fx = Math.sin(d * Math.PI / 4), fy = Math.cos(d * Math.PI / 4), key = 'fx_sk_' + id;
+    const fx = Math.sin(d * Math.PI / 4), fy = Math.cos(d * Math.PI / 4);
     const front = /cleave|bash|slam|crusade|double|fan|pierce|bolt|fire|chain|volley|void|spirit|rain/.test(id);
     const x = v.sp.x + (front ? fx * 28 : 0), y = v.sp.y + (front ? fy * 16 : 4);
-    if (hasFx2(key)) fx2(this.sc, key, x, y, y + 1, 0.95)?.setAlpha(0.7);
+    // (the free pixelfx pack — director 22 Nov: the PixelLab skill effects are gone) loaded on first sight of a friend's skill
+    const uses = SKILL_PFX[id] ?? []; ensurePfx(this.sc, uses.map(u => u.fx));
+    for (const u of uses) playPfx(this.sc, u.fx, u.at === 'front' ? x : v.sp.x, u.at === 'front' ? y : v.sp.y + 2, { scale: (u.scale ?? 1) * 0.9, delay: u.delay, flip: fx < -0.2 });
     const me = (this.sc as unknown as { hero?: { x: number; y: number } }).hero, dist = me ? Math.hypot(me.x - v.sp.x, me.y - v.sp.y) : 0;
     if (dist < 520) playSkill(sk, 0.4 * (1 - dist / 650));
   }
