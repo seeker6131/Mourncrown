@@ -12,16 +12,18 @@ const LOOK: Record<number, { fill: number; edge: number; hi: number }> = {
 };
 
 export class SupPlate {
-  g: Phaser.GameObjects.Graphics; look = 0; w = 0;
+  g: Phaser.GameObjects.Graphics; look = 0; w = 0; h = 0;
   constructor(sc: Phaser.Scene) { this.g = sc.add.graphics().setDepth(99989); }
   /** tier 0 = no plate; `faint` = it covers another hero right now */
   update(tag: Phaser.GameObjects.Text, tier: number, faint: boolean, now: number) {
-    const look = tag.visible ? plateOf(tier) : 0, w = Math.ceil(tag.width) + 6;
-    if (look !== this.look || w !== this.w) {
-      this.look = look; this.w = w; this.g.clear();
+    // (director 22 Nov: the name exactly in the middle of the plate) the plate is the text's own box + 1 px all round —
+    // the text is drawn from its bottom centre, so its box runs from -height to 0 and its middle is at -height / 2
+    const look = tag.visible ? plateOf(tier) : 0, w = Math.ceil(tag.width) + 6, th = Math.ceil(tag.height);
+    if (look !== this.look || w !== this.w || th !== this.h) {
+      this.look = look; this.w = w; this.h = th; this.g.clear();
       const c = LOOK[look];
       if (c) {
-        const h = 10, x = -w / 2, y = -h + 1;
+        const h = th + 2, x = -w / 2, y = -th - 1;
         this.g.fillStyle(c.fill, 0.82).fillRoundedRect(x, y, w, h, 3).lineStyle(1, c.edge, 1).strokeRoundedRect(x, y, w, h, 3);
         this.g.lineStyle(1, c.hi, 0.7).lineBetween(x + 3, y + 1, x + w - 3, y + 1);   // (a thin light line on top)
         if (look === 4) {   // the top plate: wing tips at both ends + a tiny crown on top
