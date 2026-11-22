@@ -26,7 +26,7 @@ import { sellJunk } from '../systems/inventory';
 import { invSize } from '../core/state';
 import { selfEffect, skillHit, castQ } from '../systems/skillCast';
 import type { SkillDef } from '../data/skills';
-import { CH, playAnim, setIdle, hasAnim, hitMs, animMs, preloadChars, createCharAnims } from './chars';
+import { CH, playAnim, setIdle, hasAnim, hitMs, animMs, preloadChars, createCharAnims, headH } from './chars';
 import { WB } from '../server/mapSim';
 import type { MonRow, RoomEvent } from '../net/room';
 import { STAGES, WILD, WILD_GAME, LANDS, wildStage, dungeonStage, DUNGEON_WAVES, scaleStats, type Stage, type StageMon, isRaid } from './stages';
@@ -1027,7 +1027,8 @@ export class Combat {
       (m.sp.getData('sh') as Phaser.GameObjects.Image | undefined)?.setPosition(m.x, m.y - 1);
       const ph = m.sp.getData('ph') as Phaser.GameObjects.Ellipse | undefined;
       if (ph) ph.setPosition(m.x, m.y - m.m.size * 0.3).setDepth(m.y);
-      const w = m.boss ? 60 : 22, top = m.y - m.m.size * (m.boss ? 0.95 : 0.85) * (SPRITE_SCALE[m.m.key] ? 1.05 : 1);
+      // (director 22 Nov: the bar sits just above the monster's real head — measured from its picture — never on it)
+      const w = m.boss ? 60 : 22, top = (CH[m.m.key] ? m.y - headH(this.s, m.m.key) * m.sp.scaleY : m.y - m.m.size * (m.boss ? 0.95 : 0.85)) - 6;
       m.bar.clear().fillStyle(0x0b0f0c, 0.8).fillRect(m.x - w / 2 - 1, top - 1, w + 2, 4).fillStyle(m.boss ? 0xff4a3a : 0xd84a3a, 1).fillRect(m.x - w / 2, top, w * Math.max(0, m.hp / m.max), 2);
     }
   }

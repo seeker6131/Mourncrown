@@ -83,6 +83,7 @@ import { StormCloud } from '../world/petCloud';
 import { UpgRing, upgTier, weaponUpg } from '../world/upgRing';
 import { nameStyle } from '../world/nameTag';
 import { SupPlate, plateOver } from '../world/supPlate';
+import { headStack } from '../world/headStack';
 import { supTier } from '../systems/supporter';
 import { activePet, activeNameColor, activeHorseSkin, auraOf, CLOUD_SPEED, rideSpeed } from '../systems/cosmetics';
 import { SERVER } from '../net/cloud';
@@ -2498,12 +2499,14 @@ export class TopDownScene extends Phaser.Scene {
     }
     // the top of the head (director: the name sits ON the head, never over the face); the HP bar only where there is fighting
     const head = this.riding ? this.riding.headY() : h.y - headH(this, this.F.key) * h.scaleY - this.wingLift, fight = this.fightMap();
-    if (this.heroBubble) { if (this.time.now > this.heroBubbleT) { this.heroBubble.destroy(); this.heroBubble = undefined; } else this.heroBubble.setPosition(Math.round(h.x), Math.round(head - (fight ? 16 : 12))); }
+    const ttl0 = titleOf(S()), hs = headStack(head, fight, !!ttl0);   // (bar → name → title → bubble, none on another — director 22 Nov)
+    this.titleTx.setText(ttl0 ? `「${ttl0}」` : '').setOrigin(0.5, 1).setPosition(Math.round(h.x), Math.round(hs.title)).setVisible(!this.dead && (h.visible || !!this.riding));
+    if (this.heroBubble) { if (this.time.now > this.heroBubbleT) { this.heroBubble.destroy(); this.heroBubble = undefined; } else this.heroBubble.setPosition(Math.round(h.x), Math.round(hs.bubble)); }
     if (this.heroBar) {   // the name over the head, the HP bar between them (monster maps only)
       const s0 = S(); this.heroBar.clear();
-      if (h.visible && fight) hpBar(this.heroBar, h.x, head - 5, s0.hp / Math.max(1, derive(s0).maxHp), 24);
+      if (h.visible && fight) hpBar(this.heroBar, h.x, hs.bar, s0.hp / Math.max(1, derive(s0).maxHp), 24);
       const nm = accountName(); if (nm && s0.name !== nm) s0.name = nm;   // the server's name (it can arrive after the scene opened)
-      if (this.heroTag) { if (this.heroTag.text !== s0.name) this.heroTag.setText(s0.name ?? ''); const gold = !!activeNameColor(s0); if (gold !== this.heroTagGold) { this.heroTagGold = gold; nameStyle(this.heroTag, gold, '#ffe7a0', '#1a1006'); } this.heroTag.setPosition(Math.round(h.x), Math.round(head - (fight ? 6 : 1))).setVisible(h.visible || !!this.riding);
+      if (this.heroTag) { if (this.heroTag.text !== s0.name) this.heroTag.setText(s0.name ?? ''); const gold = !!activeNameColor(s0); if (gold !== this.heroTagGold) { this.heroTagGold = gold; nameStyle(this.heroTag, gold, '#ffe7a0', '#1a1006'); } this.heroTag.setPosition(Math.round(h.x), Math.round(hs.name)).setVisible(h.visible || !!this.riding);
         // 👑 my supporter plate (not on the battlefield — director; hidden when I chose to hide it)
         const st = isPvp(this.stageN) || (s0 as { supHide?: boolean }).supHide ? 0 : supTier(s0);
         if (st && !this.heroPlate) this.heroPlate = new SupPlate(this);
@@ -2555,7 +2558,6 @@ export class TopDownScene extends Phaser.Scene {
       const fl = this.wingLift > 0 ? 0.82 : 1;   // (🪽 floating: a smaller shadow left on the ground)
       this.shadow.setPosition(h.x, h.y - 1).setScale(k * fl, (1 - (1 - k) * 0.5) * fl);
     }
-    { const t = titleOf(S()); this.titleTx.setText(t ? `「${t}」` : '').setPosition(h.x, h.y - 46 - this.wingLift).setVisible(!this.dead); }
     for (const [i, l] of this.lamps.entries()) l.setAlpha((0.75 + Math.sin(time / 180 + i * 1.7) * 0.12) * (l.getData('base') ?? 1));
     this.updateDayNight(time);
     for (const [i, f] of this.fires.entries()) {

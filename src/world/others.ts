@@ -20,6 +20,7 @@ import { SKILL_BY_ID } from '../data/skills';
 import { playSkill } from '../audio/skillSfx';
 import { fx2, hasFx2 } from './fx2';
 import { SupPlate, plateOver } from './supPlate';
+import { headStack } from './headStack';
 
 interface View { sp: Phaser.GameObjects.Sprite; sh: Phaser.GameObjects.Image; tag: Phaser.GameObjects.Text; bubble?: Phaser.GameObjects.Text; bubbleT: number; form: string; aura: number; glow?: Phaser.FX.Glow; busy: number; dir: number; moving: boolean; ride?: Riding; pet?: StormCloud; gold?: boolean; ring?: UpgRing; wing?: WingView; lift?: number; plate?: SupPlate }
 
@@ -102,11 +103,12 @@ export class OtherPlayers {
       v.pet?.update(o.x, o.y, o.d, now, true, head - (fight ? 6 : 1));
       { const t = Math.max(0, Math.min(2, o.wu ?? 0)); if (v.ring && v.ring.tier !== t) { v.ring.destroy(); v.ring = undefined; } if (t && !v.ring) v.ring = new UpgRing(this.sc, t); v.ring?.update(Math.round(o.x), Math.round(o.y), now, true); }   // (⚔ their +5 / +10 weapon circle)
       if (!!o.nc !== !!v.gold) { v.gold = !!o.nc; nameStyle(v.tag, v.gold, '#bfe8ff', '#06121a'); }
-      if (fight) hpBar(this.bars, o.x, head - 5, o.hp / 100, 22);
-      v.tag.setText(o.name).setPosition(Math.round(o.x), Math.round(head - (fight ? 6 : 1)));
+      const hs = headStack(head, fight, false);   // (bar → name → bubble — director 22 Nov)
+      if (fight) hpBar(this.bars, o.x, hs.bar, o.hp / 100, 22);
+      v.tag.setText(o.name).setPosition(Math.round(o.x), Math.round(hs.name));
       // 👑 the supporter plate (the room never sends it on the battlefield); see-through when it covers someone
       { const t = o.sp ?? 0; if (t && !v.plate) v.plate = new SupPlate(this.sc); if (v.plate) { const me = (this.sc as unknown as { hero?: { x: number; y: number } }).hero; v.plate.update(v.tag, t, plateOver(v.tag.x, v.tag.y, spots ??= [...this.link.others.values(), ...(me ? [me] : [])], o), now); } }
-      if (v.bubble) { if (now > v.bubbleT) { v.bubble.destroy(); v.bubble = undefined; } else v.bubble.setPosition(Math.round(o.x), Math.round(head - (fight ? 16 : 12))); }
+      if (v.bubble) { if (now > v.bubbleT) { v.bubble.destroy(); v.bubble = undefined; } else v.bubble.setPosition(Math.round(o.x), Math.round(hs.bubble)); }
       // the VIP aura by card
       const au = gfx.low ? 0 : o.a;   // (low graphics: other players' auras off)
       if (au !== v.aura) {
