@@ -45,6 +45,7 @@ import {
 import { RAID_SECS, REST_EXP, GUILD_BLD, type DefenseId, type GuildBld, type GuardType } from '../data/guild';
 import { gainExp, expToNext } from '../systems/stats';
 import { partyExpBonus, PNEAR_MS } from '../systems/party';
+import { PASS_SEASON, passAdd, passClaim, passPlate, passOf, passOn } from '../systems/seasonPass';
 import { upSkill, advanceClass, lastRefund, bonusSkillPt } from '../systems/stats';
 import { adminForm } from '../systems/adminKit';
 import { listItem, cancelListing } from '../systems/market';
@@ -190,6 +191,7 @@ export const handlers = {
     pstats(s).kills++;
     // the first roaming boss you help beat on each map: +1 skill point (took over from the land bosses)
     let skillPt = 0; { const bf = ((s as { bossFirst?: number[] }).bossFirst ??= []); if (!bf.includes(n)) { bf.push(n); bonusSkillPt(s); skillPt = 1; } }
+    passAdd(s, PASS_SEASON, 'wb', c.now);   // (🎟)
     return { skillPt, elite: false, gold, exp, levels, wood: 0, stone: 0, food: 0, mats: [] as { id: string; qty: number }[], gear, cleared: false, drops, restExp: 0, wb: { killer: !!a.killer, share }, mount };
   },
   /** a monster / animal died — the server checks it can live on this map and that the hero could deal that much damage */
@@ -266,6 +268,7 @@ export const handlers = {
     let partyExp = 0;
     if (!base.animal && r.exp > 0 && mem.pnear > 0 && c.now - mem.pnearT < PNEAR_MS) { partyExp = Math.round(r.exp * partyExpBonus(mem.pnear) / 100); r.levels += gainExp(s, partyExp); }
     goalProgress(s, base.animal ? 'animal' : 'kill', 1, c.now);
+    if (!base.animal) passAdd(s, PASS_SEASON, 'kill', c.now);   // (🎟 season pass points)
     return { ...r, drops, restExp, partyExp };   // (VIP auto-sell removed — director 2026-11-12)
   },
   /** pick up a drop from the ground (first come, first served) */
@@ -536,9 +539,13 @@ export const handlers = {
       if (addItem(s, b.id, 1, 0, { ...makeGear(c.rnd, b.id, rar), set })) { gear.push({ id: b.id, rar, set }); if (rar >= 5) news.push({ t: c.now, name: s.name || 'ผู้เล่น', item: b.id, rar }); }
     }
     const gold = Math.round(200 + st.level * 40), shards = 3 + Math.floor(c.rnd() * 3);
-    s.gold += gold; addItem(s, 'mana_shard', shards);
+    s.gold += gold; addItem(s, 'mana_shard', shards); passAdd(s, PASS_SEASON, 'dungeon', c.now);
     return { gold, shards, gear };
   },
+  /** 🎟 the season pass: the season, this hero's points / level / what was claimed */
+  passInfo: (s: GameState, _a: object, c: Ctx) => { const z = PASS_SEASON; if (!z || !passOn(z, c.now)) return { season: null }; const p = passOf(s, z); return { season: z, pts: p.pts, dayPts: p.dayPts, prem: !!p.prem, f: p.f, p: p.p }; },
+  passClaim: (s: GameState, a: { lv: number; row: 'f' | 'p' }, c: Ctx) => passClaim(s, PASS_SEASON, Number(a.lv), a.row === 'p' ? 'p' : 'f', c.now),
+  passPlate: (s: GameState, a: { on: boolean }) => passPlate(s, !!a.on),
   dungeonInfo: (s: GameState, _a: object, c: Ctx) => ({ ...dungeonRuns(s, c.now), li: dungeonLand(s.level) }),
   /** 🎟 an extra dungeon ticket for gold (director): up to 3 a day, dearer each time — a gold sink, never for diamonds */
   dungeonTicket: (s: GameState, _a: object, c: Ctx) => {
@@ -552,7 +559,7 @@ export const handlers = {
   tutorialDone: (s: GameState, _a: object) => (tutPay(s) ? { ok: true } : no('paid')),
   /** daily login calendar: one claim per day */
   /** daily login: every 7th day also gives a skill point */
-  loginClaim: (s: GameState, _a: object, c: Ctx) => { const r = claimLogin(s, c.now); if (!r) return no('claimed'); if (r === 'bag') return no('bag'); const n = (s as { login?: { n: number } }).login?.n ?? 0, pt = n > 0 && n % 7 === 0; if (pt) bonusSkillPt(s); return Object.assign({}, r, { skillPt: pt ? 1 : 0 }); },
+  loginClaim: (s: GameState, _a: object, c: Ctx) => { const r = claimLogin(s, c.now); if (!r) return no('claimed'); if (r === 'bag') return no('bag'); passAdd(s, PASS_SEASON, 'login', c.now); const n = (s as { login?: { n: number } }).login?.n ?? 0, pt = n > 0 && n % 7 === 0; if (pt) bonusSkillPt(s); return Object.assign({}, r, { skillPt: pt ? 1 : 0 }); },
   /** test buttons — refused when DEV_TOOLS is off (must be off for OBT) */
   dev(s: GameState, a: { op: 'kit' | 'level' | 'vip' | 'diamonds' | 'guildFill' | 'guildTime' | 'guildAttack' | 'guildDefend' | 'mountDragon'; n?: number; name?: string; wreck?: Wreck }, c: Ctx): Refused | { got: string[] } {
     if (!DEV_TOOLS) return no('dev');

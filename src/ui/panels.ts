@@ -1064,7 +1064,7 @@ export class Panels implements GuildHost {
     ([['wing', '🪽 ปีก'], ['mount', '🐎 พาหนะ']] as const).forEach(([t, nm], j) => c.add(k.button(x + 14 + j * 96, y + 30, 92, 20, nm, () => { if (this.slot.spinning) return; sfx.click(); this.slot.tab = t; this.slot.lines = []; this.slot.sym = t === 'mount' ? 'm:wolf' : 'legend'; this.rebuild(); }, { size: 9, color: this.slot.tab === t ? 0x6a2a6a : 0x2a1d12 })));
     const mtex = (id: string) => `m_${MOUNTS[id as MountId].key}_idle`;
     if (mt !== this.slot.sym.startsWith('m:') && this.slot.sym !== 'shard' && this.slot.sym !== 'elixir') this.slot.sym = mt ? 'm:wolf' : 'legend';
-    const wingsIn = WINGS.filter(w => w.tier !== 'X' || WSLOT_LTD).map(w => w.id);
+    const wingsIn = WINGS.filter(w => !w.season && (w.tier !== 'X' || WSLOT_LTD)).map(w => w.id);   // (🎟 the season wing is never in the machine)
     if (wingsIn.some(id => !ui.textures.exists('wing_' + id))) { c.add(k.text(x + W / 2, y + H / 2, 'กำลังโหลด...', 10, '#ffe7a0').setOrigin(0.5)); ensureAllWings(ui, WINGS.map(w => w.id), () => { if (this.cur === 'wslot') this.rebuild(); }); return; }
     // one window, one picture (director): what stops in front of the machine is what you get — wings, the god elixir or mana crystals
     const syms = [...(mt ? SLOT_MOUNTS.map(m => 'm:' + m.id) : wingsIn), ...SLOT_FILL.map(f => 'i:' + f.id), 'i:' + SLOT_ELIXIR, 'i:pick_sr'];   // (16 Nov: many kinds of small prizes)

@@ -7,7 +7,10 @@ import { DIAMOND_PACKS, VIP_CARDS } from './premium';
 
 /** a diamond pack or a VIP card (both bought the same way: QR → slip) */
 export type Pack = { id: string; thb: number; diamonds: number; bonus: number; days: number };
+/** 🎟 the season pass, bought the same way (real money — director 22 Nov) */
+export const PASS_PACK: Pack = { id: 'pass', thb: 199, diamonds: 0, bonus: 0, days: 0 };
 export const packOf = (id: string): Pack | undefined => {
+  if (id === 'pass') return PASS_PACK;
   const d = DIAMOND_PACKS.find(p => p.id === id); if (d) return { ...d, days: 0 };
   const v = VIP_CARDS.find(p => p.id === id); return v ? { id: v.id, thb: v.thb, diamonds: 0, bonus: 0, days: v.days } : undefined;
 };
@@ -86,6 +89,7 @@ export function slipVerdict(d: SlipData | null | undefined, thb: number, now: nu
 /** what the player reads when a slip is refused */
 export const SLIP_WHY: Record<string, string> = {
   dup: 'สลิปนี้ถูกใช้ไปแล้ว',
+  season: 'ยังไม่เปิดซีซั่น — รอประกาศซีซั่นใหม่',
   account: 'สลิปนี้ไม่ได้โอนเข้าบัญชีของเกม',
   amount: 'ยอดในสลิปไม่ตรงกับแพ็กที่เลือก',
   old: 'สลิปเก่าเกิน 24 ชม.',

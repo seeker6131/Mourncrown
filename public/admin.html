@@ -268,6 +268,7 @@ async function show() {
       main.querySelectorAll('[data-ref]').forEach(b => b.onclick = async () => { const r = await api('/admin/paycredit', { ref: b.dataset.ref }); alert(r.ok ? 'ส่งเพชรแล้ว' : 'ยังส่งไม่ได้ — ผู้เล่นต้องมีตัวละครบนเซิร์ฟ'); show(); });
     } else if (tab === 'sup') {   // 👑 supporter tiers (server/worker.ts /admin/sup*, src/systems/supporter.ts)
       const d = await api('/admin/sup'), day = t => t ? new Date(t + 7 * 3600000).toISOString().slice(0, 10) : '';
+      d.pass = await api('/admin/pass').catch(() => null);   // (🎟 the season pass)
       main.innerHTML = `<div class="grid">
           <div class="stat"><div class="v" style="font-size:18px;color:${d.on ? 'var(--green)' : 'var(--red)'}">${d.on ? '🟢 กำลังนับยอด' : '⏸ ไม่ได้นับ'}</div><div class="k">${d.season ? 'ช่วงนับ ' + day(d.season.from) + ' ถึง ' + day(d.season.to) : 'ยังไม่ได้ตั้งช่วงนับ'}</div></div>
           <div class="stat"><div class="v">${num(d.rows.length)}</div><div class="k">ผู้สนับสนุน</div></div>
@@ -275,10 +276,16 @@ async function show() {
         <h2>📅 ช่วงวันที่นับยอด (เวลาไทย)</h2>
         <p class="dim">นับเฉพาะเงินที่จ่ายจริง (สลิปตรวจผ่าน) ในช่วงนี้ • ของที่ได้ไปแล้วอยู่ถาวร • เว้นว่าง = ปิดการนับ</p>
         <div class="row"><input type="date" id="supFrom" value="${day(d.season?.from)}"> ถึง <input type="date" id="supTo" value="${day(d.season?.to)}"><button class="btn green" id="supSave">บันทึก</button><button class="btn" id="supOff">ปิดการนับ</button></div>
+        <h2>🎟 Season Pass (จ่ายด้วยเงินจริง ฿199)</h2>
+        <p class="dim">ช่วงซีซั่น: เก็บแต้มได้ ซื้อ Premium ได้ และกดรับรางวัลได้ เฉพาะในช่วงนี้ • เปลี่ยนรหัสซีซั่น = แต้มของทุกคนเริ่มใหม่</p>
+        <div class="row"><input id="psId" placeholder="รหัส เช่น s1" style="width:80px" value="${esc(d.pass?.season?.id || 's1')}"><input id="psName" placeholder="ชื่อซีซั่น" value="${esc(d.pass?.season?.name || 'นาฬิกาทรายแห่งกาลเวลา')}"><input type="date" id="psFrom" value="${day(d.pass?.season?.from)}"> ถึง <input type="date" id="psTo" value="${day(d.pass?.season?.to)}"><button class="btn green" id="psSave">บันทึก</button><button class="btn" id="psOff">ปิดซีซั่น</button></div>
+        <p class="dim">${d.pass?.on ? '🟢 ซีซั่นเปิดอยู่' : '⏸ ซีซั่นปิด'} • ซื้อ Premium แล้ว ${(d.pass?.bought || []).length} คน</p>
         <h2>👑 ใครสนับสนุนเท่าไร</h2>
         <div class="tw"><table><tr><th>ผู้เล่น</th><th>ยอด (บาท)</th><th>ขั้น</th><th>บนกำแพง</th><th></th></tr>${d.rows.map(r => `<tr><td>${esc(r.name || r.id)}<div class="dim">${esc(r.id)}</div></td><td>฿${num(r.paid)}</td><td>${r.tier}/7</td><td>${r.wall ? '✅' : ''}</td><td><button class="btn" data-sid="${esc(r.id)}" data-paid="${r.paid}">แก้ยอด (คืนเงิน)</button></td></tr>`).join('') || '<tr><td colspan="5" class="dim">ยังไม่มี</td></tr>'}</table></div>`;
       const at = v => v ? Date.parse(v + 'T00:00:00+07:00') : 0;
       $('supSave').onclick = async () => { const from = at($('supFrom').value), to = at($('supTo').value) + 86400000; if (!from || to <= from) return alert('เลือกวันเริ่มและวันจบให้ถูก'); await api('/admin/sup', { from, to }); show(); };
+      $('psSave').onclick = async () => { const from = at($('psFrom').value), to = at($('psTo').value) + 86400000; if (!$('psId').value || !from || to <= from) return alert('ใส่รหัส + วันเริ่ม/วันจบให้ถูก'); await api('/admin/pass', { id: $('psId').value, name: $('psName').value, from, to }); show(); };
+      $('psOff').onclick = async () => { if (!confirm('ปิด Season Pass?')) return; await api('/admin/pass', { from: 0 }); show(); };
       $('supOff').onclick = async () => { if (!confirm('ปิดการนับยอดผู้สนับสนุน?')) return; await api('/admin/sup', { from: 0 }); show(); };
       main.querySelectorAll('[data-sid]').forEach(b => b.onclick = async () => { const v = prompt('ยอดใหม่ (บาท) — ขั้นจะคิดใหม่จากยอดนี้', b.dataset.paid); if (v === null) return; const r = await api('/admin/supset', { id: b.dataset.sid, paid: Number(v) || 0 }); alert(r.ok ? 'แก้แล้ว: ขั้น ' + r.tier : 'ไม่สำเร็จ: ' + (r.error || '')); show(); });
     } else if (tab === 'obt') {   // 🧹 OBT day (server/worker.ts /admin/obt, src/systems/obtWipe.ts)

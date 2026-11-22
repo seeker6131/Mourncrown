@@ -117,7 +117,7 @@ export class OtherPlayers {
       // 👑 the supporter plate (the room never sends it on the battlefield); see-through when it covers someone
       { const on = (o.sp ?? 0) >= SUP_AURA_TIER; if (on && !v.supAura) v.supAura = fx2(this.sc, 'fx_sup_aura', o.x, o.y, o.y - 4, 0.7)?.setAlpha(0.9) ?? null; else if (!on && v.supAura) { v.supAura.destroy(); v.supAura = null; }
         v.supAura?.setPosition(Math.round(o.x), Math.round(o.y) + 2).setDepth(o.y - 4); }   // (👑 supporter tier 3+: the gold aura)
-      { const t = o.sp ?? 0; if (t && !v.plate) v.plate = new SupPlate(this.sc); if (v.plate) { const me = (this.sc as unknown as { hero?: { x: number; y: number } }).hero; v.plate.update(v.tag, t, plateOver(v.tag.x, v.tag.y, spots ??= [...this.link.others.values(), ...(me ? [me] : [])], o), now); } }
+      { const t = o.sp ?? 0, pl = (o as { pl?: number }).pl === 5 ? 5 : 0; if ((t || pl) && !v.plate) v.plate = new SupPlate(this.sc); if (v.plate) { const me = (this.sc as unknown as { hero?: { x: number; y: number } }).hero; v.plate.update(v.tag, t, plateOver(v.tag.x, v.tag.y, spots ??= [...this.link.others.values(), ...(me ? [me] : [])], o), now, pl); } }
       if (v.bubble) { if (now > v.bubbleT) { v.bubble.destroy(); v.bubble = undefined; } else v.bubble.setPosition(Math.round(o.x), Math.round(hs.bubble)); }
       // the VIP aura by card
       const au = gfx.low ? 0 : o.a;   // (low graphics: other players' auras off)

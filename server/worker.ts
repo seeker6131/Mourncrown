@@ -37,6 +37,7 @@ import { RAID_SECS, RAID_MIN_KILLS, raidChest, nextRaid, type RaidPlan } from '.
 import { gainExp, derive } from '../src/systems/stats';
 import type { RaidRun } from '../src/server/mapSim';
 import { BOT_ROOM_MAX, botRoomOk } from '../src/systems/bots';
+import { setPassSeason, passOn, passBuy, passAdd, PASS_SEASON, type PassSeason } from '../src/systems/seasonPass';
 import { newBook, invite as pInvite, answer as pAnswer, leave as pLeave, partyOf, sweep as pSweep, view as pView, bookJson, bookFrom, PARTY_NEAR, PNEAR_MS, type PartyBook } from '../src/systems/party';
 // Step 1 (now): accounts (a guest account per device, Google login links it so any device loads the same hero) and the
 // save kept on the server. ⚠️ The save is still WRITTEN by the game on the player's device — the server stores it but does
@@ -51,6 +52,12 @@ type WSX = WebSocket & { serializeAttachment(v: unknown): void; deserializeAttac
 
 /** small settings kept in D1 (the top-up QR, open / closed) */
 async function kvGet(env: Env, k: string) { return (await env.DB.prepare('SELECT v FROM kv WHERE k = ?').bind(k).first<{ v: string }>())?.v ?? ''; }
+/** 🎟 the season pass's season (back office → kv 'pass_season'), kept a minute; the rules read it (src/systems/seasonPass.ts) */
+let passC: { at: number; z: PassSeason | null } | null = null;
+async function passSeason(env: Env) {
+  if (!passC || Date.now() - passC.at > 60000) { let z: PassSeason | null = null; try { const v = await kvGet(env, 'pass_season'); z = v ? JSON.parse(v) : null; } catch { z = null; } passC = { at: Date.now(), z }; }
+  setPassSeason(passC.z); return passC.z;
+}
 /** 🤖 how many of the village's own heroes may live in one room (src/systems/bots.ts) — D1 kv 'bots' ('0' = none), kept a minute */
 let botsC: { at: number; n: number } | null = null;
 async function botsPerRoom(env: Env) {
@@ -300,6 +307,7 @@ export default {
         const first = !(await env.DB.prepare("SELECT 1 AS x FROM payments WHERE id = ? AND status = 'ok' AND pack LIKE 'd%' LIMIT 1").bind(me.id).first());   // (the first diamond top-up doubles; a VIP card does not use it up)
         if (path === '/pay/qr') {
           const p = packOf(String(url.searchParams.get('pack') ?? '')); if (!p) return json(req, { error: 'pack' }, 400);
+          if (p.id === 'pass' && !passOn(await passSeason(env), Date.now())) return json(req, { error: 'season' }, 400);   // (🎟 no season open: nothing to buy)
           return json(req, { qr: qrWithAmount(qr, p.thb), thb: p.thb, dia: p.days ? 0 : packDiamonds(p, first), days: p.days, first: first && !p.days });
         }
         if (req.method !== 'POST') return json(req, { error: 'method' }, 405);
@@ -583,6 +591,17 @@ export default {
           return json(req, { season: zn, on: supSeasonOn(zn, now),
             rows: await all("SELECT s.id, a.name, CAST(json_extract(s.data, '$.supPaid') AS REAL) AS paid, CAST(json_extract(s.data, '$.supTier') AS INTEGER) AS tier, json_extract(s.data, '$.supWall') AS wall FROM saves s LEFT JOIN accounts a ON a.id = s.id WHERE json_extract(s.data, '$.supPaid') > 0 ORDER BY paid DESC LIMIT 300") });
         }
+        // 🎟 the season pass's season (src/systems/seasonPass.ts) + who bought it
+        if (path === '/admin/pass') {
+          if (req.method === 'POST') {
+            const b = await req.json().catch(() => ({})) as { id?: string; name?: string; from?: number; to?: number };
+            const from = Math.max(0, Number(b.from) || 0), to = Math.max(from, Number(b.to) || 0), id = String(b.id ?? '').replace(/[^a-z0-9_-]/gi, '').slice(0, 16);
+            await kvSet(env, 'pass_season', from && id ? JSON.stringify({ id, name: String(b.name ?? '').slice(0, 40), from, to }) : ''); passC = null;
+            await flag(env, me.id, 'admin:pass', from && id ? `${id} ${new Date(from).toISOString()} → ${new Date(to).toISOString()}` : 'off');
+          }
+          const z = await passSeason(env);
+          return json(req, { season: z, on: passOn(z, now), bought: await all("SELECT p.id, a.name, p.thb, p.at FROM payments p LEFT JOIN accounts a ON a.id = p.id WHERE p.pack = 'pass' AND p.status = 'ok' ORDER BY p.at DESC LIMIT 200") });
+        }
         if (path === '/admin/supset' && req.method === 'POST') {   // a reversed payment: the admin lowers the total by hand (the tier follows)
           const b = await req.json().catch(() => ({})) as { id?: string; paid?: number };
           const id = String(b.id ?? ''); if (!id || !(await one('SELECT 1 AS x FROM saves WHERE id = ?', id))) return json(req, { error: 'target' }, 400);
@@ -697,7 +716,7 @@ const SOLO_MONSTERS = true;
 const roomCap = (room: string) => room === 'chat-world' ? 5000 : room.startsWith('m300') ? 50 : room.startsWith('m500') ? 200 : room.startsWith('chat') ? 60 : room.startsWith('w') ? 100 : room.startsWith('m') ? 30 : 50;
 // Positions are relayed as they come (the sender is rate-limited), chat is filtered. Uses the hibernation WebSocket
 // API so an idle room costs nothing. Monsters are still each player's own (step 3 moves combat here).
-interface Who { id: string; room: string; name: string; lv?: number; lvT?: number; /** 👑 supporter tier (from the Player, every 10 min) */ sup?: number; supT?: number; p?: Record<string, unknown>; n: number; win: number; chatT: number; join: number; bud: number; budT: number;
+interface Who { id: string; room: string; name: string; lv?: number; lvT?: number; /** 👑 supporter tier (from the Player, every 10 min) */ sup?: number; supT?: number; /** 🎟 the season plate worn (5) */ pl?: number; p?: Record<string, unknown>; n: number; win: number; chatT: number; join: number; bud: number; budT: number;
   /** ⚔ PvP: the hero's fighting numbers (from its Player), server-side HP, last hit sent, fallen at */ pv?: { pw: number; atk: number; matk: number; def: number; hp: number; crit: number; iv: number; cls: string; lv: number; t: number }; php?: number; phT?: number; paT?: number; dead?: number; /** 📦 the chest this game was shown / hinted about */ pcs?: number; pch?: number; /** ⚔ the round this game was sent the teams of */ brSeen?: number }
 const RUDE = ['fuck', 'shit', 'bitch', 'dick', 'เหี้ย', 'ควย', 'สัส', 'เย็ด', 'ระยำ', 'ชาติหมา', 'หี', 'แตด'];
 const cleanChat = (t: string) => { let o = t.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 90); for (const w of RUDE) o = o.split(w).join('*'.repeat(w.length)); return o; };
@@ -721,7 +740,7 @@ export class Room {
   /** 👑 the supporter tier others see on this hero's name plate — from the server's character, never from the game */
   private async supOf(ws: WebSocket, me: Who, now: number) {
     if (me.supT === undefined || now - me.supT > 600000) {
-      try { const r = (await (await this.env.PLAYER.get(this.env.PLAYER.idFromName(me.id)).fetch(new Request('https://p/lv?id=' + me.id))).json()) as { lv: number; sup?: number }; me.sup = Math.max(0, Math.min(7, Number(r.sup) || 0)); me.lv = r.lv; me.lvT = now; } catch { me.sup = me.sup ?? 0; }
+      try { const r = (await (await this.env.PLAYER.get(this.env.PLAYER.idFromName(me.id)).fetch(new Request('https://p/lv?id=' + me.id))).json()) as { lv: number; sup?: number; pl?: number }; me.sup = Math.max(0, Math.min(7, Number(r.sup) || 0)); me.pl = r.pl === 5 ? 5 : 0; me.lv = r.lv; me.lvT = now; } catch { me.sup = me.sup ?? 0; }
       me.supT = now; (ws as WSX).serializeAttachment(me);
     }
     return me.sup ?? 0;
@@ -1181,7 +1200,8 @@ export class Room {
         this.pvpChestTick(ws, me, now);
       }
       const sp = isPvp(mapOfRoom(room)) || chat ? 0 : await this.supOf(ws, me, now);   // (no plates on the battlefield — director)
-      this.others(ws, JSON.stringify({ t: 'p', id: me.id, name: me.name, ...p, ...(sp ? { sp } : {}) }));
+      const pl = isPvp(mapOfRoom(room)) || chat ? 0 : me.pl ?? 0;   // (🎟 the season plate — not on the battlefield)
+      this.others(ws, JSON.stringify({ t: 'p', id: me.id, name: me.name, ...p, ...(sp ? { sp } : {}), ...(pl ? { pl } : {}) }));
       if (shared && !isPvp(mapOfRoom(room))) this.partyTick(room, now);   // (👥 the party EXP bonus: friends near each other)
       // a sleeping room wakes only for a reason: a boss is due (a missed alarm) or someone came near the standing boss
       // (not on every position — that kept the room awake all the time)
@@ -1599,13 +1619,15 @@ export class Player {
       const st = this.st as St & { payRefs?: string[]; topups?: number; topupThb?: number };
       if ((st.payRefs ?? []).includes(t.ref)) return new Response(JSON.stringify({ ok: true, again: true }));
       const eb = this.eSnap(), b = this.snap();
-      const card = packOf(String(t.pack)); if (card?.days) grantVip(st as unknown as GameState, card.days); else grantDiamonds(st as unknown as GameState, Math.max(0, Math.floor(Number(t.dia) || 0)));
+      const card = packOf(String(t.pack)), isPass = t.pack === 'pass';
+      if (isPass) { const z = await passSeason(this.env); if (!z || !passBuy(st as unknown as GameState, z)) await flag(this.env, this.id, 'pay:pass', `${t.ref} — no season open / already owned: refund or give by hand`); }   // 🎟 the season pass (real money)
+      else if (card?.days) grantVip(st as unknown as GameState, card.days); else grantDiamonds(st as unknown as GameState, Math.max(0, Math.floor(Number(t.dia) || 0)));
       st.payRefs = [...(st.payRefs ?? []), String(t.ref)].slice(-50); st.topups = (st.topups ?? 0) + 1; st.topupThb = (st.topupThb ?? 0) + (Number(t.thb) || 0);
       // 👑 supporter tiers (src/systems/supporter.ts): a real payment inside the season counts; a diamond pack gets the tier's bonus
       const sc = t.sup ? supCount(st as unknown as GameState, Math.max(0, Number(t.thb) || 0), card?.days ? 0 : Math.max(0, Math.floor(Number(t.dia) || 0))) : null;
       if (sc?.bonus) grantDiamonds(st as unknown as GameState, sc.bonus);
       this.eAdd('topup', eb); this.dirty = true; await this.persist(); await this.eFlush(true);
-      this.send({ t: 'note', own: this.diff(b), text: (card?.days ? `👑 ซื้อ VIP ${card.days} วัน สำเร็จ! — ขอบคุณที่สนับสนุนเกม` : `💎 เติมเงินสำเร็จ! ได้รับ ${t.dia.toLocaleString()} เพชร — ขอบคุณที่สนับสนุนเกม`) + (sc?.bonus ? ` • 👑 โบนัสผู้สนับสนุน +${sc.bonus.toLocaleString()} เพชร` : '') + (sc?.got.length ? ` • 👑 ปลดล็อกผู้สนับสนุนขั้น ${sc.after}!` : '') });
+      this.send({ t: 'note', own: this.diff(b), text: isPass ? '🎟 ซื้อ Season Pass สำเร็จ! เปิดรางวัลแถวพรีเมียมแล้ว — ขอบคุณที่สนับสนุนเกม' : (card?.days ? `👑 ซื้อ VIP ${card.days} วัน สำเร็จ! — ขอบคุณที่สนับสนุนเกม` : `💎 เติมเงินสำเร็จ! ได้รับ ${t.dia.toLocaleString()} เพชร — ขอบคุณที่สนับสนุนเกม`) + (sc?.bonus ? ` • 👑 โบนัสผู้สนับสนุน +${sc.bonus.toLocaleString()} เพชร` : '') + (sc?.got.length ? ` • 👑 ปลดล็อกผู้สนับสนุนขั้น ${sc.after}!` : '') });
       return new Response(JSON.stringify({ ok: true }));
     }
     if (u.pathname === '/supset' && req.method === 'POST') {   // (the back office) 👑 a reversed payment: the total set by hand
@@ -1698,7 +1720,7 @@ export class Player {
       const n = Math.max(0, Math.min(3, Math.floor(Number((JSON.parse(await req.text()) as { n?: number }).n) || 0)));
       this.mem.pnear = n; this.mem.pnearT = Date.now(); this.send({ t: 'pnear', n, until: Date.now() + PNEAR_MS }); return new Response('{}');
     }
-    if (u.pathname === '/lv') return new Response(JSON.stringify({ lv: Number(this.st?.level) || 1, sup: this.st && !(this.st as { supHide?: boolean }).supHide ? supTier(this.st as unknown as GameState) : 0 }));   // (rooms ask: the damage cap uses the server's level)
+    if (u.pathname === '/lv') return new Response(JSON.stringify({ lv: Number(this.st?.level) || 1, sup: this.st && !(this.st as { supHide?: boolean }).supHide ? supTier(this.st as unknown as GameState) : 0, pl: (this.st as { plateOn?: string } | null)?.plateOn === 's1' ? 5 : 0 }));   // (🎟 pl: the season plate worn)   // (rooms ask: the damage cap uses the server's level)
     if (u.pathname === '/merge') {   // the game's save: only the harmless fields are taken (the first save of a new account seeds it)
       const body = JSON.parse(await req.text()) as { data?: St };
       if (!body.data || typeof body.data !== 'object' || typeof body.data.version !== 'number') return new Response(JSON.stringify({ error: 'data' }), { status: 400 });
@@ -1712,6 +1734,7 @@ export class Player {
       if (cbtNew) this.send({ t: 'note', own: { mail: (this.st as { mail?: unknown }).mail }, text: '📬 ของขวัญ CBT (VIP 7 วัน) รออยู่ในกล่องจดหมาย — กดซองจดหมายด้านบน' });
       return new Response(JSON.stringify({ rev: this.rev, at: this.at }));
     }
+    if ((u.pathname === '/pay' || u.pathname === '/payb' || u.pathname === '/raidpay') && this.st) await passSeason(this.env);   // (🎟)
     if (u.pathname === '/pay' && this.st) {   // the map room: a monster died and this player did a fair share
       this.payOne(JSON.parse(await req.text())); await this.later();
       return new Response('{}');
@@ -1727,7 +1750,7 @@ export class Player {
     if (u.pathname === '/raidpay' && this.st) {   // ⚔ the village raid's chest for a defender (from the raid room)
       const b = JSON.parse(await req.text()) as { mvp?: boolean; won?: boolean }, sn = this.snap(), eb = this.eSnap();
       // the chest comes by mail (a full bag loses nothing; director: players look for it in the mailbox) — EXP at once
-      const st = this.st as unknown as GameState, c = raidChest(st.level, !!b.mvp, !!b.won); gainExp(st, c.exp); this.eAdd('raidChest', eb);
+      const st = this.st as unknown as GameState, c = raidChest(st.level, !!b.mvp, !!b.won); gainExp(st, c.exp); passAdd(st, PASS_SEASON, 'raid', Date.now()); this.eAdd('raidChest', eb);
       addMail(st, { from: 'หมู่บ้านกลาง', title: `🎁 หีบผู้พิทักษ์${b.mvp ? ' 🏅 MVP x2' : ''}`, text: `ขอบคุณที่ช่วยป้องกันหมู่บ้านกลาง${b.won ? ' — ป้องกันสำเร็จ!' : ''} (ได้ EXP +${c.exp.toLocaleString()} แล้ว)`, gold: c.gold, items: c.items, until: Date.now() + 7 * 86400000 });
       await this.later();
       this.send({ t: 'note', own: this.diff(sn), text: `📬 หีบผู้พิทักษ์${b.mvp ? ' (MVP x2)' : ''} ส่งเข้ากล่องจดหมายแล้ว — 💰${c.gold.toLocaleString()} + ผลึกมานา x${c.items[0].qty} + ยาฟื้นพลังใหญ่ x${c.items[1].qty} • EXP +${c.exp.toLocaleString()}` });
@@ -1787,6 +1810,7 @@ export class Player {
     const gid = (this.st as { guildId?: string }).guildId;
     if (this.goalSend.length && gid) { const g = this.goalSend; this.goalSend = []; try { await this.gstub(gid).fetch(new Request('https://g/goal', { method: 'POST', body: JSON.stringify({ pid: this.id, ups: g }) })); } catch { /* next time */ } }
     await townInfo(this.env);   // (the broken central buildings: the rules read them)
+    await passSeason(this.env);   // (🎟 the season pass's season: the rules read it)
     const eb = this.eSnap();
     const out = MARKET.has(m.name) ? await this.market(m.name, (m.args ?? {}) as Record<string, unknown>)
       : CBT.has(m.name) ? await this.cbt(m.name)

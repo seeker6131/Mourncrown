@@ -57,6 +57,8 @@ import { BotCrowd } from '../world/botCrowd';
 import { botRoomOk } from '../systems/bots';
 import { openMonument } from '../ui/monumentDom';
 import monumentPng from '../assets/td/monument.png';
+/** a normal swing's animation (9 frames at 18 a second) — the old pace of every hero's swings */
+const SWING_MS = 500;
 /** 🗿 the supporters' monument on the west side of the plaza (supporter tier 4: names carved on it) */
 const MONUMENT = { x: 515, y: 545 };
 import { TEST_HOOKS } from '../core/testHooks';
@@ -422,7 +424,7 @@ export class TopDownScene extends Phaser.Scene {
     applyGfx(this.game, uiOpt(S()));   // (FPS cap + low graphics from the settings)
     if (TEST_HOOKS) (window as unknown as { __tdS: typeof S }).__tdS = S;   // tests only (localhost)
     if (TEST_HOOKS) (window as unknown as { __town: typeof setTownView }).__town = setTownView;
-    this.selectUi = null; this.portalCool = this.time.now + 1500; this.makingUi = false; this.portalArmed = false;
+    this.selectUi = null; this.atkReady = 0; this.portalCool = this.time.now + 1500; this.makingUi = false; this.portalArmed = false;
     this.crowd = undefined; this.farm = null; this.grid = undefined; this.path = null; this.lamps = []; this.fires = []; this.nodes = []; this.casts = []; this.tall = []; this.faded.clear(); this.dayT = -1e9; this.reserved = new Set(); this.dead = false; this.attacking = false; this.portals = []; this.skillReady = {};
     this.combat = new Combat(this as never); this.rv = undefined; raidFlag.on = this.townRaid; raidFlag.wave = 0; this.events.once('shutdown', () => { raidFlag.on = false; });
     this.blocked = new Uint8Array((MW / CELL) * (MH / CELL));
@@ -2484,16 +2486,25 @@ export class TopDownScene extends Phaser.Scene {
     if (node && this.gathering() && !noGather) { this.gather(node); return; }
     if (node && this.time.now > this.gatherTipT && !this.combat.nearest(90).length) { this.gatherTipT = this.time.now + 20000; bus.emit(EV.TOAST, 'อยากตัดไม้/ขุดหิน? สวมชุดหาทรัพยากรที่ปุ่ม 👕 ชุด ด้านบน', '#ffd8a0'); }
     if (!hasAnim(this.F.key, this.swing)) return;
+    // (director 22 Nov: "the god forms swing so fast, on AUTO it never stops") swings used to follow the swing animation
+    // only (one every 0.5 s for every hero); now they follow the hero's attack speed. Each hit carries its share, so the
+    // damage per second is what it was — fewer, heavier hits for the slow, faster swings for the quick (monster maps only)
+    const paced = !!this.stageN && !isPvp(this.stageN), gap = paced ? derive(S()).attackInterval : 0;
+    if (paced && this.time.now < this.atkReady) return;
+    if (paced) this.atkReady = this.time.now + gap;
     this.attacking = true;
     const h = this.hero;
     const F = this.F;
     playAnim(h, F.key, this.swing, this.dir, false); this.link?.hit(this.swing, this.dir);
+    h.anims.timeScale = paced && gap < SWING_MS ? SWING_MS / gap : 1;   // (very fast heroes: the swing plays quicker)
     this.time.delayedCall(Math.max(60, hitMs(F.key, this.swing, 210) - 90), () => sfx.swing());   // the whoosh just before the weapon lands
-    if (this.stageN) { this.combat.heroAttack(F.key); this.pvpStrike('atk'); }
+    if (this.stageN) { this.combat.heroAttack(F.key, paced ? gap / SWING_MS : 1); this.pvpStrike('atk'); }
     else if (this.defense) this.defense.heroAttack(F.key);
     else if (this.raid) this.raid.heroAttack(F.key);
-    h.once('animationcomplete', () => { this.attacking = false; setIdle(h, F.key, this.dir); });
+    h.once('animationcomplete', () => { this.attacking = false; h.anims.timeScale = 1; setIdle(h, F.key, this.dir); });
   }
+  /** the next normal swing may start at (monster maps: paced by attack speed) */
+  atkReady = 0;
 
   update(time: number, dt: number) {
     let mx = 0, my = 0;
@@ -2596,9 +2607,9 @@ export class TopDownScene extends Phaser.Scene {
       const nm = accountName(); if (nm && s0.name !== nm) s0.name = nm;   // the server's name (it can arrive after the scene opened)
       if (this.heroTag) { if (this.heroTag.text !== s0.name) this.heroTag.setText(s0.name ?? ''); const gold = !!activeNameColor(s0); if (gold !== this.heroTagGold) { this.heroTagGold = gold; nameStyle(this.heroTag, gold, '#ffe7a0', '#1a1006'); } this.heroTag.setPosition(Math.round(h.x), Math.round(hs.name)).setVisible(h.visible || !!this.riding);
         // 👑 my supporter plate (not on the battlefield — director; hidden when I chose to hide it)
-        const st = isPvp(this.stageN) || (s0 as { supHide?: boolean }).supHide ? 0 : supTier(s0);
-        if (st && !this.heroPlate) this.heroPlate = new SupPlate(this);
-        this.heroPlate?.update(this.heroTag, st, !!st && !!this.link && plateOver(this.heroTag.x, this.heroTag.y, this.link.others.values()), this.time.now); }
+        const st = isPvp(this.stageN) || (s0 as { supHide?: boolean }).supHide ? 0 : supTier(s0), pl = !isPvp(this.stageN) && (s0 as { plateOn?: string }).plateOn === 's1' ? 5 : 0;   // (🎟 the season plate, when worn)
+        if ((st || pl) && !this.heroPlate) this.heroPlate = new SupPlate(this);
+        this.heroPlate?.update(this.heroTag, st, !!(st || pl) && !!this.link && plateOver(this.heroTag.x, this.heroTag.y, this.link.others.values()), this.time.now, pl); }
     }
     if (this.raid) this.raid.update(time, dt); else this.town?.update(time, dt);
     this.defense?.update(time, dt);

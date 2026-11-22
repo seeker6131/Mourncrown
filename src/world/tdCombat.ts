@@ -536,7 +536,7 @@ export class Combat {
   }
 
   /** hero swing: hit monsters in front (melee) or the nearest in sight (ranged forms) */
-  heroAttack(formKey: string) {
+  heroAttack(formKey: string, mult = 1) {   // (mult: the swing's share when swings are paced by attack speed — TopDownScene.attack)
     const h = this.s.hero, d = derive(S()), ranged = RANGED.has(formKey);
     const fx = Math.sin(this.s.dir * Math.PI / 4), fy = Math.cos(this.s.dir * Math.PI / 4);
     const targets = this.mons.filter(m => m.alive).filter(m => {
@@ -554,7 +554,7 @@ export class Combat {
       for (const m of hits) {
         if (!m.alive) continue;
         if (ranged) { if (magic) this.magicBolt(h.x, h.y - 20, m, wfx ?? (formKey === 'hr9' ? 0xff3a5a : formKey === 'hr8' ? 0xc08aff : 0x6ad8ff), pl); else this.arrow(h.x, h.y - 18, m, pl, wfx ?? undefined); }
-        const r = calcDamage(magic ? d.matk : d.atk, m.def, 1, d.crit);
+        const r = calcDamage(magic ? d.matk : d.atk, m.def, mult, d.crit);
         this.s.time.delayedCall(ranged ? 170 : 0, () => { if (m.alive) { this.hitFx(m, formKey, r.crit, magic, ranged, wfx); this.leech(r.dmg, d.leech, d.maxHp); } this.hurtMon(m, r.dmg, r.crit, magic, pl); });
       }
     });

@@ -9,8 +9,9 @@ import p1 from '../assets/plates/plate1.png';
 import p2 from '../assets/plates/plate2.png';
 import p3 from '../assets/plates/plate3.png';
 import p4 from '../assets/plates/plate4.png';
+import p5 from '../assets/plates/plate5.png';
 
-const URL: Record<number, string> = { 1: p1, 2: p2, 3: p3, 4: p4 };
+const URL: Record<number, string> = { 1: p1, 2: p2, 3: p3, 4: p4, 5: p5 };   // (5: 🎟 the season 1 pass plate)
 /** the cut of each 96x32 picture: end cap width, middle ornament (start, width), a plain column to stretch */
 const CUT = { cap: 20, c0: 36, cw: 24, f: 28, h: 32 } as const;
 const K = 0.5;   // (drawn at half size: the plate is ~16 px tall round a 12 px name)
@@ -26,9 +27,9 @@ export class SupPlate {
   c: Phaser.GameObjects.Container; look = 0; w = 0; h = 0;
   constructor(private sc: Phaser.Scene) { this.c = sc.add.container(0, 0).setDepth(99989); }
   /** tier 0 = no plate; `faint` = it covers another hero right now */
-  update(tag: Phaser.GameObjects.Text, tier: number, faint: boolean, now: number) {
+  update(tag: Phaser.GameObjects.Text, tier: number, faint: boolean, now: number, lookOver = 0) {   // (lookOver: a plate worn instead of the tier's — 5 = the season plate)
     // the name's own box runs from -height to 0 under its anchor (bottom centre): the plate is centred on its middle
-    const look = tag.visible ? plateOf(tier) : 0, th = Math.ceil(tag.height), w = Math.max((CUT.cap * 2 + CUT.cw) * K, Math.ceil(tag.width) + 12);
+    const look = tag.visible ? lookOver || plateOf(tier) : 0, th = Math.ceil(tag.height), w = Math.max((CUT.cap * 2 + CUT.cw) * K, Math.ceil(tag.width) + 12);
     if (look !== this.look || w !== this.w || th !== this.h) {
       this.look = look; this.w = w; this.h = th; this.c.removeAll(true);
       const key = 'plate' + look;
