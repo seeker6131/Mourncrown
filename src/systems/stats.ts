@@ -139,8 +139,17 @@ export function calcDamage(atk: number, def: number, mult: number, critChance: n
 }
 
 export const SKILL_MAX = 10;
-/** Skill damage/heal multiplier from its level (1 + 15% per level above 1). */
-export function skillMult(s: GameState, id: string) { return (1 + 0.15 * ((s.skillLv?.[id] ?? 1) - 1)) * (activeTier(s) >= 4 ? 1.25 : 1); }   // (form 5 uses form 4's skills, 25% harder — director 22 Nov, until its own skills are made)
+/** Skill damage/heal multiplier from its level (1 + SKILL_GROWTH per level above 1). */
+/** (23 Nov balance, player report: "skills at Lv10 are far too strong, attack speed hardly matters") a skill level adds 10%
+ *  (was 15%: Lv10 = x1.9, was x2.35), and attack speed now shortens skill cooldowns (half of its bonus) */
+export const SKILL_GROWTH = 0.10;
+/** a skill's cooldown for this hero: faster attacks bring skills back sooner (half the attack-speed bonus, at most -30%) */
+let cdMemo: { s: GameState | null; t: number; k: number } = { s: null, t: 0, k: 1 };   // (the HUD asks every frame: derive at most 4 times a second)
+export function skillCd(s: GameState, sk: { cooldown: number }) {
+  const now = Date.now(); if (cdMemo.s !== s || now - cdMemo.t > 250) { const sp = 700 / derive(s).attackInterval; cdMemo = { s, t: now, k: Math.min(1.43, 1 + Math.max(0, sp - 1) * 0.5) }; }
+  return Math.round(sk.cooldown / cdMemo.k);
+}
+export function skillMult(s: GameState, id: string) { return (1 + SKILL_GROWTH * ((s.skillLv?.[id] ?? 1) - 1)) * (activeTier(s) >= 4 ? 1.25 : 1); }   // (form 5 uses form 4's skills, 25% harder — director 22 Nov, until its own skills are made)
 export function upSkill(s: GameState, id: string): boolean {
   const lv = s.skillLv[id] ?? 1;
   if (s.skillPts < 1 || lv >= SKILL_MAX) return false;

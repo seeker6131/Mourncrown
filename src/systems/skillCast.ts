@@ -2,7 +2,7 @@
 // Online later: the server runs these (MP, cooldown, heal/shield amounts, damage) and the client just shows them.
 import type { GameState } from '../core/state';
 import { SKILL_BY_ID, type SkillDef } from '../data/skills';
-import { derive, skillMult, calcDamage, currentSkills } from './stats';
+import { derive, skillMult, calcDamage, currentSkills, skillCd } from './stats';
 import { raidFlag } from './townRaid';
 
 export type CastFail = 'cooldown' | 'mp' | 'locked';
@@ -15,7 +15,7 @@ export function beginCast(s: GameState, id: string, now: number, readyAt: Record
   const sk = SKILL_BY_ID[id];
   if ((readyAt[id] ?? 0) > now) return 'cooldown';
   if (!raidFlag.on) { if ((s.mp ?? 0) < sk.mp) return 'mp'; s.mp -= sk.mp; }   // (⚔ the village raid: endless mana)
-  readyAt[id] = now + sk.cooldown;
+  readyAt[id] = now + skillCd(s, sk);
   (s as GameState & { tdCasts?: number }).tdCasts = ((s as GameState & { tdCasts?: number }).tdCasts ?? 0) + 1;
   return sk;
 }

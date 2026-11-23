@@ -72,7 +72,7 @@ describe('levels matter', () => {
     gainExp(s, 1000);
     expect(s.skillPts).toBeGreaterThan(0);
     expect(upSkill(s, 'flame')).toBe(true);
-    expect(skillMult(s, 'flame')).toBeCloseTo(1.15);
+    expect(skillMult(s, 'flame')).toBeCloseTo(1.10);   // (23 Nov: +10% a level)
   });
   it('dismantle gives shards and cores for rare gear', () => {
     const s = startNewGame();

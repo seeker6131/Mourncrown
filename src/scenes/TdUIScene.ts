@@ -32,7 +32,7 @@ import { bus, EV, S } from '../core/events';
 import { activeBuffs, clock } from '../systems/buffs';
 import { tr } from '../core/i18n';
 import { ringLook, drawRing } from '../ui/skillRing';
-import { derive, expToNext, nextForm, activeTier, currentSkills, MAX_LEVEL } from '../systems/stats';
+import { derive, expToNext, nextForm, activeTier, currentSkills, MAX_LEVEL, skillCd } from '../systems/stats';
 import { paraView, paraExp, PARA_MAX } from '../systems/paragon';
 import { SKILL_BY_ID, skillInfo } from '../data/skills';
 import { tdQuest, rewardText } from '../systems/tdQuests';
@@ -229,7 +229,7 @@ export class TdUIScene extends Phaser.Scene {
       const sk = SKILL_BY_ID[b.id], left = (this.td.skillReady[b.id] ?? 0) - now, R = b.r;
       b.cd.clear();
       if (left > 0) {
-        const f = left / sk.cooldown;
+        const f = Math.min(1, left / skillCd(s, sk));
         b.cd.fillStyle(0x000000, 0.6).slice(0, 0, R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * f, false).fillPath();
         b.cdText.setText((left / 1000).toFixed(left < 1000 ? 1 : 0));
       } else b.cdText.setText('');

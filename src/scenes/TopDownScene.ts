@@ -33,7 +33,7 @@ import { tr } from '../core/i18n';
 import { S } from '../core/events';
 import { saveGame, loadGame, startNewGame } from '../core/save';
 import { runtime } from '../core/events';
-import { derive } from '../systems/stats';
+import { derive, skillCd } from '../systems/stats';
 import { Village, populateVillage } from '../world/npcs';
 import { activeTier, nextForm, currentSkills } from '../systems/stats';
 import { beginCast, castQ } from '../systems/skillCast';
@@ -2138,7 +2138,7 @@ export class TopDownScene extends Phaser.Scene {
     const s = S(), id = currentSkills(s)[i]; if (!id) return;
     const r = beginCast(s, id, this.time.now, this.skillReady);
     if (typeof r === 'string') { if (r === 'mp') bus.emit(EV.TOAST, 'MP ไม่พอ', '#8fc8ff'); return; }
-    if (this.warSide || isPvp(this.stageN)) this.skillReady[id] = this.time.now + r.cooldown * 1.5;   // (⚔ guild war / battlefield: skills come back slower, the fights last — director 15 Nov)
+    if (this.warSide || isPvp(this.stageN)) this.skillReady[id] = this.time.now + skillCd(s, r) * 1.5;   // (⚔ guild war / battlefield: skills come back slower, the fights last — director 15 Nov)
     castQ.n = Math.min(50, castQ.n + 1);
     { const sk = SKILL_BY_ID[id]; if (sk && sk.kind !== 'heal' && sk.kind !== 'shield' && sk.kind !== 'buff') this.pvpStrike('sk'); }   // (⚔ battlefield: an attack skill can strike a hero)
     if (hasAnim(this.F.key, this.swing)) {
