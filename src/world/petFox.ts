@@ -4,18 +4,24 @@
 // for other players who have it out. Art: art-source/pixellab/season1/pet_fox.zip → tools/build_pet_fox.py.
 import Phaser from 'phaser';
 import foxUrl from '../assets/td/pet_fox.webp?url';
+import snakeUrl from '../assets/td/pet_snake.webp?url';
+/** 🐍 the ground pets that use this walker: the season fox, the OBT gift snake (the same sheet layout) */
+export type GroundPet = 'fox' | 'snake';
+const SHEET: Record<GroundPet, { key: string; url: string; scale: number; fps: number }> = { fox: { key: 'pet_fox', url: foxUrl, scale: 0.5, fps: 14 }, snake: { key: 'pet_snake', url: snakeUrl, scale: 0.46, fps: 11 } };
 
 export const FOX_KEY = 'pet_fox';
-const FS = 64, SCALE = 0.5;
+const FS = 64;
 /** load the fox sheet once and make its walk animations (the sprite appears when it is ready) */
-export function ensureFox(sc: Phaser.Scene, done: () => void = () => undefined) {
+export function ensureFox(sc: Phaser.Scene, done: () => void = () => undefined, kind: GroundPet = 'fox') {
+  const S = SHEET[kind];
   const mk = () => {
-    for (let d = 0; d < 8; d++) if (!sc.anims.exists(`fox_w${d}`)) sc.anims.create({ key: `fox_w${d}`, frames: sc.anims.generateFrameNumbers(FOX_KEY, { start: d * 10 + 1, end: d * 10 + 9 }), frameRate: 14, repeat: -1 });
+    for (let d = 0; d < 8; d++) if (!sc.anims.exists(`${kind}_w${d}`)) sc.anims.create({ key: `${kind}_w${d}`, frames: sc.anims.generateFrameNumbers(S.key, { start: d * 10 + 1, end: d * 10 + 9 }), frameRate: S.fps, repeat: -1 });
     done();
   };
-  if (sc.textures.exists(FOX_KEY)) { mk(); return; }
-  sc.load.spritesheet(FOX_KEY, foxUrl, { frameWidth: FS, frameHeight: FS }); sc.load.once(`filecomplete-spritesheet-${FOX_KEY}`, mk); if (!sc.load.isLoading()) sc.load.start();
+  if (sc.textures.exists(S.key)) { mk(); return; }
+  sc.load.spritesheet(S.key, S.url, { frameWidth: FS, frameHeight: FS }); sc.load.once(`filecomplete-spritesheet-${S.key}`, mk); if (!sc.load.isLoading()) sc.load.start();
 }
+export const SNAKE_KEY = SHEET.snake.key;
 /** screen direction (0 = south … clockwise, the game's order) of a move */
 const dirOf = (dx: number, dy: number) => (Math.round(Math.atan2(dx, dy) / (Math.PI / 4)) + 8) % 8;
 
@@ -39,14 +45,14 @@ export class FoxPet {
     this.mark = this.sc.add.text(this.x, this.y - 30, text, { fontFamily: 'sans-serif', fontSize: '11px', fontStyle: 'bold', color: '#ffe27a', stroke: '#1a1430', strokeThickness: 3, resolution: 6 }).setOrigin(0.5);
     this.markT = this.sc.time.now + 1800;
   }
-  constructor(public sc: Phaser.Scene, x: number, y: number, fancy = true) {
+  constructor(public sc: Phaser.Scene, x: number, y: number, fancy = true, public kind: GroundPet = 'fox') {
     this.x = x; this.y = y;
     this.sh = sc.add.ellipse(x, y, 16, 5, 0x000000, 0.22);
     ensureFox(sc, () => {
       if (this.dead) return;
-      this.sp = sc.add.sprite(x, y, FOX_KEY, 0).setOrigin(0.5, 0.84).setScale(SCALE);
-      if (fancy && sc.textures.exists('fx_dot')) this.wisp = sc.add.particles(0, 0, 'fx_dot', { speedY: { min: -14, max: -6 }, speedX: { min: -4, max: 4 }, lifespan: 700, alpha: { start: 0.7, end: 0 }, scale: { start: 0.28, end: 0.05 }, tint: [0x8fd8ff, 0xffffff], frequency: 240, blendMode: Phaser.BlendModes.ADD });
-    });
+      this.sp = sc.add.sprite(x, y, SHEET[kind].key, 0).setOrigin(0.5, 0.84).setScale(SHEET[kind].scale);
+      if (fancy && kind === 'fox' && sc.textures.exists('fx_dot')) this.wisp = sc.add.particles(0, 0, 'fx_dot', { speedY: { min: -14, max: -6 }, speedX: { min: -4, max: 4 }, lifespan: 700, alpha: { start: 0.7, end: 0 }, scale: { start: 0.28, end: 0.05 }, tint: [0x8fd8ff, 0xffffff], frequency: 240, blendMode: Phaser.BlendModes.ADD });
+    }, kind);
   }
   /** follow the owner: hx, hy = their feet, dir = where they face (0-7, the game's order) */
   update(hx: number, hy: number, dir: number, visible = true) {
@@ -82,7 +88,7 @@ export class FoxPet {
     this.sh.setPosition(x, y + 1).setDepth(y - 1).setVisible(visible);
     if (!this.sp) return;
     this.sp.setPosition(x, y).setDepth(y).setVisible(visible);
-    if (moving) { const k = `fox_w${this.d}`; if (this.sp.anims.currentAnim?.key !== k || !this.sp.anims.isPlaying) this.sp.play(k, true); }
+    if (moving) { const k = `${this.kind}_w${this.d}`; if (this.sp.anims.currentAnim?.key !== k || !this.sp.anims.isPlaying) this.sp.play(k, true); }
     else { this.sp.anims.stop(); this.sp.setFrame(this.d * 10); }
     this.wisp?.setPosition(x, y - 10).setDepth(y + 0.5).setVisible(visible);
   }

@@ -101,6 +101,7 @@ import { nameStyle } from '../world/nameTag';
 import { SupPlate, plateOver, loadPlates } from '../world/supPlate';
 import { headStack } from '../world/headStack';
 import { supTier, SUP_AURA_TIER } from '../systems/supporter';
+import { activeSnake } from '../systems/cosmetics';
 import { activePet, activeFox, activeNameColor, activeHorseSkin, auraOf, CLOUD_SPEED, rideSpeed } from '../systems/cosmetics';
 import { SERVER } from '../net/cloud';
 import { mountOn } from '../systems/mounts';
@@ -386,7 +387,7 @@ export class TopDownScene extends Phaser.Scene {
   /** riding a mount (world/mount.ts); fighting / gathering gets off for a moment */
   riding?: Riding; rideBlockT = 0; heroMoving = false;
   /** ⛈ the storm-cloud pet (systems/cosmetics.ts) and its lightning guide to the roaming boss */
-  homeArr?: Phaser.GameObjects.Graphics; homeTx?: Phaser.GameObjects.Text; homeTag?: Phaser.GameObjects.Text; pet?: StormCloud; fox?: FoxPet; foxHuntAt = 0; foxSniffT = 0; foxSniffed = new Set<number>(); foxPoint: { sid: number; until: number; what: string } | null = null; foxArrow?: Phaser.GameObjects.Graphics; foxArrowTx?: Phaser.GameObjects.Text; guide?: Phaser.GameObjects.Graphics; guideTx?: Phaser.GameObjects.Text; heroTagGold = false;
+  homeArr?: Phaser.GameObjects.Graphics; homeTx?: Phaser.GameObjects.Text; homeTag?: Phaser.GameObjects.Text; pet?: StormCloud; fox?: FoxPet; snake?: FoxPet; foxHuntAt = 0; foxSniffT = 0; foxSniffed = new Set<number>(); foxPoint: { sid: number; until: number; what: string } | null = null; foxArrow?: Phaser.GameObjects.Graphics; foxArrowTx?: Phaser.GameObjects.Text; guide?: Phaser.GameObjects.Graphics; guideTx?: Phaser.GameObjects.Text; heroTagGold = false;
   /** 🗺 tapped on the big map: walking there by itself (any move of the stick / AUTO cancels it) */
   walkGoal: { x: number; y: number; key: object } | null = null; walkMark?: Phaser.GameObjects.Graphics;
   /** ⚔ the +5 / +10 weapon circle under the feet (world/upgRing.ts) */
@@ -1814,6 +1815,10 @@ export class TopDownScene extends Phaser.Scene {
       if (fw && !this.fox) this.fox = new FoxPet(this, h.x, h.y); else if (!fw && this.fox) { this.fox.destroy(); this.fox = undefined; }
       this.fox?.update(h.x, h.y, this.dir, vis);
       this.foxWork(time); }
+    // 🐍 the gift snake slithering behind (one pet at the feet: the fox or the snake)
+    { const sw = activeSnake(s) && !this.dead;
+      if (sw && !this.snake) this.snake = new FoxPet(this, h.x, h.y, false, 'snake'); else if (!sw && this.snake) { this.snake.destroy(); this.snake = undefined; }
+      this.snake?.update(h.x, h.y, this.dir, vis); }
     // the guide: an arrow of lightning round the hero pointing at the boss (hidden once it is on screen nearby)
     const wb = want && this.stageN ? this.combat.wbAt : null, boss = wb ? this.combat.mons.find(m => m.sid === wb.sid && m.alive) : undefined;
     const bx = boss?.x ?? wb?.x ?? 0, by = boss?.y ?? wb?.y ?? 0, dist = wb ? Math.hypot(bx - h.x, by - h.y) : 0;
@@ -2716,7 +2721,7 @@ export class TopDownScene extends Phaser.Scene {
     this.updatePet(time); this.updateHomeArrow(time);
     if (this.link) {
       const s0 = S(), d0 = derive(s0);
-      this.link.pos({ x: Math.round(h.x), y: Math.round(h.y), d: this.dir, f: this.F.key, mv: this.heroMoving ? 1 : 0, hp: Math.round(100 * s0.hp / Math.max(1, d0.maxHp)), a: auraOf(s0, vipTier(s0)), r: this.riding?.id ?? '', lv: s0.level, pe: this.pet ? 1 : 0, fo: this.fox ? 1 : 0, nc: activeNameColor(s0) ? 1 : 0, sk: this.riding?.skin ? 1 : 0, wu: upgTier(weaponUpg(s0)), wg: this.wingView?.id ?? '', au: isPvp(this.stageN) ? '' : activeFAura(s0) ?? '' });
+      this.link.pos({ x: Math.round(h.x), y: Math.round(h.y), d: this.dir, f: this.F.key, mv: this.heroMoving ? 1 : 0, hp: Math.round(100 * s0.hp / Math.max(1, d0.maxHp)), a: auraOf(s0, vipTier(s0)), r: this.riding?.id ?? '', lv: s0.level, pe: this.pet ? 1 : 0, fo: this.fox ? 1 : 0, nc: activeNameColor(s0) ? 1 : 0, sk: this.riding?.skin ? 1 : 0, wu: upgTier(weaponUpg(s0)), wg: this.wingView?.id ?? '', au: isPvp(this.stageN) ? '' : activeFAura(s0) ?? '', sn: activeSnake(s0) ? 1 : 0 });
       this.bots?.update();
       this.peers?.update(dt);
     }

@@ -4,7 +4,7 @@
 // the boss is not moved, the owner only learns where it is sooner — director 2026-11-14).
 import type { GameState } from '../core/state';
 
-type CS = GameState & { foxOff?: boolean; pets?: string[]; skins?: string[]; nameColors?: string[]; petOn?: string; nameColor?: string; horseSkin?: string; auraLtd?: number };
+type CS = GameState & { foxOff?: boolean; snakeOff?: boolean; pets?: string[]; skins?: string[]; nameColors?: string[]; petOn?: string; nameColor?: string; horseSkin?: string; auraLtd?: number };
 export type CosKind = 'pet' | 'name' | 'horse';
 /** walking speed with the storm cloud out */
 export const CLOUD_SPEED = 1.05;
@@ -23,8 +23,24 @@ export const activeFox = (s: GameState) => own((s as CS).pets, 'fox') && !(s as 
 /** (server) take the fox out / put it away (only an owned one) */
 export function setFox(s: GameState, on: boolean): { ok: true } | { refused: string } {
   const p = s as CS; if (!own(p.pets, 'fox')) return { refused: 'owned' };
-  if (on) delete p.foxOff; else p.foxOff = true;
+  if (on) { delete p.foxOff; if (own(p.pets, 'snake')) p.snakeOff = true; } else p.foxOff = true;   // (one pet at the feet at a time)
   return { ok: true };
+}
+/** 🐍 the OBT gift snake (director 23 Nov): slithers behind the hero; while it is out the bag holds SNAKE_BAG more (it carries a
+ *  little). One pet at the feet at a time: taking it out puts the fox away. Looks + a small bag only. */
+export const SNAKE_BAG = 5;
+export const activeSnake = (s: GameState) => own((s as CS).pets, 'snake') && !(s as CS).snakeOff && !activeFox(s);
+export function setSnake(s: GameState, on: boolean): { ok: true } | { refused: string } {
+  const p = s as CS; if (!own(p.pets, 'snake')) return { refused: 'owned' };
+  if (on) { delete p.snakeOff; if (own(p.pets, 'fox')) p.foxOff = true; } else p.snakeOff = true;
+  return { ok: true };
+}
+/** (server) the gift: every hero who plays before the end of 30 Nov 2026 (Thai time) gets one, once — a letter tells them */
+export const SNAKE_GIFT_UNTIL = Date.parse('2026-12-01T00:00:00+07:00');
+export function snakeGift(s: GameState, now: number): boolean {
+  const p = s as CS & { snakeGot?: number }; if (now >= SNAKE_GIFT_UNTIL || p.snakeGot || own(p.pets, 'snake')) return false;
+  p.pets = [...(p.pets ?? []), 'snake']; p.snakeGot = now; if (own(p.pets, 'fox') && !p.foxOff) p.snakeOff = true;   // (the fox out stays out)
+  return true;
 }
 /** the name colour ('gold' or null) */
 export const activeNameColor = (s: GameState): string | null => { const p = s as CS; return own(p.nameColors, 'gold') && p.nameColor !== 'none' ? 'gold' : null; };

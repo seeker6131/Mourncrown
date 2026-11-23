@@ -61,8 +61,9 @@ export const SAVE_VERSION = 1;
 export const INV_SIZE = 30;
 /** Bag size grows with the warehouse. */
 export function invSize(s: { buildings: { type: string; level: number }[] }) {
-  const p = s as { bagPlus?: number; vipUntil?: number };
-  return INV_SIZE + 5 * (s.buildings.find(b => b.type === 'warehouse')?.level ?? 0) + 2 * (s.buildings.find(b => b.type === 'home')?.level ?? 0) + (p.bagPlus ?? 0) + ((p.vipUntil ?? 0) > Date.now() ? 20 : 0);
+  const p = s as { bagPlus?: number; vipUntil?: number; pets?: string[]; snakeOff?: boolean; foxOff?: boolean };
+  const snake = (p.pets ?? []).includes('snake') && !p.snakeOff && !((p.pets ?? []).includes('fox') && !p.foxOff);   // (🐍 the gift snake out: +5 — systems/cosmetics.ts activeSnake)
+  return INV_SIZE + 5 * (s.buildings.find(b => b.type === 'warehouse')?.level ?? 0) + 2 * (s.buildings.find(b => b.type === 'home')?.level ?? 0) + (p.bagPlus ?? 0) + ((p.vipUntil ?? 0) > Date.now() ? 20 : 0) + (snake ? 5 : 0);
 }
 
 export function newGameState(): GameState {

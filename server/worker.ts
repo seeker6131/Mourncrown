@@ -31,6 +31,7 @@ import { GUILD_MAX } from '../src/data/guild';
 import { packOf, packDiamonds, qrCheck, qrWithAmount, slipVerdict, SLIP_PER_HOUR, SLIP_MAX_AGE_MS, type SlipData } from '../src/systems/topup';
 import { grantDiamonds, grantVip, vipTier } from '../src/systems/premium';
 import { activePet, activeFox, activeNameColor, cosOwned, auraOf } from '../src/systems/cosmetics';
+import { activeSnake, snakeGift } from '../src/systems/cosmetics';
 import { charList, createChar, switchChar } from '../src/systems/chars';
 import { supCount, supSeasonOn, supSet, supTier, type SupSeason } from '../src/systems/supporter';
 import { KEEP_OPTS, ALWAYS_KEEP, wipeSave, wipeSummary } from '../src/systems/obtWipe';
@@ -64,10 +65,10 @@ async function passSeason(env: Env) {
   setPassSeason(passC.z); return passC.z;
 }
 /** 🛡 what a hero really owns / wears, for the map rooms (a hacked game can't show others wings, mounts, auras... it hasn't got) */
-type Looks = { w: string[]; m: string[]; pe: number; fo: number; nc: number; sk: number; wu: number; a: number; au: string };
+type Looks = { w: string[]; m: string[]; pe: number; fo: number; sn: number; nc: number; sk: number; wu: number; a: number; au: string };
 function ownLooks(s: GameState): Looks {
   const p = s as GameState & { wings?: string[]; mounts?: string[] }, wpn = s.equip?.weapon != null ? s.inventory.find(i => i.uid === s.equip.weapon)?.upg ?? 0 : 0;
-  return { w: p.wings ?? [], m: p.mounts ?? [], pe: activePet(s) ? 1 : 0, fo: activeFox(s) ? 1 : 0, nc: activeNameColor(s) ? 1 : 0, sk: cosOwned(s, 'horse') ? 1 : 0, wu: wpn >= 10 ? 2 : wpn >= 5 ? 1 : 0, a: auraOf(s, vipTier(s)), au: activeFAura(s) ?? '' };
+  return { w: p.wings ?? [], m: p.mounts ?? [], pe: activePet(s) ? 1 : 0, fo: activeFox(s) ? 1 : 0, sn: activeSnake(s) ? 1 : 0, nc: activeNameColor(s) ? 1 : 0, sk: cosOwned(s, 'horse') ? 1 : 0, wu: wpn >= 10 ? 2 : wpn >= 5 ? 1 : 0, a: auraOf(s, vipTier(s)), au: activeFAura(s) ?? '' };
 }
 /** 🤖 how many of the village's own heroes may live in one room (src/systems/bots.ts) — D1 kv 'bots' ('0' = none), kept a minute */
 let botsC: { at: number; n: number } | null = null;
@@ -1278,13 +1279,13 @@ export class Room {
     if (shared && !this.sim && m.t !== 'grid' && now - (this.askT.get(me.id) ?? 0) > 3000) { this.askT.set(me.id, now); try { ws.send(JSON.stringify({ t: 'grid?' })); } catch { /* closing */ } }
     if (m.t === 'p') {   // where I am / what I look like
       const num = (v: unknown, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.round(Number(v) || 0)));
-      const p = { x: num(m.x, 0, 4000), y: num(m.y, 0, 4000), d: num(m.d, 0, 7), f: String(m.f ?? 'hero').slice(0, 8), mv: m.mv ? 1 : 0, hp: num(m.hp, 0, 100), a: num(m.a, 0, 4), r: String(m.r ?? '').slice(0, 8), lv: num(m.lv, 1, 999), pe: m.pe ? 1 : 0, fo: m.fo ? 1 : 0, nc: m.nc ? 1 : 0, sk: m.sk ? 1 : 0, wu: num(m.wu, 0, 2), wg: String(m.wg ?? '').replace(/[^a-z_]/g, '').slice(0, 12), au: String(m.au ?? '').replace(/[^a-z]/g, '').slice(0, 12), ...(m.ts !== undefined ? { ts: num(m.ts, 0, 4e9) } : {}) };   // (ts: the sender's clock, for smooth movement)
+      const p = { x: num(m.x, 0, 4000), y: num(m.y, 0, 4000), d: num(m.d, 0, 7), f: String(m.f ?? 'hero').slice(0, 8), mv: m.mv ? 1 : 0, hp: num(m.hp, 0, 100), a: num(m.a, 0, 4), r: String(m.r ?? '').slice(0, 8), lv: num(m.lv, 1, 999), pe: m.pe ? 1 : 0, fo: m.fo ? 1 : 0, nc: m.nc ? 1 : 0, sk: m.sk ? 1 : 0, wu: num(m.wu, 0, 2), wg: String(m.wg ?? '').replace(/[^a-z_]/g, '').slice(0, 12), au: String(m.au ?? '').replace(/[^a-z]/g, '').slice(0, 12), sn: m.sn ? 1 : 0, ...(m.ts !== undefined ? { ts: num(m.ts, 0, 4e9) } : {}) };   // (ts: the sender's clock, for smooth movement)
       if (me.supT === undefined) await this.supOf(ws, me, now);   // (🛡 know what the hero owns before passing its looks on)
       if (p.au && me.own && p.au !== me.own.au && now - (me.supT ?? 0) > 10000) { me.supT = undefined; await this.supOf(ws, me, now); }   // (💫 an aura just bought: check again now, not in 2 minutes)
       if (isPvp(mapOfRoom(room))) p.au = '';   // (💫 no fashion auras on the battlefield)
       { const o = me.own; if (o) {   // 🛡 only what the hero really has (the game may show less — never more)
         if (p.wg && !o.w.includes(p.wg)) p.wg = ''; if (p.au && p.au !== o.au) p.au = ''; if (p.r && !o.m.includes(p.r)) p.r = '';
-        if (!o.pe) p.pe = 0; if (!o.fo) p.fo = 0; if (!o.nc) p.nc = 0; if (!o.sk) p.sk = 0; p.wu = Math.min(p.wu, o.wu); if (p.a && p.a !== o.a) p.a = 0;
+        if (!o.pe) p.pe = 0; if (!o.fo) p.fo = 0; if (!o.sn) p.sn = 0; if (!o.nc) p.nc = 0; if (!o.sk) p.sk = 0; p.wu = Math.min(p.wu, o.wu); if (p.a && p.a !== o.a) p.a = 0;
       } }
       me.p = p; (ws as WSX).serializeAttachment(me);
       if (isPvp(mapOfRoom(room))) {
@@ -1851,7 +1852,8 @@ export class Player {
       // the director's account plays like everyone (director 22 Nov): once, a fresh hero with 💎10,000 💰10,000 (src/systems/adminKit.ts)
       if (this.st && (this.env.ADMINS ?? '').split(',').includes(id)) { const eb = this.eSnap(), n = adminPlain(this.st as unknown as GameState); if (n) { this.st = n as unknown as typeof this.st; this.eAdd('adminPlain', eb); await this.later(); } }
       if (this.st && ensureHomeVillage(this.st as unknown as GameState)) await this.later();
-      if (this.st && blackHorseFix(this.st as unknown as GameState)) await this.later();   // (the black horse prize without the horse — 18 Nov)
+      if (this.st && blackHorseFix(this.st as unknown as GameState)) await this.later();
+      if (this.st && snakeGift(this.st as unknown as GameState, Date.now())) { addMail(this.st as unknown as GameState, { id: 'snake', from: 'ทีมงาน Mourncrown', title: '🐍 ของขวัญเปิดเซิร์ฟ: งูน้อยนาคราช', text: 'ขอบคุณที่มาเล่นช่วงเปิดเซิร์ฟ! งูน้อยนาคราชเป็นของคุณแล้ว (ถาวร) — เลื้อยตามตัว และช่วยแบกของ: กระเป๋า +5 ช่องตอนพาออกมา • เปิดได้ที่ กระเป๋า → ⛈ ผู้ติดตาม' }); await this.later(); }   // (🐍 the OBT gift, until 30 Nov)   // (the black horse prize without the horse — 18 Nov)
       if (this.st) { const hf = homeFix(this.st as unknown as GameState); if (hf) await this.later(); if (hf === 2) addMail(this.st as unknown as GameState, { id: 'homefix', from: 'ทีมงาน Mourncrown', title: '🏠 ขออภัยเรื่องบ้านหาย', text: 'บ้านที่สร้างไว้หายหลังอัปเดตเพราะบั๊กของเรา — ทีมงานสร้างบ้าน Lv1 คืนให้แล้ว (เควสต่อจากนี้ทำต่อได้เลย) ขออภัยในความไม่สะดวกครับ 🙏' }); }   // (the lost-house bug: src/systems/settlement.ts homeFix)   // the home village's NPC buildings live here too (they used to exist on the device only)
       if (this.st && await this.mailAll()) await this.later();   // letters to everyone from the back office, not had yet
       if (this.cbtLetter()) await this.later();

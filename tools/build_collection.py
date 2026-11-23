@@ -40,6 +40,7 @@ for mid, key in {'horse': 'mt_horse', 'dragon': 'mt_dragon', 'wolf': 'mt_wolf2',
 # 🦊 pets
 save(Image.open(os.path.join(TD, 'pet_fox.webp')).crop((0, 0, 64, 64)), 'pet_fox', 90)
 save(Image.open(os.path.join(TD, 'pet_cloud.png')), 'pet_cloud', 90)
+save(Image.open(os.path.join(TD, 'pet_snake.webp')).crop((0, 0, 64, 64)), 'pet_snake', 90)
 # 💫 fashion auras: the ground seal under the back flames (one frame of each)
 FX = os.path.join(TD, 'fx')
 for a in ['phoenix', 'frost', 'forest', 'storm', 'blossom']:

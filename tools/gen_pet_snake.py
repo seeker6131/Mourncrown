@@ -30,10 +30,14 @@ def create():
         d['cid'] = r['character_id']; json.dump(d, open(ST, 'w')); print('create', wait(r['background_job_id']))
     print('zip', fetch_zip(d))
 def walk():
+    """the slither (pixminimax like the fox): 6 directions, west / south-west are mirrored in the build"""
     d = json.load(open(ST))
-    r = P.call('POST', '/characters/animations', {'character_id': d['cid'], 'action_description': 'the little snake slithers forward, its body waving side to side in an S curve close to the ground, head steady',
-              'animation_name': 'walk', 'mode': 'pixflux' if False else 'skeleton-v3', 'directions': ['south', 'south-east', 'east', 'north-east', 'north', 'north-west', 'west', 'south-west']}) if False else None
-    print('walk: set up after the sample is approved')
+    if d.get('walk') == 'done': print('walk: done before'); return
+    r = P.call('POST', '/characters/animations', {'character_id': d['cid'], 'action_description': 'the little snake slithers forward close to the ground, its body waving side to side in a smooth S curve, the crowned head held steady and a little raised, seamless loop',
+              'animation_name': 'walk', 'mode': 'pixminimax', 'frame_count': 8, 'directions': ['south', 'south-east', 'east', 'north-east', 'north', 'north-west']})
+    res = [wait(jid) for jid in r['background_job_ids']]
+    d['walk'] = 'done' if all(x == 'completed' for x in res) else 'partial'; json.dump(d, open(ST, 'w')); print('walk', res)
+    print('zip', fetch_zip(d))
 if __name__ == '__main__':
     b0 = P.call('GET', '/balance')['credits']['usd']
     {'create': create, 'walk': walk}[sys.argv[1]]()

@@ -28,7 +28,7 @@ import { SupPlate, plateOver } from './supPlate';
 import { headStack } from './headStack';
 import { party } from '../net/party';
 
-interface View { sp: Phaser.GameObjects.Sprite; sh: Phaser.GameObjects.Image; tag: Phaser.GameObjects.Text; bubble?: Phaser.GameObjects.Text; bubbleT: number; form: string; aura: number; glow?: Phaser.FX.Glow; busy: number; dir: number; moving: boolean; ride?: Riding; pet?: StormCloud; fox?: FoxPet; gold?: boolean; ring?: UpgRing; wing?: WingView; lift?: number; plate?: SupPlate; /** 👑 the supporter aura (tier 3+) */ supAura?: Phaser.GameObjects.Sprite | null; /** 👥 a party friend (green name) */ pt?: boolean; /** 💫 their fashion aura */ fa?: AuraView }
+interface View { sp: Phaser.GameObjects.Sprite; sh: Phaser.GameObjects.Image; tag: Phaser.GameObjects.Text; bubble?: Phaser.GameObjects.Text; bubbleT: number; form: string; aura: number; glow?: Phaser.FX.Glow; busy: number; dir: number; moving: boolean; ride?: Riding; pet?: StormCloud; fox?: FoxPet; gold?: boolean; ring?: UpgRing; wing?: WingView; lift?: number; plate?: SupPlate; /** 👑 the supporter aura (tier 3+) */ supAura?: Phaser.GameObjects.Sprite | null; /** 👥 a party friend (green name) */ pt?: boolean; /** 💫 their fashion aura */ fa?: AuraView; /** 🐍 their snake */ snake?: FoxPet }
 
 /** how far in the past other players are shown (a bit more than the 0.2 s between their updates) */
 
@@ -68,7 +68,7 @@ export class OtherPlayers {
     v.bubble.setData('noTr', true).setText(text);   // (what a player typed is shown as typed)
     v.bubbleT = this.sc.time.now + 4500;
   }
-  private drop(id: string) { const v = this.views.get(id); if (!v) return; v.sp.destroy(); v.sh.destroy(); v.tag.destroy(); v.bubble?.destroy(); v.ride?.destroy(); v.pet?.destroy(); v.fox?.destroy(); v.ring?.destroy(); v.wing?.destroy(); v.fa?.destroy(); v.plate?.destroy(); v.supAura?.destroy(); this.views.delete(id); }
+  private drop(id: string) { const v = this.views.get(id); if (!v) return; v.sp.destroy(); v.sh.destroy(); v.tag.destroy(); v.bubble?.destroy(); v.ride?.destroy(); v.pet?.destroy(); v.fox?.destroy(); v.ring?.destroy(); v.wing?.destroy(); v.fa?.destroy(); v.snake?.destroy(); v.plate?.destroy(); v.supAura?.destroy(); this.views.delete(id); }
   update(dt: number) {
     const now = this.sc.time.now; this.bars.clear();
     for (const id of [...this.views.keys()]) if (!this.link.others.has(id)) this.drop(id);
@@ -112,6 +112,8 @@ export class OtherPlayers {
       // their 🦊 season fox (low graphics: hidden like the other pets)
       { const fo = (o as { fo?: number }).fo && !gfx.low; if (fo && !v.fox) v.fox = new FoxPet(this.sc, o.x, o.y, false); else if (!fo && v.fox) { v.fox.destroy(); v.fox = undefined; }
         v.fox?.update(o.x, o.y, o.d, true); }
+      { const sn = o.sn && !gfx.low; if (sn && !v.snake) v.snake = new FoxPet(this.sc, o.x, o.y, false, 'snake'); else if (!sn && v.snake) { v.snake.destroy(); v.snake = undefined; }   // (🐍 their gift snake)
+        v.snake?.update(o.x, o.y, o.d, true); }
       // the top of the head: the name sits on it; the HP bar only on monster maps / the Deepwild (villages: the name only)
       const fight = /^[mw]/.test(this.link.room), head = v.ride ? v.ride.headY() : o.y - headH(this.sc, form) * v.sp.scaleY - (v.lift ?? 0);
       v.pet?.update(o.x, o.y, o.d, now, true, head - (fight ? 6 : 1));

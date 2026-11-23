@@ -6,7 +6,7 @@ import { brRound, brNext } from '../systems/br';
 import { WINGS, WING_BY_ID, wingSpeed, TIER_NAME, TIER_COL } from '../data/wings';
 import { activeWing, ownsWing, setWing, wingsOf, WSLOT_OPEN, WSLOT_LTD, WSLOT_PRICE, WSLOT_PRICE10, SLOT_SHARD, SLOT_SHARDS, SLOT_ELIXIR, SLOT_MOUNTS, SLOT_FILL, GOOD_IDS, type WPrize, type MPrize } from '../systems/wings';
 import { ensureAllWings } from '../world/wingView';
-import { ensureFox, FOX_KEY } from '../world/petFox';
+import { ensureFox, FOX_KEY, SNAKE_KEY } from '../world/petFox';
 import { openPara } from './paraDom';
 import { itemGuide } from '../systems/itemGuide';
 import { paraView } from '../systems/paragon';
@@ -75,6 +75,7 @@ import { askQty } from './qtyDom';
 import { fuseSlots, fodderOk, fuseBonus, FUSE_CAP } from '../systems/fusion';
 import { charList, slotCount, MAX_SLOTS, SLOT_PRICE } from '../systems/chars';
 import { TICKET_PRICES } from '../server/handlers';
+import { activeSnake, SNAKE_BAG } from '../systems/cosmetics';
 import { cosOwned, cosOn, activeFox, stormAuraLeft, activeHorseSkin, rideSpeed, type CosKind } from '../systems/cosmetics';
 import { SKIN_TINT } from '../world/mount';
 import { DIAMOND_PACKS, VIP_CARDS, VIP_PERKS, DIAMOND_SHOP, FX_COLOR, diamonds, vipLeftMs, vipGiftReady } from '../systems/premium';
@@ -335,6 +336,12 @@ export class Panels implements GuildHost {
         if (!ui.textures.exists(FOX_KEY)) ensureFox(ui, () => { if (this.cur === 'bag') this.rebuild(); });
         list.push({ id: 'fox', name: '🦊 จิ้งจอกวิญญาณ', desc: 'เดินตามหลังตัวละคร ผู้เล่นคนอื่นเห็น\n🍖 วิ่งไปล่าเนื้อมาให้เป็นระยะ (เก่งสุดในป่าดงดิบ)\n🐾 วิ่งไปคาบของที่ตกไกล ๆ มาให้\n👃 ได้กลิ่นมอนทอง / บอส แล้วชี้ทาง\nใส่คู่กับปีก / พาหนะ / เมฆพายุได้\n🎟 ของรางวัลซีซั่นพาส 1', tex: FOX_KEY, frame: 0, emoji: '🦊', on: activeFox(s),
           use: () => act('fox', { on: true }), off: () => act('fox', { on: false }) });
+      }
+      // 🐍 the OBT gift snake: slithers behind, the bag +5 while it is out (one pet at the feet: the fox or the snake)
+      if (((s as { pets?: string[] }).pets ?? []).includes('snake')) {
+        if (!ui.textures.exists(SNAKE_KEY)) ensureFox(ui, () => { if (this.cur === 'bag') this.rebuild(); }, 'snake');
+        list.push({ id: 'snake', name: '🐍 งูน้อยนาคราช', desc: `เลื้อยตามหลังตัวละคร ผู้เล่นคนอื่นเห็น\n🎒 ช่วยแบกของ: กระเป๋า +${SNAKE_BAG} ช่องตอนพาออกมา\nใส่คู่กับปีก / พาหนะ / เมฆพายุได้ (จิ้งจอกจะถูกเก็บ)\n🎁 ของขวัญเปิดเซิร์ฟ OBT`, tex: SNAKE_KEY, frame: 0, emoji: '🐍', on: activeSnake(s),
+          use: () => act('snake', { on: true }), off: () => act('snake', { on: false }) });
       }
       // 🪽 wings (the slot machine): float, flap, walk faster
       const owned = WINGS.filter(w => ownsWing(s, w.id));
