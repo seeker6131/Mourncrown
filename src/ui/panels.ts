@@ -633,7 +633,7 @@ export class Panels implements GuildHost {
       c.add(k.button(lx + 8, ly + 216, 234, 20, spent ? `🔄 รีเซ็ตแต้มสกิล (คืน ${spent} แต้ม) • ${cost ? `💰${cost.toLocaleString()}` : 'ฟรีครั้งแรก!'}` : '🔄 รีเซ็ตแต้มสกิล (ยังไม่ได้ใช้แต้ม)', () => {
         if (!spent) { sfx.error(); return; }
         if (!confirm(tr(`รีเซ็ตแต้มสกิลทั้งหมด? สกิลและสกิลติดตัวจะกลับเป็นเลเวลเริ่มต้น แล้วได้แต้มคืน`) + ` (${spent}) ${cost ? `💰${cost.toLocaleString()}` : tr('ฟรีครั้งแรก!')}`)) return;
-        const done = (r: unknown) => { const q = r as { ok?: boolean; back?: number; refused?: string }; if (q?.ok) { sfx.levelUp(); bus.emit(EV.STATE_CHANGED); bus.emit(EV.TOAST, `🔄 คืนแต้มสกิล ${q.back} แต้มแล้ว — อัปใหม่ได้เลย`, '#9fffb0'); } else { sfx.error(); bus.emit(EV.TOAST, q?.refused === 'gold' ? 'ทองไม่พอ' : 'รีเซ็ตไม่ได้', '#ff8a8a'); } this.rebuild(); };
+        const done = (r: unknown) => { const q = r as { ok?: boolean; back?: number; refused?: string }; if (q?.ok) { s.skillLv = {}; (s as { passive?: object }).passive = {}; sfx.levelUp(); bus.emit(EV.STATE_CHANGED); bus.emit(EV.TOAST, `🔄 คืนแต้มสกิล ${q.back} แต้มแล้ว — อัปใหม่ได้เลย`, '#9fffb0'); } else { sfx.error(); bus.emit(EV.TOAST, q?.refused === 'gold' ? 'ทองไม่พอ' : 'รีเซ็ตไม่ได้', '#ff8a8a'); } this.rebuild(); };
         if (isOnline()) actServer('resetPoints', {}).then(done); else done(act('resetPoints', {}));
       }, { size: 8, color: spent ? 0x3a2a5a : 0x2a1d12, disabled: !spent })); }
     { const pv = paraView(s), on = s.level >= MAX_LEVEL;   // ⭐ glory stars (src/ui/paraDom.ts)

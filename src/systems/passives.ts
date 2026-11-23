@@ -60,7 +60,7 @@ export function pointsSpent(s: GameState) {
 export function resetPoints(s: GameState): { ok: true; back: number; gold: number } | { refused: string } {
   const back = pointsSpent(s); if (!back) return { refused: 'none' };
   const gold = resetCost(s); if (s.gold < gold) return { refused: 'gold' };
-  s.gold -= gold; s.skillLv = {}; delete (s as PS).passive; s.skillPts = (s.skillPts ?? 0) + back;
+  s.gold -= gold; s.skillLv = {}; (s as PS).passive = {}; /* (an empty field, not a deleted one: a deleted field never reached the game, which kept showing MAX — 24 Nov) */ s.skillPts = (s.skillPts ?? 0) + back;
   const r = s as PS & { spReset?: number }; r.spReset = (r.spReset ?? 0) + 1;
   return { ok: true, back, gold };
 }
