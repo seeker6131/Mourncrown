@@ -492,6 +492,11 @@ async function player(id) {
       ${a.banned ? `<button class="btn green" data-a="unban">✅ ปลดแบน</button>` : `<button class="btn red" data-a="ban">⛔ แบน</button>`}
       <button class="btn red" data-a="wipe">🧹 ล้างบัญชี (เริ่ม Lv1 ใหม่)</button>
       ${muted ? `<button class="btn green" data-a="unmute">🔊 เปิดแชต</button>` : `<button class="btn" data-a="mute" data-h="24">🔇 ปิดแชต 24 ชม.</button><button class="btn" data-a="mute" data-h="168">🔇 ปิดแชต 7 วัน</button>`}</div>
+    <h2>✉️ ส่งจดหมายถึงผู้เล่นนี้</h2>
+    <div class="row"><button class="btn" id="ltWarn">⚠ ใส่ข้อความเตือนโกง</button><button class="btn" id="ltThank">🙏 ใส่ข้อความขอบคุณ</button></div>
+    <div class="row" style="margin-top:6px"><input id="ltTitle" placeholder="หัวข้อ (ไม่เกิน 40 ตัว)" maxlength="40" style="width:min(360px,100%);background:#0f0b12;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 8px"></div>
+    <div class="row" style="margin-top:6px"><textarea id="ltText" rows="4" maxlength="300" placeholder="ข้อความ (ไม่เกิน 300 ตัว)" style="width:min(520px,100%);background:#0f0b12;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 8px"></textarea></div>
+    <div class="row" style="margin-top:6px"><button class="btn green" id="ltGo">ส่งจดหมาย</button></div>
     <h2>💳 ให้ของที่จ่ายเงินแล้ว (สลิปไม่ผ่าน)</h2>
     <p class="dim" style="margin:0 0 6px">ใช้เมื่อ <b>เงินเข้าบัญชีเกมแล้วจริง</b> แต่ระบบตรวจสลิปไม่ผ่าน • บันทึกเหมือนเติมจริง (นับยอดผู้สนับสนุนด้วย) • เช็คยอดในแอปธนาคารก่อนทุกครั้ง</p>
     <div class="row"><select id="phPack" style="background:#0f0b12;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 8px">
@@ -524,6 +529,14 @@ async function player(id) {
     const r = await api('/admin/act', { id: a.id, what, hours: Number(b.dataset.h) || 24 });
     if (r.ok) { player(id); if (tab !== 'overview') show(); } else alert('ทำไม่สำเร็จ: ' + (r.error || '?'));
   });
+  $('ltWarn').onclick = () => { $('ltTitle').value = '⚠ แจ้งเตือนจากทีมงาน'; $('ltText').value = 'ระบบตรวจพบการเคลื่อนที่เร็วผิดปกติจากบัญชีนี้ ซึ่งอาจมาจากโปรแกรมช่วยเล่นหรือโปรแกรมเร่งความเร็ว กรุณาหยุดใช้ทันที หากพบซ้ำ บัญชีจะถูกระงับถาวร ถ้าคิดว่าเป็นความผิดพลาด ติดต่อแอดมินใน Discord ได้ครับ'; };
+  $('ltThank').onclick = () => { $('ltTitle').value = '🙏 ขอบคุณจากทีมงาน'; $('ltText').value = 'ขอบคุณที่ร่วมเล่นและช่วยแจ้งปัญหานะครับ ทีมงานแก้ไขให้แล้ว ขอให้สนุกกับ Mourncrown ครับ'; };
+  $('ltGo').onclick = async () => {
+    const title = $('ltTitle').value.trim(), text = $('ltText').value.trim(); if (!title || !text) return alert('ใส่หัวข้อและข้อความก่อน');
+    if (!confirm(`ส่งจดหมาย "${title}" ถึง ${a.name || a.id}?`)) return;
+    const r = await api('/admin/letter', { id: a.id, title, text });
+    alert(r.ok ? '✅ ส่งแล้ว' : 'ส่งไม่สำเร็จ: ' + (r.error === 'target' || r.error === 'nosave' ? 'ผู้เล่นนี้ยังไม่มีตัวละคร' : r.error || '?'));
+  };
   $('phGo').onclick = async () => {
     const pk = $('phPack'), label = pk.options[pk.selectedIndex].text;
     if (!confirm(`ให้ "${label}" กับ ${a.name || a.id}\n\nเช็คแล้วว่าเงินเข้าบัญชีเกมจริง?`)) return;

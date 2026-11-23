@@ -694,6 +694,17 @@ export default {
           if (out.ok) await flag(env, id, 'admin:supset', `${b.paid}฿ → tier ${out.tier} — by ${me.id}`);
           return json(req, out, out.ok ? 200 : 400);
         }
+        // ✉️ a letter to one player (a warning, a thank-you) — no gift; written at once, the game is told
+        if (path === '/admin/letter' && req.method === 'POST') {
+          const b = await req.json().catch(() => ({})) as { id?: string; title?: string; text?: string };
+          const id = String(b.id ?? ''), title = String(b.title ?? '').trim().slice(0, 40), text = String(b.text ?? '').trim().slice(0, 300);
+          if (!title || !text) return json(req, { error: 'empty' }, 400);
+          if (!id || !(await one('SELECT 1 AS x FROM saves WHERE id = ?', id))) return json(req, { error: 'target' }, 400);
+          const r = await env.PLAYER.get(env.PLAYER.idFromName(id)).fetch(new Request('https://p/letter?id=' + id, { method: 'POST', body: JSON.stringify({ title, text }) }));
+          const out = await r.json() as { ok?: boolean; error?: string };
+          if (out.ok) await flag(env, id, 'admin:letter', `${title} — by ${me.id}`);
+          return json(req, out, out.ok ? 200 : 400);
+        }
         if (path === '/admin/give' && req.method === 'POST') {   // send gold / wood / stone / food / items to a player (bug compensation) — no diamonds (real money only)
           const b = await req.json().catch(() => ({})) as { id?: string; gold?: number; wood?: number; stone?: number; food?: number; items?: { id: string; qty: number }[]; note?: string };
           const id = String(b.id ?? ''); if (!id || !(await one('SELECT 1 AS x FROM saves WHERE id = ?', id))) return json(req, { error: 'target' }, 400);
@@ -1946,6 +1957,14 @@ export class Player {
       const b = this.snap(); supSet(this.st as unknown as GameState, Number((JSON.parse(await req.text()) as { paid?: number }).paid) || 0);
       this.dirty = true; await this.persist(); this.send({ t: 'note', own: this.diff(b), text: '' });
       return new Response(JSON.stringify({ ok: true, tier: supTier(this.st as unknown as GameState) }));
+    }
+    if (u.pathname === '/letter') {   // (the back office) a letter from the admin, no gift
+      if (!this.st) return new Response(JSON.stringify({ error: 'nosave' }), { status: 400 });
+      const g = JSON.parse(await req.text()) as { title: string; text: string }, b = this.snap();
+      addMail(this.st as unknown as GameState, { from: 'แอดมิน', title: String(g.title).slice(0, 40), text: String(g.text).slice(0, 300) });
+      this.dirty = true; await this.persist();
+      this.send({ t: 'note', own: this.diff(b), text: '📬 มีจดหมายใหม่! เปิดที่ เมนู → 📬 จดหมาย' });
+      return new Response(JSON.stringify({ ok: true }));
     }
     if (u.pathname === '/gift') {   // (the back office) the admin sends resources / items — written at once, the game is told
       if (!this.st) return new Response(JSON.stringify({ error: 'nosave' }), { status: 400 });
