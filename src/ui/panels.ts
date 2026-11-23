@@ -1906,7 +1906,7 @@ export class Panels implements GuildHost {
     c.add(k.text(x + 16, y + 32, `เข้าเกมทุกวัน รับของทุกวัน • ครบ 7 วันได้แร่หายาก • ล็อกอินแล้วทั้งหมด ${info.total} วัน`, 8, '#e8dcc0'));
     const cw = (W - 32 - 6 * 6) / 7, ch = 104;
     LOGIN_REWARDS.forEach((r, i) => {
-      const cx = x + 16 + i * (cw + 6), cy = y + 52, got = i < info.day || (i === info.day && !info.ready), today = i === info.day && info.ready, big = i === 6;
+      const cx = x + 16 + i * (cw + 6), cy = y + 52, got = info.ready ? i < info.day : i <= (info.total - 1) % 7, today = i === info.day && info.ready, big = i === 6;   // (director 23 Nov: after taking day 1 the next day showed ✔ too — looked like two)
       g.fillStyle(got ? 0x1a2a1a : today ? 0x4a3a10 : big ? 0x2a1236 : 0x22180f, 0.95).fillRoundedRect(cx, cy, cw, ch, 5).lineStyle(today ? 2 : 1, today ? 0xffd84a : big ? 0xc89cff : 0x5a4a3a, 1).strokeRoundedRect(cx, cy, cw, ch, 5);
       c.add(k.text(cx + cw / 2, cy + 6, `วันที่ ${i + 1}`, 9, today ? '#ffd84a' : '#e8dcc0').setOrigin(0.5, 0));
       const icon = Object.keys(r.items ?? {})[0], d = icon ? itemDef(icon) : null;
