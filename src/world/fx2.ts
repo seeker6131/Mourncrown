@@ -27,7 +27,7 @@ export function createFx2Anims(scene: Phaser.Scene) {
   for (const [k, j] of Object.entries(sheets)) {
     if (!scene.textures.exists('fx2_' + k) || scene.anims.exists('fx2_' + k)) continue;
     const ms = j.frames.reduce((a, f) => a + (f.duration || 83), 0) / Math.max(1, j.frames.length);
-    scene.anims.create({ key: 'fx2_' + k, frames: j.frames.map(f => ({ key: 'fx2_' + k, frame: f.filename })), frameRate: 1000 / ms, repeat: LOOP.has(k) ? -1 : 0 });
+    scene.anims.create({ key: 'fx2_' + k, frames: j.frames.map(f => ({ key: 'fx2_' + k, frame: f.filename })), frameRate: 1000 / ms, repeat: LOOP.has(k) || k.startsWith('fxa_') ? -1 : 0 });
   }
 }
 /** a sprite playing the effect, its anchor (feet / centre from the artist) at (x, y); one-shot effects remove themselves */
@@ -36,7 +36,7 @@ export function fx2(scene: Phaser.Scene, key: string, x: number, y: number, dept
   const f = j.frames[0].frame, a = j.meta.anchor ?? { x: f.w / 2, y: f.h / 2 };
   const sp = scene.add.sprite(Math.round(x), Math.round(y), 'fx2_' + key, j.frames[0].filename).setOrigin(a.x / f.w, a.y / f.h).setDepth(depth ?? y).setScale(scale);
   sp.play('fx2_' + key);
-  if (!LOOP.has(key)) sp.once('animationcomplete', () => sp.destroy());
+  if (!LOOP.has(key) && !key.startsWith('fxa_')) sp.once('animationcomplete', () => sp.destroy());   // (💫 fxa_* = fashion aura layers: loop)
   return sp;
 }
 export const hasFx2 = (key: string) => !!sheets[key];
