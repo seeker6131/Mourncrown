@@ -82,6 +82,7 @@ export class FoxPet {
   }
   private endJob(cancel: boolean) { const j = this.job; this.job = undefined; if (cancel) j?.cancel?.(); }   // (what it carried belongs to whoever sent it: they tidy it in back / cancel)
   private draw(visible: boolean, moving: boolean) {
+    if (this.sp && !this.sp.active) { this.sp = undefined; return; }   // (🛡 its sprite went with an old scene: never touch it)
     const x = Math.round(this.x), y = Math.round(this.y), now = this.sc.time.now;
     if (this.job?.carry) this.job.carry.setPosition(x + (this.d >= 1 && this.d <= 3 ? 7 : this.d >= 5 ? -7 : 0), y - 10); if (this.job?.carry && 'setDepth' in this.job.carry) (this.job.carry as unknown as Phaser.GameObjects.Components.Depth).setDepth(y + 1);   // (in its mouth)
     if (this.mark) { if (now > this.markT) { this.mark.destroy(); this.mark = undefined; } else this.mark.setPosition(x, y - 26 - Math.abs(Math.sin(now / 90)) * 4).setDepth(y + 2); }
