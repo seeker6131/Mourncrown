@@ -89,6 +89,8 @@ const cleanWreck = (w?: Wreck): Wreck | undefined => {
 };
 /** one player's server memory (spawns, drops, damage budget, map...): the game server keeps one per player and swaps it
  *  in before each action (useMem); handlers run synchronously, so this is safe even with many players in one process */
+/** 👑 bounty lords' monster numbers start here (the game's own count never gets this far) */
+export const BOUNTY_SID = 1_000_000_000;
 export function newMem() { return { /** the first monster number registered since this memory began (older ones were spawned before a restart) */ sidLow: 0, /** forgotten monsters already paid (each counts once) */ forgot: new Set<number>(), raid: null as null | { rival: Rival; start: number; hp: number }, drops: new Map<number, Drop>(), did: 1, dungeon: null as null | { li: number; start: number; kills: number; /** the dungeon monsters seen dying (counted even when a kill's pay is refused) */ sids?: Set<number> }, spawns: new Map<number, { key: string; elite: boolean; boss: boolean; bounty?: number; /** rolled by this server (not copied from the room) */ srv?: boolean }>(), sid: 1, dmg: 0, dmgT: 0, map: 0, supAt: 0, nodes: new Map<number, { hits: number; until: number }>(), rate: new Map<string, number[]>(), /** 👥 party friends near (from the map room) and when it was said */ pnear: 0, pnearT: 0, /** 🪽 the heaven room's level of the monster being paid (set only by the room's pay) */ roomLv: 0 }; }
 export type Mem = ReturnType<typeof newMem>;
 let mem: Mem = newMem();
@@ -157,7 +159,9 @@ export const handlers = {
     const b = bountyOf(s, c.now); if (b.killed || b.n !== a.n || mem.map !== a.n) return no('none');
     // (still registered — the game reloaded / came back to the map: hand back the same lord, same number)
     for (const [sid0, v] of mem.spawns) if (v.bounty === b.slot) return { sid: sid0, mob: b.mob, name: b.name, hp: BOUNTY_HP };
-    const sid = mem.sid++; mem.spawns.set(sid, { key: b.mob.key, elite: false, boss: false, bounty: b.slot, srv: true });
+    // (player report 23 Nov: "no EXP from kills") its number is far from the game's own count: taken from that count it
+    //  pushed every later monster's number one step on the server, and kills were refused as "another monster" until the map changed
+    const sid = BOUNTY_SID + (b.slot % 1e8); mem.spawns.set(sid, { key: b.mob.key, elite: false, boss: false, bounty: b.slot, srv: true });
     (s as { bountySid?: { slot: number; sid: number; key: string } }).bountySid = { slot: b.slot, sid, key: b.mob.key };   // (kept in the save: the server's memory is wiped by a restart / sleep — a player lost a bounty that way)
     return { sid, mob: b.mob, name: b.name, hp: BOUNTY_HP };
   },
@@ -166,7 +170,8 @@ export const handlers = {
   spawn(_s: GameState, a: { key: string; boss: boolean; animal?: boolean; sid?: number }, c: Ctx) {
     if (mem.spawns.size > 400) mem.spawns.delete(mem.spawns.keys().next().value!);
     // (online the game names the number it already uses; the server keeps its count past it)
-    const elite = !a.boss && !a.animal && mem.map !== WILD && c.rnd() < 0.03, sid = a.sid && a.sid > 0 && !mem.spawns.has(a.sid) ? a.sid : mem.sid++;
+    // (the game's number is used even when the server holds it already — a number moved here never matched the game's again)
+    const elite = !a.boss && !a.animal && mem.map !== WILD && c.rnd() < 0.03, sid = a.sid && a.sid > 0 && a.sid < BOUNTY_SID && mem.spawns.get(a.sid)?.bounty === undefined ? a.sid : mem.sid++;
     mem.sid = Math.max(mem.sid, sid + 1); if (!mem.sidLow) mem.sidLow = sid;
     mem.spawns.set(sid, { key: a.key, elite, boss: !!a.boss, srv: true }); mem.forgot.delete(sid);   // (a new monster under a number used before — the game restarted its count)
     return { sid, elite };

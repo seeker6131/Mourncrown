@@ -662,6 +662,7 @@ const EN: Record<string, string> = {
   "หายไปแล้ว...": "is gone...", "อีกตัว (มีแล้ว → ⭐": "again (owned → ⭐", "⛔ เซิร์ฟไม่รับ (": "⛔ The server refused (", "🎁 ได้กล่องลับเทวา x": "🎁 Got Heaven Secret Box x", "🐉✦ ลิมิเต็ด! ได้ \"มังกรเพลิงนิรันดร์\" — สัตว์ขี่ในตำนาน! (เมนู → 🐎 สัตว์ขี่)": "🐉✦ Limited! You got the \"Eternal Fire Dragon\" — a legendary mount! (Menu → 🐎 Mounts)", "🐎✦ ได้สัตว์ขี่": "🐎✦ New mount",
   "👑 คุณปราบ": "👑 You defeated", "% | ศัตรู": "% | enemy", "• 🏠 เรา": "• 🏠 us",
   'คน': 'players', 'ได้โล่': 'shield for',
+  'ออกจากดันเจี้ยน? รอบนี้จะหายไป (นับเป็น 1 ครั้งของวันนี้)': 'Leave the dungeon? This run will be lost (it counts as 1 of today\'s runs)',
 };
 
 // longest phrases first so sentences beat the words inside them

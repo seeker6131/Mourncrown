@@ -1212,7 +1212,7 @@ export class TopDownScene extends Phaser.Scene {
     const gy = this.trailMain(24);
     this.gateSpots = [];   // (player report 14 Nov: a dungeon has no corner gates — the last map's spots put heroes inside its walls)
     this.addPortal(46, gy, 0, 'กลับหมู่บ้าน'); if (!this.dungeon && !this.townRaid) this.cornerGates();
-    this.arrive(56, this.trailMain(56));
+    { const ax = this.dungeon ? 130 : 56; this.arrive(ax, this.trailMain(ax)); }   // (player report 23 Nov: the dungeon started ON its way-out door — one step left and the day's run was gone)
     // monsters appear anywhere walkable, away from the gate and out of the hero's sight
     const spot = () => {
       // director 15 Nov: monsters come in packs (systems/spawnRate.ts CLUSTER) — and the packs spread over the whole map
@@ -2765,6 +2765,7 @@ export class TopDownScene extends Phaser.Scene {
       if (this.navGo && this.navGo.at === p && time < this.navGo.until) { const f = this.navGo.then; this.navGo = null; this.walkStop(); f(); }   // (🧭 the quest guide walked here)
       else if (p.to === 'select') this.stageSelect();
       else if (p.to === WILD) this.enterStage(WILD);
+      else if (p.to === 0 && this.dungeon && !this.dDone && !confirm(tr('ออกจากดันเจี้ยน? รอบนี้จะหายไป (นับเป็น 1 ครั้งของวันนี้)'))) this.walkStop();
       else if (p.to === 0) { this.portalCool = time + 99999; this.cameras.main.fadeOut(250); this.time.delayedCall(260, () => showWait()); this.time.delayedCall(300, () => this.scene.restart({ stage: 0 })); }
       else if (p.to === 'leave') { this.portalCool = time + 99999; this.raid?.finish('leave'); }
       else if (p.to === 'starter' || p.to === 'out' || (p.to === 'guild' && guildOf(S()))) {
