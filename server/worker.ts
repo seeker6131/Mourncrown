@@ -1855,7 +1855,7 @@ export class Player {
       if (this.st && blackHorseFix(this.st as unknown as GameState)) await this.later();
       if (this.st && snakeGift(this.st as unknown as GameState, Date.now())) { addMail(this.st as unknown as GameState, { id: 'snake', from: 'ทีมงาน Mourncrown', title: '🐍 ของขวัญเปิดเซิร์ฟ: งูน้อยนาคราช', text: 'ขอบคุณที่มาเล่นช่วงเปิดเซิร์ฟ! งูน้อยนาคราชเป็นของคุณแล้ว (ถาวร) — เลื้อยตามตัว และช่วยแบกของ: กระเป๋า +5 ช่องตอนพาออกมา • เปิดได้ที่ กระเป๋า → ⛈ ผู้ติดตาม' }); await this.later(); }   // (🐍 the OBT gift, until 30 Nov)   // (the black horse prize without the horse — 18 Nov)
       if (this.st) { const hf = homeFix(this.st as unknown as GameState); if (hf) await this.later(); if (hf === 2) addMail(this.st as unknown as GameState, { id: 'homefix', from: 'ทีมงาน Mourncrown', title: '🏠 ขออภัยเรื่องบ้านหาย', text: 'บ้านที่สร้างไว้หายหลังอัปเดตเพราะบั๊กของเรา — ทีมงานสร้างบ้าน Lv1 คืนให้แล้ว (เควสต่อจากนี้ทำต่อได้เลย) ขออภัยในความไม่สะดวกครับ 🙏' }); }   // (the lost-house bug: src/systems/settlement.ts homeFix)   // the home village's NPC buildings live here too (they used to exist on the device only)
-      if (this.st && await this.mailAll()) await this.later();   // letters to everyone from the back office, not had yet
+      const mailNew = !!this.st && await this.mailAll(); if (mailNew) await this.later();   // letters to everyone from the back office, not had yet
       if (this.cbtLetter()) await this.later();
       // 🌙 back from offline farming: pay the trip now (the game shows the rewards as soon as it comes in)
       const offRes = this.st ? offSettle(this.st as unknown as GameState, Date.now()) : null; if (offRes) await this.later();
@@ -1863,6 +1863,7 @@ export class Player {
       const own: St = {}; if (this.st) for (const k of Object.keys(this.st)) if (!CLIENT_KEYS.has(k)) own[k] = this.st[k];
       server.send(JSON.stringify({ t: 'hi', rev: this.rev, has: !!this.st, own }));
       if (offRes) server.send(JSON.stringify({ t: 'offres', res: offRes }));
+      if (mailNew) server.send(JSON.stringify({ t: 'note', own: { mail: (this.st as { mail?: unknown }).mail }, text: '📬 มีจดหมายใหม่ (ของรางวัล/ของชดเชย)! เปิดที่ปุ่ม ✉ จดหมาย ด้านบน' }));   // (🎁 the letter shows the moment you come in — director 23 Nov)
       await this.hello('/hello');
       if (this.st) { const c = await this.claim(); if (c.text) server.send(JSON.stringify({ t: 'note', own: c.own, text: c.text })); }   // sold while away
       const gid = (this.st as { guildId?: string } | null)?.guildId;
