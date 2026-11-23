@@ -473,6 +473,12 @@ export default {
         }
         if (path === '/admin/guilds') return json(req, { rows: await all('SELECT g.id, g.name, g.members, g.hall, g.score, g.week, g.shield, g.at, a.name AS leader_name FROM guilds g LEFT JOIN accounts a ON a.id = g.leader ORDER BY g.score DESC, g.members DESC LIMIT 200') });
         if (path === '/admin/market') return json(req, { rows: await all("SELECT id, seller_name, item, type, rar, price, until, status, buyer, at FROM market WHERE at >= ? ORDER BY at DESC LIMIT 200", await wipeAt(env)) });   // (OBT only)
+        if (path === '/admin/cheat') {   // 🛡 (23 Nov) the anti-cheat summary: who the checks caught in the last day, and today's biggest earners from fights
+          const since = Math.max(await wipeAt(env), now - 86400000), day = new Date(now + 7 * 3600000).toISOString().slice(0, 10);
+          const caught = await all("SELECT f.id, a.name, a.banned, json_extract(s.data,'$.level') AS lv, f.what, COUNT(*) AS n, MAX(f.at) AS at, (SELECT detail FROM flags g WHERE g.id = f.id AND g.what = f.what ORDER BY g.at DESC LIMIT 1) AS last FROM flags f LEFT JOIN accounts a ON a.id = f.id LEFT JOIN saves s ON s.id = f.id WHERE f.at >= ? AND f.what NOT LIKE 'admin:%' AND f.what NOT LIKE 'pay:%' GROUP BY f.id, f.what ORDER BY at DESC LIMIT 150", since);
+          const top = await all("SELECT e.id, a.name, a.banned, json_extract(s.data,'$.level') AS lv, SUM(CASE WHEN e.src IN ('kill','roomKill','wbKill') THEN e.g_in ELSE 0 END) AS gold, SUM(CASE WHEN e.src IN ('kill','roomKill') THEN e.n ELSE 0 END) AS kills, SUM(CASE WHEN e.src = 'wbKill' THEN e.n ELSE 0 END) AS wb FROM econ e LEFT JOIN accounts a ON a.id = e.id LEFT JOIN saves s ON s.id = e.id WHERE e.day = ? GROUP BY e.id ORDER BY gold DESC LIMIT 20", day);
+          return json(req, { caught, top, day });
+        }
         if (path === '/admin/flags') return json(req, { rows: await all('SELECT f.at, f.what, f.detail, f.id, a.name FROM flags f LEFT JOIN accounts a ON a.id = f.id WHERE f.at >= ? ORDER BY f.at DESC LIMIT 200', await wipeAt(env)) });   // (OBT only)
         if (path === '/admin/reports') return json(req, { rows: await all('SELECT r.at, r.room, r.text, r.target, t.name AS target_name, t.muted_until, b.name AS by_name FROM reports r LEFT JOIN accounts t ON t.id = r.target LEFT JOIN accounts b ON b.id = r.by_id WHERE r.at >= ? ORDER BY r.at DESC LIMIT 200', await wipeAt(env)) });   // (OBT only)
         if (path === '/admin/items') return json(req, { items: Object.values(ITEMS).map(i => ({ id: i.id, name: i.name, type: i.type, rarity: i.rarity, stack: !!i.stack })) });
@@ -709,7 +715,7 @@ export default {
         if (path === '/admin/act' && req.method === 'POST') {   // ban / unban, mute / unmute (the admin's own account is never touched)
           const b = await req.json().catch(() => ({})) as { id?: string; what?: string; hours?: number };
           const id = String(b.id ?? ''); if (!id || (env.ADMINS ?? '').split(',').includes(id)) return json(req, { error: 'target' }, 400);
-          if (b.what === 'ban') await DB.prepare('UPDATE accounts SET banned = 1 WHERE id = ?').bind(id).run();
+          if (b.what === 'ban') { await DB.prepare('UPDATE accounts SET banned = 1 WHERE id = ?').bind(id).run(); await env.PLAYER.get(env.PLAYER.idFromName(id)).fetch(new Request('https://p/kick?id=' + id, { method: 'POST', body: JSON.stringify({ msg: 'This account has been suspended.' }) })).catch(() => null); }   // (⛔ out of the game now, not at the next login)
           else if (b.what === 'unban') await DB.prepare('UPDATE accounts SET banned = 0 WHERE id = ?').bind(id).run();
           else if (b.what === 'mute') await DB.prepare('UPDATE accounts SET muted_until = ? WHERE id = ?').bind(now + Math.max(1, Math.min(720, Number(b.hours) || 24)) * 3600000, id).run();
           else if (b.what === 'unmute') await DB.prepare('UPDATE accounts SET muted_until = 0 WHERE id = ?').bind(id).run();
@@ -794,10 +800,14 @@ export default {
 const SOLO_MONSTERS = true;
 /** 🏃 walking faster than this for 6 s in a row is flagged (the game's fastest, the dragon, is ~162 px/s) */
 const SPEED_MAX = 230;
+/** ⚔ the hero's real damage a second from its gear (basic swings with crits, x2.5 for skills) — the room's hits are held to
+ *  DPS_K times this (23 Nov: the cap went by level only, so a damage hack with weak gear got 5x through on roaming bosses) */
+function heroDps(s: GameState) { try { const d = derive(s); return Math.round(Math.max(d.atk, d.matk) * (1 + d.crit) * (1000 / d.attackInterval) * 2.5); } catch { return 0; } }
+const DPS_K = 3;
 const roomCap = (room: string) => room === 'chat-world' ? 5000 : room.startsWith('m300') ? 50 : room.startsWith('m500') ? 200 : room.startsWith('chat') ? 60 : room.startsWith('w') ? 100 : room.startsWith('m') ? 30 : 50;
 // Positions are relayed as they come (the sender is rate-limited), chat is filtered. Uses the hibernation WebSocket
 // API so an idle room costs nothing. Monsters are still each player's own (step 3 moves combat here).
-interface Who { /** 🏃 speed watch: the last spot / when, the distance and time walked in this window, windows too fast in a row, last flag */ sx?: number; sy?: number; sT?: number; sD?: number; sMs?: number; sBad?: number; sFlagT?: number; id: string; room: string; name: string; lv?: number; lvT?: number; /** 👑 supporter tier (from the Player, every 10 min) */ sup?: number; supT?: number; /** 🎟 the season plate worn (5) */ pl?: number; /** 🛡 what the hero really owns (Player /lv) */ own?: Looks | null; p?: Record<string, unknown>; n: number; win: number; chatT: number; join: number; bud: number; budT: number;
+interface Who { /** ⚔ real damage a second (Player /lv) and the hits held back by the cap in this minute */ dps?: number; wbud?: number; wbudT?: number; hitN?: number; clip?: number; clipT?: number; clipFlagT?: number; /** 🏃 speed watch: the last spot / when, the distance and time walked in this window, windows too fast in a row, last flag */ sx?: number; sy?: number; sT?: number; sD?: number; sMs?: number; sBad?: number; sFlagT?: number; id: string; room: string; name: string; lv?: number; lvT?: number; /** 👑 supporter tier (from the Player, every 10 min) */ sup?: number; supT?: number; /** 🎟 the season plate worn (5) */ pl?: number; /** 🛡 what the hero really owns (Player /lv) */ own?: Looks | null; p?: Record<string, unknown>; n: number; win: number; chatT: number; join: number; bud: number; budT: number;
   /** ⚔ PvP: the hero's fighting numbers (from its Player), server-side HP, last hit sent, fallen at */ pv?: { pw: number; atk: number; matk: number; def: number; hp: number; crit: number; iv: number; cls: string; lv: number; t: number }; php?: number; phT?: number; paT?: number; dead?: number; /** 📦 the chest this game was shown / hinted about */ pcs?: number; pch?: number; /** ⚔ the round this game was sent the teams of */ brSeen?: number }
 const RUDE = ['fuck', 'shit', 'bitch', 'dick', 'เหี้ย', 'ควย', 'สัส', 'เย็ด', 'ระยำ', 'ชาติหมา', 'หี', 'แตด'];
 const cleanChat = (t: string) => { let o = t.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 90); for (const w of RUDE) o = o.split(w).join('*'.repeat(w.length)); return o; };
@@ -813,7 +823,7 @@ export class Room {
   private all(skip?: WebSocket) { return this.state.getWebSockets().filter(w => w !== skip).map(w => ({ w, a: (w as WSX).deserializeAttachment() as Who })).filter(x => x.a); }
   private async lvOf(ws: WebSocket, me: Who, now: number) {
     if (!me.lv || now - (me.lvT ?? 0) > 60000) {   // the level from the player's character on the server (not what the game says), once a minute
-      try { me.lv = ((await (await this.env.PLAYER.get(this.env.PLAYER.idFromName(me.id)).fetch(new Request('https://p/lv?id=' + me.id))).json()) as { lv: number }).lv; } catch { me.lv = me.lv ?? 1; }
+      try { const r = (await (await this.env.PLAYER.get(this.env.PLAYER.idFromName(me.id)).fetch(new Request('https://p/lv?id=' + me.id))).json()) as { lv: number; dps?: number }; me.lv = r.lv; me.dps = Number(r.dps) || 0; } catch { me.lv = me.lv ?? 1; }
       me.lvT = now; (ws as WSX).serializeAttachment(me);
     }
     return Math.max(1, Math.min(999, me.lv ?? 1));
@@ -1340,10 +1350,18 @@ export class Room {
     } else if (m.t === 'dmg' && this.sim) {   // I hit a monster: the room takes the HP off (no more than this hero could deal)
       const sid = Number(m.sid), r = this.sim.mons.get(sid); if (!r || !r.alive) return;
       if (this.sim.raid && !this.sim.raid.done && this.sim.raid.fallen.has(me.id)) return;   // (⚔ fell in this raid: out until it ends)
-      const lv = await this.lvOf(ws, me, now), cap = (lv * 30 + 100) * 10;   // damage per second, generous
+      const lv = await this.lvOf(ws, me, now), cap = (lv * 30 + 100) * 10;   // damage per second, generous (by level)
       me.bud = Math.min(cap * 4, me.bud + (now - me.budT) / 1000 * cap); me.budT = now;
-      const n = Math.max(0, Math.min(Math.round(Number(m.n) || 0), me.bud)); if (!n) { (ws as WSX).serializeAttachment(me); return; }
-      me.bud -= n; (ws as WSX).serializeAttachment(me);
+      // ⚔ a roaming boss is one target: there the hits are also held to the hero's own gear (area skills on packs are not)
+      const wcap = me.dps ? Math.max(600, me.dps * DPS_K) : Infinity;
+      if (r.wb && wcap < Infinity) { me.wbud = Math.min(wcap * 4, (me.wbud ?? wcap * 2) + (now - (me.wbudT ?? now)) / 1000 * wcap); me.wbudT = now; }
+      const pool = r.wb && wcap < Infinity ? Math.min(me.bud, me.wbud ?? 0) : me.bud;
+      const want = Math.round(Number(m.n) || 0), n = Math.max(0, Math.min(want, pool));
+      // 🛡 hits the cap held back: many in a minute = a game hitting harder than its hero can (back office flag 'dmgCap')
+      if (now - (me.clipT ?? 0) > 60000) { if ((me.clip ?? 0) >= 15 && (me.clip ?? 0) > (me.hitN ?? 0) * 0.3 && now - (me.clipFlagT ?? 0) > 600000) { me.clipFlagT = now; await flag(this.env, me.id, 'dmgCap', `${me.name} • ${me.clip}/${me.hitN} hits over the cap • real ~${me.dps ?? 0}/s • map ${mapOfRoom(room)}`); } me.clipT = now; me.clip = 0; me.hitN = 0; }
+      me.hitN = (me.hitN ?? 0) + 1; if (want > pool + 1) me.clip = (me.clip ?? 0) + 1;
+      if (!n) { (ws as WSX).serializeAttachment(me); return; }
+      me.bud -= n; if (r.wb && me.wbud !== undefined) me.wbud -= n; (ws as WSX).serializeAttachment(me);
       r.hp -= n; r.dmg[me.id] = (r.dmg[me.id] ?? 0) + n; this.sim.hit(sid, me.id, now, this.players());
       if (!this.timer) this.start();
       const all = this.state.getWebSockets();
@@ -2001,7 +2019,7 @@ export class Player {
       const n = Math.max(0, Math.min(3, Math.floor(Number((JSON.parse(await req.text()) as { n?: number }).n) || 0)));
       this.mem.pnear = n; this.mem.pnearT = Date.now(); this.send({ t: 'pnear', n, until: Date.now() + PNEAR_MS }); return new Response('{}');
     }
-    if (u.pathname === '/lv') return new Response(JSON.stringify({ own: this.st ? ownLooks(this.st as unknown as GameState) : null, lv: Number(this.st?.level) || 1, sup: this.st && !(this.st as { supHide?: boolean }).supHide ? supTier(this.st as unknown as GameState) : 0, pl: (this.st as { plateOn?: string } | null)?.plateOn === 's1' ? 5 : 0 }));   // (🎟 pl: the season plate worn)   // (rooms ask: the damage cap uses the server's level)
+    if (u.pathname === '/lv') return new Response(JSON.stringify({ dps: this.st ? heroDps(this.st as unknown as GameState) : 0, own: this.st ? ownLooks(this.st as unknown as GameState) : null, lv: Number(this.st?.level) || 1, sup: this.st && !(this.st as { supHide?: boolean }).supHide ? supTier(this.st as unknown as GameState) : 0, pl: (this.st as { plateOn?: string } | null)?.plateOn === 's1' ? 5 : 0 }));   // (🎟 pl: the season plate worn)   // (rooms ask: the damage cap uses the server's level)
     if (u.pathname === '/merge') {   // the game's save: only the harmless fields are taken (the first save of a new account seeds it)
       const body = JSON.parse(await req.text()) as { data?: St };
       if (!body.data || typeof body.data !== 'object' || typeof body.data.version !== 'number') return new Response(JSON.stringify({ error: 'data' }), { status: 400 });

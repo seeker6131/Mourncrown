@@ -112,6 +112,8 @@ function dungeonRuns(s: GameState, now: number) {
 
 /** one roaming boss pays at most this share of the hero's level bar (no carrying new accounts up) */
 export const WB_EXP_CAP = 0.3;
+/** a hero this many levels above a roaming boss is 'far above' it: what it pays then (never shown in the game) */
+export const WB_OVER = 15, WB_LOW = { gold: 0.3, item: 0.4, mount: 0.15 };
 export const handlers = {
   /** entering a map (server remembers where the player is) */
   enterMap(s: GameState, a: { n: number }, c: Ctx) {
@@ -191,20 +193,23 @@ export const handlers = {
     // (player report 15 Nov: new accounts carried to Lv30 in half an hour by a high-level friend's roaming bosses) the pay is
     //  worked out at the level of the boss or of the hero +5, whichever is lower, and one boss gives at most 30% of a level
     const est = s.level + 5 < lv ? scaleStats(base, s.level + 5, true) : st;
-    const gold = Math.round((est.gold[0] + est.gold[1]) / 2 * 10 * share * (vip ? 1.3 : 1)), exp = Math.min(Math.round(est.exp * 8 * d.expBonus * share), Math.round(expToNext(s.level) * WB_EXP_CAP));
+    // (23 Nov: a Lv38 hopped from map to map taking every low map's roaming boss — players thought it a cheat, and the new
+    //  players there never got one) a hero far above the boss gets little from it: less gold, plain gear, rarely a mount
+    const low = !isHeaven(n) && s.level - lv >= WB_OVER;
+    const gold = Math.round((est.gold[0] + est.gold[1]) / 2 * 10 * share * (vip ? 1.3 : 1) * (low ? WB_LOW.gold : 1)), exp = Math.min(Math.round(est.exp * 8 * d.expBonus * share), Math.round(expToNext(s.level) * WB_EXP_CAP));
     s.gold += gold; const levels = gainExp(s, exp);
     const drops: { did: number; id: string; qty: number; rar: number; set?: string }[] = [], gear: { id: string; rar: number }[] = [];
-    if (a.killer) for (let k = 0, cnt = c.rnd() < 0.35 ? 2 : 1; k < cnt; k++) {
-      const r = c.rnd(), rar = r < 0.01 ? 5 : r < 0.06 ? 4 : r < 0.3 ? 3 : 2, slot = GEAR_SLOTS[Math.floor(c.rnd() * GEAR_SLOTS.length)];
+    if (a.killer && (!low || c.rnd() < WB_LOW.item)) for (let k = 0, cnt = !low && c.rnd() < 0.35 ? 2 : 1; k < cnt; k++) {
+      const r = c.rnd(), rar = low ? 2 : r < 0.01 ? 5 : r < 0.06 ? 4 : r < 0.3 ? 3 : 2, slot = GEAR_SLOTS[Math.floor(c.rnd() * GEAR_SLOTS.length)];
       const b = pickBase(c.rnd, rar, s.cls, slot), g = makeGear(c.rnd, b.id), did = mem.did++;
       mem.drops.set(did, { id: b.id, qty: 1, gear: g, until: c.now + 120000 }); drops.push({ did, id: b.id, qty: 1, rar: g.rar ?? b.rarity }); gear.push({ id: b.id, rar: g.rar ?? b.rarity });
     }
     // 💠 the Fallen Heaven's boss: an abyss crystal for a Lv100+ hero (always the one who strikes it down; helpers sometimes)
     if (isHeaven(n) && s.level >= ABYSS_LV && (a.killer || (share >= 0.05 && c.rnd() < ABYSS_BOSS_HELP))) { const did = mem.did++; mem.drops.set(did, { id: 'abyss_shard', qty: 1, until: c.now + 120000 }); drops.push({ did, id: 'abyss_shard', qty: 1, rar: itemDef('abyss_shard').rarity }); }
     // 🎁 Secret Boxes from the Fallen Heaven's boss: the one who strikes it down a few, helpers maybe one (systems/secretBox.ts)
-    const sboxWant = isHeaven(n) ? (a.killer ? SBOX_BOSS_KILLER : share >= 0.05 && c.rnd() < SBOX_BOSS_HELP ? 1 : 0) : (a.killer && c.rnd() < 0.25 ? 1 : 0);   // (other maps' roaming bosses: now and then one)   // (the daily allowance decides: Player.sboxGrant)
+    const sboxWant = isHeaven(n) ? (a.killer ? SBOX_BOSS_KILLER : share >= 0.05 && c.rnd() < SBOX_BOSS_HELP ? 1 : 0) : (a.killer && !low && c.rnd() < 0.25 ? 1 : 0);   // (other maps' roaming bosses: now and then one)   // (the daily allowance decides: Player.sboxGrant)
     // 🐎 a mount now and then (director 16 Nov: a fair rate) — the one who strikes it down, helpers by their share
-    const mount = rollMountDrop(s, c.rnd, WB_MOUNT, a.killer ? 1 : share);
+    const mount = rollMountDrop(s, c.rnd, WB_MOUNT, (a.killer ? 1 : share) * (low ? WB_LOW.mount : 1));
     pstats(s).kills++;
     // the first roaming boss you help beat on each map: +1 skill point (took over from the land bosses)
     let skillPt = 0; { const bf = ((s as { bossFirst?: number[] }).bossFirst ??= []); if (!bf.includes(n)) { bf.push(n); bonusSkillPt(s); skillPt = 1; } }
