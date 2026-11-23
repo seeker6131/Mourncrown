@@ -33,8 +33,11 @@ export function expBase(level: number): number {
 }
 /** EXP to the next level: from Lv60 the bar grows longer (x3 by Lv100) — a long late game without smaller numbers per kill
  *  (director 2026-11-14: players notice a smaller EXP per kill, not a longer bar) */
+/** (23 Nov balance, OBT data: 85% of heroes stopped below Lv10, half below Lv3) the first levels need less: x0.6 up to
+ *  Lv10 (the class choice comes sooner), back to full by Lv16 */
+export const earlyExpK = (level: number) => level <= 10 ? 0.6 : Math.min(1, 0.6 + (level - 10) * 0.07);
 export function expToNext(level: number): number {
-  return Math.round(expBase(level) * (1 + 2 * Math.max(0, Math.min(1, (level - 60) / 40))));
+  return Math.max(1, Math.round(expBase(level) * earlyExpK(level) * (1 + 2 * Math.max(0, Math.min(1, (level - 60) / 40)))));
 }
 
 export function equippedItems(s: GameState) {
