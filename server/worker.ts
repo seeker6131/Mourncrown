@@ -1,5 +1,5 @@
 // Mourncrown game server — Cloudflare Worker + D1 + Durable Objects (free plan). Deployed by tools/deploy_server.py.
-import { SBOX, SBOX_MAX, SBOX_PRICE, sboxMilestones, sboxGive, sboxDayCap } from '../src/systems/secretBox';
+import { SBOX, SBOX_MAX, SBOX_PRICE, sboxMilestones, sboxGive, sboxCapNow } from '../src/systems/secretBox';
 import { REF_NEW_DIA, REF_INVITER_DIA, REF_WING_AT, REF_WING, REF_MAX, REF_DAYS, REF_AGE, REF_KILLS, refCode } from '../src/systems/refer';
 import { loseWarBag, warBag, PVP_SHIELD_MS, pvpDamage } from '../src/systems/pvp';
 import { CHEST_LIFE, CHEST_OPEN_MS, CHEST_REACH, CHEST_SIGHT } from '../src/systems/pvpChest';
@@ -1693,7 +1693,7 @@ export class Player {
     const r = out.r as { sboxWant?: number; sbox?: number } | null, want = Math.max(0, Math.min(5, Math.floor(r?.sboxWant ?? 0))); if (!r || !want || !this.st) return;
     delete r.sboxWant;
     { const st = this.st as unknown as GameState; if (!countItem(st, SBOX) && st.inventory.length >= invSize(st)) return; }   // (no room: not counted against today)
-    const day = dayKey(Date.now()), cap = sboxDayCap(day), k = 'sbox_day:' + day;
+    const day = dayKey(Date.now()), cap = sboxCapNow(day, Date.now()), k = 'sbox_day:' + day;   // (so far today: spread hour by hour)
     const row = await this.env.DB.prepare("INSERT INTO kv (k, v, at) VALUES (?1, ?2, ?3) ON CONFLICT(k) DO UPDATE SET v = CAST(kv.v AS INTEGER) + ?2, at = ?3 WHERE CAST(kv.v AS INTEGER) + ?2 <= ?4 RETURNING v").bind(k, String(want), Date.now(), cap).first<{ v: string }>().catch(() => null);
     if (!row || Number(row.v) > cap) return;   // (today's boxes are all found)
     if (!addItem(this.st as unknown as GameState, SBOX, want)) return;

@@ -20,12 +20,18 @@ describe('🎁 Secret Box: wings by the server-wide count (director 23 Nov)', ()
   });
 });
 
-import { sboxDayCap } from '../src/systems/secretBox';
-describe('📅 the day\'s total (director 23 Nov)', () => {
-  it('each day its own total between 300 and 500 (no fixed number to spot)', () => {
+import { sboxDayCap, sboxCapNow } from '../src/systems/secretBox';
+describe('📅 the day\'s total (director 24 Nov: 450-500, spread over the day)', () => {
+  it('each day its own total between 450 and 500 (no fixed number to spot)', () => {
     const caps = Array.from({ length: 60 }, (_, i) => sboxDayCap(`2026-12-${i}`));
-    for (const c of caps) { expect(c).toBeGreaterThanOrEqual(300); expect(c).toBeLessThanOrEqual(500); }
-    expect(new Set(caps).size).toBeGreaterThan(20);
+    for (const c of caps) { expect(c).toBeGreaterThanOrEqual(450); expect(c).toBeLessThanOrEqual(500); }
+    expect(new Set(caps).size).toBeGreaterThan(15);
+  });
+  it('shared out hour by hour (Thai time): 1/24 by 1 am, half by noon, all by the last hour', () => {
+    const day = '2026-12-5', cap = sboxDayCap(day), at = (h: number) => Date.UTC(2026, 11, 5, h - 7, 30);   // (h o'clock Thai)
+    expect(sboxCapNow(day, at(0))).toBe(Math.ceil(cap / 24));
+    expect(sboxCapNow(day, at(11))).toBe(Math.ceil(cap / 2));
+    expect(sboxCapNow(day, at(23))).toBe(cap);
   });
 });
 

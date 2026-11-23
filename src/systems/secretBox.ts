@@ -13,7 +13,7 @@ export const SBOX_L = 900, SBOX_SL = 2700, SBOX_X = 9000;
 /** 💎 bought in the shop, as many as you like (they count toward the day's total too) */
 export const SBOX_PRICE = 10;
 /** boxes the whole server may find a day (drops + bought): drops stop once the day's total reaches it */
-export const SBOX_DAY = 300;
+export const SBOX_DAY = 450;   // (director 24 Nov: 450-500 a day, spread over the whole day)
 /** at most this many boxes a press */
 export const SBOX_MAX = 100;
 /** drop chances (never shown): a Fallen Heaven monster; its boss gives the one who strikes it down a few, helpers maybe one */
@@ -22,7 +22,10 @@ export const SBOX_DROP = 0.003, SBOX_DROP_HEAVEN = 0.03, SBOX_BOSS_KILLER = 3, S
 /** 📅 the day's total for the whole server (drops stop at it; bought boxes count in it) */
 const hash = (t: string) => { let h = 2166136261; for (const ch of t) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0; return h; };
 /** (director 23 Nov: not exactly 300 — people would see the pattern) each day its own total, 300-500, picked from the day */
-export function sboxDayCap(day: string) { return SBOX_DAY + (hash('d' + day) % 201); }
+export function sboxDayCap(day: string) { return SBOX_DAY + (hash('d' + day) % 51); }
+/** (director 24 Nov: "spread over the whole day" — the 386 of 24 Nov were all found before 6 am) how many of the day's boxes may
+ *  have been found by now: the day's total shared out hour by hour (Thai time); an hour's unfound boxes carry on to the next */
+export function sboxCapNow(day: string, now: number) { const h = new Date(now + 7 * 3600000).getUTCHours(); return Math.ceil(sboxDayCap(day) * (h + 1) / 24); }
 /** the wing tiers inside the boxes numbered prev+1 .. total (server-wide numbers) */
 // (no pattern either: the wing box of each block of SBOX_L boxes sits at its own random place in the block)
 export const sboxWinAt = (block: number) => (block - 1) * SBOX_L + 1 + (hash('b' + block) % SBOX_L);
