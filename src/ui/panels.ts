@@ -1470,7 +1470,7 @@ export class Panels implements GuildHost {
       });
     }
   }
-  premPage = 0;
+  premPage = 0; mkSellPage = 0;
   /** the wheel the top bar's 🎡 opens (the one looked at last) */
   lastWheel: 'wheel' | 'dwheel' = DWHEEL_OPEN ? 'dwheel' : 'wheel';
 
@@ -1554,8 +1554,16 @@ export class Panels implements GuildHost {
       c.add(k.button(x + 290, y + H - 30, 30, 18, '▶', () => { this.mkPage = (this.mkPage + 1) % pages; this.rebuild(); }, { size: 8 }));
     } else if (this.mkTab === 'sell') {
       const cols = 7, cs = 30;
-      const sellable = s.inventory.filter(it => !isEquipped(s, it.uid));
-      sellable.slice(0, 35).forEach((it, i) => {
+      // (player report 23 Nov: a dropped staff could not be listed — only the first 35 bag items were shown, with no pages)
+      const sellable = s.inventory.filter(it => !isEquipped(s, it.uid)), per = 35, pages = Math.max(1, Math.ceil(sellable.length / per));
+      this.mkSellPage = Math.min(this.mkSellPage, pages - 1);
+      if (pages > 1) {
+        const py = top + 5 * (cs + 3) + 4, pw = cols * (cs + 3) - 3;
+        c.add(k.button(x + 14, py, 40, 20, '◀', () => { this.mkSellPage = (this.mkSellPage + pages - 1) % pages; this.rebuild(); }, { size: 9 }));
+        c.add(k.text(x + 14 + pw / 2, py + 10, `หน้า ${this.mkSellPage + 1}/${pages}`, 8.5, '#e8dcc0').setOrigin(0.5));
+        c.add(k.button(x + 14 + pw - 40, py, 40, 20, '▶', () => { this.mkSellPage = (this.mkSellPage + 1) % pages; this.rebuild(); }, { size: 9 }));
+      }
+      sellable.slice(this.mkSellPage * per, this.mkSellPage * per + per).forEach((it, i) => {
         const d = itemDef(it.id), cx = x + 14 + (i % cols) * (cs + 3), cy = top + Math.floor(i / cols) * (cs + 3);
         k.iconSlot(g, cx, cy, cs, RARITY_COLORS[rarOf(it)], it.uid === this.selUid);
         c.add(this.ico(cx + cs / 2, cy + cs / 2, `icon_${d.icon}`, cs));
