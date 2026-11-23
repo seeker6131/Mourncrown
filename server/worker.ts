@@ -792,10 +792,12 @@ export default {
 /** players a room (the system picks the room — the next one when full): monster maps 30, the Deepwild 100 (director), villages 50 */
 /** (director "C") the common monsters are each player's own, on their device; the room runs only roaming bosses */
 const SOLO_MONSTERS = true;
+/** 🏃 walking faster than this for 6 s in a row is flagged (the game's fastest, the dragon, is ~162 px/s) */
+const SPEED_MAX = 230;
 const roomCap = (room: string) => room === 'chat-world' ? 5000 : room.startsWith('m300') ? 50 : room.startsWith('m500') ? 200 : room.startsWith('chat') ? 60 : room.startsWith('w') ? 100 : room.startsWith('m') ? 30 : 50;
 // Positions are relayed as they come (the sender is rate-limited), chat is filtered. Uses the hibernation WebSocket
 // API so an idle room costs nothing. Monsters are still each player's own (step 3 moves combat here).
-interface Who { id: string; room: string; name: string; lv?: number; lvT?: number; /** 👑 supporter tier (from the Player, every 10 min) */ sup?: number; supT?: number; /** 🎟 the season plate worn (5) */ pl?: number; /** 🛡 what the hero really owns (Player /lv) */ own?: Looks | null; p?: Record<string, unknown>; n: number; win: number; chatT: number; join: number; bud: number; budT: number;
+interface Who { /** 🏃 speed watch: the last spot / when, the distance and time walked in this window, windows too fast in a row, last flag */ sx?: number; sy?: number; sT?: number; sD?: number; sMs?: number; sBad?: number; sFlagT?: number; id: string; room: string; name: string; lv?: number; lvT?: number; /** 👑 supporter tier (from the Player, every 10 min) */ sup?: number; supT?: number; /** 🎟 the season plate worn (5) */ pl?: number; /** 🛡 what the hero really owns (Player /lv) */ own?: Looks | null; p?: Record<string, unknown>; n: number; win: number; chatT: number; join: number; bud: number; budT: number;
   /** ⚔ PvP: the hero's fighting numbers (from its Player), server-side HP, last hit sent, fallen at */ pv?: { pw: number; atk: number; matk: number; def: number; hp: number; crit: number; iv: number; cls: string; lv: number; t: number }; php?: number; phT?: number; paT?: number; dead?: number; /** 📦 the chest this game was shown / hinted about */ pcs?: number; pch?: number; /** ⚔ the round this game was sent the teams of */ brSeen?: number }
 const RUDE = ['fuck', 'shit', 'bitch', 'dick', 'เหี้ย', 'ควย', 'สัส', 'เย็ด', 'ระยำ', 'ชาติหมา', 'หี', 'แตด'];
 const cleanChat = (t: string) => { let o = t.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 90); for (const w of RUDE) o = o.split(w).join('*'.repeat(w.length)); return o; };
@@ -1287,6 +1289,21 @@ export class Room {
         if (p.wg && !o.w.includes(p.wg)) p.wg = ''; if (p.au && p.au !== o.au) p.au = ''; if (p.r && !o.m.includes(p.r)) p.r = '';
         if (!o.pe) p.pe = 0; if (!o.fo) p.fo = 0; if (!o.sn) p.sn = 0; if (!o.nc) p.nc = 0; if (!o.sk) p.sk = 0; p.wu = Math.min(p.wu, o.wu); if (p.a && p.a !== o.a) p.a = 0;
       } }
+      // 🏃 (player report 23 Nov: "someone runs so fast you can't follow him") the fastest the game allows is ~162 px/s
+      //  (the dragon); a hero that keeps going far faster is flagged for the back office (never banned by this alone).
+      //  (spots come 5 a second while someone can see the hero; a longer gap or a jump over 600 px — a respawn, the stuck
+      //  rescue — starts a new count)
+      if (shared && !isPvp(mapOfRoom(room))) {
+        const step = me.sx === undefined ? 0 : Math.hypot(p.x - me.sx, p.y - me.sy!), ms = now - (me.sT ?? now);
+        if (me.sx === undefined || step > 600 || ms > 1000) { me.sD = 0; me.sMs = 0; }
+        else { me.sD = (me.sD ?? 0) + step; me.sMs = (me.sMs ?? 0) + ms; }
+        me.sx = p.x; me.sy = p.y; me.sT = now;
+        if ((me.sMs ?? 0) >= 3000) {
+          const v = (me.sD ?? 0) / (me.sMs! / 1000); me.sD = 0; me.sMs = 0;
+          me.sBad = v > SPEED_MAX ? (me.sBad ?? 0) + 1 : 0;
+          if (me.sBad >= 2 && now - (me.sFlagT ?? 0) > 600000) { me.sFlagT = now; me.sBad = 0; await flag(this.env, me.id, 'speed', `${me.name} • ${Math.round(v)} px/s (สูงสุดในเกม ~162) • แผนที่ ${mapOfRoom(room)}`); }
+        }
+      }
       me.p = p; (ws as WSX).serializeAttachment(me);
       if (isPvp(mapOfRoom(room))) {
         const b = await this.brGet(room); b.names[me.id] = me.name;
