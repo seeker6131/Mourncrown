@@ -1301,7 +1301,7 @@ export class Room {
         if ((me.sMs ?? 0) >= 3000) {
           const v = (me.sD ?? 0) / (me.sMs! / 1000); me.sD = 0; me.sMs = 0;
           me.sBad = v > SPEED_MAX ? (me.sBad ?? 0) + 1 : 0;
-          if (me.sBad >= 2 && now - (me.sFlagT ?? 0) > 600000) { me.sFlagT = now; me.sBad = 0; await flag(this.env, me.id, 'speed', `${me.name} • ${Math.round(v)} px/s (สูงสุดในเกม ~162) • แผนที่ ${mapOfRoom(room)}`); }
+          if (me.sBad >= 2 && now - (me.sFlagT ?? 0) > 600000) { me.sFlagT = now; me.sBad = 0; await flag(this.env, me.id, 'speed', `${me.name} • ${Math.round(v)} px/s (game max ~162) • map ${mapOfRoom(room)}`); }
         }
       }
       me.p = p; (ws as WSX).serializeAttachment(me);
