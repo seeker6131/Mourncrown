@@ -1,4 +1,5 @@
 import { tdQuest, rewardText } from '../systems/tdQuests';
+import { classPassives, passiveLv, passiveCost, passiveText, PASSIVE_MAX } from '../systems/passives';
 import { REF_NEW_DIA, REF_INVITER_DIA, REF_WING_AT, refLink } from '../systems/refer';
 import { PVP, isPvp, HEAVEN } from '../world/stages';
 import { PVP_HOURS } from '../systems/pvp';
@@ -34,7 +35,7 @@ import { formKeyOf, loadIdle, setIdle, headH } from '../world/chars';
 import { ensureDaily, DAILY_NAMES, dayKey, dailyToasts } from '../systems/daily';
 import { derive, expToNext, MAX_LEVEL } from '../systems/stats';
 import { rarOf, rarMult, affixText, isGear, GEAR_BASES } from '../systems/loot';
-import { SHOP_SHARD_DAILY, itemDef, RARITY_COLORS, RARITY_NAMES, SHOP_STOCK, upgradeCost, upgradeChance, upgradeMult, MAX_UPGRADE, maxUpgrade, type ItemDef } from '../data/items';
+import { SHOP_SHARD_DAILY, itemDef, RARITY_COLORS, RARITY_NAMES, SHOP_STOCK, upgradeCost, upgradeChance, upgradeChanceOf, upgradeMult, MAX_UPGRADE, maxUpgrade, type ItemDef } from '../data/items';
 import { clampVitals, isEquipped, sellPrice, countItem } from '../systems/inventory';
 import { QUESTS, QUEST_BY_ID } from '../data/quests';
 import { activeQuest, nextAvailable, refreshCollect } from '../systems/quests';
@@ -508,8 +509,10 @@ export class Panels implements GuildHost {
             c.add(k.text(x + 6, my + 10, `🍀 โชค: ${r <= 0 ? 'ปกติ' : r < 0.4 ? 'เพิ่มขึ้นเล็กน้อย' : r < 0.8 ? 'เพิ่มขึ้นมาก' : 'เต็มที่!'}`, 7.5, r > 0 ? '#9fffb0' : '#a89878'));
           } else if (awake) c.add(k.text(x + 6, y + h - 120, '💠 ปลุกพลัง SL (+11 ถึง +15): ยากมาก — ล้มเหลวไม่ลดระดับ เสียแค่วัตถุดิบ', 7.5, '#c8a8ff', { wordWrap: { width: w - 12 } }));
           else if (!slots) c.add(k.text(x + 6, y + h - 120, '🔥 สร้างโรงหลอมเพื่อสังเวยของเพิ่มโชค', 7.5, '#a89878', { wordWrap: { width: w - 12 } }));
-          // success chances are never shown to players (director: rates stay behind the scenes)
-          c.add(k.text(x + 6, y + h - 74, awake ? `ค่าใช้จ่าย: ${cost.gold} G\n💠 ผลึกอเวจี: ${cost.abyss} (มี ${countItem(s, 'abyss_shard')})` : `ค่าใช้จ่าย: ${cost.gold} G\nผลึกมานา: ${cost.shards} (มี ${countItem(s, 'mana_shard')})\n${it.upg >= 6 ? '⚠ ยิ่งบวกสูงยิ่งเสี่ยง' : ''}`, 8, '#ffe7a0', { lineSpacing: 2 }));
+          // (director 23 Nov) the chance is shown: the step's own + what earlier failures added + the fusion luck
+          { const pc = Math.round(upgradeChanceOf(it, awake ? 0 : fuseBonus(s, this.fodder, it.uid)) * 100), extra = Math.round(upgradeChanceOf(it) * 100) - Math.round(upgradeChance(it.upg) * 100);
+            c.add(k.text(x + w - 6, y + h - 74, `🎯 โอกาสสำเร็จ ${pc}%${extra > 0 ? `\n(+${extra}% จากที่พลาดมา)` : ''}`, 9, pc >= 100 ? '#9fffb0' : pc >= 50 ? '#ffe7a0' : '#ffb08a', { align: 'right' }).setOrigin(1, 0)); }
+          c.add(k.text(x + 6, y + h - 74, awake ? `ค่าใช้จ่าย: ${cost.gold} G\n💠 ผลึกอเวจี: ${cost.abyss} (มี ${countItem(s, 'abyss_shard')})` : `ค่าใช้จ่าย: ${cost.gold} G\nผลึกมานา: ${cost.shards} (มี ${countItem(s, 'mana_shard')})\n${it.upg >= 3 ? 'พลาดไม่แตก ไม่ลดขั้น • พลาดแล้วครั้งหน้าง่ายขึ้น' : ''}`, 8, '#ffe7a0', { lineSpacing: 2 }));
           const nf = upgradeChance(it.upg) >= 1 ? 0 : this.fodder.length;
           if (nf && !this.fuseConfirm) btn(`ตีบวก +${it.upg + 1} (สังเวย ${nf} ชิ้น)`, () => { this.fuseConfirm = true; this.rebuild(); }, 0x6a3a10);
           else if (nf) btn(`⚠ ยืนยัน — ของที่สังเวยจะหายเสมอ`, () => { this.fuseConfirm = false; this.doUpgrade(it.uid); }, 0x8a2a10);
@@ -535,7 +538,7 @@ export class Panels implements GuildHost {
     };
     let [t, col] = msg[r];
     // (player report 15 Nov: "it does not show what level it is now — I have to leave and look") the result says the level
-    if (r === 'ok' || r === 'fail') { const it = s.inventory.find(i => i.uid === uid); if (it) t = r === 'ok' ? `✨ ตีบวกสำเร็จ! ${itemDef(it.id).name} → +${it.upg}` : `💥 ตีบวกล้มเหลว... ${itemDef(it.id).name} ตอนนี้ +${it.upg} (เสียวัตถุดิบ)`; else if (r === 'fail') t = '💥 ตีบวกล้มเหลว... ของแตกหายไป'; }
+    if (r === 'ok' || r === 'fail') { const it = s.inventory.find(i => i.uid === uid); if (it) t = r === 'ok' ? `✨ ตีบวกสำเร็จ! ${itemDef(it.id).name} → +${it.upg}` : `💥 ตีบวกล้มเหลว... ${itemDef(it.id).name} ตอนนี้ +${it.upg} (เสียวัตถุดิบ) • ครั้งหน้าโอกาส ${Math.round(upgradeChanceOf(it) * 100)}%`; else if (r === 'fail') t = '💥 ตีบวกล้มเหลว... ของแตกหายไป'; }
     if (r === 'ok') { sfx.upgradeOk(); bus.emit('td:fx', 'fx_upgrade_ok'); } else if (r === 'fail') { sfx.upgradeFail(); bus.emit('td:fx', 'fx_upgrade_fail'); } else sfx.error();
     bus.emit(EV.TOAST, t, col);
     if (r === 'ok' || r === 'fail') {
@@ -631,8 +634,23 @@ export class Panels implements GuildHost {
     // skill points: big and clear; every + shows what it gives, uses a point, and greys out with no points / at the top
     g.fillStyle(s.skillPts ? 0x1f3a1f : 0x2a1d12, 1).fillRoundedRect(rx + 6, ly + 4, rw - 12, 20, 4);
     c.add(k.text(rx + 12, ly + 7, `✨ แต้มสกิล: ${s.skillPts}`, 10, s.skillPts ? '#9fffb0' : '#a89878'));
-    c.add(k.text(rx + rw - 12, ly + 9, s.skillPts ? 'กด + เพื่ออัปสกิล' : 'แต้มได้จาก: เลเวลอัป • บอสครั้งแรก • เควสต์หลัก • ล็อกอิน 7 วัน', 7.5, s.skillPts ? '#c8f0c0' : '#8a7a60').setOrigin(1, 0));
-    currentSkills(s).map(id => SKILL_BY_ID[id]).forEach((sk, i) => {
+    // ⭐ (director 23 Nov) two tabs: the form's active skills / the class's passives (systems/passives.ts)
+    const pas = s.cls !== 'novice' && this.skTab === 'passive';
+    if (s.cls !== 'novice') (['active', 'passive'] as const).forEach((tb, i) => c.add(k.button(rx + rw - 150 + i * 72, ly + 5, 68, 18, tb === 'active' ? '🔥 สกิล' : '⭐ ติดตัว', () => { this.skTab = tb; this.rebuild(); }, { size: 8, color: this.skTab === tb ? 0x6a4a10 : 0x2a1d12 })));
+    else c.add(k.text(rx + rw - 12, ly + 9, s.skillPts ? 'กด + เพื่ออัปสกิล' : 'แต้มได้จาก: เลเวลอัป • บอสครั้งแรก • เควสต์หลัก • ล็อกอิน 7 วัน', 7.5, s.skillPts ? '#c8f0c0' : '#8a7a60').setOrigin(1, 0));
+    if (pas) classPassives(s.cls).forEach((p, i) => {
+      const sy = ly + 30 + i * 58, lv = passiveLv(s, p.id), max = lv >= PASSIVE_MAX, cost = passiveCost(lv), can = !max && s.skillPts >= cost;
+      g.fillStyle(0x1a120c, 1).fillRoundedRect(rx + 6, sy - 2, rw - 12, 54, 4);
+      c.add(k.text(rx + 20, sy + 14, p.icon, 18).setOrigin(0.5));
+      c.add(k.text(rx + 38, sy, `${p.name}  Lv ${lv}${max ? ' (MAX)' : `/${PASSIVE_MAX}`}`, 9, '#ffd84a'));
+      c.add(k.text(rx + 38, sy + 13, `ติดตัวตลอด • ตอนนี้: ${lv ? passiveText(p, lv) : 'ยังไม่ได้อัป'}`, 7.5, '#ffe7a0', { wordWrap: { width: rw - 100 } }));
+      c.add(k.text(rx + 38, sy + 26, max ? '✔ อัปเต็มแล้ว' : `อัป Lv ${lv + 1}: ${passiveText(p, lv + 1)} • ใช้ ${cost} แต้ม`, 7.5, max ? '#ffd84a' : can ? '#9fffb0' : '#8a7a60', { wordWrap: { width: rw - 100 } }));
+      c.add(k.button(x + W - 54, sy + 8, 34, 24, max ? 'MAX' : '+', () => {
+        if (!can) { sfx.error(); bus.emit(EV.TOAST, max ? 'อัปเต็มแล้ว' : `แต้มสกิลไม่พอ (ต้องใช้ ${cost} แต้ม)`, '#ffb080'); return; }
+        if (act('upPassive', { id: p.id })) { sfx.levelUp(); bus.emit(EV.STATE_CHANGED); bus.emit(EV.TOAST, `⭐ ${p.name} Lv ${lv + 1}! ${passiveText(p, lv + 1)}`, '#ffd84a'); this.rebuild(); }
+      }, { size: max ? 8 : 12, disabled: !can, color: 0x6a4a10 }));
+    });
+    if (!pas) currentSkills(s).map(id => SKILL_BY_ID[id]).forEach((sk, i) => {
       const sy = ly + 30 + i * 62;
       c.add(ui.add.image(rx + 20, sy + 16, ui.textures.exists('sk_' + sk.id) ? 'sk_' + sk.id : skillIconKey(ui, sk)).setDisplaySize(30, 30));   // (the same picture as the skill button — a player saw different ones)
       const slv = s.skillLv[sk.id] ?? 1, max = slv >= SKILL_MAX, can = !max && s.skillPts >= 1;
@@ -654,6 +672,7 @@ export class Panels implements GuildHost {
     });
   }
 
+  skTab: 'active' | 'passive' = 'active';
   // ---------------- VILLAGE PLOT ----------------
   openPlot(i: number) { this.plot = i; this.open('plot'); }
   /** the bounty board: this slot's wandering lord, where, how long, what it pays */

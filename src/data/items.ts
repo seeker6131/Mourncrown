@@ -203,9 +203,17 @@ export const MAX_UPGRADE = 10;
 export const AWAKE_MAX = 15;
 /** the highest + this item can reach for this hero */
 export const maxUpgrade = (rarity: number, level: number) => rarity >= 5 && level >= 100 ? AWAKE_MAX : MAX_UPGRADE;
-/** Success chance for upgrading from +n to +n+1 (never shown to players) */
+/** Success chance for upgrading from +n to +n+1 (director 23 Nov: shown at the forge now, with the bonus from failures) */
 export function upgradeChance(n: number): number {
   return [1, 1, 1, 0.85, 0.7, 0.55, 0.45, 0.35, 0.25, 0.15, 0.3, 0.25, 0.2, 0.15, 0.1][n] ?? 0;
+}
+/** ⚒ (director 23 Nov: "nobody gives up, nobody gets stuck") each failure at the same + adds this many points to the next
+ *  try, until it succeeds (awakening past +10 gains less) */
+export const UPG_PITY = 5, UPG_PITY_AWAKE = 2;
+/** the chance this item has now: the step's own, its failures' bonus, and fusion luck (points) */
+export function upgradeChanceOf(it: { upg: number; fl?: number }, fuse = 0): number {
+  const awake = it.upg >= MAX_UPGRADE;
+  return Math.min(1, upgradeChance(it.upg) + (it.fl ?? 0) * (awake ? UPG_PITY_AWAKE : UPG_PITY) / 100 + (awake ? 0 : fuse / 100));
 }
 export function upgradeCost(n: number, def: ItemDef): { gold: number; shards: number; abyss: number } {
   // grows fast: the main gold sink for high upgrades; past +10 abyss crystals instead of mana crystals

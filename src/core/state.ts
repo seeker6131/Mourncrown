@@ -12,7 +12,7 @@ export const STAT_DESC: Record<StatKey, string> = {
   luk: 'โอกาสคริติคอล และดรอปไอเทม',
 };
 
-export interface InvItem { uid: number; id: string; qty: number; upg: number; rar?: number; aff?: { k: string; v: number }[]; set?: string }
+export interface InvItem { /** ⚒ failed upgrades at this + (each one makes the next try easier; reset on success) */ fl?: number; uid: number; id: string; qty: number; upg: number; rar?: number; aff?: { k: string; v: number }[]; set?: string }
 
 export interface QuestProgress { id: string; progress: number; status: 'active' | 'ready' | 'done' }
 

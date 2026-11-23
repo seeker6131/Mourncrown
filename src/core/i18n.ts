@@ -663,6 +663,8 @@ const EN: Record<string, string> = {
   "👑 คุณปราบ": "👑 You defeated", "% | ศัตรู": "% | enemy", "• 🏠 เรา": "• 🏠 us",
   'คน': 'players', 'ได้โล่': 'shield for',
   'ออกจากดันเจี้ยน? รอบนี้จะหายไป (นับเป็น 1 ครั้งของวันนี้)': 'Leave the dungeon? This run will be lost (it counts as 1 of today\'s runs)',
+  '🎯 โอกาสสำเร็จ': '🎯 Success chance', '% จากที่พลาดมา)': '% from earlier failures)', 'พลาดไม่แตก ไม่ลดขั้น • พลาดแล้วครั้งหน้าง่ายขึ้น': 'A failure never breaks or lowers it • each failure makes the next try easier', '• ครั้งหน้าโอกาส': '• next try',
+  'พลังดาบ': 'Sword Might', 'พลังโจมตี': 'Attack', 'คมดาบ': 'Keen Edge', 'โอกาสคริติคอล': 'Crit chance', 'กระหายเลือด': 'Bloodthirst', 'ร่างเหล็ก': 'Iron Body', 'เลือดสูงสุด': 'Max HP', 'ตาเหยี่ยว': 'Hawk Eye', 'ปล่อยลูกไว': 'Quick Release', 'แรงน้าว': 'Full Draw', 'ฝีเท้าลม': 'Wind Step', 'โอกาสหลบ': 'Dodge chance', 'พลังเวท': 'Arcane Power', 'สมาธิ': 'Focus', 'ธารมานา': 'Mana Stream', 'มานาสูงสุด': 'Max MP', 'ผิวเหล็ก': 'Iron Skin', 'พลังชีวิต': 'Vitality', 'โทสะ': 'Wrath', 'เลือดลม': 'Life Drain', '⭐ ติดตัว': '⭐ Passive', 'ติดตัวตลอด • ตอนนี้:': 'Always on • now:', 'แต้มสกิลไม่พอ (ต้องใช้': 'Not enough skill points (needs', 'ยังไม่ได้อัป': 'not learned yet', '• ใช้': '• costs', 'เกราะเวท': 'Arcane Ward', 'อัปเต็มแล้ว': 'Maxed',
 };
 
 // longest phrases first so sentences beat the words inside them

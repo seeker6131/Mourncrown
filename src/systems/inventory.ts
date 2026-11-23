@@ -4,7 +4,7 @@ import type { GameState, InvItem } from '../core/state';
 import { dismantleYield } from './lootOpt';
 import { invSize } from '../core/state';
 import { baseTier, isGear } from './loot';
-import { itemDef, MAX_UPGRADE, maxUpgrade, upgradeChance, upgradeCost, type EquipSlot } from '../data/items';
+import { itemDef, MAX_UPGRADE, maxUpgrade, upgradeChanceOf, upgradeCost, type EquipSlot } from '../data/items';
 import { derive } from './stats';
 import { buffCap, buffFull, sameBuff, stackUntil, type Incoming } from './buffs';
 import { GEAR_SLOTS, isGearType } from '../data/items';
@@ -124,7 +124,8 @@ export function tryUpgrade(s: GameState, uid: number, rnd: () => number = Math.r
   s.gold -= cost.gold;
   if (cost.shards) removeItem(s, 'mana_shard', cost.shards);
   if (cost.abyss) removeItem(s, 'abyss_shard', cost.abyss);
-  if (rnd() < Math.min(1, upgradeChance(it.upg) + (awake ? 0 : bonus / 100))) { it.upg++; return 'ok'; }   // (fusion luck: not for awakening)
+  if (rnd() < upgradeChanceOf(it, bonus)) { it.upg++; delete it.fl; return 'ok'; }   // (fusion luck: not for awakening)
+  it.fl = (it.fl ?? 0) + 1;   // (the next try at this + is easier)
   return 'fail';
 }
 

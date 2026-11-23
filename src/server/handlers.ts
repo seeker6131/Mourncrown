@@ -4,6 +4,7 @@
 // Today this module runs inside the game (net/client.ts calls it directly); when the server exists it runs there
 // unchanged (no Phaser, pure rules) with the player's state loaded from the database, and the client copy is deleted.
 // Rules here: never trust numbers from the client — only ids; check everything; random rolls happen here.
+import { upPassive } from '../systems/passives';
 import { PVP, isPvp, PVP_LAND, dungeonHpK, HEAVEN, isHeaven, HEAVEN_LAND, heavenStage, HEAVEN_REQ, HEAVEN_MON } from '../world/stages';
 import { PVP_REQ, PVP_FEE, PVP_GOLD, PVP_MON_HP, clearWarBag, warBag } from '../systems/pvp';
 import { brRound } from '../systems/br';
@@ -399,6 +400,8 @@ export const handlers = {
   sell: (s: GameState, a: { uid: number; qty: number }) => sellUid(s, a.uid, Math.max(1, Math.floor(a.qty))),
   sellJunk: (s: GameState, a: { maxRar: number }) => sellJunk(s, Math.min(2, a.maxRar)),
   /** ⚒ +1 at the forge; fodder = spare gear sacrificed for a better chance (systems/fusion.ts) — gone whatever the result */
+  /** ⭐ a passive skill up a level (skill points; systems/passives.ts) */
+  upPassive: (s: GameState, a: { id: string }) => upPassive(s, String(a?.id ?? '')),
   upgradeItem: (s: GameState, a: { uid: number; fodder?: number[] }, c: Ctx) => {
     if (townBroken.has('forge')) return 'broken' as const;   // (🏘 the shared forge is broken: docs/VILLAGE_RAID.md)
     const awake = (s.inventory.find(i => i.uid === a.uid)?.upg ?? 0) >= MAX_UPGRADE;   // (💠 awakening: no fusion, nothing sacrificed)

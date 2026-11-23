@@ -1,4 +1,5 @@
 import { townBroken } from './town';
+import { passiveBonus } from './passives';
 import { TROPHY_BONUS } from '../data/guild';
 import { setBonus } from '../data/sets';
 // Character / Stats / Progression — pure functions over GameState.
@@ -82,15 +83,17 @@ export function derive(s: GameState, paraK = 1): Derived {
   g.aspd += sbOn?.aspd ?? 0;
   const ab = starve * (buff && buff.stat === 'atk' ? 1 + buff.pct / 100 : 1) * (1 + (sbOn?.atk ?? 0) / 100) * (1 + (el?.atk ?? 0) / 100) * (1 + (sf.atk ?? 0) / 100) * (1 + tro.atk / 100), hb = buff?.stat === 'hp' ? 1 + buff.pct / 100 : 1;
   const pa = paraBonus(s, paraK);   // (⭐ glory stars after Lv100)
-  const atk = Math.round((8 + L * 2.5 + g.atk) * ab * (1 + (cb.atk ?? 0) * tf / 100) * (1 + pa.atk / 100));
-  const matk = Math.round((6 + L * 2.5 + g.matk) * ab * (1 + (cb.matk ?? 0) * tf / 100) * (1 + pa.atk / 100));
-  const def = Math.round((L * 1 + g.def) * hb * (1 + ((cb.def ?? 0) * tf + (sbOn?.def ?? 0) + tow * 3 + (buff?.stat === 'def' ? buff.pct : 0) + (el?.def ?? 0) + (sf.def ?? 0) + tro.def + pa.def) / 100));
-  const maxHp = Math.round((140 + L * 22 + g.hp) * hb * (1 + (el?.hp ?? 0) / 100) * (1 + (sf.hp ?? 0) / 100) * (1 + ((cb.hp ?? 0) * tf + tow * 2 + tro.hp + pa.hp) / 100));
+  const pb = passiveBonus(s);   // (⭐ class passives — systems/passives.ts)
+  g.crit += pb.crit; g.aspd += pb.aspd; g.leech += pb.leech;
+  const atk = Math.round((8 + L * 2.5 + g.atk) * ab * (1 + (cb.atk ?? 0) * tf / 100) * (1 + pa.atk / 100) * (1 + pb.atk / 100));
+  const matk = Math.round((6 + L * 2.5 + g.matk) * ab * (1 + (cb.matk ?? 0) * tf / 100) * (1 + pa.atk / 100) * (1 + pb.matk / 100));
+  const def = Math.round((L * 1 + g.def) * hb * (1 + ((cb.def ?? 0) * tf + (sbOn?.def ?? 0) + tow * 3 + (buff?.stat === 'def' ? buff.pct : 0) + (el?.def ?? 0) + (sf.def ?? 0) + tro.def + pa.def + pb.def) / 100));
+  const maxHp = Math.round((140 + L * 22 + g.hp) * hb * (1 + (el?.hp ?? 0) / 100) * (1 + (sf.hp ?? 0) / 100) * (1 + ((cb.hp ?? 0) * tf + tow * 2 + tro.hp + pa.hp + pb.hp) / 100));
   const crit = Math.min(0.75, 0.05 + (g.crit + pa.crit) / 100);
   const attackInterval = Math.max(300, Math.round(700 / (1 + g.aspd / 100)));
   return {
-    maxHp, maxMp: Math.round(60 + L * 5 + g.mp), atk, matk, def, crit,
-    evade: 0.03,
+    maxHp, maxMp: Math.round((60 + L * 5 + g.mp) * (1 + pb.mp / 100)), atk, matk, def, crit,
+    evade: 0.03 + pb.evade / 100,
     attackInterval,
     moveSpeed: Math.min(140, 92 * (1 + g.move / 100)),
     leech: Math.min(0.3, g.leech / 100),
