@@ -547,8 +547,8 @@ export const handlers = {
   mailRead: (s: GameState, a: { id: string }) => readMail(s, String(a.id)),
   mailDelete: (s: GameState, a: { id: string }) => deleteMail(s, String(a.id)),
   buyDiamond: (s: GameState, a: { id: string }, c: Ctx) => buyDiamondItem(s, a.id, c.now),
-  /** 💫 fashion auras (systems/fashionAura.ts): buy 30 days / forever, wear one or none */
-  fauraBuy: (s: GameState, a: { id: string; forever?: boolean }, c: Ctx) => { const r = buyFAura(s, String(a?.id ?? ''), !!a?.forever, c.now); return r === 'ok' ? { ok: true } : no(r); },
+  /** 💫 fashion auras (systems/fashionAura.ts): buy (forever), wear one or none */
+  fauraBuy: (s: GameState, a: { id: string }) => { const r = buyFAura(s, String(a?.id ?? '')); return r === 'ok' ? { ok: true } : no(r); },
   fauraSet: (s: GameState, a: { id: string | null }, c: Ctx) => { const r = setFAura(s, a?.id ? String(a.id) : null, c.now); return r === 'ok' ? { ok: true } : no(r); },
   vipGift: (s: GameState, _a: object, c: Ctx) => claimVipGift(s, c.now),
   /** the main quest chain: every 4th quest also gives a skill point */

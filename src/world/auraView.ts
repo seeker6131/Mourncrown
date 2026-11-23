@@ -72,6 +72,8 @@ export class AuraView {
       if (!em) continue; em.setPosition(X, F + dy).setDepth(dep).setVisible(visible);   // (never scaled: a scaled emitter grows its sparks too) em.emitting = visible && !dim;
     }
   }
+  /** (the shop's preview) the layers in drawing order, facing the viewer: under the hero, then over it */
+  layers() { const ok = <T>(l: (T | null | undefined)[]) => l.filter(Boolean) as T[]; return { under: ok<Phaser.GameObjects.GameObject>([this.ground, this.halo, this.behind, this.glint, this.back]), over: ok<Phaser.GameObjects.GameObject>([this.front]) }; }
   /** made before its pictures had loaded (they load behind the game): the caller makes it again once they are in */
   stale() { return !this.ground && this.sc.anims.exists(`fx2_fxa_${this.id}_ground`); }
   destroy() { this.ground?.destroy(); this.back?.destroy(); this.halo?.destroy(); this.behind?.destroy(); this.front?.destroy(); this.glint?.destroy(); }
