@@ -2079,6 +2079,10 @@ export class Player {
     if (Date.now() - this.helloT > 300000) this.hello('/hello');
     if (this.cbtLetter()) { await this.later(); ws.send(JSON.stringify({ t: 'note', own: { mail: (this.st as { mail?: unknown }).mail }, text: '📬 ของขวัญ CBT (VIP 7 วัน) รออยู่ในกล่องจดหมาย — กดซองจดหมายด้านบน' })); }   // (still playing: keep counting me online)
     if (!this.st) { ws.send(JSON.stringify({ t: 'r', q: m.q, r: { refused: 'nostate' }, own: {} })); return; }
+    if (snakeGift(this.st as unknown as GameState, Date.now())) {   // (🐍 a game that stayed connected through the update: the gift on its next action, not only on connect)
+      const b0 = this.snap(); addMail(this.st as unknown as GameState, { id: 'snake', from: 'ทีมงาน Mourncrown', title: '🐍 ของขวัญเปิดเซิร์ฟ: งูน้อยนาคราช', text: 'ขอบคุณที่มาเล่นช่วงเปิดเซิร์ฟ! งูน้อยนาคราชเป็นของคุณแล้ว (ถาวร) — เลื้อยตามตัว และช่วยแบกของ: กระเป๋า +5 ช่องตอนพาออกมา • เปิดได้ที่ กระเป๋า → ⛈ ผู้ติดตาม' });
+      await this.later(); ws.send(JSON.stringify({ t: 'note', own: { ...this.diff(b0), pets: (this.st as { pets?: string[] }).pets, snakeGot: (this.st as { snakeGot?: number }).snakeGot, snakeOff: (this.st as { snakeOff?: boolean }).snakeOff ?? null, mail: (this.st as { mail?: unknown }).mail }, text: '🐍 ได้รับของขวัญเปิดเซิร์ฟ: งูน้อยนาคราช! (กระเป๋า → ผู้ติดตาม)' }));
+    }
     const gid = (this.st as { guildId?: string }).guildId;
     if (this.goalSend.length && gid) { const g = this.goalSend; this.goalSend = []; try { await this.gstub(gid).fetch(new Request('https://g/goal', { method: 'POST', body: JSON.stringify({ pid: this.id, ups: g }) })); } catch { /* next time */ } }
     await townInfo(this.env);   // (the broken central buildings: the rules read them)
