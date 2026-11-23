@@ -19,10 +19,18 @@ export function beginCast(s: GameState, id: string, now: number, readyAt: Record
   (s as GameState & { tdCasts?: number }).tdCasts = ((s as GameState & { tdCasts?: number }).tdCasts ?? 0) + 1;
   return sk;
 }
+/** a buff skill at a level (player report 24 Nov: levels did nothing for buffs — "Lv1 30%, Lv10 30%"): each level after the
+ *  first makes its numbers BUFF_GROWTH stronger and it lasts BUFF_DUR_STEP longer (Lv10: x1.45, +4.5 s) */
+export const BUFF_GROWTH = 0.05, BUFF_DUR_STEP = 500;
+export function buffAt(sk: SkillDef, lv: number): { atk?: number; def?: number; aspd?: number; dur: number } {
+  const b = sk.buff ?? { dur: 10000 }, k = 1 + BUFF_GROWTH * (Math.max(1, lv) - 1), out: { atk?: number; def?: number; aspd?: number; dur: number } = { dur: (b.dur ?? 10000) + BUFF_DUR_STEP * (Math.max(1, lv) - 1) };
+  for (const key of ['atk', 'def', 'aspd'] as const) { const v = (b as Record<string, number | undefined>)[key]; if (v) out[key] = Math.round(v * k); }
+  return out;
+}
 /** Self effects: buff (stored on the save like the old game), heal amount, shield amount. */
 export function selfEffect(s: GameState, sk: SkillDef, nowMs = Date.now()): { heal?: number; shield?: number } {
   const d = derive(s), m = skillMult(s, sk.id);
-  if (sk.kind === 'buff') { (s as GameState & { skillBuff?: unknown }).skillBuff = { ...sk.buff, until: nowMs + (sk.buff?.dur ?? 10000) }; return {}; }
+  if (sk.kind === 'buff') { const b = buffAt(sk, s.skillLv?.[sk.id] ?? 1); (s as GameState & { skillBuff?: unknown }).skillBuff = { ...b, until: nowMs + b.dur }; return {}; }
   if (sk.kind === 'heal') {
     const amt = Math.round((d.maxHp * sk.power + (sk.stat === 'matk' ? d.matk * 0.8 : 0)) * m);
     const real = Math.max(0, Math.min(amt, d.maxHp - s.hp)); s.hp += real; return { heal: real };

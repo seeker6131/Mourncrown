@@ -1,3 +1,4 @@
+import { buffAt } from '../systems/skillCast';
 import { tdQuest, rewardText } from '../systems/tdQuests';
 import { sortItems, sortLabel, cycleSort } from './itemSort';
 import { classPassives, passiveLv, passiveCost, passiveText, PASSIVE_MAX, resetCost, pointsSpent } from '../systems/passives';
@@ -664,12 +665,15 @@ export class Panels implements GuildHost {
       const sy = ly + 30 + i * 62;
       c.add(ui.add.image(rx + 20, sy + 16, ui.textures.exists('sk_' + sk.id) ? 'sk_' + sk.id : skillIconKey(ui, sk)).setDisplaySize(30, 30));   // (the same picture as the skill button — a player saw different ones)
       const slv = s.skillLv[sk.id] ?? 1, max = slv >= SKILL_MAX, can = !max && s.skillPts >= 1;
-      const pct = (lv: number) => Math.round(sk.power * (1 + SKILL_GROWTH * (lv - 1)) * 100), st = sk.stat === 'matk' ? 'MATK' : 'ATK';
+      const pct = (lv: number) => Math.round(sk.power * (1 + SKILL_GROWTH * (lv - 1)) * 100), st = sk.kind === 'heal' ? 'ของ HP สูงสุด (ฟื้นฟู)' : sk.kind === 'shield' ? 'ของ HP สูงสุด (โล่)' : sk.stat === 'matk' ? 'MATK' : 'ATK';   // (heal / shield: a share of max HP, not of ATK — 24 Nov)
       c.add(k.text(rx + 38, sy, `${sk.name}  Lv ${slv}${max ? ' (MAX)' : `/${SKILL_MAX}`}`, 9, '#9ad8ff'));
       const info = k.text(rx + 38, sy + 11, skillInfo(sk), 7, '#ffe7a0', { wordWrap: { width: rw - 90 } }); c.add(info);   // (📖 what the skill does — director 15 Nov)
       const ny = Math.max(sy + 22, info.y + info.height + 1);
-      c.add(k.text(rx + 38, ny, `ตอนนี้: ${sk.power ? pct(slv) + '% ' + st + '  •  ' : ''}MP ${sk.mp}  •  คูลดาวน์ ${Math.round(skillCd(s, sk) / 100) / 10} วิ`, 7, '#d8ccb0', { wordWrap: { width: rw - 90 } }));
-      c.add(k.text(rx + 38, ny + 10, max ? '✔ อัปเต็มแล้ว' : `อัป Lv ${slv + 1}: ${pct(slv)}% → ${pct(slv + 1)}% ${st} (แรงขึ้น +${pct(slv + 1) - pct(slv)}%)`, 7.5, max ? '#ffd84a' : can ? '#9fffb0' : '#8a7a60', { wordWrap: { width: rw - 90 } }));
+      // (buff skills: what the buff gives at this level and the next — they used to show "0% → 0%")
+      const bt = (lv: number) => { const b = buffAt(sk, lv); return [b.atk ? `ATK +${b.atk}%` : '', b.def ? `DEF +${b.def}%` : '', b.aspd ? `ตีเร็ว +${b.aspd}%` : ''].filter(Boolean).join(' ') + ` นาน ${b.dur / 1000} วิ`; };
+      const isBuff = sk.kind === 'buff';
+      c.add(k.text(rx + 38, ny, `ตอนนี้: ${isBuff ? bt(slv) + '  •  ' : sk.power ? pct(slv) + '% ' + st + '  •  ' : ''}MP ${sk.mp}  •  คูลดาวน์ ${Math.round(skillCd(s, sk) / 100) / 10} วิ`, 7, '#d8ccb0', { wordWrap: { width: rw - 90 } }));
+      c.add(k.text(rx + 38, ny + 10, max ? '✔ อัปเต็มแล้ว' : isBuff ? `อัป Lv ${slv + 1}: ${bt(slv + 1)}` : `อัป Lv ${slv + 1}: ${pct(slv)}% → ${pct(slv + 1)}% ${st} (แรงขึ้น +${pct(slv + 1) - pct(slv)}%)`, 7.5, max ? '#ffd84a' : can ? '#9fffb0' : '#8a7a60', { wordWrap: { width: rw - 90 } }));
       c.add(k.button(x + W - 54, sy + 4, 34, 24, max ? 'MAX' : '+', () => {
         if (!can) { sfx.error(); bus.emit(EV.TOAST, max ? 'สกิลนี้อัปเต็มแล้ว' : 'แต้มสกิลไม่พอ — เลเวลอัปเพื่อรับแต้มเพิ่ม', '#ffb080'); return; }
         const before = s.skillPts;

@@ -20,3 +20,14 @@ describe('the OBT gift snake', () => {
     setFox(s as never, true); expect(activeFox(s as never)).toBe(true); expect(activeSnake(s as never)).toBe(false);
   });
 });
+
+import { buffAt } from '../src/systems/skillCast';
+import { SKILL_BY_ID } from '../src/data/skills';
+describe('buff skills grow with their level (player report 24 Nov)', () => {
+  it('Lv1 = the base, Lv10 = x1.45 and 4.5 s longer', () => {
+    const sk = SKILL_BY_ID['a2_focus'];
+    expect(buffAt(sk, 1)).toEqual({ aspd: 30, dur: 10000 });
+    expect(buffAt(sk, 10)).toEqual({ aspd: 44, dur: 14500 });
+    expect(buffAt(sk, 2).aspd).toBeGreaterThan(buffAt(sk, 1).aspd!);
+  });
+});
