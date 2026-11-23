@@ -20,7 +20,7 @@ export function openMonument() {
   fetch(SERVER + '/supporters').then(r => r.json()).then((d: { list?: { name: string; tier: number }[] }) => {
     const rows = (d.list ?? []).filter(x => x.tier >= MONUMENT_TIER).sort((a, b) => b.tier - a.tier);
     if (!rows.length) { list.innerHTML = `<div style="opacity:.7;text-align:center;padding:20px 0">${tr('ยังไม่มีชื่อบนอนุสาวรีย์ — เป็นคนแรกที่ได้สลักชื่อ!')}</div>`; return; }
-    list.innerHTML = rows.map(x => `<div><span style="opacity:.6;font-size:12px">${tr('ขั้น')} ${x.tier}</span> <b style="color:${COL[x.tier] ?? '#fff'}">${esc(x.name)}</b></div>`).join('');
+    list.innerHTML = rows.map(x => `<div><span style="opacity:.6;font-size:12px">${tr('ขั้น')} ${x.tier}</span> <b style="color:${COL[x.tier] ?? '#fff'}"><span data-notr>${esc(x.name)}</span></b></div>`).join('');
   }).catch(() => { list.textContent = tr('โหลดไม่ได้ ลองใหม่อีกครั้ง'); });
 }
 export function closeMonument() { document.getElementById('mc-monu')?.remove(); }

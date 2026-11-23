@@ -17,6 +17,20 @@ catchRefLink();   // (🤝 opened through a friend's invite link)
   T.setText = function (this: unknown, v: string | string[]) { if ((this as { getData?: (k: string) => unknown }).getData?.('noTr')) return orig.call(this, v); return orig.call(this, Array.isArray(v) ? v.map(tr) : typeof v === 'string' ? tr(v) : v); };
   document.title = tr(document.title);
   document.documentElement.lang = lang();
+  // 🌐 the HTML windows (offline farm, secret box, trade, pass...) are translated as they appear too — every text and
+  //  title / placeholder, except what players wrote (chat lines, names: anything inside [data-notr]) — player report 23 Nov
+  if (lang() !== 'th') {
+    const TH = /[\u0E00-\u0E7F]/, skip = (n: Node | null) => { for (let e = n instanceof Element ? n : n?.parentElement; e; e = e.parentElement) if (e.hasAttribute('data-notr') || e.tagName === 'SCRIPT' || e.tagName === 'STYLE' || e.tagName === 'TEXTAREA') return true; return false; };
+    const fixText = (t: Text) => { const v = t.nodeValue ?? ''; if (!TH.test(v) || skip(t)) return; const o = tr(v); if (o !== v) t.nodeValue = o; };
+    const fixEl = (e: Element) => { if (skip(e)) return; for (const a of ['title', 'placeholder', 'aria-label']) { const v = e.getAttribute(a); if (v && TH.test(v)) { const o = tr(v); if (o !== v) e.setAttribute(a, o); } } if (e instanceof HTMLInputElement && (e.type === 'button' || e.type === 'submit') && TH.test(e.value)) e.value = tr(e.value); };
+    const walk = (n: Node) => {
+      if (n.nodeType === 3) { fixText(n as Text); return; }
+      if (n.nodeType !== 1) return; const el = n as Element; if (skip(el)) return; fixEl(el);
+      const it = document.createTreeWalker(el, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT); for (let c = it.nextNode(); c; c = it.nextNode()) { if (c.nodeType === 3) fixText(c as Text); else fixEl(c as Element); }
+    };
+    const start = () => { walk(document.body); new MutationObserver(ms => { for (const m of ms) { if (m.type === 'characterData') fixText(m.target as Text); else if (m.type === 'attributes') fixEl(m.target as Element); else m.addedNodes.forEach(walk); } }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['title', 'placeholder'] }); };
+    if (document.body) start(); else addEventListener('DOMContentLoaded', start);
+  }
 }
 
 // Render at device resolution (capped) for crisp text; CSS scales the canvas down.

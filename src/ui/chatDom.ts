@@ -34,7 +34,7 @@ export function openChat(o: { send: (text: string, ch: ChatCh) => void; open: ()
   const atBottom = () => list.scrollHeight - list.scrollTop - list.clientHeight < 30;
   const draw = (stick: boolean) => {
     const me = o.me();
-    list.innerHTML = lines().map(l => `<div style="margin:1px 0;word-break:break-word"><span style="opacity:.5;font-size:11px">${hhmm(l.at)}</span> ${tab === 'all' ? TAG[l.ch] + ' ' : ''}<b style="color:${l.id && l.id === me ? '#ffe7a0' : COL[l.ch]}">${esc(l.name || '?')}</b>: ${esc(l.text)}</div>`).join('') || `<div style="opacity:.6;padding:12px 0">${tr('ยังไม่มีข้อความในช่องนี้')}</div>`;
+    list.innerHTML = lines().map(l => `<div data-notr style="margin:1px 0;word-break:break-word"><span style="opacity:.5;font-size:11px">${hhmm(l.at)}</span> ${tab === 'all' ? TAG[l.ch] + ' ' : ''}<b style="color:${l.id && l.id === me ? '#ffe7a0' : COL[l.ch]}">${esc(l.name || '?')}</b>: ${esc(l.text)}</div>`).join('') || `<div style="opacity:.6;padding:12px 0">${tr('ยังไม่มีข้อความในช่องนี้')}</div>`;
     if (stick) { list.scrollTop = list.scrollHeight; newBtn.style.display = 'none'; }
   };
   const sendCh = (): ChatCh => tab === 'all' ? lastSend : tab;

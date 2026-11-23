@@ -21,7 +21,7 @@ export function openParty(o: { me: () => string; nearby: () => Nearby[]; online:
     const mem = (pv?.members ?? []).map(m => {
       const st = roomStage(m.room), self = m.id === me;
       return `<div style="display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:8px;background:#211a26;margin-bottom:4px">
-        <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${m.id === pv!.leader ? '👑 ' : ''}<b style="color:${self ? '#ffe7a0' : '#8fffa8'}">${esc(m.name)}</b> <span style="opacity:.7">Lv${m.lv}</span><br><span style="font-size:12px;opacity:.7">📍 ${esc(tr(roomLabel(m.room)))}</span></span>
+        <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${m.id === pv!.leader ? '👑 ' : ''}<b style="color:${self ? '#ffe7a0' : '#8fffa8'}"><span data-notr>${esc(m.name)}</span></b> <span style="opacity:.7">Lv${m.lv}</span><br><span style="font-size:12px;opacity:.7">📍 ${esc(tr(roomLabel(m.room)))}</span></span>
         ${!self && st && st !== roomStage(myRoom()) ? `<button data-go="${st}" style="${BTN};background:#2f5a8a">${tr('ไปหา')}</button>` : ''}
         ${!self ? `<button data-trade="${m.id}" data-name="${esc(m.name)}" style="${BTN};background:#8a6a10">${tr('เทรด')}</button>` : ''}
         ${lead && !self ? `<button data-kick="${m.id}" style="${BTN};background:#6a2a2a">${tr('เชิญออก')}</button>` : ''}
@@ -35,7 +35,7 @@ export function openParty(o: { me: () => string; nearby: () => Nearby[]; online:
         ${pv ? mem : `<div style="padding:8px 0;opacity:.8">${tr('ยังไม่มีปาร์ตี้ — ชวนผู้เล่นในแมพนี้ได้เลย')}</div>`}
         ${pv && near ? `<div style="margin:4px 0 8px;color:#9fffb0">✨ ${tr('เพื่อนอยู่ใกล้')}: ${near} — EXP +${partyExpBonus(near)}%</div>` : ''}
         <div style="margin:10px 0 4px;font-size:13px;color:#d9b45a">${tr('ผู้เล่นในแมพนี้')}</div>
-        ${near0 ? `<div style="font-size:13px;opacity:.7">${near0}</div>` : list.map(n => `<div style="display:flex;align-items:center;gap:6px;padding:4px 8px"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(n.name)} <span style="opacity:.7">Lv${n.lv}</span></span><button data-trade="${n.id}" data-name="${esc(n.name)}" style="${BTN};background:#8a6a10">${tr('เทรด')}</button><button data-inv="${n.id}" ${can ? '' : 'disabled'} style="${BTN};background:${can ? '#2f6a3a' : '#444'}">${tr('เชิญ')}</button></div>`).join('')}
+        ${near0 ? `<div style="font-size:13px;opacity:.7">${near0}</div>` : list.map(n => `<div style="display:flex;align-items:center;gap:6px;padding:4px 8px"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><span data-notr>${esc(n.name)}</span> <span style="opacity:.7">Lv${n.lv}</span></span><button data-trade="${n.id}" data-name="${esc(n.name)}" style="${BTN};background:#8a6a10">${tr('เทรด')}</button><button data-inv="${n.id}" ${can ? '' : 'disabled'} style="${BTN};background:${can ? '#2f6a3a' : '#444'}">${tr('เชิญ')}</button></div>`).join('')}
         <div style="margin-top:10px;padding:8px;border-radius:8px;background:#1a1520;font-size:12px;line-height:1.5;opacity:.85">${tr('อยู่ใกล้กันในแมพเดียวกัน ได้ EXP เพิ่มจากมอนที่ตัวเองฆ่า')}: ${tr('เพื่อน 1 คน +10% • 2 คน +15% • 3 คน +20%')}<br>${tr('ทองและไอเท็มเป็นของคนที่ได้ ไม่มีการแบ่ง')}</div>
         ${pv ? `<button class="leave" style="${BTN};background:#6a2a2a;width:100%;margin-top:10px">${tr('ออกจากปาร์ตี้')}</button>` : ''}
       </div>`;
@@ -57,7 +57,7 @@ export function inviteCard() {
   const inv = party.inv; if (!inv) return;
   const c = document.createElement('div'); c.id = 'mc-pinv';
   c.style.cssText = 'position:fixed;left:50%;top:12vh;transform:translateX(-50%);z-index:32;width:min(320px,90vw);padding:12px;background:rgba(14,10,18,.95);border:1px solid #8fffa8;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.6);font-family:system-ui,sans-serif;color:#f3e6c4;text-align:center';
-  c.innerHTML = `<div style="font-size:15px;margin-bottom:8px">🤝 <b style="color:#8fffa8">${esc(inv.name)}</b> <span style="opacity:.7">Lv${inv.lv}</span><br>${tr('ชวนคุณเข้าปาร์ตี้')}</div>
+  c.innerHTML = `<div style="font-size:15px;margin-bottom:8px">🤝 <b style="color:#8fffa8"><span data-notr>${esc(inv.name)}</span></b> <span style="opacity:.7">Lv${inv.lv}</span><br>${tr('ชวนคุณเข้าปาร์ตี้')}</div>
     <div style="display:flex;gap:8px"><button class="y" style="${BTN};flex:1;background:#2f6a3a">${tr('เข้าร่วม')} <span class="t"></span></button><button class="n" style="${BTN};flex:1;background:#5a2a2a">${tr('ปฏิเสธ')}</button></div>`;
   document.body.append(c);
   const t = c.querySelector<HTMLSpanElement>('.t')!;

@@ -53,7 +53,7 @@ bus.on('net:tinv', (m: { id: string; name: string; lv: number; until: number }) 
   if (guard()) { void call('tradeAnswer', { id: m.id, yes: false }); return; }
   const c = document.createElement('div'); c.id = 'mc-tinv';
   c.style.cssText = 'position:fixed;left:50%;top:12vh;transform:translateX(-50%);z-index:33;width:min(320px,90vw);padding:12px;background:rgba(14,10,18,.96);border:1px solid #ffd84a;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.6);font-family:system-ui,sans-serif;color:#f3e6c4';
-  c.innerHTML = `<div style="font-size:15px;margin-bottom:8px">🤝 <b style="color:#ffd84a">${esc(m.name)}</b> <span style="opacity:.7">Lv${m.lv}</span><br>${tr('ขอเทรดกับคุณ')}</div>
+  c.innerHTML = `<div style="font-size:15px;margin-bottom:8px">🤝 <b style="color:#ffd84a"><span data-notr>${esc(m.name)}</span></b> <span style="opacity:.7">Lv${m.lv}</span><br>${tr('ขอเทรดกับคุณ')}</div>
     <div style="display:flex;gap:8px"><button class="y" style="${BTN};flex:1;background:#2f6a3a">${tr('ตกลง')} <span class="t"></span></button><button class="n" style="${BTN};flex:1;background:#5a2a2a">${tr('ปฏิเสธ')}</button></div>`;
   document.body.append(c); sfx.click();
   const t = c.querySelector<HTMLSpanElement>('.t')!, until = Math.min(m.until || Date.now() + 60000, Date.now() + 60000);
@@ -105,7 +105,7 @@ function draw() {
   const v = cur.v;
   if (!v || v.state === 'ask') {
     w.innerHTML = `<div style="width:min(360px,92vw);padding:16px;background:#1a1226;border:2px solid #ffd84a;border-radius:12px;color:#f3e6c4;text-align:center;display:grid;gap:10px">
-      <b style="font-size:17px;color:#ffd84a">🤝 ${tr('เทรดกับ')} ${esc(cur.name)}</b><span>${tr('รออีกฝ่ายตอบรับ...')}</span>
+      <b style="font-size:17px;color:#ffd84a">🤝 ${tr('เทรดกับ')} <span data-notr>${esc(cur.name)}</span></b><span>${tr('รออีกฝ่ายตอบรับ...')}</span>
       <button class="cx" style="${BTN};background:#5a2a2a">${tr('ยกเลิก')}</button></div>`;
     w.querySelector<HTMLButtonElement>('.cx')!.onclick = () => void cancel();
     return;
@@ -115,7 +115,7 @@ function draw() {
   const bag = me.lock ? [] : s.inventory.filter(i => tradable(s, i) && !cur!.draft.has(i.uid));
   const left = Math.max(0, Math.ceil((v.until - Date.now()) / 60000));
   w.innerHTML = `<div style="width:min(560px,95vw);max-height:92vh;overflow:auto;padding:12px 14px;background:#1a1226;border:2px solid #ffd84a;border-radius:12px;color:#f3e6c4;display:grid;gap:10px;font-size:14px">
-    <div style="display:flex;align-items:center;gap:8px"><b style="flex:1;font-size:17px;color:#ffd84a">🤝 ${tr('เทรดกับ')} ${esc(v.them.name)}</b><span style="font-size:12px;opacity:.7">⏱ ${left} ${tr('นาที')}</span></div>
+    <div style="display:flex;align-items:center;gap:8px"><b style="flex:1;font-size:17px;color:#ffd84a">🤝 ${tr('เทรดกับ')} <span data-notr>${esc(v.them.name)}</span></b><span style="font-size:12px;opacity:.7">⏱ ${left} ${tr('นาที')}</span></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">${box(tr('ของคุณ'), { ...me, offer: myOffer }, true)}${box(v.them.name, v.them, false)}</div>
     ${me.lock ? '' : `<div style="display:grid;gap:6px">
       <div style="display:flex;gap:6px;align-items:center">💰 <input class="gd" type="number" min="0" step="1" value="${cur.gold}" style="flex:1;min-width:0;padding:7px;border-radius:7px;border:1px solid #6a5a7a;background:#120c18;color:#fff;font-size:15px"><span style="font-size:12px;opacity:.7">${tr('มี')} ${s.gold.toLocaleString()}</span></div>
