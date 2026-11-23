@@ -51,7 +51,7 @@ export class RoomLink {
     else if (m.t === 'ms' || m.t === 'mhp' || m.t === 'mdead' || m.t === 'matk' || m.t === 'mfx' || m.t === 'grid?' || m.t === 'wb' || m.t === 'rs' || m.t === 'rend') this.on(m as unknown as RoomEvent);
     else if (m.t === 'p' && m.id !== this.me) this.put(m as unknown as Other);
     else if (m.t === 'bye') { this.others.delete(String(m.id)); this.on(m as RoomEvent); }
-    else if (m.t === 'hit' || m.t === 'c' || m.t === 'php' || m.t === 'pkill' || m.t === 'pdrop' || m.t === 'pgone' || m.t === 'bteams' || m.t === 'bstart' || m.t === 'bend' || m.t === 'pchint' || m.t === 'pchest' || m.t === 'pcopen' || m.t === 'pcstop' || m.t === 'pcgone') this.on(m as unknown as RoomEvent);
+    else if (m.t === 'fix' || m.t === 'hit' || m.t === 'c' || m.t === 'php' || m.t === 'pkill' || m.t === 'pdrop' || m.t === 'pgone' || m.t === 'bteams' || m.t === 'bstart' || m.t === 'bend' || m.t === 'pchint' || m.t === 'pchest' || m.t === 'pcopen' || m.t === 'pcstop' || m.t === 'pcgone') this.on(m as unknown as RoomEvent);
   }
   /** the hero's state; sent when it changed (5 a second at most, or every 3 s when alone in the room) */
   pos(p: Pos) {

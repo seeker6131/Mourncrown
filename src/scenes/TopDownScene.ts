@@ -516,6 +516,8 @@ export class TopDownScene extends Phaser.Scene {
         if (e.t === 'ms' || e.t === 'mhp' || e.t === 'mdead' || e.t === 'matk' || e.t === 'mfx' || e.t === 'wb') { if (shared) this.combat.netEvent(e); return; }
         if (e.t === 'rs') { this.rv?.onState(e); return; }
         if (e.t === 'rend') { this.rv?.onEnd(e, link.me, () => this.raidBack()); return; }
+        if ((e as { t: string }).t === 'fix') {   // 🏃 the map room cut a step back (moving faster than the game allows): stand where it says
+          const f = e as unknown as { x: number; y: number }, h = this.hero; if (h && Math.hypot(h.x - f.x, h.y - f.y) > 6) h.setPosition(f.x, f.y); return; }   // (no tween is stopped: the respawn fade ends the death)
         if (e.t === 'bteams' || e.t === 'bstart' || e.t === 'bend') { this.brEvent(e, link); return; }
         if (e.t === 'php' || e.t === 'pkill' || e.t === 'pdrop' || e.t === 'pgone') { this.pvpEvent(e, link.me); return; }
         if (e.t === 'pchint' || e.t === 'pchest' || e.t === 'pcopen' || e.t === 'pcstop' || e.t === 'pcgone') { this.chestEvent(e, link.me); return; }

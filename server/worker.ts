@@ -8,6 +8,7 @@ import { PVP_FEE } from '../src/systems/pvp';
 import { isPvp } from '../src/world/stages';
 import { blackHorseFix } from '../src/systems/diamondWheel';
 import { handlers, useMem, newMem, type Mem } from '../src/server/handlers';
+import { moveCheck } from '../src/server/moveCheck';
 import { STAGES, WILD, stageOf, scaleStats } from '../src/world/stages';
 import { MONSTERS, type MonsterKind } from '../src/data/monsters';
 import { MapSim, mapOfRoom, gridOk, WB, type Grid, type SimPlayer } from '../src/server/mapSim';
@@ -810,7 +811,9 @@ export default {
 /** (director "C") the common monsters are each player's own, on their device; the room runs only roaming bosses */
 const SOLO_MONSTERS = true;
 /** 🏃 walking faster than this for 6 s in a row is flagged (the game's fastest, the dragon, is ~162 px/s) */
-const SPEED_MAX = 230;
+/** 🏃 the map room's walking rule: px a second, a store for skills / late spots, a long jump allowed now and then, the flag */
+const WB_STAY = 10000;   // 👹 on the boss's map at least this long before its fall pays
+const MOVE_FLAG_N = 15;   // (the rule itself: src/server/moveCheck.ts)
 /** ⚔ the hero's real damage a second from its gear (basic swings with crits, x2.5 for skills) — the room's hits are held to
  *  DPS_K times this (23 Nov: the cap went by level only, so a damage hack with weak gear got 5x through on roaming bosses) */
 function heroDps(s: GameState) { try { const d = derive(s); return Math.round(Math.max(d.atk, d.matk) * (1 + d.crit) * (1000 / d.attackInterval) * 2.5); } catch { return 0; } }
@@ -820,7 +823,7 @@ const WB_MIN_SECS = 90;
 const roomCap = (room: string) => room === 'chat-world' ? 5000 : room.startsWith('m300') ? 50 : room.startsWith('m500') ? 200 : room.startsWith('chat') ? 60 : room.startsWith('w') ? 100 : room.startsWith('m') ? 30 : 50;
 // Positions are relayed as they come (the sender is rate-limited), chat is filtered. Uses the hibernation WebSocket
 // API so an idle room costs nothing. Monsters are still each player's own (step 3 moves combat here).
-interface Who { /** ⚔ real damage a second (Player /lv) and the hits held back by the cap in this minute */ dps?: number; wbud?: number; wbudT?: number; hitN?: number; clip?: number; clipT?: number; clipFlagT?: number; /** 🏃 speed watch: the last spot / when, the distance and time walked in this window, windows too fast in a row, last flag */ sx?: number; sy?: number; sT?: number; sD?: number; sMs?: number; sBad?: number; sFlagT?: number; id: string; room: string; name: string; lv?: number; lvT?: number; /** 👑 supporter tier (from the Player, every 10 min) */ sup?: number; supT?: number; /** 🎟 the season plate worn (5) */ pl?: number; /** 🛡 what the hero really owns (Player /lv) */ own?: Looks | null; p?: Record<string, unknown>; n: number; win: number; chatT: number; join: number; bud: number; budT: number;
+interface Who { /** 🏃 where the room trusts the hero to be, when, its store of distance, the last long jump, odd steps, held until, corrections (src/server/moveCheck.ts) */ tx?: number; ty?: number; tT?: number; bk?: number; jT?: number; sk?: number[]; hold?: number; fixN?: number; fixT0?: number; /** ⚔ real damage a second (Player /lv) and the hits held back by the cap in this minute */ dps?: number; wbud?: number; wbudT?: number; hitN?: number; clip?: number; clipT?: number; clipFlagT?: number; /** 🏃 speed watch: the last spot / when, the distance and time walked in this window, windows too fast in a row, last flag */ sx?: number; sy?: number; sT?: number; sD?: number; sMs?: number; sBad?: number; sFlagT?: number; id: string; room: string; name: string; lv?: number; lvT?: number; /** 👑 supporter tier (from the Player, every 10 min) */ sup?: number; supT?: number; /** 🎟 the season plate worn (5) */ pl?: number; /** 🛡 what the hero really owns (Player /lv) */ own?: Looks | null; p?: Record<string, unknown>; n: number; win: number; chatT: number; join: number; bud: number; budT: number;
   /** ⚔ PvP: the hero's fighting numbers (from its Player), server-side HP, last hit sent, fallen at */ pv?: { pw: number; atk: number; matk: number; def: number; hp: number; crit: number; iv: number; cls: string; lv: number; t: number }; php?: number; phT?: number; paT?: number; dead?: number; /** 📦 the chest this game was shown / hinted about */ pcs?: number; pch?: number; /** ⚔ the round this game was sent the teams of */ brSeen?: number }
 const RUDE = ['fuck', 'shit', 'bitch', 'dick', 'เหี้ย', 'ควย', 'สัส', 'เย็ด', 'ระยำ', 'ชาติหมา', 'หี', 'แตด'];
 const cleanChat = (t: string) => { let o = t.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 90); for (const w of RUDE) o = o.split(w).join('*'.repeat(w.length)); return o; };
@@ -1314,21 +1317,16 @@ export class Room {
         if (p.wg && !o.w.includes(p.wg)) p.wg = ''; if (p.au && p.au !== o.au) p.au = ''; if (p.r && !o.m.includes(p.r)) p.r = '';
         if (!o.pe) p.pe = 0; if (!o.fo) p.fo = 0; if (!o.sn) p.sn = 0; if (!o.nc) p.nc = 0; if (!o.sk) p.sk = 0; p.wu = Math.min(p.wu, o.wu); if (p.a && p.a !== o.a) p.a = 0;
       } }
-      // (24 Nov: one hero's speed flag was written 6 times in 0.3 s — the spots arriving while the flag was written read the
-      //  old 'not flagged yet': the note is saved before the write now)
-      // 🏃 (player report 23 Nov: "someone runs so fast you can't follow him") the fastest the game allows is ~162 px/s
-      //  (the dragon); a hero that keeps going far faster is flagged for the back office (never banned by this alone).
-      //  (spots come 5 a second while someone can see the hero; a longer gap or a jump over 600 px — a respawn, the stuck
-      //  rescue — starts a new count)
-      if (shared && !isPvp(mapOfRoom(room))) {
-        const step = me.sx === undefined ? 0 : Math.hypot(p.x - me.sx, p.y - me.sy!), ms = now - (me.sT ?? now);
-        if (me.sx === undefined || step > 600 || ms > 1000) { me.sD = 0; me.sMs = 0; }
-        else { me.sD = (me.sD ?? 0) + step; me.sMs = (me.sMs ?? 0) + ms; }
-        me.sx = p.x; me.sy = p.y; me.sT = now;
-        if ((me.sMs ?? 0) >= 3000) {
-          const v = (me.sD ?? 0) / (me.sMs! / 1000); me.sD = 0; me.sMs = 0;
-          me.sBad = v > SPEED_MAX ? (me.sBad ?? 0) + 1 : 0;
-          if (me.sBad >= 2 && now - (me.sFlagT ?? 0) > 600000) { me.sFlagT = now; me.sBad = 0; (ws as WSX).serializeAttachment(me); await flag(this.env, me.id, 'speed', `${me.name} • ${Math.round(v)} px/s (game max ~162) • map ${mapOfRoom(room)}`); }
+      // 🏃 (24 Nov: speed hacks — lnwza ran at 270-360 px/s) the map room's walking rule, src/server/moveCheck.ts: a normal
+      //  player is never pulled back (a single odd step — lag, respawn, warp — is accepted); only a hero who keeps going faster
+      //  than the game allows is held to it for a minute: a step too far is cut and the game put there. Many cuts = a flag.
+      if (shared) {
+        const mv = moveCheck(me, p.x, p.y, now); p.x = mv.x; p.y = mv.y;
+        if (mv.cut) {
+          try { ws.send(JSON.stringify({ t: 'fix', x: p.x, y: p.y })); } catch { /* closing */ }
+          if (now - (me.fixT0 ?? 0) > 600000) { me.fixT0 = now; me.fixN = 0; }
+          me.fixN = (me.fixN ?? 0) + 1;
+          if (me.fixN === MOVE_FLAG_N && now - (me.sFlagT ?? 0) > 600000) { me.sFlagT = now; (ws as WSX).serializeAttachment(me); await flag(this.env, me.id, 'speed', `${me.name} • pulled back ${MOVE_FLAG_N} times in 10 min (too fast) • map ${mapOfRoom(room)}`); }
         }
       }
       me.p = p; (ws as WSX).serializeAttachment(me);
@@ -2126,6 +2124,8 @@ export class Player {
       //  rooms) a boss pays only on the map this hero's game last entered; a room for another map is refused and flagged
       const here = this.mem.map, same = here === p.n || (isHeaven(here) && isHeaven(p.n));
       if (this.mem.mapAt && !same) { const now = Date.now(); if (now - ((this as { twoT?: number }).twoT ?? 0) > 600000) { (this as { twoT?: number }).twoT = now; await flag(this.env, this.id, 'twoMaps', `boss on map ${p.n} while in map ${here}`); } this.send({ t: 'pay', sid: p.sid, r: { refused: 'map' }, own: {} }); return; }
+      // (24 Nov) …and only after being on that map WB_STAY ms: jumping in from another map as it falls pays nothing
+      if (this.mem.mapAt && Date.now() - this.mem.mapAt < WB_STAY) { this.send({ t: 'pay', sid: p.sid, r: { refused: 'late' }, own: {} }); return; }
       if (this.mem.map !== p.n) { this.mem.map = p.n; this.mem.dmgT = Date.now() - 10000; }
       const eb = this.eSnap(), out = this.run('wbKill', { sid: p.sid, key: p.key, kind: p.kind, lv: p.lv, share: p.share, killer: !!p.killer });
       this.eAdd('wbKill', eb); await this.sboxGrant(out); this.send({ t: 'pay', sid: p.sid, ...out }); return;
