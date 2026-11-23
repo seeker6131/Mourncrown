@@ -67,3 +67,7 @@ CREATE TABLE IF NOT EXISTS town (bid TEXT PRIMARY KEY, broken INTEGER NOT NULL D
 -- 🤝 invite a friend (src/systems/refer.ts): who brought whom, and which rewards were paid
 CREATE TABLE IF NOT EXISTS referrals (invitee TEXT PRIMARY KEY, inviter TEXT NOT NULL, at INTEGER NOT NULL, lv10 INTEGER NOT NULL DEFAULT 0, lv30 INTEGER NOT NULL DEFAULT 0);
 CREATE INDEX IF NOT EXISTS referrals_inviter ON referrals (inviter);
+-- 🤝 player trades (src/systems/trade.ts): what each side locked stays here (escrow) until each side has taken its share
+CREATE TABLE IF NOT EXISTS trades (id TEXT PRIMARY KEY, a TEXT NOT NULL, b TEXT NOT NULL, a_name TEXT, b_name TEXT, state TEXT NOT NULL, a_offer TEXT, b_offer TEXT, a_lock INTEGER NOT NULL DEFAULT 0, b_lock INTEGER NOT NULL DEFAULT 0, a_ok INTEGER NOT NULL DEFAULT 0, b_ok INTEGER NOT NULL DEFAULT 0, a_got INTEGER NOT NULL DEFAULT 0, b_got INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL, upd INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS trades_a ON trades (a, state);
+CREATE INDEX IF NOT EXISTS trades_b ON trades (b, state);

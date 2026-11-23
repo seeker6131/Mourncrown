@@ -14,6 +14,7 @@ import { MapSim, mapOfRoom, gridOk, WB, type Grid, type SimPlayer } from '../src
 import { itemDef, ITEMS } from '../src/data/items';
 import { invSize, newGameState, type GameState } from '../src/core/state';
 import { addItem, countItem, removeItem } from '../src/systems/inventory';
+import { TRADE_LV, TRADE_AGE_DAYS, TRADE_DAILY, TRADE_TTL, EMPTY as T_EMPTY, checkOffer, takeOffer, giveOffer, roomFor, tradeDayStart, type Offer } from '../src/systems/trade';
 import { MARKET_FEE, type Listing } from '../src/systems/market';
 import { startNewGame } from '../src/core/save';
 import { adminPlain } from '../src/systems/adminKit';
@@ -1566,8 +1567,9 @@ export class Player {
       useMem(this.mem); const ok = (handlers as unknown as { marketCancel(s: unknown, a: { id: string }): boolean }).marketCancel(st, { id: l.id });
       if (ok) { back++; await DB.prepare("UPDATE market SET status = 'expired' WHERE id = ?").bind(l.id).run(); }
     }
+    const tt = await this.tLock(() => this.tCollect());   // 🤝 finished / called-off trades
     const own = this.diff(b); if (Object.keys(own).length) await this.later();
-    return { own, text: [gold ? `🏪 ขายของในตลาดได้ ${sold.length} ชิ้น +${gold.toLocaleString()} 💰` : '', back ? `🏪 ของหมดเวลาขาย ${back} ชิ้น คืนเข้ากระเป๋าแล้ว` : ''].filter(Boolean).join(' • ') };
+    return { own, text: [...tt, gold ? `🏪 ขายของในตลาดได้ ${sold.length} ชิ้น +${gold.toLocaleString()} 💰` : '', back ? `🏪 ของหมดเวลาขาย ${back} ชิ้น คืนเข้ากระเป๋าแล้ว` : ''].filter(Boolean).join(' • ') };
   }
   /** the players' market (shared by everyone, in the database) */
   /** 🎁 a kill that would find Secret Boxes gets them only while the whole server's allowance for today lasts (100-200 a day,
@@ -1609,6 +1611,114 @@ export class Player {
     }
     this.eAdd('sboxOpen', eb); await this.later();
     return { r: { ok: true, ...res }, own: this.diff(b) };
+  }
+  // ---------------------------------------------------------------- 🤝 trade (src/systems/trade.ts) — the table lives in D1 `trades`
+  // Each step of this hero's trades runs one at a time; every change of the bag goes to the database in the SAME step as the
+  // trade's change (D1 batch = one transaction), so an item is never both in the bag and on the table, nor in neither.
+  private tq: Promise<unknown> = Promise.resolve();
+  private tLock<T>(f: () => Promise<T>): Promise<T> { const p = this.tq.then(f, f); this.tq = p.catch(() => undefined); return p; }
+  private saveStmt() {
+    const data = JSON.stringify(this.st), now = Date.now(); this.rev++; this.at = now; this.dirty = false;
+    return this.env.DB.prepare('INSERT INTO saves (id, rev, at, size, data) VALUES (?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET rev = excluded.rev, at = excluded.at, size = excluded.size, data = excluded.data').bind(this.id, this.rev, now, data.length, data);
+  }
+  private tNote(id: string, o: unknown) { this.state.waitUntil?.(this.env.PLAYER.get(this.env.PLAYER.idFromName(id)).fetch(new Request('https://p/pnote?id=' + id, { method: 'POST', body: JSON.stringify(o) })).catch(() => undefined)); }
+  private tPoke(id: string) { this.state.waitUntil?.(this.env.PLAYER.get(this.env.PLAYER.idFromName(id)).fetch(new Request('https://p/claim?id=' + id)).catch(() => undefined)); }
+  /** what this hero gets from finished / called-off trades: the other side's offer (done) or its own back (cancelled after locking) */
+  private async tCollect(): Promise<string[]> {
+    if (!this.st) return [];
+    const DB = this.env.DB, me = this.id, now = Date.now(), out: string[] = [];
+    await DB.prepare("UPDATE trades SET state = 'cancel', upd = ?1 WHERE state IN ('ask', 'open') AND upd < ?2 AND (a = ?3 OR b = ?3)").bind(now, now - TRADE_TTL, me).run();
+    const rows = (await DB.prepare("SELECT * FROM trades WHERE ((a = ?1 AND a_got = 0) OR (b = ?1 AND b_got = 0)) AND state IN ('done', 'cancel')").bind(me).all<Record<string, unknown>>()).results ?? [];
+    for (const r of rows) {
+      const x = r.a === me ? 'a' : 'b', y = x === 'a' ? 'b' : 'a', st = this.st as unknown as GameState;
+      const o: Offer | null = r.state === 'done' ? (r[y + '_offer'] ? JSON.parse(String(r[y + '_offer'])) : T_EMPTY) : r[x + '_lock'] ? JSON.parse(String(r[x + '_offer'])) : null;
+      if (o && !roomFor(st, o)) { out.push('🤝 กระเป๋าเต็ม — เคลียร์ช่องว่างแล้วเข้าเกมใหม่ เพื่อรับของจากการเทรด'); continue; }
+      const back = JSON.stringify(this.st);
+      if (o) giveOffer(st, o, r.state !== 'done');
+      const res = await DB.batch([DB.prepare(`UPDATE trades SET ${x}_got = 1 WHERE id = ? AND ${x}_got = 0`).bind(String(r.id)), this.saveStmt()]) as { meta?: { changes?: number } }[];
+      if (!res[0]?.meta?.changes) { this.st = JSON.parse(back); this.dirty = true; await this.persist(); continue; }
+      if (o && r.state === 'done') out.push(`🤝 เทรดกับ ${String(r[y + '_name'] ?? '')} สำเร็จ`);
+      else if (o) out.push('🤝 การเทรดถูกยกเลิก — คืนของและค่าธรรมเนียมแล้ว');
+    }
+    return out;
+  }
+  private async trade(name: string, a: Record<string, unknown>): Promise<{ r: unknown; own: St }> {
+    return this.tLock(async () => {
+      if (!this.st) return { r: { refused: 'nostate' }, own: {} };
+      const DB = this.env.DB, now = Date.now(), me = this.id, st = this.st as unknown as GameState, no = (why: string) => ({ r: { refused: why }, own: {} as St });
+      const b0 = this.snap(), pre = await this.tCollect();
+      type Row = Record<string, unknown> & { id: string; a: string; b: string; state: string; upd: number };
+      const get = async (id: unknown) => { const r = await DB.prepare('SELECT * FROM trades WHERE id = ?').bind(String(id ?? '').slice(0, 40)).first<Row>(); return r && (r.a === me || r.b === me) ? r : null; };
+      const off = (r: Row, k: string) => (r[k + '_offer'] ? JSON.parse(String(r[k + '_offer'])) : T_EMPTY) as Offer;
+      const view = (r: Row) => { const x = r.a === me ? 'a' : 'b', y = x === 'a' ? 'b' : 'a';
+        return { id: r.id, state: r.state, until: Number(r.upd) + TRADE_TTL, me: { offer: off(r, x), lock: !!r[x + '_lock'], ok: !!r[x + '_ok'] }, them: { name: String(r[y + '_name'] ?? ''), offer: off(r, y), lock: !!r[y + '_lock'], ok: !!r[y + '_ok'] } }; };
+      const sideOf = (r: Row) => r.a === me ? 'a' : 'b', otherOf = (r: Row) => r.a === me ? r.b : r.a;
+      const done = (r: Row | null, extra: Record<string, unknown> = {}) => ({ r: r ? { ok: true, ...view(r), ...extra, ...(pre.length ? { note: pre.join(' • ') } : {}) } : { refused: 'gone' }, own: this.diff(b0) });
+      if (name === 'tradeAsk') {
+        const to = String(a.to ?? '').slice(0, 40);
+        if (!to || to === me) return no('self');
+        if ((Number(st.level) || 1) < TRADE_LV) return no('lv');
+        const acc = (await DB.prepare('SELECT id, created FROM accounts WHERE id IN (?, ?)').bind(me, to).all<{ id: string; created: number }>()).results ?? [];
+        const young = (id: string) => (acc.find(q => q.id === id)?.created ?? now) > now - TRADE_AGE_DAYS * 86400000;
+        if (young(me)) return no('new');
+        if (young(to)) return no('tnew');
+        let p: { on?: boolean; lv?: number; name?: string } = {};
+        try { p = await (await this.env.PLAYER.get(this.env.PLAYER.idFromName(to)).fetch(new Request('https://p/tping?id=' + to))).json(); } catch { return no('offline'); }
+        if (!p.on) return no('offline');
+        if ((p.lv ?? 1) < TRADE_LV) return no('tlv');
+        const busy = await DB.prepare("SELECT COUNT(*) AS n FROM trades WHERE state IN ('ask', 'open') AND (a IN (?1, ?2) OR b IN (?1, ?2))").bind(me, to).first<{ n: number }>();
+        if ((busy?.n ?? 0) > 0) return no('busy');
+        const day = tradeDayStart(now), cnt = async (id: string) => (await DB.prepare("SELECT COUNT(*) AS n FROM trades WHERE state = 'done' AND at >= ?2 AND (a = ?1 OR b = ?1)").bind(id, day).first<{ n: number }>())?.n ?? 0;
+        if (await cnt(me) >= TRADE_DAILY) return no('daily');
+        if (await cnt(to) >= TRADE_DAILY) return no('tdaily');
+        const id = 'T' + now.toString(36) + Math.floor(Math.random() * 1e6).toString(36), myName = String((st as { name?: string }).name ?? 'ผู้เล่น');
+        await DB.prepare("INSERT INTO trades (id, a, b, a_name, b_name, state, at, upd) VALUES (?, ?, ?, ?, ?, 'ask', ?, ?)").bind(id, me, to, myName, String(p.name ?? ''), now, now).run();
+        this.tNote(to, { t: 'tinv', id, name: myName, lv: Number(st.level) || 1, until: now + 60000 });
+        return { r: { ok: true, id }, own: {} };
+      }
+      const r = await get(a.id); if (!r) return no('gone');
+      const x = sideOf(r), y = x === 'a' ? 'b' : 'a', them = otherOf(r);
+      if (name === 'tradeGet') return done(r);
+      if (name === 'tradeAnswer') {
+        if (r.b !== me || r.state !== 'ask') return no('gone');
+        await DB.prepare(`UPDATE trades SET state = ?, upd = ? WHERE id = ? AND state = 'ask'`).bind(a.yes ? 'open' : 'cancel', now, r.id).run();
+        this.tNote(them, { t: 'tupd', id: r.id, ...(a.yes ? { open: 1 } : { no: 1 }) });
+        return done(await get(r.id));
+      }
+      if (name === 'tradeCancel') {
+        await DB.prepare("UPDATE trades SET state = 'cancel', upd = ? WHERE id = ? AND state IN ('ask', 'open')").bind(now, r.id).run();
+        const got = await this.tCollect(); this.tNote(them, { t: 'tupd', id: r.id, cancel: 1 }); this.tPoke(them);
+        return done(await get(r.id), got.length ? { note: got.join(' • ') } : {});
+      }
+      if (r.state !== 'open') return no('gone');
+      if (name === 'tradeSet') {
+        if (r[x + '_lock']) return no('locked');
+        const o = checkOffer(st, a as never); if (typeof o === 'string') return no(o);
+        await DB.prepare(`UPDATE trades SET ${x}_offer = ?, a_ok = 0, b_ok = 0, upd = ? WHERE id = ? AND state = 'open' AND ${x}_lock = 0`).bind(JSON.stringify(o), now, r.id).run();
+        this.tNote(them, { t: 'tupd', id: r.id });
+        return done(await get(r.id));
+      }
+      if (name === 'tradeLock') {   // the offer (and its fee) leaves the bag, in the same database step as the lock
+        if (r[x + '_lock']) return done(r);
+        const o = off(r, x), back = JSON.stringify(this.st);
+        if (!takeOffer(st, o)) return no('item');
+        const res = await DB.batch([DB.prepare(`UPDATE trades SET ${x}_lock = 1, a_ok = 0, b_ok = 0, upd = ? WHERE id = ? AND state = 'open' AND ${x}_lock = 0 AND ${x}_got = 0`).bind(now, r.id), this.saveStmt()]) as { meta?: { changes?: number } }[];
+        if (!res[0]?.meta?.changes) { this.st = JSON.parse(back); this.dirty = true; await this.persist(); return no('gone'); }
+        this.tNote(them, { t: 'tupd', id: r.id });
+        return done(await get(r.id));
+      }
+      if (name === 'tradeOk') {
+        if (!r.a_lock || !r.b_lock) return no('lock');
+        if (!roomFor(st, off(r, y))) return no('bag');
+        await DB.prepare(`UPDATE trades SET ${x}_ok = 1, upd = ? WHERE id = ? AND state = 'open' AND a_lock = 1 AND b_lock = 1`).bind(now, r.id).run();
+        const fin = await DB.prepare("UPDATE trades SET state = 'done', at = ?1, upd = ?1 WHERE id = ?2 AND state = 'open' AND a_ok = 1 AND b_ok = 1 AND a_lock = 1 AND b_lock = 1").bind(now, r.id).run() as { meta?: { changes?: number } };
+        let got: string[] = [];
+        if (fin.meta?.changes) { got = await this.tCollect(); await flag(this.env, me, 'trade', `${r.id} ${r.a}↔${r.b}`); this.tNote(them, { t: 'tupd', id: r.id, done: 1 }); this.tPoke(them); }
+        else this.tNote(them, { t: 'tupd', id: r.id });
+        return done(await get(r.id), got.length ? { note: got.join(' • ') } : {});
+      }
+      return no('action');
+    });
   }
   /** CBT gift: VIP 7 days + a small pack, once per account (marked in the account's character) */
   private async cbt(_name: string): Promise<{ r: unknown; own: St }> {
@@ -1739,6 +1849,7 @@ export class Player {
       this.send({ t: 'note', own: this.diff(b), text: '📬 มีจดหมายใหม่! เปิดที่ เมนู → 📬 จดหมาย' });
       return new Response(JSON.stringify({ ok: true, text: `ส่งเข้ากล่องจดหมายแล้ว: ${got}` }));
     }
+    if (u.pathname === '/tping') return new Response(JSON.stringify({ on: this.state.getWebSockets().length > 0, lv: Number(this.st?.level) || 1, name: String((this.st as { name?: string } | null)?.name ?? '') }));   // 🤝 (another hero asks to trade)
     if (u.pathname === '/claim') { const c = await this.claim(); if (c.text) this.send({ t: 'note', own: c.own, text: c.text }); return new Response('{}'); }
     if (u.pathname === '/gid') return new Response(JSON.stringify({ gid: (this.st as { guildId?: string } | null)?.guildId ?? null, lv: Number(this.st?.level) || 1 }));
     // ⚔ PvP (src/systems/pvp.ts): the map room asks for the hero's fighting numbers, takes the war bag of a fallen hero,
@@ -1919,6 +2030,7 @@ export class Player {
       : ['guildCreate', 'guildBrowse', 'guildJoinReal', 'guildLeave'].includes(m.name) ? await this.guildMeta(m.name, (m.args ?? {}) as Record<string, unknown>)
       : ['charCreate', 'charSwitch'].includes(m.name) ? await this.chars(m.name, (m.args ?? {}) as Record<string, unknown>)
       : m.name === 'refInfo' || m.name === 'refUse' ? await this.refer(m.name, (m.args ?? {}) as Record<string, unknown>)
+      : m.name.startsWith('trade') ? await this.trade(m.name, (m.args ?? {}) as Record<string, unknown>)
       : m.name === 'sboxOpen' ? await this.sboxOpen((m.args ?? {}) as Record<string, unknown>)
       : m.name === 'sboxBuy' ? await this.sboxBuy((m.args ?? {}) as Record<string, unknown>)
       : m.name === 'townDonate' ? await this.townDonate((m.args ?? {}) as Record<string, unknown>)

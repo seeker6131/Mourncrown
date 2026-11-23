@@ -29,6 +29,7 @@ class PlayLink {
       if ((m as { t: string }).t === 'ann') { bus.emit('net:ann', m); return; }
       if ((m as { t: string }).t === 'offres') { this.apply(m.own); bus.emit('net:offres', (m as { res?: unknown }).res); return; }   // 🌙 an offline farming trip was paid (ui/offFarmDom.ts)   // 📢 the admin's announcement
       if ((m as { t: string }).t === 'town') { setTownView(m as unknown as TownView); return; }   // 🏘 the central buildings + the next raid
+      if (m.t === 'tinv' || m.t === 'tupd') { bus.emit('net:' + m.t, m); return; }   // 🤝 trade notes (ui/tradeDom.ts)
       if (m.t === 'party' || m.t === 'pinv' || m.t === 'pno' || m.t === 'pnear' || m.t === 'pchat') { bus.emit('net:' + m.t, m); return; }   // 👥 party notes (net/party.ts)
       if (m.t === 'pay') { this.apply(m.own); bus.emit('net:pay', { sid: m.sid, r: m.r }); }
       if (m.t === 'note') { this.apply(m.own); const text = (m as { text?: string }).text; if (text) bus.emit(EV.TOAST, text, '#ffd84a'); }   // e.g. something sold on the market

@@ -3,6 +3,7 @@
 // what a party gives: EXP for friends farming near each other — gold and items stay with whoever earned them.
 import { tr } from '../core/i18n';
 import { bus } from '../core/events';
+import { askTrade } from './tradeDom';
 import { party, partyInvite, partyAnswer, partyLeave, partyKick, roomLabel, roomStage, myRoom } from '../net/party';
 import { PARTY_MAX, partyExpBonus } from '../systems/party';
 
@@ -22,6 +23,7 @@ export function openParty(o: { me: () => string; nearby: () => Nearby[]; online:
       return `<div style="display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:8px;background:#211a26;margin-bottom:4px">
         <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${m.id === pv!.leader ? '👑 ' : ''}<b style="color:${self ? '#ffe7a0' : '#8fffa8'}">${esc(m.name)}</b> <span style="opacity:.7">Lv${m.lv}</span><br><span style="font-size:12px;opacity:.7">📍 ${esc(tr(roomLabel(m.room)))}</span></span>
         ${!self && st && st !== roomStage(myRoom()) ? `<button data-go="${st}" style="${BTN};background:#2f5a8a">${tr('ไปหา')}</button>` : ''}
+        ${!self ? `<button data-trade="${m.id}" data-name="${esc(m.name)}" style="${BTN};background:#8a6a10">${tr('เทรด')}</button>` : ''}
         ${lead && !self ? `<button data-kick="${m.id}" style="${BTN};background:#6a2a2a">${tr('เชิญออก')}</button>` : ''}
       </div>`;
     }).join('');
@@ -33,13 +35,14 @@ export function openParty(o: { me: () => string; nearby: () => Nearby[]; online:
         ${pv ? mem : `<div style="padding:8px 0;opacity:.8">${tr('ยังไม่มีปาร์ตี้ — ชวนผู้เล่นในแมพนี้ได้เลย')}</div>`}
         ${pv && near ? `<div style="margin:4px 0 8px;color:#9fffb0">✨ ${tr('เพื่อนอยู่ใกล้')}: ${near} — EXP +${partyExpBonus(near)}%</div>` : ''}
         <div style="margin:10px 0 4px;font-size:13px;color:#d9b45a">${tr('ผู้เล่นในแมพนี้')}</div>
-        ${near0 ? `<div style="font-size:13px;opacity:.7">${near0}</div>` : list.map(n => `<div style="display:flex;align-items:center;gap:6px;padding:4px 8px"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(n.name)} <span style="opacity:.7">Lv${n.lv}</span></span><button data-inv="${n.id}" ${can ? '' : 'disabled'} style="${BTN};background:${can ? '#2f6a3a' : '#444'}">${tr('เชิญ')}</button></div>`).join('')}
+        ${near0 ? `<div style="font-size:13px;opacity:.7">${near0}</div>` : list.map(n => `<div style="display:flex;align-items:center;gap:6px;padding:4px 8px"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(n.name)} <span style="opacity:.7">Lv${n.lv}</span></span><button data-trade="${n.id}" data-name="${esc(n.name)}" style="${BTN};background:#8a6a10">${tr('เทรด')}</button><button data-inv="${n.id}" ${can ? '' : 'disabled'} style="${BTN};background:${can ? '#2f6a3a' : '#444'}">${tr('เชิญ')}</button></div>`).join('')}
         <div style="margin-top:10px;padding:8px;border-radius:8px;background:#1a1520;font-size:12px;line-height:1.5;opacity:.85">${tr('อยู่ใกล้กันในแมพเดียวกัน ได้ EXP เพิ่มจากมอนที่ตัวเองฆ่า')}: ${tr('เพื่อน 1 คน +10% • 2 คน +15% • 3 คน +20%')}<br>${tr('ทองและไอเท็มเป็นของคนที่ได้ ไม่มีการแบ่ง')}</div>
         ${pv ? `<button class="leave" style="${BTN};background:#6a2a2a;width:100%;margin-top:10px">${tr('ออกจากปาร์ตี้')}</button>` : ''}
       </div>`;
     p.querySelector<HTMLButtonElement>('.x')!.onclick = closeParty;
     p.querySelector<HTMLButtonElement>('.leave')?.addEventListener('click', () => { void partyLeave(); });
     p.querySelectorAll<HTMLButtonElement>('button[data-inv]').forEach(b => b.onclick = async () => { b.disabled = true; const r = await partyInvite(b.dataset.inv!); b.textContent = r ? tr('ส่งแล้ว') : tr('เชิญ'); if (!r) b.disabled = false; });
+    p.querySelectorAll<HTMLButtonElement>('button[data-trade]').forEach(b => b.onclick = () => { closeParty(); void askTrade(b.dataset.trade!, b.dataset.name ?? ''); });   // 🤝 trade (ui/tradeDom.ts)
     p.querySelectorAll<HTMLButtonElement>('button[data-kick]').forEach(b => b.onclick = () => { void partyKick(b.dataset.kick!); });
     p.querySelectorAll<HTMLButtonElement>('button[data-go]').forEach(b => b.onclick = () => { closeParty(); bus.emit('td:goStage', Number(b.dataset.go)); });
   };

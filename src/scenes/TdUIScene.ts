@@ -44,6 +44,8 @@ import { openChat } from '../ui/chatDom';
 import { chatHub, WORLD_LV } from '../net/chatHub';
 import { party, partySay, roomLabel } from '../net/party';
 import { openParty, inviteCard } from '../ui/partyDom';
+import { setTradeGuard } from '../ui/tradeDom';
+import { isPvp } from '../world/stages';
 import { openPass } from '../ui/passDom';
 import { openOffFarm } from '../ui/offFarmDom';
 import { PASS_FLAGS } from '../systems/seasonPass';
@@ -387,6 +389,8 @@ export class TdUIScene extends Phaser.Scene {
         if (td.dungeon || td.raid || td.defense || td.townRaid || td.warSide || td.dead) { sfx.error(); bus.emit(EV.TOAST, 'ตอนนี้เลือกแผนที่ไม่ได้ — จบกิจกรรมที่ทำอยู่ก่อน', '#ffb08a'); return; }
         td.stageSelect();
       }, { size: 10, color: 0x3a5a2a }), 'map'); this.root.add(mb); }
+    // 🤝 trading: not in a fight, PvP or a dungeon (ui/tradeDom.ts)
+    setTradeGuard(() => { const td = this.td as unknown as { dungeon?: unknown; raid?: unknown; defense?: unknown; townRaid?: boolean; warSide?: unknown; dead?: boolean; stageN?: number }; return td.dungeon || td.raid || td.defense || td.townRaid || td.warSide || td.dead || isPvp(td.stageN ?? 0) ? 'fight' : null; });
     // 🤝 the party (net/party.ts): the window, an invite card, and the members under the buttons (where each one is)
     { const link = () => (this.td as unknown as { link?: { online: boolean; me: string; others: Map<string, { name: string; lv: number }> } }).link, myId = () => accountId() || link()?.me || '';
       const open = () => openParty({ me: myId, online: () => !!link()?.online, nearby: () => [...(link()?.others ?? new Map()).entries()].map(([id, o]) => ({ id, name: o.name, lv: o.lv })) });
