@@ -1,5 +1,7 @@
 // Guild window (overview, members, donate, buildings, defenses, goals, shop, raid, log) and the house windows
 // (private chest, trophy shelf). Every change goes through act() -> server rules in src/systems/guild.ts.
+import type { InvItem } from '../core/state';
+import { sortItems, sortLabel, cycleSort } from './itemSort';
 import Phaser from 'phaser';
 import { S, bus, EV } from '../core/events';
 import { act, actServer, isOnline, refused } from '../net/client';
@@ -343,6 +345,7 @@ export function buildStash(h: GuildHost, c: Phaser.GameObjects.Container) {
   g.fillStyle(0x0a0705, 0.6).fillRoundedRect(L, top, half, H - 40, 4).fillRoundedRect(R, top, half, H - 40, 4);
   c.add(k.text(L + 6, top + 4, `กระเป๋า ${s.inventory.length}/${invSize(s)} (แตะ = ฝาก)`, 8.5, '#ffe7a0'));
   c.add(k.text(R + 6, top + 4, 'ในหีบ (แตะ = เอาออก)', 8.5, '#ffe7a0'));
+  c.add(k.button(R + half - 100, top + 2, 96, 16, sortLabel(), () => { cycleSort(); sfx.click(); h.rebuild(); }, { size: 7, color: 0x2a3a4a }));   // (↕ player request 24 Nov)
   const cell = (bx: number, by: number, it: { id: string; qty: number; rar?: number }, cb: () => void) => {
     const d = itemDef(it.id), rar = it.rar ?? d.rarity;
     g.fillStyle(0x2a1d12, 0.95).fillRoundedRect(bx, by, 30, 30, 3).lineStyle(1, RARITY_COLORS[rar], 1).strokeRoundedRect(bx, by, 30, 30, 3);
@@ -351,8 +354,8 @@ export function buildStash(h: GuildHost, c: Phaser.GameObjects.Container) {
     const z = ui.add.zone(bx, by, 30, 30).setOrigin(0).setInteractive(); z.on('pointerup', cb); c.add(z);
   };
   const per = Math.floor((half - 8) / 33);
-  s.inventory.filter(it => !isEquipped(s, it.uid)).slice(0, per * 7).forEach((it, i) => cell(L + 5 + (i % per) * 33, top + 20 + Math.floor(i / per) * 33, it, () => { const r = act('stashPut', { uid: it.uid }); if (refused(r)) fail(r); else { sfx.page(); h.rebuild(); } }));
-  hm.stash.slice(0, per * 7).forEach((it, i) => cell(R + 5 + (i % per) * 33, top + 20 + Math.floor(i / per) * 33, it, () => { const r = act('stashTake', { i }); if (refused(r)) fail(r); else { sfx.page(); h.rebuild(); } }));
+  sortItems(s.inventory.filter(it => !isEquipped(s, it.uid))).map(v => v.it).slice(0, per * 7).forEach((it, i) => cell(L + 5 + (i % per) * 33, top + 20 + Math.floor(i / per) * 33, it, () => { const r = act('stashPut', { uid: it.uid }); if (refused(r)) fail(r); else { sfx.page(); h.rebuild(); } }));
+  sortItems(hm.stash as InvItem[]).slice(0, per * 7).forEach(({ it, i: si }, i) => cell(R + 5 + (i % per) * 33, top + 20 + Math.floor(i / per) * 33, it, () => { const r = act('stashTake', { i: si }); if (refused(r)) fail(r); else { sfx.page(); h.rebuild(); } }));
   if (!hm.stash.length) c.add(k.text(R + 8, top + 30, lv ? 'หีบว่าง — แตะของในกระเป๋าเพื่อฝาก' : 'หีบว่าง — แตะของในกระเป๋าเพื่อฝาก\n(สร้าง/อัปเกรดบ้านเพื่อเพิ่มช่อง +10 ต่อเลเวล)', 8.5, '#c8b898'));
 }
 

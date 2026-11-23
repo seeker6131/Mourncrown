@@ -1,4 +1,5 @@
 import { tdQuest, rewardText } from '../systems/tdQuests';
+import { sortItems, sortLabel, cycleSort } from './itemSort';
 import { classPassives, passiveLv, passiveCost, passiveText, PASSIVE_MAX, resetCost, pointsSpent } from '../systems/passives';
 import { REF_NEW_DIA, REF_INVITER_DIA, REF_WING_AT, refLink } from '../systems/refer';
 import { PVP, isPvp, HEAVEN } from '../world/stages';
@@ -285,7 +286,8 @@ export class Panels implements GuildHost {
     const d = derive(s);
     c.add(k.text(ex + 6, ey + 146, `ATK ${d.atk}   MATK ${d.matk}\nDEF ${d.def}   HP ${d.maxHp}\nคริ ${(d.crit * 100).toFixed(1)}%`, 8, '#f3e6c4', { lineSpacing: 3 }));
     c.add(k.button(ex + 4, ey + 204, 104, 20, '👑 ตั้งค่าเก็บของ', () => this.open('lootopt'), { size: 8, color: 0x4a2a6a }));   // (VIP: pick-up filter + auto-dismantle)
-    c.add(k.button(ex + 4, ey + 228, 104, 20, '📦 คลังเก็บของ', () => this.open('stash'), { size: 8, color: 0x4a3a10 }));   // (player feedback: the shared chest was hidden in the characters window)
+    c.add(k.button(ex + 4, ey + 228, 104, 20, '📦 คลังเก็บของ', () => this.open('stash'), { size: 8, color: 0x4a3a10 }));
+    c.add(k.button(ex + 4, ey + 251, 104, 18, sortLabel(), () => { cycleSort(); sfx.click(); this.rebuild(); }, { size: 7.5, color: 0x2a3a4a }));   // (↕ player request 24 Nov: sort by colour / value)   // (player feedback: the shared chest was hidden in the characters window)
     c.add(ui.add.image(ex + 10, ey + H - 66, 'icon_gold').setScale(0.4));
     c.add(k.text(ex + 20, ey + H - 72, s.gold.toLocaleString() + ' G', 10, '#ffd84a'));
 
@@ -297,10 +299,11 @@ export class Panels implements GuildHost {
     // tabs: items / mounts / followers (director: use and take off right from the bag)
     ([['items', '🎒 ไอเทม'], ['mounts', '🐎 พาหนะ'], ['pets', '⛈ ผู้ติดตาม']] as const).forEach(([id, label], i) => c.add(k.button(gx + i * 86, ey - 2, 82, 20, label, () => { this.bagTab = id; this.rebuild(); }, { size: 8.5, color: this.bagTab === id ? 0x6a4a10 : 0x2a1d12 })));
     if (this.bagTab !== 'items') { this.bagRides(c, g, gx, gy, x + W - 14 - gx, H - 44 - 24); return; }
+    const view = sortItems(s.inventory);   // (↕ the chosen order — only how it is shown)
     for (let j = 0; j < Math.min(per, N - this.bagPage * per); j++) {
       const i = this.bagPage * per + j;
       const cx = gx + (j % cols) * (cs + gap), cy = gy + Math.floor(j / cols) * (cs + gap);
-      const it = s.inventory[i];
+      const it = view[i]?.it;
       const def = it ? itemDef(it.id) : null;
       k.iconSlot(g, cx, cy, cs, it ? RARITY_COLORS[rarOf(it)] : undefined, !!it && it.uid === this.selUid);
       if (it && def) {
