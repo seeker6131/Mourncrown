@@ -1303,6 +1303,8 @@ export class Room {
         if (p.wg && !o.w.includes(p.wg)) p.wg = ''; if (p.au && p.au !== o.au) p.au = ''; if (p.r && !o.m.includes(p.r)) p.r = '';
         if (!o.pe) p.pe = 0; if (!o.fo) p.fo = 0; if (!o.sn) p.sn = 0; if (!o.nc) p.nc = 0; if (!o.sk) p.sk = 0; p.wu = Math.min(p.wu, o.wu); if (p.a && p.a !== o.a) p.a = 0;
       } }
+      // (24 Nov: one hero's speed flag was written 6 times in 0.3 s — the spots arriving while the flag was written read the
+      //  old 'not flagged yet': the note is saved before the write now)
       // 🏃 (player report 23 Nov: "someone runs so fast you can't follow him") the fastest the game allows is ~162 px/s
       //  (the dragon); a hero that keeps going far faster is flagged for the back office (never banned by this alone).
       //  (spots come 5 a second while someone can see the hero; a longer gap or a jump over 600 px — a respawn, the stuck
@@ -1315,7 +1317,7 @@ export class Room {
         if ((me.sMs ?? 0) >= 3000) {
           const v = (me.sD ?? 0) / (me.sMs! / 1000); me.sD = 0; me.sMs = 0;
           me.sBad = v > SPEED_MAX ? (me.sBad ?? 0) + 1 : 0;
-          if (me.sBad >= 2 && now - (me.sFlagT ?? 0) > 600000) { me.sFlagT = now; me.sBad = 0; await flag(this.env, me.id, 'speed', `${me.name} • ${Math.round(v)} px/s (game max ~162) • map ${mapOfRoom(room)}`); }
+          if (me.sBad >= 2 && now - (me.sFlagT ?? 0) > 600000) { me.sFlagT = now; me.sBad = 0; (ws as WSX).serializeAttachment(me); await flag(this.env, me.id, 'speed', `${me.name} • ${Math.round(v)} px/s (game max ~162) • map ${mapOfRoom(room)}`); }
         }
       }
       me.p = p; (ws as WSX).serializeAttachment(me);
@@ -1362,7 +1364,7 @@ export class Room {
       const pool = r.wb && wcap < Infinity ? Math.min(me.bud, me.wbud ?? 0) : me.bud;
       const want = Math.round(Number(m.n) || 0), n = Math.max(0, Math.min(want, pool));
       // 🛡 hits the cap held back: many in a minute = a game hitting harder than its hero can (back office flag 'dmgCap')
-      if (now - (me.clipT ?? 0) > 60000) { if ((me.clip ?? 0) >= 15 && (me.clip ?? 0) > (me.hitN ?? 0) * 0.3 && now - (me.clipFlagT ?? 0) > 600000) { me.clipFlagT = now; await flag(this.env, me.id, 'dmgCap', `${me.name} • ${me.clip}/${me.hitN} hits over the cap • real ~${me.dps ?? 0}/s • map ${mapOfRoom(room)}`); } me.clipT = now; me.clip = 0; me.hitN = 0; }
+      if (now - (me.clipT ?? 0) > 60000) { if ((me.clip ?? 0) >= 15 && (me.clip ?? 0) > (me.hitN ?? 0) * 0.3 && now - (me.clipFlagT ?? 0) > 600000) { me.clipFlagT = now; (ws as WSX).serializeAttachment(me); await flag(this.env, me.id, 'dmgCap', `${me.name} • ${me.clip}/${me.hitN} hits over the cap • real ~${me.dps ?? 0}/s • map ${mapOfRoom(room)}`); } me.clipT = now; me.clip = 0; me.hitN = 0; }
       me.hitN = (me.hitN ?? 0) + 1; if (want > pool + 1) me.clip = (me.clip ?? 0) + 1;
       if (!n) { (ws as WSX).serializeAttachment(me); return; }
       me.bud -= n; if (r.wb && me.wbud !== undefined) me.wbud -= n; (ws as WSX).serializeAttachment(me);
