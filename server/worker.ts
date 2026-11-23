@@ -38,7 +38,7 @@ import { WING_BY_ID } from '../src/data/wings';
 import { MOUNTS } from '../src/data/mounts';
 import { isRaid, isHeaven, heavenStage } from '../src/world/stages';
 import { TOWN_BLDS, TOWN_NAME, setTown, repairNeed, repairPoints, repairProgress, isRepaired, type TownRow, type TownBld } from '../src/systems/town';
-import { RAID_SECS, RAID_MIN_KILLS, raidChest, nextRaid, type RaidPlan } from '../src/systems/townRaid';
+import { RAID_SECS, RAID_MIN_KILLS, RAID_ON, raidChest, nextRaid, type RaidPlan } from '../src/systems/townRaid';
 import { gainExp, derive } from '../src/systems/stats';
 import type { RaidRun } from '../src/server/mapSim';
 import { BOT_ROOM_MAX, botRoomOk, botsIn } from '../src/systems/bots';
@@ -84,7 +84,7 @@ async function townInfo(env: Env, fresh = false) {
     try {
       const rows = (await env.DB.prepare('SELECT bid, broken, at, donated, need, donors FROM town').all<TownRow & { donors: string | null }>()).results;
       const pv = await kvGet(env, 'raid_plan'); let set: RaidPlan | null = null; try { set = pv ? JSON.parse(pv) : null; } catch { set = null; }
-      const plan = nextRaid(now, set);   // (the daily 12:00 / 18:00 / 21:00 raid, or a time the admin set)
+      const plan = RAID_ON ? nextRaid(now, set) : null;   // (the daily 12:00 / 18:00 / 21:00 raid, or a time the admin set — none while paused)
       townC = { at: now, rows, plan };
     } catch { townC.at = now - 10000; }   // (the database is busy: try again in 10 s)
     setTown(townC.rows, now);

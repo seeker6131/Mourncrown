@@ -69,6 +69,8 @@ export const raidFlag = { on: false, wave: 0 };
 /** the raid's time, from the server (null = none planned) */
 export interface RaidPlan { at: number }
 export const raidLive = (p: RaidPlan | null, now: number) => !!p && now >= p.at && now < p.at + RAID_SECS * 1000;
+/** ⏸ the village raid on / off (director 23 Nov: paused for now) — off: no raid is planned, none starts, the bar never shows */
+export const RAID_ON = false;
 /** the daily raids (director: 3 a day at set times) — Thai time */
 export const RAID_HOURS = [12, 18, 21];
 /** the raid now or next: a time the admin set (still to come or under way) wins, otherwise the next daily slot */
