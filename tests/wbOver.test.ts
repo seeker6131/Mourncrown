@@ -18,7 +18,7 @@ it('a hero far above the boss is paid far less', () => {
 it("past the day's share of roaming bosses the pay is small", async () => {
   const { WB_DAY } = await import('../src/server/handlers');
   const s = startNewGame('x', 'warrior'); s.level = 15; useMem(newMem());
-  const c = { now: Date.now(), rnd: () => 0.5, admin: true }, L = LANDS[0];
+  const c = { now: Date.UTC(2026, 10, 23, 5), rnd: () => 0.5, admin: true }, L = LANDS[0];   // (a fixed noon: the day must not turn during the test)
   handlers.enterMap(s, { n: 2 }, c);
   const golds = [];
   for (let i = 0; i < WB_DAY + 1; i++) { c.now += 60000; golds.push(handlers.wbKill(s, { sid: i, key: L.boss.key, kind: L.boss.kind, lv: 13, share: 1, killer: true }, c).gold); }

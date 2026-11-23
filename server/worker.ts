@@ -824,16 +824,18 @@ export class Room {
   constructor(private state: DOState, private env: Env) {}
   private all(skip?: WebSocket) { return this.state.getWebSockets().filter(w => w !== skip).map(w => ({ w, a: (w as WSX).deserializeAttachment() as Who })).filter(x => x.a); }
   private async lvOf(ws: WebSocket, me: Who, now: number) {
-    if (!me.lv || now - (me.lvT ?? 0) > 60000) {   // the level from the player's character on the server (not what the game says), once a minute
+    if (!me.lv || !me.dps || now - (me.lvT ?? 0) > 60000) {   // the level (and real damage) from the player's character on the server (not what the game says), once a minute
       try { const r = (await (await this.env.PLAYER.get(this.env.PLAYER.idFromName(me.id)).fetch(new Request('https://p/lv?id=' + me.id))).json()) as { lv: number; dps?: number }; me.lv = r.lv; me.dps = Number(r.dps) || 0; } catch { me.lv = me.lv ?? 1; }
       me.lvT = now; (ws as WSX).serializeAttachment(me);
     }
     return Math.max(1, Math.min(999, me.lv ?? 1));
   }
   /** 👑 the supporter tier others see on this hero's name plate — from the server's character, never from the game */
+  // (dps too: this resets the level clock — 23 Nov, without it the room never knew a hero's real damage, so the roaming
+  //  boss never toughened and no hit was held back)
   private async supOf(ws: WebSocket, me: Who, now: number) {
     if (me.supT === undefined || now - me.supT > 120000) {
-      try { const r = (await (await this.env.PLAYER.get(this.env.PLAYER.idFromName(me.id)).fetch(new Request('https://p/lv?id=' + me.id))).json()) as { lv: number; sup?: number; pl?: number; own?: Looks | null }; me.sup = Math.max(0, Math.min(7, Number(r.sup) || 0)); me.pl = r.pl === 5 ? 5 : 0; me.own = r.own ?? null; me.lv = r.lv; me.lvT = now; } catch { me.sup = me.sup ?? 0; }
+      try { const r = (await (await this.env.PLAYER.get(this.env.PLAYER.idFromName(me.id)).fetch(new Request('https://p/lv?id=' + me.id))).json()) as { lv: number; dps?: number; sup?: number; pl?: number; own?: Looks | null }; me.sup = Math.max(0, Math.min(7, Number(r.sup) || 0)); me.pl = r.pl === 5 ? 5 : 0; me.own = r.own ?? null; me.lv = r.lv; me.dps = Number(r.dps) || 0; me.lvT = now; } catch { me.sup = me.sup ?? 0; }
       me.supT = now; (ws as WSX).serializeAttachment(me);
     }
     return me.sup ?? 0;
