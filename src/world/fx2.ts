@@ -21,18 +21,19 @@ export function preloadFx2(scene: Phaser.Scene, part: 'first' | 'village' | 'lat
     const k = name(p); if (!sheets[k] || scene.textures.exists('fx2_' + k)) continue;
     if (part === 'first' && !FIRST.has(k)) continue; if (part === 'village' && !VILLAGE.has(k)) continue; if (part === 'later' && FIRST.has(k)) continue;
     scene.load.atlas('fx2_' + k, url, sheets[k] as never);
+    scene.load.once(`filecomplete-atlasjson-fx2_${k}`, () => animOf(scene, k));   // (23 Nov: the effects loaded behind the game got no animation when another load was running — level-up, drop pillars, auras never played)
   }
 }
-export function createFx2Anims(scene: Phaser.Scene) {
-  for (const [k, j] of Object.entries(sheets)) {
-    if (!scene.textures.exists('fx2_' + k) || scene.anims.exists('fx2_' + k)) continue;
-    const ms = j.frames.reduce((a, f) => a + (f.duration || 83), 0) / Math.max(1, j.frames.length);
-    scene.anims.create({ key: 'fx2_' + k, frames: j.frames.map(f => ({ key: 'fx2_' + k, frame: f.filename })), frameRate: 1000 / ms, repeat: LOOP.has(k) || k.startsWith('fxa_') ? -1 : 0 });
-  }
+/** one effect's animation, once its picture is in */
+function animOf(scene: Phaser.Scene, k: string) {
+  const j = sheets[k]; if (!j || !scene.textures.exists('fx2_' + k) || scene.anims.exists('fx2_' + k)) return;
+  const ms = j.frames.reduce((a, f) => a + (f.duration || 83), 0) / Math.max(1, j.frames.length);
+  scene.anims.create({ key: 'fx2_' + k, frames: j.frames.map(f => ({ key: 'fx2_' + k, frame: f.filename })), frameRate: 1000 / ms, repeat: LOOP.has(k) || k.startsWith('fxa_') ? -1 : 0 });
 }
+export function createFx2Anims(scene: Phaser.Scene) { for (const k of Object.keys(sheets)) animOf(scene, k); }
 /** a sprite playing the effect, its anchor (feet / centre from the artist) at (x, y); one-shot effects remove themselves */
 export function fx2(scene: Phaser.Scene, key: string, x: number, y: number, depth?: number, scale = 1) {
-  const j = sheets[key]; if (!j || !scene.anims.exists('fx2_' + key)) return null;
+  const j = sheets[key]; if (j) animOf(scene, key); if (!j || !scene.anims.exists('fx2_' + key)) return null;
   const f = j.frames[0].frame, a = j.meta.anchor ?? { x: f.w / 2, y: f.h / 2 };
   const sp = scene.add.sprite(Math.round(x), Math.round(y), 'fx2_' + key, j.frames[0].filename).setOrigin(a.x / f.w, a.y / f.h).setDepth(depth ?? y).setScale(scale);
   sp.play('fx2_' + key);

@@ -47,6 +47,7 @@ import { TEST_HOOKS } from '../core/testHooks';
 import { mountOn, hasMount } from '../systems/mounts';
 
 import { STAGES, LANDS, WILD, DUNGEON, DUNGEON_WAVES, DUNGEON_SECS, dungeonStage } from '../world/stages';
+import { FAURAS, FAURA_DAYS, FAURA_PRICE_30, FAURA_PRICE_X, activeFAura, fauraOwned, fauraUntil } from '../systems/fashionAura';
 import { RECIPES } from '../data/alchemy';
 import { potLeft, SHOP_POT_DAILY } from '../systems/shopCap';
 import { act, actServer, callServer, isOnline, refused } from '../net/client';
@@ -1354,13 +1355,13 @@ export class Panels implements GuildHost {
   }
 
   // ---------------- 💎 PREMIUM: top-up / VIP / diamond shop ----------------
-  premTab: 'topup' | 'vip' | 'shop' | 'ticket' = 'vip';
+  premTab: 'topup' | 'vip' | 'shop' | 'ticket' | 'aura' = 'vip';
   buildPremium(c: Phaser.GameObjects.Container) {
     const s = S(), ui = this.ui, k = this.k;
     const W = Math.min(620, ui.VW - 16), H = 330;
     const { x, y, g } = this.window(c, W, H, '🏪 ร้านค้า');
-    const tabs: [typeof this.premTab, string][] = [['vip', '👑 บัตร VIP'], ['shop', '💎 ร้านเพชร'], ['topup', '💳 เติมเพชร'], ['ticket', '🎟 ตั๋วดันเจี้ยน']];
-    tabs.forEach(([id, label], i) => c.add(k.button(x + 14 + i * 104, y + 30, 98, 22, label, () => { this.premTab = id; this.rebuild(); }, { size: 9, color: this.premTab === id ? 0x6a4a10 : 0x2a1d12 })));
+    const tabs: [typeof this.premTab, string][] = [['vip', '👑 บัตร VIP'], ['shop', '💎 ร้านเพชร'], ['topup', '💳 เติมเพชร'], ['ticket', '🎟 ตั๋วดันเจี้ยน'], ['aura', '💫 ออร่า']];
+    tabs.forEach(([id, label], i) => c.add(k.button(x + 14 + i * 94, y + 30, 90, 22, label, () => { this.premTab = id; this.rebuild(); }, { size: 9, color: this.premTab === id ? 0x6a4a10 : 0x2a1d12 })));
     c.add(k.text(x + W - 16, y + 34, `💎 ${diamonds(s).toLocaleString()}`, 11, '#8fe8ff').setOrigin(1, 0));
     const top = y + 60;
     if (this.premTab === 'ticket') {   // 🎟 extra daily-dungeon tickets for gold (handlers dungeonTicket)
@@ -1378,6 +1379,36 @@ export class Panels implements GuildHost {
           if (this.cur === 'premium') this.rebuild(); });
       }, { size: 10, color: 0x1f4a2a, disabled: price === undefined }));
       c.add(k.text(x + W / 2, top + 164, 'ซื้อได้วันละ 3 ใบ ราคาเพิ่มทุกใบ • นับใหม่ทุกวัน 07:00 น. • ใช้ทองเท่านั้น (ไม่ขายด้วยเพชร)', 8, '#a89878', { wordWrap: { width: W - 60 }, align: 'center' }).setOrigin(0.5, 0));
+    } else if (this.premTab === 'aura') {   // 💫 fashion auras (systems/fashionAura.ts): a live preview, try on, 30 days / forever, wear / take off
+      const cols = 3, cw = (W - 28 - (cols - 1) * 6) / cols, ch = 118, now = Date.now(), worn = activeFAura(s);
+      FAURAS.forEach((a, i) => {
+        const cx = x + 14 + (i % cols) * (cw + 6), cy = top + Math.floor(i / cols) * (ch + 6), until = fauraUntil(s, a.id), own = fauraOwned(s, a.id, now), on = worn === a.id;
+        g.fillStyle(0x140e1c, 0.96).fillRoundedRect(cx, cy, cw, ch, 6).lineStyle(on ? 2 : 1, on ? 0xffd84a : 0x5a4a6a, 1).strokeRoundedRect(cx, cy, cw, ch, 6);
+        for (const part of ['ground', 'back']) { const key = `fx2_fxa_${a.id}_${part}`; if (!ui.textures.exists(key) || !ui.anims.exists(key)) continue;   // (the aura itself, playing)
+          const sp = ui.add.sprite(cx + 34, cy + 86, key).setBlendMode(Phaser.BlendModes.ADD).setScale(part === 'ground' ? 0.5 : 0.62).setOrigin(0.5, part === 'ground' ? 0.5 : 0.97); sp.play(key); c.add(sp); }
+        c.add(k.text(cx + 68, cy + 8, a.name, 10, '#ffe7a0', { fontStyle: 'bold' }));
+        c.add(k.text(cx + 68, cy + 24, a.desc, 7, '#c8b898', { wordWrap: { width: cw - 74 } }));
+        c.add(k.text(cx + 68, cy + 50, own ? (until === 0 ? '✔ ถาวร' : `✔ เหลือ ${Math.ceil(((until ?? now) - now) / 86400000)} วัน`) : 'ยังไม่มี', 8, own ? '#9fffb0' : '#8a7a6a'));
+        const bw = (cw - 74 - 8) / 2, by = cy + ch - 50, buy = (forever: boolean) => {
+          const price = forever ? FAURA_PRICE_X : FAURA_PRICE_30;
+          if (diamonds(s) < price) { sfx.error(); bus.emit(EV.TOAST, 'เพชรไม่พอ — เติมเพชรได้ที่แท็บ 💳 เติมเพชร', '#ff9a6a'); return; }
+          if (!window.confirm(tr(`ซื้อออร่า ${a.name} ${forever ? 'แบบถาวร' : `${FAURA_DAYS} วัน`} ราคา 💎${price}?`))) return;
+          const r = act('fauraBuy', { id: a.id, forever });
+          if (refused(r)) { sfx.error(); bus.emit(EV.TOAST, r.refused === 'diamonds' ? 'เพชรไม่พอ' : r.refused === 'owned' ? 'มีแบบถาวรแล้ว' : 'ซื้อไม่ได้', '#ff9a6a'); return; }
+          sfx.levelUp(); bus.emit(EV.TOAST, `💫 ได้ออร่า ${a.name} แล้ว — ใส่ให้เลย`, '#ffd84a'); saveGame(s); bus.emit(EV.STATE_CHANGED); this.rebuild();
+        };
+        if (own) c.add(k.button(cx + 68, by, cw - 74, 20, on ? '✔ ใส่อยู่ (กดถอด)' : '💫 ใส่ออร่านี้', () => {
+          const r = act('fauraSet', { id: on ? null : a.id }); if (refused(r)) { sfx.error(); return; }
+          sfx.click(); saveGame(s); bus.emit(EV.STATE_CHANGED); this.rebuild();
+        }, { size: 8, color: on ? 0x4a3a10 : 0x1f4a2a }));
+        else c.add(k.button(cx + 68, by, cw - 74, 20, '👁 ลองใส่ 10 วินาที', () => { sfx.click(); bus.emit('aura:try', a.id); bus.emit(EV.TOAST, `👁 ลองใส่ ${a.name} — ดูที่ตัวละครของคุณ`, '#ffd84a'); this.close(); }, { size: 8, color: 0x2a3a5a }));
+        if (until !== 0) {
+          c.add(k.button(cx + 68, by + 24, bw, 20, `${own ? '+' : ''}${FAURA_DAYS} วัน 💎${FAURA_PRICE_30}`, () => buy(false), { size: 7.5, color: 0x1f4a5a }));
+          c.add(k.button(cx + 68 + bw + 8, by + 24, bw, 20, `ถาวร 💎${FAURA_PRICE_X}`, () => buy(true), { size: 7.5, color: 0x6a3a8a }));
+        }
+      });
+      if (FAURAS.some(a => !ui.anims.exists(`fx2_fxa_${a.id}_back`))) this.ui.time.delayedCall(1500, () => { if (this.cur === 'premium' && this.premTab === 'aura') this.rebuild(); });   // (the previews load behind the game: draw again once they are in)
+      c.add(k.text(x + W / 2, y + H - 18, 'ความสวยอย่างเดียว ไม่เพิ่มพลัง • ใส่ได้ทีละแบบ • ผู้เล่นอื่นเห็น • ไม่แสดงในสนาม PvP • ซื้อ 30 วันซ้ำ = ต่อเวลา', 7.5, '#a89878').setOrigin(0.5, 0));
     } else if (this.premTab === 'vip') {
       const left = vipLeftMs(s), on = left > 0;
       g.fillStyle(on ? 0x3a2a08 : 0x1a140e, 0.9).fillRoundedRect(x + 14, top, 236, H - 76, 5).lineStyle(1.5, on ? 0xffd84a : 0x6a5a40, 1).strokeRoundedRect(x + 14, top, 236, H - 76, 5);

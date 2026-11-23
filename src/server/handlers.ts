@@ -31,6 +31,7 @@ import { WB } from './mapSim';
 import { LAND_SET } from '../data/sets';
 import { dayKey, dailyProgress, type DailyTask } from '../systems/daily';
 import { potLeft, potBought } from '../systems/shopCap';
+import { buyFAura, setFAura } from '../systems/fashionAura';
 import { energy, gatherMult, huntMult, clampRes } from '../systems/economy';
 import { applyKill } from '../systems/rewards';
 import { gatherReward, brew, type Vein } from '../systems/alchemy';
@@ -546,6 +547,9 @@ export const handlers = {
   mailRead: (s: GameState, a: { id: string }) => readMail(s, String(a.id)),
   mailDelete: (s: GameState, a: { id: string }) => deleteMail(s, String(a.id)),
   buyDiamond: (s: GameState, a: { id: string }, c: Ctx) => buyDiamondItem(s, a.id, c.now),
+  /** 💫 fashion auras (systems/fashionAura.ts): buy 30 days / forever, wear one or none */
+  fauraBuy: (s: GameState, a: { id: string; forever?: boolean }, c: Ctx) => { const r = buyFAura(s, String(a?.id ?? ''), !!a?.forever, c.now); return r === 'ok' ? { ok: true } : no(r); },
+  fauraSet: (s: GameState, a: { id: string | null }, c: Ctx) => { const r = setFAura(s, a?.id ? String(a.id) : null, c.now); return r === 'ok' ? { ok: true } : no(r); },
   vipGift: (s: GameState, _a: object, c: Ctx) => claimVipGift(s, c.now),
   /** the main quest chain: every 4th quest also gives a skill point */
   claimTdQuest: (s: GameState, _a: object) => { const q = claimTdQuest(s); if (!q) return q; const i = ((s as { tdq?: { i: number } }).tdq?.i ?? 0); const pt = i > 0 && i % 4 === 0; if (pt) bonusSkillPt(s); return Object.assign({}, q, { skillPt: pt ? 1 : 0 }); },

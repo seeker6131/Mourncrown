@@ -49,6 +49,8 @@ import { invSize } from '../core/state';
 import { activeWing } from '../systems/wings';
 import { wingSpeed, WING_LIFT } from '../data/wings';
 import { WingView, liftSprite } from '../world/wingView';
+import { AuraView } from '../world/auraView';
+import { activeFAura } from '../systems/fashionAura';
 import { potOf, pickPotion, POT_CD, autoOf, potCount } from '../systems/potions';
 import { farmGoal, farmLeft, farmDone, FARM_KEYS, FARM_NAMES, type FarmGoal } from '../systems/farm';
 import { accountName } from '../net/cloud';
@@ -235,6 +237,8 @@ export class TopDownScene extends Phaser.Scene {
   shLast = { x: 0, y: 0 };
   /** 🪽 the wings on the hero (systems/wings.ts) and how high the hero floats now */
   wingView?: WingView; wingLift = 0;
+  /** 💫 the fashion aura worn (or being tried on in the shop) */
+  fAura?: AuraView; fAuraTry: { id: string; until: number } | null = null;
   blocked!: Uint8Array;
   keys?: Record<string, Phaser.Input.Keyboard.Key>;
   dir = 0;
@@ -467,6 +471,7 @@ export class TopDownScene extends Phaser.Scene {
     if (navAuto.on) { navAuto.on = false; if (this.stageN && !this.wild && !this.dungeon && !this.townRaid) this.time.delayedCall(1500, () => { if (this.sys.isActive() && !S().auto) this.toggleAuto(); }); }   // (🧭 quest guide: fight on arrival)
     const onFx = (k: string) => fx2(this, k, this.hero.x, this.hero.y - 18, 99993, 1);
     bus.on('td:fx', onFx); this.events.once('shutdown', () => bus.off('td:fx', onFx));
+    { const onTry = (id: string) => { this.fAuraTry = { id, until: Date.now() + 10000 }; }; bus.on('aura:try', onTry); this.events.once('shutdown', () => { bus.off('aura:try', onTry); this.fAura?.destroy(); this.fAura = undefined; }); }   // 💫 the shop's 'try it on'
     this.village = this.stageN || this.gv || this.inside >= 0 ? undefined : new Village(this, MW, MH);   // (🏠 indoors: no village crowd)
     const home = () => { this.portalCool = this.time.now + 99999; this.cameras.main.fadeOut(250); this.time.delayedCall(260, () => showWait()); this.time.delayedCall(300, () => this.scene.restart({ stage: 0, guild: true })); };
     bus.on('td:guildHome', home); this.events.once('shutdown', () => bus.off('td:guildHome', home));
@@ -1929,7 +1934,7 @@ export class TopDownScene extends Phaser.Scene {
   /** the VIP aura (director: a thin aura hugging the hero's outline, not a bonfire): a glow traced around the hero's own
    *  picture that pulses like breathing energy, and thin flame streaks rising off the body. Colour by VIP card (premium.ts). */
   updateAura() {
-    const s = S(), tier = auraOf(s, vipTier(s)), want = tier ? String(tier) : undefined;   // colour by VIP card (or the 30-day storm aura)
+    const s = S(), tier = this.fAura ? 0 : auraOf(s, vipTier(s)), want = tier ? String(tier) : undefined;   // colour by VIP card (or the 30-day storm aura) — none under a fashion aura (💫 one look at a time)
     const target = (this.riding ? this.riding.rider : this.hero) as Phaser.GameObjects.Sprite;
     if (this.aura && (this.aura.key !== want || this.aura.on !== target)) { this.aura.on.preFX?.remove(this.aura.glow); this.aura.fire.destroy(); this.aura = undefined; }
     if (!want || !VIP_AURA[tier]) return;
@@ -2680,7 +2685,7 @@ export class TopDownScene extends Phaser.Scene {
       if (on) { this.autoRing ??= this.add.graphics().setDepth(2); this.autoRing.clear().lineStyle(1.5, 0xffe07a, 0.28 + Math.sin(time / 400) * 0.08).strokeCircle(hm!.x, hm!.y, ar).setVisible(true); }
       else this.autoRing?.setVisible(false);
     }
-    if (this.supAura) this.supAura.setVisible(h.visible && !this.dead).setPosition(h.x, h.y + 2).setDepth(h.y - 4);
+    if (this.supAura) this.supAura.setVisible(h.visible && !this.dead && !this.fAura).setPosition(h.x, h.y + 2).setDepth(h.y - 4);
     if (this.heroRing) { const fight = (!!this.stageN && !this.wild) || !!this.raid || !!this.defense; this.heroRing.setVisible(fight && h.visible && !this.dead && !this.upgRing).setPosition(h.x, h.y - 1).setDepth(h.y - 3); }   // (centred on the feet — 2px lower read as floating, director)
     { // riding: on when a mount is chosen, outdoors, not in a fight / at work (attacks and gathering get off for 2.5 s)
       const want = activeWing(S()) || isPvp(this.stageN) ? null : mountOn(S()), can = !!want && this.inside < 0 && !this.dead && time > this.rideBlockT && mountReady(this, want);
@@ -2698,6 +2703,12 @@ export class TopDownScene extends Phaser.Scene {
       liftSprite(h, this.wingLift);
       this.wingView?.update(h.x, h.y, this.wingLift, headH(this, this.F.key) * h.scaleY, this.dir, this.heroMoving, time, h.visible && !this.dead);
     }
+    {   // 💫 the fashion aura (or one tried on in the shop): not in PvP, not indoors, not when dead
+      const tr = this.fAuraTry && this.fAuraTry.until > Date.now() ? this.fAuraTry.id : null, id = isPvp(this.stageN) || this.inside >= 0 ? '' : tr ?? activeFAura(S()) ?? '';
+      if (this.fAura && (this.fAura.id !== id || this.fAura.low !== gfx.low || this.fAura.stale())) { this.fAura.destroy(); this.fAura = undefined; }
+      if (id && !this.fAura) this.fAura = new AuraView(this, id, gfx.low);
+      this.fAura?.update(h.x, h.y, headH(this, this.F.key) * h.scaleY, this.dir, h.visible && !this.dead, time);
+    }
     if (this.pChest) this.chestTick(time);
     if (this.bv) { const now = Date.now(); this.bv.update(now); if (!this.dead && time > this.brZoneT && this.bv.outside(this.hero.x, this.hero.y, now)) { this.brZoneT = time + 3000; bus.emit(EV.TOAST, '⚠ คุณอยู่นอกวง! เลือดลดทุกวินาที — กลับเข้าวงสีแดง', '#ff6a5a'); } }
     if (this.pvpLoot.size && time > this.pvpPickT && !this.dead) { this.pvpPickT = time + 250; for (const [did, l] of this.pvpLoot) if (Math.hypot(l.x - h.x, l.y - h.y) < 30) this.link?.ppick(did); }
@@ -2705,7 +2716,7 @@ export class TopDownScene extends Phaser.Scene {
     this.updatePet(time); this.updateHomeArrow(time);
     if (this.link) {
       const s0 = S(), d0 = derive(s0);
-      this.link.pos({ x: Math.round(h.x), y: Math.round(h.y), d: this.dir, f: this.F.key, mv: this.heroMoving ? 1 : 0, hp: Math.round(100 * s0.hp / Math.max(1, d0.maxHp)), a: auraOf(s0, vipTier(s0)), r: this.riding?.id ?? '', lv: s0.level, pe: this.pet ? 1 : 0, fo: this.fox ? 1 : 0, nc: activeNameColor(s0) ? 1 : 0, sk: this.riding?.skin ? 1 : 0, wu: upgTier(weaponUpg(s0)), wg: this.wingView?.id ?? '' });
+      this.link.pos({ x: Math.round(h.x), y: Math.round(h.y), d: this.dir, f: this.F.key, mv: this.heroMoving ? 1 : 0, hp: Math.round(100 * s0.hp / Math.max(1, d0.maxHp)), a: auraOf(s0, vipTier(s0)), r: this.riding?.id ?? '', lv: s0.level, pe: this.pet ? 1 : 0, fo: this.fox ? 1 : 0, nc: activeNameColor(s0) ? 1 : 0, sk: this.riding?.skin ? 1 : 0, wu: upgTier(weaponUpg(s0)), wg: this.wingView?.id ?? '', au: isPvp(this.stageN) ? '' : activeFAura(s0) ?? '' });
       this.bots?.update();
       this.peers?.update(dt);
     }
