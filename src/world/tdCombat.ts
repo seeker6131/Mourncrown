@@ -965,7 +965,7 @@ export class Combat {
     if (e.t === 'ms') this.applyMs(e.a);
     else if (e.t === 'wb') {   // a roaming boss: a minute's warning, its arrival, its leaving
       if (e.k === 'warn') { bus.emit(EV.TOAST, '⚠ ลางร้าย... ฟ้าเริ่มมืด บอสเร่ร่อนกำลังจะมาที่แผนที่นี้ในอีก 1 นาที!', '#ff9a7a'); sfx.bossRoar(); this.s.cameras.main.flash(400, 60, 0, 20); }
-      else if (e.k === 'spawn') { this.charReady(e.key); bus.emit(EV.TOAST, `👹 บอสเร่ร่อน "${e.name}" ปรากฏตัวแล้ว! รุมตีได้ — ทอง/EXP แบ่งตามดาเมจ ไอเท็มให้คนตีตาย`, '#ff6a5a'); sfx.bossRoar(); this.wbAt = { x: e.x, y: e.y, name: e.name, sid: e.sid }; }
+      else if (e.k === 'spawn') { this.charReady(e.key); bus.emit(EV.TOAST, `👹 บอสเร่ร่อน "${e.name}" ปรากฏตัวแล้ว! รุมตีได้ — ทอง/EXP แบ่งตามดาเมจ ทุกคนที่ช่วยตีได้ลุ้นไอเท็ม`, '#ff6a5a'); sfx.bossRoar(); this.wbAt = { x: e.x, y: e.y, name: e.name, sid: e.sid }; }
       else { bus.emit(EV.TOAST, `💨 ${e.name} หายไปแล้ว...`, '#c8b89a'); this.wbAt = null; }
     }
     else if (e.t === 'mhp') {

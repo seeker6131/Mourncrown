@@ -13,7 +13,7 @@ import type { TownBld } from '../systems/town';
 /** the map's walls (1 bit a cell, row by row), meadows, gate and boss meadow — sent by the players' games */
 export interface Grid { w: number; h: number; c: number; bits: Uint8Array; /** cells under a tree crown: walkable, but no monster appears there */ hide?: Uint8Array; clear: { x: number; y: number; r: number; boss?: boolean }[]; gate: { x: number; y: number } }
 export interface SimPlayer { id: string; x: number; y: number; hp: number; lv: number }
-export interface SMon {
+export interface SMon { /** ⚔ (roaming boss) each hitter's damage a second, from their gear — it toughens to who fights it */ hd?: Record<string, number>;
   sid: number; mob: StageMon; boss: boolean; elite: boolean; animal: boolean; hp: number; max: number; dmg: Record<string, number>; alive: boolean;
   x: number; y: number; hx: number; hy: number; dir: number; mv: boolean; atT: number; last: number; hitT: number; tgt?: string;
   wanderT: number; idle: boolean; fleeT: number; spT: number; chT: number; chargeEnd: number; cvx: number; cvy: number; join: number; /** seconds it has tried to move and not got anywhere */ stuck: number;
@@ -40,8 +40,8 @@ export const BOSS_RESPAWN = 300000;
  *  together); it hits 1.3x as hard as a land boss. */
 // (15 Nov balance check: real players hit 3-5x the reference hero, so a roaming boss fell in ~25 s and paid as much EXP as
 //  ~480 kills — hp 1.5 → 2.5 makes the hunt a real fight; its rewards per kill stay the same)
-// (23 Nov, director: "roaming bosses come too often and die too easily — people farm them") gap 8-14 → 15-25 min, HP x2.5 → x3.5
-export const WB = { first: [180000, 360000], gap: [900000, 1500000], life: 480000, idle: 180000, near: 420, hp: 3.5, perPlayer: 0.7, atk: 1.3, maxPlayers: 8 } as const;   // (idle: nobody hit it for 3 min = it leaves; near: a player this close wakes the room)
+// (23 Nov, director: "roaming bosses come too often and die too easily — people farm them") gap 8-14 → 25-40 min ("fewer, no farming"), HP x2.5 → x3.5
+export const WB = { first: [180000, 360000], gap: [1500000, 2400000], life: 480000, idle: 180000, near: 420, hp: 3.5, perPlayer: 0.7, atk: 1.3, maxPlayers: 8 } as const;   // (idle: nobody hit it for 3 min = it leaves; near: a player this close wakes the room)
 /** strong gear from Lv20 up made the roaming boss a 15-30 s fight: part of the gear HP (see gearHp) — solo stays a close fight */
 export const wbGear = (lv: number) => Math.max(1, gearHp(lv) / 2.5);
 export const WB_KEYS = LANDS.map(l => l.boss.key);
