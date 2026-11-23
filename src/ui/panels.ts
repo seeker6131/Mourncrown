@@ -1315,6 +1315,7 @@ export class Panels implements GuildHost {
     b('🏛 กิลด์ & หมู่บ้านกิลด์', () => this.openGuild('home'), 0x4a3a10);
     b('📜 กระดานค่าหัว (บอสเร่ร่อน)', () => this.open('bounty'), 0x4a3a10);
     b('🐎 สัตว์ขี่', () => this.open('mounts'), 0x4a3a10);
+    b('📖 คลังของสะสม (ปีก / สัตว์ / ออร่า)', () => { try { window.open('./collection.html', '_blank', 'noopener'); } catch { /* blocked */ } }, 0x3a2a5a);   // (public/collection.html)
     if (SUP_OPEN) b('👑 ผู้ร่วมสร้างตำนาน', () => this.open('sup'), 0x6a4a10);
     if (CBT_ACTIVE) b(`🎁 ของขวัญ CBT${cbtReady(s) ? ' (รับได้!)' : ''}`, () => this.open('cbt'), 0x5a2a6a);
     b(`🏆 สะสม & ฉายา${ACHS.some(a => !titlesOf(s).includes(a.id) && achProgress(s, a) >= a.need) ? ' (รับได้!)' : ''}`, () => this.open('collection'), 0x4a3a10);

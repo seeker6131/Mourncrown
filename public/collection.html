@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mourncrown — คลังของสะสม</title>
+<meta name="description" content="ปีก สัตว์ขี่ สัตว์เลี้ยง และออร่าทั้งหมดใน Mourncrown แยกตามความหายาก พร้อมบอกว่าหาได้จากไหนในเกม">
+<!-- 📖 The collection page (director 23 Nov): every wing, mount, pet and fashion aura by rarity, and where it comes from.
+     Pictures: tools/build_collection.py -> public/collection/*.png. Never show any chance or rate here (house rule). -->
+<style>
+  :root { --bg: #0e0a14; --card: #1a1424; --card2: #221a2e; --line: #3a2e4a; --gold: #ffd84a; --text: #f3e6c4; --dim: #a89aa8;
+          --c-n: #c8c8c8; --c-l: #ffa53a; --c-sl: #ff4a5a; --c-x: #c07aff; --c-f: #5ad8ff; }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: radial-gradient(ellipse at top, #2a1838, var(--bg) 65%); background-color: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, 'Segoe UI', sans-serif; min-height: 100vh; }
+  main { max-width: 1040px; margin: 0 auto; padding: 26px 16px 56px; }
+  .brand { text-align: center; font: 800 13px Georgia, serif; letter-spacing: 6px; color: #d9b45a; }
+  h1 { margin: 6px 0 0; text-align: center; font-size: clamp(26px, 6vw, 40px); color: #fff; text-shadow: 0 0 22px rgba(192, 122, 255, .45); }
+  .sub { text-align: center; color: var(--dim); margin: 6px auto 20px; max-width: 560px; }
+  .bar { position: sticky; top: 0; z-index: 5; background: rgba(14, 10, 20, .92); backdrop-filter: blur(6px); padding: 10px 0 8px; margin: 0 -16px 8px; padding-left: 16px; padding-right: 16px; }
+  .tabs, .chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar, .chips::-webkit-scrollbar { display: none; }
+  .chips { margin-top: 8px; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  .tab { flex: none; padding: 8px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); font-weight: 700; }
+  .tab[aria-pressed="true"] { background: #4a2a6a; border-color: #c07aff; }
+  .chip { flex: none; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--line); background: transparent; font-size: 13px; color: var(--dim); }
+  .chip[aria-pressed="true"] { color: #fff; border-color: currentColor; }
+  .chip[data-r="n"][aria-pressed="true"] { color: var(--c-n); } .chip[data-r="L"][aria-pressed="true"] { color: var(--c-l); }
+  .chip[data-r="SL"][aria-pressed="true"] { color: var(--c-sl); } .chip[data-r="X"][aria-pressed="true"] { color: var(--c-x); } .chip[data-r="F"][aria-pressed="true"] { color: var(--c-f); }
+  h2 { margin: 22px 0 10px; font-size: 18px; display: flex; align-items: baseline; gap: 10px; }
+  h2 small { color: var(--dim); font-weight: 400; font-size: 13px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+  .card { background: linear-gradient(180deg, var(--card2), var(--card)); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px 12px; display: grid; gap: 6px; align-content: start; position: relative; overflow: hidden; }
+  .card::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 3px; background: var(--rc); }
+  .pic { height: 132px; display: grid; place-items: center; border-radius: 8px; background: radial-gradient(circle at 50% 60%, color-mix(in srgb, var(--rc) 22%, transparent), transparent 70%); }
+  .pic img { max-width: 100%; max-height: 128px; image-rendering: pixelated; }
+  .top { display: flex; align-items: center; gap: 8px; }
+  .name { flex: 1; font-weight: 800; font-size: 16px; }
+  .rar { flex: none; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 6px; color: #120a18; background: var(--rc); }
+  .perk { font-size: 13px; color: var(--dim); }
+  .where { display: grid; gap: 4px; margin-top: 2px; }
+  .w { font-size: 13px; padding: 5px 8px; border-radius: 7px; background: rgba(255, 255, 255, .05); border-left: 3px solid var(--rc); }
+  .only { font-size: 11px; font-weight: 800; color: var(--gold); letter-spacing: .3px; }
+  .note { margin-top: 26px; padding: 12px 14px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); color: var(--dim); font-size: 13px; }
+  .note b { color: var(--text); }
+  .play { display: block; width: max-content; margin: 22px auto 0; padding: 12px 26px; border-radius: 12px; background: linear-gradient(180deg, #8a4ad8, #5a2a9a); color: #fff; font-weight: 800; text-decoration: none; box-shadow: 0 6px 24px rgba(138, 74, 216, .35); }
+  .empty { color: var(--dim); padding: 20px 0; text-align: center; }
+  @media (max-width: 480px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .pic { height: 104px; } .pic img { max-height: 100px; } .name { font-size: 14px; } .card { padding: 8px 9px 10px; } .w { font-size: 12px; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand">MOURNCROWN</div>
+  <h1>คลังของสะสม</h1>
+  <p class="sub">ปีก สัตว์ขี่ สัตว์เลี้ยง และออร่า ทั้งหมดในเกม เรียงตามความหายาก พร้อมบอกว่าหาได้จากไหน</p>
+
+  <div class="bar">
+    <div class="tabs" role="tablist">
+      <button class="tab" data-c="all" aria-pressed="true">ทั้งหมด</button>
+      <button class="tab" data-c="wing" aria-pressed="false">🪽 ปีก</button>
+      <button class="tab" data-c="mount" aria-pressed="false">🐎 สัตว์ขี่</button>
+      <button class="tab" data-c="pet" aria-pressed="false">🦊 สัตว์เลี้ยง</button>
+      <button class="tab" data-c="aura" aria-pressed="false">💫 ออร่า</button>
+    </div>
+    <div class="chips">
+      <button class="chip" data-r="all" aria-pressed="true">ทุกระดับ</button>
+      <button class="chip" data-r="X" aria-pressed="false">Limited</button>
+      <button class="chip" data-r="SL" aria-pressed="false">SL</button>
+      <button class="chip" data-r="L" aria-pressed="false">Legend</button>
+      <button class="chip" data-r="F" aria-pressed="false">แฟชั่น</button>
+      <button class="chip" data-r="n" aria-pressed="false">ทั่วไป</button>
+    </div>
+  </div>
+
+  <div id="list"></div>
+
+  <div class="note">
+    <b>ได้ของซ้ำ?</b> ปีกหรือสัตว์ที่มีอยู่แล้ว จะกลายเป็น ⭐ ดาว เก็บไว้แลกของรางวัลได้ ไม่เสียเปล่า<br>
+    <b>ใส่ยังไง?</b> กระเป๋า → แท็บผู้ติดตาม เลือกใส่ปีก / สัตว์ขี่ / สัตว์เลี้ยง ได้ทีละอย่าง • ออร่าใส่ที่ ร้านค้า → 💫 ออร่า<br>
+    <b>ความเร็ว</b> ปีกและสัตว์ขี่ช่วยให้เดินเร็วขึ้นเท่านั้น ไม่เพิ่มพลังโจมตี
+  </div>
+  <a class="play" href="./">⚔ เข้าเล่น Mourncrown</a>
+</main>
+<script>
+// [category, id, picture, name, rarity (n / L / SL / X / F), perk, where to get it[], only-from note]
+const R = { n: ['ทั่วไป', '--c-n'], L: ['Legend', '--c-l'], SL: ['SL', '--c-sl'], X: ['Limited', '--c-x'], F: ['แฟชั่น', '--c-f'] };
+const SLOT = '🎰 ตู้สุ่มปีก (ใช้เพชร)', MSLOT = '🎰 ตู้สุ่ม แท็บสัตว์ขี่ (ใช้เพชร)', BOX = '🎁 กล่องลับเทวา', GOLDEN = '✨ มอนทอง (ทุกด่าน)', WB = '👹 บอสเร่ร่อน (คนที่ปิดฉาก / คนช่วยตี)', WHEEL = '💎 กงล้อเพชร', STAR = '⭐ แลกด้วยดาว 150 ดวง';
+const ITEMS = [
+  ['wing', 'x_garuda', 'wing_x_garuda', 'ปีกพญาครุฑ', 'X', 'เดินเร็วขึ้น 10% • เปลวไฟแดงทองลุกโชน', [BOX], 'มีในกล่องลับเทวาเท่านั้น'],
+  ['wing', 'x_time', 'wing_x_time', 'ปีกนาฬิกาทราย', 'X', 'เดินเร็วขึ้น 15% • ปีกซีซั่น 1', ['🎟 ซีซั่นพาส 1 ขั้น 50 (Premium)'], 'ซีซั่น 1 เท่านั้น'],
+  ['wing', 'ltd', 'wing_ltd', 'ปีกพายุอสนี', 'X', 'เดินเร็วขึ้น 10% • สายฟ้าวิ่งตามปีก', [SLOT, BOX, '🤝 ชวนเพื่อนเล่นถึง Lv30 ครบ 3 คน'], ''],
+  ['wing', 'x_cosmos', 'wing_x_cosmos', 'ปีกจักรวาล', 'X', 'เดินเร็วขึ้น 10% • ดวงดาวระยิบรอบตัว', [SLOT, BOX], ''],
+  ['wing', 'x_fallen', 'wing_x_fallen', 'ปีกเทวาตกสวรรค์', 'X', 'เดินเร็วขึ้น 10% • ขนนกขาวดำโปรยลง', [SLOT, BOX], ''],
+  ['wing', 's_naga', 'wing_s_naga', 'ปีกนาคราช', 'SL', 'เดินเร็วขึ้น 5% • ประกายมรกตทองวนรอบ', [BOX], 'มีในกล่องลับเทวาเท่านั้น'],
+  ['wing', 'sl', 'wing_sl', 'ปีกเพลิงชาด', 'SL', 'เดินเร็วขึ้น 5% • ออร่าบางๆ', [SLOT, BOX], ''],
+  ['wing', 's_ice', 'wing_s_ice', 'ปีกผลึกน้ำแข็ง', 'SL', 'เดินเร็วขึ้น 5% • ออร่าบางๆ', [SLOT, BOX], ''],
+  ['wing', 's_dragon', 'wing_s_dragon', 'ปีกมังกรมรกต', 'SL', 'เดินเร็วขึ้น 5% • ออร่าบางๆ', [SLOT, BOX], ''],
+  ['wing', 's_moon', 'wing_s_moon', 'ปีกแสงจันทร์', 'SL', 'เดินเร็วขึ้น 5% • ออร่าบางๆ', [SLOT, BOX], ''],
+  ['wing', 's_gold', 'wing_s_gold', 'ปีกเกราะทองศักดิ์สิทธิ์', 'SL', 'เดินเร็วขึ้น 5% • ออร่าบางๆ', [SLOT, BOX], ''],
+  ['wing', 'legend', 'wing_legend', 'ปีกนางฟ้าขาว', 'L', 'เดินเร็วขึ้น 3%', [SLOT], ''],
+  ['wing', 'l_hawk', 'wing_l_hawk', 'ปีกเหยี่ยวทอง', 'L', 'เดินเร็วขึ้น 3%', [SLOT], ''],
+  ['wing', 'l_fairy', 'wing_l_fairy', 'ปีกผีเสื้อมรกต', 'L', 'เดินเร็วขึ้น 3%', [SLOT], ''],
+  ['wing', 'l_bat', 'wing_l_bat', 'ปีกค้างคาวรัตติกาล', 'L', 'เดินเร็วขึ้น 3%', [SLOT], ''],
+  ['wing', 'l_leaf', 'wing_l_leaf', 'ปีกใบไม้ร่วง', 'L', 'เดินเร็วขึ้น 3%', [SLOT], ''],
+  ['mount', 'dragon', 'mount_dragon', 'มังกรเพลิงนิรันดร์', 'X', 'วิ่งเร็วขึ้น 50% • ไฟลุกตามตัว', ['🏆 บอสค่าหัว', '👑 กิลด์อันดับ 1 ประจำฤดูกาล', WHEEL, STAR], ''],
+  ['mount', 'gdragon', 'mount_gdragon', 'มังกรทองเหินฟ้า', 'X', 'วิ่งเร็วขึ้น 50% • บินได้', [MSLOT], 'มีในตู้สุ่มเท่านั้น'],
+  ['mount', 'stag', 'mount_stag', 'กวางวิญญาณพงไพร', 'SL', 'วิ่งเร็วขึ้น 45%', [MSLOT, GOLDEN, WB], ''],
+  ['mount', 'panther', 'mount_panther', 'เสือดำทมิฬ', 'SL', 'วิ่งเร็วขึ้น 45%', [MSLOT, GOLDEN, WB], ''],
+  ['mount', 'wolf', 'mount_wolf', 'หมาป่าเงาจันทร์', 'L', 'วิ่งเร็วขึ้น 40%', [MSLOT, GOLDEN, WB], ''],
+  ['mount', 'bear', 'mount_bear', 'หมีศึกเกราะเหล็ก', 'L', 'วิ่งเร็วขึ้น 40%', [MSLOT, GOLDEN, WB], ''],
+  ['mount', 'horse_black', 'mount_horse_black', 'ม้าดำนิล (สกิน)', 'F', 'สกินม้าศึก วิ่งเร็วกว่าม้าธรรมดาอีก 5%', [WHEEL], ''],
+  ['mount', 'horse', 'mount_horse', 'ม้าศึก', 'n', 'วิ่งเร็วขึ้น 30%', ['🏪 ซื้อด้วยทอง 30,000 (Lv15 ขึ้นไป)'], ''],
+  ['pet', 'cloud', 'pet_cloud', 'เมฆพายุ', 'X', 'ลอยตามตัว • เดินเร็ว +5% • ฟ้าผ่าชี้ทางไปบอสเร่ร่อน', [WHEEL, STAR], ''],
+  ['pet', 'fox', 'pet_fox', 'จิ้งจอกวิญญาณ', 'X', 'ล่าเนื้อให้ • คาบของมาให้ • ดมหามอนทอง', ['🎟 ซีซั่นพาส 1 ขั้น 20 (Premium)'], 'ซีซั่น 1 เท่านั้น'],
+  ['aura', 'phoenix', 'aura_phoenix', 'เพลิงหงส์ทอง', 'F', 'วงไฟทอง • เปลวหงส์ • ประกายถ่านไฟ', ['🏪 ร้านค้า → 💫 ออร่า (💎120 ถาวร)'], ''],
+  ['aura', 'frost', 'aura_frost', 'จันทราเหมันต์', 'F', 'วงจันทร์น้ำแข็ง • ละอองหิมะ', ['🏪 ร้านค้า → 💫 ออร่า (💎120 ถาวร)'], ''],
+  ['aura', 'forest', 'aura_forest', 'ป่าวิญญาณ', 'F', 'วงรากไม้เรือง • ใบไม้หมุนลอย', ['🏪 ร้านค้า → 💫 ออร่า (💎120 ถาวร)'], ''],
+  ['aura', 'storm', 'aura_storm', 'อัสนีม่วง', 'F', 'วงสายฟ้า • ฟ้าแลบกะพริบ', ['🏪 ร้านค้า → 💫 ออร่า (💎120 ถาวร)'], ''],
+  ['aura', 'blossom', 'aura_blossom', 'บุปผาราตรี', 'F', 'วงดอกไม้ • กลีบชมพูปลิวว่อน', ['🏪 ร้านค้า → 💫 ออร่า (💎120 ถาวร)'], ''],
+];
+const CATS = { wing: ['🪽 ปีก', 'ใส่แล้วตัวลอย เดินเร็วขึ้น'], mount: ['🐎 สัตว์ขี่', 'ขี่นอกเมือง วิ่งเร็วขึ้น'], pet: ['🦊 สัตว์เลี้ยง', 'ลอยหรือเดินตามตัว มีความสามารถช่วยเล็กๆ'], aura: ['💫 ออร่าแฟชั่น', 'สวยอย่างเดียว ไม่เพิ่มพลัง • คนอื่นเห็น'] };
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+let cat = 'all', rar = 'all';
+try { const h = new URLSearchParams(location.search); if (CATS[h.get('c')]) cat = h.get('c'); } catch {}
+function draw() {
+  const list = document.getElementById('list'); let html = '';
+  for (const [c, [title, sub]] of Object.entries(CATS)) {
+    if (cat !== 'all' && cat !== c) continue;
+    const rows = ITEMS.filter(i => i[0] === c && (rar === 'all' || i[4] === rar));
+    if (!rows.length) continue;
+    html += `<h2>${title} <small>${sub} • ${rows.length} แบบ</small></h2><div class="grid">` + rows.map(([, , pic, name, r, perk, where, only]) => `
+      <div class="card" style="--rc: var(${R[r][1]})">
+        <div class="pic"><img src="collection/${pic}.png" alt="${esc(name)}" loading="lazy"></div>
+        <div class="top"><span class="name">${esc(name)}</span><span class="rar">${R[r][0]}</span></div>
+        <div class="perk">${esc(perk)}</div>
+        ${only ? `<div class="only">★ ${esc(only)}</div>` : ''}
+        <div class="where">${where.map(w => `<div class="w">${esc(w)}</div>`).join('')}</div>
+      </div>`).join('') + '</div>';
+  }
+  list.innerHTML = html || '<div class="empty">ไม่มีของในหมวดนี้</div>';
+  document.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.c === cat)));
+  document.querySelectorAll('.chip').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.r === rar)));
+}
+document.querySelectorAll('.tab').forEach(b => b.onclick = () => { cat = b.dataset.c; draw(); });
+document.querySelectorAll('.chip').forEach(b => b.onclick = () => { rar = b.dataset.r; draw(); });
+draw();
+</script>
+</body>
+</html>
