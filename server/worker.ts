@@ -2090,6 +2090,10 @@ export class Player {
   /** one monster's reward for this player (the game gets a 'pay' note with the loot) */
   private async payOne(p: { n: number; sid: number; key: string; kind: string; boss: boolean; elite: boolean; share: number; wb?: boolean; lv?: number; killer?: boolean }) {
     if (p.wb) {
+      // (23 Nov: one account struck down roaming bosses on maps 20 and 6 in the same minute — two devices / a game in two map
+      //  rooms) a boss pays only on the map this hero's game last entered; a room for another map is refused and flagged
+      const here = this.mem.map, same = here === p.n || (isHeaven(here) && isHeaven(p.n));
+      if (this.mem.mapAt && !same) { const now = Date.now(); if (now - ((this as { twoT?: number }).twoT ?? 0) > 600000) { (this as { twoT?: number }).twoT = now; await flag(this.env, this.id, 'twoMaps', `boss on map ${p.n} while in map ${here}`); } this.send({ t: 'pay', sid: p.sid, r: { refused: 'map' }, own: {} }); return; }
       if (this.mem.map !== p.n) { this.mem.map = p.n; this.mem.dmgT = Date.now() - 10000; }
       const eb = this.eSnap(), out = this.run('wbKill', { sid: p.sid, key: p.key, kind: p.kind, lv: p.lv, share: p.share, killer: !!p.killer });
       this.eAdd('wbKill', eb); await this.sboxGrant(out); this.send({ t: 'pay', sid: p.sid, ...out }); return;
