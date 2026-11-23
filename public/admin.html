@@ -481,6 +481,14 @@ async function player(id) {
       ${a.banned ? `<button class="btn green" data-a="unban">✅ ปลดแบน</button>` : `<button class="btn red" data-a="ban">⛔ แบน</button>`}
       <button class="btn red" data-a="wipe">🧹 ล้างบัญชี (เริ่ม Lv1 ใหม่)</button>
       ${muted ? `<button class="btn green" data-a="unmute">🔊 เปิดแชต</button>` : `<button class="btn" data-a="mute" data-h="24">🔇 ปิดแชต 24 ชม.</button><button class="btn" data-a="mute" data-h="168">🔇 ปิดแชต 7 วัน</button>`}</div>
+    <h2>💳 ให้ของที่จ่ายเงินแล้ว (สลิปไม่ผ่าน)</h2>
+    <p class="dim" style="margin:0 0 6px">ใช้เมื่อ <b>เงินเข้าบัญชีเกมแล้วจริง</b> แต่ระบบตรวจสลิปไม่ผ่าน • บันทึกเหมือนเติมจริง (นับยอดผู้สนับสนุนด้วย) • เช็คยอดในแอปธนาคารก่อนทุกครั้ง</p>
+    <div class="row"><select id="phPack" style="background:#0f0b12;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 8px">
+      <option value="vip3">👑 VIP 3 วัน — ฿39</option><option value="vip7">👑 VIP 7 วัน — ฿79</option><option value="vip15">👑 VIP 15 วัน — ฿149</option>
+      <option value="d60">💎 60 — ฿29</option><option value="d300">💎 300+30 — ฿149</option><option value="d680">💎 680+80 — ฿299</option><option value="d1480">💎 1,480+220 — ฿599</option><option value="d3080">💎 3,080+520 — ฿1,190</option>
+      <option value="pass">🎟 Season Pass — ฿199</option></select>
+      <input id="phNote" placeholder="หมายเหตุ เช่น เวลาโอน 19:31" style="width:180px;background:#0f0b12;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 8px">
+      <button class="btn green" id="phGo">ให้เลย</button></div>
     <h2>🤝 ชวนเพื่อน (${(d.refs || []).length} คน)</h2>
     <div style="font-size:13px">${(d.refs || []).map(r => `${esc(r.name || r.invitee)} • ${r.lv30 ? '✅ ถึง Lv30 (จ่ายแล้ว)' : r.lv10 ? 'ถึง Lv10' : 'ยังไม่ถึง Lv10'}`).join('<br>') || '<span class="dim">ยังไม่มี</span>'}</div>
     <div class="row" style="margin-top:6px"><input id="refFriend" placeholder="ชื่อหรือรหัสบัญชีเพื่อน" style="width:200px;background:#0f0b12;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 8px"><button class="btn" id="refAdd">➕ นับเป็นเพื่อนที่ชวน</button><button class="btn green" id="refWing">🪽 มอบปีกพายุอสนี (รางวัลชวนครบ)</button></div>
@@ -505,6 +513,12 @@ async function player(id) {
     const r = await api('/admin/act', { id: a.id, what, hours: Number(b.dataset.h) || 24 });
     if (r.ok) { player(id); if (tab !== 'overview') show(); } else alert('ทำไม่สำเร็จ: ' + (r.error || '?'));
   });
+  $('phGo').onclick = async () => {
+    const pk = $('phPack'), label = pk.options[pk.selectedIndex].text;
+    if (!confirm(`ให้ "${label}" กับ ${a.name || a.id}\n\nเช็คแล้วว่าเงินเข้าบัญชีเกมจริง?`)) return;
+    const r = await api('/admin/payhand', { id: a.id, pack: pk.value, note: $('phNote').value.trim() });
+    if (r.ok) { alert('✅ ให้แล้ว' + (r.days ? ` — VIP ${r.days} วัน` : r.dia ? ` — 💎${r.dia}` : '')); player(id); } else alert('ไม่สำเร็จ: ' + (r.error === 'target' ? 'ผู้เล่นนี้ยังไม่มีตัวละคร' : r.error || '?'));
+  };
   $('refAdd').onclick = async () => { const f = $('refFriend').value.trim(); if (!f) return alert('ใส่ชื่อหรือรหัสบัญชีเพื่อน'); if (!confirm(`นับ "${f}" เป็นเพื่อนที่ ${a.name || a.id} ชวน?`)) return; const r = await api('/admin/act', { id: a.id, what: 'refadd', friend: f }); if (r.ok) player(id); else alert('ทำไม่สำเร็จ: ' + (r.error || '?')); };
   $('refWing').onclick = async () => { if (!confirm(`มอบปีกพายุอสนี (Limited) ให้ ${a.name || a.id}?`)) return; const r = await api('/admin/act', { id: a.id, what: 'refwing' }); if (r.ok) { alert('ส่งปีกแล้ว ✅'); player(id); } else alert('ทำไม่สำเร็จ: ' + (r.error || '?')); };
   // the gift form: resources + a list of items, sent in one go after a confirmation

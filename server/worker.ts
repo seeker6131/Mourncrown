@@ -345,8 +345,18 @@ export default {
           if (r.ok) d = j.data ?? null;
           else { code = String(j.error?.code ?? j.code ?? j.message ?? 'http' + r.status).slice(0, 60); if (/duplicate/i.test(code)) d = { isDuplicate: true, rawSlip: { transRef: 'dup' } }; }
         } catch { code = 'network'; }
+        // (23 Nov: a slip refused once — "not to the game's account" — was then called "already used" on the second try: the
+        //  slip checker remembers every slip it has seen. Only OUR payments table says a slip was really used: a slip it marks as
+        //  seen but we never paid is checked again on its own merits; with no slip details at all, the player is told to send it
+        //  to the admin instead of the scary "used")
+        let seen = false;
+        if (d?.isDuplicate) {
+          const ref = String(d.rawSlip?.transRef ?? '');
+          if (ref && ref !== 'dup' && !(await env.DB.prepare('SELECT 1 AS x FROM payments WHERE ref = ?').bind(ref).first())) d = { ...d, isDuplicate: false };
+          else if (ref === 'dup' && !(await env.DB.prepare("SELECT 1 AS x FROM payments WHERE id = ? AND at > ? LIMIT 1").bind(me.id, now - 86400000).first())) seen = true;
+        }
         const IMG = /IMAGE|SLIP_NOT_FOUND|SLIP_PENDING|invalid_payload|VALIDATION/i;
-        const v = d ? slipVerdict(d, p.thb, now) : { ok: false as const, why: IMG.test(code) ? 'image' : 'service' };
+        const v = d ? (seen ? { ok: false as const, why: 'checked' } : slipVerdict(d, p.thb, now)) : { ok: false as const, why: IMG.test(code) ? 'image' : 'service' };
         const why = v.ok ? 'ok' : v.why;
         await env.DB.prepare('INSERT INTO pay_try (id, at, pack, why, code) VALUES (?, ?, ?, ?, ?)').bind(me.id, now, p.id, why, code || null).run();
         if (why === 'service') await flag(env, me.id, 'pay:service', code);
@@ -527,6 +537,18 @@ export default {
         if (path === '/admin/payopen' && req.method === 'POST') {
           const b = await req.json().catch(() => ({})) as { open?: boolean }; await kvSet(env, 'pay_open', b.open ? '1' : '0');
           await flag(env, me.id, 'admin:payopen', b.open ? 'open' : 'closed'); return json(req, { ok: true, open: !!b.open });
+        }
+        // 💳 a paid pack given by hand (the money is in the bank but the slip check refused it): recorded like a real slip (ref
+        // 'hand-…'), so VIP / diamonds / the supporter count all work as usual; the admin names the pack and the bank's time
+        if (path === '/admin/payhand' && req.method === 'POST') {
+          const b = await req.json().catch(() => ({})) as { id?: string; pack?: string; note?: string };
+          const p = packOf(String(b.pack ?? '')); if (!p) return json(req, { error: 'pack' }, 400);
+          const id = String(b.id ?? ''), save = await one<{ id: string }>('SELECT id FROM saves WHERE id = ?', id); if (!save) return json(req, { error: 'target' }, 400);
+          const first = !(await one("SELECT 1 AS x FROM payments WHERE id = ? AND status = 'ok' AND pack LIKE 'd%' LIMIT 1", id));
+          const dia = p.days ? 0 : packDiamonds(p, first), ref = 'hand-' + now.toString(36) + '-' + id.slice(0, 6);
+          await DB.prepare("INSERT INTO payments (ref, id, pack, thb, dia, at, status) VALUES (?, ?, ?, ?, ?, ?, 'paid')").bind(ref, id, p.id, p.thb, dia, now).run();
+          await flag(env, me.id, 'admin:payhand', `${id} ${p.id} ฿${p.thb} ${String(b.note ?? '').slice(0, 80)}`);
+          return (await payCredit(env, id, ref, dia, p.thb, p.id)) ? json(req, { ok: true, dia, days: p.days }) : json(req, { error: 'credit' }, 500);
         }
         if (path === '/admin/paycredit' && req.method === 'POST') {   // a checked slip whose diamonds did not arrive: send them again
           const b = await req.json().catch(() => ({})) as { ref?: string };
