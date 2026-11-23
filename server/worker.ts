@@ -2131,9 +2131,14 @@ export class Player {
       this.eAdd('wbKill', eb); await this.sboxGrant(out); this.send({ t: 'pay', sid: p.sid, ...out }); return;
     }
     const st = p.n === WILD ? null : isHeaven(p.n) ? heavenStage() : STAGES[p.n - 1], L = st?.land, mob = L ? [...L.mobs, L.boss].find(m => m.key === p.key) : null;
-    this.mem.spawns.set(p.sid, { key: p.key, elite: p.elite, boss: p.boss }); if (this.mem.map !== p.n) { this.mem.map = p.n; this.mem.dmgT = Date.now() - 10000; }   // (memory lost / just arrived: a fresh 10 s of damage, never zero)
+    // (24 Nov: kxkxkx had 137 of 143 kills refused 'kind') a room's late pay for the map the hero has just LEFT used to make
+    //  that old map "where the hero is" — every kill on the real map was then refused until the next map change. Now the old
+    //  map is used for this one pay only; only a hero whose memory was lost (no map entered since) is placed by the room.
+    const keepMap = this.mem.mapAt && this.mem.map !== p.n ? this.mem.map : null;
+    this.mem.spawns.set(p.sid, { key: p.key, elite: p.elite, boss: p.boss }); if (this.mem.map !== p.n) { this.mem.map = p.n; if (keepMap === null) this.mem.dmgT = Date.now() - 10000; }   // (memory lost / just arrived: a fresh 10 s of damage, never zero)
     this.mem.roomLv = isHeaven(p.n) ? Math.max(1, Math.min(120, Number(p.lv) || 0)) : 0;   // (🪽 the room says the monster's level — only on its own pay, never from a game)
     const eb = this.eSnap(), out = this.run('kill', { sid: p.sid, kind: p.kind, key: p.key, name: mob?.name ?? p.key, size: mob?.size ?? 40, boss: p.boss, share: p.share }); this.mem.roomLv = 0;
+    if (keepMap !== null) this.mem.map = keepMap;   // (back to the map the hero is really on)
     this.eAdd('roomKill', eb); await this.sboxGrant(out); this.send({ t: 'pay', sid: p.sid, ...out });
   }
   async webSocketMessage(ws: WebSocket, data: string | ArrayBuffer) {
