@@ -71,6 +71,13 @@ function ownLooks(s: GameState): Looks {
 }
 /** 🤖 how many of the village's own heroes may live in one room (src/systems/bots.ts) — D1 kv 'bots' ('0' = none), kept a minute */
 let botsC: { at: number; n: number } | null = null;
+/** 🤖 how many village heroes (bots) are out now in all rooms — added to the online number players see (director 23 Nov);
+ *  never to the money cap or the admin's real count */
+async function botsNow(env: Env, now = Date.now()) {
+  const n = await botsPerRoom(env); if (!n) return 0;
+  let k = botsIn('v', now, n).length; for (let i = 1; i <= 50; i++) k += botsIn('m' + i, now, n).length;
+  return k;
+}
 async function botsPerRoom(env: Env) {
   if (botsC && Date.now() - botsC.at < 60000) return botsC.n;
   let n = BOT_ROOM_MAX; try { const v = await kvGet(env, 'bots'); if (v !== '') n = Math.max(0, Math.min(12, Number(v) || 0)); } catch { /* the default */ }
@@ -1032,7 +1039,7 @@ export class Room {
       this.saveOnline(now, gone || had !== this.online.has(String(b.id)));
       let party: unknown;   // 👥 still here (a member who closes the game leaves the party after PARTY_IDLE_MS); the party for the game's screen
       if (u.pathname === '/hello') { const bk = await this.pLoad(), i = bk.info.get(String(b.id)); if (i) { i.seen = now; party = pView(bk, partyOf(bk, String(b.id))); } }
-      return new Response(JSON.stringify({ n: this.online.size, ...(this.ann && this.ann.until > now ? { ann: this.ann } : {}), ...(party ? { party } : {}) }));
+      return new Response(JSON.stringify({ n: this.online.size, shown: this.online.size + await botsNow(this.env, now), ...(this.ann && this.ann.until > now ? { ann: this.ann } : {}), ...(party ? { party } : {}) }));
     }
     if (u.pathname === '/ann') {   // (the back office) set / clear the announcement, or read it
       const now = Date.now(); await this.useLoad(now);
@@ -1041,7 +1048,7 @@ export class Room {
       return new Response(JSON.stringify({ ann: this.ann && this.ann.until > now ? this.ann : null }));
     }
     if (u.pathname === '/onlinelist') { const now = Date.now(); await this.useLoad(now); for (const [k, t] of this.online) if (now - t > 5 * 60000) this.online.delete(k); return new Response(JSON.stringify({ ids: [...this.online.keys()], h: Math.round(this.use.mins / 6) / 10 })); }   // (the back office)
-    if (u.pathname === '/count') { const now = Date.now(); await this.useLoad(now); for (const [k, t] of this.online) if (now - t > 5 * 60000) this.online.delete(k); return new Response(JSON.stringify({ n: this.online.size, h: Math.round(this.use.mins / 6) / 10 })); }
+    if (u.pathname === '/count') { const now = Date.now(); await this.useLoad(now); for (const [k, t] of this.online) if (now - t > 5 * 60000) this.online.delete(k); return new Response(JSON.stringify({ n: this.online.size, shown: this.online.size + await botsNow(this.env, now), h: Math.round(this.use.mins / 6) / 10 })); }
     if (u.pathname === '/bosslist') { const now = Date.now(); return new Response(JSON.stringify([...this.bosses].filter(([, v]) => v.until > now).map(([n, v]) => ({ n, name: v.name, left: v.until - now })))); }
     for (const old of this.state.getWebSockets(id)) { try { old.close(4000, 'again'); } catch { /* gone */ } }   // one connection per player
     const pair = new WebSocketPair(), client = pair[0], server = pair[1] as WSX;
@@ -2060,7 +2067,7 @@ export class Player {
     this.helloT = Date.now();
     try {
       const j = await (await this.env.ROOM.get(this.env.ROOM.idFromName('chat-world')).fetch(new Request('https://r' + path, { method: 'POST', body: JSON.stringify({ id: this.id }) }))).json() as { n?: number; ann?: { id: number; text: string; until: number } };
-      if (path === '/hello' && typeof j.n === 'number') this.send({ t: 'on', n: j.n });
+      if (path === '/hello' && typeof j.n === 'number') this.send({ t: 'on', n: typeof (j as { shown?: number }).shown === 'number' ? (j as { shown: number }).shown : j.n });   // (🤖 the number shown counts the village heroes too)
       if (path === '/hello') this.send({ t: 'party', p: (j as { party?: unknown }).party ?? null, quiet: 1 });   // (👥 the party, fresh on connect and every 2 minutes)
       if (path === '/hello') this.send({ t: 'town', ...(await this.townView()) });
       if (path === '/hello') await this.refCheck().catch(() => undefined);   // (🤝 referral rewards, when earned)   // (🏘 the central buildings + the next raid: the game's warning bar)

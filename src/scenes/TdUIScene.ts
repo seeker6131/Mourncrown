@@ -284,7 +284,7 @@ export class TdUIScene extends Phaser.Scene {
     // 🟢 how many are playing now (director: small, at the top) — kept across map changes
     { const t = k.text((topL + topR) / 2, topR - topL < 300 ? 19 : 22, '', 6.5, '#9fffb0').setOrigin(0.5, 0).setAlpha(0.85); this.root.add(t);
       const show = () => t.active && t.setText(onlineNow.n > 0 ? `🟢 ออนไลน์ ${onlineNow.n.toLocaleString()} คน` : '');
-      const ask = () => { if (!accountToken()) return; onlineNow.at = Date.now(); fetch(SERVER + '/online').then(r => r.json()).then((j: { n: number }) => { onlineNow.n = Number(j.n) || 0; show(); }).catch(() => undefined); };
+      const ask = () => { if (!accountToken()) return; onlineNow.at = Date.now(); fetch(SERVER + '/online').then(r => r.json()).then((j: { n: number; shown?: number }) => { onlineNow.n = Number(j.shown ?? j.n) || 0; show(); }).catch(() => undefined); };
       // the server sends the count with every heartbeat (2 min) and on connect; asked here only when it has not come for a while
       const onN = (n: number) => { onlineNow.n = n; onlineNow.at = Date.now(); show(); };
       bus.on('net:online', onN); this.events.once('shutdown', () => bus.off('net:online', onN));
