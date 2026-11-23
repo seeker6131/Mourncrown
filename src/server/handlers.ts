@@ -113,7 +113,7 @@ function dungeonRuns(s: GameState, now: number) {
 /** one roaming boss pays at most this share of the hero's level bar (no carrying new accounts up) */
 export const WB_EXP_CAP = 0.3;
 /** a hero this many levels above a roaming boss is 'far above' it: what it pays then (never shown in the game) */
-export const WB_OVER = 15, WB_LOW = { gold: 0.3, item: 0.4, mount: 0.15 };
+export const WB_OVER = 15, WB_DAY = 25, WB_LOW = { gold: 0.3, item: 0.4, mount: 0.15 };
 export const handlers = {
   /** entering a map (server remembers where the player is) */
   enterMap(s: GameState, a: { n: number }, c: Ctx) {
@@ -195,7 +195,9 @@ export const handlers = {
     const est = s.level + 5 < lv ? scaleStats(base, s.level + 5, true) : st;
     // (23 Nov: a Lv38 hopped from map to map taking every low map's roaming boss — players thought it a cheat, and the new
     //  players there never got one) a hero far above the boss gets little from it: less gold, plain gear, rarely a mount
-    const low = !isHeaven(n) && s.level - lv >= WB_OVER;
+    // (and a hero who already had today's share of roaming bosses: the same small pay — never shown in the game)
+    const wd = s as GameState & { wbDay?: { day: string; n: number } }, today = dayKey(c.now); if (wd.wbDay?.day !== today) wd.wbDay = { day: today, n: 0 }; wd.wbDay.n++;
+    const low = !isHeaven(n) && (s.level - lv >= WB_OVER || wd.wbDay.n > WB_DAY);
     const gold = Math.round((est.gold[0] + est.gold[1]) / 2 * 10 * share * (vip ? 1.3 : 1) * (low ? WB_LOW.gold : 1)), exp = Math.min(Math.round(est.exp * 8 * d.expBonus * share), Math.round(expToNext(s.level) * WB_EXP_CAP));
     s.gold += gold; const levels = gainExp(s, exp);
     const drops: { did: number; id: string; qty: number; rar: number; set?: string }[] = [], gear: { id: string; rar: number }[] = [];
