@@ -146,6 +146,7 @@ export class Panels implements GuildHost {
   }
 
   close() {
+    this.infoCard?.destroy(); this.infoCard = undefined;
     if (this.cur) { saveGame(S()); sfx.close(); }
     this.cur = null;
     this.c?.destroy(); this.c = null;
@@ -384,6 +385,28 @@ export class Panels implements GuildHost {
   rideDone() { sfx.click(); bus.emit(EV.STATE_CHANGED); saveGame(S()); this.rebuild(); }
   bagTab: 'items' | 'mounts' | 'pets' = 'items'; rideSel = '';
 
+  /** 🔍 an item's details as text (stats, special lines, set, wrong class) — the market's look-inside (player report 23 Nov) */
+  itemInfoText(it: InvItem) {
+    const s = S(), def = itemDef(it.id), rr = rarOf(it);
+    const CLS_TH: Record<string, string> = { sword: '⚔ สายดาบ', archer: '🏹 สายธนู', mage: '✦ สายเวท', cleric: '✚ สายนักบวช' };
+    const out = [(isGear(def) ? `★ ${RARITY_NAMES[rr]}` : RARITY_NAMES[def.rarity]) + (def.cls ? `  ${CLS_TH[def.cls]}` : isGear(def) ? '  ทุกสาย' : ''), ...statLines(def, it)];
+    if (def.cls && s.cls && s.cls !== 'novice' && def.cls !== s.cls) out.push('⚠ ไม่ตรงสายคุณ: ค่าพลังเหลือ 60%');
+    for (const a of it.aff ?? []) out.push('✦ ' + affixText(a as never));
+    if (it.set) { const st = SETS[it.set]; if (st) out.push(`◆ ${st.name}`, `  2 ชิ้น: ${fxText(st.b2)}`, `  3 ชิ้น: ${fxText(st.b3)}`); }
+    out.push(def.desc);
+    return out.filter(Boolean).join('\n');
+  }
+  /** the look-inside card over the window (tap anywhere to close) */
+  showItemInfo(it: InvItem) {
+    const ui = this.ui, k = this.k, def = itemDef(it.id), rr = rarOf(it), col = '#' + RARITY_COLORS[rr].toString(16).padStart(6, '0'), VH = ui.VH ?? 360;
+    const w = Math.min(300, ui.VW - 30), cont = ui.add.container(0, 0).setDepth(10300);
+    const dim = ui.add.rectangle(0, 0, ui.VW, VH, 0x000000, 0.55).setOrigin(0).setInteractive();
+    const txt = k.text(0, 0, this.itemInfoText(it), 8.5, '#e8dcc0', { wordWrap: { width: w - 24 }, lineSpacing: 3 });
+    const h = Math.min(VH - 30, txt.height + 66), x = (ui.VW - w) / 2, y = (VH - h) / 2, g = ui.add.graphics();
+    g.fillStyle(0x16100a, 0.98).fillRoundedRect(x, y, w, h, 8).lineStyle(2, RARITY_COLORS[rr], 1).strokeRoundedRect(x, y, w, h, 8);
+    cont.add([dim, g, this.ico(x + 24, y + 24, `icon_${def.icon}`, 32), k.text(x + 46, y + 10, `${def.name}${it.upg ? ' +' + it.upg : ''}${it.qty > 1 ? ' x' + it.qty : ''}`, 10.5, col, { wordWrap: { width: w - 56 } }), txt.setPosition(x + 12, y + 46), k.text(x + w / 2, y + h - 14, 'แตะเพื่อปิด', 7, '#8a7a60').setOrigin(0.5)]);
+    dim.on('pointerup', () => cont.destroy()); this.infoCard?.destroy(); this.infoCard = cont;
+  }
   itemDetail(c: Phaser.GameObjects.Container, g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number, mode: 'bag' | 'sell' | 'smith') {
     const s = S(), k = this.k, ui = this.ui;
     g.fillStyle(0x0a0705, 0.6).fillRoundedRect(x, y, w, h, 4);
@@ -1477,7 +1500,7 @@ export class Panels implements GuildHost {
       });
     }
   }
-  premPage = 0; mkSellPage = 0;
+  premPage = 0; mkSellPage = 0; infoCard?: Phaser.GameObjects.Container;
   /** the wheel the top bar's 🎡 opens (the one looked at last) */
   lastWheel: 'wheel' | 'dwheel' = DWHEEL_OPEN ? 'dwheel' : 'wheel';
 
@@ -1527,6 +1550,7 @@ export class Panels implements GuildHost {
         c.add(this.ico(x + 28, ry + 13, `icon_${d.icon}`, 26));
         c.add(k.text(x + 44, ry + 3, `${d.name}${l.item.upg ? ' +' + l.item.upg : ''}${l.item.qty > 1 ? ' x' + l.item.qty : ''}`, 8.5, rcol(rr)));
         c.add(k.text(x + 44, ry + 15, [isGear(d) ? RARITY_NAMES[rr] : '', ...statLines(d, fakeInv(l.item)).slice(0, 2), (l.item.aff?.length ? `✦${l.item.aff.length} ค่าพิเศษ` : '')].filter(Boolean).join('  •  '), 6.8, '#c8b898'));
+        { const z = ui.add.zone(x + 14, ry, W - 230, 27).setOrigin(0).setInteractive({ useHandCursor: true }); z.on('pointerup', () => { sfx.click(); this.showItemInfo(fakeInv(l.item)); }); c.add(z); }   // (🔍 tap to look inside)
         c.add(k.text(x + W - 200, ry + 8, l.seller, 7.5, '#9ad8ff'));
         c.add(k.text(x + W - 110, ry + 7, `💰 ${l.price.toLocaleString()}`, 9, '#ffd84a').setOrigin(1, 0));
         c.add(k.button(x + W - 98, ry + 3, 78, 21, 'ซื้อ', () => { if (!online) { bus.emit(EV.TOAST, 'ตัวอย่างตลาด — ซื้อขายกับผู้เล่นจริงได้เมื่อเชื่อมต่อเซิร์ฟ', '#ffd84a'); return; } this.marketBuy(l.id); }, { size: 8.5, color: 0x1f4a2a }));
@@ -1587,7 +1611,8 @@ export class Panels implements GuildHost {
         const d = itemDef(it.id), rr = rarOf(it);
         c.add(this.ico(dx + 22, top + 22, `icon_${d.icon}`, 32));
         c.add(k.text(dx + 44, top + 8, `${d.name}${it.upg ? ' +' + it.upg : ''} x${it.qty}`, 9.5, rcol(rr)));
-        c.add(k.text(dx + 44, top + 24, isGear(d) ? RARITY_NAMES[rr] : d.desc, 7.5, rcol(rr), { wordWrap: { width: dw - 50 } }));
+        c.add(k.text(dx + 44, top + 24, isGear(d) ? RARITY_NAMES[rr] : d.desc, 7.5, rcol(rr), { wordWrap: { width: dw - 130 } }));
+        c.add(k.button(dx + dw - 80, top + 6, 74, 20, '🔍 ดูค่า', () => { sfx.click(); this.showItemInfo(it); }, { size: 8, color: 0x2a3a5a }));
         { // 📜 what this item really sold for on the server this week (helps setting a price)
           const h = this.mhItem[it.id];
           if (h === undefined && isOnline()) { this.mhItem[it.id] = 'loading'; actServer('marketHistory', { id: it.id }).then(r => { this.mhItem[it.id] = refused(r) || !r.week ? null : r.week; if (this.cur === 'market') this.rebuild(); }); }
