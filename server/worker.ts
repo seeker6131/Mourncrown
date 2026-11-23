@@ -71,11 +71,10 @@ function ownLooks(s: GameState): Looks {
 }
 /** 🤖 how many of the village's own heroes may live in one room (src/systems/bots.ts) — D1 kv 'bots' ('0' = none), kept a minute */
 let botsC: { at: number; n: number } | null = null;
-/** 🤖 the village heroes added to the online number players see (director 23 Nov) — counted as 12 a room whatever the back office
- *  sets (director: fewer bots walking about, the number stays); never in the money cap or the admin's real count */
-const SHOWN_BOTS_PER_ROOM = 12;
-async function botsNow(_env: Env, now = Date.now()) {
-  const n = SHOWN_BOTS_PER_ROOM;
+/** 🤖 the village heroes out now in all rooms, as many as the back office sets — added to the online number players see
+ *  (director 23 Nov: the number follows the bots really walking about); never in the money cap or the admin's real count */
+async function botsNow(env: Env, now = Date.now()) {
+  const n = await botsPerRoom(env); if (!n) return 0;
   let k = botsIn('v', now, n).length; for (let i = 1; i <= 50; i++) k += botsIn('m' + i, now, n).length;
   return k;
 }
