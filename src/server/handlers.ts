@@ -4,7 +4,7 @@
 // Today this module runs inside the game (net/client.ts calls it directly); when the server exists it runs there
 // unchanged (no Phaser, pure rules) with the player's state loaded from the database, and the client copy is deleted.
 // Rules here: never trust numbers from the client — only ids; check everything; random rolls happen here.
-import { upPassive } from '../systems/passives';
+import { upPassive, resetPoints } from '../systems/passives';
 import { PVP, isPvp, PVP_LAND, dungeonHpK, HEAVEN, isHeaven, HEAVEN_LAND, heavenStage, HEAVEN_REQ, HEAVEN_MON } from '../world/stages';
 import { PVP_REQ, PVP_FEE, PVP_GOLD, PVP_MON_HP, clearWarBag, warBag } from '../systems/pvp';
 import { brRound } from '../systems/br';
@@ -511,6 +511,8 @@ export const handlers = {
     return raidResult(s, R.rival, ids, c.now);
   },
   upSkill: (s: GameState, a: { id: string }) => upSkill(s, a.id),
+  /** 🔄 every skill point back (systems/passives.ts resetPoints) */
+  resetPoints: (s: GameState, _a?: object) => resetPoints(s),
   /** (the director's account only) wear any class and form */
   adminForm: (s: GameState, a: { cls: ClassId; tier: number }, c: Ctx) => (c.admin && ['sword', 'archer', 'mage', 'cleric', 'novice'].includes(a.cls) ? adminForm(s, a.cls, Number(a.tier) || 0) : no('admin')),
   /** class change; from villager the new line gets a free starter weapon (equipped) */

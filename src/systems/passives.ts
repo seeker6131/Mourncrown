@@ -48,5 +48,21 @@ export function upPassive(s: GameState, id: string): boolean {
   s.skillPts -= cost; ((s as PS).passive ??= {})[id] = lv + 1;
   return true;
 }
+/** 🔄 (director 23 Nov) every point back — the form's skills and the passives: the first time free (the skill balance
+ *  change of 23 Nov), then gold by level (a gold sink, never diamonds) */
+export const RESET_GOLD_PER_LV = 300;
+export const resetCost = (s: GameState) => ((s as PS & { spReset?: number }).spReset ?? 0) > 0 ? s.level * RESET_GOLD_PER_LV : 0;
+export function pointsSpent(s: GameState) {
+  const act = Object.values(s.skillLv ?? {}).reduce((a, lv) => a + Math.max(0, (Number(lv) || 1) - 1), 0);
+  let pas = 0; for (const [id, lv0] of Object.entries((s as PS).passive ?? {})) { if (!PASSIVE_BY_ID[id]) continue; for (let l = 0; l < Math.min(PASSIVE_MAX, Number(lv0) || 0); l++) pas += passiveCost(l); }
+  return act + pas;
+}
+export function resetPoints(s: GameState): { ok: true; back: number; gold: number } | { refused: string } {
+  const back = pointsSpent(s); if (!back) return { refused: 'none' };
+  const gold = resetCost(s); if (s.gold < gold) return { refused: 'gold' };
+  s.gold -= gold; s.skillLv = {}; delete (s as PS).passive; s.skillPts = (s.skillPts ?? 0) + back;
+  const r = s as PS & { spReset?: number }; r.spReset = (r.spReset ?? 0) + 1;
+  return { ok: true, back, gold };
+}
 /** the text of one passive's effect at a level */
 export const passiveText = (p: PassiveDef, lv: number) => `${p.desc} +${Math.round(lv * p.per * 10) / 10}%`;

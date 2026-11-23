@@ -1,5 +1,5 @@
 import { tdQuest, rewardText } from '../systems/tdQuests';
-import { classPassives, passiveLv, passiveCost, passiveText, PASSIVE_MAX } from '../systems/passives';
+import { classPassives, passiveLv, passiveCost, passiveText, PASSIVE_MAX, resetCost, pointsSpent } from '../systems/passives';
 import { REF_NEW_DIA, REF_INVITER_DIA, REF_WING_AT, refLink } from '../systems/refer';
 import { PVP, isPvp, HEAVEN } from '../world/stages';
 import { PVP_HOURS } from '../systems/pvp';
@@ -626,6 +626,13 @@ export class Panels implements GuildHost {
       c.add(k.text(lx + 12 + col * 120, ly + 64 + row * 20, a, 8, '#b8a078'));
       c.add(k.text(lx + 118 + col * 120, ly + 64 + row * 20, v, 9, '#ffffff').setOrigin(1, 0));
     });
+    { const spent = pointsSpent(s), cost = resetCost(s);   // 🔄 every skill point back (director 23 Nov)
+      c.add(k.button(lx + 8, ly + 216, 234, 20, spent ? `🔄 รีเซ็ตแต้มสกิล (คืน ${spent} แต้ม) • ${cost ? `💰${cost.toLocaleString()}` : 'ฟรีครั้งแรก!'}` : '🔄 รีเซ็ตแต้มสกิล (ยังไม่ได้ใช้แต้ม)', () => {
+        if (!spent) { sfx.error(); return; }
+        if (!confirm(tr(`รีเซ็ตแต้มสกิลทั้งหมด? สกิลและสกิลติดตัวจะกลับเป็นเลเวลเริ่มต้น แล้วได้แต้มคืน`) + ` (${spent}) ${cost ? `💰${cost.toLocaleString()}` : tr('ฟรีครั้งแรก!')}`)) return;
+        const done = (r: unknown) => { const q = r as { ok?: boolean; back?: number; refused?: string }; if (q?.ok) { sfx.levelUp(); bus.emit(EV.STATE_CHANGED); bus.emit(EV.TOAST, `🔄 คืนแต้มสกิล ${q.back} แต้มแล้ว — อัปใหม่ได้เลย`, '#9fffb0'); } else { sfx.error(); bus.emit(EV.TOAST, q?.refused === 'gold' ? 'ทองไม่พอ' : 'รีเซ็ตไม่ได้', '#ff8a8a'); } this.rebuild(); };
+        if (isOnline()) actServer('resetPoints', {}).then(done); else done(act('resetPoints', {}));
+      }, { size: 8, color: spent ? 0x3a2a5a : 0x2a1d12, disabled: !spent })); }
     { const pv = paraView(s), on = s.level >= MAX_LEVEL;   // ⭐ glory stars (src/ui/paraDom.ts)
       c.add(k.button(lx + 8, ly + 190, 234, 22, on ? `⭐ ดาวเกียรติยศ ${pv.lv}${pv.free ? `  •  แต้มว่าง ${pv.free}` : ''}` : '⭐ ดาวเกียรติยศ (ปลดล็อก Lv100)', () => { this.close(); openPara(); }, { size: 9, color: on && pv.free ? 0x6a4a10 : 0x2a1d12 })); }
     c.add(k.text(lx + 8, ly + H - 70, 'พลังมาจาก เลเวล (ปลดล็อกอุปกรณ์ขั้นสูง + แต้มสกิล) และอุปกรณ์ (ยิ่งแรร์ ขาว→เขียว→ฟ้า→ม่วง→ส้ม ยิ่งแรง)' + (s.buff && s.buff.until > Date.now() ? `\n🍲 บัฟอาหาร +${s.buff.pct}% เหลือ ${Math.ceil((s.buff.until - Date.now()) / 60000)} นาที` : ''), 7.5, '#d8ccb0', { wordWrap: { width: 232 } }));
