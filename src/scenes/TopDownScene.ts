@@ -2060,7 +2060,10 @@ export class TopDownScene extends Phaser.Scene {
       const lt = !ao.aLoot || full ? null : near(this.combat.ground.filter(g => g.landed && !g.busy && !g.skip && g.retryT <= this.time.now && !bad(g) && Math.hypot(g.x - h.x, g.y - h.y) < 260 && inR(g)));   // (never walk to loot the VIP setting leaves on the ground: it went back and forth)
       if (lt) { const st = this.steer(lt, lt.x, lt.y, time); if (st) return st; }
       const big = (q: { boss: boolean; elite: boolean; wb?: boolean }) => q.boss || q.elite || !!q.wb;
-      const ok = (q: (typeof all)[number]) => !bad(q) && inR(q) && !(ao.aBoss === 'skip' && big(q)) && !(ao.aKs && q.tgt);   // (tgt: another player is fighting it)
+      // (player report 24 Nov: "hitting the roaming boss, auto turns to a golden monster") a roaming boss is everyone's fight:
+      //  "don't steal" never counts there (others hitting it made it drop out of the list), and the hero stays on it while it
+      //  lives even when it wanders out of the farm circle
+      const ok = (q: (typeof all)[number]) => !bad(q) && (inR(q) || (q === this.autoTarget && !!q.wb)) && !(ao.aBoss === 'skip' && big(q)) && !(ao.aKs && q.tgt && !q.wb);   // (tgt: another player is fighting it)
       const all = this.combat.alive(), alive = all.filter(ok);
       const foes = alive.filter(q => !q.animal), bosses = ao.aBoss === 'first' ? foes.filter(big) : [];
       const pool = bosses.length ? bosses : foes.length ? foes : alive;
