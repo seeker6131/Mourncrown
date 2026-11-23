@@ -34,11 +34,25 @@ afterEach(() => { if (realFetch) globalThis.fetch = realFetch; });
 const tok = id => 'tok' + id + 'x'.repeat(40);
 const slip = (o = {}) => ({ data: { isDuplicate: false, matchedAccount: true, isAmountMatched: true, amountInSlip: 79, rawSlip: { transRef: 'REF1', amount: { amount: 79 }, date: new Date().toISOString() }, ...o } });
 describe.skipIf(!SQL)('slips on the server', () => {
-  it('refused once (wrong account), then "seen" by the checker: checked again, not called used', async () => {
-    thunder = () => slip({ matchedAccount: false });
+  it('refused only for the account (right amount): it waits for the admin, who approves it — VIP arrives, once', async () => {
+    thunder = () => slip({ matchedAccount: false, rawSlip: { transRef: 'REFK', amount: { amount: 79 }, date: new Date().toISOString(), receiver: { account: { name: { th: 'นาย ก' }, bank: { account: 'xxx-x-x1234-x' } }, bank: { short: 'KBANK' } } } });
+    expect((await call('/pay/slip', tok('P1'), { pack: 'vip7', img: 'aGVsbG8=' })).b.error).toBe('review');
+    thunder = () => slip({ isDuplicate: true, matchedAccount: false, rawSlip: { transRef: 'REFK', amount: { amount: 79 } } });
+    expect((await call('/pay/slip', tok('P1'), { pack: 'vip7', img: 'aGVsbG8=' })).b.error).toBe('review');   // (sent again: still waiting, never "used")
+    expect(db.prepare("SELECT code FROM pay_try WHERE id = 'P1' ORDER BY at LIMIT 1").get().code).toContain('KBANK');   // (the receiver is kept)
+    expect(save('P1').vipUntil ?? 0).toBeLessThan(Date.now());
+    expect((await call('/admin/payreview', tok('P1'), { ref: 'REFK', ok: true })).s).not.toBe(200);   // (only the admin)
+    expect((await call('/admin/payreview', tok('ADM'), { ref: 'REFK', ok: true })).b.ok).toBe(true);
+    expect(save('P1').vipUntil).toBeGreaterThan(Date.now() + 6 * 86400000);
+    expect((await call('/admin/payreview', tok('ADM'), { ref: 'REFK', ok: true })).b.error).toBe('ref');   // (not twice)
+  });
+  it('a wrong amount to the wrong account is simply refused (no review)', async () => {
+    thunder = () => slip({ matchedAccount: false, amountInSlip: 20, rawSlip: { transRef: 'REFX', amount: { amount: 20 }, date: new Date().toISOString() } });
     expect((await call('/pay/slip', tok('P1'), { pack: 'vip7', img: 'aGVsbG8=' })).b.error).toBe('account');
-    thunder = () => slip({ isDuplicate: true, matchedAccount: false });
-    expect((await call('/pay/slip', tok('P1'), { pack: 'vip7', img: 'aGVsbG8=' })).b.error).toBe('account');   // (the real reason again, not 'dup')
+  });
+  it('refused once, then "seen" by the checker: checked again, not called used', async () => {
+    thunder = () => slip({ isAmountMatched: false, amountInSlip: 70, rawSlip: { transRef: 'REF1', amount: { amount: 70 }, date: new Date().toISOString() } });
+    expect((await call('/pay/slip', tok('P1'), { pack: 'vip7', img: 'aGVsbG8=' })).b.error).toBe('amount');
     thunder = () => slip({ isDuplicate: true });   // (the checker says seen, our records say never paid: it goes through)
     const r = await call('/pay/slip', tok('P1'), { pack: 'vip7', img: 'aGVsbG8=' }); expect(r.b.ok).toBe(true);
     expect(save('P1').vipUntil).toBeGreaterThan(Date.now() + 6 * 86400000);

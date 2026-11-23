@@ -255,7 +255,8 @@ async function show() {
       if (!paused) timer = setTimeout(show, 30000);
     } else if (tab === 'pay') {   // 💳 top-ups (server/worker.ts /admin/pay*, src/systems/topup.ts)
       const d = await api('/admin/pay'), WHY = { ok: '✅ ผ่าน', dup: 'สลิปซ้ำ', account: 'ไม่ได้โอนเข้าบัญชีเกม', amount: 'ยอดไม่ตรง', old: 'สลิปเก่า', bad: 'อ่านไม่ได้', image: 'รูปไม่ชัด/ไม่ใช่สลิป', service: '⚠️ ระบบตรวจสลิปขัดข้อง' };
-      const ST = { ok: '✅ ได้เพชรแล้ว', paid: '⚠️ ตรวจผ่าน แต่ยังไม่ได้เพชร' };
+      const ST = { ok: '✅ ได้เพชรแล้ว', paid: '⚠️ ตรวจผ่าน แต่ยังไม่ได้เพชร', review: '⏳ รอแอดมินตรวจ (ปลายทางไม่ตรง)', rejected: '❌ ปฏิเสธแล้ว' };
+      const rev = d.rows.filter(r => r.status === 'review');
       main.innerHTML = `<div class="grid">
           <div class="stat"><div class="v">฿${num(d.today.thb)}</div><div class="k">เติม 24 ชม. (${num(d.today.n)} ครั้ง)</div></div>
           <div class="stat"><div class="v">฿${num(d.sum.thb)}</div><div class="k">เติมทั้งหมด (${num(d.sum.n)} ครั้ง)</div></div>
@@ -269,6 +270,9 @@ async function show() {
         <details><summary class="dim">อ่านรูปไม่ได้? วางข้อความ QR เอง</summary><div class="row"><input id="qrText" placeholder="000201..." style="width:min(520px,100%)"><button class="btn" id="qrSave">บันทึก</button></div></details>
         <div class="row" style="margin-top:10px"><button class="btn ${d.open ? '' : 'green'}" id="payOpen" ${!d.open && (!d.qr || !d.key) ? 'disabled' : ''}>${d.open ? '🔒 ปิด (เหลือเฉพาะแอดมิน)' : '🟢 เปิดให้ผู้เล่นทุกคนเติมได้'}</button>
           <span class="dim">ก่อนเปิด: ทดสอบเติมจริงด้วยบัญชีแอดมิน 1 ครั้ง (29 บาท) และลองสแกน QR จากแอปธนาคารอื่นด้วย</span></div>
+        ${rev.length ? `<h2 style="color:var(--gold)">⏳ สลิปรอตรวจ (${rev.length})</h2>
+        <p class="dim">ระบบตรวจสลิปบอกว่า "ปลายทางไม่ใช่บัญชีเกม" แต่ยอดตรงแพ็ก • <b>เปิดแอปธนาคารดูว่ามีเงินเข้ายอดนี้ เวลานี้จริงไหม</b> ถ้ามี กดอนุมัติ ผู้เล่นได้ของทันที</p>
+        <div class="tw"><table><tr><th>เมื่อ</th><th>ผู้เล่น</th><th>แพ็ก</th><th>บาท</th><th>รหัสสลิป</th><th></th></tr>${rev.map(r => `<tr><td class="dim">${when(r.at)}</td><td>${esc(r.name || r.id)}</td><td>${esc(r.pack)}</td><td><b>฿${num(r.thb)}</b></td><td class="dim">${esc(r.ref)}</td><td><button class="btn green" data-rok="${esc(r.ref)}">✅ เงินเข้าแล้ว ให้ของ</button> <button class="btn" data-rno="${esc(r.ref)}">❌ ไม่มีเงินเข้า</button></td></tr>`).join('')}</table></div>` : ''}
         <h2>💳 รายการเติมเงิน</h2>
         <div class="tw"><table><tr><th>เมื่อ</th><th>ผู้เล่น</th><th>แพ็ก</th><th>บาท</th><th>💎</th><th>สถานะ</th><th></th></tr>${d.rows.map(r => `<tr><td class="dim">${when(r.at)}</td><td>${esc(r.name || r.id)}</td><td>${esc(r.pack)}</td><td>฿${num(r.thb)}</td><td>${num(r.dia)}</td><td>${ST[r.status] || esc(r.status)}</td><td>${r.status === 'paid' ? `<button class="btn" data-ref="${esc(r.ref)}">ส่งเพชรอีกครั้ง</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="7" class="dim">ยังไม่มีการเติม</td></tr>'}</table></div>
         <h2>🔎 การตรวจสลิปล่าสุด (รวมที่ไม่ผ่าน)</h2>
@@ -283,6 +287,9 @@ async function show() {
       };
       $('qrSave').onclick = () => saveQr($('qrText').value.trim());
       $('payOpen').onclick = async () => { if (!d.open && !confirm('เปิดให้ผู้เล่นทุกคนเติมเงินจริงได้เลย?')) return; await api('/admin/payopen', { open: !d.open }); show(); };
+      main.querySelectorAll('[data-rok],[data-rno]').forEach(b => b.onclick = async () => { const ok = !!b.dataset.rok, ref = b.dataset.rok || b.dataset.rno;
+        if (!confirm(ok ? 'เช็คในแอปธนาคารแล้วว่าเงินเข้าจริง — ให้ของเลย?' : 'ไม่มีเงินเข้า — ปฏิเสธสลิปนี้?')) return;
+        const r = await api('/admin/payreview', { ref, ok }); alert(r.ok ? (ok ? '✅ ให้ของแล้ว' : 'ปฏิเสธแล้ว') : 'ทำไม่สำเร็จ: ' + (r.error || '?')); show(); });
       main.querySelectorAll('[data-ref]').forEach(b => b.onclick = async () => { const r = await api('/admin/paycredit', { ref: b.dataset.ref }); alert(r.ok ? 'ส่งเพชรแล้ว' : 'ยังส่งไม่ได้ — ผู้เล่นต้องมีตัวละครบนเซิร์ฟ'); show(); });
     } else if (tab === 'sup') {   // 👑 supporter tiers (server/worker.ts /admin/sup*, src/systems/supporter.ts)
       const d = await api('/admin/sup'), day = t => t ? new Date(t + 7 * 3600000).toISOString().slice(0, 10) : '';

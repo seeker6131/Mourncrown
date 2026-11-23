@@ -28,7 +28,7 @@ import { ensureHomeVillage, homeFix } from '../src/systems/settlement';
 import { addMail, takeMailAll, cleanGift, giftText, mailOf, type Gift } from '../src/systems/mail';
 import { CBT_ACTIVE, cbtGot } from '../src/systems/cbtGift';
 import { GUILD_MAX } from '../src/data/guild';
-import { packOf, packDiamonds, qrCheck, qrWithAmount, slipVerdict, SLIP_PER_HOUR, type SlipData } from '../src/systems/topup';
+import { packOf, packDiamonds, qrCheck, qrWithAmount, slipVerdict, SLIP_PER_HOUR, SLIP_MAX_AGE_MS, type SlipData } from '../src/systems/topup';
 import { grantDiamonds, grantVip, vipTier } from '../src/systems/premium';
 import { activePet, activeFox, activeNameColor, cosOwned, auraOf } from '../src/systems/cosmetics';
 import { charList, createChar, switchChar } from '../src/systems/chars';
@@ -352,13 +352,27 @@ export default {
         let seen = false;
         if (d?.isDuplicate) {
           const ref = String(d.rawSlip?.transRef ?? '');
-          if (ref && ref !== 'dup' && !(await env.DB.prepare('SELECT 1 AS x FROM payments WHERE ref = ?').bind(ref).first())) d = { ...d, isDuplicate: false };
+          const had = ref && ref !== 'dup' ? await env.DB.prepare('SELECT status FROM payments WHERE ref = ?').bind(ref).first<{ status: string }>() : null;
+          if (had?.status === 'review') return json(req, { error: 'review' }, 400);   // (already waiting for the admin)
+          if (ref && ref !== 'dup' && !had) d = { ...d, isDuplicate: false };
           else if (ref === 'dup' && !(await env.DB.prepare("SELECT 1 AS x FROM payments WHERE id = ? AND at > ? LIMIT 1").bind(me.id, now - 86400000).first())) seen = true;
         }
         const IMG = /IMAGE|SLIP_NOT_FOUND|SLIP_PENDING|invalid_payload|VALIDATION/i;
         const v = d ? (seen ? { ok: false as const, why: 'checked' } : slipVerdict(d, p.thb, now)) : { ok: false as const, why: IMG.test(code) ? 'image' : 'service' };
         const why = v.ok ? 'ok' : v.why;
-        await env.DB.prepare('INSERT INTO pay_try (id, at, pack, why, code) VALUES (?, ?, ?, ?, ?)').bind(me.id, now, p.id, why, code || null).run();
+        // (23 Nov: KXZ paid ฿79 into the game's account but the checker said "another account" — the money came, the VIP did not)
+        // the receiver the slip shows is kept with every refusal, and a slip refused ONLY for the account (right amount, recent,
+        // never used) waits for the admin instead of being thrown away: the back office shows it with approve / reject
+        const rcv = (() => { try { const r = (d?.rawSlip as { receiver?: { account?: { name?: { th?: string; en?: string }; bank?: { account?: string }; proxy?: { type?: string; account?: string } }; bank?: { short?: string; name?: string } } } | undefined)?.receiver;
+          return r ? [r.bank?.short ?? r.bank?.name ?? '', r.account?.name?.th ?? r.account?.name?.en ?? '', r.account?.bank?.account ?? '', r.account?.proxy ? `${r.account.proxy.type ?? ''}:${r.account.proxy.account ?? ''}` : ''].filter(Boolean).join(' ').slice(0, 120) : ''; } catch { return ''; } })();
+        await env.DB.prepare('INSERT INTO pay_try (id, at, pack, why, code) VALUES (?, ?, ?, ?, ?)').bind(me.id, now, p.id, why, (code || rcv) ? [code, rcv && 'ปลายทาง: ' + rcv].filter(Boolean).join(' • ').slice(0, 160) : null).run();
+        if (!v.ok && v.why === 'account' && d && !d.isDuplicate) {
+          const ref = String(d.rawSlip?.transRef ?? ''), amt = Number(d.rawSlip?.amount?.amount ?? d.amountInSlip), at = Date.parse(String(d.rawSlip?.date ?? ''));
+          if (ref && ref !== 'dup' && Math.abs(amt - p.thb) < 0.005 && !(Number.isFinite(at) && now - at > SLIP_MAX_AGE_MS)) {
+            const ins = await env.DB.prepare("INSERT OR IGNORE INTO payments (ref, id, pack, thb, dia, at, status) VALUES (?, ?, ?, ?, ?, ?, 'review')").bind(ref, me.id, p.id, amt, p.days ? 0 : packDiamonds(p, first), now).run() as { meta?: { changes?: number } };
+            if (ins.meta?.changes) { await flag(env, me.id, 'pay:review', `${p.id} ฿${amt} ${rcv}`); return json(req, { error: 'review' }, 400); }
+          }
+        }
         if (why === 'service') await flag(env, me.id, 'pay:service', code);
         if (!v.ok) return json(req, { error: v.why }, 400);
         const dia = p.days ? 0 : packDiamonds(p, first);
@@ -549,6 +563,17 @@ export default {
           await DB.prepare("INSERT INTO payments (ref, id, pack, thb, dia, at, status) VALUES (?, ?, ?, ?, ?, ?, 'paid')").bind(ref, id, p.id, p.thb, dia, now).run();
           await flag(env, me.id, 'admin:payhand', `${id} ${p.id} ฿${p.thb} ${String(b.note ?? '').slice(0, 80)}`);
           return (await payCredit(env, id, ref, dia, p.thb, p.id)) ? json(req, { ok: true, dia, days: p.days }) : json(req, { error: 'credit' }, 500);
+        }
+        // 💳 a slip waiting for review (refused only for the receiver account): the admin checked the bank — pay it, or reject it
+        if (path === '/admin/payreview' && req.method === 'POST') {
+          const b = await req.json().catch(() => ({})) as { ref?: string; ok?: boolean };
+          const r = await one<{ ref: string; id: string; pack: string; thb: number; dia: number }>("SELECT ref, id, pack, thb, dia FROM payments WHERE ref = ? AND status = 'review'", String(b.ref ?? ''));
+          if (!r) return json(req, { error: 'ref' }, 400);
+          const u = await DB.prepare(`UPDATE payments SET status = ? WHERE ref = ? AND status = 'review'`).bind(b.ok ? 'paid' : 'rejected', r.ref).run() as { meta?: { changes?: number } };
+          if (!u.meta?.changes) return json(req, { error: 'ref' }, 400);
+          await flag(env, me.id, b.ok ? 'admin:payok' : 'admin:payno', `${r.id} ${r.pack} ฿${r.thb} ${r.ref}`);
+          if (!b.ok) return json(req, { ok: true });
+          return (await payCredit(env, r.id, r.ref, r.dia, r.thb, r.pack)) ? json(req, { ok: true }) : json(req, { error: 'credit' }, 500);
         }
         if (path === '/admin/paycredit' && req.method === 'POST') {   // a checked slip whose diamonds did not arrive: send them again
           const b = await req.json().catch(() => ({})) as { ref?: string };
