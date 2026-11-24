@@ -118,6 +118,7 @@ export async function googleLogin(credential: string): Promise<'linked' | 'switc
     relogin = false;
     if (r.body.linked) { const a = acc()!; a.google = true; setAcc(a); return 'linked'; }
     const n: Acc = { id: String(r.body.id), token: String(r.body.token), rev: 0, google: true };
+    { const me = await req('/me', {}, n).catch(() => null); if (me?.status === 200) { if (me.body.name) n.name = String(me.body.name); n.admin = !!me.body.admin; } }   // (24 Nov: the hero's name came only with the next sync — 'Name your hero' was asked of a named hero)
     const sv = await req('/save', {}, n);
     if (sv.status === 200 && sv.body.data) return await moveTo(n, sv.body.data, Number(sv.body.rev) || 0) ? 'switched' : 'cancel';
     setAcc(n); dirty = true; flush();   // a new Google account: the hero on this device becomes its hero
