@@ -1,3 +1,4 @@
+import './core/moveIn';   // (🔗 FIRST: an account moved from the old address)
 import { gameRef } from './core/gameRef';
 import Phaser from 'phaser';
 import { catchRefLink } from './systems/refer';

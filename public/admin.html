@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="th">
 <head>
+  <script src="move.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
@@ -99,6 +100,8 @@
 <dialog id="dlg"><div class="dh"><b id="dt"></b><button class="btn" onclick="dlg.close()">ปิด</button></div><div class="db" id="dbody"></div></dialog>
 <script>
 const SERVER = ['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParams(location.search).get('srv') === 'local' ? 'http://127.0.0.1:8787' : 'https://mourncrown.egowenit.workers.dev';   // (?srv=local: a local test copy, this machine only)
+// 🔗 (24 Nov) moved from the old address: the account came along in the link (#mig=, public/move.js) — taken only when this browser has none here yet
+try { const m = /[#&]mig=([^&]+)/.exec(location.hash); if (m) { const p = JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(m[1]))))); if (p.a && p.a.token && !localStorage.getItem('mc_cloud')) localStorage.setItem('mc_cloud', JSON.stringify({ ...p.a, rev: 0 })); history.replaceState(null, '', location.pathname + location.search); } } catch {}
 let token = ''; try { token = JSON.parse(localStorage.getItem('mc_cloud') || 'null')?.token || ''; } catch {}
 const $ = id => document.getElementById(id), main = $('main');
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

@@ -112,7 +112,7 @@ async function payCredit(env: Env, id: string, ref: string, dia: number, thb: nu
   } catch { await flag(env, id, 'pay:credit', `${ref} ${pack} ${dia}💎 — not given yet (back office → 💳 → ส่งเพชรอีกครั้ง)`); return false; }
 }
 
-const ORIGINS = ['https://seeker6131.github.io', 'http://localhost:5174', 'http://localhost:5180', 'http://localhost:4173', 'http://localhost:5173'];
+const ORIGINS = ['https://seeker6131.github.io', 'https://mourncrown.pages.dev', 'http://localhost:5174', 'http://localhost:5180', 'http://localhost:4173', 'http://localhost:5173'];
 const MAX_SAVE = 900_000;          // bytes of save JSON
 const SAVE_GAP = 3000;             // ms between two saves of one account
 const NEW_PER_HOUR = 20;           // new guest accounts per IP per hour
