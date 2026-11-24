@@ -13,13 +13,31 @@ import gen_attack_fix as F
 
 STYLE = ', legendary rare hero, top-down pixel art, rich saturated colours, dramatic rim light, glowing accents, soft shading'
 SIZE = 64   # (a bigger canvas than the 48 px forms: more detail — the game scales it to hero height)
+
+# (take 2) a short slash keeps a long blade in one piece (the big sweep bent / broke swords in some frames)
+SLASH2 = ('a short, powerful diagonal slash: he raises the sword a little, cuts down across his body once and stops in a strong guard. '
+          'The blade stays perfectly straight and rigid in his hands the whole time. Feet stay planted.')
 SKINS = {   # key: (class action, description)
     # (director 24 Nov, take 2: "not grand enough — some swords break"): same size as the heroes, the grandeur from the design —
     # bold silhouette, glowing parts, ornaments close to the body (no wide wings: they warp in the moves); a short rigid weapon
-    'sk_s_sl2': (F.SLASH, 'a legendary flame dragon emperor knight in heavy ornate crimson armour with gleaming gold dragon-scale trim, '
+    'sk_s_sl2': (SLASH2, 'a legendary flame dragon emperor knight in heavy ornate crimson armour with gleaming gold dragon-scale trim, '
                           'glowing molten orange cracks across the armour plates, a tall golden dragon crown helmet with curved horns and burning orange eyes, '
                           'two small folded dragon wings of fire on the back close to the shoulders, a long tattered black cape lined with glowing embers, '
                           'holding a broad straight flaming greatsword with a rigid glowing golden blade'),
+    'sk_s_lt2': (SLASH2, 'a demon lord knight in jagged black armour with glowing red hellfire cracks, large curved black horns on the helmet, burning red eyes, '
+                         'small folded black bat wings close to the back, a tattered dark red cape, holding a rigid black demon greatsword with a glowing red edge'),
+    'sk_a_sl2': (F.SHOOT, 'a moonlight ranger in ornate white and silver elven armour with glowing pale blue moon runes, a hooded silver cloak with crescent moon embroidery, '
+                          'a small silver moon circlet, holding a large rigid silver crescent longbow with a glowing blue string'),
+    'sk_a_lt2': (F.SHOOT, 'a demonic soul hunter archer with a bone skull mask, small curved horns, small folded bat wings close to the back, dark purple leather armour '
+                          'with glowing violet soul flames, holding a rigid bone longbow wreathed in violet ghost fire'),
+    'sk_m_sl2': (F.CAST2, 'a frost archmage in a long ornate ice blue and white robe with glowing frozen crystal shoulder pieces, a tall crown of ice crystals, glowing icy eyes, '
+                          'a flowing cape with frost patterns, holding a tall rigid staff topped with a large floating glowing ice crystal'),
+    'sk_m_lt2': (F.CAST2, 'an infernal warlock demon with large curved goat horns, ashen grey skin, glowing orange eyes, a long black robe with burning hellfire edges and gold demonic sigils, '
+                          'holding a tall rigid staff topped with a burning horned skull'),
+    'sk_t_sl2': (F.SMASH, 'a stone fortress guardian in massive bronze and grey stone plate armour carved with glowing orange runes, a heavy crowned helmet with a glowing visor slit, '
+                          'a huge round rune shield on one arm and a rigid giant stone war hammer'),
+    'sk_t_lt2': (F.SMASH, 'a hulking lava demon brute in cracked black volcanic rock armour with glowing molten lava seams, huge curved horns, burning eyes, '
+                          'a rock shield with a demon face on one arm and a rigid volcanic stone war hammer with molten edges'),
     'sk_s_sl': (F.SLASH, 'a legendary dragon knight in ornate crimson and gold plate armour shaped like dragon scales, dragon-head shoulder guards, '
                          'horned dragon helmet with glowing orange eyes, torn black cape with glowing ember edges, holding a large greatsword whose blade glows with molten orange runes'),
     'sk_s_lt': (F.SLASH, 'a night emperor knight in black and deep violet plate armour with silver filigree, a crown-like helmet with a dark visor and glowing violet eyes, '
