@@ -61,6 +61,8 @@ export interface Host extends Phaser.Scene {
   others?(): { x: number; y: number; name: string; grab(x: number, y: number): void }[];
 }
 
+/** 💎 skin finishers: their own effect is shown bigger */
+const BIG_FX = new Set(['s4_judgment', 's5_heaven', 't4_titan', 't5_wrath', 'a4_storm', 'a5_star', 'a5_sky', 'm4_meteor', 'm5_comet', 'm5_nova', 's5_storm', 't5_judge']);
 /** sprites drawn on a bigger canvas than the rest of their family (the remade dragon) */
 const SPRITE_SCALE: Record<string, number> = { bs3: 0.62 };
 /** boss special per land, monsters that hit heavily, projectile colours */
@@ -362,11 +364,13 @@ export class Combat {
       else skinBoom(this.s, def, x, y, 0.45, true);
       return null;
     }
-    if (has) { const a = fx2Size(key), b = fx2Size(own); if (a && b) scale *= Math.min(1, a.h * 1.6 / b.h); }   // (the skin's art is drawn bigger: shown at most 1.6x the usual effect's height)
+    { const b = fx2Size(own);   // (the skin's art comes in any size: shown at a set size on screen — a hit, a skill, a finisher; LIMITED a bit bigger)
+      const want = what === 'hit' ? 48 : BIG_FX.has(what) ? 150 : 100;
+      if (b) scale = scale / 1.1 * want / Math.max(b.h, b.w * 0.85) * (def.tier === 'lt' ? 1.12 : 1); }
     const sp = fx2(this.s, k, x, y, depth, scale * (has ? 1 : 1.15))?.setFlipX(flip).setAlpha(0.85);
     if (sp && !has) sp.setTint(f[1] ?? f[0], f[1] ?? f[0], f[0], f[2] ?? f[0]);
     if (sp && !gfx.low) fx2(this.s, k, x, y, depth - 0.5, scale * (has ? 1.06 : 1.22))?.setFlipX(flip).setOrigin(sp.originX, sp.originY).setTint(def.glow).setAlpha(0.45).setBlendMode(Phaser.BlendModes.ADD);
-    if (power > 0) { this.s.time.delayedCall(what === 'hit' ? 0 : 110, () => skinBoom(this.s, def, x, y, power, gfx.low)); if (power >= 1 && !gfx.low) this.s.cameras.main.shake(110, 0.0028); }
+    if (power > 0) { this.s.time.delayedCall(what === 'hit' ? 0 : 160, () => skinBoom(this.s, def, x, y, power * 0.7, gfx.low)); if (power >= 1 && !gfx.low) this.s.cameras.main.shake(110, 0.0028); }   // (its art explodes already: the boom adds the shards / flash, smaller)
     return sp;
   }
   nearest(r: number) { const h = this.s.hero; return this.alive().filter(m => Math.hypot(m.x - h.x, m.y - h.y) < r).sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y)); }
