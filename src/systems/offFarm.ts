@@ -27,7 +27,11 @@ export const OFF_FOOD_PRICE = itemDef('ration').price / (itemDef('ration').food 
 /** at most this many kills worked out in one go (server time) */
 export const OFF_MAX_KILLS = 3000;
 
-type OS = GameState & { off?: { at: number; n: number; tonic?: boolean }; tdUnlockAll?: boolean };
+/** armed = switched on, waiting for the player to leave; at = counting since (left the game); end = came back (to claim) */
+export type OffTrip = { armed?: boolean; at?: number; n?: number; tonic?: boolean; end?: number };
+type OS = GameState & { off?: OffTrip; tdUnlockAll?: boolean };
+/** (24 Nov, director) away less than this (a blip, a tab switched for a moment) = not a trip: it waits for the next time */
+export const OFF_MIN_AWAY = 60000;
 export const offOn = (s: GameState) => !!(s as OS).off;
 /** the map an offline trip would use: this one if it is a monster map the hero may enter, else the highest open one */
 export function offMapFor(s: GameState, n: number) {
@@ -36,21 +40,42 @@ export function offMapFor(s: GameState, n: number) {
   for (let m = STAGES.length; m >= 1; m--) if (ok(m)) return m;
   return 0;
 }
-/** (server) start: the hero goes hunting on map n while the game is closed */
-export function offStart(s: GameState, n: number, now: number, tonic = true): { ok: true; n: number; hours: number } | { refused: string } {
+/** (server) switch on (director 24 Nov): it starts when the player LEAVES the game (screen off, app closed, the device off)
+ *  and hunts the highest monster map the hero may enter then */
+export function offStart(s: GameState, _n: number, now: number, tonic = true): { ok: true; n: number; hours: number } | { refused: string } {
   if (s.level < OFF_LV) return { refused: 'level' };
   if (offOn(s)) return { refused: 'on' };
-  const m = offMapFor(s, Math.floor(Number(n) || 0)); if (!m) return { refused: 'map' };
-  (s as OS).off = { at: now, n: m, tonic: !!tonic };
+  const m = offMapFor(s, 999); if (!m) return { refused: 'map' };
+  (s as OS).off = { armed: true, tonic: !!tonic };
   return { ok: true, n: m, hours: vipActive(s, now) ? OFF_HOURS.vip : OFF_HOURS.free };
 }
+/** (server) switch off before leaving (only while it waits) */
+export function offCancel(s: GameState): { ok: true } | { refused: string } {
+  const o = (s as OS).off; if (!o) return { refused: 'off' };
+  if (o.at) return { refused: 'running' };
+  delete (s as OS).off; return { ok: true };
+}
+/** (server) the player left: an armed trip starts counting, on the highest map open now. true = changed */
+export function offAway(s: GameState, now: number) {
+  const o = (s as OS).off; if (!o || o.at || o.end) return false;
+  const m = offMapFor(s, 999); if (!m) return false;
+  o.at = now; o.n = m; return true;
+}
+/** (server) the player is back: a trip that counted long enough stops (to claim); a blip goes back to waiting. true = changed */
+export function offBack(s: GameState, now: number) {
+  const o = (s as OS).off; if (!o || !o.at || o.end) return false;
+  if (now - o.at < OFF_MIN_AWAY && o.armed) { delete o.at; delete o.n; } else o.end = now;
+  return true;
+}
+/** a trip that is counting or stopped (not only waiting) */
+export const offRan = (s: GameState) => !!(s as OS).off?.at;
 export interface OffResult { mins: number; kills: number; n: number; vip: boolean; exp: number; gold: number; levels: number; wood: number; stone: number; meat: number; food: number; hungry: boolean; bought: number; boughtGold: number; tonics: number; tired: boolean; items: { id: string; qty: number; rar: number }[]; sold: number; soldGold: number }
 /** (server) back: pay the trip and stop (null = no trip running) */
 export function offSettle(s: GameState, now: number, rnd: () => number = Math.random): OffResult | null {
-  const o = (s as OS).off; if (!o) return null;
+  const o = (s as OS).off; if (!o || !o.at || !o.n) return null;
   delete (s as OS).off;
-  const vip = vipActive(s, now), st = STAGES[o.n - 1];
-  const mins = Math.max(0, Math.min(now - o.at, (vip ? OFF_HOURS.vip : OFF_HOURS.free) * 3600000)) / 60000;
+  const vip = vipActive(s, now), st = STAGES[o.n - 1], end = Math.min(o.end ?? now, now);
+  const mins = Math.max(0, Math.min(end - o.at, (vip ? OFF_HOURS.vip : OFF_HOURS.free) * 3600000)) / 60000;
   const res: OffResult = { mins: Math.floor(mins), kills: 0, n: o.n, vip, exp: 0, gold: 0, levels: 0, wood: 0, stone: 0, meat: 0, food: 0, hungry: false, bought: 0, boughtGold: 0, tonics: 0, tired: false, items: [], sold: 0, soldGold: 0 };
   if (!st || mins < 1) return res;
   // the trip's food (the same rule as hunting on that map); not enough = only part of the trip was hunted

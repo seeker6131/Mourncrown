@@ -16,7 +16,7 @@ import { buyMount, selectMount, grantMount, hasMount } from '../systems/mounts';
 import { setCosmetic, setFox, setSnake, type CosKind } from '../systems/cosmetics';
 import { foxHunt } from '../systems/foxPet';
 import { paraSpend, paraReset, type ParaKey } from '../systems/paragon';
-import { offStart, offSettle } from '../systems/offFarm';
+import { offStart, offSettle, offCancel } from '../systems/offFarm';
 import { SBOX_DROP, SBOX_DROP_HEAVEN, SBOX_BOSS_KILLER, SBOX_BOSS_HELP } from '../systems/secretBox';
 import { ABYSS_LV, ABYSS_KILL, ABYSS_BOSS_HELP } from '../systems/abyss';
 import { createChar, switchChar, buySlot, nameOk, giveToChar } from '../systems/chars';
@@ -447,6 +447,7 @@ export const handlers = {
   paraSpend: (s: GameState, a: { k: ParaKey; n?: number }) => paraSpend(s, a.k, a.n),   // (⭐ glory stars)
   offStart: (s: GameState, a: { n: number; tonic?: boolean }, c: Ctx) => offStart(s, a.n, c.now, a.tonic !== false),   // (🌙 offline farming)
   offStop: (s: GameState, _a: { back?: number }, c: Ctx) => offSettle(s, c.now, c.rnd) ?? { refused: 'off' },
+  offCancel: (s: GameState, _a: Record<string, never>) => offCancel(s),
   paraReset: (s: GameState, _a: Record<string, never>) => paraReset(s),
   /** skills cast (the main quest counts them): the game sends them every few seconds — kills paid by the map room carry none (23 Nov audit) */
   casts(s: GameState, a: { n: number }, c: Ctx) { if (!rateOk('casts', 1, c.now)) return no('rate'); const n = Math.max(0, Math.min(20, Math.floor(Number(a.n) || 0))); const sv = s as GameState & { tdCasts?: number }; sv.tdCasts = (sv.tdCasts ?? 0) + n; return { ok: true }; },   // (🦊 the server knows the map)

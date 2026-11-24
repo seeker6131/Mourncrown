@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { newGameState } from '../src/core/state';
-import { offStart, offSettle, OFF_LV, OFF_HOURS } from '../src/systems/offFarm';
+import { offStart as offArm, offSettle, offAway, offBack, offCancel, OFF_LV, OFF_HOURS, OFF_MIN_AWAY } from '../src/systems/offFarm';
+/** switch on and leave at once (the trip counts from `now`) */
+const offStart = (s: Parameters<typeof offArm>[0], n: number, now: number, tonic = true) => { const r = offArm(s, n, now, tonic); offAway(s, now); return r; };
 
 let seed = 3; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 const hero = (lv = 30) => { const s = newGameState(); s.level = lv; s.res.food = 100000; return s; };
@@ -37,5 +39,26 @@ describe('🌙 offline farming: VIP food, tiredness, stamina tonics (director 23
     const b = hero(90); energy(b, now).gather = 1100; energy(b, now).hunt = 480; addItem(b, 'tonic_stamina', 5);
     offStart(b, 40, now, false); const q = offSettle(b, now + 8 * 3600000, rnd)!;
     expect(q.tonics).toBe(0); expect(q.tired).toBe(true); expect(q.wood + q.stone).toBeLessThan(r.wood + r.stone);
+  });
+});
+
+describe('🌙 starts when the player leaves, stops when back (director 24 Nov)', () => {
+  it('switched on: nothing counts while playing; away → counting on the highest map; back → stopped, paid up to then', () => {
+    const s = hero(40), now = 1e12;
+    expect(offArm(s, 1, now)).toMatchObject({ ok: true });
+    expect(offSettle(s, now + 3600000, rnd)).toBeNull();   // (still in the game: nothing to pay)
+    expect(offAway(s, now + 3600000)).toBe(true);
+    expect(offBack(s, now + 3 * 3600000)).toBe(true);
+    const r = offSettle(s, now + 5 * 3600000, rnd)!; expect(r.mins).toBe(120); expect(r.n).toBeGreaterThan(1);   // (2 h away — not the hours after coming back)
+  });
+  it('a blip (away under a minute) is not a trip: it waits for the next time', () => {
+    const s = hero(40), now = 1e12; offArm(s, 1, now); offAway(s, now); offBack(s, now + OFF_MIN_AWAY - 1000);
+    expect(offSettle(s, now + 3600000, rnd)).toBeNull();
+    offAway(s, now + 7200000); offBack(s, now + 7200000 + 30 * 60000);
+    expect(offSettle(s, now + 9e6, rnd)!.mins).toBe(30);
+  });
+  it('switching off works only while it waits', () => {
+    const s = hero(40); offArm(s, 1, 0); expect(offCancel(s)).toEqual({ ok: true }); expect(offCancel(s)).toEqual({ refused: 'off' });
+    offArm(s, 1, 1e12); offAway(s, 1e12); expect(offCancel(s)).toEqual({ refused: 'running' });
   });
 });

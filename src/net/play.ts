@@ -63,6 +63,8 @@ class PlayLink {
     if (!this.online || Date.now() - this.syncT < 3000) return; this.syncT = Date.now();
     try { this.ws!.send('{"t":"sync"}'); } catch { /* closing */ }
   }
+  /** a bare note to the server ('away' / 'back': the game hidden / shown — 🌙 offline farming) */
+  poke(t: string) { if (this.online) { try { this.ws!.send(JSON.stringify({ t })); } catch { /* closing */ } } }
   send(name: string, args: unknown): Promise<Out> {
     if (!this.online) return Promise.resolve({ r: { refused: 'offline' }, own: {} });
     const q = this.q++; this.ws!.send(JSON.stringify({ t: 'act', q, name, args }));

@@ -20,7 +20,7 @@ import { TRADE_LV, TRADE_AGE_DAYS, TRADE_DAILY, TRADE_TTL, EMPTY as T_EMPTY, che
 import { MARKET_FEE, type Listing } from '../src/systems/market';
 import { startNewGame } from '../src/core/save';
 import { adminPlain } from '../src/systems/adminKit';
-import { offSettle, type OffResult } from '../src/systems/offFarm';
+import { offSettle, offAway, offBack, type OffResult } from '../src/systems/offFarm';
 import { goalProgress, rivals, type GuildState, rivalOf, raidedBy, weekOf, hallLv, type RaidHit, type Rival, botGuild, maxGuild } from '../src/systems/guild';
 import { startWar, warTick, warDone, WAR_SECS } from '../src/systems/war';
 import { dayKey } from '../src/systems/daily';
@@ -1502,7 +1502,7 @@ export class Player {
     if ((name === 'dev' || name === 'devTest') && !(this.env.ADMINS ?? '').split(',').includes(this.id)) return { r: { refused: 'dev' }, own: {} };
     if (!(this.env.ADMINS ?? '').split(',').includes(this.id)) delete st.tdUnlockAll;
     // (going home — enterMap 0, also sent when the trip starts on a monster map and the hero recalls — is not playing again)
-    if ((st as { off?: unknown }).off && OFF_STOP.has(name) && !(name === 'enterMap' && !Number((args as { n?: number } | null)?.n))) {
+    if ((st as { off?: { end?: number } }).off?.end && OFF_STOP.has(name) && !(name === 'enterMap' && !Number((args as { n?: number } | null)?.n))) {
       const o0 = (st as { off?: { at?: number } }).off, res = offSettle(st as unknown as GameState, Date.now());
       if (res) this.offLog(o0, res, name);
       if (res) { const own: St = { off: null }; for (const k of Object.keys(st)) if (!CLIENT_KEYS.has(k)) own[k] = st[k]; this.dirty = true; this.send({ t: 'offres', res, own }); }   // (the whole valuable state: the trip changed gold / EXP / bag / resources before this action's own diff)
@@ -1924,8 +1924,9 @@ export class Player {
       if (this.st) { const hf = homeFix(this.st as unknown as GameState); if (hf) await this.later(); if (hf === 2) addMail(this.st as unknown as GameState, { id: 'homefix', from: 'ทีมงาน Mourncrown', title: '🏠 ขออภัยเรื่องบ้านหาย', text: 'บ้านที่สร้างไว้หายหลังอัปเดตเพราะบั๊กของเรา — ทีมงานสร้างบ้าน Lv1 คืนให้แล้ว (เควสต่อจากนี้ทำต่อได้เลย) ขออภัยในความไม่สะดวกครับ 🙏' }); }   // (the lost-house bug: src/systems/settlement.ts homeFix)   // the home village's NPC buildings live here too (they used to exist on the device only)
       const mailNew = !!this.st && await this.mailAll(); if (mailNew) await this.later();   // letters to everyone from the back office, not had yet
       if (this.cbtLetter()) await this.later();
-      // 🌙 (24 Nov) a trip is NOT paid on connect any more: a phone asleep / a network blip / an update reconnects the game and
-      //  ended a night's trip after minutes ('no EXP'). It ends on ⏹ (the game collects it once when opened again) or on playing again.
+      // 🌙 (24 Nov, director) back in the game: a trip that counted stops and waits to be claimed (the game shows a popup); away for
+      //  less than a minute (a blip, an update) = it goes back to waiting for the player to leave
+      if (this.st && offBack(this.st as unknown as GameState, Date.now())) await this.later();
       // on (re)connect the game gets the server's whole valuable state (anything edited on the device is put back)
       const own: St = {}; if (this.st) for (const k of Object.keys(this.st)) if (!CLIENT_KEYS.has(k)) own[k] = this.st[k];
       if (!(this.st as { off?: unknown } | null)?.off) own.off = null;   // (🌙 a trip already over is not left 'on' in the game)
@@ -2159,7 +2160,13 @@ export class Player {
     let m: { t?: string; q?: number; name?: string; args?: unknown }; try { m = JSON.parse(data); } catch { return; }
     if (m.t === 'hb') { if (Date.now() - this.helloT > 60000) await this.hello('/hello'); if (this.st) { const b = this.snap(); if (await this.mailAll()) { await this.later(); this.send({ t: 'note', own: this.diff(b), text: '📬 มีจดหมายใหม่! เปิดที่ เมนู → 📬 จดหมาย' }); } if (this.cbtLetter()) { await this.later(); this.send({ t: 'note', own: { mail: (this.st as { mail?: unknown }).mail }, text: '📬 ของขวัญ CBT (VIP 7 วัน) รออยู่ในกล่องจดหมาย — กดซองจดหมายด้านบน' }); } } return; }   // (the game: still here — counts the minutes played for the money cap)
     if (m.t === 'sync' && this.st) { const own: St = {}; for (const k of Object.keys(this.st)) if (!CLIENT_KEYS.has(k)) own[k] = this.st[k]; ws.send(JSON.stringify({ t: 'note', own })); return; }   // (the game did something the server refused: its whole copy)
+    if ((m.t === 'away' || m.t === 'back') && this.st) {   // 🌙 the game was hidden / shown (screen off, app in the background): the offline trip counts only while away
+      const now = Date.now(), ch = m.t === 'away' ? offAway(this.st as unknown as GameState, now) : offBack(this.st as unknown as GameState, now);
+      if (ch) { await this.later(); ws.send(JSON.stringify({ t: 'note', own: { off: (this.st as { off?: unknown }).off ?? null } })); }
+      return;
+    }
     if (m.t !== 'act' || typeof m.name !== 'string') return;
+    if (this.st && OFF_STOP.has(m.name) && offBack(this.st as unknown as GameState, Date.now())) await this.later();   // (🌙 playing = back: a trip still counting stops here)
     // (18 Nov: an account sent 'wbKill' itself 6,281 times in a day — 38M gold, Lv1→100) the roaming boss's pay comes ONLY
     //  from the map room (payOne), never from the game
     if (ROOM_ONLY.has(m.name)) { ws.send(JSON.stringify({ t: 'r', q: m.q, r: { refused: 'action' }, own: {} })); if (!(this as { roFlag?: boolean }).roFlag) { (this as { roFlag?: boolean }).roFlag = true; await flag(this.env, this.id, 'roomOnly', m.name); } return; }
@@ -2193,7 +2200,7 @@ export class Player {
     ws.send(JSON.stringify({ t: 'r', q: m.q, ...out }));
     if (m.name === 'kill') await this.killNote((out.r as { refused?: string } | null)?.refused);
   }
-  async webSocketClose(ws: WebSocket) { try { ws.close(); } catch { /* already */ } await this.persist(); await this.eFlush(true); if (!this.state.getWebSockets().filter(w => w !== ws).length) await this.hello('/bye'); }
+  async webSocketClose(ws: WebSocket) { try { ws.close(); } catch { /* already */ } if (this.st && !this.state.getWebSockets().filter(w => w !== ws).length && offAway(this.st as unknown as GameState, Date.now())) this.dirty = true; await this.persist(); await this.eFlush(true); if (!this.state.getWebSockets().filter(w => w !== ws).length) await this.hello('/bye'); }
   /** 👥 party actions go to the parties' book in the chat-world room, with this hero's own name and level (never the game's) */
   private async party(name: string, a: Record<string, unknown>) {
     const op = ({ partyInvite: 'invite', partyAnswer: 'answer', partyLeave: 'leave', partyKick: 'kick', partySay: 'say', partyInfo: 'info', partyWhere: 'where' } as Record<string, string>)[name];

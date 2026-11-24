@@ -333,7 +333,7 @@ export class TdUIScene extends Phaser.Scene {
         const glow = vip && this.textures.exists('fx_glow') ? this.add.image(0, 0, 'fx_glow').setTint(0xffd84a).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.6) : null;
         if (glow) { glow.setScale(90 / Math.max(1, glow.width), 46 / Math.max(1, glow.height)); this.tweens.add({ targets: glow, alpha: { from: 0.3, to: 0.8 }, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' }); }
         og.fillStyle(0x2a1d4a, 0.92).fillRoundedRect(-30, -13, 60, 26, 7).lineStyle(1.5, vip ? 0xffd84a : 0x9a8ad8, 1).strokeRoundedRect(-30, -13, 60, 26, 7);
-        const on = !!(S() as { off?: unknown }).off, ot = k.text(0, 0, on ? '🌙 กำลังฟาร์ม' : '🌙 ออฟไลน์', 8, vip ? '#ffe7a0' : '#e0d8ff').setOrigin(0.5);
+        const on = !!(S() as { off?: unknown }).off, ot = k.text(0, 0, on ? '🌙 เปิดอยู่' : '🌙 ออฟไลน์', 8, vip ? '#ffe7a0' : '#e0d8ff').setOrigin(0.5);
         const oz = this.add.zone(0, 0, 60, 26).setInteractive();
         oz.on('pointerup', () => { sfx.click(); saveGame(S()); openOffFarm((this.td as unknown as { stageN?: number }).stageN ?? 0); });
         ob.add([...(glow ? [glow] : []), og, ot, oz]); this.root.add(ob); }

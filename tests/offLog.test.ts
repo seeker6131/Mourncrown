@@ -33,4 +33,18 @@ describe.skipIf(!SQL)('offline trip log', () => {
     const rows = db.prepare('SELECT * FROM off_log').all();
     expect(rows.length).toBe(1); expect(rows[0].how).toBe('enterMap');
   });
+  it('switched on: playing does not end it; the game closed → counting; shown again → stopped; claimed → paid and logged', async () => {
+    const { db, pl, ws } = await hero({ armed: true, tonic: true }), W = { send() {}, deserializeAttachment: () => ({ id: 'A' }) };
+    await pl.webSocketMessage(W, JSON.stringify({ t: 'act', q: 1, name: 'enterMap', args: { n: 5 } }));
+    expect(pl.st.off).toEqual({ armed: true, tonic: true });
+    await pl.webSocketClose(ws);
+    expect(pl.st.off.at).toBeGreaterThan(0); expect(pl.st.off.n).toBeGreaterThan(0);
+    pl.st.off.at -= 3 * 3600000;   // (three hours away)
+    await pl.webSocketMessage(W, JSON.stringify({ t: 'back' }));
+    expect(pl.st.off.end).toBeGreaterThan(0);
+    await pl.webSocketMessage(W, JSON.stringify({ t: 'act', q: 2, name: 'offStop', args: { back: 1 } }));
+    await new Promise(r => setTimeout(r, 20));
+    expect(pl.st.off).toBeUndefined();
+    const rows = db.prepare('SELECT * FROM off_log').all(); expect(rows.length).toBe(1); expect(JSON.parse(rows[0].res).mins).toBe(180);
+  });
 });
