@@ -1,7 +1,7 @@
 import { MOUNTS } from '../data/mounts';
 import { dailyToasts } from '../systems/daily';
 import { raidAtk, raidFlag } from '../systems/townRaid';
-import { isPvp, stageOf, dungeonHpK, isHeaven, HEAVEN_MON, HEAVEN_BOSS } from './stages';
+import { isPvp, mobFor, stageOf, dungeonHpK, isHeaven, HEAVEN_MON, HEAVEN_BOSS } from './stages';
 import { PVP_MON_HP, PVP_MON_ATK } from '../systems/pvp';
 import { fx2, hasFx2 } from './fx2';
 // Monsters, combat, loot and stage flow for the top-down world.
@@ -122,7 +122,7 @@ export class Combat {
     }
     const st = stageOf(n, S().level); this.stage = st; this.pickSpot = pick; this.bossSpot = bossSpot; this.baseCount = st.count; this.pending = [];
     if (!this.ownMobs) { this.spawnBounty(n); return; }   // (the room runs this map's monsters)
-    for (let i = 0; i < st.count; i++) { const p = pick(); this.spawn(st.land.mobs[(i + n) % st.land.mobs.length], p.x, p.y, false); }
+    for (let i = 0; i < st.count; i++) { const p = pick(); this.spawn(mobFor(st, Math.random()), p.x, p.y, false); }
     // (no land bosses any more — director: roaming bosses come instead, online)
     this.spawnBounty(n);
   }
@@ -270,7 +270,7 @@ export class Combat {
       if (common.length > target) { this.dispose(m); common.splice(common.indexOf(m), 1); } else this.revive(m);
     }
     for (let k = common.length; k < target && n < 4; k++, n++) {
-      const p = this.pickSpot(), mob = wild ? GAME[k % 3 === 0 ? 1 : 0] : this.stage.land.mobs[k % this.stage.land.mobs.length];
+      const p = this.pickSpot(), mob = wild ? GAME[k % 3 === 0 ? 1 : 0] : mobFor(this.stage, Math.random());
       this.spawn(mob, p.x, p.y, false); const nm = this.mons[this.mons.length - 1]; nm.animal = wild;
       nm.sp.setAlpha(0); this.s.tweens.add({ targets: nm.sp, alpha: 1, duration: 600 });
     }

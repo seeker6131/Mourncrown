@@ -26,6 +26,15 @@ export const STAGES: Stage[] = Array.from({ length: 50 }, (_, i) => {
   return { n, land, level, req: Math.max(1, level - 2), count: 34 + Math.floor(n / 2), boss,   // (director 15 Nov: more monsters, less walking)
            minRar: n >= 41 ? 2 : n >= 21 ? 1 : 0, mf: n * 3 + (boss ? 60 : 0) };
 });
+/** 🐾 (director 24 Nov, player report: "map 6 shows a slime, but slimes are few") the monster on a map's card is that map's own:
+ *  about FEATURED_SHARE of its monsters; the land's others share the rest evenly. r = a roll in [0, 1). */
+export const FEATURED_SHARE = 0.4;
+export const featuredMob = (st: Stage) => st.land.mobs[(st.n - 1) % st.land.mobs.length];
+export function mobFor(st: Stage, r: number): StageMon {
+  const f = featuredMob(st), rest = st.land.mobs.filter(m => m !== f);
+  if (r < FEATURED_SHARE || !rest.length) return f;
+  return rest[Math.min(rest.length - 1, Math.floor((r - FEATURED_SHARE) / (1 - FEATURED_SHARE) * rest.length))];
+}
 /** The Deepwild (ป่าดงดิบ): one big shared jungle for the whole server — no monsters, only game animals, trees,
  *  mine pits and rare ore veins. Animals scale to the hero's level. Entered from the map select (free, any level). */
 export const WILD = 100;

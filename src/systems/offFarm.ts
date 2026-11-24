@@ -5,7 +5,7 @@
 // pays each kill with the normal kill rules (EXP, gold, materials, gear of every rarity — the same rolls, fewer kills), and
 // eats the food the trip needs (no food = a slower hunt). Rates are never shown in the game.
 import type { GameState } from '../core/state';
-import { STAGES, scaleStats } from '../world/stages';
+import { STAGES, scaleStats, mobFor } from '../world/stages';
 import { MONSTERS } from '../data/monsters';
 import { derive } from './stats';
 import { applyKill } from './rewards';
@@ -114,7 +114,7 @@ export function offSettle(s: GameState, now: number, rnd: () => number = Math.ra
   const got: { id: string; qty: number; gear?: { rar?: number; aff?: { k: string; v: number }[]; set?: string } }[] = [];
   const give = (id: string, qty: number, gear?: { rar?: number; aff?: { k: string; v: number }[]; set?: string }) => { got.push({ id, qty, gear }); return true; };
   for (let i = 0; i < kills; i++) {
-    const mon = st.land.mobs[Math.floor(rnd() * st.land.mobs.length)];
+    const mon = mobFor(st, rnd());
     const r = applyKill(s, o.n, mon, false, false, rnd, false, give);
     res.exp += r.exp; res.gold += r.gold; res.levels += r.levels;
   }

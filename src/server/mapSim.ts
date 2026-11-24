@@ -6,7 +6,7 @@
 import { STAGES, WILD, WILD_GAME, LANDS, wildStage, scaleStats, gearHp, isHeaven, heavenStage, HEAVEN_LAND, HEAVEN_MON, HEAVEN_BOSS, HEAVEN_BOSS_MS, bandOfRoom, heavenLevel, type Stage, type StageMon } from '../world/stages';
 import { MONSTERS } from '../data/monsters';
 import { monTarget, respawnMs, lowWater, SIGHT, SEEK_SPEED, SEEK_GIVEUP, packN, PACK_R, WANDER, CLUSTER } from '../systems/spawnRate';
-import { RAID_LAND, isRaid } from '../world/stages';
+import { RAID_LAND, isRaid, mobFor } from '../world/stages';
 import { RAID_SECS, RAID_BLD, RAID_GATES, raidTotal, raidHp, raidBldHp, RAID_WAVES, RAID_WAVE_SIZE, RAID_WAVE_GAP, RAID_BLD_SHARE, RAID_ALIVE_MAX, raidSpeed, RAID_GROUP, RAID_GROUP_GAP } from '../systems/townRaid';
 import type { TownBld } from '../systems/town';
 
@@ -173,7 +173,7 @@ export class MapSim {
       if (common.length + 1 <= target) common.push(this.make(m.mob, false, this.spot(players), lv, now));
     }
     for (let i = common.length + this.pending.length; i < target && k < 4; i++, k++) {
-      const mob = this.wild ? WILD_GAME[i % 3 === 0 ? 1 : 0] : st.land.mobs[(i + this.n) % st.land.mobs.length];
+      const mob = this.wild ? WILD_GAME[i % 3 === 0 ? 1 : 0] : mobFor(st, this.rnd());
       common.push(this.make(mob, false, this.spot(players), lv, now));
     }
     const bm = this.grid.clear.find(c => c.boss);
