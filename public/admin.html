@@ -510,7 +510,7 @@ async function player(id) {
     <div class="row" style="margin-top:6px"><input id="refFriend" placeholder="ชื่อหรือรหัสบัญชีเพื่อน" style="width:200px;background:#0f0b12;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 8px"><button class="btn" id="refAdd">➕ นับเป็นเพื่อนที่ชวน</button><button class="btn green" id="refWing">🪽 มอบปีกพายุอสนี (รางวัลชวนครบ)</button></div>
     <p class="dim" style="font-size:12px">ใช้กับกรณีที่ตรวจแล้วว่าเป็นเพื่อนจริง (เช่น อยู่หอเดียวกัน ใช้เน็ตเดียวกัน) • รางวัลเพชรจ่ายเองเมื่อเพื่อนถึงเงื่อนไข</p>
     <h2>🎁 ส่งของให้ผู้เล่นนี้ (เข้ากล่องจดหมายในเกม)</h2>
-    <div class="row"><label>💰 ทอง <input type="number" min="0" id="gGold" style="width:100px"></label><label>🪵 ไม้ <input type="number" min="0" id="gWood" style="width:80px"></label>
+    <div class="row"><label>⭐ EXP <input type="number" min="0" id="gExp" style="width:100px"></label><label>💰 ทอง <input type="number" min="0" id="gGold" style="width:100px"></label><label>🪵 ไม้ <input type="number" min="0" id="gWood" style="width:80px"></label>
       <label>🪨 หิน <input type="number" min="0" id="gStone" style="width:80px"></label><label>🍖 อาหาร <input type="number" min="0" id="gFood" style="width:80px"></label></div>
     <div class="row"><input list="itemList" id="gItem" placeholder="พิมพ์ชื่อไอเทม..." style="width:220px"><datalist id="itemList">${(window.ITEMS || []).map(i => `<option value="${esc(i.name)} [${esc(i.id)}]">`).join('')}</datalist>
       <label>จำนวน <input type="number" min="1" max="999" value="1" id="gQty" style="width:60px"></label><button class="btn" id="gAdd">➕ เพิ่ม</button></div>
@@ -549,8 +549,8 @@ async function player(id) {
   const pick = []; const drawPick = () => { $('gList').textContent = pick.length ? 'จะส่ง: ' + pick.map(p => `${p.name} x${p.qty}`).join(', ') : 'ยังไม่ได้เลือกไอเทม'; };
   $('gAdd').onclick = () => { const v = $('gItem').value, m = v.match(/\[([^\]]+)\]$/), it = (window.ITEMS || []).find(i => i.id === (m ? m[1] : v) || i.name === v); if (!it) { alert('ไม่พบไอเทมนี้ — เลือกจากรายการที่ขึ้นมา'); return; } pick.push({ id: it.id, name: it.name, qty: Math.max(1, Math.min(999, Number($('gQty').value) || 1)) }); $('gItem').value = ''; drawPick(); };
   $('gSend').onclick = async () => {
-    const g = { id: a.id, gold: Number($('gGold').value) || 0, wood: Number($('gWood').value) || 0, stone: Number($('gStone').value) || 0, food: Number($('gFood').value) || 0, items: pick.map(p => ({ id: p.id, qty: p.qty })), note: $('gNote').value.trim() };
-    const sum = [g.gold && `💰 ${num(g.gold)}`, g.wood && `🪵 ${num(g.wood)}`, g.stone && `🪨 ${num(g.stone)}`, g.food && `🍖 ${num(g.food)}`, ...pick.map(p => `${p.name} x${p.qty}`)].filter(Boolean);
+    const g = { id: a.id, exp: Number($('gExp').value) || 0, gold: Number($('gGold').value) || 0, wood: Number($('gWood').value) || 0, stone: Number($('gStone').value) || 0, food: Number($('gFood').value) || 0, items: pick.map(p => ({ id: p.id, qty: p.qty })), note: $('gNote').value.trim() };
+    const sum = [g.exp && `⭐ EXP ${num(g.exp)}`, g.gold && `💰 ${num(g.gold)}`, g.wood && `🪵 ${num(g.wood)}`, g.stone && `🪨 ${num(g.stone)}`, g.food && `🍖 ${num(g.food)}`, ...pick.map(p => `${p.name} x${p.qty}`)].filter(Boolean);
     if (!sum.length) { alert('ยังไม่ได้ใส่ของที่จะส่ง'); return; }
     if (!confirm(`ส่งเข้ากล่องจดหมายของ ${a.name || a.id}:\n${sum.join('\n')}\n\nยืนยัน?`)) return;
     const r = await api('/admin/give', g);

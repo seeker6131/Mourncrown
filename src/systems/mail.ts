@@ -5,14 +5,15 @@ import type { GameState } from '../core/state';
 import { addItem } from './inventory';
 import { ITEMS } from '../data/items';
 import { invSize } from '../core/state';
+import { gainExp } from './stats';
 import { grantCbt, cbtGot, CBT_VIP_DAYS, CBT_TITLE, CBT_PACK } from './cbtGift';
 
-export interface Gift { gold?: number; wood?: number; stone?: number; food?: number; items?: { id: string; qty: number }[] }
+export interface Gift { /** ⭐ EXP (24 Nov: compensation for a lost offline trip) */ exp?: number; gold?: number; wood?: number; stone?: number; food?: number; items?: { id: string; qty: number }[] }
 export interface Mail extends Gift { id: string; at: number; from: string; title: string; text: string; until?: number; claimed?: number; read?: boolean; /** 'cbt' = the CBT testers' gift (VIP 7 days + title + pack) */ kind?: 'cbt' }
 type MS = GameState & { mail?: Mail[]; mailAll?: number };
 export const MAIL_MAX = 60;
 export const mailOf = (s: GameState) => ((s as MS).mail ??= []);
-export const hasGift = (m: Mail) => !!(m.kind || m.gold || m.wood || m.stone || m.food || m.items?.length);
+export const hasGift = (m: Mail) => !!(m.kind || m.exp || m.gold || m.wood || m.stone || m.food || m.items?.length);
 export const mailLive = (m: Mail, now = Date.now()) => !m.until || now < m.until;
 /** letters waiting: gifts not yet claimed (and still in date) + unread letters */
 export const mailWaiting = (s: GameState, now = Date.now()) => mailOf(s).filter(m => mailLive(m, now) && ((hasGift(m) && !m.claimed) || !m.read)).length;
@@ -20,6 +21,7 @@ export const mailWaiting = (s: GameState, now = Date.now()) => mailOf(s).filter(
 export function giftText(g: Gift & { kind?: string }) {
   const out: string[] = [];
   if (g.kind === 'cbt') return `👑 VIP ${CBT_VIP_DAYS} วัน • 🏷 ฉายา「${CBT_TITLE.title}」• 💰 ${CBT_PACK.gold.toLocaleString()} • ยาฟื้นพลังใหญ่ x${CBT_PACK.potL} • ม้วนกลับหมู่บ้าน x${CBT_PACK.scroll}`;
+  if (g.exp) out.push(`⭐ EXP ${g.exp.toLocaleString()}`);
   if (g.gold) out.push(`💰 ${g.gold.toLocaleString()}`);
   if (g.wood) out.push(`🪵 ${g.wood.toLocaleString()}`);
   if (g.stone) out.push(`🪨 ${g.stone.toLocaleString()}`);
@@ -31,7 +33,7 @@ export function giftText(g: Gift & { kind?: string }) {
 export function cleanGift(g: Gift): Gift {
   const n = (v: unknown) => Math.max(0, Math.min(10_000_000, Math.floor(Number(v) || 0)));
   const items = (g.items ?? []).filter(i => ITEMS[String(i.id)]).slice(0, 20).map(i => ({ id: String(i.id), qty: Math.max(1, Math.min(999, Math.floor(Number(i.qty) || 1))) }));
-  return { gold: n(g.gold), wood: n(g.wood), stone: n(g.stone), food: n(g.food), ...(items.length ? { items } : {}) };
+  return { ...(n(g.exp) ? { exp: n(g.exp) } : {}), gold: n(g.gold), wood: n(g.wood), stone: n(g.stone), food: n(g.food), ...(items.length ? { items } : {}) };
 }
 /** (server) drop a letter in the mailbox; the oldest finished letters make room */
 export function addMail(s: GameState, m: Omit<Mail, 'id' | 'at'> & { id?: string; at?: number }, now = Date.now()) {
@@ -59,6 +61,7 @@ export function claimMail(s: GameState, id: string, now = Date.now()): 'missing'
   }
   const items = m.items ?? [], need = items.reduce((n, it) => n + (ITEMS[it.id]?.stack ? (s.inventory.some(i => i.id === it.id) ? 0 : 1) : it.qty), 0);
   if (s.inventory.length + need > invSize(s)) return 'bag';
+  if (m.exp) gainExp(s, m.exp);
   s.gold += m.gold ?? 0; s.res.wood += m.wood ?? 0; s.res.stone += m.stone ?? 0; s.res.food += m.food ?? 0;
   for (const it of items) { if (ITEMS[it.id]?.stack) addItem(s, it.id, it.qty); else for (let i = 0; i < it.qty; i++) addItem(s, it.id, 1); }
   m.claimed = now; m.read = true;

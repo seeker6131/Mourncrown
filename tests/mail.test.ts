@@ -53,3 +53,14 @@ describe('the mailbox: gifts the player claims', () => {
     grantCbt(t, NOW); expect(mailWaiting(t, NOW)).toBe(0);   // (got it from the menu: the letter is done too)
   });
 });
+
+describe('⭐ EXP in a letter (24 Nov: compensation for a lost offline trip)', () => {
+  it('claiming adds the EXP and the levels it makes', () => {
+    const s = startNewGame(); const lv = s.level;
+    const m = addMail(s, { from: 'แอดมิน', title: 'ชดเชย', text: '', exp: 50000 })!;
+    expect(mailWaiting(s)).toBe(1);
+    const r = claimMail(s, m.id); expect(r).toEqual({ got: '⭐ EXP 50,000' });
+    expect(s.level).toBeGreaterThan(lv);
+    expect(claimMail(s, m.id)).toBe('claimed');
+  });
+});
