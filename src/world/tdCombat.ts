@@ -350,7 +350,7 @@ export class Combat {
   }
   alive() { return this.mons.filter(m => m.alive); }
   /** 💎 the gacha skin this hero shows (worn, or the admin's try-on) */
-  skinDef() { const id = skinShown(S()); return id ? SKIN_BY_ID[id] : undefined; }
+  skinDef() { if ((this.s as unknown as { wild?: boolean }).wild) return undefined; const id = skinShown(S()); return id ? SKIN_BY_ID[id] : undefined; }   // (none in the Deepwild)
   /** an effect, by the skin when one is worn (director 25 Nov: "all new skill effects for whoever wears these skins — grand,
    *  a little see-through, shards flying, exploding"): its own art `fxk_<skin>_<skill | hit>` once made (tools/gen_skin_fx.py),
    *  else the usual one in the skin's colours — slightly see-through with a glowing copy behind — and the boom where it lands

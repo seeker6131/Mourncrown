@@ -69,6 +69,9 @@ import { skillIconKey } from '../ui/skin';
 import { formName } from '../data/classes';
 import { Panels } from '../ui/panels';
 import { sfx } from '../audio/sfx';
+import { refreshSkinEvent, skinEventShown, skinEventLeft, openSkinChest } from '../ui/skinChest';
+import { ensureDot } from '../world/skinFx';
+import chestUrl from '../assets/event/chest.png?url';
 import type { UIScene } from '../ui/panels';
 
 const VH = 400;
@@ -259,6 +262,36 @@ export class TdUIScene extends Phaser.Scene {
     if (r === 'ios') this.toast(lang() === 'en' ? 'iPhone: tap Share ⬆ → "Add to Home Screen", then open Mourncrown from the home screen for full screen' : 'iPhone: แตะปุ่มแชร์ ⬆ → "เพิ่มไปยังหน้าจอโฮม" แล้วเปิด Mourncrown จากหน้าโฮม จะเล่นเต็มจอ', '#ffd84a');
   }
 
+  // 🎁 the skin chest event's button (director 25 Nov: "a menu of its own, a moving game-like button; gone when the event ends"):
+  // the treasure chest floating with a breathing glow and sparkles, the time left under it — left of the minimap
+  evChest?: Phaser.GameObjects.Container; evLoading = false;
+  evChestInit() {
+    this.evLoading = false; this.evChest = undefined;   // (the scene object outlives a restart)
+    const build = () => {
+      if (!this.sys.isActive() || !this.root?.active) return;
+      this.evChest?.destroy(true); this.evChest = undefined;
+      if (!skinEventShown()) return;
+      if (!this.textures.exists('ev_chest')) { if (!this.evLoading) { this.evLoading = true; this.load.image('ev_chest', chestUrl); this.load.once('filecomplete-image-ev_chest', () => { this.evLoading = false; build(); }); this.load.start(); } return; }
+      ensureDot(this);
+      const k = this.kit, x = this.VW - 172, y = 92, c = this.add.container(x, y);
+      const glow = this.add.image(0, 0, 'fx_skin_dot').setTint(0xffc24a).setBlendMode(Phaser.BlendModes.ADD).setScale(2.6).setAlpha(0.55);
+      const glow2 = this.add.image(0, 0, 'fx_skin_dot').setTint(0xc08aff).setBlendMode(Phaser.BlendModes.ADD).setScale(1.8).setAlpha(0.4);
+      const ch = this.add.image(0, -2, 'ev_chest'); ch.setScale(40 / ch.height);
+      const sp = this.add.particles(0, 0, 'fx_skin_dot', { x: { min: -20, max: 20 }, y: { min: -4, max: 14 }, speedY: { min: -26, max: -12 }, lifespan: 900, scale: { start: 0.14, end: 0 }, alpha: { start: 1, end: 0 }, tint: [0xffe7a0, 0xffc24a, 0xd8a8ff], frequency: 120, blendMode: Phaser.BlendModes.ADD });
+      const lb = k.text(0, 24, '', 7.5, '#ffe7a0', { backgroundColor: 'rgba(30,14,40,0.75)', padding: { x: 4, y: 1 }, fontStyle: 'bold', align: 'center' }).setOrigin(0.5, 0);
+      const z = this.add.zone(0, 4, 56, 62).setInteractive({ useHandCursor: true });
+      z.on('pointerup', () => { sfx.click(); openSkinChest(); });
+      c.add([glow, glow2, sp, ch, lb, z]); this.root.add(c); this.evChest = c;
+      this.tweens.add({ targets: ch, y: -7, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      this.time.addEvent({ delay: 2800, loop: true, callback: () => { if (ch.active) this.tweens.add({ targets: ch, angle: { from: -6, to: 6 }, duration: 90, yoyo: true, repeat: 3, onComplete: () => ch.setAngle(0) }); } });   // (a little shake now and then: "open me")
+      this.tweens.add({ targets: [glow, glow2], alpha: { from: 0.25, to: 0.7 }, scale: '+=0.4', duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      const upd = () => lb.setText(`🎁 ${tr('อีเวนต์สกิน')}\n${skinEventLeft(true)}`);
+      upd(); this.time.addEvent({ delay: 1000, loop: true, callback: () => { if (!skinEventShown()) { build(); return; } if (lb.active) upd(); } });
+    };
+    void refreshSkinEvent().then(build);
+    bus.on('skinev', build); const iv = window.setInterval(() => void refreshSkinEvent(), 5 * 60000);
+    this.events.once('shutdown', () => { bus.off('skinev', build); clearInterval(iv); });
+  }
   create() {
     this.VH = VH / uiOpt(S()).scale;
     this.u = this.scale.height / this.VH;
@@ -320,6 +353,7 @@ export class TdUIScene extends Phaser.Scene {
       this.root.add([im, t]); return t;
     });
     this.resText = this.resTexts[0];
+    this.evChestInit();   // (🎁 the skin chest event's button)
 
     // AUTO toggle (above the attack button)
     {

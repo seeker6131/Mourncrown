@@ -130,7 +130,7 @@ class ChestStage {
     c.globalCompositeOperation = 'source-over';
     // the chest: floating; shaking harder while charging; gone in the flash
     if (bt < 0.12 && this.chest.complete && this.chest.naturalWidth) {
-      const s = this.scale * d * (bt >= 0 ? 1 + bt * 3 : 1 + ch * 0.08), w = this.chest.naturalWidth * s, h = this.chest.naturalHeight * s;
+      const s = H * 0.5 / this.chest.naturalHeight * (bt >= 0 ? 1 + bt * 3 : 1 + ch * 0.08), w = this.chest.naturalWidth * s, h = this.chest.naturalHeight * s;   // (half the stage's height)
       const sh = ch * ch * 7 * d, ox = (Math.random() - 0.5) * sh, oy = (Math.random() - 0.5) * sh + (this.mode === 'idle' ? Math.sin(t / 520) * 5 * d : 0);
       c.globalAlpha = bt >= 0 ? Math.max(0, 1 - bt / 0.12) : 1; c.drawImage(this.chest, cx - w / 2 + ox, cy - h / 2 + oy, w, h);
       const wc = this.whiteChest(); if (wc && ch > 0) { c.globalCompositeOperation = 'lighter'; c.globalAlpha = ch * 0.85; c.drawImage(wc, cx - w / 2 + ox, cy - h / 2 + oy, w, h); c.globalCompositeOperation = 'source-over'; }
@@ -175,6 +175,9 @@ const SKILLS_OF: Record<string, string[]> = {
 };
 let tab: 'open' | 'ticket' | 'book' = 'open', cls: ClassId = 'sword', count = 1, busy = false, book: string | null = null, bookAnim: 'idle' | 'walk' | 'attack' = 'walk', bookDir = 0, showRates = false;
 let timer = 0;
+const RATES = () => `<div class="rates">🌈 LIMITED ${(SG_RATE.lt.base * 100).toFixed(1)}% ${tr('ต่อกล่อง')} • ${tr('การันตีภายใน')} ${SG_RATE.lt.hard} ${tr('กล่อง')} (${tr('โอกาสเพิ่มขึ้นทุกกล่องหลังกล่องที่')} ${SG_RATE.lt.soft})<br>
+        🟧 SUPERLEGEND ${(SG_RATE.sl.base * 100).toFixed(1)}% ${tr('ต่อกล่อง')} • ${tr('การันตีภายใน')} ${SG_RATE.sl.hard} ${tr('กล่อง')} (${tr('โอกาสเพิ่มขึ้นทุกกล่องหลังกล่องที่')} ${SG_RATE.sl.soft})<br>
+        ${tr('รางวัลอื่น: ดาว ⭐ 5-15 / ผลึกมานา x6 / ยาฟื้นพลังใหญ่ x5 / ทอง 5,000 / ยาปัญญา / ยาฟื้นแรง x2 / ม้วนกลับหมู่บ้าน x3 / กล่องลับเทวา (หายาก)')}<br>${tr('ทุกกล่องได้ 🎟 1 ใบ • สกินซ้ำได้ 🎟')} ${SG_TICKET_DUP.sl}/${SG_TICKET_DUP.lt} • ${tr('ตัวนับแยกตามสาย')}</div>`;
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 
 function css() {
@@ -182,13 +185,13 @@ function css() {
   const st = document.createElement('style'); st.id = 'mc-chest-css';
   st.textContent = `
 #mc-chest{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:radial-gradient(circle at 50% 30%,rgba(60,20,90,.88),rgba(6,3,12,.94));font-family:system-ui,sans-serif;color:#f3e6ff}
-#mc-chest .box{width:min(560px,96vw);max-height:94vh;overflow:auto;padding:10px 12px 14px;background:linear-gradient(180deg,#24123a,#140a22);border:2px solid #d8a84a;border-radius:16px;box-shadow:0 0 0 2px #3a1f5a inset,0 0 50px rgba(216,168,74,.35);display:grid;gap:9px}
+#mc-chest .box{width:min(860px,96vw);max-height:96vh;overflow:auto;padding:8px 12px 10px;background:linear-gradient(180deg,#24123a,#140a22);border:2px solid #d8a84a;border-radius:16px;box-shadow:0 0 0 2px #3a1f5a inset,0 0 50px rgba(216,168,74,.35);display:grid;gap:9px}
 #mc-chest .hd{display:flex;align-items:center;gap:8px}
-#mc-chest .ttl{flex:1;font:900 20px system-ui;background:linear-gradient(90deg,#ffe7a0,#ffb84a,#ff9cff);-webkit-background-clip:text;color:transparent;letter-spacing:.5px}
+#mc-chest .ttl{flex:1;font:900 18px system-ui;background:linear-gradient(90deg,#ffe7a0,#ffb84a,#ff9cff);-webkit-background-clip:text;color:transparent;letter-spacing:.5px}
 #mc-chest .cd{font:700 12px system-ui;color:#ffd8a0;background:rgba(0,0,0,.35);border:1px solid #6a4a2a;border-radius:999px;padding:3px 9px;white-space:nowrap}
 #mc-chest .x{border:0;background:#3a2a4a;color:#fff;font:700 16px system-ui;width:32px;height:32px;border-radius:10px;cursor:pointer}
 #mc-chest .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
-#mc-chest .tb{border:0;border-radius:10px;padding:9px 4px;font:800 14px system-ui;background:#2a1d3a;color:#c8b8e0;cursor:pointer}
+#mc-chest .tb{border:0;border-radius:10px;padding:7px 4px;font:800 14px system-ui;background:#2a1d3a;color:#c8b8e0;cursor:pointer}
 #mc-chest .tb.on{background:linear-gradient(180deg,#a0602a,#6a3a10);color:#fff;box-shadow:0 0 12px rgba(255,184,74,.5)}
 #mc-chest .chips{display:flex;gap:6px}
 #mc-chest .chip{flex:1;border:1px solid #4a3a5a;border-radius:9px;padding:6px 2px;font:700 13px system-ui;background:#1e1430;color:#e0d0f0;cursor:pointer}
@@ -197,13 +200,13 @@ function css() {
 #mc-chest .sk{position:relative;border-radius:12px;padding:6px 4px 6px;text-align:center;background:rgba(0,0,0,.3);cursor:pointer;overflow:hidden}
 #mc-chest .sk.sl{border:1.5px solid #ffb84a;box-shadow:0 0 14px rgba(255,184,74,.25) inset}
 #mc-chest .sk.lt{border:1.5px solid #ff9cff;box-shadow:0 0 18px rgba(255,140,255,.35) inset}
-#mc-chest .sk canvas{width:100%;height:110px;image-rendering:pixelated;display:block}
+#mc-chest .sk canvas{width:100%;height:96px;image-rendering:pixelated;display:block}
 #mc-chest .pl{font:900 10px system-ui;letter-spacing:2px}
 #mc-chest .pl.sl{color:#ffc24a;text-shadow:0 0 6px #ff7a1a}
 #mc-chest .pl.lt{background:linear-gradient(90deg,#ff6a6a,#ffd84a,#6aff9a,#6ab8ff,#c08aff,#ff6a6a);background-size:200%;-webkit-background-clip:text;color:transparent;animation:mcRb 2.4s linear infinite}
 @keyframes mcRb{to{background-position:200% 0}}
 #mc-chest .own{position:absolute;top:6px;right:6px;font:800 10px system-ui;background:#1a5a2a;color:#bfffcf;border-radius:6px;padding:1px 5px}
-#mc-chest .stage{position:relative;height:230px;border-radius:14px;background:radial-gradient(ellipse at 50% 70%,rgba(255,190,90,.12),rgba(0,0,0,0) 60%),linear-gradient(180deg,#1a0e2a,#0e0818);overflow:hidden}
+#mc-chest .stage{position:relative;height:200px;border-radius:14px;background:radial-gradient(ellipse at 50% 70%,rgba(255,190,90,.12),rgba(0,0,0,0) 60%),linear-gradient(180deg,#1a0e2a,#0e0818);overflow:hidden}
 #mc-chest .stage canvas{position:absolute;inset:0;width:100%;height:100%}
 #mc-chest .bars{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 #mc-chest .bar{background:rgba(0,0,0,.35);border-radius:9px;padding:5px 8px;font:700 12px system-ui}
@@ -247,6 +250,9 @@ function css() {
 #mc-res .f canvas{width:100%;height:84px;image-rendering:pixelated}
 #mc-res .row{display:flex;gap:8px;justify-content:center;margin-top:12px}
 #mc-res .row button{border:0;border-radius:11px;padding:10px 22px;font:900 16px system-ui;color:#fff;cursor:pointer}
+#mc-chest .og{display:grid;grid-template-columns:1fr 1.15fr;gap:10px;align-items:start}#mc-chest .og>div{display:grid;gap:8px}
+#mc-chest .bk{display:grid;grid-template-columns:1fr 1.2fr;gap:10px;align-items:start}#mc-chest .bk>div{display:grid;gap:8px}
+@media (max-width:640px){#mc-chest .og,#mc-chest .bk{grid-template-columns:1fr}}
 @media (max-width:480px){#mc-res .cards{grid-template-columns:repeat(4,minmax(0,1fr))}#mc-chest .grid{grid-template-columns:repeat(2,1fr)}}`;
   document.head.append(st);
 }
@@ -270,19 +276,18 @@ function render() {
   let body = '';
   if (tab === 'open') {
     const pct = (left: number, hard: number) => Math.round((1 - left / hard) * 100);
-    body = `${chips}<div class="show">${skinsOf(cls).map(d => skCard(d)).join('')}</div>
-      <div class="stage"><canvas class="cv"></canvas></div>
+    body = `<div class="og"><div>${chips}<div class="show">${skinsOf(cls).map(d => skCard(d)).join('')}</div>
       <div class="bars">
         <div class="bar${v.lt.left <= 10 ? ' hot' : ''}">🌈 LIMITED — ${tr('อีก')} <b style="color:#ff9cff">${v.lt.left}</b> ${tr('กล่อง ได้แน่นอน')}<i><b style="width:${pct(v.lt.left, SG_RATE.lt.hard)}%;background:linear-gradient(90deg,#ff6a6a,#ffd84a,#6aff9a,#6ab8ff,#c08aff)"></b></i></div>
         <div class="bar${v.sl.left <= 8 ? ' hot' : ''}">🟧 SUPERLEGEND — ${tr('อีก')} <b style="color:#ffb84a">${v.sl.left}</b> ${tr('กล่อง ได้แน่นอน')}<i><b style="width:${pct(v.sl.left, SG_RATE.sl.hard)}%;background:linear-gradient(90deg,#c0601a,#ffd84a)"></b></i></div></div>
+      <button class="btn rt" style="background:#2a1d3a">ℹ ${tr('โอกาสที่จะได้')}</button>
+      ${showRates ? RATES() : ''}</div>
+      <div><div class="stage"><canvas class="cv"></canvas></div>
       <div class="cnt"><button class="mn">−</button><span class="n">${count}</span><button class="pl1">+</button>${[1, 5, 10].map(q => `<button class="q${count === q ? ' on' : ''}" data-q="${q}">${q}</button>`).join('')}</div>
       <div class="dim">💎 ${tr('มี')} ${dia.toLocaleString()} • 🎟 ${tr('ตั๋ว')} ${v.tickets}${count === 10 ? ` • <b style="color:#9fffb0">${tr('เปิด 10 กล่อง ลด 10%')}</b>` : ''}</div>
-      <button class="go" ${busy || dia < cost ? 'disabled' : ''}>🎁 ${tr('เปิด')} ${count} ${tr('กล่อง')} • 💎${cost.toLocaleString()}</button>
+      <button class="go" ${busy || dia < cost ? 'disabled' : ''}>🎁 ${tr('เปิดกล่อง')} ×${count} • 💎${cost.toLocaleString()}</button>
       <div class="warn">⚠ ${tr('ตั๋วและตัวนับการันตีจะหายเมื่อจบอีเวนต์ — ใช้ให้หมดก่อนนะ')}</div>
-      <button class="btn rt" style="background:#2a1d3a">ℹ ${tr('โอกาสที่จะได้')}</button>
-      ${showRates ? `<div class="rates">🌈 LIMITED ${(SG_RATE.lt.base * 100).toFixed(1)}% ${tr('ต่อกล่อง')} • ${tr('การันตีภายใน')} ${SG_RATE.lt.hard} ${tr('กล่อง')} (${tr('โอกาสเพิ่มขึ้นทุกกล่องหลังกล่องที่')} ${SG_RATE.lt.soft})<br>
-        🟧 SUPERLEGEND ${(SG_RATE.sl.base * 100).toFixed(1)}% ${tr('ต่อกล่อง')} • ${tr('การันตีภายใน')} ${SG_RATE.sl.hard} ${tr('กล่อง')} (${tr('โอกาสเพิ่มขึ้นทุกกล่องหลังกล่องที่')} ${SG_RATE.sl.soft})<br>
-        ${tr('รางวัลอื่น: ดาว ⭐ 5-15 / ผลึกมานา x6 / ยาฟื้นพลังใหญ่ x5 / ทอง 5,000 / ยาปัญญา / ยาฟื้นแรง x2 / ม้วนกลับหมู่บ้าน x3 / กล่องลับเทวา (หายาก)')}<br>${tr('ทุกกล่องได้ 🎟 1 ใบ • สกินซ้ำได้ 🎟')} ${SG_TICKET_DUP.sl}/${SG_TICKET_DUP.lt} • ${tr('ตัวนับแยกตามสาย')}</div>` : ''}`;
+</div></div>`;
   } else if (tab === 'ticket') {
     body = `${chips}<div style="text-align:center;font:900 30px system-ui;color:#ffe7a0">🎟 ${v.tickets}</div>
       <div class="dim">${tr('ทุกกล่องที่เปิดได้ตั๋ว 1 ใบ • ได้สกินซ้ำได้ตั๋วเพิ่ม')} (SL +${SG_TICKET_DUP.sl} • LIMITED +${SG_TICKET_DUP.lt})</div>
@@ -292,10 +297,11 @@ function render() {
     body = `<div class="dim">${tr('แตะสกินเพื่อดูท่าทาง เอฟเฟกต์ และคุณสมบัติ')}</div><div class="grid">${SKINS.map(d => skCard(d, true)).join('')}</div>`;
   } else {
     const d = SKIN_BY_ID[book], mine = ownsSkin(s, d.id), worn = (s as { skinOn?: Partial<Record<ClassId, string>> }).skinOn?.[d.cls] === d.id;
-    body = `<button class="btn back" style="justify-self:start;background:#2a1d3a">← ${tr('สารบัญ')}</button>
+    body = `<button class="btn back" style="justify-self:start;background:#2a1d3a">← ${tr('สารบัญ')}</button><div class="bk"><div>
       <div class="sk ${d.tier}" style="cursor:default"><canvas width="220" height="190" data-pv="${d.id}" data-big="1" style="height:190px"></canvas>
         <div class="pl ${d.tier}" style="font-size:13px">${SKIN_PLATE[d.tier]}</div><div style="font:900 18px system-ui" data-notr>${tr(d.name)}</div><div class="dim">${tr(CLS_NAME[d.cls])}</div></div>
       <div class="chips">${(['idle', 'walk', 'attack'] as const).map(a => `<button class="chip an${bookAnim === a ? ' on' : ''}" data-a="${a}">${tr(a === 'idle' ? 'ยืน' : a === 'walk' ? 'เดิน' : 'โจมตี')}</button>`).join('')}<button class="chip rot">⟳ ${tr('หมุน')}</button></div>
+      ${mine && d.cls === s.cls ? `<button class="btn wear" data-id="${d.id}" style="background:${worn ? '#4a3a2a' : '#2a6a3a'}">${worn ? tr('ถอดสกิน') : tr('สวมสกินนี้')}</button>` : mine ? `<div class="dim">✔ ${tr('มีแล้ว')} — ${tr('สวมได้เมื่อเล่น')} ${tr(CLS_NAME[d.cls])}</div>` : `<button class="btn gotab" style="background:#a0602a">🎁 ${tr('ไปเปิดกล่องสาย')} ${tr(CLS_NAME[d.cls])}</button>`}</div><div>
       <div style="font:800 14px system-ui;color:#ffe7a0">✦ ${tr('คุณสมบัติ')}</div>
       <ul><li data-notr>${tr(LOOK[d.id] ?? '')}</li>
         <li>${tr('ออร่า ไฟ และควันรอบขอบตัว + ป้าย')} ${SKIN_PLATE[d.tier]} ${tr('ใต้เท้า')}</li>
@@ -305,7 +311,7 @@ function render() {
         <li style="color:#9fffb0">${tr('ความสวยอย่างเดียว ไม่เพิ่มพลัง — ยุติธรรมกับทุกคน')}</li></ul>
       <div style="font:800 14px system-ui;color:#ffe7a0">✦ ${tr('เอฟเฟกต์สกิล')}</div>
       <div class="fxg">${['hit', ...SKILLS_OF[d.cls]].map(k => `<div><canvas width="96" height="72" data-fx="fxk_${d.id}_${k}"></canvas>${k === 'hit' ? tr('ตีธรรมดา') : tr(SKILL_BY_ID[k]?.name ?? k)}</div>`).join('')}</div>
-      ${mine && d.cls === s.cls ? `<button class="btn wear" data-id="${d.id}" style="background:${worn ? '#4a3a2a' : '#2a6a3a'}">${worn ? tr('ถอดสกิน') : tr('สวมสกินนี้')}</button>` : mine ? `<div class="dim">✔ ${tr('มีแล้ว')} — ${tr('สวมได้เมื่อเล่น')} ${tr(CLS_NAME[d.cls])}</div>` : `<button class="btn gotab" style="background:#a0602a">🎁 ${tr('ไปเปิดกล่องสาย')} ${tr(CLS_NAME[d.cls])}</button>`}`;
+      </div></div>`;
   }
   w.innerHTML = `<div class="box">
     <div class="hd"><span style="font-size:24px">🎁</span><span class="ttl">${tr('กล่องสมบัติสกิน')}</span><span class="cd">⏳ <span class="left">${skinEventLeft()}</span></span><button class="x">✕</button></div>

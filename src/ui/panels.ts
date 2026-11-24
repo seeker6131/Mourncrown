@@ -1,7 +1,7 @@
 import { buffAt } from '../systems/skillCast';
 import { openSkinGacha } from './skinDom';
 import { openSkinTest } from './skinTest';
-import { SKIN_OPEN } from '../systems/skinGacha';
+import { openSkinChest, skinEventShown } from './skinChest';
 import { tdQuest, rewardText } from '../systems/tdQuests';
 import { sortItems, sortLabel, cycleSort } from './itemSort';
 import { classPassives, passiveLv, passiveCost, passiveText, PASSIVE_MAX, resetCost, pointsSpent } from '../systems/passives';
@@ -301,7 +301,8 @@ export class Panels implements GuildHost {
     this.bagPage = Math.min(this.bagPage, pages - 1);
     const gx = ex + 122, gy = ey + 24;
     // tabs: items / mounts / followers (director: use and take off right from the bag)
-    ([['items', '🎒 ไอเทม'], ['mounts', '🐎 พาหนะ'], ['pets', '⛈ ผู้ติดตาม']] as const).forEach(([id, label], i) => c.add(k.button(gx + i * 86, ey - 2, 82, 20, label, () => { this.bagTab = id; this.rebuild(); }, { size: 8.5, color: this.bagTab === id ? 0x6a4a10 : 0x2a1d12 })));
+    ([['items', '🎒 ไอเทม'], ['mounts', '🐎 พาหนะ'], ['pets', '⛈ ผู้ติดตาม']] as const).forEach(([id, label], i) => c.add(k.button(gx + i * 66, ey - 2, 63, 20, label, () => { this.bagTab = id; this.rebuild(); }, { size: 7.5, color: this.bagTab === id ? 0x6a4a10 : 0x2a1d12 })));
+    c.add(k.button(gx + 3 * 66, ey - 2, 63, 20, '💎 สกิน', () => { sfx.click(); this.close(); openSkinGacha(); }, { size: 7.5, color: 0x5a2a6a }));   // (💎 director 25 Nov: a skin tab by the bag — wear / take off)
     if (this.bagTab !== 'items') { this.bagRides(c, g, gx, gy, x + W - 14 - gx, H - 44 - 24); return; }
     const view = sortItems(s.inventory);   // (↕ the chosen order — only how it is shown)
     for (let j = 0; j < Math.min(per, N - this.bagPage * per); j++) {
@@ -1157,7 +1158,7 @@ export class Panels implements GuildHost {
     const { x, y } = this.window(c, W, H, WSLOT_OPEN ? '🎰 ตู้สุ่ม' : '🎰 ตู้สุ่ม (แอดมินทดสอบ — ผู้เล่นยังไม่เห็น)');
     // director 15 Nov: one machine, two sides — 🪽 wings / 🐎 mounts (the tab changes what is inside)
     const mt = this.slot.tab === 'mount';
-    if (SKIN_OPEN || isAdmin()) c.add(k.button(x + 14 + 2 * 96, y + 30, 92, 20, '💎 สกิน', () => { if (this.slot.spinning) return; sfx.click(); this.close(); openSkinGacha(); }, { size: 8.5, color: 0x7a2a8a }));   // (💎 the skin gacha — its own window)
+    if (skinEventShown() || ((s as { skins?: string[] }).skins ?? []).length) c.add(k.button(x + 14 + 2 * 96, y + 30, 92, 20, '💎 สกิน', () => { if (this.slot.spinning) return; sfx.click(); this.close(); openSkinGacha(); }, { size: 8.5, color: 0x7a2a8a }));   // (💎 the skin gacha — its own window)
     ([['wing', '🪽 ปีก'], ['mount', '🐎 พาหนะ']] as const).forEach(([t, nm], j) => c.add(k.button(x + 14 + j * 96, y + 30, 92, 20, nm, () => { if (this.slot.spinning) return; sfx.click(); this.slot.tab = t; this.slot.lines = []; this.slot.sym = t === 'mount' ? 'm:wolf' : 'legend'; this.rebuild(); }, { size: 9, color: this.slot.tab === t ? 0x6a2a6a : 0x2a1d12 })));
     const mtex = (id: string) => `m_${MOUNTS[id as MountId].key}_idle`;
     if (mt !== this.slot.sym.startsWith('m:') && this.slot.sym !== 'shard' && this.slot.sym !== 'elixir') this.slot.sym = mt ? 'm:wolf' : 'legend';
@@ -1396,7 +1397,8 @@ export class Panels implements GuildHost {
     }, 0x1f4a6a);
     // 📱 several devices (director 16 Nov): a code for the other device, a code from it, heroes played here before
     b('🎁 กล่องลับเทวา (ซื้อ / เปิด)', () => { this.close(); openSbox(); }, 0x5a2a7a);
-    if (SKIN_OPEN || isAdmin()) b('💎 ตู้สุ่มสกิน (SUPERLEGEND / LIMITED)', () => { this.close(); openSkinGacha(); }, 0x7a2a8a);   // (closed to players until the director tests)
+    if (skinEventShown()) b('🎁 อีเวนต์กล่องสมบัติสกิน', () => { this.close(); openSkinChest(); }, 0x8a4a10);   // (🎁 only during the 7-day event)
+    if (((s as { skins?: string[] }).skins ?? []).length) b('💎 สกินของฉัน (สวม / ถอด)', () => { this.close(); openSkinGacha(); }, 0x7a2a8a);
     b((s as { off?: { end?: number } }).off?.end ? '🎁 ฟาร์มออฟไลน์ (รางวัลรอรับ)' : (s as { off?: unknown }).off ? '🌙 ฟาร์มออฟไลน์ (เปิดอยู่)' : '🌙 ฟาร์มออฟไลน์ (ปิดเกมแล้วยังได้ของ)', () => { saveGame(s); this.close(); openOffFarm((this.ui as unknown as { td?: { stageN?: number; wild?: boolean; dungeon?: unknown } }).td?.stageN ?? 0); }, 0x3a2a6a);
     if (accountToken()) b('📱 เล่นบนอีกเครื่อง (รับโค้ด)', () => { saveGame(s); this.close(); openShowCode(); }, 0x1f4a6a);
     b('📱 ใส่โค้ดจากอีกเครื่อง', () => { saveGame(s); this.close(); openEnterCode(() => location.reload()); }, 0x2a4a5a);

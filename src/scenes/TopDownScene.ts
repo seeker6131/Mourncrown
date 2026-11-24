@@ -1631,7 +1631,7 @@ export class TopDownScene extends Phaser.Scene {
   }
   /** in the Deepwild the gathering outfit is the empty-handed villager 'hg' (axe / pickaxe / spear only when working) */
   get F() { const s = S(); const t = activeTier(s); if (this.wild && s.outfit === 'gather' && CH.hg && s.look !== 'f') return { key: 'hg', name: formName(s.cls, 0) };
-    const sk = skinShown(s); if (sk && CH[sk] && this.textures.exists(`c_${sk}_idle`) && this.anims.exists(`c_${sk}_walk_south`)) return { key: sk, name: formName(s.cls, t) };   // (💎 the gacha skin worn — once its pictures are here)
+    const sk = this.wild ? null : skinShown(s); if (sk && CH[sk] && this.textures.exists(`c_${sk}_idle`) && this.anims.exists(`c_${sk}_walk_south`)) return { key: sk, name: formName(s.cls, t) };   // (💎 not in the Deepwild — director 25 Nov: back on by itself when leaving; gacha skin worn — once its pictures are here)
     return { key: formKeyOf(s.cls, t, s.look), name: formName(s.cls, t) }; }
   /** the swing used to hit: the gathering villager hunts with a spear (axe = trees, pickaxe = rocks, spear = animals) */
   get swing() { return this.F.key !== 'hg' ? 'attack' : hasAnim('hg', 'hunt') ? 'hunt' : 'chop'; }
@@ -2163,10 +2163,10 @@ export class TopDownScene extends Phaser.Scene {
     castQ.n = Math.min(50, castQ.n + 1);
     { const sk = SKILL_BY_ID[id]; if (sk && sk.kind !== 'heal' && sk.kind !== 'shield' && sk.kind !== 'buff') this.pvpStrike('sk'); }   // (⚔ battlefield: an attack skill can strike a hero)
     if (hasAnim(this.F.key, this.swing)) {
-      this.attacking = true; playAnim(this.hero, this.F.key, this.swing, this.dir, false); if (!this.townRaid && !skinShown(s)) this.link?.hit(this.swing, this.dir);
+      this.attacking = true; playAnim(this.hero, this.F.key, this.swing, this.dir, false); if (!this.townRaid && (this.wild || !skinShown(s))) this.link?.hit(this.swing, this.dir);
       this.hero.once('animationcomplete', () => { this.attacking = false; setIdle(this.hero, this.F.key, this.dir); });
     }
-    if (this.townRaid || skinShown(s)) this.link?.hit(this.swing, this.dir, r.id);   // (⚔ the raid: the others see + hear this skill; 💎 a skin's skill: everyone sees its effect)
+    if (this.townRaid || (!this.wild && skinShown(s))) this.link?.hit(this.swing, this.dir, r.id);   // (⚔ the raid: the others see + hear this skill; 💎 a skin's skill: everyone sees its effect)
     sfx.cast(r.stat === 'matk'); playSkill(r);
     this.combat.castSkill(r);
     this.raid?.skill(r);
@@ -2642,7 +2642,7 @@ export class TopDownScene extends Phaser.Scene {
     playAnim(h, F.key, this.swing, this.dir, false); this.link?.hit(this.swing, this.dir);
     h.anims.timeScale = paced && gap < SWING_MS ? SWING_MS / gap : 1;   // (very fast heroes: the swing plays quicker)
     this.time.delayedCall(Math.max(60, hitMs(F.key, this.swing, 210) - 90), () => sfx.atk(atkLine(S().cls, F.key)));   // the whoosh / twang / shimmer just before the weapon lands — by class (director 25 Nov)
-    { const sd = skinShown(S()), def = sd ? SKIN_BY_ID[sd] : undefined;   // (💎 director 25 Nov: a skin's normal hit shows even with nothing to hit — the village too)
+    { const sd = this.wild ? null : skinShown(S()), def = sd ? SKIN_BY_ID[sd] : undefined;   // (💎 director 25 Nov: a skin's normal hit shows even with nothing to hit — the village too)
       if (def && (!this.stageN || !this.combat.nearest(40).length)) this.time.delayedCall(Math.max(60, hitMs(F.key, this.swing, 210)), () => { const fx = Math.sin(this.dir * Math.PI / 4), fy = Math.cos(this.dir * Math.PI / 4); skinFxAt(this, def, 'hit', this.hero.x + fx * 22, this.hero.y - 18 + fy * 10, this.hero.y + 3, { flip: fx < -0.2 }); }); }
     if (this.stageN) { this.combat.heroAttack(F.key, paced ? gap / SWING_MS : 1); this.pvpStrike('atk'); }
     else if (this.defense) this.defense.heroAttack(F.key);
