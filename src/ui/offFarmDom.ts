@@ -113,7 +113,7 @@ function claimBox() {
   };
 }
 
-type OffRes = { want?: number; mailItems?: { id: string; qty: number; rar: number }[]; mins: number; kills: number; n: number; vip: boolean; exp: number; gold: number; levels: number; wood: number; stone: number; meat: number; food: number; hungry: boolean; bought?: number; boughtGold?: number; tonics?: number; tired?: boolean; items: { id: string; qty: number; rar: number }[]; sold: number; soldGold: number };
+type OffRes = { want?: number; mailItems?: { id: string; qty: number; rar: number }[]; mins: number; kills: number; n: number; vip: boolean; exp: number; gold: number; levels: number; wood: number; stone: number; meat: number; food: number; hungry: boolean; bought?: number; boughtGold?: number; tonics?: number; tired?: boolean; items: { id: string; qty: number; rar: number }[]; sold: number; soldGold: number; dis?: number };
 /** the results card (also when the server paid the trip on connect / when the hero played again) */
 export function offResult(r: OffRes) {
   document.getElementById('mc-offbadge')?.remove();
@@ -132,6 +132,7 @@ export function offResult(r: OffRes) {
     </div>
     ${r.bought ? `<span style="font-size:13px;color:#c8e8ff">👑 VIP ซื้อเสบียงให้ ${num(r.bought)} (−${num(r.boughtGold ?? 0)} ทอง)</span>` : ''}
     ${r.tonics ? `<span style="font-size:13px;color:#c8e8ff">🧪 ดื่มยาฟื้นแรงไป ${r.tonics} ขวด</span>` : ''}
+    ${r.dis ? `<span style="font-size:13px;color:#b8a8ff">⚙ ย่อยอัตโนมัติ ${num(r.dis)} ชิ้น → เศษมานา (ตามที่ตั้งไว้)</span>` : ''}
     ${r.tired ? '<span style="color:#ffb080;font-size:13px">⚡ หมดแรงระหว่างทาง — ไม้/หิน/เนื้อได้น้อยลง (พกยาฟื้นแรงรอบหน้า)</span>' : ''}
     ${r.hungry ? '<span style="color:#ffb080;font-size:13px">😫 เสบียงไม่พอทั้งรอบ — ล่าได้น้อยลง (เติมเนื้อก่อนออกฟาร์มรอบหน้า)</span>' : ''}
     ${items ? `<div style="font-size:13px"><b>🎁 ของที่ได้ (เข้ากระเป๋าแล้ว)</b><br>${items}</div>` : ''}

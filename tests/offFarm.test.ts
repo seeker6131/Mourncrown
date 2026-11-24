@@ -90,4 +90,14 @@ describe('🌙 the map: picked or the highest; lowered when the hero cannot hold
     expect(m.claimed).toBeTruthy(); expect(m.loot!.length).toBe(0);
     expect(total).toBeGreaterThan(3);
   });
+  it('👑 VIP auto-dismantle holds on the trip: ticked gear rarities come back as mana shards, others and non-VIP keep the gear', () => {
+    const now = 1e12, gearOf = (s: ReturnType<typeof hero>, r: number) => s.inventory.filter(i => (i as { rar?: number; set?: string }).rar === r && !(i as { set?: string }).set).length;
+    const v = hero(40) as ReturnType<typeof hero> & { vipUntil?: number; lootOpt?: unknown }; v.vipUntil = now + 864e5; v.lootOpt = { keep: [], dis: [0, 1], disSet: false };
+    offStart(v, 30, now); const r = offSettle(v, now + 6 * 3600000, rnd)!;
+    expect(r.dis).toBeGreaterThan(0); expect(gearOf(v, 0) + gearOf(v, 1)).toBe(0);   // (set pieces stay: disSet is off)
+    expect(r.items.find(i => i.id === 'mana_shard')?.qty).toBeGreaterThan(0);
+    const f = hero(40) as ReturnType<typeof hero> & { lootOpt?: unknown }; f.lootOpt = { keep: [], dis: [0, 1], disSet: false };   // (not VIP: the setting does nothing)
+    offStart(f, 30, now); const q = offSettle(f, now + 6 * 3600000, rnd)!;
+    expect(q.dis).toBeUndefined(); expect(gearOf(f, 0) + gearOf(f, 1)).toBeGreaterThan(0);
+  });
 });
