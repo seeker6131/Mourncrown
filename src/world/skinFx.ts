@@ -77,6 +77,8 @@ export class SkinFx {
  *  skin's colours. power 1 = a skill, 0.5 = a normal hit. Low graphics: a small flash and a few sparks only. */
 export function skinBoom(sc: Phaser.Scene, def: SkinDef, x: number, y: number, power = 1, low = false) {
   ensureDot(sc);
+  const lt = def.tier === 'lt';   // (director 25 Nov: "LIMITED must be grander" — bigger, a second ring, a pillar of light, more sparks)
+  if (lt) power *= 1.35;
   const P = Phaser.BlendModes, d = 99960, col = def.fire;
   const flash = sc.add.image(x, y, DOT).setBlendMode(P.ADD).setDepth(d + 1).setScale(0.8 * power).setTint(0xffffff).setAlpha(0.95);
   sc.tweens.add({ targets: flash, scale: 3.2 * power, alpha: 0, duration: 220, ease: 'Quad.easeOut', onComplete: () => flash.destroy() });
@@ -85,6 +87,12 @@ export function skinBoom(sc: Phaser.Scene, def: SkinDef, x: number, y: number, p
   if (!low) {   // the shock ring: a flat ellipse on the ground, growing and fading
     const g = sc.add.graphics().setDepth(d).setBlendMode(P.ADD); const st = { r: 4 };
     sc.tweens.add({ targets: st, r: 38 * power, duration: 360, ease: 'Cubic.easeOut', onUpdate: tw => { g.clear(); g.lineStyle(3 * (1 - tw.progress) + 1, col[0], 0.85 * (1 - tw.progress)); g.strokeEllipse(x, y + 6, st.r * 2, st.r * 1.1); }, onComplete: () => g.destroy() });
+  }
+  if (lt && !low && power >= 0.8) {   // 🌈 LIMITED: a second ring a beat later and a column of light shooting up
+    const g2 = sc.add.graphics().setDepth(d).setBlendMode(P.ADD); const st2 = { r: 4 };
+    sc.tweens.add({ targets: st2, r: 56 * power, delay: 120, duration: 420, ease: 'Cubic.easeOut', onUpdate: tw => { g2.clear(); g2.lineStyle(2 * (1 - tw.progress) + 1, col[1] ?? col[0], 0.8 * (1 - tw.progress)); g2.strokeEllipse(x, y + 6, st2.r * 2, st2.r * 1.1); }, onComplete: () => g2.destroy() });
+    const pil = sc.add.image(x, y + 6, DOT).setOrigin(0.5, 1).setBlendMode(P.ADD).setDepth(d + 1).setTint(def.glow).setScale(0.5 * power, 0.2).setAlpha(0.9);
+    sc.tweens.add({ targets: pil, scaleY: 3.6 * power, scaleX: 0.15, alpha: 0, duration: 520, ease: 'Quad.easeOut', onComplete: () => pil.destroy() });
   }
   const sparks = sc.add.particles(x, y, DOT, {   // ✨ sparks flung out in every direction, arcing down
     speed: { min: 70 * power, max: 230 * power }, angle: { min: 0, max: 360 }, gravityY: 260, lifespan: { min: 350, max: 750 },

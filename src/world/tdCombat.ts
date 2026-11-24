@@ -357,6 +357,11 @@ export class Combat {
     const def = this.skinDef();
     if (!def) return fx2(this.s, key, x, y, depth, scale)?.setFlipX(flip);
     const own = `fxk_${def.id}_${what}`, has = hasFx2(own), k = has ? own : key, f = def.fire;
+    if (!has) {   // (no art of its own yet: only the boom — the old effect is never shown under a skin)
+      if (power > 0) { this.s.time.delayedCall(what === 'hit' ? 0 : 110, () => skinBoom(this.s, def, x, y, power, gfx.low)); if (power >= 1 && !gfx.low) this.s.cameras.main.shake(110, 0.0028); }
+      else skinBoom(this.s, def, x, y, 0.45, true);
+      return null;
+    }
     if (has) { const a = fx2Size(key), b = fx2Size(own); if (a && b) scale *= Math.min(1, a.h * 1.6 / b.h); }   // (the skin's art is drawn bigger: shown at most 1.6x the usual effect's height)
     const sp = fx2(this.s, k, x, y, depth, scale * (has ? 1 : 1.15))?.setFlipX(flip).setAlpha(0.85);
     if (sp && !has) sp.setTint(f[1] ?? f[0], f[1] ?? f[0], f[0], f[2] ?? f[0]);
@@ -378,7 +383,8 @@ export class Combat {
 
   /** Cast a skill (already paid for by systems/skillCast.beginCast). Returns the text to float over the hero. */
   castSkill(sk: SkillDef) {
-    const h = this.s.hero, col = sk.color ?? 0xffe8a0, s = S();
+    const skin = this.skinDef();   // (💎 director 25 Nov: a skin's skills show ONLY its own effects — nothing old stacked on top)
+    const h = this.s.hero, col = skin ? skin.fire[0] : sk.color ?? 0xffe8a0, s = S();
     const near = this.nearest(240)[0];
     const aim = near ? Math.atan2(near.y - h.y, near.x - h.x) : Math.atan2(Math.cos(this.s.dir * Math.PI / 4), Math.sin(this.s.dir * Math.PI / 4));
     const fx = Math.cos(aim), fy = Math.sin(aim);
@@ -386,7 +392,7 @@ export class Combat {
     // the 4th-form finishers get a big PixelLab effect on top (where the hero lands, or on each target hit)
     const ULT: Record<string, [string, 'land' | 'targets', number]> = { s4_judgment: ['fx_ult_sword', 'land', 360], t4_titan: ['fx_ult_tank', 'land', 340], a4_storm: ['fx_ult_bow', 'targets', 600], m4_meteor: ['fx_ult_mage', 'targets', 650], s5_heaven: ['fx_ult_sword', 'land', 360], t5_wrath: ['fx_ult_tank', 'land', 340], a5_star: ['fx_ult_bow', 'targets', 600], m5_comet: ['fx_ult_mage', 'targets', 650] };   // (form 5's finishers too)
     const u = ULT[sk.id];
-    if (u) {
+    if (u && !skin) {
       if (u[1] === 'land') { if (sk.kind !== 'leap') this.s.time.delayedCall(u[2], () => this.fxS(u[0], sk.id + '_ult', h.x, h.y + 4, h.y + 2, 1.3, 1.4)); }   // (a leap's finisher starts in the leap, at the landing spot)
       else this.nearest(230).slice(0, sk.count ?? 5).forEach((m, i) => this.s.time.delayedCall(u[2] + i * 90, () => this.fxS(u[0], sk.id + '_ult', m.x, m.y + 2, m.y + 2, 0.9, i ? 0.6 : 1)));
     }
@@ -394,9 +400,9 @@ export class Combat {
     // decorations stay quiet for this cast, so nothing stacks (projectiles still fly; they carry the hit)
     const SK_AT: Record<string, 'hero' | 'front' | 'land' | 'target'> = { v_bash: 'front', s2_cleave: 'front', s2_whirl: 'hero', s2_guard: 'hero', s3_charge: 'land', s3_crusade: 'front', s3_valor: 'hero', s4_blades: 'hero', s4_aegis: 'hero', a2_double: 'target', a2_fan: 'target', a2_focus: 'hero', a3_pierce: 'target', a3_rain: 'target', a3_trap: 'hero', a4_spirit: 'target', a4_wind: 'hero', m2_bolt: 'target', m2_fire: 'target', m2_heal: 'hero', m3_chain: 'target', m3_arcane: 'hero', m3_volley: 'target', m4_void: 'target', m4_dread: 'hero', t2_slam: 'front', t2_wall: 'hero', t2_recover: 'hero', t3_quake: 'hero', t3_ram: 'land', t3_bulwark: 'hero', t4_fortress: 'hero', t4_lion: 'hero' };
     const sfk = 'fx_sk_' + sk.id, designed = hasFx2(sfk);
-    if (designed || u) this.vfx.quietUntil = this.s.time.now + 1300;
-    if (designed) {
-      const at = SK_AT[sk.id] ?? 'hero';
+    if (designed || u || skin) this.vfx.quietUntil = this.s.time.now + (skin ? 2600 : 1300);
+    if (designed || skin) {   // (💎 a skin: exactly one effect per skill — its own — placed like the designed ones)
+      const at = SK_AT[sk.id] ?? (sk.kind === 'rain' || sk.kind === 'shot' || sk.kind === 'pierce' ? 'target' : sk.kind === 'strike' ? 'front' : sk.kind === 'dash' || sk.kind === 'leap' ? 'land' : 'hero');
       const pw = sk.kind === 'heal' || sk.kind === 'shield' || sk.kind === 'buff' ? 0 : 1;   // (💎 skin: self buffs glow, never explode)
       if (at === 'hero') this.s.time.delayedCall(60, () => this.fxS(sfk, sk.id, h.x, h.y + 4, h.y + 1, 1.1, pw));
       else if (at === 'front') this.fxS(sfk, sk.id, h.x + fx * 24, h.y - 4 + fy * 14, h.y + 2, 1, pw, fx < -0.2);
@@ -408,7 +414,7 @@ export class Combat {
     // PixelLab effect art layered over the procedural effects
     const el = element(sk), V = this.vfx;
     const pf = (SKILL_PFX[sk.id] ?? []).some(u => this.s.anims.exists('pfx_' + u.fx));
-    const artOn = !pf && !designed;
+    const artOn = !pf && !designed && !skin;
     const blastKey = el === 'fire' ? 'px_fx_blast_fire' : el === 'dark' ? 'px_fx_blast_arcane' : 'px_fx_blast_w';
     const blastTint = el === 'fire' || el === 'dark' ? undefined : col;
     const circle = (x: number, y: number, size: number, dur = 600) => !artOn ? null : V.art('px_fx_circle_w', x, y, { s0: size * 0.35, s1: size, sy: 0.55, a0: 0.95, tint: col, dur, depth: y - 2, spin: 60 });
@@ -448,8 +454,8 @@ export class Combat {
         // the knight's finisher: a sword of light falls on the landing spot. Its point meets the ground at y 98 of the
         // 144-px picture, ~350 ms in — so it starts now, pinned at that point, and strikes as the hero lands (director:
         // it used to burst off to one side and late)
-        if (u && u[0] === 'fx_ult_sword') { this.fxS(u[0], sk.id + '_ult', tgt.x, tgt.y + 2, tgt.y + 3, 1.3, 0)?.setOrigin(0.5, 98 / 144); if (this.skinDef()) this.s.time.delayedCall(340, () => skinBoom(this.s, this.skinDef()!, tgt.x, tgt.y, 1.5, gfx.low)); }
-        else if (u && u[1] === 'land') this.s.time.delayedCall(u[2], () => this.fxS(u[0], sk.id + '_ult', tgt.x, tgt.y + 4, tgt.y + 2, 1.3, 1.4));   // (the titan's ring is centred: on the landing spot)
+        if (u && !skin && u[0] === 'fx_ult_sword') { this.fxS(u[0], sk.id + '_ult', tgt.x, tgt.y + 2, tgt.y + 3, 1.3, 0)?.setOrigin(0.5, 98 / 144); if (this.skinDef()) this.s.time.delayedCall(340, () => skinBoom(this.s, this.skinDef()!, tgt.x, tgt.y, 1.5, gfx.low)); }
+        else if (u && !skin && u[1] === 'land') this.s.time.delayedCall(u[2], () => this.fxS(u[0], sk.id + '_ult', tgt.x, tgt.y + 4, tgt.y + 2, 1.3, 1.4));   // (the titan's ring is centred: on the landing spot)
         this.s.tweens.add({ targets: h, x: tgt.x, y: tgt.y, duration: 320, ease: 'Sine.easeInOut' });
         this.s.tweens.add({ targets: h, scale: 1.25, duration: 160, yoyo: true });
         this.vfx.glow(h.x, h.y - 10, col, 1, 300);
@@ -471,7 +477,7 @@ export class Combat {
           const tx = sx + Math.cos(a) * stopT, ty = sy + Math.sin(a) * stopT;
           const big = sk.proj === 'fire' || sk.id === 'm2_fire';
           if (i === 0) this.vfx.glow(sx, sy, col, magic ? 1 : 0.6, 220);
-          const proj = el === 'fire' ? 'px_fx_fireball' : el === 'ice' ? 'px_fx_icespike' : undefined;
+          const proj = skin ? undefined : el === 'fire' ? 'px_fx_fireball' : el === 'ice' ? 'px_fx_icespike' : undefined;
           if (magic && i === 0) circle(h.x, h.y, 0.5, 450);
           this.vfx.bolt(sx, sy, tx, ty, col, big ? 1.8 : pierce ? 1.3 : magic ? 1.1 : 1, pierce ? 700 : 560, () => {
             if (magic || big) blast(tx, ty, big ? 0.9 : 0.4);
@@ -494,6 +500,7 @@ export class Combat {
           const tx = m.x, ty = m.y - m.m.size * 0.3;
           const fall = sk.fall ?? 'arrow';
           // finishers with a PixelLab effect (played by castSkill on these same targets): just the damage, nothing stacked
+          if (skin) { this.s.time.delayedCall(440, () => { if (m.alive) this.hitSk(m, sk, 4); }); return; }   // (💎 no lines from the sky: the skin's own effect / boom only)
           if (designed) { this.s.time.delayedCall(440, () => { if (m.alive) this.hitSk(m, sk, 4); }); return; }   // its designed effect plays on this target
           if (['m4_meteor', 'a4_storm', 'm5_comet', 'a5_star'].includes(sk.id) && hasFx2('fx_ult_mage')) { this.s.time.delayedCall(sk.id === 'm4_meteor' || sk.id === 'm5_comet' ? 560 : 520, () => { if (m.alive) this.hitSk(m, sk, 4); }); return; }
           if (pf && (fall === 'meteor' || fall === 'bolt')) {
@@ -552,7 +559,7 @@ export class Combat {
 
   /** pixelfx layer for a skill: on the hero, in front, on the targets (same picks as the skill), or where a dash / leap lands */
   skillPfx(sk: SkillDef, aim: number, fx: number, fy: number) {
-    const uses = SKILL_PFX[sk.id]; if (!uses || hasFx2('fx_sk_' + sk.id)) return;   // a designed PixelLab effect replaces the pixelfx layer
+    const uses = SKILL_PFX[sk.id]; if (!uses || hasFx2('fx_sk_' + sk.id) || this.skinDef()) return;   // a designed PixelLab effect replaces the pixelfx layer
     if (['s4_judgment', 't4_titan', 'a4_storm', 'm4_meteor', 's5_heaven', 't5_wrath', 'a5_star', 'm5_comet'].includes(sk.id) && hasFx2('fx_ult_sword')) return;   // PixelLab finisher instead
     const h = this.s.hero, left = fx < -0.2;
     const targets = (): { x: number; y: number }[] => {
@@ -584,8 +591,8 @@ export class Combat {
     const magic = MAGIC.has(formKey);
     // damage and the slash effect land on the frame where the weapon / bow / staff strikes
     this.s.time.delayedCall(hitMs(formKey, formKey === 'hg' ? (hasAnim('hg', 'hunt') ? 'hunt' : 'chop') : 'attack', ranged ? 260 : 120), () => {
-      const pl = hasFx2('fx_hit_sword'), wfx = strikeColor(S());   // 💎 the weapon effect colour (diamond shop) — every class line (director)
-      if (!ranged && (!pl || formKey === 'hg' || wfx !== null)) this.slash(h.x + fx * 10, h.y - 14 + fy * 6, this.s.dir, formKey);
+      const sd = this.skinDef(), pl = hasFx2('fx_hit_sword'), wfx = sd ? sd.fire[0] : strikeColor(S());   // 💎 the weapon effect colour (diamond shop) — every class line (director)
+      if (!sd && !ranged && (!pl || formKey === 'hg' || wfx !== null)) this.slash(h.x + fx * 10, h.y - 14 + fy * 6, this.s.dir, formKey);
       for (const m of hits) {
         if (!m.alive) continue;
         if (ranged) { if (magic) this.magicBolt(h.x, h.y - 20, m, wfx ?? (formKey === 'hr9' ? 0xff3a5a : formKey === 'hr8' ? 0xc08aff : 0x6ad8ff), pl); else this.arrow(h.x, h.y - 18, m, pl, wfx ?? undefined); }
@@ -612,7 +619,7 @@ export class Combat {
     const n = +form.replace(/\D/g, '') || 0;
     const key = crit ? 'fx_hit_crit' : magic ? 'fx_hit_magic' : ranged ? 'fx_hit_arrow' : n >= 10 ? 'fx_hit_holy' : n >= 1 ? 'fx_hit_sword' : 'fx_hit_punch';
     const sp = this.fxS(key, 'hit', m.x + (Math.random() - 0.5) * 6, m.y - m.m.size * 0.4, 99952, crit ? 0.75 : 0.9, crit ? 0.7 : 0.4, Math.random() < 0.5);
-    if (sp && this.skinDef()) return;   // (💎 a skin's hits are in its own colours)
+    if (this.skinDef()) return;   // (💎 a skin's hits: its own effect only)
     if (wfx !== null) { sp?.setTint(wfx); this.sparks(m.x, m.y - m.m.size * 0.4, wfx, crit ? 10 : 6); }   // (💎 the hit flash in the weapon effect colour too)
   }
 
