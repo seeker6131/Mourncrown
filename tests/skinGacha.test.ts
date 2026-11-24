@@ -2,7 +2,7 @@
 // tickets, diamonds are spent only by the server's roll, a skin is worn only by its own class.
 import { it, expect } from 'vitest';
 import { startNewGame } from '../src/core/save';
-import { sgRoll, sgSpark, skinWear, skinOn, sgView, SG_RATE, SG_PRICE, SG_PRICE10, SG_SPARK, SG_TICKET_DUP } from '../src/systems/skinGacha';
+import { sgRoll, sgSpark, skinWear, skinOn, sgView, sgSync, sgCost, setSkinEv, SG_RATE, SG_PRICE, SG_PRICE10, SG_SPARK, SG_TICKET_DUP } from '../src/systems/skinGacha';
 
 const hero = (dia = 1e6) => { const s = startNewGame(); s.cls = 'sword'; (s as { diamonds?: number }).diamonds = dia; return s; };
 const never = () => 0.999999;   // (the worst luck every roll: only the guarantees give a skin)
@@ -25,7 +25,7 @@ it('costs diamonds, 10 rolls at the 10-price, refuses without diamonds or for an
   expect((s as { diamonds?: number }).diamonds).toBe(SG_PRICE - 1);
   expect(sgRoll(s, 'sword', 1, never)).toBe('diamonds');
   expect(sgRoll(s, 'novice', 1, never)).toBe('cls');
-  expect(sgRoll(s, 'sword', 3, never)).toBe('n');
+  expect(sgRoll(s, 'sword', 11, never)).toBe('n'); expect(sgRoll(s, 'sword', 0, never)).toBe('n');
 });
 
 it('every roll is a ticket, a duplicate gives tickets, tickets buy a skin outright', () => {
@@ -57,4 +57,20 @@ it('closed to players until the director opens it: the server refuses rolls and 
   const r = handlers.sgRoll(s, { cls: 'sword', n: 1 }, ctx(false)) as { refused?: string };
   if (!SKIN_OPEN) { expect(r.refused).toBe('closed'); expect((handlers.sgSpark(s, { id: 'sk_s_sl2' }, ctx(false)) as { refused?: string }).refused).toBe('closed'); }
   expect((handlers.sgRoll(s, { cls: 'sword', n: 1 }, ctx(true)) as { refused?: string }).refused).toBeUndefined();
+});
+
+it('🎁 the event: any 1-10 chests at a time, a new event starts tickets / counters from zero, open only during the event', async () => {
+  const s = hero(1000);
+  expect(sgRoll(s, 'sword', 3, never)).toMatchObject({ cost: SG_PRICE * 3 }); expect(sgCost(10)).toBe(SG_PRICE10);
+  sgSync(s, 'e1'); sgRoll(s, 'sword', 2, never); expect(sgView(s, 'sword').tickets).toBe(2); expect(sgView(s, 'sword').sl.left).toBe(SG_RATE.sl.hard - 2);
+  sgSync(s, 'e1'); expect(sgView(s, 'sword').tickets).toBe(2);   // (same event: kept)
+  sgSync(s, 'e2'); expect(sgView(s, 'sword').tickets).toBe(0); expect(sgView(s, 'sword').sl.left).toBe(SG_RATE.sl.hard);   // (a new event: from zero)
+  const { handlers } = await import('../src/server/handlers');
+  const now = Date.now(), ctx = { now, rnd: never, admin: false } as never;
+  setSkinEv({ id: 'e3', from: now - 1000, to: now + 7 * 864e5 });
+  expect((handlers.sgRoll(s, { cls: 'sword', n: 1 }, ctx) as { refused?: string }).refused).toBeUndefined();
+  expect((handlers.sgEvent(s, {}, ctx) as { ev: { id: string } | null }).ev?.id).toBe('e3');
+  setSkinEv({ id: 'e3', from: now - 9e9, to: now - 1 });
+  expect((handlers.sgRoll(s, { cls: 'sword', n: 1 }, ctx) as { refused?: string }).refused).toBe('closed');
+  setSkinEv(null);
 });

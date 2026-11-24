@@ -1,5 +1,5 @@
 // Mourncrown game server — Cloudflare Worker + D1 + Durable Objects (free plan). Deployed by tools/deploy_server.py.
-import { skinOn } from '../src/systems/skinGacha';
+import { skinOn, setSkinEv, skinEvOn, SG_EVENT_DAYS, type SkinEv } from '../src/systems/skinGacha';
 import { SBOX, SBOX_MAX, SBOX_PRICE, sboxMilestones, sboxGive, sboxCapNow } from '../src/systems/secretBox';
 import { REF_NEW_DIA, REF_INVITER_DIA, REF_WING_AT, REF_WING, REF_MAX, REF_DAYS, REF_AGE, REF_KILLS, refCode } from '../src/systems/refer';
 import { loseWarBag, warBag, PVP_SHIELD_MS, pvpDamage } from '../src/systems/pvp';
@@ -66,6 +66,12 @@ let passC: { at: number; z: PassSeason | null } | null = null;
 async function passSeason(env: Env) {
   if (!passC || Date.now() - passC.at > 60000) { let z: PassSeason | null = null; try { const v = await kvGet(env, 'pass_season'); z = v ? JSON.parse(v) : null; } catch { z = null; } passC = { at: Date.now(), z }; }
   setPassSeason(passC.z); return passC.z;
+}
+/** 🎁 the skin chest event (back office → kv 'skin_ev'), kept a minute; the rules read it (src/systems/skinGacha.ts) */
+let skinEvC: { at: number; z: SkinEv | null } | null = null;
+async function skinEvent(env: Env) {
+  if (!skinEvC || Date.now() - skinEvC.at > 60000) { let z: SkinEv | null = null; try { const v = await kvGet(env, 'skin_ev'); z = v ? JSON.parse(v) : null; } catch { z = null; } skinEvC = { at: Date.now(), z }; }
+  setSkinEv(skinEvC.z); return skinEvC.z;
 }
 /** 🛡 what a hero really owns / wears, for the map rooms (a hacked game can't show others wings, mounts, auras... it hasn't got) */
 type Looks = { /** 💎 the gacha skin worn (src/systems/skinGacha.ts) */ sko?: string; w: string[]; m: string[]; pe: number; fo: number; sn: number; nc: number; sk: number; wu: number; a: number; au: string };
@@ -679,6 +685,17 @@ export default {
           const n = await botsPerRoom(env), rooms = ['v', ...Array.from({ length: 50 }, (_, i) => 'm' + (i + 1))];
           const per = rooms.map(r => ({ r, k: n ? botsIn(r, now, n).length : 0 })).filter(q => q.k);
           return json(req, { n, max: 12, def: BOT_ROOM_MAX, now: per.reduce((a, q) => a + q.k, 0), rooms: per });
+        }
+        // 🎁 the skin chest event (src/systems/skinGacha.ts): start now for N days (default 7) / stop
+        if (path === '/admin/skinev') {
+          if (req.method === 'POST') {
+            const b = await req.json().catch(() => ({})) as { days?: number; off?: boolean };
+            const days = Math.max(1, Math.min(30, Number(b.days) || SG_EVENT_DAYS));
+            await kvSet(env, 'skin_ev', b.off ? '' : JSON.stringify({ id: 'e' + now.toString(36), from: now, to: now + days * 86400000 })); skinEvC = null;
+            await flag(env, me.id, 'admin:skinev', b.off ? 'off' : `${days} days`);
+          }
+          const z = await skinEvent(env);
+          return json(req, { ev: z, on: skinEvOn(z, now) });
         }
         // 🎟 the season pass's season (src/systems/seasonPass.ts) + who bought it
         if (path === '/admin/pass') {
@@ -2208,6 +2225,7 @@ export class Player {
     if (this.goalSend.length && gid) { const g = this.goalSend; this.goalSend = []; try { await this.gstub(gid).fetch(new Request('https://g/goal', { method: 'POST', body: JSON.stringify({ pid: this.id, ups: g }) })); } catch { /* next time */ } }
     await townInfo(this.env);   // (the broken central buildings: the rules read them)
     await passSeason(this.env);   // (🎟 the season pass's season: the rules read it)
+    await skinEvent(this.env);   // (🎁 the skin chest event)
     const eb = this.eSnap();
     const out = MARKET.has(m.name) ? await this.market(m.name, (m.args ?? {}) as Record<string, unknown>)
       : CBT.has(m.name) ? await this.cbt(m.name)

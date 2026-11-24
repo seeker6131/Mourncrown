@@ -10,6 +10,8 @@ import { SKINS, SKIN_BY_ID, skinsOf, type SkinTier } from '../data/skins';
 import { addItem } from './inventory';
 
 export const SG_PRICE = 30, SG_PRICE10 = 270;
+/** the price of n chests (10 at once: the 10% bundle) */
+export const sgCost = (n: number) => (n === 10 ? SG_PRICE10 : SG_PRICE * n);
 /** base chance per roll, the roll where the chance starts to climb, how much it climbs each roll after it, the sure roll */
 export const SG_RATE: Record<SkinTier, { base: number; soft: number; step: number; hard: number }> = {
   sl: { base: 0.012, soft: 35, step: 0.06, hard: 50 },
@@ -29,10 +31,19 @@ const FILL: { w: number; give: (s: SG) => SGPrize }[] = [
 
 export interface SGPrize { skin?: string; tier?: SkinTier; dup?: number; stars?: number; gold?: number; item?: { id: string; qty: number } }
 type Pity = Record<SkinTier, number>;
-export interface SGState { pity: Partial<Record<ClassId, Pity>>; tickets: number; hist: { id: string; t: number; cls: ClassId }[] }
+export interface SGState { pity: Partial<Record<ClassId, Pity>>; tickets: number; hist: { id: string; t: number; cls: ClassId }[]; /** the event these counters / tickets belong to */ ev?: string }
 type SG = GameState & { diamonds?: number; stars?: number; skins?: string[]; skinOn?: Partial<Record<ClassId, string>>; sg?: SGState };
 
 export const sgOf = (s: GameState): SGState => ((s as SG).sg ??= { pity: {}, tickets: 0, hist: [] });
+/** 🎁 the skin chest event (director 25 Nov: "only a 7-day event — when it ends the menu, the chest and the tickets are all
+ *  gone"): the back office starts it (server kv 'skin_ev'); a new event starts the counters and tickets from zero */
+export interface SkinEv { id: string; from: number; to: number }
+export let SKIN_EV: SkinEv | null = null;
+export function setSkinEv(z: SkinEv | null) { SKIN_EV = z; }
+export const skinEvOn = (z: SkinEv | null | undefined, now: number) => !!z && !!z.id && now >= z.from && now < z.to;
+export const SG_EVENT_DAYS = 7;
+/** the counters / tickets of this event (an older event's are dropped) */
+export function sgSync(s: GameState, evId: string) { const g = sgOf(s); if (g.ev !== evId) { g.ev = evId; g.pity = {}; g.tickets = 0; } return g; }
 const pityOf = (s: GameState, cls: ClassId): Pity => (sgOf(s).pity[cls] ??= { sl: 0, lt: 0 });
 export const ownsSkin = (s: GameState, id: string) => !!(s as SG).skins?.includes(id);
 /** the chance of this roll for a tier, after `n` rolls without it (what the window shows as "now") */
@@ -53,9 +64,9 @@ function giveSkin(s: GameState, cls: ClassId, tier: SkinTier): SGPrize {
 }
 /** (server) roll 1 or 10 times for a class */
 export function sgRoll(s: GameState, cls: ClassId, n: number, rnd: () => number): 'n' | 'cls' | 'diamonds' | { prizes: SGPrize[]; cost: number; tickets: number } {
-  if (n !== 1 && n !== 10) return 'n';
+  if (!Number.isInteger(n) || n < 1 || n > 10) return 'n';   // (1-10 chests at a time — director 25 Nov)
   if (!skinsOf(cls).length) return 'cls';
-  const p = s as SG, cost = n === 10 ? SG_PRICE10 : SG_PRICE;
+  const p = s as SG, cost = sgCost(n);
   if ((p.diamonds ?? 0) < cost) return 'diamonds';
   p.diamonds = (p.diamonds ?? 0) - cost;
   const pity = pityOf(s, cls), g = sgOf(s), prizes: SGPrize[] = [];
