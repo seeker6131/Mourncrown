@@ -1,5 +1,5 @@
 // Mourncrown game server — Cloudflare Worker + D1 + Durable Objects (free plan). Deployed by tools/deploy_server.py.
-import { skinOn, setSkinEv, skinEvOn, SG_EVENT_DAYS, type SkinEv } from '../src/systems/skinGacha';
+import { skinOn, setSkinEv, skinEvOn, SG_EVENT_DAYS, SKIN_EV_FIRST, type SkinEv } from '../src/systems/skinGacha';
 import { SBOX, SBOX_MAX, SBOX_PRICE, sboxMilestones, sboxGive, sboxCapNow } from '../src/systems/secretBox';
 import { REF_NEW_DIA, REF_INVITER_DIA, REF_WING_AT, REF_WING, REF_MAX, REF_DAYS, REF_AGE, REF_KILLS, refCode } from '../src/systems/refer';
 import { loseWarBag, warBag, PVP_SHIELD_MS, pvpDamage } from '../src/systems/pvp';
@@ -70,7 +70,7 @@ async function passSeason(env: Env) {
 /** 🎁 the skin chest event (back office → kv 'skin_ev'), kept a minute; the rules read it (src/systems/skinGacha.ts) */
 let skinEvC: { at: number; z: SkinEv | null } | null = null;
 async function skinEvent(env: Env) {
-  if (!skinEvC || Date.now() - skinEvC.at > 60000) { let z: SkinEv | null = null; try { const v = await kvGet(env, 'skin_ev'); z = v ? JSON.parse(v) : null; } catch { z = null; } skinEvC = { at: Date.now(), z }; }
+  if (!skinEvC || Date.now() - skinEvC.at > 60000) { let z: SkinEv | null = null; try { const v = await kvGet(env, 'skin_ev'); z = v === 'off' ? null : v ? JSON.parse(v) : SKIN_EV_FIRST; /* (nothing set: the first event) */ } catch { z = null; } skinEvC = { at: Date.now(), z }; }
   setSkinEv(skinEvC.z); return skinEvC.z;
 }
 /** 🛡 what a hero really owns / wears, for the map rooms (a hacked game can't show others wings, mounts, auras... it hasn't got) */
@@ -691,7 +691,7 @@ export default {
           if (req.method === 'POST') {
             const b = await req.json().catch(() => ({})) as { days?: number; off?: boolean };
             const days = Math.max(1, Math.min(30, Number(b.days) || SG_EVENT_DAYS));
-            await kvSet(env, 'skin_ev', b.off ? '' : JSON.stringify({ id: 'e' + now.toString(36), from: now, to: now + days * 86400000 })); skinEvC = null;
+            await kvSet(env, 'skin_ev', b.off ? 'off' : JSON.stringify({ id: 'e' + now.toString(36), from: now, to: now + days * 86400000 })); skinEvC = null;
             await flag(env, me.id, 'admin:skinev', b.off ? 'off' : `${days} days`);
           }
           const z = await skinEvent(env);

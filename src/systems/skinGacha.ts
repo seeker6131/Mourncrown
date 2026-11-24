@@ -46,6 +46,9 @@ export let SKIN_EV: SkinEv | null = null;
 export function setSkinEv(z: SkinEv | null) { SKIN_EV = z; }
 export const skinEvOn = (z: SkinEv | null | undefined, now: number) => !!z && !!z.id && now >= z.from && now < z.to;
 export const SG_EVENT_DAYS = 7;
+/** the first event (director 25 Nov: "deploy so players can roll"): on by itself from this moment for 7 days, unless the back
+ *  office started another one or stopped it (kv 'skin_ev' = 'off') */
+export const SKIN_EV_FIRST: SkinEv = { id: 'e1', from: Date.parse('2026-11-25T06:45:00+07:00'), to: Date.parse('2026-12-02T07:00:00+07:00') };
 /** the counters / tickets of this event (an older event's are dropped) */
 export function sgSync(s: GameState, evId: string) { const g = sgOf(s); if (g.ev !== evId) { g.ev = evId; g.pity = {}; g.tickets = 0; } return g; }
 const pityOf = (s: GameState, cls: ClassId): Pity => (sgOf(s).pity[cls] ??= { sl: 0, lt: 0 });

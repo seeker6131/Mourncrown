@@ -69,7 +69,7 @@ import { skillIconKey } from '../ui/skin';
 import { formName } from '../data/classes';
 import { Panels } from '../ui/panels';
 import { sfx } from '../audio/sfx';
-import { refreshSkinEvent, skinEventShown, skinEventLeft, openSkinChest } from '../ui/skinChest';
+import { refreshSkinEvent, skinEventShown, skinEventLeft, openSkinChest, skinEventOn, skinEventPopup } from '../ui/skinChest';
 import { ensureDot } from '../world/skinFx';
 import chestUrl from '../assets/event/chest.png?url';
 import type { UIScene } from '../ui/panels';
@@ -286,6 +286,7 @@ export class TdUIScene extends Phaser.Scene {
       this.time.addEvent({ delay: 2800, loop: true, callback: () => { if (ch.active) this.tweens.add({ targets: ch, angle: { from: -6, to: 6 }, duration: 90, yoyo: true, repeat: 3, onComplete: () => ch.setAngle(0) }); } });   // (a little shake now and then: "open me")
       this.tweens.add({ targets: [glow, glow2], alpha: { from: 0.25, to: 0.7 }, scale: '+=0.4', duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
       const upd = () => lb.setText(`🎁 ${tr('อีเวนต์สกิน')}\n${skinEventLeft(true)}`);
+      if (skinEventOn()) this.time.delayedCall(2500, () => skinEventPopup());   // (📣 once per event on this device)
       upd(); this.time.addEvent({ delay: 1000, loop: true, callback: () => { if (!skinEventShown()) { build(); return; } if (lb.active) upd(); } });
     };
     void refreshSkinEvent().then(build);

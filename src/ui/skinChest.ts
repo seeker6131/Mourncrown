@@ -185,57 +185,58 @@ function css() {
   const st = document.createElement('style'); st.id = 'mc-chest-css';
   st.textContent = `
 #mc-chest{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:radial-gradient(circle at 50% 30%,rgba(60,20,90,.88),rgba(6,3,12,.94));font-family:system-ui,sans-serif;color:#f3e6ff}
-#mc-chest .box{width:min(860px,96vw);max-height:96vh;overflow:auto;padding:8px 12px 10px;background:linear-gradient(180deg,#24123a,#140a22);border:2px solid #d8a84a;border-radius:16px;box-shadow:0 0 0 2px #3a1f5a inset,0 0 50px rgba(216,168,74,.35);display:grid;gap:9px}
+#mc-chest .box{width:min(700px,92vw);max-height:92vh;overflow:auto;padding:6px 10px 8px;background:linear-gradient(180deg,#24123a,#140a22);border:2px solid #d8a84a;border-radius:16px;box-shadow:0 0 0 2px #3a1f5a inset,0 0 50px rgba(216,168,74,.35);display:grid;gap:6px}
 #mc-chest .hd{display:flex;align-items:center;gap:8px}
-#mc-chest .ttl{flex:1;font:900 18px system-ui;background:linear-gradient(90deg,#ffe7a0,#ffb84a,#ff9cff);-webkit-background-clip:text;color:transparent;letter-spacing:.5px}
-#mc-chest .cd{font:700 12px system-ui;color:#ffd8a0;background:rgba(0,0,0,.35);border:1px solid #6a4a2a;border-radius:999px;padding:3px 9px;white-space:nowrap}
-#mc-chest .x{border:0;background:#3a2a4a;color:#fff;font:700 16px system-ui;width:32px;height:32px;border-radius:10px;cursor:pointer}
+#mc-chest .ttl{flex:1;font:900 15px system-ui;background:linear-gradient(90deg,#ffe7a0,#ffb84a,#ff9cff);-webkit-background-clip:text;color:transparent;letter-spacing:.5px}
+#mc-chest .cd{font:700 10.5px system-ui;color:#ffd8a0;background:rgba(0,0,0,.35);border:1px solid #6a4a2a;border-radius:999px;padding:3px 9px;white-space:nowrap}
+#mc-chest .x{border:0;background:#3a2a4a;color:#fff;font:700 14px system-ui;width:28px;height:28px;border-radius:10px;cursor:pointer}
 #mc-chest .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
-#mc-chest .tb{border:0;border-radius:10px;padding:7px 4px;font:800 14px system-ui;background:#2a1d3a;color:#c8b8e0;cursor:pointer}
+#mc-chest .tb{border:0;border-radius:9px;padding:5px 4px;font:800 12px system-ui;background:#2a1d3a;color:#c8b8e0;cursor:pointer}
 #mc-chest .tb.on{background:linear-gradient(180deg,#a0602a,#6a3a10);color:#fff;box-shadow:0 0 12px rgba(255,184,74,.5)}
 #mc-chest .chips{display:flex;gap:6px}
-#mc-chest .chip{flex:1;border:1px solid #4a3a5a;border-radius:9px;padding:6px 2px;font:700 13px system-ui;background:#1e1430;color:#e0d0f0;cursor:pointer}
+#mc-chest .chip{flex:1;border:1px solid #4a3a5a;border-radius:8px;padding:4px 2px;font:700 11.5px system-ui;background:#1e1430;color:#e0d0f0;cursor:pointer}
 #mc-chest .chip.on{border-color:#ff9cff;background:#4a2068;color:#fff}
 #mc-chest .show{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-#mc-chest .sk{position:relative;border-radius:12px;padding:6px 4px 6px;text-align:center;background:rgba(0,0,0,.3);cursor:pointer;overflow:hidden}
+#mc-chest .sk{position:relative;border-radius:10px;padding:4px 3px;text-align:center;background:rgba(0,0,0,.3);cursor:pointer;overflow:hidden}
 #mc-chest .sk.sl{border:1.5px solid #ffb84a;box-shadow:0 0 14px rgba(255,184,74,.25) inset}
 #mc-chest .sk.lt{border:1.5px solid #ff9cff;box-shadow:0 0 18px rgba(255,140,255,.35) inset}
-#mc-chest .sk canvas{width:100%;height:96px;image-rendering:pixelated;display:block}
-#mc-chest .pl{font:900 10px system-ui;letter-spacing:2px}
+#mc-chest .sk canvas{height:72px;width:auto;max-width:100%;margin:0 auto;image-rendering:pixelated;display:block}
+#mc-chest .pl{font:900 8.5px system-ui;letter-spacing:1.5px}
 #mc-chest .pl.sl{color:#ffc24a;text-shadow:0 0 6px #ff7a1a}
 #mc-chest .pl.lt{background:linear-gradient(90deg,#ff6a6a,#ffd84a,#6aff9a,#6ab8ff,#c08aff,#ff6a6a);background-size:200%;-webkit-background-clip:text;color:transparent;animation:mcRb 2.4s linear infinite}
 @keyframes mcRb{to{background-position:200% 0}}
 #mc-chest .own{position:absolute;top:6px;right:6px;font:800 10px system-ui;background:#1a5a2a;color:#bfffcf;border-radius:6px;padding:1px 5px}
-#mc-chest .stage{position:relative;height:200px;border-radius:14px;background:radial-gradient(ellipse at 50% 70%,rgba(255,190,90,.12),rgba(0,0,0,0) 60%),linear-gradient(180deg,#1a0e2a,#0e0818);overflow:hidden}
+#mc-chest .stage{position:relative;height:150px;border-radius:14px;background:radial-gradient(ellipse at 50% 70%,rgba(255,190,90,.12),rgba(0,0,0,0) 60%),linear-gradient(180deg,#1a0e2a,#0e0818);overflow:hidden}
 #mc-chest .stage canvas{position:absolute;inset:0;width:100%;height:100%}
+#mc-chest .scd{position:absolute;top:6px;left:50%;transform:translateX(-50%);font:800 11px system-ui;color:#ffe7a0;background:rgba(20,8,30,.75);border:1px solid #8a6a2a;border-radius:999px;padding:2px 10px;white-space:nowrap;box-shadow:0 0 10px rgba(255,190,90,.35)}
 #mc-chest .bars{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-#mc-chest .bar{background:rgba(0,0,0,.35);border-radius:9px;padding:5px 8px;font:700 12px system-ui}
+#mc-chest .bar{background:rgba(0,0,0,.35);border-radius:8px;padding:4px 7px;font:700 10.5px system-ui}
 #mc-chest .bar i{display:block;height:7px;border-radius:5px;background:#2a2238;margin-top:4px;overflow:hidden}
 #mc-chest .bar i b{display:block;height:100%;border-radius:5px}
 #mc-chest .bar.hot{animation:mcHot .8s ease-in-out infinite alternate}
 @keyframes mcHot{to{box-shadow:0 0 12px rgba(255,216,74,.8)}}
 #mc-chest .cnt{display:flex;align-items:center;gap:6px;justify-content:center}
-#mc-chest .cnt button{border:0;border-radius:9px;background:#2a1d3a;color:#fff;font:800 16px system-ui;min-width:40px;height:36px;cursor:pointer}
-#mc-chest .cnt .q{border:1px solid #6a4a8a;background:#1e1430;font-size:13px;min-width:44px}
+#mc-chest .cnt button{border:0;border-radius:8px;background:#2a1d3a;color:#fff;font:800 13px system-ui;min-width:32px;height:28px;cursor:pointer}
+#mc-chest .cnt .q{border:1px solid #6a4a8a;background:#1e1430;font-size:12px;min-width:34px}
 #mc-chest .cnt .q.on{background:#6a3a9a;border-color:#ff9cff}
-#mc-chest .cnt .n{min-width:46px;text-align:center;font:900 22px system-ui;color:#ffe7a0}
-#mc-chest .go{border:0;border-radius:13px;padding:13px;font:900 18px system-ui;color:#fff;cursor:pointer;background:linear-gradient(180deg,#ff9a3a,#c0451a);box-shadow:0 4px 0 #6a2008,0 0 22px rgba(255,140,60,.55);animation:mcGo 1.4s ease-in-out infinite}
+#mc-chest .cnt .n{min-width:34px;text-align:center;font:900 18px system-ui;color:#ffe7a0}
+#mc-chest .go{border:0;border-radius:11px;padding:9px;font:900 15px system-ui;color:#fff;cursor:pointer;background:linear-gradient(180deg,#ff9a3a,#c0451a);box-shadow:0 4px 0 #6a2008,0 0 22px rgba(255,140,60,.55);animation:mcGo 1.4s ease-in-out infinite}
 #mc-chest .go:disabled{background:#3a3440;box-shadow:none;animation:none;color:#9a90a8}
 @keyframes mcGo{50%{transform:scale(1.035)}}
-#mc-chest .warn{font:700 12px system-ui;color:#ffb08a;text-align:center}
-#mc-chest .dim{font-size:12px;color:#b8a8d0;text-align:center}
-#mc-chest .rates{font-size:12px;line-height:1.6;color:#d8c8f0;background:rgba(0,0,0,.3);border-radius:9px;padding:8px}
-#mc-chest .btn{border:0;border-radius:9px;padding:8px 10px;font:800 13px system-ui;color:#fff;cursor:pointer;background:#6a3a9a}
+#mc-chest .warn{font:700 10.5px system-ui;color:#ffb08a;text-align:center}
+#mc-chest .dim{font-size:11px;color:#b8a8d0;text-align:center}
+#mc-chest .rates{font-size:11px;line-height:1.6;color:#d8c8f0;background:rgba(0,0,0,.3);border-radius:9px;padding:8px}
+#mc-chest .btn{border:0;border-radius:8px;padding:6px 9px;font:800 12px system-ui;color:#fff;cursor:pointer;background:#6a3a9a}
 #mc-chest .btn:disabled{background:#3a3440;color:#8a8098}
 #mc-chest .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
-#mc-chest .grid .sk canvas{height:84px}
+#mc-chest .grid .sk canvas{height:62px}
 #mc-chest .fxg{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
 #mc-chest .fxg div{background:#0e0818;border-radius:8px;padding:2px;text-align:center;font-size:10px;color:#c8b8e0}
-#mc-chest .fxg canvas{width:100%;height:62px;display:block}
-#mc-chest ul{margin:0;padding-left:18px;font-size:13px;line-height:1.7}
+#mc-chest .fxg canvas{width:100%;height:48px;display:block}
+#mc-chest ul{margin:0;padding-left:16px;font-size:11.5px;line-height:1.6}
 #mc-res{position:fixed;inset:0;z-index:62;display:grid;place-items:center;background:rgba(4,2,8,.86);font-family:system-ui,sans-serif;color:#fff}
-#mc-res .cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;width:min(560px,94vw)}
-#mc-res .card{perspective:600px;height:132px}
+#mc-res .cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;width:min(480px,90vw)}
+#mc-res .card{perspective:600px;height:108px}
 #mc-res .in{position:relative;width:100%;height:100%;transition:transform .45s cubic-bezier(.3,1.4,.5,1);transform-style:preserve-3d}
 #mc-res .card.up .in{transform:rotateY(180deg)}
 #mc-res .f,#mc-res .b{position:absolute;inset:0;border-radius:10px;backface-visibility:hidden;display:grid;place-items:center;text-align:center;padding:4px}
@@ -243,13 +244,13 @@ function css() {
 #mc-res .b.sl{border-color:#ffb84a;box-shadow:0 0 16px rgba(255,184,74,.7);animation:mcShake .3s infinite}
 #mc-res .b.lt{border-color:#ff9cff;box-shadow:0 0 20px rgba(255,140,255,.9);animation:mcShake .22s infinite}
 @keyframes mcShake{25%{transform:rotate(-2deg)}75%{transform:rotate(2deg)}}
-#mc-res .f{transform:rotateY(180deg);background:#1e1430;border:2px solid #6a5a8a;font:700 12px system-ui}
+#mc-res .f{transform:rotateY(180deg);background:#1e1430;border:2px solid #6a5a8a;font:700 10.5px system-ui}
 #mc-res .f.sl{border-color:#ffb84a;background:radial-gradient(circle,#5a3a10,#1e1430);box-shadow:0 0 18px rgba(255,184,74,.8)}
 #mc-res .f.lt{border-color:#ff9cff;background:radial-gradient(circle,#4a1060,#1e1430);box-shadow:0 0 24px rgba(255,140,255,.95)}
-#mc-res .f img{width:34px;height:34px;image-rendering:pixelated}
-#mc-res .f canvas{width:100%;height:84px;image-rendering:pixelated}
+#mc-res .f img{width:28px;height:28px;image-rendering:pixelated}
+#mc-res .f canvas{height:64px;width:auto;max-width:100%;image-rendering:pixelated}
 #mc-res .row{display:flex;gap:8px;justify-content:center;margin-top:12px}
-#mc-res .row button{border:0;border-radius:11px;padding:10px 22px;font:900 16px system-ui;color:#fff;cursor:pointer}
+#mc-res .row button{border:0;border-radius:10px;padding:8px 20px;font:900 14px system-ui;color:#fff;cursor:pointer}
 #mc-chest .og{display:grid;grid-template-columns:1fr 1.15fr;gap:10px;align-items:start}#mc-chest .og>div{display:grid;gap:8px}
 #mc-chest .bk{display:grid;grid-template-columns:1fr 1.2fr;gap:10px;align-items:start}#mc-chest .bk>div{display:grid;gap:8px}
 @media (max-width:640px){#mc-chest .og,#mc-chest .bk{grid-template-columns:1fr}}
@@ -257,6 +258,31 @@ function css() {
   document.head.append(st);
 }
 
+/** 📣 the event's popup — once per event on this device, when it is on (director 25 Nov: "an announcement + a pop-up") */
+export function skinEventPopup() {
+  if (!skinEventOn() || document.getElementById('mc-evpop')) return;
+  const key = 'mc_evpop_' + skinEvent.ev!.id; try { if (localStorage.getItem(key)) return; localStorage.setItem(key, '1'); } catch { /* private window: show anyway */ }
+  css();
+  const w = document.createElement('div'); w.id = 'mc-evpop'; w.setAttribute('data-notr-skip', '');
+  w.style.cssText = 'position:fixed;inset:0;z-index:63;display:grid;place-items:center;background:rgba(4,2,10,.8);font-family:system-ui,sans-serif;color:#fff';
+  const pick = SKINS.filter(d => d.tier === 'lt').slice(0, 4);
+  w.innerHTML = `<div style="width:min(420px,90vw);padding:12px 14px;border-radius:16px;background:linear-gradient(180deg,#2a1440,#140a22);border:2px solid #d8a84a;box-shadow:0 0 40px rgba(255,190,90,.45);display:grid;gap:8px;text-align:center">
+    <div style="font:900 12px system-ui;letter-spacing:3px;color:#ffb84a">${tr('อีเวนต์ใหม่!')}</div>
+    <div style="font:900 20px system-ui;background:linear-gradient(90deg,#ffe7a0,#ffb84a,#ff9cff);-webkit-background-clip:text;color:transparent">🎁 ${tr('กล่องสมบัติสกิน')}</div>
+    <div style="position:relative;height:110px"><canvas class="cv" style="position:absolute;inset:0;width:100%;height:100%"></canvas></div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px">${pick.map(d => `<div style="background:rgba(0,0,0,.3);border:1px solid #ff9cff;border-radius:8px;padding:2px"><canvas width="64" height="56" data-pv="${d.id}" style="height:48px;width:auto;max-width:100%;image-rendering:pixelated;display:block;margin:0 auto"></canvas></div>`).join('')}</div>
+    <div style="font-size:12px;line-height:1.6;color:#e8dcff">${tr('สกิน SUPERLEGEND / LIMITED อาชีพละ 2 ตัว • เอฟเฟกต์สกิลใหม่ทั้งชุด • ออร่า ไฟ รอยเท้าเรืองแสง • คนอื่นเห็น')}<br>${tr('การันตี SL ภายใน 50 กล่อง / LIMITED ภายใน 120 กล่อง')}</div>
+    <div style="font:800 12px system-ui;color:#ffd8a0">⏳ ${tr('เหลือเวลา')} <span class="left">${skinEventLeft()}</span></div>
+    <div style="display:grid;grid-template-columns:1fr 1.4fr;gap:6px"><button class="later" style="border:0;border-radius:10px;padding:9px;font:800 13px system-ui;background:#3a2a4a;color:#fff">${tr('ไว้ทีหลัง')}</button>
+      <button class="goev" style="border:0;border-radius:10px;padding:9px;font:900 14px system-ui;color:#fff;background:linear-gradient(180deg,#ff9a3a,#c0451a)">🎁 ${tr('ไปเปิดกล่อง')}</button></div></div>`;
+  document.body.append(w);
+  new ChestStage(w.querySelector<HTMLCanvasElement>('.cv')!);
+  w.querySelectorAll<HTMLCanvasElement>('canvas[data-pv]').forEach(cv => playChar(cv, cv.dataset.pv!, () => 'walk', () => 0));
+  const iv = window.setInterval(() => { if (!w.isConnected) { clearInterval(iv); return; } const l = w.querySelector('.left'); if (l) l.textContent = skinEventLeft(); }, 1000);
+  w.querySelector<HTMLButtonElement>('.later')!.onclick = () => { w.remove(); };
+  w.querySelector<HTMLButtonElement>('.goev')!.onclick = () => { w.remove(); openSkinChest(); };
+  sfx.cardSkin(2);
+}
 /** open the event window (the HUD chest button / the menu) */
 export function openSkinChest(c?: ClassId) {
   const s = runtime.state; if (!s) return;
@@ -272,7 +298,7 @@ function render() {
   const w = document.createElement('div'); w.id = 'mc-chest'; w.setAttribute('data-notr-skip', '');
   const chips = `<div class="chips">${CLS.map(([c, n]) => `<button class="chip${c === cls ? ' on' : ''}" data-c="${c}">${tr(n)}${c === s.cls ? ' ★' : ''}</button>`).join('')}</div>`;
   const skCard = (d: SkinDef, small = false) => `<div class="sk ${d.tier}" data-sk="${d.id}">${ownsSkin(s, d.id) ? `<span class="own">✔ ${tr('มีแล้ว')}</span>` : ''}<canvas width="${small ? 96 : 128}" height="${small ? 84 : 110}" data-pv="${d.id}"></canvas>
-    <div class="pl ${d.tier}">${SKIN_PLATE[d.tier]}</div><div style="font:800 13px system-ui" data-notr>${tr(d.name)}</div>${small ? `<div class="dim">${tr(CLS_NAME[d.cls])}</div>` : ''}</div>`;
+    <div class="pl ${d.tier}">${SKIN_PLATE[d.tier]}</div><div style="font:800 11.5px system-ui" data-notr>${tr(d.name)}</div>${small ? `<div class="dim">${tr(CLS_NAME[d.cls])}</div>` : ''}</div>`;
   let body = '';
   if (tab === 'open') {
     const pct = (left: number, hard: number) => Math.round((1 - left / hard) * 100);
@@ -282,7 +308,7 @@ function render() {
         <div class="bar${v.sl.left <= 8 ? ' hot' : ''}">🟧 SUPERLEGEND — ${tr('อีก')} <b style="color:#ffb84a">${v.sl.left}</b> ${tr('กล่อง ได้แน่นอน')}<i><b style="width:${pct(v.sl.left, SG_RATE.sl.hard)}%;background:linear-gradient(90deg,#c0601a,#ffd84a)"></b></i></div></div>
       <button class="btn rt" style="background:#2a1d3a">ℹ ${tr('โอกาสที่จะได้')}</button>
       ${showRates ? RATES() : ''}</div>
-      <div><div class="stage"><canvas class="cv"></canvas></div>
+      <div><div class="stage"><canvas class="cv"></canvas><div class="scd">⏳ <span class="left">${skinEventLeft()}</span></div></div>
       <div class="cnt"><button class="mn">−</button><span class="n">${count}</span><button class="pl1">+</button>${[1, 5, 10].map(q => `<button class="q${count === q ? ' on' : ''}" data-q="${q}">${q}</button>`).join('')}</div>
       <div class="dim">💎 ${tr('มี')} ${dia.toLocaleString()} • 🎟 ${tr('ตั๋ว')} ${v.tickets}${count === 10 ? ` • <b style="color:#9fffb0">${tr('เปิด 10 กล่อง ลด 10%')}</b>` : ''}</div>
       <button class="go" ${busy || dia < cost ? 'disabled' : ''}>🎁 ${tr('เปิดกล่อง')} ×${count} • 💎${cost.toLocaleString()}</button>
@@ -291,15 +317,15 @@ function render() {
   } else if (tab === 'ticket') {
     body = `${chips}<div style="text-align:center;font:900 30px system-ui;color:#ffe7a0">🎟 ${v.tickets}</div>
       <div class="dim">${tr('ทุกกล่องที่เปิดได้ตั๋ว 1 ใบ • ได้สกินซ้ำได้ตั๋วเพิ่ม')} (SL +${SG_TICKET_DUP.sl} • LIMITED +${SG_TICKET_DUP.lt})</div>
-      <div class="show">${skinsOf(cls).map(d => `<div>${skCard(d)}<button class="btn sp" data-id="${d.id}" style="width:100%;margin-top:5px" ${ownsSkin(s, d.id) || v.tickets < SG_SPARK[d.tier] ? 'disabled' : ''}>${ownsSkin(s, d.id) ? '✔ ' + tr('มีแล้ว') : `🎟 ${SG_SPARK[d.tier]} ${tr('แลกเลย')}`}</button></div>`).join('')}</div>
+      <div class="show" style="max-width:420px;width:100%;justify-self:center">${skinsOf(cls).map(d => `<div>${skCard(d)}<button class="btn sp" data-id="${d.id}" style="width:100%;margin-top:5px" ${ownsSkin(s, d.id) || v.tickets < SG_SPARK[d.tier] ? 'disabled' : ''}>${ownsSkin(s, d.id) ? '✔ ' + tr('มีแล้ว') : `🎟 ${SG_SPARK[d.tier]} ${tr('แลกเลย')}`}</button></div>`).join('')}</div>
       <div class="warn">⚠ ${tr('ตั๋วหายเมื่อจบอีเวนต์ (ไม่ทบไปรอบหน้า)')}</div>`;
   } else if (!book) {
     body = `<div class="dim">${tr('แตะสกินเพื่อดูท่าทาง เอฟเฟกต์ และคุณสมบัติ')}</div><div class="grid">${SKINS.map(d => skCard(d, true)).join('')}</div>`;
   } else {
     const d = SKIN_BY_ID[book], mine = ownsSkin(s, d.id), worn = (s as { skinOn?: Partial<Record<ClassId, string>> }).skinOn?.[d.cls] === d.id;
     body = `<button class="btn back" style="justify-self:start;background:#2a1d3a">← ${tr('สารบัญ')}</button><div class="bk"><div>
-      <div class="sk ${d.tier}" style="cursor:default"><canvas width="220" height="190" data-pv="${d.id}" data-big="1" style="height:190px"></canvas>
-        <div class="pl ${d.tier}" style="font-size:13px">${SKIN_PLATE[d.tier]}</div><div style="font:900 18px system-ui" data-notr>${tr(d.name)}</div><div class="dim">${tr(CLS_NAME[d.cls])}</div></div>
+      <div class="sk ${d.tier}" style="cursor:default"><canvas width="220" height="190" data-pv="${d.id}" data-big="1" style="height:140px"></canvas>
+        <div class="pl ${d.tier}" style="font-size:11px">${SKIN_PLATE[d.tier]}</div><div style="font:900 15px system-ui" data-notr>${tr(d.name)}</div><div class="dim">${tr(CLS_NAME[d.cls])}</div></div>
       <div class="chips">${(['idle', 'walk', 'attack'] as const).map(a => `<button class="chip an${bookAnim === a ? ' on' : ''}" data-a="${a}">${tr(a === 'idle' ? 'ยืน' : a === 'walk' ? 'เดิน' : 'โจมตี')}</button>`).join('')}<button class="chip rot">⟳ ${tr('หมุน')}</button></div>
       ${mine && d.cls === s.cls ? `<button class="btn wear" data-id="${d.id}" style="background:${worn ? '#4a3a2a' : '#2a6a3a'}">${worn ? tr('ถอดสกิน') : tr('สวมสกินนี้')}</button>` : mine ? `<div class="dim">✔ ${tr('มีแล้ว')} — ${tr('สวมได้เมื่อเล่น')} ${tr(CLS_NAME[d.cls])}</div>` : `<button class="btn gotab" style="background:#a0602a">🎁 ${tr('ไปเปิดกล่องสาย')} ${tr(CLS_NAME[d.cls])}</button>`}</div><div>
       <div style="font:800 14px system-ui;color:#ffe7a0">✦ ${tr('คุณสมบัติ')}</div>
@@ -314,11 +340,11 @@ function render() {
       </div></div>`;
   }
   w.innerHTML = `<div class="box">
-    <div class="hd"><span style="font-size:24px">🎁</span><span class="ttl">${tr('กล่องสมบัติสกิน')}</span><span class="cd">⏳ <span class="left">${skinEventLeft()}</span></span><button class="x">✕</button></div>
+    <div class="hd"><span style="font-size:19px">🎁</span><span class="ttl">${tr('กล่องสมบัติสกิน')}</span><span class="cd">⏳ <span class="left">${skinEventLeft()}</span></span><button class="x">✕</button></div>
     <div class="tabs">${([['open', '🎁 ' + tr('เปิดกล่อง')], ['ticket', '🎟 ' + tr('แลกตั๋ว')], ['book', '📖 ' + tr('สารบัญสกิน')]] as const).map(([k, n]) => `<button class="tb${tab === k ? ' on' : ''}" data-t="${k}">${n}</button>`).join('')}</div>
     ${body}<span class="e warn" style="min-height:14px"></span></div>`;
   document.body.append(w);
-  timer = window.setInterval(() => { const l = w.querySelector('.left'); if (!w.isConnected) { clearInterval(timer); return; } if (l) l.textContent = skinEventLeft(); if (!skinEventShown()) { w.remove(); clearInterval(timer); } }, 1000);
+  timer = window.setInterval(() => { if (!w.isConnected) { clearInterval(timer); return; } w.querySelectorAll('.left').forEach(l => { l.textContent = skinEventLeft(); }); if (!skinEventShown()) { w.remove(); clearInterval(timer); } }, 1000);
   const e = w.querySelector('.e') as HTMLElement, $ = <T extends Element>(q: string) => w.querySelector<T>(q), all = (q: string) => w.querySelectorAll<HTMLElement>(q);
   $<HTMLButtonElement>('.x')!.onclick = () => { w.remove(); clearInterval(timer); };
   all('.tb').forEach(b => b.onclick = () => { sfx.click(); tab = b.dataset.t as typeof tab; book = null; render(); });

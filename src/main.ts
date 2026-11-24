@@ -53,7 +53,7 @@ const game = new Phaser.Game({
     height: Math.round(window.innerHeight * DPR),
     zoom: 1 / DPR,
   },
-  input: { activePointers: 4 },
+  input: { activePointers: 4, windowEvents: false },   // (director 25 Nov: closing a window with ✕ also pressed the game button under it — the game listened to taps released anywhere on the page; now only taps on the game itself)
   scene: [BootScene, TitleScene, TopDownScene, TdUIScene],
   fps: { target: 60 },
 });
