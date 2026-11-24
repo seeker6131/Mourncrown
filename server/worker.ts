@@ -1918,8 +1918,9 @@ export class Player {
       const offRes = this.st ? offSettle(this.st as unknown as GameState, Date.now()) : null; if (offRes) await this.later();
       // on (re)connect the game gets the server's whole valuable state (anything edited on the device is put back)
       const own: St = {}; if (this.st) for (const k of Object.keys(this.st)) if (!CLIENT_KEYS.has(k)) own[k] = this.st[k];
+      if (!(this.st as { off?: unknown } | null)?.off) own.off = null;   // (🌙 24 Nov: the trip paid on connect stayed "on" in the game — its ⏹ then failed: say it is over)
       server.send(JSON.stringify({ t: 'hi', rev: this.rev, has: !!this.st, own }));
-      if (offRes) server.send(JSON.stringify({ t: 'offres', res: offRes }));
+      if (offRes) server.send(JSON.stringify({ t: 'offres', res: offRes, own: { off: null } }));
       if (mailNew) server.send(JSON.stringify({ t: 'note', own: { mail: (this.st as { mail?: unknown }).mail }, text: '📬 มีจดหมายใหม่ (ของรางวัล/ของชดเชย)! เปิดที่ปุ่ม ✉ จดหมาย ด้านบน' }));   // (🎁 the letter shows the moment you come in — director 23 Nov)
       await this.hello('/hello');
       if (this.st) { const c = await this.claim(); if (c.text) server.send(JSON.stringify({ t: 'note', own: c.own, text: c.text })); }   // sold while away

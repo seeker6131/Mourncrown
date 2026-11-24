@@ -3,6 +3,7 @@
 // when the player comes back — the server pays the trip on connect or as soon as the hero plays again.
 import { runtime, bus, EV } from '../core/events';
 import { actServer, isOnline, refused } from '../net/client';
+import { play } from '../net/play';
 import { OFF_LV, OFF_HOURS, offMapFor } from '../systems/offFarm';
 import { energyLeft, huntLeft, energy, TONIC_DAY } from '../systems/economy';
 import { STAGES } from '../world/stages';
@@ -74,7 +75,13 @@ export function offBadge() {
     b.innerHTML = `🌙 ฟาร์มออฟไลน์ แผนที่ ${o.n} • ${Math.floor(m / 60)} ชม. ${m % 60} นาที <button style="font:600 12px system-ui;padding:3px 8px;border:0;border-radius:6px;background:#5a4aa8;color:#fff">⏹ หยุดและรับของ</button>`;
     (b.querySelector('button') as HTMLButtonElement).onclick = async () => {
       const r = await actServer('offStop', {}) as unknown;
-      if (refused(r as never)) { bus.emit(EV.TOAST, 'หยุดไม่สำเร็จ ลองใหม่', '#ff8a6a'); return; }
+      if (refused(r as never)) {
+        if ((r as { refused?: string }).refused === 'off') {   // (the server had already paid the trip — on connect: the badge was left over)
+          delete (runtime.state as { off?: Off }).off; document.getElementById('mc-offbadge')?.remove(); play.resync();
+          bus.emit(EV.TOAST, '🌙 รอบฟาร์มออฟไลน์จบไปแล้ว — ของและ EXP เข้าตอนกลับเข้าเกม (ดูในกระเป๋า)', '#c8c0ff'); return;
+        }
+        bus.emit(EV.TOAST, 'หยุดไม่สำเร็จ ลองใหม่', '#ff8a6a'); return;
+      }
       delete (runtime.state as { off?: Off }).off; draw(); offResult(r as OffRes);
       if (runtime.state) saveGame(runtime.state); bus.emit(EV.STATE_CHANGED);
     };
@@ -106,5 +113,5 @@ export function offResult(r: OffRes) {
   (w.querySelector('.close') as HTMLElement).onclick = () => w.remove();
   bus.emit(EV.STATE_CHANGED);
 }
-bus.on('net:offres', (r: OffRes) => offResult(r));
+bus.on('net:offres', (r: OffRes) => { if (runtime.state) delete (runtime.state as { off?: Off }).off; offResult(r); });   // (the trip is over: no badge comes back)
 bus.on(EV.STATE_CHANGED, () => { if (offOf() && !document.getElementById('mc-offbadge')) offBadge(); });

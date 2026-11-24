@@ -53,7 +53,7 @@ class PlayLink {
   /** the server's values replace this device's copy */
   private apply(own?: Record<string, unknown>) {
     const s = runtime.state as unknown as Record<string, unknown> | null; if (!s || !own) return;
-    let n = 0; for (const [k, v] of Object.entries(own)) { s[k] = v; n++; }
+    let n = 0; for (const [k, v] of Object.entries(own)) { if (v === null && k === 'off') delete s[k]; else s[k] = v; n++; }   // (🌙 'off: null' = the trip is over)
     if (n) bus.emit(EV.STATE_CHANGED);
   }
   private syncT = 0;
