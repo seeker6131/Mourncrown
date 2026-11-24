@@ -5,7 +5,7 @@ import Phaser from 'phaser';
 import { SKIN_PLATE, type SkinDef } from '../data/skins';
 
 const DOT = 'fx_skin_dot';   // (its own 32 px soft dot: the game's 'fx_dot' is 3 px in some scenes)
-function ensureDot(sc: Phaser.Scene) {
+export function ensureDot(sc: Phaser.Scene) {
   if (sc.textures.exists(DOT)) return;
   const c = sc.textures.createCanvas(DOT, 32, 32); if (!c) return;
   const k = c.getContext(), g = k.createRadialGradient(16, 16, 0, 16, 16, 16);
@@ -70,4 +70,40 @@ export class SkinFx {
     else this.plate.setAlpha(0.8 + p * 0.2);
   }
   destroy() { if (this.edge && this.sp?.preFX) this.sp.preFX.remove(this.edge); this.fire.destroy(); this.spark.destroy(); this.smoke.destroy(); this.pool.destroy(); this.plate.destroy(); }
+}
+
+/** 💥 (director 25 Nov: "all new skill effects for whoever wears these skins — grand, shards flying, exploding boom") the burst a
+ *  skin adds where a skill or hit lands: a white-hot flash, a shock ring, sparks and burning shards flung out and falling, in the
+ *  skin's colours. power 1 = a skill, 0.5 = a normal hit. Low graphics: a small flash and a few sparks only. */
+export function skinBoom(sc: Phaser.Scene, def: SkinDef, x: number, y: number, power = 1, low = false) {
+  ensureDot(sc);
+  const P = Phaser.BlendModes, d = 99960, col = def.fire;
+  const flash = sc.add.image(x, y, DOT).setBlendMode(P.ADD).setDepth(d + 1).setScale(0.8 * power).setTint(0xffffff).setAlpha(0.95);
+  sc.tweens.add({ targets: flash, scale: 3.2 * power, alpha: 0, duration: 220, ease: 'Quad.easeOut', onComplete: () => flash.destroy() });
+  const glow = sc.add.image(x, y, DOT).setBlendMode(P.ADD).setDepth(d).setScale(1.5 * power).setTint(def.glow).setAlpha(0.7);
+  sc.tweens.add({ targets: glow, scale: 4.5 * power, alpha: 0, duration: 420, ease: 'Quad.easeOut', onComplete: () => glow.destroy() });
+  if (!low) {   // the shock ring: a flat ellipse on the ground, growing and fading
+    const g = sc.add.graphics().setDepth(d).setBlendMode(P.ADD); const st = { r: 4 };
+    sc.tweens.add({ targets: st, r: 38 * power, duration: 360, ease: 'Cubic.easeOut', onUpdate: tw => { g.clear(); g.lineStyle(3 * (1 - tw.progress) + 1, col[0], 0.85 * (1 - tw.progress)); g.strokeEllipse(x, y + 6, st.r * 2, st.r * 1.1); }, onComplete: () => g.destroy() });
+  }
+  const sparks = sc.add.particles(x, y, DOT, {   // ✨ sparks flung out in every direction, arcing down
+    speed: { min: 70 * power, max: 230 * power }, angle: { min: 0, max: 360 }, gravityY: 260, lifespan: { min: 350, max: 750 },
+    scale: { start: 0.22, end: 0 }, alpha: { start: 1, end: 0 }, tint: [0xffffff, ...col], blendMode: P.ADD, emitting: false,
+  }).setDepth(d + 1);
+  sparks.explode(Math.round((low ? 6 : 26) * power));
+  if (!low) {   // 🪨 burning shards: small hot chips that spin out and drop, glowing at first
+    const shards = sc.add.particles(x, y, DOT, {
+      speed: { min: 50 * power, max: 160 * power }, angle: { min: 200, max: 340 }, gravityY: 420, lifespan: { min: 500, max: 900 },
+      scaleX: { start: 0.16, end: 0.05 }, scaleY: { start: 0.09, end: 0.03 }, rotate: { start: 0, end: 540 }, alpha: { start: 1, end: 0.2 },
+      tint: [col[0], col[2] ?? col[0], def.smoke], emitting: false,
+    }).setDepth(d + 1);
+    shards.explode(Math.round(14 * power));
+    const smoke = sc.add.particles(x, y, DOT, {   // 🌫 a puff of dark smoke left behind
+      speed: { min: 8, max: 30 }, angle: { min: 200, max: 340 }, lifespan: { min: 600, max: 1000 }, scale: { start: 0.4 * power, end: 1.3 * power },
+      alpha: { start: 0.5, end: 0 }, tint: def.smoke, emitting: false,
+    }).setDepth(d - 1);
+    smoke.explode(Math.round(6 * power));
+    sc.time.delayedCall(1100, () => { shards.destroy(); smoke.destroy(); });
+  }
+  sc.time.delayedCall(900, () => sparks.destroy());
 }

@@ -41,3 +41,5 @@ export function fx2(scene: Phaser.Scene, key: string, x: number, y: number, dept
   return sp;
 }
 export const hasFx2 = (key: string) => !!sheets[key];
+/** an effect's frame size (px) */
+export const fx2Size = (key: string) => { const f = sheets[key]?.frames[0]?.frame; return f ? { w: f.w, h: f.h } : null; };

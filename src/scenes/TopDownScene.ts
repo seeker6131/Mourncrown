@@ -4,7 +4,7 @@
 // Open with ?td in the URL.
 import { SkinFx } from '../world/skinFx';
 import { SKIN_BY_ID, SKINS, SKIN_SCALE } from '../data/skins';
-import { skinOn } from '../systems/skinGacha';
+import { skinShown } from '../systems/skinGacha';
 import Phaser from 'phaser';
 import { Combat, MONSTER_PFX } from '../world/tdCombat';
 import { STAGES, WILD, PITS, DUNGEON, isDungeon, stageOf, DUNGEON_SECS, DUNGEON_WAVES, RAID, isRaid, raidStage, dungeonLand, PVP, isPvp, isHeaven, heavenRoomOf } from '../world/stages';
@@ -222,7 +222,7 @@ export function queueTd(sc: Phaser.Scene, o: { gv: boolean; room?: boolean; stag
   for (const [k, u] of tiles) if (!sc.textures.exists(k)) sc.load.image(k, u);
   // only the characters this scene shows: hero forms always; villagers + animals in the village;
   // the land's monsters, its boss (boss stages) and the wild game in a stage
-  const all = ['hero', 'heroF', ...Array.from({ length: 16 }, (_, i) => 'hr' + (i + 1)), ...(runtime.state ? [skinOn(runtime.state) ?? ''] : [])];   // (hr13-16: form 5; 💎 the gacha skin worn)
+  const all = ['hero', 'heroF', ...Array.from({ length: 16 }, (_, i) => 'hr' + (i + 1)), ...(runtime.state ? [skinShown(runtime.state) ?? ''] : [])];   // (hr13-16: form 5; 💎 the gacha skin worn)
   const heroes = o.form ? [...new Set(['hero', 'hg', o.form])] : all;
   const keys = o.stageN === WILD ? [...heroes, 'hg', 'mo16', 'mo17'] : o.st ? [...heroes, ...o.st.land.mobs.map(m => m.key), ...(o.boss ? [o.st.land.boss.key] : [])]
     : [...heroes, ...Array.from({ length: 10 }, (_, i) => 'np' + (i + 1)), ...Array.from({ length: 5 }, (_, i) => 'an' + (i + 1))];
@@ -1631,7 +1631,7 @@ export class TopDownScene extends Phaser.Scene {
   }
   /** in the Deepwild the gathering outfit is the empty-handed villager 'hg' (axe / pickaxe / spear only when working) */
   get F() { const s = S(); const t = activeTier(s); if (this.wild && s.outfit === 'gather' && CH.hg && s.look !== 'f') return { key: 'hg', name: formName(s.cls, 0) };
-    const sk = skinOn(s); if (sk && CH[sk] && this.textures.exists(`c_${sk}_idle`) && this.anims.exists(`c_${sk}_walk_south`)) return { key: sk, name: formName(s.cls, t) };   // (💎 the gacha skin worn — once its pictures are here)
+    const sk = skinShown(s); if (sk && CH[sk] && this.textures.exists(`c_${sk}_idle`) && this.anims.exists(`c_${sk}_walk_south`)) return { key: sk, name: formName(s.cls, t) };   // (💎 the gacha skin worn — once its pictures are here)
     return { key: formKeyOf(s.cls, t, s.look), name: formName(s.cls, t) }; }
   /** the swing used to hit: the gathering villager hunts with a spear (axe = trees, pickaxe = rocks, spear = animals) */
   get swing() { return this.F.key !== 'hg' ? 'attack' : hasAnim('hg', 'hunt') ? 'hunt' : 'chop'; }

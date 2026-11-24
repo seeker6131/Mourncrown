@@ -49,3 +49,12 @@ it('the counters are per class and a skin is worn only by its own class', () => 
   expect(skinWear(s, 'archer', 'sk_s_lt2')).toBe('skin');
   s.cls = 'archer'; expect(skinOn(s)).toBeNull();   // (another class: its own skin or none)
 });
+
+it('closed to players until the director opens it: the server refuses rolls and spark for everyone but the admin', async () => {
+  const { handlers } = await import('../src/server/handlers');
+  const { SKIN_OPEN } = await import('../src/systems/skinGacha');
+  const s = hero(), ctx = (admin: boolean) => ({ now: Date.now(), rnd: never, admin }) as never;
+  const r = handlers.sgRoll(s, { cls: 'sword', n: 1 }, ctx(false)) as { refused?: string };
+  if (!SKIN_OPEN) { expect(r.refused).toBe('closed'); expect((handlers.sgSpark(s, { id: 'sk_s_sl2' }, ctx(false)) as { refused?: string }).refused).toBe('closed'); }
+  expect((handlers.sgRoll(s, { cls: 'sword', n: 1 }, ctx(true)) as { refused?: string }).refused).toBeUndefined();
+});

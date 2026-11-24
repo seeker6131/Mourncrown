@@ -91,3 +91,12 @@ export function skinOn(s: GameState): string | null {
   const id = (s as SG).skinOn?.[s.cls]; return id && ownsSkin(s, id) && SKIN_BY_ID[id]?.cls === s.cls ? id : null;
 }
 export const ALL_SKINS = SKINS.map(k => k.id);
+/** 🧪 (director 25 Nov: "a test room for every skin's moves and effects") the admin's try-on: shown on this device only, any skin,
+ *  not owned, not saved; the room never shows it to others (server/worker.ts checks the worn skin) */
+let tryId: string | null = null;
+export const skinTry = (id: string | null) => { tryId = id && SKIN_BY_ID[id] ? id : null; };
+export const skinTrying = () => tryId;
+/** the skin this device shows on its own hero: the try-on of its class, else the worn one */
+export const skinShown = (s: GameState): string | null => (tryId && SKIN_BY_ID[tryId]?.cls === s.cls ? tryId : skinOn(s));
+/** 💎 the gacha is open to players (false: the admin only — the director tests first) */
+export const SKIN_OPEN = false;

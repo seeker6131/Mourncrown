@@ -3,7 +3,11 @@ import { dailyToasts } from '../systems/daily';
 import { raidAtk, raidFlag } from '../systems/townRaid';
 import { isPvp, mobFor, stageOf, dungeonHpK, isHeaven, HEAVEN_MON, HEAVEN_BOSS } from './stages';
 import { PVP_MON_HP, PVP_MON_ATK } from '../systems/pvp';
-import { fx2, hasFx2 } from './fx2';
+import { fx2, hasFx2, fx2Size } from './fx2';
+import { skinBoom } from './skinFx';
+import { skinShown } from '../systems/skinGacha';
+import { SKIN_BY_ID } from '../data/skins';
+import { gfx } from '../core/uiOptions';
 // Monsters, combat, loot and stage flow for the top-down world.
 import { pxShadow } from './pxShadow';
 import Phaser from 'phaser';
@@ -343,6 +347,23 @@ export class Combat {
     return dmg - a;
   }
   alive() { return this.mons.filter(m => m.alive); }
+  /** 💎 the gacha skin this hero shows (worn, or the admin's try-on) */
+  skinDef() { const id = skinShown(S()); return id ? SKIN_BY_ID[id] : undefined; }
+  /** an effect, by the skin when one is worn (director 25 Nov: "all new skill effects for whoever wears these skins — grand,
+   *  a little see-through, shards flying, exploding"): its own art `fxk_<skin>_<skill | hit>` once made (tools/gen_skin_fx.py),
+   *  else the usual one in the skin's colours — slightly see-through with a glowing copy behind — and the boom where it lands
+   *  (power 0 = none: self buffs). Without a skin: the usual effect, unchanged. */
+  fxS(key: string, what: string, x: number, y: number, depth: number, scale: number, power = 1, flip = false) {
+    const def = this.skinDef();
+    if (!def) return fx2(this.s, key, x, y, depth, scale)?.setFlipX(flip);
+    const own = `fxk_${def.id}_${what}`, has = hasFx2(own), k = has ? own : key, f = def.fire;
+    if (has) { const a = fx2Size(key), b = fx2Size(own); if (a && b) scale *= Math.min(1, a.h * 1.6 / b.h); }   // (the skin's art is drawn bigger: shown at most 1.6x the usual effect's height)
+    const sp = fx2(this.s, k, x, y, depth, scale * (has ? 1 : 1.15))?.setFlipX(flip).setAlpha(0.85);
+    if (sp && !has) sp.setTint(f[1] ?? f[0], f[1] ?? f[0], f[0], f[2] ?? f[0]);
+    if (sp && !gfx.low) fx2(this.s, k, x, y, depth - 0.5, scale * (has ? 1.06 : 1.22))?.setFlipX(flip).setOrigin(sp.originX, sp.originY).setTint(def.glow).setAlpha(0.45).setBlendMode(Phaser.BlendModes.ADD);
+    if (power > 0) { this.s.time.delayedCall(what === 'hit' ? 0 : 110, () => skinBoom(this.s, def, x, y, power, gfx.low)); if (power >= 1 && !gfx.low) this.s.cameras.main.shake(110, 0.0028); }
+    return sp;
+  }
   nearest(r: number) { const h = this.s.hero; return this.alive().filter(m => Math.hypot(m.x - h.x, m.y - h.y) < r).sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y)); }
   hitSk(m: Mon, sk: SkillDef, knock = 0) {
     if (!m.alive) return 0;
@@ -366,8 +387,8 @@ export class Combat {
     const ULT: Record<string, [string, 'land' | 'targets', number]> = { s4_judgment: ['fx_ult_sword', 'land', 360], t4_titan: ['fx_ult_tank', 'land', 340], a4_storm: ['fx_ult_bow', 'targets', 600], m4_meteor: ['fx_ult_mage', 'targets', 650], s5_heaven: ['fx_ult_sword', 'land', 360], t5_wrath: ['fx_ult_tank', 'land', 340], a5_star: ['fx_ult_bow', 'targets', 600], m5_comet: ['fx_ult_mage', 'targets', 650] };   // (form 5's finishers too)
     const u = ULT[sk.id];
     if (u) {
-      if (u[1] === 'land') { if (sk.kind !== 'leap') this.s.time.delayedCall(u[2], () => fx2(this.s, u[0], h.x, h.y + 4, h.y + 2, 1.3)); }   // (a leap's finisher starts in the leap, at the landing spot)
-      else this.nearest(230).slice(0, sk.count ?? 5).forEach((m, i) => this.s.time.delayedCall(u[2] + i * 90, () => fx2(this.s, u[0], m.x, m.y + 2, m.y + 2, 0.9)));
+      if (u[1] === 'land') { if (sk.kind !== 'leap') this.s.time.delayedCall(u[2], () => this.fxS(u[0], sk.id + '_ult', h.x, h.y + 4, h.y + 2, 1.3, 1.4)); }   // (a leap's finisher starts in the leap, at the landing spot)
+      else this.nearest(230).slice(0, sk.count ?? 5).forEach((m, i) => this.s.time.delayedCall(u[2] + i * 90, () => this.fxS(u[0], sk.id + '_ult', m.x, m.y + 2, m.y + 2, 0.9, i ? 0.6 : 1)));
     }
     // one designed PixelLab effect per skill (tools/gen_vfx2.py fx_sk_*): the old pixelfx layer and the code-drawn
     // decorations stay quiet for this cast, so nothing stacks (projectiles still fly; they carry the hit)
@@ -376,10 +397,11 @@ export class Combat {
     if (designed || u) this.vfx.quietUntil = this.s.time.now + 1300;
     if (designed) {
       const at = SK_AT[sk.id] ?? 'hero';
-      if (at === 'hero') this.s.time.delayedCall(60, () => fx2(this.s, sfk, h.x, h.y + 4, h.y + 1, 1.1));
-      else if (at === 'front') fx2(this.s, sfk, h.x + fx * 24, h.y - 4 + fy * 14, h.y + 2, 1)?.setFlipX(fx < -0.2);
-      else if (at === 'land') this.s.time.delayedCall(sk.kind === 'leap' ? 340 : 210, () => fx2(this.s, sfk, h.x, h.y + 2, h.y + 2, 1.1));
-      else this.nearest(sk.kind === 'rain' ? 240 : 200).slice(0, Math.max(1, sk.count ?? 1)).forEach((m, i) => this.s.time.delayedCall((sk.kind === 'rain' ? 420 : 240) + i * 80, () => { if (m.alive) fx2(this.s, sfk, m.x, m.y - m.m.size * 0.3, m.y + 2, 0.95); }));
+      const pw = sk.kind === 'heal' || sk.kind === 'shield' || sk.kind === 'buff' ? 0 : 1;   // (💎 skin: self buffs glow, never explode)
+      if (at === 'hero') this.s.time.delayedCall(60, () => this.fxS(sfk, sk.id, h.x, h.y + 4, h.y + 1, 1.1, pw));
+      else if (at === 'front') this.fxS(sfk, sk.id, h.x + fx * 24, h.y - 4 + fy * 14, h.y + 2, 1, pw, fx < -0.2);
+      else if (at === 'land') this.s.time.delayedCall(sk.kind === 'leap' ? 340 : 210, () => this.fxS(sfk, sk.id, h.x, h.y + 2, h.y + 2, 1.1, pw));
+      else this.nearest(sk.kind === 'rain' ? 240 : 200).slice(0, Math.max(1, sk.count ?? 1)).forEach((m, i) => this.s.time.delayedCall((sk.kind === 'rain' ? 420 : 240) + i * 80, () => { if (m.alive) this.fxS(sfk, sk.id, m.x, m.y - m.m.size * 0.3, m.y + 2, 0.95, i ? 0.6 : pw); }));
     }
     this.float(h.x, h.y - 56, sk.name, '#' + col.toString(16).padStart(6, '0'), 10);
     const times = (n: number, gap: number, f: (i: number) => void) => { for (let i = 0; i < n; i++) this.s.time.delayedCall(i * gap, () => f(i)); };
@@ -426,8 +448,8 @@ export class Combat {
         // the knight's finisher: a sword of light falls on the landing spot. Its point meets the ground at y 98 of the
         // 144-px picture, ~350 ms in — so it starts now, pinned at that point, and strikes as the hero lands (director:
         // it used to burst off to one side and late)
-        if (u && u[0] === 'fx_ult_sword') fx2(this.s, u[0], tgt.x, tgt.y + 2, tgt.y + 3, 1.3)?.setOrigin(0.5, 98 / 144);
-        else if (u && u[1] === 'land') this.s.time.delayedCall(u[2], () => fx2(this.s, u[0], tgt.x, tgt.y + 4, tgt.y + 2, 1.3));   // (the titan's ring is centred: on the landing spot)
+        if (u && u[0] === 'fx_ult_sword') { this.fxS(u[0], sk.id + '_ult', tgt.x, tgt.y + 2, tgt.y + 3, 1.3, 0)?.setOrigin(0.5, 98 / 144); if (this.skinDef()) this.s.time.delayedCall(340, () => skinBoom(this.s, this.skinDef()!, tgt.x, tgt.y, 1.5, gfx.low)); }
+        else if (u && u[1] === 'land') this.s.time.delayedCall(u[2], () => this.fxS(u[0], sk.id + '_ult', tgt.x, tgt.y + 4, tgt.y + 2, 1.3, 1.4));   // (the titan's ring is centred: on the landing spot)
         this.s.tweens.add({ targets: h, x: tgt.x, y: tgt.y, duration: 320, ease: 'Sine.easeInOut' });
         this.s.tweens.add({ targets: h, scale: 1.25, duration: 160, yoyo: true });
         this.vfx.glow(h.x, h.y - 10, col, 1, 300);
@@ -589,7 +611,8 @@ export class Combat {
   hitFx(m: Mon, form: string, crit: boolean, magic: boolean, ranged: boolean, wfx: number | null = null) {
     const n = +form.replace(/\D/g, '') || 0;
     const key = crit ? 'fx_hit_crit' : magic ? 'fx_hit_magic' : ranged ? 'fx_hit_arrow' : n >= 10 ? 'fx_hit_holy' : n >= 1 ? 'fx_hit_sword' : 'fx_hit_punch';
-    const sp = fx2(this.s, key, m.x + (Math.random() - 0.5) * 6, m.y - m.m.size * 0.4, 99952, crit ? 0.75 : 0.9)?.setFlipX(Math.random() < 0.5);
+    const sp = this.fxS(key, 'hit', m.x + (Math.random() - 0.5) * 6, m.y - m.m.size * 0.4, 99952, crit ? 0.75 : 0.9, crit ? 0.7 : 0.4, Math.random() < 0.5);
+    if (sp && this.skinDef()) return;   // (💎 a skin's hits are in its own colours)
     if (wfx !== null) { sp?.setTint(wfx); this.sparks(m.x, m.y - m.m.size * 0.4, wfx, crit ? 10 : 6); }   // (💎 the hit flash in the weapon effect colour too)
   }
 
