@@ -1553,25 +1553,61 @@ export class Panels implements GuildHost {
   mhKey = ''; mhLoaded: { list: { item: import('../systems/market').Listing['item']; price: number; at: number }[]; total: number } | null = null;
   mhItem: Record<string, { n: number; avg: number; lo: number; hi: number } | null | 'loading'> = {};
   mkTab: 'buy' | 'sell' | 'mine' | 'hist' = 'buy'; mkType = 0; mkRar = -1; mkPage = 0; mkPrice = 0; mkSel: string | null = null;
+  mkSort: 'cheap' | 'new' | 'dear' = 'cheap'; mkDrop: '' | 'type' | 'rar' | 'sort' = '';
+  /** 🏪 (director 24 Nov: "easier, pick the rarity, potions / others clearly apart, drop-downs, modern") the filter bar: three
+   *  drop-downs — category (the server's market type), rarity (exactly this one), order. Returns the open list's drawer, to call
+   *  after the rows so it sits on top. */
+  mkFilters(c: Phaser.GameObjects.Container, x: number, top: number, W: number, withSort: boolean) {
+    const k = this.k, ui = this.ui, rcol = (r: number) => '#' + RARITY_COLORS[r].toString(16).padStart(6, '0');
+    const CATS: [number, string][] = [[0, '📦 ทั้งหมด'], [1, '⚔ อาวุธ'], [2, '🛡 เกราะ'], [5, '⛑ หมวก'], [6, '👢 รองเท้า'], [3, '💍 เครื่องประดับ'], [7, '🧪 ยา / ของใช้'], [8, '🪨 วัตถุดิบ']];
+    const RARS: [number, string][] = [[-1, '✨ ทุกระดับ'], ...RARITY_NAMES.map((n, i) => [i, n] as [number, string])];
+    const SORTS: [typeof this.mkSort, string][] = [['cheap', '💰 ถูกสุดก่อน'], ['new', '🆕 ลงขายล่าสุด'], ['dear', '💎 แพงสุดก่อน']];
+    const bw = Math.min(170, Math.floor((W - 28 - 16) / 3)), at = (i: number) => x + 14 + i * (bw + 8);
+    const cat = CATS.find(q => q[0] === this.mkType) ?? CATS[0], rar = RARS.find(q => q[0] === this.mkRar) ?? RARS[0], so = SORTS.find(q => q[0] === this.mkSort)!;
+    const dd = (i: number, id: typeof this.mkDrop, label: string, color?: string) => {
+      const open = this.mkDrop === id, bx = at(i), by = top - 3, gb = ui.add.graphics();   // (a flat rounded pill — not the wooden plate)
+      gb.fillStyle(open ? 0x2e2448 : 0x1c1626, 0.98).fillRoundedRect(bx, by, bw, 22, 7).lineStyle(1.5, open ? 0xffd84a : 0x6a5a9a, 1).strokeRoundedRect(bx, by, bw, 22, 7); c.add(gb);
+      c.add(k.text(bx + 10, by + 5, label, 8.5, color ?? '#f3e6c4'));
+      c.add(k.text(bx + bw - 10, by + 5, open ? '▴' : '▾', 8.5, '#c8c0ff').setOrigin(1, 0));
+      const z = ui.add.zone(bx, by, bw, 22).setOrigin(0).setInteractive({ useHandCursor: true }); z.on('pointerup', () => { sfx.click(); this.mkDrop = open ? '' : id; this.rebuild(); }); c.add(z);
+    };
+    dd(0, 'type', cat[1]); dd(1, 'rar', rar[0] < 0 ? rar[1] : `● ${rar[1]}`, rar[0] < 0 ? undefined : rcol(rar[0])); if (withSort) dd(2, 'sort', so[1]);
+    return () => {
+      if (!this.mkDrop) return;
+      const opts: { label: string; on: boolean; color?: string; pick: () => void }[] =
+        this.mkDrop === 'type' ? CATS.map(([v, n]) => ({ label: n, on: v === this.mkType, pick: () => { this.mkType = v; } }))
+        : this.mkDrop === 'rar' ? RARS.map(([v, n]) => ({ label: v < 0 ? n : `● ${n}`, on: v === this.mkRar, color: v < 0 ? undefined : rcol(v), pick: () => { this.mkRar = v; } }))
+        : SORTS.map(([v, n]) => ({ label: n, on: v === this.mkSort, pick: () => { this.mkSort = v; } }));
+      const i = this.mkDrop === 'type' ? 0 : this.mkDrop === 'rar' ? 1 : 2, ox = at(i), oy = top + 22, oh = 22;
+      const shut = ui.add.zone(0, 0, ui.VW * 2, (ui.VH ?? 900) * 2).setOrigin(0).setInteractive(); shut.on('pointerup', () => { this.mkDrop = ''; this.rebuild(); }); c.add(shut);   // (tap outside: close)
+      const g2 = ui.add.graphics(); g2.fillStyle(0x000000, 0.35).fillRoundedRect(ox + 3, oy + 4, bw, opts.length * oh + 8, 8).fillStyle(0x15101c, 0.98).fillRoundedRect(ox, oy, bw, opts.length * oh + 8, 8).lineStyle(1.5, 0x9a8aff, 0.9).strokeRoundedRect(ox, oy, bw, opts.length * oh + 8, 8); c.add(g2);
+      opts.forEach((o, j) => {
+        const yy = oy + 4 + j * oh;
+        if (o.on) { g2.fillStyle(0x3a2e5a, 1).fillRoundedRect(ox + 4, yy, bw - 8, oh - 2, 5); }
+        c.add(k.text(ox + 12, yy + 4, o.label, 8.5, o.color ?? (o.on ? '#ffffff' : '#e8dcc0')));
+        if (o.on) c.add(k.text(ox + bw - 12, yy + 4, '✓', 8.5, '#9fffb0').setOrigin(1, 0));
+        const z = ui.add.zone(ox, yy, bw, oh).setOrigin(0).setInteractive({ useHandCursor: true }); z.on('pointerup', () => { sfx.click(); o.pick(); this.mkDrop = ''; this.mkPage = 0; this.rebuild(); }); c.add(z);
+      });
+    };
+  }
   buildMarket(c: Phaser.GameObjects.Container) {
     const s = S(), ui = this.ui, k = this.k;
     const W = Math.min(620, ui.VW - 16), H = 330;
     const { x, y, g } = this.window(c, W, H, '🏪 ตลาดกลาง');
     const tabs: [typeof this.mkTab, string][] = [['buy', 'ซื้อ'], ['sell', 'ลงขาย'], ['mine', `ของที่ลงขาย (${myListings(s).length}/${MAX_LISTINGS})`]];
     tabs.push(['hist', '📜 ขายแล้ว']);
-    tabs.forEach(([id, label], i) => c.add(k.button(x + 14 + i * 90 + (i === 3 ? 46 : 0), y + 30, i === 2 ? 130 : 84, 22, label, () => { this.mkTab = id; this.mkPage = 0; this.selUid = null; this.mkSel = null; this.rebuild(); }, { size: 9, color: this.mkTab === id ? 0x6a4a10 : 0x2a1d12 })));
+    tabs.forEach(([id, label], i) => c.add(k.button(x + 14 + i * 90 + (i === 3 ? 46 : 0), y + 30, i === 2 ? 130 : 84, 22, label, () => { this.mkTab = id; this.mkPage = 0; this.selUid = null; this.mkSel = null; this.mkDrop = ''; this.rebuild(); }, { size: 9, color: this.mkTab === id ? 0x6a4a10 : 0x2a1d12 })));
     c.add(k.text(x + W - 16, y + 34, `💰 ${s.gold.toLocaleString()}`, 10, '#ffd84a').setOrigin(1, 0));
     const top = y + 60;
     const rcol = (r: number) => '#' + RARITY_COLORS[r].toString(16).padStart(6, '0');
     const fakeInv = (it: Omit<InvItem, 'uid'>) => ({ ...it, uid: -1 }) as InvItem;
     if (this.mkTab === 'buy') {
-      const TYPES: [string, (t: string) => boolean][] = [['ทั้งหมด', () => true], ['อาวุธ', t => t === 'weapon'], ['เกราะ', t => t === 'armor'], ['เครื่องประดับ', t => t === 'accessory'], ['ของใช้/วัตถุดิบ', t => t === 'consumable' || t === 'material'], ['หมวก', t => t === 'helmet'], ['รองเท้า', t => t === 'boots']];
-      TYPES.forEach(([n], i) => c.add(k.button(x + 14 + i * 56, top, 53, 18, n, () => { this.mkType = i; this.mkPage = 0; this.rebuild(); }, { size: 7.5, color: this.mkType === i ? 0x4a3a10 : 0x1a140e })));
-      c.add(k.button(x + 14 + 7 * 56 + 4, top, 70, 18, this.mkRar < 0 ? 'ทุกระดับ' : RARITY_NAMES[this.mkRar] + '+', () => { this.mkRar = this.mkRar >= 5 ? -1 : this.mkRar + 1; this.mkPage = 0; this.rebuild(); }, { size: 7.5 }));
+      const TYPE_OK: Record<number, (t: string) => boolean> = { 0: () => true, 1: t => t === 'weapon', 2: t => t === 'armor', 3: t => t === 'accessory', 4: t => t === 'consumable' || t === 'material', 5: t => t === 'helmet', 6: t => t === 'boots', 7: t => t === 'consumable', 8: t => t === 'material' };
+      const drop = this.mkFilters(c, x, top, W, true);
       // online: real players' listings from the server (one page at a time); offline: the sample market
-      const online = isOnline(), key = `${this.mkType}/${this.mkRar}/${this.mkPage}`;
-      if (online && this.mkKey !== key) { this.mkKey = key; this.mkLoaded = null; actServer('marketBrowse', { type: this.mkType, rar: this.mkRar, page: this.mkPage }).then(r => { if (this.mkKey !== key) return; this.mkLoaded = refused(r) ? { list: [], total: 0 } : r; if (this.cur === 'market') this.rebuild(); }); }
-      const sample = (TEST_HOOKS ? sampleListings() : []).filter(l => TYPES[this.mkType][1](itemDef(l.item.id).type) && (this.mkRar < 0 || (l.item.rar ?? 0) >= this.mkRar)).sort((a, b) => a.price - b.price);
+      const online = isOnline(), key = `${this.mkType}/${this.mkRar}/${this.mkSort}/${this.mkPage}`;
+      if (online && this.mkKey !== key) { this.mkKey = key; this.mkLoaded = null; actServer('marketBrowse', { type: this.mkType, rar: this.mkRar, rx: 1, sort: this.mkSort, page: this.mkPage }).then(r => { if (this.mkKey !== key) return; this.mkLoaded = refused(r) ? { list: [], total: 0 } : r; if (this.cur === 'market') this.rebuild(); }); }
+      const sample = (TEST_HOOKS ? sampleListings() : []).filter(l => (TYPE_OK[this.mkType] ?? TYPE_OK[0])(itemDef(l.item.id).type) && (this.mkRar < 0 || (l.item.rar ?? itemDef(l.item.id).rarity) === this.mkRar)).sort((a, b) => this.mkSort === 'dear' ? b.price - a.price : a.price - b.price);
       const per = 7, total = online ? this.mkLoaded?.total ?? 0 : sample.length, pages = Math.max(1, Math.ceil(total / per)); if (!online) this.mkPage = Math.min(this.mkPage, pages - 1);
       const shown = online ? this.mkLoaded?.list ?? [] : sample.slice(this.mkPage * per, this.mkPage * per + per);
       if (online && !this.mkLoaded) c.add(k.text(x + W / 2, top + 110, 'กำลังโหลดตลาด...', 10, '#c8b898').setOrigin(0.5));
@@ -1591,13 +1627,12 @@ export class Panels implements GuildHost {
       c.add(k.button(x + 14, y + H - 30, 30, 18, '◀', () => { this.mkPage = (this.mkPage + pages - 1) % pages; this.rebuild(); }, { size: 8 }));
       c.add(k.text(x + 60, y + H - 27, `${this.mkPage + 1}/${pages}  •  ${total} รายการ  •  ${online ? 'จากผู้เล่นจริง' : 'ตัวอย่างจากผู้เล่นจำลอง (ออฟไลน์)'}`, 7.5, online ? '#9fffb0' : '#c8b898'));
       c.add(k.button(x + 290, y + H - 30, 30, 18, '▶', () => { this.mkPage = (this.mkPage + 1) % pages; this.rebuild(); }, { size: 8 }));
+      drop();
     } else if (this.mkTab === 'hist') {
       // 📜 everything sold on the server, newest first — what sold, for how much, when (no buyer / seller names)
-      const TYPES = ['ทั้งหมด', 'อาวุธ', 'เกราะ', 'เครื่องประดับ', 'อื่นๆ', 'หมวก', 'รองเท้า'];   // (the index = the server's market type)
-      TYPES.forEach((n, i) => c.add(k.button(x + 14 + i * 56, top, 53, 18, n, () => { this.mkType = i; this.mkPage = 0; this.rebuild(); }, { size: 7.5, color: this.mkType === i ? 0x4a3a10 : 0x1a140e })));
-      c.add(k.button(x + 14 + 7 * 56 + 4, top, 70, 18, this.mkRar < 0 ? 'ทุกระดับ' : RARITY_NAMES[this.mkRar] + '+', () => { this.mkRar = this.mkRar >= 5 ? -1 : this.mkRar + 1; this.mkPage = 0; this.rebuild(); }, { size: 7.5 }));
+      const drop = this.mkFilters(c, x, top, W, false);
       const online = isOnline(), key = `h${this.mkType}/${this.mkRar}/${this.mkPage}`;
-      if (online && this.mhKey !== key) { this.mhKey = key; this.mhLoaded = null; actServer('marketHistory', { type: this.mkType, rar: this.mkRar, page: this.mkPage }).then(r => { if (this.mhKey !== key) return; this.mhLoaded = refused(r) ? { list: [], total: 0 } : r; if (this.cur === 'market') this.rebuild(); }); }
+      if (online && this.mhKey !== key) { this.mhKey = key; this.mhLoaded = null; actServer('marketHistory', { type: this.mkType, rar: this.mkRar, rx: 1, page: this.mkPage }).then(r => { if (this.mhKey !== key) return; this.mhLoaded = refused(r) ? { list: [], total: 0 } : r; if (this.cur === 'market') this.rebuild(); }); }
       const shown = this.mhLoaded?.list ?? [], total = this.mhLoaded?.total ?? 0, pages = Math.max(1, Math.ceil(total / 7));
       if (!online) c.add(k.text(x + W / 2, top + 110, 'ประวัติการขายดูได้เมื่อออนไลน์เท่านั้น', 10, '#8a7a60').setOrigin(0.5));
       else if (!this.mhLoaded) c.add(k.text(x + W / 2, top + 110, 'กำลังโหลด...', 10, '#c8b898').setOrigin(0.5));
@@ -1616,6 +1651,7 @@ export class Panels implements GuildHost {
       c.add(k.button(x + 14, y + H - 30, 30, 18, '◀', () => { this.mkPage = (this.mkPage + pages - 1) % pages; this.rebuild(); }, { size: 8 }));
       c.add(k.text(x + 60, y + H - 27, `${this.mkPage + 1}/${pages}  •  ขายไปแล้ว ${total} รายการ (ทั้งเซิร์ฟ)`, 8, '#c8b898'));
       c.add(k.button(x + 290, y + H - 30, 30, 18, '▶', () => { this.mkPage = (this.mkPage + 1) % pages; this.rebuild(); }, { size: 8 }));
+      drop();
     } else if (this.mkTab === 'sell') {
       const cols = 7, cs = 30;
       // (player report 23 Nov: a dropped staff could not be listed — only the first 35 bag items were shown, with no pages)

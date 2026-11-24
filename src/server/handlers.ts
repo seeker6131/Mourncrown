@@ -528,7 +528,7 @@ export const handlers = {
   marketList: (s: GameState, a: { uid: number; qty: number; price: number }, c: Ctx) => (mem.map !== 0 && !vipActive(s, c.now) ? 'away' as const : listItem(s, a.uid, a.qty, a.price, c.now)),
   marketCancel: (s: GameState, a: { id: string }) => cancelListing(s, a.id),
   /** the players' market lives on the game server (server/worker.ts Player): offline there is nothing to browse or buy */
-  marketBrowse: (_s: GameState, _a: { type: number; rar: number; page: number }) => no('offline') as Refused | { list: import('../systems/market').Listing[]; total: number },
+  marketBrowse: (_s: GameState, _a: { type: number; rar: number; page: number; rx?: number; sort?: string }) => no('offline') as Refused | { list: import('../systems/market').Listing[]; total: number },
   /** 🎡 the gold wheel (systems/wheel.ts): the server rolls; a Legend is announced to the whole server */
   wheelSpin(s: GameState, a: { n: number }, c: Ctx) {
     if (!WHEEL_OPEN && !c.admin) return no('closed');
@@ -559,7 +559,7 @@ export const handlers = {
   starTrade(s: GameState, a: { what: 'dragon' | 'cloud' }, c: Ctx) { if (!DWHEEL_OPEN && !c.admin) return no('closed'); const r = starTrade(s, a.what === 'cloud' ? 'cloud' : 'dragon'); return r === true ? { ok: true } : no(r); },
   /** 🎡 open a selector chest: the chosen gear of its rarity (systems/wheel.ts) */
   openPick(s: GameState, a: { uid: number; id: string }, c: Ctx) { const r = openPick(s, Number(a.uid), String(a.id), c.rnd); return typeof r === 'string' ? no(r) : r; },
-  marketHistory: (_s: GameState, _a: { type?: number; rar?: number; page?: number; id?: string }) => no('offline') as Refused | { list: { item: import('../systems/market').Listing['item']; price: number; at: number }[]; total: number; week?: { n: number; avg: number; lo: number; hi: number } },
+  marketHistory: (_s: GameState, _a: { type?: number; rar?: number; page?: number; id?: string; rx?: number }) => no('offline') as Refused | { list: { item: import('../systems/market').Listing['item']; price: number; at: number }[]; total: number; week?: { n: number; avg: number; lo: number; hi: number } },
   marketBuy: (_s: GameState, _a: { id: string }) => no('offline') as Refused | { ok: true; id: string; qty: number; price: number },
   /** the CBT gift is handed out by the game server only (server/worker.ts Player.cbt): offline there is nothing */
   cbtClaim: (_s: GameState, _a: object) => no('offline') as Refused | { ok: true },

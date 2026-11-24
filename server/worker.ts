@@ -1872,19 +1872,21 @@ export class Player {
       return out;
     }
     if (name === 'marketBrowse') {
-      const type = Number(a.type) || 0, rar = Number(a.rar ?? -1), page = Math.max(0, Number(a.page) || 0), T = ['', 'weapon', 'armor', 'accessory', '', 'helmet', 'boots'];
+      // (24 Nov, director: easier market) type 7 = potions / usables, 8 = materials; rx = this rarity only (not "and up"); sort
+      const type = Number(a.type) || 0, rar = Number(a.rar ?? -1), page = Math.max(0, Number(a.page) || 0), T = ['', 'weapon', 'armor', 'accessory', '', 'helmet', 'boots', 'consumable', 'material'];
       let where = "status = 'open' AND until > ? AND seller != ?"; const bind: unknown[] = [now, this.id];
-      if ((type >= 1 && type <= 3) || type === 5 || type === 6) { where += ' AND type = ?'; bind.push(T[type]); } else if (type === 4) where += " AND type NOT IN ('weapon', 'armor', 'accessory', 'helmet', 'boots')";
-      if (rar >= 0) { where += ' AND rar >= ?'; bind.push(rar); }
+      if ((type >= 1 && type <= 3) || (type >= 5 && type <= 8)) { where += ' AND type = ?'; bind.push(T[type]); } else if (type === 4) where += " AND type NOT IN ('weapon', 'armor', 'accessory', 'helmet', 'boots')";
+      if (rar >= 0) { where += a.rx ? ' AND rar = ?' : ' AND rar >= ?'; bind.push(rar); }
+      const order = a.sort === 'new' ? 'at DESC' : a.sort === 'dear' ? 'price DESC' : 'price ASC';
       const total = (await DB.prepare(`SELECT COUNT(*) AS n FROM market WHERE ${where}`).bind(...bind).first<{ n: number }>())?.n ?? 0;
-      const rows = (await DB.prepare(`SELECT id, seller_name, item, price, until FROM market WHERE ${where} ORDER BY price ASC LIMIT 7 OFFSET ?`).bind(...bind, page * 7).all<{ id: string; seller_name: string; item: string; price: number; until: number }>()).results;
+      const rows = (await DB.prepare(`SELECT id, seller_name, item, price, until FROM market WHERE ${where} ORDER BY ${order} LIMIT 7 OFFSET ?`).bind(...bind, page * 7).all<{ id: string; seller_name: string; item: string; price: number; until: number }>()).results;
       return { r: { list: rows.map(r => ({ id: r.id, seller: r.seller_name || 'ผู้เล่น', item: JSON.parse(r.item), price: r.price, until: r.until })), total }, own: {} };
     }
     if (name === 'marketHistory') {   // 📜 what sold on the whole server, newest first (everyone sees it — no buyer / seller names), or one item's recent prices
-      const type = Number(a.type) || 0, rar = Number(a.rar ?? -1), page = Math.max(0, Math.min(50, Number(a.page) || 0)), T = ['', 'weapon', 'armor', 'accessory', '', 'helmet', 'boots'], id = typeof a.id === 'string' ? a.id.slice(0, 40) : '';
+      const type = Number(a.type) || 0, rar = Number(a.rar ?? -1), page = Math.max(0, Math.min(50, Number(a.page) || 0)), T = ['', 'weapon', 'armor', 'accessory', '', 'helmet', 'boots', 'consumable', 'material'], id = typeof a.id === 'string' ? a.id.slice(0, 40) : '';
       let where = "status = 'sold'"; const bind: unknown[] = [];
       if (id) { where += " AND json_extract(item, '$.id') = ?"; bind.push(id); }
-      else { if ((type >= 1 && type <= 3) || type === 5 || type === 6) { where += ' AND type = ?'; bind.push(T[type]); } else if (type === 4) where += " AND type NOT IN ('weapon', 'armor', 'accessory', 'helmet', 'boots')"; if (rar >= 0) { where += ' AND rar >= ?'; bind.push(rar); } }
+      else { if ((type >= 1 && type <= 3) || (type >= 5 && type <= 8)) { where += ' AND type = ?'; bind.push(T[type]); } else if (type === 4) where += " AND type NOT IN ('weapon', 'armor', 'accessory', 'helmet', 'boots')"; if (rar >= 0) { where += a.rx ? ' AND rar = ?' : ' AND rar >= ?'; bind.push(rar); } }
       const total = (await DB.prepare(`SELECT COUNT(*) AS n FROM market WHERE ${where}`).bind(...bind).first<{ n: number }>())?.n ?? 0;
       const rows = (await DB.prepare(`SELECT item, price, at FROM market WHERE ${where} ORDER BY at DESC LIMIT 7 OFFSET ?`).bind(...bind, page * 7).all<{ item: string; price: number; at: number }>()).results;
       const week = id ? await DB.prepare(`SELECT COUNT(*) AS n, AVG(price * 1.0 / MAX(1, COALESCE(json_extract(item, '$.qty'), 1))) AS avg, MIN(price * 1.0 / MAX(1, COALESCE(json_extract(item, '$.qty'), 1))) AS lo, MAX(price * 1.0 / MAX(1, COALESCE(json_extract(item, '$.qty'), 1))) AS hi FROM market WHERE ${where} AND at > ?`).bind(...bind, now - 7 * 86400000).first<{ n: number; avg: number; lo: number; hi: number }>() : null;
