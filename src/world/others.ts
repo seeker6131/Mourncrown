@@ -1,7 +1,7 @@
 // Other real players in this map (net/room.ts): their own hero form, name over the head with the HP bar under it, the
 // VIP aura by card, a chat bubble when they talk. Positions are smoothed between the updates the server relays.
 import { SkinFx } from './skinFx';
-import { SKIN_BY_ID, type SkinDef } from '../data/skins';
+import { SKIN_BY_ID, SKIN_SCALE, type SkinDef } from '../data/skins';
 import { AuraView } from './auraView';
 import { FAURA_BY_ID } from '../systems/fashionAura';
 import { WingView, liftSprite } from './wingView';
@@ -137,7 +137,7 @@ export class OtherPlayers {
         if (v.fa) { const me = (this.sc as unknown as { hero?: { x: number; y: number } }).hero, near = !!me && Math.abs(me.x - o.x) < 22 && Math.abs(me.y - o.y) < 18;
           v.fa.update(o.x, o.y, headH(this.sc, form) * v.sp.scaleY, o.d, true, now, near); } }
       // 💎 their gacha skin's look (the room lets the skin through only if they wear it); low graphics: the plate only
-      { const sd = form.startsWith('sk_') ? SKIN_BY_ID[form] : undefined;
+      { const sd = form.startsWith('sk_') ? SKIN_BY_ID[form] : undefined; v.sp.setScale(sd ? SKIN_SCALE : 1);
         if (v.sk && (v.sk.def !== sd || v.sk.low !== gfx.low)) { v.sk.fx.destroy(); v.sk = undefined; }
         if (sd && !v.sk) v.sk = { def: sd, low: gfx.low, fx: new SkinFx(this.sc, sd, gfx.low ? undefined : v.sp, 40, gfx.low) };
         v.sk?.fx.update(o.x, o.y, v.sp.depth, v.sp.visible); }

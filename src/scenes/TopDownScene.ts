@@ -3,7 +3,7 @@
 // placeholders until the PixelLab/ChatGPT art arrives. The hero is the PixelLab villager (8 directions).
 // Open with ?td in the URL.
 import { SkinFx } from '../world/skinFx';
-import { SKIN_BY_ID, SKINS } from '../data/skins';
+import { SKIN_BY_ID, SKINS, SKIN_SCALE } from '../data/skins';
 import { skinOn } from '../systems/skinGacha';
 import Phaser from 'phaser';
 import { Combat, MONSTER_PFX } from '../world/tdCombat';
@@ -1950,6 +1950,7 @@ export class TopDownScene extends Phaser.Scene {
   updateSkinFx() {
     const h = this.hero, key = this.F.key, def = key.startsWith('sk_') ? SKIN_BY_ID[key] : undefined, on = (this.riding ? this.riding.rider : h) as Phaser.GameObjects.Sprite;
     if (this.skinFx && (this.skinFx.def !== def || this.skinFx.sp !== on)) { this.skinFx.destroy(); this.skinFx = undefined; }
+    on.setScale(def ? SKIN_SCALE : 1);   // (a skin's bigger canvas shown at hero height)
     if (!def) return;
     if (!this.skinFx) { this.aura && (this.aura.on.preFX?.remove(this.aura.glow), this.aura.fire.destroy(), this.aura = undefined); this.skinFx = new SkinFx(this, def, on, 40); }
     this.skinFx.update(h.x, h.y, h.depth, h.visible && !this.dead);

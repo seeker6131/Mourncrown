@@ -14,6 +14,12 @@ import gen_attack_fix as F
 STYLE = ', legendary rare hero, top-down pixel art, rich saturated colours, dramatic rim light, glowing accents, soft shading'
 SIZE = 64   # (a bigger canvas than the 48 px forms: more detail — the game scales it to hero height)
 SKINS = {   # key: (class action, description)
+    # (director 24 Nov, take 2: "not grand enough — some swords break"): same size as the heroes, the grandeur from the design —
+    # bold silhouette, glowing parts, ornaments close to the body (no wide wings: they warp in the moves); a short rigid weapon
+    'sk_s_sl2': (F.SLASH, 'a legendary flame dragon emperor knight in heavy ornate crimson armour with gleaming gold dragon-scale trim, '
+                          'glowing molten orange cracks across the armour plates, a tall golden dragon crown helmet with curved horns and burning orange eyes, '
+                          'two small folded dragon wings of fire on the back close to the shoulders, a long tattered black cape lined with glowing embers, '
+                          'holding a broad straight flaming greatsword with a rigid glowing golden blade'),
     'sk_s_sl': (F.SLASH, 'a legendary dragon knight in ornate crimson and gold plate armour shaped like dragon scales, dragon-head shoulder guards, '
                          'horned dragon helmet with glowing orange eyes, torn black cape with glowing ember edges, holding a large greatsword whose blade glows with molten orange runes'),
     'sk_s_lt': (F.SLASH, 'a night emperor knight in black and deep violet plate armour with silver filigree, a crown-like helmet with a dark visor and glowing violet eyes, '

@@ -18,4 +18,7 @@ export const SKINS: SkinDef[] = [
 ];
 export const SKIN_BY_ID: Record<string, SkinDef> = Object.fromEntries(SKINS.map(s => [s.id, s]));
 export const skinsOf = (cls: ClassId) => SKINS.filter(s => s.cls === cls);
+/** (director 24 Nov: "bigger than everyone else would not look good") skins are drawn on a 64 px canvas: shown at this scale the
+ *  body is about 10% taller than a hero form (44 px) — it stands out a little, never towers */
+export const SKIN_SCALE = 0.78;
 export const SKIN_PLATE: Record<SkinTier, string> = { sl: 'SUPERLEGEND', lt: 'LIMITED' };
