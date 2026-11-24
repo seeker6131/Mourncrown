@@ -77,7 +77,7 @@ export interface SlipReceiver { account?: { name?: { th?: string; en?: string };
 /** 💳 (24 Nov) the slip checker matches only a slip paid INTO the bank account number; a PromptPay slip (phone / e-wallet) always
  *  read "another account" and waited for the admin. Our own check: the receiver's name is the director's, and the PromptPay
  *  number (or the account) ends with the digits of the game's QR (or a known one of his) — then it is his. */
-export const OWNER_NAMES = ['เวนิช'];
+export const OWNER_NAMES = ['\u0e40\u0e27\u0e19\u0e34\u0e0a'];   // (the director's first name, written as codes: not a text the game shows)
 export const OWNER_TAILS = ['1106', '5512', '7832'];   // (KBANK account …1106 • K PLUS e-wallet …5512 • PromptPay phone …7832)
 export function receiverIsOwner(r: SlipReceiver | undefined, tails: string[]) {
   if (!r?.account) return false;

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { crc16, tlv, qrCheck, qrWithAmount, slipVerdict, packOf, packDiamonds } from '../src/systems/topup';
+import { crc16, tlv, qrCheck, qrWithAmount, slipVerdict, packOf, packDiamonds, type SlipReceiver } from '../src/systems/topup';
 
 const make = (body: string) => body + '6304' + crc16(body + '6304');
 // a static PromptPay QR to a bank account (made-up number)
@@ -37,7 +37,7 @@ describe('top-up', () => {
 
 describe('💳 a PromptPay slip to the director passes by itself (24 Nov: phone / e-wallet slips always waited for the admin)', () => {
   const now = Date.parse('2026-11-24T09:36:00Z');
-  const slip = (receiver: unknown, matched = false) => ({ isDuplicate: false, matchedAccount: matched ? { ok: 1 } : null, rawSlip: { transRef: 'R1', date: '2026-11-24T09:35:00Z', amount: { amount: 149 }, receiver } });
+  const slip = (receiver: SlipReceiver | null, matched = false) => ({ isDuplicate: false, matchedAccount: matched ? { ok: 1 } : null, rawSlip: { transRef: 'R1', date: '2026-11-24T09:35:00Z', amount: { amount: 149 }, receiver: receiver ?? undefined } });
   const who = (proxy: { type: string; account: string } | null, bank?: string, th = 'นาย เวนิช ง') => ({ account: { name: { th }, ...(proxy ? { proxy } : {}), ...(bank ? { bank: { account: bank } } : {}) } });
   it('PromptPay phone …7832, the e-wallet …5512, the account …1106: paid', () => {
     expect(slipVerdict(slip(who({ type: 'MSISDN', account: 'xxx-xxx-7832' })), 149, now)).toEqual({ ok: true, ref: 'R1', thb: 149 });
