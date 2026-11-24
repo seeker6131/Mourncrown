@@ -48,6 +48,7 @@ import { setTradeGuard } from '../ui/tradeDom';
 import { isPvp } from '../world/stages';
 import { openPass } from '../ui/passDom';
 import { openOffFarm } from '../ui/offFarmDom';
+import '../ui/paidDom';   // (💳 the 'top-up arrived' popup listens for the server)
 import { PASS_FLAGS } from '../systems/seasonPass';
 import { accountId, isAdmin } from '../net/cloud';
 import { partyExpBonus } from '../systems/party';

@@ -32,7 +32,7 @@ class PlayLink {
       if (m.t === 'tinv' || m.t === 'tupd') { bus.emit('net:' + m.t, m); return; }   // 🤝 trade notes (ui/tradeDom.ts)
       if (m.t === 'party' || m.t === 'pinv' || m.t === 'pno' || m.t === 'pnear' || m.t === 'pchat') { bus.emit('net:' + m.t, m); return; }   // 👥 party notes (net/party.ts)
       if (m.t === 'pay') { this.apply(m.own); bus.emit('net:pay', { sid: m.sid, r: m.r }); }
-      if (m.t === 'note') { this.apply(m.own); const text = (m as { text?: string }).text; if (text) bus.emit(EV.TOAST, text, '#ffd84a'); }   // e.g. something sold on the market
+      if (m.t === 'note') { this.apply(m.own); const text = (m as { text?: string }).text, paid = (m as { paid?: unknown }).paid; if (paid) bus.emit('net:paid', paid); else if (text) bus.emit(EV.TOAST, text, '#ffd84a'); }   // (💳 a top-up: its own popup — ui/paidDom.ts)   // e.g. something sold on the market
     };
     ws.onclose = e => { if (this.ws === ws) { this.ws = null; this.ready = false; } for (const f of this.wait.values()) f({ r: { refused: 'offline' }, own: {} }); this.wait.clear(); if (e.code === 4002) { setTimeout(() => this.open(), 60000); return; }   // (the cap: try again in a minute)
       if (e.code === 4000 && this.ws === null && this.last === ws) { this.kicked = true; freezeCloud(); bus.emit('net:kicked'); return; }   // another device opened this hero: stop here (no tug of war between the two)

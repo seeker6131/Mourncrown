@@ -88,6 +88,8 @@ export const sfx = {
   crit() { if (!audioState.sfx) return; if (!sample(['g_crit1', 'g_crit2'], 0.65, 0.08)) { noise(0.12, 0.4, 1400); tone(220, 0.15, 'sawtooth', 0.14, -120); } },
   hurt() { if (!audioState.sfx) return; if (!sample(['g_hurt1', 'g_hurt2'], 0.55, 0.1)) tone(220, 0.18, 'sawtooth', 0.15, -140); },
   die() { if (!audioState.sfx) return; tone(300, 0.25, 'square', 0.12, -250); noise(0.25, 0.2, 500); },
+  /** 💳 a top-up arrived: coins pour in, then a bright 'ka-ching' chime */
+  paid() { if (!audioState.sfx) return; [0, 0.09, 0.18].forEach(d => tone(988 + d * 600, 0.07, 'square', 0.07, 0, d)); [1318, 1568, 2093].forEach((f, i) => tone(f, 0.28, 'triangle', 0.11, 0, 0.3 + i * 0.07)); sample(['handleCoins', 'handleCoins2'], 0.6); },
   coin() { if (!audioState.sfx) return; if (!sample(['handleCoins', 'handleCoins2'], 0.5)) { tone(988, 0.07, 'square', 0.08); tone(1318, 0.12, 'square', 0.08, 0, 0.06); } },
   coinSoft() { if (!audioState.sfx) return; sample(['handleCoins', 'handleCoins2'], 0.18, 0.15); },
   pickup() { if (!audioState.sfx) return; if (!sample(['dropLeather', 'handleSmallLeather', 'handleSmallLeather2'], 0.5)) { tone(660, 0.06, 'triangle', 0.15); tone(990, 0.1, 'triangle', 0.15, 0, 0.05); } },

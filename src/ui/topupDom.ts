@@ -55,6 +55,7 @@ export async function openTopup(packId: string, toast: (text: string, color?: st
     if ('ok' in r) {
       msg.style.color = '#9fffb0'; msg.textContent = `✅ ${tr('เติมสำเร็จ! ได้รับ')} ${r.days ? `👑 VIP ${r.days} ${tr('วัน')}` : `💎 ${r.dia.toLocaleString()}`}`;
       up.style.display = 'none'; (wrap.querySelector('.save') as HTMLElement).style.display = 'none';
+      setTimeout(close, 1200);   // (💳 the 'top-up arrived' popup takes over — ui/paidDom.ts)
     } else { msg.style.color = '#ff8a6a'; msg.textContent = tr(SLIP_WHY[r.error] ?? SLIP_WHY.service); }
   });
 }
