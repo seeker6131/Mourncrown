@@ -236,6 +236,7 @@ HIT = {'np8': {'attack': 4}, 'np10': {'attack': 5}, 'mo18': {'attack': 6}}
 DROP = {
     # 💎 gacha skins (24 Nov): frames where the blade smears, turns grey or doubles
     'sk_s_sl2': {'attack': {'south-east': [0, 1], 'north-east': [0, 2, 6], 'north-west': [4, 6], 'west': [4, 5], 'south-west': [4, 5]}},
+    'sk_s_lt2': {'attack': {'south-east': [4], 'east': [3], 'west': [3, 4]}},   # (a slash arc drawn into the frames / a bent blade)
 }
 # Frames with a stray speck the AI left beside the body (same numbering): every detached piece under 40 px is wiped.
 SPECKS = {'hr1': {'attack': {'south': [6]}}, 'heroF': {'attack': {'south': [0, 1]}}}
