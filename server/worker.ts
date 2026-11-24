@@ -1,4 +1,5 @@
 // Mourncrown game server — Cloudflare Worker + D1 + Durable Objects (free plan). Deployed by tools/deploy_server.py.
+import { skinOn } from '../src/systems/skinGacha';
 import { SBOX, SBOX_MAX, SBOX_PRICE, sboxMilestones, sboxGive, sboxCapNow } from '../src/systems/secretBox';
 import { REF_NEW_DIA, REF_INVITER_DIA, REF_WING_AT, REF_WING, REF_MAX, REF_DAYS, REF_AGE, REF_KILLS, refCode } from '../src/systems/refer';
 import { loseWarBag, warBag, PVP_SHIELD_MS, pvpDamage } from '../src/systems/pvp';
@@ -67,10 +68,10 @@ async function passSeason(env: Env) {
   setPassSeason(passC.z); return passC.z;
 }
 /** 🛡 what a hero really owns / wears, for the map rooms (a hacked game can't show others wings, mounts, auras... it hasn't got) */
-type Looks = { w: string[]; m: string[]; pe: number; fo: number; sn: number; nc: number; sk: number; wu: number; a: number; au: string };
+type Looks = { /** 💎 the gacha skin worn (src/systems/skinGacha.ts) */ sko?: string; w: string[]; m: string[]; pe: number; fo: number; sn: number; nc: number; sk: number; wu: number; a: number; au: string };
 function ownLooks(s: GameState): Looks {
   const p = s as GameState & { wings?: string[]; mounts?: string[] }, wpn = s.equip?.weapon != null ? s.inventory.find(i => i.uid === s.equip.weapon)?.upg ?? 0 : 0;
-  return { w: p.wings ?? [], m: p.mounts ?? [], pe: activePet(s) ? 1 : 0, fo: activeFox(s) ? 1 : 0, sn: activeSnake(s) ? 1 : 0, nc: activeNameColor(s) ? 1 : 0, sk: cosOwned(s, 'horse') ? 1 : 0, wu: wpn >= 10 ? 2 : wpn >= 5 ? 1 : 0, a: auraOf(s, vipTier(s)), au: activeFAura(s) ?? '' };
+  return { w: p.wings ?? [], m: p.mounts ?? [], pe: activePet(s) ? 1 : 0, fo: activeFox(s) ? 1 : 0, sn: activeSnake(s) ? 1 : 0, nc: activeNameColor(s) ? 1 : 0, sk: cosOwned(s, 'horse') ? 1 : 0, wu: wpn >= 10 ? 2 : wpn >= 5 ? 1 : 0, a: auraOf(s, vipTier(s)), au: activeFAura(s) ?? '', sko: skinOn(s) ?? '' };
 }
 /** 🤖 how many of the village's own heroes may live in one room (src/systems/bots.ts) — D1 kv 'bots' ('0' = none), kept a minute */
 let botsC: { at: number; n: number } | null = null;
@@ -1325,6 +1326,7 @@ export class Room {
       if (p.au && me.own && p.au !== me.own.au && now - (me.supT ?? 0) > 10000) { me.supT = undefined; await this.supOf(ws, me, now); }   // (💫 an aura just bought: check again now, not in 2 minutes)
       if (isPvp(mapOfRoom(room))) p.au = '';   // (💫 no fashion auras on the battlefield)
       { const o = me.own; if (o) {   // 🛡 only what the hero really has (the game may show less — never more)
+        if (p.f.startsWith('sk_') && p.f !== o.sko) p.f = 'hero';   // (💎 a gacha skin only when the hero really wears it)
         if (p.wg && !o.w.includes(p.wg)) p.wg = ''; if (p.au && p.au !== o.au) p.au = ''; if (p.r && !o.m.includes(p.r)) p.r = '';
         if (!o.pe) p.pe = 0; if (!o.fo) p.fo = 0; if (!o.sn) p.sn = 0; if (!o.nc) p.nc = 0; if (!o.sk) p.sk = 0; p.wu = Math.min(p.wu, o.wu); if (p.a && p.a !== o.a) p.a = 0;
       } }

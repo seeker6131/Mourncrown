@@ -22,24 +22,24 @@ export class SkinFx {
   /** 👣 the last footprint: where, which foot */ px = NaN; py = NaN; foot = 1;
   /** (director 24 Nov: "only round the edges of the character") a glowing outline on the sprite itself, small flames and thin
    *  dark smoke just outside the silhouette — the body stays clear. sp = the hero's sprite, h = its height on screen */
-  constructor(public sc: Phaser.Scene, public def: SkinDef, public sp?: Phaser.GameObjects.Sprite, public h = 40) {
+  constructor(public sc: Phaser.Scene, public def: SkinDef, public sp?: Phaser.GameObjects.Sprite, public h = 40, public low = false) {
     ensureDot(sc); this.t0 = sc.time.now;
-    const lt = def.tier === 'lt', P = Phaser.BlendModes, w = h * 0.3;
+    const lt = def.tier === 'lt', P = Phaser.BlendModes, w = h * 0.3, lo = low ? 4 : 1;   // (low graphics: a quarter of the particles)
     if (sp?.preFX) this.edge = sp.preFX.addGlow(def.glow, 3, 0, false, 0.1, 6);   // (✨ the outline glow — WebGL; nothing on canvas)
     this.smoke = sc.add.particles(0, 0, DOT, {   // 🌫 thin dark smoke curling up from the edges, behind
       x: side(w * 0.6, w * 1.1), y: { min: -h * 0.8, max: -h * 0.1 }, speedY: { min: -14, max: -6 }, speedX: { min: -3, max: 3 },
       lifespan: { min: 1000, max: 1600 }, scale: { start: 0.3, end: 0.8 }, alpha: { start: 0.7, end: 0 }, tint: def.smoke,
-      frequency: lt ? 90 : 120, blendMode: P.NORMAL,
+      frequency: (lt ? 90 : 120) * lo, blendMode: P.NORMAL,
     });
     this.fire = sc.add.particles(0, 0, DOT, {   // 🔥 small flames licking up the outline, behind the body (only the edges show)
       x: side(w * 0.45, w * 0.95), y: { min: -h * 0.85, max: -h * 0.05 }, speedY: { min: -24, max: -10 }, speedX: { min: -2, max: 2 },
       lifespan: { min: 300, max: 550 }, scale: { start: 0.17, end: 0 }, alpha: { start: 0.9, end: 0 }, tint: def.fire,
-      frequency: lt ? 30 : 40, blendMode: P.ADD,
+      frequency: (lt ? 30 : 40) * lo, blendMode: P.ADD,
     });
     this.spark = sc.add.particles(0, 0, DOT, {   // ✨ a few tiny sparks drifting up off the edges
       x: side(w * 0.5, w * 1.2), y: { min: -h * 0.9, max: -h * 0.3 }, speedY: { min: -32, max: -14 }, speedX: { min: -6, max: 6 },
       lifespan: { min: 500, max: 900 }, scale: { start: 0.08, end: 0 }, alpha: { start: 1, end: 0 }, tint: def.fire,
-      frequency: lt ? 110 : 150, blendMode: P.ADD,
+      frequency: (lt ? 110 : 150) * lo, blendMode: P.ADD,
     });
     this.pool = sc.add.image(0, 0, DOT).setTint(def.glow).setBlendMode(P.ADD).setScale(1.1, 0.35).setAlpha(0.6);   // (a soft light under the feet)
     this.plate = sc.add.text(0, 0, SKIN_PLATE[def.tier], { fontFamily: 'sans-serif', fontSize: '6.5px', fontStyle: 'bold', color: lt ? '#ffffff' : '#ffc24a', stroke: '#1a0c04', strokeThickness: 2, resolution: 8 })
@@ -59,7 +59,7 @@ export class SkinFx {
   update(x: number, y: number, depth: number, visible = true) {
     const now = this.sc.time.now, p = (Math.sin((now - this.t0) / 380) + 1) / 2;
     if (Number.isNaN(this.px) || !visible) { this.px = x; this.py = y; }
-    else { const dx = x - this.px, dy = y - this.py, d = Math.hypot(dx, dy); if (d > 40) { this.px = x; this.py = y; } else if (d >= 7) { this.footprint(x, y, dx, dy); this.px = x; this.py = y; } }   // (a stride every 7 px; a jump / map change leaves none)
+    else { const dx = x - this.px, dy = y - this.py, d = Math.hypot(dx, dy); if (d > 40) { this.px = x; this.py = y; } else if (d >= (this.low ? 14 : 7)) { this.footprint(x, y, dx, dy); this.px = x; this.py = y; } }   // (a stride every 7 px; a jump / map change leaves none)
     this.smoke.setPosition(x, y).setDepth(depth - 0.6).setVisible(visible);
     this.fire.setPosition(x, y).setDepth(depth - 0.4).setVisible(visible);
     this.spark.setPosition(x, y).setDepth(depth + 0.4).setVisible(visible);

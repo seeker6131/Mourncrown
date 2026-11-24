@@ -2,6 +2,9 @@
 // Ground is painted per pixel from distance fields (grass, dirt road, cobble plaza, river, pond); props are code-drawn
 // placeholders until the PixelLab/ChatGPT art arrives. The hero is the PixelLab villager (8 directions).
 // Open with ?td in the URL.
+import { SkinFx } from '../world/skinFx';
+import { SKIN_BY_ID, SKINS } from '../data/skins';
+import { skinOn } from '../systems/skinGacha';
 import Phaser from 'phaser';
 import { Combat, MONSTER_PFX } from '../world/tdCombat';
 import { STAGES, WILD, PITS, DUNGEON, isDungeon, stageOf, DUNGEON_SECS, DUNGEON_WAVES, RAID, isRaid, raidStage, dungeonLand, PVP, isPvp, isHeaven, heavenRoomOf } from '../world/stages';
@@ -219,7 +222,7 @@ export function queueTd(sc: Phaser.Scene, o: { gv: boolean; room?: boolean; stag
   for (const [k, u] of tiles) if (!sc.textures.exists(k)) sc.load.image(k, u);
   // only the characters this scene shows: hero forms always; villagers + animals in the village;
   // the land's monsters, its boss (boss stages) and the wild game in a stage
-  const all = ['hero', 'heroF', ...Array.from({ length: 16 }, (_, i) => 'hr' + (i + 1))];   // (hr13-16: form 5)
+  const all = ['hero', 'heroF', ...Array.from({ length: 16 }, (_, i) => 'hr' + (i + 1)), ...(runtime.state ? [skinOn(runtime.state) ?? ''] : [])];   // (hr13-16: form 5; 💎 the gacha skin worn)
   const heroes = o.form ? [...new Set(['hero', 'hg', o.form])] : all;
   const keys = o.stageN === WILD ? [...heroes, 'hg', 'mo16', 'mo17'] : o.st ? [...heroes, ...o.st.land.mobs.map(m => m.key), ...(o.boss ? [o.st.land.boss.key] : [])]
     : [...heroes, ...Array.from({ length: 10 }, (_, i) => 'np' + (i + 1)), ...Array.from({ length: 5 }, (_, i) => 'an' + (i + 1))];
@@ -312,7 +315,7 @@ export class TopDownScene extends Phaser.Scene {
   loadLater() {
     if (!this.sys.isActive()) return;
     preloadFx2(this, 'all'); preloadMounts(this);   // ('all' skips what is already here)
-    preloadChars(this, ['hero', 'heroF', ...Array.from({ length: 12 }, (_, i) => 'hr' + (i + 1))]);
+    preloadChars(this, ['hero', 'heroF', ...Array.from({ length: 12 }, (_, i) => 'hr' + (i + 1)), ...SKINS.map(k => k.id)]);   // (💎 every gacha skin: others may wear one)
     if (!this.load.list.size) return;
     this.load.once(Phaser.Loader.Events.COMPLETE, () => { if (!this.sys.isActive()) return; createFx2Anims(this); createMountAnims(this); createCharAnims(this); });
     this.load.start();
@@ -1627,7 +1630,9 @@ export class TopDownScene extends Phaser.Scene {
     return { key: this.inside >= 0 ? `room${this.inside}` : this.gv ? 'guild' : String(this.stageN), w: MW, h: MH, hero: { x: this.hero.x, y: this.hero.y, dir: this.dir }, exits, marks, dots, names };
   }
   /** in the Deepwild the gathering outfit is the empty-handed villager 'hg' (axe / pickaxe / spear only when working) */
-  get F() { const s = S(); const t = activeTier(s); if (this.wild && s.outfit === 'gather' && CH.hg && s.look !== 'f') return { key: 'hg', name: formName(s.cls, 0) }; return { key: formKeyOf(s.cls, t, s.look), name: formName(s.cls, t) }; }
+  get F() { const s = S(); const t = activeTier(s); if (this.wild && s.outfit === 'gather' && CH.hg && s.look !== 'f') return { key: 'hg', name: formName(s.cls, 0) };
+    const sk = skinOn(s); if (sk && CH[sk] && this.textures.exists(`c_${sk}_idle`) && this.anims.exists(`c_${sk}_walk_south`)) return { key: sk, name: formName(s.cls, t) };   // (💎 the gacha skin worn — once its pictures are here)
+    return { key: formKeyOf(s.cls, t, s.look), name: formName(s.cls, t) }; }
   /** the swing used to hit: the gathering villager hunts with a spear (axe = trees, pickaxe = rocks, spear = animals) */
   get swing() { return this.F.key !== 'hg' ? 'attack' : hasAnim('hg', 'hunt') ? 'hunt' : 'chop'; }
   get ui() { const u = this.scene.get('TdUI') as TdUIScene; return u?.sys.isActive() && u.panels ? u : null; }
@@ -1940,8 +1945,17 @@ export class TopDownScene extends Phaser.Scene {
   }
   /** the VIP aura (director: a thin aura hugging the hero's outline, not a bonfire): a glow traced around the hero's own
    *  picture that pulses like breathing energy, and thin flame streaks rising off the body. Colour by VIP card (premium.ts). */
+  /** 💎 the worn gacha skin's look (src/world/skinFx.ts): outline glow, flames, smoke, footprints, the plate */
+  skinFx?: SkinFx;
+  updateSkinFx() {
+    const h = this.hero, key = this.F.key, def = key.startsWith('sk_') ? SKIN_BY_ID[key] : undefined, on = (this.riding ? this.riding.rider : h) as Phaser.GameObjects.Sprite;
+    if (this.skinFx && (this.skinFx.def !== def || this.skinFx.sp !== on)) { this.skinFx.destroy(); this.skinFx = undefined; }
+    if (!def) return;
+    if (!this.skinFx) { this.aura && (this.aura.on.preFX?.remove(this.aura.glow), this.aura.fire.destroy(), this.aura = undefined); this.skinFx = new SkinFx(this, def, on, 40); }
+    this.skinFx.update(h.x, h.y, h.depth, h.visible && !this.dead);
+  }
   updateAura() {
-    const s = S(), tier = this.fAura ? 0 : auraOf(s, vipTier(s)), want = tier ? String(tier) : undefined;   // colour by VIP card (or the 30-day storm aura) — none under a fashion aura (💫 one look at a time)
+    const s = S(), tier = this.fAura || this.skinFx ? 0 : auraOf(s, vipTier(s)), want = tier ? String(tier) : undefined;   // (💎 a skin's own outline replaces the VIP one)   // colour by VIP card (or the 30-day storm aura) — none under a fashion aura (💫 one look at a time)
     const target = (this.riding ? this.riding.rider : this.hero) as Phaser.GameObjects.Sprite;
     if (this.aura && (this.aura.key !== want || this.aura.on !== target)) { this.aura.on.preFX?.remove(this.aura.glow); this.aura.fire.destroy(); this.aura = undefined; }
     if (!want || !VIP_AURA[tier]) return;
@@ -2722,7 +2736,7 @@ export class TopDownScene extends Phaser.Scene {
     if (this.pChest) this.chestTick(time);
     if (this.bv) { const now = Date.now(); this.bv.update(now); if (!this.dead && time > this.brZoneT && this.bv.outside(this.hero.x, this.hero.y, now)) { this.brZoneT = time + 3000; bus.emit(EV.TOAST, '⚠ คุณอยู่นอกวง! เลือดลดทุกวินาที — กลับเข้าวงสีแดง', '#ff6a5a'); } }
     if (this.pvpLoot.size && time > this.pvpPickT && !this.dead) { this.pvpPickT = time + 250; for (const [did, l] of this.pvpLoot) if (Math.hypot(l.x - h.x, l.y - h.y) < 30) this.link?.ppick(did); }
-    this.updateAura();
+    this.updateSkinFx(); this.updateAura();
     this.updatePet(time); this.updateHomeArrow(time);
     if (this.link) {
       const s0 = S(), d0 = derive(s0);

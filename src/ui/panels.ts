@@ -1,4 +1,5 @@
 import { buffAt } from '../systems/skillCast';
+import { openSkinGacha } from './skinDom';
 import { tdQuest, rewardText } from '../systems/tdQuests';
 import { sortItems, sortLabel, cycleSort } from './itemSort';
 import { classPassives, passiveLv, passiveCost, passiveText, PASSIVE_MAX, resetCost, pointsSpent } from '../systems/passives';
@@ -1154,6 +1155,7 @@ export class Panels implements GuildHost {
     const { x, y } = this.window(c, W, H, WSLOT_OPEN ? '🎰 ตู้สุ่ม' : '🎰 ตู้สุ่ม (แอดมินทดสอบ — ผู้เล่นยังไม่เห็น)');
     // director 15 Nov: one machine, two sides — 🪽 wings / 🐎 mounts (the tab changes what is inside)
     const mt = this.slot.tab === 'mount';
+    c.add(k.button(x + 14 + 2 * 96, y + 30, 92, 20, '💎 สกิน', () => { if (this.slot.spinning) return; sfx.click(); this.close(); openSkinGacha(); }, { size: 8.5, color: 0x7a2a8a }));   // (💎 the skin gacha — its own window)
     ([['wing', '🪽 ปีก'], ['mount', '🐎 พาหนะ']] as const).forEach(([t, nm], j) => c.add(k.button(x + 14 + j * 96, y + 30, 92, 20, nm, () => { if (this.slot.spinning) return; sfx.click(); this.slot.tab = t; this.slot.lines = []; this.slot.sym = t === 'mount' ? 'm:wolf' : 'legend'; this.rebuild(); }, { size: 9, color: this.slot.tab === t ? 0x6a2a6a : 0x2a1d12 })));
     const mtex = (id: string) => `m_${MOUNTS[id as MountId].key}_idle`;
     if (mt !== this.slot.sym.startsWith('m:') && this.slot.sym !== 'shard' && this.slot.sym !== 'elixir') this.slot.sym = mt ? 'm:wolf' : 'legend';
@@ -1393,6 +1395,7 @@ export class Panels implements GuildHost {
     }, 0x1f4a6a);
     // 📱 several devices (director 16 Nov): a code for the other device, a code from it, heroes played here before
     b('🎁 กล่องลับเทวา (ซื้อ / เปิด)', () => { this.close(); openSbox(); }, 0x5a2a7a);
+    b('💎 ตู้สุ่มสกิน (SUPERLEGEND / LIMITED)', () => { this.close(); openSkinGacha(); }, 0x7a2a8a);
     b((s as { off?: { end?: number } }).off?.end ? '🎁 ฟาร์มออฟไลน์ (รางวัลรอรับ)' : (s as { off?: unknown }).off ? '🌙 ฟาร์มออฟไลน์ (เปิดอยู่)' : '🌙 ฟาร์มออฟไลน์ (ปิดเกมแล้วยังได้ของ)', () => { saveGame(s); this.close(); openOffFarm((this.ui as unknown as { td?: { stageN?: number; wild?: boolean; dungeon?: unknown } }).td?.stageN ?? 0); }, 0x3a2a6a);
     if (accountToken()) b('📱 เล่นบนอีกเครื่อง (รับโค้ด)', () => { saveGame(s); this.close(); openShowCode(); }, 0x1f4a6a);
     b('📱 ใส่โค้ดจากอีกเครื่อง', () => { saveGame(s); this.close(); openEnterCode(() => location.reload()); }, 0x2a4a5a);

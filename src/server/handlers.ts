@@ -4,6 +4,7 @@
 // Today this module runs inside the game (net/client.ts calls it directly); when the server exists it runs there
 // unchanged (no Phaser, pure rules) with the player's state loaded from the database, and the client copy is deleted.
 // Rules here: never trust numbers from the client — only ids; check everything; random rolls happen here.
+import { sgRoll, sgSpark, sgView, skinWear } from '../systems/skinGacha';
 import { upPassive, resetPoints } from '../systems/passives';
 import { PVP, isPvp, PVP_LAND, dungeonHpK, HEAVEN, isHeaven, HEAVEN_LAND, heavenStage, HEAVEN_REQ, HEAVEN_MON } from '../world/stages';
 import { PVP_REQ, PVP_FEE, PVP_GOLD, PVP_MON_HP, clearWarBag, warBag } from '../systems/pvp';
@@ -550,6 +551,15 @@ export const handlers = {
     for (const p of r.prizes) if (p.wing && !p.stars) { news.push({ t: c.now, name: s.name || 'ผู้เล่น', item: 'wing_' + p.wing, rar: 5 }); if (news.length > 50) news.shift(); }
     return r;
   },
+  /** 💎 the skin gacha (systems/skinGacha.ts): the server spends the diamonds and rolls; a new skin is told to the server */
+  sgRoll(s: GameState, a: { cls: string; n: number }, c: Ctx) {
+    const r = sgRoll(s, String(a?.cls ?? '') as ClassId, Math.floor(Number(a?.n) || 0), c.rnd); if (typeof r === 'string') return no(r);
+    for (const p of r.prizes) if (p.skin && !p.dup) { news.push({ t: c.now, name: s.name || 'ผู้เล่น', item: 'skin_' + p.skin, rar: p.tier === 'lt' ? 6 : 5 }); if (news.length > 50) news.shift(); }
+    return r;
+  },
+  sgSpark: (s: GameState, a: { id: string }) => { const r = sgSpark(s, String(a?.id ?? '')); return typeof r === 'string' ? no(r) : r; },
+  sgView: (s: GameState, a: { cls: string }) => sgView(s, (String(a?.cls ?? '') || s.cls) as ClassId),
+  skinWear: (s: GameState, a: { cls: string; id: string | null }) => { const r = skinWear(s, String(a?.cls ?? '') as ClassId, a?.id ? String(a.id) : null); return r === true ? { ok: true } : no(r); },
   mountSlot(s: GameState, a: { n: number }, c: Ctx) {
     if (!WSLOT_OPEN && !c.admin) return no('closed');
     const r = spinMounts(s, Math.floor(Number(a.n) || 0), c.rnd); if (typeof r === 'string') return no(r);

@@ -1,0 +1,93 @@
+// 💎 The skin gacha (director 24 Nov: "a skin machine with a button to choose the class — players only roll their own line;
+// the machine must never feel locked: do what big games do so nobody complains, and they can see the way to the prize").
+// Like the big games: the chances are shown, a guarantee counter is shown ("SL in at most N rolls"), the chance climbs near
+// the end (soft pity), every roll gives a 🎟 skin ticket and tickets buy a skin outright (spark), a duplicate turns into
+// tickets, the counters are per class and never reset by a new Limited round, and the last rolls are listed. The server
+// rolls and spends the diamonds; the game only shows. Skins are looks only (no power).
+import type { GameState } from '../core/state';
+import type { ClassId } from '../data/classes';
+import { SKINS, SKIN_BY_ID, skinsOf, type SkinTier } from '../data/skins';
+import { addItem } from './inventory';
+
+export const SG_PRICE = 30, SG_PRICE10 = 270;
+/** base chance per roll, the roll where the chance starts to climb, how much it climbs each roll after it, the sure roll */
+export const SG_RATE: Record<SkinTier, { base: number; soft: number; step: number; hard: number }> = {
+  sl: { base: 0.012, soft: 35, step: 0.06, hard: 50 },
+  lt: { base: 0.005, soft: 90, step: 0.035, hard: 120 },
+};
+/** tickets: one a roll; a duplicate skin gives these instead; a skin bought outright costs these */
+export const SG_TICKET_DUP: Record<SkinTier, number> = { sl: 20, lt: 40 };
+export const SG_SPARK: Record<SkinTier, number> = { sl: 80, lt: 150 };
+/** the small prizes of a roll without a skin (never shown as rates beyond "the rest") */
+const FILL: { w: number; give: (s: SG) => SGPrize }[] = [
+  { w: 30, give: s => { s.stars = (s.stars ?? 0) + 2; return { stars: 2 }; } },
+  { w: 25, give: s => { addItem(s, 'mana_shard', 3); return { item: { id: 'mana_shard', qty: 3 } }; } },
+  { w: 20, give: s => { addItem(s, 'hp_potion_l', 2); return { item: { id: 'hp_potion_l', qty: 2 } }; } },
+  { w: 15, give: s => { s.gold += 1500; return { gold: 1500 }; } },
+  { w: 10, give: s => { s.stars = (s.stars ?? 0) + 6; return { stars: 6 }; } },
+];
+
+export interface SGPrize { skin?: string; tier?: SkinTier; dup?: number; stars?: number; gold?: number; item?: { id: string; qty: number } }
+type Pity = Record<SkinTier, number>;
+export interface SGState { pity: Partial<Record<ClassId, Pity>>; tickets: number; hist: { id: string; t: number; cls: ClassId }[] }
+type SG = GameState & { diamonds?: number; stars?: number; skins?: string[]; skinOn?: Partial<Record<ClassId, string>>; sg?: SGState };
+
+export const sgOf = (s: GameState): SGState => ((s as SG).sg ??= { pity: {}, tickets: 0, hist: [] });
+const pityOf = (s: GameState, cls: ClassId): Pity => (sgOf(s).pity[cls] ??= { sl: 0, lt: 0 });
+export const ownsSkin = (s: GameState, id: string) => !!(s as SG).skins?.includes(id);
+/** the chance of this roll for a tier, after `n` rolls without it (what the window shows as "now") */
+export function sgChance(tier: SkinTier, n: number) {
+  const r = SG_RATE[tier]; if (n + 1 >= r.hard) return 1;
+  return Math.min(1, r.base + Math.max(0, n + 1 - r.soft) * r.step);
+}
+/** what the window shows: per class, rolls until each guarantee, the chances now, the tickets */
+export function sgView(s: GameState, cls: ClassId) {
+  const p = pityOf(s, cls), g = sgOf(s);
+  return { tickets: g.tickets, sl: { left: SG_RATE.sl.hard - p.sl, now: sgChance('sl', p.sl) }, lt: { left: SG_RATE.lt.hard - p.lt, now: sgChance('lt', p.lt) }, hist: g.hist.slice(-50).reverse(), owned: (s as SG).skins ?? [] };
+}
+function giveSkin(s: GameState, cls: ClassId, tier: SkinTier): SGPrize {
+  const def = skinsOf(cls).find(k => k.tier === tier); if (!def) return {};
+  const g = sgOf(s); g.hist.push({ id: def.id, t: Date.now(), cls }); if (g.hist.length > 60) g.hist.splice(0, g.hist.length - 60);
+  if (ownsSkin(s, def.id)) { g.tickets += SG_TICKET_DUP[tier]; return { skin: def.id, tier, dup: SG_TICKET_DUP[tier] }; }
+  ((s as SG).skins ??= []).push(def.id); return { skin: def.id, tier };
+}
+/** (server) roll 1 or 10 times for a class */
+export function sgRoll(s: GameState, cls: ClassId, n: number, rnd: () => number): 'n' | 'cls' | 'diamonds' | { prizes: SGPrize[]; cost: number; tickets: number } {
+  if (n !== 1 && n !== 10) return 'n';
+  if (!skinsOf(cls).length) return 'cls';
+  const p = s as SG, cost = n === 10 ? SG_PRICE10 : SG_PRICE;
+  if ((p.diamonds ?? 0) < cost) return 'diamonds';
+  p.diamonds = (p.diamonds ?? 0) - cost;
+  const pity = pityOf(s, cls), g = sgOf(s), prizes: SGPrize[] = [];
+  for (let i = 0; i < n; i++) {
+    g.tickets += 1;
+    const r = rnd(), lt = sgChance('lt', pity.lt), sl = sgChance('sl', pity.sl);
+    if (r < lt) { pity.lt = 0; prizes.push(giveSkin(s, cls, 'lt')); continue; }   // (the Limited first: its counter never waits on the SL)
+    pity.lt++;
+    if (r < lt + sl * (1 - lt) || sl >= 1) { pity.sl = 0; prizes.push(giveSkin(s, cls, 'sl')); continue; }
+    pity.sl++;
+    let x = rnd() * FILL.reduce((a, f) => a + f.w, 0); const f = FILL.find(q => (x -= q.w) < 0) ?? FILL[0]; prizes.push(f.give(p));
+  }
+  return { prizes, cost, tickets: g.tickets };
+}
+/** (server) buy a skin outright with tickets */
+export function sgSpark(s: GameState, id: string): 'skin' | 'owned' | 'tickets' | { ok: true; skin: string } {
+  const def = SKIN_BY_ID[id]; if (!def) return 'skin';
+  if (ownsSkin(s, id)) return 'owned';
+  const g = sgOf(s), cost = SG_SPARK[def.tier]; if (g.tickets < cost) return 'tickets';
+  g.tickets -= cost; ((s as SG).skins ??= []).push(id); g.hist.push({ id, t: Date.now(), cls: def.cls });
+  return { ok: true, skin: id };
+}
+/** wear an owned skin for its class, or none (null) */
+export function skinWear(s: GameState, cls: ClassId, id: string | null): 'skin' | 'owned' | true {
+  const on = ((s as SG).skinOn ??= {});
+  if (!id) { delete on[cls]; return true; }
+  const def = SKIN_BY_ID[id]; if (!def || def.cls !== cls) return 'skin';
+  if (!ownsSkin(s, id)) return 'owned';
+  on[cls] = id; return true;
+}
+/** the skin this hero shows now (its class's worn one, if still owned) */
+export function skinOn(s: GameState): string | null {
+  const id = (s as SG).skinOn?.[s.cls]; return id && ownsSkin(s, id) && SKIN_BY_ID[id]?.cls === s.cls ? id : null;
+}
+export const ALL_SKINS = SKINS.map(k => k.id);

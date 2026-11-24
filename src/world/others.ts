@@ -1,5 +1,7 @@
 // Other real players in this map (net/room.ts): their own hero form, name over the head with the HP bar under it, the
 // VIP aura by card, a chat bubble when they talk. Positions are smoothed between the updates the server relays.
+import { SkinFx } from './skinFx';
+import { SKIN_BY_ID, type SkinDef } from '../data/skins';
 import { AuraView } from './auraView';
 import { FAURA_BY_ID } from '../systems/fashionAura';
 import { WingView, liftSprite } from './wingView';
@@ -28,7 +30,7 @@ import { SupPlate, plateOver } from './supPlate';
 import { headStack } from './headStack';
 import { party } from '../net/party';
 
-interface View { sp: Phaser.GameObjects.Sprite; sh: Phaser.GameObjects.Image; tag: Phaser.GameObjects.Text; bubble?: Phaser.GameObjects.Text; bubbleT: number; form: string; aura: number; glow?: Phaser.FX.Glow; busy: number; dir: number; moving: boolean; ride?: Riding; pet?: StormCloud; fox?: FoxPet; gold?: boolean; ring?: UpgRing; wing?: WingView; lift?: number; plate?: SupPlate; /** 👑 the supporter aura (tier 3+) */ supAura?: Phaser.GameObjects.Sprite | null; /** 👥 a party friend (green name) */ pt?: boolean; /** 💫 their fashion aura */ fa?: AuraView; /** 🐍 their snake */ snake?: FoxPet }
+interface View { sp: Phaser.GameObjects.Sprite; sh: Phaser.GameObjects.Image; tag: Phaser.GameObjects.Text; bubble?: Phaser.GameObjects.Text; bubbleT: number; form: string; aura: number; glow?: Phaser.FX.Glow; busy: number; dir: number; moving: boolean; ride?: Riding; pet?: StormCloud; fox?: FoxPet; gold?: boolean; ring?: UpgRing; wing?: WingView; lift?: number; plate?: SupPlate; /** 👑 the supporter aura (tier 3+) */ supAura?: Phaser.GameObjects.Sprite | null; /** 👥 a party friend (green name) */ pt?: boolean; /** 💫 their fashion aura */ fa?: AuraView; /** 🐍 their snake */ snake?: FoxPet; /** 💎 their gacha skin's look */ sk?: { def: SkinDef; low: boolean; fx: SkinFx } }
 
 /** how far in the past other players are shown (a bit more than the 0.2 s between their updates) */
 
@@ -68,7 +70,7 @@ export class OtherPlayers {
     v.bubble.setData('noTr', true).setText(text);   // (what a player typed is shown as typed)
     v.bubbleT = this.sc.time.now + 4500;
   }
-  private drop(id: string) { const v = this.views.get(id); if (!v) return; v.sp.destroy(); v.sh.destroy(); v.tag.destroy(); v.bubble?.destroy(); v.ride?.destroy(); v.pet?.destroy(); v.fox?.destroy(); v.ring?.destroy(); v.wing?.destroy(); v.fa?.destroy(); v.snake?.destroy(); v.plate?.destroy(); v.supAura?.destroy(); this.views.delete(id); }
+  private drop(id: string) { const v = this.views.get(id); if (!v) return; v.sp.destroy(); v.sh.destroy(); v.tag.destroy(); v.bubble?.destroy(); v.ride?.destroy(); v.pet?.destroy(); v.fox?.destroy(); v.ring?.destroy(); v.wing?.destroy(); v.fa?.destroy(); v.snake?.destroy(); v.sk?.fx.destroy(); v.plate?.destroy(); v.supAura?.destroy(); this.views.delete(id); }
   update(dt: number) {
     const now = this.sc.time.now; this.bars.clear();
     for (const id of [...this.views.keys()]) if (!this.link.others.has(id)) this.drop(id);
@@ -134,7 +136,12 @@ export class OtherPlayers {
         if (fid && !v.fa) v.fa = new AuraView(this.sc, fid, gfx.low);
         if (v.fa) { const me = (this.sc as unknown as { hero?: { x: number; y: number } }).hero, near = !!me && Math.abs(me.x - o.x) < 22 && Math.abs(me.y - o.y) < 18;
           v.fa.update(o.x, o.y, headH(this.sc, form) * v.sp.scaleY, o.d, true, now, near); } }
-      const au = gfx.low || o.au ? 0 : o.a;   // (low graphics: other players' auras off)
+      // 💎 their gacha skin's look (the room lets the skin through only if they wear it); low graphics: the plate only
+      { const sd = form.startsWith('sk_') ? SKIN_BY_ID[form] : undefined;
+        if (v.sk && (v.sk.def !== sd || v.sk.low !== gfx.low)) { v.sk.fx.destroy(); v.sk = undefined; }
+        if (sd && !v.sk) v.sk = { def: sd, low: gfx.low, fx: new SkinFx(this.sc, sd, gfx.low ? undefined : v.sp, 40, gfx.low) };
+        v.sk?.fx.update(o.x, o.y, v.sp.depth, v.sp.visible); }
+      const au = gfx.low || o.au || form.startsWith('sk_') ? 0 : o.a;   // (low graphics: other players' auras off; a skin has its own outline)
       if (au !== v.aura) {
         if (v.glow) { v.sp.preFX?.remove(v.glow); v.glow = undefined; }
         v.aura = au; const c = VIP_AURA[au]; if (c && v.sp.preFX) v.glow = v.sp.preFX.addGlow(c.col, 1.6, 0, false, 0.1, 4);
