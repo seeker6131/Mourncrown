@@ -45,11 +45,11 @@ describe('🌙 offline farming: VIP food, tiredness, stamina tonics (director 23
 describe('🌙 starts when the player leaves, stops when back (director 24 Nov)', () => {
   it('switched on: nothing counts while playing; away → counting on the highest map; back → stopped, paid up to then', () => {
     const s = hero(40), now = 1e12;
-    expect(offArm(s, 1, now)).toMatchObject({ ok: true });
+    expect(offArm(s, 0, now)).toMatchObject({ ok: true });
     expect(offSettle(s, now + 3600000, rnd)).toBeNull();   // (still in the game: nothing to pay)
     expect(offAway(s, now + 3600000)).toBe(true);
     expect(offBack(s, now + 3 * 3600000)).toBe(true);
-    const r = offSettle(s, now + 5 * 3600000, rnd)!; expect(r.mins).toBe(120); expect(r.n).toBeGreaterThan(1);   // (2 h away — not the hours after coming back)
+    const r = offSettle(s, now + 5 * 3600000, rnd)!; expect(r.mins).toBe(120); expect(r.n).toBe(offMapSafe(hero(40), 0));   // (2 h away — not the hours after coming back)
   });
   it('a blip (away under a minute) is not a trip: it waits for the next time', () => {
     const s = hero(40), now = 1e12; offArm(s, 1, now); offAway(s, now); offBack(s, now + OFF_MIN_AWAY - 1000);
@@ -60,5 +60,27 @@ describe('🌙 starts when the player leaves, stops when back (director 24 Nov)'
   it('switching off works only while it waits', () => {
     const s = hero(40); offArm(s, 1, 0); expect(offCancel(s)).toEqual({ ok: true }); expect(offCancel(s)).toEqual({ refused: 'off' });
     offArm(s, 1, 1e12); offAway(s, 1e12); expect(offCancel(s)).toEqual({ refused: 'running' });
+  });
+});
+
+import { offMapSafe, offSafe } from '../src/systems/offFarm';
+import { invSize } from '../src/core/state';
+import { itemDef } from '../src/data/items';
+describe('🌙 the map: picked or the highest; lowered when the hero cannot hold it; gear shown even when sold (director 24 Nov)', () => {
+  it('a picked map is used; 0 = the highest open; a weak hero is moved down', () => {
+    const now = 1e12, a = hero(40); offArm(a, 5, now); offAway(a, now); expect((a as { off?: { n?: number } }).off!.n).toBe(5);
+    const b = hero(40); offArm(b, 0, now); offAway(b, now);
+    const top = offMapSafe(b, 0); expect((b as { off?: { n?: number } }).off!.n).toBe(top);
+    expect(offSafe(hero(40), offMapSafe(hero(40), 0))).toBe(true);
+    const r = offSettle(b, now + 3600000, rnd)!; expect(r.n).toBe(top);
+    if (top < 20) expect(r.want).toBeGreaterThan(top);   // (a hero with no gear cannot hold the highest map open at Lv40)
+  });
+  it('a full bag: gear first into the free slots, the rest sold — and listed as sold', () => {
+    const now = 1e12, s = hero(60); while (s.inventory.length < invSize(s) - 1) s.inventory.push({ uid: 9000 + s.inventory.length, id: 'scroll_return', qty: 1, upg: 0 } as never);
+    offStart(s, 5, now); const r = offSettle(s, now + 8 * 3600000, rnd)!;
+    expect(r.sold).toBeGreaterThan(0); expect(r.soldItems!.length).toBeGreaterThan(0);
+    expect(r.soldItems!.some(i => itemDef(i.id).type !== 'material' && itemDef(i.id).type !== 'consumable')).toBe(true);
+    const kept = r.items.filter(i => i.rar >= 0); expect(kept.length).toBeGreaterThan(0);
+    expect(Math.min(...kept.map(i => i.rar))).toBeGreaterThanOrEqual(Math.max(...r.soldItems!.filter(i => i.rar >= 0).map(i => i.rar)));   // (the rarest kept)
   });
 });

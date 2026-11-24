@@ -5,7 +5,9 @@
 // pays each kill with the normal kill rules (EXP, gold, materials, gear of every rarity — the same rolls, fewer kills), and
 // eats the food the trip needs (no food = a slower hunt). Rates are never shown in the game.
 import type { GameState } from '../core/state';
-import { STAGES } from '../world/stages';
+import { STAGES, scaleStats } from '../world/stages';
+import { MONSTERS } from '../data/monsters';
+import { derive } from './stats';
 import { applyKill } from './rewards';
 import { vipActive } from './premium';
 import { supplyPerHour } from './supplies';
@@ -28,7 +30,7 @@ export const OFF_FOOD_PRICE = itemDef('ration').price / (itemDef('ration').food 
 export const OFF_MAX_KILLS = 3000;
 
 /** armed = switched on, waiting for the player to leave; at = counting since (left the game); end = came back (to claim) */
-export type OffTrip = { armed?: boolean; at?: number; n?: number; tonic?: boolean; end?: number };
+export type OffTrip = { armed?: boolean; at?: number; n?: number; tonic?: boolean; end?: number; /** the map picked (0 = the highest open) */ pick?: number; /** the map it would have been, when lowered for safety */ want?: number };
 type OS = GameState & { off?: OffTrip; tdUnlockAll?: boolean };
 /** (24 Nov, director) away less than this (a blip, a tab switched for a moment) = not a trip: it waits for the next time */
 export const OFF_MIN_AWAY = 60000;
@@ -42,11 +44,11 @@ export function offMapFor(s: GameState, n: number) {
 }
 /** (server) switch on (director 24 Nov): it starts when the player LEAVES the game (screen off, app closed, the device off)
  *  and hunts the highest monster map the hero may enter then */
-export function offStart(s: GameState, _n: number, now: number, tonic = true): { ok: true; n: number; hours: number } | { refused: string } {
+export function offStart(s: GameState, pick: number, now: number, tonic = true): { ok: true; n: number; hours: number } | { refused: string } {
   if (s.level < OFF_LV) return { refused: 'level' };
   if (offOn(s)) return { refused: 'on' };
-  const m = offMapFor(s, 999); if (!m) return { refused: 'map' };
-  (s as OS).off = { armed: true, tonic: !!tonic };
+  const p = Math.max(0, Math.floor(Number(pick) || 0)), m = offMapFor(s, p || 999); if (!m) return { refused: 'map' };
+  (s as OS).off = { armed: true, tonic: !!tonic, pick: p ? m : 0 };
   return { ok: true, n: m, hours: vipActive(s, now) ? OFF_HOURS.vip : OFF_HOURS.free };
 }
 /** (server) switch off before leaving (only while it waits) */
@@ -58,25 +60,46 @@ export function offCancel(s: GameState): { ok: true } | { refused: string } {
 /** (server) the player left: an armed trip starts counting, on the highest map open now. true = changed */
 export function offAway(s: GameState, now: number) {
   const o = (s as OS).off; if (!o || o.at || o.end) return false;
-  const m = offMapFor(s, 999); if (!m) return false;
-  o.at = now; o.n = m; return true;
+  const m = offMapSafe(s, o.pick ?? 0), want = offMapFor(s, o.pick || 999); if (!m) return false;
+  o.at = now; o.n = m; if (want > m) o.want = want; return true;
 }
 /** (server) the player is back: a trip that counted long enough stops (to claim); a blip goes back to waiting. true = changed */
 export function offBack(s: GameState, now: number) {
   const o = (s as OS).off; if (!o || !o.at || o.end) return false;
-  if (now - o.at < OFF_MIN_AWAY && o.armed) { delete o.at; delete o.n; } else o.end = now;
+  if (now - o.at < OFF_MIN_AWAY && o.armed) { delete o.at; delete o.n; delete o.want; } else o.end = now;
   return true;
+}
+/** 🛡 (director 24 Nov: "if the hero would die there, farm a lower map by itself") can the hero hunt map n alone, for hours?
+ *  The map's toughest normal monster, two at a time: what they take off the hero while one is killed must stay under
+ *  OFF_SAFE_HP of the hero's HP (regen and potions cover the rest). */
+export const OFF_SAFE_HP = 0.5;
+export function offSafe(s: GameState, n: number) {
+  const st = STAGES[n - 1]; if (!st) return false;
+  const d = derive(s), hit = Math.max(d.atk, d.matk), perSec = 1000 / Math.max(200, d.attackInterval);
+  return st.land.mobs.every(m => {
+    const b = MONSTERS[m.kind]; if (!b || b.animal) return true;
+    const mon = scaleStats(b, st.level, false), cd = (b.attackCooldown ?? 1400) / 1000;
+    const ttk = mon.hp / Math.max(1, hit * 100 / (100 + mon.def * 3) * (1 + d.crit * 0.8) * perSec);
+    const taken = 2 * (mon.atk * 100 / (100 + d.def * 3)) * (1 - d.evade) / cd * ttk;
+    return taken <= d.maxHp * OFF_SAFE_HP;
+  });
+}
+/** the map a trip hunts: the one picked (0 = the highest open), lowered until the hero can hold it */
+export function offMapSafe(s: GameState, pick: number) {
+  let m = offMapFor(s, pick || 999);
+  while (m > 1 && !offSafe(s, m)) m--;
+  return m;
 }
 /** a trip that is counting or stopped (not only waiting) */
 export const offRan = (s: GameState) => !!(s as OS).off?.at;
-export interface OffResult { mins: number; kills: number; n: number; vip: boolean; exp: number; gold: number; levels: number; wood: number; stone: number; meat: number; food: number; hungry: boolean; bought: number; boughtGold: number; tonics: number; tired: boolean; items: { id: string; qty: number; rar: number }[]; sold: number; soldGold: number }
+export interface OffResult { /** the map picked, when it was lowered for safety */ want?: number; /** sold because the bag was full */ soldItems?: { id: string; qty: number; rar: number }[]; mins: number; kills: number; n: number; vip: boolean; exp: number; gold: number; levels: number; wood: number; stone: number; meat: number; food: number; hungry: boolean; bought: number; boughtGold: number; tonics: number; tired: boolean; items: { id: string; qty: number; rar: number }[]; sold: number; soldGold: number }
 /** (server) back: pay the trip and stop (null = no trip running) */
 export function offSettle(s: GameState, now: number, rnd: () => number = Math.random): OffResult | null {
   const o = (s as OS).off; if (!o || !o.at || !o.n) return null;
   delete (s as OS).off;
   const vip = vipActive(s, now), st = STAGES[o.n - 1], end = Math.min(o.end ?? now, now);
   const mins = Math.max(0, Math.min(end - o.at, (vip ? OFF_HOURS.vip : OFF_HOURS.free) * 3600000)) / 60000;
-  const res: OffResult = { mins: Math.floor(mins), kills: 0, n: o.n, vip, exp: 0, gold: 0, levels: 0, wood: 0, stone: 0, meat: 0, food: 0, hungry: false, bought: 0, boughtGold: 0, tonics: 0, tired: false, items: [], sold: 0, soldGold: 0 };
+  const res: OffResult = { ...(o.want ? { want: o.want } : {}), mins: Math.floor(mins), kills: 0, n: o.n, vip, exp: 0, gold: 0, levels: 0, wood: 0, stone: 0, meat: 0, food: 0, hungry: false, bought: 0, boughtGold: 0, tonics: 0, tired: false, items: [], sold: 0, soldGold: 0 };
   if (!st || mins < 1) return res;
   // the trip's food (the same rule as hunting on that map); not enough = only part of the trip was hunted
   const need = supplyPerHour(s, o.n, now) * mins / 60;
@@ -114,12 +137,17 @@ export function offSettle(s: GameState, now: number, rnd: () => number = Math.ra
     s.res.wood += wood; s.res.stone += stone; s.res.food += meat; clampRes(s);
     res.wood = s.res.wood - w0; res.stone = s.res.stone - s0; res.meat = s.res.food - f0;
   }
-  // into the bag; what does not fit is sold to the shop (the gold is in the result)
-  const sum = new Map<string, { id: string; qty: number; rar: number }>();
+  // into the bag — what joins a stack already there first (no new slot), then gear from the rarest down, then new stacks; what does not fit is sold to the
+  // shop (24 Nov: a full bag sold every sword / bow / helmet and the card showed none of it — now the card lists it as sold)
+  const had = new Set(s.inventory.map(i => i.id)), rank = (g: (typeof got)[number]) => g.gear ? 1 : itemDef(g.id).stack && had.has(g.id) ? 0 : 2;
+  got.sort((a, b) => rank(a) - rank(b) || (b.gear?.rar ?? 0) - (a.gear?.rar ?? 0));   // (a stack already in the bag, then gear, then new stacks)
+  const sum = new Map<string, { id: string; qty: number; rar: number }>(), gone = new Map<string, { id: string; qty: number; rar: number }>();
+  const note = (m: typeof sum, g: (typeof got)[number]) => { const k = g.id + ':' + (g.gear?.rar ?? ''); const e = m.get(k) ?? { id: g.id, qty: 0, rar: g.gear?.rar ?? -1 }; e.qty += g.qty; m.set(k, e); };
   for (const g of got) {
-    if (addItem(s, g.id, g.qty, 0, g.gear)) { const k = g.id + ':' + (g.gear?.rar ?? ''); const e = sum.get(k) ?? { id: g.id, qty: 0, rar: g.gear?.rar ?? -1 }; e.qty += g.qty; sum.set(k, e); }
-    else { const v = sellPrice({ uid: 0, id: g.id, qty: 1, upg: 0, ...(g.gear ?? {}) } as never) * g.qty; s.gold += v; res.sold += g.qty; res.soldGold += v; }
+    if (addItem(s, g.id, g.qty, 0, g.gear)) note(sum, g);
+    else { const v = sellPrice({ uid: 0, id: g.id, qty: 1, upg: 0, ...(g.gear ?? {}) } as never) * g.qty; s.gold += v; res.sold += g.qty; res.soldGold += v; note(gone, g); }
   }
+  if (gone.size) res.soldItems = [...gone.values()].sort((a, b) => b.rar - a.rar || b.qty - a.qty);
   res.items = [...sum.values()].sort((a, b) => b.rar - a.rar || b.qty - a.qty);
   return res;
 }

@@ -4,7 +4,8 @@
 import { runtime, bus, EV } from '../core/events';
 import { actServer, isOnline, refused } from '../net/client';
 import { play } from '../net/play';
-import { OFF_LV, OFF_HOURS, offMapFor, type OffTrip } from '../systems/offFarm';
+import { OFF_LV, OFF_HOURS, offMapFor, offMapSafe, type OffTrip } from '../systems/offFarm';
+import { invSize } from '../core/state';
 import { energyLeft, huntLeft, energy, TONIC_DAY } from '../systems/economy';
 import { STAGES } from '../world/stages';
 import { vipActive } from '../systems/premium';
@@ -43,27 +44,35 @@ export function openOffFarm(_here = 0) {
     };
     return;
   }
-  const low = s.level < OFF_LV, n = low ? 0 : offMapFor(s, 999);
-  const st = n ? STAGES[n - 1] : null, food = n ? supplyPerHour(s, n) : 0, tonics = s.inventory.filter(i => i.id === 'tonic_stamina').reduce((a, i) => a + i.qty, 0);
+  const low = s.level < OFF_LV, top = low ? 0 : offMapFor(s, 999), n = top ? offMapSafe(s, 0) : 0;
+  const food = n ? supplyPerHour(s, n) : 0, free = Math.max(0, invSize(s) - s.inventory.length), tonics = s.inventory.filter(i => i.id === 'tonic_stamina').reduce((a, i) => a + i.qty, 0);
   const w = box('mc-off', `<b style="font-size:17px;color:#c8c0ff">🌙 ฟาร์มออฟไลน์</b>
-    <span>ฟาร์มออฟไลน์จะมีผล<b>เมื่อคุณออกจากเกม</b> (ปิดจอ ปิดเครื่อง หรือปิดแอป อะไรก็ได้) — ระบบจะฟาร์มแผนที่สูงสุดที่ปลดล็อคแล้วให้เอง
+    <span>ฟาร์มออฟไลน์จะมีผล<b>เมื่อคุณออกจากเกม</b> (ปิดจอ ปิดเครื่อง หรือปิดแอป อะไรก็ได้) — ระบบจะฟาร์มแผนที่ที่คุณเลือกให้เอง
     กลับเข้าเกมเมื่อไหร่ จะมีป๊อปอัปให้กดรับรางวัลทันที</span>
     ${low ? `<b style="color:#ff8a6a">🔒 ต้อง Lv${OFF_LV} ขึ้นไป</b>` : `
     <div style="background:#120e18;border-radius:8px;padding:7px 10px;font-size:13px">
-      📍 ตอนนี้: <b>แผนที่ ${n} ${esc(st?.land.name ?? '')}</b><br>
+      📍 แผนที่ <select class="map" style="font:600 13px system-ui;padding:3px;border-radius:6px;background:#2a2036;color:#f3e6c4;border:1px solid #9a8aff;max-width:100%">
+        <option value="0">⬆ สูงสุดที่ปลดล็อค (อัตโนมัติ)</option>${Array.from({ length: top }, (_, i) => top - i).map(m => `<option value="${m}">${m} • ${esc(STAGES[m - 1].land.name)}</option>`).join('')}</select><br>
+      <span class="mapnote" style="color:#c8e8ff"></span><br>
+      🛡 ถ้าฮีโร่สู้แผนที่ที่เลือกไม่ไหว ระบบลดแผนที่ให้เอง<br>
       ⏱ นับสูงสุด <b>${hours} ชั่วโมง</b>${vip ? ' 👑 VIP' : ` (👑 VIP ${OFF_HOURS.vip} ชม. + ล่าได้มากกว่า)`}<br>
       ${food > 0 ? `🍖 ใช้เสบียงราว <b>${num(food)}</b>/ชม. (มี ${num(s.res.food)})${vip ? ' — 👑 ไม่พอ ระบบซื้อให้ด้วยทอง' : ' — ไม่พอ = ได้น้อยลง'}` : '🍖 ไม่ต้องใช้เสบียง'}<br>
-      ⚡ แรงเก็บของ ${num(energyLeft(s))} • แรงล่า ${num(huntLeft(s))}
+      ⚡ แรงเก็บของ ${num(energyLeft(s))} • แรงล่า ${num(huntLeft(s))}<br>
+      🎒 กระเป๋าว่าง <b${free < 10 ? ' style="color:#ffb080"' : ''}>${free} ช่อง</b>${free < 10 ? ' — เต็มแล้วของที่เกินจะขายเป็นทอง (เคลียร์กระเป๋าก่อนออก)' : ''}
     </div>
     <label style="display:flex;gap:8px;align-items:center;font-size:13px;cursor:pointer"><input type="checkbox" class="tonic" checked style="width:18px;height:18px">
       <span>🧪 ดื่มยาฟื้นแรงเองเมื่อหมดแรง (มี ${num(tonics)} ขวด • วันนี้ได้อีก ${Math.max(0, TONIC_DAY - (energy(s).tonic ?? 0))})</span></label>`}
     ${btn('go', '🌙 เปิดฟาร์มออฟไลน์', '#3a2a7a', low || !isOnline())}${btn('close', 'ปิด')}
     <span class="e" style="min-height:16px;font-size:13px;color:#ff8a6a">${isOnline() ? '' : 'ต้องต่อเซิร์ฟก่อน'}</span>`);
   (w.querySelector('.close') as HTMLElement).onclick = () => w.remove();
-  const go = w.querySelector('.go') as HTMLButtonElement, e = w.querySelector('.e') as HTMLElement;
+  const go = w.querySelector('.go') as HTMLButtonElement, e = w.querySelector('.e') as HTMLElement, sel = w.querySelector('.map') as HTMLSelectElement | null;
+  const pickOf = () => Number(sel?.value) || 0;
+  const showPick = () => { const note = w.querySelector('.mapnote') as HTMLElement | null; if (!note) return; const p = pickOf(), want = offMapFor(s, p || 999), safe = offMapSafe(s, p);
+    note.textContent = safe < want ? `ตอนนี้จะฟาร์มที่แผนที่ ${safe} (แผนที่ ${want} ยังสู้ไม่ไหว)` : `ตอนนี้จะฟาร์มที่แผนที่ ${safe}`; };
+  if (sel) { sel.onchange = showPick; showPick(); }
   go.onclick = async () => {
     go.disabled = true; e.textContent = 'กำลังเปิด...';
-    const r = await actServer('offStart', { n, tonic: !!(w.querySelector('.tonic') as HTMLInputElement | null)?.checked }) as unknown;
+    const r = await actServer('offStart', { n: pickOf(), tonic: !!(w.querySelector('.tonic') as HTMLInputElement | null)?.checked }) as unknown;
     if (refused(r as never)) { go.disabled = false; const why = (r as { refused: string }).refused; e.textContent = why === 'level' ? `ต้อง Lv${OFF_LV}` : why === 'on' ? 'เปิดอยู่แล้ว' : 'เปิดไม่สำเร็จ ลองใหม่'; return; }
     setOff({ armed: true }); w.remove();
     bus.emit(EV.TOAST, '🌙 เปิดฟาร์มออฟไลน์แล้ว — ออกจากเกมเมื่อไหร่ ระบบฟาร์มให้ทันที', '#c8c0ff');
@@ -103,15 +112,16 @@ function claimBox() {
   };
 }
 
-type OffRes = { mins: number; kills: number; n: number; vip: boolean; exp: number; gold: number; levels: number; wood: number; stone: number; meat: number; food: number; hungry: boolean; bought?: number; boughtGold?: number; tonics?: number; tired?: boolean; items: { id: string; qty: number; rar: number }[]; sold: number; soldGold: number };
+type OffRes = { want?: number; soldItems?: { id: string; qty: number; rar: number }[]; mins: number; kills: number; n: number; vip: boolean; exp: number; gold: number; levels: number; wood: number; stone: number; meat: number; food: number; hungry: boolean; bought?: number; boughtGold?: number; tonics?: number; tired?: boolean; items: { id: string; qty: number; rar: number }[]; sold: number; soldGold: number };
 /** the results card (also when the server paid the trip on connect / when the hero played again) */
 export function offResult(r: OffRes) {
   document.getElementById('mc-offbadge')?.remove();
   if (!r || r.mins < 1) { bus.emit(EV.TOAST, '🌙 จบรอบฟาร์มออฟไลน์ (ยังไม่ถึง 1 นาที)', '#c8c0ff'); return; }
   const h = Math.floor(r.mins / 60), mm = r.mins % 60;
-  const items = r.items.slice(0, 24).map(i => { const d = itemDef(i.id), c = '#' + (RARITY_COLORS[i.rar >= 0 ? i.rar : d.rarity] ?? 0xffffff).toString(16).padStart(6, '0'); return `<span style="display:inline-block;margin:2px 6px 2px 0;color:${c}">${esc(d.name)}${i.qty > 1 ? ' x' + i.qty : ''}</span>`; }).join('');
+  const spans = (l: { id: string; qty: number; rar: number }[]) => l.slice(0, 40).map(i => { const d = itemDef(i.id), c = '#' + (RARITY_COLORS[i.rar >= 0 ? i.rar : d.rarity] ?? 0xffffff).toString(16).padStart(6, '0'); return `<span style="display:inline-block;margin:2px 6px 2px 0;color:${c}">${esc(d.name)}${i.qty > 1 ? ' x' + i.qty : ''}</span>`; }).join('') + (l.length > 40 ? ` <span style="color:#c8b898">และอีก ${l.length - 40} อย่าง</span>` : '');
+  const items = spans(r.items), sold = spans(r.soldItems ?? []);
   const w = box('mc-offres', `<b style="font-size:17px;color:#c8c0ff">🎁 รางวัลฟาร์มออฟไลน์</b>
-    <span style="font-size:13px;color:#c8b898">แผนที่ ${r.n} • ${h ? h + ' ชม. ' : ''}${mm} นาที • ล่ามอน ${num(r.kills)} ตัว${r.vip ? ' • 👑 VIP' : ''}</span>
+    <span style="font-size:13px;color:#c8b898">แผนที่ ${r.n}${r.want ? ` (ลดจาก ${r.want} — ยังสู้ไม่ไหว)` : ''} • ${h ? h + ' ชม. ' : ''}${mm} นาที • ล่ามอน ${num(r.kills)} ตัว${r.vip ? ' • 👑 VIP' : ''}</span>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:14px">
       <span>✨ EXP <b>+${num(r.exp)}</b></span><span>💰 ทอง <b>+${num(r.gold + r.soldGold)}</b></span>
       ${r.levels ? `<span style="color:#ffd84a">⬆ เลเวลขึ้น <b>${r.levels}</b></span>` : ''}
@@ -121,8 +131,8 @@ export function offResult(r: OffRes) {
     ${r.tonics ? `<span style="font-size:13px;color:#c8e8ff">🧪 ดื่มยาฟื้นแรงไป ${r.tonics} ขวด</span>` : ''}
     ${r.tired ? '<span style="color:#ffb080;font-size:13px">⚡ หมดแรงระหว่างทาง — ไม้/หิน/เนื้อได้น้อยลง (พกยาฟื้นแรงรอบหน้า)</span>' : ''}
     ${r.hungry ? '<span style="color:#ffb080;font-size:13px">😫 เสบียงไม่พอทั้งรอบ — ล่าได้น้อยลง (เติมเนื้อก่อนออกฟาร์มรอบหน้า)</span>' : ''}
-    ${items ? `<div style="font-size:13px"><b>🎁 ของที่ได้</b><br>${items}${r.items.length > 24 ? ` <span style="color:#c8b898">และอีก ${r.items.length - 24} อย่าง</span>` : ''}</div>` : ''}
-    ${r.sold ? `<span style="font-size:12px;color:#c8b898">🎒 กระเป๋าเต็ม — ขายของที่เกิน ${num(r.sold)} ชิ้น ได้ ${num(r.soldGold)} ทอง (รวมในทองด้านบนแล้ว)</span>` : ''}
+    ${items ? `<div style="font-size:13px"><b>🎁 ของที่ได้ (เข้ากระเป๋าแล้ว)</b><br>${items}</div>` : ''}
+    ${r.sold ? `<div style="font-size:13px"><b style="color:#ffb080">🎒 กระเป๋าเต็ม — ขายให้ร้านแล้ว ${num(r.sold)} ชิ้น ได้ ${num(r.soldGold)} ทอง</b> <span style="font-size:12px;color:#c8b898">(รวมในทองด้านบนแล้ว • เคลียร์กระเป๋าก่อนออกรอบหน้า)</span>${sold ? `<br>${sold}` : ''}</div>` : ''}
     ${btn('close', 'ปิด', '#3a2a7a')}`);
   (w.querySelector('.close') as HTMLElement).onclick = () => w.remove();
   bus.emit(EV.STATE_CHANGED);
