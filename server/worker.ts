@@ -20,7 +20,7 @@ import { TRADE_LV, TRADE_AGE_DAYS, TRADE_DAILY, TRADE_TTL, EMPTY as T_EMPTY, che
 import { MARKET_FEE, type Listing } from '../src/systems/market';
 import { startNewGame } from '../src/core/save';
 import { adminPlain } from '../src/systems/adminKit';
-import { offSettle } from '../src/systems/offFarm';
+import { offSettle, type OffResult } from '../src/systems/offFarm';
 import { goalProgress, rivals, type GuildState, rivalOf, raidedBy, weekOf, hallLv, type RaidHit, type Rival, botGuild, maxGuild } from '../src/systems/guild';
 import { startWar, warTick, warDone, WAR_SECS } from '../src/systems/war';
 import { dayKey } from '../src/systems/daily';
@@ -470,6 +470,7 @@ export default {
             econ: await all("SELECT src, SUM(g_in) AS g_in, SUM(g_out) AS g_out, SUM(d_in) AS d_in, SUM(d_out) AS d_out, SUM(wood) AS wood, SUM(stone) AS stone, SUM(food) AS food, SUM(n) AS n FROM econ WHERE id = ? AND day >= ? GROUP BY src ORDER BY SUM(g_in) + SUM(g_out) DESC", id, (() => { const d7 = new Date(now + 7 * 3600000 - 6 * 86400000).toISOString().slice(0, 10), o = obtDayOf(wipeC.v); return d7 > o ? d7 : o; })()),   // (OBT only)
             reports: await all('SELECT r.at, r.room, r.text, b.name AS by_name FROM reports r LEFT JOIN accounts b ON b.id = r.by_id WHERE r.target = ? AND r.at >= ? ORDER BY r.at DESC LIMIT 50', id, await wipeAt(env)),
             market: await all('SELECT id, item, price, status, until, at FROM market WHERE seller = ? AND at >= ? ORDER BY at DESC LIMIT 30', id, await wipeAt(env)),
+            off: await all('SELECT at, start, how, res FROM off_log WHERE id = ? ORDER BY at DESC LIMIT 20', id).catch(() => []),
             refs: await all('SELECT r.invitee, r.at, r.lv10, r.lv30, a.name FROM referrals r LEFT JOIN accounts a ON a.id = r.invitee WHERE r.inviter = ? ORDER BY r.at', id) });
         }
         if (path === '/admin/guilds') return json(req, { rows: await all('SELECT g.id, g.name, g.members, g.hall, g.score, g.week, g.shield, g.at, a.name AS leader_name FROM guilds g LEFT JOIN accounts a ON a.id = g.leader ORDER BY g.score DESC, g.members DESC LIMIT 200') });
@@ -1485,6 +1486,12 @@ export class Player {
     const line = `${bad}/${this.krN} ${JSON.stringify(this.kr)}`; this.kr = {}; this.krN = 0; this.krT = now;   // (reset BEFORE writing: other kills run while the database answers — 20 Nov: one report became ten lines)
     if (bad >= 10) await flag(this.env, this.id, 'killRefused', line);
   }
+  /** 🌙 a trip that ended → one row in off_log (the back office shows it on the player's page) */
+  private offLog(o: { at?: number } | undefined, r: OffResult, how: string) {
+    const lv = Number(this.st?.level) || 0, { items, ...rest } = r;
+    const res = JSON.stringify({ ...rest, lv, items: (items ?? []).slice(0, 12).map(i => ({ id: i.id, qty: i.qty, rar: i.rar })) });
+    void this.env.DB.prepare('INSERT INTO off_log (id, at, start, how, res) VALUES (?1, ?2, ?3, ?4, ?5)').bind(this.id, Date.now(), Number(o?.at) || 0, how, res).run().catch(() => null);
+  }
   private async later() { this.dirty = true; if (!(await this.state.storage.getAlarm())) await this.state.storage.setAlarm(Date.now() + 30000); }   // (written at most every 30 s, and when the game closes)
   async alarm() { await this.persist(); await this.eFlush(); }
   /** run one action with the server's dice and clock; the answer + the top-level fields it changed */
@@ -1496,13 +1503,15 @@ export class Player {
     if (!(this.env.ADMINS ?? '').split(',').includes(this.id)) delete st.tdUnlockAll;
     // (going home — enterMap 0, also sent when the trip starts on a monster map and the hero recalls — is not playing again)
     if ((st as { off?: unknown }).off && OFF_STOP.has(name) && !(name === 'enterMap' && !Number((args as { n?: number } | null)?.n))) {
-      const res = offSettle(st as unknown as GameState, Date.now());
+      const o0 = (st as { off?: { at?: number } }).off, res = offSettle(st as unknown as GameState, Date.now());
+      if (res) this.offLog(o0, res, name);
       if (res) { const own: St = { off: null }; for (const k of Object.keys(st)) if (!CLIENT_KEYS.has(k)) own[k] = st[k]; this.dirty = true; this.send({ t: 'offres', res, own }); }   // (the whole valuable state: the trip changed gold / EXP / bag / resources before this action's own diff)
     }   // (🌙 playing again ends the offline trip: never both at once)
     const before = new Map<string, string>(); for (const k of Object.keys(st)) if (!CLIENT_KEYS.has(k)) before.set(k, JSON.stringify(st[k]));
     useMem(this.mem);
     const realG = (st as { guildId?: string }).guildId ? st.guild : undefined;
     const admin = (this.env.ADMINS ?? '').split(',').includes(this.id);
+    const off0 = name === 'offStop' ? (st as { off?: { at?: number } }).off : undefined;
     let r: unknown; try { r = fn(st, args ?? {}, { now: Date.now(), rnd: Math.random, admin }); } catch (e) { r = { refused: 'error', detail: String(e).slice(0, 120) }; }
     { // 🛡 a safety net: an action that leaves gold / diamonds / resources / level broken (junk numbers from a hacked game) is undone
       const v = st as { gold?: unknown; diamonds?: unknown; level?: unknown; res?: Record<string, unknown> }, ok = (x: unknown, opt = false) => (opt && x === undefined) || (typeof x === 'number' && Number.isFinite(x) && x >= 0);
@@ -1512,6 +1521,7 @@ export class Player {
         r = { refused: 'bad' };
       }
     }
+    if (off0 && r && typeof r === 'object' && !('refused' in r)) this.offLog(off0, r as OffResult, (args as { back?: unknown } | null)?.back ? 'back' : 'stop');
     if (realG !== undefined) {   // a real guild changes only through its own object — but goal progress (kills, ore...) is sent there
       const nowG = st.guild as { goals?: { list?: { kind: string; have: number }[] } } | undefined, oldL = (realG as typeof nowG)?.goals?.list ?? [];
       const ups = (nowG?.goals?.list ?? []).map(q => ({ kind: q.kind, n: q.have - (oldL.find(o => o.kind === q.kind)?.have ?? q.have) })).filter(d => d.n > 0);

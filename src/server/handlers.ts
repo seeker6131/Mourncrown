@@ -446,7 +446,7 @@ export const handlers = {
   foxHunt: (s: GameState, _a: Record<string, never>, c: Ctx) => foxHunt(s, mem.map, c.now),
   paraSpend: (s: GameState, a: { k: ParaKey; n?: number }) => paraSpend(s, a.k, a.n),   // (⭐ glory stars)
   offStart: (s: GameState, a: { n: number; tonic?: boolean }, c: Ctx) => offStart(s, a.n, c.now, a.tonic !== false),   // (🌙 offline farming)
-  offStop: (s: GameState, _a: Record<string, never>, c: Ctx) => offSettle(s, c.now, c.rnd) ?? { refused: 'off' },
+  offStop: (s: GameState, _a: { back?: number }, c: Ctx) => offSettle(s, c.now, c.rnd) ?? { refused: 'off' },
   paraReset: (s: GameState, _a: Record<string, never>) => paraReset(s),
   /** skills cast (the main quest counts them): the game sends them every few seconds — kills paid by the map room carry none (23 Nov audit) */
   casts(s: GameState, a: { n: number }, c: Ctx) { if (!rateOk('casts', 1, c.now)) return no('rate'); const n = Math.max(0, Math.min(20, Math.floor(Number(a.n) || 0))); const sv = s as GameState & { tdCasts?: number }; sv.tdCasts = (sv.tdCasts ?? 0) + n; return { ok: true }; },   // (🦊 the server knows the map)

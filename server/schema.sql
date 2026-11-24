@@ -71,3 +71,7 @@ CREATE INDEX IF NOT EXISTS referrals_inviter ON referrals (inviter);
 CREATE TABLE IF NOT EXISTS trades (id TEXT PRIMARY KEY, a TEXT NOT NULL, b TEXT NOT NULL, a_name TEXT, b_name TEXT, state TEXT NOT NULL, a_offer TEXT, b_offer TEXT, a_lock INTEGER NOT NULL DEFAULT 0, b_lock INTEGER NOT NULL DEFAULT 0, a_ok INTEGER NOT NULL DEFAULT 0, b_ok INTEGER NOT NULL DEFAULT 0, a_got INTEGER NOT NULL DEFAULT 0, b_got INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL, upd INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS trades_a ON trades (a, state);
 CREATE INDEX IF NOT EXISTS trades_b ON trades (b, state);
+
+-- 🌙 (24 Nov) one row per offline farming trip that ended: start, how it ended, the result (for player reports)
+CREATE TABLE IF NOT EXISTS off_log (id TEXT NOT NULL, at INTEGER NOT NULL, start INTEGER NOT NULL, how TEXT NOT NULL, res TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS off_log_id ON off_log (id, at);

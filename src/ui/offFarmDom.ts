@@ -1,6 +1,6 @@
 // 🌙 Offline farming, the game's side (rules: systems/offFarm.ts, run by the server). A window to start a trip (which map,
 // how long it counts, the food it eats), a small badge while a trip runs (with "stop and collect"), and the results card
-// when the player comes back — the server pays the trip on connect or as soon as the hero plays again.
+// when the player comes back — the server pays the trip on ⏹ (a game opened again presses it once by itself) or as soon as the hero plays again.
 import { runtime, bus, EV } from '../core/events';
 import { actServer, isOnline, refused } from '../net/client';
 import { play } from '../net/play';
@@ -79,8 +79,8 @@ export function offBadge() {
 }
 
 /** ⏹ end the trip and collect (the badge's button; also once when the game is opened again — see below) */
-async function stopTrip() {
-      const r = await actServer('offStop', {}) as unknown;
+async function stopTrip(back = false) {
+      const r = await actServer('offStop', back ? { back: 1 } : {}) as unknown;
       if (refused(r as never)) {
         if ((r as { refused?: string }).refused === 'off') {   // (the server had already paid the trip — on connect: the badge was left over)
           delete (runtime.state as { off?: Off }).off; document.getElementById('mc-offbadge')?.remove(); play.resync();
@@ -122,5 +122,5 @@ bus.on('net:offres', (r: OffRes) => { if (runtime.state) delete (runtime.state a
 // to); a game left open keeps the trip going until ⏹ or playing again (the server ends it then).
 let backSeen = false;
 export const OFF_BACK_MS = 10 * 60000;
-function backCheck() { const o = offOf(); if (o && !backSeen && play.online) { backSeen = true; if (Date.now() - o.at >= OFF_BACK_MS) void stopTrip(); } }
+function backCheck() { const o = offOf(); if (o && !backSeen && play.online) { backSeen = true; if (Date.now() - o.at >= OFF_BACK_MS) void stopTrip(true); } }
 bus.on(EV.STATE_CHANGED, () => { if (offOf() && !document.getElementById('mc-offbadge')) offBadge(); backCheck(); });

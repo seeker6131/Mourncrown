@@ -103,6 +103,7 @@ let token = ''; try { token = JSON.parse(localStorage.getItem('mc_cloud') || 'nu
 const $ = id => document.getElementById(id), main = $('main');
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const num = v => (Number(v) || 0).toLocaleString('th-TH');
+const tAt = t => new Date(t).toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const when = t => { if (!t) return '-'; const d = (Date.now() - t) / 1000; if (d < 60) return 'เมื่อกี้'; if (d < 3600) return Math.floor(d / 60) + ' นาทีที่แล้ว'; if (d < 86400) return Math.floor(d / 3600) + ' ชม.ที่แล้ว'; return new Date(t).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' }); };
 const CLS = { novice: 'ชาวบ้าน', sword: 'ดาบ', archer: 'ธนู', mage: 'เวท', cleric: 'ผู้พิทักษ์' };
 const tags = r => [r.google ? '<span class="tag g">Google</span>' : '<span class="tag">แขก</span>', (r.vip || 0) > Date.now() ? '<span class="tag vip">VIP</span>' : '', r.banned ? '<span class="tag ban">แบน</span>' : '', (r.muted_until || 0) > Date.now() ? '<span class="tag mute">ปิดแชต</span>' : ''].join(' ');
@@ -505,6 +506,12 @@ async function player(id) {
       <option value="pass">🎟 Season Pass — ฿199</option></select>
       <input id="phNote" placeholder="หมายเหตุ เช่น เวลาโอน 19:31" style="width:180px;background:#0f0b12;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 8px">
       <button class="btn green" id="phGo">ให้เลย</button></div>
+    <h2>🌙 ฟาร์มออฟไลน์ (${(d.off || []).length} รอบล่าสุด)</h2>
+    <div style="font-size:13px">${(d.off || []).map(o => { let r = {}; try { r = JSON.parse(o.res); } catch {} const iname = id => ((window.ITEMS || []).find(x => x.id === id) || {}).name || id;
+      return `<div style="margin-bottom:4px"><b>${o.start ? tAt(o.start) : '?'} → ${tAt(o.at)}</b> <span class="dim">(${o.how === 'stop' ? '⏹ กดหยุด' : o.how === 'back' ? '🔁 เปิดเกมใหม่' : '⚔ กลับมาเล่น: ' + esc(o.how)})</span><br>
+      แมพ ${r.n} • ${r.mins} นาที • ${num(r.kills || 0)} ตัว • ⭐ EXP ${num(r.exp || 0)}${r.levels ? ` (+${r.levels} เลเวล → Lv${r.lv})` : ''} • 💰 ${num(r.gold || 0)}${r.vip ? ' • 👑VIP' : ''}
+      • 🍖 กิน ${num(r.food || 0)}${r.hungry ? ' <b style="color:#e55">อาหารไม่พอ</b>' : ''}${r.bought ? ` (ซื้อ ${num(r.bought)} = 💰${num(r.boughtGold)})` : ''}${r.tired ? ' • ⚡พลังหมด' : ''}${r.tonics ? ` • ยาพลัง x${r.tonics}` : ''}${r.sold ? ` • กระเป๋าเต็ม ขาย ${r.sold} ชิ้น` : ''}
+      ${(r.items || []).length ? `<br><span class="dim">${r.items.map(i => `${esc(iname(i.id))} x${i.qty}`).join(', ')}</span>` : ''}</div>`; }).join('') || '<span class="dim">ยังไม่มี (เริ่มบันทึก 24 พ.ย.)</span>'}</div>
     <h2>🤝 ชวนเพื่อน (${(d.refs || []).length} คน)</h2>
     <div style="font-size:13px">${(d.refs || []).map(r => `${esc(r.name || r.invitee)} • ${r.lv30 ? '✅ ถึง Lv30 (จ่ายแล้ว)' : r.lv10 ? 'ถึง Lv10' : 'ยังไม่ถึง Lv10'}`).join('<br>') || '<span class="dim">ยังไม่มี</span>'}</div>
     <div class="row" style="margin-top:6px"><input id="refFriend" placeholder="ชื่อหรือรหัสบัญชีเพื่อน" style="width:200px;background:#0f0b12;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 8px"><button class="btn" id="refAdd">➕ นับเป็นเพื่อนที่ชวน</button><button class="btn green" id="refWing">🪽 มอบปีกพายุอสนี (รางวัลชวนครบ)</button></div>
