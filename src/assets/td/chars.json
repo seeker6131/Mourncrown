@@ -2851,5 +2851,20 @@
 "foot": 154
 }
 }
+},
+"sk_s_sl": {
+"dirs": [
+"south",
+"south-east",
+"east",
+"north-east",
+"north",
+"north-west",
+"west",
+"south-west"
+],
+"idleFs": 64,
+"idleFoot": 62,
+"anims": {}
 }
 }
