@@ -34,3 +34,23 @@ describe('top-up', () => {
     expect(slipVerdict(null, 29, now)).toEqual({ ok: false, why: 'bad' });
   });
 });
+
+describe('💳 a PromptPay slip to the director passes by itself (24 Nov: phone / e-wallet slips always waited for the admin)', () => {
+  const now = Date.parse('2026-11-24T09:36:00Z');
+  const slip = (receiver: unknown, matched = false) => ({ isDuplicate: false, matchedAccount: matched ? { ok: 1 } : null, rawSlip: { transRef: 'R1', date: '2026-11-24T09:35:00Z', amount: { amount: 149 }, receiver } });
+  const who = (proxy: { type: string; account: string } | null, bank?: string, th = 'นาย เวนิช ง') => ({ account: { name: { th }, ...(proxy ? { proxy } : {}), ...(bank ? { bank: { account: bank } } : {}) } });
+  it('PromptPay phone …7832, the e-wallet …5512, the account …1106: paid', () => {
+    expect(slipVerdict(slip(who({ type: 'MSISDN', account: 'xxx-xxx-7832' })), 149, now)).toEqual({ ok: true, ref: 'R1', thb: 149 });
+    expect(slipVerdict(slip(who({ type: 'EWALLETID', account: 'XXXXXXXXXXX5512' })), 149, now).ok).toBe(true);
+    expect(slipVerdict(slip(who(null, 'xxx-x-x1106-x')), 149, now).ok).toBe(true);
+  });
+  it('someone else (another name, or other digits) still waits for the admin; the amount / age rules still hold', () => {
+    expect(slipVerdict(slip(who({ type: 'MSISDN', account: 'xxx-xxx-7832' }, undefined, 'นาย สมชาย ใ')), 149, now)).toEqual({ ok: false, why: 'account' });
+    expect(slipVerdict(slip(who({ type: 'MSISDN', account: 'xxx-xxx-1234' })), 149, now)).toEqual({ ok: false, why: 'account' });
+    expect(slipVerdict(slip(who({ type: 'MSISDN', account: 'xxx-xxx-7832' })), 299, now)).toEqual({ ok: false, why: 'amount' });
+    expect(slipVerdict(slip(null), 149, now)).toEqual({ ok: false, why: 'account' });
+  });
+  it('the game\'s QR digits count too (a new QR set in the back office)', () => {
+    expect(slipVerdict(slip(who({ type: 'MSISDN', account: 'xxx-xxx-4455' })), 149, now, ['4455']).ok).toBe(true);
+  });
+});

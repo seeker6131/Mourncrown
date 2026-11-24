@@ -29,7 +29,7 @@ import { ensureHomeVillage, homeFix } from '../src/systems/settlement';
 import { addMail, takeMailAll, cleanGift, giftText, mailOf, type Gift } from '../src/systems/mail';
 import { CBT_ACTIVE, cbtGot } from '../src/systems/cbtGift';
 import { GUILD_MAX } from '../src/data/guild';
-import { packOf, packDiamonds, qrCheck, qrWithAmount, slipVerdict, SLIP_PER_HOUR, SLIP_MAX_AGE_MS, type SlipData } from '../src/systems/topup';
+import { packOf, packDiamonds, qrCheck, qrWithAmount, slipVerdict, OWNER_TAILS, SLIP_PER_HOUR, SLIP_MAX_AGE_MS, type SlipData } from '../src/systems/topup';
 import { grantDiamonds, grantVip, vipTier } from '../src/systems/premium';
 import { activePet, activeFox, activeNameColor, cosOwned, auraOf } from '../src/systems/cosmetics';
 import { activeSnake, snakeGift } from '../src/systems/cosmetics';
@@ -360,7 +360,7 @@ export default {
           else if (ref === 'dup' && !(await env.DB.prepare("SELECT 1 AS x FROM payments WHERE id = ? AND at > ? LIMIT 1").bind(me.id, now - 86400000).first())) seen = true;
         }
         const IMG = /IMAGE|SLIP_NOT_FOUND|SLIP_PENDING|invalid_payload|VALIDATION/i;
-        const v = d ? (seen ? { ok: false as const, why: 'checked' } : slipVerdict(d, p.thb, now)) : { ok: false as const, why: IMG.test(code) ? 'image' : 'service' };
+        const v = d ? (seen ? { ok: false as const, why: 'checked' } : slipVerdict(d, p.thb, now, [...OWNER_TAILS, qrCheck(qr).tail ?? ''].filter(Boolean))) : { ok: false as const, why: IMG.test(code) ? 'image' : 'service' };
         const why = v.ok ? 'ok' : v.why;
         // (23 Nov: KXZ paid ฿79 into the game's account but the checker said "another account" — the money came, the VIP did not)
         // the receiver the slip shows is kept with every refusal, and a slip refused ONLY for the account (right amount, recent,

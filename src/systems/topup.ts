@@ -71,15 +71,28 @@ export function qrWithAmount(p: string, thb: number): string {
 // ---- the Thunder answer (POST /v2/verify/bank, data part) ----
 export interface SlipData {
   isDuplicate?: boolean; matchedAccount?: unknown; isAmountMatched?: boolean | null; amountInSlip?: number;
-  rawSlip?: { transRef?: string; date?: string; amount?: { amount?: number } };
+  rawSlip?: { transRef?: string; date?: string; amount?: { amount?: number }; receiver?: SlipReceiver };
+}
+export interface SlipReceiver { account?: { name?: { th?: string; en?: string }; bank?: { account?: string }; proxy?: { type?: string; account?: string } }; bank?: { short?: string; name?: string } }
+/** 💳 (24 Nov) the slip checker matches only a slip paid INTO the bank account number; a PromptPay slip (phone / e-wallet) always
+ *  read "another account" and waited for the admin. Our own check: the receiver's name is the director's, and the PromptPay
+ *  number (or the account) ends with the digits of the game's QR (or a known one of his) — then it is his. */
+export const OWNER_NAMES = ['เวนิช'];
+export const OWNER_TAILS = ['1106', '5512', '7832'];   // (KBANK account …1106 • K PLUS e-wallet …5512 • PromptPay phone …7832)
+export function receiverIsOwner(r: SlipReceiver | undefined, tails: string[]) {
+  if (!r?.account) return false;
+  const name = `${r.account.name?.th ?? ''} ${r.account.name?.en ?? ''}`;
+  if (!OWNER_NAMES.some(n => name.includes(n))) return false;
+  const nums = [r.account.proxy?.account, r.account.bank?.account].map(x => String(x ?? '').replace(/\D/g, '')).filter(x => x.length >= 4);
+  return nums.some(x => tails.some(t => t.length === 4 && x.endsWith(t)));
 }
 export type SlipVerdict = { ok: true; ref: string; thb: number } | { ok: false; why: 'dup' | 'account' | 'amount' | 'old' | 'bad' };
 /** does this checked slip pay for the pack: to the director's account, the right amount, new, recent */
-export function slipVerdict(d: SlipData | null | undefined, thb: number, now: number): SlipVerdict {
+export function slipVerdict(d: SlipData | null | undefined, thb: number, now: number, tails: string[] = OWNER_TAILS): SlipVerdict {
   const ref = String(d?.rawSlip?.transRef ?? '');
   if (!d || !ref) return { ok: false, why: 'bad' };
   if (d.isDuplicate) return { ok: false, why: 'dup' };
-  if (!d.matchedAccount) return { ok: false, why: 'account' };
+  if (!d.matchedAccount && !receiverIsOwner(d.rawSlip?.receiver, tails)) return { ok: false, why: 'account' };
   const amt = Number(d.rawSlip?.amount?.amount ?? d.amountInSlip);
   if (d.isAmountMatched === false || !(Math.abs(amt - thb) < 0.005)) return { ok: false, why: 'amount' };
   const at = Date.parse(String(d.rawSlip?.date ?? ''));
