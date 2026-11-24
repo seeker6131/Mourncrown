@@ -2866,5 +2866,52 @@
 "idleFs": 64,
 "idleFoot": 62,
 "anims": {}
+},
+"sk_a_lt": {
+"dirs": [
+"south",
+"south-east",
+"east",
+"north-east",
+"north",
+"north-west",
+"west",
+"south-west"
+],
+"idleFs": 96,
+"idleFoot": 95,
+"anims": {
+"attack": {
+"fs": 78,
+"n": 8,
+"dirs": [
+"south",
+"south-east",
+"east",
+"north-east",
+"north",
+"north-west",
+"west",
+"south-west"
+],
+"foot": 76,
+"hit": 1
+},
+"walk": {
+"fs": 78,
+"n": 8,
+"dirs": [
+"south",
+"south-east",
+"east",
+"north-east",
+"north",
+"north-west",
+"west",
+"south-west"
+],
+"foot": 77
+}
+}
 }
 }
