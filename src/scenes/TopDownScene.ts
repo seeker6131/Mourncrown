@@ -86,7 +86,7 @@ const ROOM_META = import.meta.glob('../assets/td/room/*.json', { eager: true, im
 const baseName = (p: string) => p.split('/').pop()!.replace(/\.(png|json)$/, '');
 import { guildOf, homeOf, meOf } from '../systems/guild';
 import { GUILD_BLD, GUILD_UNLOCK_LV, type GuildBld } from '../data/guild';
-import { preloadFx2, createFx2Anims, fx2 } from '../world/fx2';
+import { preloadFx2, createFx2Anims, fx2, preloadSkinFx } from '../world/fx2';
 import { RaidBattle, type RaidStart } from '../world/raid';
 import { ambience } from '../world/ambience';
 import { DefenseBattle } from '../world/defense';
@@ -1946,12 +1946,13 @@ export class TopDownScene extends Phaser.Scene {
   /** the VIP aura (director: a thin aura hugging the hero's outline, not a bonfire): a glow traced around the hero's own
    *  picture that pulses like breathing energy, and thin flame streaks rising off the body. Colour by VIP card (premium.ts). */
   /** 💎 the worn gacha skin's look (src/world/skinFx.ts): outline glow, flames, smoke, footprints, the plate */
-  skinFx?: SkinFx;
+  skinFx?: SkinFx; skinFxLoaded = '';
   updateSkinFx() {
     const h = this.hero, key = this.F.key, def = key.startsWith('sk_') ? SKIN_BY_ID[key] : undefined, on = (this.riding ? this.riding.rider : h) as Phaser.GameObjects.Sprite;
     if (this.skinFx && (this.skinFx.def !== def || this.skinFx.sp !== on)) { this.skinFx.destroy(); this.skinFx = undefined; }
     on.setScale(def ? SKIN_SCALE : 1);   // (a skin's bigger canvas shown at hero height)
     if (!def) return;
+    if (this.skinFxLoaded !== def.id) { this.skinFxLoaded = def.id; preloadSkinFx(this, def.id); }   // (💎 its skill effects, only now)
     if (!this.skinFx) { this.aura && (this.aura.on.preFX?.remove(this.aura.glow), this.aura.fire.destroy(), this.aura = undefined); this.skinFx = new SkinFx(this, def, on, 40); }
     this.skinFx.update(h.x, h.y, h.depth, h.visible && !this.dead);
   }

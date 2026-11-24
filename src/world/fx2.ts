@@ -19,10 +19,20 @@ const VILLAGE = new Set(['fx_sup_aura', 'fx_warp2', 'fx_ring_hero', 'fx_brazier'
 export function preloadFx2(scene: Phaser.Scene, part: 'first' | 'village' | 'later' | 'all' = 'all') {
   for (const [p, url] of Object.entries(PNG)) {
     const k = name(p); if (!sheets[k] || scene.textures.exists('fx2_' + k)) continue;
+    if (k.startsWith('fxk_')) continue;   // (💎 a skin's own effects: loaded only for the skin worn — preloadSkinFx)
     if (part === 'first' && !FIRST.has(k)) continue; if (part === 'village' && !VILLAGE.has(k)) continue; if (part === 'later' && FIRST.has(k)) continue;
     scene.load.atlas('fx2_' + k, url, sheets[k] as never);
     scene.load.once(`filecomplete-atlasjson-fx2_${k}`, () => animOf(scene, k));   // (23 Nov: the effects loaded behind the game got no animation when another load was running — level-up, drop pillars, auras never played)
   }
+}
+/** 💎 the effects of one gacha skin (fxk_<skin>_*), loaded when the hero shows it — about 1 MB a skin, never for everyone */
+export function preloadSkinFx(scene: Phaser.Scene, skin: string) {
+  let n = 0;
+  for (const [p, url] of Object.entries(PNG)) {
+    const k = name(p); if (!k.startsWith(`fxk_${skin}_`) || !sheets[k] || scene.textures.exists('fx2_' + k)) continue;
+    scene.load.atlas('fx2_' + k, url, sheets[k] as never); scene.load.once(`filecomplete-atlasjson-fx2_${k}`, () => animOf(scene, k)); n++;
+  }
+  if (n && !scene.load.isLoading()) scene.load.start();
 }
 /** one effect's animation, once its picture is in */
 function animOf(scene: Phaser.Scene, k: string) {
