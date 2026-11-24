@@ -56,7 +56,7 @@ export function openOffFarm(here: number) {
     (s as { off?: Off }).off = { at: Date.now(), n: ok.n }; saveGame(s);
     w.remove(); bus.emit(EV.TOAST, `🌙 เริ่มฟาร์มออฟไลน์ที่แผนที่ ${ok.n} — ปิดเกมได้เลย (นับสูงสุด ${ok.hours} ชม.)`, '#c8c0ff');
     if (here) bus.emit('td:recall');   // (on a monster map: home first — hunting by hand would end the trip at once)
-    offBadge();
+    backSeen = true; offBadge();
   };
 }
 
@@ -73,7 +73,13 @@ export function offBadge() {
     }
     const m = Math.max(0, Math.floor((Date.now() - o.at) / 60000));
     b.innerHTML = `🌙 ฟาร์มออฟไลน์ แผนที่ ${o.n} • ${Math.floor(m / 60)} ชม. ${m % 60} นาที <button style="font:600 12px system-ui;padding:3px 8px;border:0;border-radius:6px;background:#5a4aa8;color:#fff">⏹ หยุดและรับของ</button>`;
-    (b.querySelector('button') as HTMLButtonElement).onclick = async () => {
+    (b.querySelector('button') as HTMLButtonElement).onclick = () => { void stopTrip(); };
+  };
+  draw(); if (!badgeT) badgeT = setInterval(() => { draw(); backCheck(); }, 5000);
+}
+
+/** ⏹ end the trip and collect (the badge's button; also once when the game is opened again — see below) */
+async function stopTrip() {
       const r = await actServer('offStop', {}) as unknown;
       if (refused(r as never)) {
         if ((r as { refused?: string }).refused === 'off') {   // (the server had already paid the trip — on connect: the badge was left over)
@@ -82,11 +88,8 @@ export function offBadge() {
         }
         bus.emit(EV.TOAST, 'หยุดไม่สำเร็จ ลองใหม่', '#ff8a6a'); return;
       }
-      delete (runtime.state as { off?: Off }).off; draw(); offResult(r as OffRes);
+      delete (runtime.state as { off?: Off }).off; offBadge(); offResult(r as OffRes);
       if (runtime.state) saveGame(runtime.state); bus.emit(EV.STATE_CHANGED);
-    };
-  };
-  draw(); if (!badgeT) badgeT = setInterval(draw, 20000);
 }
 
 type OffRes = { mins: number; kills: number; n: number; vip: boolean; exp: number; gold: number; levels: number; wood: number; stone: number; meat: number; food: number; hungry: boolean; bought?: number; boughtGold?: number; tonics?: number; tired?: boolean; items: { id: string; qty: number; rar: number }[]; sold: number; soldGold: number };
@@ -114,4 +117,10 @@ export function offResult(r: OffRes) {
   bus.emit(EV.STATE_CHANGED);
 }
 bus.on('net:offres', (r: OffRes) => { if (runtime.state) delete (runtime.state as { off?: Off }).off; offResult(r); });   // (the trip is over: no badge comes back)
-bus.on(EV.STATE_CHANGED, () => { if (offOf() && !document.getElementById('mc-offbadge')) offBadge(); });
+// 🌙 24 Nov: the trip is no longer ended by the server when the game reconnects (a phone asleep / a blip / an update ended a
+// night's trip after minutes: 'no EXP'). A game opened again collects a trip left from before once, on its own (as it used
+// to); a game left open keeps the trip going until ⏹ or playing again (the server ends it then).
+let backSeen = false;
+export const OFF_BACK_MS = 10 * 60000;
+function backCheck() { const o = offOf(); if (o && !backSeen && play.online) { backSeen = true; if (Date.now() - o.at >= OFF_BACK_MS) void stopTrip(); } }
+bus.on(EV.STATE_CHANGED, () => { if (offOf() && !document.getElementById('mc-offbadge')) offBadge(); backCheck(); });

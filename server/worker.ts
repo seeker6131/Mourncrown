@@ -1914,13 +1914,12 @@ export class Player {
       if (this.st) { const hf = homeFix(this.st as unknown as GameState); if (hf) await this.later(); if (hf === 2) addMail(this.st as unknown as GameState, { id: 'homefix', from: 'ทีมงาน Mourncrown', title: '🏠 ขออภัยเรื่องบ้านหาย', text: 'บ้านที่สร้างไว้หายหลังอัปเดตเพราะบั๊กของเรา — ทีมงานสร้างบ้าน Lv1 คืนให้แล้ว (เควสต่อจากนี้ทำต่อได้เลย) ขออภัยในความไม่สะดวกครับ 🙏' }); }   // (the lost-house bug: src/systems/settlement.ts homeFix)   // the home village's NPC buildings live here too (they used to exist on the device only)
       const mailNew = !!this.st && await this.mailAll(); if (mailNew) await this.later();   // letters to everyone from the back office, not had yet
       if (this.cbtLetter()) await this.later();
-      // 🌙 back from offline farming: pay the trip now (the game shows the rewards as soon as it comes in)
-      const offRes = this.st ? offSettle(this.st as unknown as GameState, Date.now()) : null; if (offRes) await this.later();
+      // 🌙 (24 Nov) a trip is NOT paid on connect any more: a phone asleep / a network blip / an update reconnects the game and
+      //  ended a night's trip after minutes ('no EXP'). It ends on ⏹ (the game collects it once when opened again) or on playing again.
       // on (re)connect the game gets the server's whole valuable state (anything edited on the device is put back)
       const own: St = {}; if (this.st) for (const k of Object.keys(this.st)) if (!CLIENT_KEYS.has(k)) own[k] = this.st[k];
-      if (!(this.st as { off?: unknown } | null)?.off) own.off = null;   // (🌙 24 Nov: the trip paid on connect stayed "on" in the game — its ⏹ then failed: say it is over)
+      if (!(this.st as { off?: unknown } | null)?.off) own.off = null;   // (🌙 a trip already over is not left 'on' in the game)
       server.send(JSON.stringify({ t: 'hi', rev: this.rev, has: !!this.st, own }));
-      if (offRes) server.send(JSON.stringify({ t: 'offres', res: offRes, own: { off: null } }));
       if (mailNew) server.send(JSON.stringify({ t: 'note', own: { mail: (this.st as { mail?: unknown }).mail }, text: '📬 มีจดหมายใหม่ (ของรางวัล/ของชดเชย)! เปิดที่ปุ่ม ✉ จดหมาย ด้านบน' }));   // (🎁 the letter shows the moment you come in — director 23 Nov)
       await this.hello('/hello');
       if (this.st) { const c = await this.claim(); if (c.text) server.send(JSON.stringify({ t: 'note', own: c.own, text: c.text })); }   // sold while away
