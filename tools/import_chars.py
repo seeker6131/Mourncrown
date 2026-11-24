@@ -240,6 +240,7 @@ DROP = {
     'sk_m_sl2': {'attack': {'west': [1, 5]}},   # (a slash arc drawn into the frames / a bent blade)
     'sk_m_lt2': {'attack': {'south-west': [5, 6]}},   # (loose fire specks left floating away from the hand)
     'sk_t_lt2': {'attack': {'east': [1, 3]}},   # (loose rock specks around the hammer)
+    'sk_a_lt2': {'attack': {'north': [2, 3, 4, 5], 'south-east': [6, 7], 'north-west': [5]}},   # (the bow melts into a smear facing away / loose ghost-fire bits)
 }
 # Frames with a stray speck the AI left beside the body (same numbering): every detached piece under 40 px is wiped.
 SPECKS = {'hr1': {'attack': {'south': [6]}}, 'heroF': {'attack': {'south': [0, 1]}}}
