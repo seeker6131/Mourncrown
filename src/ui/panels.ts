@@ -2109,8 +2109,22 @@ export class Panels implements GuildHost {
     g.fillStyle(0x0a0705, 0.6).fillRoundedRect(rx, y + 30, rw, H - 44, 5);
     c.add(k.text(rx + 10, y + 38, m.title, 11, '#ffd84a', { fontStyle: 'bold', wordWrap: { width: rw - 20 } }));
     c.add(k.text(rx + 10, y + 58, `จาก ${m.from} • ${new Date(m.at).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' })}`, 7.5, '#a89878'));
-    c.add(k.text(rx + 10, y + 76, m.text || '—', 8.5, '#e8dcc0', { wordWrap: { width: rw - 20 } }));
-    if (hasGift(m)) {
+    const bodyT = k.text(rx + 10, y + 76, m.text || '—', 8.5, '#e8dcc0', { wordWrap: { width: rw - 20 } }); c.add(bodyT);
+    if (m.loot?.length && !m.claimed) {   // 🌙 items from an offline trip that did not fit: their real icons, how many of each
+      const gy = Math.max(y + 112, Math.ceil(bodyT.y + bodyT.height + 6)), gh = Math.max(60, y + H - 50 - gy), cs = 30, per = Math.max(1, Math.floor((rw - 24) / (cs + 4))), rows = Math.max(1, Math.floor((gh - 22) / (cs + 4)));
+      g.fillStyle(0x3a2a10, 0.95).fillRoundedRect(rx + 8, gy, rw - 16, gh, 5).lineStyle(1, 0xffd84a, 1).strokeRoundedRect(rx + 8, gy, rw - 16, gh, 5);
+      c.add(k.text(rx + 16, gy + 5, `🎁 ของในจดหมาย ${m.loot.reduce((a, i) => a + i.qty, 0)} ชิ้น`, 8, '#ffd84a'));
+      const view: { id: string; qty: number; rar?: number }[] = [];   // (the same item and rarity shown once, with how many)
+      for (const it of m.loot) { const v = view.find(q => q.id === it.id && q.rar === it.rar); if (v) v.qty += it.qty; else view.push({ id: it.id, qty: it.qty, rar: it.rar }); }
+      view.sort((a, b) => (b.rar ?? -1) - (a.rar ?? -1));
+      view.slice(0, per * rows).forEach((it, i) => {
+        const def = itemDef(it.id), ix = rx + 14 + (i % per) * (cs + 4), iy = gy + 20 + Math.floor(i / per) * (cs + 4);
+        k.iconSlot(g, ix, iy, cs, RARITY_COLORS[it.rar ?? def.rarity] ?? 0xffffff); c.add(this.ico(ix + cs / 2, iy + cs / 2, `icon_${def.icon}`, cs - 6));
+        if (it.qty > 1) c.add(k.text(ix + cs - 1, iy + cs + 1, it.qty > 999 ? '999+' : String(it.qty), 7, '#ffffff', { stroke: '#000000', strokeThickness: 2 }).setOrigin(1, 1));
+        const z = ui.add.zone(ix, iy, cs, cs).setOrigin(0).setInteractive({ useHandCursor: true }); z.on('pointerup', () => bus.emit(EV.TOAST, `${def.name}${it.qty > 1 ? ' x' + it.qty : ''}`, '#ffe7a0')); c.add(z);
+      });
+      if (view.length > per * rows && rw > 300) c.add(k.text(rx + rw - 16, gy + 5, `(แสดง ${per * rows}/${view.length} อย่าง)`, 7, '#c8b898').setOrigin(1, 0));
+    } else if (hasGift(m)) {
       const gy = y + H - 104;
       g.fillStyle(m.claimed ? 0x1a2a1a : 0x3a2a10, 0.95).fillRoundedRect(rx + 8, gy, rw - 16, 50, 5).lineStyle(1, m.claimed ? 0x7ad88a : 0xffd84a, 1).strokeRoundedRect(rx + 8, gy, rw - 16, 50, 5);
       c.add(k.text(rx + 16, gy + 5, m.claimed ? '✔ รับแล้ว' : '🎁 ของในจดหมาย', 8, m.claimed ? '#9fffb0' : '#ffd84a'));
@@ -2120,9 +2134,10 @@ export class Panels implements GuildHost {
     const canClaim = hasGift(m) && !m.claimed && live, canDel = !canClaim;
     if (canClaim) c.add(k.button(rx + rw / 2 - 70, y + H - 44, 140, 24, '🎁 รับของ', () => {
       const r = act('mailClaim', { id: m.id });
-      if (r === 'bag') { sfx.error(); bus.emit(EV.TOAST, 'กระเป๋าเต็ม — ทิ้งหรือขายของก่อนแล้วกลับมารับ', '#ff8a8a'); return; }
+      if (r === 'bag') { sfx.error(); bus.emit(EV.TOAST, m.loot?.length ? '🎒 กระเป๋าเต็มนะ — ของจะได้ตามจำนวนช่องว่าง เคลียร์กระเป๋าแล้วกลับมารับต่อ' : 'กระเป๋าเต็ม — ทิ้งหรือขายของก่อนแล้วกลับมารับ', '#ff8a8a'); return; }
+      if (typeof r === 'object' && r.left) { sfx.click(); bus.emit(EV.TOAST, `🎁 ได้รับ ${r.got.length > 70 ? r.got.split(' • ').length + ' อย่าง' : r.got} — 🎒 กระเป๋าเต็มนะ เหลืออีก ${r.left} ชิ้นในจดหมาย กดรับต่อได้เมื่อมีช่องว่าง`, '#ffd84a'); saveGame(s); bus.emit(EV.STATE_CHANGED); this.rebuild(); return; }
       if (typeof r !== 'object') { sfx.error(); bus.emit(EV.TOAST, 'รับไม่ได้', '#ff8a8a'); this.rebuild(); return; }
-      sfx.levelUp(); bus.emit(EV.TOAST, `🎁 ได้รับ ${r.got}`, '#ffd84a'); saveGame(s); bus.emit(EV.STATE_CHANGED); this.rebuild();
+      sfx.levelUp(); bus.emit(EV.TOAST, `🎁 ได้รับ ${r.got.length > 70 ? r.got.split(' • ').length + ' อย่าง' : r.got}`, '#ffd84a'); saveGame(s); bus.emit(EV.STATE_CHANGED); this.rebuild();
     }, { size: 10, color: 0x6a4a10 }));
     else c.add(k.button(rx + rw - 84, y + H - 40, 76, 20, '🗑 ลบจดหมาย', () => { act('mailDelete', { id: m.id }); this.mailSel = ''; this.rebuild(); }, { size: 8, color: 0x3a2a2a, disabled: !canDel }));
   }

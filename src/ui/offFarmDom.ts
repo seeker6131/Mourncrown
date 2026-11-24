@@ -12,6 +12,7 @@ import { vipActive } from '../systems/premium';
 import { supplyPerHour } from '../systems/supplies';
 import { itemDef, RARITY_COLORS } from '../data/items';
 import { saveGame } from '../core/save';
+import { iconUrl } from '../core/gameRef';
 
 type Off = OffTrip;
 const offOf = () => (runtime.state as { off?: Off | null } | null)?.off ?? null;
@@ -112,14 +113,16 @@ function claimBox() {
   };
 }
 
-type OffRes = { want?: number; soldItems?: { id: string; qty: number; rar: number }[]; mins: number; kills: number; n: number; vip: boolean; exp: number; gold: number; levels: number; wood: number; stone: number; meat: number; food: number; hungry: boolean; bought?: number; boughtGold?: number; tonics?: number; tired?: boolean; items: { id: string; qty: number; rar: number }[]; sold: number; soldGold: number };
+type OffRes = { want?: number; mailItems?: { id: string; qty: number; rar: number }[]; mins: number; kills: number; n: number; vip: boolean; exp: number; gold: number; levels: number; wood: number; stone: number; meat: number; food: number; hungry: boolean; bought?: number; boughtGold?: number; tonics?: number; tired?: boolean; items: { id: string; qty: number; rar: number }[]; sold: number; soldGold: number };
 /** the results card (also when the server paid the trip on connect / when the hero played again) */
 export function offResult(r: OffRes) {
   document.getElementById('mc-offbadge')?.remove();
   if (!r || r.mins < 1) { bus.emit(EV.TOAST, '🌙 จบรอบฟาร์มออฟไลน์ (ยังไม่ถึง 1 นาที)', '#c8c0ff'); return; }
   const h = Math.floor(r.mins / 60), mm = r.mins % 60;
-  const spans = (l: { id: string; qty: number; rar: number }[]) => l.slice(0, 40).map(i => { const d = itemDef(i.id), c = '#' + (RARITY_COLORS[i.rar >= 0 ? i.rar : d.rarity] ?? 0xffffff).toString(16).padStart(6, '0'); return `<span style="display:inline-block;margin:2px 6px 2px 0;color:${c}">${esc(d.name)}${i.qty > 1 ? ' x' + i.qty : ''}</span>`; }).join('') + (l.length > 40 ? ` <span style="color:#c8b898">และอีก ${l.length - 40} อย่าง</span>` : '');
-  const items = spans(r.items), sold = spans(r.soldItems ?? []);
+  // the items as their real icons (small tiles, rarity border, count) — tap one for its name
+  const tiles = (l: { id: string; qty: number; rar: number }[]) => l.slice(0, 48).map(i => { const d = itemDef(i.id), c = '#' + (RARITY_COLORS[i.rar >= 0 ? i.rar : d.rarity] ?? 0xffffff).toString(16).padStart(6, '0'), u = iconUrl(d.icon);
+    return `<span class="it" data-n="${esc(d.name)}" title="${esc(d.name)}" style="position:relative;display:inline-grid;place-items:center;width:34px;height:34px;margin:0 4px 4px 0;background:#120e18;border:2px solid ${c};border-radius:6px;cursor:pointer">${u ? `<img src="${u}" style="width:26px;height:26px;image-rendering:pixelated">` : `<span style="font-size:10px;color:${c}">${esc(d.name.slice(0, 3))}</span>`}${i.qty > 1 ? `<b style="position:absolute;right:1px;bottom:-1px;font-size:10px;color:#fff;text-shadow:0 0 2px #000,0 0 2px #000">${i.qty > 999 ? '999+' : i.qty}</b>` : ''}</span>`; }).join('') + (l.length > 48 ? ` <span style="color:#c8b898;font-size:12px">+${l.length - 48}</span>` : '');
+  const items = tiles(r.items), mailed = tiles(r.mailItems ?? []), mailedN = (r.mailItems ?? []).reduce((a, i) => a + i.qty, 0);
   const w = box('mc-offres', `<b style="font-size:17px;color:#c8c0ff">🎁 รางวัลฟาร์มออฟไลน์</b>
     <span style="font-size:13px;color:#c8b898">แผนที่ ${r.n}${r.want ? ` (ลดจาก ${r.want} — ยังสู้ไม่ไหว)` : ''} • ${h ? h + ' ชม. ' : ''}${mm} นาที • ล่ามอน ${num(r.kills)} ตัว${r.vip ? ' • 👑 VIP' : ''}</span>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:14px">
@@ -132,9 +135,10 @@ export function offResult(r: OffRes) {
     ${r.tired ? '<span style="color:#ffb080;font-size:13px">⚡ หมดแรงระหว่างทาง — ไม้/หิน/เนื้อได้น้อยลง (พกยาฟื้นแรงรอบหน้า)</span>' : ''}
     ${r.hungry ? '<span style="color:#ffb080;font-size:13px">😫 เสบียงไม่พอทั้งรอบ — ล่าได้น้อยลง (เติมเนื้อก่อนออกฟาร์มรอบหน้า)</span>' : ''}
     ${items ? `<div style="font-size:13px"><b>🎁 ของที่ได้ (เข้ากระเป๋าแล้ว)</b><br>${items}</div>` : ''}
-    ${r.sold ? `<div style="font-size:13px"><b style="color:#ffb080">🎒 กระเป๋าเต็ม — ขายให้ร้านแล้ว ${num(r.sold)} ชิ้น ได้ ${num(r.soldGold)} ทอง</b> <span style="font-size:12px;color:#c8b898">(รวมในทองด้านบนแล้ว • เคลียร์กระเป๋าก่อนออกรอบหน้า)</span>${sold ? `<br>${sold}` : ''}</div>` : ''}
+    ${mailedN ? `<div style="font-size:13px"><b style="color:#ffb080">📬 กระเป๋าเต็ม — ส่งเข้าจดหมายแล้ว ${num(mailedN)} ชิ้น</b> <span style="font-size:12px;color:#c8b898">(ไม่ได้ขาย • กดรับที่ ✉ จดหมาย ได้เรื่อยๆ ตามช่องว่าง)</span><br>${mailed}</div>` : ''}
     ${btn('close', 'ปิด', '#3a2a7a')}`);
   (w.querySelector('.close') as HTMLElement).onclick = () => w.remove();
+  w.querySelectorAll<HTMLElement>('.it').forEach(t => { t.onclick = () => bus.emit(EV.TOAST, t.dataset.n ?? '', '#e8e2ff'); });
   bus.emit(EV.STATE_CHANGED);
 }
 bus.on('net:offres', (r: OffRes) => { document.getElementById('mc-offclaim')?.remove(); if (runtime.state) delete (runtime.state as { off?: Off }).off; offResult(r); });   // (paid because the hero played again)

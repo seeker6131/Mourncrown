@@ -66,6 +66,7 @@ describe('🌙 starts when the player leaves, stops when back (director 24 Nov)'
 import { offMapSafe, offSafe } from '../src/systems/offFarm';
 import { invSize } from '../src/core/state';
 import { itemDef } from '../src/data/items';
+import { mailOf, claimMail } from '../src/systems/mail';
 describe('🌙 the map: picked or the highest; lowered when the hero cannot hold it; gear shown even when sold (director 24 Nov)', () => {
   it('a picked map is used; 0 = the highest open; a weak hero is moved down', () => {
     const now = 1e12, a = hero(40); offArm(a, 5, now); offAway(a, now); expect((a as { off?: { n?: number } }).off!.n).toBe(5);
@@ -75,12 +76,18 @@ describe('🌙 the map: picked or the highest; lowered when the hero cannot hold
     const r = offSettle(b, now + 3600000, rnd)!; expect(r.n).toBe(top);
     if (top < 20) expect(r.want).toBeGreaterThan(top);   // (a hero with no gear cannot hold the highest map open at Lv40)
   });
-  it('a full bag: gear first into the free slots, the rest sold — and listed as sold', () => {
+  it('a full bag: gear first into the free slots, the rest NOT sold — into a letter, claimed bit by bit as the bag has room', () => {
     const now = 1e12, s = hero(60); while (s.inventory.length < invSize(s) - 1) s.inventory.push({ uid: 9000 + s.inventory.length, id: 'scroll_return', qty: 1, upg: 0 } as never);
     offStart(s, 5, now); const r = offSettle(s, now + 8 * 3600000, rnd)!;
-    expect(r.sold).toBeGreaterThan(0); expect(r.soldItems!.length).toBeGreaterThan(0);
-    expect(r.soldItems!.some(i => itemDef(i.id).type !== 'material' && itemDef(i.id).type !== 'consumable')).toBe(true);
-    const kept = r.items.filter(i => i.rar >= 0); expect(kept.length).toBeGreaterThan(0);
-    expect(Math.min(...kept.map(i => i.rar))).toBeGreaterThanOrEqual(Math.max(...r.soldItems!.filter(i => i.rar >= 0).map(i => i.rar)));   // (the rarest kept)
+    expect(r.sold).toBe(0); expect(r.mailItems!.length).toBeGreaterThan(0);
+    const box = mailOf(s), m = box[0]; expect(m.loot!.length).toBeGreaterThan(0);
+    const total = m.loot!.reduce((a, i) => a + i.qty, 0), gear = m.loot!.filter(i => !itemDef(i.id).stack);
+    expect(gear.length).toBeGreaterThan(0); expect(gear.every(i => typeof i.rar === 'number')).toBe(true);   // (gear keeps its rolls)
+    expect(claimMail(s, m.id)).toBe('bag');   // (still full)
+    s.inventory.splice(0, 3);   // (three slots free)
+    const c1 = claimMail(s, m.id) as { got: string; left?: number }; expect(c1.left).toBeGreaterThan(0); expect(m.claimed).toBeUndefined();
+    let tries = 0; while (!m.claimed && tries++ < 100) { s.inventory.splice(0, 999); const c = claimMail(s, m.id) as { left?: number }; expect(typeof c).toBe('object'); if (c.left) expect(c.left).toBeGreaterThan(0); }   // (empty the bag, claim again — until it is all out)
+    expect(m.claimed).toBeTruthy(); expect(m.loot!.length).toBe(0);
+    expect(total).toBeGreaterThan(3);
   });
 });

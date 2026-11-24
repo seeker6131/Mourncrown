@@ -11,9 +11,10 @@ import { derive } from './stats';
 import { applyKill } from './rewards';
 import { vipActive } from './premium';
 import { supplyPerHour } from './supplies';
-import { addItem, sellPrice } from './inventory';
+import { addItem } from './inventory';
 import { clampRes, energy, restoreEnergy, energyLeft, huntLeft, TONIC_DAY, TONIC_GATHER, TONIC_HUNT } from './economy';
 import { itemDef } from '../data/items';
+import { addLootMail, type MailLoot } from './mail';
 
 export const OFF_LV = 15;
 /** monsters a minute while away (playing by hand is several times more) */
@@ -92,7 +93,7 @@ export function offMapSafe(s: GameState, pick: number) {
 }
 /** a trip that is counting or stopped (not only waiting) */
 export const offRan = (s: GameState) => !!(s as OS).off?.at;
-export interface OffResult { /** the map picked, when it was lowered for safety */ want?: number; /** sold because the bag was full */ soldItems?: { id: string; qty: number; rar: number }[]; mins: number; kills: number; n: number; vip: boolean; exp: number; gold: number; levels: number; wood: number; stone: number; meat: number; food: number; hungry: boolean; bought: number; boughtGold: number; tonics: number; tired: boolean; items: { id: string; qty: number; rar: number }[]; sold: number; soldGold: number }
+export interface OffResult { /** the map picked, when it was lowered for safety */ want?: number; /** the bag was full: sent to the mailbox */ mailItems?: { id: string; qty: number; rar: number }[]; mins: number; kills: number; n: number; vip: boolean; exp: number; gold: number; levels: number; wood: number; stone: number; meat: number; food: number; hungry: boolean; bought: number; boughtGold: number; tonics: number; tired: boolean; items: { id: string; qty: number; rar: number }[]; sold: number; soldGold: number }
 /** (server) back: pay the trip and stop (null = no trip running) */
 export function offSettle(s: GameState, now: number, rnd: () => number = Math.random): OffResult | null {
   const o = (s as OS).off; if (!o || !o.at || !o.n) return null;
@@ -137,17 +138,21 @@ export function offSettle(s: GameState, now: number, rnd: () => number = Math.ra
     s.res.wood += wood; s.res.stone += stone; s.res.food += meat; clampRes(s);
     res.wood = s.res.wood - w0; res.stone = s.res.stone - s0; res.meat = s.res.food - f0;
   }
-  // into the bag — what joins a stack already there first (no new slot), then gear from the rarest down, then new stacks; what does not fit is sold to the
-  // shop (24 Nov: a full bag sold every sword / bow / helmet and the card showed none of it — now the card lists it as sold)
+  // into the bag — what joins a stack already there first (no new slot), then gear from the rarest down, then new stacks; what does
+  // not fit goes to a letter (24 Nov: a full bag sold every sword / bow / helmet unseen — director: never sell, mail it)
   const had = new Set(s.inventory.map(i => i.id)), rank = (g: (typeof got)[number]) => g.gear ? 1 : itemDef(g.id).stack && had.has(g.id) ? 0 : 2;
   got.sort((a, b) => rank(a) - rank(b) || (b.gear?.rar ?? 0) - (a.gear?.rar ?? 0));   // (a stack already in the bag, then gear, then new stacks)
+  const loot: MailLoot[] = [];
   const sum = new Map<string, { id: string; qty: number; rar: number }>(), gone = new Map<string, { id: string; qty: number; rar: number }>();
   const note = (m: typeof sum, g: (typeof got)[number]) => { const k = g.id + ':' + (g.gear?.rar ?? ''); const e = m.get(k) ?? { id: g.id, qty: 0, rar: g.gear?.rar ?? -1 }; e.qty += g.qty; m.set(k, e); };
   for (const g of got) {
     if (addItem(s, g.id, g.qty, 0, g.gear)) note(sum, g);
-    else { const v = sellPrice({ uid: 0, id: g.id, qty: 1, upg: 0, ...(g.gear ?? {}) } as never) * g.qty; s.gold += v; res.sold += g.qty; res.soldGold += v; note(gone, g); }
+    else { note(gone, g); const l = loot.find(q => !g.gear && !q.rar && q.id === g.id); if (l) l.qty += g.qty; else loot.push({ id: g.id, qty: g.qty, ...(g.gear ?? {}) }); }
   }
-  if (gone.size) res.soldItems = [...gone.values()].sort((a, b) => b.rar - a.rar || b.qty - a.qty);
+  if (gone.size) {   // 📬 (director 24 Nov) never sold: into a letter, claimed bit by bit as the bag has room
+    res.mailItems = [...gone.values()].sort((a, b) => b.rar - a.rar || b.qty - a.qty);
+    addLootMail(s, { from: 'ฟาร์มออฟไลน์', title: '📬 ของจากฟาร์มออฟไลน์', text: 'กระเป๋าเต็มระหว่างฟาร์ม ของที่เหลืออยู่ในจดหมายนี้ — กดรับได้เรื่อยๆ ตามช่องว่างในกระเป๋าจนกว่าจะหมด' }, loot, now);
+  }
   res.items = [...sum.values()].sort((a, b) => b.rar - a.rar || b.qty - a.qty);
   return res;
 }

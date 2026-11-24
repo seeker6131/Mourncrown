@@ -1,3 +1,4 @@
+import { gameRef } from './core/gameRef';
 import Phaser from 'phaser';
 import { catchRefLink } from './systems/refer';
 import { BootScene } from './scenes/BootScene';
@@ -55,6 +56,7 @@ const game = new Phaser.Game({
   scene: [BootScene, TitleScene, TopDownScene, TdUIScene],
   fps: { target: 60 },
 });
+gameRef.g = game as unknown as typeof gameRef.g;   // (DOM windows draw item icons from the game's pictures)
 
 function resize() {
   game.scale.resize(Math.round(window.innerWidth * DPR), Math.round(window.innerHeight * DPR));

@@ -9,11 +9,13 @@ import { gainExp } from './stats';
 import { grantCbt, cbtGot, CBT_VIP_DAYS, CBT_TITLE, CBT_PACK } from './cbtGift';
 
 export interface Gift { /** ⭐ EXP (24 Nov: compensation for a lost offline trip) */ exp?: number; gold?: number; wood?: number; stone?: number; food?: number; items?: { id: string; qty: number }[] }
-export interface Mail extends Gift { id: string; at: number; from: string; title: string; text: string; until?: number; claimed?: number; read?: boolean; /** 'cbt' = the CBT testers' gift (VIP 7 days + title + pack) */ kind?: 'cbt' }
+/** 🌙 (24 Nov) items the game itself puts in a letter (an offline trip's loot that did not fit): gear keeps its rolls */
+export interface MailLoot { id: string; qty: number; rar?: number; aff?: { k: string; v: number }[]; set?: string }
+export interface Mail extends Gift { /** (server-made only, never from the back office) */ loot?: MailLoot[]; id: string; at: number; from: string; title: string; text: string; until?: number; claimed?: number; read?: boolean; /** 'cbt' = the CBT testers' gift (VIP 7 days + title + pack) */ kind?: 'cbt' }
 type MS = GameState & { mail?: Mail[]; mailAll?: number };
 export const MAIL_MAX = 60;
 export const mailOf = (s: GameState) => ((s as MS).mail ??= []);
-export const hasGift = (m: Mail) => !!(m.kind || m.exp || m.gold || m.wood || m.stone || m.food || m.items?.length);
+export const hasGift = (m: Mail) => !!(m.kind || m.loot?.length || m.exp || m.gold || m.wood || m.stone || m.food || m.items?.length);
 export const mailLive = (m: Mail, now = Date.now()) => !m.until || now < m.until;
 /** letters waiting: gifts not yet claimed (and still in date) + unread letters */
 export const mailWaiting = (s: GameState, now = Date.now()) => mailOf(s).filter(m => mailLive(m, now) && ((hasGift(m) && !m.claimed) || !m.read)).length;
@@ -26,6 +28,7 @@ export function giftText(g: Gift & { kind?: string }) {
   if (g.wood) out.push(`🪵 ${g.wood.toLocaleString()}`);
   if (g.stone) out.push(`🪨 ${g.stone.toLocaleString()}`);
   if (g.food) out.push(`🍖 ${g.food.toLocaleString()}`);
+  for (const it of (g as Mail).loot ?? []) out.push(`${ITEMS[it.id]?.name ?? it.id}${it.qty > 1 ? ' x' + it.qty : ''}`);
   for (const it of g.items ?? []) out.push(`${ITEMS[it.id]?.name ?? it.id}${it.qty > 1 ? ' x' + it.qty : ''}`);
   return out.join(' • ');
 }
@@ -42,13 +45,21 @@ export function addMail(s: GameState, m: Omit<Mail, 'id' | 'at'> & { id?: string
   const cg = cleanGift(m);
   const mail: Mail = { ...m, ...cg, items: cg.items, id, at: m.at ?? now, title: String(m.title ?? '').slice(0, 40) || 'จดหมาย', text: String(m.text ?? '').slice(0, 300), from: String(m.from ?? 'ระบบ').slice(0, 24) };
   if (!mail.items) delete mail.items;   // (only real items, cleaned — never what was passed in)
+  delete mail.loot;   // (loot only through addLootMail)
   box.unshift(mail);
   while (box.length > MAIL_MAX) { const i = box.map(q => !hasGift(q) || !!q.claimed || !mailLive(q, now)).lastIndexOf(true); box.splice(i >= 0 ? i : box.length - 1, 1); }
   return mail;
 }
+/** (server) 🌙 a letter holding items that did not fit the bag (gear with its rolls); claimed bit by bit as the bag has room */
+export function addLootMail(s: GameState, m: { from: string; title: string; text: string }, loot: MailLoot[], now = Date.now()) {
+  const clean = loot.filter(i => ITEMS[i.id] && i.qty > 0).map(i => ({ ...i, qty: Math.floor(i.qty) }));
+  if (!clean.length) return null;
+  const mail = addMail(s, m, now); if (!mail) return null;
+  mail.loot = clean; return mail;
+}
 export function readMail(s: GameState, id: string) { const m = mailOf(s).find(q => q.id === id); if (!m) return false; m.read = true; return true; }
 /** claim a letter's gift: all of it or nothing (the bag must have room for the items that do not stack) */
-export function claimMail(s: GameState, id: string, now = Date.now()): 'missing' | 'claimed' | 'expired' | 'bag' | { got: string } {
+export function claimMail(s: GameState, id: string, now = Date.now()): 'missing' | 'claimed' | 'expired' | 'bag' | { got: string; left?: number } {
   const m = mailOf(s).find(q => q.id === id); if (!m || !hasGift(m)) return 'missing';
   if (m.claimed) return 'claimed';
   if (!mailLive(m, now)) return 'expired';
@@ -58,6 +69,18 @@ export function claimMail(s: GameState, id: string, now = Date.now()): 'missing'
     if (s.inventory.length + need > invSize(s)) return 'bag';
     if (grantCbt(s, now) !== true) return 'expired';
     m.claimed = now; m.read = true; return { got: giftText(m) };
+  }
+  if (m.loot?.length) {   // 🌙 as much as the bag holds now; the rest stays in the letter for the next claim
+    const got: MailLoot[] = [], left: MailLoot[] = [];
+    for (const it of m.loot) {
+      const stack = !!ITEMS[it.id]?.stack;
+      if (stack) { if (addItem(s, it.id, it.qty)) got.push(it); else left.push(it); continue; }
+      let n = 0; for (let i = 0; i < it.qty; i++) { if (!addItem(s, it.id, 1, 0, { rar: it.rar, aff: it.aff, set: it.set })) break; n++; }
+      if (n) got.push({ ...it, qty: n }); if (n < it.qty) left.push({ ...it, qty: it.qty - n });
+    }
+    if (!got.length) return 'bag';
+    m.loot = left; m.read = true; if (!left.length) m.claimed = now;
+    return { got: giftText({ loot: got } as Mail), ...(left.length ? { left: left.reduce((a, i) => a + i.qty, 0) } : {}) };
   }
   const items = m.items ?? [], need = items.reduce((n, it) => n + (ITEMS[it.id]?.stack ? (s.inventory.some(i => i.id === it.id) ? 0 : 1) : it.qty), 0);
   if (s.inventory.length + need > invSize(s)) return 'bag';
