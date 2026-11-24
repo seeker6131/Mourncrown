@@ -1294,13 +1294,12 @@ export class Panels implements GuildHost {
   // ---------------- TEST: FORM SWITCHER ----------------
   buildForms(c: Phaser.GameObjects.Container) {
     const s = S(), ui = this.ui, k = this.k;
-    const W = Math.min(600, ui.VW - 16), H = 330;
+    const W = Math.min(600, ui.VW - 16), H = 350;
     const { x, y } = this.window(c, W, H, '👑 แอดมิน: เปลี่ยนอาชีพ / ร่าง');
+    c.add(k.button(x + W - 14 - 190, y + 32, 190, 44, '🧪 ห้องเทสสกิน', () => { this.close(); openSkinTest(); }, { size: 10, color: 0x2a6a3a }));
     const cols = 4, bw = (W - 28 - (cols - 1) * 6) / cols;
     ALL_FORMS.forEach((f, i) => {
-      const r = i === 0 ? 0 : 1 + Math.floor((i - 1) / 3), col = i === 0 ? 0 : Math.floor((i - 1) / 3);
-      const row = i === 0 ? 0 : 1 + ((i - 1) % 3);
-      void r;
+      const col = i === 0 ? 0 : Math.floor((i - 1) / 4), row = i === 0 ? 0 : 1 + ((i - 1) % 4);   // (a column per class, a row per form — 4 forms since form 5; it was laid out for 3 and the grid broke)
       const bx = x + 14 + col * (bw + 6), by = y + 32 + row * 52;
       const cur = s.cls === f.cls && s.tier === f.tier;
       c.add(k.button(bx, by, bw, 44, `${formName(f.cls, f.tier)}\nร่าง ${f.tier + 1} • Lv${FORM_LEVEL[f.tier]}+`, () => {
