@@ -233,7 +233,10 @@ def hit_frame(dd):
 HIT = {'np8': {'attack': 4}, 'np10': {'attack': 5}, 'mo18': {'attack': 6}}
 # Frames the AI got wrong (seen with tools/audit_dirs.py <out> <key> attack 1 --raw): they are removed before retiming.
 # {key: {animation: {direction: [frame numbers of the clip as generated, 0 = the idle picture]}}}
-DROP = {}
+DROP = {
+    # 💎 gacha skins (24 Nov): frames where the blade smears, turns grey or doubles
+    'sk_s_sl2': {'attack': {'south-east': [0, 1], 'north-east': [0, 2, 6], 'north-west': [4, 6], 'west': [4, 5], 'south-west': [4, 5]}},
+}
 # Frames with a stray speck the AI left beside the body (same numbering): every detached piece under 40 px is wiped.
 SPECKS = {'hr1': {'attack': {'south': [6]}}, 'heroF': {'attack': {'south': [0, 1]}}}
 
@@ -270,7 +273,8 @@ def build(key, zips, man):
         for d, bad in dd.items():
             if d in anims.get(a, {}):
                 n0 = len(anims[a][d]); keep = [f for i, f in enumerate(anims[a][d]) if i not in bad]
-                anims[a][d] = keep + [anims[a][d][0]] * (n0 - len(keep))      # same length: the gap is filled with the idle picture
+                fill = keep[-1] if key.startswith('sk_') and keep else anims[a][d][0]   # (skins: clips have no idle frame 0 — hold the last good frame)
+                anims[a][d] = keep + [fill] * (n0 - len(keep))      # same length: the gap is filled with the idle picture
     # heroes / villagers only: their text-made clips stood still for half the clip. A monster's or boss's wind-up moves
     # little against its big body and would be cut away, so their clips stay as generated.
     if human and os.environ.get('RAW_CLIPS') != '1':      # RAW_CLIPS=1: import the clips as generated (to pick frames for DROP)

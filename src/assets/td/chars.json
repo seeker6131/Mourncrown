@@ -3145,8 +3145,40 @@
 "west",
 "south-west"
 ],
-"idleFs": 64,
-"idleFoot": 63,
-"anims": {}
+"idleFs": 96,
+"idleFoot": 95,
+"anims": {
+"attack": {
+"fs": 88,
+"n": 8,
+"dirs": [
+"south",
+"south-east",
+"east",
+"north-east",
+"north",
+"north-west",
+"west",
+"south-west"
+],
+"foot": 85,
+"hit": 2
+},
+"walk": {
+"fs": 76,
+"n": 8,
+"dirs": [
+"south",
+"south-east",
+"east",
+"north-east",
+"north",
+"north-west",
+"west",
+"south-west"
+],
+"foot": 75
+}
+}
 }
 }
