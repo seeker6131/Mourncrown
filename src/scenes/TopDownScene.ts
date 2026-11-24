@@ -22,7 +22,7 @@ import { raidAtLocal, setTownView } from '../net/townView';
 import { itemDef as idef } from '../data/items';
 import { SETS } from '../data/sets';
 import { Crowd } from '../world/crowd';
-import { sfx } from '../audio/sfx';
+import { sfx, atkLine } from '../audio/sfx';
 import { playSkill } from '../audio/skillSfx';
 import { PathGrid } from '../world/pathfind';
 import { ensurePfx, pfxFor } from '../world/pfx';
@@ -2641,7 +2641,7 @@ export class TopDownScene extends Phaser.Scene {
     const F = this.F;
     playAnim(h, F.key, this.swing, this.dir, false); this.link?.hit(this.swing, this.dir);
     h.anims.timeScale = paced && gap < SWING_MS ? SWING_MS / gap : 1;   // (very fast heroes: the swing plays quicker)
-    this.time.delayedCall(Math.max(60, hitMs(F.key, this.swing, 210) - 90), () => sfx.swing());   // the whoosh just before the weapon lands
+    this.time.delayedCall(Math.max(60, hitMs(F.key, this.swing, 210) - 90), () => sfx.atk(atkLine(S().cls, F.key)));   // the whoosh / twang / shimmer just before the weapon lands — by class (director 25 Nov)
     if (this.stageN) { this.combat.heroAttack(F.key, paced ? gap / SWING_MS : 1); this.pvpStrike('atk'); }
     else if (this.defense) this.defense.heroAttack(F.key);
     else if (this.raid) this.raid.heroAttack(F.key);

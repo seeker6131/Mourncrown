@@ -23,7 +23,7 @@ import { saveGame } from '../core/save';
 import { derive, gainExp, calcDamage } from '../systems/stats';
 import { addItem } from '../systems/inventory';
 import { act, actServer, isOnline, refused } from '../net/client';
-import { sfx } from '../audio/sfx';
+import { sfx, atkLine } from '../audio/sfx';
 import { element } from '../audio/skillSfx';
 import { SKILL_PFX, playPfx } from './pfx';
 import { SETS } from '../data/sets';
@@ -701,7 +701,7 @@ export class Combat {
     const viaRoom = !!net && !m.local;
     if (viaRoom) { net!.dmg(m.sid, dmg); m.tgt = undefined; } else m.hp -= dmg;   // online the room takes the HP off and says when it dies
     m.hitT = this.s.time.now;
-    if (this.s.time.now > this.hitSfxT) { this.hitSfxT = this.s.time.now + 70; if (crit) sfx.crit(); else sfx.hit(); }
+    if (this.s.time.now > this.hitSfxT) { this.hitSfxT = this.s.time.now + 70; sfx.hitBy(atkLine(S().cls, this.s.hero.texture.key.startsWith('c_hg') ? 'hg' : ''), crit); }   // (the hit sound by class line)
     const st = magic ? (crit ? DMG.magicCrit : DMG.magic) : (crit ? DMG.physCrit : DMG.phys);
     this.dmgText(m.x + (Math.random() - 0.5) * 10, m.y - m.m.size * 0.75, dmg, st, crit, magic);
     if (fxDone) { /* the PixelLab hit effect is the only one (no stacked effects) */ }

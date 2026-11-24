@@ -69,6 +69,9 @@ function noise(dur: number, vol = 0.2, freq = 1000, delay = 0, q = 1) {
   s.start(t);
 }
 
+/** which normal-attack sound a hero makes */
+export type AtkLine = 'sword' | 'bow' | 'hammer' | 'magic' | 'basic';
+export const atkLine = (cls: string, form = ''): AtkLine => form === 'hg' ? 'basic' : cls === 'sword' ? 'sword' : cls === 'archer' ? 'bow' : cls === 'mage' ? 'magic' : cls === 'cleric' ? 'hammer' : 'basic';
 export const sfx = {
   swing() { if (!audioState.sfx) return; if (!sample(['knifeSlice', 'knifeSlice2'], 0.45)) noise(0.12, 0.25, 2400, 0, 0.7); },
   chop() { if (!audioState.sfx) return; if (!sample(['chop'], 0.6, 0.1)) noise(0.1, 0.3, 700); },
@@ -104,6 +107,25 @@ export const sfx = {
   error() { if (!audioState.sfx) return; tone(160, 0.15, 'square', 0.1); },
   bossRoar() { if (!audioState.sfx) return; tone(80, 0.9, 'sawtooth', 0.25, -30); noise(0.9, 0.3, 250, 0, 0.5); },
   arrow() { if (!audioState.sfx) return; noise(0.1, 0.18, 3000); },
+  /** ⚔🏹🔨🔮 the normal attack, by class line (director 25 Nov: "every attack sounded like a sword — a bow shoots, a sword slashes,
+   *  a hammer smashes, magic is magic"): sword = a blade whoosh with a steel ring; bow = the string's twang and the arrow's hiss;
+   *  hammer = a heavy low swoosh; magic = a rising shimmer. Made in code (no files), a little different every time. */
+  atk(line: AtkLine) {
+    if (!audioState.sfx) return; const r = () => 1 + (Math.random() - 0.5) * 0.12;
+    if (line === 'bow') { tone(140 * r(), 0.22, 'triangle', 0.22, -40); tone(280 * r(), 0.12, 'sine', 0.08, -60); noise(0.05, 0.16, 4200, 0, 1.5); noise(0.16, 0.12, 2600, 0.04, 0.8); return; }
+    if (line === 'magic') { tone(520 * r(), 0.24, 'sine', 0.11, 900); tone(780 * r(), 0.26, 'triangle', 0.05, 1300, 0.03); noise(0.28, 0.06, 6500, 0, 2); return; }
+    if (line === 'hammer') { noise(0.26, 0.28, 420 * r(), 0, 0.6); tone(95 * r(), 0.2, 'sine', 0.1, -30); return; }
+    if (line === 'sword') { if (!sample(['knifeSlice', 'knifeSlice2'], 0.45)) noise(0.12, 0.25, 2400, 0, 0.7); tone(2600 * r(), 0.14, 'sine', 0.035, -400, 0.03); return; }
+    sfx.swing();
+  },
+  /** the normal hit landing, by class line: a blade's cut, an arrow's thunk, a hammer's heavy thud with a clank, a magic zap */
+  hitBy(line: AtkLine, crit = false) {
+    if (!audioState.sfx) return; const r = () => 1 + (Math.random() - 0.5) * 0.12;
+    if (line === 'bow') { noise(0.05, 0.32, 1100 * r()); tone(190 * r(), 0.07, 'square', 0.1, -90); tone(900, 0.03, 'sine', 0.06); if (crit) sfx.crit(); return; }
+    if (line === 'magic') { tone(1300 * r(), 0.14, 'sawtooth', 0.05, -1000); noise(0.12, 0.18, 2600); [1568, 2093].forEach((f, i) => tone(f * r(), 0.12, 'sine', 0.04, 0, 0.03 + i * 0.03)); if (crit) sfx.crit(); return; }
+    if (line === 'hammer') { tone(70 * r(), 0.28, 'sine', 0.34, -30); noise(0.14, 0.4, 300); tone(540 * r(), 0.09, 'square', 0.06, -120, 0.01); if (crit) sfx.crit(); return; }
+    if (crit) sfx.crit(); else sfx.hit();
+  },
   magic() { if (!audioState.sfx) return; tone(600, 0.25, 'sine', 0.1, 600); },
   upgradeOk() { if (!audioState.sfx) return; tone(880, 0.1, 'square', 0.1); tone(1320, 0.3, 'square', 0.1, 0, 0.1); noise(0.1, 0.3, 4000); },
   upgradeFail() { if (!audioState.sfx) return; tone(300, 0.3, 'sawtooth', 0.12, -200); },
