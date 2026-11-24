@@ -2,13 +2,15 @@
 
 > ใช้ได้กับ AI ทุกตัว (Claude / ChatGPT-Codex / อื่นๆ). ผู้ทำต่อต้องมีสิทธิ์ push ที่ repo `seeker6131/Mourncrown` (เดิมชื่อ RPG-Newgame) และรัน `npm`, `python3`, Playwright ได้
 
-อัปเดต: 2026-11-24 19:00 · branch **`ccr-dcfcac78-b3qj60`** (push ที่นี่เท่านั้น) · เว็บ: **https://mourncrown.pages.dev/** (ลิงก์เก่า seeker6131.github.io/Mourncrown พาไปอัตโนมัติ)
+อัปเดต: 2026-11-24 19:30 · branch **`ccr-dcfcac78-b3qj60`** (push ที่นี่เท่านั้น) · เว็บ: **https://mourncrown.pages.dev/** (ลิงก์เก่า seeker6131.github.io/Mourncrown พาไปอัตโนมัติ)
 ประวัติงานเก่าทั้งหมด (ละเอียด แต่บางส่วนล้าสมัย): `docs/HANDOFF_HISTORY.md` · ดีไซน์: `docs/GAME_DESIGN.md` · ความเสี่ยงออนไลน์: `docs/ONLINE_RISKS.md`
 
 ---
 ## 0. ⭐ สถานะล่าสุด (2026-11-24 00:40 — OBT เปิดแล้ว ~20-35 คนออนไลน์; ทุกอย่างข้างล่างอัพแล้ว เว้นแต่เขียนว่าไม่) — อ่านส่วนนี้ก่อน
 
-**🧭 ส่งต่องาน 24 พ.ย. 19:00 (ล่าสุด — อ่านก่อนอย่างอื่น) · อัพแล้วทั้งหมด ไม่มีงานค้างที่ยังไม่อัพ**
+**🧭 ส่งต่องาน 24 พ.ย. 19:30 (ล่าสุด — อ่านก่อนอย่างอื่น) · อัพแล้วทั้งหมด ไม่มีงานค้างที่ยังไม่อัพ**
+- **เครื่องมือ/ข้อมูลสำคัญสำหรับคนรับงานต่อ**: D1 อ่านอย่างเดียว `python3 -I tools/d1_read.py "SELECT ..."` (ตัดแถว 600 ตัวอักษร — ต้องการข้อมูลเต็มใช้สคริปต์เดียวกันแต่ไม่ตัด) · เซิร์ฟ `python3 -I tools/deploy_server.py` (คีย์ Cloudflare ใส่โดย proxy ของ environment — ไม่มีสิทธิ์ Pages, ไม่จำเป็น) · เว็บ: GitHub `actions_run_trigger` deploy.yml ref `ccr-dcfcac78-b3qj60` → push gh-pages → **ทั้ง github.io และ mourncrown.pages.dev อัปเดตเอง** (Cloudflare Pages ต่อ Git branch gh-pages) · เช็คว่าขึ้น: `curl -s https://mourncrown.pages.dev/ | grep -o 'index-[^"]*\.js'` · บัญชีแอดมิน = ToeyDev `6d898d8003a7f618019b9345` (Google) · ปิดเซิร์ฟ = หลังบ้าน 🧹 ข้อ 1️⃣ เท่านั้น (**ห้ามข้อ 3️⃣ ล้างข้อมูล**)
+- **⚔ หลังบ้านส่งอุปกรณ์มีค่าพิเศษ (อัพแล้ว 19:20)**: หน้าผู้เล่น → "⚔ ส่งอุปกรณ์" เลือกระดับ → ช่อง → ไอเทม (ชื่อ+ช่อง+อาชีพ) → ค่าพิเศษ 💯 สูงสุด / 🎲 สุ่มแบบดรอป → ตีบวก (SL ≤15) → จำนวน ≤10 · `/admin/givegear` → Player `/givegear` → `makeGearFor(id, max)` (loot.ts) → จดหมาย loot (`MailLoot.upg`) · ธง `admin:givegear` · ผู้กำกับถามว่าผู้เล่นจับได้ไหม: ไอเทมเหมือนดรอปจริง ไม่มีระบบส่องของ/อันดับพลัง แต่ PvP/บอส/ตลาด (ชื่อคนขาย+ค่าเต็มทุกค่า) ทำให้สงสัยได้ — แนะนำใช้ทดสอบเท่านั้น
 - **กฎผู้กำกับ (เพิ่มวันนี้)**: ตอบไทยสั้น+ความเสี่ยงเสมอ · บอกยอด PixelLab ทุกคำตอบ (**$1.30**) · ข้อความ Discord ใส่ code block · อัพเฉพาะ "อัพ/อัพเลย/อัพทั้งหมด" (ไม่งั้น commit `[skip ci]`) · ห้ามโชว์เรท/ตัวเลขลับ · **เจอบัคแก้ทันที แต่ถ้าเป็นการออกแบบ/วิธีใหม่ → รายงานผู้กำกับก่อนทำเสมอ** · "อย่าให้กระทบผู้เล่นปกติ" (กันโกงห้ามวาร์ป/เด้งกลับคนปกติ) · คุยก่อนเจนภาพ PixelLab
 - **🔗 ย้ายเว็บ → `mourncrown.pages.dev`** (Cloudflare Pages ต่อ Git อ่าน branch **gh-pages** — deploy.yml เดิม push gh-pages → ทั้ง github.io และ pages.dev อัปเดตพร้อมกัน, deploy เว็บวิธีเดิม) · `public/move.js` (ON=true): บน github.io ส่งไป pages.dev + บัญชีใน `#mig=` (fragment ไม่ถึงเซิร์ฟ) → `src/core/moveIn.ts` รับก่อนอ่านบัญชี (ไม่มีบัญชี=รับ, มีตัวอื่น=ใส่ใน "ตัวละครเดิม") + admin.html รับเอง · `ORIGINS` เพิ่ม pages.dev · `refLink` ใช้ลิงก์ใหม่ · Google OAuth origin เพิ่มแล้ว · คีย์ Cloudflare ไม่มีสิทธิ์ Pages (ไม่จำเป็น) · เทส `tests/moveIn.test.ts`
 - **💳 เติมเงิน**: Thunder จับคู่ได้เฉพาะสลิปเข้าเลขบัญชี → สลิปพร้อมเพย์ทุกแบบเคยค้าง review · ตอนนี้ `receiverIsOwner` (topup.ts): ชื่อผู้รับมี "เวนิช" (เขียนเป็นโค้ด \u) + เลขท้ายพร้อมเพย์/บัญชี ∈ `OWNER_TAILS` [1106 KBANK, 5512 e-wallet K PLUS, 7832 PromptPay เบอร์] หรือเลขท้าย QR ที่ตั้ง → ผ่านเอง (ทดสอบจริง 16:57 ผ่าน) · QR ปัจจุบัน = PromptPay เบอร์ …7832 · ป๊อปอัป "เติมเงินสำเร็จ" + เสียง `sfx.paid` (`src/ui/paidDom.ts`, `/topup` ส่ง note พร้อม `paid`) · VIP ทั้ง 14 คนตรวจแล้วมีที่มาถูกต้อง (kxkxkx/Zenty = แอดมินให้มือ ref `hand-`)
@@ -321,13 +323,15 @@ npx vite --port 5173        # dev server (ทดสอบด้วย Playwright
 
 ## 9. Prompt เริ่มงาน (ก๊อปวางให้ AI ตัวใหม่)
 ```
-คุณคือผู้พัฒนาเกม Mourncrown (Phaser 3 + TypeScript + Vite) ใน repo seeker6131/Mourncrown (เดิม RPG-Newgame)
-branch ccr-dcfcac78-b3qj60 (ทำงานและ push ที่ branch นี้เท่านั้น)
-1) อ่าน HANDOFF.md ให้ครบก่อนแก้อะไร (เริ่มที่ข้อ 0 สถานะล่าสุด) แล้วทำตามกฎในข้อ 0–1 ทุกข้อ — ห้ามอัพเว็บ/เซิร์ฟก่อนผู้ใช้สั่ง "อัพ"
-2) ผู้ใช้คือ Game Director ไม่เขียนโค้ด คุยภาษาไทย สั้น ตรง — คุณแก้โค้ด รันเทส commit push เองทั้งหมด
-3) ก่อน push ทุกครั้ง: npx tsc --noEmit -p . && npm test && npm run build ต้องผ่าน
-4) ข้อความไทยใหม่ต้องเพิ่มคำแปลใน src/core/i18n.ts · ตรรกะที่ให้ของมีค่าต้องผ่าน act() → src/server/handlers.ts
-5) หลังทำเสร็จสรุปให้ผู้ใช้เป็นภาษาไทยแบบคนไม่เขียนโค้ดอ่านรู้เรื่อง (บอกความเสี่ยง + ยอด PixelLab ทุกครั้ง) และอัปเดต HANDOFF.md ข้อ 0
+คุณคือผู้พัฒนาเกม Mourncrown (Phaser 3 + TypeScript + Vite, เซิร์ฟ Cloudflare Worker + Durable Objects + D1) ใน repo seeker6131/Mourncrown
+branch ccr-dcfcac78-b3qj60 (ทำงานและ push ที่ branch นี้เท่านั้น — ก่อน push: git fetch origin ccr-dcfcac78-b3qj60 && git merge --no-edit FETCH_HEAD)
+เกมอยู่ที่ https://mourncrown.pages.dev (ลิงก์เก่า seeker6131.github.io/Mourncrown พาไปเอง) · OBT เปิดอยู่ มีผู้เล่นจริงและเงินจริง
+1) อ่าน HANDOFF.md ข้อ 0 หัวข้อ "🧭 ส่งต่องาน 24 พ.ย. 19:30" ก่อนอย่างอื่น แล้วทำตามกฎทุกข้อ
+2) ผู้ใช้คือ Game Director ไม่เขียนโค้ด ตอบไทยสั้นๆ ตรงๆ บอกความเสี่ยงทุกครั้ง + บอกยอด PixelLab ($1.30) ทุกคำตอบ · ข้อความ Discord ใส่ code block · ห้ามบอกเรท/ตัวเลขลับ
+3) อัพ (deploy) เฉพาะเมื่อผู้ใช้พิมพ์ "อัพ"/"อัพเลย"/"อัพทั้งหมด" — ไม่งั้น commit ด้วย [skip ci] · เจอบัคแก้ทันที แต่การออกแบบใหม่/วิธีใหม่ ต้องรายงานก่อนทำ · คุยก่อนเจนภาพ PixelLab · ห้ามแตะ worker pixeldeck-pay
+4) ก่อน commit: npx tsc --noEmit -p . && npx tsc --noEmit --strict --target es2022 --module esnext --moduleResolution bundler --skipLibCheck --resolveJsonModule server/worker.ts && npm test && npm run build
+5) ข้อความไทยใหม่ต้องเพิ่มคำแปลใน src/core/i18n.ts (tests/i18n.test.ts ล้มถ้าลืม) · ของมีค่าต้องให้เซิร์ฟตัดสิน (src/server/handlers.ts / server/worker.ts) · ระบบกันโกงห้ามกระทบผู้เล่นปกติ
+6) ทำเสร็จ: สรุปไทยแบบคนไม่เขียนโค้ดอ่านรู้เรื่อง แล้วอัปเดต HANDOFF.md ข้อ 0
 ```
 
 - (2026-11-13) จดหมาย CBT: นอกจากตอนต่อเกม/ทุก act แล้ว ตอนนี้ใส่ให้ตอน heartbeat (2 นาที) และตอนเซฟ (/merge) ด้วย — คนที่ยืนเฉย (ไม่มี act) หรือเกมที่ socket ไม่กลับมาหลัง deploy ยังได้จดหมาย (ChawPz เซฟหลัง deploy ก่อนหน้าแต่ไม่ได้)
