@@ -209,7 +209,7 @@ export class Combat {
       if (time - g.born > 60000) { this.removeLoot(g, true); continue; }
       if (!g.landed || g.busy) continue;
       const d = Math.hypot(g.x - h.x, g.y - h.y);
-      if (g.skip === undefined) g.skip = lootSkip(S(), isGear(itemDef(g.id)), g.rar);   // 👑 VIP: gear below the chosen rarity stays on the ground
+      if (g.skip === undefined) g.skip = lootSkip(S(), isGear(itemDef(g.id)), g.rar, undefined, !!g.set);   // 👑 VIP: gear below the chosen rarity stays on the ground
       if (!g.skip && !this.s.dead && time > g.retryT && d < LOOT_REACH) { this.flyLoot(g); continue; }   // (director: as far as a ranged skill reaches)
       if (!g.skip && !this.s.dead && time > g.retryT && d < FOX_REACH && this.s.fox?.idle) { this.foxFetch(g); continue; }   // (🦊 a little further: the fox runs and carries it back)
       // left on the ground: someone else may take it

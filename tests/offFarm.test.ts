@@ -100,4 +100,10 @@ describe('🌙 the map: picked or the highest; lowered when the hero cannot hold
     offStart(f, 30, now); const q = offSettle(f, now + 6 * 3600000, rnd)!;
     expect(q.dis).toBeUndefined(); expect(gearOf(f, 0) + gearOf(f, 1)).toBeGreaterThan(0);
   });
+  it('👑 the pick-up setting holds on the trip too: unticked rarities are left behind (set pieces with them unless dismantled)', () => {
+    const now = 1e12, v = hero(40) as ReturnType<typeof hero> & { vipUntil?: number; lootOpt?: unknown }; v.vipUntil = now + 864e5; v.lootOpt = { keep: [3], dis: [0, 1, 2], disSet: false };
+    offStart(v, 30, now); const r = offSettle(v, now + 6 * 3600000, rnd)!;
+    expect(v.inventory.filter(i => ((i as { rar?: number }).rar ?? 9) <= 2).length).toBe(0);
+    expect((r.dis ?? 0) + (r.left ?? 0)).toBeGreaterThan(0);
+  });
 });

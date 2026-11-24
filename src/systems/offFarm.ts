@@ -16,7 +16,7 @@ import { clampRes, energy, restoreEnergy, energyLeft, huntLeft, TONIC_DAY, TONIC
 import { itemDef } from '../data/items';
 import { addLootMail, type MailLoot } from './mail';
 import { isGear } from './loot';
-import { lootOpt, disMatch, dismantleYield } from './lootOpt';
+import { lootOpt, disMatch, dismantleYield, lootSkip } from './lootOpt';
 
 export const OFF_LV = 15;
 /** monsters a minute while away (playing by hand is several times more) */
@@ -95,7 +95,7 @@ export function offMapSafe(s: GameState, pick: number) {
 }
 /** a trip that is counting or stopped (not only waiting) */
 export const offRan = (s: GameState) => !!(s as OS).off?.at;
-export interface OffResult { /** the map picked, when it was lowered for safety */ want?: number; /** the bag was full: sent to the mailbox */ mailItems?: { id: string; qty: number; rar: number }[]; mins: number; kills: number; n: number; vip: boolean; exp: number; gold: number; levels: number; wood: number; stone: number; meat: number; food: number; hungry: boolean; bought: number; boughtGold: number; tonics: number; tired: boolean; items: { id: string; qty: number; rar: number }[]; sold: number; soldGold: number; /** 👑 gear pieces auto-dismantled */ dis?: number }
+export interface OffResult { /** the map picked, when it was lowered for safety */ want?: number; /** the bag was full: sent to the mailbox */ mailItems?: { id: string; qty: number; rar: number }[]; mins: number; kills: number; n: number; vip: boolean; exp: number; gold: number; levels: number; wood: number; stone: number; meat: number; food: number; hungry: boolean; bought: number; boughtGold: number; tonics: number; tired: boolean; items: { id: string; qty: number; rar: number }[]; sold: number; soldGold: number; /** 👑 gear pieces auto-dismantled */ dis?: number; /** 👑 gear left behind (rarity not ticked to pick up) */ left?: number }
 /** (server) back: pay the trip and stop (null = no trip running) */
 export function offSettle(s: GameState, now: number, rnd: () => number = Math.random): OffResult | null {
   const o = (s as OS).off; if (!o || !o.at || !o.n) return null;
@@ -141,11 +141,16 @@ export function offSettle(s: GameState, now: number, rnd: () => number = Math.ra
     res.wood = s.res.wood - w0; res.stone = s.res.stone - s0; res.meat = s.res.food - f0;
   }
   if (vip) {   // 👑 the VIP auto-dismantle setting holds here too (player report 25 Nov: "I set dismantle and it still doesn't" — the trip put every Common in the bag)
-    const lo = lootOpt(s); let shards = 0, cores = 0, n = 0;
+    const lo = lootOpt(s); let shards = 0, cores = 0, n = 0, left = 0;
     if (lo.dis.length) for (let i = got.length - 1; i >= 0; i--) {
       const g = got[i], d = itemDef(g.id); if (!isGear(d) || (g.gear?.set && !lo.disSet) || !disMatch(lo.dis, g.gear?.rar ?? d.rarity)) continue;
       const y = dismantleYield(d.rarity); shards += y.shards * g.qty; cores += y.cores * g.qty; n += g.qty; got.splice(i, 1);
     }
+    if (lo.keep.length) for (let i = got.length - 1; i >= 0; i--) {   // ⛏ the "pick up" setting too: gear of an unticked rarity is left behind (as on the map)
+      const g = got[i], d = itemDef(g.id), rar = g.gear?.rar ?? d.rarity; if (!isGear(d) || !lootSkip(s, true, rar, now, !!g.gear?.set)) continue;
+      left += g.qty; got.splice(i, 1);
+    }
+    if (left) res.left = left;
     if (shards) got.push({ id: 'mana_shard', qty: shards });
     if (cores) got.push({ id: 'ancient_core', qty: cores });
     if (n) res.dis = n;

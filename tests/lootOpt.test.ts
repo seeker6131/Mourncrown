@@ -25,6 +25,11 @@ describe('👑 VIP loot settings: tick up to 3 rarities to pick up / to dismantl
     expect(lootSkip(s, true, 1, ctx.now)).toBe(true); expect(lootSkip(s, true, 0, ctx.now)).toBe(false); expect(lootSkip(s, true, 2, ctx.now)).toBe(false);
     expect(lootSkip(s, true, 4, ctx.now)).toBe(false); expect(lootSkip(s, true, 5, ctx.now)).toBe(false); expect(lootSkip(s, false, 1, ctx.now)).toBe(false);
     expect(lootDis(s, ctx.now)).toEqual([0]);
+    // (player report 25 Nov) a set piece of a dismantle rarity stays on the ground unless set pieces are ticked too
+    expect(lootSkip(s, true, 0, ctx.now, true)).toBe(true); expect(lootSkip(s, true, 2, ctx.now, true)).toBe(false);
+    (s as unknown as { lootOpt: unknown }).lootOpt = { keep: [2, 3], dis: [0], disSet: true }; expect(lootSkip(s, true, 0, ctx.now, true)).toBe(false);
+    (s as unknown as { lootOpt: unknown }).lootOpt = { keep: [], dis: [0] }; expect(lootSkip(s, true, 0, ctx.now, true)).toBe(false);   // (nothing ticked to pick up = pick up all)
+    (s as unknown as { lootOpt: unknown }).lootOpt = { keep: [2, 3], dis: [0] };
     const n = startNewGame(); (n as unknown as { lootOpt: unknown }).lootOpt = { keep: [3], dis: [0, 1] };
     expect(lootSkip(n, true, 0, ctx.now)).toBe(false); expect(lootDis(n, ctx.now)).toBeUndefined();
     expect(disMatch([0, 2], 2)).toBe(true); expect(disMatch([0, 2], 1)).toBe(false); expect(disMatch(1, 1)).toBe(true); expect(disMatch([4, 5], 4)).toBe(false);

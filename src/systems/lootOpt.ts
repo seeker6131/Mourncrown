@@ -27,10 +27,12 @@ export function toggleLoot(s: GameState, which: 'keep' | 'dis', rar: number): bo
 export function toggleDisSet(s: GameState) { const o = lootOpt(s); o.disSet = !o.disSet; (s as GameState & { lootOpt?: LootOpt }).lootOpt = o; return o.disSet; }
 /** (device) send with a pickup: set pieces may be dismantled too */
 export const lootDisSet = (s: GameState, now = Date.now()) => vipActive(s, now) && lootOpt(s).disSet;
-/** (device) leave this drop on the ground: VIP, gear, a rarity not ticked (and not to be dismantled) */
-export const lootSkip = (s: GameState, gear: boolean, rar: number, now = Date.now()) => {
+/** (device) leave this drop on the ground: VIP, gear, a rarity not ticked and not to be dismantled — a set piece of a dismantle
+ *  rarity counts as "not to be dismantled" unless set pieces are ticked too (player report 25 Nov: "keeps picking up everything":
+ *  low set pieces were picked up, then kept because sets are not dismantled) */
+export const lootSkip = (s: GameState, gear: boolean, rar: number, now = Date.now(), set = false) => {
   if (!gear || rar > 3 || !vipActive(s, now)) return false;
-  const o = lootOpt(s); return o.keep.length > 0 && !o.keep.includes(rar) && !o.dis.includes(rar);
+  const o = lootOpt(s); return o.keep.length > 0 && !o.keep.includes(rar) && !(o.dis.includes(rar) && (!set || o.disSet));
 };
 /** (device) the rarities to dismantle, sent with a pickup — undefined when not VIP / none ticked */
 export const lootDis = (s: GameState, now = Date.now()) => { const d = lootOpt(s).dis; return vipActive(s, now) && d.length ? d : undefined; };
