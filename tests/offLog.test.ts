@@ -47,4 +47,10 @@ describe.skipIf(!SQL)('offline trip log', () => {
     expect(pl.st.off).toBeUndefined();
     const rows = db.prepare('SELECT * FROM off_log').all(); expect(rows.length).toBe(1); expect(JSON.parse(rows[0].res).mins).toBe(180);
   });
+  it('the game closed while the server object was asleep (nothing read yet): the trip still starts', async () => {
+    const { pl, ws } = await hero({ armed: true, tonic: true });
+    expect(pl.st).toBeFalsy();
+    await pl.webSocketClose(ws);
+    expect(pl.st.off.at).toBeGreaterThan(0);
+  });
 });

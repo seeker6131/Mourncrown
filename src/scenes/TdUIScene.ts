@@ -336,7 +336,9 @@ export class TdUIScene extends Phaser.Scene {
         const on = !!(S() as { off?: unknown }).off, ot = k.text(0, 0, on ? '🌙 เปิดอยู่' : '🌙 ออฟไลน์', 8, vip ? '#ffe7a0' : '#e0d8ff').setOrigin(0.5);
         const oz = this.add.zone(0, 0, 60, 26).setInteractive();
         oz.on('pointerup', () => { sfx.click(); saveGame(S()); openOffFarm((this.td as unknown as { stageN?: number }).stageN ?? 0); });
-        ob.add([...(glow ? [glow] : []), og, ot, oz]); this.root.add(ob); }
+        ob.add([...(glow ? [glow] : []), og, ot, oz]); this.root.add(ob);
+        const offT = () => { const o = (S() as { off?: { end?: number } }).off; ot.setText(o?.end ? '🎁 รับรางวัล' : o ? '🌙 เปิดอยู่' : '🌙 ออฟไลน์'); };   // (24 Nov: was set once — stayed 'on' after claiming)
+        offT(); bus.on(EV.STATE_CHANGED, offT); this.events.once('shutdown', () => bus.off(EV.STATE_CHANGED, offT)); }
       // guild war: switch between watching / fighting in our village and the enemy's (shown only while a war is on)
       this.warBtn = this.add.container(x - 28, y - 34); this.warBg = this.add.graphics(); this.warTx = k.text(0, 0, '', 8.5, '#ffffff').setOrigin(0.5);
       const wz = this.add.zone(0, 0, 110, 26).setInteractive(); wz.on('pointerup', () => { sfx.click(); bus.emit('td:warSwap'); });

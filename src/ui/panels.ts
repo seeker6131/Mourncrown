@@ -1393,7 +1393,7 @@ export class Panels implements GuildHost {
     }, 0x1f4a6a);
     // 📱 several devices (director 16 Nov): a code for the other device, a code from it, heroes played here before
     b('🎁 กล่องลับเทวา (ซื้อ / เปิด)', () => { this.close(); openSbox(); }, 0x5a2a7a);
-    b((s as { off?: unknown }).off ? '🌙 ฟาร์มออฟไลน์ (เปิดอยู่)' : '🌙 ฟาร์มออฟไลน์ (ปิดเกมแล้วยังได้ของ)', () => { saveGame(s); this.close(); openOffFarm((this.ui as unknown as { td?: { stageN?: number; wild?: boolean; dungeon?: unknown } }).td?.stageN ?? 0); }, 0x3a2a6a);
+    b((s as { off?: { end?: number } }).off?.end ? '🎁 ฟาร์มออฟไลน์ (รางวัลรอรับ)' : (s as { off?: unknown }).off ? '🌙 ฟาร์มออฟไลน์ (เปิดอยู่)' : '🌙 ฟาร์มออฟไลน์ (ปิดเกมแล้วยังได้ของ)', () => { saveGame(s); this.close(); openOffFarm((this.ui as unknown as { td?: { stageN?: number; wild?: boolean; dungeon?: unknown } }).td?.stageN ?? 0); }, 0x3a2a6a);
     if (accountToken()) b('📱 เล่นบนอีกเครื่อง (รับโค้ด)', () => { saveGame(s); this.close(); openShowCode(); }, 0x1f4a6a);
     b('📱 ใส่โค้ดจากอีกเครื่อง', () => { saveGame(s); this.close(); openEnterCode(() => location.reload()); }, 0x2a4a5a);
     if (prevHeroes().length) b('↩ ตัวละครเดิมบนเครื่องนี้', () => { saveGame(s); this.close(); openPrev(() => location.reload()); }, 0x3a3a5a);

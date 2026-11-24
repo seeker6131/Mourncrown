@@ -2200,7 +2200,8 @@ export class Player {
     ws.send(JSON.stringify({ t: 'r', q: m.q, ...out }));
     if (m.name === 'kill') await this.killNote((out.r as { refused?: string } | null)?.refused);
   }
-  async webSocketClose(ws: WebSocket) { try { ws.close(); } catch { /* already */ } if (this.st && !this.state.getWebSockets().filter(w => w !== ws).length && offAway(this.st as unknown as GameState, Date.now())) this.dirty = true; await this.persist(); await this.eFlush(true); if (!this.state.getWebSockets().filter(w => w !== ws).length) await this.hello('/bye'); }
+  async webSocketClose(ws: WebSocket) { try { ws.close(); } catch { /* already */ } { const me = (() => { try { return (ws as WSX).deserializeAttachment() as { id?: string } | null; } catch { return null; } })(); if (!this.st && me?.id) await this.load(me.id).catch(() => null); }   // (🌙 woken from hibernation by the close: read the hero so an armed offline trip starts)
+    if (this.st && !this.state.getWebSockets().filter(w => w !== ws).length && offAway(this.st as unknown as GameState, Date.now())) this.dirty = true; await this.persist(); await this.eFlush(true); if (!this.state.getWebSockets().filter(w => w !== ws).length) await this.hello('/bye'); }
   /** 👥 party actions go to the parties' book in the chat-world room, with this hero's own name and level (never the game's) */
   private async party(name: string, a: Record<string, unknown>) {
     const op = ({ partyInvite: 'invite', partyAnswer: 'answer', partyLeave: 'leave', partyKick: 'kick', partySay: 'say', partyInfo: 'info', partyWhere: 'where' } as Record<string, string>)[name];
