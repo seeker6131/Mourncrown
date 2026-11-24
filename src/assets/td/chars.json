@@ -2863,9 +2863,41 @@
 "west",
 "south-west"
 ],
-"idleFs": 64,
-"idleFoot": 62,
-"anims": {}
+"idleFs": 96,
+"idleFoot": 94,
+"anims": {
+"attack": {
+"fs": 104,
+"n": 8,
+"dirs": [
+"south",
+"south-east",
+"east",
+"north-east",
+"north",
+"north-west",
+"west",
+"south-west"
+],
+"foot": 100,
+"hit": 3
+},
+"walk": {
+"fs": 68,
+"n": 8,
+"dirs": [
+"south",
+"south-east",
+"east",
+"north-east",
+"north",
+"north-west",
+"west",
+"south-west"
+],
+"foot": 67
+}
+}
 },
 "sk_a_lt": {
 "dirs": [
