@@ -1,0 +1,547 @@
+{
+ "frames": [
+  {
+   "filename": "fxk-sk-m-lt2-m5-nova 0.png",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 272,
+    "h": 240
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 272,
+    "h": 240
+   },
+   "sourceSize": {
+    "w": 272,
+    "h": 240
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m5-nova 1.png",
+   "frame": {
+    "x": 272,
+    "y": 0,
+    "w": 272,
+    "h": 240
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 272,
+    "h": 240
+   },
+   "sourceSize": {
+    "w": 272,
+    "h": 240
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m5-nova 2.png",
+   "frame": {
+    "x": 544,
+    "y": 0,
+    "w": 272,
+    "h": 240
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 272,
+    "h": 240
+   },
+   "sourceSize": {
+    "w": 272,
+    "h": 240
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m5-nova 3.png",
+   "frame": {
+    "x": 816,
+    "y": 0,
+    "w": 272,
+    "h": 240
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 272,
+    "h": 240
+   },
+   "sourceSize": {
+    "w": 272,
+    "h": 240
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m5-nova 4.png",
+   "frame": {
+    "x": 1088,
+    "y": 0,
+    "w": 272,
+    "h": 240
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 272,
+    "h": 240
+   },
+   "sourceSize": {
+    "w": 272,
+    "h": 240
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m5-nova 5.png",
+   "frame": {
+    "x": 0,
+    "y": 240,
+    "w": 272,
+    "h": 240
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 272,
+    "h": 240
+   },
+   "sourceSize": {
+    "w": 272,
+    "h": 240
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m5-nova 6.png",
+   "frame": {
+    "x": 272,
+    "y": 240,
+    "w": 272,
+    "h": 240
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 272,
+    "h": 240
+   },
+   "sourceSize": {
+    "w": 272,
+    "h": 240
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m5-nova 7.png",
+   "frame": {
+    "x": 544,
+    "y": 240,
+    "w": 272,
+    "h": 240
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 272,
+    "h": 240
+   },
+   "sourceSize": {
+    "w": 272,
+    "h": 240
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m5-nova 8.png",
+   "frame": {
+    "x": 816,
+    "y": 240,
+    "w": 272,
+    "h": 240
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 272,
+    "h": 240
+   },
+   "sourceSize": {
+    "w": 272,
+    "h": 240
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m5-nova 9.png",
+   "frame": {
+    "x": 1088,
+    "y": 240,
+    "w": 272,
+    "h": 240
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 272,
+    "h": 240
+   },
+   "sourceSize": {
+    "w": 272,
+    "h": 240
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m5-nova 10.png",
+   "frame": {
+    "x": 0,
+    "y": 480,
+    "w": 272,
+    "h": 240
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 272,
+    "h": 240
+   },
+   "sourceSize": {
+    "w": 272,
+    "h": 240
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m5-nova 11.png",
+   "frame": {
+    "x": 272,
+    "y": 480,
+    "w": 272,
+    "h": 240
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 272,
+    "h": 240
+   },
+   "sourceSize": {
+    "w": 272,
+    "h": 240
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m5-nova 12.png",
+   "frame": {
+    "x": 544,
+    "y": 480,
+    "w": 272,
+    "h": 240
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 272,
+    "h": 240
+   },
+   "sourceSize": {
+    "w": 272,
+    "h": 240
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m5-nova 13.png",
+   "frame": {
+    "x": 816,
+    "y": 480,
+    "w": 272,
+    "h": 240
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 272,
+    "h": 240
+   },
+   "sourceSize": {
+    "w": 272,
+    "h": 240
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m5-nova 14.png",
+   "frame": {
+    "x": 1088,
+    "y": 480,
+    "w": 272,
+    "h": 240
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 272,
+    "h": 240
+   },
+   "sourceSize": {
+    "w": 272,
+    "h": 240
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m5-nova 15.png",
+   "frame": {
+    "x": 0,
+    "y": 720,
+    "w": 272,
+    "h": 240
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 272,
+    "h": 240
+   },
+   "sourceSize": {
+    "w": 272,
+    "h": 240
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m5-nova 16.png",
+   "frame": {
+    "x": 272,
+    "y": 720,
+    "w": 272,
+    "h": 240
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 272,
+    "h": 240
+   },
+   "sourceSize": {
+    "w": 272,
+    "h": 240
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m5-nova 17.png",
+   "frame": {
+    "x": 544,
+    "y": 720,
+    "w": 272,
+    "h": 240
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 272,
+    "h": 240
+   },
+   "sourceSize": {
+    "w": 272,
+    "h": 240
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m5-nova 18.png",
+   "frame": {
+    "x": 816,
+    "y": 720,
+    "w": 272,
+    "h": 240
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 272,
+    "h": 240
+   },
+   "sourceSize": {
+    "w": 272,
+    "h": 240
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m5-nova 19.png",
+   "frame": {
+    "x": 1088,
+    "y": 720,
+    "w": 272,
+    "h": 240
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 272,
+    "h": 240
+   },
+   "sourceSize": {
+    "w": 272,
+    "h": 240
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "duration": 50
+  }
+ ],
+ "meta": {
+  "app": "PixelLab VFX Creator",
+  "image": "fxk-sk-m-lt2-m5-nova.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 1360,
+   "h": 960
+  },
+  "scale": "1",
+  "anchor": {
+   "kind": "origin",
+   "x": 136,
+   "y": 120
+  },
+  "frameTags": [
+   {
+    "name": "fxk-sk-m-lt2-m5-nova",
+    "from": 0,
+    "to": 19,
+    "direction": "forward"
+   }
+  ]
+ }
+}
