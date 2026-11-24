@@ -61,6 +61,8 @@ export interface Host extends Phaser.Scene {
   others?(): { x: number; y: number; name: string; grab(x: number, y: number): void }[];
 }
 
+/** 💎 skin effects turned toward the target (streaks, spears, beams) — the rest only face left / right */
+const SKIN_ROT = new Set(['s3_charge', 't3_ram', 'a3_pierce', 'a4_spirit', 'a5_sky', 'm4_void', 'm5_galaxy', 'a2_double', 'm2_bolt']);
 /** 💎 skin finishers: their own effect is shown bigger */
 const BIG_FX = new Set(['s4_judgment', 's5_heaven', 't4_titan', 't5_wrath', 'a4_storm', 'a5_star', 'a5_sky', 'm4_meteor', 'm5_comet', 'm5_nova', 's5_storm', 't5_judge']);
 /** sprites drawn on a bigger canvas than the rest of their family (the remade dragon) */
@@ -355,7 +357,7 @@ export class Combat {
    *  a little see-through, shards flying, exploding"): its own art `fxk_<skin>_<skill | hit>` once made (tools/gen_skin_fx.py),
    *  else the usual one in the skin's colours — slightly see-through with a glowing copy behind — and the boom where it lands
    *  (power 0 = none: self buffs). Without a skin: the usual effect, unchanged. */
-  fxS(key: string, what: string, x: number, y: number, depth: number, scale: number, power = 1, flip = false) {
+  fxS(key: string, what: string, x: number, y: number, depth: number, scale: number, power = 1, flip = false, o: { rot?: number; follow?: boolean; origin?: [number, number] } = {}) {
     const def = this.skinDef();
     if (!def) return fx2(this.s, key, x, y, depth, scale)?.setFlipX(flip);
     const own = `fxk_${def.id}_${what}`, has = hasFx2(own), k = has ? own : key, f = def.fire;
@@ -367,9 +369,15 @@ export class Combat {
     { const b = fx2Size(own);   // (the skin's art comes in any size: shown at a set size on screen — a hit, a skill, a finisher; LIMITED a bit bigger)
       const want = what === 'hit' ? 48 : BIG_FX.has(what) ? 150 : 100;
       if (b) scale = scale / 1.1 * want / Math.max(b.h, b.w * 0.85) * (def.tier === 'lt' ? 1.12 : 1); }
-    const sp = fx2(this.s, k, x, y, depth, scale * (has ? 1 : 1.15))?.setFlipX(flip).setAlpha(0.85);
-    if (sp && !has) sp.setTint(f[1] ?? f[0], f[1] ?? f[0], f[0], f[2] ?? f[0]);
-    if (sp && !gfx.low) fx2(this.s, k, x, y, depth - 0.5, scale * (has ? 1.06 : 1.22))?.setFlipX(flip).setOrigin(sp.originX, sp.originY).setTint(def.glow).setAlpha(0.45).setBlendMode(Phaser.BlendModes.ADD);
+    const sp = fx2(this.s, k, x, y, depth, scale)?.setFlipX(flip).setAlpha(0.85);
+    if (!sp) return sp;
+    if (o.origin) sp.setOrigin(o.origin[0], o.origin[1]);
+    if (o.rot !== undefined) sp.setRotation(o.rot).setFlipY(Math.cos(o.rot) < 0);   // (aimed: turned toward the target, never upside down)
+    const gl = gfx.low ? null : fx2(this.s, k, x, y, depth - 0.5, scale * 1.06)?.setFlipX(flip).setFlipY(sp.flipY).setOrigin(sp.originX, sp.originY).setRotation(sp.rotation).setTint(def.glow).setAlpha(0.4).setBlendMode(Phaser.BlendModes.ADD);
+    if (o.follow) {   // (around / in front of the hero: moves with the hero, never left behind)
+      const h = this.s.hero, dx = x - h.x, dy = y - h.y, upd = () => { if (!sp.active) { this.s.events.off('update', upd); return; } sp.setPosition(h.x + dx, h.y + dy); gl?.active && gl.setPosition(h.x + dx, h.y + dy); };
+      this.s.events.on('update', upd);
+    }
     if (power > 0) { this.s.time.delayedCall(what === 'hit' ? 0 : 160, () => skinBoom(this.s, def, x, y, power * 0.7, gfx.low)); if (power >= 1 && !gfx.low) this.s.cameras.main.shake(110, 0.0028); }   // (its art explodes already: the boom adds the shards / flash, smaller)
     return sp;
   }
@@ -405,7 +413,17 @@ export class Combat {
     const SK_AT: Record<string, 'hero' | 'front' | 'land' | 'target'> = { v_bash: 'front', s2_cleave: 'front', s2_whirl: 'hero', s2_guard: 'hero', s3_charge: 'land', s3_crusade: 'front', s3_valor: 'hero', s4_blades: 'hero', s4_aegis: 'hero', a2_double: 'target', a2_fan: 'target', a2_focus: 'hero', a3_pierce: 'target', a3_rain: 'target', a3_trap: 'hero', a4_spirit: 'target', a4_wind: 'hero', m2_bolt: 'target', m2_fire: 'target', m2_heal: 'hero', m3_chain: 'target', m3_arcane: 'hero', m3_volley: 'target', m4_void: 'target', m4_dread: 'hero', t2_slam: 'front', t2_wall: 'hero', t2_recover: 'hero', t3_quake: 'hero', t3_ram: 'land', t3_bulwark: 'hero', t4_fortress: 'hero', t4_lion: 'hero' };
     const sfk = 'fx_sk_' + sk.id, designed = hasFx2(sfk);
     if (designed || u || skin) this.vfx.quietUntil = this.s.time.now + (skin ? 2600 : 1300);
-    if (designed || skin) {   // (💎 a skin: exactly one effect per skill — its own — placed like the designed ones)
+    if (skin) {   // (💎 a skin: exactly one effect per skill — its own; director 25 Nov: "at the right angle, never drifting off the hero")
+      const at = SK_AT[sk.id] ?? (sk.kind === 'rain' || sk.kind === 'shot' || sk.kind === 'pierce' ? 'target' : sk.kind === 'strike' ? 'front' : sk.kind === 'dash' || sk.kind === 'leap' ? 'land' : 'hero');
+      const pw = sk.kind === 'heal' || sk.kind === 'shield' || sk.kind === 'buff' ? 0 : 1, rot = SKIN_ROT.has(sk.id), body = -20;   // (self buffs glow, never explode; body = the hero's middle)
+      if (at === 'hero') this.s.time.delayedCall(40, () => this.fxS(sfk, sk.id, h.x, h.y + body, h.y + 1, 1.1, pw, false, { follow: true, origin: [0.5, 0.5] }));
+      else if (at === 'front') this.fxS(sfk, sk.id, h.x + fx * 22, h.y + body + 4 + fy * 12, h.y + 2, 1, pw, !rot && fx < -0.2, { follow: true, origin: [0.5, 0.5], rot: rot ? aim : undefined });
+      else if (at === 'land') this.s.time.delayedCall(sk.kind === 'leap' ? 340 : 210, () => this.fxS(sfk, sk.id, h.x, h.y + 4, h.y + 2, 1.1, pw, false, { origin: [0.5, 0.8] }));
+      else this.nearest(sk.kind === 'rain' ? 240 : 200).slice(0, Math.max(1, sk.count ?? 1)).forEach((m, i) => this.s.time.delayedCall((sk.kind === 'rain' ? 420 : 240) + i * 80, () => {
+        if (!m.alive) return; const ty = m.y - m.m.size * 0.35, a = Math.atan2(ty - (h.y + body), m.x - h.x);
+        this.fxS(sfk, sk.id, m.x, sk.kind === 'rain' ? m.y + 2 : ty, m.y + 2, 0.95, i ? 0.6 : pw, !rot && m.x < h.x, { origin: sk.kind === 'rain' ? [0.5, 0.8] : [0.5, 0.5], rot: rot ? a : undefined });
+      }));
+    } else if (designed) {
       const at = SK_AT[sk.id] ?? (sk.kind === 'rain' || sk.kind === 'shot' || sk.kind === 'pierce' ? 'target' : sk.kind === 'strike' ? 'front' : sk.kind === 'dash' || sk.kind === 'leap' ? 'land' : 'hero');
       const pw = sk.kind === 'heal' || sk.kind === 'shield' || sk.kind === 'buff' ? 0 : 1;   // (💎 skin: self buffs glow, never explode)
       if (at === 'hero') this.s.time.delayedCall(60, () => this.fxS(sfk, sk.id, h.x, h.y + 4, h.y + 1, 1.1, pw));
@@ -622,7 +640,7 @@ export class Combat {
   hitFx(m: Mon, form: string, crit: boolean, magic: boolean, ranged: boolean, wfx: number | null = null) {
     const n = +form.replace(/\D/g, '') || 0;
     const key = crit ? 'fx_hit_crit' : magic ? 'fx_hit_magic' : ranged ? 'fx_hit_arrow' : n >= 10 ? 'fx_hit_holy' : n >= 1 ? 'fx_hit_sword' : 'fx_hit_punch';
-    const sp = this.fxS(key, 'hit', m.x + (Math.random() - 0.5) * 6, m.y - m.m.size * 0.4, 99952, crit ? 0.75 : 0.9, crit ? 0.7 : 0.4, Math.random() < 0.5);
+    const sp = this.fxS(key, 'hit', m.x + (Math.random() - 0.5) * 6, m.y - m.m.size * 0.4, 99952, crit ? 0.75 : 0.9, crit ? 0.7 : 0.4, this.skinDef() ? m.x < this.s.hero.x : Math.random() < 0.5, this.skinDef() ? { origin: [0.5, 0.5] } : {});
     if (this.skinDef()) return;   // (💎 a skin's hits: its own effect only)
     if (wfx !== null) { sp?.setTint(wfx); this.sparks(m.x, m.y - m.m.size * 0.4, wfx, crit ? 10 : 6); }   // (💎 the hit flash in the weapon effect colour too)
   }
