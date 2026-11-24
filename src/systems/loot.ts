@@ -55,6 +55,12 @@ export function rollAffixes(rnd: () => number, d: ItemDef, rarity: number): Affi
   return out;
 }
 
+/** 🎁 (admin gear gift, 24 Nov) the same affixes a real drop could have — 'max': every roll at the top of its range (the kinds
+ *  are still drawn at random: rollAffixes asks for a kind, then for a roll) */
+export function makeGearFor(id: string, max: boolean, rnd: () => number = Math.random): Pick<InvItem, 'id' | 'rar' | 'aff'> {
+  if (!max) return makeGear(rnd, id);
+  let i = 0; return makeGear(() => (i++ % 2 === 0 ? rnd() : 0.99999), id);
+}
 /** Pick the item of a given rarity (each item has one fixed rarity). Weapons favour the hero's own class line. */
 export function pickBase(rnd: () => number, rarity: number, cls?: string, slot?: string): ItemDef {
   const pool = GEAR_BASES.filter(d => d.rarity === rarity && (!slot || d.type === slot));

@@ -12,7 +12,8 @@ import { moveCheck } from '../src/server/moveCheck';
 import { STAGES, WILD, stageOf, scaleStats } from '../src/world/stages';
 import { MONSTERS, type MonsterKind } from '../src/data/monsters';
 import { MapSim, mapOfRoom, gridOk, WB, type Grid, type SimPlayer } from '../src/server/mapSim';
-import { itemDef, ITEMS } from '../src/data/items';
+import { itemDef, ITEMS, maxUpgrade } from '../src/data/items';
+import { isGear, makeGearFor } from '../src/systems/loot';
 import { invSize, newGameState, type GameState } from '../src/core/state';
 import { addItem, countItem, removeItem } from '../src/systems/inventory';
 import { activeFAura } from '../src/systems/fashionAura';
@@ -26,7 +27,7 @@ import { startWar, warTick, warDone, WAR_SECS } from '../src/systems/war';
 import { dayKey } from '../src/systems/daily';
 import { grantCbt } from '../src/systems/cbtGift';
 import { ensureHomeVillage, homeFix } from '../src/systems/settlement';
-import { addMail, takeMailAll, cleanGift, giftText, mailOf, type Gift } from '../src/systems/mail';
+import { addMail, addLootMail, takeMailAll, cleanGift, giftText, mailOf, type Gift } from '../src/systems/mail';
 import { CBT_ACTIVE, cbtGot } from '../src/systems/cbtGift';
 import { GUILD_MAX } from '../src/data/guild';
 import { packOf, packDiamonds, qrCheck, qrWithAmount, slipVerdict, OWNER_TAILS, SLIP_PER_HOUR, SLIP_MAX_AGE_MS, type SlipData } from '../src/systems/topup';
@@ -483,7 +484,7 @@ export default {
         }
         if (path === '/admin/flags') return json(req, { rows: await all('SELECT f.at, f.what, f.detail, f.id, a.name FROM flags f LEFT JOIN accounts a ON a.id = f.id WHERE f.at >= ? ORDER BY f.at DESC LIMIT 200', await wipeAt(env)) });   // (OBT only)
         if (path === '/admin/reports') return json(req, { rows: await all('SELECT r.at, r.room, r.text, r.target, t.name AS target_name, t.muted_until, b.name AS by_name FROM reports r LEFT JOIN accounts t ON t.id = r.target LEFT JOIN accounts b ON b.id = r.by_id WHERE r.at >= ? ORDER BY r.at DESC LIMIT 200', await wipeAt(env)) });   // (OBT only)
-        if (path === '/admin/items') return json(req, { items: Object.values(ITEMS).map(i => ({ id: i.id, name: i.name, type: i.type, rarity: i.rarity, stack: !!i.stack })) });
+        if (path === '/admin/items') return json(req, { items: Object.values(ITEMS).map(i => ({ id: i.id, name: i.name, type: i.type, rarity: i.rarity, stack: !!i.stack, cls: i.cls ?? '' })) });
         // 💳 top-ups: the record, the QR to receive money (uploaded once, kept in D1 — never in the code), open / closed for players
         if (path === '/admin/movehero' && req.method === 'POST') {   // 🔁 a player changed devices without Google: their old hero moves to their new account
           const b = await req.json() as { from?: string; to?: string }, from = String(b.from ?? '').trim(), to = String(b.to ?? '').trim();
@@ -713,6 +714,15 @@ export default {
           const r = await env.PLAYER.get(env.PLAYER.idFromName(id)).fetch(new Request('https://p/gift?id=' + id, { method: 'POST', body: JSON.stringify(b) }));
           const out = await r.json() as { ok?: boolean; text?: string; error?: string };
           if (out.ok) await flag(env, id, 'admin:give', `${out.text} — by ${me.id}`);
+          return json(req, out, out.ok ? 200 : 400);
+        }
+        if (path === '/admin/givegear' && req.method === 'POST') {   // ⚔ (24 Nov) gear with real affixes (as a drop could roll, or every roll at its top) + upgrade, into the player's mailbox
+          const b = await req.json().catch(() => ({})) as { id?: string; item?: string; qty?: number; upg?: number; max?: boolean; note?: string };
+          const id = String(b.id ?? ''); if (!id || !(await one('SELECT 1 AS x FROM saves WHERE id = ?', id))) return json(req, { error: 'target' }, 400);
+          const d = ITEMS[String(b.item ?? '')]; if (!d || !isGear(d)) return json(req, { error: 'item' }, 400);
+          const r = await env.PLAYER.get(env.PLAYER.idFromName(id)).fetch(new Request('https://p/givegear?id=' + id, { method: 'POST', body: JSON.stringify({ item: d.id, qty: b.qty, upg: b.upg, max: !!b.max, note: b.note }) }));
+          const out = await r.json() as { ok?: boolean; text?: string; error?: string };
+          if (out.ok) await flag(env, id, 'admin:givegear', `${out.text} — by ${me.id}`);
           return json(req, out, out.ok ? 200 : 400);
         }
         if (path === '/admin/mailall') {   // letters to everyone: the list, or a new one (POST) — each player gets it on their next visit
@@ -1986,6 +1996,19 @@ export class Player {
       this.dirty = true; await this.persist();
       this.send({ t: 'note', own: this.diff(b), text: '📬 มีจดหมายใหม่! เปิดที่ เมนู → 📬 จดหมาย' });
       return new Response(JSON.stringify({ ok: true, text: `ส่งเข้ากล่องจดหมายแล้ว: ${got}` }));
+    }
+    if (u.pathname === '/givegear') {   // (the back office) ⚔ gear with real affixes into the mailbox (a loot letter: gear keeps its rolls)
+      if (!this.st) return new Response(JSON.stringify({ error: 'nosave' }), { status: 400 });
+      const g = JSON.parse(await req.text()) as { item: string; qty?: number; upg?: number; max?: boolean; note?: string };
+      const d = ITEMS[g.item]; if (!d || !isGear(d)) return new Response(JSON.stringify({ error: 'item' }), { status: 400 });
+      const qty = Math.max(1, Math.min(10, Math.floor(Number(g.qty) || 1))), upg = Math.max(0, Math.min(maxUpgrade(d.rarity, 100), Math.floor(Number(g.upg) || 0)));
+      const loot = Array.from({ length: qty }, () => ({ ...makeGearFor(d.id, !!g.max), qty: 1, ...(upg ? { upg } : {}) }));
+      const b = this.snap();
+      const m = addLootMail(this.st as unknown as GameState, { from: 'แอดมิน', title: '🎁 อุปกรณ์จากแอดมิน', text: String(g.note ?? '').slice(0, 300) || 'ของขวัญจากแอดมิน' }, loot as never);
+      if (!m) return new Response(JSON.stringify({ error: 'mail' }), { status: 400 });
+      this.dirty = true; await this.persist();
+      this.send({ t: 'note', own: this.diff(b), text: '📬 มีจดหมายใหม่! เปิดที่ เมนู → 📬 จดหมาย' });
+      return new Response(JSON.stringify({ ok: true, text: `${d.name}${upg ? ' +' + upg : ''} x${qty}${g.max ? ' (ค่าสูงสุด)' : ''}` }));
     }
     if (u.pathname === '/tping') return new Response(JSON.stringify({ on: this.state.getWebSockets().length > 0, lv: Number(this.st?.level) || 1, name: String((this.st as { name?: string } | null)?.name ?? '') }));   // 🤝 (another hero asks to trade)
     if (u.pathname === '/claim') { const c = await this.claim(); if (c.text) this.send({ t: 'note', own: c.own, text: c.text }); return new Response('{}'); }

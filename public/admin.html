@@ -526,6 +526,19 @@ async function player(id) {
       <label>จำนวน <input type="number" min="1" max="999" value="1" id="gQty" style="width:60px"></label><button class="btn" id="gAdd">➕ เพิ่ม</button></div>
     <div id="gList" class="dim" style="font-size:13px;margin-bottom:6px">ยังไม่ได้เลือกไอเทม</div>
     <div class="row"><input id="gNote" placeholder="ข้อความถึงผู้เล่น (ไม่ใส่ก็ได้) เช่น ชดเชยบั๊กอาคารหาย" style="width:min(420px,100%)"><button class="btn green" id="gSend">🎁 ส่งของ</button></div>
+    <h2>⚔ ส่งอุปกรณ์ (มีค่าพิเศษ ✦ เหมือนของดรอปจริง)</h2>
+    <div class="row" style="flex-wrap:wrap;gap:8px">
+      <label>ระดับ <select id="ggRar">${['Common','Uncommon','Rare','Super Rare','Legend','SL'].map((n, i) => `<option value="${i}" ${i === 4 ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+      <label>ช่อง <select id="ggSlot"><option value="">ทั้งหมด</option><option value="weapon">⚔ อาวุธ</option><option value="armor">🛡 เกราะ</option><option value="helmet">⛑ หมวก</option><option value="boots">👢 รองเท้า</option><option value="accessory">💍 เครื่องประดับ</option></select></label>
+      <label>ไอเทม <select id="ggItem" style="min-width:260px"></select></label>
+    </div>
+    <div class="row" style="flex-wrap:wrap;gap:8px">
+      <label>ค่าพิเศษ <select id="ggMax"><option value="1">💯 ค่าสูงสุด 100%</option><option value="0">🎲 สุ่มแบบดรอปจริง</option></select></label>
+      <label>ตีบวก + <input id="ggUpg" type="number" min="0" max="15" value="0" style="width:64px"></label>
+      <label>จำนวน <input id="ggQty" type="number" min="1" max="10" value="1" style="width:64px"></label>
+      <button class="btn green" id="ggSend">⚔ ส่งอุปกรณ์</button>
+    </div>
+    <div class="dim" style="font-size:12px">ค่าพิเศษสุ่มชนิดเหมือนของดรอป (SL 6 ค่า • Legend 4 • SR 3 • Rare 2 • Uncommon 1) — "ค่าสูงสุด" = ทุกค่าออกสูงสุดของช่วง • ตีบวก SL ได้ถึง +15 อื่นๆ +10 • เข้ากล่องจดหมาย รับได้ทีละส่วนตามช่องว่าง</div>
     <h2>🎒 กระเป๋า (${(s.inventory || []).length})</h2><div style="font-size:13px">${esc(inv) || '<span class="dim">ว่าง</span>'}</div>
     <h2>🚩 ถูกรายงาน (${d.reports.length})</h2>${d.reports.map(r => `<div style="font-size:13px"><span class="dim">${when(r.at)} • ${esc(r.by_name)}:</span> ${esc(r.text)}</div>`).join('') || '<span class="dim">ไม่มี</span>'}
     <h2>💰 ที่มาของทอง 7 วัน (เริ่มบันทึก 13 พ.ย.)</h2>${(d.econ || []).length ? `<div class="tw"><table style="min-width:420px"><tr><th>แหล่ง</th><th>ทองเข้า</th><th>ทองออก</th><th>💎</th><th>🪵/🪨/🍖</th><th>ครั้ง</th></tr>${d.econ.map(r => `<tr><td>${srcName(r.src)}</td><td>${r.g_in ? num(r.g_in) : '-'}</td><td>${r.g_out ? num(r.g_out) : '-'}</td><td>${r.d_in || r.d_out ? num(r.d_in) + ' / ' + num(r.d_out) : '-'}</td><td>${sgn(r.wood)} / ${sgn(r.stone)} / ${sgn(r.food)}</td><td>${num(r.n)}</td></tr>`).join('')}<tr><td><b>รวม</b></td><td><b>${num(d.econ.reduce((t, r) => t + r.g_in, 0))}</b></td><td><b>${num(d.econ.reduce((t, r) => t + r.g_out, 0))}</b></td><td colspan="3"></td></tr></table></div>` : '<span class="dim">ยังไม่มีข้อมูล</span>'}
@@ -566,6 +579,21 @@ async function player(id) {
     const r = await api('/admin/give', g);
     if (r.ok) { alert('✅ ส่งแล้ว\n' + r.text); player(id); } else alert('ส่งไม่สำเร็จ: ' + (r.error === 'nosave' || r.error === 'target' ? 'ผู้เล่นนี้ยังไม่มีตัวละครบนเซิร์ฟ' : r.error === 'empty' ? 'ไม่มีอะไรส่งได้ (กระเป๋าเต็ม?)' : r.error));
   };
+  { // ⚔ gear with real affixes: rarity → slot → item (names + slot / class), max rolls or a real-drop roll, upgrade, how many
+    const SLOT = { weapon: 'อาวุธ', armor: 'เกราะ', helmet: 'หมวก', boots: 'รองเท้า', accessory: 'เครื่องประดับ' }, CLS = { sword: 'ดาบ', archer: 'ธนู', mage: 'เวท', cleric: 'นักบวช' };
+    const fill = () => { const r = Number($('ggRar').value), sl = $('ggSlot').value;
+      const list = (window.ITEMS || []).filter(i => SLOT[i.type] && i.rarity === r && (!sl || i.type === sl));
+      $('ggItem').innerHTML = list.map(i => `<option value="${esc(i.id)}">${esc(i.name)} — ${SLOT[i.type]}${i.cls ? ' • ' + CLS[i.cls] : ''}</option>`).join('') || '<option value="">(ไม่มีอุปกรณ์ระดับนี้ในช่องนี้)</option>';
+      $('ggUpg').max = r >= 5 ? 15 : 10; };
+    $('ggRar').onchange = fill; $('ggSlot').onchange = fill; if (window.ITEMS) fill(); else setTimeout(fill, 1500);
+    $('ggSend').onclick = async () => {
+      const item = $('ggItem').value; if (!item) return alert('เลือกไอเทมก่อน');
+      const name = $('ggItem').selectedOptions[0].text, upg = Math.max(0, Math.min(Number($('ggUpg').max), Number($('ggUpg').value) || 0)), qty = Math.max(1, Math.min(10, Number($('ggQty').value) || 1)), max = $('ggMax').value === '1';
+      if (!confirm(`ส่งให้ ${a.name || a.id}:\n${name}${upg ? ' +' + upg : ''} x${qty}\nค่าพิเศษ: ${max ? 'สูงสุด 100%' : 'สุ่มแบบดรอปจริง'}\n\nยืนยัน?`)) return;
+      const r = await api('/admin/givegear', { id: a.id, item, qty, upg, max, note: $('gNote').value.trim() });
+      alert(r.ok ? '✅ ส่งแล้ว: ' + r.text : 'ส่งไม่สำเร็จ: ' + (r.error === 'target' || r.error === 'nosave' ? 'ผู้เล่นนี้ยังไม่มีตัวละคร' : r.error || '?'));
+    };
+  }
   if (!$('dlg').open) $('dlg').showModal();
 }
 api('/admin/items').then(d => { window.ITEMS = d.items; }).catch(() => {});

@@ -10,7 +10,7 @@ import { grantCbt, cbtGot, CBT_VIP_DAYS, CBT_TITLE, CBT_PACK } from './cbtGift';
 
 export interface Gift { /** ⭐ EXP (24 Nov: compensation for a lost offline trip) */ exp?: number; gold?: number; wood?: number; stone?: number; food?: number; items?: { id: string; qty: number }[] }
 /** 🌙 (24 Nov) items the game itself puts in a letter (an offline trip's loot that did not fit): gear keeps its rolls */
-export interface MailLoot { id: string; qty: number; rar?: number; aff?: { k: string; v: number }[]; set?: string }
+export interface MailLoot { id: string; qty: number; rar?: number; aff?: { k: string; v: number }[]; set?: string; /** ⚒ upgrade level (admin gear gift) */ upg?: number }
 export interface Mail extends Gift { /** (server-made only, never from the back office) */ loot?: MailLoot[]; id: string; at: number; from: string; title: string; text: string; until?: number; claimed?: number; read?: boolean; /** 'cbt' = the CBT testers' gift (VIP 7 days + title + pack) */ kind?: 'cbt' }
 type MS = GameState & { mail?: Mail[]; mailAll?: number };
 export const MAIL_MAX = 60;
@@ -28,7 +28,7 @@ export function giftText(g: Gift & { kind?: string }) {
   if (g.wood) out.push(`🪵 ${g.wood.toLocaleString()}`);
   if (g.stone) out.push(`🪨 ${g.stone.toLocaleString()}`);
   if (g.food) out.push(`🍖 ${g.food.toLocaleString()}`);
-  for (const it of (g as Mail).loot ?? []) out.push(`${ITEMS[it.id]?.name ?? it.id}${it.qty > 1 ? ' x' + it.qty : ''}`);
+  for (const it of (g as Mail).loot ?? []) out.push(`${ITEMS[it.id]?.name ?? it.id}${it.upg ? ' +' + it.upg : ''}${it.qty > 1 ? ' x' + it.qty : ''}`);
   for (const it of g.items ?? []) out.push(`${ITEMS[it.id]?.name ?? it.id}${it.qty > 1 ? ' x' + it.qty : ''}`);
   return out.join(' • ');
 }
@@ -75,7 +75,7 @@ export function claimMail(s: GameState, id: string, now = Date.now()): 'missing'
     for (const it of m.loot) {
       const stack = !!ITEMS[it.id]?.stack;
       if (stack) { if (addItem(s, it.id, it.qty)) got.push(it); else left.push(it); continue; }
-      let n = 0; for (let i = 0; i < it.qty; i++) { if (!addItem(s, it.id, 1, 0, { rar: it.rar, aff: it.aff, set: it.set })) break; n++; }
+      let n = 0; for (let i = 0; i < it.qty; i++) { if (!addItem(s, it.id, 1, Math.max(0, Math.min(15, Math.floor(it.upg ?? 0))), { rar: it.rar, aff: it.aff, set: it.set })) break; n++; }
       if (n) got.push({ ...it, qty: n }); if (n < it.qty) left.push({ ...it, qty: it.qty - n });
     }
     if (!got.length) return 'bag';
