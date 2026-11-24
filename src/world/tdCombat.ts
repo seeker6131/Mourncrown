@@ -4,7 +4,7 @@ import { raidAtk, raidFlag } from '../systems/townRaid';
 import { isPvp, mobFor, stageOf, dungeonHpK, isHeaven, HEAVEN_MON, HEAVEN_BOSS } from './stages';
 import { PVP_MON_HP, PVP_MON_ATK } from '../systems/pvp';
 import { fx2, hasFx2, fx2Size } from './fx2';
-import { skinBoom } from './skinFx';
+import { skinBoom, SKIN_BIG } from './skinFx';
 import { skinShown } from '../systems/skinGacha';
 import { SKIN_BY_ID } from '../data/skins';
 import { gfx } from '../core/uiOptions';
@@ -63,8 +63,6 @@ export interface Host extends Phaser.Scene {
 
 /** 💎 skin effects turned toward the target (streaks, spears, beams) — the rest only face left / right */
 const SKIN_ROT = new Set(['s3_charge', 't3_ram', 'a3_pierce', 'a4_spirit', 'a5_sky', 'm4_void', 'm5_galaxy', 'a2_double', 'm2_bolt']);
-/** 💎 skin finishers: their own effect is shown bigger */
-const BIG_FX = new Set(['s4_judgment', 's5_heaven', 't4_titan', 't5_wrath', 'a4_storm', 'a5_star', 'a5_sky', 'm4_meteor', 'm5_comet', 'm5_nova', 's5_storm', 't5_judge']);
 /** sprites drawn on a bigger canvas than the rest of their family (the remade dragon) */
 const SPRITE_SCALE: Record<string, number> = { bs3: 0.62 };
 /** boss special per land, monsters that hit heavily, projectile colours */
@@ -367,7 +365,7 @@ export class Combat {
       return null;
     }
     { const b = fx2Size(own);   // (the skin's art comes in any size: shown at a set size on screen — a hit, a skill, a finisher; LIMITED a bit bigger)
-      const want = what === 'hit' ? 48 : BIG_FX.has(what) ? 150 : 100;
+      const want = what === 'hit' ? 48 : SKIN_BIG.has(what) ? 150 : 100;
       if (b) scale = scale / 1.1 * want / Math.max(b.h, b.w * 0.85) * (def.tier === 'lt' ? 1.12 : 1); }
     const sp = fx2(this.s, k, x, y, depth, scale)?.setFlipX(flip).setAlpha(0.85);
     if (!sp) return sp;

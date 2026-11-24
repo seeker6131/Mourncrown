@@ -3,6 +3,7 @@
 // Drawn by the game around the hero's sprite (never inside the frames), for the hero and for other players wearing a skin.
 import Phaser from 'phaser';
 import { SKIN_PLATE, type SkinDef } from '../data/skins';
+import { fx2, hasFx2, fx2Size } from './fx2';
 
 const DOT = 'fx_skin_dot';   // (its own 32 px soft dot: the game's 'fx_dot' is 3 px in some scenes)
 export function ensureDot(sc: Phaser.Scene) {
@@ -114,4 +115,19 @@ export function skinBoom(sc: Phaser.Scene, def: SkinDef, x: number, y: number, p
     sc.time.delayedCall(1100, () => { shards.destroy(); smoke.destroy(); });
   }
   sc.time.delayedCall(900, () => sparks.destroy());
+}
+
+/** 💎 skin finishers: their own effect is shown bigger */
+export const SKIN_BIG = new Set(['s4_judgment', 's5_heaven', 't4_titan', 't5_wrath', 'a4_storm', 'a5_star', 'a5_sky', 'm4_meteor', 'm5_comet', 'm5_nova', 's5_storm', 't5_judge']);
+/** 💎 one of a skin's own effects (fxk_<skin>_<skill | hit>) at a set size on screen, a little see-through with a soft glow
+ *  copy behind; false when its picture is not loaded yet. Used for other players' skins (src/world/others.ts) — the hero's own
+ *  go through tdCombat.fxS (aim, follow). */
+export function skinFxAt(sc: Phaser.Scene, def: SkinDef, what: string, x: number, y: number, depth: number, o: { flip?: boolean; rot?: number; alpha?: number; glow?: boolean } = {}) {
+  const k = `fxk_${def.id}_${what}`; if (!hasFx2(k) || !sc.anims.exists('fx2_' + k)) return false;
+  const b = fx2Size(k), want = what === 'hit' ? 48 : SKIN_BIG.has(what) ? 150 : 100, s = b ? want / Math.max(b.h, b.w * 0.85) * (def.tier === 'lt' ? 1.12 : 1) : 1;
+  const sp = fx2(sc, k, x, y, depth, s); if (!sp) return false;
+  sp.setOrigin(0.5, 0.5).setFlipX(!!o.flip).setAlpha(o.alpha ?? 0.85);
+  if (o.rot !== undefined) sp.setRotation(o.rot).setFlipY(Math.cos(o.rot) < 0);
+  if (o.glow !== false) fx2(sc, k, x, y, depth - 0.5, s * 1.06)?.setOrigin(0.5, 0.5).setFlipX(!!o.flip).setFlipY(sp.flipY).setRotation(sp.rotation).setTint(def.glow).setAlpha((o.alpha ?? 0.85) * 0.45).setBlendMode(Phaser.BlendModes.ADD);
+  return true;
 }

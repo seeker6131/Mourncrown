@@ -2,7 +2,7 @@
 // Ground is painted per pixel from distance fields (grass, dirt road, cobble plaza, river, pond); props are code-drawn
 // placeholders until the PixelLab/ChatGPT art arrives. The hero is the PixelLab villager (8 directions).
 // Open with ?td in the URL.
-import { SkinFx } from '../world/skinFx';
+import { SkinFx, skinFxAt } from '../world/skinFx';
 import { SKIN_BY_ID, SKINS, SKIN_SCALE } from '../data/skins';
 import { skinShown } from '../systems/skinGacha';
 import Phaser from 'phaser';
@@ -2163,10 +2163,10 @@ export class TopDownScene extends Phaser.Scene {
     castQ.n = Math.min(50, castQ.n + 1);
     { const sk = SKILL_BY_ID[id]; if (sk && sk.kind !== 'heal' && sk.kind !== 'shield' && sk.kind !== 'buff') this.pvpStrike('sk'); }   // (⚔ battlefield: an attack skill can strike a hero)
     if (hasAnim(this.F.key, this.swing)) {
-      this.attacking = true; playAnim(this.hero, this.F.key, this.swing, this.dir, false); if (!this.townRaid) this.link?.hit(this.swing, this.dir);
+      this.attacking = true; playAnim(this.hero, this.F.key, this.swing, this.dir, false); if (!this.townRaid && !skinShown(s)) this.link?.hit(this.swing, this.dir);
       this.hero.once('animationcomplete', () => { this.attacking = false; setIdle(this.hero, this.F.key, this.dir); });
     }
-    if (this.townRaid) this.link?.hit(this.swing, this.dir, r.id);   // (⚔ the raid: the others see + hear this skill)
+    if (this.townRaid || skinShown(s)) this.link?.hit(this.swing, this.dir, r.id);   // (⚔ the raid: the others see + hear this skill; 💎 a skin's skill: everyone sees its effect)
     sfx.cast(r.stat === 'matk'); playSkill(r);
     this.combat.castSkill(r);
     this.raid?.skill(r);
@@ -2642,6 +2642,8 @@ export class TopDownScene extends Phaser.Scene {
     playAnim(h, F.key, this.swing, this.dir, false); this.link?.hit(this.swing, this.dir);
     h.anims.timeScale = paced && gap < SWING_MS ? SWING_MS / gap : 1;   // (very fast heroes: the swing plays quicker)
     this.time.delayedCall(Math.max(60, hitMs(F.key, this.swing, 210) - 90), () => sfx.atk(atkLine(S().cls, F.key)));   // the whoosh / twang / shimmer just before the weapon lands — by class (director 25 Nov)
+    { const sd = skinShown(S()), def = sd ? SKIN_BY_ID[sd] : undefined;   // (💎 director 25 Nov: a skin's normal hit shows even with nothing to hit — the village too)
+      if (def && (!this.stageN || !this.combat.nearest(40).length)) this.time.delayedCall(Math.max(60, hitMs(F.key, this.swing, 210)), () => { const fx = Math.sin(this.dir * Math.PI / 4), fy = Math.cos(this.dir * Math.PI / 4); skinFxAt(this, def, 'hit', this.hero.x + fx * 22, this.hero.y - 18 + fy * 10, this.hero.y + 3, { flip: fx < -0.2 }); }); }
     if (this.stageN) { this.combat.heroAttack(F.key, paced ? gap / SWING_MS : 1); this.pvpStrike('atk'); }
     else if (this.defense) this.defense.heroAttack(F.key);
     else if (this.raid) this.raid.heroAttack(F.key);
