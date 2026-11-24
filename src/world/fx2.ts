@@ -51,5 +51,7 @@ export function fx2(scene: Phaser.Scene, key: string, x: number, y: number, dept
   return sp;
 }
 export const hasFx2 = (key: string) => !!sheets[key];
+/** 📖 an effect's picture + frames for a DOM window (the skin catalogue plays them on a canvas) */
+export const fx2Sheet = (key: string) => { const j = sheets[key], u = Object.entries(PNG).find(([p]) => name(p) === key)?.[1]; return j && u ? { url: u, frames: j.frames.map(f => (f as unknown as { frame: { x: number; y: number; w: number; h: number } }).frame), ms: j.frames.reduce((a, f) => a + (f.duration || 83), 0) / Math.max(1, j.frames.length) } : null; };
 /** an effect's frame size (px) */
 export const fx2Size = (key: string) => { const f = sheets[key]?.frames[0]?.frame; return f ? { w: f.w, h: f.h } : null; };

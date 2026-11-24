@@ -21,12 +21,16 @@ export const SG_RATE: Record<SkinTier, { base: number; soft: number; step: numbe
 export const SG_TICKET_DUP: Record<SkinTier, number> = { sl: 20, lt: 40 };
 export const SG_SPARK: Record<SkinTier, number> = { sl: 80, lt: 150 };
 /** the small prizes of a roll without a skin (never shown as rates beyond "the rest") */
-const FILL: { w: number; give: (s: SG) => SGPrize }[] = [
-  { w: 30, give: s => { s.stars = (s.stars ?? 0) + 2; return { stars: 2 }; } },
-  { w: 25, give: s => { addItem(s, 'mana_shard', 3); return { item: { id: 'mana_shard', qty: 3 } }; } },
-  { w: 20, give: s => { addItem(s, 'hp_potion_l', 2); return { item: { id: 'hp_potion_l', qty: 2 } }; } },
-  { w: 15, give: s => { s.gold += 1500; return { gold: 1500 }; } },
-  { w: 10, give: s => { s.stars = (s.stars ?? 0) + 6; return { stars: 6 }; } },
+const FILL: { w: number; give: (s: SG) => SGPrize }[] = [   // (director 25 Nov: "other prizes too — but not too salty")
+  { w: 22, give: s => { s.stars = (s.stars ?? 0) + 5; return { stars: 5 }; } },
+  { w: 20, give: s => { addItem(s, 'mana_shard', 6); return { item: { id: 'mana_shard', qty: 6 } }; } },
+  { w: 14, give: s => { addItem(s, 'hp_potion_l', 5); return { item: { id: 'hp_potion_l', qty: 5 } }; } },
+  { w: 14, give: s => { s.gold += 5000; return { gold: 5000 }; } },
+  { w: 10, give: s => { addItem(s, 'tonic_exp', 1); return { item: { id: 'tonic_exp', qty: 1 } }; } },
+  { w: 8, give: s => { addItem(s, 'tonic_stamina', 2); return { item: { id: 'tonic_stamina', qty: 2 } }; } },
+  { w: 6, give: s => { addItem(s, 'scroll_return', 3); return { item: { id: 'scroll_return', qty: 3 } }; } },
+  { w: 4, give: s => { s.stars = (s.stars ?? 0) + 15; return { stars: 15 }; } },
+  { w: 2, give: s => { addItem(s, 'secret_box', 1); return { item: { id: 'secret_box', qty: 1 } }; } },
 ];
 
 export interface SGPrize { skin?: string; tier?: SkinTier; dup?: number; stars?: number; gold?: number; item?: { id: string; qty: number } }

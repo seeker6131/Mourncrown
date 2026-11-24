@@ -107,6 +107,17 @@ export const sfx = {
   error() { if (!audioState.sfx) return; tone(160, 0.15, 'square', 0.1); },
   bossRoar() { if (!audioState.sfx) return; tone(80, 0.9, 'sawtooth', 0.25, -30); noise(0.9, 0.3, 250, 0, 0.5); },
   arrow() { if (!audioState.sfx) return; noise(0.1, 0.18, 3000); },
+  /** 🎁 the treasure chest (skin event): a low rumble that builds, the "boom!" (bigger for a SUPERLEGEND / LIMITED), card flips */
+  chestRumble(sec = 1) { if (!audioState.sfx) return; noise(sec, 0.22, 120, 0, 0.7); tone(55, sec, 'sawtooth', 0.06, 30); for (let i = 0; i < 6; i++) tone(300 + i * 90, 0.06, 'triangle', 0.03, 0, sec * i / 6); },
+  chestBoom(tier = 0) {
+    if (!audioState.sfx) return;
+    noise(0.6, 0.5, 260, 0, 0.6); tone(70, 0.5, 'sine', 0.4, -40); noise(0.2, 0.3, 3200, 0.02);
+    const up = tier >= 2 ? [784, 988, 1175, 1568, 1976] : tier >= 1 ? [659, 880, 1175, 1318] : [880, 1175];
+    up.forEach((f, i) => tone(f, 0.35, 'triangle', 0.09, 0, 0.12 + i * 0.07));
+    if (tier >= 2) [2349, 2794, 3136].forEach((f, i) => tone(f, 0.5, 'sine', 0.05, 0, 0.5 + i * 0.09));
+  },
+  cardFlip() { if (!audioState.sfx) return; noise(0.06, 0.16, 2400, 0, 1.2); tone(900, 0.04, 'sine', 0.04); },
+  cardSkin(tier = 1) { if (!audioState.sfx) return; tone(tier >= 2 ? 1046 : 880, 0.4, 'triangle', 0.12); tone(tier >= 2 ? 1568 : 1318, 0.5, 'sine', 0.08, 0, 0.08); noise(0.3, 0.12, 5000, 0.05, 2); },
   /** ⚔🏹🔨🔮 the normal attack, by class line (director 25 Nov: "every attack sounded like a sword — a bow shoots, a sword slashes,
    *  a hammer smashes, magic is magic"): sword = a blade whoosh with a steel ring; bow = the string's twang and the arrow's hiss;
    *  hammer = a heavy low swoosh; magic = a rising shimmer. Made in code (no files), a little different every time. */
