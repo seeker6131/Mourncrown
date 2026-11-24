@@ -1,0 +1,547 @@
+{
+ "frames": [
+  {
+   "filename": "fxk-sk-m-sl2-m5-galaxy 0.png",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 170,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 170,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 170,
+    "h": 96
+   },
+   "pivot": {
+    "x": 0.888235294117647,
+    "y": 1.0520833333333333
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m5-galaxy 1.png",
+   "frame": {
+    "x": 170,
+    "y": 0,
+    "w": 170,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 170,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 170,
+    "h": 96
+   },
+   "pivot": {
+    "x": 0.888235294117647,
+    "y": 1.0520833333333333
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m5-galaxy 2.png",
+   "frame": {
+    "x": 340,
+    "y": 0,
+    "w": 170,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 170,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 170,
+    "h": 96
+   },
+   "pivot": {
+    "x": 0.888235294117647,
+    "y": 1.0520833333333333
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m5-galaxy 3.png",
+   "frame": {
+    "x": 510,
+    "y": 0,
+    "w": 170,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 170,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 170,
+    "h": 96
+   },
+   "pivot": {
+    "x": 0.888235294117647,
+    "y": 1.0520833333333333
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m5-galaxy 4.png",
+   "frame": {
+    "x": 680,
+    "y": 0,
+    "w": 170,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 170,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 170,
+    "h": 96
+   },
+   "pivot": {
+    "x": 0.888235294117647,
+    "y": 1.0520833333333333
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m5-galaxy 5.png",
+   "frame": {
+    "x": 0,
+    "y": 96,
+    "w": 170,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 170,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 170,
+    "h": 96
+   },
+   "pivot": {
+    "x": 0.888235294117647,
+    "y": 1.0520833333333333
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m5-galaxy 6.png",
+   "frame": {
+    "x": 170,
+    "y": 96,
+    "w": 170,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 170,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 170,
+    "h": 96
+   },
+   "pivot": {
+    "x": 0.888235294117647,
+    "y": 1.0520833333333333
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m5-galaxy 7.png",
+   "frame": {
+    "x": 340,
+    "y": 96,
+    "w": 170,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 170,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 170,
+    "h": 96
+   },
+   "pivot": {
+    "x": 0.888235294117647,
+    "y": 1.0520833333333333
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m5-galaxy 8.png",
+   "frame": {
+    "x": 510,
+    "y": 96,
+    "w": 170,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 170,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 170,
+    "h": 96
+   },
+   "pivot": {
+    "x": 0.888235294117647,
+    "y": 1.0520833333333333
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m5-galaxy 9.png",
+   "frame": {
+    "x": 680,
+    "y": 96,
+    "w": 170,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 170,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 170,
+    "h": 96
+   },
+   "pivot": {
+    "x": 0.888235294117647,
+    "y": 1.0520833333333333
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m5-galaxy 10.png",
+   "frame": {
+    "x": 0,
+    "y": 192,
+    "w": 170,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 170,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 170,
+    "h": 96
+   },
+   "pivot": {
+    "x": 0.888235294117647,
+    "y": 1.0520833333333333
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m5-galaxy 11.png",
+   "frame": {
+    "x": 170,
+    "y": 192,
+    "w": 170,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 170,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 170,
+    "h": 96
+   },
+   "pivot": {
+    "x": 0.888235294117647,
+    "y": 1.0520833333333333
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m5-galaxy 12.png",
+   "frame": {
+    "x": 340,
+    "y": 192,
+    "w": 170,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 170,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 170,
+    "h": 96
+   },
+   "pivot": {
+    "x": 0.888235294117647,
+    "y": 1.0520833333333333
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m5-galaxy 13.png",
+   "frame": {
+    "x": 510,
+    "y": 192,
+    "w": 170,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 170,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 170,
+    "h": 96
+   },
+   "pivot": {
+    "x": 0.888235294117647,
+    "y": 1.0520833333333333
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m5-galaxy 14.png",
+   "frame": {
+    "x": 680,
+    "y": 192,
+    "w": 170,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 170,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 170,
+    "h": 96
+   },
+   "pivot": {
+    "x": 0.888235294117647,
+    "y": 1.0520833333333333
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m5-galaxy 15.png",
+   "frame": {
+    "x": 0,
+    "y": 288,
+    "w": 170,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 170,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 170,
+    "h": 96
+   },
+   "pivot": {
+    "x": 0.888235294117647,
+    "y": 1.0520833333333333
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m5-galaxy 16.png",
+   "frame": {
+    "x": 170,
+    "y": 288,
+    "w": 170,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 170,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 170,
+    "h": 96
+   },
+   "pivot": {
+    "x": 0.888235294117647,
+    "y": 1.0520833333333333
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m5-galaxy 17.png",
+   "frame": {
+    "x": 340,
+    "y": 288,
+    "w": 170,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 170,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 170,
+    "h": 96
+   },
+   "pivot": {
+    "x": 0.888235294117647,
+    "y": 1.0520833333333333
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m5-galaxy 18.png",
+   "frame": {
+    "x": 510,
+    "y": 288,
+    "w": 170,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 170,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 170,
+    "h": 96
+   },
+   "pivot": {
+    "x": 0.888235294117647,
+    "y": 1.0520833333333333
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m5-galaxy 19.png",
+   "frame": {
+    "x": 680,
+    "y": 288,
+    "w": 170,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 170,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 170,
+    "h": 96
+   },
+   "pivot": {
+    "x": 0.888235294117647,
+    "y": 1.0520833333333333
+   },
+   "duration": 50
+  }
+ ],
+ "meta": {
+  "app": "PixelLab VFX Creator",
+  "image": "fxk-sk-m-sl2-m5-galaxy.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 850,
+   "h": 384
+  },
+  "scale": "1",
+  "anchor": {
+   "kind": "origin",
+   "x": 151,
+   "y": 101
+  },
+  "frameTags": [
+   {
+    "name": "fxk-sk-m-sl2-m5-galaxy",
+    "from": 0,
+    "to": 19,
+    "direction": "forward"
+   }
+  ]
+ }
+}
