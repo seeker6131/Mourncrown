@@ -1,8 +1,8 @@
 // 🔗 (24 Nov) the game moved from seeker6131.github.io/Mourncrown to mourncrown.pages.dev. On the OLD address this sends the
 // player on at once — with this device's account in the link's #fragment (never sent to a server; the new page takes it and
-// clears the address bar: src/core/moveIn.ts), so a guest hero (no Google link) is not lost. ON = false: not moving yet.
+// clears the address bar: src/core/moveIn.ts), so a guest hero (no Google link) is not lost. ON since 24 Nov (the new site checked).
 (function () {
-  var ON = false, TO = 'https://mourncrown.pages.dev/';
+  var ON = true, TO = 'https://mourncrown.pages.dev/';
   if (!ON || location.hostname !== 'seeker6131.github.io') return;
   var h = '';
   try {
