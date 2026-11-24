@@ -1,0 +1,313 @@
+{
+ "frames": [
+  {
+   "filename": "fxs-cleave-fire 0.png",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 127,
+    "h": 206
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 127,
+    "h": 206
+   },
+   "sourceSize": {
+    "w": 127,
+    "h": 206
+   },
+   "pivot": {
+    "x": 0.15748031496062992,
+    "y": 0.8689320388349514
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fxs-cleave-fire 1.png",
+   "frame": {
+    "x": 127,
+    "y": 0,
+    "w": 127,
+    "h": 206
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 127,
+    "h": 206
+   },
+   "sourceSize": {
+    "w": 127,
+    "h": 206
+   },
+   "pivot": {
+    "x": 0.15748031496062992,
+    "y": 0.8689320388349514
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fxs-cleave-fire 2.png",
+   "frame": {
+    "x": 254,
+    "y": 0,
+    "w": 127,
+    "h": 206
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 127,
+    "h": 206
+   },
+   "sourceSize": {
+    "w": 127,
+    "h": 206
+   },
+   "pivot": {
+    "x": 0.15748031496062992,
+    "y": 0.8689320388349514
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fxs-cleave-fire 3.png",
+   "frame": {
+    "x": 381,
+    "y": 0,
+    "w": 127,
+    "h": 206
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 127,
+    "h": 206
+   },
+   "sourceSize": {
+    "w": 127,
+    "h": 206
+   },
+   "pivot": {
+    "x": 0.15748031496062992,
+    "y": 0.8689320388349514
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fxs-cleave-fire 4.png",
+   "frame": {
+    "x": 0,
+    "y": 206,
+    "w": 127,
+    "h": 206
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 127,
+    "h": 206
+   },
+   "sourceSize": {
+    "w": 127,
+    "h": 206
+   },
+   "pivot": {
+    "x": 0.15748031496062992,
+    "y": 0.8689320388349514
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fxs-cleave-fire 5.png",
+   "frame": {
+    "x": 127,
+    "y": 206,
+    "w": 127,
+    "h": 206
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 127,
+    "h": 206
+   },
+   "sourceSize": {
+    "w": 127,
+    "h": 206
+   },
+   "pivot": {
+    "x": 0.15748031496062992,
+    "y": 0.8689320388349514
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fxs-cleave-fire 6.png",
+   "frame": {
+    "x": 254,
+    "y": 206,
+    "w": 127,
+    "h": 206
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 127,
+    "h": 206
+   },
+   "sourceSize": {
+    "w": 127,
+    "h": 206
+   },
+   "pivot": {
+    "x": 0.15748031496062992,
+    "y": 0.8689320388349514
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fxs-cleave-fire 7.png",
+   "frame": {
+    "x": 381,
+    "y": 206,
+    "w": 127,
+    "h": 206
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 127,
+    "h": 206
+   },
+   "sourceSize": {
+    "w": 127,
+    "h": 206
+   },
+   "pivot": {
+    "x": 0.15748031496062992,
+    "y": 0.8689320388349514
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fxs-cleave-fire 8.png",
+   "frame": {
+    "x": 0,
+    "y": 412,
+    "w": 127,
+    "h": 206
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 127,
+    "h": 206
+   },
+   "sourceSize": {
+    "w": 127,
+    "h": 206
+   },
+   "pivot": {
+    "x": 0.15748031496062992,
+    "y": 0.8689320388349514
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fxs-cleave-fire 9.png",
+   "frame": {
+    "x": 127,
+    "y": 412,
+    "w": 127,
+    "h": 206
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 127,
+    "h": 206
+   },
+   "sourceSize": {
+    "w": 127,
+    "h": 206
+   },
+   "pivot": {
+    "x": 0.15748031496062992,
+    "y": 0.8689320388349514
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fxs-cleave-fire 10.png",
+   "frame": {
+    "x": 254,
+    "y": 412,
+    "w": 127,
+    "h": 206
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 127,
+    "h": 206
+   },
+   "sourceSize": {
+    "w": 127,
+    "h": 206
+   },
+   "pivot": {
+    "x": 0.15748031496062992,
+    "y": 0.8689320388349514
+   },
+   "duration": 63
+  }
+ ],
+ "meta": {
+  "app": "PixelLab VFX Creator",
+  "image": "fxs-cleave-fire.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 508,
+   "h": 618
+  },
+  "scale": "1",
+  "anchor": {
+   "kind": "origin",
+   "x": 20,
+   "y": 179
+  },
+  "frameTags": [
+   {
+    "name": "fxs-cleave-fire",
+    "from": 0,
+    "to": 10,
+    "direction": "forward"
+   }
+  ]
+ }
+}
