@@ -79,6 +79,10 @@ export const heavenStage = (lv = HEAVEN_LV): Stage => ({ n: HEAVEN, land: HEAVEN
 export const HEAVEN_BANDS: [number, number][] = [[30, 45], [46, 60], [61, 75], [76, 90], [91, 999]];   // (director 23 Nov: Lv30+, five bands)
 /** 🔒 the level to enter (director 23 Nov) */
 export const HEAVEN_REQ = 30;
+/** a map as players read it (25 Nov: world chat said "map 500" for the Fallen Heaven) — the special maps by name, the rest "แผนที่ n" */
+export function mapName(n: number) {
+  return n === HEAVEN ? HEAVEN_LAND.name : n === WILD ? 'ป่าดงดิบ' : n === 400 ? 'สนามรบ' : n === 300 ? 'ป้องกันหมู่บ้าน' : `แผนที่ ${n}`;
+}
 /** 💪 harder than a normal map of the same level (director 23 Nov: "monsters strong"); its boss far harder */
 export const HEAVEN_MON = { hp: 1.35, atk: 1.25 }, HEAVEN_BOSS = { hp: 3, atk: 1.6 };
 export const heavenBand = (level: number) => Math.max(0, HEAVEN_BANDS.findIndex(([lo, hi]) => level >= lo && level <= hi));

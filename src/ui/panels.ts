@@ -1922,7 +1922,7 @@ export class Panels implements GuildHost {
     c.add(k.button(x + W - 12 - 118, by - 2, 114, 26, open ? `▶ เข้าแผนที่ ${sel.n}` : `🔒 ต้อง Lv${sel.req}`, () => go(sel.n), { size: 10, color: sb ? 0x7a2a14 : 0x1f4a2a, disabled: !open }));
     // where the roaming bosses are now: in the free space of the top row (between the dungeon button and the land pills),
     // clear of the cards — tap one to jump to that map (they come at random — nobody knows ahead)
-    const now = [...wb.values()].sort((a, b2) => a.n - b2.n), mx0 = x + 218, mx1 = px0 - 6, mw = mx1 - mx0;
+    const now = [...wb.values()].filter(b => b.n <= STAGES.length).sort((a, b2) => a.n - b2.n), mx0 = x + 218, mx1 = px0 - 6, mw = mx1 - mx0;
     if (!now.length) c.add(k.text(mx0 + mw / 2, ty + 5, '👹 บอสเร่ร่อนสุ่มโผล่ — มีประกาศในแชตโลก', 7, '#c8a090').setOrigin(0.5, 0));
     const fit = Math.max(1, Math.min(now.length, Math.floor((mw + 4) / 64)));
     now.slice(0, fit).forEach((b, i, arr) => {

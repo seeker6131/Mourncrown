@@ -6,7 +6,7 @@ import { loseWarBag, warBag, PVP_SHIELD_MS, pvpDamage } from '../src/systems/pvp
 import { CHEST_LIFE, CHEST_OPEN_MS, CHEST_REACH, CHEST_SIGHT } from '../src/systems/pvpChest';
 import { brRoundById, brZone, brResult, brPay, brRoll, BR_CHESTS, BR_DC_MS, BR_MIN_TEAMS, BR_TEAM_MAX, BR_ZONE_DMG, type BrPrize } from '../src/systems/br';
 import { PVP_FEE } from '../src/systems/pvp';
-import { isPvp } from '../src/world/stages';
+import { isPvp, mapName } from '../src/world/stages';
 import { blackHorseFix } from '../src/systems/diamondWheel';
 import { handlers, useMem, newMem, type Mem } from '../src/server/handlers';
 import { moveCheck } from '../src/server/moveCheck';
@@ -1136,7 +1136,7 @@ export class Room {
     if (u.pathname === '/wbnote') {   // (from a map room) a roaming boss came / left / fell: everyone in world chat hears it
       const b = await req.json() as { n: number; k: string; name: string; by?: string }, now = Date.now();
       if (b.k === 'spawn') this.bosses.set(b.n, { name: b.name, until: now + 8 * 60000 }); else this.bosses.delete(b.n);
-      const text = b.k === 'spawn' ? `👹 บอสเร่ร่อน "${b.name}" ปรากฏตัวที่แผนที่ ${b.n}! ไปรุมกันเร็ว` : b.k === 'dead' ? `👑 ${b.by} ปราบ "${b.name}" ที่แผนที่ ${b.n} สำเร็จ!` : `💨 "${b.name}" หายไปจากแผนที่ ${b.n} แล้ว`;
+      const text = b.k === 'spawn' ? `👹 บอสเร่ร่อน "${b.name}" ปรากฏตัวที่ ${mapName(b.n)}! ไปรุมกันเร็ว` : b.k === 'dead' ? `👑 ${b.by} ปราบ "${b.name}" ที่ ${mapName(b.n)} สำเร็จ!` : `💨 "${b.name}" หายไปจาก ${mapName(b.n)} แล้ว`;
       const line = { id: '', name: '📢 ประกาศ', text, at: now };
       this.hist = [...this.hist, line].slice(-100);
       const msg = JSON.stringify({ t: 'c', id: '', name: line.name, text });
