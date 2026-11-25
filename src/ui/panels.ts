@@ -2,6 +2,7 @@ import { buffAt } from '../systems/skillCast';
 import { openSkinGacha } from './skinDom';
 import { openSkinTest } from './skinTest';
 import { openSkinChest, skinEventShown } from './skinChest';
+import { openWiki } from './wiki';
 import { tdQuest, rewardText } from '../systems/tdQuests';
 import { sortItems, sortLabel, cycleSort } from './itemSort';
 import { classPassives, passiveLv, passiveCost, passiveText, PASSIVE_MAX, resetCost, pointsSpent } from '../systems/passives';
@@ -1397,6 +1398,7 @@ export class Panels implements GuildHost {
     }, 0x1f4a6a);
     // 📱 several devices (director 16 Nov): a code for the other device, a code from it, heroes played here before
     b('🎁 กล่องลับเทวา (ซื้อ / เปิด)', () => { this.close(); openSbox(); }, 0x5a2a7a);
+    b('📖 Wiki — คู่มือ ของ มอน แผนที่ ทุกอย่าง', () => { this.close(); openWiki(); }, 0x5a4a20);
     if (skinEventShown()) b('🎁 อีเวนต์กล่องสมบัติสกิน', () => { this.close(); openSkinChest(); }, 0x8a4a10);   // (🎁 only during the 7-day event)
     if (((s as { skins?: string[] }).skins ?? []).length) b('💎 สกินของฉัน (สวม / ถอด)', () => { this.close(); openSkinGacha(); }, 0x7a2a8a);
     b((s as { off?: { end?: number } }).off?.end ? '🎁 ฟาร์มออฟไลน์ (รางวัลรอรับ)' : (s as { off?: unknown }).off ? '🌙 ฟาร์มออฟไลน์ (เปิดอยู่)' : '🌙 ฟาร์มออฟไลน์ (ปิดเกมแล้วยังได้ของ)', () => { saveGame(s); this.close(); openOffFarm((this.ui as unknown as { td?: { stageN?: number; wild?: boolean; dungeon?: unknown } }).td?.stageN ?? 0); }, 0x3a2a6a);

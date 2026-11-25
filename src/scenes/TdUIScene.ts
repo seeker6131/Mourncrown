@@ -71,6 +71,7 @@ import { Panels } from '../ui/panels';
 import { sfx } from '../audio/sfx';
 import { refreshSkinEvent, skinEventShown, skinEventLeft, openSkinChest, skinEventOn, skinEventPopup } from '../ui/skinChest';
 import { ensureDot } from '../world/skinFx';
+import { openWiki } from '../ui/wiki';
 import chestUrl from '../assets/event/chest.png?url';
 import type { UIScene } from '../ui/panels';
 
@@ -478,7 +479,12 @@ export class TdUIScene extends Phaser.Scene {
       for (const [x, y, dx, dy] of [[2, 2, 1, 1], [20, 2, -1, 1], [2, 20, 1, -1], [20, 20, -1, -1]]) g.lineBetween(x, y, x + 7 * dx, y).lineBetween(x, y, x, y + 7 * dy);
       g.generateTexture('ui_fs', 22, 22); g.destroy();
     }
-    const menu: [string, string, () => void][] = [[this.textures.exists('icon_sword3') ? 'icon_sword3' : 'ui_fs', 'PvP', () => this.pvpTap()], ['ui_fs', 'เต็มจอ', () => this.toggleFullscreen()], ['ui_mail', 'จดหมาย', () => this.panels.open('mail')], ['ui_wheel', 'กงล้อ', () => this.panels.open(this.panels.lastWheel)], ['ui_slot_machine', 'ตู้สุ่ม', () => this.panels.open('wslot')], ['ui_shop', 'ร้านค้า', () => this.panels.open('premium')], ['ui_res0', 'ตลาด', () => this.panels.open('market')], ['icon_armor0', 'ชุด', () => this.panels.open('wardrobe')], ['ui_hud0', 'กระเป๋า', () => this.panels.open('bag')], ['ui_hud1', 'ตัวละคร', () => this.panels.open('stats')], ['ui_hud3', 'เมนู', () => this.panels.open('menu')]];
+    if (!this.textures.exists('ui_wiki')) {   // 📖 a little open book for the Wiki button
+      const g = this.add.graphics(); g.fillStyle(0x6a3a1a).fillRoundedRect(1, 4, 20, 15, 2); g.fillStyle(0xf4e6c0).fillRect(3, 5, 7.5, 12).fillRect(11.5, 5, 7.5, 12);
+      g.lineStyle(1, 0x8a6a40).lineBetween(4.5, 8, 9, 8).lineBetween(4.5, 11, 9, 11).lineBetween(4.5, 14, 9, 14).lineBetween(13, 8, 17.5, 8).lineBetween(13, 11, 17.5, 11).lineBetween(13, 14, 17.5, 14);
+      g.lineStyle(1.5, 0x3a1a08).lineBetween(11, 4.5, 11, 18.5); g.generateTexture('ui_wiki', 22, 22); g.destroy();
+    }
+    const menu: [string, string, () => void][] = [['ui_wiki', 'Wiki', () => { sfx.click(); openWiki(); }], [this.textures.exists('icon_sword3') ? 'icon_sword3' : 'ui_fs', 'PvP', () => this.pvpTap()], ['ui_fs', 'เต็มจอ', () => this.toggleFullscreen()], ['ui_mail', 'จดหมาย', () => this.panels.open('mail')], ['ui_wheel', 'กงล้อ', () => this.panels.open(this.panels.lastWheel)], ['ui_slot_machine', 'ตู้สุ่ม', () => this.panels.open('wslot')], ['ui_shop', 'ร้านค้า', () => this.panels.open('premium')], ['ui_res0', 'ตลาด', () => this.panels.open('market')], ['icon_armor0', 'ชุด', () => this.panels.open('wardrobe')], ['ui_hud0', 'กระเป๋า', () => this.panels.open('bag')], ['ui_hud1', 'ตัวละคร', () => this.panels.open('stats')], ['ui_hud3', 'เมนู', () => this.panels.open('menu')]];
     menu.forEach(([ic, label, cb], i) => {
       const x = this.VW - 22 - (menu.length - 1 - i) * 36, y = 20;
       const sl = this.add.image(x, y, 'ui_slot0'); sl.setScale(30 / sl.width);
