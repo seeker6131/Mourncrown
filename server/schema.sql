@@ -75,3 +75,6 @@ CREATE INDEX IF NOT EXISTS trades_b ON trades (b, state);
 -- 🌙 (24 Nov) one row per offline farming trip that ended: start, how it ended, the result (for player reports)
 CREATE TABLE IF NOT EXISTS off_log (id TEXT NOT NULL, at INTEGER NOT NULL, start INTEGER NOT NULL, how TEXT NOT NULL, res TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS off_log_id ON off_log (id, at);
+
+-- 📈 (25 Nov) the most players online in each hour (hour = unix ms / 3600000) — the new back office's growth charts
+CREATE TABLE IF NOT EXISTS stats_hourly (hour INTEGER PRIMARY KEY, online INTEGER NOT NULL);
