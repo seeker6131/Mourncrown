@@ -20,13 +20,15 @@ import { showGoogleButton } from '../net/googleBtn';
 import { takeResume, type Resume } from '../core/resume';
 
 export class TitleScene extends Phaser.Scene {
+  /** starting the game (the cloud must not restart this screen now) */
+  busy = false;
   constructor() { super('Title'); }
 
   artLeft = 0; artMid = 0;
   create() {
     // turning the phone (portrait -> landscape) changes the screen size: lay the title out again
     // (not once the game is starting: going full screen resizes too, and a restart would cancel the start)
-    let starting = false;
+    let starting = false; this.busy = false;
     const relayout = () => { if (!starting) this.time.delayedCall(80, () => { if (this.sys.isActive() && !starting) this.scene.restart(); }); };
     this.scale.on('resize', relayout); this.events.once('shutdown', () => this.scale.off('resize', relayout));
     const u = this.scale.height / 360, VW = this.scale.width / u;
@@ -68,7 +70,7 @@ export class TitleScene extends Phaser.Scene {
     this.tweens.add({ targets: title, scale: { from: 1, to: 1.03 }, duration: 1600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
 
     const start = (fresh: boolean, rs?: Resume) => {
-      starting = true;
+      starting = true; this.busy = true;   // (25 Nov: the server's save arriving now must not restart this screen — it threw a player resuming after an update back to the title)
       unlockAudio();
       // (no automatic full screen — director: players in a window got thrown into it; the ⛶ button on the top bar does it)
       const st = fresh ? startNewGame() : (loadGame() ?? startNewGame());
