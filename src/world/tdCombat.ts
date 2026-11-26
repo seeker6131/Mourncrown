@@ -721,7 +721,7 @@ export class Combat {
         .sort((p, q) => Math.hypot(p.x - m.x, p.y - m.y) - Math.hypot(q.x - m.x, q.y - m.y)).slice(0, packN(this.stage?.level ?? 99))
         .forEach((o, i) => this.s.time.delayedCall(120 + i * 140, () => { if (o.alive) { o.hitT = this.s.time.now; o.packed = true; } }));
     }
-    if (!far || now - (m.leapT ?? 0) < 2500 || this.dungeon) return;
+    if (!far || !m.elite || now - (m.leapT ?? 0) < 2500 || this.dungeon) return;   // (director 27 Nov: only a golden monster leaps at the hero — the rest walk in)
     m.leapT = now; m.leapUntil = now + 380;
     const ax = h.x - m.x, ay = h.y - m.y, ad = Math.max(1, Math.hypot(ax, ay)), go = Math.min(ad - 28, 150);
     if (go <= 10) return;
@@ -900,7 +900,7 @@ export class Combat {
         // slower than the hero (108 px/s) so the player can still get away
         const rush = time - m.hitT < 1600;   // (a boss is heavy: it charges, it does not sprint)
         // (director 27 Nov: "they charge in too fast to see the shots — a little slower, and a mix of slow and fast ones")
-        if (m.spd === undefined) { const r = Math.random(); m.spd = m.boss || m.wb || m.wbg ? 1 : r < 0.25 ? 0.7 : r < 0.85 ? 0.85 : 1.05; }
+        if (m.spd === undefined) { const r = Math.random(); m.spd = m.boss || m.wb || m.wbg ? 1 : m.elite ? 1.05 : r < 0.3 ? 0.7 : r < 0.85 ? 0.85 : 0.95; }   // (never faster than the hero walks; only a golden one charges)
         if (rush && m.spd > 1 && (m.flashT ?? 0) < m.hitT - 1600) { m.flashT = time; m.sp.setTint(0xff6a5a); this.s.time.delayedCall(260, () => { if (m.alive) m.sp.clearTint(); }); }   // (⚡ a charger warns as it comes)
         // (director 27 Nov: "they zip in — half as fast, like other MMOs") no sprint any more: a hit monster runs at its own chase pace,
         //  slower than the hero (108 px/s) — slow ~60, normal ~75, a charger ~90 (it still flashes red)
