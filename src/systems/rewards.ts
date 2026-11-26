@@ -7,6 +7,7 @@ import { MONSTERS } from '../data/monsters';
 import { itemDef } from '../data/items';
 import { stageOf, scaleStats, WILD, DUNGEON, isDungeon, type StageMon, isRaid, isHeaven } from '../world/stages';
 import { derive, gainExp } from './stats';
+import { wkAdd } from './weekCount';
 import { addItem } from './inventory';
 import { pickBase, rollRarity, makeGear, isGear } from './loot';
 import { LAND_SET } from '../data/sets';
@@ -42,6 +43,7 @@ export function applyKill(s: GameState, stageN: number, mon: StageMon, boss: boo
   const gold = animal || (!boss && !elite && rnd() >= 0.4) ? 0 : Math.round(between(rnd, sc.gold[0], sc.gold[1]) * (vip ? 1.3 : 1) * (elite ? 5 : 1) * pay), exp = Math.round(sc.exp * d.expBonus * (base.animal ? 0.5 : 1) * (elite ? 3 : 1) * pay);
   s.gold += gold;
   (s as GameState & { tdKills?: number }).tdKills = ((s as GameState & { tdKills?: number }).tdKills ?? 0) + 1;
+  wkAdd(s, 'kills', 1);   // (🏆 the weekly board)
   const levels = gainExp(s, isRaid(stageN) ? Math.round(exp * RAID_EXP_MULT) : exp);   // (⚔ the raid: a quarter of the EXP)
   const effN = isDungeon(stageN) ? (stageN - DUNGEON) * 10 + 5 : stageN === WILD ? 1 : isRaid(stageN) ? Math.max(1, Math.min(50, Math.round(s.level / 2.05))) : isHeaven(stageN) ? Math.max(1, Math.min(50, Math.round(st.level / 2.05))) : stageN;   // (🪽 Fallen Heaven: loot like the last map)   // (the raid: like a map of your level)   // map tier for drop rates
   const k = stageN === WILD ? 1 + s.level / 25 : 1 + effN / 12;

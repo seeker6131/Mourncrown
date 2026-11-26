@@ -110,6 +110,8 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator && (location.protocol =
 // (no server at first — no signal, or the server restarting: it keeps trying; once through, the title shows 'continue')
 const titleIdle = () => { const t = game.scene.getScene('Title') as (Phaser.Scene & { busy?: boolean }) | null; return t && t.sys.isActive() && !t.busy ? t : null; };   // (not while it is starting the game — e.g. back to the map after an update)
 const lateCloud = () => { titleIdle()?.scene.restart(); };
+// 🛟 problems on this device (errors, a "please wait" left up, low frame rate) go to the back office by themselves
+import('./net/probe').then(p => p.probeInit(game, () => { const td = game.scene.getScene('TopDown') as (Phaser.Scene & { stageN?: number }) | null; return `${game.scene.getScenes(true).map(s => s.scene.key).join(',')} map ${td?.sys.isActive() ? td.stageN : '-'}`; }));
 import('./net/cloud').then(m => m.cloudBoot(() => !!game.scene.getScene('TopDown')?.sys.isActive(), lateCloud).then(took => {
   import('./net/play').then(p => p.play.start());   // the character on the server (every valuable action runs there)
   import('./core/update').then(u => u.watchUpdates());   // a new version: reload at the next map change

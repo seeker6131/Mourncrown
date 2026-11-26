@@ -26,7 +26,7 @@ header h1 .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--
 header h1 small { font-weight: 500; color: var(--dim); font-size: 12px; }
 .ibtn { background: var(--panel2); border: 1px solid var(--line); color: var(--text); border-radius: 10px; padding: 7px 10px; font-size: 14px; cursor: pointer; }
 main { padding: 14px 14px calc(90px + env(safe-area-inset-bottom)); max-width: 1100px; margin: 0 auto; }
-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: grid; grid-template-columns: repeat(5, 1fr); background: var(--panel); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: grid; grid-template-columns: repeat(6, 1fr); background: var(--panel); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
 nav button { background: none; border: 0; color: var(--dim); padding: 8px 2px 9px; font-size: 11.5px; cursor: pointer; display: grid; justify-items: center; gap: 2px; border-top: 3px solid transparent; }
 nav button b { font-size: 21px; line-height: 1.1; }
 nav button.on { color: var(--text); font-weight: 700; }
@@ -80,6 +80,7 @@ label.f { display: block; font-size: 12px; color: var(--dim); margin: 8px 0 4px;
   <button data-z="money"><b>💰</b>เงิน</button>
   <button data-z="cheat"><b>🛡</b>กันโกง<span class="badge" id="bCheat" hidden></span></button>
   <button data-z="players"><b>👥</b>ผู้เล่น</button>
+  <button data-z="probe"><b>🛟</b>ปัญหา<span class="badge" id="bProbe" hidden></span></button>
   <button data-z="tools"><b>🛠</b>เครื่องมือ</button>
 </nav>
 <div id="sheet"><div class="in" id="sheetIn"></div></div>
@@ -117,7 +118,7 @@ function daysOf(n) { const out = []; const today = new Date(Date.now() + 7 * 360
 const fill = (days, rows, key = 'n') => { const m = new Map(rows.map(r => [r.day, Number(r[key]) || 0])); return days.map(d => m.get(d) || 0); };
 // ---------- zones ----------
 let zone = 'ov', growDays = 14, GROW = null, CHEAT_N = 0;
-const ZNAME = { ov: 'ภาพรวม', money: 'เงิน & เศรษฐกิจ', cheat: 'กันโกง & รายงาน', players: 'ผู้เล่น', tools: 'เครื่องมือ' };
+const ZNAME = { ov: 'ภาพรวม', money: 'เงิน & เศรษฐกิจ', cheat: 'กันโกง & รายงาน', players: 'ผู้เล่น', tools: 'เครื่องมือ', probe: 'ปัญหาจากเครื่องผู้เล่น' };
 async function grow() { if (!GROW || GROW.days !== growDays || Date.now() - GROW.t > 60000) { GROW = Object.assign(await api('/admin/growth?days=' + growDays), { t: Date.now(), days: growDays }); } return GROW; }
 const segDays = () => `<div class="seg" id="segDays">${[7, 14, 30, 90].map(d => `<button data-d="${d}" class="${d === growDays ? 'on' : ''}">${d} วัน</button>`).join('')}</div>`;
 function bindSeg() { document.querySelectorAll('#segDays button').forEach(b => b.onclick = () => { growDays = Number(b.dataset.d); show(zone); }); }
@@ -172,6 +173,19 @@ const ZONES = {
     const pal = ['#ffd84a', '#3ecf8e', '#4ea8ff', '#a78bfa', '#ffa94d', '#ff5d6c', '#5eead4', '#f472b6'];
     chart('cPacks', { type: 'doughnut', legend: true, data: { labels: g.packs.map(r => PACK(r.pack)), datasets: [{ data: g.packs.map(r => r.thb), backgroundColor: pal, borderWidth: 0 }] }, options: { plugins: { legend: { display: true, position: 'right', labels: { boxWidth: 10 } }, tooltip: { callbacks: { label: c => c.label + ': ' + baht(c.raw) } } } } });
     chart('cGold', { type: 'line', legend: true, data: { labels: days.map(dayLbl), datasets: [{ label: 'เข้า', data: fill(days, g.gold, 'gin'), borderColor: css('--gold'), tension: .3 }, { label: 'ออก', data: fill(days, g.gold, 'gout'), borderColor: css('--red'), tension: .3 }] } });
+  },
+  // 🛟 problems the players' devices reported by themselves (src/net/probe.ts): errors, a stuck "please wait", low frame rate
+  async probe() {
+    const d = await api('/admin/probes'), K = { err: '💥 เกม error', stuck: '⏳ ค้างหน้ารอ', fps: '🐢 FPS ต่ำ' }, day = Object.fromEntries((d.day || []).map(r => [r.kind, r]));
+    const rows = (d.rows || []).map(r => { let x = {}; try { x = JSON.parse(r.detail || '{}'); } catch {} return { ...r, x }; });
+    const grp = new Map(); for (const r of rows) { const key = r.kind + '|' + (r.kind === 'err' ? r.x.m : r.kind === 'fps' ? (r.x.dev || '?') : (r.x.where || '?')); const g = grp.get(key) || { kind: r.kind, key, n: 0, who: new Set(), last: r, names: new Set() }; g.n++; g.who.add(r.id); if (r.name) g.names.add(r.name); grp.set(key, g); }
+    const groups = [...grp.values()].sort((a, b) => b.who.size - a.who.size || b.n - a.n);
+    const kpi = (k, c) => `<div class="kpi" style="--c:var(${c})"><div class="k">${K[k]} (24 ชม.)</div><div class="v">${day[k]?.who ?? 0}</div><div class="s">คน · ${day[k]?.n ?? 0} ครั้ง</div></div>`;
+    main.innerHTML = `<div class="grid">${kpi('stuck', '--red')}${kpi('err', '--orange')}${kpi('fps', '--blue')}</div>
+      <h2>รวมตามปัญหา (2 วัน · เรียงตามจำนวนคนที่เจอ)</h2>
+      ${groups.length ? groups.slice(0, 60).map(g => `<div class="row ${g.kind === 'stuck' ? 'danger' : ''}"><div class="main"><div class="n">${K[g.kind]} <span class="tag">${g.who.size} คน · ${g.n} ครั้ง</span></div>
+        <div class="d">${esc(g.kind === 'err' ? (g.last.x.m || '') : g.kind === 'fps' ? `FPS ~${g.last.x.fps} · ${g.last.x.dev || '?'}` : `${Math.round((g.last.x.ms || 0) / 1000)} วิ · ${g.last.x.where || ''}`)}</div>
+        <div class="d dim">${esc(g.kind === 'err' ? (g.last.x.s || '') : '')} ${esc([...g.names].slice(0, 6).join(', '))} · ล่าสุด ${new Date(g.last.at).toLocaleString('th-TH')} · v${esc(g.last.x.b || '?')}</div></div></div>`).join('') : '<div class="empty">ยังไม่มีปัญหาเข้ามา 🎉</div>'}`;
   },
   // 🛡 anti-cheat
   async cheat() {
@@ -313,7 +327,7 @@ const setTheme = t => { if (t === 'light') document.documentElement.dataset.them
 setTheme((() => { try { return localStorage.getItem('mc_admin2_theme') || 'dark'; } catch { return 'dark'; } })());
 $('theme').onclick = () => { setTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light'); show(zone); };
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-if (!token) loginView(); else { show('ov'); api('/admin/cheat').then(c => { const n = new Set((c.caught || []).filter(r => ['speed', 'dmgCap', 'roomOnly', 'badNumbers'].includes(r.what) && !r.banned).map(r => r.id)).size; if (n) { $('bCheat').hidden = false; $('bCheat').textContent = n; } }).catch(() => {}); }
+if (!token) loginView(); else { show('ov'); api('/admin/probes').then(d => { const n = (d.day || []).reduce((a, r) => a + (r.kind === 'fps' ? 0 : r.who), 0); if (n) { $('bProbe').hidden = false; $('bProbe').textContent = n; } }).catch(() => {}); api('/admin/cheat').then(c => { const n = new Set((c.caught || []).filter(r => ['speed', 'dmgCap', 'roomOnly', 'badNumbers'].includes(r.what) && !r.banned).map(r => r.id)).size; if (n) { $('bCheat').hidden = false; $('bCheat').textContent = n; } }).catch(() => {}); }
 setInterval(() => { if (zone === 'ov' && !sheet.classList.contains('on') && document.visibilityState === 'visible') show('ov'); }, 60000);
 </script>
 </body>

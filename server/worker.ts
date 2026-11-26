@@ -1,4 +1,6 @@
 // Mourncrown game server — Cloudflare Worker + D1 + Durable Objects (free plan). Deployed by tools/deploy_server.py.
+import { comeback } from '../src/systems/comeback';
+import { weekId, weekEnd, wkPay, wkExpire, WK_BOARDS, type WkBoard } from '../src/systems/weekly';
 import { skinOn, setSkinEv, skinEvOn, SG_EVENT_DAYS, SKIN_EV_FIRST, type SkinEv } from '../src/systems/skinGacha';
 import { SBOX, SBOX_MAX, SBOX_PRICE, sboxMilestones, sboxGive, sboxCapNow } from '../src/systems/secretBox';
 import { REF_ON, REF_NEW_DIA, REF_INVITER_DIA, REF_WING_AT, REF_WING, REF_MAX, REF_DAYS, REF_AGE, REF_KILLS, refCode } from '../src/systems/refer';
@@ -117,6 +119,40 @@ async function townInfo(env: Env, fresh = false) {
 }
 let wallC: { at: number; v: { name: string; tier: number }[] } | null = null;   // (👑 the supporters' wall, cached in this worker)
 async function kvSet(env: Env, k: string, v: string) { await env.DB.prepare('INSERT INTO kv (k, v, at) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, at = excluded.at').bind(k, v, Date.now()).run(); }
+// 🏆 the weekly boards (src/systems/weekly.ts): read from the saves (the server writes `wk` / `wkPrev`); real players only —
+//  not the admin, not banned, not the AI's test heroes (the same rule as the back office)
+const WK_REAL = "a.banned = 0 AND NOT (a.google_sub IS NULL AND (json_extract(s.data,'$.tut') = 99 OR json_extract(s.data,'$.tut') IS NULL OR (CAST(json_extract(s.data,'$.level') AS INTEGER) >= 9 AND COALESCE(json_extract(s.data,'$.playTime'),0) < 120)))";
+async function wkTop(env: Env, w: number, k: WkBoard, n: number) {
+  if (!WK_BOARDS.some(b => b.k === k)) return [];
+  const admins = (env.ADMINS ?? '').split(',').filter(Boolean), notAdmin = admins.length ? `AND a.id NOT IN (${admins.map((_, i) => `?${i + 2}`).join(',')})` : '';   // (numbered like ?1 — never mixed with plain ?)
+  const v = `CASE WHEN json_extract(s.data,'$.wk.w') = ?1 THEN json_extract(s.data,'$.wk.${k}') WHEN json_extract(s.data,'$.wkPrev.w') = ?1 THEN json_extract(s.data,'$.wkPrev.${k}') ELSE 0 END`;
+  return (await env.DB.prepare(`SELECT s.id, COALESCE(a.name, json_extract(s.data,'$.name')) AS name, json_extract(s.data,'$.level') AS lv, json_extract(s.data,'$.cls') AS cls, ${v} AS v FROM saves s JOIN accounts a ON a.id = s.id WHERE ${WK_REAL} ${notAdmin.replace(/\?/g, () => '?')} AND ${v} > 0 ORDER BY v DESC LIMIT ${Math.max(1, Math.min(50, n))}`)
+    .bind(w, ...admins).all<{ id: string; name: string | null; lv: number; cls: string; v: number }>()).results;
+}
+let wkBoardC: { at: number; w: number; out: unknown } | null = null;
+/** this week's boards (top 10 each) + last week's winners — kept a minute */
+async function wkBoards(env: Env) {
+  const now = Date.now(), w = weekId(now);
+  if (wkBoardC && wkBoardC.w === w && now - wkBoardC.at < 60000) return wkBoardC.out;
+  const out: Record<string, unknown> = { w, ends: weekEnd(w), boards: {}, last: {} };
+  for (const b of WK_BOARDS) {
+    (out.boards as Record<string, unknown>)[b.k] = (await wkTop(env, w, b.k, 10)).map(r => ({ name: r.name ?? '?', lv: r.lv, cls: r.cls, v: r.v }));
+    (out.last as Record<string, unknown>)[b.k] = (await wkTop(env, w - 1, b.k, 3)).map(r => ({ name: r.name ?? '?', v: r.v }));
+  }
+  wkBoardC = { at: now, w, out }; return out;
+}
+let wkPaidW = 0;
+/** last week's top 3 of each board get their title + gift (once: a kv row claims the week; each letter also pays once) */
+async function wkPayout(env: Env) {
+  const now = Date.now(), last = weekId(now) - 1; if (wkPaidW >= last) return;
+  wkPaidW = last;
+  if (await kvGet(env, 'wk_paid:' + last)) return;
+  await kvSet(env, 'wk_paid:' + last, String(now));
+  for (const b of WK_BOARDS) {
+    const top = await wkTop(env, last, b.k, 3);
+    await Promise.allSettled(top.map((r, i) => env.PLAYER.get(env.PLAYER.idFromName(r.id)).fetch(new Request('https://p/wkpay?id=' + r.id, { method: 'POST', body: JSON.stringify({ w: last, k: b.k, rank: i + 1 }) }))));
+  }
+}
 /** a paid slip → the player's diamonds (the Player object skips a ref it already has) → the record says 'ok' */
 async function payCredit(env: Env, id: string, ref: string, dia: number, thb: number, pack: string) {
   try {
@@ -334,6 +370,7 @@ export default {
       if (path !== '/me' && !path.startsWith('/admin/') && !isAdminId(env, me.id)) { const mt = await maintOf(env); if (mt) return json(req, { error: 'maint', msg: mt.msg }, 503); }
 
       // 🌋 the world boss board (the event window: HP, the top 100, my place)
+      if (path === '/weekly') return json(req, await wkBoards(env));   // 🏆 the weekly boards (src/systems/weekly.ts)
       if (path === '/wboss') return json(req, await (await env.ROOM.get(env.ROOM.idFromName('m600')).fetch(new Request('https://r/wbview?id=' + me.id))).json());
       if (path === '/me') return json(req, { id: me.id, google: !!me.google_sub, name: me.name, admin: (env.ADMINS ?? '').split(',').includes(me.id) });
 
@@ -403,6 +440,16 @@ export default {
 
       // the player's name: set once (changing it later is a support / shop matter), unique ignoring case
       // 🚩 a player reports someone's chat line: kept for the admin; 3 different players in a day = a day without chat
+      if (path === '/probe' && req.method === 'POST') {   // 🛟 problem reports from this player's device (src/net/probe.ts) — at most 12 an hour each
+        const b = await req.json().catch(() => ({})) as { list?: unknown[] }, now = Date.now();
+        const list = (Array.isArray(b.list) ? b.list : []).slice(0, 10).filter((p): p is Record<string, unknown> => !!p && typeof p === 'object' && ['err', 'stuck', 'fps'].includes(String((p as { k?: unknown }).k)));
+        const had = (await env.DB.prepare('SELECT COUNT(*) AS n FROM probes WHERE id = ? AND at > ?').bind(me.id, now - 3600000).first<{ n: number }>())?.n ?? 0;
+        for (const p of list.slice(0, Math.max(0, 12 - had))) {
+          const d = JSON.stringify({ m: p.m, s: p.s, ms: p.ms, fps: p.fps, dev: p.dev, where: p.where, b: p.b, t: p.at }).slice(0, 700);
+          await env.DB.prepare('INSERT INTO probes (at, id, kind, detail) VALUES (?, ?, ?, ?)').bind(now, me.id, String(p.k), d).run();
+        }
+        return json(req, { ok: true });
+      }
       if (path === '/report' && req.method === 'POST') {
         const b = await req.json().catch(() => ({})) as { target?: string; text?: string; room?: string };
         const target = String(b.target ?? '').slice(0, 40), now = Date.now(), day = now - 86400000;
@@ -517,6 +564,11 @@ export default {
           const caught = await all("SELECT f.id, a.name, a.banned, json_extract(s.data,'$.level') AS lv, f.what, COUNT(*) AS n, MAX(f.at) AS at, (SELECT detail FROM flags g WHERE g.id = f.id AND g.what = f.what ORDER BY g.at DESC LIMIT 1) AS last FROM flags f LEFT JOIN accounts a ON a.id = f.id LEFT JOIN saves s ON s.id = f.id WHERE f.at >= ? AND f.what NOT LIKE 'admin:%' AND f.what NOT LIKE 'pay:%' GROUP BY f.id, f.what ORDER BY at DESC LIMIT 150", since);
           const top = await all("SELECT e.id, a.name, a.banned, json_extract(s.data,'$.level') AS lv, SUM(CASE WHEN e.src IN ('kill','roomKill','wbKill') THEN e.g_in ELSE 0 END) AS gold, SUM(CASE WHEN e.src IN ('kill','roomKill') THEN e.n ELSE 0 END) AS kills, SUM(CASE WHEN e.src = 'wbKill' THEN e.n ELSE 0 END) AS wb FROM econ e LEFT JOIN accounts a ON a.id = e.id LEFT JOIN saves s ON s.id = e.id WHERE e.day = ? GROUP BY e.id ORDER BY gold DESC LIMIT 20", day);
           return json(req, { caught, top, day });
+        }
+        if (path === '/admin/probes') {   // 🛟 problems from players' devices: the last 2 days, newest first, + counts by kind / by device for 24 h
+          const since = now - 2 * 86400000;
+          return json(req, { rows: await all('SELECT p.at, p.kind, p.detail, p.id, a.name FROM probes p LEFT JOIN accounts a ON a.id = p.id WHERE p.at > ? ORDER BY p.at DESC LIMIT 300', since),
+            day: await all('SELECT kind, COUNT(*) AS n, COUNT(DISTINCT id) AS who FROM probes WHERE at > ? GROUP BY kind', day) });
         }
         if (path === '/admin/flags') return json(req, { rows: await all('SELECT f.at, f.what, f.detail, f.id, a.name FROM flags f LEFT JOIN accounts a ON a.id = f.id WHERE f.at >= ? ORDER BY f.at DESC LIMIT 200', await wipeAt(env)) });   // (OBT only)
         if (path === '/admin/reports') return json(req, { rows: await all('SELECT r.at, r.room, r.text, r.target, t.name AS target_name, t.muted_until, b.name AS by_name FROM reports r LEFT JOIN accounts t ON t.id = r.target LEFT JOIN accounts b ON b.id = r.by_id WHERE r.at >= ? ORDER BY r.at DESC LIMIT 200', await wipeAt(env)) });   // (OBT only)
@@ -1633,6 +1685,7 @@ export class Player {
   private async persist() {
     if (!this.dirty || !this.st) return;
     if ((await wipeAt(this.env)) > this.loadT) { this.loaded = false; this.st = null; this.dirty = false; return; }   // (🧹 never write a copy from before the wipe over it)
+    if (this.state.getWebSockets().length) (this.st as { lastOn?: number }).lastOn = Date.now();   // (💌 when this hero last PLAYED — a save merged with no game open doesn't count)
     const data = JSON.stringify(this.st), now = Date.now(); this.rev++; this.at = now; this.dirty = false;
     await this.env.DB.prepare('INSERT INTO saves (id, rev, at, size, data) VALUES (?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET rev = excluded.rev, at = excluded.at, size = excluded.size, data = excluded.data').bind(this.id, this.rev, now, data.length, data).run();
   }
@@ -2099,6 +2152,9 @@ export class Player {
       this.state.acceptWebSocket(server, [id]); server.serializeAttachment({ id });
       // the director's account plays like everyone (director 22 Nov): once, a fresh hero with 💎10,000 💰10,000 (src/systems/adminKit.ts)
       if (this.st && (this.env.ADMINS ?? '').split(',').includes(id)) { const eb = this.eSnap(), n = adminPlain(this.st as unknown as GameState); if (n) { this.st = n as unknown as typeof this.st; this.eAdd('adminPlain', eb); await this.later(); } }
+      if (this.st && wkExpire(this.st as unknown as GameState, Date.now())) await this.later();   // 🏆 a 7-day weekly title ran out
+      this.state.waitUntil?.(wkPayout(this.env).catch(() => undefined));   // 🏆 last week's top 3 paid (once — the first game to connect in a new week does it)
+      if (this.st && comeback(this.st as unknown as GameState, Number((this.st as { lastOn?: number }).lastOn ?? this.at) || 0, Date.now())) await this.later();   // 💌 back after 3+ days: a gift letter (src/systems/comeback.ts)
       if (this.st && ensureHomeVillage(this.st as unknown as GameState)) await this.later();
       if (this.st && blackHorseFix(this.st as unknown as GameState)) await this.later();
       if (this.st && snakeGift(this.st as unknown as GameState, Date.now())) { addMail(this.st as unknown as GameState, { id: 'snake', from: 'ทีมงาน Mourncrown', title: '🐍 ของขวัญเปิดเซิร์ฟ: งูน้อยนาคราช', text: 'ขอบคุณที่มาเล่นช่วงเปิดเซิร์ฟ! งูน้อยนาคราชเป็นของคุณแล้ว (ถาวร) — เลื้อยตามตัว และช่วยแบกของ: กระเป๋า +5 ช่องตอนพาออกมา • เปิดได้ที่ กระเป๋า → ⛈ ผู้ติดตาม' }); await this.later(); }   // (🐍 the OBT gift, until 30 Nov)   // (the black horse prize without the horse — 18 Nov)
@@ -2296,6 +2352,11 @@ export class Player {
       addMail(st, { from: 'หมู่บ้านกลาง', title: `🎁 หีบผู้พิทักษ์${b.mvp ? ' 🏅 MVP x2' : ''}`, text: `ขอบคุณที่ช่วยป้องกันหมู่บ้านกลาง${b.won ? ' — ป้องกันสำเร็จ!' : ''} (ได้ EXP +${c.exp.toLocaleString()} แล้ว)`, gold: c.gold, items: c.items, until: Date.now() + 7 * 86400000 });
       await this.later();
       this.send({ t: 'note', own: this.diff(sn), text: `📬 หีบผู้พิทักษ์${b.mvp ? ' (MVP x2)' : ''} ส่งเข้ากล่องจดหมายแล้ว — 💰${c.gold.toLocaleString()} + ผลึกมานา x${c.items[0].qty} + ยาฟื้นพลังใหญ่ x${c.items[1].qty} • EXP +${c.exp.toLocaleString()}` });
+      return new Response('{}');
+    }
+    if (u.pathname === '/wkpay' && this.st) {   // 🏆 a weekly-board place (from wkPayout): the 7-day title + the gift letter, once
+      const b = JSON.parse(await req.text()) as { w?: number; k?: string; rank?: number }, sn = this.snap();
+      if (WK_BOARDS.some(q => q.k === b.k) && wkPay(this.st as unknown as GameState, Number(b.w) || 0, b.k as WkBoard, Number(b.rank) || 0, Date.now())) { await this.later(); this.send({ t: 'note', own: this.diff(sn), text: '🏆 คุณติดอันดับประจำสัปดาห์! รางวัลอยู่ใน 📬 จดหมาย' }); }
       return new Response('{}');
     }
     if (u.pathname === '/wbpay' && this.st) {   // 🌋 world boss rewards (from its room): into the mailbox, each one once

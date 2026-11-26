@@ -9,6 +9,7 @@
 // - Treasure chests (3 a round, hidden): the team that opens one earns one prize roll per chest for EVERY member —
 //   paid only if someone of the team is still alive when the round ends. Rates are never shown.
 // - Winners: gold + EXP each; the MVP (most kills, then most damage): more gold + EXP.
+import { wkAdd } from './weekCount';
 import type { GameState, InvItem } from '../core/state';
 import { invSize } from '../core/state';
 import { PVP_HOURS } from './pvp';
@@ -65,6 +66,7 @@ export function brZone(t: number, W: number, H: number, seed: number) {
 export const BR_WIN_GOLD = 15000, BR_MVP_GOLD = 10000, BR_WIN_EXP = 0.12, BR_MVP_EXP = 0.08;
 export function brPay(s: GameState, o: { win: boolean; mvp: boolean }) {
   let gold = 0, exp = 0;
+  if (o.win) wkAdd(s, 'pvp', 1);   // (🏆 the weekly board)
   if (o.win) { gold += BR_WIN_GOLD; exp += Math.round(expToNext(s.level) * BR_WIN_EXP); }
   if (o.mvp) { gold += BR_MVP_GOLD; exp += Math.round(expToNext(s.level) * BR_MVP_EXP); }
   s.gold += gold; const levels = exp ? gainExp(s, exp) : 0;

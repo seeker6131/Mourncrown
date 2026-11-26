@@ -9,6 +9,7 @@ import { rarMult } from './loot';
 import { CLASSES, FORM_LEVEL, classSkills, type ClassId } from '../data/classes';
 import { GEAR_SLOTS } from '../data/items';
 import { paraBonus, paraGain } from './paragon';
+import { wkAdd } from './weekCount';
 
 export interface Derived {
   maxHp: number; maxMp: number;
@@ -119,6 +120,7 @@ export function gainExp(s: GameState, amount: number): number {
     s.skillPts = (s.skillPts ?? 0) + 1;
     gained++;
   }
+  if (gained) wkAdd(s, 'lv', gained);   // (🏆 the weekly board)
   if (gained) {
     const d = derive(s);
     s.hp = d.maxHp; s.mp = d.maxMp;

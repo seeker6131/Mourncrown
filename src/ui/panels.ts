@@ -1,3 +1,4 @@
+import { openWeekly } from './weeklyDom';
 import { buffAt } from '../systems/skillCast';
 import { openSkinGacha } from './skinDom';
 import { openSkinTest } from './skinTest';
@@ -1405,6 +1406,7 @@ export class Panels implements GuildHost {
     b('📖 คลังของสะสม (ปีก / สัตว์ / ออร่า)', () => { try { window.open('./collection.html', '_blank', 'noopener'); } catch { /* blocked */ } }, 0x3a2a5a);   // (public/collection.html)
     if (SUP_OPEN) b('👑 ผู้ร่วมสร้างตำนาน', () => this.open('sup'), 0x6a4a10);
     if (CBT_ACTIVE) b(`🎁 ของขวัญ CBT${cbtReady(s) ? ' (รับได้!)' : ''}`, () => this.open('cbt'), 0x5a2a6a);
+    b('🏅 อันดับประจำสัปดาห์', () => { this.close(); void openWeekly(); }, 0x6a4a10);   // (🏆 the weekly boards — ui/weeklyDom.ts)
     b(`🏆 สะสม & ฉายา${ACHS.some(a => !titlesOf(s).includes(a.id) && achProgress(s, a) >= a.need) ? ' (รับได้!)' : ''}`, () => this.open('collection'), 0x4a3a10);
     // a guest links a Google account here and keeps everything (director)
     if (accountToken() && !googleLinked()) b('🔗 ผูกบัญชี Google (ของไม่หาย)', () => {
