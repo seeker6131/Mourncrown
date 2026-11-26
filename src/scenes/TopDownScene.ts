@@ -2175,7 +2175,9 @@ export class TopDownScene extends Phaser.Scene {
       // (player report 24 Nov: "hitting the roaming boss, auto turns to a golden monster") a roaming boss is everyone's fight:
       //  "don't steal" never counts there (others hitting it made it drop out of the list), and the hero stays on it while it
       //  lives even when it wanders out of the farm circle
-      const ok = (q: (typeof all)[number]) => !bad(q) && (inR(q) || (q === this.autoTarget && !!q.wb)) && !(ao.aBoss === 'skip' && big(q)) && !(ao.aKs && q.tgt && !q.wb);   // (tgt: another player is fighting it)
+      // (player report 26 Nov: "boss first, yet it hits normal monsters with the boss right there") a roaming / world boss close by
+      //  counts even outside the farm circle when bosses come first
+      const ok = (q: (typeof all)[number]) => !bad(q) && (inR(q) || (q === this.autoTarget && !!q.wb) || (!!q.wb && ao.aBoss === 'first' && Math.hypot(q.x - h.x, q.y - h.y) < 500)) && !(ao.aBoss === 'skip' && big(q)) && !(ao.aKs && q.tgt && !q.wb);   // (tgt: another player is fighting it)
       const all = this.combat.alive(), alive = all.filter(ok);
       const foes = alive.filter(q => !q.animal), bosses = ao.aBoss === 'first' ? foes.filter(big) : [];
       const pool = bosses.length ? bosses : foes.length ? foes : alive;

@@ -346,6 +346,7 @@ export class TdUIScene extends Phaser.Scene {
     this.root.add([g, name, hp, me, eye, out]);
     let shown = -1;
     this.wbBar = () => {
+      if (!g.active || !hp.active || !me.active) { this.wbBar = undefined; return; }   // (left the boss room)
       if (clean) (this as unknown as { formBtn?: Phaser.GameObjects.Components.Visible }).formBtn?.setVisible(false);   // (it shows itself again when a form is ready)
       const b = (this.td as unknown as { combat?: { mons: { wbg?: boolean; alive: boolean; hp: number; max: number }[] } }).combat?.mons.find(m => m.wbg && m.alive);
       const max = b?.max || wb.max || 1, cur = b ? Math.max(0, b.hp) : Math.max(0, wb.max - wb.sum), f = Math.max(0, Math.min(1, cur / max));
@@ -419,6 +420,7 @@ export class TdUIScene extends Phaser.Scene {
       this.root.add([im, t]); return t;
     });
     this.resText = this.resTexts[0];
+    this.wbBar = undefined;   // (🌋 the scene object outlives a restart: the boss room's bar must not follow the hero out — it drew on destroyed texts every frame and froze the game: players 26 Nov)
     this.evChestInit();   // (🎁 the skin chest event's button)
     this.wbBtnInit();   // (🌋 the world boss event's button, beside it)
 
