@@ -902,7 +902,9 @@ export class Combat {
         // (director 27 Nov: "they charge in too fast to see the shots — a little slower, and a mix of slow and fast ones")
         if (m.spd === undefined) { const r = Math.random(); m.spd = m.boss || m.wb || m.wbg ? 1 : r < 0.25 ? 0.7 : r < 0.85 ? 0.85 : 1.05; }
         if (rush && m.spd > 1 && (m.flashT ?? 0) < m.hitT - 1600) { m.flashT = time; m.sp.setTint(0xff6a5a); this.s.time.delayedCall(260, () => { if (m.alive) m.sp.clearTint(); }); }   // (⚡ a charger warns as it comes)
-        const sp = (rush ? (m.boss ? Math.min((base.speed + 20) * 1.4, 72) : Math.min((base.speed + 20) * 2.2, 150) * m.spd) : Math.min((base.speed + 8) * 1.35, 96) * (m.boss ? 1 : m.spd)) * dt / 1000, nx = m.x + dx / dist * sp, ny = m.y + dy / dist * sp;
+        // (director 27 Nov: "they zip in — half as fast, like other MMOs") no sprint any more: a hit monster runs at its own chase pace,
+        //  slower than the hero (108 px/s) — slow ~60, normal ~75, a charger ~90 (it still flashes red)
+        const sp = (rush && m.boss ? Math.min((base.speed + 20) * 1.4, 72) : Math.min((base.speed + 8) * 1.35, 96) * (m.boss ? 1 : m.spd)) * dt / 1000, nx = m.x + dx / dist * sp, ny = m.y + dy / dist * sp;
         if (!this.s.isBlocked(nx, m.y)) m.x = nx;
         if (!this.s.isBlocked(m.x, ny)) m.y = ny;
         m.dir = dirOf(dx, dy); moving = true;

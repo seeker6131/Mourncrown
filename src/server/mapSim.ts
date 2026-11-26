@@ -303,7 +303,7 @@ export class MapSim {
     if (angry && p && !busy && dist < aggro && dist > reach * 0.8 && now - m.hitT > 120) {
       want = 'chase';
       const rush = now - m.hitT < 1600;
-      const sp = Math.min(dist - reach * 0.7, (rush ? (m.boss ? Math.min((base.speed + 20) * 1.4, 72) : Math.min((base.speed + 20) * 2.2, 150)) : Math.min((base.speed + 8) * 1.35, 96)) * dt);   // (stops at arm's length, never on top of the player)
+      const sp = Math.min(dist - reach * 0.7, (rush && m.boss ? Math.min((base.speed + 20) * 1.4, 72) : Math.min((base.speed + 8) * 1.35, 96) * (m.boss ? 1 : 0.85)) * dt);   // (stops at arm's length, never on top of the player; 27 Nov: no sprint for plain monsters — their chase pace)
       this.step(m, m.x + dx / dist * sp, m.y + dy / dist * sp); m.dir = dirOf(dx, dy); m.mv = true;
     } else if (!busy && ((m.hitT > 0 && !m.animal && dist >= aggro) || (!angry && !(m.animal && m.fleeT > now) && homeD > wanderLim + 30))) {
       // back home: after a chase, or a calm one that strayed (a fleeing animal, a charge) far from its spot
