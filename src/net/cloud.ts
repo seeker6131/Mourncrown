@@ -23,6 +23,8 @@ async function req(path: string, init: RequestInit = {}, a = acc()) {
   const r = await fetch(SERVER + path, { ...init, headers: { 'content-type': 'application/json', ...(a ? { 'x-mc-token': a.token } : {}), ...(init.headers ?? {}) } });
   return { status: r.status, body: await r.json().catch(() => ({})) as Record<string, unknown> };
 }
+/** 🌋 the world boss board (HP, top 100, my place) — null when offline / not signed in */
+export async function wbBoard(): Promise<Record<string, unknown> | null> { if (!ok() || !acc()) return null; try { const r = await req('/wboss'); return r.status === 200 ? r.body : null; } catch { return null; } }
 /** 💳 top-up: the director's bank QR with the pack's price written in (or why not: closed / noqr / login / net) */
 export async function payQr(pack: string): Promise<{ qr: string; thb: number; dia: number; days?: number; first: boolean } | { error: string }> {
   if (!ok() || !acc()) return { error: 'login' };

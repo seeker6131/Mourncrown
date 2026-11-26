@@ -7,7 +7,10 @@ import { SKIN_BY_ID, SKINS, SKIN_SCALE } from '../data/skins';
 import { skinShown } from '../systems/skinGacha';
 import Phaser from 'phaser';
 import { Combat, MONSTER_PFX } from '../world/tdCombat';
-import { STAGES, WILD, PITS, DUNGEON, isDungeon, stageOf, DUNGEON_SECS, DUNGEON_WAVES, RAID, isRaid, raidStage, dungeonLand, PVP, isPvp, isHeaven, heavenRoomOf, mapName } from '../world/stages';
+import { STAGES, WILD, PITS, DUNGEON, isDungeon, stageOf, DUNGEON_SECS, DUNGEON_WAVES, RAID, isRaid, raidStage, dungeonLand, PVP, isPvp, isHeaven, heavenRoomOf, mapName, isWbMap, WBOSS_N } from '../world/stages';
+import { wbFlag } from '../systems/worldBoss';
+import { WarMusic } from '../audio/warMusic';
+import { wbLive, wbShown, refreshWb } from '../ui/worldBossDom';
 import { CLUSTER } from '../systems/spawnRate';
 import { CHEST_OPEN_MS, CHEST_REACH } from '../systems/pvpChest';
 import { brRound, brNext } from '../systems/br';
@@ -184,6 +187,9 @@ const pick = (p: RGB[], r: number) => p[Math.min(p.length - 1, Math.floor(r * p.
 const riverX = (y: number) => 930 + Math.sin(y / 130) * 46 + Math.sin(y / 47) * 10;
 const roadY = (x: number) => 420 + Math.sin(x / 160) * 18;
 const PLAZA = { x: 520, y: 410, r: 92 };
+/** 🌋 the south plaza at the end of the village's south road (director 26 Nov: "the gate tidy, not in the way — a wider, nicer road"): paved, open, the world boss gate in the middle during the event */
+const southX = (y: number) => PLAZA.x - 40 + (y - PLAZA.y) * 0.35;
+const GATE_PLAZA = { x: southX(938), y: 938, rx: 84, ry: 60 };
 const POND = { x: 200, y: 845, r: 70 };
 const BRIDGE = { y0: roadY(930) - 20, y1: roadY(930) + 20 };
 /** south road: forge -> second bridge -> the east district */
@@ -425,9 +431,11 @@ export class TopDownScene extends Phaser.Scene {
     if (this.gv) { MW = this.inside >= 0 ? RW : GV.VW; MH = this.inside >= 0 ? RH : GV.VH; }
     else if (!this.stageN && this.inside >= 100) { MW = RW; MH = RH; }
     if (this.dungeon) { MW = 1536; MH = 1024; }
+    if (isWbMap(this.stageN)) { MW = 1600; MH = 1120; }   // (🌋 the world boss's arena: small — walk in and there it is)
     if (this.townRaid) { MW = RAID_W; MH = RAID_H; }
     if (this.wild) this.makeWild(); else if (this.dungeon) this.makeTrails((this.stageN - DUNGEON) * 10 + 2);
     else if (this.townRaid) { this.makeTrails(7); this.clearings = [...RAID_BLD.map(b => ({ x: b.x, y: b.y - 30, r: 150 })), { x: 768, y: 540, r: 300 }, { x: 768, y: 720, r: 220 }]; }   // (the five buildings stand in open ground)
+    else if (isWbMap(this.stageN)) this.makeArena();
     else if (this.stageN) this.makeTrails(this.stageN);
   }
 
@@ -441,6 +449,8 @@ export class TopDownScene extends Phaser.Scene {
     this.selectUi = null; this.atkReady = 0; this.portalCool = this.time.now + 1500; this.makingUi = false; this.portalArmed = false;
     this.crowd = undefined; this.farm = null; this.grid = undefined; this.path = null; this.lamps = []; this.fires = []; this.nodes = []; this.casts = []; this.tall = []; this.faded.clear(); this.dayT = -1e9; this.reserved = new Set(); this.dead = false; this.attacking = false; this.portals = []; this.skillReady = {};
     this.combat = new Combat(this as never); this.rv = undefined; raidFlag.on = this.townRaid; raidFlag.wave = 0; this.events.once('shutdown', () => { raidFlag.on = false; });
+    wbFlag.on = isWbMap(this.stageN); this.events.once('shutdown', () => { wbFlag.on = false; this.warMusic?.stop(); this.warMusic = undefined; });
+    if (wbFlag.on) { this.warMusic = new WarMusic(); this.time.delayedCall(600, () => this.warMusic?.start()); }   // (🥁 director: war music in the boss room)
     this.blocked = new Uint8Array((MW / CELL) * (MH / CELL));
     this.paintGround();
     this.animateWater();
@@ -468,6 +478,10 @@ export class TopDownScene extends Phaser.Scene {
     // return scroll: back to the village from any map
     const recall = () => { if (!this.stageN || this.dead) return; if (isPvp(this.stageN)) { bus.emit(EV.TOAST, '⚔ ในสมรภูมิใช้ม้วนกลับบ้านไม่ได้ — เดินไปที่ประตูทางออก', '#ff8a6a'); return; } this.portalCool = this.time.now + 99999; fx2(this, 'fx_recall', this.hero.x, this.hero.y + 6, this.hero.y + 1); sfx.cast(); this.time.delayedCall(650, () => this.cameras.main.fadeOut(250)); this.time.delayedCall(910, () => showWait()); this.time.delayedCall(950, () => this.scene.restart({ stage: 0 })); };
     bus.on('td:recall', recall); this.events.once('shutdown', () => bus.off('td:recall', recall));
+    const goWb = () => { if (!this.dead && !isWbMap(this.stageN)) this.enterStage(WBOSS_N); };   // 🌋 the event window's "go fight" button
+    bus.on('td:wboss', goWb); this.events.once('shutdown', () => bus.off('td:wboss', goWb));
+    const wbEv = () => { if (!this.stageN && !this.gv && this.inside < 0 && wbShown() && !this.portals.some(p => p.to === WBOSS_N)) this.wbPortal(); };   // (the event opened while in the village)
+    bus.on('wb:ev', wbEv); this.events.once('shutdown', () => bus.off('wb:ev', wbEv)); void refreshWb();
     // (23 Nov audit: the main quest's "use skills" counted here only — kills paid by the map room carry no casts) every 3 s
     //  the casts go to the server too, so its count and the quest's match
     this.time.addEvent({ delay: 3000, loop: true, callback: () => { if (castQ.n > 0 && isOnline()) { const n = castQ.n; castQ.n = 0; void callServer('casts', { n }); } } });
@@ -569,6 +583,7 @@ export class TopDownScene extends Phaser.Scene {
     if (!this.stageN && !this.gv && this.inside < 0) {
       this.addPortal(PLAZA.x + 6, 72, 'select', 'ประตูแผนที่ ▲'); this.addPortal(70, roadY(70), WILD, '◀ ป่าดงดิบ');
       if (S().level >= GUILD_UNLOCK_LV || guildOf(S())) this.addPortal(MW - 40, roadY(MW - 40), 'guild', guildOf(S()) ? 'หมู่บ้านกิลด์ ▶' : '🏛 กิลด์ ▶');
+      if (wbShown()) this.wbPortal();
     }
     if (this.raid) this.addPortal(GV.SOUTH_GATE.x, GV.VH - 40, 'leave', '🏳 ถอนทัพ ▼');
     else if (this.town) { this.addPortal(GV.NORTH_GATE.x, 64, 'select', 'ประตูแผนที่ ▲'); this.addPortal(GV.WEST_EXIT.x + 6, GV.WEST_EXIT.y, WILD, '◀ ป่าดงดิบ'); this.addPortal(GV.SOUTH_GATE.x, GV.VH - 40, 'starter', 'หมู่บ้านเริ่มต้น ▼'); }
@@ -772,6 +787,8 @@ export class TopDownScene extends Phaser.Scene {
       const onRoad = Math.abs(y - roadY(x)) < roadW || (x > 730 && x < 1130 && Math.abs(y - road2Y(x)) < roadW * 0.8) || (Math.abs(x - PLAZA.x) < roadW && y < PLAZA.y) || (Math.abs(x - (PLAZA.x - 40 + (y - PLAZA.y) * 0.35)) < roadW && y > PLAZA.y);
       const roadCore = Math.abs(y - roadY(x)) < 12 || (Math.abs(x - PLAZA.x) < 12 && y < PLAZA.y) || (Math.abs(x - (PLAZA.x - 40 + (y - PLAZA.y) * 0.35)) < 12 && y > PLAZA.y);
       if (rd < 30 + wob * 14 || pd < POND.r + wob * 22) t = 'w';
+      else if (Math.hypot((x - GATE_PLAZA.x) / (GATE_PLAZA.rx + wob * 22), (y - GATE_PLAZA.y) / (GATE_PLAZA.ry + wob * 16)) < 1) t = 'c';   // (🌋 the south plaza)
+      else if (y > 640 && y < GATE_PLAZA.y && Math.abs(x - southX(y)) < 24 + wob * 8) t = 'c';   // (the south road to it: wide and paved)
       else if (Math.hypot(x - PLAZA.x, (y - PLAZA.y) * 1.1) < PLAZA.r + 18 + wob * 60) t = isl > 0.72 && !roadCore ? 'g' : 'c';
       else if (yardAt(x, y)) t = isl > 0.74 && !roadCore ? 'g' : 'c';
       else if (onRoad) t = 'd';
@@ -1002,6 +1019,70 @@ export class TopDownScene extends Phaser.Scene {
     this.ponds = [{ x: W * (0.2 + r() * 0.6), y: (y1(W * 0.5) + y2(W * 0.5)) / 2, r: 50 + r() * 20 }, { x: W * (0.2 + r() * 0.6), y: (y2(W * 0.5) + y3(W * 0.5)) / 2, r: 45 + r() * 20 }];
   }
 
+  // ---------- 🌋 the world boss's arena (map WBOSS_N — systems/worldBoss.ts) ----------
+  arena = { cx: 0, cy: 0, rx: 0, ry: 0 };
+  warMusic?: WarMusic;
+  /** a round arena in the middle (open ground — the boss runs around it), a short road in from the gate on the left */
+  makeArena() {
+    const W = MW, H = MH, A = this.arena = { cx: W * 0.57, cy: H * 0.53, rx: 560, ry: 380 };
+    const road = (x: number) => A.cy + Math.sin(x / 120) * 14;
+    this.trailMain = x => (x < A.cx - A.rx * 0.7 ? road(x) : A.cy);
+    this.trailOff = (x, y) => { const e = Math.hypot((x - A.cx) / A.rx, (y - A.cy) / A.ry); return Math.min(e <= 1 ? 0 : (e - 1) * Math.min(A.rx, A.ry), x < A.cx ? Math.abs(y - road(x)) : 999); };
+    this.clearings = [{ x: A.cx, y: A.cy, r: 320 }, { x: A.cx - 300, y: A.cy - 140, r: 130 }, { x: A.cx + 300, y: A.cy + 140, r: 130 }, { x: A.cx + 280, y: A.cy - 160, r: 120 }, { x: A.cx - 280, y: A.cy + 160, r: 120 }];
+    this.ponds = [];
+  }
+  /** the arena's dressing: a ring of statues, pillars and fire from every land around it (director: "things from every map"),
+   *  battle debris on the outer ground, and a rune circle drawn on the floor */
+  wbArena(rnd: () => number, pick: (k: string, n: number) => string, free: (x: number, y: number, r: number) => boolean) {
+    const A = this.arena, has = (k: string) => !!OM[k];
+    const ring = ['pp_heaven_statue', 'pp_dung_statue', 'pp_lava_obelisk', 'pp_haunt_angel', 'pp_snow_statue', 'pp_forest_shrine', 'pp_heaven_pillar', 'pp_dung_pillar', 'pp_lava_pillar', 'pp_heaven_arch'].filter(has);
+    const fire = ['pp_dung_brazier', 'pp_war_brazier', 'pp_dung_torch'].filter(has);
+    const N = 22;
+    for (let i = 0; i < N; i++) {
+      const a = i / N * Math.PI * 2; if (Math.cos(a) < -0.9) continue;   // (the way in on the left stays open)
+      const x = A.cx + Math.cos(a) * (A.rx + 34), y = A.cy + Math.sin(a) * (A.ry + 26), k = i % 2 ? fire[i % fire.length] : ring[(i >> 1) % ring.length];
+      if (!k || this.isBlocked(x, y)) continue;
+      const im = this.obj(k, x, y, 0.4, 10, true, k.includes('brazier') || k.includes('torch') ? 0.9 : 0.85);
+      if (im && k.includes('snow')) im.setTint(0xa8c8ff); if (im && k.includes('heaven')) im.setTint(0xc4c4f0);
+      if (im && fire.includes(k)) { const l = this.add.image(x, y - (OM[k].foot - OM[k].top) * 0.7, 'td_glow').setTint(0xff7a3a).setBlendMode(Phaser.BlendModes.ADD).setDepth(99990).setScale(0.9); this.tweens.add({ targets: l, alpha: { from: 0.55, to: 0.95 }, duration: 260 + Math.random() * 200, yoyo: true, repeat: -1 }); }
+    }
+    // battle debris of every land on the ground outside the arena (bones, weapons, rubble, crystals, banners)
+    const debris = ['pp_war_weapons', 'pp_war_banner', 'pp_war_crater', 'pp_lava_bones', 'pp_lava_spike', 'pp_dung_rubble', 'pp_dung_chains', 'pp_haunt_skulls', 'pp_haunt_grave1', 'pp_snow_spike', 'pp_heaven_rubble', 'pp_heaven_crystal', 'pp_forest_rockpile'].filter(has);
+    for (let n = 0, k = 0; k < 700 && n < 46; k++) {
+      const x = 30 + rnd() * (MW - 60), y = 60 + rnd() * (MH - 80), e = Math.hypot((x - A.cx) / A.rx, (y - A.cy) / A.ry);
+      if (e < 1.14 || this.trailOff(x, y) < 40 || !free(x, y, 16)) continue;
+      const key = debris[Math.floor(rnd() * debris.length)]; if (!key) break;
+      const im = this.obj(key, x, y, 0.5, 4, true, 0.85); if (im && key.includes('snow')) im.setTint(0xa8c8ff); n++;
+    }
+    for (let k = 0; k < 40; k++) { const a = rnd() * Math.PI * 2, d = 0.25 + rnd() * 0.7, x = A.cx + Math.cos(a) * A.rx * d, y = A.cy + Math.sin(a) * A.ry * d; this.add.image(Math.round(x), Math.round(y), 'o_' + pick('pebble', 6)).setOrigin(0.5, 0.85).setDepth(2).setTint(0x9a8ab8); }
+    // the rune circle on the floor (drawn — it glows slowly)
+    const g = this.add.graphics().setDepth(1.5).setBlendMode(Phaser.BlendModes.ADD);
+    const ell = (r: number, w: number, col: number, al: number) => { g.lineStyle(w, col, al); g.strokeEllipse(A.cx, A.cy, A.rx * 2 * r, A.ry * 2 * r); };
+    // a seal in the middle (not across the whole floor): two rings, rune ticks, a six-point star
+    const R = 0.34;
+    ell(R, 4, 0x9a3aff, 0.4); ell(R * 0.86, 2, 0xff7a3a, 0.4); ell(R * 0.4, 2, 0xc07aff, 0.35);
+    for (let i = 0; i < 36; i++) { const a = i / 36 * Math.PI * 2, r1 = i % 3 ? R * 0.9 : R * 0.8; g.lineStyle(2, 0xc07aff, 0.38); g.lineBetween(A.cx + Math.cos(a) * A.rx * r1, A.cy + Math.sin(a) * A.ry * r1, A.cx + Math.cos(a) * A.rx * R * 0.97, A.cy + Math.sin(a) * A.ry * R * 0.97); }
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 - Math.PI / 2, b = a + Math.PI * 2 / 3; g.lineStyle(2, 0xff8a4a, 0.3); g.lineBetween(A.cx + Math.cos(a) * A.rx * R * 0.84, A.cy + Math.sin(a) * A.ry * R * 0.84, A.cx + Math.cos(b) * A.rx * R * 0.84, A.cy + Math.sin(b) * A.ry * R * 0.84); }
+    ell(0.97, 3, 0x7a2aff, 0.22);   // (the arena's edge)
+    this.tweens.add({ targets: g, alpha: { from: 0.55, to: 1 }, duration: 2200, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+  }
+  /** 🌋 the village's world boss gate: big, south of the village, a pillar of fire-violet light — gone when the event ends */
+  wbPortal() {
+    const x = Math.round(GATE_PLAZA.x), y = GATE_PLAZA.y + 4;   // (the middle of the south plaza)
+    this.addPortal(x, y, WBOSS_N, '');
+    const p = this.portals[this.portals.length - 1]; p.label.setText('🌋 บอสโลก').setFontSize(11).setColor('#ffd0a0').setStroke('#3a0808', 4).setY(y - 64);
+    this.tweens.add({ targets: p.label, scale: { from: 1, to: 1.12 }, duration: 600, yoyo: true, repeat: -1 });
+    const big = fx2(this, 'fx_warp2', x, y, 2.1, 1.7); big?.setBlendMode(Phaser.BlendModes.ADD).setTint(0xff6a8a);
+    const beam = this.add.rectangle(x, y - 70, 34, 140, 0xb05aff, 0.22).setBlendMode(Phaser.BlendModes.ADD).setDepth(y - 1);
+    const core = this.add.rectangle(x, y - 70, 10, 140, 0xffc08a, 0.35).setBlendMode(Phaser.BlendModes.ADD).setDepth(y - 1);
+    this.tweens.add({ targets: [beam, core], alpha: { from: 0.5, to: 1 }, scaleX: { from: 0.85, to: 1.15 }, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    const r1 = this.add.ellipse(x, y, 110, 40).setStrokeStyle(2, 0xff7a4a, 0.9).setDepth(2.2).setBlendMode(Phaser.BlendModes.ADD), r2 = this.add.ellipse(x, y, 80, 28).setStrokeStyle(2, 0xc07aff, 0.9).setDepth(2.2).setBlendMode(Phaser.BlendModes.ADD);
+    this.tweens.add({ targets: r1, scale: { from: 0.8, to: 1.25 }, alpha: { from: 1, to: 0 }, duration: 1400, repeat: -1 });
+    this.tweens.add({ targets: r2, scale: { from: 0.7, to: 1.3 }, alpha: { from: 1, to: 0 }, duration: 1400, delay: 700, repeat: -1 });
+    if (this.textures.exists('td_glow')) this.add.particles(x, y - 6, 'td_glow', { lifespan: 1600, speedY: { min: -70, max: -30 }, speedX: { min: -14, max: 14 }, scale: { start: 0.35, end: 0 }, alpha: { start: 0.8, end: 0 }, tint: [0xff6a3a, 0xc07aff, 0xffd08a], blendMode: 'ADD', frequency: 90 }).setDepth(y + 1);
+    for (let dy = -6; dy <= 6; dy += 3) for (let dx = -40; dx <= 40; dx += 4) this.reserved.add(Math.round((x + dx) / 4) + ',' + Math.round((y + dy) / 4));
+  }
+
   // ---------- daily dungeon ----------
   dWave = 0; dEnd = 0; dDone = false;
   startDungeon(spot: () => { x: number; y: number }) {
@@ -1216,7 +1297,8 @@ export class TopDownScene extends Phaser.Scene {
     }
     const gy = this.trailMain(24);
     this.gateSpots = [];   // (player report 14 Nov: a dungeon has no corner gates — the last map's spots put heroes inside its walls)
-    this.addPortal(46, gy, 0, 'กลับหมู่บ้าน'); if (!this.dungeon && !this.townRaid) this.cornerGates();
+    if (isWbMap(this.stageN)) this.wbArena(rnd, pick, free);
+    this.addPortal(46, gy, 0, 'กลับหมู่บ้าน'); if (!this.dungeon && !this.townRaid && !isWbMap(this.stageN)) this.cornerGates();
     { const ax = this.dungeon ? 130 : 56; this.arrive(ax, this.trailMain(ax)); }   // (player report 23 Nov: the dungeon started ON its way-out door — one step left and the day's run was gone)
     // monsters appear anywhere walkable, away from the gate and out of the hero's sight
     const spot = () => {
@@ -1255,6 +1337,7 @@ export class TopDownScene extends Phaser.Scene {
       this.rv = new RaidView(this as never, raidAtLocal() ?? 0); this.combat.stage = raidStage(S().level);
       this.hero.setPosition(768, 590); this.cameras.main.centerOn(768, 590); void spot; return;
     }
+    if (isWbMap(this.stageN)) { this.combat.stage = this.st; void spot; return; }   // (🌋 only the room's boss here — no monsters of one's own)
     const boss = this.clearings.find(c => c.boss) ?? null;
     this.combat.spawnMap(this.stageN, spot, boss ? { x: boss.x, y: boss.y } : null);
     if (isPvp(this.stageN) && brRound()?.phase !== 'fight') this.combat.setHold(true);   // (⚔ the lobby: nothing to farm while waiting — director 15 Nov)
@@ -1316,6 +1399,11 @@ export class TopDownScene extends Phaser.Scene {
     if (isHeaven(n)) {   // 🪽 Fallen Heaven: anyone may come, any level (its monsters stay Lv110 — a warning, not a lock)
       if (s.outfit === 'gather') s.outfit = 'hunt';
       if (s.level < 100) bus.emit(EV.TOAST, '⚠ ดินแดนเทวาล่มสลาย: มอน Lv110 — แข็งแกร่งพอค่อยลุยลึก ระวังตัวด้วย!', '#ffb08a');
+      saveGame(s); this.portalCool = this.time.now + 99999; this.cameras.main.fadeOut(250); this.time.delayedCall(260, () => showWait()); this.time.delayedCall(300, () => this.scene.restart({ stage: n })); return;
+    }
+    if (isWbMap(n)) {   // 🌋 the world boss: anyone, any level — only while the event is on
+      if (!wbLive()) { sfx.error(); bus.emit(EV.TOAST, wbShown() ? '🌋 บอสโลกยังไม่เปิด / จบแล้ว' : '🌋 ตอนนี้ไม่มีอีเวนต์บอสโลก', '#ff8a6a'); return; }
+      if (s.outfit === 'gather') s.outfit = 'hunt';
       saveGame(s); this.portalCool = this.time.now + 99999; this.cameras.main.fadeOut(250); this.time.delayedCall(260, () => showWait()); this.time.delayedCall(300, () => this.scene.restart({ stage: n })); return;
     }
     if (isRaid(n)) {   // ⚔ the village raid: anyone may come, any level
@@ -1497,6 +1585,12 @@ export class TopDownScene extends Phaser.Scene {
       for (let j = -(m.foot - m.top) - 60; j <= 40; j += 4) for (let i = -(m.x1 - m.x0) * 0.75; i <= (m.x1 - m.x0) * 0.75; i += 4) if (!this.isBlocked(x + i, y + j)) this.reserved.add(Math.round((x + i) / 4) + ',' + Math.round((y + j) / 4));
     }
     for (const P of PLOTS) for (let j = -200; j <= 150; j += 4) for (let i = -96; i <= 96; i += 4) this.reserved.add(Math.round((P.x + i) / 4) + ',' + Math.round((P.y + j) / 4));
+    // 🌋 the south plaza and its road stay clear (trees, crates, rocks); lantern posts line the road, braziers flank the plaza
+    for (let j = -GATE_PLAZA.ry - 70; j <= GATE_PLAZA.ry + 40; j += 4) for (let i = -GATE_PLAZA.rx - 60; i <= GATE_PLAZA.rx + 60; i += 4) this.reserved.add(Math.round((GATE_PLAZA.x + i) / 4) + ',' + Math.round((GATE_PLAZA.y + j) / 4));
+    for (let y = 640; y < GATE_PLAZA.y; y += 4) for (let i = -50; i <= 50; i += 4) this.reserved.add(Math.round((southX(y) + i) / 4) + ',' + Math.round(y / 4));
+    if (OM.pp_vil_lanternpost) for (const y of [700, 780, 860]) for (const s of [-1, 1]) { const x = southX(y) + s * 40; if (!this.isBlocked(x, y)) this.obj('pp_vil_lanternpost', x, y, 0.4, 4, true, 0.8); }
+    for (const s of [-1, 1]) { const k = OM.pp_dung_brazier ? 'pp_dung_brazier' : OM.pp_war_brazier ? 'pp_war_brazier' : ''; const x = GATE_PLAZA.x + s * (GATE_PLAZA.rx + 18), y = GATE_PLAZA.y - 6;
+      if (k && !this.isBlocked(x, y)) { this.obj(k, x, y, 0.4, 6, true, 0.8); const l = this.add.image(x, y - (OM[k].foot - OM[k].top) * 0.6, 'td_glow').setTint(0xffa04a).setBlendMode(Phaser.BlendModes.ADD).setDepth(99990).setScale(0.8); this.tweens.add({ targets: l, alpha: { from: 0.55, to: 0.95 }, duration: 300, yoyo: true, repeat: -1 }); } }
     const near = (x: number, y: number) => this.reserved.has(Math.round(x / 4) + ',' + Math.round(y / 4));
     // market stalls and village clutter around the plaza
     for (const [x, y] of [[600, 520], [652, 500], [436, 522]]) this.obj(pick('stall', 5), x, y, 0.8, 10);
@@ -2163,10 +2257,10 @@ export class TopDownScene extends Phaser.Scene {
     castQ.n = Math.min(50, castQ.n + 1);
     { const sk = SKILL_BY_ID[id]; if (sk && sk.kind !== 'heal' && sk.kind !== 'shield' && sk.kind !== 'buff') this.pvpStrike('sk'); }   // (⚔ battlefield: an attack skill can strike a hero)
     if (hasAnim(this.F.key, this.swing)) {
-      this.attacking = true; playAnim(this.hero, this.F.key, this.swing, this.dir, false); if (!this.townRaid && (this.wild || !skinShown(s))) this.link?.hit(this.swing, this.dir);
+      this.attacking = true; playAnim(this.hero, this.F.key, this.swing, this.dir, false); if (!this.townRaid && !isWbMap(this.stageN) && (this.wild || !skinShown(s))) this.link?.hit(this.swing, this.dir);
       this.hero.once('animationcomplete', () => { this.attacking = false; setIdle(this.hero, this.F.key, this.dir); });
     }
-    if (this.townRaid || (!this.wild && skinShown(s))) this.link?.hit(this.swing, this.dir, r.id);   // (⚔ the raid: the others see + hear this skill; 💎 a skin's skill: everyone sees its effect)
+    if (this.townRaid || isWbMap(this.stageN) || (!this.wild && skinShown(s))) this.link?.hit(this.swing, this.dir, r.id);   // (⚔ the raid: the others see + hear this skill; 💎 a skin's skill: everyone sees its effect)
     sfx.cast(r.stat === 'matk'); playSkill(r);
     this.combat.castSkill(r);
     this.raid?.skill(r);

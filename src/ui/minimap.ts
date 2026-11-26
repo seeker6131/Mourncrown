@@ -67,8 +67,10 @@ export class Minimap {
     }
     return this.ui.textures.exists(k) ? k : '__WHITE';
   }
+  /** (🌋 the world boss's clean screen) hidden */
+  hidden = false;
   update(time: number) {
-    const m = this.info(); const show = !!m;
+    const m = this.hidden ? null : this.info(); const show = !!m;
     [this.img, this.g, this.zone].forEach(o => o.setVisible(show)); if (!m) { this.back.setVisible(false); this.names.forEach(t => t.setVisible(false)); this.tip?.setVisible(false); return; }
     const ui = this.ui, ratio = m.w / m.h;
     const h = this.big ? ui.VH * 0.78 : 84, w = Math.min(h * ratio, this.big ? ui.VW * 0.9 : 130), hh = w / ratio;

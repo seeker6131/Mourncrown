@@ -1,3 +1,4 @@
+import { WB_BOSS, WB_HIT } from '../systems/worldBoss';
 import { MOUNTS } from '../data/mounts';
 import { dailyToasts } from '../systems/daily';
 import { raidAtk, raidFlag } from '../systems/townRaid';
@@ -41,7 +42,7 @@ import { isGearType } from '../data/items';
 
 export interface Mon {
   sp: Phaser.GameObjects.Sprite; m: StageMon; hp: number; max: number; atk: number; def: number; exp: number; gold: [number, number];
-  x: number; y: number; hx: number; hy: number; dir: number; last: number; alive: boolean; bar: Phaser.GameObjects.Graphics; boss: boolean; hitT: number; atkT: number; spT?: number; animal?: boolean; wanderT?: number; fleeT?: number; sid: number; elite: boolean; /** (shared map) the other player it is after */ tgt?: string; /** (mirror) where the host has it */ nx?: number; ny?: number; mvF?: number; atF?: number; goneT?: number; bounty?: boolean; /** (online) this game's own monster, not the room's: the bounty lord */ local?: boolean; /** a roaming boss (run by the room) */ wb?: boolean; chT?: number; chargeT?: number; px?: number; py?: number; leapT?: number; leapUntil?: number; packed?: boolean; stepT?: number; stepN?: number;
+  x: number; y: number; hx: number; hy: number; dir: number; last: number; alive: boolean; bar: Phaser.GameObjects.Graphics; boss: boolean; hitT: number; atkT: number; spT?: number; animal?: boolean; /** 🌋 the world boss */ wbg?: boolean; wanderT?: number; fleeT?: number; sid: number; elite: boolean; /** (shared map) the other player it is after */ tgt?: string; /** (mirror) where the host has it */ nx?: number; ny?: number; mvF?: number; atF?: number; goneT?: number; bounty?: boolean; /** (online) this game's own monster, not the room's: the bounty lord */ local?: boolean; /** a roaming boss (run by the room) */ wb?: boolean; chT?: number; chargeT?: number; px?: number; py?: number; leapT?: number; leapUntil?: number; packed?: boolean; stepT?: number; stepN?: number;
 }
 
 /** loot flies to the hero from this far (px) — the reach of a ranged skill */
@@ -991,7 +992,7 @@ export class Combat {
         m.animal = !!MONSTERS[f.mob.kind]?.animal; m.sp.setAlpha(0); this.s.tweens.add({ targets: m.sp, alpha: 1, duration: 400 });
         if (isHeaven(this.stage?.n ?? 0) && lv && !wb) { const sc0 = scaleStats(MONSTERS[f.mob.kind], lv, !!boss); m.atk = Math.round(sc0.atk * HEAVEN_MON.atk); m.def = sc0.def; }   // (🪽 the room's level for this band)
         if (isRaid(this.stage?.n ?? 0)) m.atk = raidAtk(lv || S().level, raidFlag.wave);   // (⚔ the raid: every raider hits as hard as a monster of the raid's level — the strongest hero's; the weak fall first)
-        if (wb) { m.wb = true; m.atk = Math.round(scaleStats(MONSTERS[f.mob.kind], lv || this.stage?.level || 1, true).atk * WB.atk * (isHeaven(this.stage?.n ?? 0) ? HEAVEN_BOSS.atk : 1)); fx2(this.s, 'fx_boss_spawn', x, y, y + 1, 1.4); }
+        if (wb) { m.wb = true; m.wbg = key === WB_BOSS.key; m.atk = Math.round(scaleStats(MONSTERS[f.mob.kind], lv || this.stage?.level || 1, true).atk * WB.atk * (isHeaven(this.stage?.n ?? 0) ? HEAVEN_BOSS.atk : 1)); fx2(this.s, 'fx_boss_spawn', x, y, y + 1, 1.4); }
       }
       if (!m.alive) continue;
       m.nx = x; m.ny = y; m.dir = d; m.mvF = mv; m.atF = at; m.max = max; if (hp !== undefined) m.hp = hp;
@@ -1033,7 +1034,9 @@ export class Combat {
       const land = () => {
         if (!m.alive || this.s.dead) return;
         const mult = e.k === 'special' ? 2.2 : e.k === 'charge' ? 1.3 : 1, crit = e.k === 'hit' || e.k === 'shot' ? 0.05 : 0;
-        const r = calcDamage(m.atk * mult, d.def, 1, crit, Math.random, e.k === 'special' ? 0 : d.evade);
+        // 🌋 the world boss hits a share of the hero's max HP (director: potions and mana run out, heroes fall, go farm more)
+        const r = m.wbg ? (e.k !== 'special' && Math.random() < d.evade * 0.5 ? { dmg: 0, crit: false, miss: true } : { dmg: Math.round(d.maxHp * (WB_HIT[e.k as keyof typeof WB_HIT] ?? 0.13) * (0.9 + Math.random() * 0.2)), crit: false, miss: false })
+          : calcDamage(m.atk * mult, d.def, 1, crit, Math.random, e.k === 'special' ? 0 : d.evade);
         s.hp = Math.max(0, s.hp - this.absorb(r.dmg));
         if (!r.miss) {
           sfx.hurt(); h.setTintFill(0xff8080); this.s.time.delayedCall(70, () => h.clearTint());
@@ -1049,6 +1052,7 @@ export class Combat {
       else land();
     } else if (e.t === 'mfx') {   // a boss's move everyone sees (the damage comes from the room as matk)
       const m = find(e.sid); if (!m || !m.alive) return;
+      if (m.wbg) { this.wbFx(m, e); return; }   // (🌋 its own, bigger effects)
       if (e.k === 'special') {
         m.atkT = this.s.time.now + 600; if (hasAnim(m.m.key, 'special')) playAnim(m.sp, m.m.key, 'special', m.dir, false);
         const R = 46, warn = this.s.add.ellipse(e.x, e.y, R * 2, R * 1.2, 0xff2a2a, 0.18).setStrokeStyle(2, 0xff5a4a, 0.9).setDepth(2);
@@ -1064,6 +1068,45 @@ export class Combat {
         this.s.tweens.add({ targets: m.sp, alpha: { from: 1, to: 0.75 }, duration: 110, yoyo: true, repeat: 1 });
         this.s.time.delayedCall(380, () => { if (m.alive) { m.sp.clearTint(); this.vfx.dust(m.x, m.y, 8, 22); } });
       }
+    }
+  }
+  /** 🌋 the world boss's moves, drawn in code: the ground burst (a warning ring, then a violet-fire blast with a pillar of
+   *  light and shock rings) and its run (a red flare, a roar, dust) */
+  private wbFx(m: Mon, e: { k: string; x: number; y: number }) {
+    const sc = this.s, h = sc.hero, low = gfx.low;
+    if (e.k === 'special') {
+      m.atkT = sc.time.now + 700; if (hasAnim(m.m.key, 'special')) playAnim(m.sp, m.m.key, 'special', m.dir, false);
+      const R = 46, warn = sc.add.ellipse(e.x, e.y, R * 2, R * 1.2, 0xff2a2a, 0.16).setStrokeStyle(2, 0xff6a3a, 0.95).setDepth(2);
+      const fill = sc.add.ellipse(e.x, e.y, 4, 2.4, 0xff4a2a, 0.35).setDepth(2.1);
+      sc.tweens.add({ targets: fill, scaleX: R * 2 / 4, scaleY: R * 1.2 / 2.4, duration: 1050, ease: 'Quad.easeIn' });
+      sc.tweens.add({ targets: warn, alpha: { from: 0.45, to: 1 }, duration: 170, yoyo: true, repeat: 2 });
+      sc.time.delayedCall(1100, () => {
+        warn.destroy(); fill.destroy(); if (!m.alive) return; this.glowTex();
+        const near = Math.hypot(h.x - e.x, h.y - e.y) < 260;
+        if (near && !low) sc.cameras.main.shake(180, 0.006);
+        sfx.bossRoar();
+        const beam = sc.add.rectangle(e.x, e.y - 70, 26, 150, 0xc07aff, 0.55).setBlendMode(Phaser.BlendModes.ADD).setDepth(e.y + 2);
+        const core = sc.add.rectangle(e.x, e.y - 70, 8, 150, 0xfff0d0, 0.9).setBlendMode(Phaser.BlendModes.ADD).setDepth(e.y + 3);
+        sc.tweens.add({ targets: [beam, core], scaleX: { from: 1.6, to: 0 }, alpha: { from: 1, to: 0 }, duration: 520, ease: 'Quad.easeOut', onComplete: () => { beam.destroy(); core.destroy(); } });
+        for (const [col, w, dl] of [[0xff6a3a, 3, 0], [0xc07aff, 2, 90], [0xffd08a, 1.5, 180]] as const) {
+          const ring = sc.add.ellipse(e.x, e.y, 20, 12).setStrokeStyle(w, col, 1).setBlendMode(Phaser.BlendModes.ADD).setDepth(2.5);
+          sc.tweens.add({ targets: ring, scaleX: 6.5, scaleY: 6.5, alpha: 0, duration: 650, delay: dl, ease: 'Cubic.easeOut', onComplete: () => ring.destroy() });
+        }
+        const flash = sc.add.image(e.x, e.y - 8, 'fx_dot').setTint(0xff8a4a).setBlendMode(Phaser.BlendModes.ADD).setDepth(e.y + 4).setScale(5);
+        sc.tweens.add({ targets: flash, scale: 9, alpha: 0, duration: 380, onComplete: () => flash.destroy() });
+        this.sparks(e.x, e.y - 6, 0xffa050, low ? 10 : 22); if (!low) this.sparks(e.x, e.y - 10, 0xc07aff, 16);
+        if (!low) for (let i = 0; i < 7; i++) {   // flying rocks
+          const a = Math.random() * Math.PI * 2, d = 30 + Math.random() * 40, rk = sc.add.rectangle(e.x, e.y - 4, 3, 3, 0x3a2a3a).setDepth(e.y + 5);
+          sc.tweens.add({ targets: rk, x: e.x + Math.cos(a) * d, y: e.y + Math.sin(a) * d * 0.6, duration: 420, ease: 'Quad.easeOut' });
+          sc.tweens.add({ targets: rk, alpha: 0, delay: 300, duration: 200, onComplete: () => rk.destroy() });
+        }
+      });
+    } else if (e.k === 'charge') {   // it runs off to a new spot
+      setIdle(m.sp, m.m.key, m.dir); m.sp.setTint(0xff5a4a); sfx.bossRoar();
+      if (!low) { const au = sc.add.image(m.x, m.y - 60, 'fx_dot').setTint(0xff3a2a).setBlendMode(Phaser.BlendModes.ADD).setDepth(m.y + 1).setScale(4); this.glowTex(); sc.tweens.add({ targets: au, scale: 8, alpha: 0, duration: 500, onComplete: () => au.destroy() }); }
+      sc.tweens.add({ targets: m.sp, alpha: { from: 1, to: 0.75 }, duration: 110, yoyo: true, repeat: 1 });
+      sc.time.delayedCall(380, () => { if (m.alive) { m.sp.clearTint(); this.vfx.dust(m.x, m.y, 12, 30); } });
+      if (Math.hypot(h.x - m.x, h.y - m.y) < 500) bus.emit(EV.TOAST, '🌋 ราชันย์กำลังย้ายจุด — ตามไป!', '#ffb08a');
     }
   }
   /** this game moves the monsters (host) or shows the host's (mirror) */

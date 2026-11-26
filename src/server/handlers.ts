@@ -28,7 +28,7 @@ import { raidFlag } from '../systems/townRaid';
 import { DRAGON_BOUNTY, type MountId } from '../data/mounts';
 import { bountyOf, markBounty, BOUNTY_HP, BOUNTY_SLOT } from '../systems/bounty';
 import { MONSTERS, type MonsterKind } from '../data/monsters';
-import { STAGES, WILD, PITS, stageOf, scaleStats, LANDS, DUNGEON, isDungeon, dungeonLand, DUNGEON_NEED, DUNGEON_SECS, RAID, isRaid, RAID_LAND } from '../world/stages';
+import { STAGES, WILD, PITS, stageOf, scaleStats, LANDS, DUNGEON, isDungeon, dungeonLand, DUNGEON_NEED, DUNGEON_SECS, RAID, isRaid, RAID_LAND, isWbMap } from '../world/stages';
 import { pickBase, makeGear, rollRarity, isGear } from '../systems/loot';
 import { WB } from './mapSim';
 import { LAND_SET } from '../data/sets';
@@ -136,6 +136,7 @@ export const handlers = {
       mem.map = PVP; mem.dmg = dpsOf(s) * 5; mem.dmgT = c.now; return { ok: true };
     }
     if (isRaid(a.n)) { mem.map = RAID; mem.dmg = dpsOf(s) * 5; mem.dmgT = c.now; return { ok: true }; }
+    if (isWbMap(a.n)) { mem.map = a.n; mem.dmg = dpsOf(s) * 5; mem.dmgT = c.now; return { ok: true }; }   // 🌋 the world boss's arena: anyone, any level (the room runs the boss; it is open only during the event)
     if (isHeaven(a.n) && s.level < HEAVEN_REQ && !c.admin) return no('level');   // (🔒 Lv30+ — director 23 Nov)
     if (isHeaven(a.n)) { mem.map = HEAVEN; mem.supAt = c.now; mem.dmg = dpsOf(s) * 5; mem.dmgT = c.now; return { ok: true }; }   // 🪽 Fallen Heaven: any level (the room runs its monsters)   // ⚔ the village raid (the room runs it; anyone may come)
     if (isDungeon(a.n)) {   // daily dungeon: 2 runs a day (VIP 3), land by level

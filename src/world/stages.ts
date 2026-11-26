@@ -83,7 +83,7 @@ export const HEAVEN_REQ = 30;
  *  every hero of any level fights the same boss in one room */
 export const WBOSS_N = 600;
 export const isWbMap = (n: number) => n === WBOSS_N;
-export const WB_LAND: Land = { id: 'wboss', name: 'บัลลังก์ราชันย์', ground: 'haunt', boss: M('bs7', 'mourncrown', 'ราชันย์มงกุฎไว้ทุกข์', 192), mobs: [] };
+export const WB_LAND: Land = { id: 'wboss', name: 'บัลลังก์ราชันย์', ground: 'heaven', boss: M('bs7', 'mourncrown', 'ราชันย์มงกุฎไว้ทุกข์', 192), mobs: [] };
 export const wbossStage = (level: number): Stage => ({ n: WBOSS_N, land: WB_LAND, level: Math.max(1, Math.min(100, level)), req: 1, count: 0, boss: false, minRar: 0, mf: 0 });
 /** a map as players read it (25 Nov: world chat said "map 500" for the Fallen Heaven) — the special maps by name, the rest "แผนที่ n" */
 export function mapName(n: number) {

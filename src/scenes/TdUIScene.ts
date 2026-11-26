@@ -73,6 +73,8 @@ import { refreshSkinEvent, skinEventShown, skinEventLeft, openSkinChest, skinEve
 import { ensureDot } from '../world/skinFx';
 import { openWiki } from '../ui/wiki';
 import chestUrl from '../assets/event/chest.png?url';
+import { wbFlag, fmtDmg } from '../systems/worldBoss';
+import { wb, wbShown, wbLive, wbLeft, refreshWb, openWorldBoss, wbToast } from '../ui/worldBossDom';
 import type { UIScene } from '../ui/panels';
 
 const VH = 400;
@@ -271,7 +273,7 @@ export class TdUIScene extends Phaser.Scene {
     const build = () => {
       if (!this.sys.isActive() || !this.root?.active) return;
       this.evChest?.destroy(true); this.evChest = undefined;
-      if (!skinEventShown()) return;
+      if (!skinEventShown() || wbFlag.on) return;
       if (!this.textures.exists('ev_chest')) { if (!this.evLoading) { this.evLoading = true; this.load.image('ev_chest', chestUrl); this.load.once('filecomplete-image-ev_chest', () => { this.evLoading = false; build(); }); this.load.start(); } return; }
       ensureDot(this);
       const k = this.kit, x = this.VW - 172, y = 92, c = this.add.container(x, y);
@@ -293,6 +295,68 @@ export class TdUIScene extends Phaser.Scene {
     void refreshSkinEvent().then(build);
     bus.on('skinev', build); const iv = window.setInterval(() => void refreshSkinEvent(), 5 * 60000);
     this.events.once('shutdown', () => { bus.off('skinev', build); clearInterval(iv); });
+  }
+  // 🌋 the world boss event's button (director 26 Nov: "beside the skin chest, blinking, wiggling"): a burning crown with a
+  // pulsing fire glow and embers; tap = the board / rewards / go fight. Shown from the event's announcement to its end
+  wbBtn?: Phaser.GameObjects.Container;
+  wbBtnInit() {
+    this.wbBtn = undefined;
+    const build = () => {
+      if (!this.sys.isActive() || !this.root?.active) return;
+      this.wbBtn?.destroy(true); this.wbBtn = undefined;
+      if (!wbShown() || wbFlag.on) return;
+      ensureDot(this);
+      const k = this.kit, x = this.VW - 246, y = 92, c = this.add.container(x, y);
+      const glow = this.add.image(0, 0, 'fx_skin_dot').setTint(0xff4a2a).setBlendMode(Phaser.BlendModes.ADD).setScale(2.8).setAlpha(0.6);
+      const glow2 = this.add.image(0, 0, 'fx_skin_dot').setTint(0xb05aff).setBlendMode(Phaser.BlendModes.ADD).setScale(1.9).setAlpha(0.45);
+      const ic = k.text(0, -3, '🌋', 26).setOrigin(0.5);
+      const sp = this.add.particles(0, 0, 'fx_skin_dot', { x: { min: -16, max: 16 }, y: { min: -2, max: 12 }, speedY: { min: -34, max: -14 }, lifespan: 800, scale: { start: 0.16, end: 0 }, alpha: { start: 1, end: 0 }, tint: [0xff7a3a, 0xffd08a, 0xc07aff], frequency: 70 });
+      const lb = k.text(0, 22, '', 7.5, '#ffd0a0', { backgroundColor: 'rgba(40,8,10,0.8)', padding: { x: 4, y: 1 }, fontStyle: 'bold', align: 'center' }).setOrigin(0.5, 0);
+      const z = this.add.zone(0, 4, 56, 62).setInteractive({ useHandCursor: true });
+      z.on('pointerup', () => { sfx.click(); openWorldBoss(); });
+      c.add([glow, glow2, sp, ic, lb, z]); this.root.add(c); this.wbBtn = c;
+      this.tweens.add({ targets: ic, y: -8, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      this.time.addEvent({ delay: 2200, loop: true, callback: () => { if (ic.active) this.tweens.add({ targets: ic, angle: { from: -10, to: 10 }, duration: 80, yoyo: true, repeat: 3, onComplete: () => ic.setAngle(0) }); } });   // (a wiggle now and then)
+      this.tweens.add({ targets: [glow, glow2], alpha: { from: 0.2, to: 0.85 }, scale: '+=0.5', duration: 600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });   // (it blinks)
+      const upd = () => lb.setText(`${tr('บอสโลก')}\n${wbLive() ? fmtDmg(Math.max(0, wb.max - wb.sum)) + ' HP' : wbLeft(true)}`);
+      upd(); this.time.addEvent({ delay: 1000, loop: true, callback: () => { if (!wbShown()) { build(); return; } if (lb.active) upd(); } });
+    };
+    this.time.delayedCall(50, build);   // (the scene is not active yet inside create)
+    let was = wbLive();
+    const onEv = () => { build(); if (wbLive() && !was) wbToast(); was = wbLive(); };
+    bus.on('wb:ev', onEv); const iv = window.setInterval(() => void refreshWb(), wbFlag.on ? 15000 : 120000);
+    this.events.once('shutdown', () => { bus.off('wb:ev', onEv); clearInterval(iv); });
+    void refreshWb();
+  }
+  /** 🌋 the world boss's room (director: "a clean screen for good clips"): only HP / MP, skills, potions, the stick and AUTO
+   *  stay; the boss's big HP bar on top with my place; 🏠 out; 👁 shows everything again */
+  wbBar?: (time: number) => void;
+  wbHud() {
+    const k = this.kit, list = [...this.root.list], hi = list.indexOf(this.hud), keep = new Set<unknown>([list[0], ...list.slice(hi, hi + 7), this.autoBtn]);
+    const hide = list.filter(o => !keep.has(o)) as unknown as Phaser.GameObjects.Components.Visible[];
+    let clean = true;
+    const apply = () => { hide.forEach(o => o.setVisible(!clean)); if (this.minimap) this.minimap.hidden = clean; };
+    apply();
+    const eye = k.button(this.VW - 40, 6, 32, 20, '👁', () => { clean = !clean; apply(); sfx.click(); }, { size: 10, color: 0x2a2a3a });
+    const out = k.button(this.VW - 104, 6, 60, 20, '🏠 ' + tr('ออก'), () => { sfx.click(); this.reloadWorld(); }, { size: 8.5, color: 0x3a2a2a });
+    const g = this.add.graphics(), W = Math.min(360, this.VW - 440), X = (this.VW - W) / 2, Y = 8;
+    const name = k.text(this.VW / 2, Y - 1, `🌋 ${tr('ราชันย์มงกุฎไว้ทุกข์')}`, 9, '#ffd8a0', { fontStyle: 'bold' }).setOrigin(0.5, 0);
+    const hp = k.text(this.VW / 2, Y + 13, '', 7.5, '#ffffff').setOrigin(0.5, 0);
+    const me = k.text(this.VW / 2, Y + 27, '', 7.5, '#ffe7a0', { backgroundColor: 'rgba(0,0,0,0.45)', padding: { x: 5, y: 1 } }).setOrigin(0.5, 0);
+    this.root.add([g, name, hp, me, eye, out]);
+    let shown = -1;
+    this.wbBar = () => {
+      if (clean) (this as unknown as { formBtn?: Phaser.GameObjects.Components.Visible }).formBtn?.setVisible(false);   // (it shows itself again when a form is ready)
+      const b = (this.td as unknown as { combat?: { mons: { wbg?: boolean; alive: boolean; hp: number; max: number }[] } }).combat?.mons.find(m => m.wbg && m.alive);
+      const max = b?.max || wb.max || 1, cur = b ? Math.max(0, b.hp) : Math.max(0, wb.max - wb.sum), f = Math.max(0, Math.min(1, cur / max));
+      if (Math.abs(f - shown) > 0.0002) {
+        shown = f; g.clear();
+        g.fillStyle(0x140406, 0.85).fillRoundedRect(X - 2, Y + 11, W + 4, 14, 5).lineStyle(1, 0x9a3a2a, 1).strokeRoundedRect(X - 2, Y + 11, W + 4, 14, 5);
+        g.fillStyle(0x8a1020, 1).fillRoundedRect(X, Y + 13, Math.max(2, W * f), 10, 4).fillStyle(0xff5a3a, 0.9).fillRect(X + 2, Y + 14, Math.max(0, W * f - 4), 3);
+        hp.setText(`${fmtDmg(cur)} / ${fmtDmg(max)} (${(f * 100).toFixed(2)}%)`);
+      }
+      me.setText(wb.me ? `${tr('อันดับของคุณ')} #${wb.me.rank} • ${fmtDmg(wb.me.d)} • ⏳ ${wbLeft(true)}` : `⏳ ${wbLeft(true)}`);
+    };
   }
   create() {
     this.VH = VH / uiOpt(S()).scale;
@@ -356,6 +420,7 @@ export class TdUIScene extends Phaser.Scene {
     });
     this.resText = this.resTexts[0];
     this.evChestInit();   // (🎁 the skin chest event's button)
+    this.wbBtnInit();   // (🌋 the world boss event's button, beside it)
 
     // AUTO toggle (above the attack button)
     {
@@ -517,6 +582,7 @@ export class TdUIScene extends Phaser.Scene {
     this.scale.on('resize', this.onResize, this);
     this.events.once('shutdown', () => this.scale.off('resize', this.onResize, this));
     this.refresh();
+    if (wbFlag.on) this.wbHud();   // (🌋 the clean screen of the world boss's room — before the skills / potions are made)
     this.buildSkills(); this.buildAttack();
     this.time.delayedCall(60, hideWait);
     this.time.delayedCall(6000, () => {   // 🤝 came through a friend's link: the server takes the code once (it checks the rules)
@@ -749,7 +815,7 @@ export class TdUIScene extends Phaser.Scene {
   }
   update(time: number) {
     if (this.news && time > this.newsT) { this.newsT = time + 2000; for (const n of act('news', { since: this.news.since })) { this.news.since = Math.max(this.news.since, n.t); this.news.push(`📢 ประกาศทั้งเซิร์ฟ: ${n.name} ได้รับ ${n.item === 'mount_dragon' ? '🐉 มังกรเพลิงนิรันดร์ จากกงล้อเพชร' : n.item === 'pet_cloud' ? '⛈ เมฆพายุ จากกงล้อเพชร' : n.item.startsWith('mount_') && n.item !== 'mount_dragon' ? `🐎 ${MOUNTS[n.item.slice(6) as keyof typeof MOUNTS]?.name ?? 'สัตว์ขี่'} จากตู้สุ่ม` : n.item.startsWith('skin_') ? `💎 สกิน ${SKIN_BY_ID[n.item.slice(5)]?.name ?? ''} [${n.rar >= 6 ? 'LIMITED' : 'SUPERLEGEND'}] จากตู้สุ่มสกิน`: n.item.startsWith('wing_') ? `🪽 ${WING_BY_ID[n.item.slice(5)]?.name ?? 'ปีก'} จากตู้สุ่มปีก` : `[${RN[n.rar]}] ${idef(n.item).name}`}!!`); } }
-    this.minimap?.update(time); this.drawBuffs(time); this.raidBarHide?.();
+    this.minimap?.update(time); this.drawBuffs(time); this.raidBarHide?.(); this.wbBar?.(time);
     { const open = this.covered(); for (const id of ['mc-brteams', 'mc-brclock']) { const el = document.getElementById(id); if (el) el.style.visibility = open ? 'hidden' : 'visible'; } this.energyHide?.(open); }   // (⚔ the battlefield's boxes never cover a window)
     if (time - this.refreshT > 300) { this.refreshT = time; this.refresh(); }
     const sel = !!(this.td as unknown as { selectUi: unknown }).selectUi;
