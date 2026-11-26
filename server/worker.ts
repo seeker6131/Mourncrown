@@ -539,8 +539,9 @@ export default {
             market: Object.entries(mk).map(([id, m]) => ({ id, name: ITEMS[id]?.name ?? id, n: m.n, avg: m.n ? Math.round(m.sum / m.n) : 0, pn: m.pn, pavg: m.pn ? Math.round(m.psum / m.pn) : 0 })).sort((x, y) => y.n - x.n).slice(0, 30), prevSince });
         }
         if (path === '/admin/players') {
-          const q = (url.searchParams.get('q') ?? '').trim().toLowerCase().slice(0, 32), sort = url.searchParams.get('sort') === 'lv' ? "CAST(json_extract(s.data,'$.level') AS INTEGER) DESC" : 'a.seen DESC';
-          const page = Math.max(0, Number(url.searchParams.get('page')) || 0), only = url.searchParams.get('all') === '1' ? 's.id IS NOT NULL' : REAL;   // (all=1: the test accounts too)
+          const sk = url.searchParams.get('sort'), q = (url.searchParams.get('q') ?? '').trim().toLowerCase().slice(0, 32);
+          const sort = sk === 'lv' ? "CAST(json_extract(s.data,'$.level') AS INTEGER) DESC" : sk === 'vip' ? "CAST(json_extract(s.data,'$.vipUntil') AS INTEGER) ASC" : 'a.seen DESC';   // (👑 VIP: who has it now, ending soonest first — director 27 Nov)
+          const page = Math.max(0, Number(url.searchParams.get('page')) || 0), only = (url.searchParams.get('all') === '1' ? 's.id IS NOT NULL' : REAL) + (sk === 'vip' ? ` AND CAST(json_extract(s.data,'$.vipUntil') AS INTEGER) > ${Date.now()}` : '');   // (all=1: the test accounts too)
           const rows = q ? await all(`SELECT ${pick}, ${TEST} AS test FROM accounts a LEFT JOIN saves s ON s.id = a.id WHERE a.name_key LIKE ? OR a.id = ? ORDER BY ${sort} LIMIT 50 OFFSET ?`, `%${q}%`, q, page * 50)
             : await all(`SELECT ${pick}, ${TEST} AS test FROM accounts a LEFT JOIN saves s ON s.id = a.id WHERE ${only} ORDER BY ${sort} LIMIT 50 OFFSET ?`, page * 50);
           return json(req, { rows });

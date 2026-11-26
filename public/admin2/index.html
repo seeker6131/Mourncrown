@@ -216,12 +216,12 @@ const ZONES = {
   async players() {
     const g = await grow(), days = daysOf(growDays);
     main.innerHTML = `<div class="card"><input id="q" placeholder="🔎 ค้นชื่อ หรือวาง UID (รหัสผู้เล่น)" autocomplete="off"></div>
-    <div class="seg" style="margin-bottom:10px" id="psort"><button data-s="seen" class="on">เล่นล่าสุด</button><button data-s="lv">เลเวลสูงสุด</button></div>
+    <div class="seg" style="margin-bottom:10px" id="psort"><button data-s="seen" class="on">เล่นล่าสุด</button><button data-s="lv">เลเวลสูงสุด</button><button data-s="vip">👑 VIP (ใกล้หมดก่อน)</button></div>
     <div id="plist"><div class="empty">กำลังโหลด…</div></div>
     <h2>ภาพรวมผู้เล่น <span style="flex:1"></span>${segDays()}</h2>
     <div class="charts">${box('cLv', '📶 เลเวล (คนที่เล่นใน 7 วัน)')}${box('cCls', '⚔ อาชีพ')}${box('cNew', '🆕 คนใหม่ต่อวัน', growDays + ' วัน')}</div>`;
     bindSeg();
-    let sort = 'seen'; const load = async () => { const q = $('q').value.trim(); const r = await api('/admin/players?sort=' + sort + (q ? '&q=' + encodeURIComponent(q) : '')); $('plist').innerHTML = (r.rows || []).map(playerRow).join('') || '<div class="empty">ไม่พบ</div>'; bindRows(); };
+    let sort = 'seen'; const load = async () => { const q = $('q').value.trim(); const r = await api('/admin/players?sort=' + sort + (q ? '&q=' + encodeURIComponent(q) : '')); $('plist').innerHTML = (sort === 'vip' ? `<div class="dim" style="margin:0 0 6px">👑 VIP ที่ยังใช้งาน: ${(r.rows || []).length}${(r.rows || []).length >= 50 ? '+' : ''} คน</div>` : '') + ((r.rows || []).map(playerRow).join('') || '<div class="empty">ไม่พบ</div>'); bindRows(); };
     let t; $('q').oninput = () => { clearTimeout(t); t = setTimeout(load, 350); };
     document.querySelectorAll('#psort button').forEach(b => b.onclick = () => { sort = b.dataset.s; document.querySelectorAll('#psort button').forEach(x => x.classList.toggle('on', x === b)); load(); });
     load();
@@ -265,9 +265,11 @@ const ZONES = {
   },
 };
 // ---------- players: rows + the player sheet ----------
+/** 👑 time left on a VIP: "เหลือ 12 วัน" / "เหลือ 5 ชม." (director 27 Nov) */
+function vipLeft(until) { const ms = until - Date.now(); if (ms <= 0) return 'หมดแล้ว'; const d = Math.floor(ms / 864e5); return d >= 1 ? `เหลือ ${d} วัน` : `เหลือ ${Math.max(1, Math.round(ms / 36e5))} ชม.`; }
 function playerRow(p) {
   const vip = p.vip && p.vip > Date.now();
-  return `<div class="row click" data-id="${esc(p.id)}"><div class="main"><div class="n">${esc(p.name || '(ยังไม่ตั้งชื่อ)')}</div><div class="d"><span class="tag">Lv${esc(p.lv ?? '?')}</span><span class="tag">${esc(CLS[p.cls] || p.cls || '-')}</span>${p.google ? '<span class="tag g">Google</span>' : '<span class="tag">guest</span>'}${vip ? '<span class="tag o">VIP</span>' : ''}${p.banned ? '<span class="tag r">แบน</span>' : ''} ${ago(p.seen)}</div></div><span class="dim">›</span></div>`;
+  return `<div class="row click" data-id="${esc(p.id)}"><div class="main"><div class="n">${esc(p.name || '(ยังไม่ตั้งชื่อ)')}</div><div class="d"><span class="tag">Lv${esc(p.lv ?? '?')}</span><span class="tag">${esc(CLS[p.cls] || p.cls || '-')}</span>${p.google ? '<span class="tag g">Google</span>' : '<span class="tag">guest</span>'}${vip ? `<span class="tag o">👑 VIP ${vipLeft(p.vip)}</span>` : ''}${p.banned ? '<span class="tag r">แบน</span>' : ''} ${ago(p.seen)}</div></div><span class="dim">›</span></div>`;
 }
 function bindRows() { document.querySelectorAll('.row.click[data-id]').forEach(r => r.onclick = () => openPlayer(r.dataset.id)); }
 const sheet = $('sheet'); sheet.onclick = e => { if (e.target === sheet) sheet.classList.remove('on'); };
@@ -280,7 +282,7 @@ async function openPlayer(id) {
     <div class="grid" style="margin-top:10px">
       <div class="kpi" style="--c:var(--purple)"><div class="k">เลเวล</div><div class="v">${esc(s.level ?? '?')}</div><div class="s">${esc(CLS[s.cls] || s.cls || '-')} ร่าง ${esc((s.tier ?? 0) + 1)}</div></div>
       <div class="kpi" style="--c:var(--gold)"><div class="k">ทอง / เพชร</div><div class="v" style="font-size:18px">${num(s.gold)}</div><div class="s">💎 ${num(s.diamonds)}</div></div>
-      <div class="kpi" style="--c:${vip ? 'var(--gold)' : 'var(--line)'}"><div class="k">VIP</div><div class="v" style="font-size:18px">${vip ? 'ถึง ' + new Date(s.vipUntil).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' }) : '—'}</div><div class="s">เติมแล้ว ${baht(s.topupThb)}</div></div>
+      <div class="kpi" style="--c:${vip ? 'var(--gold)' : 'var(--line)'}"><div class="k">VIP</div><div class="v" style="font-size:18px">${vip ? vipLeft(s.vipUntil) + ' <span style="font-size:11px;opacity:.7">(ถึง ' + new Date(s.vipUntil).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' }) + ')</span>' : '—'}</div><div class="s">เติมแล้ว ${baht(s.topupThb)}</div></div>
       <div class="kpi"><div class="k">บัญชี</div><div class="v" style="font-size:16px">${a.google ? 'Google' : 'guest'}${a.banned ? ' • <span style="color:var(--red)">แบน</span>' : ''}</div><div class="s">สมัคร ${tAt(a.created)} • เล่นล่าสุด ${ago(a.seen)}</div></div>
     </div>
     <h2>จัดการ</h2><div class="btns">

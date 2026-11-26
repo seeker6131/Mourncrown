@@ -24,7 +24,11 @@ export const WB_BOSS = { key: 'bs7', kind: 'mourncrown', name: 'ราชัน�
 /** damage needed for the rank / kill rewards (no reward for one stray hit) */
 export const WB_MIN = 200_000;
 /** 💥 the boss hits hard — a share of the hero's max HP (director: potions and mana run out, heroes fall and go farm) */
-export const WB_HIT = { hit: 0.13, shot: 0.13, charge: 0.22, special: 0.34, stun: 0 } as const;
+export const WB_HIT = { hit: 0.10, shot: 0.10, charge: 0.17, special: 0.26, stun: 0 } as const;   // (27 Nov, director: "a bit less — heroes die too fast"; was 0.13 / 0.13 / 0.22 / 0.34)
+/** 🌋 its ground blast goes off this long after the red circle shows (other bosses: 1100) — time to step out (director 27 Nov) */
+export const WB_SPECIAL_MS = 1700;
+/** its charge: the wind-up before it moves (other bosses: 380) and when the hit lands (820) */
+export const WB_CHARGE_WIND = 650, WB_CHARGE_HIT = 1100;
 
 /** 🏆 the boards by level (director 26 Nov: "high levels win everything — drama"): each band has its own ranks 1-100 and
  *  rewards; a hero's band = their level at their latest hit. The board of the whole server is to look at only (director) */

@@ -1,5 +1,5 @@
 import { fontText, fontOk } from './dmgFont';
-import { WB_BOSS, WB_HIT } from '../systems/worldBoss';
+import { WB_BOSS, WB_HIT, WB_SPECIAL_MS, WB_CHARGE_WIND } from '../systems/worldBoss';
 import { MOUNTS } from '../data/mounts';
 import { dailyToasts } from '../systems/daily';
 import { raidAtk, raidFlag } from '../systems/townRaid';
@@ -43,7 +43,7 @@ import { isGearType } from '../data/items';
 
 export interface Mon {
   sp: Phaser.GameObjects.Sprite; m: StageMon; hp: number; max: number; atk: number; def: number; exp: number; gold: [number, number];
-  x: number; y: number; hx: number; hy: number; dir: number; last: number; alive: boolean; bar: Phaser.GameObjects.Graphics; boss: boolean; hitT: number; atkT: number; spT?: number; animal?: boolean; /** 🌋 the world boss */ wbg?: boolean; /** rooted / stunned until (a 4th skill) */ ccT?: number; wanderT?: number; fleeT?: number; sid: number; elite: boolean; /** (shared map) the other player it is after */ tgt?: string; /** (mirror) where the host has it */ nx?: number; ny?: number; mvF?: number; atF?: number; goneT?: number; bounty?: boolean; /** (online) this game's own monster, not the room's: the bounty lord */ local?: boolean; /** a roaming boss (run by the room) */ wb?: boolean; chT?: number; chargeT?: number; px?: number; py?: number; leapT?: number; leapUntil?: number; packed?: boolean; stepT?: number; stepN?: number;
+  x: number; y: number; hx: number; hy: number; dir: number; last: number; alive: boolean; bar: Phaser.GameObjects.Graphics; boss: boolean; hitT: number; atkT: number; spT?: number; animal?: boolean; /** 🌋 the world boss */ wbg?: boolean; /** rooted / stunned until (a 4th skill) */ ccT?: number; /** 🏃 its own pace (27 Nov): 0.7 slow · 0.85 normal · 1.05 a charger (flashes red as it comes) — plain monsters only */ spd?: number; flashT?: number; wanderT?: number; fleeT?: number; sid: number; elite: boolean; /** (shared map) the other player it is after */ tgt?: string; /** (mirror) where the host has it */ nx?: number; ny?: number; mvF?: number; atF?: number; goneT?: number; bounty?: boolean; /** (online) this game's own monster, not the room's: the bounty lord */ local?: boolean; /** a roaming boss (run by the room) */ wb?: boolean; chT?: number; chargeT?: number; px?: number; py?: number; leapT?: number; leapUntil?: number; packed?: boolean; stepT?: number; stepN?: number;
 }
 
 /** loot flies to the hero from this far (px) — the reach of a ranged skill */
@@ -410,7 +410,8 @@ export class Combat {
       const h0 = this.s.hero, f = this.nearest(240)[0], a0 = f ? Math.atan2(h0.y - f.y, h0.x - f.x) : Math.atan2(-Math.cos(this.s.dir * Math.PI / 4), -Math.sin(this.s.dir * Math.PI / 4));
       // (player report 27 Nov: back against a wall = stuck) the way back blocked: jump out to the side that is free the farthest
       const reach = (a: number) => { let bx = h0.x, by = h0.y, got = 0; for (let d = 4; d <= sk.back!; d += 4) { const nx = h0.x + Math.cos(a) * d, ny = h0.y + Math.sin(a) * d; if (!this.s.canLand(nx, ny)) break; bx = nx; by = ny; got = d; } return { bx, by, got }; };
-      let best = reach(a0); if (best.got < sk.back * 0.5) for (const da of [Math.PI / 2, -Math.PI / 2, Math.PI * 0.75, -Math.PI * 0.75]) { const r = reach(a0 + da); if (r.got > best.got) best = r; }
+      // (director 27 Nov: "sure at the map edge?") look round 12 ways — never back toward the foe — and take the longest jump
+      let best = reach(a0); if (best.got < sk.back * 0.5) for (const da of [Math.PI / 2, -Math.PI / 2, Math.PI / 3, -Math.PI / 3, Math.PI * 2 / 3, -Math.PI * 2 / 3, Math.PI / 6, -Math.PI / 6, Math.PI * 5 / 6, -Math.PI * 5 / 6]) { const r = reach(a0 + da); if (r.got > best.got + 4) best = r; }
       const { bx, by } = best;
       this.vfx.dust(h0.x, h0.y, 8, 26);
       this.s.tweens.add({ targets: h0, x: bx, y: by, duration: 170, ease: 'Quad.easeOut' }); this.s.tweens.add({ targets: h0, scale: h0.scale * 1.12, duration: 85, yoyo: true });
@@ -898,7 +899,10 @@ export class Combat {
         // director: a monster that gets hit charges straight in for a moment (faster than the hero), then chases a bit
         // slower than the hero (108 px/s) so the player can still get away
         const rush = time - m.hitT < 1600;   // (a boss is heavy: it charges, it does not sprint)
-        const sp = (rush ? (m.boss ? Math.min((base.speed + 20) * 1.4, 72) : Math.min((base.speed + 20) * 2.2, 150)) : Math.min((base.speed + 8) * 1.35, 96)) * dt / 1000, nx = m.x + dx / dist * sp, ny = m.y + dy / dist * sp;
+        // (director 27 Nov: "they charge in too fast to see the shots — a little slower, and a mix of slow and fast ones")
+        if (m.spd === undefined) { const r = Math.random(); m.spd = m.boss || m.wb || m.wbg ? 1 : r < 0.25 ? 0.7 : r < 0.85 ? 0.85 : 1.05; }
+        if (rush && m.spd > 1 && (m.flashT ?? 0) < m.hitT - 1600) { m.flashT = time; m.sp.setTint(0xff6a5a); this.s.time.delayedCall(260, () => { if (m.alive) m.sp.clearTint(); }); }   // (⚡ a charger warns as it comes)
+        const sp = (rush ? (m.boss ? Math.min((base.speed + 20) * 1.4, 72) : Math.min((base.speed + 20) * 2.2, 150) * m.spd) : Math.min((base.speed + 8) * 1.35, 96) * (m.boss ? 1 : m.spd)) * dt / 1000, nx = m.x + dx / dist * sp, ny = m.y + dy / dist * sp;
         if (!this.s.isBlocked(nx, m.y)) m.x = nx;
         if (!this.s.isBlocked(m.x, ny)) m.y = ny;
         m.dir = dirOf(dx, dy); moving = true;
@@ -1116,9 +1120,9 @@ export class Combat {
       m.atkT = sc.time.now + 700; if (hasAnim(m.m.key, 'special')) playAnim(m.sp, m.m.key, 'special', m.dir, false);
       const R = 46, warn = sc.add.ellipse(e.x, e.y, R * 2, R * 1.2, 0xff2a2a, 0.16).setStrokeStyle(2, 0xff6a3a, 0.95).setDepth(2);
       const fill = sc.add.ellipse(e.x, e.y, 4, 2.4, 0xff4a2a, 0.35).setDepth(2.1);
-      sc.tweens.add({ targets: fill, scaleX: R * 2 / 4, scaleY: R * 1.2 / 2.4, duration: 1050, ease: 'Quad.easeIn' });
-      sc.tweens.add({ targets: warn, alpha: { from: 0.45, to: 1 }, duration: 170, yoyo: true, repeat: 2 });
-      sc.time.delayedCall(1100, () => {
+      sc.tweens.add({ targets: fill, scaleX: R * 2 / 4, scaleY: R * 1.2 / 2.4, duration: WB_SPECIAL_MS - 50, ease: 'Quad.easeIn' });   // (fills up just as it goes off)
+      sc.tweens.add({ targets: warn, alpha: { from: 0.45, to: 1 }, duration: 170, yoyo: true, repeat: 4 });
+      sc.time.delayedCall(WB_SPECIAL_MS, () => {
         warn.destroy(); fill.destroy(); if (!m.alive) return; this.glowTex();
         const near = Math.hypot(h.x - e.x, h.y - e.y) < 260;
         if (near && !low) sc.cameras.main.shake(180, 0.006);
@@ -1143,7 +1147,7 @@ export class Combat {
       setIdle(m.sp, m.m.key, m.dir); m.sp.setTint(0xff5a4a); sfx.bossRoar();
       if (!low) { const au = sc.add.image(m.x, m.y - 60, 'fx_dot').setTint(0xff3a2a).setBlendMode(Phaser.BlendModes.ADD).setDepth(m.y + 1).setScale(4); this.glowTex(); sc.tweens.add({ targets: au, scale: 8, alpha: 0, duration: 500, onComplete: () => au.destroy() }); }
       sc.tweens.add({ targets: m.sp, alpha: { from: 1, to: 0.75 }, duration: 110, yoyo: true, repeat: 1 });
-      sc.time.delayedCall(380, () => { if (m.alive) { m.sp.clearTint(); this.vfx.dust(m.x, m.y, 12, 30); } });
+      sc.time.delayedCall(WB_CHARGE_WIND, () => { if (m.alive) { m.sp.clearTint(); this.vfx.dust(m.x, m.y, 12, 30); } });
       if (Math.hypot(h.x - m.x, h.y - m.y) < 500) bus.emit(EV.TOAST, '🌋 ราชันย์กำลังย้ายจุด — ตามไป!', '#ffb08a');
     }
   }

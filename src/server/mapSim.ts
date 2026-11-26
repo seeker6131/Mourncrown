@@ -3,6 +3,7 @@
 // Same behaviour as the old single-player code (world/tdCombat.ts): peaceful until hit, a charge then a chase after the
 // one who hit them last, home again when that player gets away; bosses add a ground blast and a charge; game animals
 // bolt and now and then kick back. The map's walls come from the players' games (Grid, checked by the room).
+import { WB_SPECIAL_MS, WB_CHARGE_WIND, WB_CHARGE_HIT } from '../systems/worldBoss';
 import { STAGES, WILD, WILD_GAME, LANDS, wildStage, scaleStats, gearHp, isHeaven, heavenStage, HEAVEN_LAND, HEAVEN_MON, HEAVEN_BOSS, HEAVEN_BOSS_MS, bandOfRoom, heavenLevel, type Stage, type StageMon } from '../world/stages';
 import { MONSTERS } from '../data/monsters';
 import { monTarget, respawnMs, lowWater, SIGHT, SEEK_SPEED, SEEK_GIVEUP, packN, PACK_R, WANDER, CLUSTER } from '../systems/spawnRate';
@@ -322,14 +323,14 @@ export class MapSim {
     if (m.boss && dist < 200 && now - m.spT > 6500) {
       m.spT = now; m.atT = now + 600; m.dir = dirOf(dx, dy); const cx = p.x, cy = p.y;
       this.ev.fx.push({ sid, k: 'special', x: Math.round(cx), y: Math.round(cy) });
-      this.later.push({ at: now + 1100, f: () => { if (!m.alive) return; for (const q of this.lastPlayers) if (q.hp > 0 && Math.hypot((q.x - cx) / 46, (q.y - cy) / 27.6) < 1) this.ev.atk.push({ to: q.id, sid, k: 'special' }); } });
+      this.later.push({ at: now + (m.wbg ? WB_SPECIAL_MS : 1100), f: () => { if (!m.alive) return; for (const q of this.lastPlayers) if (q.hp > 0 && Math.hypot((q.x - cx) / 46, (q.y - cy) / 27.6) < 1) this.ev.atk.push({ to: q.id, sid, k: 'special' }); } });
     }
     // boss: kept at a distance, it flares and charges at where the player stood
     if (m.boss && !busy && now - m.spT > 1500 && dist > reach + 40 && dist < 230 && now - m.chT > 5500) {
-      m.chT = now; m.chargeEnd = now + 900; m.dir = dirOf(dx, dy); const tx = p.x, ty = p.y;
+      m.chT = now; m.chargeEnd = now + (m.wbg ? WB_CHARGE_HIT + 80 : 900); m.dir = dirOf(dx, dy); const tx = p.x, ty = p.y;
       this.ev.fx.push({ sid, k: 'charge', x: Math.round(tx), y: Math.round(ty) });
-      this.later.push({ at: now + 380, f: () => { if (!m.alive) return; const ax = tx - m.x, ay = ty - m.y, ad = Math.max(1, Math.hypot(ax, ay)), go = Math.max(0, Math.min(ad - reach * 0.6, 150)); m.cvx = ax / ad * go / 0.42; m.cvy = ay / ad * go / 0.42; m.chargeEnd = now + 800; } });
-      this.later.push({ at: now + 820, f: () => { m.cvx = m.cvy = 0; const q = this.lastPlayers.find(o => o.id === who); if (m.alive && q && q.hp > 0 && Math.hypot(q.x - m.x, q.y - m.y) < reach + 18) this.ev.atk.push({ to: who, sid, k: 'charge' }); } });
+      this.later.push({ at: now + (m.wbg ? WB_CHARGE_WIND : 380), f: () => { if (!m.alive) return; const ax = tx - m.x, ay = ty - m.y, ad = Math.max(1, Math.hypot(ax, ay)), go = Math.max(0, Math.min(ad - reach * 0.6, 150)); m.cvx = ax / ad * go / 0.42; m.cvy = ay / ad * go / 0.42; m.chargeEnd = now + 800; } });
+      this.later.push({ at: now + (m.wbg ? WB_CHARGE_HIT : 820), f: () => { m.cvx = m.cvy = 0; const q = this.lastPlayers.find(o => o.id === who); if (m.alive && q && q.hp > 0 && Math.hypot(q.x - m.x, q.y - m.y) < reach + 18) this.ev.atk.push({ to: who, sid, k: 'charge' }); } });
       return;
     }
     // a swing (or a shot) at the one it chases; the hit lands a moment later if they are still in reach
