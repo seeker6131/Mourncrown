@@ -17,7 +17,7 @@ describe('🪽 wing slot machine (director 14 Nov)', () => {
     const s = rich(); let wings = 0, ltd = 0;
     for (let i = 0; i < 3000; i++) { const r = spinWings(s, 10, rnd, false); if (typeof r !== 'object') { s.inventory.length = 0; continue; } for (const p of r.prizes) if (p.wing) { wings++; if (p.wing.startsWith('x_') || p.wing === 'ltd') ltd++; } s.inventory.length = 0; }
     expect(ltd).toBe(0);
-    expect(wings / 30000).toBeGreaterThan(0.018); expect(wings / 30000).toBeLessThan(0.034);   // (26 Nov: ~1 spin in 38 with the hidden guarantee — was ~1 in 100)
+    expect(wings / 30000).toBeGreaterThan(0.028); expect(wings / 30000).toBeLessThan(0.05);   // (26 Nov evening: ~1 spin in 27 with the hidden guarantee — was ~1 in 100 this morning)
     expect(s.wings!.length).toBeLessThanOrEqual(WINGS.length); expect((s.stars ?? 0)).toBeGreaterThan(0);
   });
   it('the hidden guarantee: never more than WS_PITY spins without a wing (or a mount), and never a Limited from it', () => {

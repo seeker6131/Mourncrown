@@ -14,8 +14,8 @@ export const SG_PRICE = 30, SG_PRICE10 = 270;
 export const sgCost = (n: number) => (n === 10 ? SG_PRICE10 : SG_PRICE * n);
 /** base chance per roll, the roll where the chance starts to climb, how much it climbs each roll after it, the sure roll */
 export const SG_RATE: Record<SkinTier, { base: number; soft: number; step: number; hard: number }> = {
-  sl: { base: 0.012, soft: 35, step: 0.06, hard: 50 },
-  lt: { base: 0.005, soft: 90, step: 0.035, hard: 120 },
+  sl: { base: 0.02, soft: 25, step: 0.06, hard: 40 },   // (26 Nov, director: easier, quietly — was 1.2% / 35 / 50: ~1 in 23 now, was 1 in 32)
+  lt: { base: 0.008, soft: 70, step: 0.035, hard: 100 },   // (was 0.5% / 90 / 120: ~1 in 57 now, was 1 in 76)
 };
 /** tickets: one a roll; a duplicate skin gives these instead; a skin bought outright costs these */
 export const SG_TICKET_DUP: Record<SkinTier, number> = { sl: 20, lt: 40 };
@@ -61,7 +61,7 @@ export function sgChance(tier: SkinTier, n: number) {
 /** what the window shows: per class, rolls until each guarantee, the chances now, the tickets */
 export function sgView(s: GameState, cls: ClassId) {
   const p = pityOf(s, cls), g = sgOf(s);
-  return { tickets: g.tickets, sl: { left: SG_RATE.sl.hard - p.sl, now: sgChance('sl', p.sl) }, lt: { left: SG_RATE.lt.hard - p.lt, now: sgChance('lt', p.lt) }, hist: g.hist.slice(-50).reverse(), owned: (s as SG).skins ?? [] };
+  return { tickets: g.tickets, sl: { left: Math.max(1, SG_RATE.sl.hard - p.sl), now: sgChance('sl', p.sl) }, lt: { left: Math.max(1, SG_RATE.lt.hard - p.lt), now: sgChance('lt', p.lt) }, hist: g.hist.slice(-50).reverse(), owned: (s as SG).skins ?? [] };
 }
 function giveSkin(s: GameState, cls: ClassId, tier: SkinTier): SGPrize {
   const def = skinsOf(cls).find(k => k.tier === tier); if (!def) return {};

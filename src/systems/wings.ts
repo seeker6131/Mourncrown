@@ -14,11 +14,11 @@ export const WSLOT_LTD = true;
 /** director 16 Nov: the machine takes GOLD now (farm hard to spin) — an active player earns ~150-500k a day */
 export const WSLOT_PRICE = 30, WSLOT_PRICE10 = 270;   // (💎 diamonds again — director 22 Nov: the old price, today's odds)
 /** per 10,000 spins, each wing of the tier (never shown to players) */
-const WEIGHT: Record<WingTier, number> = { L: 25, SL: 7, X: 2 };   // (16 Nov: harder — gold is easier to come by than diamonds; OBT must not be flooded)
+const WEIGHT: Record<WingTier, number> = { L: 30, SL: 14, X: 2 };   // (26 Nov evening, director "easier": SL wing ~1 in 83 spins (was 179), mount SL ~1 in 99 (was 212))   // (16 Nov: harder — gold is easier to come by than diamonds; OBT must not be flooded)
 // (26 Nov, director: players said the machine is far too salty — a wing ~1 in 100 spins, a mount ~1 in 170, and no ceiling.
 //  Quietly better (with the guarantee counted): a wing ~1 in 38 spins, a mount ~1 in 45, the Limited as rare as before; no wing / mount in WS_PITY spins = the next one is
 //  a Legend or SL — "don't take advantage of the big spenders". Nothing about it is shown or announced)
-export const WS_PITY = 60;
+export const WS_PITY = 40;   // (was 60)
 type WsPity = { w?: number; m?: number };
 const pityOf = (s: GameState) => ((s as GameState & { wsPity?: WsPity }).wsPity ??= {});
 /** a wing already owned turns into ⭐ star coins */
