@@ -359,7 +359,10 @@ export class TdUIScene extends Phaser.Scene {
       me.setText(wb.me ? `${tr('อันดับของคุณ')} #${wb.me.rank} (${WB_BANDS[wb.me.band]?.label ?? ''}) • ${fmtDmg(wb.me.d)} • ⏳ ${wbLeft(true)}` : `⏳ ${wbLeft(true)}`);
     };
   }
+  /** how many times create ran (TopDownScene checks its HUD start / restart was not dropped) */
+  madeN = 0;
   create() {
+    this.madeN++;
     this.VH = VH / uiOpt(S()).scale;
     this.u = this.scale.height / this.VH;
     this.VW = this.scale.width / this.u;

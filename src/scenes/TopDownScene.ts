@@ -582,7 +582,15 @@ export class TopDownScene extends Phaser.Scene {
       if (this.town) { this.town.render(); this.town.sync(); if (this.defendNext) this.time.delayedCall(800, () => bus.emit('td:defend')); }
       if (this.town && this.warSide === 'home' && WC.war) { const w = WC.war; this.time.delayedCall(400, () => { if (this.town && !this.defense) { this.defense = new DefenseBattle(this as never, this.town, w); this.defense.start(); } }); }
     }
+    const uiN0 = (this.scene.get('TdUI') as unknown as { madeN?: number }).madeN ?? 0;
     if (!this.scene.isActive('TdUI')) this.scene.launch('TdUI'); else this.scene.get('TdUI').scene.restart();
+    // (players 26 Nov: stuck on "please wait" for good) when every file of this map was already loaded, Phaser runs this
+    //  create inside its own scene queue and drops the HUD start / restart queued here — do it again if it never came
+    this.time.delayedCall(120, () => {
+      if (!this.sys.isActive()) return; const ui = this.scene.get('TdUI') as Phaser.Scene & { madeN?: number }; if (!ui) return;
+      if (ui.sys.settings.status < Phaser.Scenes.START) this.scene.launch('TdUI');
+      else if ((ui.madeN ?? 0) === uiN0 && ui.sys.settings.status === Phaser.Scenes.RUNNING) ui.scene.restart();
+    });
     this.scene.bringToTop('TdUI');
     if (!this.stageN && !this.gv && this.inside < 0) {
       this.addPortal(PLAZA.x + 6, 72, 'select', 'ประตูแผนที่ ▲'); this.addPortal(70, roadY(70), WILD, '◀ ป่าดงดิบ');
