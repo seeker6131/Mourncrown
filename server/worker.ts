@@ -41,7 +41,7 @@ import { KEEP_OPTS, ALWAYS_KEEP, wipeSave, wipeSummary } from '../src/systems/ob
 import { WING_BY_ID } from '../src/data/wings';
 import { MOUNTS } from '../src/data/mounts';
 import { isRaid, isHeaven, heavenStage, isWbMap } from '../src/world/stages';
-import { WB_EV_FIRST, WB_MIN, wbOpen, milesCrossed, giveWb, rankReward, fmtDmg, type WbEv } from '../src/systems/worldBoss';
+import { WB_EV_FIRST, WB_DAYS, WB_HP, WB_MIN, wbOpen, milesCrossed, giveWb, rankReward, fmtDmg, type WbEv } from '../src/systems/worldBoss';
 import { TOWN_BLDS, TOWN_NAME, setTown, repairNeed, repairPoints, repairProgress, isRepaired, type TownRow, type TownBld } from '../src/systems/town';
 import { RAID_SECS, RAID_MIN_KILLS, RAID_ON, raidChest, nextRaid, type RaidPlan } from '../src/systems/townRaid';
 import { gainExp, derive } from '../src/systems/stats';
@@ -333,6 +333,8 @@ export default {
       // 🔧 maintenance: only the admin's requests go through (top-ups, saves, market, guilds wait) — '/me' still answers
       if (path !== '/me' && !path.startsWith('/admin/') && !isAdminId(env, me.id)) { const mt = await maintOf(env); if (mt) return json(req, { error: 'maint', msg: mt.msg }, 503); }
 
+      // 🌋 the world boss board (the event window: HP, the top 100, my place)
+      if (path === '/wboss') return json(req, await (await env.ROOM.get(env.ROOM.idFromName('m600')).fetch(new Request('https://r/wbview?id=' + me.id))).json());
       if (path === '/me') return json(req, { id: me.id, google: !!me.google_sub, name: me.name, admin: (env.ADMINS ?? '').split(',').includes(me.id) });
 
       // 💳 top-up (src/systems/topup.ts): the director's bank QR with the price written in → the player pays and uploads the slip →
@@ -724,6 +726,19 @@ export default {
           const z = await skinEvent(env);
           return json(req, { ev: z, on: skinEvOn(z, now) });
         }
+        // 🌋 the world boss event (src/systems/worldBoss.ts): start (now / today 18:00) for N days, change its HP, stop
+        if (path === '/admin/wboss') {
+          if (req.method === 'POST') {
+            const b = await req.json().catch(() => ({})) as { off?: boolean; hp?: number; days?: number; start?: string }, cur = await wbossEvent(env);
+            const days = Math.max(1, Math.min(30, Number(b.days) || WB_DAYS)), hp = Math.max(0, Math.min(1e13, Math.floor(Number(b.hp) || 0)));
+            const bkk = new Date(now + 7 * 3600000), six = Date.UTC(bkk.getUTCFullYear(), bkk.getUTCMonth(), bkk.getUTCDate(), 11);
+            const z = b.off ? 'off' : b.start ? JSON.stringify({ id: 'wb' + now.toString(36), from: b.start === 'now' ? now : six, to: (b.start === 'now' ? now : six) + days * 86400000, hp: hp || WB_HP })
+              : cur ? JSON.stringify({ ...cur, ...(hp ? { hp } : {}), ...(b.days ? { to: cur.from + days * 86400000 } : {}) }) : null;
+            if (z) { await kvSet(env, 'wboss', z); wbEvC = null; await flag(env, me.id, 'admin:wboss', b.off ? 'off' : z.slice(0, 200)); }
+          }
+          const board = await (await env.ROOM.get(env.ROOM.idFromName('m600')).fetch(new Request('https://r/wbview?id=' + me.id))).json().catch(() => null);
+          return json(req, { ev: await wbossEvent(env), board });
+        }
         // 🎟 the season pass's season (src/systems/seasonPass.ts) + who bought it
         if (path === '/admin/pass') {
           if (req.method === 'POST') {
@@ -876,13 +891,14 @@ function heroDps(s: GameState) { try { const d = derive(s); return Math.round(Ma
 const DPS_K = 3;
 /** ⚔ a roaming boss lasts at least this many seconds of its hitters' damage (director: 1-2 minutes) */
 const WB_MIN_SECS = 90;
-const roomCap = (room: string) => room === 'chat-world' ? 5000 : room.startsWith('m300') ? 50 : room.startsWith('m500') ? 200 : room.startsWith('chat') ? 60 : room.startsWith('w') ? 100 : room.startsWith('m') ? 30 : 50;
+const roomCap = (room: string) => room === 'chat-world' ? 5000 : room.startsWith('m300') ? 50 : room.startsWith('m500') ? 200 : room.startsWith('m600') ? 300 : room.startsWith('chat') ? 60 : room.startsWith('w') ? 100 : room.startsWith('m') ? 30 : 50;
 // Positions are relayed as they come (the sender is rate-limited), chat is filtered. Uses the hibernation WebSocket
 // API so an idle room costs nothing. Monsters are still each player's own (step 3 moves combat here).
 interface Who { /** 🏃 where the room trusts the hero to be, when, its store of distance, the last long jump, odd steps, held until, corrections (src/server/moveCheck.ts) */ tx?: number; ty?: number; tT?: number; bk?: number; jT?: number; sk?: number[]; hold?: number; fixN?: number; fixT0?: number; /** ⚔ real damage a second (Player /lv) and the hits held back by the cap in this minute */ dps?: number; wbud?: number; wbudT?: number; hitN?: number; clip?: number; clipT?: number; clipFlagT?: number; /** 🏃 speed watch: the last spot / when, the distance and time walked in this window, windows too fast in a row, last flag */ sx?: number; sy?: number; sT?: number; sD?: number; sMs?: number; sBad?: number; sFlagT?: number; id: string; room: string; name: string; lv?: number; lvT?: number; /** 👑 supporter tier (from the Player, every 10 min) */ sup?: number; supT?: number; /** 🎟 the season plate worn (5) */ pl?: number; /** 🛡 what the hero really owns (Player /lv) */ own?: Looks | null; p?: Record<string, unknown>; n: number; win: number; chatT: number; join: number; bud: number; budT: number;
   /** ⚔ PvP: the hero's fighting numbers (from its Player), server-side HP, last hit sent, fallen at */ pv?: { pw: number; atk: number; matk: number; def: number; hp: number; crit: number; iv: number; cls: string; lv: number; t: number }; php?: number; phT?: number; paT?: number; dead?: number; /** 📦 the chest this game was shown / hinted about */ pcs?: number; pch?: number; /** ⚔ the round this game was sent the teams of */ brSeen?: number }
 const RUDE = ['fuck', 'shit', 'bitch', 'dick', 'เหี้ย', 'ควย', 'สัส', 'เย็ด', 'ระยำ', 'ชาติหมา', 'หี', 'แตด'];
 const cleanChat = (t: string) => { let o = t.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 90); for (const w of RUDE) o = o.split(w).join('*'.repeat(w.length)); return o; };
+type WbDone = { at: number; killed: boolean; last?: string; lastName?: string; paid?: boolean };
 export class Room {
   /** the map's monsters: the room runs them (src/server/mapSim.ts) — no player's game steers them. In memory: a room
    *  that sleeps forgets, and the map fills up again when the players' games send its walls. */
@@ -922,6 +938,7 @@ export class Room {
     if (this.sim) this.sim.grid = g; else {
       this.sim = new MapSim(room, g); this.sim.regular = (!SOLO_MONSTERS || isHeaven(this.sim.n)) && !isRaid(this.sim.n);   // (🪽 Fallen Heaven: the room runs every monster — everyone fights the same ones)
       if (isRaid(this.sim.n)) this.refreshPlan();
+      if (isWbMap(this.sim.n)) this.state.waitUntil?.(this.wbLoad().then(() => this.wbSync(Date.now())).catch(() => undefined));   // (🌋)
       if (this.wbKeep > Date.now() - WB.life) this.sim.wbAt = this.wbKeep;   // (the room slept: the boss keeps its time)
       this.start();
     }
@@ -951,6 +968,7 @@ export class Room {
     const now = Date.now(), ev = this.sim.run(now, this.players());
     if (now - this.payT >= 3000) this.flushPay();
     if (isRaid(this.sim.n)) this.raidBeat(now);
+    if (isWbMap(this.sim.n)) this.wbBeat(now);
     if (this.sim.wbAt !== this.wbKeep) { this.wbKeep = this.sim.wbAt; this.store.put('wbAt', this.wbKeep).catch(() => undefined); }
     const ms = JSON.stringify({ t: 'ms', a: this.sim.rows(now) });
     for (const w of socks) { try { w.send(ms); } catch { /* closing */ } }
@@ -960,8 +978,92 @@ export class Room {
     // nothing to move (the common monsters are on the players' devices): stop ticking, wake a minute before the next boss
     let q = this.sim.quietUntil(now);
     const b = this.sim.boss();   // a roaming boss nobody is near: it stands still; wake when someone comes close (a position / a hit) or when it is due to leave
-    if (!q && SOLO_MONSTERS && b && !this.sim.bossNear(now, this.players())) q = Math.min(b.join + WB.idle + 500, now + 60000);
+    if (!q && SOLO_MONSTERS && b && !b.wbg && !this.sim.bossNear(now, this.players())) q = Math.min(b.join + WB.idle + 500, now + 60000);
     if (q) { this.flushPay(); if (this.timer) clearInterval(this.timer); this.timer = null; if (q !== Infinity) this.store.setAlarm(Math.max(now + 1000, q)).catch(() => undefined); }
+  }
+  // ---------------------------------------------------------------- 🌋 the world boss's room (map m600 — src/systems/worldBoss.ts)
+  /** the event, the damage of every hero (id → [name, damage]), the sum, and how it ended — kept in storage (days long) */
+  wb: { ev: WbEv | null; sum: number; d: Record<string, [string, number]>; done: WbDone | null; dirty: boolean; savedT: number; evT: number } | null = null;
+  private wbLoading: Promise<NonNullable<Room['wb']>> | null = null;
+  private wbLoad() {
+    if (this.wb) return Promise.resolve(this.wb);
+    return this.wbLoading ??= (async () => {
+      const ev = await wbossEvent(this.env), s = await this.store.get('wb').catch(() => null) as { id: string; sum: number; d: Record<string, [string, number]>; done: WbDone | null } | null;
+      const same = !!ev && s?.id === ev.id;
+      this.wb = { ev, sum: same ? s!.sum : 0, d: same ? s!.d : {}, done: same ? s!.done : null, dirty: false, savedT: Date.now(), evT: Date.now() };
+      await this.store.put('wbroom', 1).catch(() => undefined);
+      if (ev && !this.wb.done && ev.to > Date.now()) await this.store.setAlarm(ev.to + 1500).catch(() => undefined);
+      if (this.wb.done && !this.wb.done.paid) this.wbPayAll();   // (it ended while the payouts were cut off: again — each reward pays once)
+      return this.wb;
+    })();
+  }
+  private wbSave() { const w = this.wb; if (!w?.ev || !w.dirty) return; w.dirty = false; w.savedT = Date.now(); this.store.put('wb', { id: w.ev.id, sum: w.sum, d: w.d, done: w.done }).catch(() => undefined); }
+  /** the room's boss follows the event: open or not, HP left */
+  private wbSync(now: number) {
+    const w = this.wb, sim = this.sim; if (!w || !sim) return;
+    const max = w.ev?.hp ?? 0; sim.wbMax = max; sim.wbHp = Math.max(0, max - w.sum); sim.wbOn = wbOpen(w.ev, now) && !w.done && sim.wbHp > 0;
+    const b = sim.boss(); if (b?.wbg) { b.max = max; b.hp = sim.wbHp; }
+  }
+  private wbBeat(now: number) {
+    const w = this.wb; if (!w) { this.wbLoad().catch(() => undefined); return; }
+    if (now - w.evT > 60000) { w.evT = now; this.state.waitUntil?.(wbossEvent(this.env).then(ev => {   // (the back office may move / stop / re-size it)
+      if (ev?.id !== w.ev?.id) { this.wb = null; this.wbLoading = null; return; }   // (a new event: start over from storage)
+      w.ev = ev; if (ev && !w.done && ev.to > Date.now()) this.store.setAlarm(ev.to + 1500).catch(() => undefined);
+    }).catch(() => undefined)); }
+    if (w.ev && !w.done && now >= w.ev.to) { this.state.waitUntil?.(this.wbEnd(now, false)); return; }
+    this.wbSync(now);
+    if (w.dirty && now - w.savedT > 3000) this.wbSave();
+  }
+  private async wbHit(me: Who, n: number, sid: number, now: number) {
+    const w = await this.wbLoad(); if (!w.ev || w.done || !wbOpen(w.ev, now) || !this.sim) return;
+    const cur = w.d[me.id] ?? [me.name, 0], prev = cur[1]; cur[0] = me.name || cur[0]; cur[1] = prev + n; w.d[me.id] = cur; w.sum += n; w.dirty = true;
+    this.sim.hit(sid, me.id, now, this.players()); if (!this.timer) this.start();
+    const goals = milesCrossed(prev, cur[1]).map(arg => ({ kind: 'mile', arg }));
+    if (goals.length) this.wbPay(me.id, goals);
+    this.wbSync(now);
+    if (w.sum >= w.ev.hp) await this.wbEnd(now, true, me.id, me.name);
+  }
+  private wbPay(pid: string, list: { kind: string; arg: number }[]) {
+    const ev = this.wb?.ev?.id; if (!ev) return Promise.resolve();
+    const go = this.env.PLAYER.get(this.env.PLAYER.idFromName(pid)).fetch(new Request('https://p/wbpay?id=' + pid, { method: 'POST', body: JSON.stringify({ ev, list }) })).then(() => undefined).catch(() => undefined);
+    this.state.waitUntil?.(go); return go;
+  }
+  /** the boss fell (or the time ran out): the board is final, the rewards go out by mail, the whole game hears it */
+  private async wbEnd(now: number, killed: boolean, last?: string, lastName?: string) {
+    const w = await this.wbLoad(); if (w.done || !w.ev) return;
+    w.done = { at: now, killed, last, lastName }; w.dirty = true; this.wbSave(); this.wbSync(now);
+    const top = Object.values(w.d).sort((a, b) => b[1] - a[1]).slice(0, 3).map(v => v[0]);
+    const msg = JSON.stringify({ t: 'wbend', killed: killed ? 1 : 0, last: lastName ?? '', top });
+    for (const s of this.state.getWebSockets()) { try { s.send(msg); } catch { /* closing */ } }
+    const text = killed ? `👑🌋 ราชันย์มงกุฎไว้ทุกข์ล้มแล้ว! ${lastName ?? ''} ตีปิดฉาก • อันดับ 1-3: ${top.join(', ')} — รางวัลส่งเข้าจดหมายแล้ว` : `🌋 อีเวนต์บอสโลกจบแล้ว • อันดับ 1-3: ${top.join(', ')} — รางวัลส่งเข้าจดหมายแล้ว`;
+    this.state.waitUntil?.(this.env.ROOM.get(this.env.ROOM.idFromName('chat-world')).fetch(new Request('https://r/say', { method: 'POST', body: JSON.stringify({ text }) })).catch(() => undefined));
+    this.wbPayAll();
+  }
+  /** every reward of the ended event (each one pays once: the letter id is the guard) */
+  private wbPayAll() {
+    const w = this.wb; if (!w?.done || !w.ev) return;
+    const ranked = Object.entries(w.d).filter(([, v]) => v[1] >= WB_MIN).sort((a, b) => b[1][1] - a[1][1]), pays = new Map<string, { kind: string; arg: number }[]>();
+    ranked.forEach(([pid], i) => { const l: { kind: string; arg: number }[] = []; if (rankReward(i + 1)) l.push({ kind: 'rank', arg: i + 1 }); if (w.done!.killed) l.push({ kind: 'kill', arg: 0 }); if (l.length) pays.set(pid, l); });
+    if (w.done.killed && w.done.last) { const l = pays.get(w.done.last) ?? []; l.push({ kind: 'last', arg: 0 }); pays.set(w.done.last, l); }
+    const all = [...pays];
+    this.state.waitUntil?.((async () => {
+      for (let i = 0; i < all.length; i += 20) await Promise.allSettled(all.slice(i, i + 20).map(([pid, l]) => this.wbPay(pid, l)));
+      if (this.wb?.done) { this.wb.done.paid = true; this.wb.dirty = true; this.wbSave(); }
+    })());
+  }
+  private async wbAlarm() {
+    const w = await this.wbLoad(), now = Date.now();
+    if (w.ev && !w.done && now >= w.ev.to) await this.wbEnd(now, false);
+    else if (w.ev && !w.done) await this.store.setAlarm(w.ev.to + 1500).catch(() => undefined);
+    else if (w.done && !w.done.paid) this.wbPayAll();
+  }
+  /** the board: HP, the top 100 with their damage, my place */
+  private async wbView(id: string) {
+    const w = await this.wbLoad(), now = Date.now();
+    if (w.ev && !w.done && now >= w.ev.to) await this.wbEnd(now, false);
+    const ranked = Object.entries(w.d).sort((a, b) => b[1][1] - a[1][1]), mi = ranked.findIndex(([pid]) => pid === id);
+    return { ev: w.ev, max: w.ev?.hp ?? 0, sum: w.sum, done: w.done ? { at: w.done.at, killed: w.done.killed, last: w.done.lastName ?? '' } : null, n: this.state.getWebSockets().length, hitters: ranked.length,
+      top: ranked.slice(0, 100).map(([, v]) => [v[0], Math.round(v[1])]), me: mi >= 0 ? { rank: mi + 1, d: Math.round(ranked[mi][1][1]) } : null, now };
   }
   // ---------------------------------------------------------------- ⚔ the village raid's room (map m300)
   plan: RaidPlan | null = null; planT = 0; rsT = 0;
@@ -1007,6 +1109,7 @@ export class Room {
   }
   /** the boss's time is near: tick again (after a sleep the room has forgotten the map: the games send it again) */
   async alarm() {
+    if (await this.store.get('wbroom').catch(() => null)) await this.wbAlarm();   // (🌋 the world boss's room: the event's end)
     if (!this.state.getWebSockets().length) return;
     if (!this.wbKeep) this.wbKeep = Number(await this.store.get('wbAt').catch(() => 0)) || 0;
     if (this.sim) { if (this.sim.wbAt !== this.wbKeep && this.wbKeep) this.sim.wbAt = this.wbKeep; this.start(); return; }
@@ -1126,6 +1229,7 @@ export class Room {
   }
   async fetch(req: Request) {
     const u = new URL(req.url), id = u.searchParams.get('id') ?? '', name = (u.searchParams.get('name') || 'ผู้กล้า#' + id.slice(0, 4)).slice(0, 16);
+    if (u.pathname === '/wbview') return new Response(JSON.stringify(await this.wbView(id)));   // 🌋 the world boss board (worker /wboss)
     if (u.pathname === '/party') return new Response(JSON.stringify(await this.partyOp(await req.json() as Record<string, unknown>)));   // 👥 (a Player) invite / answer / leave / kick / say / info
     if (u.pathname === '/pgroups') {   // 👥 (a map room) which of these heroes are in a party, with whom — and where they are now
       const b = await req.json() as { room?: string; ps?: { id: string; lv: number }[] }, now = Date.now(), bk = await this.pLoad(), g: Record<string, string[]> = {};
@@ -1436,6 +1540,7 @@ export class Room {
       me.hitN = (me.hitN ?? 0) + 1; if (want > pool + 1) me.clip = (me.clip ?? 0) + 1;
       if (!n) { (ws as WSX).serializeAttachment(me); return; }
       me.bud -= n; if (r.wb && me.wbud !== undefined) me.wbud -= n; (ws as WSX).serializeAttachment(me);
+      if (r.wbg) { await this.wbHit(me, n, r.sid, now); return; }   // 🌋 the world boss: its own totals (the room keeps them across days)
       // ⚔ (director 23 Nov: "a roaming boss must take 1-2 minutes; everyone may hit it") a new hitter makes the boss tougher by
       //  their own damage: its HP is at least WB_MIN_SECS of everyone's damage together, so a strong hero cannot end it in
       //  seconds before newer players arrive (never weaker; the Fallen Heaven's boss has its own rules)
@@ -2175,6 +2280,12 @@ export class Player {
       addMail(st, { from: 'หมู่บ้านกลาง', title: `🎁 หีบผู้พิทักษ์${b.mvp ? ' 🏅 MVP x2' : ''}`, text: `ขอบคุณที่ช่วยป้องกันหมู่บ้านกลาง${b.won ? ' — ป้องกันสำเร็จ!' : ''} (ได้ EXP +${c.exp.toLocaleString()} แล้ว)`, gold: c.gold, items: c.items, until: Date.now() + 7 * 86400000 });
       await this.later();
       this.send({ t: 'note', own: this.diff(sn), text: `📬 หีบผู้พิทักษ์${b.mvp ? ' (MVP x2)' : ''} ส่งเข้ากล่องจดหมายแล้ว — 💰${c.gold.toLocaleString()} + ผลึกมานา x${c.items[0].qty} + ยาฟื้นพลังใหญ่ x${c.items[1].qty} • EXP +${c.exp.toLocaleString()}` });
+      return new Response('{}');
+    }
+    if (u.pathname === '/wbpay' && this.st) {   // 🌋 world boss rewards (from its room): into the mailbox, each one once
+      const b = JSON.parse(await req.text()) as { ev?: string; list?: { kind: string; arg: number }[] }, sn = this.snap(); let any = false;
+      for (const x of (b.list ?? []).slice(0, 6)) if ((x.kind === 'rank' || x.kind === 'mile' || x.kind === 'kill' || x.kind === 'last') && giveWb(this.st as unknown as GameState, String(b.ev ?? ''), x.kind, Number(x.arg) || 0)) any = true;
+      if (any) { await this.later(); this.send({ t: 'note', own: this.diff(sn), text: '📬 รางวัลบอสโลกมาแล้ว! เปิดที่ เมนู → 📬 จดหมาย' }); }
       return new Response('{}');
     }
     if (u.pathname === '/payb' && this.st) {   // the map room: the kills of the last few seconds in one call (saves the daily quota)
