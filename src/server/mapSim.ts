@@ -6,7 +6,7 @@
 import { STAGES, WILD, WILD_GAME, LANDS, wildStage, scaleStats, gearHp, isHeaven, heavenStage, HEAVEN_LAND, HEAVEN_MON, HEAVEN_BOSS, HEAVEN_BOSS_MS, bandOfRoom, heavenLevel, type Stage, type StageMon } from '../world/stages';
 import { MONSTERS } from '../data/monsters';
 import { monTarget, respawnMs, lowWater, SIGHT, SEEK_SPEED, SEEK_GIVEUP, packN, PACK_R, WANDER, CLUSTER } from '../systems/spawnRate';
-import { RAID_LAND, isRaid, mobFor, isWbMap, wbossStage, WB_LAND } from '../world/stages';
+import { RAID_LAND, isRaid, mobFor, isWbMap, wbossStage, WB_LAND, inWbArena } from '../world/stages';
 import { RAID_SECS, RAID_BLD, RAID_GATES, raidTotal, raidHp, raidBldHp, RAID_WAVES, RAID_WAVE_SIZE, RAID_WAVE_GAP, RAID_BLD_SHARE, RAID_ALIVE_MAX, raidSpeed, RAID_GROUP, RAID_GROUP_GAP } from '../systems/townRaid';
 import type { TownBld } from '../systems/town';
 
@@ -224,6 +224,7 @@ export class MapSim {
     return null;
   }
   private step(m: SMon, x: number, y: number) {
+    if (m.wbg) { if (!inWbArena(x, m.y, this.W, this.H, 0.9)) x = m.x; if (!inWbArena(x, y, this.W, this.H, 0.9)) y = m.y; }   // (🌋 the world boss never leaves the round arena — it stops at its edge)
     let moved = false;
     if (this.free(x, m.y)) { m.x = x; moved = true; }
     if (this.free(m.x, y)) { m.y = y; moved = true; }
@@ -460,7 +461,7 @@ export class MapSim {
     const g = this.grid.gate;
     for (let i = 0; i < 80; i++) {
       const x = 140 + this.rnd() * (this.W - 280), y = 140 + this.rnd() * (this.H - 280);
-      if (!this.free(x, y) || !this.reachable(x, y) || Math.hypot(x - g.x, y - g.y) < 240) continue;
+      if (!inWbArena(x, y, this.W, this.H, 0.8) || !this.free(x, y) || !this.reachable(x, y) || Math.hypot(x - g.x, y - g.y) < 240) continue;   // (inside the arena only)
       if (b) { const d = Math.hypot(x - b.x, y - b.y); if (d < 260 || d > 650) continue; }
       return { x, y };
     }

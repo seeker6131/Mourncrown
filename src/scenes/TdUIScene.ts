@@ -239,7 +239,7 @@ export class TdUIScene extends Phaser.Scene {
       if (left > 0) {
         const f = Math.min(1, left / skillCd(s, sk));
         b.cd.fillStyle(0x000000, 0.6).slice(0, 0, R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * f, false).fillPath();
-        b.cdText.setText((left / 1000).toFixed(left < 1000 ? 1 : 0));
+        b.cdText.setText(String(Math.ceil(left / 1000)));   // (⚡ whole seconds: the text is redrawn once a second, not ten times)
       } else b.cdText.setText('');
       const mpOk = (s.mp ?? 0) >= sk.mp; b.icon.setAlpha(mpOk ? 1 : 0.4);
       b.glow.setFillStyle(b.glow.fillColor, left <= 0 && mpOk ? 0.16 + 0.1 * Math.sin(now / 260) : 0);   // (ready: the class colour breathes)

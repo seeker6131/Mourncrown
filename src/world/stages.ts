@@ -82,6 +82,9 @@ export const HEAVEN_REQ = 30;
 /** 🌋 the world boss's arena (director 26 Nov — systems/worldBoss.ts): one small map, the boss only (no other monsters),
  *  every hero of any level fights the same boss in one room */
 export const WBOSS_N = 600;
+/** the round arena of the world boss's map (its middle as a share of the map, its radii in px) — the map draws it, the room keeps the boss inside it (director: "never out of the round arena") */
+export const WB_ARENA = { fx: 0.57, fy: 0.53, rx: 560, ry: 380 };
+export const inWbArena = (x: number, y: number, W: number, H: number, k = 1) => Math.hypot((x - W * WB_ARENA.fx) / (WB_ARENA.rx * k), (y - H * WB_ARENA.fy) / (WB_ARENA.ry * k)) <= 1;
 export const isWbMap = (n: number) => n === WBOSS_N;
 export const WB_LAND: Land = { id: 'wboss', name: 'บัลลังก์ราชันย์', ground: 'heaven', boss: M('bs7', 'mourncrown', 'ราชันย์มงกุฎไว้ทุกข์', 192), mobs: [] };
 export const wbossStage = (level: number): Stage => ({ n: WBOSS_N, land: WB_LAND, level: Math.max(1, Math.min(100, level)), req: 1, count: 0, boss: false, minRar: 0, mf: 0 });

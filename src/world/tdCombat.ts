@@ -707,7 +707,8 @@ export class Combat {
     if (fxDone) { /* the PixelLab hit effect is the only one (no stacked effects) */ }
     else if (!magic) this.vfx.impact(m.x, m.y - m.m.size * 0.4, crit ? 0xffd040 : 0xfff4dc, crit);
     else if (crit) this.vfx.star(m.x, m.y - m.m.size * 0.4, 0xff9cff, 1.4);
-    m.sp.setTintFill(0xffffff); this.s.time.delayedCall(60, () => m.sp.clearTint());
+    if (m.wbg) { m.sp.setTint(0xffb0a0); this.s.time.delayedCall(50, () => m.sp.clearTint()); }   // (🌋 a light flush: a white flash many times a second turned the huge boss into a white shape — a player's screenshot)
+    else { m.sp.setTintFill(0xffffff); this.s.time.delayedCall(60, () => m.sp.clearTint()); }
     const h = this.s.hero, a = Math.atan2(m.y - h.y, m.x - h.x), far = Math.hypot(m.x - h.x, m.y - h.y) > 90, kb = m.boss ? 1 : far ? 0 : 6;   // shots from afar no longer push it back
     m.x += Math.cos(a) * kb; m.y += Math.sin(a) * kb;
     if (!viaRoom && m.hp <= 0) { this.kill(m); return; }

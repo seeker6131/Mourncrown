@@ -7,7 +7,7 @@ import { SKIN_BY_ID, SKINS, SKIN_SCALE } from '../data/skins';
 import { skinShown } from '../systems/skinGacha';
 import Phaser from 'phaser';
 import { Combat, MONSTER_PFX } from '../world/tdCombat';
-import { STAGES, WILD, PITS, DUNGEON, isDungeon, stageOf, DUNGEON_SECS, DUNGEON_WAVES, RAID, isRaid, raidStage, dungeonLand, PVP, isPvp, isHeaven, heavenRoomOf, mapName, isWbMap, WBOSS_N } from '../world/stages';
+import { STAGES, WILD, PITS, DUNGEON, isDungeon, stageOf, DUNGEON_SECS, DUNGEON_WAVES, RAID, isRaid, raidStage, dungeonLand, PVP, isPvp, isHeaven, heavenRoomOf, mapName, isWbMap, WBOSS_N, WB_ARENA } from '../world/stages';
 import { wbFlag } from '../systems/worldBoss';
 import { WarMusic } from '../audio/warMusic';
 import { wbLive, wbShown, refreshWb } from '../ui/worldBossDom';
@@ -1024,7 +1024,7 @@ export class TopDownScene extends Phaser.Scene {
   warMusic?: WarMusic;
   /** a round arena in the middle (open ground — the boss runs around it), a short road in from the gate on the left */
   makeArena() {
-    const W = MW, H = MH, A = this.arena = { cx: W * 0.57, cy: H * 0.53, rx: 560, ry: 380 };
+    const W = MW, H = MH, A = this.arena = { cx: W * WB_ARENA.fx, cy: H * WB_ARENA.fy, rx: WB_ARENA.rx, ry: WB_ARENA.ry };
     const road = (x: number) => A.cy + Math.sin(x / 120) * 14;
     this.trailMain = x => (x < A.cx - A.rx * 0.7 ? road(x) : A.cy);
     this.trailOff = (x, y) => { const e = Math.hypot((x - A.cx) / A.rx, (y - A.cy) / A.ry); return Math.min(e <= 1 ? 0 : (e - 1) * Math.min(A.rx, A.ry), x < A.cx ? Math.abs(y - road(x)) : 999); };
