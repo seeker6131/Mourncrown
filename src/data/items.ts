@@ -1,5 +1,7 @@
 // Item database. Icons are generated in art/iconArt.ts using `icon` keys.
 
+import { WINGS } from './wings';
+import { MOUNTS, type MountId } from './mounts';
 export type ItemType = 'weapon' | 'armor' | 'helmet' | 'boots' | 'accessory' | 'consumable' | 'material';
 export type EquipSlot = 'weapon' | 'armor' | 'helmet' | 'boots' | 'accessory';
 /** 🛡 the gear slots (director 22 Nov: 3 → 5, + helmet + boots) — every list of slots in the game reads this one */
@@ -31,6 +33,7 @@ export interface ItemDef {
   heal?: number; // consumable HP
   /** ⚡ gives daily gathering / hunting energy back (systems/economy.ts) */ stamina?: boolean;
   /** 🎁 a Secret Box: opened by the server (systems/secretBox.ts), never by useItem */ sbox?: boolean;
+  /** 📜 a transfer deed for a wing / mount (systems/petTrade.ts): used = the owner gets it */ tok?: { k: 'w' | 'm'; id: string };
   /** + this % of max HP / MP on top (director 15 Nov: potions must matter at every level) */ healPct?: number; manaPct?: number;
   mana?: number; // consumable MP
   /** visual tier for hero sprite (weapon/armor look) */
@@ -186,6 +189,15 @@ for (const d of Object.values(ITEMS)) {
   for (const [k, v] of Object.entries(prof(d.rarity))) if (v) (d as unknown as Record<string, number>)[k] = v;
   d.tier = d.rarity + 1;
 }
+
+// 📜 transfer deeds (director 26 Nov: "let players trade wings and mounts — Legend / SL from the slot machine; never Limited"):
+// a wing / mount turned into a bag item can go through the trade window and the market; using it gives it to its owner
+export const TOK_WINGS = WINGS.filter(w => (w.tier === 'L' || w.tier === 'SL') && !w.box && !w.season).map(w => w.id);
+export const TOK_MOUNTS: MountId[] = ['wolf', 'bear', 'stag', 'panther'];
+for (const id of TOK_WINGS) { const w = WINGS.find(q => q.id === id)!;
+  ITEMS['tok_w_' + id] = { id: 'tok_w_' + id, name: `📜 ใบโอน ${w.name}`, type: 'consumable', icon: 'scroll_return', desc: `ใบโอนปีก ${w.name} [${w.tier === 'SL' ? 'SL' : 'Legend'}] — ใช้เพื่อรับปีก • เทรด / ขายในตลาดได้`, price: w.tier === 'SL' ? 40000 : 20000, rarity: w.tier === 'SL' ? 5 : 4, tok: { k: 'w', id } }; }
+for (const id of TOK_MOUNTS) { const m = MOUNTS[id];
+  ITEMS['tok_m_' + id] = { id: 'tok_m_' + id, name: `📜 ใบโอน ${m.name}`, type: 'consumable', icon: 'scroll_return', desc: `ใบโอนพาหนะ ${m.name} — ใช้เพื่อรับพาหนะ • เทรด / ขายในตลาดได้`, price: m.speed >= 1.45 ? 30000 : 15000, rarity: m.speed >= 1.45 ? 5 : 4, tok: { k: 'm', id } }; }
 
 export function itemDef(id: string): ItemDef {
   const d = ITEMS[id];

@@ -3,6 +3,7 @@ import { openSkinGacha } from './skinDom';
 import { openSkinTest } from './skinTest';
 import { openSkinChest, skinEventShown } from './skinChest';
 import { openWiki } from './wiki';
+import { ptTradable, ptWait, PT_LV } from '../systems/petTrade';
 import { tdQuest, rewardText } from '../systems/tdQuests';
 import { sortItems, sortLabel, cycleSort } from './itemSort';
 import { classPassives, passiveLv, passiveCost, passiveText, PASSIVE_MAX, resetCost, pointsSpent } from '../systems/passives';
@@ -391,6 +392,18 @@ export class Panels implements GuildHost {
     c.add(k.text(dx + 8, y + 28, sel.on ? (pets ? '✅ กำลังใช้อยู่' : '✅ กำลังขี่อยู่') : '✔ เป็นของคุณ', 8, '#9fffb0'));
     c.add(k.text(dx + 8, y + 46, sel.desc, 8, '#e8dcc0', { wordWrap: { width: dw - 16 }, lineSpacing: 3 }));
     c.add(k.button(dx + 8, y + h - 32, dw - 16, 24, sel.on ? (pets ? '📦 ถอด (เก็บ)' : '🚶 ลงจากหลัง') : (pets ? '✨ ใช้' : '🐎 ขี่'), () => { (sel.on ? sel.off : sel.use)(); this.rideDone(); }, { size: 9.5, color: sel.on ? 0x3a2a2a : 0x1f4a2a }));
+    { // 📜 trade (director 26 Nov): Legend / SL wings + slot-machine mounts become a transfer deed; the rest are bound
+      const wid = sel.id.startsWith('wing:') ? sel.id.slice(5) : null, mid = !pets && (MOUNT_ORDER as string[]).includes(sel.id) ? sel.id : null, kk: 'w' | 'm' | null = wid ? 'w' : mid ? 'm' : null, tid = wid ?? mid;
+      if (kk && tid && ptTradable(kk, tid)) {
+        const wait = ptWait(s, kk, tid), lvOk = s.level >= PT_LV;
+        c.add(k.button(dx + 8, y + h - 60, dw - 16, 22, !lvOk ? `📜 ทำใบโอนได้ที่ Lv${PT_LV}` : wait > 0 ? `📜 ทำใบโอนได้อีก ${Math.ceil(wait / 864e5)} วัน` : '📜 ทำใบโอน (เทรด / ขาย)', async () => {
+          if (!confirm(tr('ทำใบโอนแล้วของนี้จะออกจากตัว กลายเป็นไอเทมในกระเป๋า (เทรด / ขายในตลาดได้ • ใช้ใบโอนเพื่อรับคืน) — ทำเลยไหม?'))) return;
+          const r = (isOnline() ? await actServer('ptPack', { k: kk, id: tid }) : act('ptPack', { k: kk, id: tid })) as { ok?: boolean; refused?: string };
+          if (!r || r.refused) { sfx.error(); bus.emit(EV.TOAST, r?.refused === 'bag' ? 'กระเป๋าเต็ม' : r?.refused === 'new' ? 'เพิ่งได้มา — รอให้ครบ 3 วันก่อน' : r?.refused === 'lv' ? `ต้อง Lv${PT_LV} ขึ้นไป` : 'ทำใบโอนไม่ได้', '#ff8a6a'); return; }
+          sfx.page(); bus.emit(EV.TOAST, '📜 ได้ใบโอนแล้ว อยู่ในกระเป๋า — เทรด / ขายในตลาดได้', '#9fffb0'); saveGame(s); bus.emit(EV.STATE_CHANGED); this.rebuild();
+        }, { size: 8, color: 0x5a4a20, disabled: !lvOk || wait > 0 }));
+      } else c.add(k.text(dx + 8, y + h - 52, '🔒 ผูกตัวละคร (เทรดไม่ได้)', 8, '#a89878'));
+    }
   }
   rideDone() { sfx.click(); bus.emit(EV.STATE_CHANGED); saveGame(S()); this.rebuild(); }
   bagTab: 'items' | 'mounts' | 'pets' = 'items'; rideSel = '';
@@ -459,6 +472,12 @@ export class Panels implements GuildHost {
     if (mode === 'bag') {
       const inc: Incoming | null = def.buff ? { slot: 'buff', stat: def.buff.stat, pct: def.buff.pct } : def.elixir ? { slot: 'elixir', name: def.name } : null, clash = inc ? buffClash(s, inc) : null, ask = !!clash && this.buffAsk !== `i${it.uid}`;
       if (def.sbox) btn('🎁 เปิดกล่องลับ', () => { sfx.click(); this.close(); openSbox(); }, 0x6a3a9a);
+      else if (def.tok) btn('📜 ใช้ใบโอน (รับเข้าตัว)', () => {
+        const r = act('useItem', { uid: it.uid }) as unknown as { ok?: boolean; refused?: string } | null;
+        if (!r || r.refused) { sfx.error(); bus.emit(EV.TOAST, r?.refused === 'owned' ? 'มีอันนี้อยู่แล้ว — เทรด / ขายใบโอนต่อได้' : 'ใช้ใบโอนไม่ได้', '#ff8a6a'); return; }
+        sfx.levelUp(); bus.emit(EV.TOAST, `✨ ได้รับ ${def.name.replace('📜 ใบโอน ', '')} แล้ว! (กระเป๋า → ${def.tok!.k === 'w' ? '⛈ ผู้ติดตาม' : '🐎 พาหนะ'})`, '#9fffb0');
+        this.selUid = null; saveGame(s); bus.emit(EV.STATE_CHANGED); this.rebuild();
+      }, 0x6a4a10);
       else if (def.pick !== undefined) btn('🎁 เปิดหีบ เลือกอุปกรณ์', () => { sfx.click(); this.pickUid = it.uid; this.open('pick'); }, 0x6a4a10);
       else if (def.type === 'consumable') btn(ask || !clash ? 'ใช้' : '⚠ ยืนยัน ใช้ทับบัพเดิม', () => {
         if (ask) { sfx.click(); this.buffAsk = `i${it.uid}`; bus.emit(EV.TOAST, `⚠ จะทับบัพ ${clash} — คนละบัพจะทับกัน (บัพเดียวกันจะบวกเวลา) • แตะอีกครั้งเพื่อยืนยัน`, '#ffd84a'); this.rebuild(); return; }

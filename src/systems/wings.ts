@@ -85,7 +85,7 @@ export function spinWings(s: GameState, n: number, rnd: () => number, ltd = WSLO
     if (id) {
       const w = WING_BY_ID[id];
       if (ownsWing(s, id)) { const st = DUP_STARS[w.tier]; p.stars = (p.stars ?? 0) + st; prizes.push({ wing: id, stars: st, text: `${w.name} (มีแล้ว → ⭐ ${st})` }); }
-      else { (p.wings ??= []).push(id); prizes.push({ wing: id, text: `🪽 ${w.name}!` }); }
+      else { (p.wings ??= []).push(id); ptMark(s, 'w', id); prizes.push({ wing: id, text: `🪽 ${w.name}!` }); }   // (📜 a deed only after a few days)
     } else prizes.push({ item: fill(s, rnd, seen), text: '' });
   }
   if (n === 10 && !prizes.some(p => p.wing)) better(s, rnd, prizes);
@@ -95,6 +95,7 @@ export function spinWings(s: GameState, n: number, rnd: () => number, ltd = WSLO
 // ---------------------------------------------------------------- 🐎 mounts in the same machine (director 15 Nov: one machine,
 // a tab for wings and a tab for mounts). Legend wolf / bear, SL stag / panther, Limited golden dragon (kept through OBT).
 import { grantMount, hasMount } from './mounts';
+import { ptMark } from './petTrade';
 import type { MountId } from '../data/mounts';
 export const SLOT_MOUNTS: { id: MountId; tier: WingTier }[] = [{ id: 'wolf', tier: 'L' }, { id: 'bear', tier: 'L' }, { id: 'stag', tier: 'SL' }, { id: 'panther', tier: 'SL' }, { id: 'gdragon', tier: 'X' }];
 export interface MPrize { mount?: MountId; item?: { id: string; qty: number }; gold?: number; stars?: number }
@@ -111,7 +112,7 @@ export function spinMounts(s: GameState, n: number, rnd: () => number): 'diamond
     for (const m of SLOT_MOUNTS) { r -= WEIGHT[m.tier] * 1.5; if (r < 0) { got = m; break; } }   // (5 mounts against 13 wings: each a little likelier)
     if (got) {
       if (hasMount(s, got.id)) { const st = DUP_STARS[got.tier]; p.stars = (p.stars ?? 0) + st; prizes.push({ mount: got.id, stars: st }); }
-      else { grantMount(s, got.id); prizes.push({ mount: got.id }); }
+      else { grantMount(s, got.id); ptMark(s, 'm', got.id); prizes.push({ mount: got.id }); }
     } else prizes.push({ item: fill(s, rnd, seen) });
   }
   if (n === 10 && !prizes.some(p => p.mount)) better(s, rnd, prizes);

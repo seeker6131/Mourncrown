@@ -31,6 +31,7 @@ export function itemSources(d: ItemDef): string[] {
   if (d.id.startsWith('ore_')) out.push('ขุดเหมืองในป่าดงดิบ 🌿');
   if (d.id.startsWith('gem_')) out.push('ผลึกเรืองแสงในเหมืองป่าดงดิบ (หายาก)');
   if (d.pick !== undefined) out.push('🎡 กงล้อทอง / ตู้สุ่มปีก');
+  if (d.tok) out.push('ทำจากปีก / พาหนะของตัวเอง (กระเป๋า → 📜 ทำใบโอน) / เทรด / ตลาดผู้เล่น');
   if (isGear(d)) out.push('ดรอปจากมอน / บอส / ตู้สุ่ม / ตลาดผู้เล่น');
   return out;
 }

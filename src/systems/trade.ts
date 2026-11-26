@@ -19,7 +19,9 @@ export const TRADE_TTL = 10 * 60000;
 export type TItem = Omit<InvItem, 'uid'> & { uid: number };
 export interface Offer { items: TItem[]; gold: number }
 export const EMPTY: Offer = { items: [], gold: 0 };
-export const tradeFee = (o: Offer) => Math.ceil(Math.max(0, o.gold) * TRADE_FEE_PCT) + TRADE_FEE_ITEM * o.items.length;
+/** 📜 a trade with a wing / mount deed in it: 10% of the gold (director 26 Nov) */
+export const TRADE_FEE_TOK = 0.1;
+export const tradeFee = (o: Offer) => Math.ceil(Math.max(0, o.gold) * (o.items.some(t => ITEMS[t.id]?.tok) ? TRADE_FEE_TOK : TRADE_FEE_PCT)) + TRADE_FEE_ITEM * o.items.length;
 /** can this bag item go on the table */
 export const tradable = (s: GameState, it: InvItem) => !isEquipped(s, it.uid) && itemDef(it.id).pick === undefined && !!ITEMS[it.id];
 

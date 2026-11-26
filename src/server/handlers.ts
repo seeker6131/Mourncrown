@@ -5,6 +5,7 @@
 // unchanged (no Phaser, pure rules) with the player's state loaded from the database, and the client copy is deleted.
 // Rules here: never trust numbers from the client — only ids; check everything; random rolls happen here.
 import { sgRoll, sgSpark, sgView, skinWear, SKIN_OPEN, SKIN_EV, skinEvOn, sgSync } from '../systems/skinGacha';
+import { ptPack, ptUse } from '../systems/petTrade';
 import { upPassive, resetPoints } from '../systems/passives';
 import { PVP, isPvp, PVP_LAND, dungeonHpK, HEAVEN, isHeaven, HEAVEN_LAND, heavenStage, HEAVEN_REQ, HEAVEN_MON } from '../world/stages';
 import { PVP_REQ, PVP_FEE, PVP_GOLD, PVP_MON_HP, clearWarBag, warBag } from '../systems/pvp';
@@ -414,7 +415,11 @@ export const handlers = {
   dismantle: (s: GameState, a: { uid: number }) => dismantle(s, a.uid),
   equip: (s: GameState, a: { uid: number }) => equip(s, a.uid),
   unequip: (s: GameState, a: { uid: number }) => unequipUid(s, a.uid),
-  useItem: (s: GameState, a: { uid: number }, c: Ctx) => { if (isRaid(mem.map) || raidFlag.on) { const it = s.inventory.find(i => i.uid === a.uid); if (it && itemDef(it.id).heal) return null; } return useItem(s, a.uid, c.now); },   // (⚔ the village raid: no healing potions)
+  useItem: (s: GameState, a: { uid: number }, c: Ctx) => {
+    { const it = s.inventory.find(i => i.uid === a.uid); if (it && itemDef(it.id).tok) { const r = ptUse(s, a.uid, c.now); return (typeof r === 'string' ? no(r) : r) as unknown as ReturnType<typeof useItem>; } }   // (📜 a transfer deed: the wing / mount is yours)
+    if (isRaid(mem.map) || raidFlag.on) { const it = s.inventory.find(i => i.uid === a.uid); if (it && itemDef(it.id).heal) return null; } return useItem(s, a.uid, c.now); },
+  /** 📜 turn a Legend / SL wing or a slot-machine mount into a transfer deed (Lv30+, not got in the last 3 days) */
+  ptPack: (s: GameState, a: { k: 'w' | 'm'; id: string }, c: Ctx) => { const r = ptPack(s, a?.k === 'm' ? 'm' : 'w', String(a?.id ?? ''), c.now); return typeof r === 'string' ? no(r) : r; },   // (⚔ the village raid: no healing potions)
   craft: (s: GameState, a: { slot: EquipSlot }, c: Ctx) => { if (townBroken.has('forge')) return no('broken'); const r = craft(s, a.slot, c.rnd); return r && typeof r === 'object' && 'ok' in r && r.ok ? Object.assign(r, { daily: dailyProgress(s, 'craft', 1, c.now) }) : r; },
   cook: (s: GameState, a: { meal: MealId }, c: Ctx) => townBroken.has('kitchen') ? no('broken') : cook(s, a.meal, c.now),
   build: (s: GameState, a: { plot: number; id: BuildingId }, c: Ctx) => build(s, a.plot, a.id, c.now),
