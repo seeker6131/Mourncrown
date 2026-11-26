@@ -815,13 +815,14 @@ export class TdUIScene extends Phaser.Scene {
   }
   update(time: number) {
     if (this.news && time > this.newsT) { this.newsT = time + 2000; for (const n of act('news', { since: this.news.since })) { this.news.since = Math.max(this.news.since, n.t); this.news.push(`📢 ประกาศทั้งเซิร์ฟ: ${n.name} ได้รับ ${n.item === 'mount_dragon' ? '🐉 มังกรเพลิงนิรันดร์ จากกงล้อเพชร' : n.item === 'pet_cloud' ? '⛈ เมฆพายุ จากกงล้อเพชร' : n.item.startsWith('mount_') && n.item !== 'mount_dragon' ? `🐎 ${MOUNTS[n.item.slice(6) as keyof typeof MOUNTS]?.name ?? 'สัตว์ขี่'} จากตู้สุ่ม` : n.item.startsWith('skin_') ? `💎 สกิน ${SKIN_BY_ID[n.item.slice(5)]?.name ?? ''} [${n.rar >= 6 ? 'LIMITED' : 'SUPERLEGEND'}] จากตู้สุ่มสกิน`: n.item.startsWith('wing_') ? `🪽 ${WING_BY_ID[n.item.slice(5)]?.name ?? 'ปีก'} จากตู้สุ่มปีก` : `[${RN[n.rar]}] ${idef(n.item).name}`}!!`); } }
-    this.minimap?.update(time); this.drawBuffs(time); this.raidBarHide?.(); this.wbBar?.(time);
+    this.minimap?.update(time); this.drawBuffs(time); this.raidBarHide?.();
     { const open = this.covered(); for (const id of ['mc-brteams', 'mc-brclock']) { const el = document.getElementById(id); if (el) el.style.visibility = open ? 'hidden' : 'visible'; } this.energyHide?.(open); }   // (⚔ the battlefield's boxes never cover a window)
     if (time - this.refreshT > 300) { this.refreshT = time; this.refresh(); }
     const sel = !!(this.td as unknown as { selectUi: unknown }).selectUi;
     this.root.setVisible(!sel).setAlpha(uiOpt(S()).alpha);
     this.village(uiOpt(S()).names);
     this.updateSkills(this.td.time.now);
+    this.wbBar?.(time);   // (🌋 last: the clean screen wins over what refresh() showed this frame)
   }
 }
 

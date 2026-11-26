@@ -15,7 +15,7 @@ export { WBOSS_N as WBOSS, isWbMap as isWBoss } from '../world/stages';
 export interface WbEv { id: string; from: number; to: number; hp: number }
 export const WB_DAYS = 5, WB_HP = 2_000_000_000;
 /** the first event: from 18:00 on the day it goes live, 5 days (the back office can move / stop it: kv 'wboss') */
-export const WB_EV_FIRST: WbEv = { id: 'wb1', from: Date.parse('2026-11-27T18:00:00+07:00'), to: Date.parse('2026-12-02T18:00:00+07:00'), hp: WB_HP };
+export const WB_EV_FIRST: WbEv = { id: 'wb1', from: Date.parse('2026-11-26T18:00:00+07:00'), to: Date.parse('2026-12-01T18:00:00+07:00'), hp: WB_HP };
 /** (the game) on the world boss's map now: everyone's skills / sounds are shown, the HUD is trimmed, war music plays */
 export const wbFlag = { on: false };
 export const wbOpen = (e: WbEv | null | undefined, now = Date.now()) => !!e && now >= e.from && now < e.to;
