@@ -6,7 +6,7 @@ import { SkinFx, skinFxAt } from '../world/skinFx';
 import { SKIN_BY_ID, SKINS, SKIN_SCALE } from '../data/skins';
 import { skinShown } from '../systems/skinGacha';
 import Phaser from 'phaser';
-import { Combat, MONSTER_PFX, RANGED_REACH } from '../world/tdCombat';
+import { Combat, MONSTER_PFX, RANGED_REACH, isRangedHero } from '../world/tdCombat';
 import { STAGES, WILD, PITS, DUNGEON, isDungeon, stageOf, DUNGEON_SECS, DUNGEON_WAVES, RAID, isRaid, raidStage, dungeonLand, PVP, isPvp, isHeaven, heavenRoomOf, mapName, isWbMap, WBOSS_N, WB_ARENA } from '../world/stages';
 import { wbFlag } from '../systems/worldBoss';
 import { WarMusic } from '../audio/warMusic';
@@ -2163,7 +2163,7 @@ export class TopDownScene extends Phaser.Scene {
     const bad = (o: object) => (this.autoBad.get(o) ?? 0) > time;
     const near = <T extends { x: number; y: number }>(list: T[]) => list.reduce<T | null>((b, q) => !b || Math.hypot(q.x - h.x, q.y - h.y) < Math.hypot(b.x - h.x, b.y - h.y) ? q : b, null);
     let tx: number, ty: number, reach: number, target: object;
-    const ranged = ['hr4', 'hr5', 'hr6', 'hr7', 'hr8', 'hr9'].includes(this.F.key);
+    const ranged = isRangedHero(S(), this.F.key);
     if (this.raid || this.defense) {   // guild battles: guards near the hero first, then the nearest building (enemy village) / raider (home)
       const f = this.battleFoe(ranged, bad); if (!f) return [0, 0];
       if (f.d < 150) for (let i = 0; i < 4; i++) {
@@ -2223,6 +2223,20 @@ export class TopDownScene extends Phaser.Scene {
       tx = m.x; ty = m.y; reach = ranged ? RANGED_REACH : 20 + m.m.size * 0.25; target = m;
     }
     const dx = tx - h.x, dy = ty - h.y, dist = Math.hypot(dx, dy);
+    // 🛡 a boss's red circle about to go off under the hero: walk out of it first (every class — director 27 Nov)
+    { const z = this.combat.danger; if (z && time < z.until) { const ex = (h.x - z.x) / z.rx, ey = (h.y - z.y) / z.ry, e = Math.hypot(ex, ey);
+      if (e < 1.05) { const ax = e > 0.05 ? ex / e : (dx ? -Math.sign(dx) : 1), ay = e > 0.05 ? ey / e : 0; if (this.heroCanStand(h.x + ax * 6, h.y + ay * 6)) return [ax, ay]; if (this.heroCanStand(h.x - ay * 6, h.y + ax * 6)) return [-ay, ax]; } } }
+    // 🏹 ranged: shoot from afar — a monster / boss that comes too close: step back a little, then stand and shoot again
+    //  (director 27 Nov: "shoot, back off, dodge, keep a good distance, stand still at times")
+    if (ranged && target && 'm' in (target as object)) {
+      const q = target as { boss?: boolean; wb?: boolean; m: { size: number } }, big = !!q.boss || !!q.wb, near0 = big ? 120 + q.m.size * 0.35 : 64;
+      if (dist < near0 && time > this.kiteRest) {
+        if (!this.kiteT) this.kiteT = time;
+        if (time - this.kiteT < (big ? 900 : 550)) { const bx = -dx / Math.max(1, dist), by = -dy / Math.max(1, dist);
+          for (const da of [0, 0.6, -0.6, 1.2, -1.2]) { const c = Math.cos(da), sn = Math.sin(da), ax = bx * c - by * sn, ay = bx * sn + by * c; if (this.heroCanStand(h.x + ax * 8, h.y + ay * 8)) return [ax, ay]; } }
+        this.kiteT = 0; this.kiteRest = time + (big ? 1400 : 1000);   // (then a moment standing still, shooting)
+      } else if (dist >= near0) this.kiteT = 0;
+    }
     if (dist <= reach) {
       this.dir = (Math.round((Math.PI / 2 - Math.atan2(dy, dx)) / (Math.PI / 4)) % 8 + 8) % 8;
       this.path = null; this.attack(); return [0, 0];
@@ -2401,7 +2415,7 @@ export class TopDownScene extends Phaser.Scene {
   /** 🧭 the quest guide walks to a gate instead of jumping (player feedback 14 Nov: warping was too easy) —
    *  to a gate that leads straight there, else the map-select gate (stepping on it then enters map n) */
   navGo: { at: object; then: () => void; until: number } | null = null;
-  abT = 0;
+  abT = 0; kiteT = 0; kiteRest = 0;
   /** ▶ back in the village after a death on a monster map / a dropped game: AUTO walks back to farm (systems/autoBack.ts) */
   autoBack() {
     if (!this.sys.isActive() || this.stageN || this.gv || this.dead || this.inside >= 0 || !this.hero?.active) return;
@@ -2464,7 +2478,7 @@ export class TopDownScene extends Phaser.Scene {
   /** my swing / skill: the nearest other hero in reach (in front for melee) is struck — the room checks and works it out */
   pvpStrike(k: 'atk' | 'sk') {
     if (!isPvp(this.stageN) || !this.link) return;
-    const h = this.hero, ranged = ['hr4', 'hr5', 'hr6', 'hr7', 'hr8', 'hr9'].includes(this.F.key) || k === 'sk', reach = ranged ? 170 : 58;
+    const h = this.hero, ranged = isRangedHero(S(), this.F.key) || k === 'sk', reach = ranged ? 170 : 58;
     let best: { id: string; d: number } | null = null;
     for (const o of this.link.others.values()) {
       const d = Math.hypot(o.x - h.x, o.y - h.y); if (d > reach || o.hp <= 0 || this.bv?.mate(o.id)) continue;

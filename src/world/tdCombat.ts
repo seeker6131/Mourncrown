@@ -1,3 +1,4 @@
+import type { GameState } from '../core/state';
 import { fontText, fontOk } from './dmgFont';
 import { WB_BOSS, WB_HIT, WB_SPECIAL_MS, WB_CHARGE_WIND } from '../systems/worldBoss';
 import { MOUNTS } from '../data/mounts';
@@ -75,7 +76,9 @@ const RANGED_COL: Record<string, number> = { wisp: 0x9affd8, ghost: 0x9ad8ff, sk
 const dirOf = (dx: number, dy: number) => (Math.round((Math.PI / 2 - Math.atan2(dy, dx)) / (Math.PI / 4)) % 8 + 8) % 8;
 /** wild game that wanders every map (meat and hides) */
 const GAME: StageMon[] = WILD_GAME;
-const RANGED = new Set(['hr4', 'hr5', 'hr6', 'hr7', 'hr8', 'hr9']);
+const RANGED = new Set(['hr4', 'hr5', 'hr6', 'hr7', 'hr8', 'hr9', 'hr14', 'hr15']);   // (hr14 / hr15: form 5 archer / mage — were missing)
+/** shoots from afar: an archer / mage form — also in a skin (its key is the skin's, not the form's: 27 Nov, AUTO ran under the world boss's feet) */
+export const isRangedHero = (s: GameState, formKey: string) => RANGED.has(formKey) || ((s.cls === 'archer' || s.cls === 'mage') && ((s as { useTier?: number }).useTier ?? s.tier ?? 0) >= 1);
 /** how far a bow / staff hero stands to shoot (AUTO stops here; the world boss's sword reaches ~122) */
 export const RANGED_REACH = 200;
 const MAGIC = new Set(['hr7', 'hr8', 'hr9']);
@@ -638,7 +641,7 @@ export class Combat {
 
   /** hero swing: hit monsters in front (melee) or the nearest in sight (ranged forms) */
   heroAttack(formKey: string, mult = 1) {   // (mult: the swing's share when swings are paced by attack speed — TopDownScene.attack)
-    const h = this.s.hero, d = derive(S()), ranged = RANGED.has(formKey);
+    const h = this.s.hero, d = derive(S()), ranged = isRangedHero(S(), formKey);
     const fx = Math.sin(this.s.dir * Math.PI / 4), fy = Math.cos(this.s.dir * Math.PI / 4);
     const targets = this.mons.filter(m => m.alive).filter(m => {
       const dx = m.x - h.x, dy = m.y - h.y, dist = Math.hypot(dx, dy);
@@ -664,6 +667,8 @@ export class Combat {
   /** 🩸 life steal (gear "ดูดเลือด %", director 15 Nov: normal attacks only — skills never): heals that share of the damage
    *  dealt, at most 5% of max HP a second (a hit on a crowd cannot make the hero unkillable); off in the village raid
    *  (no healing there). It never worked before: the stat was shown but nothing used it. */
+  /** a boss's red circle about to go off (AUTO walks out of it) */
+  danger: { x: number; y: number; rx: number; ry: number; until: number } | null = null;
   leechT = 0; leechPool = 0;
   leech(dmg: number, pct: number, maxHp: number) {
     if (pct <= 0 || raidFlag.on || this.s.dead) return;
@@ -1096,6 +1101,7 @@ export class Combat {
       else land();
     } else if (e.t === 'mfx') {   // a boss's move everyone sees (the damage comes from the room as matk)
       const m = find(e.sid); if (!m || !m.alive) return;
+      if (e.k === 'special') this.danger = { x: e.x, y: e.y, rx: 46 * 1.25, ry: 27.6 * 1.25, until: this.s.time.now + (m.wbg ? WB_SPECIAL_MS : 1100) };   // (🛡 AUTO steps out of the red circle — director 27 Nov)
       if (m.wbg) { this.wbFx(m, e); return; }   // (🌋 its own, bigger effects)
       if (e.k === 'special') {
         m.atkT = this.s.time.now + 600; if (hasAnim(m.m.key, 'special')) playAnim(m.sp, m.m.key, 'special', m.dir, false);
