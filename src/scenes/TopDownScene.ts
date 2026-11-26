@@ -7,7 +7,7 @@ import { SKIN_BY_ID, SKINS, SKIN_SCALE } from '../data/skins';
 import { skinShown } from '../systems/skinGacha';
 import Phaser from 'phaser';
 import { Combat, MONSTER_PFX } from '../world/tdCombat';
-import { STAGES, WILD, PITS, DUNGEON, isDungeon, stageOf, DUNGEON_SECS, DUNGEON_WAVES, RAID, isRaid, raidStage, dungeonLand, PVP, isPvp, isHeaven, heavenRoomOf } from '../world/stages';
+import { STAGES, WILD, PITS, DUNGEON, isDungeon, stageOf, DUNGEON_SECS, DUNGEON_WAVES, RAID, isRaid, raidStage, dungeonLand, PVP, isPvp, isHeaven, heavenRoomOf, mapName } from '../world/stages';
 import { CLUSTER } from '../systems/spawnRate';
 import { CHEST_OPEN_MS, CHEST_REACH } from '../systems/pvpChest';
 import { brRound, brNext } from '../systems/br';
@@ -1845,7 +1845,7 @@ export class TopDownScene extends Phaser.Scene {
       fetch(SERVER + '/bosses').then(r => r.json()).then((j: { list: { n: number; name: string; left: number }[] }) => {
         for (const b of j.list ?? []) {
           const k = `${b.n}:${b.name}:${Math.round((Date.now() + b.left) / 60000)}`; if (bossPoll.seen.has(k)) continue; bossPoll.seen.add(k);
-          if (b.n !== this.stageN) bus.emit(EV.TOAST, `⚡ เมฆพายุสัมผัสได้! บอส ${b.name} อยู่ที่แผนที่ ${b.n} (อีก ~${Math.max(1, Math.round(b.left / 60000))} นาที)`, '#fff27a');
+          if (b.n !== this.stageN) bus.emit(EV.TOAST, `⚡ เมฆพายุสัมผัสได้! บอส ${b.name} อยู่ที่ ${mapName(b.n)} (อีก ~${Math.max(1, Math.round(b.left / 60000))} นาที)`, '#fff27a');
         }
       }).catch(() => undefined);
     }

@@ -80,10 +80,11 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator && (location.protocol =
 
 // the save on the game server: an account for this device, the newer save taken before the player presses start
 // (no server at first — no signal, or the server restarting: it keeps trying; once through, the title shows 'continue')
-const lateCloud = () => { const t = game.scene.getScene('Title'); if (t?.sys.isActive()) t.scene.restart(); };
+const titleIdle = () => { const t = game.scene.getScene('Title') as (Phaser.Scene & { busy?: boolean }) | null; return t && t.sys.isActive() && !t.busy ? t : null; };   // (not while it is starting the game — e.g. back to the map after an update)
+const lateCloud = () => { titleIdle()?.scene.restart(); };
 import('./net/cloud').then(m => m.cloudBoot(() => !!game.scene.getScene('TopDown')?.sys.isActive(), lateCloud).then(took => {
   import('./net/play').then(p => p.play.start());   // the character on the server (every valuable action runs there)
   import('./core/update').then(u => u.watchUpdates());   // a new version: reload at the next map change
   import('./net/chatHub').then(c => c.chatHub.start());   // world chat + guild chat
-  const t = game.scene.getScene('Title'); if ((took || m.relogin) && t?.sys.isActive()) t.scene.restart();   // a save from another device: show 'continue' / signed out: show the Google button
+  if (took || m.relogin) titleIdle()?.scene.restart();   // a save from another device: show 'continue' / signed out: show the Google button
 }));

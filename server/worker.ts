@@ -6,7 +6,7 @@ import { loseWarBag, warBag, PVP_SHIELD_MS, pvpDamage } from '../src/systems/pvp
 import { CHEST_LIFE, CHEST_OPEN_MS, CHEST_REACH, CHEST_SIGHT } from '../src/systems/pvpChest';
 import { brRoundById, brZone, brResult, brPay, brRoll, BR_CHESTS, BR_DC_MS, BR_MIN_TEAMS, BR_TEAM_MAX, BR_ZONE_DMG, type BrPrize } from '../src/systems/br';
 import { PVP_FEE } from '../src/systems/pvp';
-import { isPvp } from '../src/world/stages';
+import { isPvp, mapName } from '../src/world/stages';
 import { blackHorseFix } from '../src/systems/diamondWheel';
 import { handlers, useMem, newMem, type Mem } from '../src/server/handlers';
 import { moveCheck } from '../src/server/moveCheck';
@@ -434,6 +434,26 @@ export default {
             banned: await n('SELECT COUNT(*) AS n FROM accounts WHERE banned = 1'), guilds: await n('SELECT COUNT(*) AS n FROM guilds'),
             market: await n("SELECT COUNT(*) AS n FROM market WHERE status = 'open' AND until > ?", now), reports: await n('SELECT COUNT(*) AS n FROM reports WHERE at > ?', day),
             flags: await n('SELECT COUNT(*) AS n FROM flags WHERE at > ?', day),
+          });
+        }
+        if (path === '/admin/growth') {   // 📈 (25 Nov) the new back office's charts: by Thai day — new players, players who played, money, gold, flags; levels, classes, returning players, online by hour
+          const days = Math.max(7, Math.min(90, Number(url.searchParams.get('days')) || 30)), from = now - days * 86400000;
+          const D = (col: string) => `date(${col} / 1000, 'unixepoch', '+7 hours')`, admins = (env.ADMINS ?? '').split(',').filter(Boolean), notAdm = admins.length ? `AND id NOT IN (${admins.map(() => '?').join(',')})` : '';
+          const fromDay = new Date(from + 7 * 3600000).toISOString().slice(0, 10), seen7 = now - 7 * 86400000;
+          return json(req, {
+            now, days,
+            newPlayers: await all(`SELECT ${D('a.created')} AS day, COUNT(*) AS n FROM accounts a LEFT JOIN saves s ON s.id = a.id WHERE a.created > ? AND ${REAL} GROUP BY day ORDER BY day`, from),
+            played: await all(`SELECT day, COUNT(DISTINCT id) AS n FROM econ WHERE day >= ? ${notAdm} GROUP BY day ORDER BY day`, fromDay, ...admins),
+            money: await all(`SELECT ${D('at')} AS day, SUM(thb) AS thb, COUNT(*) AS n, COUNT(DISTINCT id) AS payers FROM payments WHERE status = 'ok' AND at > ? ${notAdm} GROUP BY day ORDER BY day`, from, ...admins),
+            packs: await all(`SELECT pack, SUM(thb) AS thb, COUNT(*) AS n FROM payments WHERE status = 'ok' ${notAdm} GROUP BY pack ORDER BY thb DESC`, ...admins),
+            moneyAll: await one(`SELECT SUM(thb) AS thb, COUNT(*) AS n, COUNT(DISTINCT id) AS payers FROM payments WHERE status = 'ok' ${notAdm}`, ...admins),
+            gold: await all(`SELECT day, SUM(g_in) AS gin, SUM(g_out) AS gout FROM econ WHERE day >= ? AND src NOT IN ('marketSold', 'marketBuy', 'trade') ${notAdm} GROUP BY day ORDER BY day`, fromDay, ...admins),
+            flags: await all(`SELECT ${D('at')} AS day, what, COUNT(*) AS n FROM flags WHERE at > ? AND what NOT LIKE 'admin:%' AND what NOT LIKE 'pay:%' GROUP BY day, what ORDER BY day`, from),
+            levels: await all(`SELECT MIN(9, CAST(json_extract(s.data, '$.level') AS INTEGER) / 10) AS b, COUNT(*) AS n FROM accounts a JOIN saves s ON s.id = a.id WHERE a.seen > ? AND ${REAL} GROUP BY b ORDER BY b`, seen7),
+            classes: await all(`SELECT COALESCE(json_extract(s.data, '$.cls'), 'none') AS cls, COUNT(*) AS n FROM accounts a JOIN saves s ON s.id = a.id WHERE a.seen > ? AND ${REAL} GROUP BY cls ORDER BY n DESC`, seen7),
+            back: await all(`WITH c AS (SELECT a.id, ${D('a.created')} AS day FROM accounts a LEFT JOIN saves s ON s.id = a.id WHERE a.created > ? AND ${PLAYED})
+              SELECT c.day, COUNT(*) AS n, SUM(EXISTS(SELECT 1 FROM econ e WHERE e.id = c.id AND e.day = date(c.day, '+1 day'))) AS d1, SUM(EXISTS(SELECT 1 FROM econ e WHERE e.id = c.id AND e.day = date(c.day, '+7 day'))) AS d7 FROM c GROUP BY c.day ORDER BY c.day`, from),
+            online: await all('SELECT hour, online FROM stats_hourly WHERE hour > ? ORDER BY hour', Math.floor(now / 3600000) - 72),
           });
         }
         if (path === '/admin/econ') {   // 💰 the economy: what there is now, where gold comes from / goes, who earns, market prices
@@ -1006,6 +1026,7 @@ export class Room {
     const day = new Date(now).toISOString().slice(0, 10); if (this.use.day !== day) this.use = { day, mins: 0 };
   }
   /** write who is online: at once when someone came / left, else at most once a minute (the storage quota) */
+  statT = 0;
   private saveOnline(now: number, changed: boolean) {
     if (!changed && now - this.onlineT < 60000) return; this.onlineT = now;
     this.store.put('online', Object.fromEntries(this.online)).catch(() => undefined);
@@ -1115,7 +1136,7 @@ export class Room {
     if (u.pathname === '/wbnote') {   // (from a map room) a roaming boss came / left / fell: everyone in world chat hears it
       const b = await req.json() as { n: number; k: string; name: string; by?: string }, now = Date.now();
       if (b.k === 'spawn') this.bosses.set(b.n, { name: b.name, until: now + 8 * 60000 }); else this.bosses.delete(b.n);
-      const text = b.k === 'spawn' ? `👹 บอสเร่ร่อน "${b.name}" ปรากฏตัวที่แผนที่ ${b.n}! ไปรุมกันเร็ว` : b.k === 'dead' ? `👑 ${b.by} ปราบ "${b.name}" ที่แผนที่ ${b.n} สำเร็จ!` : `💨 "${b.name}" หายไปจากแผนที่ ${b.n} แล้ว`;
+      const text = b.k === 'spawn' ? `👹 บอสเร่ร่อน "${b.name}" ปรากฏตัวที่ ${mapName(b.n)}! ไปรุมกันเร็ว` : b.k === 'dead' ? `👑 ${b.by} ปราบ "${b.name}" ที่ ${mapName(b.n)} สำเร็จ!` : `💨 "${b.name}" หายไปจาก ${mapName(b.n)} แล้ว`;
       const line = { id: '', name: '📢 ประกาศ', text, at: now };
       this.hist = [...this.hist, line].slice(-100);
       const msg = JSON.stringify({ t: 'c', id: '', name: line.name, text });
@@ -1144,6 +1165,7 @@ export class Room {
       if (this.online.size > 20000) this.online.clear();
       let gone = false; for (const [k, t] of this.online) if (now - t > 5 * 60000) { this.online.delete(k); gone = true; }   // (a game says hello every 2 minutes: 5 without one = gone)
       this.saveOnline(now, gone || had !== this.online.has(String(b.id)));
+      if (now - this.statT > 300000) { this.statT = now; this.env.DB.prepare('INSERT INTO stats_hourly (hour, online) VALUES (?1, ?2) ON CONFLICT(hour) DO UPDATE SET online = MAX(online, ?2)').bind(Math.floor(now / 3600000), this.online.size).run().catch(() => null); }   // (📈 the hour's most online, at most every 5 minutes)
       let party: unknown;   // 👥 still here (a member who closes the game leaves the party after PARTY_IDLE_MS); the party for the game's screen
       if (u.pathname === '/hello') { const bk = await this.pLoad(), i = bk.info.get(String(b.id)); if (i) { i.seen = now; party = pView(bk, partyOf(bk, String(b.id))); } }
       return new Response(JSON.stringify({ n: this.online.size, shown: this.online.size + await botsNow(this.env, now), ...(this.ann && this.ann.until > now ? { ann: this.ann } : {}), ...(party ? { party } : {}) }));
