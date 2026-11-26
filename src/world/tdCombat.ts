@@ -408,7 +408,10 @@ export class Combat {
   castSkill(sk: SkillDef) {
     if (sk.back) {   // (4th skill) a jump back first — away from the nearest foe — then the skill from there
       const h0 = this.s.hero, f = this.nearest(240)[0], a0 = f ? Math.atan2(h0.y - f.y, h0.x - f.x) : Math.atan2(-Math.cos(this.s.dir * Math.PI / 4), -Math.sin(this.s.dir * Math.PI / 4));
-      let bx = h0.x, by = h0.y; for (let d = 4; d <= sk.back; d += 4) { const nx = h0.x + Math.cos(a0) * d, ny = h0.y + Math.sin(a0) * d; if (!this.s.canLand(nx, ny)) break; bx = nx; by = ny; }
+      // (player report 27 Nov: back against a wall = stuck) the way back blocked: jump out to the side that is free the farthest
+      const reach = (a: number) => { let bx = h0.x, by = h0.y, got = 0; for (let d = 4; d <= sk.back!; d += 4) { const nx = h0.x + Math.cos(a) * d, ny = h0.y + Math.sin(a) * d; if (!this.s.canLand(nx, ny)) break; bx = nx; by = ny; got = d; } return { bx, by, got }; };
+      let best = reach(a0); if (best.got < sk.back * 0.5) for (const da of [Math.PI / 2, -Math.PI / 2, Math.PI * 0.75, -Math.PI * 0.75]) { const r = reach(a0 + da); if (r.got > best.got) best = r; }
+      const { bx, by } = best;
       this.vfx.dust(h0.x, h0.y, 8, 26);
       this.s.tweens.add({ targets: h0, x: bx, y: by, duration: 170, ease: 'Quad.easeOut' }); this.s.tweens.add({ targets: h0, scale: h0.scale * 1.12, duration: 85, yoyo: true });
       this.s.time.delayedCall(180, () => this.castSkill({ ...sk, back: undefined }));
@@ -417,7 +420,8 @@ export class Combat {
     const skin = this.skinDef();   // (💎 director 25 Nov: a skin's skills show ONLY its own effects — nothing old stacked on top)
     const h = this.s.hero, col = skin ? skin.fire[0] : sk.color ?? 0xffe8a0, s = S();
     const near = this.nearest(240)[0];
-    const aim = near ? Math.atan2(near.y - h.y, near.x - h.x) : Math.atan2(Math.cos(this.s.dir * Math.PI / 4), Math.sin(this.s.dir * Math.PI / 4));
+    const aim = near ? Math.atan2(near.y - near.m.size * 0.35 - (h.y - 18), near.x - h.x) :   // (aimed where the shot flies: from the hand to the monster's middle — 27 Nov, shots missed)
+      Math.atan2(Math.cos(this.s.dir * Math.PI / 4), Math.sin(this.s.dir * Math.PI / 4));
     const fx = Math.cos(aim), fy = Math.sin(aim);
     if (near) this.s.dir = dirOf(fx, fy);
     // the 4th-form finishers get a big PixelLab effect on top (where the hero lands, or on each target hit)
@@ -513,9 +517,11 @@ export class Combat {
           // who is on the line? (sorted by distance) — first one only unless piercing
           const on = this.alive().map(m => { const px = m.x - sx, py = m.y - m.m.size * 0.35 - sy, t = px * Math.cos(a) + py * Math.sin(a), dd = Math.abs(-px * Math.sin(a) + py * Math.cos(a)); return { m, t, dd }; })
             .filter(o => o.t > 0 && o.t < len && o.dd < 12 + o.m.m.size * 0.2).sort((p, q) => p.t - q.t);
-          const hits = pierce ? on : on.slice(0, 1);
+          // 🎯 lock-on (director 27 Nov: "lock the target"): a single-target shot always flies into the nearest monster in reach
+          const lk = !pierce && near && near.alive && Math.hypot(near.x - sx, near.y - near.m.size * 0.35 - sy) <= len + 20 ? near : null;
+          const hits = pierce ? on : lk ? [{ m: lk, t: Math.hypot(lk.x - sx, lk.y - lk.m.size * 0.35 - sy), dd: 0 }] : on.slice(0, 1);
           const stopT = !pierce && hits[0] ? hits[0].t : len;
-          const tx = sx + Math.cos(a) * stopT, ty = sy + Math.sin(a) * stopT;
+          const tx = lk ? lk.x : sx + Math.cos(a) * stopT, ty = lk ? lk.y - lk.m.size * 0.35 : sy + Math.sin(a) * stopT;
           const big = sk.proj === 'fire' || sk.id === 'm2_fire';
           if (i === 0) this.vfx.glow(sx, sy, col, magic ? 1 : 0.6, 220);
           const proj = skin ? undefined : el === 'fire' ? 'px_fx_fireball' : el === 'ice' ? 'px_fx_icespike' : undefined;

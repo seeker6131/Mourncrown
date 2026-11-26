@@ -251,6 +251,9 @@ export class TopDownScene extends Phaser.Scene {
   /** 💫 the fashion aura worn (or being tried on in the shop) */
   fAura?: AuraView; fAuraTry: { id: string; until: number } | null = null;
   blocked!: Uint8Array;
+  /** what blocks the HERO on a monster map: walls, water, the map's edge — not rocks, trees and the like (players 27 Nov: stuck
+   *  on rocks all the time; director: walk straight through). Monsters and the server's room still go round them (`blocked`). */
+  hard!: Uint8Array; softProps = false; hgrid?: PathGrid;
   keys?: Record<string, Phaser.Input.Keyboard.Key>;
   dir = 0;
   joy = { id: -1, x: 0, y: 0, dx: 0, dy: 0 };
@@ -448,11 +451,11 @@ export class TopDownScene extends Phaser.Scene {
     if (TEST_HOOKS) (window as unknown as { __tdS: typeof S }).__tdS = S;   // tests only (localhost)
     if (TEST_HOOKS) (window as unknown as { __town: typeof setTownView }).__town = setTownView;
     this.selectUi = null; this.atkReady = 0; this.portalCool = this.time.now + 1500; this.makingUi = false; this.portalArmed = false;
-    this.crowd = undefined; this.farm = null; this.grid = undefined; this.path = null; this.lamps = []; this.fires = []; this.nodes = []; this.casts = []; this.tall = []; this.faded.clear(); this.dayT = -1e9; this.reserved = new Set(); this.dead = false; this.attacking = false; this.portals = []; this.skillReady = {};
+    this.crowd = undefined; this.farm = null; this.grid = undefined; this.hgrid = undefined; this.path = null; this.lamps = []; this.fires = []; this.nodes = []; this.casts = []; this.tall = []; this.faded.clear(); this.dayT = -1e9; this.reserved = new Set(); this.dead = false; this.attacking = false; this.portals = []; this.skillReady = {};
     this.combat = new Combat(this as never); this.rv = undefined; raidFlag.on = this.townRaid; raidFlag.wave = 0; this.events.once('shutdown', () => { raidFlag.on = false; });
     wbFlag.on = isWbMap(this.stageN); this.events.once('shutdown', () => { wbFlag.on = false; this.warMusic?.stop(); this.warMusic = undefined; });
     if (wbFlag.on) { this.warMusic = new WarMusic(); this.time.delayedCall(600, () => this.warMusic?.start()); }   // (🥁 director: war music in the boss room)
-    this.blocked = new Uint8Array((MW / CELL) * (MH / CELL));
+    this.blocked = new Uint8Array((MW / CELL) * (MH / CELL)); this.hard = new Uint8Array(this.blocked.length); this.softProps = this.stageN > 0;
     this.paintGround();
     this.animateWater();
     this.makePropTextures();
@@ -920,7 +923,10 @@ export class TopDownScene extends Phaser.Scene {
   fires: { g: Phaser.GameObjects.Image; core: Phaser.GameObjects.Image; x: number; y: number }[] = [];
   surfAt(x: number, y: number) { x = Math.round(x); y = Math.round(y); return x < 0 || y < 0 || x >= MW || y >= MH ? 'edge' : this.surf[y * MW + x]; }
 
-  block(x: number, y: number) { const i = Math.floor(y / CELL) * (MW / CELL) + Math.floor(x / CELL); if (i >= 0 && i < this.blocked.length) this.blocked[i] = 1; }
+  block(x: number, y: number, soft = false) { const i = Math.floor(y / CELL) * (MW / CELL) + Math.floor(x / CELL); if (i >= 0 && i < this.blocked.length) { this.blocked[i] = 1; if (!soft) this.hard[i] = 1; } }
+  /** the hero's own check: on a monster map props don't block (see `hard`) */
+  heroBlocked(x: number, y: number) { if (x < 0 || y < 0 || x >= MW || y >= MH) return true; return (this.softProps ? this.hard : this.blocked)[Math.floor(y / CELL) * (MW / CELL) + Math.floor(x / CELL)] === 1; }
+  heroCanStand(x: number, y: number) { return !this.heroBlocked(x - 5, y) && !this.heroBlocked(x + 5, y) && !this.heroBlocked(x, y - 2) && !this.heroBlocked(x, y + 1); }
   isBlocked(x: number, y: number) {
     if (x < 0 || y < 0 || x >= MW || y >= MH) return true;
     return this.blocked[Math.floor(y / CELL) * (MW / CELL) + Math.floor(x / CELL)] === 1;
@@ -983,7 +989,7 @@ export class TopDownScene extends Phaser.Scene {
   prop(key: string, x: number, y: number, foot: number, ox = 0.5) {
     const im = this.add.image(x, y, key).setOrigin(ox, 1).setDepth(y);
     this.contact(x, y - 1, Math.max(10, im.width * 0.8), Math.max(5, im.width * 0.22), 0.4);
-    for (let j = -2; j <= 1; j++) for (let i = -foot; i <= foot; i += 2) this.block(x + i, y + j);
+    for (let j = -2; j <= 1; j++) for (let i = -foot; i <= foot; i += 2) this.block(x + i, y + j, true);
     return im;
   }
 
@@ -1560,7 +1566,7 @@ export class TopDownScene extends Phaser.Scene {
       const tree = /^(oak|pine|dead|jtree|palm)_/.test(name);
       if ((m.foot - m.top) * sc > 24) this.castShadow(im, false, tree ? Math.round((m.foot - m.top) * 0.38) : 0);
     }
-    if (!ROCKY.test(name)) for (let j = -fd; j <= 1; j += 2) for (let i = -w / 2; i <= w / 2; i += 2) this.block(x + i, y + j);   // (director: every kind of rock can be walked over — heroes kept getting stuck)
+    if (!ROCKY.test(name)) for (let j = -fd; j <= 1; j += 2) for (let i = -w / 2; i <= w / 2; i += 2) this.block(x + i, y + j, true);   // (director: every kind of rock can be walked over — heroes kept getting stuck)
     if (m.chim) this.smoke(Math.round(x) - m.w / 2 * sc + m.chim[0] * sc, Math.round(y) - m.foot * sc + m.chim[1] * sc);
     return im;
   }
@@ -2243,7 +2249,7 @@ export class TopDownScene extends Phaser.Scene {
   path: { x: number; y: number }[] | null = null; pathFor: object | null = null; pathT = 0; pathGoal = { x: 0, y: 0 };
   steer(target: object, tx: number, ty: number, time: number): [number, number] | null {
     const h = this.hero;
-    this.grid ??= new PathGrid(MW, MH, (x, y) => this.isBlocked(x, y));
+    this.hgrid ??= new PathGrid(MW, MH, (x, y) => this.heroBlocked(x, y));   // (AUTO walks the hero's way: straight through props on a monster map — its own grid; `grid` stays the monsters' / the room's)
     if (target !== this.autoTarget) { this.autoTarget = target; this.autoStuck = { x: h.x, y: h.y, t: time }; this.path = null; }
     // stuck for a moment: plan again; still stuck after a while: give up on this target
     if (Math.hypot(h.x - this.autoStuck.x, h.y - this.autoStuck.y) > 6) this.autoStuck = { x: h.x, y: h.y, t: time };
@@ -2251,7 +2257,7 @@ export class TopDownScene extends Phaser.Scene {
     else if (time - this.autoStuck.t > 1200 && time - this.pathT > 600) this.path = null;
     const moved = Math.hypot(tx - this.pathGoal.x, ty - this.pathGoal.y) > 24;
     if (!this.path || this.pathFor !== target || (moved && time - this.pathT > 300) || time - this.pathT > 3000) {
-      this.path = this.grid.find(h.x, h.y, tx, ty); this.pathFor = target; this.pathT = time; this.pathGoal = { x: tx, y: ty };
+      this.path = this.hgrid.find(h.x, h.y, tx, ty); this.pathFor = target; this.pathT = time; this.pathGoal = { x: tx, y: ty };
       if (!this.path) { this.autoBad.set(target, time + 10000); return null; }   // no way there (across water, walled in)
     }
     while (this.path.length > 1 && Math.hypot(this.path[0].x - h.x, this.path[0].y - h.y) < 7) this.path.shift();
@@ -2700,16 +2706,22 @@ export class TopDownScene extends Phaser.Scene {
     return this.grid;
   }
   /** a skill / knockback may put the hero here: feet fit and it is part of the walkable map (not a closed pocket) */
-  canLand(x: number, y: number) { return this.canStand(x, y) && this.openGrid().near(x, y); }
+  canLand(x: number, y: number) { return this.heroCanStand(x, y) && this.heroGrid().near(x, y); }   // (the hero's own test: props don't stop a dash / leap on a monster map)
+  /** the hero's path grid (props walkable on a monster map), the area reachable from the entrance marked */
+  heroGrid() {
+    this.hgrid ??= new PathGrid(MW, MH, (x, y) => this.heroBlocked(x, y));
+    if (!this.hgrid.reach) { const e = this.portals[0] ?? { x: this.hero.x, y: this.hero.y }; this.hgrid.flood(e.x, e.y); }
+    return this.hgrid;
+  }
   /** nearest good landing spot to (x, y) within ~30 px, or null */
-  landing(x: number, y: number) { if (this.canLand(x, y)) return { x, y }; return this.openGrid().rescue(x, y, 5); }
+  landing(x: number, y: number) { if (this.canLand(x, y)) return { x, y }; return this.heroGrid().rescue(x, y, 5); }
   /** other players who may grab loot (simulated crowd in the Deepwild) */
   others() { const c = this.crowd; return c ? c.list.map(p => ({ x: p.x, y: p.y, name: p.name, grab: (x: number, y: number) => c.grab(p, x, y, this.time.now) })) : []; }
   stunUntil = 0;
   /** animal kick: pushed back a little and dazed (can't move or swing) */
   stunHero(ms: number, fx: number, fy: number) {
     const h = this.hero, a = Math.atan2(h.y - fy, h.x - fx);
-    for (let i = 0; i < 18; i += 2) { const nx = h.x + Math.cos(a) * 2, ny = h.y + Math.sin(a) * 2; if (!this.canStand(nx, ny)) break; h.x = nx; h.y = ny; }
+    for (let i = 0; i < 18; i += 2) { const nx = h.x + Math.cos(a) * 2, ny = h.y + Math.sin(a) * 2; if (!this.heroCanStand(nx, ny)) break; h.x = nx; h.y = ny; }
     this.stunUntil = this.time.now + ms; this.attacking = false; setIdle(h, this.F.key, this.dir);
     h.setTintFill(0xfff0a0); this.time.delayedCall(90, () => h.clearTint());
     this.combat.float(h.x, h.y - 46, '💫 มึน!', '#ffe080', 10);
@@ -2808,7 +2820,7 @@ export class TopDownScene extends Phaser.Scene {
       const sp = 108 * (this.riding ? Math.max(rideSpeed(MOUNTS[this.riding.id].speed, this.riding.skin), wg ? walkK : 1) : walkK) * dt / 1000;   // (⛈ storm cloud +5%)   // VIP walks x1.15 (mounts faster)   // director: a little faster (was 92); a mount faster still (dragon > horse)
       this.heroMoving = true;
       const nx = h.x + mx * sp, ny = h.y + my * sp;
-      const ok = (x: number, y: number) => this.canStand(x, y), x0 = h.x, y0 = h.y;
+      const ok = (x: number, y: number) => this.heroCanStand(x, y), x0 = h.x, y0 = h.y;
       if (ok(nx, h.y)) h.x = nx;
       if (ok(h.x, ny)) h.y = ny;
       if (h.x === x0 && h.y === y0) {   // (head-on into a rock / tree corner: slide round it — turn a little either way first)
@@ -2894,7 +2906,7 @@ export class TopDownScene extends Phaser.Scene {
 // never embedded: a forced move (skill, knockback) must not leave the hero where the collision test fails in every direction
     if (!this.dead && time > this.unstuckT && !this.tweens.isTweening(this.hero)) {
       this.unstuckT = time + 300;
-      if (!this.canStand(this.hero.x, this.hero.y)) { const p = this.openGrid().rescue(this.hero.x, this.hero.y); if (p) { this.hero.setPosition(p.x, p.y); this.combat.vfx.dust(p.x, p.y, 6, 20); } }
+      if (!this.heroCanStand(this.hero.x, this.hero.y)) { const p = this.heroGrid().rescue(this.hero.x, this.hero.y); if (p) { this.hero.setPosition(p.x, p.y); this.combat.vfx.dust(p.x, p.y, 6, 20); } }
     }
     if (this.dungeon && !this.dDone && !this.dead && this.dEnd && time > this.dEnd) { this.dEnd = 0; bus.emit(EV.TOAST, '⏱ หมดเวลา! ดันเจี้ยนล้มเหลว', '#ff6a5a'); this.time.delayedCall(1500, () => { showWait(); this.scene.restart({ stage: 0 }); }); }
     if (time > this.bountyT) {   // a new wandering lord: announce it once (server-wide in the online game)
