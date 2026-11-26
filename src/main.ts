@@ -36,7 +36,8 @@ catchRefLink();   // (🤝 opened through a friend's invite link)
 }
 
 // Render at device resolution (capped) for crisp text; CSS scales the canvas down.
-export const DPR = Math.min(window.devicePixelRatio || 1, 2);
+// (player report 26 Nov: a big PC screen drew up to 3840×2160 every frame — no more pixels than 2560×1440; text stays sharp)
+export const DPR = Math.max(1, Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(2560 * 1440 / Math.max(1, window.innerWidth * window.innerHeight))));
 
 const parent = document.getElementById('game')!;
 
@@ -57,7 +58,22 @@ const game = new Phaser.Game({
   scene: [BootScene, TitleScene, TopDownScene, TdUIScene],
   fps: { target: 60 },
 });
-gameRef.g = game as unknown as typeof gameRef.g;   // (DOM windows draw item icons from the game's pictures)
+gameRef.g = game as unknown as typeof gameRef.g;
+// 🖥 GPU memory (player report 26 Nov: on a PC the whole screen kept flashing white, text / icons vanished, even outside the
+// browser = the graphics driver reset). Phaser makes ~105 square buffers for the sprite glows (skins, wings, VIP auras), up
+// to the screen's height: ~270 MB at 1080p, over 1 GB on a 2K / 4K screen. The glowing sprites are far under 512 px, so keep
+// the small buffers + the 3 full-screen ones (bigger sprites still use those, as Phaser does past its largest size).
+function trimFxTargets() {
+  type RT = { width: number; destroy(): void };
+  const pm = (game.renderer as unknown as { pipelines?: { renderTargets: RT[]; frameInc: number; maxDimension: number; pipelines: { values(): Iterable<{ renderTargets?: RT[] }> } } }).pipelines;
+  if (!pm?.renderTargets?.length || !pm.frameInc) return;
+  const t = pm.renderTargets, sq = t.length - 3, n = Math.floor(512 / pm.frameInc);
+  if (n * 3 >= sq) return;
+  const drop = new Set(t.slice(n * 3, sq)); drop.forEach(x => x.destroy());
+  pm.renderTargets = t.slice(0, n * 3).concat(t.slice(sq)); pm.maxDimension = n * pm.frameInc;
+  for (const p of Array.from(pm.pipelines.values())) if (Array.isArray(p.renderTargets)) p.renderTargets = p.renderTargets.filter(x => !drop.has(x));
+}
+game.events.once(Phaser.Core.Events.READY, () => { try { trimFxTargets(); } catch { /* (never stop the game for this) */ } });   // (DOM windows draw item icons from the game's pictures)
 
 function resize() {
   game.scale.resize(Math.round(window.innerWidth * DPR), Math.round(window.innerHeight * DPR));
