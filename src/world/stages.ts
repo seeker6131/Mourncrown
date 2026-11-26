@@ -79,9 +79,15 @@ export const heavenStage = (lv = HEAVEN_LV): Stage => ({ n: HEAVEN, land: HEAVEN
 export const HEAVEN_BANDS: [number, number][] = [[30, 45], [46, 60], [61, 75], [76, 90], [91, 999]];   // (director 23 Nov: Lv30+, five bands)
 /** 🔒 the level to enter (director 23 Nov) */
 export const HEAVEN_REQ = 30;
+/** 🌋 the world boss's arena (director 26 Nov — systems/worldBoss.ts): one small map, the boss only (no other monsters),
+ *  every hero of any level fights the same boss in one room */
+export const WBOSS_N = 600;
+export const isWbMap = (n: number) => n === WBOSS_N;
+export const WB_LAND: Land = { id: 'wboss', name: 'บัลลังก์ราชันย์', ground: 'haunt', boss: M('bs7', 'mourncrown', 'ราชันย์มงกุฎไว้ทุกข์', 192), mobs: [] };
+export const wbossStage = (level: number): Stage => ({ n: WBOSS_N, land: WB_LAND, level: Math.max(1, Math.min(100, level)), req: 1, count: 0, boss: false, minRar: 0, mf: 0 });
 /** a map as players read it (25 Nov: world chat said "map 500" for the Fallen Heaven) — the special maps by name, the rest "แผนที่ n" */
 export function mapName(n: number) {
-  return n === HEAVEN ? HEAVEN_LAND.name : n === WILD ? 'ป่าดงดิบ' : n === 400 ? 'สนามรบ' : n === 300 ? 'ป้องกันหมู่บ้าน' : `แผนที่ ${n}`;
+  return n === HEAVEN ? HEAVEN_LAND.name : n === WILD ? 'ป่าดงดิบ' : n === 400 ? 'สนามรบ' : n === WBOSS_N ? '🌋 บอสโลก' : n === 300 ? 'ป้องกันหมู่บ้าน' : `แผนที่ ${n}`;
 }
 /** 💪 harder than a normal map of the same level (director 23 Nov: "monsters strong"); its boss far harder */
 export const HEAVEN_MON = { hp: 1.35, atk: 1.25 }, HEAVEN_BOSS = { hp: 3, atk: 1.6 };
@@ -97,7 +103,7 @@ export function heavenLevel(band: number, lvs: number[]) {
   const s = [...lvs].sort((a, b) => a - b), med = s[Math.floor(s.length / 2)];
   return Math.max(lo, Math.min(hi, med));
 }
-export const stageOf = (n: number, level: number): Stage => n === WILD ? wildStage(level) : isDungeon(n) ? dungeonStage(n - DUNGEON, level) : isRaid(n) ? raidStage(level) : isPvp(n) ? pvpStage(level) : isHeaven(n) ? heavenStage(heavenLevel(heavenBand(level), [level])) : STAGES[n - 1];
+export const stageOf = (n: number, level: number): Stage => n === WILD ? wildStage(level) : isDungeon(n) ? dungeonStage(n - DUNGEON, level) : isRaid(n) ? raidStage(level) : isPvp(n) ? pvpStage(level) : isWbMap(n) ? wbossStage(level) : isHeaven(n) ? heavenStage(heavenLevel(heavenBand(level), [level])) : STAGES[n - 1];
 /** mine pits of the Deepwild: each pit has its own ore, rare gem and the level needed to dig there */
 export const PITS = [
   { ore: 'ore_iron', gem: 'gem_emerald', req: 1, name: 'เหมืองเหล็ก' },

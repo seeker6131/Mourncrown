@@ -40,7 +40,8 @@ import { supCount, supSeasonOn, supSet, supTier, type SupSeason } from '../src/s
 import { KEEP_OPTS, ALWAYS_KEEP, wipeSave, wipeSummary } from '../src/systems/obtWipe';
 import { WING_BY_ID } from '../src/data/wings';
 import { MOUNTS } from '../src/data/mounts';
-import { isRaid, isHeaven, heavenStage } from '../src/world/stages';
+import { isRaid, isHeaven, heavenStage, isWbMap } from '../src/world/stages';
+import { WB_EV_FIRST, WB_MIN, wbOpen, milesCrossed, giveWb, rankReward, fmtDmg, type WbEv } from '../src/systems/worldBoss';
 import { TOWN_BLDS, TOWN_NAME, setTown, repairNeed, repairPoints, repairProgress, isRepaired, type TownRow, type TownBld } from '../src/systems/town';
 import { RAID_SECS, RAID_MIN_KILLS, RAID_ON, raidChest, nextRaid, type RaidPlan } from '../src/systems/townRaid';
 import { gainExp, derive } from '../src/systems/stats';
@@ -72,6 +73,12 @@ let skinEvC: { at: number; z: SkinEv | null } | null = null;
 async function skinEvent(env: Env) {
   if (!skinEvC || Date.now() - skinEvC.at > 60000) { let z: SkinEv | null = null; try { const v = await kvGet(env, 'skin_ev'); z = v === 'off' ? null : v ? JSON.parse(v) : SKIN_EV_FIRST; /* (nothing set: the first event) */ } catch { z = null; } skinEvC = { at: Date.now(), z }; }
   setSkinEv(skinEvC.z); return skinEvC.z;
+}
+/** 🌋 the world boss event (back office → kv 'wboss': 'off' / a JSON event; nothing set = the first event), kept a minute */
+let wbEvC: { at: number; z: WbEv | null } | null = null;
+async function wbossEvent(env: Env) {
+  if (!wbEvC || Date.now() - wbEvC.at > 60000) { let z: WbEv | null = null; try { const v = await kvGet(env, 'wboss'); z = v === 'off' ? null : v ? JSON.parse(v) : WB_EV_FIRST; } catch { z = WB_EV_FIRST; } wbEvC = { at: Date.now(), z }; }
+  return wbEvC.z;
 }
 /** 🛡 what a hero really owns / wears, for the map rooms (a hacked game can't show others wings, mounts, auras... it hasn't got) */
 type Looks = { /** 💎 the gacha skin worn (src/systems/skinGacha.ts) */ sko?: string; w: string[]; m: string[]; pe: number; fo: number; sn: number; nc: number; sk: number; wu: number; a: number; au: string };

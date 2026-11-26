@@ -1,7 +1,8 @@
 export type MonsterKind = 'slime' | 'shroom' | 'wolf' | 'goblin' | 'wisp' | 'treant' | 'deer' | 'boar'
   | 'rat' | 'skeleton' | 'skarcher' | 'ghost' | 'spider' | 'imp' | 'golem' | 'salamander' | 'icewolf' | 'yeti'
   | 'stag' | 'dragon' | 'frostgiant' | 'skking' | 'jailer'
-  | 'seraphknight' | 'lightwraith' | 'stonelion' | 'seraph';   // (Fallen Heaven, director 22 Nov)
+  | 'seraphknight' | 'lightwraith' | 'stonelion' | 'seraph'   // (Fallen Heaven, director 22 Nov)
+  | 'mourncrown';   // (🌋 the world boss, director 26 Nov — systems/worldBoss.ts)
 
 export interface Drop { id: string; chance: number; min?: number; max?: number }
 
@@ -102,4 +103,6 @@ Object.assign(MONSTERS, {
   frostgiant: R('frostgiant', 'ยักษ์น้ำแข็ง', 70, { boss: true, hp: 240000, speed: 30, attackRange: 60, bodyRadius: 30, exp: 60000, gold: [10000, 15000] }),
   skking: R('skking', 'ราชาโครงกระดูก', 90, { boss: true, hp: 520000, speed: 36, attackRange: 56, bodyRadius: 26, exp: 150000, gold: [20000, 30000] }),
   seraph: R('seraph', 'เทวาผู้ร่วงหล่น', 120, { boss: true, hp: 900000, speed: 34, attackRange: 64, bodyRadius: 30, exp: 260000, gold: [35000, 50000] }),
+  // 🌋 the world boss: its HP is the event's (2,000,000,000), its hits a share of the hero's max HP (worldBoss.ts WB_HIT)
+  mourncrown: R('mourncrown', 'ราชันย์มงกุฎไว้ทุกข์', 100, { boss: true, hp: 2000000000, speed: 46, attackRange: 84, bodyRadius: 40, exp: 0, gold: [0, 0], attackCooldown: 1500 }),
 });
