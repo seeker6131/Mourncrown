@@ -319,7 +319,7 @@ export class Panels implements GuildHost {
         if (it.qty > 1) c.add(k.text(cx + cs - 2, cy + cs - 1, String(it.qty), 8.5, '#ffffff').setOrigin(1, 1));
         if (it.upg) c.add(k.text(cx + cs - 2, cy + 1, '+' + it.upg, 8, '#9fffb0').setOrigin(1, 0));
         if (isEquipped(s, it.uid)) c.add(k.text(cx + 2, cy + 1, 'E', 8, '#ffd84a'));
-        if (it.set) c.add(k.text(cx + cs - 2, cy + cs - 12, '◆', 8, '#' + SETS[it.set].col.toString(16).padStart(6, '0')).setOrigin(1, 0));
+        if (it.set && SETS[it.set]) c.add(k.text(cx + cs / 2, cy + cs - 1, 'SET', 6.5, '#140c04', { backgroundColor: '#' + SETS[it.set].col.toString(16).padStart(6, '0'), padding: { x: 2, y: 0 }, fontStyle: 'bold', strokeThickness: 0 }).setOrigin(0.5, 1));   // (a SET tag in the set's colour — director 27 Nov: easy to see)
         const z = ui.add.zone(cx, cy, cs, cs).setOrigin(0).setInteractive();
         z.on('pointerup', () => { if (this.dbl(it.uid) && isGearType(def.type)) { this.toggleWear(it.uid); return; } sfx.click(); this.selUid = it.uid; this.rebuild(); });   // double tap = wear / take off
         c.add(z);
@@ -1406,7 +1406,6 @@ export class Panels implements GuildHost {
     b('📖 คลังของสะสม (ปีก / สัตว์ / ออร่า)', () => { try { window.open('./collection.html', '_blank', 'noopener'); } catch { /* blocked */ } }, 0x3a2a5a);   // (public/collection.html)
     if (SUP_OPEN) b('👑 ผู้ร่วมสร้างตำนาน', () => this.open('sup'), 0x6a4a10);
     if (CBT_ACTIVE) b(`🎁 ของขวัญ CBT${cbtReady(s) ? ' (รับได้!)' : ''}`, () => this.open('cbt'), 0x5a2a6a);
-    b('🏅 อันดับประจำสัปดาห์', () => { this.close(); void openWeekly(); }, 0x6a4a10);   // (🏆 the weekly boards — ui/weeklyDom.ts)
     b(`🏆 สะสม & ฉายา${ACHS.some(a => !titlesOf(s).includes(a.id) && achProgress(s, a) >= a.need) ? ' (รับได้!)' : ''}`, () => this.open('collection'), 0x4a3a10);
     // a guest links a Google account here and keeps everything (director)
     if (accountToken() && !googleLinked()) b('🔗 ผูกบัญชี Google (ของไม่หาย)', () => {
@@ -1417,12 +1416,10 @@ export class Panels implements GuildHost {
         if (!accountName()) askName(n => bus.emit(EV.TOAST, `✔ ยินดีต้อนรับ ${n}!`, '#ffd84a'));
       });
     }, 0x1f4a6a);
+    // (director 27 Nov: what has a button on the game screen — Wiki, the skin chest, offline farming, the weekly boards — is not repeated here)
     // 📱 several devices (director 16 Nov): a code for the other device, a code from it, heroes played here before
     b('🎁 กล่องลับเทวา (ซื้อ / เปิด)', () => { this.close(); openSbox(); }, 0x5a2a7a);
-    b('📖 Wiki — คู่มือ ของ มอน แผนที่ ทุกอย่าง', () => { this.close(); openWiki(); }, 0x5a4a20);
-    if (skinEventShown()) b('🎁 อีเวนต์กล่องสมบัติสกิน', () => { this.close(); openSkinChest(); }, 0x8a4a10);   // (🎁 only during the 7-day event)
     if (((s as { skins?: string[] }).skins ?? []).length) b('💎 สกินของฉัน (สวม / ถอด)', () => { this.close(); openSkinGacha(); }, 0x7a2a8a);
-    b((s as { off?: { end?: number } }).off?.end ? '🎁 ฟาร์มออฟไลน์ (รางวัลรอรับ)' : (s as { off?: unknown }).off ? '🌙 ฟาร์มออฟไลน์ (เปิดอยู่)' : '🌙 ฟาร์มออฟไลน์ (ปิดเกมแล้วยังได้ของ)', () => { saveGame(s); this.close(); openOffFarm((this.ui as unknown as { td?: { stageN?: number; wild?: boolean; dungeon?: unknown } }).td?.stageN ?? 0); }, 0x3a2a6a);
     if (accountToken()) b('📱 เล่นบนอีกเครื่อง (รับโค้ด)', () => { saveGame(s); this.close(); openShowCode(); }, 0x1f4a6a);
     b('📱 ใส่โค้ดจากอีกเครื่อง', () => { saveGame(s); this.close(); openEnterCode(() => location.reload()); }, 0x2a4a5a);
     if (prevHeroes().length) b('↩ ตัวละครเดิมบนเครื่องนี้', () => { saveGame(s); this.close(); openPrev(() => location.reload()); }, 0x3a3a5a);
@@ -1647,7 +1644,7 @@ export class Panels implements GuildHost {
         const ry = top + 24 + i * 30, d = itemDef(l.item.id), rr = l.item.rar ?? d.rarity;
         g.fillStyle(this.mkSel === l.id ? 0x3a2a10 : 0x1a140e, 0.9).fillRoundedRect(x + 14, ry, W - 28, 27, 3).lineStyle(1, RARITY_COLORS[rr], 0.5).strokeRoundedRect(x + 14, ry, W - 28, 27, 3);
         c.add(this.ico(x + 28, ry + 13, `icon_${d.icon}`, 26));
-        { const nt = k.text(x + 44, ry + 3, `${d.name}${l.item.upg ? ' +' + l.item.upg : ''}${l.item.qty > 1 ? ' x' + l.item.qty : ''}`, 8.5, rcol(rr)); c.add(nt); const st = l.item.set ? SETS[l.item.set] : undefined; if (st) c.add(k.text(x + 48 + nt.displayWidth, ry + 4, `◆ ${st.name}`, 7.5, '#' + st.col.toString(16).padStart(6, '0'))); }   // (◆ the set, in its colour — player request 26 Nov)
+        { const nt = k.text(x + 44, ry + 3, `${d.name}${l.item.upg ? ' +' + l.item.upg : ''}${l.item.qty > 1 ? ' x' + l.item.qty : ''}`, 8.5, rcol(rr)); c.add(nt); const st = l.item.set ? SETS[l.item.set] : undefined; if (st) { const hx = '#' + st.col.toString(16).padStart(6, '0'); c.add(k.text(x + 50 + nt.displayWidth, ry + 2, `🛡 เซ็ต ${st.name}`, 8, '#140c04', { backgroundColor: hx, padding: { x: 4, y: 1 }, fontStyle: 'bold', strokeThickness: 0 })); c.add(k.text(x + 28, ry + 26, 'SET', 7, '#140c04', { backgroundColor: hx, padding: { x: 2, y: 0 }, fontStyle: 'bold', strokeThickness: 0 }).setOrigin(0.5, 1)); } }   // (director 27 Nov: the set must be easy to see — a coloured tag + SET on the icon)   // (◆ the set, in its colour — player request 26 Nov)
         c.add(k.text(x + 44, ry + 15, [isGear(d) ? RARITY_NAMES[rr] : '', ...statLines(d, fakeInv(l.item)).slice(0, 2), (l.item.aff?.length ? `✦${l.item.aff.length} ค่าพิเศษ` : '')].filter(Boolean).join('  •  '), 6.8, '#c8b898'));
         { const z = ui.add.zone(x + 14, ry, W - 230, 27).setOrigin(0).setInteractive({ useHandCursor: true }); z.on('pointerup', () => { sfx.click(); this.showItemInfo(fakeInv(l.item)); }); c.add(z); }   // (🔍 tap to look inside)
         c.add(k.text(x + W - 200, ry + 8, l.seller, 7.5, '#9ad8ff'));
@@ -1672,7 +1669,7 @@ export class Panels implements GuildHost {
         const ry = top + 24 + i * 30, d = itemDef(l.item.id), rr = l.item.rar ?? d.rarity;
         g.fillStyle(0x1a140e, 0.9).fillRoundedRect(x + 14, ry, W - 28, 27, 3).lineStyle(1, RARITY_COLORS[rr], 0.5).strokeRoundedRect(x + 14, ry, W - 28, 27, 3);
         c.add(this.ico(x + 28, ry + 13, `icon_${d.icon}`, 26));
-        { const nt = k.text(x + 44, ry + 3, `${d.name}${l.item.upg ? ' +' + l.item.upg : ''}${l.item.qty > 1 ? ' x' + l.item.qty : ''}`, 8.5, rcol(rr)); c.add(nt); const st = l.item.set ? SETS[l.item.set] : undefined; if (st) c.add(k.text(x + 48 + nt.displayWidth, ry + 4, `◆ ${st.name}`, 7.5, '#' + st.col.toString(16).padStart(6, '0'))); }   // (◆ the set, in its colour — player request 26 Nov)
+        { const nt = k.text(x + 44, ry + 3, `${d.name}${l.item.upg ? ' +' + l.item.upg : ''}${l.item.qty > 1 ? ' x' + l.item.qty : ''}`, 8.5, rcol(rr)); c.add(nt); const st = l.item.set ? SETS[l.item.set] : undefined; if (st) { const hx = '#' + st.col.toString(16).padStart(6, '0'); c.add(k.text(x + 50 + nt.displayWidth, ry + 2, `🛡 เซ็ต ${st.name}`, 8, '#140c04', { backgroundColor: hx, padding: { x: 4, y: 1 }, fontStyle: 'bold', strokeThickness: 0 })); c.add(k.text(x + 28, ry + 26, 'SET', 7, '#140c04', { backgroundColor: hx, padding: { x: 2, y: 0 }, fontStyle: 'bold', strokeThickness: 0 }).setOrigin(0.5, 1)); } }   // (director 27 Nov: the set must be easy to see — a coloured tag + SET on the icon)   // (◆ the set, in its colour — player request 26 Nov)
         c.add(k.text(x + 44, ry + 15, [isGear(d) ? RARITY_NAMES[rr] : '', ...statLines(d, fakeInv(l.item)).slice(0, 2), (l.item.aff?.length ? `✦${l.item.aff.length} ค่าพิเศษ` : '')].filter(Boolean).join('  •  '), 6.8, '#c8b898'));
         c.add(k.text(x + W - 150, ry + 8, ago(l.at), 7.5, '#9ad8ff').setOrigin(1, 0));
         c.add(k.text(x + W - 22, ry + 3, `💰 ${l.price.toLocaleString()}`, 9, '#ffd84a').setOrigin(1, 0));

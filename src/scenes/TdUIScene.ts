@@ -1,3 +1,4 @@
+import { openWeekly } from '../ui/weeklyDom';
 import { brRound, brNext } from '../systems/br';
 import { SKIN_BY_ID } from '../data/skins';
 import { claimMainQuest } from '../ui/questClaim';
@@ -506,7 +507,9 @@ export class TdUIScene extends Phaser.Scene {
       const open = () => openParty({ me: myId, online: () => !!link()?.online, nearby: () => [...(link()?.others ?? new Map()).entries()].map(([id, o]) => ({ id, name: o.name, lv: o.lv })) });
       const pb = this.hudIcon(k.button(8, 188, 34, 20, '🤝', open, { size: 10, color: 0x2a5a4a }), 'party'); this.root.add(pb);
       if (PASS_FLAGS.open) this.root.add(this.hudIcon(k.button(8, 212, 34, 20, '🎟', () => { void openPass(); }, { size: 10, color: 0x6a4a10 }), 'pass'));   // (🎟 the season pass — open to everyone: director 22 Nov)
-      const pt = k.text(8, 236, '', 7, '#8fffa8', { lineSpacing: 2, backgroundColor: 'rgba(0,0,0,0.4)', padding: { x: 4, y: 3 } }).setInteractive({ useHandCursor: true }); this.root.add(pt);
+      const wy = PASS_FLAGS.open ? 236 : 212;   // (🏅 the weekly boards on the game screen — director 27 Nov)
+      this.root.add(this.hudIcon(k.button(8, wy, 34, 20, '🏅', () => { void openWeekly(); }, { size: 10, color: 0x6a5010 }), 'weekly'));
+      const pt = k.text(8, wy + 24, '', 7, '#8fffa8', { lineSpacing: 2, backgroundColor: 'rgba(0,0,0,0.4)', padding: { x: 4, y: 3 } }).setInteractive({ useHandCursor: true }); this.root.add(pt);
       pt.on('pointerup', open);
       const draw = () => {
         const p = party.p, me = myId(); if (!p) { pt.setText('').setVisible(false); return; }
