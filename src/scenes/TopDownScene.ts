@@ -6,7 +6,7 @@ import { SkinFx, skinFxAt } from '../world/skinFx';
 import { SKIN_BY_ID, SKINS, SKIN_SCALE } from '../data/skins';
 import { skinShown } from '../systems/skinGacha';
 import Phaser from 'phaser';
-import { Combat, MONSTER_PFX } from '../world/tdCombat';
+import { Combat, MONSTER_PFX, RANGED_REACH } from '../world/tdCombat';
 import { STAGES, WILD, PITS, DUNGEON, isDungeon, stageOf, DUNGEON_SECS, DUNGEON_WAVES, RAID, isRaid, raidStage, dungeonLand, PVP, isPvp, isHeaven, heavenRoomOf, mapName, isWbMap, WBOSS_N, WB_ARENA } from '../world/stages';
 import { wbFlag } from '../systems/worldBoss';
 import { WarMusic } from '../audio/warMusic';
@@ -2192,16 +2192,16 @@ export class TopDownScene extends Phaser.Scene {
       // skills: the slots allowed; attacks only when the rule says so and MP stays above the reserve; heal / shield when hurt
       const pack = all.filter(q => !q.animal && Math.hypot(q.x - h.x, q.y - h.y) < 90).length >= 3;
       const atkOk = (ao.aSkWhen === 'always' || (ao.aSkWhen === 'boss' && big(m)) || (ao.aSkWhen === 'pack' && pack)) && (s.mp ?? 0) >= d.maxMp * ao.aMp / 100;
-      if (dist < 150) for (let i = 0; i < 3; i++) {
+      if (dist < 230) for (let i = 0; i < 3; i++) {
         const id = currentSkills(s)[i], sk = id ? SKILL_BY_ID[id] : null;
         if (!sk || !ao.aSk[i] || (this.skillReady[id] ?? 0) > this.time.now || (s.mp ?? 0) < sk.mp) continue;
         if (sk.kind === 'heal' && s.hp > d.maxHp * 0.6) continue;
         if (sk.kind === 'shield' && s.hp > d.maxHp * 0.85) continue;
         if (sk.kind !== 'heal' && sk.kind !== 'shield' && !atkOk) continue;
-        if (sk.kind !== 'heal' && sk.kind !== 'shield' && sk.kind !== 'buff' && dist > (sk.kind === 'shot' || sk.kind === 'pierce' || sk.kind === 'rain' ? 150 : sk.kind === 'spin' ? 24 + m.m.size * 0.3 : 60)) continue;   // (a spin hits round the hero: wait until the monster is right there — a player saw it wasted)
+        if (sk.kind !== 'heal' && sk.kind !== 'shield' && sk.kind !== 'buff' && dist > (sk.kind === 'shot' || sk.kind === 'pierce' || sk.kind === 'rain' || sk.atTarget ? 220 : sk.kind === 'spin' ? 24 + m.m.size * 0.3 : 60)) continue;   // (a spin hits round the hero: wait until the monster is right there — a player saw it wasted)
         this.castSkill(i); return [0, 0];
       }
-      tx = m.x; ty = m.y; reach = ranged ? 120 : 20 + m.m.size * 0.25; target = m;
+      tx = m.x; ty = m.y; reach = ranged ? RANGED_REACH : 20 + m.m.size * 0.25; target = m;
     }
     const dx = tx - h.x, dy = ty - h.y, dist = Math.hypot(dx, dy);
     if (dist <= reach) {

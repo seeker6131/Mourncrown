@@ -1,6 +1,8 @@
 // 50 stages in 5 lands. Monster level, numbers and loot rarity scale with the stage; every 10th stage is a boss.
 import type { MonsterKind } from '../data/monsters';
 import { expBase } from '../systems/stats';
+/** 🐺 (director 26 Nov: "monsters x3, players walk too long") monsters on a farming map, times the old count (at most 120 — phones) */
+export const MON_DENSITY = 3;
 
 export interface StageMon { key: string; kind: MonsterKind; name: string; size: number }
 export interface Land { id: string; name: string; ground: 'forest' | 'haunt' | 'lava' | 'snow' | 'dung' | 'heaven'; mobs: StageMon[]; boss: StageMon }
@@ -23,7 +25,7 @@ export const LANDS: Land[] = [
 export const STAGES: Stage[] = Array.from({ length: 50 }, (_, i) => {
   const n = i + 1, land = LANDS[Math.floor(i / 10)], boss = n % 10 === 0;
   const level = Math.round(1 + (n - 1) * 2.05);
-  return { n, land, level, req: Math.max(1, level - 2), count: 34 + Math.floor(n / 2), boss,   // (director 15 Nov: more monsters, less walking)
+  return { n, land, level, req: Math.max(1, level - 2), count: Math.min(120, Math.round((34 + Math.floor(n / 2)) * MON_DENSITY)), boss,   // (director 15 Nov: more monsters, less walking; 26 Nov: x3 — players asked, the pay per kill follows: systems/rewards.ts KILL_PAY)
            minRar: n >= 41 ? 2 : n >= 21 ? 1 : 0, mf: n * 3 + (boss ? 60 : 0) };
 });
 /** 🐾 (director 24 Nov, player report: "map 6 shows a slime, but slimes are few") the monster on a map's card is that map's own:

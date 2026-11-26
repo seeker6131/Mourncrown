@@ -76,6 +76,8 @@ const dirOf = (dx: number, dy: number) => (Math.round((Math.PI / 2 - Math.atan2(
 /** wild game that wanders every map (meat and hides) */
 const GAME: StageMon[] = WILD_GAME;
 const RANGED = new Set(['hr4', 'hr5', 'hr6', 'hr7', 'hr8', 'hr9']);
+/** how far a bow / staff hero stands to shoot (AUTO stops here; the world boss's sword reaches ~122) */
+export const RANGED_REACH = 200;
 const MAGIC = new Set(['hr7', 'hr8', 'hr9']);
 /** damage number styles: physical / physical crit / magic / magic crit */
 const DMG = {
@@ -414,7 +416,7 @@ export class Combat {
     const sfk = 'fx_sk_' + sk.id, designed = hasFx2(sfk);
     if (designed || u || skin) this.vfx.quietUntil = this.s.time.now + (skin ? 2600 : 1300);
     if (skin) {   // (💎 a skin: exactly one effect per skill — its own; director 25 Nov: "at the right angle, never drifting off the hero")
-      const at = SK_AT[sk.id] ?? (sk.kind === 'rain' || sk.kind === 'shot' || sk.kind === 'pierce' ? 'target' : sk.kind === 'strike' ? 'front' : sk.kind === 'dash' || sk.kind === 'leap' ? 'land' : 'hero');
+      const at = sk.atTarget ? 'target' : SK_AT[sk.id] ?? (sk.kind === 'rain' || sk.kind === 'shot' || sk.kind === 'pierce' ? 'target' : sk.kind === 'strike' ? 'front' : sk.kind === 'dash' || sk.kind === 'leap' ? 'land' : 'hero');
       const pw = sk.kind === 'heal' || sk.kind === 'shield' || sk.kind === 'buff' ? 0 : 1, rot = SKIN_ROT.has(sk.id), body = -20;   // (self buffs glow, never explode; body = the hero's middle)
       if (at === 'hero') this.s.time.delayedCall(40, () => this.fxS(sfk, sk.id, h.x, h.y + body, h.y + 1, 1.1, pw, false, { follow: true, origin: [0.5, 0.5] }));
       else if (at === 'front') this.fxS(sfk, sk.id, h.x + fx * 22, h.y + body + 4 + fy * 12, h.y + 2, 1, pw, !rot && fx < -0.2, { follow: true, origin: [0.5, 0.5], rot: rot ? aim : undefined });
@@ -424,7 +426,7 @@ export class Combat {
         this.fxS(sfk, sk.id, m.x, sk.kind === 'rain' ? m.y + 2 : ty, m.y + 2, 0.95, i ? 0.6 : pw, !rot && m.x < h.x, { origin: sk.kind === 'rain' ? [0.5, 0.8] : [0.5, 0.5], rot: rot ? a : undefined });
       }));
     } else if (designed) {
-      const at = SK_AT[sk.id] ?? (sk.kind === 'rain' || sk.kind === 'shot' || sk.kind === 'pierce' ? 'target' : sk.kind === 'strike' ? 'front' : sk.kind === 'dash' || sk.kind === 'leap' ? 'land' : 'hero');
+      const at = sk.atTarget ? 'target' : SK_AT[sk.id] ?? (sk.kind === 'rain' || sk.kind === 'shot' || sk.kind === 'pierce' ? 'target' : sk.kind === 'strike' ? 'front' : sk.kind === 'dash' || sk.kind === 'leap' ? 'land' : 'hero');
       const pw = sk.kind === 'heal' || sk.kind === 'shield' || sk.kind === 'buff' ? 0 : 1;   // (💎 skin: self buffs glow, never explode)
       if (at === 'hero') this.s.time.delayedCall(60, () => this.fxS(sfk, sk.id, h.x, h.y + 4, h.y + 1, 1.1, pw));
       else if (at === 'front') this.fxS(sfk, sk.id, h.x + fx * 24, h.y - 4 + fy * 14, h.y + 2, 1, pw, fx < -0.2);
@@ -486,7 +488,7 @@ export class Combat {
         break;
       }
       case 'shot': case 'pierce': {
-        const n = sk.count ?? 1, spr = sk.spread ?? (sk.kind === 'pierce' ? 0.12 : 0.18), pierce = sk.kind === 'pierce', len = pierce ? 230 : 190;
+        const n = sk.count ?? 1, spr = sk.spread ?? (sk.kind === 'pierce' ? 0.12 : 0.18), pierce = sk.kind === 'pierce', len = pierce ? 270 : 240;
         const magic = sk.stat === 'matk';
         times(n, sk.id === 'a2_double' || sk.id === 'm3_volley' ? 110 : 0, i => {
           const a = sk.id === 'a2_double' || sk.id === 'm3_volley' ? aim + (i - (n - 1) / 2) * 0.05 : aim + (i - (n - 1) / 2) * spr;
@@ -516,7 +518,7 @@ export class Combat {
         break;
       }
       case 'rain': {
-        const tg = this.nearest(230).slice(0, sk.count ?? 5);
+        const tg = this.nearest(260).slice(0, sk.count ?? 5);
         tg.forEach((m, i) => this.s.time.delayedCall(i * 90, () => {
           if (!m.alive) return;
           const tx = m.x, ty = m.y - m.m.size * 0.3;
@@ -550,13 +552,13 @@ export class Combat {
         break;
       }
       case 'nova': {
-        const r = sk.radius ?? 64;
-        circle(h.x, h.y, r / 45, 650); blast(h.x, h.y - 8, r / 55);
-        this.vfx.wave(h.x, h.y, r * 1.15, col, 520); this.vfx.wave(h.x, h.y, r * 0.75, 0xffffff, 380); this.vfx.glow(h.x, h.y - 10, col, r / 22, 460); this.vfx.burst(h.x, h.y - 10, col, 34, r * 3.2, 600, 0.2);
+        const r = sk.radius ?? 64, nt = sk.atTarget ? this.nearest(RANGED_REACH + 40)[0] : undefined, c = nt ? { x: nt.x, y: nt.y } : { x: h.x, y: h.y };   // (atTarget: the burst lands on the target)
+        circle(c.x, c.y, r / 45, 650); blast(c.x, c.y - 8, r / 55);
+        this.vfx.wave(c.x, c.y, r * 1.15, col, 520); this.vfx.wave(c.x, c.y, r * 0.75, 0xffffff, 380); this.vfx.glow(c.x, c.y - 10, col, r / 22, 460); this.vfx.burst(c.x, c.y - 10, col, 34, r * 3.2, 600, 0.2);
         if (sk.id === 't3_quake') { this.vfx.debris(h.x, h.y, col, 20); this.vfx.dust(h.x, h.y, 14, 60); }
         if (sk.id === 'a3_trap') this.vfx.burst(h.x, h.y, 0x6ad86a, 20, 120, 700, 0.16, -60);
         let total = 0;
-        for (const m of this.alive()) if (Math.hypot(m.x - h.x, m.y - h.y) < r + m.m.size * 0.25) total += this.hitSk(m, sk, 26);
+        for (const m of this.alive()) if (Math.hypot(m.x - c.x, m.y - c.y) < r + m.m.size * 0.25) total += this.hitSk(m, sk, nt ? 8 : 26);
         if (sk.id === 'm4_dread' && total > 0) { const d = derive(s), heal = Math.min(Math.round(total * 0.1), d.maxHp - s.hp); s.hp += heal; if (heal > 0) this.float(h.x, h.y - 40, `+${heal}`, '#7aff8a', 10); }
         break;
       }
@@ -605,7 +607,7 @@ export class Combat {
     const fx = Math.sin(this.s.dir * Math.PI / 4), fy = Math.cos(this.s.dir * Math.PI / 4);
     const targets = this.mons.filter(m => m.alive).filter(m => {
       const dx = m.x - h.x, dy = m.y - h.y, dist = Math.hypot(dx, dy);
-      if (ranged) return dist < 150;
+      if (ranged) return dist < RANGED_REACH + 30;   // (players 26 Nov: a bow / staff must shoot from far — was 150)
       const reach = 30 + m.m.size * 0.25;
       return dist < reach && (dx * fx + dy * fy) > -6;
     }).sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y));

@@ -21,6 +21,12 @@ export interface KillResult {
 
 /** ⚡ stamina tonic drop chances (director 23 Nov: brew / shop / monster drops) */
 export const TONIC_DROP = 0.002, TONIC_DROP_ELITE = 0.03, TONIC_DROP_BOSS = 0.15;
+/** 🐺 (26 Nov) maps hold 3x the monsters (world/stages.ts MON_DENSITY): a strong hero then kills ~1.7x as many an hour (walking
+ *  time goes, fighting time stays — measured with AUTO), so an ordinary / golden monster of a farming map pays this share of
+ *  its EXP, gold and drop chances: the hour stays about what it was (director: "the EXP as with fewer monsters"). Bosses,
+ *  dungeons, the raid, the Fallen Heaven and the Deepwild are unchanged. */
+export const KILL_PAY = 0.65;
+export const payOf = (stageN: number, boss: boolean) => !boss && stageN >= 1 && stageN <= 50 ? KILL_PAY : 1;
 /** guaranteed SL after this many gear drops without one */
 export const SL_PITY = 15000;
 const between = (rnd: () => number, a: number, b: number) => a + Math.floor(rnd() * (b - a + 1));
@@ -32,8 +38,8 @@ export type Give = (id: string, qty: number, gear?: { rar?: number; aff?: { k: s
 export function applyKill(s: GameState, stageN: number, mon: StageMon, boss: boolean, lastOfStage: boolean, rnd: () => number = Math.random, elite = false, give: Give = (id, q, g) => addItem(s, id, q, 0, g), lvOver = 0): KillResult {
   const st0 = stageOf(stageN, s.level), st = lvOver ? { ...st0, level: lvOver } : st0, base = MONSTERS[mon.kind], sc = scaleStats(base, st.level, boss), d = derive(s);   // (lvOver: 🪽 the heaven room's level)
   const animal = !!base.animal;
-  const vip = ((s as GameState & { vipUntil?: number }).vipUntil ?? 0) > Date.now();
-  const gold = animal || (!boss && !elite && rnd() >= 0.4) ? 0 : Math.round(between(rnd, sc.gold[0], sc.gold[1]) * (vip ? 1.3 : 1) * (elite ? 5 : 1)), exp = Math.round(sc.exp * d.expBonus * (base.animal ? 0.5 : 1) * (elite ? 3 : 1));
+  const vip = ((s as GameState & { vipUntil?: number }).vipUntil ?? 0) > Date.now(), pay = animal ? 1 : payOf(stageN, boss);
+  const gold = animal || (!boss && !elite && rnd() >= 0.4) ? 0 : Math.round(between(rnd, sc.gold[0], sc.gold[1]) * (vip ? 1.3 : 1) * (elite ? 5 : 1) * pay), exp = Math.round(sc.exp * d.expBonus * (base.animal ? 0.5 : 1) * (elite ? 3 : 1) * pay);
   s.gold += gold;
   (s as GameState & { tdKills?: number }).tdKills = ((s as GameState & { tdKills?: number }).tdKills ?? 0) + 1;
   const levels = gainExp(s, isRaid(stageN) ? Math.round(exp * RAID_EXP_MULT) : exp);   // (⚔ the raid: a quarter of the EXP)
@@ -47,15 +53,15 @@ export function applyKill(s: GameState, stageN: number, mon: StageMon, boss: boo
   const mats: KillResult['mats'] = [];
   if (animal && rnd() < 0.35 && give('wolf_pelt', 1)) mats.push({ id: 'wolf_pelt', qty: 1 });   // hides for building upgrades
   // ⚡ the stamina tonic now and then from any monster (a golden one / a boss more often) — never shown as a rate
-  if (!animal && rnd() < (boss ? TONIC_DROP_BOSS : elite ? TONIC_DROP_ELITE : TONIC_DROP) && give('tonic_stamina', 1)) mats.push({ id: 'tonic_stamina', qty: 1 });
+  if (!animal && rnd() < (boss ? TONIC_DROP_BOSS : elite ? TONIC_DROP_ELITE : TONIC_DROP) * pay && give('tonic_stamina', 1)) mats.push({ id: 'tonic_stamina', qty: 1 });
   for (const dr of base.drops) {
-    if (isGear(itemDef(dr.id)) || rnd() >= dr.chance) continue;
+    if (isGear(itemDef(dr.id)) || rnd() >= dr.chance * pay) continue;
     const qty = dr.min ? between(rnd, dr.min, dr.max ?? dr.min) : 1;
     if (give(dr.id, qty)) mats.push({ id: dr.id, qty });
   }
   // gear: rarity floor and magic find grow with the stage
   const gear: KillResult['gear'] = [];
-  const n = animal ? 0 : boss ? 3 : elite ? 1 : rnd() < 0.04 + effN * 0.0006 ? 1 : 0;
+  const n = animal ? 0 : boss ? 3 : elite ? (rnd() < pay ? 1 : 0) : rnd() < (0.04 + effN * 0.0006) * pay ? 1 : 0;
   const setId = LAND_SET[st.land.id];
   for (let i = 0; i < n; i++) {
     let rar = Math.min(5, rollRarity(rnd, st.mf + d.mf, boss ? Math.max(st.minRar, 2) : elite ? st.minRar + 1 : st.minRar));

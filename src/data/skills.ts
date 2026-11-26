@@ -31,6 +31,8 @@ export interface SkillDef {
   fall?: 'arrow' | 'bolt' | 'meteor' | 'blade';
   color?: number;
   buff?: { atk?: number; def?: number; aspd?: number; dur: number };
+  /** (nova) bursts on the target instead of round the hero (ranged casters — players 26 Nov: AUTO never walked into the ring) */
+  atTarget?: boolean;
 }
 
 /** director 15 Nov: mana potions are plentiful — every skill costs 20% more MP (40% was too much — director) */
@@ -72,14 +74,14 @@ export const SKILL_LIST: SkillDef[] = [
   S({ id: 'm2_fire', name: 'ลูกไฟอัคคี', icon: 'sk_flame', desc: 'ลูกไฟระเบิดวงกว้าง 220% MATK', mp: 10, cooldown: 3500, kind: 'shot', stat: 'matk', power: 2.2, count: 1, proj: 'fire', radius: 34, range: 150 }),
   S({ id: 'm2_heal', name: 'แสงเยียวยา', icon: 'sk_heal', desc: 'ฟื้นฟู HP 30% + 80% MATK', mp: 14, cooldown: 12000, kind: 'heal', stat: 'matk', power: 0.3, range: 0, color: 0x5cff8a }),
   S({ id: 'm3_chain', name: 'สายฟ้าลูกโซ่', icon: 'sk_thunder', desc: 'สายฟ้าฟาดศัตรู 5 ตัว ตัวละ 190% MATK', mp: 16, cooldown: 6000, kind: 'rain', stat: 'matk', power: 1.9, count: 5, radius: 130, fall: 'bolt', range: 130 }),
-  S({ id: 'm3_arcane', name: 'ระเบิดดวงดาว', icon: 'sk_cyclone', desc: 'ระเบิดเวทรอบตัว 240% MATK', mp: 14, cooldown: 5000, kind: 'nova', stat: 'matk', power: 2.4, radius: 56, range: 50, color: 0xd08aff }),
+  S({ id: 'm3_arcane', name: 'ระเบิดดวงดาว', icon: 'sk_cyclone', desc: 'ระเบิดเวทใส่เป้าหมาย วงกว้าง 240% MATK', mp: 14, cooldown: 5000, kind: 'nova', stat: 'matk', power: 2.4, radius: 56, range: 200, atTarget: true, color: 0xd08aff }),
   S({ id: 'm3_volley', name: 'ห่ากระสุนเวท', icon: 'sk_flame', desc: 'ยิงกระสุนเวท 4 ลูก ลูกละ 150% MATK', mp: 12, cooldown: 4000, kind: 'shot', stat: 'matk', power: 1.5, count: 4, spread: 0.14, proj: 'orb', range: 140, color: 0xd08aff }),
   S({ id: 'm4_meteor', name: 'อุกกาบาตโลหิต', icon: 'sk_flame', desc: 'อุกกาบาตเลือดถล่มศัตรู 6 ตัว ตัวละ 300% MATK', mp: 26, cooldown: 9000, kind: 'rain', stat: 'matk', power: 3.0, count: 6, radius: 150, fall: 'meteor', range: 140, color: 0xff3a4a }),
   S({ id: 'm4_void', name: 'หอกแห่งความว่างเปล่า', icon: 'sk_thunder', desc: 'หอกเวทดำทะลุทุกตัวในแนว 340% MATK', mp: 18, cooldown: 4500, kind: 'pierce', stat: 'matk', power: 3.4, proj: 'dark', range: 170, color: 0xff3a5a }),
-  S({ id: 'm4_dread', name: 'คลื่นมรณะ', icon: 'sk_cyclone', desc: 'คลื่นพลังมืดรอบตัว 280% MATK ดูดเลือด', mp: 20, cooldown: 7000, kind: 'nova', stat: 'matk', power: 2.8, radius: 64, range: 56, color: 0xc0203a }),
+  S({ id: 'm4_dread', name: 'คลื่นมรณะ', icon: 'sk_cyclone', desc: 'คลื่นพลังมืดใส่เป้าหมาย วงกว้าง 280% MATK ดูดเลือด', mp: 20, cooldown: 7000, kind: 'nova', stat: 'matk', power: 2.8, radius: 64, range: 200, atTarget: true, color: 0xc0203a }),
   S({ id: 'm5_comet', name: 'ฝนดาวหาง', icon: 'sk_flame', desc: 'ดาวหางถล่มศัตรู 8 ตัว ตัวละ 320% MATK', mp: 30, cooldown: 9500, kind: 'rain', stat: 'matk', power: 3.2, count: 8, radius: 160, fall: 'meteor', range: 150, color: 0x9ad8ff }),
   S({ id: 'm5_galaxy', name: 'หอกทางช้างเผือก', icon: 'sk_thunder', desc: 'หอกดวงดาวทะลุทุกตัวในแนว 380% MATK', mp: 20, cooldown: 4500, kind: 'pierce', stat: 'matk', power: 3.8, proj: 'orb', range: 180, color: 0xb08aff }),
-  S({ id: 'm5_nova', name: 'ซูเปอร์โนวา', icon: 'sk_cyclone', desc: 'ดาวระเบิดรอบตัว 320% MATK วงกว้าง', mp: 24, cooldown: 7000, kind: 'nova', stat: 'matk', power: 3.2, radius: 76, range: 60, color: 0xffd8ff }),
+  S({ id: 'm5_nova', name: 'ซูเปอร์โนวา', icon: 'sk_cyclone', desc: 'ดาวระเบิดใส่เป้าหมาย 320% MATK วงกว้าง', mp: 24, cooldown: 7000, kind: 'nova', stat: 'matk', power: 3.2, radius: 76, range: 200, atTarget: true, color: 0xffd8ff }),
   // ---- Tank line ----
   S({ id: 't2_slam', name: 'ทุบโล่', icon: 'sk_cyclone', desc: 'กระแทกโล่ข้างหน้า 240% ATK ผลักกระเด็น', mp: 6, cooldown: 3000, kind: 'strike', stat: 'atk', power: 2.4, range: 34, color: 0xd0d0e0 }),
   S({ id: 't2_wall', name: 'กำแพงเหล็ก', icon: 'sk_heal', desc: 'DEF +60% นาน 10 วินาที', mp: 8, cooldown: 16000, kind: 'buff', stat: 'atk', power: 0, range: 0, buff: { def: 60, dur: 10000 }, color: 0xb0b8d0 }),
