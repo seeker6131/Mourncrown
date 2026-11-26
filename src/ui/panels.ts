@@ -7,7 +7,7 @@ import { ptTradable, ptWait, PT_LV } from '../systems/petTrade';
 import { tdQuest, rewardText } from '../systems/tdQuests';
 import { sortItems, sortLabel, cycleSort } from './itemSort';
 import { classPassives, passiveLv, passiveCost, passiveText, PASSIVE_MAX, resetCost, pointsSpent } from '../systems/passives';
-import { REF_NEW_DIA, REF_INVITER_DIA, REF_WING_AT, refLink } from '../systems/refer';
+import { REF_ON, REF_NEW_DIA, REF_INVITER_DIA, REF_WING_AT, refLink } from '../systems/refer';
 import { PVP, isPvp, HEAVEN } from '../world/stages';
 import { PVP_HOURS } from '../systems/pvp';
 import { brRound, brNext } from '../systems/br';
@@ -1434,7 +1434,7 @@ export class Panels implements GuildHost {
     });
     b('🖥 ปรับ UI & เสียง (แถบเลื่อน)', () => this.open('uiopt'), 0x2a4a5a);
     b(lang() === 'en' ? '🌐 ภาษาไทย' : '🌐 Language: English', () => { saveGame(s); setLang(lang() === 'en' ? 'th' : 'en'); location.reload(); }, 0x2a4a5a);
-    b('🤝 เชิญเพื่อน รับเพชร + ปีก Limited', () => this.open('refer'), 0x1f5a2a);
+    if (REF_ON) b('🤝 เชิญเพื่อน รับเพชร + ปีก Limited', () => this.open('refer'), 0x1f5a2a);
     if (isAdmin()) b('👑 เปลี่ยนอาชีพ / ร่าง (เทสสกิล)', () => this.open('forms'), 0x5a4a10);
     if (isAdmin()) b('🧪 ห้องเทสสกิน (ท่าทาง + เอฟเฟกต์)', () => { this.close(); openSkinTest(); }, 0x2a6a3a);   // (the director's account only — to test skills and moves)
     // sign out (Google accounts only — a guest who signs out could never come back to that hero)

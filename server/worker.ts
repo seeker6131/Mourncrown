@@ -1,7 +1,7 @@
 // Mourncrown game server — Cloudflare Worker + D1 + Durable Objects (free plan). Deployed by tools/deploy_server.py.
 import { skinOn, setSkinEv, skinEvOn, SG_EVENT_DAYS, SKIN_EV_FIRST, type SkinEv } from '../src/systems/skinGacha';
 import { SBOX, SBOX_MAX, SBOX_PRICE, sboxMilestones, sboxGive, sboxCapNow } from '../src/systems/secretBox';
-import { REF_NEW_DIA, REF_INVITER_DIA, REF_WING_AT, REF_WING, REF_MAX, REF_DAYS, REF_AGE, REF_KILLS, refCode } from '../src/systems/refer';
+import { REF_ON, REF_NEW_DIA, REF_INVITER_DIA, REF_WING_AT, REF_WING, REF_MAX, REF_DAYS, REF_AGE, REF_KILLS, refCode } from '../src/systems/refer';
 import { loseWarBag, warBag, PVP_SHIELD_MS, pvpDamage } from '../src/systems/pvp';
 import { CHEST_LIFE, CHEST_OPEN_MS, CHEST_REACH, CHEST_SIGHT } from '../src/systems/pvpChest';
 import { brRoundById, brZone, brResult, brPay, brRoll, BR_CHESTS, BR_DC_MS, BR_MIN_TEAMS, BR_TEAM_MAX, BR_ZONE_DMG, type BrPrize } from '../src/systems/br';
@@ -1725,6 +1725,7 @@ export class Player {
   private async refer(name: string, a: Record<string, unknown>): Promise<{ r: unknown; own: St }> {
     const DB = this.env.DB, st = this.st as unknown as GameState;
     if (name === 'refUse') {
+      if (!REF_ON) return { r: { refused: 'closed' }, own: {} };   // (🤝 switched off — director 26 Nov)
       const code = String(a.code ?? '').trim().toUpperCase().replace(/[^0-9A-F]/g, '').slice(0, 8); if (code.length !== 8) return { r: { refused: 'code' }, own: {} };
       if (await DB.prepare('SELECT 1 AS x FROM referrals WHERE invitee = ?').bind(this.id).first()) return { r: { refused: 'used' }, own: {} };
       const me = await DB.prepare('SELECT created, ip_hash FROM accounts WHERE id = ?').bind(this.id).first<{ created: number; ip_hash: string | null }>();
@@ -1747,7 +1748,7 @@ export class Player {
   }
   /** (every couple of minutes) pay what this player's referral has earned */
   private async refCheck() {
-    const st = this.st as unknown as GameState | null; if (!st || st.level < 10) return;
+    const st = this.st as unknown as GameState | null; if (!REF_ON || !st || st.level < 10) return;   // (🤝 switched off: no more rewards)
     const DB = this.env.DB, r = await DB.prepare('SELECT inviter, lv10, lv30 FROM referrals WHERE invitee = ?').bind(this.id).first<{ inviter: string; lv10: number; lv30: number }>(); if (!r) return;
     if (!r.lv10) {
       const b = this.snap(); (st as { diamonds?: number }).diamonds = ((st as { diamonds?: number }).diamonds ?? 0) + REF_NEW_DIA;

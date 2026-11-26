@@ -6,7 +6,7 @@ import { PVP_REQ } from '../systems/pvp';
 import { energyLeft, GATHER_FULL, GATHER_TAIL } from '../systems/economy';
 // HUD + menus for the top-down game. Runs on top of TopDownScene and reuses the shared Panels
 // (bag, character, shop, blacksmith, building plots, class choice, menu).
-import { REF_KEY, REF_NEW_DIA } from '../systems/refer';
+import { REF_KEY, REF_NEW_DIA, REF_ON } from '../systems/refer';
 import { MOUNTS } from '../data/mounts';
 import { WING_BY_ID } from '../data/wings';
 import { openLinkGoogle } from '../net/linkGoogle';
@@ -586,7 +586,7 @@ export class TdUIScene extends Phaser.Scene {
     this.buildSkills(); this.buildAttack();
     this.time.delayedCall(60, hideWait);
     this.time.delayedCall(6000, () => {   // 🤝 came through a friend's link: the server takes the code once (it checks the rules)
-      let code = ''; try { code = localStorage.getItem(REF_KEY) ?? ''; } catch { /* storage blocked */ }
+      let code = ''; try { code = localStorage.getItem(REF_KEY) ?? ''; if (!REF_ON && code) { localStorage.removeItem(REF_KEY); code = ''; } } catch { /* storage blocked */ }
       if (!code || !isOnline()) return;
       void callServer('refUse', { code }).then(r => {
         const why = refused(r) ? (r as { refused: string }).refused : '';
