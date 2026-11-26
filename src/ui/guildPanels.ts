@@ -10,6 +10,7 @@ import { GOLD_D } from './kit';
 import type { UIKit } from './kit';
 import { BUILDINGS } from '../data/buildings';
 import { itemDef, RARITY_COLORS, RARITY_NAMES } from '../data/items';
+import { SETS } from '../data/sets';
 import { isEquipped } from '../systems/inventory';
 import { invSize } from '../core/state';
 import {
@@ -50,6 +51,7 @@ export interface GuildHost {
   k: UIKit; scene: Phaser.Scene; guildTab: GuildTab; guildSlot: number; guildPick: DefenseId | null;
   window(c: Phaser.GameObjects.Container, w: number, h: number, title: string): { x: number; y: number; w: number; h: number; g: Phaser.GameObjects.Graphics };
   rebuild(): void; close(): void; ico(x: number, y: number, key: string, box: number): Phaser.GameObjects.Image;
+  /** 🔍 an item's look-inside card (stats, special lines, set) */ showItemInfo?(it: InvItem): void;
 }
 const done = (h: GuildHost, msg: string, col = '#9fffb0') => { sfx.levelUp(); bus.emit(EV.TOAST, msg, col); bus.emit(EV.STATE_CHANGED); h.rebuild(); };
 const fail = (r: unknown) => { sfx.error(); bus.emit(EV.TOAST, whyText(r), '#ff8a8a'); };
@@ -337,6 +339,7 @@ function buildNoGuild(h: GuildHost, c: Phaser.GameObjects.Container, x: number, 
 }
 
 /** the private chest in your house: items kept at home don't take bag space */
+let stashLook = false;
 export function buildStash(h: GuildHost, c: Phaser.GameObjects.Container) {
   const s = S(), k = h.k, ui = h.scene, hm = homeOf(s), lv = houseLv(s), cap = stashSlots(lv);
   const W = Math.min(560, (ui as unknown as { VW: number }).VW - 16), H = 300;
@@ -346,12 +349,18 @@ export function buildStash(h: GuildHost, c: Phaser.GameObjects.Container) {
   c.add(k.text(L + 6, top + 4, `กระเป๋า ${s.inventory.length}/${invSize(s)} (แตะ = ฝาก)`, 8.5, '#ffe7a0'));
   c.add(k.text(R + 6, top + 4, 'ในหีบ (แตะ = เอาออก)', 8.5, '#ffe7a0'));
   c.add(k.button(R + half - 100, top + 2, 96, 16, sortLabel(), () => { cycleSort(); sfx.click(); h.rebuild(); }, { size: 7, color: 0x2a3a4a }));   // (↕ player request 24 Nov)
-  const cell = (bx: number, by: number, it: { id: string; qty: number; rar?: number }, cb: () => void) => {
+  // (player request 26 Nov: "show the special lines and the set in the chest") ◆ set (its colour), ✦ special lines, +upgrade on each
+  // cell; the 🔍 button turns taps into "look inside" instead of moving the item
+  c.add(k.button(L + half - 74, top + 2, 70, 16, stashLook ? '🔍 ดูอยู่' : '🔍 ดูของ', () => { stashLook = !stashLook; sfx.click(); h.rebuild(); }, { size: 7, color: stashLook ? 0x6a4a10 : 0x2a3a4a }));
+  const cell = (bx: number, by: number, it: InvItem, cb: () => void) => {
     const d = itemDef(it.id), rar = it.rar ?? d.rarity;
     g.fillStyle(0x2a1d12, 0.95).fillRoundedRect(bx, by, 30, 30, 3).lineStyle(1, RARITY_COLORS[rar], 1).strokeRoundedRect(bx, by, 30, 30, 3);
     if (ui.textures.exists(`icon_${d.icon}`)) c.add(h.ico(bx + 15, by + 15, `icon_${d.icon}`, 30));
     if (it.qty > 1) c.add(k.text(bx + 28, by + 20, String(it.qty), 7, '#ffffff').setOrigin(1, 0));
-    const z = ui.add.zone(bx, by, 30, 30).setOrigin(0).setInteractive(); z.on('pointerup', cb); c.add(z);
+    if (it.upg) c.add(k.text(bx + 2, by + 1, '+' + it.upg, 6.5, '#ffe07a'));
+    if (it.aff?.length) c.add(k.text(bx + 2, by + 20, '✦' + it.aff.length, 6.5, '#c8a8ff'));
+    if (it.set && SETS[it.set]) c.add(k.text(bx + 29, by, '◆', 8, '#' + SETS[it.set].col.toString(16).padStart(6, '0')).setOrigin(1, 0));
+    const z = ui.add.zone(bx, by, 30, 30).setOrigin(0).setInteractive(); z.on('pointerup', () => { if (stashLook && h.showItemInfo) { sfx.click(); h.showItemInfo(it); } else cb(); }); c.add(z);
   };
   const per = Math.floor((half - 8) / 33);
   sortItems(s.inventory.filter(it => !isEquipped(s, it.uid))).map(v => v.it).slice(0, per * 7).forEach((it, i) => cell(L + 5 + (i % per) * 33, top + 20 + Math.floor(i / per) * 33, it, () => { const r = act('stashPut', { uid: it.uid }); if (refused(r)) fail(r); else { sfx.page(); h.rebuild(); } }));

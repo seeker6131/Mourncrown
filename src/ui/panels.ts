@@ -1626,7 +1626,7 @@ export class Panels implements GuildHost {
         const ry = top + 24 + i * 30, d = itemDef(l.item.id), rr = l.item.rar ?? d.rarity;
         g.fillStyle(this.mkSel === l.id ? 0x3a2a10 : 0x1a140e, 0.9).fillRoundedRect(x + 14, ry, W - 28, 27, 3).lineStyle(1, RARITY_COLORS[rr], 0.5).strokeRoundedRect(x + 14, ry, W - 28, 27, 3);
         c.add(this.ico(x + 28, ry + 13, `icon_${d.icon}`, 26));
-        c.add(k.text(x + 44, ry + 3, `${d.name}${l.item.upg ? ' +' + l.item.upg : ''}${l.item.qty > 1 ? ' x' + l.item.qty : ''}`, 8.5, rcol(rr)));
+        { const nt = k.text(x + 44, ry + 3, `${d.name}${l.item.upg ? ' +' + l.item.upg : ''}${l.item.qty > 1 ? ' x' + l.item.qty : ''}`, 8.5, rcol(rr)); c.add(nt); const st = l.item.set ? SETS[l.item.set] : undefined; if (st) c.add(k.text(x + 48 + nt.displayWidth, ry + 4, `◆ ${st.name}`, 7.5, '#' + st.col.toString(16).padStart(6, '0'))); }   // (◆ the set, in its colour — player request 26 Nov)
         c.add(k.text(x + 44, ry + 15, [isGear(d) ? RARITY_NAMES[rr] : '', ...statLines(d, fakeInv(l.item)).slice(0, 2), (l.item.aff?.length ? `✦${l.item.aff.length} ค่าพิเศษ` : '')].filter(Boolean).join('  •  '), 6.8, '#c8b898'));
         { const z = ui.add.zone(x + 14, ry, W - 230, 27).setOrigin(0).setInteractive({ useHandCursor: true }); z.on('pointerup', () => { sfx.click(); this.showItemInfo(fakeInv(l.item)); }); c.add(z); }   // (🔍 tap to look inside)
         c.add(k.text(x + W - 200, ry + 8, l.seller, 7.5, '#9ad8ff'));
@@ -1651,7 +1651,7 @@ export class Panels implements GuildHost {
         const ry = top + 24 + i * 30, d = itemDef(l.item.id), rr = l.item.rar ?? d.rarity;
         g.fillStyle(0x1a140e, 0.9).fillRoundedRect(x + 14, ry, W - 28, 27, 3).lineStyle(1, RARITY_COLORS[rr], 0.5).strokeRoundedRect(x + 14, ry, W - 28, 27, 3);
         c.add(this.ico(x + 28, ry + 13, `icon_${d.icon}`, 26));
-        c.add(k.text(x + 44, ry + 3, `${d.name}${l.item.upg ? ' +' + l.item.upg : ''}${l.item.qty > 1 ? ' x' + l.item.qty : ''}`, 8.5, rcol(rr)));
+        { const nt = k.text(x + 44, ry + 3, `${d.name}${l.item.upg ? ' +' + l.item.upg : ''}${l.item.qty > 1 ? ' x' + l.item.qty : ''}`, 8.5, rcol(rr)); c.add(nt); const st = l.item.set ? SETS[l.item.set] : undefined; if (st) c.add(k.text(x + 48 + nt.displayWidth, ry + 4, `◆ ${st.name}`, 7.5, '#' + st.col.toString(16).padStart(6, '0'))); }   // (◆ the set, in its colour — player request 26 Nov)
         c.add(k.text(x + 44, ry + 15, [isGear(d) ? RARITY_NAMES[rr] : '', ...statLines(d, fakeInv(l.item)).slice(0, 2), (l.item.aff?.length ? `✦${l.item.aff.length} ค่าพิเศษ` : '')].filter(Boolean).join('  •  '), 6.8, '#c8b898'));
         c.add(k.text(x + W - 150, ry + 8, ago(l.at), 7.5, '#9ad8ff').setOrigin(1, 0));
         c.add(k.text(x + W - 22, ry + 3, `💰 ${l.price.toLocaleString()}`, 9, '#ffd84a').setOrigin(1, 0));
