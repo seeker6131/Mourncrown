@@ -14,7 +14,13 @@ export const WSLOT_LTD = true;
 /** director 16 Nov: the machine takes GOLD now (farm hard to spin) — an active player earns ~150-500k a day */
 export const WSLOT_PRICE = 30, WSLOT_PRICE10 = 270;   // (💎 diamonds again — director 22 Nov: the old price, today's odds)
 /** per 10,000 spins, each wing of the tier (never shown to players) */
-const WEIGHT: Record<WingTier, number> = { L: 15, SL: 4, X: 2 };   // (16 Nov: harder — gold is easier to come by than diamonds; OBT must not be flooded)
+const WEIGHT: Record<WingTier, number> = { L: 25, SL: 7, X: 2 };   // (16 Nov: harder — gold is easier to come by than diamonds; OBT must not be flooded)
+// (26 Nov, director: players said the machine is far too salty — a wing ~1 in 100 spins, a mount ~1 in 170, and no ceiling.
+//  Quietly better (with the guarantee counted): a wing ~1 in 38 spins, a mount ~1 in 45, the Limited as rare as before; no wing / mount in WS_PITY spins = the next one is
+//  a Legend or SL — "don't take advantage of the big spenders". Nothing about it is shown or announced)
+export const WS_PITY = 60;
+type WsPity = { w?: number; m?: number };
+const pityOf = (s: GameState) => ((s as GameState & { wsPity?: WsPity }).wsPity ??= {});
 /** a wing already owned turns into ⭐ star coins */
 const DUP_STARS: Record<WingTier, number> = { L: 15, SL: 40, X: 80 };
 /** what is not a wing: the god elixir (rarer) or a few mana crystals (director 16 Nov: no gold back from a gold machine) */
@@ -72,6 +78,11 @@ function roll(rnd: () => number, ltd: boolean): string | null {
   for (const w of WINGS) { if (w.season || w.box || (w.tier === 'X' && !ltd)) continue; r -= WEIGHT[w.tier]; if (r < 0) return w.id; }
   return null;
 }
+/** the guarantee's wing: a Legend or an SL of the machine (never the Limited) */
+function sure(rnd: () => number): string {
+  const l = WINGS.filter(w => !w.season && !w.box && (w.tier === 'L' || w.tier === 'SL'));
+  return wpick(l.map(w => ({ id: w.id, w: WEIGHT[w.tier] })), rnd).id;
+}
 /** spin the machine 1 or 10 times (server) */
 export function spinWings(s: GameState, n: number, rnd: () => number, ltd = WSLOT_LTD): 'diamonds' | 'bag' | 'n' | { prizes: WPrize[]; cost: number } {
   if (n !== 1 && n !== 10) return 'n';
@@ -80,8 +91,11 @@ export function spinWings(s: GameState, n: number, rnd: () => number, ltd = WSLO
   if (s.inventory.length + room(n) > invSize(s)) return 'bag';
   p.diamonds = (p.diamonds ?? 0) - cost;
   const prizes: WPrize[] = [], seen = new Map<string, number>();
+  const pt = pityOf(s);
   for (let i = 0; i < n; i++) {
-    const id = roll(rnd, ltd);
+    let id = roll(rnd, ltd);
+    if (!id && (pt.w ?? 0) + 1 >= WS_PITY) id = sure(rnd);   // (the hidden guarantee)
+    pt.w = id ? 0 : (pt.w ?? 0) + 1;
     if (id) {
       const w = WING_BY_ID[id];
       if (ownsWing(s, id)) { const st = DUP_STARS[w.tier]; p.stars = (p.stars ?? 0) + st; prizes.push({ wing: id, stars: st, text: `${w.name} (มีแล้ว → ⭐ ${st})` }); }
@@ -107,9 +121,12 @@ export function spinMounts(s: GameState, n: number, rnd: () => number): 'diamond
   if (s.inventory.length + room(n) > invSize(s)) return 'bag';
   p.diamonds = (p.diamonds ?? 0) - cost;
   const prizes: MPrize[] = [], seen = new Map<string, number>();
+  const pt = pityOf(s);
   for (let i = 0; i < n; i++) {
     let r = rnd() * 10000, got: (typeof SLOT_MOUNTS)[number] | null = null;
     for (const m of SLOT_MOUNTS) { r -= WEIGHT[m.tier] * 1.5; if (r < 0) { got = m; break; } }   // (5 mounts against 13 wings: each a little likelier)
+    if (!got && (pt.m ?? 0) + 1 >= WS_PITY) { const l = SLOT_MOUNTS.filter(m => m.tier !== 'X'); got = wpick(l.map(m => ({ ...m, w: WEIGHT[m.tier] })), rnd); }   // (the hidden guarantee: never the Limited)
+    pt.m = got ? 0 : (pt.m ?? 0) + 1;
     if (got) {
       if (hasMount(s, got.id)) { const st = DUP_STARS[got.tier]; p.stars = (p.stars ?? 0) + st; prizes.push({ mount: got.id, stars: st }); }
       else { grantMount(s, got.id); ptMark(s, 'm', got.id); prizes.push({ mount: got.id }); }
