@@ -4,7 +4,7 @@
 import { bus, EV, runtime } from '../core/events';
 import { wbBoard } from '../net/cloud';
 import { isOnline } from '../net/client';
-import { WB_EV_FIRST, WB_RANKS, WB_MILES, WB_KILL, WB_LAST, WB_MIN, fmtDmg, type WbEv, type WbReward } from '../systems/worldBoss';
+import { WB_BANDS, WB_EV_FIRST, WB_RANKS, WB_MILES, WB_KILL, WB_LAST, WB_MIN, fmtDmg, type WbEv, type WbReward } from '../systems/worldBoss';
 import type { Gift } from '../systems/mail';
 import { itemDef } from '../data/items';
 import { iconUrl } from '../core/gameRef';
@@ -13,8 +13,8 @@ import { tr } from '../core/i18n';
 import { sfx } from '../audio/sfx';
 import bossUrl from '../assets/td/bs7_idle.webp?url';
 
-export interface WbState { ev: WbEv | null; max: number; sum: number; done: { at: number; killed: boolean; last: string } | null; n: number; hitters: number; top: [string, number][]; me: { rank: number; d: number } | null; skew: number; at: number }
-export const wb: WbState = { ev: WB_EV_FIRST, max: WB_EV_FIRST.hp, sum: 0, done: null, n: 0, hitters: 0, top: [], me: null, skew: 0, at: 0 };
+export interface WbState { ev: WbEv | null; max: number; sum: number; done: { at: number; killed: boolean; last: string } | null; n: number; hitters: number; top: [string, number, number][]; bands: [string, number, number][][]; me: { rank: number; band: number; orank: number; d: number } | null; skew: number; at: number }
+export const wb: WbState = { ev: WB_EV_FIRST, max: WB_EV_FIRST.hp, sum: 0, done: null, n: 0, hitters: 0, top: [], bands: [[], [], []], me: null, skew: 0, at: 0 };
 const now = () => Date.now() + wb.skew;
 /** the event's button / portal show from now until it ends (and the day after an early end, for the results) */
 export const wbShown = () => !!wb.ev && now() < (wb.done ? Math.min(wb.ev.to, wb.done.at + 3 * 3600000) : wb.ev.to);
@@ -28,7 +28,7 @@ export async function refreshWb() {
     const r = await wbBoard() as (Partial<WbState> & { now?: number }) | null; if (!r) return;
     const was = JSON.stringify([wb.ev, wb.done]);
     wb.ev = r.ev ?? null; wb.max = Number(r.max) || 0; wb.sum = Number(r.sum) || 0; wb.done = r.done ?? null; wb.n = Number(r.n) || 0; wb.hitters = Number(r.hitters) || 0;
-    wb.top = (r.top ?? []) as [string, number][]; wb.me = r.me ?? null; wb.skew = (Number(r.now) || Date.now()) - Date.now(); wb.at = Date.now();
+    wb.top = (r.top ?? []) as WbState['top']; wb.bands = (r.bands ?? [[], [], []]) as WbState['bands']; wb.me = r.me ?? null; wb.skew = (Number(r.now) || Date.now()) - Date.now(); wb.at = Date.now();
     if (JSON.stringify([wb.ev, wb.done]) !== was) bus.emit('wb:ev');
     bus.emit('wb:state');
   } finally { busy = false; }
@@ -59,6 +59,9 @@ function css() {
 #mc-wb .tabs{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
 #mc-wb .tb{border:0;border-radius:9px;padding:5px 4px;font:800 12px system-ui;background:#3a1a24;color:#e0c0c0;cursor:pointer}
 #mc-wb .tb.on{background:linear-gradient(180deg,#c0502a,#7a2a10);color:#fff;box-shadow:0 0 12px rgba(255,120,60,.5)}
+#mc-wb .bd{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+#mc-wb .bc{border:1px solid #5a2a2a;border-radius:8px;padding:4px 2px;font:800 10.5px system-ui;background:#200a10;color:#e0c0c0;cursor:pointer}
+#mc-wb .bc.on{border-color:#ffb04a;background:#5a2010;color:#fff}
 #mc-wb table{width:100%;border-collapse:collapse;font:700 11px system-ui}
 #mc-wb td{padding:3px 6px;border-bottom:1px solid rgba(255,255,255,.06)}
 #mc-wb tr.me td{background:rgba(255,200,80,.16);color:#ffe7a0}
@@ -82,9 +85,9 @@ const giftHtml = (g: Gift, r?: WbReward) => {
   const items = (g.items ?? []).map(it => { const d = itemDef(it.id); return `<i><img src="${iconUrl(d.icon)}" alt="">${tr(d.name)} ×${it.qty}</i>`; }).join('');
   return `<div class="gift">${r?.title ? `<span class="tt">🏷 ${tr(SPECIAL_TITLES[r.title] ?? '')}</span>` : ''}${r?.sl ? `<span class="sl">🌟 ${tr('อุปกรณ์ SL ตามอาชีพ')} ×${r.sl}</span>` : ''}${items}${g.gold ? `<i>💰${g.gold.toLocaleString()}</i>` : ''}</div>`;
 };
-let tab: 'rank' | 'gift' = 'rank', timer = 0;
+let tab: 'rank' | 'gift' = 'rank', timer = 0, board = -1;   // (board: -1 = the whole server, else a level band)
 export function openWorldBoss() {
-  css(); tab = 'rank'; render(); void refreshWb().then(() => { if (document.getElementById('mc-wb')) render(); });
+  css(); tab = 'rank'; board = wb.me ? wb.me.band : bandOfMe(); render(); void refreshWb().then(() => { if (document.getElementById('mc-wb')) render(); });
 }
 function render() {
   document.getElementById('mc-wb')?.remove(); clearInterval(timer);
@@ -93,13 +96,15 @@ function render() {
   const status = wb.done ? (wb.done.killed ? `👑 ${tr('ราชันย์ล้มแล้ว!')} ${wb.done.last ? `${tr('ปิดฉากโดย')} ${wb.done.last}` : ''}` : `⌛ ${tr('อีเวนต์จบแล้ว')}`) : '';
   let body = '';
   if (tab === 'rank') {
-    const rows = wb.top.map(([n, d], i) => `<tr class="${i < 3 ? 'r' + (i + 1) : ''}${me && me.rank === i + 1 ? ' me' : n === myName && !me ? ' me' : ''}"><td>${i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1}</td><td data-notr>${esc(n)}</td><td style="text-align:right">${fmtDmg(d)}</td></tr>`).join('');
-    body = `<div class="dim">⚔ ${tr('ผู้ร่วมตี')} ${wb.hitters.toLocaleString()} ${tr('คน')} • ${tr('ในห้องบอสตอนนี้')} ${wb.n} ${tr('คน')}</div>
-      ${me ? `<div class="rw"><span class="k">${tr('อันดับของคุณ')}</span><span><b style="font-size:15px;color:#ffe7a0">#${me.rank}</b> • ${tr('ดาเมจรวม')} <b>${fmtDmg(me.d)}</b>${me.d < WB_MIN ? ` <span class="dim">(${tr('ตีให้ถึง')} ${fmtDmg(WB_MIN)} ${tr('เพื่อรับรางวัลอันดับ')})</span>` : ''}</span></div>` : `<div class="dim">${tr('คุณยังไม่ได้ตีบอส — เข้าไปตีเลย!')}</div>`}
+    const list = board < 0 ? wb.top : wb.bands[board] ?? [], mineHere = !!me && (board < 0 || board === me.band), myRank = me ? (board < 0 ? me.orank : me.rank) : 0;
+    const rows = list.map(([n, d, lv], i) => `<tr class="${i < 3 ? 'r' + (i + 1) : ''}${mineHere && myRank === i + 1 ? ' me' : ''}"><td>${i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1}</td><td data-notr>${esc(n)}</td><td class="dim">Lv${lv || '?'}</td><td style="text-align:right">${fmtDmg(d)}</td></tr>`).join('');
+    const chips = `<div class="bd"><button class="bc${board < 0 ? ' on' : ''}" data-b="-1">🌐 ${tr('ทั้งเซิร์ฟ')}</button>${WB_BANDS.map((b, i) => `<button class="bc${board === i ? ' on' : ''}" data-b="${i}">🏆 ${b.label}${me?.band === i ? ' ★' : ''}</button>`).join('')}</div>`;
+    body = `${chips}<div class="dim">${board < 0 ? `🌐 ${tr('ตารางรวมทั้งเซิร์ฟ — ไว้ดูอย่างเดียว (รางวัลแจกตามตารางช่วงเลเวล)')}` : `🏆 ${tr('ตารางนี้ได้รางวัลจริง — ช่วงเลเวลนับจากเลเวลตอนตีครั้งล่าสุด')}`} • ⚔ ${tr('ผู้ร่วมตี')} ${wb.hitters.toLocaleString()} ${tr('คน')} • ${tr('ในห้องบอสตอนนี้')} ${wb.n} ${tr('คน')}</div>
+      ${me ? `<div class="rw"><span class="k">${tr('อันดับของคุณ')}</span><span><b style="font-size:15px;color:#ffe7a0">#${me.rank}</b> ${tr('ในตาราง')} ${WB_BANDS[me.band]?.label ?? ''} • ${tr('ทั้งเซิร์ฟ')} #${me.orank} • ${tr('ดาเมจรวม')} <b>${fmtDmg(me.d)}</b>${me.d < WB_MIN ? ` <span class="dim">(${tr('ตีให้ถึง')} ${fmtDmg(WB_MIN)} ${tr('เพื่อรับรางวัลอันดับ')})</span>` : ''}</span></div>` : `<div class="dim">${tr('คุณยังไม่ได้ตีบอส — เข้าไปตีเลย!')}</div>`}
       <table>${rows || `<tr><td class="dim">${tr('ยังไม่มีใครตี — เป็นคนแรกสิ!')}</td></tr>`}</table>`;
   } else {
     const myD = me?.d ?? 0;
-    body = `<div class="dim">${tr('อันดับตามดาเมจรวมตลอดอีเวนต์ • รางวัลส่งเข้าจดหมายทันทีเมื่อจบ')}</div>
+    body = `<div class="dim">${tr('แต่ละตารางช่วงเลเวล (Lv1-29 / Lv30-59 / Lv60+) ได้รางวัลชุดนี้แยกกัน • อันดับตามดาเมจรวมตลอดอีเวนต์ • ส่งเข้าจดหมายทันทีเมื่อจบ')}</div>
       ${WB_RANKS.map(x => `<div class="rw"><span class="k">🏆 ${tr(x.r.label)}</span>${giftHtml(x.r.gift, x.r)}</div>`).join('')}
       <div class="rw"><span class="k">👑 ${tr(WB_KILL.label)}</span>${giftHtml(WB_KILL.gift)}</div>
       <div class="rw"><span class="k">⚔ ${tr(WB_LAST.label)}</span>${giftHtml(WB_LAST.gift, WB_LAST)}</div>
@@ -119,10 +124,12 @@ function render() {
   w.querySelector<HTMLButtonElement>('.x')!.onclick = () => { sfx.click(); close(); };
   w.addEventListener('pointerdown', e => { if (e.target === w) close(); });
   w.querySelectorAll<HTMLButtonElement>('.tb').forEach(b => b.onclick = () => { sfx.click(); tab = b.dataset.t as typeof tab; render(); });
+  w.querySelectorAll<HTMLButtonElement>('.bc').forEach(b => b.onclick = () => { sfx.click(); board = Number(b.dataset.b); render(); });
   w.querySelector<HTMLButtonElement>('.go')!.onclick = () => { if (!wbLive()) return; sfx.click(); close(); bus.emit('td:wboss'); };
   const lf = w.querySelector('.left')!;
   timer = window.setInterval(() => { if (!document.body.contains(w)) { clearInterval(timer); return; } lf.textContent = wbLeft(); }, 1000);
 }
+const bandOfMe = () => { const lv = Number(runtime.state?.level) || 1; return Math.max(0, WB_BANDS.findIndex(b => lv >= b.lo && lv <= b.hi)); };
 const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 /** the event starting / ending: a toast once */
 export function wbToast() { if (wbLive()) bus.emit(EV.TOAST, `🌋 ${tr('บอสโลกเปิดแล้ว! ประตูมิติอยู่ทางใต้ของหมู่บ้าน')}`, '#ff9a6a'); }

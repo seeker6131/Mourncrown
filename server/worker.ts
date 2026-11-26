@@ -41,7 +41,7 @@ import { KEEP_OPTS, ALWAYS_KEEP, wipeSave, wipeSummary } from '../src/systems/ob
 import { WING_BY_ID } from '../src/data/wings';
 import { MOUNTS } from '../src/data/mounts';
 import { isRaid, isHeaven, heavenStage, isWbMap } from '../src/world/stages';
-import { WB_EV_FIRST, WB_DAYS, WB_HP, WB_MIN, wbOpen, milesCrossed, giveWb, rankReward, fmtDmg, type WbEv } from '../src/systems/worldBoss';
+import { WB_EV_FIRST, WB_DAYS, WB_HP, WB_MIN, WB_BANDS, wbBand, wbOpen, milesCrossed, giveWb, rankReward, fmtDmg, type WbEv } from '../src/systems/worldBoss';
 import { TOWN_BLDS, TOWN_NAME, setTown, repairNeed, repairPoints, repairProgress, isRepaired, type TownRow, type TownBld } from '../src/systems/town';
 import { RAID_SECS, RAID_MIN_KILLS, RAID_ON, raidChest, nextRaid, type RaidPlan } from '../src/systems/townRaid';
 import { gainExp, derive } from '../src/systems/stats';
@@ -899,6 +899,8 @@ interface Who { /** 🏃 where the room trusts the hero to be, when, its store o
 const RUDE = ['fuck', 'shit', 'bitch', 'dick', 'เหี้ย', 'ควย', 'สัส', 'เย็ด', 'ระยำ', 'ชาติหมา', 'หี', 'แตด'];
 const cleanChat = (t: string) => { let o = t.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 90); for (const w of RUDE) o = o.split(w).join('*'.repeat(w.length)); return o; };
 type WbDone = { at: number; killed: boolean; last?: string; lastName?: string; paid?: boolean };
+/** one hero on the world boss board: name, total damage, level at the latest hit (→ the board by level) */
+type WbRow = [string, number, number?];
 export class Room {
   /** the map's monsters: the room runs them (src/server/mapSim.ts) — no player's game steers them. In memory: a room
    *  that sleeps forgets, and the map fills up again when the players' games send its walls. */
@@ -983,12 +985,12 @@ export class Room {
   }
   // ---------------------------------------------------------------- 🌋 the world boss's room (map m600 — src/systems/worldBoss.ts)
   /** the event, the damage of every hero (id → [name, damage]), the sum, and how it ended — kept in storage (days long) */
-  wb: { ev: WbEv | null; sum: number; d: Record<string, [string, number]>; done: WbDone | null; dirty: boolean; savedT: number; evT: number } | null = null;
+  wb: { ev: WbEv | null; sum: number; d: Record<string, WbRow>; done: WbDone | null; dirty: boolean; savedT: number; evT: number } | null = null;
   private wbLoading: Promise<NonNullable<Room['wb']>> | null = null;
   private wbLoad() {
     if (this.wb) return Promise.resolve(this.wb);
     return this.wbLoading ??= (async () => {
-      const ev = await wbossEvent(this.env), s = await this.store.get('wb').catch(() => null) as { id: string; sum: number; d: Record<string, [string, number]>; done: WbDone | null } | null;
+      const ev = await wbossEvent(this.env), s = await this.store.get('wb').catch(() => null) as { id: string; sum: number; d: Record<string, WbRow>; done: WbDone | null } | null;
       const same = !!ev && s?.id === ev.id;
       this.wb = { ev, sum: same ? s!.sum : 0, d: same ? s!.d : {}, done: same ? s!.done : null, dirty: false, savedT: Date.now(), evT: Date.now() };
       await this.store.put('wbroom', 1).catch(() => undefined);
@@ -1014,9 +1016,9 @@ export class Room {
     this.wbSync(now);
     if (w.dirty && now - w.savedT > 3000) this.wbSave();
   }
-  private async wbHit(me: Who, n: number, sid: number, now: number) {
+  private async wbHit(me: Who, n: number, sid: number, now: number, lv: number) {
     const w = await this.wbLoad(); if (!w.ev || w.done || !wbOpen(w.ev, now) || !this.sim) return;
-    const cur = w.d[me.id] ?? [me.name, 0], prev = cur[1]; cur[0] = me.name || cur[0]; cur[1] = prev + n; w.d[me.id] = cur; w.sum += n; w.dirty = true;
+    const cur: WbRow = w.d[me.id] ?? [me.name, 0, lv], prev = cur[1]; cur[0] = me.name || cur[0]; cur[1] = prev + n; cur[2] = lv; w.d[me.id] = cur; w.sum += n; w.dirty = true;
     this.sim.hit(sid, me.id, now, this.players()); if (!this.timer) this.start();
     const goals = milesCrossed(prev, cur[1]).map(arg => ({ kind: 'mile', arg }));
     if (goals.length) this.wbPay(me.id, goals);
@@ -1032,7 +1034,7 @@ export class Room {
   private async wbEnd(now: number, killed: boolean, last?: string, lastName?: string) {
     const w = await this.wbLoad(); if (w.done || !w.ev) return;
     w.done = { at: now, killed, last, lastName }; w.dirty = true; this.wbSave(); this.wbSync(now);
-    const top = Object.values(w.d).sort((a, b) => b[1] - a[1]).slice(0, 3).map(v => v[0]);
+    const top = Object.values(w.d).sort((a, b) => b[1] - a[1]).slice(0, 3).map(v => v[0]);   // (the whole server's top 3)
     const msg = JSON.stringify({ t: 'wbend', killed: killed ? 1 : 0, last: lastName ?? '', top });
     for (const s of this.state.getWebSockets()) { try { s.send(msg); } catch { /* closing */ } }
     const text = killed ? `👑🌋 ราชันย์มงกุฎไว้ทุกข์ล้มแล้ว! ${lastName ?? ''} ตีปิดฉาก • อันดับ 1-3: ${top.join(', ')} — รางวัลส่งเข้าจดหมายแล้ว` : `🌋 อีเวนต์บอสโลกจบแล้ว • อันดับ 1-3: ${top.join(', ')} — รางวัลส่งเข้าจดหมายแล้ว`;
@@ -1042,8 +1044,11 @@ export class Room {
   /** every reward of the ended event (each one pays once: the letter id is the guard) */
   private wbPayAll() {
     const w = this.wb; if (!w?.done || !w.ev) return;
-    const ranked = Object.entries(w.d).filter(([, v]) => v[1] >= WB_MIN).sort((a, b) => b[1][1] - a[1][1]), pays = new Map<string, { kind: string; arg: number }[]>();
-    ranked.forEach(([pid], i) => { const l: { kind: string; arg: number }[] = []; if (rankReward(i + 1)) l.push({ kind: 'rank', arg: i + 1 }); if (w.done!.killed) l.push({ kind: 'kill', arg: 0 }); if (l.length) pays.set(pid, l); });
+    const ranked = Object.entries(w.d).filter(([, v]) => v[1] >= WB_MIN).sort((a, b) => b[1][1] - a[1][1]), pays = new Map<string, { kind: string; arg: number }[]>(), seen = [0, 0, 0];
+    ranked.forEach(([pid, v]) => {   // (🏆 rewards by the rank inside the hero's level band — the whole server's board is to look at only)
+      const band = wbBand(v[2] ?? 1), rank = ++seen[band], l: { kind: string; arg: number }[] = [];
+      if (rankReward(rank)) l.push({ kind: 'rank', arg: band * 1000 + rank }); if (w.done!.killed) l.push({ kind: 'kill', arg: 0 }); if (l.length) pays.set(pid, l);
+    });
     if (w.done.killed && w.done.last) { const l = pays.get(w.done.last) ?? []; l.push({ kind: 'last', arg: 0 }); pays.set(w.done.last, l); }
     const all = [...pays];
     this.state.waitUntil?.((async () => {
@@ -1062,8 +1067,11 @@ export class Room {
     const w = await this.wbLoad(), now = Date.now();
     if (w.ev && !w.done && now >= w.ev.to) await this.wbEnd(now, false);
     const ranked = Object.entries(w.d).sort((a, b) => b[1][1] - a[1][1]), mi = ranked.findIndex(([pid]) => pid === id);
+    const bands = WB_BANDS.map((_, bi) => ranked.filter(([, v]) => wbBand(v[2] ?? 1) === bi));
+    const mine = mi >= 0 ? wbBand(ranked[mi][1][2] ?? 1) : -1, row = (v: WbRow) => [v[0], Math.round(v[1]), v[2] ?? 0];
     return { ev: w.ev, max: w.ev?.hp ?? 0, sum: w.sum, done: w.done ? { at: w.done.at, killed: w.done.killed, last: w.done.lastName ?? '' } : null, n: this.state.getWebSockets().length, hitters: ranked.length,
-      top: ranked.slice(0, 100).map(([, v]) => [v[0], Math.round(v[1])]), me: mi >= 0 ? { rank: mi + 1, d: Math.round(ranked[mi][1][1]) } : null, now };
+      top: ranked.slice(0, 100).map(([, v]) => row(v)), bands: bands.map(b => b.slice(0, 100).map(([, v]) => row(v))),
+      me: mi >= 0 ? { rank: bands[mine].findIndex(([pid]) => pid === id) + 1, band: mine, orank: mi + 1, d: Math.round(ranked[mi][1][1]) } : null, now };
   }
   // ---------------------------------------------------------------- ⚔ the village raid's room (map m300)
   plan: RaidPlan | null = null; planT = 0; rsT = 0;
@@ -1540,7 +1548,7 @@ export class Room {
       me.hitN = (me.hitN ?? 0) + 1; if (want > pool + 1) me.clip = (me.clip ?? 0) + 1;
       if (!n) { (ws as WSX).serializeAttachment(me); return; }
       me.bud -= n; if (r.wb && me.wbud !== undefined) me.wbud -= n; (ws as WSX).serializeAttachment(me);
-      if (r.wbg) { await this.wbHit(me, n, r.sid, now); return; }   // 🌋 the world boss: its own totals (the room keeps them across days)
+      if (r.wbg) { await this.wbHit(me, n, r.sid, now, lv); return; }   // 🌋 the world boss: its own totals (the room keeps them across days)
       // ⚔ (director 23 Nov: "a roaming boss must take 1-2 minutes; everyone may hit it") a new hitter makes the boss tougher by
       //  their own damage: its HP is at least WB_MIN_SECS of everyone's damage together, so a strong hero cannot end it in
       //  seconds before newer players arrive (never weaker; the Fallen Heaven's boss has its own rules)

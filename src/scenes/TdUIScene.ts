@@ -73,7 +73,7 @@ import { refreshSkinEvent, skinEventShown, skinEventLeft, openSkinChest, skinEve
 import { ensureDot } from '../world/skinFx';
 import { openWiki } from '../ui/wiki';
 import chestUrl from '../assets/event/chest.png?url';
-import { wbFlag, fmtDmg } from '../systems/worldBoss';
+import { wbFlag, fmtDmg, WB_BANDS } from '../systems/worldBoss';
 import { wb, wbShown, wbLive, wbLeft, refreshWb, openWorldBoss, wbToast } from '../ui/worldBossDom';
 import type { UIScene } from '../ui/panels';
 
@@ -355,7 +355,7 @@ export class TdUIScene extends Phaser.Scene {
         g.fillStyle(0x8a1020, 1).fillRoundedRect(X, Y + 13, Math.max(2, W * f), 10, 4).fillStyle(0xff5a3a, 0.9).fillRect(X + 2, Y + 14, Math.max(0, W * f - 4), 3);
         hp.setText(`${fmtDmg(cur)} / ${fmtDmg(max)} (${(f * 100).toFixed(2)}%)`);
       }
-      me.setText(wb.me ? `${tr('อันดับของคุณ')} #${wb.me.rank} • ${fmtDmg(wb.me.d)} • ⏳ ${wbLeft(true)}` : `⏳ ${wbLeft(true)}`);
+      me.setText(wb.me ? `${tr('อันดับของคุณ')} #${wb.me.rank} (${WB_BANDS[wb.me.band]?.label ?? ''}) • ${fmtDmg(wb.me.d)} • ⏳ ${wbLeft(true)}` : `⏳ ${wbLeft(true)}`);
     };
   }
   create() {

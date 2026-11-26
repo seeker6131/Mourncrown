@@ -26,6 +26,10 @@ export const WB_MIN = 200_000;
 /** 💥 the boss hits hard — a share of the hero's max HP (director: potions and mana run out, heroes fall and go farm) */
 export const WB_HIT = { hit: 0.13, shot: 0.13, charge: 0.22, special: 0.34, stun: 0 } as const;
 
+/** 🏆 the boards by level (director 26 Nov: "high levels win everything — drama"): each band has its own ranks 1-100 and
+ *  rewards; a hero's band = their level at their latest hit. The board of the whole server is to look at only (director) */
+export const WB_BANDS: { lo: number; hi: number; label: string }[] = [{ lo: 1, hi: 29, label: 'Lv1-29' }, { lo: 30, hi: 59, label: 'Lv30-59' }, { lo: 60, hi: 9999, label: 'Lv60+' }];
+export const wbBand = (lv: number) => Math.max(0, WB_BANDS.findIndex(b => lv >= b.lo && lv <= b.hi));
 export interface WbReward { label: string; gift: Gift; /** random SL gear pieces for the hero's class */ sl?: number; /** a title id (SPECIAL_TITLES) */ title?: string }
 const I = (id: string, qty: number) => ({ id, qty });
 export const WB_RANKS: { lo: number; hi: number; r: WbReward }[] = [
@@ -61,11 +65,11 @@ export function fmtDmg(n: number) {
 
 /** (server, Player DO) pay one world-boss reward into the mailbox — once per event (the letter id is the guard) */
 export function giveWb(s: GameState, evId: string, kind: 'rank' | 'mile' | 'kill' | 'last', arg: number, now = Date.now()): boolean {
-  const id = `${evId}-${kind}${kind === 'rank' ? '' : arg}`;
+  const id = `${evId}-${kind}${kind === 'rank' ? '' : arg}`;   // ('rank': arg = band × 1000 + the rank in that band)
   if (((s as GameState & { mail?: { id: string }[] }).mail ?? []).some(m => m.id === id)) return false;
   let r: WbReward | null, title: string, text: string;
   if (kind === 'mile') { const m = WB_MILES[arg]; if (!m) return false; r = { label: '', gift: m.gift }; title = `🌋 ดาเมจสะสมครบ ${fmtDmg(m.dmg)}!`; text = `รางวัลเป้าดาเมจบอสโลก: ${fmtDmg(m.dmg)}`; }
-  else if (kind === 'rank') { r = rankReward(arg); if (!r) return false; title = `🏆 บอสโลก อันดับ ${arg}`; text = `อีเวนต์บอสโลกจบแล้ว — คุณได้อันดับ ${arg} (${r.label})`; }
+  else if (kind === 'rank') { const rank = arg % 1000, band = WB_BANDS[Math.floor(arg / 1000)] ?? WB_BANDS[0]; r = rankReward(rank); if (!r) return false; title = `🏆 บอสโลก ${band.label} อันดับ ${rank}`; text = `อีเวนต์บอสโลกจบแล้ว — คุณได้อันดับ ${rank} ของตาราง ${band.label}`; }
   else if (kind === 'kill') { r = WB_KILL; title = '👑 ปราบบอสโลกสำเร็จ!'; text = 'ทั้งเซิร์ฟช่วยกันโค่นราชันย์มงกุฎไว้ทุกข์ได้แล้ว — รางวัลสำหรับทุกคนที่ร่วมตี'; }
   else { r = WB_LAST; title = '⚔ ตีปิดบอสโลก!'; text = 'คุณคือคนที่ปิดฉากราชันย์มงกุฎไว้ทุกข์!'; }
   if (!addMail(s, { id, from: 'บอสโลก', title, text, ...r.gift }, now)) return false;
