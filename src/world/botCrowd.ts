@@ -12,6 +12,7 @@ import { fx2 } from './fx2';
 import type { PathGrid } from './pathfind';
 import { Track } from '../net/interp';
 import type { RoomLink, Other, RoomEvent } from '../net/room';
+import { WINGS } from '../data/wings';
 
 type P = { x: number; y: number };
 interface Leg { k: 'walk' | 'fight' | 'idle' | 'enter' | 'gone'; t0: number; t1: number; x: number; y: number; path?: P[]; len?: number; d: number; seed: number; hp0: number; hp1: number }
@@ -29,6 +30,15 @@ export interface BotHost {
 }
 const dirOf = (dx: number, dy: number) => (Math.round((Math.PI / 2 - Math.atan2(dy, dx)) / (Math.PI / 4)) % 8 + 8) % 8;
 
+/** 🤖 (director 26 Nov: "bots should look real") what a bot has, from its own seed so it never changes: about a third keep
+ *  the free snake pet, some Lv15+ fly a Legend wing from the machine (never an SL / Limited — the rare ones stay rare) */
+const BOT_WINGS = WINGS.filter(w => w.tier === 'L' && !w.box && !w.season).map(w => w.id);
+function botLooks(i: number, lv: number): { sn?: number; wg?: string } {
+  const r = rng(hash('looks' + i)), o: { sn?: number; wg?: string } = {};
+  if (r() < 0.34) o.sn = 1;
+  if (lv >= 15 && r() < 0.2 && BOT_WINGS.length) o.wg = BOT_WINGS[Math.floor(r() * BOT_WINGS.length)];
+  return o;
+}
 export class BotCrowd {
   private sims = new Map<string, Sim>(); private checkT = 0;
   constructor(private h: BotHost, private link: RoomLink, private room: string) {}
@@ -128,7 +138,7 @@ export class BotCrowd {
       if (leg.k !== 'fight' && s.mon) this.monEnd(s, s.monLeg?.hp1 === 0);
       if (!show) { this.link.others.delete(s.b.id); continue; }
       let o = this.link.others.get(s.b.id) as (Other & { bot?: number }) | undefined;
-      if (!o) { o = { id: s.b.id, name: s.b.name, x: p.x, y: p.y, tx: p.x, ty: p.y, d: p.d, f: s.key, mv: p.mv, hp: p.hp, a: 0, r: '', lv: s.lv, seen: pnow, tr: new Track(), bot: 1 } as Other & { bot: number }; this.link.others.set(s.b.id, o); }
+      if (!o) { o = { id: s.b.id, name: s.b.name, x: p.x, y: p.y, tx: p.x, ty: p.y, d: p.d, f: s.key, mv: p.mv, hp: p.hp, a: 0, r: '', lv: s.lv, seen: pnow, tr: new Track(), bot: 1, ...botLooks(s.b.i, s.lv) } as Other & { bot: number }; this.link.others.set(s.b.id, o); }
       const fd = leg.k === 'fight' && s.mon ? dirOf(s.mon.x - p.x, s.mon.y - p.y) : p.d;
       Object.assign(o, { tx: p.x, ty: p.y, x: p.x, y: p.y, d: fd, mv: p.mv, hp: p.hp, seen: pnow });
       if (leg.k === 'fight') {   // a swing every ~0.85 s, shown like anyone's

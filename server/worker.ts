@@ -985,7 +985,7 @@ export class Room {
   }
   // ---------------------------------------------------------------- 🌋 the world boss's room (map m600 — src/systems/worldBoss.ts)
   /** the event, the damage of every hero (id → [name, damage]), the sum, and how it ended — kept in storage (days long) */
-  wb: { ev: WbEv | null; sum: number; d: Record<string, WbRow>; done: WbDone | null; dirty: boolean; savedT: number; evT: number } | null = null;
+  wb: { ev: WbEv | null; sum: number; d: Record<string, WbRow>; done: WbDone | null; dirty: boolean; savedT: number; evT: number; /** the latest hitter with WB_MIN damage (the last hit counts only for a real fighter) */ lastOk?: [string, string] } | null = null;
   private wbLoading: Promise<NonNullable<Room['wb']>> | null = null;
   private wbLoad() {
     if (this.wb) return Promise.resolve(this.wb);
@@ -1020,10 +1020,11 @@ export class Room {
     const w = await this.wbLoad(); if (!w.ev || w.done || !wbOpen(w.ev, now) || !this.sim) return;
     const cur: WbRow = w.d[me.id] ?? [me.name, 0, lv], prev = cur[1]; cur[0] = me.name || cur[0]; cur[1] = prev + n; cur[2] = lv; w.d[me.id] = cur; w.sum += n; w.dirty = true;
     this.sim.hit(sid, me.id, now, this.players()); if (!this.timer) this.start();
+    if (cur[1] >= WB_MIN) w.lastOk = [me.id, me.name];
     const goals = milesCrossed(prev, cur[1]).map(arg => ({ kind: 'mile', arg }));
     if (goals.length) this.wbPay(me.id, goals);
     this.wbSync(now);
-    if (w.sum >= w.ev.hp) await this.wbEnd(now, true, me.id, me.name);
+    if (w.sum >= w.ev.hp) { const ok = cur[1] >= WB_MIN ? [me.id, me.name] : w.lastOk; await this.wbEnd(now, true, ok?.[0], ok?.[1]); }   // (director: one stray hit never takes the last-hit reward — the latest real fighter gets it)
   }
   private wbPay(pid: string, list: { kind: string; arg: number }[]) {
     const ev = this.wb?.ev?.id; if (!ev) return Promise.resolve();
@@ -1039,6 +1040,7 @@ export class Room {
     for (const s of this.state.getWebSockets()) { try { s.send(msg); } catch { /* closing */ } }
     const text = killed ? `👑🌋 ราชันย์มงกุฎไว้ทุกข์ล้มแล้ว! ${lastName ?? ''} ตีปิดฉาก • อันดับ 1-3: ${top.join(', ')} — รางวัลส่งเข้าจดหมายแล้ว` : `🌋 อีเวนต์บอสโลกจบแล้ว • อันดับ 1-3: ${top.join(', ')} — รางวัลส่งเข้าจดหมายแล้ว`;
     this.state.waitUntil?.(this.env.ROOM.get(this.env.ROOM.idFromName('chat-world')).fetch(new Request('https://r/say', { method: 'POST', body: JSON.stringify({ text }) })).catch(() => undefined));
+    if (killed && lastName) this.state.waitUntil?.(this.env.ROOM.get(this.env.ROOM.idFromName('chat-world')).fetch(new Request('https://r/wbkill', { method: 'POST', body: JSON.stringify({ name: lastName }) })).catch(() => undefined));   // (a big banner on every screen)
     this.wbPayAll();
   }
   /** every reward of the ended event (each one pays once: the letter id is the guard) */
@@ -1243,6 +1245,11 @@ export class Room {
       const b = await req.json() as { room?: string; ps?: { id: string; lv: number }[] }, now = Date.now(), bk = await this.pLoad(), g: Record<string, string[]> = {};
       for (const q of (b.ps ?? []).slice(0, 300)) { const p = partyOf(bk, String(q.id)); if (!p) continue; g[q.id] = p.members; const i = bk.info.get(q.id); if (i) { i.room = String(b.room ?? '').slice(0, 32); i.lv = Math.max(1, Math.min(999, Number(q.lv) || i.lv)); i.seen = now; } }
       return new Response(JSON.stringify({ g }));
+    }
+    if (u.pathname === '/wbkill') {   // 🌋 (from the world boss's room) the boss fell: a big banner on every screen online
+      const b = await req.json() as { name?: string }, m = JSON.stringify({ t: 'wbk', name: String(b.name ?? '').slice(0, 16) });
+      for (const ws of this.state.getWebSockets()) { try { ws.send(m); } catch { /* closing */ } }
+      return new Response('{}');
     }
     if (u.pathname === '/sboxnote') {   // (from a player) 🎁 someone opened a wing: world chat + a big banner with an aura for everyone online
       const b = await req.json() as { name: string; wing: string; tier: string }, now = Date.now(), tn = b.tier === 'X' ? 'Limited' : b.tier;

@@ -131,5 +131,24 @@ function render() {
 }
 const bandOfMe = () => { const lv = Number(runtime.state?.level) || 1; return Math.max(0, WB_BANDS.findIndex(b => lv >= b.lo && lv <= b.hi)); };
 const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
+/** 🌋 the world boss fell: a big banner on every screen (director: the last hit should be seen by everyone) */
+function killBanner(m: { name?: string }) {
+  if (!document.getElementById('mc-wbk-css')) {
+    const st = document.createElement('style'); st.id = 'mc-wbk-css';
+    st.textContent = '@keyframes mcWbkIn{0%{transform:translate(-50%,-30px) scale(.7);opacity:0}12%{transform:translate(-50%,0) scale(1.08);opacity:1}22%{transform:translate(-50%,0) scale(1)}90%{opacity:1}100%{opacity:0}}@keyframes mcWbkRays{to{transform:translate(-50%,-50%) rotate(360deg)}}@keyframes mcWbkGlow{50%{box-shadow:0 0 40px 14px #ff6a3a99,0 0 120px 40px #b05aff66}}';
+    document.head.append(st);
+  }
+  document.getElementById('mc-wbk')?.remove();
+  const b = document.createElement('div'); b.id = 'mc-wbk';
+  b.style.cssText = 'position:fixed;left:50%;top:64px;z-index:58;pointer-events:none;animation:mcWbkIn 8s ease forwards;transform:translateX(-50%)';
+  b.innerHTML = `<div style="position:absolute;left:50%;top:50%;width:460px;height:460px;transform:translate(-50%,-50%);background:repeating-conic-gradient(#ff7a3a33 0 9deg,transparent 9deg 18deg);border-radius:50%;animation:mcWbkRays 6s linear infinite;-webkit-mask:radial-gradient(circle,#000 30%,transparent 70%);mask:radial-gradient(circle,#000 30%,transparent 70%)"></div>
+    <div style="position:relative;padding:12px 28px;border-radius:14px;background:linear-gradient(135deg,rgba(70,16,20,.96),rgba(30,8,30,.96));border:2px solid #ffb04a;box-shadow:0 0 24px 6px #ff6a3a88;animation:mcWbkGlow 1.3s ease-in-out infinite;text-align:center;font-family:system-ui,sans-serif">
+      <div style="font:800 13px system-ui;color:#ffd8a0">🌋 ${tr('ราชันย์มงกุฎไว้ทุกข์ล้มแล้ว!')}</div>
+      <div style="font:900 21px system-ui;color:#fff;text-shadow:0 2px 0 #000">⚔ ${esc(String(m.name ?? ''))} ${tr('ปิดฉากราชันย์!')}</div>
+      <div style="font:800 12px system-ui;color:#ff9cff">${tr('รางวัลส่งเข้าจดหมายทุกคนที่ร่วมตีแล้ว')}</div></div>`;
+  b.setAttribute('data-notr-skip', '');
+  document.body.append(b); sfx.levelUp(); setTimeout(() => b.remove(), 8200);
+}
+bus.on('wb:kill', killBanner);
 /** the event starting / ending: a toast once */
 export function wbToast() { if (wbLive()) bus.emit(EV.TOAST, `🌋 ${tr('บอสโลกเปิดแล้ว! ประตูมิติอยู่ทางใต้ของหมู่บ้าน')}`, '#ff9a6a'); }
