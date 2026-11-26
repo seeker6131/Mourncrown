@@ -2802,8 +2802,10 @@ export class TopDownScene extends Phaser.Scene {
     const h = this.hero; this.heroMoving = false;
     if (this.dead) { /* dying */ } else if (time < this.stunUntil) { /* dazed */ } else if (this.attacking) { /* finish the swing first */ } else if (len > 0) {
       mx /= len; my /= len;
-      const wg = this.riding || isPvp(this.stageN) ? null : activeWing(S());   // (⚔ battlefield: no speed bought with diamonds)   // (🪽 / ⛈: one at a time, never on a mount — director)
-      const sp = 108 * (this.riding ? rideSpeed(MOUNTS[this.riding.id].speed, this.riding.skin) : vipActive(S()) && !isPvp(this.stageN) ? VIP_WALK : 1) * (this.riding || isPvp(this.stageN) ? 1 : wg ? wingSpeed(wg) : activePet(S()) ? CLOUD_SPEED : 1) * dt / 1000;   // (⛈ storm cloud +5%)   // VIP walks x1.15 (mounts faster)   // director: a little faster (was 92); a mount faster still (dragon > horse)
+      const wg = isPvp(this.stageN) ? null : activeWing(S());   // (⚔ battlefield: no speed bought with diamonds)
+      // (director 27 Nov: wings stay on while riding — the faster of the two counts, they never add up)
+      const walkK = (vipActive(S()) && !isPvp(this.stageN) ? VIP_WALK : 1) * (isPvp(this.stageN) ? 1 : wg ? wingSpeed(wg) : activePet(S()) ? CLOUD_SPEED : 1);
+      const sp = 108 * (this.riding ? Math.max(rideSpeed(MOUNTS[this.riding.id].speed, this.riding.skin), wg ? walkK : 1) : walkK) * dt / 1000;   // (⛈ storm cloud +5%)   // VIP walks x1.15 (mounts faster)   // director: a little faster (was 92); a mount faster still (dragon > horse)
       this.heroMoving = true;
       const nx = h.x + mx * sp, ny = h.y + my * sp;
       const ok = (x: number, y: number) => this.canStand(x, y), x0 = h.x, y0 = h.y;
@@ -2837,20 +2839,22 @@ export class TopDownScene extends Phaser.Scene {
     if (this.supAura) this.supAura.setVisible(h.visible && !this.dead && !this.fAura).setPosition(h.x, h.y + 2).setDepth(h.y - 4);
     if (this.heroRing) { const fight = (!!this.stageN && !this.wild) || !!this.raid || !!this.defense; this.heroRing.setVisible(fight && h.visible && !this.dead && !this.upgRing).setPosition(h.x, h.y - 1).setDepth(h.y - 3); }   // (centred on the feet — 2px lower read as floating, director)
     { // riding: on when a mount is chosen, outdoors, not in a fight / at work (attacks and gathering get off for 2.5 s)
-      const want = activeWing(S()) || isPvp(this.stageN) ? null : mountOn(S()), can = !!want && this.inside < 0 && !this.dead && time > this.rideBlockT && mountReady(this, want);
+      const want = isPvp(this.stageN) ? null : mountOn(S()), can = !!want && this.inside < 0 && !this.dead && time > this.rideBlockT && mountReady(this, want);
       const skin = want === 'horse' ? activeHorseSkin(S()) : null;
       if (can && (!this.riding || this.riding.id !== want || this.riding.skin !== skin)) { this.riding?.destroy(); this.riding = new Riding(this, want!, h.x, h.y, skin); this.combat.vfx.dust(h.x, h.y, 6, 16); }
       else if (!can && this.riding) { this.riding.destroy(); this.riding = undefined; this.combat.vfx.dust(h.x, h.y, 6, 16); if (h.alpha === 0) h.setAlpha(1); }
       if (this.riding) { this.riding.update(h.x, h.y, this.dir, this.heroMoving, this.F.key, h.scaleX, time); h.setAlpha(0); }
     }
     {   // 🪽 the wings: float (legs still, the shadow stays on the ground), flap; on the ground while gathering in the Deepwild
-      const w = this.riding || this.dead || this.inside >= 0 ? null : activeWing(S()), id = w?.id ?? '';
+      const w = this.dead || this.inside >= 0 || isPvp(this.stageN) ? null : activeWing(S()), id = w?.id ?? '';
       if (this.wingView && this.wingView.id !== id) { this.wingView.destroy(); this.wingView = undefined; }
       if (id && !this.wingView) this.wingView = new WingView(this, id);
-      const grounded = !w || (this.wild && S().outfit === 'gather');
+      const grounded = !w || !!this.riding || (this.wild && S().outfit === 'gather');   // (on a mount: the mount carries the hero, no floating)
       this.wingLift = grounded ? 0 : WING_LIFT + Math.sin(time / 230) * 1.5;
       liftSprite(h, this.wingLift);
-      this.wingView?.update(h.x, h.y, this.wingLift, headH(this, this.F.key) * h.scaleY, this.dir, this.heroMoving, time, h.visible && !this.dead);
+      const body = headH(this, this.F.key) * h.scaleY;
+      if (this.riding) this.wingView?.ride(this.riding, body, this.dir, this.heroMoving, time, !this.dead);   // (🪽 on the rider's back — director 27 Nov)
+      else this.wingView?.update(h.x, h.y, this.wingLift, body, this.dir, this.heroMoving, time, h.visible && !this.dead);
     }
     {   // 💫 the fashion aura (or one tried on in the shop): not in PvP, not indoors, not when dead
       const tr = this.fAuraTry && this.fAuraTry.until > Date.now() ? this.fAuraTry.id : null, id = isPvp(this.stageN) || this.inside >= 0 ? '' : tr ?? activeFAura(S()) ?? '';

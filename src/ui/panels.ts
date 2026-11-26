@@ -360,7 +360,7 @@ export class Panels implements GuildHost {
       const owned = WINGS.filter(w => ownsWing(s, w.id));
       if (owned.length && owned.some(w => !ui.textures.exists('wing_' + w.id))) ensureAllWings(ui, owned.map(w => w.id), () => { if (this.cur === 'bag') this.rebuild(); });
       for (const w of owned) list.push({ id: 'wing:' + w.id, name: `🪽 ${w.name}`, desc: `[${TIER_NAME[w.tier]}] ใส่แล้วตัวลอย ปีกกระพือ ผู้เล่นคนอื่นเห็น\n💨 วิ่งเร็วขึ้น ${Math.round((wingSpeed(w) - 1) * 100)}%${w.tier === 'X' ? '\n✨ ออร่าพิเศษ' : w.tier === 'SL' ? '\n✨ ออร่าบาง' : ''}\nใส่ได้ทีละอย่าง: พาหนะ / ปีก / เมฆพายุ`, tex: 'wing_' + w.id, frame: 0, emoji: '🪽', on: activeWing(s)?.id === w.id,
-        use: () => { setWing(s, w.id); if (mountOn(s)) act('mountSelect', { id: null }); if (cosOn(s, 'pet')) act('cosmetic', { k: 'pet', on: false }); }, off: () => { setWing(s, null); } });
+        use: () => { setWing(s, w.id); if (cosOn(s, 'pet')) act('cosmetic', { k: 'pet', on: false }); }, off: () => { setWing(s, null); } });
     } else {
       const ride = mountOn(s), black = !!activeHorseSkin(s);
       for (const id of MOUNT_ORDER) {
@@ -368,7 +368,7 @@ export class Panels implements GuildHost {
         const d = MOUNTS[id], vs: (string | null)[] = id === 'horse' && cosOwned(s, 'horse') ? [null, 'horse_black'] : [null];
         for (const skin of vs) list.push({ id: id + (skin ?? ''), name: skin ? '🐴 ม้าดำนิล' : d.name, desc: `💨 วิ่งเร็วขึ้น ${Math.round((rideSpeed(d.speed, skin) - 1) * 100)}%\n${skin ? 'ม้าศึกสีดำนิล — เร็วกว่าม้าปกติ' : d.desc}`, tex: `m_${d.key}_idle`, frame: 1, tint: skin ? SKIN_TINT[skin] : undefined,
           on: ride === id && (id !== 'horse' || black === !!skin),
-          use: () => { setWing(s, null); if (cosOn(s, 'pet')) act('cosmetic', { k: 'pet', on: false }); if (id === 'horse' && cosOwned(s, 'horse')) act('cosmetic', { k: 'horse', on: !!skin }); act('mountSelect', { id }); },
+          use: () => { if (cosOn(s, 'pet')) act('cosmetic', { k: 'pet', on: false }); if (id === 'horse' && cosOwned(s, 'horse')) act('cosmetic', { k: 'horse', on: !!skin }); act('mountSelect', { id }); },
           off: () => act('mountSelect', { id: null }) });
       }
     }

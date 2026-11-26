@@ -113,11 +113,12 @@ export class OtherPlayers {
       if (rid && !v.ride) v.ride = new Riding(this.sc, rid, o.x, o.y, skin);
       if (v.ride) { v.ride.update(Math.round(o.x), Math.round(o.y), o.d, moving, form, v.sp.scaleX, now); v.sp.setAlpha(0); v.sh.setVisible(false); }
       // their wings (🪽): float, flap, effects (low graphics: the wings only)
-      { const wid = o.wg && !rid && WING_BY_ID[o.wg] ? o.wg : '';
+      { const wid = o.wg && WING_BY_ID[o.wg] ? o.wg : '';   // (🪽 on a mount too — director 27 Nov)
         if (v.wing && v.wing.id !== wid) { v.wing.destroy(); v.wing = undefined; }
         if (wid && !v.wing) v.wing = new WingView(this.sc, wid, !gfx.low);
-        v.lift = wid ? WING_LIFT + Math.sin(now / 230) * 1.5 : 0; liftSprite(v.sp, v.lift);
-        v.wing?.update(o.x, o.y, v.lift, headH(this.sc, form) * v.sp.scaleY, o.d, moving, now, true); }
+        v.lift = wid && !v.ride ? WING_LIFT + Math.sin(now / 230) * 1.5 : 0; liftSprite(v.sp, v.lift);
+        if (v.ride) v.wing?.ride(v.ride, headH(this.sc, form) * v.sp.scaleY, o.d, moving, now, true);
+        else v.wing?.update(o.x, o.y, v.lift, headH(this.sc, form) * v.sp.scaleY, o.d, moving, now, true); }
       // their storm cloud
       const pe = o.pe && !gfx.low;   // (low graphics: other players' pets hidden)
       if (pe && !v.pet) v.pet = new StormCloud(this.sc, o.x, o.y - 30); else if (!pe && v.pet) { v.pet.destroy(); v.pet = undefined; }
