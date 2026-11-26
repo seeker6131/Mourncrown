@@ -39,7 +39,7 @@ export function probeInit(game: Phaser.Game, where: () => string) {
   whereOf = where; queue = load(); void flushProbes();
   const onErr = (m: string, s: string) => {
     const key = m.slice(0, 120); if (!m || seenErr.has(key) || errN >= MAX_ERR) return;
-    if (/ResizeObserver|Script error\.?$|extension:\/\//.test(m)) return;   // (browser noise, not the game)
+    if (/ResizeObserver|Script error\.?$|extension:\/\/|Java object is gone/.test(m) || /iabjs:\/\/|extension:\/\//.test(s)) return;   // (browser noise, not the game — e.g. the Facebook / Instagram in-app browser's own logger)
     seenErr.add(key); errN++;
     add({ k: 'err', m: m.slice(0, 200), s: s.split('\n').slice(0, 4).map(l => l.trim().replace(/https?:\/\/[^/]+\//, '')).join(' | ').slice(0, 300), where: whereOf() });
   };
