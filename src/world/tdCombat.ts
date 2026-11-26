@@ -1,3 +1,4 @@
+import { fontText, fontOk } from './dmgFont';
 import { WB_BOSS, WB_HIT } from '../systems/worldBoss';
 import { MOUNTS } from '../data/mounts';
 import { dailyToasts } from '../systems/daily';
@@ -786,21 +787,20 @@ export class Combat {
 
   /** big readable damage numbers: pop in, hang, drift up; crits get a label and a bigger punch */
   dmgText(x: number, y: number, dmg: number, st: { col: string; stroke: string; size: number }, crit: boolean, magic: boolean) {
-    const z = this.s.cameras.main.zoom, res = Math.max(3, z * 3);
-    const txt = (crit ? (magic ? '✦' : '') : '') + dmg.toLocaleString();
-    const t = this.s.add.text(x, y, txt, { fontFamily: 'Arial Black, Impact, sans-serif', fontSize: st.size + 'px', fontStyle: 'bold', color: st.col, stroke: st.stroke, strokeThickness: crit ? 4 : 3, resolution: res })
-      .setOrigin(0.5).setDepth(99999).setScale(crit ? 1.9 : 1.3);
+    const txt = (crit ? (magic ? '✦' : '') : '') + dmg.toLocaleString('en-US');
+    const t = fontText(this.s, x, y, txt, st.col, st.size).setDepth(99999).setScale(crit ? 1.9 : 1.3);   // (⚡ one font picture — no new texture per hit)
     this.s.tweens.add({ targets: t, scale: 1, duration: crit ? 180 : 120, ease: 'Back.easeOut' });
     this.s.tweens.add({ targets: t, y: y - (crit ? 26 : 18), alpha: 0, delay: crit ? 520 : 380, duration: 600, ease: 'Quad.easeIn', onComplete: () => t.destroy() });
     if (crit) {
-      const lb = this.s.add.text(x, y - st.size * 0.9, magic ? 'MAGIC CRIT!' : 'CRITICAL!', { fontFamily: 'sans-serif', fontSize: '7px', fontStyle: 'bold', color: st.col, stroke: '#000000', strokeThickness: 2, resolution: res }).setOrigin(0.5).setDepth(99999);
+      const lb = fontText(this.s, x, y - st.size * 0.9, magic ? 'MAGIC CRIT!' : 'CRITICAL!', st.col, 7).setDepth(99999);
       this.s.tweens.add({ targets: lb, y: lb.y - 24, alpha: 0, delay: 420, duration: 600, onComplete: () => lb.destroy() });
     }
   }
 
   float(x: number, y: number, t: string, col: string, size: number) {
     const z = this.s.cameras.main.zoom;
-    const tx = this.s.add.text(x, y, t, { fontFamily: 'sans-serif', fontSize: size + 'px', color: col, stroke: '#0b0f0c', strokeThickness: 3, resolution: Math.max(2, z * 2) }).setOrigin(0.5).setDepth(99999);
+    const tx = fontOk(t) ? fontText(this.s, x, y, t, col, size).setDepth(99999)   // (⚡ numbers / MISS / EXP: the font picture)
+      : this.s.add.text(x, y, t, { fontFamily: 'sans-serif', fontSize: size + 'px', color: col, stroke: '#0b0f0c', strokeThickness: 3, resolution: Math.min(4, Math.max(2, z * 2)) }).setOrigin(0.5).setDepth(99999);   // (Thai / emoji: a Text, its canvas capped at 4×)
     this.s.tweens.add({ targets: tx, y: y - 18, alpha: 0, duration: 1100, ease: 'Quad.easeOut', onComplete: () => tx.destroy() });
   }
 
