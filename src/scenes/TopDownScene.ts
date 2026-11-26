@@ -58,6 +58,7 @@ import { WingView, liftSprite } from '../world/wingView';
 import { AuraView } from '../world/auraView';
 import { activeFAura } from '../systems/fashionAura';
 import { potOf, pickPotion, POT_CD, autoOf, potCount } from '../systems/potions';
+import { abNote, abDied, abClear, abTake } from '../systems/autoBack';
 import { farmGoal, farmLeft, farmDone, FARM_KEYS, FARM_NAMES, type FarmGoal } from '../systems/farm';
 import { accountName } from '../net/cloud';
 import { RoomLink } from '../net/room';
@@ -464,6 +465,9 @@ export class TopDownScene extends Phaser.Scene {
     // the game reloads itself for an update: where to bring the player back (a dungeon run / raid / war cannot be resumed: it waits)
     resumeFrom(() => { saveGame(S()); return { busy: this.dungeon || this.raidMode || !!this.warSide, at: { stage: this.stageN, room: this.roomPick, guild: this.gv, inside: this.inside, x: Math.round(this.hero.x), y: Math.round(this.hero.y), farm: !!this.farm, at: Date.now() } }; });
     if (this.resumePos) { const rp = this.resumePos; this.resumePos = null; this.time.delayedCall(60, () => { if (!this.hero?.active) return; this.hero.setPosition(rp.x, rp.y); this.cameras.main.centerOn(rp.x, rp.y); }); }   // (a spot that is blocked now is fixed by the stuck rescue in update())
+    this.abT = 0;
+    if (this.stageN >= 1 && this.stageN <= 50) this.events.once('shutdown', () => { if (!this.dead) abClear(); });   // (▶ the map left by hand: AUTO doesn't come back here)
+    if (!this.stageN && !this.gv && this.inside < 0) this.time.delayedCall(2200, () => this.autoBack());
     if (this.resumeFarm && this.wild) { this.resumeFarm = false; this.time.delayedCall(1500, () => { if (this.sys.isActive() && !this.farm) this.startFarm(); }); }
     createFx2Anims(this); createMountAnims(this);
     this.time.delayedCall(300, () => this.loadLater());
@@ -632,7 +636,7 @@ export class TopDownScene extends Phaser.Scene {
     this.events.on('addedtoscene', (o: Phaser.GameObjects.GameObject) => { if (!this.makingUi) uiCam.ignore(o); });
     cam.ignore(ui);
     this.scale.on('resize', () => uiCam.setSize(this.scale.width, this.scale.height));
-    if (this.input.keyboard) { this.keys = this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT') as Record<string, Phaser.Input.Keyboard.Key>; this.input.keyboard.on('keydown-SPACE', () => this.attack()); ['ONE', 'TWO', 'THREE'].forEach((k, i) => this.input.keyboard!.on('keydown-' + k, () => this.castSkill(i))); this.input.keyboard.on('keydown-Q', () => this.toggleAuto()); }
+    if (this.input.keyboard) { this.keys = this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT') as Record<string, Phaser.Input.Keyboard.Key>; this.input.keyboard.on('keydown-SPACE', () => this.attack()); ['ONE', 'TWO', 'THREE', 'FOUR'].forEach((k, i) => this.input.keyboard!.on('keydown-' + k, () => this.castSkill(i))); this.input.keyboard.on('keydown-Q', () => this.toggleAuto()); }
     this.input.mouse?.disableContextMenu();
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => { if (this.ui?.blocks(p) || this.selectUi) return;
       // 🖱 a mouse (PC — a player's report): click the ground to walk there, click a monster (or right-click) to attack
@@ -1887,7 +1891,7 @@ export class TopDownScene extends Phaser.Scene {
       if (!best) { bus.emit(EV.TOAST, 'ไปตรงนั้นไม่ได้', '#ff9a6a'); return; }
       [gx, gy] = best;
     }
-    if (S().auto) { S().auto = false; bus.emit(EV.STATE_CHANGED); }
+    if (S().auto) { S().auto = false; abClear(); bus.emit(EV.STATE_CHANGED); }
     this.walkGoal = { x: gx, y: gy, key: {} }; this.path = null;
     this.walkMark ??= this.add.graphics();
     if (!quiet) bus.emit(EV.TOAST, '🚶 กำลังเดินไปจุดที่เลือก — ขยับจอยเพื่อยกเลิก', '#ffe7a0');
@@ -2131,7 +2135,7 @@ export class TopDownScene extends Phaser.Scene {
       this.ui?.panels.open('farm'); return;
     }
     if (this.wild && s.auto) { this.stopFarm('⏹ หยุดฟาร์มออโต้'); return; }
-    s.auto = !s.auto; this.autoBad.clear(); saveGame(s);
+    s.auto = !s.auto; this.autoBad.clear(); saveGame(s); if (!s.auto) abClear();
     this.autoHome = s.auto ? { x: this.hero.x, y: this.hero.y, n: this.stageN } : null;   // (the hunting circle's middle — AUTO settings)
     // director: auto fights monsters and guild battles (each player chooses: watch their hero fight, or play by hand);
     // gathering in the Deepwild is always by hand
@@ -2148,7 +2152,7 @@ export class TopDownScene extends Phaser.Scene {
     const ranged = ['hr4', 'hr5', 'hr6', 'hr7', 'hr8', 'hr9'].includes(this.F.key);
     if (this.raid || this.defense) {   // guild battles: guards near the hero first, then the nearest building (enemy village) / raider (home)
       const f = this.battleFoe(ranged, bad); if (!f) return [0, 0];
-      if (f.d < 150) for (let i = 0; i < 3; i++) {
+      if (f.d < 150) for (let i = 0; i < 4; i++) {
         const id = currentSkills(s)[i], sk = id ? SKILL_BY_ID[id] : null;
         if (!sk || (this.skillReady[id] ?? 0) > this.time.now || (s.mp ?? 0) < sk.mp) continue;
         if (sk.kind === 'heal' && s.hp > d.maxHp * 0.6) continue;
@@ -2160,12 +2164,13 @@ export class TopDownScene extends Phaser.Scene {
     } else {
       if (this.wild) { if (this.farm && vipActive(s)) return this.farmStep(time); if (this.farm) this.stopFarm('👑 VIP หมดอายุ — หยุดฟาร์มออโต้'); s.auto = false; return [0, 0]; }
       if (!this.stageN || this.wild) { if (time > this.autoTipT) { this.autoTipT = time + 15000; bus.emit(EV.TOAST, 'ออโต้ทำงานเฉพาะแผนที่มอน/ดันเจี้ยน — ป่าดงดิบต้องเก็บเอง', '#e8c872'); } return [0, 0]; }
+      if (this.stageN <= 50 && time > this.abT) { this.abT = time + 15000; abNote(this.stageN, s.name ?? ''); }   // (▶ the comeback note: systems/autoBack.ts)
       // ⚔ MMO-style AUTO (player feedback 14 Nov) — the player's own settings for a VIP, the plain defaults for others (director)
       if (!this.autoHome || this.autoHome.n !== this.stageN) this.autoHome = { x: h.x, y: h.y, n: this.stageN };   // (AUTO already on when the map was entered)
       const ao = autoOf(s, vipActive(s)), home = this.autoHome, inR = (q: { x: number; y: number }) => !ao.aRange || !home || Math.hypot(q.x - home.x, q.y - home.y) <= ao.aRange;
       // bag full / out of HP potions: as chosen (fight on, stop, or walk home)
       const full = s.inventory.length >= invSize(s), noPot = potCount(s, 'hp') === 0 && !(potOf(s).vipAuto && vipActive(s));
-      const quit = (why: string, how: 'stop' | 'home') => { s.auto = false; saveGame(s); bus.emit(EV.STATE_CHANGED); bus.emit(EV.TOAST, why, '#ffd8a0'); if (how === 'home') this.navHome(); return [0, 0] as [number, number]; };
+      const quit = (why: string, how: 'stop' | 'home') => { s.auto = false; abClear(); saveGame(s); bus.emit(EV.STATE_CHANGED); bus.emit(EV.TOAST, why, '#ffd8a0'); if (how === 'home') this.navHome(); return [0, 0] as [number, number]; };
       if (full && ao.aBag !== 'fight') return quit(ao.aBag === 'home' ? '🎒 กระเป๋าเต็ม — ออโต้พาเดินกลับหมู่บ้าน' : '🎒 กระเป๋าเต็ม — หยุดออโต้', ao.aBag);
       if (noPot && ao.aNoPot === 'home') return quit('🧪 ยา HP หมด — ออโต้พาเดินกลับหมู่บ้าน', 'home');
       // pick up loot lying close by before the next fight
@@ -2192,13 +2197,13 @@ export class TopDownScene extends Phaser.Scene {
       // skills: the slots allowed; attacks only when the rule says so and MP stays above the reserve; heal / shield when hurt
       const pack = all.filter(q => !q.animal && Math.hypot(q.x - h.x, q.y - h.y) < 90).length >= 3;
       const atkOk = (ao.aSkWhen === 'always' || (ao.aSkWhen === 'boss' && big(m)) || (ao.aSkWhen === 'pack' && pack)) && (s.mp ?? 0) >= d.maxMp * ao.aMp / 100;
-      if (dist < 230) for (let i = 0; i < 3; i++) {
+      if (dist < 230) for (let i = 0; i < 4; i++) {
         const id = currentSkills(s)[i], sk = id ? SKILL_BY_ID[id] : null;
-        if (!sk || !ao.aSk[i] || (this.skillReady[id] ?? 0) > this.time.now || (s.mp ?? 0) < sk.mp) continue;
+        if (!sk || ao.aSk[i] === false || (this.skillReady[id] ?? 0) > this.time.now || (s.mp ?? 0) < sk.mp) continue;
         if (sk.kind === 'heal' && s.hp > d.maxHp * 0.6) continue;
         if (sk.kind === 'shield' && s.hp > d.maxHp * 0.85) continue;
         if (sk.kind !== 'heal' && sk.kind !== 'shield' && !atkOk) continue;
-        if (sk.kind !== 'heal' && sk.kind !== 'shield' && sk.kind !== 'buff' && dist > (sk.kind === 'shot' || sk.kind === 'pierce' || sk.kind === 'rain' || sk.atTarget ? 220 : sk.kind === 'spin' ? 24 + m.m.size * 0.3 : 60)) continue;   // (a spin hits round the hero: wait until the monster is right there — a player saw it wasted)
+        if (sk.kind !== 'heal' && sk.kind !== 'shield' && sk.kind !== 'buff' && dist > (sk.kind === 'shot' || sk.kind === 'pierce' || sk.kind === 'rain' || sk.atTarget ? 220 : sk.pull ? sk.pull : sk.kind === 'spin' ? 24 + m.m.size * 0.3 : 60)) continue;   // (a spin hits round the hero: wait until the monster is right there — a player saw it wasted)
         this.castSkill(i); return [0, 0];
       }
       tx = m.x; ty = m.y; reach = ranged ? RANGED_REACH : 20 + m.m.size * 0.25; target = m;
@@ -2382,6 +2387,18 @@ export class TopDownScene extends Phaser.Scene {
   /** 🧭 the quest guide walks to a gate instead of jumping (player feedback 14 Nov: warping was too easy) —
    *  to a gate that leads straight there, else the map-select gate (stepping on it then enters map n) */
   navGo: { at: object; then: () => void; until: number } | null = null;
+  abT = 0;
+  /** ▶ back in the village after a death on a monster map / a dropped game: AUTO walks back to farm (systems/autoBack.ts) */
+  autoBack() {
+    if (!this.sys.isActive() || this.stageN || this.gv || this.dead || this.inside >= 0 || !this.hero?.active) return;
+    const s = S(), r = abTake(s.name ?? '', autoOf(s, vipActive(s)).aRes);
+    if (!r) return;
+    if (r === 'tired') { s.auto = false; saveGame(s); bus.emit(EV.STATE_CHANGED); bus.emit(EV.TOAST, '▶ ล้ม 3 ครั้งใน 15 นาที — ออโต้หยุดพากลับไปฟาร์ม ลองเสริมของ หรือเลือกแผนที่ง่ายลง', '#ffb08a'); return; }
+    const st = STAGES[r.stage - 1]; if (!st || (s.level < st.req && !(s as unknown as { tdUnlockAll?: boolean }).tdUnlockAll)) return;
+    bus.emit(EV.TOAST, tr('▶ ออโต้พากลับไปฟาร์มต่อ: แผนที่') + ` ${r.stage}`, '#9fe8ff');
+    this.navTo(r.stage);
+    if (this.navGo) { const go = this.navGo.then; this.navGo.then = () => { const s1 = S(); s1.auto = true; saveGame(s1); bus.emit(EV.STATE_CHANGED); go(); }; }
+  }
   navTo(n: number) {
     const h = this.hero, d = (p: { x: number; y: number }) => Math.hypot(p.x - h.x, p.y - h.y);
     const p = this.portals.filter(q => q.to === n).sort((a, b) => d(a) - d(b))[0] ?? this.portals.filter(q => q.to === 'select').sort((a, b) => d(a) - d(b))[0];
@@ -2541,7 +2558,7 @@ export class TopDownScene extends Phaser.Scene {
     this.deathFx(h, 0xbfe8ff, () => {
       if (this.bv && this.bv.started && !this.bv.done) { bus.emit(EV.TOAST, '💀 คุณตกรอบ — ดูทีมสู้ต่อ หรือกด 🏠 กลับบ้าน (ของที่ฟาร์มได้ไม่หาย)', '#ffb08a'); this.bv.fallen(() => this.brHome()); return; }   // (⚔ team round: out — watch your team)
       if (this.rv?.started && !this.rv.done) { bus.emit(EV.TOAST, '💀 คุณล้มแล้ว — ดูเพื่อนป้องกันต่อ หรือกด 🏠 กลับบ้าน (กลับมาช่วยรอบนี้ไม่ได้แล้ว • ไม่เสียของ)', '#ffb08a'); this.rv.fallen(() => this.raidBack()); return; }   // (⚔ the raid: watch until the end)
-      if (this.stageN) { this.time.delayedCall(1200, () => { const s0 = S(); s0.hp = derive(s0).maxHp; saveGame(s0); showWait(); this.time.delayedCall(30, () => this.scene.restart({ stage: 0 })); }); return; }
+      if (this.stageN) { if (this.stageN <= 50 && S().auto) abDied(S().name ?? ''); this.time.delayedCall(1200, () => { const s0 = S(); s0.hp = derive(s0).maxHp; saveGame(s0); showWait(); this.time.delayedCall(30, () => this.scene.restart({ stage: 0 })); }); return; }
       this.time.delayedCall(900, () => {
         const sp = this.spawnPoint(); h.setPosition(sp.x, sp.y).setAngle(0).setAlpha(0).setVisible(true).clearTint();
         setIdle(h, this.F.key, 0);

@@ -43,7 +43,7 @@ import { isGearType } from '../data/items';
 
 export interface Mon {
   sp: Phaser.GameObjects.Sprite; m: StageMon; hp: number; max: number; atk: number; def: number; exp: number; gold: [number, number];
-  x: number; y: number; hx: number; hy: number; dir: number; last: number; alive: boolean; bar: Phaser.GameObjects.Graphics; boss: boolean; hitT: number; atkT: number; spT?: number; animal?: boolean; /** 🌋 the world boss */ wbg?: boolean; wanderT?: number; fleeT?: number; sid: number; elite: boolean; /** (shared map) the other player it is after */ tgt?: string; /** (mirror) where the host has it */ nx?: number; ny?: number; mvF?: number; atF?: number; goneT?: number; bounty?: boolean; /** (online) this game's own monster, not the room's: the bounty lord */ local?: boolean; /** a roaming boss (run by the room) */ wb?: boolean; chT?: number; chargeT?: number; px?: number; py?: number; leapT?: number; leapUntil?: number; packed?: boolean; stepT?: number; stepN?: number;
+  x: number; y: number; hx: number; hy: number; dir: number; last: number; alive: boolean; bar: Phaser.GameObjects.Graphics; boss: boolean; hitT: number; atkT: number; spT?: number; animal?: boolean; /** 🌋 the world boss */ wbg?: boolean; /** rooted / stunned until (a 4th skill) */ ccT?: number; wanderT?: number; fleeT?: number; sid: number; elite: boolean; /** (shared map) the other player it is after */ tgt?: string; /** (mirror) where the host has it */ nx?: number; ny?: number; mvF?: number; atF?: number; goneT?: number; bounty?: boolean; /** (online) this game's own monster, not the room's: the bounty lord */ local?: boolean; /** a roaming boss (run by the room) */ wb?: boolean; chT?: number; chargeT?: number; px?: number; py?: number; leapT?: number; leapUntil?: number; packed?: boolean; stepT?: number; stepN?: number;
 }
 
 /** loot flies to the hero from this far (px) — the reach of a ranged skill */
@@ -388,8 +388,17 @@ export class Combat {
     if (!m.alive) return 0;
     const r = skillHit(S(), sk, m.def);
     this.hurtMon(m, r.dmg, r.crit, sk.stat === 'matk');
+    if (sk.cc && m.alive && !m.boss && !m.wb && !m.wbg) this.stunMon(m, sk.cc, sk.color ?? 0x9ae8ff);
     if (knock && m.alive && !m.boss) { const h = this.s.hero, a = Math.atan2(m.y - h.y, m.x - h.x), nx = m.x + Math.cos(a) * knock, ny = m.y + Math.sin(a) * knock; if (!this.s.isBlocked(nx, ny)) { m.x = nx; m.y = ny; } }
     return r.dmg;
+  }
+  /** (4th skills) a monster held in place: a glowing bond under it and stars over its head for the time */
+  stunMon(m: Mon, ms: number, col: number) {
+    const now = this.s.time.now; m.ccT = now + ms;
+    const g = this.s.add.ellipse(m.x, m.y + 2, m.m.size * 0.9, m.m.size * 0.34).setStrokeStyle(2, col, 0.95).setFillStyle(col, 0.18).setDepth(m.y - 1).setBlendMode(Phaser.BlendModes.ADD);
+    const st = this.s.add.text(m.x, m.y - m.m.size * 0.85, '✦ ✦', { fontFamily: 'sans-serif', fontSize: '8px', color: '#fff6b0', stroke: '#2a1a00', strokeThickness: 2, resolution: 4 }).setOrigin(0.5).setDepth(99990);
+    this.s.tweens.add({ targets: g, alpha: { from: 1, to: 0.5 }, duration: 260, yoyo: true, repeat: Math.max(0, Math.floor(ms / 520) - 1) });
+    const ev = this.s.time.addEvent({ delay: 50, loop: true, callback: () => { if (!m.alive || this.s.time.now > (m.ccT ?? 0)) { g.destroy(); st.destroy(); ev.remove(); return; } g.setPosition(m.x, m.y + 2); st.setPosition(m.x, m.y - m.m.size * 0.85).setAngle(Math.sin(this.s.time.now / 120) * 12); } });
   }
   ring(x: number, y: number, r: number, col: number, dur = 380) {
     this.vfx.wave(x, y, r, col, dur); this.vfx.glow(x, y - 6, col, r / 30, dur, 0.8);
@@ -397,6 +406,14 @@ export class Combat {
 
   /** Cast a skill (already paid for by systems/skillCast.beginCast). Returns the text to float over the hero. */
   castSkill(sk: SkillDef) {
+    if (sk.back) {   // (4th skill) a jump back first — away from the nearest foe — then the skill from there
+      const h0 = this.s.hero, f = this.nearest(240)[0], a0 = f ? Math.atan2(h0.y - f.y, h0.x - f.x) : Math.atan2(-Math.cos(this.s.dir * Math.PI / 4), -Math.sin(this.s.dir * Math.PI / 4));
+      let bx = h0.x, by = h0.y; for (let d = 4; d <= sk.back; d += 4) { const nx = h0.x + Math.cos(a0) * d, ny = h0.y + Math.sin(a0) * d; if (!this.s.canLand(nx, ny)) break; bx = nx; by = ny; }
+      this.vfx.dust(h0.x, h0.y, 8, 26);
+      this.s.tweens.add({ targets: h0, x: bx, y: by, duration: 170, ease: 'Quad.easeOut' }); this.s.tweens.add({ targets: h0, scale: h0.scale * 1.12, duration: 85, yoyo: true });
+      this.s.time.delayedCall(180, () => this.castSkill({ ...sk, back: undefined }));
+      return;
+    }
     const skin = this.skinDef();   // (💎 director 25 Nov: a skin's skills show ONLY its own effects — nothing old stacked on top)
     const h = this.s.hero, col = skin ? skin.fire[0] : sk.color ?? 0xffe8a0, s = S();
     const near = this.nearest(240)[0];
@@ -553,6 +570,15 @@ export class Combat {
       }
       case 'nova': {
         const r = sk.radius ?? 64, nt = sk.atTarget ? this.nearest(RANGED_REACH + 40)[0] : undefined, c = nt ? { x: nt.x, y: nt.y } : { x: h.x, y: h.y };   // (atTarget: the burst lands on the target)
+        if (sk.pull) {   // (4th skills) monsters around are dragged into the middle first (never bosses / the room's own)
+          for (const m of this.alive()) if (!m.boss && !m.wb && !m.wbg && (m.local || !this.mirror) && Math.hypot(m.x - c.x, m.y - c.y) < sk.pull) {
+            const a2 = Math.atan2(m.y - c.y, m.x - c.x), to = { x: c.x + Math.cos(a2) * 18, y: c.y + Math.sin(a2) * 12 };
+            if (this.s.isBlocked(to.x, to.y)) continue;
+            this.s.tweens.add({ targets: m, x: to.x, y: to.y, duration: 220, ease: 'Quad.easeIn', onComplete: () => { m.hx = m.x; m.hy = m.y; } });
+          }
+          this.vfx.wave(c.x, c.y, sk.pull, col, 260);
+        }
+        const go = () => {
         circle(c.x, c.y, r / 45, 650); blast(c.x, c.y - 8, r / 55);
         this.vfx.wave(c.x, c.y, r * 1.15, col, 520); this.vfx.wave(c.x, c.y, r * 0.75, 0xffffff, 380); this.vfx.glow(c.x, c.y - 10, col, r / 22, 460); this.vfx.burst(c.x, c.y - 10, col, 34, r * 3.2, 600, 0.2);
         if (sk.id === 't3_quake') { this.vfx.debris(h.x, h.y, col, 20); this.vfx.dust(h.x, h.y, 14, 60); }
@@ -560,6 +586,8 @@ export class Combat {
         let total = 0;
         for (const m of this.alive()) if (Math.hypot(m.x - c.x, m.y - c.y) < r + m.m.size * 0.25) total += this.hitSk(m, sk, nt ? 8 : 26);
         if (sk.id === 'm4_dread' && total > 0) { const d = derive(s), heal = Math.min(Math.round(total * 0.1), d.maxHp - s.hp); s.hp += heal; if (heal > 0) this.float(h.x, h.y - 40, `+${heal}`, '#7aff8a', 10); }
+        };
+        if (sk.pull) this.s.time.delayedCall(240, go); else go();
         break;
       }
       case 'buff': case 'heal': case 'shield': {
@@ -815,6 +843,7 @@ export class Combat {
     const net = this.live;
     for (const m of this.mons) {
       if (!m.alive || (this.mirror && !m.local)) continue;
+      if ((m.ccT ?? 0) > time) { this.place(m, true); continue; }   // (rooted / stunned: no step, no swing)
       // shared map: a monster goes after whoever hit it last (another player's spot comes from the room)
       const peer = m.tgt && net ? net.others.get(m.tgt) ?? null : null; if (m.tgt && !peer) m.tgt = undefined;
       const fx0 = peer ? peer.x : h.x, fy0 = peer ? peer.y : h.y, me0 = !peer && !this.s.dead;

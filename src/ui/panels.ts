@@ -1765,7 +1765,7 @@ export class Panels implements GuildHost {
     if (this.potTab === 'auto') {   // ⚔ MMO-style AUTO (player feedback 14 Nov) — VIP only (director)
       type O = [string, boolean, () => void];
       const rowA = (i: number, label: string, opts: O[]) => {
-        const ry = y + 56 + i * 25, n = opts.length, ow = (W - 176 - 16 - (n - 1) * 4) / n;
+        const ry = y + 56 + i * 23, n = opts.length, ow = (W - 176 - 16 - (n - 1) * 4) / n;
         g.fillStyle(0x0a0705, 0.45).fillRoundedRect(x + 10, ry - 2, W - 20, 22, 4);
         c.add(k.text(lx, ry + 3, label, 8.5, vip ? '#f3e6c4' : '#7a6a58'));
         opts.forEach(([t, on, cb], j) => c.add(k.button(bx + j * (ow + 4), ry, ow, 18, t, cb, { size: 8, color: on ? 0x1f5a2a : 0x3a3a3a, disabled: !vip })));
@@ -1775,12 +1775,13 @@ export class Panels implements GuildHost {
       rowA(1, '🎯 เลือกเป้าหมาย', pick('aPick', [['near', 'ใกล้สุด'], ['weak', 'เลือดน้อยสุด'], ['strong', 'ตัวถึกสุด']]));
       rowA(2, '👹 บอส / มอนเอลีท', pick('aBoss', [['all', 'ตีปกติ'], ['first', 'ตีก่อน'], ['skip', 'ไม่ตี']]));
       rowA(3, '🤝 มอนที่คนอื่นตีอยู่', pick('aKs', [[true, 'ไม่แย่ง'], [false, 'ตีด้วย']]));
-      rowA(4, '✨ สกิลที่ให้ใช้', [0, 1, 2].map(i => [`${p.aSk[i] ? '☑' : '☐'} ช่อง ${i + 1}`, p.aSk[i], () => { const a = [...p.aSk] as PotSet['aSk']; a[i] = !a[i]; set({ aSk: a }); }] as O));
+      rowA(4, '✨ สกิลที่ให้ใช้', [0, 1, 2, 3].map(i => [`${p.aSk[i] !== false ? '☑' : '☐'} ช่อง ${i + 1}`, p.aSk[i] !== false, () => { const a = [0, 1, 2, 3].map(k => p.aSk[k] !== false); a[i] = !a[i]; set({ aSk: a }); }] as O));
       rowA(5, '⏱ ใช้สกิลโจมตีเมื่อ', pick('aSkWhen', [['always', 'ตลอด'], ['boss', 'เจอบอส'], ['pack', 'มอน ≥3']]));
       rowA(6, '💧 เก็บ MP ไว้อย่างน้อย', MP_KEEP.map(v => [v ? `${v}%` : 'ไม่เก็บ', p.aMp === v, () => set({ aMp: v })] as O));
       rowA(7, '💰 เดินไปเก็บของที่ตก', pick('aLoot', [[true, 'เก็บ'], [false, 'ไม่เก็บ']]));
       rowA(8, '🧪 ยา HP หมด', pick('aNoPot', [['fight', 'สู้ต่อ'], ['home', 'เดินกลับบ้าน']]));
       rowA(9, '🎒 กระเป๋าเต็ม', pick('aBag', [['fight', 'สู้ต่อ'], ['stop', 'หยุดออโต้'], ['home', 'เดินกลับบ้าน']]));
+      rowA(10, '▶ ตายแล้วกลับไปฟาร์ม', pick('aRes', [['down', 'แมพต่ำลง 1'], ['same', 'แมพเดิม'], ['off', 'ไม่กลับ']]));
       c.add(k.text(x + W / 2, y + 308, vip ? 'รัศมีนับจากจุดที่กดเปิด AUTO (มีวงบนพื้น) • มอนในวงหมด ฮีโร่กลับไปรอกลางวง • มีผลทันที' : '🔒 ตั้งค่าออโต้ละเอียด เฉพาะ VIP — ผู้เล่นทั่วไปใช้ออโต้แบบพื้นฐาน', 7.5, vip ? '#c8b898' : '#ffd84a', { align: 'center' }).setOrigin(0.5, 0));
       c.add(k.button(x + W / 2 - 90, y + 324, 180, 22, vip ? '👑 ตั้งค่าเลือกเก็บของ (VIP)' : '👑 ดู VIP', () => { sfx.click(); this.open(vip ? 'lootopt' : 'premium'); }, { size: 8.5, color: 0x3a2a08 }));
       return;

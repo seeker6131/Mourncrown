@@ -148,7 +148,7 @@ export class TdUIScene extends Phaser.Scene {
     c.setDepth(-1); this.root.add(c);
     this.atkBtn = { c, glow, key: `${tex}|${letter}|${look.f5}|${bs}` };
   }
-  /** three skill buttons around the attack button (stages only) */
+  /** the skill buttons (3, forms 3-5: 4) around the attack button (stages only) */
   buildSkills() {
     this.skillBtns.forEach(b => b.c.destroy()); this.skillBtns = [];
     this.potBtns.forEach(b => b.c.destroy()); this.potBtns = [];
@@ -156,8 +156,8 @@ export class TdUIScene extends Phaser.Scene {
     if (!this.td.stageN) return;
     this.buildPotions();
     const bs = uiOpt(S()).btn, R9 = this.VH / 9 * bs, ax = this.VW - R9 * 1.3, ay = this.VH - R9 * 1.3;
-    const pos = [[-78, 10], [-64, -50], [-12, -80]].map(([a, b]) => [a * bs * this.VH / 400, b * bs * this.VH / 400]);
-    ids.slice(0, 3).forEach((id, i) => {
+    const pos = [[-78, 10], [-64, -50], [-12, -80], [34, -84]].map(([a, b]) => [a * bs * this.VH / 400, b * bs * this.VH / 400]);
+    ids.slice(0, 4).forEach((id, i) => {   // (the 4th for forms 3-5 — director 26 Nov)
       const sk = SKILL_BY_ID[id]; if (!sk) return;
       const x = ax + pos[i][0], y = ay + pos[i][1], R = 17 * bs * this.VH / 400;
       const c = this.add.container(x, y);
