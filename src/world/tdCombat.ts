@@ -388,7 +388,7 @@ export class Combat {
     if (!m.alive) return 0;
     const r = skillHit(S(), sk, m.def);
     this.hurtMon(m, r.dmg, r.crit, sk.stat === 'matk');
-    if (sk.cc && m.alive && !m.boss && !m.wb && !m.wbg) this.stunMon(m, sk.cc, sk.color ?? 0x9ae8ff);
+    if (sk.cc && m.alive && !m.boss && !m.wb && !m.wbg && (m.local || !this.mirror)) this.stunMon(m, sk.cc, sk.color ?? 0x9ae8ff);
     if (knock && m.alive && !m.boss) { const h = this.s.hero, a = Math.atan2(m.y - h.y, m.x - h.x), nx = m.x + Math.cos(a) * knock, ny = m.y + Math.sin(a) * knock; if (!this.s.isBlocked(nx, ny)) { m.x = nx; m.y = ny; } }
     return r.dmg;
   }

@@ -70,15 +70,16 @@ export const COMMON_PFX = ['hit-spark', 'crit-hit'];
 export const pfxFor = (skills: (string | null | undefined)[]) => [...new Set([...COMMON_PFX, ...skills.flatMap(id => (id ? SKILL_PFX[id] ?? [] : []).map(u => u.fx))])];
 
 /** load the sheets that aren't loaded yet (works before or after the scene started) */
+const pfxQueued = new Set<string>();   // (two calls before the first load ends queued a sheet twice: "Texture key already in use")
 export function ensurePfx(scene: Phaser.Scene, keys: string[]) {
   let n = 0;
   for (const k of keys) {
-    const m = PFX_META[k], tk = 'pfx_' + k; if (!m || !URL[k] || scene.textures.exists(tk)) continue;
-    scene.load.spritesheet(tk, URL[k], { frameWidth: m.fw, frameHeight: m.fh }); n++;
+    const m = PFX_META[k], tk = 'pfx_' + k; if (!m || !URL[k] || scene.textures.exists(tk) || pfxQueued.has(tk)) continue;
+    pfxQueued.add(tk); scene.load.spritesheet(tk, URL[k], { frameWidth: m.fw, frameHeight: m.fh }); n++;
   }
   if (!n) return;
   const make = () => { for (const k of keys) { const m = PFX_META[k], tk = 'pfx_' + k; if (m && scene.textures.exists(tk) && !scene.anims.exists(tk)) scene.anims.create({ key: tk, frames: scene.anims.generateFrameNumbers(tk, { start: 0, end: m.n - 1 }), frameRate: m.fps, repeat: 0 }); } };
-  scene.load.once(Phaser.Loader.Events.COMPLETE, make);
+  scene.load.once(Phaser.Loader.Events.COMPLETE, () => { pfxQueued.clear(); make(); });
   if (!scene.load.isLoading()) scene.load.start();
 }
 /** play one effect with its pivot on (x, y); returns ms until its flash (for timing damage), or -1 if not loaded */
