@@ -10,7 +10,7 @@
   ],
   "limits": {
     "maxOnline": 100,
-    "dayHours": 350,
-    "_note": "money cap (director 23 Nov 2026: budget 1,500 THB/month): max players online at once, and player-hours per UTC day (resets 07:00 Thai). Workers Paid $5. Cost = $5 + DO requests $0.15/M over 1M + duration $12.5/M GB-s over 400k. Measured 14 Nov: ~15.8k DO requests + ~62 GB-s per player-hour -> 350 h/day ~ 1,165 THB/month if hit every day; if newer systems push it to ~22k/ph -> ~1,510 THB. (Was 50 / 200 for 600 THB.) 0 = no limit. Then python3 -I tools/deploy_server.py"
+    "dayHours": 450,
+    "_note": "money cap (director 23 Nov 2026: budget 1,500 THB/month; 28 Nov 02:45 director: 'raise the server cap, your call' -> 450 h/day after 332 h were used by 02:45 Thai). Measured 27 Nov (UTC day to 19:40): 6.51M DO requests + 46.3k GB-s for ~332 player-hours = ~19.6k req + ~139 GB-s per player-hour (~$0.0047/ph). Workers Paid $5 + DO requests $0.15/M over 1M + duration $12.5/M GB-s over 400k: 450 h every day ~ $63/month (~2,200 THB); 350 h ~ $49 (~1,700 THB). 0 = no limit. Then python3 -I tools/deploy_server.py"
   }
 }
