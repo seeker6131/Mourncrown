@@ -3,7 +3,7 @@ import { hasResume } from '../core/resume';
 import { buildIcons, buildVfx } from '../art/iconArt';
 import { PixelCanvas } from '../art/pixel';
 import { preloadUi, applyUi } from '../ui/skin';
-import keyart from '../assets/title/keyart.jpg';
+import cover from '../assets/title/cover_ob.webp';   // (director 27 Nov: the PixelLab cover — 4 form-5 heroes, the cursed castle; the logo is drawn by the title screen)
 
 // Loads only what the game needs up front: the UI skin and the title art. Characters, buildings and the map load
 // inside TopDownScene; item icons are drawn here as a fallback and replaced by PixelLab icons in TdUIScene.
@@ -24,7 +24,7 @@ export class BootScene extends Phaser.Scene {
     const bar = this.add.rectangle(width / 2 - width * 0.2, height / 2 + height * 0.06, 0, height * 0.012, 0xe8c872).setOrigin(0, 0.5);
     this.load.on('progress', (v: number) => { bar.width = width * 0.4 * v; });
     this.load.on('complete', () => t.setText('กำลังสร้างโลก...'));
-    this.load.image('ai_keyart', keyart);
+    this.load.image('ai_cover', cover);
     preloadUi(this);
   }
   create() {
