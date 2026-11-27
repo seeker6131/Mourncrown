@@ -1,12 +1,13 @@
 // 🗼 The Cursed Tower, 100 floors (director 27 Nov, from a player's wish: "a 100-floor tower, the days feel empty"). One small
 // room a floor: the floor's monsters wait in the hall; kill them all and the stairs up open. Every 10th floor is a boss floor
 // (the land's boss + 2 guards). The monsters' level follows the FLOOR, not the hero — the top floors are far above any map.
-// Progress resets every month (Bangkok time). Entering from the village starts at the last boss floor passed + 1 (a
+// Progress resets every week (Monday 00:00 Bangkok — director 28 Nov, it was every month). Entering from the village starts at the last boss floor passed + 1 (a
 // checkpoint); going higher needs floor after floor in one run — a fall sends you out and back to the checkpoint.
 // Rewards: the first time a floor is passed this month (gold, mana shards; boss floors a set piece; titles at 50 and 100);
 // a floor passed again pays a little gold only (no farming the low floors). Unlimited entries, no VIP edge (director).
 // The server decides everything (src/server/handlers.ts enterMap / kill / towerClear): the game only shows it.
 import type { GameState } from '../core/state';
+import { weekId, weekEnd } from './weekCount';
 import { TOWER, isTower, TOWER_CUR, towerBossFloor, towerLandIdx, towerLand, towerLandOld, towerLevel, towerStage } from '../world/stages';
 export { TOWER, isTower, TOWER_CUR, towerBossFloor, towerLandIdx, towerLand, towerLandOld, towerLevel, towerStage };
 
@@ -25,10 +26,10 @@ export const towerCount = (f: number) => towerWaves(f).reduce((a, b) => a + b, 0
 export const towerMinMs = (f: number) => towerCount(f) * 600 + (towerBossFloor(f) ? 8000 : 0);
 
 const BKK = 7 * 3600000;
-/** this month's id (Bangkok): '2026-11' */
-export const towerMonth = (now: number) => new Date(now + BKK).toISOString().slice(0, 7);
-/** when this month ends (ms) */
-export function towerMonthEnd(now: number) { const d = new Date(now + BKK); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) - BKK; }
+/** (director 28 Nov: "reset every week — the ranking too") this week's id (Monday 00:00 Bangkok, the weekly boards' week) */
+export const towerMonth = (now: number) => 'w' + weekId(now);
+/** when this week ends (ms) */
+export const towerMonthEnd = (now: number) => weekEnd(weekId(now));
 
 export interface TowerSt { m: string; best: number; /** the floor this run may go on to (after a clear), and when */ next?: { f: number; at: number }; /** a floor being climbed now (the server's memory can be lost mid-floor) */ run?: { f: number; at: number } }
 type TS = GameState & { tw?: TowerSt };

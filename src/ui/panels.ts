@@ -2039,21 +2039,21 @@ export class Panels implements GuildHost {
     loadIdle(ui, [st.land.boss.key], () => { if (this.cur === 'tower') this.rebuild(); });
     g.fillStyle(0x0a0705, 0.6).fillRoundedRect(x + 14, y + 32, W * 0.6 - 18, H - 80, 4).fillRoundedRect(x + W * 0.6 + 4, y + 32, W * 0.4 - 18, H - 80, 4);
     c.add(k.text(x + 24, y + 40, [
-      `ชั้นสูงสุดเดือนนี้: ${ti.best} / ${TOWER_TOP}`,
+      `ชั้นสูงสุดสัปดาห์นี้: ${ti.best} / ${TOWER_TOP}`,
       `เข้าแล้วเริ่มที่ชั้น ${ti.start} (เช็คพอยต์ทุก 10 ชั้น)`,
       `ชั้น ${f}: ${towerWaves(f).length + 1} ด่าน • มอน ${towerCount(f)} ตัว${towerBossFloor(f) ? ` • 👑 ${st.land.boss.name}` : ''} • Lv${st.level}`,
       `เวลาชั้นละ ${TOWER_SECS / 60} นาที • ชั้นบอสทุก 10 ชั้น`,
       '⚔ มอนในหอคอยไม่ให้ EXP — ปีนเพื่อรางวัลชั้นและอันดับ',
       '',
-      '🎁 ผ่านชั้นครั้งแรกของเดือน: ทอง + ผลึกมานา',
+      '🎁 ผ่านชั้นครั้งแรกของสัปดาห์: ทอง + ผลึกมานา',
       '   ชั้นบอส: ชิ้นส่วนเซ็ต (Rare ขึ้นไป)',
       '🏷 ชั้น 50 / 100: ฉายาถาวร • 🎁 ชั้นบอสได้กล่องลับ (ลุ้นปีก)',
-      '🔁 รางวัลชั้นได้ครั้งเดียวต่อเดือน (ผ่านซ้ำไม่ได้อะไร)',
+      '🔁 รางวัลชั้นได้ครั้งเดียวต่อสัปดาห์ (ผ่านซ้ำไม่ได้อะไร)',
       '♾ เข้าได้ไม่จำกัด • ตาย / ออก = กลับไปเช็คพอยต์',
-      `🔄 รีเซ็ตต้นเดือน (อีก ${days} วัน)`,
+      `🔄 รีเซ็ตทุกวันจันทร์ (อีก ${days} วัน)`,
     ].join('\n'), 8.5, '#e8dcc0', { lineSpacing: 3 }));
     // this month's board
-    c.add(k.text(x + W * 0.6 + 14, y + 40, '🏆 อันดับเดือนนี้', 9.5, '#ffd84a', { fontStyle: 'bold' }));
+    c.add(k.text(x + W * 0.6 + 14, y + 40, '🏆 อันดับสัปดาห์นี้', 9.5, '#ffd84a', { fontStyle: 'bold' }));
     const rows = this.towerTop?.top ?? [];
     if (!rows.length) c.add(k.text(x + W * 0.6 + 14, y + 60, isOnline() ? (this.towerTop ? 'ยังไม่มีใครปีน — เป็นคนแรกเลย!' : 'กำลังโหลด…') : 'ต่อเน็ตเพื่อดูอันดับ', 8, '#a89878', { wordWrap: { width: W * 0.4 - 36 } }));
     rows.slice(0, 10).forEach((r, i) => { c.add(k.text(x + W * 0.6 + 14, y + 58 + i * 17, `${i + 1}. ${r.name}`, 8, i < 3 ? '#ffe7a0' : '#e8dcc0')); c.add(k.text(x + W - 22, y + 58 + i * 17, `ชั้น ${r.v}`, 8, '#9fe8ff').setOrigin(1, 0)); });

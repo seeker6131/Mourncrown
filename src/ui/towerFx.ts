@@ -69,7 +69,7 @@ export function towerClearCard(f: number, first: boolean, gold: number, shards: 
   document.querySelectorAll('.mctw-clear').forEach(e => e.remove());
   const chips = [gold ? `💰 ${gold.toLocaleString()}` : '', shards ? `💎 ${tr('ผลึกมานา')} ×${shards}` : '', boxes ? `🎁 ${tr('กล่องลับ')} ×${boxes}` : '', ...gear.map(g => `<span style="color:${hex(RARITY_COLORS[g.rar] ?? 0xffffff)}">🛡 ${esc(tr(itemDef(g.id).name))}</span>`), title ? `🏷 ${esc(title)}` : '']
     .filter(Boolean).map((c, i) => `<div class="c" style="animation-delay:${0.35 + i * 0.18}s">${c}</div>`).join('');
-  put('mctw-clear', `<div class="t">✦ ${tr('ผ่านชั้น')} ${f} ✦</div><div class="f">${first ? tr('ครั้งแรกเดือนนี้!') : tr('รับรางวัลชั้นนี้ไปแล้วเดือนนี้')}</div><div class="rw">${chips}</div>`, 3700);
+  put('mctw-clear', `<div class="t">✦ ${tr('ผ่านชั้น')} ${f} ✦</div><div class="f">${first ? tr('ครั้งแรกสัปดาห์นี้!') : tr('รับรางวัลชั้นนี้ไปแล้วสัปดาห์นี้')}</div><div class="rw">${chips}</div>`, 3700);
 }
 /** time running out */
 export function towerTime(sec: number) { put('mctw-time', `⏱ ${tr('เหลือ')} ${sec} ${tr('วินาที')}!`, 1500); }
