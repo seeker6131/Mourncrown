@@ -2292,7 +2292,9 @@ export class TopDownScene extends Phaser.Scene {
       //  counts even outside the farm circle when bosses come first
       const ok = (q: (typeof all)[number]) => !bad(q) && (inR(q) || (q === this.autoTarget && !!q.wb) || (!!q.wb && ao.aBoss === 'first' && Math.hypot(q.x - h.x, q.y - h.y) < 500)) && !(ao.aBoss === 'skip' && big(q)) && !(ao.aKs && q.tgt && !q.wb);   // (tgt: another player is fighting it)
       const all = this.combat.alive(), alive = all.filter(ok);
-      const foes = alive.filter(q => !q.animal), bosses = ao.aBoss === 'first' ? foes.filter(big) : [];
+      // (players 27 Nov: "AUTO leaves the boss for a golden monster until the boss runs off") a roaming / world boss comes
+      //  before golden monsters, and once the hero fights it, it stays on it
+      const foes = alive.filter(q => !q.animal), bossy = foes.filter(q => q.boss || !!q.wb), bosses = ao.aBoss === 'first' ? (bossy.length ? bossy : foes.filter(big)) : bossy.filter(q => q === this.autoTarget);
       const pool = bosses.length ? bosses : foes.length ? foes : alive;
       // stay on the one being fought until it falls (no hopping between targets); else the next one by the chosen rule
       const cur = pool.find(q => q === this.autoTarget);

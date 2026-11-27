@@ -62,11 +62,15 @@ export function headH(sc: Phaser.Scene, k: string): number {
 }
 export function setIdle(sp: Phaser.GameObjects.Sprite, k: string, d: number) {
   const c = CH[k]; sp.anims.stop();
+  if (!c || !sp.scene?.textures.exists(`c_${k}_idle`)) return;   // (not loaded yet: keep what it shows)
   sp.setTexture(`c_${k}_idle`, c.dirs.indexOf(near(c.dirs, d))).setOrigin(0.5, c.idleFoot / c.idleFs);
 }
 export function playAnim(sp: Phaser.GameObjects.Sprite, k: string, a: string, d: number, ignoreIfPlaying = true) {
   const i = CH[k]?.anims[a]; if (!i) return false;
   const key = `c_${k}_${a}_${near(i.dirs, d)}`;
+  // (player report 27 Nov: a roaming boss showed as a black box with a green line) its idle picture was in but this move's
+  //  sheet still loading — no missing-texture box: keep the current picture until the sheet and its animation are there
+  if (!sp.scene?.textures.exists(`c_${k}_${a}`) || !sp.scene.anims.exists(key)) return false;
   if (sp.texture.key !== `c_${k}_${a}`) sp.setTexture(`c_${k}_${a}`);
   sp.setOrigin(0.5, i.foot / i.fs).play(key, ignoreIfPlaying);
   return true;
