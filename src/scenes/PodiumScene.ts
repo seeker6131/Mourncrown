@@ -4,16 +4,8 @@
 // skin picture, wings, fashion aura, VIP glow, +5/+10 weapon ring), so what they wear shows exactly as in the game.
 import Phaser from 'phaser';
 import { gameRef } from '../core/gameRef';
-import { CH, formKeyOf, setIdle, headH, loadIdle } from '../world/chars';
-import { WingView, liftSprite } from '../world/wingView';
-import { WING_LIFT, WING_BY_ID } from '../data/wings';
-import { AuraView } from '../world/auraView';
-import { FAURA_BY_ID } from '../systems/fashionAura';
-import { SKIN_BY_ID, SKIN_SCALE } from '../data/skins';
-import { SkinFx } from '../world/skinFx';
-import { UpgRing } from '../world/upgRing';
-import { VIP_AURA } from '../systems/premium';
-import { pxShadow } from '../world/pxShadow';
+import { loadIdle } from '../world/chars';
+import { PodiumHero, keyOf } from '../world/podiumHero';
 import { gfx } from '../core/uiOptions';
 import type { PLook } from '../systems/podium';
 import podiumBg from '../assets/ui/podium_bg.webp';
@@ -24,13 +16,12 @@ export const POD_W = 300, POD_TOP = -84, POD_BOT = 60;
 export const POD_SPOT: [number, number][] = [[0, 3], [-94, 18], [92, 31]];   // (the tops in podium_bg.webp)
 const COL = [0xffd84a, 0xd8e4f4, 0xe0946a];
 
-interface Hero { sp: Phaser.GameObjects.Sprite; sh: Phaser.GameObjects.Image; key: string; wing?: WingView; fa?: AuraView; ring?: UpgRing; sk?: SkinFx; glow?: Phaser.FX.Glow; x: number; y: number }
 
 let inst: PodiumScene | null = null;
 let want: { el: HTMLElement; looks: (PLook | null)[] } | null = null;
 
 export class PodiumScene extends Phaser.Scene {
-  heroes: Hero[] = []; spots: Phaser.GameObjects.Image[] = []; el?: HTMLElement; looks: (PLook | null)[] = [];
+  heroes: PodiumHero[] = []; spots: Phaser.GameObjects.Image[] = []; el?: HTMLElement; looks: (PLook | null)[] = [];
   constructor() { super('Podium'); }
   create() {
     inst = this; this.heroes = []; this.spots = [];
@@ -39,7 +30,7 @@ export class PodiumScene extends Phaser.Scene {
     if (want) this.set(want.el, want.looks);
   }
   private clear() {
-    for (const h of this.heroes) { h.sp.destroy(); h.sh.destroy(); h.wing?.destroy(); h.fa?.destroy(); h.ring?.destroy(); h.sk?.destroy(); }
+    for (const h of this.heroes) h.destroy();
     this.heroes = []; this.spots.forEach(l => l.destroy()); this.spots = [];
     this.children.removeAll(true);
   }
@@ -55,7 +46,7 @@ export class PodiumScene extends Phaser.Scene {
       return;
     }
     this.drawStage();
-    looks.forEach((l, i) => { if (l) this.heroes.push(this.makeHero(l, i)); });
+    looks.forEach((l, i) => { if (l) this.heroes.push(new PodiumHero(this, l, POD_SPOT[i][0], POD_SPOT[i][1])); });
   }
   private drawStage() {
     // (director 28 Nov: "a beautiful podium, a background, a radiant aura") the PixelLab stage — a night throne hall, gold
@@ -71,19 +62,6 @@ export class PodiumScene extends Phaser.Scene {
       this.add.particles(x, y, 'pod_spark', { x: { min: -26, max: 26 }, speedY: { min: -26, max: -10 }, speedX: { min: -4, max: 4 }, lifespan: { min: 900, max: 1600 }, alpha: { start: 1, end: 0 }, scale: { start: big ? 1.1 : 0.8, end: 0.3 }, tint: [c, 0xffffff], frequency: big ? 90 : 220, blendMode: Phaser.BlendModes.ADD }).setDepth(-85);
     });
   }
-  private makeHero(l: PLook, i: number): Hero {
-    const [x, y] = POD_SPOT[i], key = keyOf(l), skin = l.sk && SKIN_BY_ID[l.sk] && key === l.sk ? SKIN_BY_ID[l.sk] : undefined;
-    const sp = this.add.sprite(x, y, `c_${key}_idle`, 0).setDepth(y);
-    setIdle(sp, key, 0);   // (facing the viewer)
-    if (skin) sp.setScale(SKIN_SCALE);
-    const h: Hero = { sp, sh: pxShadow(this, x, y, 18, 6, 0.5), key, x, y };
-    if (l.wg && WING_BY_ID[l.wg]) h.wing = new WingView(this, l.wg, !gfx.low);
-    if (l.fa && FAURA_BY_ID[l.fa]) h.fa = new AuraView(this, l.fa, gfx.low);
-    if (l.wu) h.ring = new UpgRing(this, l.wu);
-    if (skin) h.sk = new SkinFx(this, skin, gfx.low ? undefined : sp, 40, gfx.low);
-    else if (l.a && !l.fa && VIP_AURA[l.a] && sp.preFX && !gfx.low) h.glow = sp.preFX.addGlow(VIP_AURA[l.a].col, 1.6, 0, false, 0.1, 4);
-    return h;
-  }
   update(time: number) {
     const el = this.el, cam = this.cameras.main;
     if (!el || !el.isConnected) { stopPodium(); return; }
@@ -96,20 +74,9 @@ export class PodiumScene extends Phaser.Scene {
     if (cam.width !== W || cam.height !== H || cam.x || cam.y) cam.setViewport(0, 0, W, H);
     cam.setZoom(z);
     cam.centerOn((W / 2 - (r.left + r.width / 2) * DPR) / z, (POD_TOP + POD_BOT) / 2 + (H / 2 - (r.top + r.height / 2) * DPR) / z);
-    for (const h of this.heroes) {
-      const body = headH(this, h.key) * h.sp.scaleY, lift = h.wing ? WING_LIFT + Math.sin(time / 230 + h.x) * 1.5 : 0;
-      liftSprite(h.sp, lift);
-      h.wing?.update(h.x, h.y, lift, body, 0, false, time, true);
-      h.fa?.update(h.x, h.y, body, 0, true, time);
-      h.ring?.update(h.x, h.y, time, true);
-      h.sk?.update(h.x, h.y, h.sp.depth, true);
-      if (h.glow) h.glow.outerStrength = 1.5 + Math.sin(time / 90 + h.x) * 0.5;
-    }
+    for (const h of this.heroes) h.update(time);
   }
 }
-/** the picture a look stands in: the gacha skin worn (if its pictures exist), else the form */
-export function keyOf(l: PLook) { return l.sk && CH[l.sk] && SKIN_BY_ID[l.sk] ? l.sk : formKeyOf(l.cls, l.t, l.lk); }
-
 const mgr = () => (gameRef.g as unknown as Phaser.Game | null)?.scene;
 /** show places 1-3 (null = an empty place) in this see-through area */
 export function showPodium(el: HTMLElement, looks: (PLook | null)[]) {

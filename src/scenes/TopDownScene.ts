@@ -73,8 +73,16 @@ import monumentPng from '../assets/td/monument.png';
 /** a normal swing's animation (9 frames at 18 a second) — the old pace of every hero's swings */
 const SWING_MS = 500;
 /** 🗿 the supporters' monument on the west side of the plaza (supporter tier 4: names carved on it) */
-const MONUMENT = { x: 515, y: 545 };
+const MONUMENT = { x: 712, y: 622 };   // (❄ 28 Nov: on the island plaza, west of the podium)
+/** the market stalls along the main street and the island's well */
+const VSTALLS: [number, number][] = [[290, 640], [470, 640], [1130, 640], [1330, 640]];
+const VWELL = { x: 892, y: 624 };
 import { TEST_HOOKS } from '../core/testHooks';
+import { winterOn } from '../systems/season';
+import { VillagePodium } from '../world/villagePodium';
+import { weeklyBoard } from '../net/cloud';
+import { snowGround, snowTex, snowKindOf } from '../world/winter';
+const WINTER_ART = import.meta.glob('../assets/td/winter/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 import { OtherPlayers } from '../world/others';
 import { formName } from '../data/classes';
 import { bus, EV } from '../core/events';
@@ -137,13 +145,24 @@ import ft3Wang from '../assets/td/ft3_wang.png';
 
 // hero forms (PixelLab characters listed in chars.json)
 /** Village plots (index = save plot number). 0-8 are the NPCs' buildings, standing from the start; 9 is the player's home. */
+// ❄ (director 28 Nov: "an all-new village — tidier rows of houses, a stream right through the middle, the podium in the middle of
+//  the main street, wider, nicer roads") 1600×1280: a stream winds north → south through the middle and parts round an island
+//  plaza (the podium, the monument, the well); the main street runs west → east across it on two bridges; a second street
+//  further south; the north lane to the map gate, the south lane to the world boss plaza. Houses in rows facing the streets.
 const PLOTS: { x: number; y: number }[] = [
-  { x: 722, y: 650 }, { x: 300, y: 660 }, { x: 150, y: 330 }, { x: 702, y: 322 }, { x: 1100, y: 600 }, { x: 120, y: 650 },
-  { x: 440, y: 880 }, { x: 790, y: 880 }, { x: 1000, y: 800 },
-  { x: 1150, y: 935 },
+  { x: 400, y: 860 },   // 0 forge
+  { x: 400, y: 1170 },  // 1 barn
+  { x: 200, y: 240 },   // 2 lumber
+  { x: 200, y: 470 },   // 3 tavern
+  { x: 1400, y: 470 },  // 4 kitchen
+  { x: 1200, y: 470 },  // 5 market
+  { x: 200, y: 860 },   // 6 warehouse
+  { x: 1250, y: 1170 }, // 7 quarry
+  { x: 1400, y: 860 },  // 8 tower
+  { x: 1450, y: 1170 }, // 9 the player's home
 ];
 /** NPC houses that are always there (not plots) */
-const HOUSES: [string, number, number][] = [['townhall_1', 345, 322], ['house_1', 846, 300], ['house_0', 1090, 330], ['house_2', 1180, 760]];
+const HOUSES: [string, number, number][] = [['townhall_1', 400, 470], ['house_1', 1200, 860], ['house_0', 1200, 240], ['house_2', 1400, 240]];
 /** organic stone yard under / in front of every building (jagged edge from noise) */
 function yardAt(x: number, y: number) {
   const n = fbm(x / 38, y / 38) - 0.5;
@@ -187,33 +206,35 @@ const fbm = (x: number, y: number) => vnoise(x, y) * 0.55 + vnoise(x * 2.1, y * 
 const pick = (p: RGB[], r: number) => p[Math.min(p.length - 1, Math.floor(r * p.length))];
 
 // ---- layout (distance fields) ----
-const riverX = (y: number) => 930 + Math.sin(y / 130) * 46 + Math.sin(y / 47) * 10;
-const roadY = (x: number) => 420 + Math.sin(x / 160) * 18;
-const PLAZA = { x: 520, y: 410, r: 92 };
-/** 🌋 the south plaza at the end of the village's south road (director 26 Nov: "the gate tidy, not in the way — a wider, nicer road"): paved, open, the world boss gate in the middle during the event */
-const southX = (y: number) => PLAZA.x - 40 + (y - PLAZA.y) * 0.35;
-const GATE_PLAZA = { x: southX(938), y: 938, rx: 84, ry: 60 };
-const POND = { x: 200, y: 845, r: 70 };
-const BRIDGE = { y0: roadY(930) - 20, y1: roadY(930) + 20 };
-/** south road: forge -> second bridge -> the east district */
-const road2Y = (x: number) => 712 + Math.sin(x / 90) * 10;
-const BRIDGE2 = { y0: road2Y(930) - 20, y1: road2Y(930) + 20 };
-const onBridge = (y: number) => (y > BRIDGE.y0 && y < BRIDGE.y1) || (y > BRIDGE2.y0 && y < BRIDGE2.y1);
-function surface(x: number, y: number) {
-  const n = (fbm(x / 22, y / 22) - 0.5) * 10;
-  const dr = Math.abs(x - riverX(y));
-  if (dr < 26 + n * 0.6) return onBridge(y) && dr < 40 ? 'bridge' : 'water';
-  if (dr < 31 + n) return onBridge(y) ? 'bridge' : 'mud';
-  const dp = Math.hypot(x - POND.x, (y - POND.y) * 1.3);
-  if (dp < POND.r + n) return 'water';
-  if (dp < POND.r + 5 + n) return 'mud';
-  if (Math.hypot(x - PLAZA.x, (y - PLAZA.y) * 1.15) < PLAZA.r + (fbm(x / 38, y / 38) - 0.5) * 46 + n * 0.5) return 'cobble';
-  const road = Math.abs(y - roadY(x)) < 15 + n;
-  const north = x > PLAZA.x - 16 - n && x < PLAZA.x + 16 + n && y < PLAZA.y;
-  const south = Math.abs(x - (PLAZA.x - 40 + (y - PLAZA.y) * 0.35)) < 13 + n && y > PLAZA.y && y < MH - 40;
-  if (road || north || south) return 'dirt';
-  return 'grass';
+/** the stream's middle line (north → south) */
+const riverX = (y: number) => 800 + Math.sin((y - 560) / 190) * 55 + Math.sin(y / 47) * 8;
+/** the main street (west → east) and the second street */
+const roadY = (_x: number) => 560;
+const road2Y = (_x: number) => 940;
+/** the island plaza the stream parts round (rx / ry = the island, w = the width of the two arms) */
+const ISLE = { x: 800, y: 560, rx: 150, ry: 105, w: 36 };
+const PLAZA = { x: ISLE.x, y: ISLE.y, r: 100 };
+/** the north lane (to the map gate) and the south lane (to the world boss plaza) */
+const NORTH_X = 560, SOUTH_X = 1040;
+const southX = (_y: number) => SOUTH_X;
+/** 🌋 the south plaza at the end of the south lane: paved, open, the world boss gate in the middle during the event */
+const GATE_PLAZA = { x: SOUTH_X, y: 1180, rx: 84, ry: 60 };
+const POND = { x: 190, y: 1140, r: 62 };
+/** water: the stream, its two arms round the island, the pond */
+function streamAt(x: number, y: number, wob: number) {
+  const eo = Math.hypot((x - ISLE.x) / (ISLE.rx + ISLE.w), (y - ISLE.y) / (ISLE.ry + ISLE.w));
+  if (eo < 1) return Math.hypot((x - ISLE.x) / ISLE.rx, (y - ISLE.y) / ISLE.ry) >= 1 + wob * 0.05;
+  return Math.abs(x - riverX(y)) < 30 + wob * 14;
 }
+/** the bridges: the main street over both arms, the second street over the stream */
+const VBRIDGES = [
+  { x0: ISLE.x - ISLE.rx - ISLE.w - 16, x1: ISLE.x - ISLE.rx + 14, y0: 532, y1: 588 },
+  { x0: ISLE.x + ISLE.rx - 14, x1: ISLE.x + ISLE.rx + ISLE.w + 16, y0: 532, y1: 588 },
+  { x0: riverX(940) - 56, x1: riverX(940) + 56, y0: 918, y1: 962 },
+];
+const BRIDGE = { y0: 532, y1: 588 };
+const BRIDGE2 = { y0: 918, y1: 962 };
+const onBridge = (y: number) => (y > BRIDGE.y0 && y < BRIDGE.y1) || (y > BRIDGE2.y0 && y < BRIDGE2.y1);
 
 /** queue the files a TopDown scene waits for, on any scene's loader (textures are shared by the whole game, so the title
  *  screen can fetch the village while the player is still on it — director: 'please wait' after start was too long).
@@ -322,6 +343,8 @@ export class TopDownScene extends Phaser.Scene {
     const st0 = runtime.state;   // (not there yet on the very first boot)
     queueTd(this, { gv: this.gv, room: this.inside >= 0, stageN: this.stageN, st: this.stageN && this.stageN !== WILD ? this.st : null, boss: !!(this.st?.boss || this.dungeon),
       mount: !!(st0 && mountOn(st0)), form: this.gv || testBots.n || !st0 ? null : this.F.key });
+    // ❄ the winter village: the PixelLab snowy buildings (art-source/pixellab/winter); the rest get code snow (world/winter.ts)
+    if (!this.stageN && !this.gv && this.inside < 0 && winterOn()) for (const [f, url] of Object.entries(WINTER_ART)) { const k = 'ow_' + f.split('/').pop()!.replace('.webp', ''); if (!this.textures.exists(k)) this.load.image(k, url); }
   }
 
   /** what the scene did not wait for: the other hero forms, the remaining effects, mounts and riding poses — loaded behind
@@ -429,7 +452,7 @@ export class TopDownScene extends Phaser.Scene {
     this.resumePos = data?.pos && data.pos.x >= 0 ? data.pos : null; this.resumeFarm = !!data?.farm;
     this.stageN = data?.stage ?? 0; this.roomPick = data?.room;
     if (isTower(this.stageN)) TOWER_CUR.f = Math.max(1, Math.min(TOWER_TOP, Math.floor(data?.floor ?? TOWER_CUR.f)));   // (🗼 the floor shown — before anything reads the stage)
- MW = isHeaven(this.stageN) ? 3072 : this.wild || isPvp(this.stageN) ? 2560 : this.stageN ? 2048 : 1280; MH = isHeaven(this.stageN) ? 2048 : this.wild || isPvp(this.stageN) ? 1792 : this.stageN ? 1408 : 1024;   // (⚔ the team battlefield is big: chests take finding)
+ MW = isHeaven(this.stageN) ? 3072 : this.wild || isPvp(this.stageN) ? 2560 : this.stageN ? 2048 : 1600; MH = isHeaven(this.stageN) ? 2048 : this.wild || isPvp(this.stageN) ? 1792 : this.stageN ? 1408 : 1280;   // (⚔ the team battlefield is big: chests take finding)
     const st0 = runtime.state;
     // (players 17 Nov: guild members always landed in the guild village — on start, after a recall, a death, a map's "village"
     //  gate. Now the home village is home for everyone; the guild village only when asked for: its gate, the guild menu, a war)
@@ -454,7 +477,7 @@ export class TopDownScene extends Phaser.Scene {
 
   create() {
     unpackAtlas(this, 'obj', 'o_');   // map objects back under their own keys before anything is placed
-    this.pChest = null; this.pvpLoot = new Map(); this.bv = undefined;   // (the scene instance survives a restart: its battlefield objects are gone)
+    this.pChest = null; this.pvpLoot = new Map(); this.bv = undefined; this.vpod = undefined;   // (the scene instance survives a restart: its battlefield objects are gone)
     if (!runtime.state) runtime.state = loadGame() ?? startNewGame();
     applyGfx(this.game, uiOpt(S()));   // (FPS cap + low graphics from the settings)
     if (TEST_HOOKS) (window as unknown as { __tdS: typeof S }).__tdS = S;   // tests only (localhost)
@@ -561,10 +584,10 @@ export class TopDownScene extends Phaser.Scene {
         const sc = this, start = { x: this.hero.x, y: this.hero.y }, village = rid === 'v';
         this.bots = new BotCrowd({
           scene: this, village, mw: MW, mh: MH, mobs: this.st?.land.mobs.map(m => m.key) ?? [], peers: () => sc.peers,
-          get entry() { const g = sc.portals.find(p => p.to === 0) ?? sc.portals.find(p => p.to === 'select'); return village ? { x: PLAZA.x + 6, y: 112 } : g ? { x: g.x, y: g.y + 30 } : start; },
+          get entry() { const g = sc.portals.find(p => p.to === 0) ?? sc.portals.find(p => p.to === 'select'); return village ? { x: NORTH_X, y: 112 } : g ? { x: g.x, y: g.y + 30 } : start; },
           grid() { const g = (sc.grid ??= new PathGrid(MW, MH, (x, y) => sc.isBlocked(x, y))); if (!g.reach) { const e = this.entry; g.flood(e.x, e.y); } return g; },
           spots: village ? [...PLOTS.slice(0, 9).map(p => ({ x: p.x, y: p.y + 34, door: true })), ...HOUSES.map(([, x, y]) => ({ x, y: y + 32, door: true })),
-            { x: 600, y: 548 }, { x: 652, y: 528 }, { x: 436, y: 550 }, { x: MONUMENT.x, y: MONUMENT.y + 30 }, { x: PLAZA.x - 40, y: PLAZA.y + 30 }, { x: PLAZA.x + 50, y: PLAZA.y + 10 }, { x: 590, y: 345 }]
+            ...VSTALLS.map(([x, y]) => ({ x, y: y + 26 })), { x: MONUMENT.x, y: MONUMENT.y + 30 }, { x: PLAZA.x - 60, y: PLAZA.y + 70 }, { x: PLAZA.x + 60, y: PLAZA.y + 70 }, { x: VWELL.x, y: VWELL.y + 24 }]
             : this.clearings.filter(c => !c.boss).map(c => ({ x: c.x, y: c.y, r: c.r })),   // (maps: the open clearings)
         }, link, rid);
       }
@@ -605,7 +628,7 @@ export class TopDownScene extends Phaser.Scene {
     });
     this.scene.bringToTop('TdUI');
     if (!this.stageN && !this.gv && this.inside < 0) {
-      this.addPortal(PLAZA.x + 6, 72, 'select', 'ประตูแผนที่ ▲'); this.addPortal(70, roadY(70), WILD, '◀ ป่าดงดิบ');
+      this.addPortal(NORTH_X, 72, 'select', 'ประตูแผนที่ ▲'); this.addPortal(70, roadY(70), WILD, '◀ ป่าดงดิบ');
       if (S().level >= GUILD_UNLOCK_LV || guildOf(S())) this.addPortal(MW - 40, roadY(MW - 40), 'guild', guildOf(S()) ? 'หมู่บ้านกิลด์ ▶' : '🏛 กิลด์ ▶');
       if (wbShown()) this.wbPortal();
     }
@@ -645,7 +668,7 @@ export class TopDownScene extends Phaser.Scene {
       this.input.on('pointerup', end); this.input.on('pointerupoutside', end); }
 
     this.addOverlay();
-    ambience(this, this.inside >= 0 ? 'room' : this.stageN && !this.wild ? this.st.land.ground : this.wild ? 'forest' : 'village');
+    ambience(this, this.inside >= 0 ? 'room' : this.stageN && !this.wild ? this.st.land.ground : this.wild ? 'forest' : this.winter ? 'snow' : 'village');   // (❄ the winter village: snow falling)
     // UI lives on its own unzoomed camera
     const ui = [this.vignette, this.label, this.joyG = this.add.graphics(), this.arrowG = this.add.graphics().setDepth(100003),
       ...(this.arrowTs = [0, 1, 2].map(() => this.add.text(0, 0, '', { fontFamily: 'sans-serif', fontSize: Math.round(this.scale.height / 46) + 'px', color: '#fff4c8', stroke: '#0b0f0c', strokeThickness: 3 }).setOrigin(0.5).setDepth(100003)))];
@@ -679,7 +702,7 @@ export class TopDownScene extends Phaser.Scene {
     if (this.inside >= 0) return { x: DOOR.x, y: DOOR.y - 26 };
     if (this.raidMode) return { x: GV.SOUTH_GATE.x, y: GV.SOUTH_GATE.y - 40 };
     if (this.gv) { if (this.arriveAt >= 0) { const d = GV.doorOf(this.arriveAt); return { x: d.x, y: d.y + 22 }; } return GV.VILLAGE_SPAWN; }
-    return { x: PLAZA.x, y: PLAZA.y + 40 };
+    return { x: PLAZA.x, y: PLAZA.y + 80 };
   }
   /** a room of the guild village: floor, walls and door drawn in code (src/world/interiors.ts) */
   paintRoom() {
@@ -806,16 +829,16 @@ export class TopDownScene extends Phaser.Scene {
       // grass islands left inside the larger stone areas
       const wob = fbm(x / 46, y / 46) - 0.5, isl = fbm(x / 24 + 9, y / 24 + 4);
       if (this.gv) { V[j * VW + i] = gvTerrain(x, y, wob, isl); continue; }
-      const rd = Math.abs(x - riverX(y)), pd = Math.hypot(x - POND.x, (y - POND.y) * 1.3);
-      const roadW = 22 + wob * 26;
-      const onRoad = Math.abs(y - roadY(x)) < roadW || (x > 730 && x < 1130 && Math.abs(y - road2Y(x)) < roadW * 0.8) || (Math.abs(x - PLAZA.x) < roadW && y < PLAZA.y) || (Math.abs(x - (PLAZA.x - 40 + (y - PLAZA.y) * 0.35)) < roadW && y > PLAZA.y);
-      const roadCore = Math.abs(y - roadY(x)) < 12 || (Math.abs(x - PLAZA.x) < 12 && y < PLAZA.y) || (Math.abs(x - (PLAZA.x - 40 + (y - PLAZA.y) * 0.35)) < 12 && y > PLAZA.y);
-      if (rd < 30 + wob * 14 || pd < POND.r + wob * 22) t = 'w';
+      const pd = Math.hypot(x - POND.x, (y - POND.y) * 1.3), isle = Math.hypot((x - ISLE.x) / ISLE.rx, (y - ISLE.y) / ISLE.ry);
+      // (❄ 28 Nov: wide paved streets with a straight edge, a little wobble only)
+      const street = Math.abs(y - 560) < 31 + wob * 6 || Math.abs(y - 940) < 25 + wob * 6
+        || (Math.abs(x - NORTH_X) < 23 + wob * 6 && y < 940) || (Math.abs(x - SOUTH_X) < 25 + wob * 6 && y > 300 && y < GATE_PLAZA.y)
+        || (Math.abs(y - 300) < 20 + wob * 5 && ((x > 90 && x < NORTH_X) || (x > SOUTH_X && x < MW - 90)));   // (the lanes: a tidy grid of streets)
+      if (streamAt(x, y, wob) || pd < POND.r + wob * 22) t = 'w';
+      else if (isle < 1) t = 'c';   // the island plaza
       else if (Math.hypot((x - GATE_PLAZA.x) / (GATE_PLAZA.rx + wob * 22), (y - GATE_PLAZA.y) / (GATE_PLAZA.ry + wob * 16)) < 1) t = 'c';   // (🌋 the south plaza)
-      else if (y > 640 && y < GATE_PLAZA.y && Math.abs(x - southX(y)) < 24 + wob * 8) t = 'c';   // (the south road to it: wide and paved)
-      else if (Math.hypot(x - PLAZA.x, (y - PLAZA.y) * 1.1) < PLAZA.r + 18 + wob * 60) t = isl > 0.72 && !roadCore ? 'g' : 'c';
-      else if (yardAt(x, y)) t = isl > 0.74 && !roadCore ? 'g' : 'c';
-      else if (onRoad) t = 'd';
+      else if (street) t = 'c';
+      else if (yardAt(x, y)) t = isl > 0.74 ? 'g' : 'c';
       V[j * VW + i] = t;
     }
     // roads touching the plaza become paved; roads never touch water (the bridge spans the gap)
@@ -877,7 +900,7 @@ export class TopDownScene extends Phaser.Scene {
     // per-pixel surface from the same vertices (bilinear, threshold 0.5)
     const S: string[] = new Array(MW * MH);
     this.surf = S;
-    const BRS = this.stageN ? [] : this.gv ? gvBridges() : [roadY(930), road2Y(930)].map(cy => ({ x0: riverX(cy) - 46, x1: riverX(cy) + 46, y0: cy - 15, y1: cy + 15 }));
+    const BRS = this.stageN ? [] : this.gv ? gvBridges() : VBRIDGES;
     // one 16px cell at a time: a cell whose four corners agree is one surface throughout (most of the map), only the
     // cells on an edge are worked out per pixel — same result as per-pixel everywhere, a fraction of the work (load time)
     const dryWater = !!LS && (land === 'haunt' || land === 'snow');
@@ -914,6 +937,7 @@ export class TopDownScene extends Phaser.Scene {
     }
     ctx.fillStyle = 'rgba(8,14,12,0.45)'; ctx.fillRect(Math.round(BR.x0), BR.y1 + 1, Math.round(BR.x1 - BR.x0), 3);
     }
+    if (this.winter) snowGround(ctx, MW, MH, S);   // ❄ the winter village: snow on the ground, frost on the stones, cold water
     if (this.textures.exists('td_ground')) this.textures.remove('td_ground');
     this.textures.addCanvas('td_ground', cv);
     this.add.image(0, 0, 'td_ground').setOrigin(0).setDepth(0);
@@ -930,6 +954,10 @@ export class TopDownScene extends Phaser.Scene {
       alpha: { start: 1, end: 0 }, tint: [0xffe08a, 0xff9a3c, 0xff6a2a], frequency: 140, blendMode: 'ADD' }).setDepth(99992);
   }
   fires: { g: Phaser.GameObjects.Image; core: Phaser.GameObjects.Image; x: number; y: number }[] = [];
+  /** 🏆 the village podium (world/villagePodium.ts) */
+  vpod?: VillagePodium;
+  /** ❄ the main village in its winter season (systems/season.ts) */
+  get winter() { return !this.stageN && !this.gv && !this.wild && !this.town && this.inside < 0 && winterOn(); }
   surfAt(x: number, y: number) { x = Math.round(x); y = Math.round(y); return x < 0 || y < 0 || x >= MW || y >= MH ? 'edge' : this.surf[y * MW + x]; }
 
   block(x: number, y: number, soft = false) { const i = Math.floor(y / CELL) * (MW / CELL) + Math.floor(x / CELL); if (i >= 0 && i < this.blocked.length) { this.blocked[i] = 1; if (!soft) this.hard[i] = 1; } }
@@ -1697,9 +1725,11 @@ export class TopDownScene extends Phaser.Scene {
     if (!OM[k]) { if (!OM[name] || !makeRuin(this, 'o_' + name, 'o_' + k)) return this.obj(name, x, y, fw, fd, shadow, sc); OM[k] = OM[name]; }
     return this.obj(k, x, y, fw, fd, shadow, sc);
   }
+  /** a picture's key — in the winter village its snowy copy (world/winter.ts) */
+  okey(name: string) { if (!this.winter) return 'o_' + name; if (this.textures.exists('ow_' + name)) return 'ow_' + name; const k = snowKindOf(name); return k ? snowTex(this, 'o_' + name, 'os_' + name, k) : 'o_' + name; }
   obj(name: string, x: number, y: number, fw = 0.5, fd = 6, shadow = true, sc = 1) {
     const m = OM[name]; if (!m) return null;
-    const im = this.add.image(Math.round(x), Math.round(y), 'o_' + name).setOrigin(0.5, m.foot / m.h).setDepth(y).setScale(sc);
+    const im = this.add.image(Math.round(x), Math.round(y), this.okey(name)).setOrigin(0.5, m.foot / m.h).setDepth(y).setScale(sc);
     if ((m.foot - m.top) * sc > 36) this.tall.push(im);   // tall things fade when the hero walks behind them
     const w = (m.x1 - m.x0) * fw * sc;
     if (shadow) {
@@ -1748,20 +1778,25 @@ export class TopDownScene extends Phaser.Scene {
     for (const P of PLOTS) for (let j = -200; j <= 150; j += 4) for (let i = -96; i <= 96; i += 4) this.reserved.add(Math.round((P.x + i) / 4) + ',' + Math.round((P.y + j) / 4));
     // 🌋 the south plaza and its road stay clear (trees, crates, rocks); lantern posts line the road, braziers flank the plaza
     for (let j = -GATE_PLAZA.ry - 70; j <= GATE_PLAZA.ry + 40; j += 4) for (let i = -GATE_PLAZA.rx - 60; i <= GATE_PLAZA.rx + 60; i += 4) this.reserved.add(Math.round((GATE_PLAZA.x + i) / 4) + ',' + Math.round((GATE_PLAZA.y + j) / 4));
-    for (let y = 640; y < GATE_PLAZA.y; y += 4) for (let i = -50; i <= 50; i += 4) this.reserved.add(Math.round((southX(y) + i) / 4) + ',' + Math.round(y / 4));
-    if (OM.pp_vil_lanternpost) for (const y of [700, 780, 860]) for (const s of [-1, 1]) { const x = southX(y) + s * 40; if (!this.isBlocked(x, y)) this.obj('pp_vil_lanternpost', x, y, 0.4, 4, true, 0.8); }
+    for (let y = 600; y < GATE_PLAZA.y; y += 4) for (let i = -50; i <= 50; i += 4) this.reserved.add(Math.round((southX(y) + i) / 4) + ',' + Math.round(y / 4));
+    // (❄ the island plaza stays open: the podium, the monument, the well)
+    for (let j = -ISLE.ry; j <= ISLE.ry; j += 4) for (let i = -ISLE.rx; i <= ISLE.rx; i += 4) this.reserved.add(Math.round((ISLE.x + i) / 4) + ',' + Math.round((ISLE.y + j) / 4));
+    if (OM.pp_vil_lanternpost) for (const y of [660, 780, 860, 1040]) for (const s of [-1, 1]) { const x = southX(y) + s * 40; if (!this.isBlocked(x, y)) this.obj('pp_vil_lanternpost', x, y, 0.4, 4, true, 0.8); }
     for (const s of [-1, 1]) { const k = OM.pp_dung_brazier ? 'pp_dung_brazier' : OM.pp_war_brazier ? 'pp_war_brazier' : ''; const x = GATE_PLAZA.x + s * (GATE_PLAZA.rx + 18), y = GATE_PLAZA.y - 6;
       if (k && !this.isBlocked(x, y)) { this.obj(k, x, y, 0.4, 6, true, 0.8); const l = this.add.image(x, y - (OM[k].foot - OM[k].top) * 0.6, 'td_glow').setTint(0xffa04a).setBlendMode(Phaser.BlendModes.ADD).setDepth(99990).setScale(0.8); this.tweens.add({ targets: l, alpha: { from: 0.55, to: 0.95 }, duration: 300, yoyo: true, repeat: -1 }); } }
     const near = (x: number, y: number) => this.reserved.has(Math.round(x / 4) + ',' + Math.round(y / 4));
     // market stalls and village clutter around the plaza
-    for (const [x, y] of [[600, 520], [652, 500], [436, 522]]) this.obj(pick('stall', 5), x, y, 0.8, 10);
-    for (const [k, x, y] of [['well_0', 590, 318], ['sign_0', 880, 456]] as [string, number, number][]) this.obj(k, x, y, 0.7, 4);
+    VSTALLS.forEach(([x, y], i) => this.obj(`stall_${i % 5}`, x, y, 0.8, 10));
+    for (const [k, x, y] of [['well_0', VWELL.x, VWELL.y], ['sign_0', NORTH_X + 46, 150]] as [string, number, number][]) this.obj(k, x, y, 0.7, 4);
     if (this.textures.exists('monument')) {   // 🗿 the supporters' monument (its names: walk up to it)
       const m = this.add.image(MONUMENT.x, MONUMENT.y, 'monument').setOrigin(0.5, 1).setScale(0.7).setDepth(MONUMENT.y);
       for (let dy = -14; dy <= 2; dy++) for (let dx = -28; dx <= 28; dx++) this.block(MONUMENT.x + dx, MONUMENT.y + dy);
       this.contact(MONUMENT.x, MONUMENT.y - 1, m.displayWidth * 0.8, 7, 0.4);
       this.add.text(MONUMENT.x, MONUMENT.y - m.displayHeight - 4, '🗿 อนุสาวรีย์ผู้ร่วมสร้างตำนาน', { fontFamily: 'sans-serif', fontSize: '7px', color: '#ffd84a', stroke: '#1a1008', strokeThickness: 3, resolution: 8 }).setOrigin(0.5, 1).setDepth(99980).setData('mm', '🗿 อนุสาวรีย์').setData('mmAt', [MONUMENT.x, MONUMENT.y]);
     }
+    // 🏆 (director 28 Nov) the podium in the middle of the main street, on the island: this week's top 3 in what they wear
+    this.vpod = new VillagePodium(this, ISLE.x, 548, (x, y) => this.block(x, y));
+    if (isOnline()) void weeklyBoard().then(v => { const b = (v as { boards?: Record<string, never[]> } | null)?.boards; if (b && this.vpod && this.sys.isActive()) this.vpod.setBoards(b); });
     // each building gets its own working clutter at its sides (the front door stays clear)
     const DRESS: Record<string, [string, number, number][]> = {
       forge: [['ore_1', -86, -4], ['rock_2', -96, 10], ['barrel_2', 84, -2], ['crate_1', 96, 12], ['logs_1', 74, 22]],
@@ -1781,23 +1816,23 @@ export class TopDownScene extends Phaser.Scene {
     // rocky, reedy banks along the river and around the pond
     for (let y = 20; y < MH - 10; y += 14) for (const side of [-1, 1]) {
       const x = riverX(y) + side * (40 + rnd() * 10);
-      if ((y > BRIDGE.y0 - 30 && y < BRIDGE.y1 + 30) || (y > BRIDGE2.y0 - 30 && y < BRIDGE2.y1 + 30)) continue;
+      if ((y > BRIDGE.y0 - 30 && y < BRIDGE.y1 + 30) || (y > BRIDGE2.y0 - 30 && y < BRIDGE2.y1 + 30) || Math.hypot((x - ISLE.x) / (ISLE.rx + 70), (y - ISLE.y) / (ISLE.ry + 70)) < 1) continue;
       if (this.isBlocked(x, y) || this.surfAt(x, y) !== 'grass') continue;
       const r = rnd();
       if (r < 0.28) this.obj(pick('rock', 8), x, y, 0.5, 3, true, 0.75 + rnd() * 0.3);
-      else if (r < 0.75) this.add.image(Math.round(x), Math.round(y), 'o_' + pick('reed', 4)).setOrigin(0.5, 0.9).setDepth(y);
+      else if (r < 0.75) this.add.image(Math.round(x), Math.round(y), this.okey(pick('reed', 4))).setOrigin(0.5, 0.9).setDepth(y);
     }
     for (let a = 0; a < Math.PI * 2; a += 0.22) {
       const x = POND.x + Math.cos(a) * (POND.r + 14 + rnd() * 8), y = POND.y + Math.sin(a) * (POND.r / 1.3 + 12 + rnd() * 6);
       if (this.isBlocked(x, y) || this.surfAt(x, y) !== 'grass') continue;
-      if (rnd() < 0.35) this.obj(pick('rock', 8), x, y, 0.5, 3, true, 0.7 + rnd() * 0.3); else this.add.image(Math.round(x), Math.round(y), 'o_' + pick('reed', 4)).setOrigin(0.5, 0.9).setDepth(y);
+      if (rnd() < 0.35) this.obj(pick('rock', 8), x, y, 0.5, 3, true, 0.7 + rnd() * 0.3); else this.add.image(Math.round(x), Math.round(y), this.okey(pick('reed', 4))).setOrigin(0.5, 0.9).setDepth(y);
     }
     // a few lone trees inside the village, beside the paths
     { let placed = 0; const roadAt = (x: number, y: number) => ['cobble', 'dirt'].includes(this.surfAt(x, y));
       for (let k = 0; k < 400 && placed < 8; k++) {
         const x = 110 + rnd() * (MW - 220), y = 250 + rnd() * (MH - 380);
         if (!free(x, y, 44) || near(x, y) || this.isBlocked(x, y) || !(roadAt(x + 40, y) || roadAt(x - 40, y) || roadAt(x, y + 36))) continue;
-        if (Math.hypot(x - PLAZA.x, y - PLAZA.y) < PLAZA.r + 60) continue;
+        if (Math.hypot((x - ISLE.x) / (ISLE.rx + 80), (y - ISLE.y) / (ISLE.ry + 80)) < 1) continue;
         this.obj(rnd() < 0.6 ? pick('oak', 3) : pick('pine', 3), x, y, 0.22, 16, true, 0.8); placed++;
       } }
     // forest edge and clusters
@@ -1805,7 +1840,7 @@ export class TopDownScene extends Phaser.Scene {
       const x = 16 + rnd() * (MW - 32), y = 50 + rnd() * (MH - 60);
       const edge = Math.min(x, MW - x, y, MH - y);
       const dense = edge < 80 || fbm(x / 140, y / 140) > 0.62;
-      const inVillage = x > 60 && x < 1240 && y > 230 && y < MH - 60 && edge > 70;
+      const inVillage = edge > 70;   // (❄ the new village fills the map: trees only round its edge)
       if (!dense || inVillage || !free(x, y, 48) || near(x, y)) continue;   // roots stay off roads
       const r = rnd();
       this.obj(r < 0.45 ? pick('pine', 3) : r < 0.9 ? pick('oak', 3) : pick('dead', 2), x, y, 0.22, 16, true);
@@ -1814,35 +1849,34 @@ export class TopDownScene extends Phaser.Scene {
       const x = 20 + rnd() * (MW - 40), y = 30 + rnd() * (MH - 40);
       if (!free(x, y, 10) || near(x, y)) continue;
       const r = rnd();
-      if (r < 0.5) this.add.image(Math.round(x), Math.round(y), 'o_' + pick('bush', 5)).setOrigin(0.5, 0.85).setDepth(y);
+      if (r < 0.5) this.add.image(Math.round(x), Math.round(y), this.okey(pick('bush', 5))).setOrigin(0.5, 0.85).setDepth(y);
       else if (r < 0.85) this.obj(pick('rock', 8), x, y, 0.6, 4);
       else this.obj(pick('stump', 5), x, y, 0.5, 3);
     }
     this.villageProps(rnd, free, (x, y) => Math.min(Math.abs(y - roadY(x)), Math.abs(y - road2Y(x))));
     // campfires: flickering warm light + rising embers
-    for (const [x, y] of [[300, 560]]) this.campfire(x, y);
+    for (const [x, y] of [[330, 1050]]) this.campfire(x, y);
     // ground decals: pebbles/leaves along the road edges, flowers and tufts in the grass, reeds on the banks
     const nearSurf = (x: number, y: number, t: string, r: number) => [[r, 0], [-r, 0], [0, r], [0, -r]].some(([a, b]) => this.surfAt(x + a, y + b) === t);
     for (let k = 0; k < 2600; k++) {
       const x = 8 + rnd() * (MW - 16), y = 8 + rnd() * (MH - 16);
       const sf = this.surfAt(x, y);
-      if (sf === 'grass' && !this.isBlocked(x, y) && nearSurf(x, y, 'water', 6)) { if (rnd() < 0.5) this.add.image(Math.round(x), Math.round(y), 'o_' + pick('reed', 4)).setOrigin(0.5, 0.9).setDepth(y); continue; }
+      if (sf === 'grass' && !this.isBlocked(x, y) && nearSurf(x, y, 'water', 6)) { if (rnd() < 0.5) this.add.image(Math.round(x), Math.round(y), this.okey(pick('reed', 4))).setOrigin(0.5, 0.9).setDepth(y); continue; }
       if (sf === 'dirt' || sf === 'cobble') { if (nearSurf(x, y, 'grass', 6) && rnd() < 0.35) this.add.image(Math.round(x), Math.round(y), 'o_' + (rnd() < 0.6 ? pick('pebble', 6) : pick('leaf', 3))).setDepth(1.2); continue; }
       if (sf !== 'grass' || this.isBlocked(x, y) || rnd() > 0.28) continue;
+      if (this.winter) { if (rnd() < 0.25) this.add.image(Math.round(x), Math.round(y), 'o_' + pick('pebble', 6)).setOrigin(0.5, 0.8).setDepth(1.2).setTint(0xc8d4e4); continue; }   // (❄ under the snow: no flowers / green tufts)
       const r = rnd();
       this.add.image(Math.round(x), Math.round(y), 'o_' + (r < 0.4 ? pick('flower', 5) : r < 0.75 ? pick('tuft', 2) : r < 0.9 ? pick('leaf', 3) : pick('pebble', 6))).setOrigin(0.5, 0.8).setDepth(r < 0.75 ? y : 1.2);
     }
-    // fences along the road, lamps around the plaza
-    for (let x = 40; x < 860; x += 30) {
-      const y = Math.round(roadY(x) + 40);
-      if (Math.abs(x - PLAZA.x) < PLAZA.r + 40 || near(x, y) || this.isBlocked(x, y)) continue;
-      if (this.surfAt(x, y) === 'grass') this.obj('fenceh_0', x, y, 1, 3, false);
+    // (❄ 28 Nov) lamps along the main street and round the island, a campfire by the pond
+    for (let x = 120; x < MW - 100; x += 150) for (const y of [520, 604]) {
+      if (Math.abs(x - ISLE.x) < ISLE.rx + ISLE.w + 40 || near(x, y) || this.isBlocked(x, y)) continue;
+      this.obj('lamp_0', x, y, 0.2, 2); this.lamps.push(this.add.image(x + 6, y - 26, 'td_glow').setBlendMode(Phaser.BlendModes.ADD).setDepth(99990));
     }
-    for (let a = 0; a < 6; a++) {
-      const x = Math.round(PLAZA.x + Math.cos(a * Math.PI / 3 + 0.5) * (PLAZA.r + 14)), y = Math.round(PLAZA.y + Math.sin(a * Math.PI / 3 + 0.5) * (PLAZA.r + 14));
-      if (this.surfAt(x, y) !== 'grass') continue;
-      this.obj('lamp_0', x, y, 0.2, 2);
-      this.lamps.push(this.add.image(x + 6, y - 26, 'td_glow').setBlendMode(Phaser.BlendModes.ADD).setDepth(99990));
+    for (const a of [0.75, 2.39]) for (const s of [1, -1]) {
+      const x = Math.round(ISLE.x + Math.cos(a) * ISLE.rx * 0.8), y = Math.round(ISLE.y + Math.sin(a) * s * ISLE.ry * 0.8);
+      if (Math.abs(y - 560) < 40 || this.isBlocked(x, y)) continue;
+      this.obj('lamp_0', x, y, 0.2, 2); this.lamps.push(this.add.image(x + 6, y - 26, 'td_glow').setBlendMode(Phaser.BlendModes.ADD).setDepth(99990));
     }
   }
 
@@ -3054,6 +3088,7 @@ export class TopDownScene extends Phaser.Scene {
       this.bots?.update();
       this.peers?.update(dt);
     }
+    this.vpod?.update(time);
     // the top of the head (director: the name sits ON the head, never over the face); the HP bar only where there is fighting
     const head = this.riding ? this.riding.headY() : h.y - headH(this, this.F.key) * h.scaleY - this.wingLift, fight = this.fightMap();
     const ttl0 = titleOf(S()), hs = headStack(head, fight, !!ttl0);   // (bar → name → title → bubble, none on another — director 22 Nov)
