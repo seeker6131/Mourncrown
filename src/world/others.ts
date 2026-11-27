@@ -28,6 +28,7 @@ import { SKILL_PFX, ensurePfx, playPfx } from './pfx';
 import { fx2, preloadSkinFx } from './fx2';
 import { SUP_AURA_TIER } from '../systems/supporter';
 import { SupPlate, plateOver } from './supPlate';
+import { TradeHead, TRADE_NEAR } from '../ui/tradeHead';
 import { headStack } from './headStack';
 import { party } from '../net/party';
 
@@ -36,8 +37,8 @@ interface View { sp: Phaser.GameObjects.Sprite; sh: Phaser.GameObjects.Image; ta
 /** how far in the past other players are shown (a bit more than the 0.2 s between their updates) */
 
 export class OtherPlayers {
-  views = new Map<string, View>(); bars: Phaser.GameObjects.Graphics;
-  constructor(public sc: Phaser.Scene, public link: RoomLink) { this.bars = sc.add.graphics().setDepth(99990); }
+  views = new Map<string, View>(); bars: Phaser.GameObjects.Graphics; private trade: TradeHead;
+  constructor(public sc: Phaser.Scene, public link: RoomLink) { this.bars = sc.add.graphics().setDepth(99990); this.trade = new TradeHead(sc); }
   /** the room's news: a swing to animate, a chat line to show over the speaker, someone left */
   event(e: RoomEvent, heroBubble: (text: string) => void) {
     if (e.t === 'bye') { this.drop(e.id); return; }
@@ -84,7 +85,8 @@ export class OtherPlayers {
   update(dt: number) {
     const now = this.sc.time.now; this.bars.clear();
     for (const id of [...this.views.keys()]) if (!this.link.others.has(id)) this.drop(id);
-    let spots: { x: number; y: number }[] | undefined;   // (👑 where everyone stands, for the see-through plates — made once a frame)
+    let spots: { x: number; y: number }[] | undefined;
+    const me0 = (this.sc as unknown as { hero?: { x: number; y: number } }).hero; let tw: { id: string; name: string; x: number; y: number; d: number } | null = null;   // (🤝 the one next to the hero)   // (👑 where everyone stands, for the see-through plates — made once a frame)
     for (const o of this.link.others.values()) {
       const form = CH[o.f] && this.sc.textures.exists(`c_${o.f}_idle`) ? o.f : 'hero';
       let v = this.views.get(o.id);
@@ -135,6 +137,7 @@ export class OtherPlayers {
       const hs = headStack(head, fight, false);   // (bar → name → bubble — director 22 Nov)
       if (fight) hpBar(this.bars, o.x, hs.bar, o.hp / 100, 22);
       v.tag.setText(o.name).setPosition(Math.round(o.x), Math.round(hs.name));
+      if (me0 && this.link.online) { const d = Math.hypot(o.x - me0.x, o.y - me0.y); if (d < TRADE_NEAR && (!tw || d < tw.d)) tw = { id: o.id, name: o.name, x: o.x, y: v.bubble ? hs.bubble - 14 : hs.name - 9, d }; }
       // 👑 the supporter plate (the room never sends it on the battlefield); see-through when it covers someone
       { const on = (o.sp ?? 0) >= SUP_AURA_TIER && !o.au; if (on && !v.supAura) v.supAura = fx2(this.sc, 'fx_sup_aura', o.x, o.y, o.y - 4, 0.7)?.setAlpha(0.9) ?? null; else if (!on && v.supAura) { v.supAura.destroy(); v.supAura = null; }
         v.supAura?.setPosition(Math.round(o.x), Math.round(o.y) + 2).setDepth(o.y - 4); }   // (👑 supporter tier 3+: the gold aura)
@@ -159,6 +162,7 @@ export class OtherPlayers {
       }
       if (v.glow) v.glow.outerStrength = 1.5 + Math.sin(now / 90 + o.x) * 0.5;
     }
+    this.trade.update(tw);
   }
-  destroy() { for (const id of [...this.views.keys()]) this.drop(id); this.bars.destroy(); }
+  destroy() { for (const id of [...this.views.keys()]) this.drop(id); this.bars.destroy(); this.trade.destroy(); }
 }

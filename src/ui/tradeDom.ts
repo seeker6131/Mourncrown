@@ -27,6 +27,8 @@ type Ans = { refused?: string } & Partial<View> & { ok?: boolean };
 /** (set by the HUD) why trading is not possible right now — in a fight, PvP, a dungeon */
 let guard: () => string | null = () => null;
 export const setTradeGuard = (f: () => string | null) => { guard = f; };
+/** is trading closed here now (a fight, PvP, a dungeon…)? — the 🤝 button over a head hides then */
+export const tradeBlocked = () => !!guard();
 
 async function call(name: string, args: Record<string, unknown>): Promise<Ans> {
   if (!isOnline()) return { refused: 'offline' };
