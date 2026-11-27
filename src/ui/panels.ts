@@ -1,4 +1,6 @@
 import { openWeekly } from './weeklyDom';
+import { TOWER_TOP, TOWER_SECS, towerStage, towerBossFloor, towerCount } from '../systems/tower';
+import { towerBoard } from '../net/cloud';
 import { buffAt } from '../systems/skillCast';
 import { openSkinGacha } from './skinDom';
 import { openSkinTest } from './skinTest';
@@ -101,7 +103,7 @@ import { buildGuild, buildStash, buildTrophy, type GuildTab, type GuildHost } fr
 import type { DefenseId } from '../data/guild';
 import { GEAR_SLOTS, isGearType, SLOT_TH, type EquipSlot } from '../data/items';
 
-type PanelId = 'chars' | 'charsend' | 'wardrobe' | 'bag' | 'stats' | 'quest' | 'menu' | 'shop' | 'smith' | 'dialog' | 'plot' | 'job' | 'forms' | 'uiopt' | 'stages' | 'premium' | 'market' | 'alchemy' | 'login' | 'collection' | 'dungeon' | 'profile' | 'guild' | 'stash' | 'trophy' | 'bounty' | 'mounts' | 'potion' | 'farm' | 'cbt' | 'mail' | 'lootopt' | 'wheel' | 'pick' | 'dwheel' | 'wslot' | 'refer' | 'sup';
+type PanelId = 'chars' | 'charsend' | 'wardrobe' | 'bag' | 'stats' | 'quest' | 'menu' | 'shop' | 'smith' | 'dialog' | 'plot' | 'job' | 'forms' | 'uiopt' | 'stages' | 'premium' | 'market' | 'alchemy' | 'login' | 'collection' | 'dungeon' | 'profile' | 'guild' | 'stash' | 'trophy' | 'bounty' | 'mounts' | 'potion' | 'farm' | 'cbt' | 'mail' | 'lootopt' | 'wheel' | 'pick' | 'dwheel' | 'wslot' | 'refer' | 'sup' | 'tower';
 
 const NPC_INFO: Record<string, { name: string; tex: string }> = {
   elder: { name: 'ผู้เฒ่าอัลดริค', tex: 'npc_elder' },
@@ -221,6 +223,7 @@ export class Panels implements GuildHost {
       case 'login': this.buildLogin(c); break;
       case 'collection': this.buildCollection(c); break;
       case 'dungeon': this.buildDungeon(c); break;
+      case 'tower': this.buildTower(c); break;
       case 'profile': this.buildProfile(c); break;
       case 'guild': buildGuild(this, c); break;
       case 'stash': buildStash(this, c); break;
@@ -1857,6 +1860,7 @@ export class Panels implements GuildHost {
     const ty = y + 28;
     c.add(k.button(x + 12, ty, 92, 20, '🌿 ป่าดงดิบ', () => go(WILD), { size: 8.5, color: 0x1f5a2a }));
     { const br = brRound(), lob = br?.phase === 'lobby'; c.add(k.button(x + 216, ty, 96, 20, lob ? '⚔ สมรภูมิทีม' : br ? `⚔ รอบหน้า ${Math.ceil(brNext() / 60000)} น.` : `⚔ PvP ${PVP_HOURS.map(([a]) => a + ':00').join('/')}`, () => go(PVP), { size: 8.5, color: lob ? 0x8a1a1a : 0x3a2a2a })); }   // (⚔ the battlefield: Lv40+, open hours, entry fee — systems/pvp.ts)
+    c.add(k.button(x + 316, ty, 84, 20, '🗼 หอคอย', () => { sfx.click(); this.open('tower'); }, { size: 8.5, color: 0x3a2a6a }));   // 🗼 (director 27 Nov)
     { const di = act('dungeonInfo', {}); c.add(k.button(x + 108, ty, 104, 20, `⚔ ดันเจี้ยน ${di.max - di.used}/${di.max}`, () => this.open('dungeon'), { size: 8.5, color: 0x6a2a10 })); }
     const pw = 22, px0 = x + W - 14 - LANDS.length * (pw + 5);
     // 🪽 Fallen Heaven (director 22 Nov): one big map for the whole server, any level, Lv110 monsters, a boss every 10 minutes
@@ -2024,6 +2028,37 @@ export class Panels implements GuildHost {
     c.add(k.button(x + W / 2 - 80, y + H - 40, 160, 28, left > 0 ? '⚔ เข้าดันเจี้ยน' : 'วันนี้ครบแล้ว', () => {
       this.close(); (ui as unknown as { enterStage?: (n: number) => void }).enterStage?.(DUNGEON + di.li);
     }, { size: 11, color: 0x7a2a10, disabled: left <= 0 }));
+  }
+
+  // ---------------- 🗼 THE TOWER (systems/tower.ts) ----------------
+  towerTop: { m: string; top: { name: string; lv: number; cls: string; v: number }[] } | null = null; towerTopT = 0;
+  buildTower(c: Phaser.GameObjects.Container) {
+    const s = S(), ui = this.ui, k = this.k, ti = act('towerInfo', {}) as { best: number; start: number; next: number; ends: number };
+    const W = Math.min(560, ui.VW - 16), H = 300, f = ti.next || ti.start, st = towerStage(f), days = Math.max(0, Math.ceil((ti.ends - Date.now()) / 86400000));
+    const { x, y, g } = this.window(c, W, H, '🗼 หอคอยต้องสาป 100 ชั้น');
+    loadIdle(ui, [st.land.boss.key], () => { if (this.cur === 'tower') this.rebuild(); });
+    g.fillStyle(0x0a0705, 0.6).fillRoundedRect(x + 14, y + 32, W * 0.6 - 18, H - 80, 4).fillRoundedRect(x + W * 0.6 + 4, y + 32, W * 0.4 - 18, H - 80, 4);
+    c.add(k.text(x + 24, y + 40, [
+      `ชั้นสูงสุดเดือนนี้: ${ti.best} / ${TOWER_TOP}`,
+      `เข้าแล้วเริ่มที่ชั้น ${ti.start} (เช็คพอยต์ทุก 10 ชั้น)`,
+      `ชั้น ${f}: ${towerBossFloor(f) ? `👑 ${st.land.boss.name} + ลูกน้อง 2` : `มอน ${towerCount(f)} ตัว`} • Lv${st.level}`,
+      `เวลาชั้นละ ${TOWER_SECS / 60} นาที • ชั้นบอสทุก 10 ชั้น`,
+      '',
+      '🎁 ผ่านชั้นครั้งแรกของเดือน: ทอง + ผลึกมานา',
+      '   ชั้นบอส: ชิ้นส่วนเซ็ต (Rare ขึ้นไป)',
+      '🏷 ชั้น 50 / 100: ฉายาถาวร • ผ่านซ้ำได้ทองนิดหน่อย',
+      '♾ เข้าได้ไม่จำกัด • ตาย / ออก = กลับไปเช็คพอยต์',
+      `🔄 รีเซ็ตต้นเดือน (อีก ${days} วัน)`,
+    ].join('\n'), 8.5, '#e8dcc0', { lineSpacing: 3 }));
+    // this month's board
+    c.add(k.text(x + W * 0.6 + 14, y + 40, '🏆 อันดับเดือนนี้', 9.5, '#ffd84a', { fontStyle: 'bold' }));
+    const rows = this.towerTop?.top ?? [];
+    if (!rows.length) c.add(k.text(x + W * 0.6 + 14, y + 60, isOnline() ? (this.towerTop ? 'ยังไม่มีใครปีน — เป็นคนแรกเลย!' : 'กำลังโหลด…') : 'ต่อเน็ตเพื่อดูอันดับ', 8, '#a89878', { wordWrap: { width: W * 0.4 - 36 } }));
+    rows.slice(0, 10).forEach((r, i) => { c.add(k.text(x + W * 0.6 + 14, y + 58 + i * 17, `${i + 1}. ${r.name}`, 8, i < 3 ? '#ffe7a0' : '#e8dcc0')); c.add(k.text(x + W - 22, y + 58 + i * 17, `ชั้น ${r.v}`, 8, '#9fe8ff').setOrigin(1, 0)); });
+    if (isOnline() && Date.now() - this.towerTopT > 60000) { this.towerTopT = Date.now(); void towerBoard().then(b => { if (b) this.towerTop = b; if (this.cur === 'tower') this.rebuild(); }); }
+    c.add(k.button(x + W / 2 - 90, y + H - 40, 180, 28, ti.next ? `⬆ ไปต่อชั้น ${ti.next}` : `🗼 เข้าหอคอย ชั้น ${ti.start}`, () => {
+      this.close(); (ui as unknown as { enterTower?: (f: number) => void }).enterTower?.(f);
+    }, { size: 11, color: 0x3a2a6a }));
   }
 
   // ---------------- COLLECTION: achievements / titles / monster codex ----------------

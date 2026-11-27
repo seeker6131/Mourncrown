@@ -1,0 +1,48 @@
+import { describe, it, expect } from 'vitest';
+import { newGameState } from '../src/core/state';
+import { handlers, useMem, newMem, type Mem } from '../src/server/handlers';
+import { TOWER, towerCount, towerOf, towerStart, towerMinMs, TOWER_SECS } from '../src/systems/tower';
+
+const T0 = Date.parse('2026-11-28T12:00:00+07:00');
+const ctx = (now: number) => ({ now, rnd: () => 0.5 });
+/** enter floor f, fake its kills, wait, clear */
+function climb(s: ReturnType<typeof newGameState>, mem: Mem, f: number, at: number, ms = 20000) {
+  const e = handlers.enterMap(s, { n: TOWER, f }, ctx(at)); if ('refused' in e) return e;
+  mem.tower!.kills = towerCount(f);
+  return handlers.towerClear(s, {}, ctx(at + ms));
+}
+describe('🗼 the tower', () => {
+  it('starts at floor 1; a floor above the checkpoint needs the floor below cleared in the same run', () => {
+    const s = newGameState(); s.level = 60; const mem = newMem(); useMem(mem);
+    expect(handlers.enterMap(s, { n: TOWER, f: 2 }, ctx(T0))).toEqual({ refused: 'floor' });
+    const r1 = climb(s, mem, 1, T0) as { first: boolean; gold: number; next: number };
+    expect(r1.first).toBe(true); expect(r1.gold).toBeGreaterThan(0); expect(r1.next).toBe(2);
+    expect(handlers.enterMap(s, { n: TOWER, f: 3 }, ctx(T0 + 30000))).toEqual({ refused: 'floor' });
+    const r2 = climb(s, mem, 2, T0 + 30000) as { first: boolean };
+    expect(r2.first).toBe(true); expect(towerOf(s, T0).best).toBe(2);
+  });
+  it('a clear needs every monster and a believable time; a second clear pays a little', () => {
+    const s = newGameState(); s.level = 60; const mem = newMem(); useMem(mem);
+    handlers.enterMap(s, { n: TOWER, f: 1 }, ctx(T0)); mem.tower!.kills = towerCount(1) - 1;
+    expect(handlers.towerClear(s, {}, ctx(T0 + 20000))).toEqual({ refused: 'kills' });
+    mem.tower!.kills = towerCount(1);
+    expect(handlers.towerClear(s, {}, ctx(T0 + towerMinMs(1) - 500))).toEqual({ refused: 'fast' });
+    expect(handlers.towerClear(s, {}, ctx(T0 + (TOWER_SECS + 40) * 1000))).toEqual({ refused: 'time' });
+    const ok = climb(s, mem, 1, T0 + 400000) as { first: boolean; gold: number };
+    expect(ok.first).toBe(true);
+    const again = climb(s, mem, 1, T0 + 500000) as { first: boolean; gold: number };
+    expect(again.first).toBe(false); expect(again.gold).toBeLessThan(ok.gold);
+  });
+  it('the checkpoint: after floor 10, a new climb starts at 11; a boss floor gives a set piece; a new month starts again', () => {
+    const s = newGameState(); s.level = 60; const mem = newMem(); useMem(mem);
+    let t = T0; let last: { gear: unknown[] } | null = null;
+    for (let f = 1; f <= 10; f++) { last = climb(s, mem, f, t) as { gear: unknown[] }; t += 30000; }
+    expect(last!.gear.length).toBe(1);
+    expect(towerStart(towerOf(s, t).best)).toBe(11);
+    handlers.enterMap(s, { n: 0 }, ctx(t));   // (went home)
+    expect('refused' in handlers.enterMap(s, { n: TOWER, f: 11 }, ctx(t + 1000))).toBe(false);
+    const next = Date.parse('2026-12-01T00:30:00+07:00');
+    expect(towerOf(s, next).best).toBe(0);
+    expect(handlers.enterMap(s, { n: TOWER, f: 11 }, ctx(next))).toEqual({ refused: 'floor' });
+  });
+});

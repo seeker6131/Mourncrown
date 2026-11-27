@@ -28,10 +28,12 @@ import { raidFlag } from '../systems/townRaid';
 import { DRAGON_BOUNTY, type MountId } from '../data/mounts';
 import { bountyOf, markBounty, BOUNTY_HP, BOUNTY_SLOT } from '../systems/bounty';
 import { MONSTERS, type MonsterKind } from '../data/monsters';
+import { TOWER, TOWER_CUR, isTower, towerOf, towerMay, towerStage, towerLand, towerLevel, towerBossFloor, towerCount, towerMinMs, TOWER_SECS, TOWER_TOP, towerGold, towerShards, TOWER_TITLES, towerStart, towerMonthEnd } from '../systems/tower';
 import { STAGES, WILD, PITS, stageOf, scaleStats, LANDS, DUNGEON, isDungeon, dungeonLand, DUNGEON_NEED, DUNGEON_SECS, RAID, isRaid, RAID_LAND, isWbMap } from '../world/stages';
 import { pickBase, makeGear, rollRarity, isGear } from '../systems/loot';
 import { WB } from './mapSim';
 import { LAND_SET } from '../data/sets';
+import { titlesOf } from '../data/achievements';
 import { dayKey, dailyProgress, type DailyTask } from '../systems/daily';
 import { potLeft, potBought } from '../systems/shopCap';
 import { buyFAura, setFAura } from '../systems/fashionAura';
@@ -94,7 +96,7 @@ const cleanWreck = (w?: Wreck): Wreck | undefined => {
  *  in before each action (useMem); handlers run synchronously, so this is safe even with many players in one process */
 /** 👑 bounty lords' monster numbers start here (the game's own count never gets this far) */
 export const BOUNTY_SID = 1_000_000_000;
-export function newMem() { return { /** the first monster number registered since this memory began (older ones were spawned before a restart) */ sidLow: 0, /** forgotten monsters already paid (each counts once) */ forgot: new Set<number>(), raid: null as null | { rival: Rival; start: number; hp: number }, drops: new Map<number, Drop>(), did: 1, dungeon: null as null | { li: number; start: number; kills: number; /** the dungeon monsters seen dying (counted even when a kill's pay is refused) */ sids?: Set<number> }, spawns: new Map<number, { key: string; elite: boolean; boss: boolean; bounty?: number; /** rolled by this server (not copied from the room) */ srv?: boolean }>(), sid: 1, dmg: 0, dmgT: 0, map: 0, /** when the game last said which map it entered (0 = not since this memory began) */ mapAt: 0, supAt: 0, nodes: new Map<number, { hits: number; until: number }>(), rate: new Map<string, number[]>(), /** 👥 party friends near (from the map room) and when it was said */ pnear: 0, pnearT: 0, /** 🪽 the heaven room's level of the monster being paid (set only by the room's pay) */ roomLv: 0 }; }
+export function newMem() { return { /** the first monster number registered since this memory began (older ones were spawned before a restart) */ sidLow: 0, /** forgotten monsters already paid (each counts once) */ forgot: new Set<number>(), raid: null as null | { rival: Rival; start: number; hp: number }, drops: new Map<number, Drop>(), did: 1, /** 🗼 the tower floor being climbed */ tower: null as null | { f: number; start: number; kills: number }, dungeon: null as null | { li: number; start: number; kills: number; /** the dungeon monsters seen dying (counted even when a kill's pay is refused) */ sids?: Set<number> }, spawns: new Map<number, { key: string; elite: boolean; boss: boolean; bounty?: number; /** rolled by this server (not copied from the room) */ srv?: boolean }>(), sid: 1, dmg: 0, dmgT: 0, map: 0, /** when the game last said which map it entered (0 = not since this memory began) */ mapAt: 0, supAt: 0, nodes: new Map<number, { hits: number; until: number }>(), rate: new Map<string, number[]>(), /** 👥 party friends near (from the map room) and when it was said */ pnear: 0, pnearT: 0, /** 🪽 the heaven room's level of the monster being paid (set only by the room's pay) */ roomLv: 0 }; }
 export type Mem = ReturnType<typeof newMem>;
 let mem: Mem = newMem();
 export function useMem(m: Mem) { mem = m; }
@@ -119,9 +121,10 @@ export const WB_EXP_CAP = 0.3;
 export const WB_OVER = 15, WB_DAY = 15, WB_HELP = 0.05, WB_HELP_MOUNT = 0.5, WB_LOW = { gold: 0.3, item: 0.4, mount: 0.15 };
 export const handlers = {
   /** entering a map (server remembers where the player is) */
-  enterMap(s: GameState, a: { n: number }, c: Ctx) {
+  enterMap(s: GameState, a: { n: number; f?: number }, c: Ctx) {
     mem.spawns.clear(); mem.drops.clear(); mem.mapAt = c.now;
     { const t = s as { dng?: { run?: unknown } }; if (t.dng) delete t.dng.run; }   // (left the dungeon: its run is over)
+    if (!isTower(a.n)) { const tw = (s as { tw?: { run?: unknown } }).tw; if (tw) delete tw.run; mem.tower = null; }   // (🗼 left the tower: the floor's run is over)
     if (a.n === 0) { mem.map = 0; heroFed(s); return { ok: true }; }   // home: the hero has eaten
     if (mem.map === PVP && a.n !== PVP) clearWarBag(s);   // (left the battlefield alive: what was farmed there is safe now)
     if (a.n === WILD) { mem.map = WILD; mem.nodes.clear(); return { ok: true }; }
@@ -139,6 +142,12 @@ export const handlers = {
     if (isWbMap(a.n)) { mem.map = a.n; mem.dmg = dpsOf(s) * 5; mem.dmgT = c.now; return { ok: true }; }   // 🌋 the world boss's arena: anyone, any level (the room runs the boss; it is open only during the event)
     if (isHeaven(a.n) && s.level < HEAVEN_REQ && !c.admin) return no('level');   // (🔒 Lv30+ — director 23 Nov)
     if (isHeaven(a.n)) { mem.map = HEAVEN; mem.supAt = c.now; mem.dmg = dpsOf(s) * 5; mem.dmgT = c.now; return { ok: true }; }   // 🪽 Fallen Heaven: any level (the room runs its monsters)   // ⚔ the village raid (the room runs it; anyone may come)
+    if (isTower(a.n)) {   // 🗼 the tower (systems/tower.ts): the checkpoint or below, or the next floor right after a clear — any number of times
+      const f = Math.floor(Number((a as { f?: number }).f) || 0); if (!towerMay(s, f, c.now)) return no('floor');
+      const tw = towerOf(s, c.now); tw.run = { f, at: c.now }; delete tw.next;
+      mem.map = TOWER; mem.tower = { f, start: c.now, kills: 0 }; mem.dmg = dpsOf(s) * 5; mem.dmgT = c.now;
+      return { ok: true, f };
+    }
     if (isDungeon(a.n)) {   // daily dungeon: 2 runs a day (VIP 3), land by level
       const li = a.n - DUNGEON; if (li > dungeonLand(s.level)) return no('level');
       const d = dungeonRuns(s, c.now); if (d.used >= d.max) return no('runs');
@@ -243,7 +252,7 @@ export const handlers = {
     // the damage budget and the kill rate below still cap what can be earned
     if (!mem.spawns.has(a.sid) && mem.forgot.has(a.sid)) return no('paid');   // (already paid: a resend after a lost answer — the game shows nothing)
     // (a number near the newest the server saw: spawns made while the connection was down never reached it — 20 Nov logs)
-    const old = !mem.spawns.has(a.sid) && !a.boss && !isDungeon(n) && a.sid > 0 && (!mem.sidLow || a.sid < mem.sidLow || a.sid < mem.sid + 200);
+    const old = !mem.spawns.has(a.sid) && !a.boss && !isDungeon(n) && !isTower(n) && a.sid > 0 && (!mem.sidLow || a.sid < mem.sidLow || a.sid < mem.sid + 200);
     // the bounty lord registered before a restart: the save remembers it (player report 14 Nov: killed it, got nothing)
     const bs = (s as { bountySid?: { slot: number; sid: number; key: string } }).bountySid;
     const savedBounty = !mem.spawns.has(a.sid) && bs && bs.sid === a.sid && bs.key === a.key && !a.boss && Math.floor(c.now / BOUNTY_SLOT) - bs.slot <= 1 && (s as { bounty?: { slot: number } }).bounty?.slot !== bs.slot
@@ -253,6 +262,11 @@ export const handlers = {
     if (sp.key !== a.key || sp.boss !== a.boss) return no('spawnkey');   // (registered as another monster)
     if (!rateOk('kill', 25, c.now)) return no('rate');   // area skills can drop a whole pack at once
     if (n === WILD) { if (!base.animal) return no('kind'); }
+    else if (isTower(n)) {   // 🗼 the floor's own monsters (a boss only on a boss floor); the floor counts its kills
+      const tf = mem.tower?.f ?? towerOf(s, c.now).run?.f; if (!tf) return no('map');
+      const L = towerLand(tf); if (base.animal || ![...L.mobs, ...(towerBossFloor(tf) ? [L.boss] : [])].some(m => m.kind === a.kind && m.key === a.key && (m === L.boss) === a.boss)) return no('kind');
+      TOWER_CUR.f = tf; if (mem.tower) mem.tower.kills++;
+    }
     else if (isDungeon(n)) { const L = LANDS[n - DUNGEON]; if (base.animal || ![...L.mobs, L.boss].some(m => m.kind === a.kind && m.key === a.key && (m === L.boss) === a.boss)) return no('kind'); mem.dungeon?.sids?.add(a.sid); }   // (the wave counts even when this kill's pay is refused below: area skills drop a whole wave at once)
     else if (isRaid(n)) { if (base.animal || !RAID_LAND.mobs.some(m => m.kind === a.kind && m.key === a.key) || a.boss) return no('kind'); }
     else if (isHeaven(n)) { if (base.animal || ![...HEAVEN_LAND.mobs, HEAVEN_LAND.boss].some(m => m.kind === a.kind && m.key === a.key && (m === HEAVEN_LAND.boss) === a.boss)) return no('kind'); }
@@ -274,9 +288,9 @@ export const handlers = {
     const give = (id: string, qty: number, gear?: Drop['gear']) => { const did = mem.did++; mem.drops.set(did, { id, qty, gear, until: c.now + 60000 }); drops.push({ did, id, qty, rar: gear?.rar ?? itemDef(id).rarity, set: gear?.set }); return true; };
     // (the slot of the spawn, not of now: a fight that runs past the 20-minute mark still pays — once per slot)
     const bounty = sp.bounty !== undefined && Math.floor(c.now / BOUNTY_SLOT) - sp.bounty <= 1 && (s as { bounty?: { slot: number } }).bounty?.slot !== sp.bounty;
-    const r = applyKill(s, n, { key: a.key, kind: a.kind, name: a.name, size: a.size }, a.boss || bounty, a.boss && !isDungeon(n), c.rnd, sp.elite, give, isHeaven(n) ? st.level : 0);   // (🪽 heaven: paid at the room's level)
+    const r = applyKill(s, n, { key: a.key, kind: a.kind, name: a.name, size: a.size }, a.boss || bounty, a.boss && !isDungeon(n) && !isTower(n), c.rnd, sp.elite, give, isHeaven(n) || isTower(n) ? st.level : 0);   // (🗼 the tower pays at the floor's level)   // (🪽 heaven: paid at the room's level)
     // the first time you beat a map's boss: +1 skill point (once per map)
-    if (a.boss && n !== WILD && !isDungeon(n)) { const bf = ((s as { bossFirst?: number[] }).bossFirst ??= []); if (!bf.includes(n)) { bf.push(n); bonusSkillPt(s); (r as { skillPt?: number }).skillPt = 1; } }
+    if (a.boss && n !== WILD && !isDungeon(n) && !isTower(n)) { const bf = ((s as { bossFirst?: number[] }).bossFirst ??= []); if (!bf.includes(n)) { bf.push(n); bonusSkillPt(s); (r as { skillPt?: number }).skillPt = 1; } }
     if (bounty) {
       const b = bountyOf(s, sp.bounty! * BOUNTY_SLOT + 1); s.gold += b.gold; give('ancient_core', 1); markBounty(s, sp.bounty!); delete (s as { bountySid?: unknown }).bountySid;
       const dragon = !hasMount(s, 'dragon') && c.rnd() < DRAGON_BOUNTY && grantMount(s, 'dragon');   // the limited dragon: very rare, never shown as a rate
@@ -626,6 +640,32 @@ export const handlers = {
   passClaim: (s: GameState, a: { lv: number; row: 'f' | 'p' }, c: Ctx) => passClaim(s, PASS_SEASON, Number(a.lv), a.row === 'p' ? 'p' : 'f', c.now),
   passPlate: (s: GameState, a: { on: boolean }) => passPlate(s, !!a.on),
   dungeonInfo: (s: GameState, _a: object, c: Ctx) => ({ ...dungeonRuns(s, c.now), li: dungeonLand(s.level) }),
+  /** 🗼 the tower this month: best floor, where a climb starts, when the month ends */
+  towerInfo: (s: GameState, _a: object, c: Ctx) => { const t = towerOf(s, c.now); return { best: t.best, start: towerStart(t.best), next: t.next && c.now - t.next.at < 10 * 60000 ? t.next.f : 0, ends: towerMonthEnd(c.now) }; },
+  /** 🗼 a floor cleared: every monster of it died, in a believable time — the first clear this month pays (systems/tower.ts) */
+  towerClear(s: GameState, _a: object, c: Ctx) {
+    const t = towerOf(s, c.now), run = t.run;
+    // (the server's memory is lost when it restarts mid-floor: the floor kept on the character still counts, its kills on trust)
+    const d = mem.tower && isTower(mem.map) ? mem.tower : run && c.now - run.at < (TOWER_SECS + 30) * 1000 ? { f: run.f, start: run.at, kills: towerCount(run.f) } : null;
+    if (!d) return no('map');
+    const ms = c.now - d.start;
+    if (d.kills < towerCount(d.f)) return no('kills');
+    if (!c.admin && ms < towerMinMs(d.f)) return no('fast');
+    if (ms > (TOWER_SECS + 30) * 1000) return no('time');
+    const f = d.f, first = f > t.best; mem.tower = null; delete t.run;
+    TOWER_CUR.f = f;
+    const gold = towerGold(f, first), shards = towerShards(f, first), gear: { id: string; rar: number; set?: string }[] = [];
+    s.gold += gold; if (shards) addItem(s, 'mana_shard', shards);
+    if (first && towerBossFloor(f)) {   // a boss floor the first time: a set piece of its land, Rare or better
+      const st = towerStage(f), set = LAND_SET[st.land.id], rar = Math.max(2, Math.min(5, rollRarity(c.rnd, st.mf, 2))), b = pickBase(c.rnd, rar, s.cls);
+      if (addItem(s, b.id, 1, 0, { ...makeGear(c.rnd, b.id, rar), set })) { gear.push({ id: b.id, rar, set }); if (rar >= 5) news.push({ t: c.now, name: s.name || 'ผู้เล่น', item: b.id, rar }); }
+    }
+    let title = '';
+    if (first && TOWER_TITLES[f]) { const ts = titlesOf(s); if (!ts.includes(TOWER_TITLES[f])) { ts.push(TOWER_TITLES[f]); title = TOWER_TITLES[f]; } }
+    if (first) t.best = f;
+    if (f < TOWER_TOP) t.next = { f: f + 1, at: c.now };
+    return { f, first, gold, shards, gear, title, best: t.best, next: f < TOWER_TOP ? f + 1 : 0 };
+  },
   /** 🎟 an extra dungeon ticket for gold (director): up to 3 a day, dearer each time — a gold sink, never for diamonds */
   dungeonTicket: (s: GameState, _a: object, c: Ctx) => {
     const d = dungeonRuns(s, c.now), n = d.extra ?? 0, price = TICKET_PRICES[n];

@@ -6,6 +6,7 @@ import { dailyToasts } from '../systems/daily';
 import { raidAtk, raidFlag } from '../systems/townRaid';
 import { isPvp, mobFor, stageOf, dungeonHpK, isHeaven, HEAVEN_MON, HEAVEN_BOSS } from './stages';
 import { PVP_MON_HP, PVP_MON_ATK } from '../systems/pvp';
+import { TOWER_CUR, towerStage, towerBossFloor, towerCount, towerK } from '../systems/tower';
 import { passiveBonus } from '../systems/passives';
 import { fx2, hasFx2, fx2Size } from './fx2';
 import { skinBoom, SKIN_BIG } from './skinFx';
@@ -232,13 +233,23 @@ export class Combat {
   }
 
   /** Daily dungeon: waves of the land's monsters, then its boss. They fight back (challenge mode) and never respawn. */
-  dungeon: { wave: number; left: number; onWave: (w: number) => void; onClear: () => void; /** (cave) the scene starts each wave as the hero walks on */ onWaveDone?: () => void } | null = null;
+  dungeon: { wave: number; left: number; onWave: (w: number) => void; onClear: () => void; /** (cave) the scene starts each wave as the hero walks on */ onWaveDone?: () => void; /** 🗼 the tower floor (one wave) */ tower?: number } | null = null;
   startDungeon(li: number, level: number, pick: () => { x: number; y: number }, onWave: (w: number) => void, onClear: () => void, onWaveDone?: () => void) {
     this.stage = dungeonStage(li, level); this.pickSpot = pick; this.bossSpot = null;
     this.dungeon = { wave: 0, left: 0, onWave, onClear, onWaveDone }; if (!onWaveDone) this.nextWave();   // (cave: the first wave waits down the tunnel)
   }
+  /** 🗼 one tower floor (systems/tower.ts): its monsters all at once in the hall when the hero walks in (onWaveDone: the cave's way) */
+  startTower(f: number, pick: () => { x: number; y: number }, onWave: (w: number) => void, onClear: () => void) {
+    TOWER_CUR.f = f; this.stage = towerStage(f); this.pickSpot = pick; this.bossSpot = null;
+    this.dungeon = { wave: 0, left: 0, onWave, onClear, onWaveDone: () => undefined, tower: f };
+  }
   nextWave() {
     const d = this.dungeon!, L = this.stage!.land;
+    if (d.tower) {   // 🗼 the floor's monsters (a boss floor: the boss + its 2 guards)
+      if (towerBossFloor(d.tower)) { const p = this.pickSpot!(); this.spawn(L.boss, p.x, p.y, true); for (let i = 0; i < 2; i++) { const q = this.pickSpot!(); this.spawn(L.mobs[i % L.mobs.length], q.x, q.y, false); } d.left = 3; }
+      else { const n = towerCount(d.tower); for (let i = 0; i < n; i++) { const p = this.pickSpot!(); this.spawn(L.mobs[(i + d.tower) % L.mobs.length], p.x, p.y, false); } d.left = n; }
+      d.wave++; d.onWave(d.wave); return;
+    }
     if (d.wave < DUNGEON_WAVES.length) { const n = DUNGEON_WAVES[d.wave]; for (let i = 0; i < n; i++) { const p = this.pickSpot!(); this.spawn(L.mobs[(i + d.wave) % L.mobs.length], p.x, p.y, false); } d.left = n; }
     else {   // the end: the boss and its guards (the first spot is the boss's, the next ones beside it)
       const p = this.pickSpot!(); this.spawn(L.boss, p.x, p.y, true);
@@ -319,7 +330,8 @@ export class Combat {
     const reg = { sid: reg0.sid, elite: online ? false : reg0.elite };   // online: the server says later whether it is golden   // the server names the spawn and decides golden monsters
     if (reg.elite) st.hp *= 5;
     if (this.dungeon && !boss) st.hp = Math.round(st.hp * dungeonHpK(this.stage!.level));   // (timed waves: less of the gear HP)
-    if (this.dungeon) { const k = boss ? 1.15 : 1 + DUNGEON_WAVE_K * this.dungeon.wave; st.hp = Math.round(st.hp * k); st.atk = Math.round(st.atk * k); }   // (🕳 each wave down the tunnel is tougher — director 27 Nov)
+    if (this.dungeon?.tower) { const k = towerK(this.dungeon.tower) * (boss ? 1.15 : 1); st.hp = Math.round(st.hp * k); st.atk = Math.round(st.atk * k); }   // (🗼 the floor's own toughness)
+    else if (this.dungeon) { const k = boss ? 1.15 : 1 + DUNGEON_WAVE_K * this.dungeon.wave; st.hp = Math.round(st.hp * k); st.atk = Math.round(st.atk * k); }   // (🕳 each wave down the tunnel is tougher — director 27 Nov)
     if (isPvp(this.stage?.n ?? 0)) { st.hp = Math.round(st.hp * PVP_MON_HP); st.atk = Math.round(st.atk * PVP_MON_ATK); }   // (⚔ battlefield: tough, soft-hitting)
     if (forced) { st.hp *= forced.hpMult; st.atk = Math.round(st.atk * 2.2); st.exp *= 20; }
     const sc = this.s;
@@ -819,7 +831,7 @@ export class Combat {
   /** show a kill's reward: EXP / gold numbers, loot on the ground, level up, bounty / golden news */
   reward(at: { x: number; y: number; boss: boolean }, r: ReturnType<typeof act<'kill'>>) {
     const m = at, s = S();
-    if (this.dungeon) { const d = this.dungeon; if (--d.left <= 0) { if (d.wave > DUNGEON_WAVES.length) this.s.time.delayedCall(50, d.onClear); else if (d.onWaveDone) d.onWaveDone(); else this.s.time.delayedCall(1500, () => this.s.sys.isActive() && this.nextWave()); } }
+    if (this.dungeon) { const d = this.dungeon; if (--d.left <= 0) { if (d.tower ? d.wave >= 1 : d.wave > DUNGEON_WAVES.length) this.s.time.delayedCall(50, d.onClear); else if (d.onWaveDone) d.onWaveDone(); else this.s.time.delayedCall(1500, () => this.s.sys.isActive() && this.nextWave()); } }
     if (refused(r)) { if (r.refused !== 'paid') this.float(m.x, m.y - 20, `⛔ เซิร์ฟไม่รับ (${r.refused})`, '#ff8a6a', 8); return; }   // ('paid': a resend of a kill already paid — nothing to show)   // (the reason: a player's screenshot tells us which check)
     const bty = (r as { bounty?: { gold: number; name: string; dragon?: boolean } }).bounty;
     if (bty?.dragon) { bus.emit(EV.TOAST, '🐉✦ ลิมิเต็ด! ได้ "มังกรเพลิงนิรันดร์" — สัตว์ขี่ในตำนาน! (เมนู → 🐎 สัตว์ขี่)', '#ff9a3a'); { const pil = fx2(this.s, 'fx_drop_sl', m.x, m.y, m.y + 2, 1.2); this.s.time.delayedCall(3000, () => pil?.destroy()); } this.s.cameras.main.flash(300, 255, 140, 40); }   // (player report 16 Nov: the pillar loops — it stayed on the ground for good, looking like loot nobody could pick up)

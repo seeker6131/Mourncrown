@@ -7,7 +7,7 @@ import { SKIN_BY_ID, SKINS, SKIN_SCALE } from '../data/skins';
 import { skinShown } from '../systems/skinGacha';
 import Phaser from 'phaser';
 import { Combat, MONSTER_PFX, RANGED_REACH, isRangedHero } from '../world/tdCombat';
-import { makeCaveGeo, caveWaveAt, type Cave } from '../world/cave';
+import { makeCaveGeo, makeTowerGeo, caveWaveAt, type Cave } from '../world/cave';
 import { STAGES, WILD, PITS, DUNGEON, isDungeon, stageOf, DUNGEON_SECS, DUNGEON_WAVES, RAID, isRaid, raidStage, dungeonLand, PVP, isPvp, isHeaven, heavenRoomOf, mapName, isWbMap, WBOSS_N, WB_ARENA } from '../world/stages';
 import { wbFlag } from '../systems/worldBoss';
 import { WarMusic } from '../audio/warMusic';
@@ -32,7 +32,7 @@ import { PathGrid } from '../world/pathfind';
 import { ensurePfx, pfxFor } from '../world/pfx';
 import { act, actServer, isOnline, refused, callServer } from '../net/client';
 import { TUT_STEPS, tutStep, tutActive } from '../systems/progress';
-import { titleOf } from '../data/achievements';
+import { titleOf, SPECIAL_TITLES } from '../data/achievements';
 import { energyLeft, resCap } from '../systems/economy';
 import { type Vein } from '../systems/alchemy';
 import { itemDef, RARITY_NAMES } from '../data/items';
@@ -57,6 +57,7 @@ import { activeWing } from '../systems/wings';
 import { wingSpeed, WING_LIFT } from '../data/wings';
 import { WingView, liftSprite } from '../world/wingView';
 import { AuraView } from '../world/auraView';
+import { TOWER, isTower, TOWER_CUR, TOWER_TOP, TOWER_SECS, towerLandIdx, towerBossFloor, towerCount } from '../systems/tower';
 import { activeFAura } from '../systems/fashionAura';
 import { potOf, pickPotion, POT_CD, autoOf, potCount } from '../systems/potions';
 import { abNote, abDied, abClear, abTake } from '../systems/autoBack';
@@ -340,7 +341,9 @@ export class TopDownScene extends Phaser.Scene {
   village?: Village;
   portals: { x: number; y: number; to: number | 'select' | 'starter' | 'guild' | 'out' | 'leave'; label: Phaser.GameObjects.Text }[] = [];
   get wild() { return this.stageN === WILD; }
-  get dungeon() { return isDungeon(this.stageN); }
+  /** the dungeon's way of playing (one cave, timed, alone) — the daily dungeon and 🗼 the tower */
+  get dungeon() { return isDungeon(this.stageN) || isTower(this.stageN); }
+  get tower() { return isTower(this.stageN); }
   /** ⚔ the village raid's map (หมู่บ้านกลาง) */
   get townRaid() { return isRaid(this.stageN); }
   rv?: RaidView;
@@ -422,9 +425,11 @@ export class TopDownScene extends Phaser.Scene {
   warSide: null | 'home' | 'enemy' = null; warT = 0; warShown = false;
   /** after a reload for an update: put the hero back on the spot, the Deepwild farm back on (core/resume.ts) */
   resumePos: { x: number; y: number } | null = null; resumeFarm = false;
-  init(data: { stage?: number; room?: number; guild?: boolean; inside?: number; at?: number; raid?: boolean; war?: 'home' | 'enemy'; pos?: { x: number; y: number }; farm?: boolean }) {
+  init(data: { stage?: number; /** 🗼 the tower floor */ floor?: number; room?: number; guild?: boolean; inside?: number; at?: number; raid?: boolean; war?: 'home' | 'enemy'; pos?: { x: number; y: number }; farm?: boolean }) {
     this.resumePos = data?.pos && data.pos.x >= 0 ? data.pos : null; this.resumeFarm = !!data?.farm;
-    this.stageN = data?.stage ?? 0; this.roomPick = data?.room; MW = isHeaven(this.stageN) ? 3072 : this.wild || isPvp(this.stageN) ? 2560 : this.stageN ? 2048 : 1280; MH = isHeaven(this.stageN) ? 2048 : this.wild || isPvp(this.stageN) ? 1792 : this.stageN ? 1408 : 1024;   // (⚔ the team battlefield is big: chests take finding)
+    this.stageN = data?.stage ?? 0; this.roomPick = data?.room;
+    if (isTower(this.stageN)) TOWER_CUR.f = Math.max(1, Math.min(TOWER_TOP, Math.floor(data?.floor ?? TOWER_CUR.f)));   // (🗼 the floor shown — before anything reads the stage)
+ MW = isHeaven(this.stageN) ? 3072 : this.wild || isPvp(this.stageN) ? 2560 : this.stageN ? 2048 : 1280; MH = isHeaven(this.stageN) ? 2048 : this.wild || isPvp(this.stageN) ? 1792 : this.stageN ? 1408 : 1024;   // (⚔ the team battlefield is big: chests take finding)
     const st0 = runtime.state;
     // (players 17 Nov: guild members always landed in the guild village — on start, after a recall, a death, a map's "village"
     //  gate. Now the home village is home for everyone; the guild village only when asked for: its gate, the guild menu, a war)
@@ -441,7 +446,7 @@ export class TopDownScene extends Phaser.Scene {
     if (isWbMap(this.stageN)) { MW = 1600; MH = 1120; }   // (🌋 the world boss's arena: small — walk in and there it is)
     if (this.townRaid) { MW = RAID_W; MH = RAID_H; }
     this.cave = undefined;
-    if (this.wild) this.makeWild(); else if (this.dungeon) this.makeCave((this.stageN - DUNGEON) * 10 + 2);
+    if (this.wild) this.makeWild(); else if (this.dungeon) this.makeCave(this.tower ? towerLandIdx(TOWER_CUR.f) * 10 + 2 : (this.stageN - DUNGEON) * 10 + 2);
     else if (this.townRaid) { this.makeTrails(7); this.clearings = [...RAID_BLD.map(b => ({ x: b.x, y: b.y - 30, r: 150 })), { x: 768, y: 540, r: 300 }, { x: 768, y: 720, r: 220 }]; }   // (the five buildings stand in open ground)
     else if (isWbMap(this.stageN)) this.makeArena();
     else if (this.stageN) this.makeTrails(this.stageN);
@@ -482,7 +487,7 @@ export class TopDownScene extends Phaser.Scene {
     { const s0 = S(), d0 = derive(s0); if (s0.hp <= 0) s0.hp = d0.maxHp; }
     this.titleTx = this.add.text(0, 0, '', { fontFamily: 'sans-serif', fontSize: '7px', color: '#ffd84a', stroke: '#1a1208', strokeThickness: 3, resolution: 6 }).setOrigin(0.5).setDepth(99995);
     // register the map with the server BEFORE anything spawns (entering clears the server's spawn list)
-    if (refused(act('enterMap', { n: this.stageN }))) { bus.emit(EV.TOAST, 'เซิร์ฟปฏิเสธการเข้าแผนที่', '#ff8a6a'); this.time.delayedCall(50, () => this.scene.restart({ stage: 0 })); }
+    if (refused(act('enterMap', { n: this.stageN, ...(this.tower ? { f: TOWER_CUR.f } : {}) }))) { bus.emit(EV.TOAST, 'เซิร์ฟปฏิเสธการเข้าแผนที่', '#ff8a6a'); this.time.delayedCall(50, () => this.scene.restart({ stage: 0 })); }
     ensurePfx(this, pfxFor(currentSkills(S())));   // skill effects for the current form (loaded in the background)
     if (this.stageN && !this.wild) ensurePfx(this, MONSTER_PFX(this.st.land.id));   // monsters / boss attacking the hero
     this.placeProps();
@@ -787,7 +792,7 @@ export class TopDownScene extends Phaser.Scene {
         V[j * VW + i] = t; continue;
       }
       if (this.stageN) {   // wild stage: one winding trail from the west gate to the east gate, clearings along it, a pond
-        const off = this.trailOff(x, y), n = this.dungeon ? (this.stageN - DUNGEON) * 10 + 2 : this.stageN;
+        const off = this.trailOff(x, y), n = this.tower ? towerLandIdx(TOWER_CUR.f) * 10 + 2 : this.dungeon ? (this.stageN - DUNGEON) * 10 + 2 : this.stageN;
         const g0 = this.st.land.ground;
         const clr = this.clearings.find(c => Math.hypot(x - c.x, (y - c.y) * 1.2) < c.r);
         if (off > 70 && this.ponds.some(c => Math.hypot(x - c.x, (y - c.y) * 1.3) < c.r)) t = 'w';
@@ -1026,7 +1031,7 @@ export class TopDownScene extends Phaser.Scene {
   /** 🕳 the dungeon cave (world/cave.ts): the floor is the tunnel, everything else black rock (director 27 Nov) */
   cave?: Cave;
   makeCave(n: number) {
-    const c = this.cave = makeCaveGeo(MW, MH, n), lane = c.pts.filter(p => p.s < c.L * 0.3);
+    const c = this.cave = this.tower ? makeTowerGeo(MW, MH, n + TOWER_CUR.f) : makeCaveGeo(MW, MH, n), lane = c.pts.filter(p => p.s < c.L * 0.3);
     this.trailMain = x => lane.reduce((b, p) => Math.abs(p.x - x) < Math.abs(b.x - x) ? p : b, lane[0]).y;
     this.trailOff = (x, y) => Math.max(0, c.off(x, y));
     this.clearings = [{ x: c.hall.x, y: c.hall.y, r: c.hall.rx * 0.9, boss: true }];   // (the boss's hall: a stone floor)
@@ -1166,6 +1171,7 @@ export class TopDownScene extends Phaser.Scene {
   /** (cave) where the next wave waits / the hall: the point the hero walks to (AUTO, the guide arrow); null = nothing left */
   caveNext(): { x: number; y: number; s: number } | null {
     const c = this.cave, d = this.combat.dungeon; if (!c || !d || this.dDone) return null;
+    if (d.tower) return d.wave ? null : { x: c.hall.x, y: c.hall.y, s: c.L };   // (🗼 into the hall; then the fight)
     const n = DUNGEON_WAVES.length; if (d.wave > n) return null;
     if (d.wave === n) return { x: c.hall.x, y: c.hall.y, s: c.L };
     const s = Math.min(c.L, caveWaveAt(c, d.wave, n) + 60), p = c.at(s); return { x: p.x, y: p.y, s };
@@ -1175,6 +1181,11 @@ export class TopDownScene extends Phaser.Scene {
   caveStep(time: number) {
     const c = this.cave, d = this.combat.dungeon; if (!c || !d || this.dDone || this.dead || time < this.caveT) return;
     this.caveT = time + 250;
+    if (d.tower) {   // 🗼 the floor's monsters step out when the hero comes into the hall
+      if (d.wave) return; const h0 = this.hero, s0 = c.near(h0.x, h0.y).s;
+      if (Math.hypot((h0.x - c.hall.x) / c.hall.rx, (h0.y - c.hall.y) / c.hall.ry) < 1.15 || s0 >= c.L - 40) { this.cavePrep(-1); this.combat.nextWave(); }
+      return;
+    }
     const n = DUNGEON_WAVES.length; if (d.left > 0 || d.wave > n) return;
     const h = this.hero, s = c.near(h.x, h.y).s, inHall = Math.hypot((h.x - c.hall.x) / c.hall.rx, (h.y - c.hall.y) / c.hall.ry) < 1.25;
     if (d.wave < n ? s >= caveWaveAt(c, d.wave, n) - 30 : inHall || s >= c.L - 80) { this.cavePrep(d.wave); this.combat.nextWave(); }
@@ -1183,6 +1194,15 @@ export class TopDownScene extends Phaser.Scene {
   /** spots for wave k: a stretch of tunnel ahead of where it is met (the boss: the hall's middle, its guards beside it) */
   cavePrep(k: number) {
     const c = this.cave!, n = DUNGEON_WAVES.length;
+    if (k < 0) {   // 🗼 the hall: the boss in the far middle, the rest spread over the far side (never on the hero)
+      const H = c.hall, boss = { x: H.x + H.rx * 0.35, y: H.y }; let first = true;
+      this.cavePick = () => {
+        if (first && towerBossFloor(TOWER_CUR.f)) { first = false; return boss; } first = false;
+        for (let i = 0; i < 40; i++) { const a = (Math.random() - 0.5) * Math.PI * 1.3, r = 0.35 + Math.random() * 0.5, x = H.x + Math.cos(a) * H.rx * r, y = H.y + Math.sin(a) * H.ry * r; if (this.canStand(x, y) && Math.hypot(x - this.hero.x, y - this.hero.y) > 140) return { x, y }; }
+        return { x: H.x + 60, y: H.y };
+      };
+      return;
+    }
     if (k >= n) { const H = c.hall, list = [{ x: H.x + 30, y: H.y }, { x: H.x - 40, y: H.y + 36 }, { x: H.x - 40, y: H.y - 36 }]; let i = 0; this.cavePick = () => list[Math.min(i++, list.length - 1)]; return; }
     const s0 = caveWaveAt(c, k, n) + 150, s1 = s0 + 170;
     this.cavePick = () => {
@@ -1191,7 +1211,13 @@ export class TopDownScene extends Phaser.Scene {
     };
   }
   startDungeon(spot: () => { x: number; y: number }) {
-    this.dWave = 0; this.dDone = false; this.dEnd = this.time.now + DUNGEON_SECS * 1000;
+    this.dWave = 0; this.dDone = false; this.dEnd = this.time.now + (this.tower ? TOWER_SECS : DUNGEON_SECS) * 1000;
+    if (this.tower && this.cave) {   // 🗼 one floor: walk into the hall, its monsters come out, kill them all → the stairs up
+      const f = TOWER_CUR.f; this.caveT = 0;
+      this.combat.startTower(f, () => this.cavePick(), () => { this.dWave = 1; bus.emit(EV.TOAST, towerBossFloor(f) ? `👑 ชั้น ${f}: ${this.st.land.boss.name} และลูกน้อง!` : `⚔ ชั้น ${f}: มอน ${towerCount(f)} ตัว`, '#ffb080'); }, () => this.clearTower());
+      bus.emit(EV.TOAST, `🗼 หอคอยชั้น ${f}${towerBossFloor(f) ? ' (ชั้นบอส)' : ''} — เดินเข้าห้องโถง ➜`, '#ffd84a');
+      void spot; return;
+    }
     if (this.cave) {   // 🕳 the cave: waves wait down the tunnel (caveStep starts each one), the boss + 2 guards in the hall at the end
       this.caveT = 0;
       this.combat.startDungeon(this.stageN - DUNGEON, S().level, () => this.cavePick(), w => {
@@ -1204,6 +1230,28 @@ export class TopDownScene extends Phaser.Scene {
     this.combat.startDungeon(this.stageN - DUNGEON, S().level, near, w => {
       this.dWave = w; bus.emit(EV.TOAST, w > DUNGEON_WAVES.length ? `👑 คลื่นสุดท้าย: ${this.st.land.boss.name}!` : `⚔ คลื่นที่ ${w}/${DUNGEON_WAVES.length + 1}`, '#ffb080');
     }, () => this.clearDungeon());
+  }
+  /** 🗼 the floor is clear: the server checks it and pays the first clear; then up the stairs to the next floor */
+  clearTower() {
+    if (this.dDone || this.dead) return; this.dDone = true;
+    const done = (r: ReturnType<typeof act<'towerClear'>>) => this.towerCleared(r);
+    if (isOnline()) actServer('towerClear', {}).then(done); else done(act('towerClear', {}));
+  }
+  towerCleared(r: ReturnType<typeof act<'towerClear'>>) {
+    if (refused(r)) { this.dDone = false; bus.emit(EV.TOAST, 'เซิร์ฟไม่รับผลชั้นนี้', '#ff8a6a'); return; }
+    sfx.chest(); this.levelUpFx(); this.combat.vfx.star(this.hero.x, this.hero.y - 30, 0xffd84a, 2.4);
+    const parts = [`💰${r.gold.toLocaleString()}`, r.shards ? `💎ผลึก ${r.shards}` : '', ...r.gear.map(g => `🛡 ${itemDef(g.id).name}`), r.title ? `🏷 ฉายา「${SPECIAL_TITLES[r.title] ?? r.title}」` : ''].filter(Boolean).join(' • ');
+    bus.emit(EV.TOAST, `🗼 ผ่านชั้น ${r.f}!${r.first ? ' (ครั้งแรกเดือนนี้)' : ''} ${parts}`, '#ffd84a');
+    saveGame(S()); bus.emit(EV.STATE_CHANGED);
+    if (r.next) {   // up the stairs after a breath (the way out stays open: walk into it to go home)
+      bus.emit(EV.TOAST, `⬆ ขึ้นชั้น ${r.next} ใน 3 วินาที…`, '#c8f0ff');
+      this.time.delayedCall(3000, () => { if (!this.sys.isActive() || this.dead || !this.tower) return; this.cameras.main.fadeOut(250); this.time.delayedCall(260, () => { showWait(); this.scene.restart({ stage: TOWER, floor: r.next }); }); });
+    } else bus.emit(EV.TOAST, '👑 พิชิตยอดหอคอยแล้ว! กลับหมู่บ้านทางประตู', '#ffd84a');
+  }
+  /** 🗼 into the tower at floor f (the tower window): the server checks the floor may be entered */
+  enterTower(f: number) {
+    const s = S(); if (s.outfit === 'gather') s.outfit = 'hunt';
+    saveGame(s); this.portalCool = this.time.now + 99999; this.cameras.main.fadeOut(250); this.time.delayedCall(260, () => showWait()); this.time.delayedCall(300, () => this.scene.restart({ stage: TOWER, floor: f }));
   }
   clearDungeon() {
     if (this.dDone || this.dead) return;
@@ -1445,7 +1493,7 @@ export class TopDownScene extends Phaser.Scene {
       }
       return { x: MW * 0.5, y: this.trailMain(MW * 0.5) };
     };
-    if (this.dungeon) { this.portals[this.portals.length - 1].label.setText('ออกจากดันเจี้ยน'); this.startDungeon(spot); return; }
+    if (this.dungeon) { this.portals[this.portals.length - 1].label.setText(this.tower ? 'ออกจากหอคอย' : 'ออกจากดันเจี้ยน'); this.startDungeon(spot); return; }
     if (this.townRaid) {   // ⚔ the village raid: the room brings the monsters; the five central buildings stand here
       this.rv = new RaidView(this as never, raidAtLocal() ?? 0); this.combat.stage = raidStage(S().level);
       this.hero.setPosition(768, 590); this.cameras.main.centerOn(768, 590); void spot; return;
@@ -1872,6 +1920,7 @@ export class TopDownScene extends Phaser.Scene {
   stageTitle0() {
     if (this.rv) return this.rv.title(Date.now());
     if (this.gv && WC.war && !WC.war.over) return warLine(WC.war) + (this.warSide === 'enemy' ? ' • 👁 หมู่บ้านศัตรู' : this.warSide === 'home' ? ' • 👁 หมู่บ้านเรา' : ' • กด ⚔ ดูสงคราม'); if (this.wild) return `🌿 ป่าดงดิบ • 👥 ${testBots.n ? this.online : (this.link?.others.size ?? 0) + 1}/100 • ⚡ แรง ${energyLeft(S())}`;   // (real players here — director: no bots)
+    if (this.tower) { const left = Math.max(0, Math.ceil((this.dEnd - this.time.now) / 1000)); return this.dDone ? `🗼 หอคอยชั้น ${TOWER_CUR.f} • ผ่านแล้ว!` : `🗼 หอคอยชั้น ${TOWER_CUR.f}${towerBossFloor(TOWER_CUR.f) ? ' 👑' : ''} • มอน Lv${this.st.level} • ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; }
     if (this.dungeon) { const left = Math.max(0, Math.ceil((this.dEnd - this.time.now) / 1000)); return this.dDone ? '⚔ ดันเจี้ยน • ผ่านแล้ว! ออกทางประตู' : `⚔ ดันเจี้ยน ${this.st.land.name} • คลื่น ${Math.min(this.dWave, DUNGEON_WAVES.length + 1)}/${DUNGEON_WAVES.length + 1} • ⏱ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; }
     if (isPvp(this.stageN)) return this.bv ? this.bv.title(Date.now()) : `⚔ สมรภูมิทีม • มอน Lv${this.st.level}`;
     const st = this.stageN ? STAGES[this.stageN - 1] : null; if (st) return `แผนที่ ${st.n} ${st.land.name} (มอน Lv${st.level})`;
@@ -1906,7 +1955,7 @@ export class TopDownScene extends Phaser.Scene {
     const list: { x: number; y: number; hy?: number; label: string; col: number }[] = [];
     if (tut) list.push({ x: tut.x, y: tut.y, label: tut.label, col: 0xffd24a });
     else if (dm) list.push({ x: dm.x, y: dm.y, hy: dm.y - headH(this, dm.m.key) * dm.sp.scaleY - 10, label: dm.boss ? `👑 ${dm.m.name}` : dm.m.name, col: 0xff8a5a });
-    else if (this.cave && this.caveNext()) { const nx = this.caveNext()!; list.push({ x: nx.x, y: nx.y, label: nx.s >= this.cave.L ? tr('👑 ห้องบอส') : tr('⚔ ลึกเข้าไปในถ้ำ'), col: 0xffb04a }); }
+    else if (this.cave && this.caveNext()) { const nx = this.caveNext()!; list.push({ x: nx.x, y: nx.y, label: this.tower ? tr('🗼 ห้องโถง') : nx.s >= this.cave.L ? tr('👑 ห้องบอส') : tr('⚔ ลึกเข้าไปในถ้ำ'), col: 0xffb04a }); }
     else if (!this.townRaid) {
       const sel = near('select'), home = this.stageN ? near(0) : undefined;
       if (home) list.push({ x: home.x, y: home.y, label: '🏠 กลับบ้าน', col: 0x7aff9a });
@@ -3029,7 +3078,7 @@ export class TopDownScene extends Phaser.Scene {
       if (!this.heroCanStand(this.hero.x, this.hero.y)) { const p = this.heroGrid().rescue(this.hero.x, this.hero.y); if (p) { this.hero.setPosition(p.x, p.y); this.combat.vfx.dust(p.x, p.y, 6, 20); } }
     }
     if (this.cave) this.caveStep(time);
-    if (this.dungeon && !this.dDone && !this.dead && this.dEnd && time > this.dEnd) { this.dEnd = 0; bus.emit(EV.TOAST, '⏱ หมดเวลา! ดันเจี้ยนล้มเหลว', '#ff6a5a'); this.time.delayedCall(1500, () => { showWait(); this.scene.restart({ stage: 0 }); }); }
+    if (this.dungeon && !this.dDone && !this.dead && this.dEnd && time > this.dEnd) { this.dEnd = 0; bus.emit(EV.TOAST, this.tower ? '⏱ หมดเวลา! ออกจากหอคอย' : '⏱ หมดเวลา! ดันเจี้ยนล้มเหลว', '#ff6a5a'); this.time.delayedCall(1500, () => { showWait(); this.scene.restart({ stage: 0 }); }); }
     if (time > this.bountyT) {   // a new wandering lord: announce it once (server-wide in the online game)
       this.bountyT = time + 30000;
       const b = act('bountyInfo', {});
@@ -3046,7 +3095,7 @@ export class TopDownScene extends Phaser.Scene {
       if (this.navGo && this.navGo.at === p && time < this.navGo.until) { const f = this.navGo.then; this.navGo = null; this.walkStop(); f(); }   // (🧭 the quest guide walked here)
       else if (p.to === 'select') this.stageSelect();
       else if (p.to === WILD) this.enterStage(WILD);
-      else if (p.to === 0 && this.dungeon && !this.dDone && !confirm(tr('ออกจากดันเจี้ยน? รอบนี้จะหายไป (นับเป็น 1 ครั้งของวันนี้)'))) this.walkStop();
+      else if (p.to === 0 && this.dungeon && !this.dDone && !confirm(tr(this.tower ? 'ออกจากหอคอย? ครั้งหน้าเริ่มที่ชั้นเช็คพอยต์' : 'ออกจากดันเจี้ยน? รอบนี้จะหายไป (นับเป็น 1 ครั้งของวันนี้)'))) this.walkStop();
       else if (p.to === 0) { this.portalCool = time + 99999; this.cameras.main.fadeOut(250); this.time.delayedCall(260, () => showWait()); this.time.delayedCall(300, () => this.scene.restart({ stage: 0 })); }
       else if (p.to === 'leave') { this.portalCool = time + 99999; this.raid?.finish('leave'); }
       else if (p.to === 'starter' || p.to === 'out' || (p.to === 'guild' && guildOf(S()))) {

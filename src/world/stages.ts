@@ -96,7 +96,7 @@ export const WB_LAND: Land = { id: 'wboss', name: 'บัลลังก์ร�
 export const wbossStage = (level: number): Stage => ({ n: WBOSS_N, land: WB_LAND, level: Math.max(1, Math.min(100, level)), req: 1, count: 0, boss: false, minRar: 0, mf: 0 });
 /** a map as players read it (25 Nov: world chat said "map 500" for the Fallen Heaven) — the special maps by name, the rest "แผนที่ n" */
 export function mapName(n: number) {
-  return n === HEAVEN ? HEAVEN_LAND.name : n === WILD ? 'ป่าดงดิบ' : n === 400 ? 'สนามรบ' : n === WBOSS_N ? '🌋 บอสโลก' : n === 300 ? 'ป้องกันหมู่บ้าน' : `แผนที่ ${n}`;
+  return n === HEAVEN ? HEAVEN_LAND.name : n === WILD ? 'ป่าดงดิบ' : n === 400 ? 'สนามรบ' : n === WBOSS_N ? '🌋 บอสโลก' : n === TOWER ? `🗼 หอคอยชั้น ${TOWER_CUR.f}` : n === 300 ? 'ป้องกันหมู่บ้าน' : `แผนที่ ${n}`;
 }
 /** 💪 harder than a normal map of the same level (director 23 Nov: "monsters strong"); its boss far harder */
 export const HEAVEN_MON = { hp: 1.35, atk: 1.25 }, HEAVEN_BOSS = { hp: 3, atk: 1.6 };
@@ -112,7 +112,18 @@ export function heavenLevel(band: number, lvs: number[]) {
   const s = [...lvs].sort((a, b) => a - b), med = s[Math.floor(s.length / 2)];
   return Math.max(lo, Math.min(hi, med));
 }
-export const stageOf = (n: number, level: number): Stage => n === WILD ? wildStage(level) : isDungeon(n) ? dungeonStage(n - DUNGEON, level) : isRaid(n) ? raidStage(level) : isPvp(n) ? pvpStage(level) : isWbMap(n) ? wbossStage(level) : isHeaven(n) ? heavenStage(heavenLevel(heavenBand(level), [level])) : STAGES[n - 1];
+/** 🗼 the Cursed Tower (systems/tower.ts has its rules): one map id for all 100 floors; the floor being shown / checked now */
+export const TOWER = 700;
+export const isTower = (n: number) => n === TOWER;
+export const TOWER_CUR = { f: 1 };
+export const towerBossFloor = (f: number) => f % 10 === 0;
+/** the land a floor belongs to: 20 floors each (forest → haunted → lava → snow → dungeon) */
+export const towerLandIdx = (f: number) => Math.max(0, Math.min(LANDS.length - 1, Math.floor((f - 1) / 20)));
+export const towerLand = (f: number): Land => LANDS[towerLandIdx(f)];
+/** the monsters' level on a floor (1 → Lv4, 50 → Lv57, 100 → Lv110) */
+export const towerLevel = (f: number) => Math.round(3 + f * 1.07);
+export const towerStage = (f: number): Stage => ({ n: TOWER, land: towerLand(f), level: towerLevel(f), req: 1, count: 0, boss: towerBossFloor(f), minRar: f >= 60 ? 2 : f >= 30 ? 1 : 0, mf: 20 + f });
+export const stageOf = (n: number, level: number): Stage => n === WILD ? wildStage(level) : isTower(n) ? towerStage(TOWER_CUR.f) : isDungeon(n) ? dungeonStage(n - DUNGEON, level) : isRaid(n) ? raidStage(level) : isPvp(n) ? pvpStage(level) : isWbMap(n) ? wbossStage(level) : isHeaven(n) ? heavenStage(heavenLevel(heavenBand(level), [level])) : STAGES[n - 1];
 /** mine pits of the Deepwild: each pit has its own ore, rare gem and the level needed to dig there */
 export const PITS = [
   { ore: 'ore_iron', gem: 'gem_emerald', req: 1, name: 'เหมืองเหล็ก' },

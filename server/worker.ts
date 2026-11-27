@@ -42,6 +42,7 @@ import { supCount, supSeasonOn, supSet, supTier, type SupSeason } from '../src/s
 import { KEEP_OPTS, ALWAYS_KEEP, wipeSave, wipeSummary } from '../src/systems/obtWipe';
 import { WING_BY_ID } from '../src/data/wings';
 import { xmasGift } from '../src/systems/xmas';
+import { towerMonth } from '../src/systems/tower';
 import { MOUNTS } from '../src/data/mounts';
 import { isRaid, isHeaven, heavenStage, isWbMap } from '../src/world/stages';
 import { WB_EV_FIRST, WB_DAYS, WB_HP, WB_MIN, WB_BANDS, wbBand, wbOpen, milesCrossed, giveWb, rankReward, fmtDmg, type WbEv } from '../src/systems/worldBoss';
@@ -129,6 +130,17 @@ async function wkTop(env: Env, w: number, k: WkBoard, n: number) {
   const v = `CASE WHEN json_extract(s.data,'$.wk.w') = ?1 THEN json_extract(s.data,'$.wk.${k}') WHEN json_extract(s.data,'$.wkPrev.w') = ?1 THEN json_extract(s.data,'$.wkPrev.${k}') ELSE 0 END`;
   return (await env.DB.prepare(`SELECT s.id, COALESCE(a.name, json_extract(s.data,'$.name')) AS name, json_extract(s.data,'$.level') AS lv, json_extract(s.data,'$.cls') AS cls, ${v} AS v FROM saves s JOIN accounts a ON a.id = s.id WHERE ${WK_REAL} ${notAdmin.replace(/\?/g, () => '?')} AND ${v} > 0 ORDER BY v DESC LIMIT ${Math.max(1, Math.min(50, n))}`)
     .bind(w, ...admins).all<{ id: string; name: string | null; lv: number; cls: string; v: number }>()).results;
+}
+let towerC: { at: number; m: string; out: unknown } | null = null;
+/** 🗼 the tower: this month's highest floors (real players only, as the weekly boards) — kept a minute */
+async function towerTop(env: Env) {
+  const now = Date.now(), m = towerMonth(now);
+  if (towerC && towerC.m === m && now - towerC.at < 60000) return towerC.out;
+  const admins = (env.ADMINS ?? '').split(',').filter(Boolean), notAdmin = admins.length ? `AND a.id NOT IN (${admins.map((_, i) => `?${i + 2}`).join(',')})` : '';
+  const rows = (await env.DB.prepare(`SELECT COALESCE(a.name, json_extract(s.data,'$.name')) AS name, json_extract(s.data,'$.level') AS lv, json_extract(s.data,'$.cls') AS cls, json_extract(s.data,'$.tw.best') AS v FROM saves s JOIN accounts a ON a.id = s.id WHERE json_extract(s.data,'$.tw.m') = ?1 AND json_extract(s.data,'$.tw.best') > 0 AND ${WK_REAL} ${notAdmin} ORDER BY v DESC LIMIT 10`)
+    .bind(m, ...admins).all<{ name: string | null; lv: number; cls: string; v: number }>()).results;
+  const out = { m, top: rows.map(r => ({ name: r.name ?? '?', lv: r.lv, cls: r.cls, v: r.v })) };
+  towerC = { at: now, m, out }; return out;
 }
 let wkBoardC: { at: number; w: number; out: unknown } | null = null;
 /** this week's boards (top 10 each) + last week's winners — kept a minute */
@@ -371,7 +383,8 @@ export default {
       if (path !== '/me' && !path.startsWith('/admin/') && !isAdminId(env, me.id)) { const mt = await maintOf(env); if (mt) return json(req, { error: 'maint', msg: mt.msg }, 503); }
 
       // 🌋 the world boss board (the event window: HP, the top 100, my place)
-      if (path === '/weekly') return json(req, await wkBoards(env));   // 🏆 the weekly boards (src/systems/weekly.ts)
+      if (path === '/weekly') return json(req, await wkBoards(env));
+      if (path === '/tower') return json(req, await towerTop(env));   // 🗼 this month's tower board (src/systems/tower.ts)   // 🏆 the weekly boards (src/systems/weekly.ts)
       if (path === '/wboss') return json(req, await (await env.ROOM.get(env.ROOM.idFromName('m600')).fetch(new Request('https://r/wbview?id=' + me.id))).json());
       if (path === '/me') return json(req, { id: me.id, google: !!me.google_sub, name: me.name, admin: (env.ADMINS ?? '').split(',').includes(me.id) });
 
