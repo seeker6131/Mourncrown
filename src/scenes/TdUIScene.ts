@@ -76,6 +76,10 @@ import { openWiki } from '../ui/wiki';
 import chestUrl from '../assets/event/chest.png?url';
 import { wbFlag, fmtDmg, WB_BANDS } from '../systems/worldBoss';
 import { wb, wbShown, wbLive, wbLeft, refreshWb, openWorldBoss, wbToast } from '../ui/worldBossDom';
+import wbBossUrl from '../assets/td/bs7_idle.webp?url';
+const WB_STRIP_KEY = 'mcWbStripOff';
+/** 📣 the world boss call-to-arms hidden by its × (30 min, this device) */
+const wbStripOff = () => { try { return Date.now() < (Number(localStorage.getItem(WB_STRIP_KEY)) || 0); } catch { return false; } };
 import type { UIScene } from '../ui/panels';
 
 const VH = 400;
@@ -310,7 +314,11 @@ export class TdUIScene extends Phaser.Scene {
       const k = this.kit, x = this.VW - 246, y = 92, c = this.add.container(x, y);
       const glow = this.add.image(0, 0, 'fx_skin_dot').setTint(0xff4a2a).setBlendMode(Phaser.BlendModes.ADD).setScale(2.8).setAlpha(0.6);
       const glow2 = this.add.image(0, 0, 'fx_skin_dot').setTint(0xb05aff).setBlendMode(Phaser.BlendModes.ADD).setScale(1.9).setAlpha(0.45);
-      const ic = k.text(0, -3, '🌋', 26).setOrigin(0.5);
+      if (!this.textures.exists('wb_face')) {   // (director 27 Nov: the boss's own picture on the button, not the 🌋 — loaded once, then built again)
+        this.load.spritesheet('wb_face', wbBossUrl, { frameWidth: 256, frameHeight: 256 }); this.load.once('complete', () => build()); if (!this.load.isLoading()) this.load.start();
+        return;
+      }
+      const ic = this.add.image(0, -4, 'wb_face', 0).setScale(0.3);
       const sp = this.add.particles(0, 0, 'fx_skin_dot', { x: { min: -16, max: 16 }, y: { min: -2, max: 12 }, speedY: { min: -34, max: -14 }, lifespan: 800, scale: { start: 0.16, end: 0 }, alpha: { start: 1, end: 0 }, tint: [0xff7a3a, 0xffd08a, 0xc07aff], frequency: 70 });
       const lb = k.text(0, 22, '', 7.5, '#ffd0a0', { backgroundColor: 'rgba(40,8,10,0.8)', padding: { x: 4, y: 1 }, fontStyle: 'bold', align: 'center' }).setOrigin(0.5, 0);
       const z = this.add.zone(0, 4, 56, 62).setInteractive({ useHandCursor: true });
@@ -319,7 +327,23 @@ export class TdUIScene extends Phaser.Scene {
       this.tweens.add({ targets: ic, y: -8, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
       this.time.addEvent({ delay: 2200, loop: true, callback: () => { if (ic.active) this.tweens.add({ targets: ic, angle: { from: -10, to: 10 }, duration: 80, yoyo: true, repeat: 3, onComplete: () => ic.setAngle(0) }); } });   // (a wiggle now and then)
       this.tweens.add({ targets: [glow, glow2], alpha: { from: 0.2, to: 0.85 }, scale: '+=0.5', duration: 600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });   // (it blinks)
-      const upd = () => lb.setText(`${tr('บอสโลก')}\n${wbLive() ? fmtDmg(Math.max(0, wb.max - wb.sum)) + ' HP' : wbLeft(true)}`);
+      // 📣 (director 27 Nov) the call to arms under the button while the boss can be fought: small, a wiggle now and then, × hides it 30 min
+      let st1: Phaser.GameObjects.Text | undefined;
+      if (wbLive() && !wbStripOff()) {
+        const sc = this.add.container(0, 48), sg = this.add.graphics();
+        st1 = k.text(-8, 4, '', 7.5, '#ffe0b0', { fontStyle: 'bold', align: 'center' }).setOrigin(0.5, 0);
+        const st2 = k.text(-8, 16, `${tr('ไม่ล้ม = ไม่มีรางวัลปราบบอส')} · ${tr('แตะเพื่อไปตี ›')}`, 6.5, '#ffb08a', { align: 'center' }).setOrigin(0.5, 0);
+        const w = Math.max(st2.width, 150) + 34, h = 28;   // (room on the right for the ×)
+        const draw = (a: number) => sg.clear().fillStyle(0x2a0a08, 0.9).fillRoundedRect(-w / 2, 0, w, h, 6).lineStyle(1, 0xff7a3a, a).strokeRoundedRect(-w / 2, 0, w, h, 6);
+        draw(0.9);
+        const tz = this.add.zone(0, h / 2, w, h).setInteractive({ useHandCursor: true }); tz.on('pointerup', () => { sfx.click(); openWorldBoss(); });
+        const xb = k.text(w / 2 - 10, h / 2, 'x', 8, '#ffe0c0', { backgroundColor: '#6a2214', padding: { x: 4, y: 1 }, fontStyle: 'bold' }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+        xb.on('pointerup', () => { sfx.click(); try { localStorage.setItem(WB_STRIP_KEY, String(Date.now() + 30 * 60000)); } catch { /* storage blocked: hidden until the next screen */ } sc.destroy(true); st1 = undefined; });
+        sc.add([sg, st1, st2, tz, xb]); c.add(sc);
+        const glowT = { a: 0.9 }; this.tweens.add({ targets: glowT, a: 0.3, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut', onUpdate: () => { if (sg.active) draw(glowT.a); } });
+        this.time.addEvent({ delay: 6000, loop: true, callback: () => { if (sc.active) this.tweens.add({ targets: sc, angle: { from: -3, to: 3 }, duration: 90, yoyo: true, repeat: 2, onComplete: () => sc.setAngle(0) }); } });
+      }
+      const upd = () => { const left = fmtDmg(Math.max(0, wb.max - wb.sum)); lb.setText(`${tr('บอสโลก')}\n${wbLive() ? left + ' HP' : wbLeft(true)}`); if (st1?.active) st1.setText(`🔥 ${tr('ช่วยกันโค่นบอสโลก!')} (${left} HP)`); };
       upd(); this.time.addEvent({ delay: 1000, loop: true, callback: () => { if (!wbShown()) { build(); return; } if (lb.active) upd(); } });
     };
     this.time.delayedCall(50, build);   // (the scene is not active yet inside create)
