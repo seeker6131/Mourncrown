@@ -23,17 +23,21 @@ export function isGear(d: ItemDef) { return isGearType(d.type); }
 export const GEAR_BASES = Object.values(ITEMS).filter(isGear);
 
 /** Roll a rarity 0..5 (SL); `mf` = magic find %, `min` = floor. */
-export function rollRarity(rnd: () => number, mf = 0, min = 0): number {
+export function rollRarity(rnd: () => number, mf = 0, min = 0, top = 1): number {
   const boost = 1 + mf / 100;
   // director: rare gear must be hard, but never hopeless. Per gear drop on the last maps (floor Rare): Super Rare ~7%,
   // Legend ~1 in 150, SL ~1 in 12,000 (~5-6 days of 24 h auto). A pity counter (rewards.ts) guarantees SL at 15,000.
-  const w = [100, 12 * boost, 1.5 * boost ** 1.3, 0.08 * boost ** 1.6, 0.0055 * boost ** 1.9, 0.00005 * boost ** 2.2];
+  const w = [100, 12 * boost, 1.5 * boost ** 1.3, 0.08 * boost ** 1.6, 0.0055 * boost ** 1.9 * top, 0.00005 * boost ** 2.2 * top];   // (top: Legend / SL weighted up — set pieces)
   for (let i = 0; i < min; i++) w[i] = 0;
   const tot = w.reduce((a, b) => a + b, 0);
   let r = rnd() * tot;
   for (let i = 0; i < w.length; i++) { if (w[i] > 0 && r < w[i]) return i; r -= w[i]; }
   return w.length - 1;
 }
+
+/** (director 27 Nov, never shown) a set piece rolls Legend / SL this many times as often as plain gear */
+export const SET_TOP = 3;
+export const rollSetRarity = (rnd: () => number, mf = 0, min = 0) => rollRarity(rnd, mf, min, SET_TOP);
 
 export function rollAffixes(rnd: () => number, d: ItemDef, rarity: number): Affix[] {
   const pool: AffixKey[] = d.type === 'weapon' ? ['atk', 'matk', 'crit', 'aspd', 'leech', 'mf', 'exp']

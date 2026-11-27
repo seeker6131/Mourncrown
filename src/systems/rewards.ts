@@ -9,7 +9,7 @@ import { stageOf, scaleStats, WILD, DUNGEON, isDungeon, type StageMon, isRaid, i
 import { derive, gainExp } from './stats';
 import { wkAdd } from './weekCount';
 import { addItem } from './inventory';
-import { pickBase, rollRarity, makeGear, isGear } from './loot';
+import { pickBase, rollRarity, makeGear, isGear, SET_TOP } from './loot';
 import { LAND_SET } from '../data/sets';
 
 export interface KillResult {
@@ -66,12 +66,12 @@ export function applyKill(s: GameState, stageN: number, mon: StageMon, boss: boo
   const n = animal ? 0 : boss ? 3 : elite ? (rnd() < pay ? 1 : 0) : rnd() < (0.04 + effN * 0.0006) * pay ? 1 : 0;
   const setId = LAND_SET[st.land.id];
   for (let i = 0; i < n; i++) {
-    let rar = Math.min(5, rollRarity(rnd, st.mf + d.mf, boss ? Math.max(st.minRar, 2) : elite ? st.minRar + 1 : st.minRar));
+    const set = (boss && i === 0) || (elite && rnd() < 0.15) ? setId : undefined;   // (decided first: a set piece rolls Legend / SL more often)
+    let rar = Math.min(5, rollRarity(rnd, st.mf + d.mf, boss ? Math.max(st.minRar, 2) : elite ? st.minRar + 1 : st.minRar, set ? SET_TOP : 1));
     // SL pity: no SL in SL_PITY gear drops -> the next one is SL
     const pv = s as GameState & { slPity?: number }; pv.slPity = rar === 5 ? 0 : (pv.slPity ?? 0) + 1;
     if (pv.slPity >= SL_PITY) { rar = 5; pv.slPity = 0; }
     const b = pickBase(rnd, rar, s.cls);
-    const set = (boss && i === 0) || (elite && rnd() < 0.15) ? setId : undefined;
     if (give(b.id, 1, { ...makeGear(rnd, b.id, rar), ...(set ? { set } : {}) })) gear.push({ id: b.id, rar, set });
   }
   if (boss) s.bossDefeated = (s.bossDefeated ?? 0) + 1;

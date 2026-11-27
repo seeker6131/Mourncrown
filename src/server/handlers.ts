@@ -30,7 +30,7 @@ import { bountyOf, markBounty, BOUNTY_HP, BOUNTY_SLOT } from '../systems/bounty'
 import { MONSTERS, type MonsterKind } from '../data/monsters';
 import { TOWER, TOWER_CUR, isTower, towerOf, towerMay, towerStage, towerLand, towerLevel, towerBossFloor, towerCount, towerMinMs, TOWER_SECS, TOWER_TOP, towerGold, towerShards, TOWER_TITLES, towerStart, towerMonthEnd } from '../systems/tower';
 import { STAGES, WILD, PITS, stageOf, scaleStats, LANDS, DUNGEON, isDungeon, dungeonLand, DUNGEON_NEED, DUNGEON_SECS, RAID, isRaid, RAID_LAND, isWbMap } from '../world/stages';
-import { pickBase, makeGear, rollRarity, isGear } from '../systems/loot';
+import { pickBase, makeGear, rollRarity, rollSetRarity, isGear } from '../systems/loot';
 import { WB } from './mapSim';
 import { LAND_SET } from '../data/sets';
 import { titlesOf } from '../data/achievements';
@@ -623,7 +623,7 @@ export const handlers = {
     mem.dungeon = null; if (run) delete (s as { dng?: { run?: unknown } }).dng!.run; pstats(s).dungeons++;
     const st = stageOf(DUNGEON + d.li, s.level), set = LAND_SET[LANDS[d.li].id], gear: { id: string; rar: number; set?: string }[] = [];
     for (let i = 0; i < (c.rnd() < 0.3 ? 2 : 1); i++) {   // set pieces: Rare or better
-      const rar = Math.max(2, Math.min(5, rollRarity(c.rnd, st.mf, 2))), b = pickBase(c.rnd, rar, s.cls);
+      const rar = Math.max(2, Math.min(5, rollSetRarity(c.rnd, st.mf, 2))), b = pickBase(c.rnd, rar, s.cls);
       if (addItem(s, b.id, 1, 0, { ...makeGear(c.rnd, b.id, rar), set })) { gear.push({ id: b.id, rar, set }); if (rar >= 5) news.push({ t: c.now, name: s.name || 'ผู้เล่น', item: b.id, rar }); }
     }
     const gold = Math.round(200 + st.level * 40), shards = 3 + Math.floor(c.rnd() * 3);
@@ -657,7 +657,7 @@ export const handlers = {
     const gold = towerGold(f, first), shards = towerShards(f, first), gear: { id: string; rar: number; set?: string }[] = [];
     s.gold += gold; if (shards) addItem(s, 'mana_shard', shards);
     if (first && towerBossFloor(f)) {   // a boss floor the first time: a set piece of its land, Rare or better
-      const st = towerStage(f), set = LAND_SET[st.land.id], rar = Math.max(2, Math.min(5, rollRarity(c.rnd, st.mf, 2))), b = pickBase(c.rnd, rar, s.cls);
+      const st = towerStage(f), set = LAND_SET[st.land.id], rar = Math.max(2, Math.min(5, rollSetRarity(c.rnd, st.mf, 2))), b = pickBase(c.rnd, rar, s.cls);
       if (addItem(s, b.id, 1, 0, { ...makeGear(c.rnd, b.id, rar), set })) { gear.push({ id: b.id, rar, set }); if (rar >= 5) news.push({ t: c.now, name: s.name || 'ผู้เล่น', item: b.id, rar }); }
     }
     let title = '';
