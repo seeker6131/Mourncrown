@@ -16,11 +16,12 @@ import { VIP_AURA } from '../systems/premium';
 import { pxShadow } from '../world/pxShadow';
 import { gfx } from '../core/uiOptions';
 import type { PLook } from '../systems/podium';
+import podiumBg from '../assets/ui/podium_bg.webp';
 
 /** the world the camera looks at: 300 wide, the podium's middle at x 0; feet of place 1 at y 0 */
 export const POD_W = 300, POD_TOP = -84, POD_BOT = 60;
 /** where each place stands (x, feet y) — 1st in the middle, 2nd left, 3rd right */
-export const POD_SPOT: [number, number][] = [[0, 0], [-96, 10], [96, 14]];
+export const POD_SPOT: [number, number][] = [[0, 3], [-94, 18], [92, 31]];   // (the tops in podium_bg.webp)
 const COL = [0xffd84a, 0xd8e4f4, 0xe0946a];
 
 interface Hero { sp: Phaser.GameObjects.Sprite; sh: Phaser.GameObjects.Image; key: string; wing?: WingView; fa?: AuraView; ring?: UpgRing; sk?: SkinFx; glow?: Phaser.FX.Glow; x: number; y: number }
@@ -29,7 +30,7 @@ let inst: PodiumScene | null = null;
 let want: { el: HTMLElement; looks: (PLook | null)[] } | null = null;
 
 export class PodiumScene extends Phaser.Scene {
-  heroes: Hero[] = []; bg?: Phaser.GameObjects.Graphics; spots: Phaser.GameObjects.Image[] = []; el?: HTMLElement; looks: (PLook | null)[] = [];
+  heroes: Hero[] = []; spots: Phaser.GameObjects.Image[] = []; el?: HTMLElement; looks: (PLook | null)[] = [];
   constructor() { super('Podium'); }
   create() {
     inst = this; this.heroes = []; this.spots = [];
@@ -39,36 +40,35 @@ export class PodiumScene extends Phaser.Scene {
   }
   private clear() {
     for (const h of this.heroes) { h.sp.destroy(); h.sh.destroy(); h.wing?.destroy(); h.fa?.destroy(); h.ring?.destroy(); h.sk?.destroy(); }
-    this.heroes = []; this.bg?.destroy(); this.bg = undefined; this.spots.forEach(l => l.destroy()); this.spots = [];
+    this.heroes = []; this.spots.forEach(l => l.destroy()); this.spots = [];
     this.children.removeAll(true);
   }
   set(el: HTMLElement, looks: (PLook | null)[]) {
     this.clear(); this.el = el; this.looks = looks;
-    this.drawStage();
     const keys = looks.map(l => l ? keyOf(l) : '').filter(k => k && !this.textures.exists(`c_${k}_idle`));
-    // (a form never seen on this device yet: its standing picture loads first; one load at a time)
-    if (keys.length) { const again = () => { if (this.looks === looks && this.sys.isActive()) this.set(el, looks); };
-      if (this.load.isLoading()) this.load.once('complete', again); else loadIdle(this, keys, again); return; }
+    // (the stage picture and any form never seen on this device yet load first; one load at a time)
+    if (keys.length || !this.textures.exists('podium_bg')) {
+      const again = () => { if (this.looks === looks && this.sys.isActive()) this.set(el, looks); };
+      if (this.load.isLoading()) { this.load.once('complete', again); return; }
+      if (!this.textures.exists('podium_bg')) this.load.image('podium_bg', podiumBg);
+      if (!loadIdle(this, keys, again)) { this.load.once('complete', again); this.load.start(); }
+      return;
+    }
+    this.drawStage();
     looks.forEach((l, i) => { if (l) this.heroes.push(this.makeHero(l, i)); });
   }
   private drawStage() {
-    const g = this.bg = this.add.graphics().setDepth(-100);
-    // the back wall: a dark night gradient, a few stars, the floor
-    g.fillGradientStyle(0x1a1030, 0x1a1030, 0x3a2414, 0x3a2414, 1); g.fillRect(-POD_W / 2 - 40, POD_TOP - 20, POD_W + 80, POD_BOT - POD_TOP + 40);
-    for (let i = 0; i < 26; i++) { const x = -170 + ((i * 97) % 340), y = POD_TOP - 10 + ((i * 53) % 60); g.fillStyle(0xfff4c0, 0.25 + (i % 3) * 0.2); g.fillRect(x, y, 1, 1); }
-    g.fillStyle(0x24160a, 1); g.fillRect(-POD_W / 2 - 40, 34, POD_W + 80, 40);
-    // the blocks: 1st the tallest, gold / silver / bronze edges and their number
+    // (director 28 Nov: "a beautiful podium, a background, a radiant aura") the PixelLab stage — a night throne hall, gold
+    //  rays behind the 1st place (art-source/pixellab/podium) — its three tops are where POD_SPOT stands the heroes
+    this.add.image(0, POD_TOP, 'podium_bg').setOrigin(0.5, 0).setDisplaySize(POD_W, POD_BOT - POD_TOP).setDepth(-100);
+    if (!this.textures.exists('pod_spark')) { const g = this.make.graphics({ x: 0, y: 0 }, false); g.fillStyle(0xffffff, 1); g.fillRect(1, 0, 1, 3); g.fillRect(0, 1, 3, 1); g.generateTexture('pod_spark', 3, 3); g.destroy(); }
     POD_SPOT.forEach(([x, y], i) => {
-      const w = i === 0 ? 74 : 66, top = y, bot = POD_BOT + 4, c = COL[i];
-      // a spotlight from above
-      const L = this.add.image(x, top - 36, 'td_glow').setTint(c).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.32).setScale(1.5, 2.2).setDepth(-90); this.spots.push(L);
-      g.fillStyle(0x000000, 0.35); g.fillEllipse(x, bot - 2, w + 14, 10);
-      g.fillStyle(0x4a3a2a, 1); g.fillRect(x - w / 2, top, w, bot - top);
-      g.fillStyle(0x6a5440, 1); g.fillRect(x - w / 2, top, w, 5);
-      g.fillStyle(c, 1); g.fillRect(x - w / 2, top + 5, w, 2); g.fillRect(x - w / 2, top, 2, bot - top); g.fillRect(x + w / 2 - 2, top, 2, bot - top);
-      g.fillStyle(0x2a1e14, 1); g.fillRect(x - w / 2 + 2, top + 7, w - 4, bot - top - 7);
-      g.fillStyle(c, 1); g.fillCircle(x, POD_BOT - 7, 6); g.fillStyle(0x2a1e14, 1); g.fillCircle(x, POD_BOT - 7, 4.5);
-      this.add.text(x, POD_BOT - 7, String(i + 1), { fontFamily: 'system-ui, sans-serif', fontSize: '7px', fontStyle: 'bold', color: '#' + c.toString(16).padStart(6, '0'), resolution: 8 }).setOrigin(0.5).setDepth(-80);
+      const c = COL[i], big = i === 0;
+      // a light rising from each top (the 1st one bright and breathing), sparks drifting up
+      const L = this.add.image(x, y - 22, 'td_glow').setTint(c).setBlendMode(Phaser.BlendModes.ADD).setAlpha(big ? 0.55 : 0.3).setScale(big ? 2.2 : 1.4, big ? 2.8 : 1.8).setDepth(-90); this.spots.push(L);
+      this.tweens.add({ targets: L, alpha: big ? 0.85 : 0.42, scaleX: L.scaleX * 1.08, duration: big ? 1300 : 1700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      if (gfx.low) return;
+      this.add.particles(x, y, 'pod_spark', { x: { min: -26, max: 26 }, speedY: { min: -26, max: -10 }, speedX: { min: -4, max: 4 }, lifespan: { min: 900, max: 1600 }, alpha: { start: 1, end: 0 }, scale: { start: big ? 1.1 : 0.8, end: 0.3 }, tint: [c, 0xffffff], frequency: big ? 90 : 220, blendMode: Phaser.BlendModes.ADD }).setDepth(-85);
     });
   }
   private makeHero(l: PLook, i: number): Hero {
