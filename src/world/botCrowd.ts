@@ -13,6 +13,8 @@ import type { PathGrid } from './pathfind';
 import { Track } from '../net/interp';
 import type { RoomLink, Other, RoomEvent } from '../net/room';
 import { WINGS } from '../data/wings';
+/** 🎄 when the Christmas letter went live (27 Nov 19:45 Bangkok): the bots start wearing the aura from here, a few more each hour */
+const BOT_XMAS_FROM = Date.parse('2026-11-27T19:45:00+07:00');
 
 type P = { x: number; y: number };
 interface Leg { k: 'walk' | 'fight' | 'idle' | 'enter' | 'gone'; t0: number; t1: number; x: number; y: number; path?: P[]; len?: number; d: number; seed: number; hp0: number; hp1: number }
@@ -33,10 +35,13 @@ const dirOf = (dx: number, dy: number) => (Math.round((Math.PI / 2 - Math.atan2(
 /** 🤖 (director 26 Nov: "bots should look real") what a bot has, from its own seed so it never changes: about a third keep
  *  the free snake pet, some Lv15+ fly a Legend wing from the machine (never an SL / Limited — the rare ones stay rare) */
 const BOT_WINGS = WINGS.filter(w => w.tier === 'L' && !w.box && !w.season).map(w => w.id);
-function botLooks(i: number, lv: number): { sn?: number; wg?: string } {
-  const r = rng(hash('looks' + i)), o: { sn?: number; wg?: string } = {};
+function botLooks(i: number, lv: number, now = Date.now()): { sn?: number; wg?: string; au?: string } {
+  const r = rng(hash('looks' + i)), o: { sn?: number; wg?: string; au?: string } = {};
   if (r() < 0.34) o.sn = 1;
   if (lv >= 15 && r() < 0.2 && BOT_WINGS.length) o.wg = BOT_WINGS[Math.floor(r() * BOT_WINGS.length)];
+  // 🎄 (director 27 Nov: "give the bots the Christmas aura too, or it shows") most of them wear it, each from its own moment in
+  //  the first day (as real players come in and claim the letter) — and keep it after 5 Dec, like everyone who claimed it
+  const xr = rng(hash('xmas' + i)); if (xr() < 0.7 && now >= BOT_XMAS_FROM + xr() * 86400000) o.au = 'xmas';
   return o;
 }
 export class BotCrowd {
@@ -138,7 +143,7 @@ export class BotCrowd {
       if (leg.k !== 'fight' && s.mon) this.monEnd(s, s.monLeg?.hp1 === 0);
       if (!show) { this.link.others.delete(s.b.id); continue; }
       let o = this.link.others.get(s.b.id) as (Other & { bot?: number }) | undefined;
-      if (!o) { o = { id: s.b.id, name: s.b.name, x: p.x, y: p.y, tx: p.x, ty: p.y, d: p.d, f: s.key, mv: p.mv, hp: p.hp, a: 0, r: '', lv: s.lv, seen: pnow, tr: new Track(), bot: 1, ...botLooks(s.b.i, s.lv) } as Other & { bot: number }; this.link.others.set(s.b.id, o); }
+      if (!o) { o = { id: s.b.id, name: s.b.name, x: p.x, y: p.y, tx: p.x, ty: p.y, d: p.d, f: s.key, mv: p.mv, hp: p.hp, a: 0, r: '', lv: s.lv, seen: pnow, tr: new Track(), bot: 1, ...botLooks(s.b.i, s.lv, this.now()) } as Other & { bot: number }; this.link.others.set(s.b.id, o); }
       const fd = leg.k === 'fight' && s.mon ? dirOf(s.mon.x - p.x, s.mon.y - p.y) : p.d;
       Object.assign(o, { tx: p.x, ty: p.y, x: p.x, y: p.y, d: fd, mv: p.mv, hp: p.hp, seen: pnow });
       if (leg.k === 'fight') {   // a swing every ~0.85 s, shown like anyone's
