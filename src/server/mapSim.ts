@@ -19,7 +19,7 @@ export interface SMon { /** 🌋 the world boss (systems/worldBoss.ts): its HP i
   sid: number; mob: StageMon; boss: boolean; elite: boolean; animal: boolean; hp: number; max: number; dmg: Record<string, number>; alive: boolean;
   x: number; y: number; hx: number; hy: number; dir: number; mv: boolean; atT: number; last: number; hitT: number; tgt?: string;
   wanderT: number; idle: boolean; fleeT: number; spT: number; chT: number; chargeEnd: number; cvx: number; cvy: number; join: number; /** seconds it has tried to move and not got anywhere */ stuck: number;
-  /** a roaming boss (wb): its level and when it leaves */ wb?: boolean; /** gave up a chase: does not notice heroes again until then */ calmT?: number; /** walking over slowly to this hero (noticed, not hit yet) */ seek?: string; lv?: number; until?: number; /** (roaming boss) next time it drifts toward the crowd */ driftT?: number;
+  /** a roaming boss (wb): its level and when it leaves */ wb?: boolean; /** the last time any hero hit it (a roaming boss stays while it is fought) */ lastHit?: number; /** gave up a chase: does not notice heroes again until then */ calmT?: number; /** walking over slowly to this hero (noticed, not hit yet) */ seek?: string; lv?: number; until?: number; /** (roaming boss) next time it drifts toward the crowd */ driftT?: number;
   /** (village raid) what it goes for: a building or the heroes; its wave */ role?: 'bld' | 'hero'; wave?: number;
 }
 /** ⚔ the village raid as the room runs it */
@@ -139,7 +139,7 @@ export class MapSim {
     const m = this.mons.get(sid); if (!m || !m.alive) return;
     if (this.raid?.fallen.has(by)) return;   // (director: a hero who fell in the raid is out — back on another device or not)
     const fresh = !m.hitT;
-    m.hitT = now; m.tgt = by;
+    m.hitT = now; m.tgt = by; m.lastHit = now;
     // director 15 Nov: hit one and its pack (the 5 nearest close by) rushes the player at once
     if (fresh && !m.animal && !m.boss && !m.wb) {
       [...this.mons.values()].filter(o => o !== m && o.alive && !o.animal && !o.boss && !o.wb && !o.hitT && Math.hypot(o.x - m.x, o.y - m.y) < PACK_R)
@@ -196,7 +196,10 @@ export class MapSim {
       if (c) { const dx = c.x - cur.hx, dy = c.y - cur.hy, dd = Math.hypot(dx, dy);
         if (dd > 260) { const k = Math.min(100, dd - 220) / dd, nx = cur.hx + dx * k, ny = cur.hy + dy * k; if (this.free(nx, ny)) { cur.hx = nx; cur.hy = ny; } } }
     }
-    if (cur) { if (!cur.hitT && (now > (cur.until ?? 0) || now - cur.join > WB.idle)) { this.mons.delete(cur.sid); this.ev.wb.push({ k: 'leave', sid: cur.sid, key: cur.mob.key, name: cur.mob.name, x: Math.round(cur.x), y: Math.round(cur.y) }); this.wbAt = hv ? next10(now) : now + this.between(WB.gap); } return; }
+    // (player report 27 Nov: "we were all hitting it and it left the map") it leaves only when nobody has hit it for a while —
+    //  nobody since it came (WB.idle), or its time is up and the fight has stopped (a minute without a hit). Before, a boss
+    //  older than 3 min left the moment its fight flag dropped for a beat (its charge, a hero backing off)
+    if (cur) { const since = now - (cur.lastHit ?? cur.join); if (since > WB.idle || (now > (cur.until ?? 0) && since > 60000 && !cur.hitT)) { this.mons.delete(cur.sid); this.ev.wb.push({ k: 'leave', sid: cur.sid, key: cur.mob.key, name: cur.mob.name, x: Math.round(cur.x), y: Math.round(cur.y) }); this.wbAt = hv ? next10(now) : now + this.between(WB.gap); } return; }
     if (!this.warned && now >= this.wbAt - 60000) { this.warned = true; this.ev.wb.push({ k: 'warn', sid: 0, key: '', name: '', x: 0, y: 0 }); }   // a minute's warning
     if (now < this.wbAt) return;
     this.warned = false;

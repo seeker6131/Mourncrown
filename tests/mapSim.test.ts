@@ -158,9 +158,18 @@ describe('roaming boss costs little server time: leaves when ignored, the room s
     const ev: string[] = []; for (const w of s.run(b.join + WB.idle + 1000, far).wb) ev.push(w.k);
     expect(ev).toContain('leave'); expect(s.boss()).toBeNull();
   });
+  it('a fight in progress keeps it, even when its fight flag drops for a beat (its charge) after 3+ minutes (player report 27 Nov)', () => {
+    const { s, P } = bossUp(); const b = s.boss()!; const near = [{ ...P[0], x: b.x + 40, y: b.y }];
+    const t1 = b.join + WB.idle + 30000; s.hit(b.sid, near[0].id, t1 - 2000, near); b.hitT = 0;   // (hit 2 s ago; the charge cleared the flag)
+    const ev: string[] = []; for (const w of s.run(t1, near).wb) ev.push(w.k);
+    expect(ev).not.toContain('leave'); expect(s.boss()).toBeTruthy();
+    const ev2: string[] = []; for (const w of s.run(t1 + WB.idle + 1000, near).wb) ev2.push(w.k);   // (then nobody hits it for 3 min: it goes)
+    expect(ev2).toContain('leave');
+  });
   it('once hit it stays (and counts as near for a few seconds)', () => {
     const { s, P, t } = bossUp(); const b = s.boss()!; const far = [{ ...P[0], x: b.x + WB.near + 200, y: b.y }];
     s.hit(b.sid, 'A', t, far); expect(s.bossNear(t + 1000, far)).toBe(true);
+    s.hit(b.sid, 'A', b.join + 60000, far);   // (hit again a minute in: 3 min without a hit has not passed yet)
     s.run(b.join + WB.idle + 1000, far); expect(s.boss()).toBeTruthy();
   });
 });
