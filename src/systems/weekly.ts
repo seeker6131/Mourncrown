@@ -7,12 +7,13 @@ import { addMail, type Gift } from './mail';
 import { titlesOf } from '../data/achievements';
 
 const DAY = 86400000;
-export { weekId, weekEnd, wkOf, wkAdd, wkValue, type Wk, type WkBoard } from './weekCount';
+export { weekId, weekEnd, wkOf, wkAdd, wkMax, wkValue, type Wk, type WkBoard } from './weekCount';
 import type { WkBoard } from './weekCount';
 export const WK_BOARDS: { k: WkBoard; name: string; unit: string; title: string; tname: string }[] = [
   { k: 'kills', name: '⚔ นักล่าแห่งสัปดาห์', unit: 'ตัว', title: 'wk_kills', tname: '⚔ นักล่าแห่งสัปดาห์' },
   { k: 'lv', name: '🚀 ดาวรุ่งแห่งสัปดาห์', unit: 'เลเวล', title: 'wk_lv', tname: '🚀 ดาวรุ่งแห่งสัปดาห์' },
   { k: 'pvp', name: '🏆 ราชาสมรภูมิแห่งสัปดาห์', unit: 'ครั้งที่ชนะ', title: 'wk_pvp', tname: '🏆 ราชาสมรภูมิแห่งสัปดาห์' },
+  { k: 'tower', name: '🗼 นักปีนหอคอยแห่งสัปดาห์', unit: 'ชั้น', title: 'wk_tower', tname: '🗼 นักปีนหอคอยแห่งสัปดาห์' },   // (director 27 Nov: the highest floor cleared this week)
 ];
 export const WK_TITLE_DAYS = 7;
 type WS = GameState & { tUntil?: Record<string, number>; title?: string | null };

@@ -21,7 +21,7 @@ function css() {
 #mc-wk .ttl{font:900 15px system-ui;color:#ffe08a}
 #mc-wk .cd{font:800 10.5px system-ui;color:#ffd8a0;background:rgba(0,0,0,.4);border:1px solid #8a6a2a;border-radius:999px;padding:3px 9px;white-space:nowrap}
 #mc-wk .x{border:0;background:#4a3a20;color:#fff;font:700 14px system-ui;width:28px;height:28px;border-radius:10px;cursor:pointer;margin-left:auto}
-#mc-wk .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+#mc-wk .tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
 #mc-wk .tb{border:0;border-radius:9px;padding:6px 3px;font:800 11px system-ui;background:#3a2c14;color:#e0d0b0;cursor:pointer}
 #mc-wk .tb.on{background:linear-gradient(180deg,#c09030,#7a5410);color:#fff;box-shadow:0 0 10px rgba(255,200,80,.45)}
 #mc-wk table{width:100%;border-collapse:collapse;font:700 11.5px system-ui}

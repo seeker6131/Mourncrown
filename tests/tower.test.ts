@@ -20,6 +20,7 @@ describe('🗼 the tower', () => {
     expect(handlers.enterMap(s, { n: TOWER, f: 3 }, ctx(T0 + 30000))).toEqual({ refused: 'floor' });
     const r2 = climb(s, mem, 2, T0 + 30000) as { first: boolean };
     expect(r2.first).toBe(true); expect(towerOf(s, T0).best).toBe(2);
+    expect((s as unknown as { wk?: { tower?: number } }).wk?.tower).toBe(2);   // (🏆 the weekly tower board)
   });
   it('a clear needs every monster and a believable time; a second clear pays a little', () => {
     const s = newGameState(); s.level = 60; const mem = newMem(); useMem(mem);

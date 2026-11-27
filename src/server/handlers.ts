@@ -34,6 +34,7 @@ import { pickBase, makeGear, rollRarity, rollSetRarity, isGear } from '../system
 import { WB } from './mapSim';
 import { LAND_SET } from '../data/sets';
 import { titlesOf } from '../data/achievements';
+import { wkMax } from '../systems/weekCount';
 import { dayKey, dailyProgress, type DailyTask } from '../systems/daily';
 import { potLeft, potBought } from '../systems/shopCap';
 import { buyFAura, setFAura } from '../systems/fashionAura';
@@ -663,6 +664,7 @@ export const handlers = {
     let title = '';
     if (first && TOWER_TITLES[f]) { const ts = titlesOf(s); if (!ts.includes(TOWER_TITLES[f])) { ts.push(TOWER_TITLES[f]); title = TOWER_TITLES[f]; } }
     if (first) t.best = f;
+    wkMax(s, 'tower', f, c.now);   // (🏆 the weekly tower board: the highest floor cleared this week)
     if (f < TOWER_TOP) t.next = { f: f + 1, at: c.now };
     return { f, first, gold, shards, gear, title, best: t.best, next: f < TOWER_TOP ? f + 1 : 0 };
   },
