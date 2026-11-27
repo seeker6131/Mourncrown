@@ -243,6 +243,8 @@ export interface NavSpec { map?: number; wild?: string; village?: string }
 const navAuto = { on: false };
 /** rocks of every kind (rocks, ore, pebbles, boulders, rock piles, crystals) never block the way */
 const ROCKY = /^(rock_|ore_|pebble_|pp_\w+_(boulder|rockpile|vinerock|skullrock|crystal))/;
+/** ▶ AUTO: a roaming boss this close to the hero is fought first on the plain setting too (player report 27 Nov) */
+const WB_NEAR = 320;
 export class TopDownScene extends Phaser.Scene {
   hero!: Phaser.GameObjects.Sprite;
   shadow!: Phaser.GameObjects.Image;
@@ -2290,11 +2292,14 @@ export class TopDownScene extends Phaser.Scene {
       //  lives even when it wanders out of the farm circle
       // (player report 26 Nov: "boss first, yet it hits normal monsters with the boss right there") a roaming / world boss close by
       //  counts even outside the farm circle when bosses come first
-      const ok = (q: (typeof all)[number]) => !bad(q) && (inR(q) || (q === this.autoTarget && !!q.wb) || (!!q.wb && ao.aBoss === 'first' && Math.hypot(q.x - h.x, q.y - h.y) < 500)) && !(ao.aBoss === 'skip' && big(q)) && !(ao.aKs && q.tgt && !q.wb);   // (tgt: another player is fighting it)
+      const ok = (q: (typeof all)[number]) => !bad(q) && (inR(q) || (q === this.autoTarget && !!q.wb) || (!!q.wb && ao.aBoss !== 'skip' && Math.hypot(q.x - h.x, q.y - h.y) < (ao.aBoss === 'first' ? 500 : WB_NEAR))) && !(ao.aBoss === 'skip' && big(q)) && !(ao.aKs && q.tgt && !q.wb);   // (tgt: another player is fighting it)
       const all = this.combat.alive(), alive = all.filter(ok);
       // (players 27 Nov: "AUTO leaves the boss for a golden monster until the boss runs off") a roaming / world boss comes
       //  before golden monsters, and once the hero fights it, it stays on it
-      const foes = alive.filter(q => !q.animal), bossy = foes.filter(q => q.boss || !!q.wb), bosses = ao.aBoss === 'first' ? (bossy.length ? bossy : foes.filter(big)) : bossy.filter(q => q === this.autoTarget);
+      const foes = alive.filter(q => !q.animal), bossy = foes.filter(q => q.boss || !!q.wb), bosses = ao.aBoss === 'first' ? (bossy.length ? bossy : foes.filter(big)) : bossy.filter(q => q === this.autoTarget || (!!q.wb && Math.hypot(q.x - h.x, q.y - h.y) < WB_NEAR));
+      // (player report 27 Nov: "AUTO walks right past the roaming boss, 10 times, I must walk up and hit it myself") on the plain
+      //  setting the boss was just one more monster: the nearest small one always won. A roaming boss close by now comes first
+      //  on every setting but "don't hit" (non-VIP heroes can't change the setting)
       const pool = bosses.length ? bosses : foes.length ? foes : alive;
       // stay on the one being fought until it falls (no hopping between targets); else the next one by the chosen rule
       const cur = pool.find(q => q === this.autoTarget);
@@ -2334,7 +2339,11 @@ export class TopDownScene extends Phaser.Scene {
         this.kiteT = 0; this.kiteRest = time + (big ? 1400 : 1000);   // (then a moment standing still, shooting)
       } else if (dist >= near0) this.kiteT = 0;
     }
-    if (dist <= reach) {
+    // (player report 27 Nov: "AUTO walks past the roaming boss") a big boss standing half on a rock: the path ends a step short
+    //  of `reach`, the hero stood there, AUTO called it unreachable and walked off for 10 s. The swing itself reaches further
+    //  (tdCombat heroAttack: 30 + size / 4) — stopped that close for a moment, just swing
+    const swingR = !ranged && target && 'm' in (target as object) ? 28 + (target as { m: { size: number } }).m.size * 0.25 : 0;
+    if (dist <= reach || (dist <= swingR && target === this.autoTarget && time - this.autoStuck.t > 500)) {
       this.dir = (Math.round((Math.PI / 2 - Math.atan2(dy, dx)) / (Math.PI / 4)) % 8 + 8) % 8;
       this.path = null; this.attack(); return [0, 0];
     }
