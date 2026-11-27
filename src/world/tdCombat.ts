@@ -426,6 +426,7 @@ export class Combat {
   }
 
   /** Cast a skill (already paid for by systems/skillCast.beginCast). Returns the text to float over the hero. */
+  private leapAim: { m: Mon; extra: number; id: string } | null = null;
   castSkill(sk: SkillDef) {
     if (sk.back) {   // (4th skill) a jump back first — away from the nearest foe — then the skill from there
       const h0 = this.s.hero, f = this.nearest(240)[0], a0 = f ? Math.atan2(h0.y - f.y, h0.x - f.x) : Math.atan2(-Math.cos(this.s.dir * Math.PI / 4), -Math.sin(this.s.dir * Math.PI / 4));
@@ -436,12 +437,16 @@ export class Combat {
       const { bx, by } = best;
       this.vfx.dust(h0.x, h0.y, 8, 26);
       this.s.tweens.add({ targets: h0, x: bx, y: by, duration: 170, ease: 'Quad.easeOut' }); this.s.tweens.add({ targets: h0, scale: h0.scale * 1.12, duration: 85, yoyo: true });
+      // (player report 27 Nov: "after the jump the arrows land short of the monster") the jump took the hero out of the shot's
+      //  reach: the arrows go for the foe aimed at before the jump, and fly that much further
+      this.leapAim = f ? { m: f, extra: Math.hypot(bx - h0.x, by - h0.y), id: sk.id } : null;
       this.s.time.delayedCall(180, () => this.castSkill({ ...sk, back: undefined }));
       return;
     }
     const skin = this.skinDef();   // (💎 director 25 Nov: a skin's skills show ONLY its own effects — nothing old stacked on top)
     const h = this.s.hero, col = skin ? skin.fire[0] : sk.color ?? 0xffe8a0, s = S();
-    const near = this.nearest(240)[0];
+    const la = this.leapAim?.id === sk.id ? this.leapAim : null; this.leapAim = null;   // (🦘 a jump-back skill: its foe and the extra reach)
+    const near = la && la.m.alive ? la.m : this.nearest(240)[0];
     const aim = near ? Math.atan2(near.y - near.m.size * 0.35 - (h.y - 18), near.x - h.x) :   // (aimed where the shot flies: from the hand to the monster's middle — 27 Nov, shots missed)
       Math.atan2(Math.cos(this.s.dir * Math.PI / 4), Math.sin(this.s.dir * Math.PI / 4));
     const fx = Math.cos(aim), fy = Math.sin(aim);
@@ -531,7 +536,7 @@ export class Combat {
         break;
       }
       case 'shot': case 'pierce': {
-        const n = sk.count ?? 1, spr = sk.spread ?? (sk.kind === 'pierce' ? 0.12 : 0.18), pierce = sk.kind === 'pierce', len = pierce ? 270 : 240;
+        const n = sk.count ?? 1, spr = sk.spread ?? (sk.kind === 'pierce' ? 0.12 : 0.18), pierce = sk.kind === 'pierce', len = (pierce ? 270 : 240) + (la?.extra ?? 0);
         const magic = sk.stat === 'matk';
         times(n, sk.id === 'a2_double' || sk.id === 'm3_volley' ? 110 : 0, i => {
           const a = sk.id === 'a2_double' || sk.id === 'm3_volley' ? aim + (i - (n - 1) / 2) * 0.05 : aim + (i - (n - 1) / 2) * spr;
