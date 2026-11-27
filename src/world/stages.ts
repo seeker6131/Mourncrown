@@ -46,9 +46,13 @@ export const wildStage = (level: number): Stage => ({ n: WILD, land: LANDS[0], l
 /** Daily dungeon (ถ้ำเงา): map id DUNGEON + land index. Waves of the land's monsters at the hero's level, then its boss. */
 export const DUNGEON = 200;
 export const isDungeon = (n: number) => n >= DUNGEON && n < DUNGEON + LANDS.length;
-export const DUNGEON_WAVES = [6, 8, 10];          // + the land boss as the last wave
-export const DUNGEON_NEED = DUNGEON_WAVES.reduce((a, b) => a + b, 0) + 1;
-export const DUNGEON_SECS = 300;
+// 🕳 (director 27 Nov) the dungeon is a cave: waves wait along the tunnel, each stronger; at the end the boss + 2 guards
+export const DUNGEON_WAVES = [4, 5, 6, 7, 8];
+export const DUNGEON_MINIONS = 2;
+/** each wave is this much tougher than the one before (HP and hits) */
+export const DUNGEON_WAVE_K = 0.18;
+export const DUNGEON_NEED = DUNGEON_WAVES.reduce((a, b) => a + b, 0) + DUNGEON_MINIONS + 1;
+export const DUNGEON_SECS = 480;   // (8 min: the walk down the tunnel takes time — was 300)
 /** the best land a hero of this level may enter */
 export const dungeonLand = (level: number) => { let li = 0; LANDS.forEach((_, i) => { if (level >= STAGES[i * 10].req) li = i; }); return li; };
 export const dungeonStage = (li: number, level: number): Stage => { const f = STAGES[li * 10]; return { n: DUNGEON + li, land: LANDS[li], level: Math.max(f.level, level), req: f.req, count: 0, boss: false, minRar: Math.max(1, f.minRar), mf: 40 + li * 20 }; };

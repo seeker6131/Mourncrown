@@ -7,6 +7,7 @@ import { SKIN_BY_ID, SKINS, SKIN_SCALE } from '../data/skins';
 import { skinShown } from '../systems/skinGacha';
 import Phaser from 'phaser';
 import { Combat, MONSTER_PFX, RANGED_REACH, isRangedHero } from '../world/tdCombat';
+import { makeCaveGeo, caveWaveAt, type Cave } from '../world/cave';
 import { STAGES, WILD, PITS, DUNGEON, isDungeon, stageOf, DUNGEON_SECS, DUNGEON_WAVES, RAID, isRaid, raidStage, dungeonLand, PVP, isPvp, isHeaven, heavenRoomOf, mapName, isWbMap, WBOSS_N, WB_ARENA } from '../world/stages';
 import { wbFlag } from '../systems/worldBoss';
 import { WarMusic } from '../audio/warMusic';
@@ -437,7 +438,8 @@ export class TopDownScene extends Phaser.Scene {
     if (this.dungeon) { MW = 1536; MH = 1024; }
     if (isWbMap(this.stageN)) { MW = 1600; MH = 1120; }   // (🌋 the world boss's arena: small — walk in and there it is)
     if (this.townRaid) { MW = RAID_W; MH = RAID_H; }
-    if (this.wild) this.makeWild(); else if (this.dungeon) this.makeTrails((this.stageN - DUNGEON) * 10 + 2);
+    this.cave = undefined;
+    if (this.wild) this.makeWild(); else if (this.dungeon) this.makeCave((this.stageN - DUNGEON) * 10 + 2);
     else if (this.townRaid) { this.makeTrails(7); this.clearings = [...RAID_BLD.map(b => ({ x: b.x, y: b.y - 30, r: 150 })), { x: 768, y: 540, r: 300 }, { x: 768, y: 720, r: 220 }]; }   // (the five buildings stand in open ground)
     else if (isWbMap(this.stageN)) this.makeArena();
     else if (this.stageN) this.makeTrails(this.stageN);
@@ -1019,6 +1021,62 @@ export class TopDownScene extends Phaser.Scene {
       this.add.image(Math.round(x), Math.round(y), 'o_' + kk).setOrigin(0.5, m.foot / m.h).setDepth(y).setScale(0.7 + rnd() * 0.4).setTint(tint); n++;
     }
   }
+  /** 🕳 the dungeon cave (world/cave.ts): the floor is the tunnel, everything else black rock (director 27 Nov) */
+  cave?: Cave;
+  makeCave(n: number) {
+    const c = this.cave = makeCaveGeo(MW, MH, n), lane = c.pts.filter(p => p.s < c.L * 0.3);
+    this.trailMain = x => lane.reduce((b, p) => Math.abs(p.x - x) < Math.abs(b.x - x) ? p : b, lane[0]).y;
+    this.trailOff = (x, y) => Math.max(0, c.off(x, y));
+    this.clearings = [{ x: c.hall.x, y: c.hall.y, r: c.hall.rx * 0.9, boss: true }];   // (the boss's hall: a stone floor)
+    this.ponds = [];
+  }
+  /** after the land's props: only what stands in the tunnel stays; the rock round it is solid and black; torches, rubble,
+   *  crystals and bones line the walls; braziers and pillars in the boss's hall */
+  caveFinish(rnd: () => number) {
+    const c = this.cave!, inside = (x: number, y: number, m = 0) => c.off(x, y) <= m;
+    for (const o of [...this.children.list]) {
+      const g = o as Phaser.GameObjects.Image & { x: number; y: number };
+      // (only the map's own dressing: props 'o_*', their lights / contact shadows, fires — never pooled things like the water ripples)
+      const key = o instanceof Phaser.GameObjects.Image ? o.texture.key : '';
+      const prop = o instanceof Phaser.GameObjects.Image && (key.startsWith('o_') || key === 'td_glow' || key.startsWith('pxsh') || key === 'td_tree' || key === 'td_pine' || key === 'td_rock');
+      if ((prop || o instanceof Phaser.GameObjects.Particles.ParticleEmitter) && !inside(g.x, g.y, 6)) o.destroy();
+    }
+    this.tall = this.tall.filter(o => o.active); this.lamps = this.lamps.filter(o => o.active); this.fires = this.fires.filter(f => f.g.active);
+    // the rock: solid for everyone (hard — not a prop)
+    for (let y = CELL / 2; y < MH; y += CELL) for (let x = CELL / 2; x < MW; x += CELL) if (!inside(x, y, 0)) this.block(x, y);
+    // the drawing: black rock with a soft dark rim, a little dimmer inside (a cave), painted into the ground (the minimap shows it too)
+    const tex = this.textures.get('td_ground'), cv = tex.getSourceImage() as HTMLCanvasElement, ctx = cv.getContext('2d')!;
+    const img = ctx.getImageData(0, 0, MW, MH), d = img.data;
+    for (let y = 0; y < MH; y += 2) for (let x = 0; x < MW; x += 2) {
+      const o = c.off(x + 1, y + 1), k = o <= -1 ? 0.78 : o <= 10 ? 0.78 - (o + 1) / 11 * 0.78 : 0;   // (k: how much light reaches here)
+      const rim = o > -12 && o <= 10 ? 1 - Math.abs(o + 1) / 11 : 0;   // (the wall face: a warm brown band)
+      for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) {
+        const i = ((y + dy) * MW + x + dx) * 4;
+        d[i] = Math.round(d[i] * k + 34 * rim * (k > 0 ? 1 : 0.6)); d[i + 1] = Math.round(d[i + 1] * k + 24 * rim * (k > 0 ? 1 : 0.6)); d[i + 2] = Math.round(d[i + 2] * k + 16 * rim * (k > 0 ? 1 : 0.6));
+      }
+    }
+    ctx.putImageData(img, 0, 0); (tex as Phaser.Textures.CanvasTexture).refresh();
+    this.cameras.main.setBackgroundColor('#000000');
+    // dressing along the walls (both sides, never in the middle of the way)
+    const side = (s: number, sd: number, inset: number) => { const p = c.at(s), h = c.half(s) - inset; return { x: p.x + p.nx * h * sd, y: p.y + p.ny * h * sd }; };
+    const has = (k: string) => !!OM[k];
+    const WALL = ['pp_dung_rubble', 'pp_dung_bones', 'pp_dung_crystal', 'pp_dung_barrel', 'pp_dung_chains', 'pp_forest_shrooms', 'pp_haunt_glowshroom'].filter(has);
+    for (let s = 70; s < c.L - 40; s += 46 + rnd() * 40) {
+      const sd = rnd() < 0.5 ? -1 : 1, q = side(s, sd, 6 + rnd() * 6);
+      if (rnd() < 0.55) this.obj(rnd() < 0.7 ? `rock_${Math.floor(rnd() * 8)}` : `ore_${Math.floor(rnd() * 7)}`, q.x, q.y, 0.6, 4)?.setTint(0x8a7a6a);
+      else if (WALL.length) { const k = WALL[Math.floor(rnd() * WALL.length)]; this.obj(k, q.x, q.y, 0.4, 4)?.setScale(0.8);
+        if (k.includes('crystal') || k.includes('glowshroom')) this.lamps.push(this.add.image(q.x, q.y - 10, 'td_glow').setTint(k.includes('crystal') ? 0x8ac8ff : 0x8affc8).setBlendMode(Phaser.BlendModes.ADD).setDepth(99990).setScale(0.5)); }
+    }
+    if (has('pp_dung_torch')) for (let s = 120, sd = 1; s < c.L - 60; s += 230, sd = -sd) {   // torches on alternate walls, flickering
+      const q = side(s, sd, 4), im = this.obj('pp_dung_torch', q.x, q.y, 0.3, 3); if (!im) continue;
+      const l = this.add.image(q.x, q.y - (OM.pp_dung_torch.foot - OM.pp_dung_torch.top) * 0.75, 'td_glow').setTint(0xffa04a).setBlendMode(Phaser.BlendModes.ADD).setDepth(99990).setScale(1.1);
+      this.tweens.add({ targets: l, alpha: { from: 0.65, to: 1 }, scale: { from: 1.0, to: 1.2 }, duration: 260 + rnd() * 200, yoyo: true, repeat: -1 }); this.lamps.push(l);
+    }
+    const H = c.hall;   // the boss's hall: braziers round it, two pillars at the way in
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + 0.3, x = H.x + Math.cos(a) * H.rx * 0.82, y = H.y + Math.sin(a) * H.ry * 0.8; if (!inside(x, y, -4)) continue;
+      const k = i % 2 && has('pp_dung_pillar') ? 'pp_dung_pillar' : 'pp_dung_brazier'; if (!has(k)) continue; this.obj(k, x, y, 0.4, 5);
+      if (k === 'pp_dung_brazier') { const l = this.add.image(x, y - 22, 'td_glow').setTint(0xff7a3a).setBlendMode(Phaser.BlendModes.ADD).setDepth(99990).setScale(1.2); this.tweens.add({ targets: l, alpha: { from: 0.7, to: 1 }, duration: 300, yoyo: true, repeat: -1 }); this.lamps.push(l); } }
+  }
   makeTrails(n: number) {
     const W = MW, H = MH;
     const wave = (x: number, base: number, ph: number) => base + Math.sin(x / 190 + ph) * 90 + Math.sin(x / 67 + ph * 2) * 18;
@@ -1103,8 +1161,42 @@ export class TopDownScene extends Phaser.Scene {
 
   // ---------- daily dungeon ----------
   dWave = 0; dEnd = 0; dDone = false;
+  /** (cave) where the next wave waits / the hall: the point the hero walks to (AUTO, the guide arrow); null = nothing left */
+  caveNext(): { x: number; y: number; s: number } | null {
+    const c = this.cave, d = this.combat.dungeon; if (!c || !d || this.dDone) return null;
+    const n = DUNGEON_WAVES.length; if (d.wave > n) return null;
+    if (d.wave === n) return { x: c.hall.x, y: c.hall.y, s: c.L };
+    const s = Math.min(c.L, caveWaveAt(c, d.wave, n) + 60), p = c.at(s); return { x: p.x, y: p.y, s };
+  }
+  caveT = 0;
+  /** (cave) the hero walked far enough down the tunnel and the last wave is dead: the next one comes out ahead */
+  caveStep(time: number) {
+    const c = this.cave, d = this.combat.dungeon; if (!c || !d || this.dDone || this.dead || time < this.caveT) return;
+    this.caveT = time + 250;
+    const n = DUNGEON_WAVES.length; if (d.left > 0 || d.wave > n) return;
+    const h = this.hero, s = c.near(h.x, h.y).s, inHall = Math.hypot((h.x - c.hall.x) / c.hall.rx, (h.y - c.hall.y) / c.hall.ry) < 1.25;
+    if (d.wave < n ? s >= caveWaveAt(c, d.wave, n) - 30 : inHall || s >= c.L - 80) { this.cavePrep(d.wave); this.combat.nextWave(); }
+  }
+  cavePick: () => { x: number; y: number } = () => ({ x: 0, y: 0 });
+  /** spots for wave k: a stretch of tunnel ahead of where it is met (the boss: the hall's middle, its guards beside it) */
+  cavePrep(k: number) {
+    const c = this.cave!, n = DUNGEON_WAVES.length;
+    if (k >= n) { const H = c.hall, list = [{ x: H.x + 30, y: H.y }, { x: H.x - 40, y: H.y + 36 }, { x: H.x - 40, y: H.y - 36 }]; let i = 0; this.cavePick = () => list[Math.min(i++, list.length - 1)]; return; }
+    const s0 = caveWaveAt(c, k, n) + 150, s1 = s0 + 170;
+    this.cavePick = () => {
+      for (let i = 0; i < 30; i++) { const s = s0 + Math.random() * (s1 - s0), p = c.at(s), w = c.half(s) * 0.62 * (Math.random() * 2 - 1), x = p.x + p.nx * w, y = p.y + p.ny * w; if (this.canStand(x, y)) return { x, y }; }
+      const p = c.at(s0); return { x: p.x, y: p.y };
+    };
+  }
   startDungeon(spot: () => { x: number; y: number }) {
     this.dWave = 0; this.dDone = false; this.dEnd = this.time.now + DUNGEON_SECS * 1000;
+    if (this.cave) {   // 🕳 the cave: waves wait down the tunnel (caveStep starts each one), the boss + 2 guards in the hall at the end
+      this.caveT = 0;
+      this.combat.startDungeon(this.stageN - DUNGEON, S().level, () => this.cavePick(), w => {
+        this.dWave = w; bus.emit(EV.TOAST, w > DUNGEON_WAVES.length ? `👑 ${this.st.land.boss.name} และลูกน้องในห้องโถงสุดถ้ำ!` : `⚔ คลื่นที่ ${w}/${DUNGEON_WAVES.length} โผล่ออกมาข้างหน้า!`, '#ffb080');
+      }, () => this.clearDungeon(), () => bus.emit(EV.TOAST, '✔ เคลียร์แล้ว! เดินลึกเข้าไปในถ้ำต่อ ➜', '#9fffb0'));
+      void spot; return;
+    }
     const c = this.clearings.reduce((b, q) => Math.abs(q.x - MW * 0.55) < Math.abs(b.x - MW * 0.55) ? q : b, this.clearings[0]);
     const near = () => { for (let i = 0; i < 40; i++) { const x = c.x + (Math.random() - 0.5) * c.r * 2.4, y = c.y + (Math.random() - 0.5) * c.r * 1.8; if (!this.isBlocked(x, y) && this.surfAt(x, y) !== 'water') return { x, y }; } return spot(); };
     this.combat.startDungeon(this.stageN - DUNGEON, S().level, near, w => {
@@ -1313,6 +1405,7 @@ export class TopDownScene extends Phaser.Scene {
       const r = rnd(), im = this.add.image(Math.round(x), Math.round(y), 'o_' + (r < 0.5 ? pick('rock', 8) : r < 0.75 && g !== 'heaven' ? pick('tuft', 2) : pick('pebble', 6))).setOrigin(0.5, 0.85).setDepth(y);
       if (g === 'heaven') im.setTint(0xb8b0e0);   // (🪽 no green tufts in the fallen heaven; stones in its violet)
     }
+    if (this.cave) this.caveFinish(rnd);
     const gy = this.trailMain(24);
     this.gateSpots = [];   // (player report 14 Nov: a dungeon has no corner gates — the last map's spots put heroes inside its walls)
     if (isWbMap(this.stageN)) this.wbArena(rnd, pick, free);
@@ -1811,6 +1904,7 @@ export class TopDownScene extends Phaser.Scene {
     const list: { x: number; y: number; hy?: number; label: string; col: number }[] = [];
     if (tut) list.push({ x: tut.x, y: tut.y, label: tut.label, col: 0xffd24a });
     else if (dm) list.push({ x: dm.x, y: dm.y, hy: dm.y - headH(this, dm.m.key) * dm.sp.scaleY - 10, label: dm.boss ? `👑 ${dm.m.name}` : dm.m.name, col: 0xff8a5a });
+    else if (this.cave && this.caveNext()) { const nx = this.caveNext()!; list.push({ x: nx.x, y: nx.y, label: nx.s >= this.cave.L ? tr('👑 ห้องบอส') : tr('⚔ ลึกเข้าไปในถ้ำ'), col: 0xffb04a }); }
     else if (!this.townRaid) {
       const sel = near('select'), home = this.stageN ? near(0) : undefined;
       if (home) list.push({ x: home.x, y: home.y, label: '🏠 กลับบ้าน', col: 0x7aff9a });
@@ -2203,6 +2297,7 @@ export class TopDownScene extends Phaser.Scene {
       // stay on the one being fought until it falls (no hopping between targets); else the next one by the chosen rule
       const cur = pool.find(q => q === this.autoTarget);
       const m = cur ?? (ao.aPick === 'near' ? near(pool) : pool.reduce<(typeof pool)[number] | null>((b, q) => !b ? q : ao.aPick === 'weak' ? (q.hp < b.hp ? q : b) : (q.max > b.max ? q : b), null));
+      if (!m && this.cave) { const nx = this.caveNext(); if (nx && Math.hypot(nx.x - h.x, nx.y - h.y) > 20) return this.steer(nx, nx.x, nx.y, time) ?? [0, 0]; }   // (🕳 the cave: walk on to the next wave / the hall)
       if (!m) {   // nothing left in the circle: walk back to its middle and wait for the next spawn
         if (home && ao.aRange && Math.hypot(home.x - h.x, home.y - h.y) > 24) return this.steer(home, home.x, home.y, time) ?? [0, 0];
         return [0, 0];
@@ -2922,6 +3017,7 @@ export class TopDownScene extends Phaser.Scene {
       this.unstuckT = time + 300;
       if (!this.heroCanStand(this.hero.x, this.hero.y)) { const p = this.heroGrid().rescue(this.hero.x, this.hero.y); if (p) { this.hero.setPosition(p.x, p.y); this.combat.vfx.dust(p.x, p.y, 6, 20); } }
     }
+    if (this.cave) this.caveStep(time);
     if (this.dungeon && !this.dDone && !this.dead && this.dEnd && time > this.dEnd) { this.dEnd = 0; bus.emit(EV.TOAST, '⏱ หมดเวลา! ดันเจี้ยนล้มเหลว', '#ff6a5a'); this.time.delayedCall(1500, () => { showWait(); this.scene.restart({ stage: 0 }); }); }
     if (time > this.bountyT) {   // a new wandering lord: announce it once (server-wide in the online game)
       this.bountyT = time + 30000;

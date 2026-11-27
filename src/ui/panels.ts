@@ -2012,7 +2012,8 @@ export class Panels implements GuildHost {
     if (ui.textures.exists(`c_${st.land.boss.key}_idle`)) { const im = ui.add.image(x + W - 70, y + 150, `c_${st.land.boss.key}_idle`, 0).setOrigin(0.5, 1); im.setScale(96 / im.height); c.add(im); }
     c.add(k.text(x + 24, y + 40, [
       `ดินแดน: ${st.land.name} (ตามเลเวลของคุณ) • มอน Lv${st.level}`,
-      `คลื่นมอน ${DUNGEON_WAVES.join(' → ')} ตัว แล้วบอส ${st.land.boss.name}`,
+      `🕳 ถ้ำ: เดินลึกเข้าไป เจอมอน ${DUNGEON_WAVES.length} คลื่น (${DUNGEON_WAVES.join(' → ')} ตัว แกร่งขึ้นทุกคลื่น)`,
+      `สุดถ้ำ: บอส ${st.land.boss.name} + ลูกน้อง 2 ตัว`,
       `เวลา ${DUNGEON_SECS / 60} นาที • ในดันเจี้ยนมอนจะไล่ตีคุณ!`,
       '',
       '🎁 รางวัล: ชิ้นส่วน ' + set.name + ' (Rare ขึ้นไป) 1-2 ชิ้น',
