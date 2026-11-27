@@ -97,7 +97,7 @@ const cleanWreck = (w?: Wreck): Wreck | undefined => {
  *  in before each action (useMem); handlers run synchronously, so this is safe even with many players in one process */
 /** 👑 bounty lords' monster numbers start here (the game's own count never gets this far) */
 export const BOUNTY_SID = 1_000_000_000;
-export function newMem() { return { /** the first monster number registered since this memory began (older ones were spawned before a restart) */ sidLow: 0, /** forgotten monsters already paid (each counts once) */ forgot: new Set<number>(), raid: null as null | { rival: Rival; start: number; hp: number }, drops: new Map<number, Drop>(), did: 1, /** 🗼 the tower floor being climbed */ tower: null as null | { f: number; start: number; kills: number }, dungeon: null as null | { li: number; start: number; kills: number; /** the dungeon monsters seen dying (counted even when a kill's pay is refused) */ sids?: Set<number> }, spawns: new Map<number, { key: string; elite: boolean; boss: boolean; bounty?: number; /** rolled by this server (not copied from the room) */ srv?: boolean }>(), sid: 1, dmg: 0, dmgT: 0, map: 0, /** when the game last said which map it entered (0 = not since this memory began) */ mapAt: 0, supAt: 0, nodes: new Map<number, { hits: number; until: number }>(), rate: new Map<string, number[]>(), /** 👥 party friends near (from the map room) and when it was said */ pnear: 0, pnearT: 0, /** 🪽 the heaven room's level of the monster being paid (set only by the room's pay) */ roomLv: 0 }; }
+export function newMem() { return { /** the first monster number registered since this memory began (older ones were spawned before a restart) */ sidLow: 0, /** forgotten monsters already paid (each counts once) */ forgot: new Map<number, number>(), /** the last kills' answers (a resend after a lost answer gets the same one back — shown, never paid twice) */ paidR: new Map<number, unknown>(), raid: null as null | { rival: Rival; start: number; hp: number }, drops: new Map<number, Drop>(), did: 1, /** 🗼 the tower floor being climbed */ tower: null as null | { f: number; start: number; kills: number }, dungeon: null as null | { li: number; start: number; kills: number; /** the dungeon monsters seen dying (counted even when a kill's pay is refused) */ sids?: Set<number> }, spawns: new Map<number, { key: string; elite: boolean; boss: boolean; bounty?: number; /** rolled by this server (not copied from the room) */ srv?: boolean }>(), sid: 1, dmg: 0, dmgT: 0, map: 0, /** when the game last said which map it entered (0 = not since this memory began) */ mapAt: 0, supAt: 0, nodes: new Map<number, { hits: number; until: number }>(), rate: new Map<string, number[]>(), /** 👥 party friends near (from the map room) and when it was said */ pnear: 0, pnearT: 0, /** 🪽 the heaven room's level of the monster being paid (set only by the room's pay) */ roomLv: 0 }; }
 export type Mem = ReturnType<typeof newMem>;
 let mem: Mem = newMem();
 export function useMem(m: Mem) { mem = m; }
@@ -189,7 +189,7 @@ export const handlers = {
     // (the game's number is used even when the server holds it already — a number moved here never matched the game's again)
     const elite = !a.boss && !a.animal && mem.map !== WILD && c.rnd() < 0.03, sid = a.sid && a.sid > 0 && a.sid < BOUNTY_SID && mem.spawns.get(a.sid)?.bounty === undefined ? a.sid : mem.sid++;
     mem.sid = Math.max(mem.sid, sid + 1); if (!mem.sidLow) mem.sidLow = sid;
-    mem.spawns.set(sid, { key: a.key, elite, boss: !!a.boss, srv: true }); mem.forgot.delete(sid);   // (a new monster under a number used before — the game restarted its count)
+    mem.spawns.set(sid, { key: a.key, elite, boss: !!a.boss, srv: true }); mem.forgot.delete(sid); mem.paidR.delete(sid);   // (a new monster under a number used before — the game restarted its count)
     return { sid, elite };
   },
   /** (map room) a roaming boss died: gold / EXP by your share of the damage; items only for the one who struck it down —
@@ -251,16 +251,23 @@ export const handlers = {
     // thought (its object restarts, the same account open on a second device clears it on map entry): a plain monster the
     // server does not know is paid as a plain one, ONCE (every paid number is remembered) — never golden, never a boss;
     // the damage budget and the kill rate below still cap what can be earned
-    if (!mem.spawns.has(a.sid) && mem.forgot.has(a.sid)) return no('paid');   // (already paid: a resend after a lost answer — the game shows nothing)
+    // (player report 28 Nov: "some monsters give no EXP / gold" — 10-15% of kills refused 'paid') a number paid before is a
+    //  resend only when it comes back within a minute (the game asks again 8-11 s after a lost answer): that gets the same
+    //  answer back (shown once, paid once). Later it is a NEW monster under an old number — the game restarts its count on a
+    //  reload, and the monsters made before the connection opened never reached the server — paid as a plain one
+    const paidAt = !mem.spawns.has(a.sid) ? mem.forgot.get(a.sid) : undefined;
+    if (paidAt !== undefined && c.now - paidAt < 60000) { const r0 = mem.paidR.get(a.sid); return r0 ? Object.assign({}, r0 as object, { again: true }) as never : no('paid'); }
     // (a number near the newest the server saw: spawns made while the connection was down never reached it — 20 Nov logs)
-    const old = !mem.spawns.has(a.sid) && !a.boss && !isDungeon(n) && !isTower(n) && a.sid > 0 && (!mem.sidLow || a.sid < mem.sidLow || a.sid < mem.sid + 200);
+    const old = !mem.spawns.has(a.sid) && !a.boss && !isDungeon(n) && !isTower(n) && a.sid > 0 && a.sid < BOUNTY_SID && (!mem.sidLow || a.sid < mem.sidLow || a.sid < mem.sid + 200);
     // the bounty lord registered before a restart: the save remembers it (player report 14 Nov: killed it, got nothing)
     const bs = (s as { bountySid?: { slot: number; sid: number; key: string } }).bountySid;
     const savedBounty = !mem.spawns.has(a.sid) && bs && bs.sid === a.sid && bs.key === a.key && !a.boss && Math.floor(c.now / BOUNTY_SLOT) - bs.slot <= 1 && (s as { bounty?: { slot: number } }).bounty?.slot !== bs.slot
       ? { key: a.key, elite: false, boss: false, bounty: bs.slot } : undefined;
-    const sp = mem.spawns.get(a.sid) ?? savedBounty ?? (old ? { key: a.key, elite: false, boss: false } as { key: string; elite: boolean; boss: boolean; bounty?: number } : undefined);
+    let sp = mem.spawns.get(a.sid) ?? savedBounty ?? (old ? { key: a.key, elite: false, boss: false } as { key: string; elite: boolean; boss: boolean; bounty?: number } : undefined);
     if (!sp) return no('spawn');
-    if (sp.key !== a.key || sp.boss !== a.boss) return no('spawnkey');   // (registered as another monster)
+    // (registered as another monster) — a plain one left over from before a reload (its number reused by a monster that
+    //  never reached the server: 28 Nov, 69 of 300 kills refused) is taken as a plain one of the kind named (checked below)
+    if (sp.key !== a.key || sp.boss !== a.boss) { if (a.boss || sp.boss || sp.bounty !== undefined || isDungeon(n) || isTower(n)) return no('spawnkey'); sp = { key: a.key, elite: false, boss: false }; }
     if (!rateOk('kill', 25, c.now)) return no('rate');   // area skills can drop a whole pack at once
     if (n === WILD) { if (!base.animal) return no('kind'); }
     else if (isTower(n)) {   // 🗼 the floor's own monsters (a boss only on a boss floor); the floor counts its kills
@@ -283,7 +290,7 @@ export const handlers = {
     const part = hp * Math.max(0.5, Math.min(1, Number(a.share) || 1));   // (18 Nov audit: the game names its share — it was a way to pay a whole kill for 3% of the damage; the room's shared kills are paid by the room)
     if (!c.admin && mem.dmg < part) return no('dps');
     { const sv = s as GameState & { tdCasts?: number }, nc = Math.max(0, Math.min(10, Math.floor(Number(a.c) || 0))); if (nc) sv.tdCasts = (sv.tdCasts ?? 0) + nc; }   // skills cast since the last kill (the quest counts them; casting runs on the device)
-    mem.dmg = Math.max(0, mem.dmg - part); mem.spawns.delete(a.sid); mem.forgot.add(a.sid); if (mem.forgot.size > 5000) mem.forgot.delete(mem.forgot.values().next().value!);   // (every paid number: a resent / replayed kill pays nothing)
+    mem.dmg = Math.max(0, mem.dmg - part); mem.spawns.delete(a.sid); mem.forgot.delete(a.sid); mem.forgot.set(a.sid, c.now); if (mem.forgot.size > 5000) mem.forgot.delete(mem.forgot.keys().next().value!);   // (every paid number: a resent / replayed kill pays nothing)
     // loot falls on the ground (server keeps it): the first player to reach it picks it up
     const drops: { did: number; id: string; qty: number; rar: number; set?: string }[] = [];
     const give = (id: string, qty: number, gear?: Drop['gear']) => { const did = mem.did++; mem.drops.set(did, { id, qty, gear, until: c.now + 60000 }); drops.push({ did, id, qty, rar: gear?.rar ?? itemDef(id).rarity, set: gear?.set }); return true; };
@@ -320,7 +327,9 @@ export const handlers = {
     if (!base.animal) questKill(s, a.kind);   // (23 Nov audit: the elder's "kill N" quests were never counted — nothing called this)
     // ☀ daily tasks count HERE, on the server (23 Nov audit: they were only counted on the device, so they never finished)
     const daily: DailyTask[] = base.animal ? [] : [...dailyProgress(s, 'kill', 1, c.now), ...(a.boss || bounty ? dailyProgress(s, 'boss', 1, c.now) : [])];
-    return { ...r, drops, restExp, partyExp, daily };   // (VIP auto-sell removed — director 2026-11-12)
+    const out = { ...r, drops, restExp, partyExp, daily };   // (VIP auto-sell removed — director 2026-11-12)
+    mem.paidR.set(a.sid, out); if (mem.paidR.size > 40) mem.paidR.delete(mem.paidR.keys().next().value!);   // (kept for a resend after a lost answer)
+    return out;
   },
   /** pick up a drop from the ground (first come, first served) */
   pickup(s: GameState, a: { did: number; dis?: number | number[]; dset?: boolean }, c: Ctx) {

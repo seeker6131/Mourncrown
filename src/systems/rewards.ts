@@ -27,6 +27,8 @@ export const TONIC_DROP = 0.002, TONIC_DROP_ELITE = 0.03, TONIC_DROP_BOSS = 0.15
  *  its EXP, gold and drop chances: the hour stays about what it was (director: "the EXP as with fewer monsters"). Bosses,
  *  dungeons, the raid, the Fallen Heaven and the Deepwild are unchanged. */
 export const KILL_PAY = 0.65;
+/** 🧪 potion materials from every monster (the kitchen's recipes: data/alchemy.ts) — secret */
+export const POT_MATS: [string, number][] = [['slime_gel', 0.03], ['wolf_pelt', 0.02], ['spore_cap', 0.025], ['wisp_essence', 0.01]];
 export const payOf = (stageN: number, boss: boolean) => !boss && stageN >= 1 && stageN <= 50 ? KILL_PAY : 1;
 /** guaranteed SL after this many gear drops without one */
 export const SL_PITY = 15000;
@@ -56,6 +58,9 @@ export function applyKill(s: GameState, stageN: number, mon: StageMon, boss: boo
   if (animal && rnd() < 0.35 && give('wolf_pelt', 1)) mats.push({ id: 'wolf_pelt', qty: 1 });   // hides for building upgrades
   // ⚡ the stamina tonic now and then from any monster (a golden one / a boss more often) — never shown as a rate
   if (!animal && rnd() < (boss ? TONIC_DROP_BOSS : elite ? TONIC_DROP_ELITE : TONIC_DROP) * pay && give('tonic_stamina', 1)) mats.push({ id: 'tonic_stamina', qty: 1 });
+  // 🧪 (player report 28 Nov: "not enough potions — the later maps drop nothing to brew them") potion materials now and
+  //  then from any monster that does not drop them itself (rates never shown)
+  if (!animal) for (const [id, ch] of POT_MATS) if (!base.drops.some(dr => dr.id === id) && rnd() < ch * pay && give(id, 1)) mats.push({ id, qty: 1 });
   for (const dr of base.drops) {
     if (isGear(itemDef(dr.id)) || rnd() >= dr.chance * pay) continue;
     const qty = dr.min ? between(rnd, dr.min, dr.max ?? dr.min) : 1;
