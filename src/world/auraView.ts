@@ -16,6 +16,7 @@ const LOOK: Record<string, Look> = {
   frost: { col: 0x8fd8ff, col2: 0xdff6ff, life: [0xffffff, 0xd8f4ff, 0x8fd8ff, 0x5a9adf], mote: 'snow' },
   forest: { col: 0x5adf7a, col2: 0xc8ff8a, life: [0xf0ffd0, 0xa8ff7a, 0x4ad86a, 0x1f8a4a], mote: 'leaf' },
   storm: { col: 0xb06aff, col2: 0x7ad8ff, life: [0xffffff, 0xd8b8ff, 0xa06aff, 0x5a3adf], mote: 'spark', flicker: true, halo: 0.3 },
+  xmas: { col: 0xffd86a, col2: 0xff5a5a, life: [0xffffff, 0xffffff, 0xff6a6a, 0x5adf7a, 0xffd86a], mote: 'snow', rate: 1.1, halo: 0.3 },   // 🎄 (director 27 Nov) snow with red / green / gold twinkles
   blossom: { col: 0xff8ac8, col2: 0xffd8ec, life: [0xffffff, 0xffd8ec, 0xff9ad0, 0xd85aa0], mote: 'petal', rate: 2.6, size: 1.45, halo: 0.36, big: 1.25 },
 };
 /** little particle pictures, drawn once */

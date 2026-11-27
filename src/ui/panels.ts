@@ -1487,7 +1487,7 @@ export class Panels implements GuildHost {
         }
         c.add(k.text(cx + 68, cy + 8, a.name, 10, '#ffe7a0', { fontStyle: 'bold' }));
         c.add(k.text(cx + 68, cy + 24, a.desc, 7, '#c8b898', { wordWrap: { width: cw - 74 } }));
-        c.add(k.text(cx + 68, cy + 52, own ? '✔ มีแล้ว (ถาวร)' : `💎${FAURA_PRICE} • ถาวร`, 8, own ? '#9fffb0' : '#8fe8ff'));
+        c.add(k.text(cx + 68, cy + 52, own ? '✔ มีแล้ว (ถาวร)' : a.gift ? '🎁 ของแจก • รับที่ 📬 จดหมาย' : `💎${FAURA_PRICE} • ถาวร`, 8, own ? '#9fffb0' : a.gift ? '#ffd84a' : '#8fe8ff'));
         const by = cy + ch - 48;
         if (own) c.add(k.button(cx + 68, by + 12, cw - 74, 22, on ? '✔ ใส่อยู่ (กดถอด)' : '💫 ใส่ออร่านี้', () => {
           const r = act('fauraSet', { id: on ? null : a.id }); if (refused(r)) { sfx.error(); return; }
@@ -1495,7 +1495,7 @@ export class Panels implements GuildHost {
         }, { size: 8.5, color: on ? 0x4a3a10 : 0x1f4a2a }));
         else {
           c.add(k.button(cx + 68, by, cw - 74, 20, '👁 ลองใส่ 10 วินาที', () => { sfx.click(); bus.emit('aura:try', a.id); bus.emit(EV.TOAST, `👁 ลองใส่ ${a.name} — ดูที่ตัวละครของคุณ`, '#ffd84a'); this.close(); }, { size: 8, color: 0x2a3a5a }));
-          c.add(k.button(cx + 68, by + 24, cw - 74, 20, `ซื้อ 💎${FAURA_PRICE}`, () => {
+          if (!a.gift) c.add(k.button(cx + 68, by + 24, cw - 74, 20, `ซื้อ 💎${FAURA_PRICE}`, () => {
             if (diamonds(s) < FAURA_PRICE) { sfx.error(); bus.emit(EV.TOAST, 'เพชรไม่พอ — เติมเพชรได้ที่แท็บ 💳 เติมเพชร', '#ff9a6a'); return; }
             if (!window.confirm(tr(`ซื้อออร่า ${a.name} (ถาวร) ราคา 💎${FAURA_PRICE}?`))) return;
             const r = act('fauraBuy', { id: a.id });

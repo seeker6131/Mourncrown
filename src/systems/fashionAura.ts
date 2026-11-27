@@ -2,12 +2,13 @@
 // Hidden in PvP (no showing off where people fight — the same rule as the supporter plates). Art: tools/gen_auras.py.
 import type { GameState } from '../core/state';
 
-export interface FAura { id: string; name: string; desc: string }
+export interface FAura { id: string; name: string; desc: string; /** 🎁 given, never sold (an event gift) */ gift?: true }
 export const FAURAS: FAura[] = [
   { id: 'phoenix', name: 'เพลิงหงส์ทอง', desc: 'วงไฟทอง เปลวหงส์ลุกโชน ประกายถ่านไฟ' },
   { id: 'frost', name: 'จันทราเหมันต์', desc: 'วงจันทร์น้ำแข็ง ละอองหิมะโปรย' },
   { id: 'forest', name: 'ป่าวิญญาณ', desc: 'วงรากไม้เรือง ใบไม้หมุนลอย' },
   { id: 'storm', name: 'อัสนีม่วง', desc: 'วงสายฟ้า ประกายไฟฟ้าแตกปะทุ' },
+  { id: 'xmas', name: 'ค่ำคืนคริสต์มาส', desc: 'พวงหรีดฮอลลี่ใต้เท้า หิมะโปรยกับประกายแดงทอง', gift: true },   // 🎄 (director 27 Nov) free for everyone 27 Nov – 5 Dec, by letter
   { id: 'blossom', name: 'บุปผาราตรี', desc: 'วงดอกไม้ กลีบชมพูปลิวว่อน' },
 ];
 export const FAURA_BY_ID: Record<string, FAura> = Object.fromEntries(FAURAS.map(a => [a.id, a]));
@@ -23,7 +24,7 @@ export const activeFAura = (s: GameState, now = Date.now()): string | null => { 
 
 /** (server) buy an aura (forever) — it is worn at once */
 export function buyFAura(s: GameState, id: string): 'ok' | 'diamonds' | 'owned' | 'item' {
-  const p = s as FS; if (!FAURA_BY_ID[id]) return 'item';
+  const p = s as FS; if (!FAURA_BY_ID[id] || FAURA_BY_ID[id].gift) return 'item';   // (a gift aura is never for sale)
   if (fauraUntil(s, id) === 0) return 'owned';
   if ((p.diamonds ?? 0) < FAURA_PRICE) return 'diamonds';
   p.diamonds = (p.diamonds ?? 0) - FAURA_PRICE;
@@ -38,3 +39,14 @@ export function setFAura(s: GameState, id: string | null, now = Date.now()): 'ok
   if (!fauraOwned(s, id, now)) return 'own';
   p.fauraOn = id; return 'ok';
 }
+
+/** 🎁 (server, from a letter) an aura given for good — worn at once when none is worn */
+export function grantFAura(s: GameState, id: string): boolean {
+  const p = s as FS; if (!FAURA_BY_ID[id]) return false;
+  p.fauras = { ...(p.fauras ?? {}), [id]: 0 };
+  if (!p.fauraOn) p.fauraOn = id;
+  return true;
+}
+// 🎄 Christmas aura for everyone (director 27 Nov): whoever plays from now to 5 Dec (Bangkok) finds a letter with it, once
+export const XMAS_FROM = Date.parse('2026-11-27T00:00:00+07:00'), XMAS_TO = Date.parse('2026-12-06T00:00:00+07:00');
+export const XMAS_MAIL_ID = 'xmas26';

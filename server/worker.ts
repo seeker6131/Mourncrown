@@ -41,6 +41,7 @@ import { charList, createChar, switchChar } from '../src/systems/chars';
 import { supCount, supSeasonOn, supSet, supTier, type SupSeason } from '../src/systems/supporter';
 import { KEEP_OPTS, ALWAYS_KEEP, wipeSave, wipeSummary } from '../src/systems/obtWipe';
 import { WING_BY_ID } from '../src/data/wings';
+import { xmasGift } from '../src/systems/xmas';
 import { MOUNTS } from '../src/data/mounts';
 import { isRaid, isHeaven, heavenStage, isWbMap } from '../src/world/stages';
 import { WB_EV_FIRST, WB_DAYS, WB_HP, WB_MIN, WB_BANDS, wbBand, wbOpen, milesCrossed, giveWb, rankReward, fmtDmg, type WbEv } from '../src/systems/worldBoss';
@@ -2165,6 +2166,7 @@ export class Player {
       if (this.st && wkExpire(this.st as unknown as GameState, Date.now())) await this.later();   // 🏆 a 7-day weekly title ran out
       this.state.waitUntil?.(wkPayout(this.env).catch(() => undefined));   // 🏆 last week's top 3 paid (once — the first game to connect in a new week does it)
       if (this.st && comeback(this.st as unknown as GameState, Number((this.st as { lastOn?: number }).lastOn ?? this.at) || 0, Date.now())) await this.later();   // 💌 back after 3+ days: a gift letter (src/systems/comeback.ts)
+      if (this.st && xmasGift(this.st as unknown as GameState, Date.now())) await this.later();   // 🎄 the Christmas aura letter, 27 Nov – 5 Dec (src/systems/xmas.ts)
       if (this.st && ensureHomeVillage(this.st as unknown as GameState)) await this.later();
       if (this.st && blackHorseFix(this.st as unknown as GameState)) await this.later();
       if (this.st && snakeGift(this.st as unknown as GameState, Date.now())) { addMail(this.st as unknown as GameState, { id: 'snake', from: 'ทีมงาน Mourncrown', title: '🐍 ของขวัญเปิดเซิร์ฟ: งูน้อยนาคราช', text: 'ขอบคุณที่มาเล่นช่วงเปิดเซิร์ฟ! งูน้อยนาคราชเป็นของคุณแล้ว (ถาวร) — เลื้อยตามตัว และช่วยแบกของ: กระเป๋า +5 ช่องตอนพาออกมา • เปิดได้ที่ กระเป๋า → ⛈ ผู้ติดตาม' }); await this.later(); }   // (🐍 the OBT gift, until 30 Nov)   // (the black horse prize without the horse — 18 Nov)
