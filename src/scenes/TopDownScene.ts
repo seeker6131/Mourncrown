@@ -1647,7 +1647,7 @@ export class TopDownScene extends Phaser.Scene {
   stageSelect() {   // 🗺 the new map window (ui/mapSelectDom.ts — director 22 Nov: beautiful, modern, easy to pick and read)
     const u = this.ui; this.portalCool = this.time.now + 600; if (!u) return;
     const faces = new Map<string, string>(), tex = u.textures;
-    openMapSelect({ s: S(), dungeon: () => act('dungeonInfo', {}) as { used: number; max: number }, go: n => this.enterStage(n), openDungeon: () => u.panels.open('dungeon'),
+    openMapSelect({ s: S(), dungeon: () => act('dungeonInfo', {}) as { used: number; max: number }, go: n => this.enterStage(n), openDungeon: () => u.panels.open('dungeon'), openTower: () => u.panels.open('tower'),
       load: (keys, done) => loadIdle(u, keys, done),
       face: key => { if (faces.has(key)) return faces.get(key)!; const k = `c_${key}_idle`; if (!tex.exists(k)) return ''; try { const d = tex.getBase64(k, 0) as string; faces.set(key, d); return d; } catch { return ''; } } });
   }
