@@ -70,7 +70,7 @@ import { giveTestKit, testLevelUp } from '../systems/testKit';
 import { invSize } from '../core/state';
 import { tutPay, claimLogin } from '../systems/progress';
 import { pstats, claimAch, setTitle } from '../data/achievements';
-import { claimMail, readMail, deleteMail } from '../systems/mail';
+import { claimMail, readMail, deleteMail, addLootMail, type MailLoot } from '../systems/mail';
 import type { BuildingId, MealId } from '../data/buildings';
 import type { ClassId } from '../data/classes';
 import { GEAR_SLOTS, type EquipSlot } from '../data/items';
@@ -660,6 +660,10 @@ export const handlers = {
     const t = towerOf(s, c.now), run = t.run;
     // (the server's memory is lost when it restarts mid-floor: the floor kept on the character still counts, its kills on trust)
     const d = mem.tower && isTower(mem.map) ? mem.tower : run && c.now - run.at < (TOWER_SECS + 30) * 1000 ? { f: run.f, start: run.at, kills: towerCount(run.f) } : null;
+    // (players 28 Nov: "the floor did not move on" — the answer to a clear was lost while the connection dropped: the game asks
+    //  again and gets the same answer, paid once)
+    const lc = (t as { lc?: { at: number; r: object } }).lc;
+    if (!d && lc && c.now - lc.at < 120000) return Object.assign({}, lc.r, { again: true }) as never;
     if (!d) return no('map');
     const ms = c.now - d.start;
     if (d.kills < towerCount(d.f)) return no('kills');
@@ -668,17 +672,23 @@ export const handlers = {
     const f = d.f, first = f > t.best; mem.tower = null; delete t.run;
     TOWER_CUR.f = f;
     const gold = towerGold(f, first), shards = towerShards(f, first), gear: { id: string; rar: number; set?: string }[] = [];
-    s.gold += gold; if (shards) addItem(s, 'mana_shard', shards);
+    // (players 28 Nov: "the shards never came") a full bag lost them — what does not fit goes to the mailbox, always received
+    const toMail: MailLoot[] = [];
+    s.gold += gold; if (shards && !addItem(s, 'mana_shard', shards)) toMail.push({ id: 'mana_shard', qty: shards, rar: itemDef('mana_shard').rarity });
     if (first && towerBossFloor(f)) {   // a boss floor the first time: a set piece of its land, Rare or better
-      const st = towerStage(f), set = LAND_SET[st.land.id], rar = Math.max(2, Math.min(5, rollSetRarity(c.rnd, st.mf, 2))), b = pickBase(c.rnd, rar, s.cls);
-      if (addItem(s, b.id, 1, 0, { ...makeGear(c.rnd, b.id, rar), set })) { gear.push({ id: b.id, rar, set }); if (rar >= 5) news.push({ t: c.now, name: s.name || 'ผู้เล่น', item: b.id, rar }); }
+      const st = towerStage(f), set = LAND_SET[st.land.id], rar = Math.max(2, Math.min(5, rollSetRarity(c.rnd, st.mf, 2))), b = pickBase(c.rnd, rar, s.cls), gr = { ...makeGear(c.rnd, b.id, rar), set };
+      if (!addItem(s, b.id, 1, 0, gr)) toMail.push({ id: b.id, qty: 1, rar, aff: gr.aff, set });
+      gear.push({ id: b.id, rar, set }); if (rar >= 5) news.push({ t: c.now, name: s.name || 'ผู้เล่น', item: b.id, rar });
     }
+    const mailed = toMail.length > 0 && !!addLootMail(s, { from: '🗼 หอคอยต้องสาป', title: `รางวัลชั้น ${f}`, text: 'กระเป๋าเต็ม — รางวัลจากหอคอยมาอยู่ที่นี่' }, toMail, c.now);
     let title = '';
     if (first && TOWER_TITLES[f]) { const ts = titlesOf(s); if (!ts.includes(TOWER_TITLES[f])) { ts.push(TOWER_TITLES[f]); title = TOWER_TITLES[f]; } }
     if (first) t.best = f;
     wkMax(s, 'tower', f, c.now);   // (🏆 the weekly tower board: the highest floor cleared this week)
     if (f < TOWER_TOP) t.next = { f: f + 1, at: c.now };
-    return { f, first, gold, shards, gear, title, best: t.best, next: f < TOWER_TOP ? f + 1 : 0 };
+    const out = { f, first, gold, shards, gear, title, best: t.best, next: f < TOWER_TOP ? f + 1 : 0, mailed };
+    (t as { lc?: { at: number; r: object } }).lc = { at: c.now, r: out };
+    return out;
   },
   /** 🎟 an extra dungeon ticket for gold (director): up to 3 a day, dearer each time — a gold sink, never for diamonds */
   dungeonTicket: (s: GameState, _a: object, c: Ctx) => {

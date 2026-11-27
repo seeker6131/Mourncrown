@@ -47,3 +47,21 @@ describe('🗼 the tower', () => {
     expect(handlers.enterMap(s, { n: TOWER, f: 11 }, ctx(next))).toEqual({ refused: 'floor' });
   });
 });
+
+describe('🗼 28 Nov: rewards always arrive', () => {
+  it('a full bag sends the shards / set piece to the mailbox; a resent clear gets the same answer, paid once', async () => {
+    const { invSize } = await import('../src/core/state');
+    const { addItem } = await import('../src/systems/inventory');
+    const s = newGameState(); s.level = 60; const mem = newMem(); useMem(mem);
+    const tw = towerOf(s, T0); tw.best = 9; tw.next = { f: 10, at: T0 };
+    while (s.inventory.length < invSize(s)) addItem(s, 'iron_sword', 1);   // (a full bag)
+    handlers.enterMap(s, { n: TOWER, f: 10 }, ctx(T0)); mem.tower!.kills = towerCount(10);
+    const r = handlers.towerClear(s, {}, ctx(T0 + 20000)) as { mailed: boolean; shards: number; gear: unknown[]; gold: number };
+    expect(r.mailed).toBe(true);
+    const box = (s as unknown as { mail?: { loot?: { id: string }[] }[] }).mail ?? [];
+    expect(box[0]?.loot?.some(l => l.id === 'mana_shard')).toBe(true);
+    expect(box[0]?.loot?.length).toBe(2);   // (the shards + the set piece)
+    const g = s.gold, again = handlers.towerClear(s, {}, ctx(T0 + 25000)) as { again?: boolean; gold: number };
+    expect(again.again).toBe(true); expect(again.gold).toBe(r.gold); expect(s.gold).toBe(g);
+  });
+});

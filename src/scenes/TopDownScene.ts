@@ -514,6 +514,18 @@ export class TopDownScene extends Phaser.Scene {
     ensurePfx(this, pfxFor(currentSkills(S())));   // skill effects for the current form (loaded in the background)
     if (this.stageN && !this.wild) ensurePfx(this, MONSTER_PFX(this.st.land.id));   // monsters / boss attacking the hero
     this.placeProps();
+    // 🏳 (players 28 Nov: "there is no button to get out") a way out of the tower / the dungeon from anywhere in it
+    if (this.dungeon && this.inside < 0) {
+      document.getElementById('mc-exit')?.remove();
+      const b = document.createElement('button'); b.id = 'mc-exit'; b.textContent = `🏳 ${tr(this.tower ? 'ออกจากหอคอย' : 'ออกจากดันเจี้ยน')}`;
+      b.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 54px);transform:translateX(-50%);z-index:7;border:1px solid #c8a04a;border-radius:10px;background:rgba(40,24,10,.85);color:#ffe7a0;font:700 12px system-ui;padding:4px 12px;cursor:pointer';
+      b.onclick = () => {
+        if (!this.sys.isActive() || this.portalCool > this.time.now + 9000) return;
+        if (!this.dDone && !confirm(tr(this.tower ? 'ออกจากหอคอย? ครั้งหน้าเริ่มที่ชั้นเช็คพอยต์' : 'ออกจากดันเจี้ยน? รอบนี้จะหายไป (นับเป็น 1 ครั้งของวันนี้)'))) return;
+        b.remove(); this.portalCool = this.time.now + 99999; this.cameras.main.fadeOut(250); this.time.delayedCall(260, () => showWait()); this.time.delayedCall(300, () => this.scene.restart({ stage: 0 }));
+      };
+      document.body.appendChild(b); this.events.once('shutdown', () => b.remove());
+    } else document.getElementById('mc-exit')?.remove();
     // return scroll: back to the village from any map
     const recall = () => { if (!this.stageN || this.dead) return; if (isPvp(this.stageN)) { bus.emit(EV.TOAST, '⚔ ในสมรภูมิใช้ม้วนกลับบ้านไม่ได้ — เดินไปที่ประตูทางออก', '#ff8a6a'); return; } this.portalCool = this.time.now + 99999; fx2(this, 'fx_recall', this.hero.x, this.hero.y + 6, this.hero.y + 1); sfx.cast(); this.time.delayedCall(650, () => this.cameras.main.fadeOut(250)); this.time.delayedCall(910, () => showWait()); this.time.delayedCall(950, () => this.scene.restart({ stage: 0 })); };
     bus.on('td:recall', recall); this.events.once('shutdown', () => bus.off('td:recall', recall));
@@ -1260,20 +1272,31 @@ export class TopDownScene extends Phaser.Scene {
     }, () => this.clearDungeon());
   }
   /** 🗼 the floor is clear: the server checks it and pays the first clear; then up the stairs to the next floor */
-  clearTower() {
-    if (this.dDone || this.dead) return; this.dDone = true;
-    const done = (r: ReturnType<typeof act<'towerClear'>>) => this.towerCleared(r);
+  clearTower(tries = 0) {
+    if ((this.dDone && !tries) || this.dead) return; this.dDone = true;
+    const done = (r: ReturnType<typeof act<'towerClear'>>) => this.towerCleared(r, tries);
     if (isOnline()) actServer('towerClear', {}).then(done); else done(act('towerClear', {}));
   }
-  towerCleared(r: ReturnType<typeof act<'towerClear'>>) {
-    if (refused(r)) { this.dDone = false; bus.emit(EV.TOAST, 'เซิร์ฟไม่รับผลชั้นนี้', '#ff8a6a'); return; }
+  towerCleared(r: ReturnType<typeof act<'towerClear'>>, tries = 0) {
+    // (players 28 Nov: "after floor 30 it did not move on", "no way out") an answer lost while the connection dropped is asked
+    //  again (the server answers the same, paid once); any other refusal says why and opens the way home right by the hero
+    if (refused(r)) {
+      const why = (r as { refused: string }).refused;
+      if (['timeout', 'offline'].includes(why) && tries < 8 && this.sys.isActive()) { bus.emit(EV.TOAST, '📡 กำลังส่งผลชั้นนี้ให้เซิร์ฟ…', '#c8f0ff'); this.time.delayedCall(2500, () => { if (this.sys.isActive() && this.tower) this.clearTower(tries + 1); }); return; }
+      this.dDone = true; bus.emit(EV.TOAST, `⚠ เซิร์ฟไม่รับผลชั้นนี้ (${why}) — เดินเข้าประตูข้างตัวเพื่อกลับหมู่บ้าน แล้วเข้าใหม่ได้`, '#ff8a6a');
+      const pp = this.landing(this.hero.x + 40, this.hero.y) ?? { x: this.hero.x, y: this.hero.y }; this.addPortal(pp.x, pp.y, 0, 'กลับหมู่บ้าน'); return;
+    }
     sfx.chest(); this.levelUpFx(); this.combat.vfx.star(this.hero.x, this.hero.y - 30, 0xffd84a, 2.4);
     const parts = [`💰${r.gold.toLocaleString()}`, r.shards ? `💎ผลึก ${r.shards}` : '', ...r.gear.map(g => `🛡 ${itemDef(g.id).name}`), r.title ? `🏷 ฉายา「${SPECIAL_TITLES[r.title] ?? r.title}」` : ''].filter(Boolean).join(' • ');
     bus.emit(EV.TOAST, `🗼 ผ่านชั้น ${r.f}!${r.first ? ' (ครั้งแรกเดือนนี้)' : ''} ${parts}`, '#ffd84a');
+    // (director 28 Nov: "rewards must be clear and must arrive") the set piece pops up like any rare drop; a full bag → the mailbox
+    for (const g of r.gear) bus.emit('loot:popup', { id: g.id, rar: g.rar, set: g.set });
+    if ((r as { mailed?: boolean }).mailed) bus.emit(EV.TOAST, '📬 กระเป๋าเต็ม — รางวัลหอคอยส่งไปที่จดหมายแล้ว (เมนู → จดหมาย)', '#ffd84a');
+    { const pp = this.landing(this.hero.x + 40, this.hero.y) ?? { x: this.hero.x, y: this.hero.y }; this.addPortal(pp.x, pp.y, 0, 'กลับหมู่บ้าน'); }   // (stop here: the way home by the hero)
     saveGame(S()); bus.emit(EV.STATE_CHANGED);
     if (r.next) {   // up the stairs after a breath (the way out stays open: walk into it to go home)
-      bus.emit(EV.TOAST, `⬆ ขึ้นชั้น ${r.next} ใน 3 วินาที…`, '#c8f0ff');
-      this.time.delayedCall(3000, () => { if (!this.sys.isActive() || this.dead || !this.tower) return; this.cameras.main.fadeOut(250); this.time.delayedCall(260, () => { showWait(); this.scene.restart({ stage: TOWER, floor: r.next }); }); });
+      bus.emit(EV.TOAST, `⬆ ขึ้นชั้น ${r.next} ใน 5 วินาที… (จะพอแค่นี้ เดินเข้าประตู "กลับหมู่บ้าน" ข้างตัว)`, '#c8f0ff');
+      this.time.delayedCall(5000, () => { if (!this.sys.isActive() || this.dead || !this.tower) return; this.cameras.main.fadeOut(250); this.time.delayedCall(260, () => { showWait(); this.scene.restart({ stage: TOWER, floor: r.next }); }); });
     } else bus.emit(EV.TOAST, '👑 พิชิตยอดหอคอยแล้ว! กลับหมู่บ้านทางประตู', '#ffd84a');
   }
   /** 🗼 into the tower at floor f (the tower window): the server checks the floor may be entered */
