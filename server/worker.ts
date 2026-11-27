@@ -1,6 +1,7 @@
 // Mourncrown game server — Cloudflare Worker + D1 + Durable Objects (free plan). Deployed by tools/deploy_server.py.
 import { comeback } from '../src/systems/comeback';
 import { weekId, weekEnd, wkPay, wkExpire, WK_BOARDS, type WkBoard } from '../src/systems/weekly';
+import { podiumLook, type PLook } from '../src/systems/podium';
 import { skinOn, setSkinEv, skinEvOn, SG_EVENT_DAYS, SKIN_EV_FIRST, type SkinEv } from '../src/systems/skinGacha';
 import { SBOX, SBOX_MAX, SBOX_PRICE, sboxMilestones, sboxGive, sboxCapNow } from '../src/systems/secretBox';
 import { REF_ON, REF_NEW_DIA, REF_INVITER_DIA, REF_WING_AT, REF_WING, REF_MAX, REF_DAYS, REF_AGE, REF_KILLS, refCode } from '../src/systems/refer';
@@ -148,8 +149,13 @@ async function wkBoards(env: Env) {
   const now = Date.now(), w = weekId(now);
   if (wkBoardC && wkBoardC.w === w && now - wkBoardC.at < 60000) return wkBoardC.out;
   const out: Record<string, unknown> = { w, ends: weekEnd(w), boards: {}, last: {} };
+  const top3 = new Set<string>(), rowsOf: Record<string, Awaited<ReturnType<typeof wkTop>>> = {};
+  for (const b of WK_BOARDS) { rowsOf[b.k] = await wkTop(env, w, b.k, 10); rowsOf[b.k].slice(0, 3).forEach(r => top3.add(r.id)); }
+  // 🏆 the podium (src/systems/podium.ts): what places 1-3 wear, from their saves
+  const looks = new Map<string, PLook>();
+  if (top3.size) { const ids = [...top3]; for (const r of (await env.DB.prepare(`SELECT id, data FROM saves WHERE id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all<{ id: string; data: string }>()).results) { try { looks.set(r.id, podiumLook(JSON.parse(r.data) as GameState, now)); } catch { /* a broken save: no look */ } } }
   for (const b of WK_BOARDS) {
-    (out.boards as Record<string, unknown>)[b.k] = (await wkTop(env, w, b.k, 10)).map(r => ({ name: r.name ?? '?', lv: r.lv, cls: r.cls, v: r.v }));
+    (out.boards as Record<string, unknown>)[b.k] = rowsOf[b.k].map((r, i) => ({ name: r.name ?? '?', lv: r.lv, cls: r.cls, v: r.v, ...(i < 3 && looks.has(r.id) ? { look: looks.get(r.id) } : {}) }));
     (out.last as Record<string, unknown>)[b.k] = (await wkTop(env, w - 1, b.k, 3)).map(r => ({ name: r.name ?? '?', v: r.v }));
   }
   wkBoardC = { at: now, w, out }; return out;
