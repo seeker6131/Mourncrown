@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { newGameState } from '../src/core/state';
 import { handlers, useMem, newMem, type Mem } from '../src/server/handlers';
-import { TOWER, towerCount, towerOf, towerStart, towerMinMs, TOWER_SECS } from '../src/systems/tower';
+import { TOWER, towerCount, towerOf, towerStart, towerMinMs, TOWER_SECS, towerOldCount } from '../src/systems/tower';
 
 const T0 = Date.parse('2026-11-28T12:00:00+07:00');
 const ctx = (now: number) => ({ now, rnd: () => 0.5 });
@@ -24,7 +24,7 @@ describe('🗼 the tower', () => {
   });
   it('a clear needs every monster and a believable time; a second clear pays a little', () => {
     const s = newGameState(); s.level = 60; const mem = newMem(); useMem(mem);
-    handlers.enterMap(s, { n: TOWER, f: 1 }, ctx(T0)); mem.tower!.kills = towerCount(1) - 1;
+    handlers.enterMap(s, { n: TOWER, f: 1 }, ctx(T0)); mem.tower!.kills = Math.min(towerCount(1), towerOldCount(1)) - 1;   // (short of both the new floor and an old game's)
     expect(handlers.towerClear(s, {}, ctx(T0 + 20000))).toEqual({ refused: 'kills' });
     mem.tower!.kills = towerCount(1);
     expect(handlers.towerClear(s, {}, ctx(T0 + towerMinMs(1) - 500))).toEqual({ refused: 'fast' });
@@ -60,8 +60,23 @@ describe('🗼 28 Nov: rewards always arrive', () => {
     expect(r.mailed).toBe(true);
     const box = (s as unknown as { mail?: { loot?: { id: string }[] }[] }).mail ?? [];
     expect(box[0]?.loot?.some(l => l.id === 'mana_shard')).toBe(true);
-    expect(box[0]?.loot?.length).toBe(2);   // (the shards + the set piece)
+    expect(box[0]?.loot?.length).toBe(3);   // (the shards + the set piece + the Secret Box)
+    expect(box[0]?.loot?.some(l => l.id === 'secret_box')).toBe(true);
     const g = s.gold, again = handlers.towerClear(s, {}, ctx(T0 + 25000)) as { again?: boolean; gold: number };
     expect(again.again).toBe(true); expect(again.gold).toBe(r.gold); expect(s.gold).toBe(g);
+  });
+});
+
+describe('🗼 28 Nov: the tower is for racing, not farming levels', () => {
+  it('a tower monster gives no EXP, no gold, no drops', async () => {
+    const { TOWER_CUR, towerLand } = await import('../src/world/stages');
+    const s = newGameState(); s.level = 40; const mem = newMem(); useMem(mem);
+    const tw = towerOf(s, T0); tw.best = 39; tw.next = { f: 40, at: T0 };
+    handlers.enterMap(s, { n: TOWER, f: 40 }, ctx(T0)); TOWER_CUR.f = 40;
+    const m = towerLand(40).mobs[0], sp = handlers.spawn(s, { key: m.key, boss: false, sid: 7 }, ctx(T0 + 100)) as { sid: number; elite: boolean };
+    expect(sp.elite).toBe(false);
+    const exp0 = s.exp, g0 = s.gold;
+    const r = handlers.kill(s, { sid: 7, kind: m.kind, key: m.key, name: m.name, size: m.size, boss: false, share: 1, n: TOWER }, { ...ctx(T0 + 20000), admin: true }) as { exp: number; drops: unknown[]; gold: number };
+    expect(r.exp).toBe(0); expect(s.exp).toBe(exp0); expect(r.drops.length).toBe(0); expect(s.gold).toBe(g0); expect(r.gold).toBe(0);
   });
 });

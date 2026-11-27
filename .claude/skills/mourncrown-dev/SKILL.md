@@ -34,6 +34,18 @@ Measure, do not guess: positions before/after, `isBlocked`, counts, screenshots 
 ## 4. Prove it
 `npx tsc --noEmit -p .` · server types `npx tsc --noEmit --strict --target es2022 --module esnext --moduleResolution bundler --skipLibCheck --resolveJsonModule server/worker.ts` (6 old errors are normal) · `npm test` (add a test in `tests/` for server rules) · `npm run build` · re-run the Playwright repro: before vs after numbers.
 
+## 4b. Bug sweep before EVERY deploy (director 28 Nov: "always hunt bugs first — no more player reports")
+Lessons from real reports — check each one that the change touches:
+1. **A server deploy drops answers in flight.** Every server-decided step (kill, clear, claim, buy) must: retry on `timeout`/`offline` in the game, and be idempotent on the server (keep the last answer for a minute or two and send it back with `again: true`, never pay twice). Test: call it twice in a row in a vitest.
+2. **Rewards never vanish.** `addItem` fails on a full bag → put what did not fit in the mailbox (`addLootMail`) and say so on screen. Test with a full bag.
+3. **Reach it the way players do.** A new window/button must be on the path players really use (the map gate opens `ui/mapSelectDom.ts`, not the old Phaser list). Screenshot that real path at 844×390 (phone) and 960×540.
+4. **Players not refreshed yet.** Changing a server rule the game also follows (counts, monster lists, map ids) breaks old games until they reload → accept the old way for ~a day (`*_OLD_UNTIL`), then it ends by itself.
+5. **Every instanced place needs a visible way out** (a button on screen, not only a gate at the start) and must never trap the player after a refusal.
+6. **New modes must not out-pay normal play.** Compare EXP / gold / drops per kill with the best map of the same level (`payOf`, `KILL_PAY`, monster level vs the hero) before shipping; a mode meant for ranking pays with its own one-time rewards.
+7. **Layout changes:** grep every hard-coded coordinate (NPC routines `world/npcs.ts`, bots' spots, portals, props) and walk to every door / portal with the real path-finder.
+8. **One-line statements:** never append `// comment` inside a single-line block — it swallows the rest of the line (happened twice).
+9. Check the server's own refusal log after a deploy: `flags` table `killRefused` (by reason) — a jump in one reason = a new bug.
+
 ## 5. Ship only on "อัพ"
 - Until then: `git commit … [skip ci]` + push to the work branch (`ccr-dcfcac78-b3qj60`).
 - On "อัพ": server first if server code changed — `python3 -I tools/deploy_server.py` (check `curl https://mourncrown.egowenit.workers.dev/online` and the raid hours 12:00/18:00/21:00 Bangkok first); then push without `[skip ci]` (or run the workflow `deploy.yml` on the branch if the last commit was `[skip ci]`); confirm the run succeeded and the live bundle changed.

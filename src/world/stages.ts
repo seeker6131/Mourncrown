@@ -117,9 +117,18 @@ export const TOWER = 700;
 export const isTower = (n: number) => n === TOWER;
 export const TOWER_CUR = { f: 1 };
 export const towerBossFloor = (f: number) => f % 10 === 0;
-/** the land a floor belongs to: 20 floors each (forest → haunted → lava → snow → dungeon) */
-export const towerLandIdx = (f: number) => Math.max(0, Math.min(LANDS.length - 1, Math.floor((f - 1) / 20)));
-export const towerLand = (f: number): Land => LANDS[towerLandIdx(f)];
+/** (director 28 Nov: "floors must not repeat — maps and monsters") the ground turns every floor (forest → haunted → lava → snow →
+ *  dungeon → …); the floor's 3 monster kinds come from every land's monsters, shifted each floor; a boss floor's boss turns too */
+export const towerLandIdx = (f: number) => ((Math.max(1, f) - 1) % LANDS.length + LANDS.length) % LANDS.length;
+const TOWER_POOL = (): StageMon[] => LANDS.flatMap(l => l.mobs);
+/** (28 Nov) the land a floor had before the update (20 floors each) — for games not refreshed yet (systems/tower.ts TOWER_OLD_UNTIL) */
+export const towerLandOld = (f: number): Land => LANDS[Math.max(0, Math.min(LANDS.length - 1, Math.floor((f - 1) / 20)))];
+export function towerLand(f: number): Land {
+  const base = LANDS[towerLandIdx(f)], P = TOWER_POOL(), k = (f * 5) % P.length;
+  const mobs = [P[k], P[(k + 4) % P.length], P[(k + 9) % P.length]].filter((m, i, a) => a.findIndex(q => q.key === m.key) === i);
+  const boss = LANDS[(Math.max(1, Math.floor(f / 10)) - 1 + LANDS.length) % LANDS.length].boss;
+  return { ...base, mobs, boss };
+}
 /** the monsters' level on a floor (1 → Lv4, 50 → Lv57, 100 → Lv110) */
 export const towerLevel = (f: number) => Math.round(3 + f * 1.07);
 export const towerStage = (f: number): Stage => ({ n: TOWER, land: towerLand(f), level: towerLevel(f), req: 1, count: 0, boss: towerBossFloor(f), minRar: f >= 60 ? 2 : f >= 30 ? 1 : 0, mf: 20 + f });

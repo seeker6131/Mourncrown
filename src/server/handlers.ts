@@ -28,8 +28,8 @@ import { raidFlag } from '../systems/townRaid';
 import { DRAGON_BOUNTY, type MountId } from '../data/mounts';
 import { bountyOf, markBounty, BOUNTY_HP, BOUNTY_SLOT } from '../systems/bounty';
 import { MONSTERS, type MonsterKind } from '../data/monsters';
-import { TOWER, TOWER_CUR, isTower, towerOf, towerMay, towerStage, towerLand, towerLevel, towerBossFloor, towerCount, towerMinMs, TOWER_SECS, TOWER_TOP, towerGold, towerShards, TOWER_TITLES, towerStart, towerMonthEnd } from '../systems/tower';
-import { STAGES, WILD, PITS, stageOf, scaleStats, LANDS, DUNGEON, isDungeon, dungeonLand, DUNGEON_NEED, DUNGEON_SECS, RAID, isRaid, RAID_LAND, isWbMap } from '../world/stages';
+import { TOWER, TOWER_CUR, isTower, towerOf, towerMay, towerStage, towerLand, towerLandOld, towerLevel, towerBossFloor, towerCount, towerMinMs, TOWER_SECS, TOWER_TOP, towerGold, towerShards, towerBoxes, TOWER_OLD_UNTIL, towerOldCount, TOWER_TITLES, towerStart, towerMonthEnd } from '../systems/tower';
+import { STAGES, WILD, PITS, stageOf, scaleStats, LANDS, DUNGEON, isDungeon, dungeonLand, DUNGEON_NEED, DUNGEON_SECS, RAID, isRaid, RAID_LAND, isWbMap, type Land } from '../world/stages';
 import { pickBase, makeGear, rollRarity, rollSetRarity, isGear } from '../systems/loot';
 import { WB } from './mapSim';
 import { LAND_SET } from '../data/sets';
@@ -187,7 +187,7 @@ export const handlers = {
     if (mem.spawns.size > 400) mem.spawns.delete(mem.spawns.keys().next().value!);
     // (online the game names the number it already uses; the server keeps its count past it)
     // (the game's number is used even when the server holds it already — a number moved here never matched the game's again)
-    const elite = !a.boss && !a.animal && mem.map !== WILD && c.rnd() < 0.03, sid = a.sid && a.sid > 0 && a.sid < BOUNTY_SID && mem.spawns.get(a.sid)?.bounty === undefined ? a.sid : mem.sid++;
+    const elite = !a.boss && !a.animal && mem.map !== WILD && !isTower(mem.map) && c.rnd() < 0.03, sid = a.sid && a.sid > 0 && a.sid < BOUNTY_SID && mem.spawns.get(a.sid)?.bounty === undefined ? a.sid : mem.sid++;
     mem.sid = Math.max(mem.sid, sid + 1); if (!mem.sidLow) mem.sidLow = sid;
     mem.spawns.set(sid, { key: a.key, elite, boss: !!a.boss, srv: true }); mem.forgot.delete(sid); mem.paidR.delete(sid);   // (a new monster under a number used before — the game restarted its count)
     return { sid, elite };
@@ -272,7 +272,8 @@ export const handlers = {
     if (n === WILD) { if (!base.animal) return no('kind'); }
     else if (isTower(n)) {   // 🗼 the floor's own monsters (a boss only on a boss floor); the floor counts its kills
       const tf = mem.tower?.f ?? towerOf(s, c.now).run?.f; if (!tf) return no('map');
-      const L = towerLand(tf); if (base.animal || ![...L.mobs, ...(towerBossFloor(tf) ? [L.boss] : [])].some(m => m.kind === a.kind && m.key === a.key && (m === L.boss) === a.boss)) return no('kind');
+      const ok = (L: Land) => [...L.mobs, ...(towerBossFloor(tf) ? [L.boss] : [])].some(m => m.kind === a.kind && m.key === a.key && (m.key === L.boss.key) === a.boss);
+      if (base.animal || !(ok(towerLand(tf)) || (c.now < TOWER_OLD_UNTIL && ok(towerLandOld(tf))))) return no('kind');
       TOWER_CUR.f = tf; if (mem.tower) mem.tower.kills++;
     }
     else if (isDungeon(n)) { const L = LANDS[n - DUNGEON]; if (base.animal || ![...L.mobs, L.boss].some(m => m.kind === a.kind && m.key === a.key && (m === L.boss) === a.boss)) return no('kind'); mem.dungeon?.sids?.add(a.sid); }   // (the wave counts even when this kill's pay is refused below: area skills drop a whole wave at once)
@@ -296,7 +297,10 @@ export const handlers = {
     const give = (id: string, qty: number, gear?: Drop['gear']) => { const did = mem.did++; mem.drops.set(did, { id, qty, gear, until: c.now + 60000 }); drops.push({ did, id, qty, rar: gear?.rar ?? itemDef(id).rarity, set: gear?.set }); return true; };
     // (the slot of the spawn, not of now: a fight that runs past the 20-minute mark still pays — once per slot)
     const bounty = sp.bounty !== undefined && Math.floor(c.now / BOUNTY_SLOT) - sp.bounty <= 1 && (s as { bounty?: { slot: number } }).bounty?.slot !== sp.bounty;
-    const r = applyKill(s, n, { key: a.key, kind: a.kind, name: a.name, size: a.size }, a.boss || bounty, a.boss && !isDungeon(n) && !isTower(n), c.rnd, sp.elite, give, isHeaven(n) || isTower(n) ? st.level : 0);   // (🗼 the tower pays at the floor's level)   // (🪽 heaven: paid at the room's level)
+    // 🗼 (director 28 Nov: "the tower is for racing up the boards — not a place to farm levels") its monsters give no EXP, no
+    //  gold, no drops; the tower pays with its floor rewards and the weekly board
+    const r = isTower(n) ? (() => { const g = 0; return { elite: false, gold: g, exp: 0, levels: 0, wood: 0, stone: 0, food: 0, mats: [] as { id: string; qty: number }[], gear: [] as { id: string; rar: number; set?: string }[], cleared: false } as ReturnType<typeof applyKill>; })()
+      : applyKill(s, n, { key: a.key, kind: a.kind, name: a.name, size: a.size }, a.boss || bounty, a.boss && !isDungeon(n) && !isTower(n), c.rnd, sp.elite, give, isHeaven(n) || isTower(n) ? st.level : 0);   // (🗼 the tower pays at the floor's level)   // (🪽 heaven: paid at the room's level)
     // the first time you beat a map's boss: +1 skill point (once per map)
     if (a.boss && n !== WILD && !isDungeon(n) && !isTower(n)) { const bf = ((s as { bossFirst?: number[] }).bossFirst ??= []); if (!bf.includes(n)) { bf.push(n); bonusSkillPt(s); (r as { skillPt?: number }).skillPt = 1; } }
     if (bounty) {
@@ -323,7 +327,7 @@ export const handlers = {
     goalProgress(s, base.animal ? 'animal' : 'kill', 1, c.now);
     if (!base.animal) passAdd(s, PASS_SEASON, 'kill', c.now);   // (🎟 season pass points)
     if (isHeaven(n) && s.level >= ABYSS_LV && c.rnd() < ABYSS_KILL) give('abyss_shard', 1);   // (💠 Fallen Heaven, Lv100+)
-    if (!base.animal && !isPvp(n) && c.rnd() < (isHeaven(n) ? SBOX_DROP_HEAVEN : SBOX_DROP) * payOf(n, !!a.boss)) (r as { sboxWant?: number }).sboxWant = 1;   // (🎁 a Secret Box now and then on any monster map — the server's daily total decides: Player.sboxGrant)
+    if (!base.animal && !isPvp(n) && !isTower(n) && c.rnd() < (isHeaven(n) ? SBOX_DROP_HEAVEN : SBOX_DROP) * payOf(n, !!a.boss)) (r as { sboxWant?: number }).sboxWant = 1;   // (🎁 a Secret Box now and then on any monster map — the server's daily total decides: Player.sboxGrant)
     if (!base.animal) questKill(s, a.kind);   // (23 Nov audit: the elder's "kill N" quests were never counted — nothing called this)
     // ☀ daily tasks count HERE, on the server (23 Nov audit: they were only counted on the device, so they never finished)
     const daily: DailyTask[] = base.animal ? [] : [...dailyProgress(s, 'kill', 1, c.now), ...(a.boss || bounty ? dailyProgress(s, 'boss', 1, c.now) : [])];
@@ -666,7 +670,7 @@ export const handlers = {
     if (!d && lc && c.now - lc.at < 120000) return Object.assign({}, lc.r, { again: true }) as never;
     if (!d) return no('map');
     const ms = c.now - d.start;
-    if (d.kills < towerCount(d.f)) return no('kills');
+    if (d.kills < towerCount(d.f) && !(c.now < TOWER_OLD_UNTIL && d.kills >= towerOldCount(d.f))) return no('kills');   // (a game not refreshed since the update: its old floor, for a day)
     if (!c.admin && ms < towerMinMs(d.f)) return no('fast');
     if (ms > (TOWER_SECS + 30) * 1000) return no('time');
     const f = d.f, first = f > t.best; mem.tower = null; delete t.run;
@@ -680,13 +684,14 @@ export const handlers = {
       if (!addItem(s, b.id, 1, 0, gr)) toMail.push({ id: b.id, qty: 1, rar, aff: gr.aff, set });
       gear.push({ id: b.id, rar, set }); if (rar >= 5) news.push({ t: c.now, name: s.name || 'ผู้เล่น', item: b.id, rar });
     }
+    const boxes = towerBoxes(f, first); if (boxes && !addItem(s, 'secret_box', boxes)) toMail.push({ id: 'secret_box', qty: boxes, rar: itemDef('secret_box').rarity });   // 🎁 (director 28 Nov)
     const mailed = toMail.length > 0 && !!addLootMail(s, { from: '🗼 หอคอยต้องสาป', title: `รางวัลชั้น ${f}`, text: 'กระเป๋าเต็ม — รางวัลจากหอคอยมาอยู่ที่นี่' }, toMail, c.now);
     let title = '';
     if (first && TOWER_TITLES[f]) { const ts = titlesOf(s); if (!ts.includes(TOWER_TITLES[f])) { ts.push(TOWER_TITLES[f]); title = TOWER_TITLES[f]; } }
     if (first) t.best = f;
     wkMax(s, 'tower', f, c.now);   // (🏆 the weekly tower board: the highest floor cleared this week)
     if (f < TOWER_TOP) t.next = { f: f + 1, at: c.now };
-    const out = { f, first, gold, shards, gear, title, best: t.best, next: f < TOWER_TOP ? f + 1 : 0, mailed };
+    const out = { f, first, gold, shards, boxes, gear, title, best: t.best, next: f < TOWER_TOP ? f + 1 : 0, mailed };
     (t as { lc?: { at: number; r: object } }).lc = { at: c.now, r: out };
     return out;
   },

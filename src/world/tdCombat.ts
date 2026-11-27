@@ -6,7 +6,7 @@ import { dailyToasts } from '../systems/daily';
 import { raidAtk, raidFlag } from '../systems/townRaid';
 import { isPvp, mobFor, stageOf, dungeonHpK, isHeaven, HEAVEN_MON, HEAVEN_BOSS } from './stages';
 import { PVP_MON_HP, PVP_MON_ATK } from '../systems/pvp';
-import { TOWER_CUR, towerStage, towerBossFloor, towerCount, towerK } from '../systems/tower';
+import { TOWER_CUR, towerStage, towerBossFloor, towerWaves, towerHall, towerK } from '../systems/tower';
 import { passiveBonus } from '../systems/passives';
 import { fx2, hasFx2, fx2Size } from './fx2';
 import { skinBoom, SKIN_BIG } from './skinFx';
@@ -245,9 +245,11 @@ export class Combat {
   }
   nextWave() {
     const d = this.dungeon!, L = this.stage!.land;
-    if (d.tower) {   // 🗼 the floor's monsters (a boss floor: the boss + its 2 guards)
-      if (towerBossFloor(d.tower)) { const p = this.pickSpot!(); this.spawn(L.boss, p.x, p.y, true); for (let i = 0; i < 2; i++) { const q = this.pickSpot!(); this.spawn(L.mobs[i % L.mobs.length], q.x, q.y, false); } d.left = 3; }
-      else { const n = towerCount(d.tower); for (let i = 0; i < n; i++) { const p = this.pickSpot!(); this.spawn(L.mobs[(i + d.tower) % L.mobs.length], p.x, p.y, false); } d.left = n; }
+    if (d.tower) {   // 🗼 (director 28 Nov) packs down the floor's tunnel one after another, then the hall: a boss floor's boss + 2 guards, else a big pack
+      const W = towerWaves(d.tower);
+      if (d.wave < W.length) { const n = W[d.wave]; for (let i = 0; i < n; i++) { const p = this.pickSpot!(); this.spawn(L.mobs[(i + d.wave) % L.mobs.length], p.x, p.y, false); } d.left = n; }
+      else if (towerBossFloor(d.tower)) { const p = this.pickSpot!(); this.spawn(L.boss, p.x, p.y, true); for (let i = 0; i < 2; i++) { const q = this.pickSpot!(); this.spawn(L.mobs[i % L.mobs.length], q.x, q.y, false); } d.left = 3; }
+      else { const n = towerHall(d.tower); for (let i = 0; i < n; i++) { const p = this.pickSpot!(); this.spawn(L.mobs[i % L.mobs.length], p.x, p.y, false); } d.left = n; }
       d.wave++; d.onWave(d.wave); return;
     }
     if (d.wave < DUNGEON_WAVES.length) { const n = DUNGEON_WAVES[d.wave]; for (let i = 0; i < n; i++) { const p = this.pickSpot!(); this.spawn(L.mobs[(i + d.wave) % L.mobs.length], p.x, p.y, false); } d.left = n; }
@@ -836,7 +838,7 @@ export class Combat {
   /** show a kill's reward: EXP / gold numbers, loot on the ground, level up, bounty / golden news */
   reward(at: { x: number; y: number; boss: boolean }, r: ReturnType<typeof act<'kill'>>) {
     const m = at, s = S();
-    if (this.dungeon) { const d = this.dungeon; if (--d.left <= 0) { if (d.tower ? d.wave >= 1 : d.wave > DUNGEON_WAVES.length) this.s.time.delayedCall(50, d.onClear); else if (d.onWaveDone) d.onWaveDone(); else this.s.time.delayedCall(1500, () => this.s.sys.isActive() && this.nextWave()); } }
+    if (this.dungeon) { const d = this.dungeon; if (--d.left <= 0) { if (d.tower ? d.wave > towerWaves(d.tower).length : d.wave > DUNGEON_WAVES.length) this.s.time.delayedCall(50, d.onClear); else if (d.onWaveDone) d.onWaveDone(); else this.s.time.delayedCall(1500, () => this.s.sys.isActive() && this.nextWave()); } }
     if (refused(r)) { if (r.refused !== 'paid') this.float(m.x, m.y - 20, `⛔ เซิร์ฟไม่รับ (${r.refused})`, '#ff8a6a', 8); return; }   // ('paid': a resend of a kill already paid — nothing to show)   // (the reason: a player's screenshot tells us which check)
     const bty = (r as { bounty?: { gold: number; name: string; dragon?: boolean } }).bounty;
     if (bty?.dragon) { bus.emit(EV.TOAST, '🐉✦ ลิมิเต็ด! ได้ "มังกรเพลิงนิรันดร์" — สัตว์ขี่ในตำนาน! (เมนู → 🐎 สัตว์ขี่)', '#ff9a3a'); { const pil = fx2(this.s, 'fx_drop_sl', m.x, m.y, m.y + 2, 1.2); this.s.time.delayedCall(3000, () => pil?.destroy()); } this.s.cameras.main.flash(300, 255, 140, 40); }   // (player report 16 Nov: the pillar loops — it stayed on the ground for good, looking like loot nobody could pick up)

@@ -1,5 +1,5 @@
 import { openWeekly } from './weeklyDom';
-import { TOWER_TOP, TOWER_SECS, towerStage, towerBossFloor, towerCount } from '../systems/tower';
+import { TOWER_TOP, TOWER_SECS, towerStage, towerBossFloor, towerCount, towerWaves } from '../systems/tower';
 import { towerBoard } from '../net/cloud';
 import { buffAt } from '../systems/skillCast';
 import { openSkinGacha } from './skinDom';
@@ -2041,12 +2041,14 @@ export class Panels implements GuildHost {
     c.add(k.text(x + 24, y + 40, [
       `ชั้นสูงสุดเดือนนี้: ${ti.best} / ${TOWER_TOP}`,
       `เข้าแล้วเริ่มที่ชั้น ${ti.start} (เช็คพอยต์ทุก 10 ชั้น)`,
-      `ชั้น ${f}: ${towerBossFloor(f) ? `👑 ${st.land.boss.name} + ลูกน้อง 2` : `มอน ${towerCount(f)} ตัว`} • Lv${st.level}`,
+      `ชั้น ${f}: ${towerWaves(f).length + 1} ด่าน • มอน ${towerCount(f)} ตัว${towerBossFloor(f) ? ` • 👑 ${st.land.boss.name}` : ''} • Lv${st.level}`,
       `เวลาชั้นละ ${TOWER_SECS / 60} นาที • ชั้นบอสทุก 10 ชั้น`,
+      '⚔ มอนในหอคอยไม่ให้ EXP — ปีนเพื่อรางวัลชั้นและอันดับ',
       '',
       '🎁 ผ่านชั้นครั้งแรกของเดือน: ทอง + ผลึกมานา',
       '   ชั้นบอส: ชิ้นส่วนเซ็ต (Rare ขึ้นไป)',
-      '🏷 ชั้น 50 / 100: ฉายาถาวร • ผ่านซ้ำได้ทองนิดหน่อย',
+      '🏷 ชั้น 50 / 100: ฉายาถาวร • 🎁 ชั้นบอสได้กล่องลับ (ลุ้นปีก)',
+      '🔁 รางวัลชั้นได้ครั้งเดียวต่อเดือน (ผ่านซ้ำไม่ได้อะไร)',
       '♾ เข้าได้ไม่จำกัด • ตาย / ออก = กลับไปเช็คพอยต์',
       `🔄 รีเซ็ตต้นเดือน (อีก ${days} วัน)`,
     ].join('\n'), 8.5, '#e8dcc0', { lineSpacing: 3 }));

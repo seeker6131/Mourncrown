@@ -57,7 +57,7 @@ import { activeWing } from '../systems/wings';
 import { wingSpeed, WING_LIFT } from '../data/wings';
 import { WingView, liftSprite } from '../world/wingView';
 import { AuraView } from '../world/auraView';
-import { TOWER, isTower, TOWER_CUR, TOWER_TOP, TOWER_SECS, towerLandIdx, towerBossFloor, towerCount } from '../systems/tower';
+import { TOWER, isTower, TOWER_CUR, TOWER_TOP, TOWER_SECS, towerLandIdx, towerBossFloor, towerCount, towerWaves } from '../systems/tower';
 import { activeFAura } from '../systems/fashionAura';
 import { potOf, pickPotion, POT_CD, autoOf, potCount } from '../systems/potions';
 import { abNote, abDied, abClear, abTake } from '../systems/autoBack';
@@ -79,6 +79,7 @@ const VSTALLS: [number, number][] = [[290, 640], [470, 640], [1130, 640], [1330,
 const VWELL = { x: 892, y: 624 };
 import { TEST_HOOKS } from '../core/testHooks';
 import { winterOn } from '../systems/season';
+import { towerIntro, towerBanner, towerTrack, towerTrackOff, towerClearCard, towerTime, towerFlash } from '../ui/towerFx';
 import { VillagePodium } from '../world/villagePodium';
 import { weeklyBoard } from '../net/cloud';
 import { snowGround, snowTex, snowKindOf } from '../world/winter';
@@ -1071,7 +1072,8 @@ export class TopDownScene extends Phaser.Scene {
   /** 🕳 the dungeon cave (world/cave.ts): the floor is the tunnel, everything else black rock (director 27 Nov) */
   cave?: Cave;
   makeCave(n: number) {
-    const c = this.cave = this.tower ? makeTowerGeo(MW, MH, n + TOWER_CUR.f) : makeCaveGeo(MW, MH, n), lane = c.pts.filter(p => p.s < c.L * 0.3);
+    const c = this.cave = this.tower ? makeCaveGeo(MW, MH, n + TOWER_CUR.f * 7) : makeCaveGeo(MW, MH, n),   // (🗼 a tunnel of its own every floor)
+      lane = c.pts.filter(p => p.s < c.L * 0.3);
     this.trailMain = x => lane.reduce((b, p) => Math.abs(p.x - x) < Math.abs(b.x - x) ? p : b, lane[0]).y;
     this.trailOff = (x, y) => Math.max(0, c.off(x, y));
     this.clearings = [{ x: c.hall.x, y: c.hall.y, r: c.hall.rx * 0.9, boss: true }];   // (the boss's hall: a stone floor)
@@ -1207,12 +1209,11 @@ export class TopDownScene extends Phaser.Scene {
   }
 
   // ---------- daily dungeon ----------
-  dWave = 0; dEnd = 0; dDone = false;
+  dWave = 0; dEnd = 0; dDone = false; twWarn = 0;
   /** (cave) where the next wave waits / the hall: the point the hero walks to (AUTO, the guide arrow); null = nothing left */
   caveNext(): { x: number; y: number; s: number } | null {
     const c = this.cave, d = this.combat.dungeon; if (!c || !d || this.dDone) return null;
-    if (d.tower) return d.wave ? null : { x: c.hall.x, y: c.hall.y, s: c.L };   // (🗼 into the hall; then the fight)
-    const n = DUNGEON_WAVES.length; if (d.wave > n) return null;
+    const n = this.caveWaves(); if (d.wave > n) return null;
     if (d.wave === n) return { x: c.hall.x, y: c.hall.y, s: c.L };
     const s = Math.min(c.L, caveWaveAt(c, d.wave, n) + 60), p = c.at(s); return { x: p.x, y: p.y, s };
   }
@@ -1221,19 +1222,17 @@ export class TopDownScene extends Phaser.Scene {
   caveStep(time: number) {
     const c = this.cave, d = this.combat.dungeon; if (!c || !d || this.dDone || this.dead || time < this.caveT) return;
     this.caveT = time + 250;
-    if (d.tower) {   // 🗼 the floor's monsters step out when the hero comes into the hall
-      if (d.wave) return; const h0 = this.hero, s0 = c.near(h0.x, h0.y).s;
-      if (Math.hypot((h0.x - c.hall.x) / c.hall.rx, (h0.y - c.hall.y) / c.hall.ry) < 1.15 || s0 >= c.L - 40) { this.cavePrep(-1); this.combat.nextWave(); }
-      return;
-    }
-    const n = DUNGEON_WAVES.length; if (d.left > 0 || d.wave > n) return;
+    const n = this.caveWaves(); if (d.left > 0 || d.wave > n) return;
     const h = this.hero, s = c.near(h.x, h.y).s, inHall = Math.hypot((h.x - c.hall.x) / c.hall.rx, (h.y - c.hall.y) / c.hall.ry) < 1.25;
     if (d.wave < n ? s >= caveWaveAt(c, d.wave, n) - 30 : inHall || s >= c.L - 80) { this.cavePrep(d.wave); this.combat.nextWave(); }
   }
   cavePick: () => { x: number; y: number } = () => ({ x: 0, y: 0 });
+  /** the packs met down the tunnel before the hall (🗼 the tower floor's own count) */
+  caveWaves() { return this.tower ? towerWaves(TOWER_CUR.f).length : DUNGEON_WAVES.length; }
   /** spots for wave k: a stretch of tunnel ahead of where it is met (the boss: the hall's middle, its guards beside it) */
   cavePrep(k: number) {
-    const c = this.cave!, n = DUNGEON_WAVES.length;
+    const c = this.cave!, n = this.caveWaves();
+    if (this.tower && k >= n) k = -1;   // (🗼 the hall: the boss in the far middle, the pack spread over the far side)
     if (k < 0) {   // 🗼 the hall: the boss in the far middle, the rest spread over the far side (never on the hero)
       const H = c.hall, boss = { x: H.x + H.rx * 0.35, y: H.y }; let first = true;
       this.cavePick = () => {
@@ -1253,9 +1252,17 @@ export class TopDownScene extends Phaser.Scene {
   startDungeon(spot: () => { x: number; y: number }) {
     this.dWave = 0; this.dDone = false; this.dEnd = this.time.now + (this.tower ? TOWER_SECS : DUNGEON_SECS) * 1000;
     if (this.tower && this.cave) {   // 🗼 one floor: walk into the hall, its monsters come out, kill them all → the stairs up
-      const f = TOWER_CUR.f; this.caveT = 0;
-      this.combat.startTower(f, () => this.cavePick(), () => { this.dWave = 1; bus.emit(EV.TOAST, towerBossFloor(f) ? `👑 ชั้น ${f}: ${this.st.land.boss.name} และลูกน้อง!` : `⚔ ชั้น ${f}: มอน ${towerCount(f)} ตัว`, '#ffb080'); }, () => this.clearTower());
-      bus.emit(EV.TOAST, `🗼 หอคอยชั้น ${f}${towerBossFloor(f) ? ' (ชั้นบอส)' : ''} — เดินเข้าห้องโถง ➜`, '#ffd84a');
+      const f = TOWER_CUR.f, W = towerWaves(f).length; this.caveT = 0;
+      const boss = towerBossFloor(f); this.twWarn = 0;
+      // 🎬 (director 28 Nov: "like a AAA game") the floor's title card, the stage track, a banner as each pack comes, the boss's entrance
+      this.combat.startTower(f, () => this.cavePick(), w => {
+        this.dWave = w; towerTrack(w - 1, W + 1, boss, f);
+        if (w <= W) { towerBanner(`⚔ ${tr('ด่าน')} ${w} / ${W + 1}`, tr('มอนพุ่งออกมาแล้ว!')); this.cameras.main.shake(160, 0.004); sfx.hit?.(); }
+        else if (boss) { towerBanner(`👑 ${this.st.land.boss.name}`, tr('บอสปรากฏตัว!'), true); towerFlash('rgba(255,60,40,.55)'); this.cameras.main.shake(700, 0.012); sfx.bossRoar(); }
+        else { towerBanner(`⚔ ${tr('ด่านสุดท้าย')}`, tr('ห้องโถง — กวาดให้เกลี้ยง!')); this.cameras.main.shake(260, 0.006); }
+      }, () => this.clearTower());
+      towerIntro(f, this.st.land.name, W + 1, boss); towerTrack(0, W + 1, boss, f);
+      this.events.once('shutdown', () => towerTrackOff());
       void spot; return;
     }
     if (this.cave) {   // 🕳 the cave: waves wait down the tunnel (caveStep starts each one), the boss + 2 guards in the hall at the end
@@ -1283,21 +1290,20 @@ export class TopDownScene extends Phaser.Scene {
     if (refused(r)) {
       const why = (r as { refused: string }).refused;
       if (['timeout', 'offline'].includes(why) && tries < 8 && this.sys.isActive()) { bus.emit(EV.TOAST, '📡 กำลังส่งผลชั้นนี้ให้เซิร์ฟ…', '#c8f0ff'); this.time.delayedCall(2500, () => { if (this.sys.isActive() && this.tower) this.clearTower(tries + 1); }); return; }
-      this.dDone = true; bus.emit(EV.TOAST, `⚠ เซิร์ฟไม่รับผลชั้นนี้ (${why}) — เดินเข้าประตูข้างตัวเพื่อกลับหมู่บ้าน แล้วเข้าใหม่ได้`, '#ff8a6a');
-      const pp = this.landing(this.hero.x + 40, this.hero.y) ?? { x: this.hero.x, y: this.hero.y }; this.addPortal(pp.x, pp.y, 0, 'กลับหมู่บ้าน'); return;
+      this.dDone = true; bus.emit(EV.TOAST, `⚠ เซิร์ฟไม่รับผลชั้นนี้ (${why}) — กด 🏳 ออกจากหอคอย แล้วเข้าใหม่ได้`, '#ff8a6a'); return;
     }
     sfx.chest(); this.levelUpFx(); this.combat.vfx.star(this.hero.x, this.hero.y - 30, 0xffd84a, 2.4);
-    const parts = [`💰${r.gold.toLocaleString()}`, r.shards ? `💎ผลึก ${r.shards}` : '', ...r.gear.map(g => `🛡 ${itemDef(g.id).name}`), r.title ? `🏷 ฉายา「${SPECIAL_TITLES[r.title] ?? r.title}」` : ''].filter(Boolean).join(' • ');
-    bus.emit(EV.TOAST, `🗼 ผ่านชั้น ${r.f}!${r.first ? ' (ครั้งแรกเดือนนี้)' : ''} ${parts}`, '#ffd84a');
+    const parts = [r.gold ? `💰${r.gold.toLocaleString()}` : '', r.shards ? `💎ผลึก ${r.shards}` : '', (r as { boxes?: number }).boxes ? `🎁กล่องลับ ${(r as { boxes?: number }).boxes}` : '', ...r.gear.map(g => `🛡 ${itemDef(g.id).name}`), r.title ? `🏷 ฉายา「${SPECIAL_TITLES[r.title] ?? r.title}」` : ''].filter(Boolean).join(' • ');
+    void parts;   // (the clear card shows the rewards — no toast on top of it)
+    towerClearCard(r.f, r.first, r.gold, r.shards, (r as { boxes?: number }).boxes ?? 0, r.gear, r.title ? SPECIAL_TITLES[r.title] ?? r.title : ''); { const W1 = towerWaves(r.f).length + 1; towerTrack(W1, W1, towerBossFloor(r.f), r.f); }   // 🎬 the clear card
     // (director 28 Nov: "rewards must be clear and must arrive") the set piece pops up like any rare drop; a full bag → the mailbox
     for (const g of r.gear) bus.emit('loot:popup', { id: g.id, rar: g.rar, set: g.set });
     if ((r as { mailed?: boolean }).mailed) bus.emit(EV.TOAST, '📬 กระเป๋าเต็ม — รางวัลหอคอยส่งไปที่จดหมายแล้ว (เมนู → จดหมาย)', '#ffd84a');
-    { const pp = this.landing(this.hero.x + 40, this.hero.y) ?? { x: this.hero.x, y: this.hero.y }; this.addPortal(pp.x, pp.y, 0, 'กลับหมู่บ้าน'); }   // (stop here: the way home by the hero)
     saveGame(S()); bus.emit(EV.STATE_CHANGED);
     if (r.next) {   // up the stairs after a breath (the way out stays open: walk into it to go home)
-      bus.emit(EV.TOAST, `⬆ ขึ้นชั้น ${r.next} ใน 5 วินาที… (จะพอแค่นี้ เดินเข้าประตู "กลับหมู่บ้าน" ข้างตัว)`, '#c8f0ff');
-      this.time.delayedCall(5000, () => { if (!this.sys.isActive() || this.dead || !this.tower) return; this.cameras.main.fadeOut(250); this.time.delayedCall(260, () => { showWait(); this.scene.restart({ stage: TOWER, floor: r.next }); }); });
-    } else bus.emit(EV.TOAST, '👑 พิชิตยอดหอคอยแล้ว! กลับหมู่บ้านทางประตู', '#ffd84a');
+      bus.emit(EV.TOAST, `⬆ วาปขึ้นชั้น ${r.next} ใน 4 วินาที… (จะพอแค่นี้ กด 🏳 ออกจากหอคอย)`, '#c8f0ff');
+      this.time.delayedCall(4000, () => { if (!this.sys.isActive() || this.dead || !this.tower) return; towerFlash(); this.levelUpFx(); this.cameras.main.fadeOut(250); this.time.delayedCall(260, () => { showWait(); this.scene.restart({ stage: TOWER, floor: r.next }); }); });
+    } else bus.emit(EV.TOAST, '👑 พิชิตยอดหอคอยแล้ว! กด 🏳 ออกจากหอคอย', '#ffd84a');
   }
   /** 🗼 into the tower at floor f (the tower window): the server checks the floor may be entered */
   enterTower(f: number) {
@@ -3136,6 +3142,7 @@ export class TopDownScene extends Phaser.Scene {
       if (!this.heroCanStand(this.hero.x, this.hero.y)) { const p = this.heroGrid().rescue(this.hero.x, this.hero.y); if (p) { this.hero.setPosition(p.x, p.y); this.combat.vfx.dust(p.x, p.y, 6, 20); } }
     }
     if (this.cave) this.caveStep(time);
+    if (this.tower && !this.dDone && !this.dead && this.dEnd) { const left = Math.ceil((this.dEnd - time) / 1000); for (const w of [60, 30, 10]) if (left <= w && left > 0 && !(this.twWarn & w)) { this.twWarn |= w; towerTime(left); } }   // 🎬 the time running out
     if (this.dungeon && !this.dDone && !this.dead && this.dEnd && time > this.dEnd) { this.dEnd = 0; bus.emit(EV.TOAST, this.tower ? '⏱ หมดเวลา! ออกจากหอคอย' : '⏱ หมดเวลา! ดันเจี้ยนล้มเหลว', '#ff6a5a'); this.time.delayedCall(1500, () => { showWait(); this.scene.restart({ stage: 0 }); }); }
     if (time > this.bountyT) {   // a new wandering lord: announce it once (server-wide in the online game)
       this.bountyT = time + 30000;

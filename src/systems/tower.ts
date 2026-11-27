@@ -7,18 +7,22 @@
 // a floor passed again pays a little gold only (no farming the low floors). Unlimited entries, no VIP edge (director).
 // The server decides everything (src/server/handlers.ts enterMap / kill / towerClear): the game only shows it.
 import type { GameState } from '../core/state';
-import { TOWER, isTower, TOWER_CUR, towerBossFloor, towerLandIdx, towerLand, towerLevel, towerStage } from '../world/stages';
-export { TOWER, isTower, TOWER_CUR, towerBossFloor, towerLandIdx, towerLand, towerLevel, towerStage };
+import { TOWER, isTower, TOWER_CUR, towerBossFloor, towerLandIdx, towerLand, towerLandOld, towerLevel, towerStage } from '../world/stages';
+export { TOWER, isTower, TOWER_CUR, towerBossFloor, towerLandIdx, towerLand, towerLandOld, towerLevel, towerStage };
 
 export const TOWER_TOP = 100;
-/** seconds for one floor */
-export const TOWER_SECS = 300;
+/** seconds for one floor (the walk down the floor's tunnel takes time) */
+export const TOWER_SECS = 420;
 /** a floor's monsters are a little tougher again than a map of that level (HP and hits) */
 export const towerK = (f: number) => 1 + f * 0.006;
-/** how many monsters wait on a floor (a boss floor: the boss + 2 guards) */
-export const towerCount = (f: number) => towerBossFloor(f) ? 3 : Math.min(12, 5 + Math.floor(f / 12));
+/** (director 28 Nov: "walk forward stage by stage, then warp") the packs met down the floor's tunnel, one after another */
+export const towerWaves = (f: number): number[] => { const a = 3 + Math.floor(f / 30); return [a, a + 1, a + 1]; };
+/** the last fight, in the hall at the tunnel's end: a boss floor's boss + 2 guards, else a bigger pack */
+export const towerHall = (f: number) => towerBossFloor(f) ? 3 : 4 + Math.floor(f / 20);
+/** how many monsters a floor holds in all (every one must fall for the clear) */
+export const towerCount = (f: number) => towerWaves(f).reduce((a, b) => a + b, 0) + towerHall(f);
 /** the quickest believable clear (ms) */
-export const towerMinMs = (f: number) => towerBossFloor(f) ? 8000 : towerCount(f) * 700;
+export const towerMinMs = (f: number) => towerCount(f) * 600 + (towerBossFloor(f) ? 8000 : 0);
 
 const BKK = 7 * 3600000;
 /** this month's id (Bangkok): '2026-11' */
@@ -44,7 +48,16 @@ export function towerMay(s: GameState, f: number, now = Date.now()): boolean {
 }
 
 /** 🎁 the rewards (shown in the tower window; paid by the server's towerClear) */
-export const towerGold = (f: number, first: boolean) => first ? (towerBossFloor(f) ? 600 + f * 60 : 150 + f * 30) : 20 * f;
+// (director 28 Nov: "a floor's reward once only — no farming") a floor passed again this month pays nothing
+export const towerGold = (f: number, first: boolean) => first ? (towerBossFloor(f) ? 600 + f * 60 : 150 + f * 30) : 0;
+/** 🎁 a boss floor the first time this month: Secret Boxes (wings inside — systems/secretBox.ts); floors 50 / 100: more */
+export const towerBoxes = (f: number, first: boolean) => !first || !towerBossFloor(f) ? 0 : f === 100 ? 5 : f === 50 ? 3 : 1;
 export const towerShards = (f: number, first: boolean) => !first ? 0 : towerBossFloor(f) ? 3 : f % 5 === 0 ? 2 : 1;
 /** the titles for the top of the tower (kept for good) */
 export const TOWER_TITLES: Record<number, string> = { 50: 'tw50', 100: 'tw100' };
+
+/** (28 Nov update) a game not refreshed since the floors became tunnels still spawns the old floor (one room, the land of 20
+ *  floors at a time): accepted for a day so nobody is stuck mid-climb (then it ends by itself) */
+export const TOWER_OLD_UNTIL = Date.UTC(2026, 10, 29, 12);
+export const towerOldCount = (f: number) => towerBossFloor(f) ? 3 : Math.min(12, 5 + Math.floor(f / 12));
+
