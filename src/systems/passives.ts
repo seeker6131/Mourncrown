@@ -5,8 +5,8 @@
 import type { GameState } from '../core/state';
 import type { ClassId } from '../data/classes';
 
-export type PStat = 'atk' | 'matk' | 'def' | 'hp' | 'mp' | 'crit' | 'aspd' | 'leech' | 'evade';
-export interface PassiveDef { id: string; cls: ClassId; icon: string; name: string; stat: PStat; /** per level: % (atk/matk/def/hp/mp/aspd), points of % (crit/leech/evade) */ per: number; desc: string }
+export type PStat = 'atk' | 'matk' | 'def' | 'hp' | 'mp' | 'crit' | 'aspd' | 'leech' | 'evade' | 'dbl';
+export interface PassiveDef { id: string; cls: ClassId; icon: string; name: string; stat: PStat; /** per level: % (atk/matk/def/hp/mp/aspd), points of % (crit/leech/evade/dbl) */ per: number; desc: string }
 export const PASSIVE_MAX = 10;
 /** points for the level after `lv` (lv 0 → 1 costs 1 … lv 9 → 10 costs 4) */
 export const passiveCost = (lv: number) => lv < 3 ? 1 : lv < 6 ? 2 : lv < 9 ? 3 : 4;
@@ -19,7 +19,7 @@ export const PASSIVES: PassiveDef[] = [
   { id: 'pa_eye', cls: 'archer', icon: '🎯', name: 'ตาเหยี่ยว', stat: 'crit', per: 1, desc: 'โอกาสคริติคอล' },
   { id: 'pa_quick', cls: 'archer', icon: '🏹', name: 'ปล่อยลูกไว', stat: 'aspd', per: 1.5, desc: 'ความเร็วโจมตี' },
   { id: 'pa_draw', cls: 'archer', icon: '💥', name: 'แรงน้าว', stat: 'atk', per: 1.2, desc: 'พลังโจมตี' },
-  { id: 'pa_wind', cls: 'archer', icon: '🍃', name: 'ฝีเท้าลม', stat: 'evade', per: 0.5, desc: 'โอกาสหลบ' },
+  { id: 'pa_wind', cls: 'archer', icon: '🏹', name: 'ยิงเบิ้ล', stat: 'dbl', per: 1.5, desc: 'โอกาสยิงเบิ้ล' },   // (director 27 Nov: was ฝีเท้าลม / dodge — a second arrow on a normal shot; same id so the points stay)
   { id: 'pm_arcane', cls: 'mage', icon: '🔮', name: 'พลังเวท', stat: 'matk', per: 1.5, desc: 'พลังเวท' },
   { id: 'pm_focus', cls: 'mage', icon: '✨', name: 'สมาธิ', stat: 'crit', per: 0.8, desc: 'โอกาสคริติคอล' },
   { id: 'pm_mana', cls: 'mage', icon: '💧', name: 'ธารมานา', stat: 'mp', per: 4, desc: 'มานาสูงสุด' },
@@ -36,7 +36,7 @@ type PS = GameState & { passive?: Record<string, number> };
 export const passiveLv = (s: GameState, id: string) => Math.max(0, Math.min(PASSIVE_MAX, Math.floor((s as PS).passive?.[id] ?? 0)));
 /** what the hero's passives add (only its own class's count) */
 export function passiveBonus(s: GameState): Record<PStat, number> {
-  const out: Record<PStat, number> = { atk: 0, matk: 0, def: 0, hp: 0, mp: 0, crit: 0, aspd: 0, leech: 0, evade: 0 };
+  const out: Record<PStat, number> = { atk: 0, matk: 0, def: 0, hp: 0, mp: 0, crit: 0, aspd: 0, leech: 0, evade: 0, dbl: 0 };
   for (const p of classPassives(s.cls)) out[p.stat] += passiveLv(s, p.id) * p.per;
   return out;
 }

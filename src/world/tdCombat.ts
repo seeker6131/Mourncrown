@@ -6,6 +6,7 @@ import { dailyToasts } from '../systems/daily';
 import { raidAtk, raidFlag } from '../systems/townRaid';
 import { isPvp, mobFor, stageOf, dungeonHpK, isHeaven, HEAVEN_MON, HEAVEN_BOSS } from './stages';
 import { PVP_MON_HP, PVP_MON_ATK } from '../systems/pvp';
+import { passiveBonus } from '../systems/passives';
 import { fx2, hasFx2, fx2Size } from './fx2';
 import { skinBoom, SKIN_BIG } from './skinFx';
 import { skinShown } from '../systems/skinGacha';
@@ -666,6 +667,14 @@ export class Combat {
         const r = calcDamage(magic ? d.matk : d.atk, m.def, mult, d.crit);
         this.s.time.delayedCall(ranged ? 170 : 0, () => { if (m.alive) { this.hitFx(m, formKey, r.crit, magic, ranged, wfx); this.leech(r.dmg, d.leech, d.maxHp); } this.hurtMon(m, r.dmg, r.crit, magic, pl); });
       }
+      // 🏹 ยิงเบิ้ล (archer passive, director 27 Nov): a chance of a second arrow at the same target — normal shots only, not on the battlefield
+      const dbl = passiveBonus(S()).dbl, m2 = hits[0];
+      if (ranged && !magic && dbl > 0 && m2 && !isPvp(this.stage?.n ?? 0) && Math.random() < dbl / 100) this.s.time.delayedCall(120, () => {
+        if (!m2.alive || this.s.dead) return;
+        const h2 = this.s.hero; this.arrow(h2.x, h2.y - 18, m2, pl, wfx ?? undefined);
+        const r = calcDamage(d.atk, m2.def, mult, d.crit);
+        this.s.time.delayedCall(170, () => { if (m2.alive) { this.hitFx(m2, formKey, r.crit, false, true, wfx); this.leech(r.dmg, d.leech, d.maxHp); } this.hurtMon(m2, r.dmg, r.crit, false, pl); });
+      });
     });
   }
 
