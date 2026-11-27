@@ -821,6 +821,15 @@ export default {
           if (out.ok) await flag(env, id, 'admin:letter', `${title} — by ${me.id}`);
           return json(req, out, out.ok ? 200 : 400);
         }
+        if (path === '/admin/grantpet' && req.method === 'POST') {   // 🐉 (director 27 Nov) a mount / wing put straight into what the hero owns — no letter, no popup (a quiet thank-you)
+          const b = await req.json().catch(() => ({})) as { id?: string; mount?: string; wing?: string };
+          const id = String(b.id ?? ''), mount = b.mount && b.mount in MOUNTS ? b.mount : '', wing = b.wing && WING_BY_ID[b.wing] ? b.wing : '';
+          if (!id || !(await one('SELECT 1 AS x FROM saves WHERE id = ?', id))) return json(req, { error: 'target' }, 400);
+          if (!mount && !wing) return json(req, { error: 'what' }, 400);
+          const out = await (await env.PLAYER.get(env.PLAYER.idFromName(id)).fetch(new Request('https://p/grantpet?id=' + id, { method: 'POST', body: JSON.stringify({ mount, wing }) }))).json() as { ok?: boolean; got?: string[] };
+          await flag(env, id, 'admin:grantpet', `${(out.got ?? []).join(', ') || 'มีอยู่แล้ว'} — by ${me.id}`);
+          return json(req, { ok: true, got: out.got ?? [] });
+        }
         if (path === '/admin/give' && req.method === 'POST') {   // send gold / wood / stone / food / items to a player (bug compensation) — no diamonds (real money only)
           const b = await req.json().catch(() => ({})) as { id?: string; exp?: number; gold?: number; wood?: number; stone?: number; food?: number; items?: { id: string; qty: number }[]; note?: string };
           const id = String(b.id ?? ''); if (!id || !(await one('SELECT 1 AS x FROM saves WHERE id = ?', id))) return json(req, { error: 'target' }, 400);
@@ -2291,6 +2300,13 @@ export class Player {
       this.st = fresh; this.mem = newMem(); this.dirty = true; await this.persist();
       for (const w of this.state.getWebSockets()) { try { w.close(1012, 'wiped'); } catch { /* gone */ } }   // (the game reconnects and takes the server's copy)
       return new Response('{}');
+    }
+    if (u.pathname === '/grantpet' && this.st) {   // (the back office, /admin/grantpet) quietly: the game only sees what it owns change (a 'note' with no text = no popup)
+      const j = JSON.parse(await req.text()) as { mount?: string; wing?: string }, st = this.st as unknown as GameState & { wings?: string[]; mounts?: string[] }, b = this.snap(), got: string[] = [];
+      if (j.mount && j.mount in MOUNTS && !(st.mounts ??= []).includes(j.mount)) { st.mounts.push(j.mount); got.push('mount:' + j.mount); }
+      if (j.wing && WING_BY_ID[j.wing] && !(st.wings ??= []).includes(j.wing)) { st.wings.push(j.wing); got.push('wing:' + j.wing); }
+      if (got.length) { this.dirty = true; await this.persist(); this.send({ t: 'note', own: this.diff(b) }); }
+      return new Response(JSON.stringify({ ok: true, got }));
     }
     if (u.pathname === '/grantwing' && this.st) {   // (the back office) a wing given by hand — the invite reward for a checked case
       const j = JSON.parse(await req.text()) as { wing: string }, st = this.st as unknown as GameState & { wings?: string[] }, b = this.snap();

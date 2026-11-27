@@ -286,7 +286,7 @@ async function openPlayer(id) {
       <div class="kpi"><div class="k">บัญชี</div><div class="v" style="font-size:16px">${a.google ? 'Google' : 'guest'}${a.banned ? ' • <span style="color:var(--red)">แบน</span>' : ''}</div><div class="s">สมัคร ${tAt(a.created)} • เล่นล่าสุด ${ago(a.seen)}</div></div>
     </div>
     <h2>จัดการ</h2><div class="btns">
-      <button class="btn" id="pWarn">✉️ จดหมายเตือน</button><button class="btn" id="pLetter">✉️ จดหมาย</button><button class="btn" id="pGive">🎁 ส่งของ</button>
+      <button class="btn" id="pWarn">✉️ จดหมายเตือน</button><button class="btn" id="pLetter">✉️ จดหมาย</button><button class="btn" id="pGive">🎁 ส่งของ</button><button class="btn" id="pPet">🐉 เสกสัตว์ขี่ / ปีก (เงียบ)</button>
       ${a.banned ? '<button class="btn green" id="pUnban">✅ ปลดแบน</button>' : '<button class="btn red" id="pBan">🚫 แบน</button>'}
       <button class="btn" id="pMute">🔇 ปิดแชต 24 ชม.</button><button class="btn" id="pMove">🔁 ย้ายตัวละครนี้ไปบัญชีอื่น</button>
       <a class="btn" href="../admin.html" title="ส่งอุปกรณ์ / VIP ด้วยมือ ฯลฯ">🗂 แบบเต็ม</a></div>
@@ -302,11 +302,17 @@ async function openPlayer(id) {
   if ($('pUnban')) $('pUnban').onclick = () => act(a.id, 'unban', nm, () => openPlayer(a.id));
   $('pMute').onclick = () => act(a.id, 'mute', nm, () => openPlayer(a.id));
   $('pMove').onclick = async () => { const to = prompt(`ย้ายตัวละคร ${nm || a.id} (Lv${s.level}) ไปบัญชีไหน?\nวาง UID ของบัญชีปลายทาง (บัญชีนี้จะถูกปิดถาวร)`); if (!to) return; if (!confirm(`ยืนยันย้าย ${a.id} → ${to.trim()}?\nย้อนกลับไม่ได้`)) return; const r = await api('/admin/movehero', { from: a.id, to: to.trim() }); toast(r.ok ? '🔁 ย้ายแล้ว' : 'ไม่สำเร็จ: ' + (r.error || '?')); if (r.ok) openPlayer(to.trim()); };
+  $('pPet').onclick = () => { $('pForm').innerHTML = `<div class="card" style="margin-top:10px"><b>🐉 เสกเข้าตัวเลย (ไม่มีจดหมาย ไม่มีป้อบอัพ)</b>
+      <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr))"><div><label class="f">🐎 สัตว์ขี่</label><select id="ptM"><option value="">— ไม่เสก —</option>${Object.entries(PET_M).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></div><div><label class="f">🪽 ปีก</label><select id="ptW"><option value="">— ไม่เสก —</option>${Object.entries(PET_W).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></div></div>
+      <div class="btns" style="margin-top:8px"><button class="btn z" id="ptGo">🐉 เสก</button></div></div>`;
+    $('ptGo').onclick = async () => { const m = $('ptM').value, w = $('ptW').value; if (!m && !w) return toast('ยังไม่ได้เลือก'); if (!confirm(`เสกให้ ${nm || a.id}?\n${[m && PET_M[m], w && PET_W[w]].filter(Boolean).join(' + ')}`)) return; const r = await api('/admin/grantpet', { id: a.id, mount: m, wing: w }); toast(r.ok ? (r.got && r.got.length ? '✅ เสกแล้ว: ' + r.got.join(', ') : 'มีอยู่แล้ว ไม่ได้เพิ่ม') : 'ไม่สำเร็จ: ' + (r.error || '?')); }; };
   $('pGive').onclick = () => { $('pForm').innerHTML = `<div class="card" style="margin-top:10px"><b>🎁 ส่งเข้ากล่องจดหมาย</b>
       <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(110px,1fr))"><div><label class="f">💰 ทอง</label><input id="gGold" type="number" min="0"></div><div><label class="f">⭐ EXP</label><input id="gExp" type="number" min="0"></div><div><label class="f">🪵 ไม้</label><input id="gWood" type="number" min="0"></div><div><label class="f">🪨 หิน</label><input id="gStone" type="number" min="0"></div><div><label class="f">🍖 อาหาร</label><input id="gFood" type="number" min="0"></div></div>
       <label class="f">ข้อความ</label><input id="gNote" placeholder="เช่น ชดเชยบัคฟาร์มออฟไลน์"><div class="btns" style="margin-top:8px"><button class="btn z" id="gSend">🎁 ส่ง</button></div></div>`;
     $('gSend').onclick = async () => { const g = { id: a.id, gold: +$('gGold').value || 0, exp: +$('gExp').value || 0, wood: +$('gWood').value || 0, stone: +$('gStone').value || 0, food: +$('gFood').value || 0, note: $('gNote').value.trim() }; if (!(g.gold || g.exp || g.wood || g.stone || g.food)) return toast('ยังไม่ได้ใส่ของ'); if (!confirm(`ส่งให้ ${nm || a.id}?`)) return; const r = await api('/admin/give', g); toast(r.ok ? '✅ ส่งแล้ว' : 'ไม่สำเร็จ: ' + (r.error || '?')); }; };
 }
+const PET_M = { dragon: '🔥 มังกรเพลิงนิรันดร์ (มังกรแดง, Limited)', gdragon: '✨ มังกรทองเหินฟ้า (Limited)', wolf: 'หมาป่าเงาจันทร์ (L)', bear: 'หมีศึกเกราะเหล็ก (L)', stag: 'กวางวิญญาณพงไพร (SL)', panther: 'เสือดำทมิฬ (SL)', horse: 'ม้าศึก' };
+const PET_W = { legend: 'ปีกนางฟ้าขาว (L)', l_hawk: 'ปีกเหยี่ยวทอง (L)', l_fairy: 'ปีกผีเสื้อมรกต (L)', l_bat: 'ปีกค้างคาวรัตติกาล (L)', l_leaf: 'ปีกใบไม้ร่วง (L)' };
 const LETTERS = { warn: ['⚠️ แจ้งเตือนจากทีมงาน', 'สวัสดีครับ ระบบตรวจพบว่าตัวละครของคุณเคลื่อนที่/โจมตีเร็วกว่าปกติหลายครั้ง (เหมือนใช้โปรแกรมช่วยเล่น)\nถ้าใช้อยู่ รบกวนปิดนะครับ ถ้ายังพบอีกจะระงับบัญชีครับ 🙏\nถ้าคิดว่าระบบเข้าใจผิด ทักแอดมินใน Discord ได้เลยครับ'] };
 function letter(id, kind, nm) {
   const t = LETTERS[kind] || ['', ''];
