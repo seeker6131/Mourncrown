@@ -399,6 +399,9 @@ export const handlers = {
   setTitle: (s: GameState, a: { id: string | null }) => setTitle(s, a.id),
   shopBuy(s: GameState, a: { id: string; qty?: number }, c: Ctx) {
     if (!SHOP_STOCK.includes(a.id)) return no('item');
+    // (28 Nov VIP audit) the village shop is in the village: on a monster map / the Deepwild / a dungeon only a VIP may buy,
+    //  and only potions (the VIP perk "buy potions anywhere"). Not known where (the server's memory was lost) = let it through
+    if (mem.map !== 0 && !(VIP_POTIONS.includes(a.id) && vipActive(s, c.now))) return no('away');
     const def = itemDef(a.id), sd = s as unknown as { shopDay?: { d: string; shards: number } }, today = dayKey(c.now);
     if (sd.shopDay?.d !== today) sd.shopDay = { d: today, shards: 0 };
     let n = Math.max(1, Math.min(def.stack ? 99 : 1, Math.floor(Number(a.qty) || 1)));   // (how many at once: stacks only)

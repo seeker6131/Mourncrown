@@ -101,3 +101,17 @@ describe('🐛 28 Nov: "some monsters give no EXP / gold" (numbers reused after 
     expect(refused(handlers.kill(s, killArgs(1, 10), { ...ctx, now: ctx.now + 9000 }))).toBe('spawnkey');
   });
 });
+
+describe('👑 28 Nov VIP audit: the village shop is in the village', () => {
+  it('away from the village only a VIP buys, and only potions; in the village everyone buys', async () => {
+    const { grantVip } = await import('../src/systems/premium');
+    useMem(newMem()); const s = startNewGame(); s.level = 10; s.gold = 100000;
+    handlers.enterMap(s, { n: 1 }, ctx);
+    expect(refused(handlers.shopBuy(s, { id: 'hp_potion', qty: 1 }, ctx))).toBe('away');
+    grantVip(s, 3, ctx.now);
+    expect(refused(handlers.shopBuy(s, { id: 'hp_potion', qty: 1 }, ctx))).toBeNull();
+    handlers.enterMap(s, { n: 0 }, ctx);
+    const s2 = startNewGame(); s2.gold = 100000; useMem(newMem()); handlers.enterMap(s2, { n: 0 }, ctx);
+    expect(refused(handlers.shopBuy(s2, { id: 'hp_potion', qty: 1 }, ctx))).toBeNull();
+  });
+});
