@@ -65,9 +65,9 @@ export function towerTrack(done: number, total: number, boss: boolean, f: number
 }
 export function towerTrackOff() { document.getElementById('mc-tw-track')?.remove(); document.querySelectorAll('.mctw').forEach(e => e.remove()); }
 /** the clear card: the floor, then each reward popping in */
-export function towerClearCard(f: number, first: boolean, gold: number, shards: number, boxes: number, gear: { id: string; rar: number }[], title: string) {
+export function towerClearCard(f: number, first: boolean, gold: number, shards: number, boxes: number, gear: { id: string; rar: number; dis?: { shards: number } }[], title: string) {
   document.querySelectorAll('.mctw-clear').forEach(e => e.remove());
-  const chips = [gold ? `💰 ${gold.toLocaleString()}` : '', shards ? `💎 ${tr('ผลึกมานา')} ×${shards}` : '', boxes ? `🎁 ${tr('กล่องลับ')} ×${boxes}` : '', ...gear.map(g => `<span style="color:${hex(RARITY_COLORS[g.rar] ?? 0xffffff)}">🛡 ${esc(tr(itemDef(g.id).name))}</span>`), title ? `🏷 ${esc(title)}` : '']
+  const chips = [gold ? `💰 ${gold.toLocaleString()}` : '', shards ? `💎 ${tr('ผลึกมานา')} ×${shards}` : '', boxes ? `🎁 ${tr('กล่องลับ')} ×${boxes}` : '', ...gear.map(g => `<span style="color:${hex(RARITY_COLORS[g.rar] ?? 0xffffff)}">${g.dis ? '⚙' : '🛡'} ${esc(tr(itemDef(g.id).name))}</span>${g.dis ? ` → 💎 ×${g.dis.shards}` : ''}`), title ? `🏷 ${esc(title)}` : '']
     .filter(Boolean).map((c, i) => `<div class="c" style="animation-delay:${0.35 + i * 0.18}s">${c}</div>`).join('');
   put('mctw-clear', `<div class="t">✦ ${tr('ผ่านชั้น')} ${f} ✦</div><div class="f">${first ? tr('ครั้งแรกสัปดาห์นี้!') : tr('รับรางวัลชั้นนี้ไปแล้วสัปดาห์นี้')}</div><div class="rw">${chips}</div>`, 3700);
 }

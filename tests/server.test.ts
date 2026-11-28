@@ -82,6 +82,21 @@ describe('daily dungeon', () => {
     expect(out.some(r => (r as { refused?: string }).refused)).toBe(true);   // some pay was refused…
     t = now + 30000; expect((handlers.dungeonClear(s, {}, c()) as { gold: number }).gold).toBeGreaterThan(0);   // …the chest still opens
   });
+  it('👑 VIP auto-dismantle holds for the chest too (player report 28 Nov) — not for others, not without "set pieces too"', async () => {
+    const { useMem, newMem } = await import('../src/server/handlers');
+    const run = (vip: boolean, disSet: boolean) => {
+      s = startNewGame(); handlers.enterMap(s, { n: 0 }, c());
+      Object.assign(s, { vipUntil: vip ? t + 864e5 * 9 : 0, lootOpt: { keep: [], dis: [2, 3, 4], disSet } });
+      handlers.enterMap(s, { n: D }, c()); t += 60000; useMem(newMem());
+      const sh0 = s.inventory.find(i => i.id === 'mana_shard')?.qty ?? 0;
+      const r = handlers.dungeonClear(s, {}, c()) as { shards: number; gear: { id: string; dis?: { shards: number } }[] };
+      return { r, got: (s.inventory.find(i => i.id === 'mana_shard')?.qty ?? 0) - sh0, kept: s.inventory.filter(i => r.gear.some(g => g.id === i.id)).length };
+    };
+    const a = run(true, true);
+    expect(a.r.gear.every(g => g.dis && g.dis.shards > 0)).toBe(true); expect(a.kept).toBe(0);
+    expect(a.got).toBe(a.r.shards + a.r.gear.reduce((n, g) => n + g.dis!.shards, 0));
+    for (const [vip, ds] of [[false, true], [true, false]] as const) { const b = run(vip, ds); expect(b.r.gear.some(g => g.dis)).toBe(false); expect(b.kept).toBeGreaterThan(0); }
+  });
   it('a server restart mid-run does not lose the clear; leaving the dungeon does', async () => {
     const { useMem, newMem } = await import('../src/server/handlers');
     handlers.enterMap(s, { n: D }, c()); t += 60000;

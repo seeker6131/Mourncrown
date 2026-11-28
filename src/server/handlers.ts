@@ -43,7 +43,7 @@ import { applyKill, payOf } from '../systems/rewards';
 import { gatherReward, brew, type Vein } from '../systems/alchemy';
 import { derive } from '../systems/stats';
 import { addItem, sellUid, sellJunk, tryUpgrade, dismantle, equip, unequipUid, useItem } from '../systems/inventory';
-import { dismantleYield, disMatch } from '../systems/lootOpt';
+import { dismantleYield, disMatch, autoDis } from '../systems/lootOpt';
 import { spinWheel, openPick, WHEEL_OPEN } from '../systems/wheel';
 import { spinDiamond, starTrade, DWHEEL_OPEN } from '../systems/diamondWheel';
 import { spinWings, spinMounts, WSLOT_OPEN } from '../systems/wings';
@@ -646,9 +646,11 @@ export const handlers = {
     if (!c.admin && secs < 20) return no('fast');
     if (secs > DUNGEON_SECS + 30) return no('time');
     mem.dungeon = null; if (run) delete (s as { dng?: { run?: unknown } }).dng!.run; pstats(s).dungeons++;
-    const st = stageOf(DUNGEON + d.li, s.level), set = LAND_SET[LANDS[d.li].id], gear: { id: string; rar: number; set?: string }[] = [];
+    const st = stageOf(DUNGEON + d.li, s.level), set = LAND_SET[LANDS[d.li].id], gear: { id: string; rar: number; set?: string; dis?: { shards: number; cores: number } }[] = [];
     for (let i = 0; i < (c.rnd() < 0.3 ? 2 : 1); i++) {   // set pieces: Rare or better
       const rar = Math.max(2, Math.min(5, rollSetRarity(c.rnd, st.mf, 2))), b = pickBase(c.rnd, rar, s.cls);
+      const y = autoDis(s, itemDef(b.id).rarity, rar, true, c.now);   // (👑 VIP auto-dismantle holds for the chest too)
+      if (y && addItem(s, 'mana_shard', y.shards)) { if (y.cores) addItem(s, 'ancient_core', y.cores); gear.push({ id: b.id, rar, set, dis: y }); continue; }
       if (addItem(s, b.id, 1, 0, { ...makeGear(c.rnd, b.id, rar), set })) { gear.push({ id: b.id, rar, set }); if (rar >= 5) news.push({ t: c.now, name: s.name || 'ผู้เล่น', item: b.id, rar }); }
     }
     const gold = Math.round(200 + st.level * 40), shards = 3 + Math.floor(c.rnd() * 3);
@@ -683,14 +685,16 @@ export const handlers = {
     if (ms > (TOWER_SECS + 30) * 1000) return no('time');
     const f = d.f, first = f > t.best; mem.tower = null; delete t.run;
     TOWER_CUR.f = f;
-    const gold = towerGold(f, first), shards = towerShards(f, first), gear: { id: string; rar: number; set?: string }[] = [];
+    const gold = towerGold(f, first), shards = towerShards(f, first), gear: { id: string; rar: number; set?: string; dis?: { shards: number; cores: number } }[] = [];
     // (players 28 Nov: "the shards never came") a full bag lost them — what does not fit goes to the mailbox, always received
     const toMail: MailLoot[] = [];
     s.gold += gold; if (shards && !addItem(s, 'mana_shard', shards)) toMail.push({ id: 'mana_shard', qty: shards, rar: itemDef('mana_shard').rarity });
     if (first && towerBossFloor(f)) {   // a boss floor the first time: a set piece of its land, Rare or better
       const st = towerStage(f), set = LAND_SET[st.land.id], rar = Math.max(2, Math.min(5, rollSetRarity(c.rnd, st.mf, 2))), b = pickBase(c.rnd, rar, s.cls), gr = { ...makeGear(c.rnd, b.id, rar), set };
-      if (!addItem(s, b.id, 1, 0, gr)) toMail.push({ id: b.id, qty: 1, rar, aff: gr.aff, set });
-      gear.push({ id: b.id, rar, set }); if (rar >= 5) news.push({ t: c.now, name: s.name || 'ผู้เล่น', item: b.id, rar });
+      const y = autoDis(s, itemDef(b.id).rarity, rar, true, c.now);   // (👑 VIP auto-dismantle holds here too)
+      if (y) { if (!addItem(s, 'mana_shard', y.shards)) toMail.push({ id: 'mana_shard', qty: y.shards, rar: itemDef('mana_shard').rarity }); if (y.cores && !addItem(s, 'ancient_core', y.cores)) toMail.push({ id: 'ancient_core', qty: y.cores, rar: itemDef('ancient_core').rarity }); }
+      else if (!addItem(s, b.id, 1, 0, gr)) toMail.push({ id: b.id, qty: 1, rar, aff: gr.aff, set });
+      gear.push(y ? { id: b.id, rar, set, dis: y } : { id: b.id, rar, set }); if (rar >= 5) news.push({ t: c.now, name: s.name || 'ผู้เล่น', item: b.id, rar });
     }
     const boxes = towerBoxes(f, first); if (boxes && !addItem(s, 'secret_box', boxes)) toMail.push({ id: 'secret_box', qty: boxes, rar: itemDef('secret_box').rarity });   // 🎁 (director 28 Nov)
     const mailed = toMail.length > 0 && !!addLootMail(s, { from: '🗼 หอคอยต้องสาป', title: `รางวัลชั้น ${f}`, text: 'กระเป๋าเต็ม — รางวัลจากหอคอยมาอยู่ที่นี่' }, toMail, c.now);

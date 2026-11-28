@@ -1293,11 +1293,11 @@ export class TopDownScene extends Phaser.Scene {
       this.dDone = true; bus.emit(EV.TOAST, `⚠ เซิร์ฟไม่รับผลชั้นนี้ (${why}) — กด 🏳 ออกจากหอคอย แล้วเข้าใหม่ได้`, '#ff8a6a'); return;
     }
     sfx.chest(); this.levelUpFx(); this.combat.vfx.star(this.hero.x, this.hero.y - 30, 0xffd84a, 2.4);
-    const parts = [r.gold ? `💰${r.gold.toLocaleString()}` : '', r.shards ? `💎ผลึก ${r.shards}` : '', (r as { boxes?: number }).boxes ? `🎁กล่องลับ ${(r as { boxes?: number }).boxes}` : '', ...r.gear.map(g => `🛡 ${itemDef(g.id).name}`), r.title ? `🏷 ฉายา「${SPECIAL_TITLES[r.title] ?? r.title}」` : ''].filter(Boolean).join(' • ');
+    const parts = [r.gold ? `💰${r.gold.toLocaleString()}` : '', r.shards ? `💎ผลึก ${r.shards}` : '', (r as { boxes?: number }).boxes ? `🎁กล่องลับ ${(r as { boxes?: number }).boxes}` : '', ...r.gear.map(g => (g as { dis?: { shards: number } }).dis ? `⚙ ${itemDef(g.id).name} → 💎${(g as { dis: { shards: number } }).dis.shards}` : `🛡 ${itemDef(g.id).name}`), r.title ? `🏷 ฉายา「${SPECIAL_TITLES[r.title] ?? r.title}」` : ''].filter(Boolean).join(' • ');
     void parts;   // (the clear card shows the rewards — no toast on top of it)
     towerClearCard(r.f, r.first, r.gold, r.shards, (r as { boxes?: number }).boxes ?? 0, r.gear, r.title ? SPECIAL_TITLES[r.title] ?? r.title : ''); { const W1 = towerWaves(r.f).length + 1; towerTrack(W1, W1, towerBossFloor(r.f), r.f); }   // 🎬 the clear card
     // (director 28 Nov: "rewards must be clear and must arrive") the set piece pops up like any rare drop; a full bag → the mailbox
-    for (const g of r.gear) bus.emit('loot:popup', { id: g.id, rar: g.rar, set: g.set });
+    for (const g of r.gear) if (!(g as { dis?: unknown }).dis) bus.emit('loot:popup', { id: g.id, rar: g.rar, set: g.set });   // (👑 dismantled by the VIP setting: no popup)
     if ((r as { mailed?: boolean }).mailed) bus.emit(EV.TOAST, '📬 กระเป๋าเต็ม — รางวัลหอคอยส่งไปที่จดหมายแล้ว (เมนู → จดหมาย)', '#ffd84a');
     saveGame(S()); bus.emit(EV.STATE_CHANGED);
     if (r.next) {   // up the stairs after a breath (the way out stays open: walk into it to go home)
@@ -1319,7 +1319,8 @@ export class TopDownScene extends Phaser.Scene {
     if (refused(r)) { bus.emit(EV.TOAST, 'เซิร์ฟไม่รับผลดันเจี้ยน', '#ff8a6a'); return; }
     this.dDone = true; sfx.chest(); this.levelUpFx(); this.combat.vfx.star(this.hero.x, this.hero.y - 30, 0xffd84a, 2.4);
     bus.emit(EV.TOAST, `🎁 ผ่านดันเจี้ยน! 💰${r.gold.toLocaleString()} + ผลึกมานา ${r.shards}`, '#ffd84a');
-    for (const g of r.gear) { bus.emit(EV.TOAST, `◆ ${SETS[g.set!].name}: ${idef(g.id).name}`, '#' + SETS[g.set!].col.toString(16).padStart(6, '0')); bus.emit('loot:popup', { id: g.id, rar: g.rar, set: g.set }); }
+    for (const g of r.gear) { const dz = (g as { dis?: { shards: number; cores: number } }).dis; if (dz) { bus.emit(EV.TOAST, `⚙ ${idef(g.id).name} → ${idef('mana_shard').name} x${dz.shards}${dz.cores ? ` + ${idef('ancient_core').name} x${dz.cores}` : ''}`, '#b8a8ff'); continue; }   // (👑 dismantled by the VIP setting)
+      bus.emit(EV.TOAST, `◆ ${SETS[g.set!].name}: ${idef(g.id).name}`, '#' + SETS[g.set!].col.toString(16).padStart(6, '0')); bus.emit('loot:popup', { id: g.id, rar: g.rar, set: g.set }); }
     { const pp = this.landing(this.hero.x + 40, this.hero.y) ?? { x: this.hero.x, y: this.hero.y }; this.addPortal(pp.x, pp.y, 0, 'กลับหมู่บ้าน'); } saveGame(S()); bus.emit(EV.STATE_CHANGED);
   }
 

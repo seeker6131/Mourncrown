@@ -44,3 +44,10 @@ export const lootDis = (s: GameState, now = Date.now()) => { const d = lootOpt(s
 export const disMatch = (dis: unknown, rar: number) => rar <= LOOT_DIS_MAX && (Array.isArray(dis) ? dis.map(Number).includes(rar) : typeof dis === 'number' && dis >= 0 && rar <= Math.floor(dis));
 /** what dismantling gives (the same as the bag's dismantle button: by the item's own rarity) */
 export const dismantleYield = (defRarity: number, upg = 0) => ({ shards: ([1, 1, 2, 4, 8, 20][defRarity] ?? 1) + upg, cores: defRarity >= 4 ? 2 : defRarity >= 3 ? 1 : 0 });
+/** (server) gear put straight into the bag — the dungeon chest, a tower boss floor: the VIP dismantle setting holds there too
+ *  (player report 28 Nov: "my things still don't dismantle" — set pieces from those chests skipped it). null = keep it */
+export function autoDis(s: GameState, defRarity: number, rar: number, set: boolean, now: number) {
+  if (!vipActive(s, now)) return null;
+  const o = lootOpt(s); if (set && !o.disSet) return null;
+  return disMatch(o.dis, rar) ? dismantleYield(defRarity) : null;
+}
