@@ -2101,6 +2101,10 @@ export class TopDownScene extends Phaser.Scene {
   autoStuck = { x: 0, y: 0, t: 0 };
   autoBad = new Map<object, number>();
   autoTarget: object | null = null;
+  /** (player report 28 Nov: "someone else drags the boss away and AUTO turns to another monster") the roaming boss / bounty lord
+   *  this hero is fighting: followed wherever it goes on the map until it falls or leaves — loot, golden monsters and the farm
+   *  circle wait */
+  autoBoss: object | null = null;
   /** where AUTO was switched on: the middle of the hunting circle (settings: range) */
   autoHome: { x: number; y: number; n: number } | null = null;
   autoRing?: Phaser.GameObjects.Graphics;
@@ -2397,7 +2401,8 @@ export class TopDownScene extends Phaser.Scene {
       if (full && ao.aBag !== 'fight') return quit(ao.aBag === 'home' ? '🎒 กระเป๋าเต็ม — ออโต้พาเดินกลับหมู่บ้าน' : '🎒 กระเป๋าเต็ม — หยุดออโต้', ao.aBag);
       if (noPot && ao.aNoPot === 'home') return quit('🧪 ยา HP หมด — ออโต้พาเดินกลับหมู่บ้าน', 'home');
       // pick up loot lying close by before the next fight
-      const lt = !ao.aLoot || full ? null : near(this.combat.ground.filter(g => g.landed && !g.busy && !g.skip && g.retryT <= this.time.now && !bad(g) && Math.hypot(g.x - h.x, g.y - h.y) < 260 && inR(g)));   // (never walk to loot the VIP setting leaves on the ground: it went back and forth)
+      const all0 = this.combat.alive(); if (this.autoBoss && (!all0.includes(this.autoBoss as never) || ao.aBoss === 'skip')) this.autoBoss = null;
+      const lt = !ao.aLoot || full || this.autoBoss ? null : near(this.combat.ground.filter(g => g.landed && !g.busy && !g.skip && g.retryT <= this.time.now && !bad(g) && Math.hypot(g.x - h.x, g.y - h.y) < 260 && inR(g)));   // (never walk to loot the VIP setting leaves on the ground: it went back and forth)
       if (lt) { const st = this.steer(lt, lt.x, lt.y, time); if (st) return st; }
       const big = (q: { boss: boolean; elite: boolean; wb?: boolean }) => q.boss || q.elite || !!q.wb;
       // (player report 24 Nov: "hitting the roaming boss, auto turns to a golden monster") a roaming boss is everyone's fight:
@@ -2405,23 +2410,24 @@ export class TopDownScene extends Phaser.Scene {
       //  lives even when it wanders out of the farm circle
       // (player report 26 Nov: "boss first, yet it hits normal monsters with the boss right there") a roaming / world boss close by
       //  counts even outside the farm circle when bosses come first
-      const ok = (q: (typeof all)[number]) => !bad(q) && (inR(q) || (q === this.autoTarget && !!q.wb) || ((!!q.wb || !!q.bounty) && ao.aBoss !== 'skip' && Math.hypot(q.x - h.x, q.y - h.y) < (ao.aBoss === 'first' ? 500 : WB_NEAR))) && !(ao.aBoss === 'skip' && big(q)) && !(ao.aKs && q.tgt && !q.wb);   // (tgt: another player is fighting it)
+      const ok = (q: (typeof all)[number]) => q === this.autoBoss || !bad(q) && (inR(q) || (q === this.autoTarget && !!q.wb) || ((!!q.wb || !!q.bounty) && ao.aBoss !== 'skip' && Math.hypot(q.x - h.x, q.y - h.y) < (ao.aBoss === 'first' ? 500 : WB_NEAR))) && !(ao.aBoss === 'skip' && big(q)) && !(ao.aKs && q.tgt && !q.wb);   // (tgt: another player is fighting it)
       const all = this.combat.alive(), alive = all.filter(ok);
       // (players 27 Nov: "AUTO leaves the boss for a golden monster until the boss runs off") a roaming / world boss comes
       //  before golden monsters, and once the hero fights it, it stays on it
-      const foes = alive.filter(q => !q.animal), bossy = foes.filter(q => q.boss || !!q.wb || !!q.bounty), bosses = ao.aBoss === 'first' ? (bossy.length ? bossy : foes.filter(big)) : bossy.filter(q => q === this.autoTarget || ((!!q.wb || !!q.bounty) && Math.hypot(q.x - h.x, q.y - h.y) < WB_NEAR));   // (players 27 Nov: the 👑 bounty lord too — timed and worth the most)
+      const foes = alive.filter(q => !q.animal), bossy = foes.filter(q => q.boss || !!q.wb || !!q.bounty), bosses = ao.aBoss === 'first' ? (bossy.length ? bossy : foes.filter(big)) : bossy.filter(q => q === this.autoTarget || q === this.autoBoss || ((!!q.wb || !!q.bounty) && Math.hypot(q.x - h.x, q.y - h.y) < WB_NEAR));   // (players 27 Nov: the 👑 bounty lord too — timed and worth the most)
       // (player report 27 Nov: "AUTO walks right past the roaming boss, 10 times, I must walk up and hit it myself") on the plain
       //  setting the boss was just one more monster: the nearest small one always won. A roaming boss close by now comes first
       //  on every setting but "don't hit" (non-VIP heroes can't change the setting)
       const pool = bosses.length ? bosses : foes.length ? foes : alive;
       // stay on the one being fought until it falls (no hopping between targets); else the next one by the chosen rule
-      const cur = pool.find(q => q === this.autoTarget);
+      const cur = pool.find(q => q === this.autoBoss) ?? pool.find(q => q === this.autoTarget);
       const m = cur ?? (ao.aPick === 'near' ? near(pool) : pool.reduce<(typeof pool)[number] | null>((b, q) => !b ? q : ao.aPick === 'weak' ? (q.hp < b.hp ? q : b) : (q.max > b.max ? q : b), null));
       if (!m && this.cave) { const nx = this.caveNext(); if (nx && Math.hypot(nx.x - h.x, nx.y - h.y) > 20) return this.steer(nx, nx.x, nx.y, time) ?? [0, 0]; }   // (🕳 the cave: walk on to the next wave / the hall)
       if (!m) {   // nothing left in the circle: walk back to its middle and wait for the next spawn
         if (home && ao.aRange && Math.hypot(home.x - h.x, home.y - h.y) > 24) return this.steer(home, home.x, home.y, time) ?? [0, 0];
         return [0, 0];
       }
+      if (m.wb || m.bounty) this.autoBoss = m;   // (followed from now on — see autoBoss)
       const dist = Math.hypot(m.x - h.x, m.y - h.y);
       // skills: the slots allowed; attacks only when the rule says so and MP stays above the reserve; heal / shield when hurt
       const pack = all.filter(q => !q.animal && Math.hypot(q.x - h.x, q.y - h.y) < 90).length >= 3;
@@ -2486,12 +2492,12 @@ export class TopDownScene extends Phaser.Scene {
     if (target !== this.autoTarget) { this.autoTarget = target; this.autoStuck = { x: h.x, y: h.y, t: time }; this.path = null; }
     // stuck for a moment: plan again; still stuck after a while: give up on this target
     if (Math.hypot(h.x - this.autoStuck.x, h.y - this.autoStuck.y) > 6) this.autoStuck = { x: h.x, y: h.y, t: time };
-    else if (time - this.autoStuck.t > 3500) { this.autoBad.set(target, time + 10000); this.autoStuck.t = time; this.path = null; return null; }
+    else if (time - this.autoStuck.t > 3500) { this.autoStuck.t = time; this.path = null; if (target !== this.autoBoss) { this.autoBad.set(target, time + 10000); return null; } }
     else if (time - this.autoStuck.t > 1200 && time - this.pathT > 600) this.path = null;
     const moved = Math.hypot(tx - this.pathGoal.x, ty - this.pathGoal.y) > 24;
     if (!this.path || this.pathFor !== target || (moved && time - this.pathT > 300) || time - this.pathT > 3000) {
       this.path = this.hgrid.find(h.x, h.y, tx, ty); this.pathFor = target; this.pathT = time; this.pathGoal = { x: tx, y: ty };
-      if (!this.path) { this.autoBad.set(target, time + 10000); return null; }   // no way there (across water, walled in)
+      if (!this.path) { if (target === this.autoBoss) { const d0 = Math.hypot(tx - h.x, ty - h.y) || 1; return [(tx - h.x) / d0, (ty - h.y) / d0]; } this.autoBad.set(target, time + 10000); return null; }   // no way there (across water, walled in) — (a followed boss: straight at it, never dropped)
     }
     while (this.path.length > 1 && Math.hypot(this.path[0].x - h.x, this.path[0].y - h.y) < 7) this.path.shift();
     const wp = this.path[0], dx = wp.x - h.x, dy = wp.y - h.y, d = Math.hypot(dx, dy) || 1;
