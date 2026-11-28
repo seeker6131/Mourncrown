@@ -37,7 +37,7 @@ import { invSize, type InvItem } from '../core/state';
 import { BUILDINGS, RES_NAMES, levelCost, forgeRecipe, unlockedPlots, MEALS, mealPower, type BuildingId, type Cost, type MealId } from '../data/buildings';
 import { buildingAt, canAfford, levelOf, underConstruction } from '../systems/settlement';
 import { buffClash, clock, type Incoming } from '../systems/buffs';
-import { lootOpt, toggleLoot, toggleDisSet, LOOT_RARS, LOOT_MAX } from '../systems/lootOpt';
+import { lootOpt, toggleLoot, toggleDisSet, LOOT_RARS, LOOT_MAX, DIS_RARS, DIS_MAX } from '../systems/lootOpt';
 import { WHEEL_SEGS, WHEEL_PRICE, WHEEL_OPEN, pickChoices, type WheelPrize } from '../systems/wheel';
 import { DWHEEL_SEGS, DWHEEL_PRICE, DWHEEL_PRICE10, DWHEEL_OPEN, DIAMOND_ODDS_SHOWN, STAR_TRADE, dChance } from '../systems/diamondWheel';
 import { SKILL_MAX, currentSkills, nextForm, activeTier, SKILL_GROWTH, skillCd } from '../systems/stats';
@@ -307,8 +307,9 @@ export class Panels implements GuildHost {
     this.bagPage = Math.min(this.bagPage, pages - 1);
     const gx = ex + 122, gy = ey + 24;
     // tabs: items / mounts / followers (director: use and take off right from the bag)
-    ([['items', '🎒 ไอเทม'], ['mounts', '🐎 พาหนะ'], ['pets', '⛈ ผู้ติดตาม']] as const).forEach(([id, label], i) => c.add(k.button(gx + i * 66, ey - 2, 63, 20, label, () => { this.bagTab = id; this.rebuild(); }, { size: 7.5, color: this.bagTab === id ? 0x6a4a10 : 0x2a1d12 })));
-    c.add(k.button(gx + 3 * 66, ey - 2, 63, 20, '💎 สกิน', () => { sfx.click(); this.close(); openSkinGacha(); }, { size: 7.5, color: 0x5a2a6a }));   // (💎 director 25 Nov: a skin tab by the bag — wear / take off)
+    // (director 28 Nov: "an aura tab in the bag — wear and take off like the rest")
+    ([['items', '🎒 ไอเทม'], ['mounts', '🐎 พาหนะ'], ['pets', '⛈ ผู้ติดตาม'], ['auras', '💫 ออร่า']] as const).forEach(([id, label], i) => c.add(k.button(gx + i * 56, ey - 2, 54, 20, label, () => { this.bagTab = id; this.rideSel = ''; this.rebuild(); }, { size: 7, color: this.bagTab === id ? 0x6a4a10 : 0x2a1d12 })));
+    c.add(k.button(gx + 4 * 56, ey - 2, 54, 20, '💎 สกิน', () => { sfx.click(); this.close(); openSkinGacha(); }, { size: 7.5, color: 0x5a2a6a }));   // (💎 director 25 Nov: a skin tab by the bag — wear / take off)
     if (this.bagTab !== 'items') { this.bagRides(c, g, gx, gy, x + W - 14 - gx, H - 44 - 24); return; }
     const view = sortItems(s.inventory);   // (↕ the chosen order — only how it is shown)
     for (let j = 0; j < Math.min(per, N - this.bagPage * per); j++) {
@@ -344,7 +345,14 @@ export class Panels implements GuildHost {
     const s = S(), ui = this.ui, k = this.k, pets = this.bagTab === 'pets';
     type E = { id: string; name: string; desc: string; tex: string; frame: number; tint?: number; on: boolean; use: () => void; off: () => void; emoji?: string };
     const list: E[] = [];
-    if (pets) {
+    if (this.bagTab === 'auras') {   // 💫 the fashion auras owned (one at a time), and the 30-day storm glow
+      const now = Date.now(), on = activeFAura(s, now);
+      for (const a of FAURAS) if (fauraOwned(s, a.id, now)) list.push({ id: 'fa:' + a.id, name: `💫 ${a.name}`, desc: `${a.desc}\nผู้เล่นคนอื่นเห็น (ใส่ได้ทีละอัน)`, tex: '', frame: 0, emoji: '💫', on: on === a.id,
+        use: () => act('fauraSet', { id: a.id }), off: () => act('fauraSet', { id: null }) });
+      if (stormAuraLeft(s, now) > 0) { const ps = s as { auraOff?: boolean };
+        list.push({ id: 'storm', name: '⚡ แสงพายุ', desc: `เรืองแสงรอบตัว (จากกงล้อเพชร)\nเหลือ ${Math.ceil(stormAuraLeft(s, now) / 864e5)} วัน`, tex: '', frame: 0, emoji: '⚡', on: !ps.auraOff,
+          use: () => { ps.auraOff = false; }, off: () => { ps.auraOff = true; } }); }
+    } else if (pets) {
       if (cosOwned(s, 'pet')) list.push({ id: 'cloud', name: '⛈ เมฆพายุ', desc: 'ลอยเหนือหัว มีฟ้าแลบ ผู้เล่นคนอื่นเห็น\n💨 วิ่งเร็วขึ้น 5%\n⚡ ลูกศรชี้ทางไปบอสเร่ร่อน + จุดบนแผนที่เล็ก\n⚡ บอกเมื่อบอสโผล่แผนที่อื่น', tex: 'pet_cloud', frame: 0, emoji: '⛈', on: cosOn(s, 'pet'),
         use: () => { setWing(s, null); if (mountOn(s)) act('mountSelect', { id: null }); act('cosmetic', { k: 'pet', on: true }); }, off: () => act('cosmetic', { k: 'pet', on: false }) });   // (one at a time: mount / wings / cloud — director)
       // 🦊 the season fox (season pass): looks only, goes with anything (it walks at the feet)
@@ -375,6 +383,7 @@ export class Panels implements GuildHost {
           off: () => act('mountSelect', { id: null }) });
       }
     }
+    if (!list.length && this.bagTab === 'auras') { c.add(k.text(x + w / 2, y + h / 2, 'ยังไม่มีออร่า\nได้จาก 💎 ร้านเพชร → ออร่า / อีเวนต์', 9, '#c8b898', { align: 'center' }).setOrigin(0.5)); return; }
     if (!list.length) { c.add(k.text(x + w / 2, y + h / 2, pets ? 'ยังไม่มีผู้ติดตาม\nได้จาก 💎 กงล้อเพชร (หรือแลกดาว ⭐)' : 'ยังไม่มีพาหนะ\nซื้อม้าได้ที่ เมนู → 🐎 สัตว์ขี่', 9, '#8a7a60', { align: 'center' }).setOrigin(0.5)); return; }
     const sel = list.find(q => q.id === this.rideSel) ?? list[0], cs = 56, gap = 6, gw = Math.min(3, list.length) * (cs + gap);
     list.forEach((q, i) => {
@@ -393,9 +402,10 @@ export class Panels implements GuildHost {
     if (dw < 90) return;
     g.fillStyle(0x0a0705, 0.6).fillRoundedRect(dx, y, dw, h, 4).lineStyle(1, GOLD_D, 1).strokeRoundedRect(dx, y, dw, h, 4);
     c.add(k.text(dx + 8, y + 8, sel.name, 11, '#ffe7a0'));
-    c.add(k.text(dx + 8, y + 28, sel.on ? (pets ? '✅ กำลังใช้อยู่' : '✅ กำลังขี่อยู่') : '✔ เป็นของคุณ', 8, '#9fffb0'));
+    const useLike = pets || this.bagTab === 'auras';
+    c.add(k.text(dx + 8, y + 28, sel.on ? (useLike ? '✅ กำลังใช้อยู่' : '✅ กำลังขี่อยู่') : '✔ เป็นของคุณ', 8, '#9fffb0'));
     c.add(k.text(dx + 8, y + 46, sel.desc, 8, '#e8dcc0', { wordWrap: { width: dw - 16 }, lineSpacing: 3 }));
-    c.add(k.button(dx + 8, y + h - 32, dw - 16, 24, sel.on ? (pets ? '📦 ถอด (เก็บ)' : '🚶 ลงจากหลัง') : (pets ? '✨ ใช้' : '🐎 ขี่'), () => { (sel.on ? sel.off : sel.use)(); this.rideDone(); }, { size: 9.5, color: sel.on ? 0x3a2a2a : 0x1f4a2a }));
+    c.add(k.button(dx + 8, y + h - 32, dw - 16, 24, sel.on ? (useLike ? '📦 เลิกใช้' : '🚶 ลงจากหลัง') : (useLike ? '✨ ใช้' : '🐎 ขี่'), () => { (sel.on ? sel.off : sel.use)(); this.rideDone(); }, { size: 9.5, color: sel.on ? 0x3a2a2a : 0x1f4a2a }));
     { // 📜 trade (director 26 Nov): Legend / SL wings + slot-machine mounts become a transfer deed; the rest are bound
       const wid = sel.id.startsWith('wing:') ? sel.id.slice(5) : null, mid = !pets && (MOUNT_ORDER as string[]).includes(sel.id) ? sel.id : null, kk: 'w' | 'm' | null = wid ? 'w' : mid ? 'm' : null, tid = wid ?? mid;
       if (kk && tid && ptTradable(kk, tid)) {
@@ -410,7 +420,7 @@ export class Panels implements GuildHost {
     }
   }
   rideDone() { sfx.click(); bus.emit(EV.STATE_CHANGED); saveGame(S()); this.rebuild(); }
-  bagTab: 'items' | 'mounts' | 'pets' = 'items'; rideSel = '';
+  bagTab: 'items' | 'mounts' | 'pets' | 'auras' = 'items'; rideSel = '';
 
   /** 🔍 an item's details as text (stats, special lines, set, wrong class) — the market's look-inside (player report 23 Nov) */
   itemInfoText(it: InvItem) {
@@ -500,7 +510,7 @@ export class Panels implements GuildHost {
         if (isEquipped(s, it.uid)) btn('ถอดออก', () => { act('unequip', { uid: it.uid }); sfx.equip(); saveGame(s); bus.emit(EV.STATE_CHANGED); this.rebuild(); });
         else {
           btn('สวมใส่', () => { act('equip', { uid: it.uid }); sfx.equip(); bus.emit(EV.TOAST, `สวมใส่ ${def.name}`, '#ffe7a0'); saveGame(s); bus.emit(EV.STATE_CHANGED); this.rebuild(); }, 0x1f3a5a);   // the item jumps into its slot at once
-          btn('ย่อยเป็นวัตถุดิบ', () => { const r = act('dismantle', { uid: it.uid }); if (r) { sfx.upgradeOk(); bus.emit(EV.TOAST, `ได้ผลึกมานา x${r.shards}${r.cores ? ` แก่นโบราณ x${r.cores}` : ''}`, '#c89aff'); this.selUid = null; saveGame(s); bus.emit(EV.STATE_CHANGED); this.rebuild(); } }, 0x4a2a5a);
+          btn('ย่อยเป็นวัตถุดิบ', () => { if (def.rarity >= 4 && !confirm(tr(`ย่อย ${def.name} (${RARITY_NAMES[def.rarity]})? ย่อยแล้วเอาคืนไม่ได้`))) return; const r = act('dismantle', { uid: it.uid }); if (r) { sfx.upgradeOk(); bus.emit(EV.TOAST, `ได้ผลึกมานา x${r.shards}${r.cores ? ` แก่นโบราณ x${r.cores}` : ''}`, '#c89aff'); this.selUid = null; saveGame(s); bus.emit(EV.STATE_CHANGED); this.rebuild(); } }, 0x4a2a5a);
         }
       }
     } else if (mode === 'sell') {
@@ -1253,20 +1263,23 @@ export class Panels implements GuildHost {
     }
     // tick boxes: up to 3 rarities each (Legend / SL are always picked up and never dismantled)
     const row = (yy: number, which: 'keep' | 'dis', title: string, note: string) => {
-      const cur = lootOpt(s)[which];
-      c.add(k.text(x + 16, yy, `${title}  (${cur.length}/${LOOT_MAX})`, 10.5, '#ffd84a')); c.add(k.text(x + 16, yy + 16, note, 7.5, '#c8b898', { wordWrap: { width: W - 32 } }));
-      const bw = (W - 32 - (LOOT_RARS.length - 1) * 6) / LOOT_RARS.length;
-      LOOT_RARS.forEach((r, i) => {
+      const cur = lootOpt(s)[which], rars = which === 'dis' ? DIS_RARS : LOOT_RARS, max = which === 'dis' ? DIS_MAX : LOOT_MAX;
+      c.add(k.text(x + 16, yy, `${title}  (${cur.length}/${max})`, 10.5, '#ffd84a')); c.add(k.text(x + 16, yy + 16, note, 7.5, '#c8b898', { wordWrap: { width: W - 32 } }));
+      const bw = (W - 32 - (rars.length - 1) * 6) / rars.length;
+      rars.forEach((r, i) => {
         const on = cur.includes(r), bx = x + 16 + i * (bw + 6), by = yy + 40;
         g.fillStyle(on ? 0x3a2a10 : 0x2a1d12, 0.95).fillRoundedRect(bx, by, bw, 34, 4).lineStyle(on ? 2 : 1, on ? GOLD : GOLD_D, 1).strokeRoundedRect(bx, by, bw, 34, 4);
         c.add(k.text(bx + bw / 2, by + 10, `${on ? '☑' : '☐'} ${names[r]}`, 9, r ? col(r) : '#f3e6c4').setOrigin(0.5, 0));
         const z = ui.add.zone(bx, by, bw, 34).setOrigin(0).setInteractive();
-        z.on('pointerup', () => { if (!toggleLoot(s, which, r)) { sfx.error(); bus.emit(EV.TOAST, `เลือกได้ไม่เกิน ${LOOT_MAX} อย่าง — เอาอันเดิมออกก่อน`, '#ff8a8a'); return; } sfx.click(); saveGame(s); this.rebuild(); });
+        z.on('pointerup', () => {
+          // (👑 Legend: a check first — it is gone for good once dismantled)
+          if (which === 'dis' && r === 4 && !cur.includes(4) && !confirm(tr('ย่อย Legend อัตโนมัติ? ของ Legend ที่เก็บได้จะกลายเป็นผลึกทันที (ของเซ็ตไม่ย่อย ถ้าไม่ได้ติ๊ก "ย่อยชิ้นส่วนเซ็ตด้วย") • SL ไม่ย่อยเสมอ'))) return;
+          if (!toggleLoot(s, which, r)) { sfx.error(); bus.emit(EV.TOAST, `เลือกได้ไม่เกิน ${max} อย่าง — เอาอันเดิมออกก่อน`, '#ff8a8a'); return; } sfx.click(); saveGame(s); this.rebuild(); });
         c.add(z);
       });
     };
     row(top, 'keep', '⛏ เก็บอุปกรณ์ระดับ (ติ๊กได้ไม่เกิน 3)', 'ไม่ติ๊กเลย = เก็บทุกระดับ • ระดับที่ไม่ได้ติ๊กจะทิ้งไว้บนพื้น • Legend / SL เก็บเสมอ • วัตถุดิบ ยา ของอื่นเก็บเสมอ');
-    row(top + 92, 'dis', '⚙ ย่อยอัตโนมัติเมื่อเก็บ (ติ๊กได้ไม่เกิน 3)', 'ระดับที่ติ๊ก → เก็บแล้วกลายเป็นเศษมานาทันที (ไม่กินช่องกระเป๋า) • ไม่ย่อย Legend / SL เด็ดขาด');
+    row(top + 92, 'dis', '⚙ ย่อยอัตโนมัติเมื่อเก็บ (ติ๊กได้ไม่เกิน 4 • ถึง Legend)', 'ระดับที่ติ๊ก → เก็บแล้วกลายเป็นเศษมานาทันที (ไม่กินช่องกระเป๋า) • Legend ย่อยเฉพาะถ้าติ๊ก • ไม่ย่อย SL เด็ดขาด');
     { const on = lootOpt(s).disSet, by = top + 172, bw = W - 32;   // (player report 18 Nov: Rare set pieces filled the bag)
       g.fillStyle(on ? 0x3a2a10 : 0x2a1d12, 0.95).fillRoundedRect(x + 16, by, bw, 24, 4).lineStyle(on ? 2 : 1, on ? GOLD : GOLD_D, 1).strokeRoundedRect(x + 16, by, bw, 24, 4);
       c.add(k.text(x + 16 + bw / 2, by + 6, `${on ? '☑' : '☐'} ย่อยชิ้นส่วนเซ็ตด้วย (ระดับที่ติ๊กด้านบน) — ไม่ติ๊ก = เก็บของเซ็ตไว้เสมอ`, 8.5, on ? '#ffd84a' : '#f3e6c4').setOrigin(0.5, 0));

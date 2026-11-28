@@ -32,7 +32,7 @@ describe('👑 VIP loot settings: tick up to 3 rarities to pick up / to dismantl
     (s as unknown as { lootOpt: unknown }).lootOpt = { keep: [2, 3], dis: [0] };
     const n = startNewGame(); (n as unknown as { lootOpt: unknown }).lootOpt = { keep: [3], dis: [0, 1] };
     expect(lootSkip(n, true, 0, ctx.now)).toBe(false); expect(lootDis(n, ctx.now)).toBeUndefined();
-    expect(disMatch([0, 2], 2)).toBe(true); expect(disMatch([0, 2], 1)).toBe(false); expect(disMatch(1, 1)).toBe(true); expect(disMatch([4, 5], 4)).toBe(false);
+    expect(disMatch([0, 2], 2)).toBe(true); expect(disMatch([0, 2], 1)).toBe(false); expect(disMatch(1, 1)).toBe(true); expect(disMatch([4, 5], 4)).toBe(true); expect(disMatch([4, 5], 5)).toBe(false);   // (28 Nov: Legend may be ticked; SL never)
   });
   it('VIP pickup with a dismantle list: ticked rarities become mana shards (no bag slot); set / legend / unticked are kept', () => {
     const s = vip(), shard = () => s.inventory.find(i => i.id === 'mana_shard')?.qty ?? 0, sh0 = shard(), nGear = () => s.inventory.filter(i => i.id === gearId).length, g0 = nGear();
@@ -41,7 +41,8 @@ describe('👑 VIP loot settings: tick up to 3 rarities to pick up / to dismantl
     drop(gearId, 1); expect((handlers.pickup(s, { did: 1, dis: [0, 2] }, ctx) as { dis?: unknown }).dis).toBeUndefined();   // (not ticked)
     drop(gearId, 0, 'set_x'); expect((handlers.pickup(s, { did: 1, dis: [0] }, ctx) as { dis?: unknown }).dis).toBeUndefined();   // (set gear: kept)
     drop(gearId, 0, 'set_x'); expect((handlers.pickup(s, { did: 1, dis: [0], dset: true }, ctx) as { dis?: unknown }).dis).toBeDefined();   // (unless the player ticked "set pieces too")
-    drop(legendId, 4); expect((handlers.pickup(s, { did: 1, dis: [4, 5] }, ctx) as { dis?: unknown }).dis).toBeUndefined();     // (Legend: never)
+    drop(legendId, 4); expect((handlers.pickup(s, { did: 1, dis: [4, 5] }, ctx) as { dis?: unknown }).dis).toBeDefined();       // (28 Nov: Legend ticked → dismantled)
+    drop(legendId, 4); expect((handlers.pickup(s, { did: 1, dis: [0] }, ctx) as { dis?: unknown }).dis).toBeUndefined();        // (not ticked: kept)
     const n = startNewGame(); drop(gearId, 0); expect((handlers.pickup(n, { did: 1, dis: [0] }, ctx) as { dis?: unknown }).dis).toBeUndefined();   // (not VIP)
   });
 });
