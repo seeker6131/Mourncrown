@@ -93,7 +93,7 @@ const DMG = {
 };
 
 const AURA = [0.32, 0.42, 0.55, 0.75, 0.95, 1.25];
-interface Loot { did: number; id: string; qty: number; rar: number; set?: string; /** 👑 left on the ground by the VIP loot setting */ skip?: boolean; x: number; y: number; im: Phaser.GameObjects.Image; aura: Phaser.GameObjects.Image; beam?: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite; born: number; landed: boolean; busy: boolean; retryT: number; lured?: boolean }
+interface Loot { did: number; id: string; qty: number; rar: number; set?: string; /** 👑 left on the ground by the VIP loot setting */ skip?: boolean; x: number; y: number; im: Phaser.GameObjects.Image; aura: Phaser.GameObjects.Image; beam?: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite; born: number; landed: boolean; busy: boolean; retryT: number; lured?: boolean; /** (director 28 Nov) a roaming boss's / bounty lord's drop: flies to the hero from anywhere (each hitter's own loot — the server keeps it per player) */ magnet?: boolean }
 
 /** the map room as the fight sees it (net/room.ts RoomLink) */
 export interface NetLink { me: string; online: boolean; isHost: boolean; others: Map<string, { x: number; y: number }>; dmg(sid: number, n: number): void; mons(a: MonRow[]): void; matk(to: string, sid: number, k?: string): void }
@@ -145,7 +145,7 @@ export class Combat {
   ground: Loot[] = [];
   hitSfxT = 0;
   bagWarnT = 0;
-  dropLoot(x: number, y: number, drops: { did: number; id: string; qty: number; rar: number; set?: string }[]) {
+  dropLoot(x: number, y: number, drops: { did: number; id: string; qty: number; rar: number; set?: string }[], magnet = false) {
     const sc = this.s;
     drops.forEach((d, i) => {
       const def = itemDef(d.id), key = sc.textures.exists(`icon_${def.icon}`) ? `icon_${def.icon}` : 'td_glow', col = RARITY_COLORS[d.rar];
@@ -163,7 +163,7 @@ export class Combat {
         sc.tweens.add({ targets: beam, alpha: { from: 0.35, to: 0.85 }, duration: 500, yoyo: true, repeat: -1 });
       }
       const im = sc.add.image(x, y - 8, key).setDepth(ty + 1); im.setScale(13 / Math.max(im.width, im.height, 1));
-      const g: Loot = { ...d, x: tx, y: ty, im, aura, beam, born: sc.time.now, landed: false, busy: false, retryT: 0 };
+      const g: Loot = { ...d, x: tx, y: ty, im, aura, beam, born: sc.time.now, landed: false, busy: false, retryT: 0, magnet };
       this.ground.push(g);
       // pop out of the monster in a little arc, then land
       sc.tweens.addCounter({ from: 0, to: 1, duration: 380, delay: i * 70, ease: 'Linear',
@@ -221,7 +221,7 @@ export class Combat {
       if (!g.landed || g.busy) continue;
       const d = Math.hypot(g.x - h.x, g.y - h.y);
       if (g.skip === undefined) g.skip = lootSkip(S(), isGear(itemDef(g.id)), g.rar, undefined, !!g.set);   // 👑 VIP: gear below the chosen rarity stays on the ground
-      if (!g.skip && !this.s.dead && time > g.retryT && d < LOOT_REACH) { this.flyLoot(g); continue; }   // (director: as far as a ranged skill reaches)
+      if (!g.skip && !this.s.dead && time > g.retryT && (d < LOOT_REACH || g.magnet)) { this.flyLoot(g); continue; }   // (director: as far as a ranged skill reaches)
       if (!g.skip && !this.s.dead && time > g.retryT && d < FOX_REACH && this.s.fox?.idle) { this.foxFetch(g); continue; }   // (🦊 a little further: the fox runs and carries it back)
       // left on the ground: someone else may take it
       if (time - g.born > 3500 && d > 110 && others.length) {
@@ -817,7 +817,7 @@ export class Combat {
     { const rg = m.sp.getData('ring') as Phaser.GameObjects.Sprite | undefined; if (rg) this.s.tweens.add({ targets: rg, alpha: 0, duration: 500, onComplete: () => rg.destroy() }); }
     if (!this.dungeon && !m.bounty && !m.wb && (!this.mirror || m.local)) this.respawn(m);   // (own monsters come back; the room's boss does not)
     if (share <= 0) return;   // (shared map: too little of the damage was mine — no reward)
-    const at = { x: m.x, y: m.y, boss: m.boss };
+    const at = { x: m.x, y: m.y, boss: m.boss, big: !!(m.wb || m.bounty) };
     if (this.live && !m.local) { this.deadAt.set(m.sid, at); return; }   // shared map: the server pays each player (net:pay → onPay)
     const args = { sid: m.sid, kind: m.m.kind, key: m.m.key, name: m.m.name, size: m.m.size, boss: m.boss, share, n: this.stage?.n ?? 0, c: castQ.n }; castQ.n = 0;   // (n: the server may have forgotten which map this is)
     if (isOnline()) {   // the server rolls the loot
@@ -832,11 +832,11 @@ export class Combat {
   /** the roaming boss on this map now (the guide arrow points there) */
   wbAt: { x: number; y: number; name: string; sid: number } | null = null;
   /** where monsters died recently (the server's payment comes a moment later) */
-  deadAt = new Map<number, { x: number; y: number; boss: boolean }>();
+  deadAt = new Map<number, { x: number; y: number; boss: boolean; big?: boolean }>();
   /** the server paid this player for monster sid (shared map) */
   onPay(sid: number, r: ReturnType<typeof act<'kill'>>) { const at = this.deadAt.get(sid) ?? { x: this.s.hero.x, y: this.s.hero.y, boss: false }; this.deadAt.delete(sid); this.reward(at, r); }
   /** show a kill's reward: EXP / gold numbers, loot on the ground, level up, bounty / golden news */
-  reward(at: { x: number; y: number; boss: boolean }, r: ReturnType<typeof act<'kill'>>) {
+  reward(at: { x: number; y: number; boss: boolean; big?: boolean }, r: ReturnType<typeof act<'kill'>>) {
     const m = at, s = S();
     if (this.dungeon) { const d = this.dungeon; if (--d.left <= 0) { if (d.tower ? d.wave > towerWaves(d.tower).length : d.wave > DUNGEON_WAVES.length) this.s.time.delayedCall(50, d.onClear); else if (d.onWaveDone) d.onWaveDone(); else this.s.time.delayedCall(1500, () => this.s.sys.isActive() && this.nextWave()); } }
     if (refused(r)) { if (r.refused !== 'paid') this.float(m.x, m.y - 20, `⛔ เซิร์ฟไม่รับ (${r.refused})`, '#ff8a6a', 8); return; }   // ('paid': a resend of a kill already paid — nothing to show)   // (the reason: a player's screenshot tells us which check)
@@ -851,7 +851,7 @@ export class Combat {
     for (const t of dailyToasts((r as { daily?: unknown }).daily)) bus.emit(EV.TOAST, t, '#9fffb0');   // (☀ counted by the server)
     { const nb = (r as { sbox?: number }).sbox; if (nb) { bus.emit(EV.TOAST, `🎁 ได้กล่องลับเทวา x${nb}! (เปิดที่กระเป๋า)`, '#e0c8ff'); this.vfx.star(m.x, m.y - 20, 0xc08aff, 2); } }   // (🎁 Secret Box)
     if (r.elite) { bus.emit(EV.TOAST, `✨ ปราบมอนทอง! ทอง x5 EXP x3`, '#ffd84a'); this.vfx.star(m.x, m.y - 20, 0xffd84a, 2); }
-    if (r.drops?.length) this.dropLoot(m.x, m.y, r.drops);
+    if (r.drops?.length) this.dropLoot(m.x, m.y, r.drops, !!at.big);
     if (r.gold) sfx.coinSoft();
     this.float(m.x, m.y - 20, r.gold ? `+${r.exp} EXP  +${r.gold}G` : `+${r.exp} EXP`, '#bfffb0', 8);
     if (r.levels > 0) this.float(this.s.hero.x, this.s.hero.y - 50, `LEVEL UP! Lv ${s.level}`, '#ffd24a', 14);
