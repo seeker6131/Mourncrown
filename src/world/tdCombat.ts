@@ -27,7 +27,7 @@ import { isGear } from '../systems/loot';
 import { saveGame } from '../core/save';
 import { derive, gainExp, calcDamage } from '../systems/stats';
 import { addItem } from '../systems/inventory';
-import { act, actServer, isOnline, refused } from '../net/client';
+import { act, actServer, isOnline, refused, spawnNote, botKillNote } from '../net/client';
 import { sfx, atkLine } from '../audio/sfx';
 import { element } from '../audio/skillSfx';
 import { SKILL_PFX, playPfx } from './pfx';
@@ -268,7 +268,7 @@ export class Combat {
     { const sh = m.sp.getData('sh') as Phaser.GameObjects.Image | undefined; if (sh) this.s.tweens.add({ targets: sh, alpha: 0, duration: 400 }); }
     (m.sp.getData('aura') as Phaser.GameObjects.Image | undefined)?.destroy(); (m.sp.getData('aura2') as Phaser.GameObjects.Sprite | undefined)?.destroy(); (m.sp.getData('ring') as Phaser.GameObjects.Sprite | undefined)?.destroy();
     this.s.burst(m.sp, 0xbfe8ff); m.sp.setVisible(false); fx2(this.s, 'fx_mon_death', m.x, m.y - 6, m.y + 1, 0.8);
-    act('botKill', { sid: m.sid });
+    botKillNote(m.sid);
     if (!this.dungeon) this.respawn(m);
   }
   respawn(m: Mon) {
@@ -328,7 +328,7 @@ export class Combat {
   spawn(m: StageMon, x: number, y: number, boss: boolean, forced?: { sid: number; hpMult: number }, mir?: { sid: number; elite: boolean }) {
     const base = MONSTERS[m.kind]; const st = scaleStats(base, this.stage!.level, boss);
     const online = isOnline() && !mir && !forced;
-    const reg0 = mir ? (act('mirror', { sid: mir.sid, key: m.key, boss, elite: mir.elite }), mir) : forced ? { sid: forced.sid, elite: false } : act('spawn', { key: m.key, boss, animal: !!base.animal }, online ? r => { if (r.elite) this.makeGolden(r.sid); } : undefined);
+    const reg0 = mir ? (act('mirror', { sid: mir.sid, key: m.key, boss, elite: mir.elite }), mir) : forced ? { sid: forced.sid, elite: false } : spawnNote({ key: m.key, boss, animal: !!base.animal }, online ? r => { if (r.elite) this.makeGolden(r.sid); } : undefined);   // (📦 told to the server in a batch)
     const reg = { sid: reg0.sid, elite: online ? false : reg0.elite };   // online: the server says later whether it is golden   // the server names the spawn and decides golden monsters
     if (reg.elite) st.hp *= 5;
     if (this.dungeon && !boss) st.hp = Math.round(st.hp * dungeonHpK(this.stage!.level));   // (timed waves: less of the gear HP)

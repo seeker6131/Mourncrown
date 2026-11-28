@@ -183,6 +183,14 @@ export const handlers = {
   },
   /** (test crowd) another player took this monster: the spawn is gone, nobody here is paid */
   botKill: (_s: GameState, a: { sid: number }) => { mem.spawns.delete(a.sid); return { ok: true }; },
+  /** (28 Nov — the server quota) many spawns / bot kills in one message: the game sends them as a batch about once a second
+   *  (always before any other action, so a kill never arrives before its spawn) */
+  spawns(s: GameState, a: { list?: { key: string; boss: boolean; animal?: boolean; sid?: number }[]; gone?: number[] }, c: Ctx) {
+    for (const sid of (Array.isArray(a?.gone) ? a.gone : []).slice(0, 200)) mem.spawns.delete(Number(sid));
+    const out: { sid: number; elite: boolean }[] = [];
+    for (const x of (Array.isArray(a?.list) ? a.list : []).slice(0, 120)) { if (!x || typeof x.key !== 'string') continue; out.push(handlers.spawn(s, { key: x.key, boss: !!x.boss, animal: !!x.animal, sid: Number(x.sid) || undefined }, c)); }
+    return { list: out };
+  },
   spawn(_s: GameState, a: { key: string; boss: boolean; animal?: boolean; sid?: number }, c: Ctx) {
     if (mem.spawns.size > 400) mem.spawns.delete(mem.spawns.keys().next().value!);
     // (online the game names the number it already uses; the server keeps its count past it)

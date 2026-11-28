@@ -1691,7 +1691,7 @@ export class Room {
 /** actions only the server itself may run (the map room's pay) — refused when a game sends them */
 const ROOM_ONLY = new Set(['wbKill']);
 /** 🌙 actions that mean the hero is playing again (they end an offline trip first) */
-const OFF_STOP = new Set(['kill', 'spawn', 'pickup', 'enterMap', 'gather', 'collect', 'foxHunt', 'dungeonStart', 'dungeonClear', 'mirror']);
+const OFF_STOP = new Set(['kill', 'spawn', 'spawns', 'pickup', 'enterMap', 'gather', 'collect', 'foxHunt', 'dungeonStart', 'dungeonClear', 'mirror']);
 const MARKET = new Set(['marketList', 'marketCancel', 'marketBrowse', 'marketBuy', 'marketHistory']);
 /** actions that change the guild itself: run by the guild's own object on the one shared copy (all members see it) */
 const GUILD_ACTS = new Set(['guildSync', 'guildUpgrade', 'guildCollect', 'guildFlag', 'guildRole', 'guildKick', 'guildShop', 'guildInvite', 'donate', 'houseBuild', 'houseRepair', 'bldRepair', 'hireGuard', 'dismissGuard', 'defBuild', 'defUpgrade', 'defRepair', 'defRemove', 'seasonClaim', 'raidStart', 'raidEnd', 'warStart', 'warSync', 'warHit', 'warKill', 'warEnd', 'warDone']);

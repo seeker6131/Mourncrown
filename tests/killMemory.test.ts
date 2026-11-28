@@ -115,3 +115,17 @@ describe('👑 28 Nov VIP audit: the village shop is in the village', () => {
     expect(refused(handlers.shopBuy(s2, { id: 'hp_potion', qty: 1 }, ctx))).toBeNull();
   });
 });
+
+describe('📦 28 Nov: spawns go to the server in batches', () => {
+  it('a batch registers the spawns (a boss too), bot kills drop theirs; then kills pay', () => {
+    useMem(newMem()); const s = startNewGame(); s.level = 99;
+    const n = STAGES.findIndex(x => x.boss) + 1, L = STAGES[n - 1].land, mob = L.mobs[0];
+    handlers.enterMap(s, { n }, ctx);
+    const r = handlers.spawns(s, { list: [{ key: mob.key, boss: false, sid: 11 }, { key: L.boss.key, boss: true, sid: 12 }, { key: mob.key, boss: false, sid: 13 }], gone: [] }, ctx) as { list: { sid: number }[] };
+    expect(r.list.map(x => x.sid)).toEqual([11, 12, 13]);
+    handlers.spawns(s, { list: [], gone: [13] }, ctx);
+    const k = (sid: number, m: typeof mob, boss: boolean) => ({ sid, kind: m.kind, key: m.key, name: m.name, size: m.size, boss, share: 1, n });
+    expect(refused(handlers.kill(s, k(12, L.boss, true), { ...ctx, admin: true }))).toBeNull();   // (the boss: registered by the batch)
+    expect(refused(handlers.kill(s, k(11, mob, false), { ...ctx, admin: true }))).toBeNull();
+  });
+});
