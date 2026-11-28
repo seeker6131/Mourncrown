@@ -8,7 +8,7 @@ import { skinShown } from '../systems/skinGacha';
 import Phaser from 'phaser';
 import { Combat, MONSTER_PFX, RANGED_REACH, isRangedHero } from '../world/tdCombat';
 import { makeCaveGeo, makeTowerGeo, caveWaveAt, type Cave } from '../world/cave';
-import { STAGES, WILD, PITS, DUNGEON, isDungeon, stageOf, DUNGEON_SECS, DUNGEON_WAVES, RAID, isRaid, raidStage, dungeonLand, PVP, isPvp, isHeaven, heavenRoomOf, mapName, isWbMap, WBOSS_N, WB_ARENA } from '../world/stages';
+import { STAGES, WILD, PITS, DUNGEON, isDungeon, stageOf, DUNGEON_SECS, DUNGEON_WAVES, RAID, isRaid, raidStage, dungeonLand, dungeonPick, PVP, isPvp, isHeaven, heavenRoomOf, mapName, isWbMap, WBOSS_N, WB_ARENA } from '../world/stages';
 import { wbFlag } from '../systems/worldBoss';
 import { WarMusic } from '../audio/warMusic';
 import { wbLive, wbShown, refreshWb } from '../ui/worldBossDom';
@@ -1321,6 +1321,7 @@ export class TopDownScene extends Phaser.Scene {
     bus.emit(EV.TOAST, `🎁 ผ่านดันเจี้ยน! 💰${r.gold.toLocaleString()} + ผลึกมานา ${r.shards}`, '#ffd84a');
     for (const g of r.gear) { const dz = (g as { dis?: { shards: number; cores: number } }).dis; if (dz) { bus.emit(EV.TOAST, `⚙ ${idef(g.id).name} → ${idef('mana_shard').name} x${dz.shards}${dz.cores ? ` + ${idef('ancient_core').name} x${dz.cores}` : ''}`, '#b8a8ff'); continue; }   // (👑 dismantled by the VIP setting)
       bus.emit(EV.TOAST, `◆ ${SETS[g.set!].name}: ${idef(g.id).name}`, '#' + SETS[g.set!].col.toString(16).padStart(6, '0')); bus.emit('loot:popup', { id: g.id, rar: g.rar, set: g.set }); }
+    { const lk = (r as { lucky?: { set: string; rar: number } }).lucky; if (lk && SETS[lk.set]) { sfx.levelUp(); this.cameras.main.flash(500, 255, 230, 140); bus.emit(EV.TOAST, `🍀 โชคดีมาก! ได้ ${SETS[lk.set].name} ครบชุด 3 ชิ้น (${lk.rar >= 5 ? 'SL' : lk.rar >= 4 ? 'Legend' : 'Super Rare'}) — รับที่ 📬 จดหมาย`, '#9fffb0'); } }   // (🍀 the lucky set of the 3 days)
     { const pp = this.landing(this.hero.x + 40, this.hero.y) ?? { x: this.hero.x, y: this.hero.y }; this.addPortal(pp.x, pp.y, 0, 'กลับหมู่บ้าน'); } saveGame(S()); bus.emit(EV.STATE_CHANGED);
   }
 
@@ -2713,7 +2714,7 @@ export class TopDownScene extends Phaser.Scene {
     switch (q.metric) {
       case 'animals': case 'ore': go(WILD, q.metric === 'ore' ? 'ไปป่าดงดิบ — ขุดแร่ที่เหมือง (กด AUTO ในชุดชาวบ้านได้)' : 'ไปป่าดงดิบ — ล่ากวาง / หมูป่า'); break;
       case 'map': { const n = Math.min(q.need, best); go(n, n < q.need ? `ไปแผนที่ ${n} (แผนที่ ${q.need} ต้องเลเวลสูงกว่านี้)` : `ไปแผนที่ ${n}`); break; }
-      case 'dungeons': go(DUNGEON + dungeonLand(s.level), 'ไปดันเจี้ยนรายวัน — ล้มทุกคลื่นในเวลา'); break;
+      case 'dungeons': go(DUNGEON + dungeonPick(s.level), 'ไปดันเจี้ยนรายวัน — ล้มทุกคลื่นในเวลา'); break;
       case 'wbLand': { const L = q.land ?? 1, lo = (L - 1) * 10 + 1, n = Math.min(L * 10, best);
         if (best < lo) { bus.emit(EV.TOAST, `🧭 บอสนี้อยู่แผนที่ ${lo}–${L * 10} — ต้องเลเวล ${STAGES[lo - 1].req} ก่อน`, '#ffb08a'); break; }
         go(n, `ไปแผนที่ ${n} — รอบอสเร่ร่อนโผล่ (เมฆพายุช่วยนำทางไปหาบอสได้)`); break; }

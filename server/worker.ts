@@ -18,6 +18,8 @@ import { MONSTERS, type MonsterKind } from '../src/data/monsters';
 import { MapSim, mapOfRoom, gridOk, WB, type Grid, type SimPlayer } from '../src/server/mapSim';
 import { itemDef, ITEMS, maxUpgrade } from '../src/data/items';
 import { isGear, makeGearFor } from '../src/systems/loot';
+import { luckyReady, luckySlot, luckyRar, luckyPieces } from '../src/systems/luckySet';
+import { SETS } from '../src/data/sets';
 import { invSize, newGameState, type GameState } from '../src/core/state';
 import { addItem, countItem, removeItem } from '../src/systems/inventory';
 import { activeFAura } from '../src/systems/fashionAura';
@@ -1962,6 +1964,23 @@ export class Player {
   /** the players' market (shared by everyone, in the database) */
   /** 🎁 a kill that would find Secret Boxes gets them only while the whole server's allowance for today lasts (100-200 a day,
    *  director 23 Nov) — one atomic step in D1, so two players can never go past it */
+  /** 🍀 the lucky set of the 3 days (systems/luckySet.ts): a dungeon clear drew it — the first in D1 for this 3-day slot wins a
+   *  full 3-piece set (mailed), rests 15 days; everyone hears it in world chat */
+  private async luckyGrant(out: { r: unknown; own: St }) {
+    const r = out.r as { luckyWant?: string; lucky?: { set: string; rar: number } } | null, set = r?.luckyWant; if (!r || !set) return;
+    delete r.luckyWant;
+    const st = this.st as unknown as GameState & { luckyAt?: number; mail?: unknown[] }, now = Date.now();
+    if (!st || !SETS[set] || !luckyReady(st, now)) return;
+    const row = await this.env.DB.prepare("INSERT INTO kv (k, v, at) VALUES (?1, ?2, ?3) ON CONFLICT(k) DO NOTHING RETURNING v").bind('lucky_set:' + luckySlot(now), this.id, now).first<{ v: string }>().catch(() => null);
+    if (!row) return;   // (someone has it already this time)
+    const rar = luckyRar(Math.random), loot = luckyPieces(Math.random, rar, (st as { cls?: string }).cls, set);
+    if (!addLootMail(st, { from: '🍀 โชคประจำ 3 วัน', title: `${SETS[set].name} ครบชุด 3 ชิ้น!`, text: 'โชคดีมาก! คุณได้เซ็ตครบชุดจากดันเจี้ยน — รับของได้เลย' }, loot, now)) return;
+    st.luckyAt = now; r.lucky = { set, rar }; out.own.mail = st.mail as never; this.dirty = true;
+    await flag(this.env, this.id, 'lucky:' + rar, `${set} x3 (slot ${luckySlot(now)})`);
+    const name = String((st as { name?: string }).name ?? 'ผู้เล่น'), tier = rar >= 5 ? 'SL' : rar >= 4 ? 'Legend' : 'Super Rare';
+    this.state.waitUntil?.(this.env.ROOM.get(this.env.ROOM.idFromName('chat-world')).fetch(new Request('https://r/say', { method: 'POST', body: JSON.stringify({ text: `🍀 ${name} โชคดี! ได้ ${SETS[set].name} ระดับ ${tier} ครบชุด 3 ชิ้นจากดันเจี้ยน` }) })).catch(() => undefined));
+    await this.later();
+  }
   private async sboxGrant(out: { r: unknown; own: St }) {
     const r = out.r as { sboxWant?: number; sbox?: number } | null, want = Math.max(0, Math.min(5, Math.floor(r?.sboxWant ?? 0))); if (!r || !want || !this.st) return;
     delete r.sboxWant;
@@ -2497,6 +2516,7 @@ export class Player {
       : gid && GUILD_ACTS.has(m.name) ? await this.guildAct(gid, m.name, m.args) : this.run(m.name, m.args);
     this.eAdd(m.name, eb);
     if (m.name === 'kill') await this.sboxGrant(out);
+    if (m.name === 'dungeonClear') await this.luckyGrant(out);
     if (Object.keys(out.own).length) { await this.later(); await this.eFlush(); }
     ws.send(JSON.stringify({ t: 'r', q: m.q, ...out }));
     if (m.name === 'kill') await this.killNote((out.r as { refused?: string } | null)?.refused);

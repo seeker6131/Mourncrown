@@ -55,7 +55,16 @@ export const DUNGEON_NEED = DUNGEON_WAVES.reduce((a, b) => a + b, 0) + DUNGEON_M
 export const DUNGEON_SECS = 480;   // (8 min: the walk down the tunnel takes time — was 300)
 /** the best land a hero of this level may enter */
 export const dungeonLand = (level: number) => { let li = 0; LANDS.forEach((_, i) => { if (level >= STAGES[i * 10].req) li = i; }); return li; };
-export const dungeonStage = (li: number, level: number): Stage => { const f = STAGES[li * 10]; return { n: DUNGEON + li, land: LANDS[li], level: Math.max(f.level, level), req: f.req, count: 0, boss: false, minRar: Math.max(1, f.minRar), mf: 40 + li * 20 }; };
+/** (director 28 Nov, players: "bosses by day — anyone may go, sets easier to find") the dungeon's land by the day of the week
+ *  (Bangkok): Monday land 1 … Friday land 5; Saturday / Sunday: any land, the player chooses. -1 = choose */
+export const dungeonToday = (now = Date.now()) => { const d = new Date(now + 7 * 3600000).getUTCDay(); return d >= 1 && d <= 5 ? (d - 1) % LANDS.length : -1; };
+/** may this hero enter land `li`'s dungeon today */
+export const dungeonOpen = (li: number, now = Date.now()) => li >= 0 && li < LANDS.length && (dungeonToday(now) < 0 || dungeonToday(now) === li);
+/** the land offered first: today's, or (the weekend) the hero's own */
+export const dungeonPick = (level: number, now = Date.now()) => { const t = dungeonToday(now); return t >= 0 ? t : dungeonLand(level); };
+/** any level may go to any land's dungeon now: the monsters are at the hero's own level and the luck is the hero's own land's
+ *  (not the land's) — the land picks the monsters, the boss and the set */
+export const dungeonStage = (li: number, level: number): Stage => { const own = dungeonLand(level), f = STAGES[own * 10]; return { n: DUNGEON + li, land: LANDS[li], level: Math.max(f.level, level), req: 1, count: 0, boss: false, minRar: Math.max(1, f.minRar), mf: 40 + own * 20 }; };
 /** ⚔ the village raid's map (หมู่บ้านกลาง, docs/VILLAGE_RAID.md): every small monster of every land comes (no bosses) */
 export const RAID = 300;
 export const isRaid = (n: number) => n === RAID;

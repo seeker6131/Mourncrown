@@ -53,11 +53,16 @@ describe('server checks', () => {
 
 describe('daily dungeon', () => {
   const D = 200;
-  it('2 runs a day, land must match your level', () => {
-    expect(handlers.enterMap(s, { n: D + 3 }, c())).toEqual({ refused: 'level' });
+  beforeEach(() => { t = 1_800_259_200_000; });   // (a Monday, 15:00 Bangkok: land 1's day)
+  it('2 runs a day; 📅 the land of the day (Mon land 1 … Fri land 5), any level; Saturday / Sunday any land', () => {
+    expect(handlers.enterMap(s, { n: D + 3 }, c())).toEqual({ refused: 'day' });
     expect(handlers.enterMap(s, { n: D }, c())).toEqual({ ok: true });
     expect(handlers.enterMap(s, { n: D }, c())).toEqual({ ok: true });
     expect(handlers.enterMap(s, { n: D }, c())).toEqual({ refused: 'runs' });
+    s = startNewGame(); handlers.enterMap(s, { n: 0 }, c()); t += 4 * 864e5;   // Friday: land 5, a Lv1 hero may go
+    expect(handlers.enterMap(s, { n: D + 4 }, c())).toEqual({ ok: true });
+    s = startNewGame(); handlers.enterMap(s, { n: 0 }, c()); t += 864e5;   // Saturday: any land
+    expect(handlers.enterMap(s, { n: D + 2 }, c())).toEqual({ ok: true });
   });
   it('the chest opens only after every wave died', async () => {
     const { LANDS, DUNGEON_WAVES } = await import('../src/world/stages');

@@ -71,7 +71,7 @@ export function applyKill(s: GameState, stageN: number, mon: StageMon, boss: boo
   const n = animal ? 0 : boss ? 3 : elite ? (rnd() < pay ? 1 : 0) : rnd() < (0.04 + effN * 0.0006) * pay ? 1 : 0;
   const setId = LAND_SET[st.land.id];
   for (let i = 0; i < n; i++) {
-    const set = (boss && i === 0) || (elite && rnd() < 0.15) ? setId : undefined;   // (decided first: a set piece rolls Legend / SL more often)
+    const set = (boss && i === 0) || (elite && rnd() < 0.2) ? setId : undefined;   // (decided first: a set piece rolls Legend / SL more often)
     let rar = Math.min(5, rollRarity(rnd, st.mf + d.mf, boss ? Math.max(st.minRar, 2) : elite ? st.minRar + 1 : st.minRar, set && boss ? SET_TOP : 1));   // (director 27 Nov: golden monsters' set pieces keep the plain odds — on the last maps they start at Super Rare)
     // SL pity: no SL in SL_PITY gear drops -> the next one is SL
     const pv = s as GameState & { slPity?: number }; pv.slPity = rar === 5 ? 0 : (pv.slPity ?? 0) + 1;

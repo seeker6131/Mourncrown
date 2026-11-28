@@ -2020,15 +2020,20 @@ export class Panels implements GuildHost {
   }
 
   // ---------------- DAILY DUNGEON ----------------
+  /** 📅 the land chosen in the dungeon window on a Saturday / Sunday (-1 = the hero's own) */
+  dgPick = -1;
   buildDungeon(c: Phaser.GameObjects.Container) {
-    const s = S(), ui = this.ui, k = this.k, di = act('dungeonInfo', {}), st = dungeonStage(di.li, s.level), set = SETS[LAND_SET[st.land.id]];
-    const W = Math.min(460, ui.VW - 20), H = 260, left = di.max - di.used;
+    const s = S(), ui = this.ui, k = this.k, di = act('dungeonInfo', {}) as ReturnType<typeof act<'dungeonInfo'>> & { today?: number };
+    // 📅 (director 28 Nov) the land by the day: Monday land 1 … Friday land 5; the weekend — choose (the buttons below)
+    const today = di.today ?? -1, li = today >= 0 ? today : (this.dgPick >= 0 && this.dgPick < LANDS.length ? this.dgPick : di.li);
+    const st = dungeonStage(li, s.level), set = SETS[LAND_SET[st.land.id]];
+    const W = Math.min(480, ui.VW - 20), H = 300, left = di.max - di.used;
     const { x, y, g } = this.window(c, W, H, '⚔ ดันเจี้ยนรายวัน — ถ้ำเงา');
     loadIdle(ui, [st.land.boss.key], () => { if (this.cur === 'dungeon') this.rebuild(); });
     g.fillStyle(0x0a0705, 0.6).fillRoundedRect(x + 14, y + 32, W - 28, H - 80, 4);
     if (ui.textures.exists(`c_${st.land.boss.key}_idle`)) { const im = ui.add.image(x + W - 70, y + 150, `c_${st.land.boss.key}_idle`, 0).setOrigin(0.5, 1); im.setScale(96 / im.height); c.add(im); }
     c.add(k.text(x + 24, y + 40, [
-      `ดินแดน: ${st.land.name} (ตามเลเวลของคุณ) • มอน Lv${st.level}`,
+      `${today >= 0 ? '📅 วันนี้' : '📅 เสาร์-อาทิตย์ เลือกเองได้'}: ${st.land.name} • มอน Lv${st.level} (ตามเลเวลคุณ)`,
       `🕳 ถ้ำ: เดินลึกเข้าไป เจอมอน ${DUNGEON_WAVES.length} คลื่น (${DUNGEON_WAVES.join(' → ')} ตัว แกร่งขึ้นทุกคลื่น)`,
       `สุดถ้ำ: บอส ${st.land.boss.name} + ลูกน้อง 2 ตัว`,
       `เวลา ${DUNGEON_SECS / 60} นาที • ในดันเจี้ยนมอนจะไล่ตีคุณ!`,
@@ -2037,9 +2042,11 @@ export class Panels implements GuildHost {
       '   + ทอง + ผลึกมานา 3-5 • มอนทองก็มีโอกาสเกิด',
       '',
       `เข้าได้วันละ ${di.max} ครั้ง (VIP 3) • วันนี้เหลือ ${left} ครั้ง`,
-    ].join('\n'), 8.5, '#e8dcc0', { lineSpacing: 3 }));
+      `🗓 จ. ${LANDS[0].name} • อ. ${LANDS[1].name} • พ. ${LANDS[2].name} • พฤ. ${LANDS[3].name} • ศ. ${LANDS[4].name} • ส.-อา. เลือกเอง`,
+    ].join('\n'), 8.5, '#e8dcc0', { lineSpacing: 3, wordWrap: { width: W - 150 } }));
+    if (today < 0) LANDS.forEach((L, i) => c.add(k.button(x + 16 + i * ((W - 32) / LANDS.length), y + H - 74, (W - 32) / LANDS.length - 4, 22, `${i === li ? '✔ ' : ''}${SETS[LAND_SET[L.id]].name}`, () => { this.dgPick = i; this.rebuild(); }, { size: 8, color: i === li ? 0x7a5a10 : 0x3a2c14 })));
     c.add(k.button(x + W / 2 - 80, y + H - 40, 160, 28, left > 0 ? '⚔ เข้าดันเจี้ยน' : 'วันนี้ครบแล้ว', () => {
-      this.close(); (ui as unknown as { enterStage?: (n: number) => void }).enterStage?.(DUNGEON + di.li);
+      this.close(); (ui as unknown as { enterStage?: (n: number) => void }).enterStage?.(DUNGEON + li);
     }, { size: 11, color: 0x7a2a10, disabled: left <= 0 }));
   }
 

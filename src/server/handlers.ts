@@ -29,7 +29,7 @@ import { DRAGON_BOUNTY, type MountId } from '../data/mounts';
 import { bountyOf, markBounty, BOUNTY_HP, BOUNTY_SLOT } from '../systems/bounty';
 import { MONSTERS, type MonsterKind } from '../data/monsters';
 import { TOWER, TOWER_CUR, isTower, towerOf, towerMay, towerStage, towerLand, towerLandOld, towerLevel, towerBossFloor, towerCount, towerMinMs, TOWER_SECS, TOWER_TOP, towerGold, towerShards, towerBoxes, TOWER_OLD_UNTIL, towerOldCount, TOWER_TITLES, towerStart, towerMonthEnd } from '../systems/tower';
-import { STAGES, WILD, PITS, stageOf, scaleStats, LANDS, DUNGEON, isDungeon, dungeonLand, DUNGEON_NEED, DUNGEON_SECS, RAID, isRaid, RAID_LAND, isWbMap, type Land } from '../world/stages';
+import { STAGES, WILD, PITS, stageOf, scaleStats, LANDS, DUNGEON, isDungeon, dungeonOpen, dungeonPick, dungeonToday, DUNGEON_NEED, DUNGEON_SECS, RAID, isRaid, RAID_LAND, isWbMap, type Land } from '../world/stages';
 import { pickBase, makeGear, rollRarity, rollSetRarity, isGear } from '../systems/loot';
 import { WB } from './mapSim';
 import { LAND_SET } from '../data/sets';
@@ -44,6 +44,7 @@ import { gatherReward, brew, type Vein } from '../systems/alchemy';
 import { derive } from '../systems/stats';
 import { addItem, sellUid, sellJunk, tryUpgrade, dismantle, equip, unequipUid, useItem } from '../systems/inventory';
 import { dismantleYield, disMatch, autoDis } from '../systems/lootOpt';
+import { luckyReady, LUCKY_TRY } from '../systems/luckySet';
 import { spinWheel, openPick, WHEEL_OPEN } from '../systems/wheel';
 import { spinDiamond, starTrade, DWHEEL_OPEN } from '../systems/diamondWheel';
 import { spinWings, spinMounts, WSLOT_OPEN } from '../systems/wings';
@@ -150,7 +151,7 @@ export const handlers = {
       return { ok: true, f };
     }
     if (isDungeon(a.n)) {   // daily dungeon: 2 runs a day (VIP 3), land by level
-      const li = a.n - DUNGEON; if (li > dungeonLand(s.level)) return no('level');
+      const li = a.n - DUNGEON; if (!dungeonOpen(li, c.now)) return no('day');   // (📅 the land of the day — Saturday / Sunday any)
       const d = dungeonRuns(s, c.now); if (d.used >= d.max) return no('runs');
       d.used++; mem.map = a.n; mem.dungeon = { li, start: c.now, kills: 0, sids: new Set() }; (d as { run?: { li: number; at: number } }).run = { li, at: c.now }; mem.dmg = dpsOf(s) * 5; mem.dmgT = c.now;
       return { ok: true };
@@ -647,7 +648,7 @@ export const handlers = {
     if (secs > DUNGEON_SECS + 30) return no('time');
     mem.dungeon = null; if (run) delete (s as { dng?: { run?: unknown } }).dng!.run; pstats(s).dungeons++;
     const st = stageOf(DUNGEON + d.li, s.level), set = LAND_SET[LANDS[d.li].id], gear: { id: string; rar: number; set?: string; dis?: { shards: number; cores: number } }[] = [];
-    for (let i = 0; i < (c.rnd() < 0.3 ? 2 : 1); i++) {   // set pieces: Rare or better
+    for (let i = 0; i < (c.rnd() < 0.5 ? 2 : 1); i++) {   // set pieces: Rare or better (director 28 Nov: a little easier — never shown)
       const rar = Math.max(2, Math.min(5, rollSetRarity(c.rnd, st.mf, 2))), b = pickBase(c.rnd, rar, s.cls);
       const y = autoDis(s, itemDef(b.id).rarity, rar, true, c.now);   // (👑 VIP auto-dismantle holds for the chest too)
       if (y && addItem(s, 'mana_shard', y.shards)) { if (y.cores) addItem(s, 'ancient_core', y.cores); gear.push({ id: b.id, rar, set, dis: y }); continue; }
@@ -655,7 +656,8 @@ export const handlers = {
     }
     const gold = Math.round(200 + st.level * 40), shards = 3 + Math.floor(c.rnd() * 3);
     s.gold += gold; addItem(s, 'mana_shard', shards); passAdd(s, PASS_SEASON, 'dungeon', c.now);
-    return { gold, shards, gear };
+    const luckyWant = luckyReady(s, c.now) && c.rnd() < LUCKY_TRY ? set : undefined;   // (🍀 the lucky set of the 3 days — the Player object asks D1 who is first: server/worker.ts luckyGrant)
+    return { gold, shards, gear, ...(luckyWant ? { luckyWant } : {}) };
   },
   /** 🎟 the season pass: the season, this hero's points / level / what was claimed */
   passInfo: (s: GameState, _a: object, c: Ctx) => {
@@ -666,7 +668,7 @@ export const handlers = {
   },
   passClaim: (s: GameState, a: { lv: number; row: 'f' | 'p' }, c: Ctx) => passClaim(s, PASS_SEASON, Number(a.lv), a.row === 'p' ? 'p' : 'f', c.now),
   passPlate: (s: GameState, a: { on: boolean }) => passPlate(s, !!a.on),
-  dungeonInfo: (s: GameState, _a: object, c: Ctx) => ({ ...dungeonRuns(s, c.now), li: dungeonLand(s.level) }),
+  dungeonInfo: (s: GameState, _a: object, c: Ctx) => ({ ...dungeonRuns(s, c.now), li: dungeonPick(s.level, c.now), today: dungeonToday(c.now) }),
   /** 🗼 the tower this month: best floor, where a climb starts, when the month ends */
   towerInfo: (s: GameState, _a: object, c: Ctx) => { const t = towerOf(s, c.now); return { best: t.best, start: towerStart(t.best), next: t.next && c.now - t.next.at < 10 * 60000 ? t.next.f : 0, ends: towerMonthEnd(c.now) }; },
   /** 🗼 a floor cleared: every monster of it died, in a believable time — the first clear this month pays (systems/tower.ts) */
