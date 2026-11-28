@@ -30,6 +30,8 @@ export interface MapSelectOpts {
   openDungeon: () => void;
   /** 🗼 the tower window (director 28 Nov: "I don't see the button" — it was only in the old map list) */
   openTower?: () => void;
+  /** open on this map (👹 the boss list — ui/bossListDom.ts) */
+  pick?: number;
 }
 
 export function openMapSelect(o: MapSelectOpts) {
@@ -39,6 +41,7 @@ export function openMapSelect(o: MapSelectOpts) {
   const best = [...STAGES].reverse().find(st => can(st.n))?.n ?? 1;
   const beaten = new Set((s as { bossFirst?: number[] }).bossFirst ?? []);
   let land = lastLand >= 0 && can(lastLand * 10 + 1) ? lastLand : Math.floor((best - 1) / 10), sel = land === Math.floor((best - 1) / 10) ? best : land * 10 + 1;
+  if (o.pick && o.pick <= STAGES.length && can(o.pick)) { sel = o.pick; land = Math.floor((o.pick - 1) / 10); }
   const p = document.createElement('div'); p.id = ID;
   p.style.cssText = 'position:fixed;inset:0;z-index:31;display:grid;place-items:center;background:rgba(6,4,10,.66);font-family:system-ui,sans-serif;color:#f3e6c4;padding:8px';
   p.addEventListener('click', e => { if (e.target === p) closeMapSelect(); });

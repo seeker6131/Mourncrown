@@ -73,6 +73,7 @@ import { sfx } from '../audio/sfx';
 import { refreshSkinEvent, skinEventShown, skinEventLeft, openSkinChest, skinEventOn, skinEventPopup } from '../ui/skinChest';
 import { ensureDot } from '../world/skinFx';
 import { openWiki } from '../ui/wiki';
+import { openBossList } from '../ui/bossListDom';
 import chestUrl from '../assets/event/chest.png?url';
 import { wbFlag, fmtDmg, WB_BANDS } from '../systems/worldBoss';
 import { wb, wbShown, wbLive, wbLeft, refreshWb, openWorldBoss, wbToast } from '../ui/worldBossDom';
@@ -525,6 +526,12 @@ export class TdUIScene extends Phaser.Scene {
         if (td.dungeon || td.raid || td.defense || td.townRaid || td.warSide || td.dead) { sfx.error(); bus.emit(EV.TOAST, 'ตอนนี้เลือกแผนที่ไม่ได้ — จบกิจกรรมที่ทำอยู่ก่อน', '#ffb08a'); return; }
         td.stageSelect();
       }, { size: 10, color: 0x3a5a2a }), 'map'); this.root.add(mb); }
+    // 👹 where the roaming bosses are now (player 28 Nov) — a row opens the map window on that map (ui/bossListDom.ts)
+    this.root.add(k.button(46, 164, 34, 20, '👹', () => {
+      const td = this.td as unknown as { dungeon?: unknown; raid?: unknown; defense?: unknown; townRaid?: boolean; warSide?: unknown; dead?: boolean; stageSelect(n?: number): void };
+      const busy = td.dungeon || td.raid || td.defense || td.townRaid || td.warSide || td.dead;
+      openBossList(S(), busy ? undefined : n => td.stageSelect(n));
+    }, { size: 10, color: 0x6a2414 }));
     // 🤝 trading: not in a fight, PvP or a dungeon (ui/tradeDom.ts)
     setTradeGuard(() => { const td = this.td as unknown as { dungeon?: unknown; raid?: unknown; defense?: unknown; townRaid?: boolean; warSide?: unknown; dead?: boolean; stageN?: number }; return td.dungeon || td.raid || td.defense || td.townRaid || td.warSide || td.dead || isPvp(td.stageN ?? 0) ? 'fight' : null; });
     // 🤝 the party (net/party.ts): the window, an invite card, and the members under the buttons (where each one is)
