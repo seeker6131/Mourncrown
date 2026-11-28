@@ -2,7 +2,7 @@ import { openWeekly } from '../ui/weeklyDom';
 import { brRound, brNext } from '../systems/br';
 import { SKIN_BY_ID } from '../data/skins';
 import { claimMainQuest } from '../ui/questClaim';
-import { PVP, STAGES } from '../world/stages';
+import { PVP, HEAVEN } from '../world/stages';
 import { PVP_REQ } from '../systems/pvp';
 import { energyLeft, GATHER_FULL, GATHER_TAIL } from '../systems/economy';
 // HUD + menus for the top-down game. Runs on top of TopDownScene and reuses the shared Panels
@@ -73,7 +73,7 @@ import { sfx } from '../audio/sfx';
 import { refreshSkinEvent, skinEventShown, skinEventLeft, openSkinChest, skinEventOn, skinEventPopup } from '../ui/skinChest';
 import { ensureDot } from '../world/skinFx';
 import { openWiki } from '../ui/wiki';
-import { openBossList, bossesNow } from '../ui/bossListDom';
+import { openBossList, bossesNow, rbMap } from '../ui/bossListDom';
 import chestUrl from '../assets/event/chest.png?url';
 import { wbFlag, fmtDmg, WB_BANDS } from '../systems/worldBoss';
 import { wb, wbShown, wbLive, wbLeft, refreshWb, openWorldBoss, wbToast } from '../ui/worldBossDom';
@@ -530,7 +530,7 @@ export class TdUIScene extends Phaser.Scene {
     this.root.add(k.button(46, 164, 34, 20, '👹', () => {
       const td = this.td as unknown as { dungeon?: unknown; raid?: unknown; defense?: unknown; townRaid?: boolean; warSide?: unknown; dead?: boolean; stageSelect(n?: number): void };
       const busy = td.dungeon || td.raid || td.defense || td.townRaid || td.warSide || td.dead;
-      openBossList(S(), busy ? undefined : n => td.stageSelect(n));
+      openBossList(S(), busy ? undefined : n => td.stageSelect(n === HEAVEN ? undefined : n));   // (🪽 Fallen Heaven: its tile on the map window)
     }, { size: 10, color: 0x6a2414 }));
     { // (player 28 Nov: "hard to tell when a boss comes") a red count on 👹 that blinks while bosses are out; a line when one comes
       const dot = this.add.circle(78, 164, 6, 0xd03020).setStrokeStyle(1, 0xffffff), dn = k.text(78, 159, '', 7, '#ffffff').setOrigin(0.5, 0);
@@ -540,7 +540,7 @@ export class TdUIScene extends Phaser.Scene {
       const show = () => { if (!dot.active) return; const n = bossesNow().length; dot.setVisible(n > 0); dn.setVisible(n > 0).setText(String(n)); glow.setVisible(n > 0); };
       const onRb = (m: { k: string; n: number; name: string }) => {
         show();
-        if (m.k === 'spawn' && m.n >= 1 && m.n <= STAGES.length) { sfx.bossRoar(); bus.emit(EV.TOAST, `👹 บอสเร่ร่อน "${m.name}" โผล่ที่แผนที่ ${m.n}! — กด 👹 ทางซ้ายเพื่อดู`, '#ff9a6a'); }
+        if (m.k === 'spawn' && rbMap(m.n)) { sfx.bossRoar(); bus.emit(EV.TOAST, m.n === HEAVEN ? `🪽 บอส "${m.name}" โผล่ที่สวรรค์ที่ล่มสลาย! — กด 👹 ทางซ้ายเพื่อดู` : `👹 บอสเร่ร่อน "${m.name}" โผล่ที่แผนที่ ${m.n}! — กด 👹 ทางซ้ายเพื่อดู`, '#ff9a6a'); }
       };
       bus.on('rb:note', onRb); bus.on('rb:list', show); this.events.once('shutdown', () => { bus.off('rb:note', onRb); bus.off('rb:list', show); });
       this.time.addEvent({ delay: 5000, loop: true, callback: show }); show(); }

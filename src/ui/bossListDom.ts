@@ -3,7 +3,9 @@
 // opens the map window with that map chosen (the same as picking it there — you land at the map's entrance and look for it).
 // Asked from the server only when opened (no polling: the server quota).
 import { tr } from '../core/i18n';
-import { STAGES } from '../world/stages';
+import { STAGES, HEAVEN, HEAVEN_REQ } from '../world/stages';
+/** the maps whose roaming bosses are shown: the monster maps and 🪽 Fallen Heaven (players 28 Nov: "no warning for the Fallen Heaven boss") */
+export const rbMap = (n: number) => (n >= 1 && n <= STAGES.length) || n === HEAVEN;
 import { SERVER } from '../net/cloud';
 import type { GameState } from '../core/state';
 import { bus } from '../core/events';
@@ -17,7 +19,7 @@ const live = new Map<number, { name: string; until: number }>(); let known = fal
 bus.on('rb:list', (l: B[]) => { live.clear(); for (const b of l) live.set(Number(b.n), { name: String(b.name), until: Date.now() + Number(b.left) }); known = true; });
 bus.on('rb:note', (m: { k: string; n: number; name: string; left?: number }) => { if (m.k === 'spawn') live.set(Number(m.n), { name: String(m.name), until: Date.now() + (Number(m.left) || 8 * 60000) }); else if (m.k !== 'warn') live.delete(Number(m.n)); });
 /** roaming bosses alive now on the monster maps (from the world chat) */
-export const bossesNow = (): B[] => { const now = Date.now(); return [...live].filter(([n, v]) => v.until > now && n >= 1 && n <= STAGES.length).map(([n, v]) => ({ n, name: v.name, left: v.until - now })); };
+export const bossesNow = (): B[] => { const now = Date.now(); return [...live].filter(([n, v]) => v.until > now && rbMap(n)).map(([n, v]) => ({ n, name: v.name, left: v.until - now })); };
 const esc = (t: string) => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 
 export function closeBossList() { document.getElementById(ID)?.remove(); }
@@ -33,13 +35,13 @@ export function openBossList(s: GameState, pick?: (n: number) => void) {
   const all = !!(s as unknown as { tdUnlockAll?: boolean }).tdUnlockAll;
   const draw = (loading: boolean, failed = false) => {
     if (!p.isConnected) return;
-    const list = cache.list.filter(b => b.n >= 1 && b.n <= STAGES.length).sort((a, b) => a.n - b.n);
+    const list = cache.list.filter(b => rbMap(b.n)).sort((a, b) => a.n - b.n);
     const rows = list.map(b => {
-      const st = STAGES[b.n - 1], can = all || s.level >= st.req, min = Math.max(1, Math.ceil(b.left / 60000));
+      const hv = b.n === HEAVEN, st = hv ? { level: 0, req: HEAVEN_REQ } : STAGES[b.n - 1], can = all || s.level >= st.req, min = Math.max(1, Math.ceil(b.left / 60000));
       return `<button data-n="${b.n}" ${can && pick ? '' : 'disabled'} style="display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:9px 12px;border-radius:10px;border:1px solid ${can ? '#a8442a' : '#4a3a30'};background:${can ? 'linear-gradient(180deg,#4a1a10,#2a0c08)' : '#1a1410'};color:inherit;font:inherit;cursor:${can && pick ? 'pointer' : 'default'};opacity:${can ? 1 : 0.6}">
         <span style="font-size:22px">👹</span>
         <span style="flex:1;min-width:0"><b style="display:block;font-size:14px;color:#ffd0a0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(tr(b.name))}</b>
-        <span style="font-size:12px;opacity:.85">${tr('แผนที่')} ${b.n} • ${tr('มอน')} Lv${st.level} • ${tr('อีก')} ~${min} ${tr('นาที')}</span></span>
+        <span style="font-size:12px;opacity:.85">${hv ? `🪽 ${tr('สวรรค์ที่ล่มสลาย')} • Lv${HEAVEN_REQ}+` : `${tr('แผนที่')} ${b.n} • ${tr('มอน')} Lv${st.level}`} • ${tr('อีก')} ~${min} ${tr('นาที')}</span></span>
         <span style="font-size:12px;font-weight:800;color:${can ? '#ffe08a' : '#a89070'};white-space:nowrap">${can ? (pick ? tr('เลือกแผนที่ ›') : '') : `🔒 Lv${st.req}`}</span></button>`;
     }).join('');
     const body = loading && !list.length ? `<div style="opacity:.7;padding:10px 0">${tr('กำลังโหลด…')}</div>`
