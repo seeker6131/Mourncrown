@@ -44,7 +44,7 @@ import { potCount, POT_CD } from '../systems/potions';
 import { openReport } from '../net/report';
 import { openChat } from '../ui/chatDom';
 import { chatHub, WORLD_LV } from '../net/chatHub';
-import { party, partySay, roomLabel } from '../net/party';
+import { party, partySay, roomLabel, follow } from '../net/party';
 import { openParty, inviteCard } from '../ui/partyDom';
 import { setTradeGuard } from '../ui/tradeDom';
 import { isPvp } from '../world/stages';
@@ -558,7 +558,7 @@ export class TdUIScene extends Phaser.Scene {
       const draw = () => {
         const p = party.p, me = myId(); if (!p) { pt.setText('').setVisible(false); return; }
         const n = party.nearNow(), rows = p.members.filter(m => m.id !== me).map(m => `${m.id === p.leader ? '👑' : '•'} ${m.name} Lv${m.lv} · ${tr(roomLabel(m.room))}`);
-        pt.setData('noTr', true).setText([...rows, n ? `✨ EXP +${partyExpBonus(n)}%` : ''].filter(Boolean).join('\n') || tr('รอเพื่อนตอบรับ...')).setVisible(true);
+        pt.setData('noTr', true).setText([...rows, n ? `✨ EXP +${partyExpBonus(n)}%` : '', follow.id ? `👣 ${tr('กำลังเดินตาม')} ${follow.name} (${tr('ขยับเพื่อเลิก')})` : ''].filter(Boolean).join('\n') || tr('รอเพื่อนตอบรับ...')).setVisible(true);
       };
       const onInv = () => inviteCard();
       bus.on('party:changed', draw); bus.on('party:inv', onInv); this.events.once('shutdown', () => { bus.off('party:changed', draw); bus.off('party:inv', onInv); });

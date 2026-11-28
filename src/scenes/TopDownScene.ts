@@ -64,7 +64,7 @@ import { abNote, abDied, abClear, abTake } from '../systems/autoBack';
 import { farmGoal, farmLeft, farmDone, FARM_KEYS, FARM_NAMES, type FarmGoal } from '../systems/farm';
 import { accountName } from '../net/cloud';
 import { RoomLink } from '../net/room';
-import { partyRoom, friendShard, party } from '../net/party';
+import { partyRoom, friendShard, party, follow, setFollow, myRoom, roomStage, roomLabel } from '../net/party';
 import { BotCrowd } from '../world/botCrowd';
 import { botRoomOk } from '../systems/bots';
 import { openMonument } from '../ui/monumentDom';
@@ -2371,6 +2371,32 @@ export class TopDownScene extends Phaser.Scene {
     bus.emit(EV.STATE_CHANGED);
   }
   /** returns the direction to walk this frame (or 0,0) and attacks / casts / gathers when in reach */
+  followMapT = 0; followNoteT = 0;
+  /** 👣 following a party friend (net/party.ts follow): on another map — go there (if the level allows); here — walk after them,
+   *  a little behind; close enough — null (AUTO fights around them, or the hero stands) */
+  followStep(time: number): [number, number] | null {
+    const m = party.p?.members.find(q => q.id === follow.id), s = S();
+    if (!m) { setFollow(''); bus.emit(EV.TOAST, '👣 เลิกเดินตาม — เพื่อนไม่อยู่ในปาร์ตี้แล้ว', '#ffd8a0'); return null; }
+    const base = (r: string) => r.replace(/-\d+$/, '');
+    if (base(m.room) !== base(myRoom())) {
+      if (time < this.followMapT) return null;
+      this.followMapT = time + 4000;
+      const st = roomStage(m.room), busy = this.dungeon || this.raid || this.defense || this.townRaid || this.warSide || isPvp(this.stageN);
+      if (st && st <= STAGES.length && st !== this.stageN && !busy) {
+        const all = !!(s as unknown as { tdUnlockAll?: boolean }).tdUnlockAll;
+        if (!all && s.level < STAGES[st - 1].req) { setFollow(''); bus.emit(EV.TOAST, `👣 ${m.name} ไปแผนที่ ${st} — เลเวลยังไม่ถึง (ต้อง Lv${STAGES[st - 1].req}) เลิกเดินตาม`, '#ff8a6a'); return null; }
+        bus.emit(EV.TOAST, `👣 ตาม ${m.name} ไปแผนที่ ${st}`, '#9fffb0'); this.enterStage(st); return null;
+      }
+      if (time > this.followNoteT) { this.followNoteT = time + 30000; bus.emit(EV.TOAST, `👣 ${m.name} อยู่ที่ ${roomLabel(m.room)} — รอเพื่อนกลับมาแผนที่มอน`, '#ffd8a0'); }
+      return null;
+    }
+    const o = this.link?.others.get(follow.id); if (!o) return null;
+    const h = this.hero, d = Math.hypot(o.x - h.x, o.y - h.y);
+    if (d > (s.auto ? 170 : 46)) { const st = this.steer(o, o.x, o.y + 14, time); this.autoBad.delete(o); return st; }   // (a friend is never "unreachable" for long: plan again next time)
+    if (!s.auto && this.autoTarget === o) this.autoTarget = null;
+    if (s.auto) this.autoHome = { x: o.x, y: o.y, n: this.stageN };   // (AUTO's farm circle goes with the friend)
+    return null;
+  }
   autoStep(time: number): [number, number] {
     const s = S(), h = this.hero, d = derive(s);
     const bad = (o: object) => (this.autoBad.get(o) ?? 0) > time;
@@ -3047,6 +3073,8 @@ export class TopDownScene extends Phaser.Scene {
     }
     if (mx || my) this.manualT = time;
     if ((mx || my || S().auto) && this.walkGoal) { this.walkStop(); this.navGo = null; }   // (the stick or AUTO takes over — and the quest walk is called off)
+    if (follow.id && (mx || my)) { setFollow(''); bus.emit(EV.TOAST, '👣 เลิกเดินตามแล้ว (ขยับเอง)', '#ffd8a0'); }   // (👣 the stick takes over)
+    else if (follow.id && !this.dead && !this.attacking && !this.panelBlocks && !this.selectUi) { const f = this.followStep(time); if (f) [mx, my] = f; }
     if (S().auto && !mx && !my && !this.dead && !this.attacking && !this.panelBlocks && !this.selectUi) [mx, my] = this.autoStep(time);
     else if (this.walkGoal && !this.dead && !this.attacking && !this.panelBlocks && !this.selectUi) [mx, my] = this.walkStep(time);
     const len = Math.hypot(mx, my);
