@@ -1209,6 +1209,7 @@ export class Room {
   }
   /** (chat-world) roaming bosses alive now, by map — for the map-select screen */
   bosses = new Map<number, { name: string; until: number }>();
+  bossList() { const now = Date.now(); return [...this.bosses].filter(([, v]) => v.until > now).map(([n, v]) => ({ n, name: v.name, left: v.until - now })); }
   /** (chat-world) who is playing now: account → last sign of life (15 min without one = gone) */
   online = new Map<string, number>(); onlineT = 0;
   /** (chat-world) player-minutes played today (UTC day — Cloudflare's day), kept in storage across restarts */
@@ -1347,8 +1348,8 @@ export class Room {
       const text = b.k === 'spawn' ? `👹 บอสเร่ร่อน "${b.name}" ปรากฏตัวที่ ${mapName(b.n)}! ไปรุมกันเร็ว` : b.k === 'dead' ? `👑 ${b.by} ปราบ "${b.name}" ที่ ${mapName(b.n)} สำเร็จ!` : `💨 "${b.name}" หายไปจาก ${mapName(b.n)} แล้ว`;
       const line = { id: '', name: '📢 ประกาศ', text, at: now };
       this.hist = [...this.hist, line].slice(-100);
-      const msg = JSON.stringify({ t: 'c', id: '', name: line.name, text });
-      for (const w of this.state.getWebSockets()) { try { w.send(msg); } catch { /* closing */ } }
+      const msg = JSON.stringify({ t: 'c', id: '', name: line.name, text }), rb = JSON.stringify({ t: 'rb', k: b.k, n: b.n, name: b.name, left: 8 * 60000 });   // (👹 the games' boss button blinks / counts — ui/bossListDom.ts)
+      for (const w of this.state.getWebSockets()) { try { w.send(msg); w.send(rb); } catch { /* closing */ } }
       return new Response('{}');
     }
     if (u.pathname === '/say') {   // (the raid room) a line for everyone in world chat
@@ -1386,7 +1387,7 @@ export class Room {
     }
     if (u.pathname === '/onlinelist') { const now = Date.now(); await this.useLoad(now); for (const [k, t] of this.online) if (now - t > 5 * 60000) this.online.delete(k); return new Response(JSON.stringify({ ids: [...this.online.keys()], h: Math.round(this.use.mins / 6) / 10 })); }   // (the back office)
     if (u.pathname === '/count') { const now = Date.now(); await this.useLoad(now); for (const [k, t] of this.online) if (now - t > 5 * 60000) this.online.delete(k); return new Response(JSON.stringify({ n: this.online.size, shown: this.online.size + await botsNow(this.env, now), h: Math.round(this.use.mins / 6) / 10 })); }
-    if (u.pathname === '/bosslist') { const now = Date.now(); return new Response(JSON.stringify([...this.bosses].filter(([, v]) => v.until > now).map(([n, v]) => ({ n, name: v.name, left: v.until - now })))); }
+    if (u.pathname === '/bosslist') return new Response(JSON.stringify(this.bossList()));
     for (const old of this.state.getWebSockets(id)) { try { old.close(4000, 'again'); } catch { /* gone */ } }   // one connection per player
     const pair = new WebSocketPair(), client = pair[0], server = pair[1] as WSX;
     if (this.all().filter(x => x.a.id !== id).length >= roomCap(u.searchParams.get('room') ?? '')) {   // full: the game moves on to the next room of this map
@@ -1395,7 +1396,7 @@ export class Room {
     }
     this.state.acceptWebSocket(server, [id]);
     server.serializeAttachment({ id, room: u.searchParams.get('room') ?? '', name, n: 0, win: Date.now(), chatT: 0, join: Date.now(), bud: 0, budT: Date.now() } as Who);
-    if ((u.searchParams.get('room') ?? '').startsWith('chat')) { server.send(JSON.stringify({ t: 'hi', you: id, name, hist: this.hist })); return new Response(null, { status: 101, webSocket: client } as ResponseInit); }
+    if ((u.searchParams.get('room') ?? '').startsWith('chat')) { server.send(JSON.stringify({ t: 'hi', you: id, name, hist: this.hist, ...(u.searchParams.get('room') === 'chat-world' ? { rb: this.bossList() } : {}) })); return new Response(null, { status: 101, webSocket: client } as ResponseInit); }
     const others = this.state.getWebSockets().filter(w => w !== server).map(w => (w as WSX).deserializeAttachment() as Who).filter(o => o && o.id !== id && o.p);
     // srv: the room runs this map's monsters (the game sends the map's walls and only shows them)
     const bn = botRoomOk(u.searchParams.get('room') ?? '') ? await botsPerRoom(this.env) : 0;   // (🤖 + the server's clock: every game shows them alike)

@@ -6,19 +6,29 @@ import { tr } from '../core/i18n';
 import { STAGES } from '../world/stages';
 import { SERVER } from '../net/cloud';
 import type { GameState } from '../core/state';
+import { bus } from '../core/events';
 
 const ID = 'mc-boss';
 type B = { n: number; name: string; left: number };
 let cache: { at: number; list: B[] } = { at: 0, list: [] };
+// (player 28 Nov: "hard to tell when a boss comes") the world chat tells every game when a roaming boss comes / leaves / falls
+//  (server/worker.ts /wbnote → { t: 'rb' }; the list on connect) — the 👹 button blinks with the count, a line pops up
+const live = new Map<number, { name: string; until: number }>(); let known = false;
+bus.on('rb:list', (l: B[]) => { live.clear(); for (const b of l) live.set(Number(b.n), { name: String(b.name), until: Date.now() + Number(b.left) }); known = true; });
+bus.on('rb:note', (m: { k: string; n: number; name: string; left?: number }) => { if (m.k === 'spawn') live.set(Number(m.n), { name: String(m.name), until: Date.now() + (Number(m.left) || 8 * 60000) }); else if (m.k !== 'warn') live.delete(Number(m.n)); });
+/** roaming bosses alive now on the monster maps (from the world chat) */
+export const bossesNow = (): B[] => { const now = Date.now(); return [...live].filter(([n, v]) => v.until > now && n >= 1 && n <= STAGES.length).map(([n, v]) => ({ n, name: v.name, left: v.until - now })); };
 const esc = (t: string) => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 
 export function closeBossList() { document.getElementById(ID)?.remove(); }
 /** open the list; `pick(n)` = open the map window on map n (undefined = choosing a map is not possible now) */
+let openedAt = 0;
 export function openBossList(s: GameState, pick?: (n: number) => void) {
-  if (document.getElementById(ID)) { closeBossList(); return; }
+  if (document.getElementById(ID)) { if (Date.now() - openedAt > 400) closeBossList(); return; }   // (the same tap's late events must not close it again)
+  openedAt = Date.now();
   const p = document.createElement('div'); p.id = ID;
   p.style.cssText = 'position:fixed;inset:0;z-index:32;display:grid;place-items:center;background:rgba(6,4,10,.6);font-family:system-ui,sans-serif;color:#f3e6c4;padding:10px';
-  p.addEventListener('click', e => { if (e.target === p) closeBossList(); });
+  p.addEventListener('click', e => { if (e.target === p && Date.now() - openedAt > 400) closeBossList(); });
   document.body.append(p);
   const all = !!(s as unknown as { tdUnlockAll?: boolean }).tdUnlockAll;
   const draw = (loading: boolean, failed = false) => {
@@ -43,6 +53,7 @@ export function openBossList(s: GameState, pick?: (n: number) => void) {
     (p.querySelector('.x') as HTMLElement).onclick = closeBossList;
     p.querySelectorAll<HTMLButtonElement>('button[data-n]').forEach(b => b.onclick = () => { if (b.disabled || !pick) return; closeBossList(); pick(Number(b.dataset.n)); });
   };
+  if (known) { cache = { at: Date.now(), list: bossesNow() }; draw(false); return; }   // (known from the world chat: no request)
   draw(true);
   if (Date.now() - cache.at < 20000) { draw(false); return; }
   fetch(SERVER + '/bosses').then(r => r.json()).then((j: { list?: B[] }) => { cache = { at: Date.now(), list: j.list ?? [] }; draw(false); }).catch(() => draw(false, true));
