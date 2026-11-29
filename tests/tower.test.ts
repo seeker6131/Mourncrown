@@ -24,8 +24,8 @@ describe('🗼 the tower', () => {
   });
   it('a clear needs every monster and a believable time; a second clear pays a little', () => {
     const s = newGameState(); s.level = 60; const mem = newMem(); useMem(mem);
-    handlers.enterMap(s, { n: TOWER, f: 1 }, ctx(T0)); mem.tower!.kills = Math.min(towerCount(1), towerOldCount(1)) - 1;   // (short of both the new floor and an old game's)
-    expect(handlers.towerClear(s, {}, ctx(T0 + 20000))).toEqual({ refused: 'kills' });
+    handlers.enterMap(s, { n: TOWER, f: 1 }, ctx(T0)); mem.tower!.kills = Math.min(towerCount(1), towerOldCount(1)) - 2;   // (short of both the new floor and an old game's — by two: one short is let through since 29 Nov)
+    expect(handlers.towerClear(s, {}, ctx(T0 + 20000))).toMatchObject({ refused: 'kills', got: mem.tower!.kills, need: towerCount(1) });
     mem.tower!.kills = towerCount(1);
     expect(handlers.towerClear(s, {}, ctx(T0 + towerMinMs(1) - 500))).toEqual({ refused: 'fast' });
     expect(handlers.towerClear(s, {}, ctx(T0 + (TOWER_SECS + 40) * 1000))).toEqual({ refused: 'time' });
