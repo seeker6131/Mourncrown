@@ -2,15 +2,22 @@
 // the clock; anyone can walk in any time. Fall → back in 5 s at a random spot away from the others. When the round ends the
 // most knock-outs wins the crown (a tie: fewer falls); the pot of 1,000,000 gold is shared out equally by everyone who took
 // part in the round (stayed at least a minute — no walk-in / walk-out sharing). The room (server/worker.ts) keeps the score.
-export const ARENA_ROUND_MS = 10 * 60000;
+/** (director 29 Nov, take 2) the admin opens it from the back office: 5 minutes to get ready (no hits), 5 minutes of fighting,
+ *  then the score, the pay by mail, everyone sent home — and it is closed again until the next opening */
+export const ARENA_PREP_MS = 5 * 60000;
+export const ARENA_FIGHT_MS = 5 * 60000;
 export const ARENA_RESPAWN_MS = 5000;
 /** just (re)spawned: nobody can hurt you, and you cannot strike, for this long */
 export const ARENA_SHIELD_MS = 3000;
 export const ARENA_POT = 1_000_000;
-/** in the round at least this long to share the pot */
+/** in the session at least this long (or a knock-out) to share the pot */
 export const ARENA_MIN_STAY_MS = 60000;
-export const arenaRound = (now: number) => Math.floor(now / ARENA_ROUND_MS);
-export const arenaEnds = (r: number) => (r + 1) * ARENA_ROUND_MS;
+/** an opening (its start time, from the back office) */
+export interface ArenaSession { start: number }
+export const arenaFightAt = (a: ArenaSession) => a.start + ARENA_PREP_MS;
+export const arenaEnds = (a: ArenaSession) => a.start + ARENA_PREP_MS + ARENA_FIGHT_MS;
+export type ArenaPhase = 'closed' | 'prep' | 'fight';
+export const arenaPhase = (a: ArenaSession | null | undefined, now: number): ArenaPhase => !a || now < a.start || now >= arenaEnds(a) ? 'closed' : now < arenaFightAt(a) ? 'prep' : 'fight';
 export interface ArenaScore { kills: Record<string, number>; deaths: Record<string, number>; names: Record<string, string>; first: Record<string, number>; last: Record<string, number> }
 /** the table, best first: most knock-outs, then fewest falls, then whoever came first */
 export function arenaRows(a: ArenaScore) {

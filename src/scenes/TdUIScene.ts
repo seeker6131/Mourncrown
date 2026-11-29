@@ -2,7 +2,7 @@ import { openWeekly } from '../ui/weeklyDom';
 import { brRound, brNext } from '../systems/br';
 import { SKIN_BY_ID } from '../data/skins';
 import { claimMainQuest } from '../ui/questClaim';
-import { PVP, STAGES } from '../world/stages';
+import { PVP, STAGES, ARENA } from '../world/stages';
 import { PVP_REQ, PVP_GATE } from '../systems/pvp';
 import { energyLeft, GATHER_FULL, GATHER_TAIL } from '../systems/economy';
 // HUD + menus for the top-down game. Runs on top of TopDownScene and reuses the shared Panels
@@ -52,7 +52,7 @@ import { openPass } from '../ui/passDom';
 import { openOffFarm } from '../ui/offFarmDom';
 import '../ui/paidDom';   // (💳 the 'top-up arrived' popup listens for the server)
 import { PASS_FLAGS } from '../systems/seasonPass';
-import { accountId, isAdmin } from '../net/cloud';
+import { accountId, isAdmin, arenaStatus } from '../net/cloud';
 import { partyExpBonus } from '../systems/party';
 import { play } from '../net/play';
 import { accountToken, SERVER, googleLinked, accountName } from '../net/cloud';
@@ -603,7 +603,7 @@ export class TdUIScene extends Phaser.Scene {
       g.lineStyle(1, 0x8a6a40).lineBetween(4.5, 8, 9, 8).lineBetween(4.5, 11, 9, 11).lineBetween(4.5, 14, 9, 14).lineBetween(13, 8, 17.5, 8).lineBetween(13, 11, 17.5, 11).lineBetween(13, 14, 17.5, 14);
       g.lineStyle(1.5, 0x3a1a08).lineBetween(11, 4.5, 11, 18.5); g.generateTexture('ui_wiki', 22, 22); g.destroy();
     }
-    const menu: [string, string, () => void][] = [['ui_wiki', 'Wiki', () => { sfx.click(); openWiki(); }], ...(PVP_GATE.closed ? [] : [[this.textures.exists('icon_sword3') ? 'icon_sword3' : 'ui_fs', 'PvP', () => this.pvpTap()] as [string, string, () => void]]), ['ui_fs', 'เต็มจอ', () => this.toggleFullscreen()], ['ui_mail', 'จดหมาย', () => this.panels.open('mail')], ['ui_wheel', 'กงล้อ', () => this.panels.open(this.panels.lastWheel)], ['ui_slot_machine', 'ตู้สุ่ม', () => this.panels.open('wslot')], ['ui_shop', 'ร้านค้า', () => this.panels.open('premium')], ['ui_res0', 'ตลาด', () => this.panels.open('market')], ['icon_armor0', 'ชุด', () => this.panels.open('wardrobe')], ['ui_hud0', 'กระเป๋า', () => this.panels.open('bag')], ['ui_hud1', 'ตัวละคร', () => this.panels.open('stats')], ['ui_hud3', 'เมนู', () => this.panels.open('menu')]];
+    const menu: [string, string, () => void][] = [['ui_wiki', 'Wiki', () => { sfx.click(); openWiki(); }], ...(PVP_GATE.closed ? [[this.textures.exists('icon_sword3') ? 'icon_sword3' : 'ui_fs', 'Event PvP', () => this.arenaTap()] as [string, string, () => void]] : [[this.textures.exists('icon_sword3') ? 'icon_sword3' : 'ui_fs', 'PvP', () => this.pvpTap()] as [string, string, () => void]]), ['ui_fs', 'เต็มจอ', () => this.toggleFullscreen()], ['ui_mail', 'จดหมาย', () => this.panels.open('mail')], ['ui_wheel', 'กงล้อ', () => this.panels.open(this.panels.lastWheel)], ['ui_slot_machine', 'ตู้สุ่ม', () => this.panels.open('wslot')], ['ui_shop', 'ร้านค้า', () => this.panels.open('premium')], ['ui_res0', 'ตลาด', () => this.panels.open('market')], ['icon_armor0', 'ชุด', () => this.panels.open('wardrobe')], ['ui_hud0', 'กระเป๋า', () => this.panels.open('bag')], ['ui_hud1', 'ตัวละคร', () => this.panels.open('stats')], ['ui_hud3', 'เมนู', () => this.panels.open('menu')]];
     menu.forEach(([ic, label, cb], i) => {
       const x = this.VW - 22 - (menu.length - 1 - i) * 36, y = 20;
       const sl = this.add.image(x, y, 'ui_slot0'); sl.setScale(30 / sl.width);
@@ -614,6 +614,7 @@ export class TdUIScene extends Phaser.Scene {
       z.on('pointerout', () => im.setScale(20 / Math.max(im.width, im.height)));
       z.on('pointerup', () => { im.setScale(20 / Math.max(im.width, im.height)); cb(); });
       this.root.add([sl, im, t, z]);
+      if (label === 'Event PvP') this.arenaBtn(im, t);   // (⚔ the Golden Temple event: a golden aura, brighter while it is open)
       if (label === 'PvP') { this.pvpTx = t; this.pvpIm = im; this.pvpCount(); this.time.addEvent({ delay: 1000, loop: true, callback: () => this.pvpCount() }); }
       if (ic === 'ui_mail') {   // letters waiting: a red count on the envelope
         this.mailDot = this.add.circle(x + 11, y - 10, 6, 0xd03020).setStrokeStyle(1, 0xffffff); this.mailTxt = k.text(x + 11, y - 15, '', 7, '#ffffff').setOrigin(0.5, 0);
@@ -827,6 +828,16 @@ export class TdUIScene extends Phaser.Scene {
     if (r) { t.setText(`${tr('⚔ สู้อยู่')} ${mm(r.end - now)}`).setColor('#ffb08a'); return; }
     t.setText(`PvP ${mm(brNext(now))}`).setColor('#ffe7a0');
   }
+  /** ⚔ the Golden Temple event button: a soft golden aura always (an event lives here), pulsing hard + "OPEN" while it is open */
+  arenaBtn(im: Phaser.GameObjects.Image, t: Phaser.GameObjects.Text) {
+    const g = this.add.image(im.x, im.y, 'td_glow').setTint(0xffd84a).setBlendMode(Phaser.BlendModes.ADD).setScale(0.9).setAlpha(0.5);
+    im.parentContainer?.addAt(g, Math.max(0, im.parentContainer.getIndex(im))); if (!im.parentContainer) g.setDepth(im.depth - 1).setScrollFactor(0);
+    const tw = this.tweens.add({ targets: g, alpha: { from: 0.35, to: 0.75 }, scale: { from: 0.8, to: 1.05 }, duration: 900, yoyo: true, repeat: -1 });
+    let open = false;
+    const poll = async () => { const st = await arenaStatus(); open = !!st && st.phase !== 'closed'; t.setText(open ? (st!.phase === 'prep' ? tr('🟢 เข้าได้') : tr('⚔ สู้อยู่')) : 'Event PvP').setColor(open ? '#7aff8a' : '#ffe7a0'); tw.timeScale = open ? 2.2 : 1; g.setTint(open ? 0xffe07a : 0xffc84a); };
+    void poll(); this.time.addEvent({ delay: 30000, loop: true, callback: () => void poll() });
+  }
+  arenaTap() { sfx.click(); (this.td as unknown as { enterStage(n: number): void }).enterStage(ARENA); }
   pvpTap() {
     const r = brRound(), td = this.td as unknown as { enterStage(n: number): void; stageN: number };
     if (r?.phase === 'lobby') { if (td.stageN !== PVP) td.enterStage(PVP); return; }

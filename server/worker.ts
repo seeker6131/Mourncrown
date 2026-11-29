@@ -49,7 +49,7 @@ import { xmasGift } from '../src/systems/xmas';
 import { towerMonth } from '../src/systems/tower';
 import { MOUNTS } from '../src/data/mounts';
 import { isRaid, isHeaven, heavenStage, isWbMap, isArena } from '../src/world/stages';
-import { arenaRound, arenaEnds, arenaRows, arenaResult, ARENA_RESPAWN_MS, ARENA_SHIELD_MS, type ArenaScore } from '../src/systems/arena';
+import { arenaEnds, arenaFightAt, arenaPhase, arenaRows, arenaResult, ARENA_RESPAWN_MS, ARENA_SHIELD_MS, type ArenaScore, type ArenaSession } from '../src/systems/arena';
 import { WB_EV_FIRST, WB_DAYS, WB_HP, WB_MIN, WB_BANDS, wbBand, wbOpen, milesCrossed, giveWb, rankReward, fmtDmg, type WbEv } from '../src/systems/worldBoss';
 import { TOWN_BLDS, TOWN_NAME, setTown, repairNeed, repairPoints, repairProgress, isRepaired, type TownRow, type TownBld } from '../src/systems/town';
 import { RAID_SECS, RAID_MIN_KILLS, RAID_ON, raidChest, nextRaid, type RaidPlan } from '../src/systems/townRaid';
@@ -234,6 +234,9 @@ async function byToken(env: Env, t: string) {
 // 🔧 maintenance (back office → 🧹 OBT): players cannot come online, the admin can · 🧹 the time of the last wipe (a server
 // object holding an older copy in memory drops it). Both read from D1 kv, kept 10 s in this worker.
 let maintC: { at: number; v: { on: boolean; msg: string; since: number } | null } = { at: 0, v: null };
+let arenaC: { at: number; v: ArenaSession | null } = { at: 0, v: null };
+/** ⚔ the Golden Temple's opening (the back office's button) — kept 5 s */
+async function arenaOf(env: Env): Promise<ArenaSession | null> { if (Date.now() - arenaC.at > 5000) { try { const v = await kvGet(env, 'arena'); arenaC = { at: Date.now(), v: v ? JSON.parse(v) : null }; } catch { arenaC.at = Date.now() - 3000; } } return arenaC.v; }
 async function maintOf(env: Env) { if (Date.now() - maintC.at > 10000) { try { const v = await kvGet(env, 'maint'); maintC = { at: Date.now(), v: v ? JSON.parse(v) : null }; } catch { maintC.at = Date.now() - 5000; } } return maintC.v?.on ? maintC.v : null; }
 let wipeC = { at: 0, v: 0 };
 /** the Thai day of the OBT wipe ('' before any) */
@@ -437,7 +440,8 @@ export default {
 
       // 🌋 the world boss board (the event window: HP, the top 100, my place)
       if (path === '/weekly') return json(req, await wkBoards(env));
-      if (path === '/fashion') return json(req, await fashionTop(env));   // 👑 the fashion thrones (src/systems/fashion.ts)
+      if (path === '/fashion') return json(req, await fashionTop(env));
+      if (path === '/arena') { const a = await arenaOf(env), now = Date.now(); return json(req, { phase: arenaPhase(a, now), ...(a && arenaPhase(a, now) !== 'closed' ? { start: a.start, fightAt: arenaFightAt(a), ends: arenaEnds(a) } : {}) }); }   // ⚔ the Golden Temple event: open or not   // 👑 the fashion thrones (src/systems/fashion.ts)
       if (path === '/tower') return json(req, await towerTop(env));   // 🗼 this month's tower board (src/systems/tower.ts)   // 🏆 the weekly boards (src/systems/weekly.ts)
       if (path === '/wboss') return json(req, await (await env.ROOM.get(env.ROOM.idFromName('m600')).fetch(new Request('https://r/wbview?id=' + me.id))).json());
       if (path === '/me') return json(req, { id: me.id, google: !!me.google_sub, name: me.name, admin: (env.ADMINS ?? '').split(',').includes(me.id) });
@@ -534,6 +538,10 @@ export default {
       }
       // (admin) the latest reports: who, about whom, what was said
       // 👑 the back office (public/admin.html): everything about the game, for the admin accounts only (server/cf.json admins)
+      if (path.startsWith('/admin/') && path === '/admin/arena' && isAdminId(env, me.id)) {   // ⚔ the Golden Temple event: open now / stop now / status
+        if (req.method === 'POST') { const b = await req.json() as { action?: string }; const v = b.action === 'open' ? { start: Date.now() } : null; await kvSet(env, 'arena', v ? JSON.stringify(v) : ''); arenaC = { at: Date.now(), v }; await flag(env, me.id, 'admin:arena', b.action === 'open' ? 'open' : 'stop'); }
+        const a = await arenaOf(env), now = Date.now(); return json(req, { phase: arenaPhase(a, now), ...(a ? { start: a.start, fightAt: arenaFightAt(a), ends: arenaEnds(a) } : {}) });
+      }
       if (path.startsWith('/admin/')) {
         if (!(env.ADMINS ?? '').split(',').includes(me.id)) return json(req, { error: 'admin' }, 403);
         const DB = env.DB, now = Date.now(), day = now - 86400000, cw = env.ROOM.get(env.ROOM.idFromName('chat-world'));
@@ -1636,30 +1644,35 @@ export class Room {
     if (cur > 0) return;
     this.brOut(tg.id, me);   // (out of the round — nothing farmed is lost)
   }
-  // ---------------------------------------------------------------- ⚔ the Golden Temple free-for-all (src/systems/arena.ts)
+  // ---------------------------------------------------------------- ⚔ the Golden Temple event (src/systems/arena.ts): opened from the back office
   arena: (ArenaScore & { r: number; sp: Record<string, number>; paid?: boolean }) | null = null; arenaLoaded = false; arenaSaveT = 0; arenaOutT = 0;
+  /** this opening's score (its id = the opening's start) — null while it is closed */
   private async arenaGet(now: number) {
     if (!this.arenaLoaded) { this.arenaLoaded = true; this.arena = await this.store.get('arena').catch(() => null) as typeof this.arena; }
-    const r = arenaRound(now);
-    if (this.arena && this.arena.r !== r) { await this.arenaFinish(this.arena); this.arena = null; }
-    if (!this.arena) this.arena = { r, kills: {}, deaths: {}, names: {}, first: {}, last: {}, sp: {} };
+    const ses = await arenaOf(this.env);
+    if (this.arena && !this.arena.paid && (!ses || ses.start !== this.arena.r || now >= arenaEnds(ses))) { await this.arenaFinish(this.arena); }   // (over: the score, the pay, everyone home)
+    if (!ses || arenaPhase(ses, now) === 'closed') return null;
+    if (!this.arena || this.arena.r !== ses.start) this.arena = { r: ses.start, kills: {}, deaths: {}, names: {}, first: {}, last: {}, sp: {} };
     return this.arena;
   }
   private arenaSave(force = false) { const now = Date.now(); if (!force && now - this.arenaSaveT < 3000) return; this.arenaSaveT = now; this.store.put('arena', this.arena).catch(() => undefined); }
   /** the score to everyone (a second apart at most) */
-  private arenaOut(a: NonNullable<typeof this.arena>, now: number, force = false) {
+  private async arenaOut(a: NonNullable<typeof this.arena>, now: number, force = false) {
     if (!force && now - this.arenaOutT < 1000) return; this.arenaOutT = now;
-    this.send({ t: 'ascore', r: a.r, ends: arenaEnds(a.r), rows: arenaRows(a).slice(0, 10).map(x => ({ id: x.id, name: x.name, k: x.k, d: x.d })), n: Object.keys(a.names).length });
+    const ses = { start: a.r };
+    this.send({ t: 'ascore', r: a.r, fightAt: arenaFightAt(ses), ends: arenaEnds(ses), rows: arenaRows(a).slice(0, 10).map(x => ({ id: x.id, name: x.name, k: x.k, d: x.d })), n: Object.keys(a.names).length });
   }
-  /** a hero is here (every position): in the round's list, its time in the round counted */
+  /** a hero is here (every position): in the list, its time counted; after the end: sent home */
   private async arenaSeen(ws: WebSocket, me: Who, now: number) {
     const a = await this.arenaGet(now);
-    if (!a.names[me.id]) { a.names[me.id] = me.name; a.first[me.id] = now; a.sp[me.id] = now; this.arenaOut(a, now, true); this.arenaSave(true); }
-    a.last[me.id] = now; this.arenaSave(); this.arenaOut(a, now);
+    if (!a) { try { ws.send(JSON.stringify({ t: 'aend', r: 0, champ: null, share: 0, n: 0, rows: [], home: 1 })); } catch { /* closing */ } return; }   // (closed: nobody stays)
+    if (!a.names[me.id]) { a.names[me.id] = me.name; a.first[me.id] = now; a.sp[me.id] = now; await this.arenaOut(a, now, true); this.arenaSave(true); }
+    a.last[me.id] = now; this.arenaSave(); await this.arenaOut(a, now);
   }
   private async arenaMsg(ws: WebSocket, me: Who, m: Record<string, unknown>, now: number) {
-    const a = await this.arenaGet(now);
+    const a = await this.arenaGet(now); if (!a) return;
     if (m.t === 'ares') { if (me.dead && now - me.dead >= ARENA_RESPAWN_MS - 500) { me.dead = 0; me.php = undefined; (ws as WSX).serializeAttachment(me); a.sp[me.id] = now; } return; }   // (back in after a fall)
+    if (arenaPhase({ start: a.r }, now) !== 'fight') return;   // (the 5 minutes to get ready: no hits)
     const meP = me.p as { x: number; y: number; hp: number } | undefined; if (!meP || me.dead || now - (a.sp[me.id] ?? 0) < ARENA_SHIELD_MS) return;
     const tgtId = String(m.to ?? ''), tw = this.all().find(x => x.a.id === tgtId); if (!tw || tgtId === me.id) return;
     const tg = tw.a, tp = tg.p as { x: number; y: number; hp: number } | undefined; if (!tp || tg.dead || now - (a.sp[tgtId] ?? 0) < ARENA_SHIELD_MS) return;
@@ -1676,13 +1689,13 @@ export class Room {
     tg.dead = now; tg.php = undefined; (tw.w as WSX).serializeAttachment(tg);
     a.kills[me.id] = (a.kills[me.id] ?? 0) + 1; a.deaths[tg.id] = (a.deaths[tg.id] ?? 0) + 1; a.names[me.id] ??= me.name; a.names[tg.id] ??= tg.name;
     this.send({ t: 'pkill', id: tg.id, name: tg.name, by: me.id, kname: me.name, arena: 1 });
-    this.arenaSave(true); this.arenaOut(a, now, true);
+    this.arenaSave(true); await this.arenaOut(a, now, true);
   }
-  /** a round is over: the crown and the pot (each payee gets a letter with the gold, once) */
+  /** the opening is over: the crown, the pot by mail (once each), everyone sent home */
   private async arenaFinish(a: NonNullable<typeof this.arena>) {
     if (a.paid) return; a.paid = true; this.store.put('arena', a).catch(() => undefined);
     const res = arenaResult(a);
-    this.send({ t: 'aend', r: a.r, champ: res.champ ? { name: res.champ.name, k: res.champ.k, d: res.champ.d } : null, share: res.share, n: res.payees.length, rows: res.rows.slice(0, 5).map(x => ({ name: x.name, k: x.k, d: x.d })) });
+    this.send({ t: 'aend', r: a.r, champ: res.champ ? { name: res.champ.name, k: res.champ.k, d: res.champ.d } : null, share: res.share, n: res.payees.length, rows: res.rows.slice(0, 5).map(x => ({ name: x.name, k: x.k, d: x.d })), home: 1 });
     await Promise.allSettled(res.payees.map(id => this.env.PLAYER.get(this.env.PLAYER.idFromName(id)).fetch(new Request('https://p/arenapay?id=' + id, { method: 'POST', body: JSON.stringify({ r: a.r, gold: res.share, champ: res.champ?.id === id, k: a.kills[id] ?? 0, d: a.deaths[id] ?? 0, n: res.payees.length, cname: res.champ?.name ?? '' }) }))));
   }
   /** to everyone in this room */
@@ -1836,6 +1849,8 @@ const CLIENT_KEYS = new Set(['pos', 'hp', 'mp', 'auto', 'music', 'sfx', 'mapPos'
 type St = Record<string, unknown>;
 interface DOStore { setAlarm(t: number): Promise<void>; getAlarm(): Promise<number | null> }
 export class Player {
+  /** ⚔ (set just before an enterMap into the Golden Temple) the back office has it closed */
+  arenaClosed = false;
   st: St | null = null; mem: Mem = newMem(); goalSend: { kind: string; n: number }[] = []; rev = 0; at = 0; dirty = false; loaded = false; id = '';
   constructor(private state: DOState & { storage: DOStore }, private env: Env) {}
   loadT = 0;
@@ -1895,6 +1910,7 @@ export class Player {
     if (!fn) return { r: { refused: 'action' }, own: {} };
     // the test buttons (free VIP / diamonds / levels / kits / unlock-all) work only for the admin accounts (server/cf.json)
     if ((name === 'dev' || name === 'devTest') && !(this.env.ADMINS ?? '').split(',').includes(this.id)) return { r: { refused: 'dev' }, own: {} };
+    if (name === 'enterMap' && isArena(Number((args as { n?: number })?.n)) && this.arenaClosed) return { r: { refused: 'closed' }, own: {} };   // (⚔ the Golden Temple: only while the admin has it open — checked just before, run() is not async)
     if (!(this.env.ADMINS ?? '').split(',').includes(this.id)) delete st.tdUnlockAll;
     // (going home — enterMap 0, also sent when the trip starts on a monster map and the hero recalls — is not playing again)
     if ((st as { off?: { end?: number } }).off?.end && OFF_STOP.has(name) && !(name === 'enterMap' && !Number((args as { n?: number } | null)?.n))) {
@@ -2663,7 +2679,7 @@ export class Player {
       : m.name === 'townDonate' ? await this.townDonate((m.args ?? {}) as Record<string, unknown>)
       : m.name === 'townInfo' ? { r: await this.townView(), own: {} }
       : m.name.startsWith('party') ? { r: await this.party(m.name, (m.args ?? {}) as Record<string, unknown>), own: {} }
-      : gid && GUILD_ACTS.has(m.name) ? await this.guildAct(gid, m.name, m.args) : this.run(m.name, m.args);
+      : gid && GUILD_ACTS.has(m.name) ? await this.guildAct(gid, m.name, m.args) : (this.arenaClosed = m.name === 'enterMap' && isArena(Number((m.args as { n?: number })?.n)) && !isAdminId(this.env, this.id) ? arenaPhase(await arenaOf(this.env), Date.now()) === 'closed' : false, this.run(m.name, m.args));
     this.eAdd(m.name, eb);
     if (m.name === 'kill') await this.sboxGrant(out);
     if (m.name === 'dungeonClear') await this.luckyGrant(out);

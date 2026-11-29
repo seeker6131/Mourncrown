@@ -233,7 +233,7 @@ const ZONES = {
   },
   // 🛠 tools
   async tools() {
-    const [ann, ob, bots, ev] = await Promise.all([api('/admin/ann'), api('/admin/obt'), api('/admin/bots'), api('/admin/skinev').catch(() => ({}))]);
+    const [ann, ob, bots, ev, ar] = await Promise.all([api('/admin/ann'), api('/admin/obt'), api('/admin/bots'), api('/admin/skinev').catch(() => ({})), api('/admin/arena').catch(() => ({ phase: 'closed' }))]);
     const m = ob.maint || { on: false, msg: '' }, a = ann.ann;
     main.innerHTML = `
     <h2>📢 ประกาศในเกม</h2><div class="card">
@@ -244,6 +244,10 @@ const ZONES = {
       <input id="mTitle" placeholder="หัวข้อ เช่น ชดเชยปิดปรับปรุง"><label class="f">ข้อความ</label><textarea id="mText"></textarea>
       <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(110px,1fr))"><div><label class="f">💰 ทอง</label><input id="mGold" type="number" min="0"></div><div><label class="f">⭐ EXP</label><input id="mExp" type="number" min="0"></div><div><label class="f">รับได้กี่วัน</label><input id="mDays" type="number" min="0" value="7"></div></div>
       <div class="btns" style="margin-top:10px"><button class="btn z" id="mGo">📬 ส่งถึงทุกคน</button></div><div class="dim" style="margin-top:6px">ของไอเทม / ของละเอียด ใช้หลังบ้านแบบเต็ม</div></div>
+    <h2>👑 อีเวนต์ PvP วิหารทองคำ</h2><div class="card">
+      <div style="margin-bottom:8px">${ar.phase === 'prep' ? `🟢 <b>เปิดอยู่ — ช่วงเตรียมตัว</b> เริ่มสู้ ${tAt(ar.fightAt)} • จบ ${tAt(ar.ends)}` : ar.phase === 'fight' ? `⚔ <b>กำลังสู้</b> จบ ${tAt(ar.ends)}` : '⚪ ปิดอยู่ (ผู้เล่นเห็นปุ่ม Event PvP แต่เข้าไม่ได้)'}</div>
+      <div class="btns">${ar.phase === 'closed' ? '<button class="btn z" id="arOpen">▶ เปิดอีเวนต์ตอนนี้</button>' : '<button class="btn red" id="arStop">⏹ ปิดทันที (สรุปคะแนน + จ่ายรางวัล)</button>'}</div>
+      <div class="dim" style="margin-top:6px">เปิดแล้ว: เข้าได้ + เตรียมตัว 5 นาที → สู้ 5 นาที → จบสรุปคะแนน ทอง 1,000,000 หารทุกคนเข้าจดหมาย เด้งทุกคนกลับบ้าน แล้วปิดเอง</div></div>
     <h2>🎁 อีเวนต์กล่องสมบัติสกิน</h2><div class="card">
       <div style="margin-bottom:8px">${ev.on ? `🟢 เปิดอยู่ ถึง ${tAt(ev.ev?.to)}` : '⚪ ไม่ได้เปิด'}</div>
       <div class="btns"><input id="evDays" type="number" min="1" max="30" value="7" style="width:90px"><button class="btn z" id="evGo">▶ เริ่มรอบใหม่</button>${ev.on ? '<button class="btn" id="evOff">⏹ ปิด</button>' : ''}</div><div class="dim" style="margin-top:6px">เริ่มรอบใหม่ = ตั๋ว/การันตีของทุกคนเริ่ม 0</div></div>
@@ -257,6 +261,8 @@ const ZONES = {
     $('aGo').onclick = async () => { const text = $('aText').value.trim(); if (!text) return toast('ใส่ข้อความก่อน'); await api('/admin/ann', { text, mins: Number($('aMins').value) }); toast('📢 ประกาศแล้ว'); show('tools'); };
     if ($('aOff')) $('aOff').onclick = async () => { await api('/admin/ann', { text: '', mins: 0 }); toast('ลบประกาศแล้ว'); show('tools'); };
     $('mGo').onclick = async () => { const b = { title: $('mTitle').value.trim(), text: $('mText').value.trim(), gold: Number($('mGold').value) || 0, exp: Number($('mExp').value) || 0, days: Number($('mDays').value) || 0 }; if (!b.title) return toast('ใส่หัวข้อก่อน'); if (!confirm(`ส่งจดหมาย "${b.title}" ถึงผู้เล่นทุกคน?${b.gold ? `\n💰 ${num(b.gold)}` : ''}${b.exp ? `\n⭐ EXP ${num(b.exp)}` : ''}`)) return; const r = await api('/admin/mailall', b); toast(r.error ? 'ไม่สำเร็จ: ' + r.error : '📬 ส่งแล้ว'); };
+    if ($('arOpen')) $('arOpen').onclick = async () => { if (!confirm('เปิดอีเวนต์ PvP วิหารทองคำตอนนี้? (เตรียม 5 นาที + สู้ 5 นาที)')) return; await api('/admin/arena', { action: 'open' }); toast('👑 เปิดอีเวนต์แล้ว'); show('tools'); };
+    if ($('arStop')) $('arStop').onclick = async () => { if (!confirm('ปิดอีเวนต์ทันที? จะสรุปคะแนนและจ่ายรางวัลให้คนที่อยู่ในสนาม')) return; await api('/admin/arena', { action: 'stop' }); toast('⏹ ปิดอีเวนต์แล้ว'); show('tools'); };
     $('evGo').onclick = async () => { const d = Number($('evDays').value) || 7; if (!confirm(`เริ่มอีเวนต์รอบใหม่ ${d} วัน? (ตั๋ว/การันตีของทุกคนเริ่ม 0)`)) return; await api('/admin/skinev', { days: d }); toast('▶ เริ่มแล้ว'); show('tools'); };
     if ($('evOff')) $('evOff').onclick = async () => { if (!confirm('ปิดอีเวนต์ตอนนี้?')) return; await api('/admin/skinev', { off: true }); toast('⏹ ปิดแล้ว'); show('tools'); };
     let bn = bots.n; $('bMinus').onclick = () => { bn = Math.max(0, bn - 1); $('bN').textContent = bn; }; $('bPlus').onclick = () => { bn = Math.min(bots.max, bn + 1); $('bN').textContent = bn; };

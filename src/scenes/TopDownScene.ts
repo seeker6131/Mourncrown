@@ -92,7 +92,7 @@ const DUEL_PNG = import.meta.glob('../assets/td/duel/*.webp', { eager: true, que
 import duelGround from '../assets/td/duel/ground.json';
 /** 🚀 hide far-off map objects — off until its screenshots check passes (29 Nov: some pixels still differed) */
 const CULL_ON = false;
-import { weeklyBoard, fashionBoard } from '../net/cloud';
+import { weeklyBoard, fashionBoard, arenaStatus } from '../net/cloud';
 /** 👑 the plazas' PixelLab pictures (art-source/pixellab/plaza → src/assets/td/plaza), loaded as plz_<name> in the village */
 const PLZ_PNG = import.meta.glob('../assets/td/plaza/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 import { snowGround, snowTex, snowKindOf } from '../world/winter';
@@ -519,7 +519,7 @@ export class TopDownScene extends Phaser.Scene {
     this.selectUi = null; this.atkReady = 0; this.portalCool = this.time.now + 1500; this.makingUi = false; this.portalArmed = false;
     this.crowd = undefined; this.farm = null; this.grid = undefined; this.hgrid = undefined; this.path = null; this.lamps = []; this.fires = []; this.nodes = []; this.casts = []; this.tall = []; this.faded.clear(); this.dayT = -1e9; this.reserved = new Set(); this.dead = false; this.attacking = false; this.portals = []; this.skillReady = {};
     this.combat = new Combat(this as never); this.rv = undefined; raidFlag.on = this.townRaid; raidFlag.wave = 0; this.events.once('shutdown', () => { raidFlag.on = false; });
-    wbFlag.on = isWbMap(this.stageN); arenaFlag.on = isArena(this.stageN); this.events.once('shutdown', () => { wbFlag.on = false; arenaFlag.on = false; this.warMusic?.stop(); this.warMusic = undefined; document.getElementById('mc-arena')?.remove(); });
+    wbFlag.on = isWbMap(this.stageN); arenaFlag.on = isArena(this.stageN); this.arenaOver = false; this.events.once('shutdown', () => { wbFlag.on = false; arenaFlag.on = false; this.warMusic?.stop(); this.warMusic = undefined; document.getElementById('mc-arena')?.remove(); });
     if (wbFlag.on || arenaFlag.on) { this.warMusic = new WarMusic(); this.time.delayedCall(600, () => this.warMusic?.start()); }   // (🥁 director: war music in the boss room)
     this.blocked = new Uint8Array((MW / CELL) * (MH / CELL)); this.hard = new Uint8Array(this.blocked.length); this.softProps = this.stageN > 0;
     this.paintGround();
@@ -1686,10 +1686,15 @@ export class TopDownScene extends Phaser.Scene {
       if (s.outfit === 'gather') s.outfit = 'hunt';
       saveGame(s); this.portalCool = this.time.now + 99999; this.cameras.main.fadeOut(250); this.time.delayedCall(260, () => showWait()); this.time.delayedCall(300, () => this.scene.restart({ stage: n })); return;
     }
-    if (isArena(n)) {   // 👑 the Golden Temple free-for-all: anyone, any level, any time (systems/arena.ts)
-      if (s.outfit === 'gather') s.outfit = 'hunt';
-      bus.emit(EV.TOAST, '👑 ศึกวิหารทองคำ: ล้มมากสุดได้แชมป์ • ตายแล้วเกิดใหม่ใน 5 วิ • จบรอบแบ่งทอง 1,000,000 ให้ทุกคน', '#ffd84a');
-      saveGame(s); this.portalCool = this.time.now + 99999; this.cameras.main.fadeOut(250); this.time.delayedCall(260, () => showWait()); this.time.delayedCall(300, () => this.scene.restart({ stage: ARENA })); return;
+    if (isArena(n)) {   // 👑 the Golden Temple event: only while the back office has it open (the server checks too)
+      void arenaStatus().then(st => {
+        if (!st || st.phase === 'closed') { sfx.error(); bus.emit(EV.TOAST, '👑 อีเวนต์ PvP วิหารทองคำยังไม่เปิด — รอประกาศจากทีมงาน', '#ffb08a'); return; }
+        if (!this.sys.isActive()) return;
+        if (s.outfit === 'gather') s.outfit = 'hunt';
+        bus.emit(EV.TOAST, '👑 ศึกวิหารทองคำ: เตรียมตัว 5 นาที แล้วสู้ 5 นาที • ล้มมากสุดได้แชมป์ • ตายแล้วเกิดใหม่ใน 5 วิ • จบแล้วแบ่งทอง 1,000,000 เข้าจดหมาย', '#ffd84a');
+        saveGame(s); this.portalCool = this.time.now + 99999; this.cameras.main.fadeOut(250); this.time.delayedCall(260, () => showWait()); this.time.delayedCall(300, () => this.scene.restart({ stage: ARENA }));
+      });
+      return;
     }
     if (isRaid(n)) {   // ⚔ the village raid: anyone may come, any level
       if (s.outfit === 'gather') s.outfit = 'hunt';
@@ -3042,11 +3047,15 @@ export class TopDownScene extends Phaser.Scene {
     const esc = (t: string) => t.replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]!));
     if (e.t === 'ascore') {
       const mine = e.rows.find(r => r.id === me), top = e.rows.slice(0, 3).map((r, i) => `${['🥇', '🥈', '🥉'][i]} ${esc(r.name)} ${r.k}/${r.d}`).join(' · ');
-      const tick = () => { const left = Math.max(0, e.ends - Date.now()); if (box) box.innerHTML = `⚔ ${tr('วิหารทองคำ')} ⏱ ${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')} • ${tr('คน')} ${e.n} • ${tr('คุณ')} ${mine ? `${mine.k} ${tr('ล้ม')} / ${mine.d} ${tr('ตาย')}` : '0 / 0'}<br><span style="font-weight:500">${top || tr('ยังไม่มีใครล้มใคร')}</span>`; };
+      const tick = () => { const now = Date.now(), prep = now < e.fightAt, left = Math.max(0, (prep ? e.fightAt : e.ends) - now), mm = `${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')}`; if (box) box.innerHTML = `${prep ? `⏳ ${tr('เตรียมตัว — เริ่มสู้ใน')} ${mm}` : `⚔ ${tr('สู้!')} ${tr('เหลือ')} ${mm}`} • ${tr('คน')} ${e.n} • ${tr('คุณ')} ${mine ? `${mine.k} ${tr('ล้ม')} / ${mine.d} ${tr('ตาย')}` : '0 / 0'}<br><span style="font-weight:500">${top || tr('ยังไม่มีใครล้มใคร')}</span>`; };
       tick(); clearInterval(this.arenaT); this.arenaT = window.setInterval(() => { if (!document.getElementById('mc-arena')) { clearInterval(this.arenaT); return; } tick(); }, 1000);
       return;
     }
-    // the round is over: the crown and everyone's share
+    // the event is over: the crown and everyone's share, then everyone home (it is closed until the next opening)
+    if (this.arenaOver) return; this.arenaOver = true;   // (said once: the room repeats it to anyone still here)
+    const home = () => { if (this.sys.isActive() && isArena(this.stageN)) this.brHome(); };
+    if (!e.r) { bus.emit(EV.TOAST, '👑 อีเวนต์ PvP วิหารทองคำปิดแล้ว — กลับหมู่บ้าน', '#ffb08a'); this.time.delayedCall(1500, home); return; }
+    this.time.delayedCall(7000, home);
     const p = document.createElement('div');
     p.style.cssText = 'position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55)';
     p.innerHTML = `<div style="background:linear-gradient(180deg,#3a2a0a,#1a1206);border:2px solid #ffd84a;border-radius:14px;padding:14px 22px;color:#fff3d0;font:600 13px system-ui;text-align:center;max-width:90vw">
@@ -3054,11 +3063,11 @@ export class TopDownScene extends Phaser.Scene {
       <div style="margin:8px 0;font-size:15px">${e.champ ? `${tr('แชมป์')}: <b style="color:#ffd84a">${esc(e.champ.name)}</b> (${e.champ.k} ${tr('ล้ม')} / ${e.champ.d} ${tr('ตาย')})` : tr('รอบนี้ไม่มีใครล้มใคร')}</div>
       <div>${e.rows.map((r, i) => `${i + 1}. ${esc(r.name)} — ${r.k}/${r.d}`).join('<br>')}</div>
       <div style="margin-top:8px;color:#9ad8ff">💰 ${tr('กองกลาง')} 1,000,000 ${tr('หาร')} ${e.n} ${tr('คน')} = ${e.share.toLocaleString()} ${tr('ทองต่อคน (ส่งเข้าจดหมาย)')}</div>
-      <div style="margin-top:6px;font-size:11px;opacity:.8">${tr('รอบใหม่เริ่มแล้ว — สู้ต่อได้เลย')}</div></div>`;
+      <div style="margin-top:6px;font-size:11px;opacity:.8">${tr('กำลังพากลับหมู่บ้าน...')}</div></div>`;
     p.onclick = () => p.remove(); document.body.appendChild(p); setTimeout(() => p.remove(), 9000);
     sfx.levelUp?.();
   }
-  arenaT = 0;
+  arenaT = 0; arenaOver = false;
   heroDie() {
     if (isArena(this.stageN)) { this.arenaDie(); return; }
     if (this.dead) return;

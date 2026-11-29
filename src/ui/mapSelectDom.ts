@@ -78,7 +78,6 @@ export function openMapSelect(o: MapSelectOpts) {
         ${tile('wild', '🌿', 'ป่าดงดิบ', tr('ตัดไม้ ขุดแร่ ล่าสัตว์'), 'linear-gradient(135deg,#2f6a3a,#1c3f24)')}
         ${tile('tower', '🗼', 'หอคอยต้องสาป', `${tr('ชั้นสูงสุดสัปดาห์นี้')} ${towerOf(s).best}/${TOWER_TOP}`, 'linear-gradient(135deg,#6a3ab0,#2a1450)')}
         ${tile('dng', '🏰', 'ดันเจี้ยนรายวัน', `${tr('เหลือ')} ${dg.max - dg.used}/${dg.max} ${tr('รอบวันนี้')}`, 'linear-gradient(135deg,#8a3a14,#4a1e0c)')}
-        ${tile('arena', '👑', 'ศึกวิหารทองคำ', tr('เข้าได้ตลอด • ทุกเลเวล • ล้มมากสุดได้แชมป์'), 'linear-gradient(135deg,#c89a2a,#5a3a0a)', true)}
         ${PVP_GATE.closed ? '' : tile('pvp', '⚔', 'สมรภูมิ PvP', `${tr('Lv')}${PVP_REQ}+ • ${pvpSub}`, lobby ? 'linear-gradient(135deg,#b02a2a,#5a1414)' : 'linear-gradient(135deg,#5a2a3a,#2a141c)', s.level >= PVP_REQ || all)}
         ${tile('heaven', '🪽', 'สวรรค์ที่ล่มสลาย', `${tr('Lv')}${HEAVEN_REQ}+ • ${tr('มอนโหด • บอสทุก 10 นาที')} • 🎁`, 'linear-gradient(135deg,#5a3aa0,#241a4a)', s.level >= HEAVEN_REQ || all)}
       </div>
