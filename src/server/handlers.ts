@@ -8,7 +8,7 @@ import { sgRoll, sgSpark, sgView, skinWear, SKIN_OPEN, SKIN_EV, skinEvOn, sgSync
 import { ptPack, ptUse } from '../systems/petTrade';
 import { upPassive, resetPoints, unlockFormPassive } from '../systems/passives';
 import { PVP, isPvp, PVP_LAND, dungeonHpK, HEAVEN, isHeaven, HEAVEN_LAND, heavenStage, HEAVEN_REQ, HEAVEN_MON } from '../world/stages';
-import { PVP_REQ, PVP_FEE, PVP_GOLD, PVP_MON_HP, clearWarBag, warBag } from '../systems/pvp';
+import { PVP_REQ, PVP_FEE, PVP_GOLD, PVP_MON_HP, PVP_GATE, clearWarBag, warBag } from '../systems/pvp';
 import { brRound } from '../systems/br';
 import type { GameState } from '../core/state';
 import { DEV_TOOLS, WILD_ROOM_CAP, MAP_ROOM_CAP } from './config';
@@ -133,7 +133,7 @@ export const handlers = {
     if (isPvp(a.n)) {   // ⚔ the battlefield: Lv40+, open hours, not right after a fall, an entry fee
       if (s.level < PVP_REQ) return no('level');
       // (⚔ team rounds — systems/br.ts: only in a round's lobby; the fee once per round, paid back if the round is called off)
-      const r = brRound(c.now); if (!r || r.phase !== 'lobby') return no('closed');   // (the admin too — director: the rules for everyone)
+      const r = brRound(c.now); if (PVP_GATE.closed || !r || r.phase !== 'lobby') return no('closed');   // (🚫 29 Nov: the battlefield is closed)   // (the admin too — director: the rules for everyone)
       const sv = s as GameState & { brPaid?: number }, rid = r.id;
       if (sv.brPaid === -rid) return no('out');   // (fell / called off in this round: not again)
       if (sv.brPaid !== rid) { if (s.gold < PVP_FEE) return no('gold'); s.gold -= PVP_FEE; sv.brPaid = rid; }

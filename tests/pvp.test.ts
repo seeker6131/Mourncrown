@@ -7,6 +7,9 @@ import { PVP_FEE, pvpDamage, loseWarBag, warBag, pvpOpen } from '../src/systems/
 const open = Date.UTC(2026, 10, 15, 13, 30);   // 20:30 Bangkok
 const ctx = { now: open, rnd: () => 0.5, admin: false };
 const refused = (r: unknown) => (r as { refused?: string })?.refused ?? null;
+import { PVP_GATE as GATE } from '../src/systems/pvp';
+GATE.closed = false;   // (the battlefield's own rules; it is closed for players since 29 Nov — tests/pvp.test.ts checks the gate too)
+
 describe('⚔ PvP battlefield (director 15 Nov)', () => {
   it('Lv40+, only in a team round\'s lobby, the entry fee once per round', () => {
     const lobby = Date.UTC(2026, 10, 15, 13, 21), fight = Date.UTC(2026, 10, 15, 13, 25);   // (20:21 / 20:25 Bangkok)
@@ -35,5 +38,18 @@ describe('⚔ PvP battlefield (director 15 Nov)', () => {
     const t = { pw: 3000, hp: 6000, cls: 'cleric' };
     const v = ['sword', 'archer', 'mage'].map(cls => pvpDamage({ pw: 3000, cls }, t, { skill: false, dist: 90, crit: false })), lo = Math.min(...v), hi = Math.max(...v);
     expect(hi / lo).toBeLessThan(1.25);
+  });
+});
+
+describe('🚫 the battlefield closed (director 29 Nov)', () => {
+  it('the server refuses entry while the gate is closed', async () => {
+    const { handlers } = await import('../src/server/handlers');
+    const { startNewGame } = await import('../src/core/save');
+    const { PVP } = await import('../src/world/stages');
+    const s = startNewGame(); s.level = 60; s.gold = 1e6;
+    GATE.closed = true;
+    const r = handlers.enterMap(s, { n: PVP }, { now: Date.UTC(2026, 10, 30, 13, 1), rnd: () => 0.5, admin: false } as never) as { refused?: string };
+    GATE.closed = false;
+    expect(r.refused).toBe('closed');
   });
 });

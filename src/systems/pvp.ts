@@ -7,6 +7,8 @@ export const PVP_REQ = 20;   // (director 15 Nov: from Lv20 — was 40)
 export const PVP_FEE = 5000;
 /** open hours (Bangkok, [from, to)) */
 export const PVP_HOURS: [number, number][] = [[13, 14], [20, 22]];
+/** 🚫 (director 29 Nov: "close the team battlefield") the server refuses entry and the buttons are hidden — false brings it back */
+export const PVP_GATE = { closed: true };
 /** after a fall: back in after this long */
 export const PVP_OUT_MS = 3 * 60000;
 /** just arrived: nobody can hurt you for this long */
