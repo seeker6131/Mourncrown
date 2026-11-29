@@ -23,6 +23,8 @@ export interface PotSet {
   aPick: 'near' | 'weak' | 'strong';
   /** bosses / elites: 'all' = like any monster, 'skip' = leave them alone, 'first' = go for them first */
   aBoss: 'all' | 'skip' | 'first';
+  /** elite monsters, apart from bosses (player Hizeds 29 Nov: "boss and elite separate, so I can choose"); an old save follows aBoss */
+  aElite: 'all' | 'skip' | 'first';
   /** leave monsters another player is fighting alone (no stealing) */
   aKs: boolean;
   /** which of the three skill slots AUTO may cast */
@@ -40,7 +42,7 @@ export interface PotSet {
   /** ▶ after a death on a monster map: walk back and farm one map lower, the same map, or stay home (systems/autoBack.ts) */
   aRes: 'down' | 'same' | 'off';
 }
-export const POT_DEFAULT: PotSet = { auto: true, hp: 35, mpAuto: false, mp: 20, big: true, vipAuto: true, aRange: 0, aPick: 'near', aBoss: 'all', aKs: false, aSk: [true, true, true, true], aSkWhen: 'always', aMp: 0, aLoot: true, aNoPot: 'fight', aBag: 'fight', aRes: 'down' };
+export const POT_DEFAULT: PotSet = { auto: true, hp: 35, mpAuto: false, mp: 20, big: true, vipAuto: true, aRange: 0, aPick: 'near', aBoss: 'all', aElite: 'all', aKs: false, aSk: [true, true, true, true], aSkWhen: 'always', aMp: 0, aLoot: true, aNoPot: 'fight', aBag: 'fight', aRes: 'down' };
 export const RANGE_STEPS = [0, 150, 300, 500], MP_KEEP = [0, 20, 40, 60];
 /** the AUTO settings in force: the player's own for a VIP, the plain defaults for everyone else (director) */
 export const autoOf = (s: GameState, vip: boolean): PotSet => (vip ? potOf(s) : { ...potOf(s), ...Object.fromEntries(Object.entries(POT_DEFAULT).filter(([k]) => k.startsWith('a') && k !== 'auto')) } as PotSet);
@@ -48,7 +50,7 @@ export const HP_STEPS = [20, 35, 50, 70], MP_STEPS = [10, 20, 35, 50];
 export const POT_CD = 2500;   // ms between two potions of one kind
 
 type PS = GameState & { pot?: Partial<PotSet> };
-export const potOf = (s: GameState): PotSet => ({ ...POT_DEFAULT, ...((s as PS).pot ?? {}) });
+export const potOf = (s: GameState): PotSet => { const p = (s as PS).pot ?? {}; return { ...POT_DEFAULT, ...p, aElite: p.aElite ?? p.aBoss ?? POT_DEFAULT.aElite }; };
 export function setPot(s: GameState, ch: Partial<PotSet>) { (s as PS).pot = { ...potOf(s), ...ch }; }
 
 const HP_IDS = ['hp_potion_l', 'hp_potion'], MP_IDS = ['mp_potion'];

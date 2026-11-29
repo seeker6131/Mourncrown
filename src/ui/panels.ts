@@ -1844,23 +1844,24 @@ export class Panels implements GuildHost {
     if (this.potTab === 'auto') {   // ⚔ MMO-style AUTO (player feedback 14 Nov) — VIP only (director)
       type O = [string, boolean, () => void];
       const rowA = (i: number, label: string, opts: O[]) => {
-        const ry = y + 56 + i * 23, n = opts.length, ow = (W - 176 - 16 - (n - 1) * 4) / n;
-        g.fillStyle(0x0a0705, 0.45).fillRoundedRect(x + 10, ry - 2, W - 20, 22, 4);
+        const ry = y + 56 + i * 21, n = opts.length, ow = (W - 176 - 16 - (n - 1) * 4) / n;   // (21 a row: 12 rows since the elite one — the window stays the same height)
+        g.fillStyle(0x0a0705, 0.45).fillRoundedRect(x + 10, ry - 2, W - 20, 20, 4);
         c.add(k.text(lx, ry + 3, label, 8.5, vip ? '#f3e6c4' : '#7a6a58'));
         opts.forEach(([t, on, cb], j) => c.add(k.button(bx + j * (ow + 4), ry, ow, 18, t, cb, { size: 8, color: on ? 0x1f5a2a : 0x3a3a3a, disabled: !vip })));
       };
       const pick = <V,>(key: keyof PotSet, list: [V, string][]): O[] => list.map(([v, t]) => [t, (p as unknown as Record<string, unknown>)[key] === v, () => set({ [key]: v } as Partial<PotSet>)]);
       rowA(0, '📏 รัศมีล่ามอน', RANGE_STEPS.map(v => [v ? `${v}` : 'ทั้งแมพ', p.aRange === v, () => set({ aRange: v })] as O));
       rowA(1, '🎯 เลือกเป้าหมาย', pick('aPick', [['near', 'ใกล้สุด'], ['weak', 'เลือดน้อยสุด'], ['strong', 'ตัวถึกสุด']]));
-      rowA(2, '👹 บอส / มอนเอลีท', pick('aBoss', [['all', 'ตีปกติ'], ['first', 'ตีก่อน'], ['skip', 'ไม่ตี']]));
-      rowA(3, '🤝 มอนที่คนอื่นตีอยู่', pick('aKs', [[true, 'ไม่แย่ง'], [false, 'ตีด้วย']]));
-      rowA(4, '✨ สกิลที่ให้ใช้', [0, 1, 2, 3].map(i => [`${p.aSk[i] !== false ? '☑' : '☐'} ช่อง ${i + 1}`, p.aSk[i] !== false, () => { const a = [0, 1, 2, 3].map(k => p.aSk[k] !== false); a[i] = !a[i]; set({ aSk: a }); }] as O));
-      rowA(5, '⏱ ใช้สกิลโจมตีเมื่อ', pick('aSkWhen', [['always', 'ตลอด'], ['boss', 'เจอบอส'], ['pack', 'มอน ≥3']]));
-      rowA(6, '💧 เก็บ MP ไว้อย่างน้อย', MP_KEEP.map(v => [v ? `${v}%` : 'ไม่เก็บ', p.aMp === v, () => set({ aMp: v })] as O));
-      rowA(7, '💰 เดินไปเก็บของที่ตก', pick('aLoot', [[true, 'เก็บ'], [false, 'ไม่เก็บ']]));
-      rowA(8, '🧪 ยา HP หมด', pick('aNoPot', [['fight', 'สู้ต่อ'], ['home', 'เดินกลับบ้าน']]));
-      rowA(9, '🎒 กระเป๋าเต็ม', pick('aBag', [['fight', 'สู้ต่อ'], ['stop', 'หยุดออโต้'], ['home', 'เดินกลับบ้าน']]));
-      rowA(10, '▶ ตายแล้วกลับไปฟาร์ม', pick('aRes', [['down', 'แมพต่ำลง 1'], ['same', 'แมพเดิม'], ['off', 'ไม่กลับ']]));
+      rowA(2, '👹 บอส', pick('aBoss', [['all', 'ตีปกติ'], ['first', 'ตีก่อน'], ['skip', 'ไม่ตี']]));
+      rowA(3, '⭐ มอนเอลีท', pick('aElite', [['all', 'ตีปกติ'], ['first', 'ตีก่อน'], ['skip', 'ไม่ตี']]));   // (Hizeds 29 Nov: apart from bosses)
+      rowA(4, '🤝 มอนที่คนอื่นตีอยู่', pick('aKs', [[true, 'ไม่แย่ง'], [false, 'ตีด้วย']]));
+      rowA(5, '✨ สกิลที่ให้ใช้', [0, 1, 2, 3].map(i => [`${p.aSk[i] !== false ? '☑' : '☐'} ช่อง ${i + 1}`, p.aSk[i] !== false, () => { const a = [0, 1, 2, 3].map(k => p.aSk[k] !== false); a[i] = !a[i]; set({ aSk: a }); }] as O));
+      rowA(6, '⏱ ใช้สกิลโจมตีเมื่อ', pick('aSkWhen', [['always', 'ตลอด'], ['boss', 'เจอบอส'], ['pack', 'มอน ≥3']]));
+      rowA(7, '💧 เก็บ MP ไว้อย่างน้อย', MP_KEEP.map(v => [v ? `${v}%` : 'ไม่เก็บ', p.aMp === v, () => set({ aMp: v })] as O));
+      rowA(8, '💰 เดินไปเก็บของที่ตก', pick('aLoot', [[true, 'เก็บ'], [false, 'ไม่เก็บ']]));
+      rowA(9, '🧪 ยา HP หมด', pick('aNoPot', [['fight', 'สู้ต่อ'], ['home', 'เดินกลับบ้าน']]));
+      rowA(10, '🎒 กระเป๋าเต็ม', pick('aBag', [['fight', 'สู้ต่อ'], ['stop', 'หยุดออโต้'], ['home', 'เดินกลับบ้าน']]));
+      rowA(11, '▶ ตายแล้วกลับไปฟาร์ม', pick('aRes', [['down', 'แมพต่ำลง 1'], ['same', 'แมพเดิม'], ['off', 'ไม่กลับ']]));
       c.add(k.text(x + W / 2, y + 308, vip ? 'รัศมีนับจากจุดที่กดเปิด AUTO (มีวงบนพื้น) • มอนในวงหมด ฮีโร่กลับไปรอกลางวง • มีผลทันที' : '🔒 ตั้งค่าออโต้ละเอียด เฉพาะ VIP — ผู้เล่นทั่วไปใช้ออโต้แบบพื้นฐาน', 7.5, vip ? '#c8b898' : '#ffd84a', { align: 'center' }).setOrigin(0.5, 0));
       c.add(k.button(x + W / 2 - 90, y + 324, 180, 22, vip ? '👑 ตั้งค่าเลือกเก็บของ (VIP)' : '👑 ดู VIP', () => { sfx.click(); this.open(vip ? 'lootopt' : 'premium'); }, { size: 8.5, color: 0x3a2a08 }));
       return;
@@ -2148,21 +2149,27 @@ export class Panels implements GuildHost {
   }
 
   // ---------------- COLLECTION: achievements / titles / monster codex ----------------
-  colTab: 'ach' | 'codex' = 'ach'; colPage = 0;
+  colTab: 'ach' | 'special' | 'codex' = 'ach'; colPage = 0;
   buildCollection(c: Phaser.GameObjects.Container) {
     const s = S(), ui = this.ui, k = this.k;
     const W = Math.min(640, ui.VW - 12), H = 340;
     const { x, y, g } = this.window(c, W, H, '🏆 สะสม & ฉายา');
-    ([['ach', '🏆 ความสำเร็จ / ฉายา'], ['codex', '📖 สมุดมอน']] as const).forEach(([id, label], i) => c.add(k.button(x + 14 + i * 150, y + 28, 144, 20, label, () => { this.colTab = id; this.colPage = 0; this.rebuild(); }, { size: 9, color: this.colTab === id ? 0x6a4a10 : 0x2a1d12 })));
+    ([['ach', '🏆 ความสำเร็จ / ฉายา'], ['special', '🎖 ฉายาพิเศษ'], ['codex', '📖 สมุดมอน']] as const).forEach(([id, label], i) => c.add(k.button(x + 14 + i * 138, y + 28, 132, 20, label, () => { this.colTab = id; this.colPage = 0; this.rebuild(); }, { size: 9, color: this.colTab === id ? 0x6a4a10 : 0x2a1d12 })));
     const cur = titleOf(s);
     c.add(k.text(x + W - 16, y + 32, `ฉายาตอนนี้: ${cur ?? '-'}`, 8.5, '#ffd84a').setOrigin(1, 0));
-    // event titles (the CBT testers' title) are not goals: a button to wear it again
-    Object.entries(SPECIAL_TITLES).filter(([id]) => titlesOf(s).includes(id)).forEach(([id, name], i) => {
-      const using = (s as unknown as { title?: string }).title === id;
-      c.add(k.button(x + 320 + i * 136, y + 28, 130, 20, using ? `「${name}」ใช้อยู่` : `ใช้ฉายา「${name}」`, () => { act('setTitle', { id: using ? null : id }); saveGame(s); bus.emit(EV.STATE_CHANGED); this.rebuild(); }, { size: 8, color: using ? 0x3a5a2a : 0x5a2a6a }));
-    });
     const top = y + 56;
-    if (this.colTab === 'ach') {
+    if (this.colTab === 'special') {
+      // event titles (tower, testers, world boss, season…) are not goals — their own tab (ผัดไข่เค็ม 30 Nov: they were one row of
+      //  buttons on the top bar, past the 2nd they ran off the window: "how do I see the rest?")
+      const all = Object.entries(SPECIAL_TITLES), mine = new Set(titlesOf(s)), cols = 3, cw = (W - 28 - (cols - 1) * 6) / cols, ch = 30;
+      c.add(k.text(x + 14, top - 2, `มีแล้ว ${all.filter(([id]) => mine.has(id)).length}/${all.length} • ได้จากหอคอย บอสโลก ซีซั่น และอีเวนต์`, 8, '#9fe0a0'));
+      all.forEach(([id, name], i) => {
+        const cx = x + 14 + (i % cols) * (cw + 6), cy = top + 14 + Math.floor(i / cols) * (ch + 4), own = mine.has(id), using = (s as unknown as { title?: string }).title === id;
+        g.fillStyle(own ? 0x1f2a14 : 0x15120e, 0.95).fillRoundedRect(cx, cy, cw, ch, 4).lineStyle(1, using ? 0xffd84a : own ? 0x7ad88a : 0x3a3228, 1).strokeRoundedRect(cx, cy, cw, ch, 4);
+        c.add(k.text(cx + 6, cy + ch / 2, `「${name}」`, 8, own ? '#ffd84a' : '#5a5040', { wordWrap: { width: cw - 76 } }).setOrigin(0, 0.5));
+        c.add(k.button(cx + cw - 64, cy + 5, 58, 20, own ? (using ? 'ใช้อยู่' : 'ใช้ฉายา') : '🔒', () => { act('setTitle', { id: using ? null : id }); saveGame(s); bus.emit(EV.STATE_CHANGED); this.rebuild(); }, { size: 8, color: using ? 0x3a5a2a : 0x2a3a5a, disabled: !own }));
+      });
+    } else if (this.colTab === 'ach') {
       const per = 10, pages = Math.ceil(ACHS.length / per), list = ACHS.slice(this.colPage * per, this.colPage * per + per);
       const cw = (W - 34) / 2, ch = 46;
       list.forEach((a, i) => {

@@ -2541,11 +2541,12 @@ export class TopDownScene extends Phaser.Scene {
       //  lives even when it wanders out of the farm circle
       // (player report 26 Nov: "boss first, yet it hits normal monsters with the boss right there") a roaming / world boss close by
       //  counts even outside the farm circle when bosses come first
-      const ok = (q: (typeof all)[number]) => q === this.autoBoss || !bad(q) && (inR(q) || (q === this.autoTarget && !!q.wb) || ((!!q.wb || !!q.bounty) && ao.aBoss !== 'skip' && Math.hypot(q.x - h.x, q.y - h.y) < (ao.aBoss === 'first' ? 500 : WB_NEAR))) && !(ao.aBoss === 'skip' && big(q)) && !(ao.aKs && q.tgt && !q.wb);   // (tgt: another player is fighting it)
+      const ok = (q: (typeof all)[number]) => q === this.autoBoss || !bad(q) && (inR(q) || (q === this.autoTarget && !!q.wb) || ((!!q.wb || !!q.bounty) && ao.aBoss !== 'skip' && Math.hypot(q.x - h.x, q.y - h.y) < (ao.aBoss === 'first' ? 500 : WB_NEAR))) && !(ao.aBoss === 'skip' && (q.boss || !!q.wb)) && !(ao.aElite === 'skip' && q.elite && !q.boss && !q.wb) && !(ao.aKs && q.tgt && !q.wb);   // (tgt: another player is fighting it)
       const all = this.combat.alive(), alive = all.filter(ok);
       // (players 27 Nov: "AUTO leaves the boss for a golden monster until the boss runs off") a roaming / world boss comes
       //  before golden monsters, and once the hero fights it, it stays on it
-      const foes = alive.filter(q => !q.animal), bossy = foes.filter(q => q.boss || !!q.wb || !!q.bounty), bosses = ao.aBoss === 'first' ? (bossy.length ? bossy : foes.filter(big)) : bossy.filter(q => q === this.autoTarget || q === this.autoBoss || ((!!q.wb || !!q.bounty) && Math.hypot(q.x - h.x, q.y - h.y) < WB_NEAR));   // (players 27 Nov: the 👑 bounty lord too — timed and worth the most)
+      const foes = alive.filter(q => !q.animal), bossy = foes.filter(q => q.boss || !!q.wb || !!q.bounty), nearB = bossy.filter(q => q === this.autoTarget || q === this.autoBoss || ((!!q.wb || !!q.bounty) && Math.hypot(q.x - h.x, q.y - h.y) < WB_NEAR)), elites = foes.filter(q => q.elite && !q.boss && !q.wb),
+        bosses = ao.aBoss === 'first' && bossy.length ? bossy : nearB.length ? nearB : ao.aElite === 'first' ? elites : [];   // (Hizeds 29 Nov: bosses and elites each have their own setting)   // (players 27 Nov: the 👑 bounty lord too — timed and worth the most)
       // (player report 27 Nov: "AUTO walks right past the roaming boss, 10 times, I must walk up and hit it myself") on the plain
       //  setting the boss was just one more monster: the nearest small one always won. A roaming boss close by now comes first
       //  on every setting but "don't hit" (non-VIP heroes can't change the setting)
