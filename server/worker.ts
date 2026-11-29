@@ -55,6 +55,7 @@ import { TOWN_BLDS, TOWN_NAME, setTown, repairNeed, repairPoints, repairProgress
 import { RAID_SECS, RAID_MIN_KILLS, RAID_ON, raidChest, nextRaid, type RaidPlan } from '../src/systems/townRaid';
 import { gainExp, derive, extraPts } from '../src/systems/stats';
 import { formBonus } from '../src/systems/passives';
+import { disNet, DIS_NET_SKIP } from '../src/systems/inventory';
 import type { RaidRun } from '../src/server/mapSim';
 import { BOT_ROOM_MAX, botRoomOk, botsIn } from '../src/systems/bots';
 import { setPassSeason, passOn, passBuy, passAdd, PASS_SEASON, PASS_FLAGS, type PassSeason } from '../src/systems/seasonPass';
@@ -1934,7 +1935,10 @@ export class Player {
     const realG = (st as { guildId?: string }).guildId ? st.guild : undefined;
     const admin = (this.env.ADMINS ?? '').split(',').includes(this.id);
     const off0 = name === 'offStop' ? (st as { off?: { at?: number } }).off : undefined;
+    const uid0 = Number((st as { nextUid?: number }).nextUid) || 0;
     let r: unknown; try { r = fn(st, args ?? {}, { now: Date.now(), rnd: Math.random, admin }); } catch (e) { r = { refused: 'error', detail: String(e).slice(0, 120) }; }
+    // 🛡 the VIP dismantle setting, whatever brought the gear in (src/systems/inventory.ts disNet — Prx 29 Nov)
+    if (!DIS_NET_SKIP.has(name) && r && typeof r === 'object' && !('refused' in r)) { const dn = disNet(st as unknown as GameState, uid0); if (dn.n) (r as { disNet?: unknown }).disNet = dn; }
     { // 🛡 a safety net: an action that leaves gold / diamonds / resources / level broken (junk numbers from a hacked game) is undone
       const v = st as { gold?: unknown; diamonds?: unknown; level?: unknown; res?: Record<string, unknown> }, ok = (x: unknown, opt = false) => (opt && x === undefined) || (typeof x === 'number' && Number.isFinite(x) && x >= 0);
       if (!ok(v.gold) || !ok(v.diamonds, true) || !ok(v.level) || !['wood', 'stone', 'food'].every(k => ok(v.res?.[k]))) {

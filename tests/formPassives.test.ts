@@ -90,3 +90,26 @@ describe('🔄 one free reset for everyone after the update', () => {
     expect(resetCost(s)).toBeGreaterThan(0);
   });
 });
+
+import { disNet, disBagList } from '../src/systems/inventory';
+import { addItem } from '../src/systems/inventory';
+import { setLootState, toggleDisSet } from '../src/systems/lootOpt';
+describe('🛡 VIP dismantle safety net (Prx 29 Nov)', () => {
+  it('gear that came in during an action and matches the setting is dismantled — set pieces too when ticked; older gear, upgraded gear, SR kept', () => {
+    const s = startNewGame() as GameState & { vipUntil?: number; nextUid: number }; const now = Date.now(); s.vipUntil = now + 864e5;
+    for (const r of [0, 1, 2]) setLootState(s, r, 'dis'); toggleDisSet(s);
+    addItem(s, 'oak_staff', 1, 0, { rar: 1, aff: [], set: 'soul' });   // (before the action: left alone by the net)
+    const from = s.nextUid;
+    addItem(s, 'oak_staff', 1, 0, { rar: 1, aff: [], set: 'soul' });
+    addItem(s, 'iron_sword', 1, 0, { rar: 2, aff: [] });
+    addItem(s, 'iron_sword', 1, 0, { rar: 3, aff: [] });
+    addItem(s, 'iron_sword', 1, 3, { rar: 1, aff: [] });
+    const r = disNet(s, from, now);
+    expect(r.n).toBe(2);
+    expect(s.inventory.filter(i => i.id === 'oak_staff')).toHaveLength(1);
+    expect(s.inventory.some(i => i.id === 'iron_sword' && i.rar === 3)).toBe(true);
+    expect(s.inventory.some(i => i.id === 'iron_sword' && (i.upg ?? 0) === 3)).toBe(true);
+    expect(disBagList(s, now).length).toBe(1);   // (the old staff: the ♻ bag button takes it)
+  });
+  it('not VIP: nothing', () => { const s = startNewGame() as GameState & { nextUid: number }; for (const r of [0, 1, 2]) setLootState(s, r, 'dis'); const f = s.nextUid; addItem(s, 'iron_sword', 1, 0, { rar: 1, aff: [] }); expect(disNet(s, f).n).toBe(0); });
+});
