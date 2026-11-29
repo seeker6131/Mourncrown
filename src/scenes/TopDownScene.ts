@@ -83,6 +83,9 @@ import { winterOn } from '../systems/season';
 import { towerIntro, towerBanner, towerTrack, towerTrackOff, towerClearCard, towerTime, towerFlash } from '../ui/towerFx';
 import { VillagePodium } from '../world/villagePodium';
 import { FashionPlaza, plazaLamps, plazaLamp, plazaProp, type FRow } from '../world/fashionPlaza';
+import { Culler } from '../world/cull';
+/** 🚀 hide far-off map objects — off until its screenshots check passes (29 Nov: some pixels still differed) */
+const CULL_ON = false;
 import { weeklyBoard, fashionBoard } from '../net/cloud';
 /** 👑 the plazas' PixelLab pictures (art-source/pixellab/plaza → src/assets/td/plaza), loaded as plz_<name> in the village */
 const PLZ_PNG = import.meta.glob('../assets/td/plaza/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
@@ -330,9 +333,13 @@ export class TopDownScene extends Phaser.Scene {
       const dy = 1, dx = (rx(y + 1) - rx(y));
       return { dx: dx * 14, dy: dy * 14 };
     };
+    // 🚀 (29 Nov) a ripple / foam spot far outside the view is not animated: it waits a moment and picks a new spot — the
+    //  water in sight looks the same, the phone stops running ~650 tweens a frame for water nobody sees
+    const near = (x: number, y: number) => { const v = this.cameras.main.worldView; return x > v.x - 80 && x < v.right + 80 && y > v.y - 80 && y < v.bottom + 80; };
     const spawnRipple = (img: Phaser.GameObjects.Image, delay: number) => {
       const i = Math.floor(Math.random() * (water.length / 2)) * 2;
       const x = water[i], y = water[i + 1], f = flow(x, y);
+      if (!near(x, y)) { img.setAlpha(0); this.time.delayedCall(delay + 1400 + Math.random() * 1600 + Math.random() * 400, () => { if (img.scene) spawnRipple(img, 0); }); return; }   // (waits as long as a ripple lasts: the same number in sight as before)
       img.setPosition(x, y).setAlpha(0).setTexture('td_rip' + Math.floor(Math.random() * 3));
       const dur = 1400 + Math.random() * 1600;
       this.tweens.add({ targets: img, x: x + f.dx + (Math.random() - 0.5) * 3, y: y + f.dy, duration: dur, delay, ease: 'Linear' });
@@ -342,6 +349,7 @@ export class TopDownScene extends Phaser.Scene {
     for (let k = 0; k < n; k++) spawnRipple(this.add.image(0, 0, 'td_rip0').setDepth(2).setOrigin(0.5), Math.random() * 3000);
     const spawnFoam = (img: Phaser.GameObjects.Image, delay: number) => {
       const i = Math.floor(Math.random() * (edge.length / 2)) * 2;
+      if (!near(edge[i], edge[i + 1])) { img.setAlpha(0); this.time.delayedCall(delay + (600 + Math.random() * 700) * 2 + Math.random() * 600, () => { if (img.scene) spawnFoam(img, 0); }); return; }
       img.setPosition(edge[i], edge[i + 1]).setAlpha(0).setScale(0.6 + Math.random() * 0.6);
       this.tweens.add({ targets: img, alpha: { from: 0, to: 0.7 }, scale: img.scale * 1.4, duration: 600 + Math.random() * 700, delay, yoyo: true, ease: 'Sine.easeInOut', onComplete: () => spawnFoam(img, Math.random() * 600) });
     };
@@ -490,7 +498,7 @@ export class TopDownScene extends Phaser.Scene {
 
   create() {
     unpackAtlas(this, 'obj', 'o_');   // map objects back under their own keys before anything is placed
-    this.pChest = null; this.pvpLoot = new Map(); this.bv = undefined; this.vpod = undefined; this.fplz = undefined;   // (the scene instance survives a restart: its battlefield objects are gone)
+    this.pChest = null; this.pvpLoot = new Map(); this.bv = undefined; this.vpod = undefined; this.fplz = undefined; this.culler = undefined;   // (the scene instance survives a restart: its battlefield objects are gone)
     if (!runtime.state) runtime.state = loadGame() ?? startNewGame();
     applyGfx(this.game, uiOpt(S()));   // (FPS cap + low graphics from the settings)
     if (TEST_HOOKS) (window as unknown as { __tdS: typeof S }).__tdS = S;   // tests only (localhost)
@@ -527,6 +535,14 @@ export class TopDownScene extends Phaser.Scene {
     ensurePfx(this, pfxFor(currentSkills(S())));   // skill effects for the current form (loaded in the background)
     if (this.stageN && !this.wild) ensurePfx(this, MONSTER_PFX(this.st.land.id));   // monsters / boss attacking the hero
     this.placeProps();
+    // 🚀 (director 29 Nov: lighter on phones, nothing lost) map objects far outside the view are not drawn (world/cull.ts) —
+    //  the map's static pictures and words, taken once it is built; the hero, labels on the minimap and the water's own ripples stay out
+    this.culler = new Culler();
+    if (CULL_ON) this.time.delayedCall(1200, () => { if (!this.sys.isActive()) return; for (const o of this.children.list) {
+      if ((o.type !== 'Image' && o.type !== 'Text') || o === this.hero || o === this.shadow || (o as Phaser.GameObjects.Image).getData?.('mm') || (o.cameraFilter & this.cameras.main.id)) continue;   // (screen overlays drawn by the UI camera: never)
+      const k = (o as Phaser.GameObjects.Image).texture?.key ?? ''; if (k === 'td_ground' || k.startsWith('td_rip') || k === 'td_foam') continue;
+      this.culler!.add(o as Phaser.GameObjects.Image);
+    } });
     // 🏳 (players 28 Nov: "there is no button to get out") a way out of the tower / the dungeon from anywhere in it
     if (this.dungeon && this.inside < 0) {
       document.getElementById('mc-exit')?.remove();
@@ -987,6 +1003,8 @@ export class TopDownScene extends Phaser.Scene {
   fires: { g: Phaser.GameObjects.Image; core: Phaser.GameObjects.Image; x: number; y: number }[] = [];
   /** 🏆 the village podium (world/villagePodium.ts) */
   vpod?: VillagePodium;
+  /** 🚀 hides map objects far outside the view (world/cull.ts) */
+  culler?: Culler;
   /** 👑 the fashion thrones (world/fashionPlaza.ts) */
   fplz?: FashionPlaza;
   /** ❄ the main village in its winter season (systems/season.ts) */
@@ -3124,6 +3142,7 @@ export class TopDownScene extends Phaser.Scene {
 
   update(time: number, dt: number) {
     let mx = 0, my = 0;
+    this.culler?.update(this.cameras.main, time);
     this.label.setVisible(false);
     const s1 = S();
     if (this.F.key !== this.heroKeyNow) { this.heroKeyNow = this.F.key; ensurePfx(this, pfxFor(currentSkills(S()))); if (!this.attacking && !this.dead) setIdle(this.hero, this.F.key, this.dir); this.levelUpFx('transform'); }
