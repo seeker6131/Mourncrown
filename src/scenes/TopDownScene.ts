@@ -1852,10 +1852,20 @@ export class TopDownScene extends Phaser.Scene {
     this.vpod = new VillagePodium(this, FP_B.x, FP_B.y + 6, (x, y) => this.block(x, y));
     for (const [x, y] of plazaLamps(FP_B.x, FP_B.y, FP_B.rx, FP_B.ry)) plazaLamp(this, x, y, (a, b) => this.block(a, b));
     for (const [k, x, y] of [['plz_gold_pile', FP_B.x - 54, FP_B.y + 24], ['plz_gold_bars', FP_B.x + 54, FP_B.y + 24]] as [string, number, number][]) plazaProp(this, k, x, y, 0.55, (a, b) => this.block(a, b));   // (💰 gold either side of the podium's steps)
-    if (isOnline()) void weeklyBoard().then(v => { const b = (v as { boards?: Record<string, never[]> } | null)?.boards; if (b && this.vpod && this.sys.isActive()) this.vpod.setBoards(b); });
+
     // 👑 the fashion thrones: the 3 richest wardrobes (systems/fashion.ts), their pets and mounts
     this.fplz = new FashionPlaza(this, FP_A.x, FP_A.y, FP_A.rx, FP_A.ry, (x, y) => this.block(x, y));
-    if (isOnline()) void fashionBoard().then(v => { if (v && this.fplz && this.sys.isActive()) this.fplz.set(v.top as FRow[], v.guard); });
+    // (director 29 Nov: "why no ranking?" — these asked only when the live room was already open, which right after a map change
+    //  it often is not yet: they are plain web requests, so ask at once and again a few times if the answer did not come)
+    const vp = this.vpod, fp = this.fplz, boards = (n: number, wantW: boolean, wantF: boolean) => {
+      void Promise.all([wantW ? weeklyBoard() : null, wantF ? fashionBoard() : null]).then(([w, f]) => {
+        if (!this.sys.isActive() || this.vpod !== vp || this.fplz !== fp) return;
+        const b = (w as { boards?: Record<string, never[]> } | null)?.boards; if (b) vp.setBoards(b);
+        if (f) fp.set(f.top as FRow[], f.guard);
+        if (((wantW && !b) || (wantF && !f)) && n > 0) this.time.delayedCall(4000, () => boards(n - 1, wantW && !b, wantF && !f));
+      });
+    };
+    boards(4, true, true);
     // each building gets its own working clutter at its sides (the front door stays clear)
     const DRESS: Record<string, [string, number, number][]> = {
       forge: [['ore_1', -86, -4], ['rock_2', -96, 10], ['barrel_2', 84, -2], ['crate_1', 96, 12], ['logs_1', 74, 22]],
