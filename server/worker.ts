@@ -1,6 +1,7 @@
 // Mourncrown game server — Cloudflare Worker + D1 + Durable Objects (free plan). Deployed by tools/deploy_server.py.
 import { comeback } from '../src/systems/comeback';
 import { weekId, weekEnd, wkPay, wkExpire, WK_BOARDS, type WkBoard } from '../src/systems/weekly';
+import { fashionScore, fashionShow, honourGuard, type FParts } from '../src/systems/fashion';
 import { podiumLook, type PLook } from '../src/systems/podium';
 import { skinOn, setSkinEv, skinEvOn, SG_EVENT_DAYS, SKIN_EV_FIRST, type SkinEv } from '../src/systems/skinGacha';
 import { SBOX, SBOX_MAX, SBOX_PRICE, sboxMilestones, sboxGive, sboxCapNow } from '../src/systems/secretBox';
@@ -164,6 +165,25 @@ async function wkBoards(env: Env) {
     (out.last as Record<string, unknown>)[b.k] = (await wkTop(env, w - 1, b.k, 3)).map(r => ({ name: r.name ?? '?', v: r.v }));
   }
   wkBoardC = { at: now, w, out }; return out;
+}
+let fashionC: { at: number; out: unknown } | null = null;
+/** 👑 the fashion thrones (src/systems/fashion.ts): the 3 richest wardrobes among real players, with their looks, rarest pet and
+ *  mounts, and the honour guard — worked out from small parts of every save, kept 10 minutes */
+async function fashionTop(env: Env) {
+  const now = Date.now();
+  if (fashionC && now - fashionC.at < 600000) return fashionC.out;
+  const admins = (env.ADMINS ?? '').split(',').filter(Boolean), notAdmin = admins.length ? `AND a.id NOT IN (${admins.map((_, i) => `?${i + 1}`).join(',')})` : '';
+  const j = (k: string) => `json_extract(s.data,'$.${k}') AS ${k}`;
+  const rows = (await env.DB.prepare(`SELECT s.id, COALESCE(a.name, json_extract(s.data,'$.name')) AS name, ${['skins', 'wings', 'fauras', 'mounts', 'pets', 'nameColors'].map(j).join(', ')} FROM saves s JOIN accounts a ON a.id = s.id WHERE ${WK_REAL} ${notAdmin}`)
+    .bind(...admins).all<{ id: string; name: string | null; skins: string | null; wings: string | null; fauras: string | null; mounts: string | null; pets: string | null; nameColors: string | null }>()).results;
+  const P = (v: string | null) => { try { return v ? JSON.parse(v) : null; } catch { return null; } };
+  const scored = rows.map(r => { const parts: FParts = { skins: P(r.skins), wings: P(r.wings), fauras: P(r.fauras), mounts: P(r.mounts), pets: P(r.pets), nameColors: P(r.nameColors) }; return { id: r.id, name: r.name ?? '?', parts, v: fashionScore(parts, now) }; })
+    .filter(r => r.v > 0).sort((a, b) => b.v - a.v).slice(0, 3);
+  const looks = new Map<string, PLook>();
+  if (scored.length) for (const r of (await env.DB.prepare(`SELECT id, data FROM saves WHERE id IN (${scored.map(() => '?').join(',')})`).bind(...scored.map(r => r.id)).all<{ id: string; data: string }>()).results) { try { looks.set(r.id, podiumLook(JSON.parse(r.data) as GameState, now)); } catch { /* a broken save: no look */ } }
+  const top = scored.map(r => ({ name: r.name, v: r.v, ...(looks.has(r.id) ? { look: looks.get(r.id) } : {}), ...fashionShow(r.parts) }));
+  const out = { top, guard: honourGuard(top) };
+  fashionC = { at: now, out }; return out;
 }
 let wkPaidW = 0;
 /** last week's top 3 of each board get their title + gift (once: a kv row claims the week; each letter also pays once) */
@@ -416,6 +436,7 @@ export default {
 
       // 🌋 the world boss board (the event window: HP, the top 100, my place)
       if (path === '/weekly') return json(req, await wkBoards(env));
+      if (path === '/fashion') return json(req, await fashionTop(env));   // 👑 the fashion thrones (src/systems/fashion.ts)
       if (path === '/tower') return json(req, await towerTop(env));   // 🗼 this month's tower board (src/systems/tower.ts)   // 🏆 the weekly boards (src/systems/weekly.ts)
       if (path === '/wboss') return json(req, await (await env.ROOM.get(env.ROOM.idFromName('m600')).fetch(new Request('https://r/wbview?id=' + me.id))).json());
       if (path === '/me') return json(req, { id: me.id, google: !!me.google_sub, name: me.name, admin: (env.ADMINS ?? '').split(',').includes(me.id) });

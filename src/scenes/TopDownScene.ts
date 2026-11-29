@@ -82,7 +82,10 @@ import { TEST_HOOKS } from '../core/testHooks';
 import { winterOn } from '../systems/season';
 import { towerIntro, towerBanner, towerTrack, towerTrackOff, towerClearCard, towerTime, towerFlash } from '../ui/towerFx';
 import { VillagePodium } from '../world/villagePodium';
-import { weeklyBoard } from '../net/cloud';
+import { FashionPlaza, plazaLamps, plazaLamp, plazaProp, type FRow } from '../world/fashionPlaza';
+import { weeklyBoard, fashionBoard } from '../net/cloud';
+/** 👑 the plazas' PixelLab pictures (art-source/pixellab/plaza → src/assets/td/plaza), loaded as plz_<name> in the village */
+const PLZ_PNG = import.meta.glob('../assets/td/plaza/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 import { snowGround, snowTex, snowKindOf } from '../world/winter';
 const WINTER_ART = import.meta.glob('../assets/td/winter/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 import { OtherPlayers } from '../world/others';
@@ -229,10 +232,17 @@ function streamAt(x: number, y: number, wob: number) {
   return Math.abs(x - riverX(y)) < 30 + wob * 14;
 }
 /** the bridges: the main street over both arms, the second street over the stream */
-const VBRIDGES = [
+/** 👑 the two plazas just south of the spawn (director 29 Nov): A the fashion thrones (west bank), B the weekly podium
+ *  (east bank, over the south lane) — paved with the village's own stone, everything on them is PixelLab art */
+const FP_A = { x: 692, y: 812, rx: 104, ry: 104 };
+const FP_B = { x: 988, y: 808, rx: 92, ry: 98 };
+const inPlz = (x: number, y: number, m = 0) => [FP_A, FP_B].some(P => Math.hypot((x - P.x) / (P.rx + m), (y - P.y) / (P.ry + m)) < 1);
+const VBRIDGES: { x0: number; x1: number; y0: number; y1: number; art?: string }[] = [
   { x0: ISLE.x - ISLE.rx - ISLE.w - 16, x1: ISLE.x - ISLE.rx + 14, y0: 532, y1: 588 },
   { x0: ISLE.x + ISLE.rx - 14, x1: ISLE.x + ISLE.rx + ISLE.w + 16, y0: 532, y1: 588 },
   { x0: riverX(940) - 56, x1: riverX(940) + 56, y0: 918, y1: 962 },
+  { x0: 770, x1: 792, y0: 652, y1: 716, art: 'plz_bridge_v' },   // (👑 the spawn island → the fashion plaza)
+  { x0: 792, x1: 900, y0: 797, y1: 819, art: 'plz_bridge_h' },   // (👑 the fashion plaza ↔ the weekly podium)
 ];
 const BRIDGE = { y0: 532, y1: 588 };
 const BRIDGE2 = { y0: 918, y1: 962 };
@@ -249,6 +259,7 @@ export function queueTd(sc: Phaser.Scene, o: { gv: boolean; room?: boolean; stag
   loadPlates(sc);   // 👑 the four supporter plates
   preloadFx2(sc, o.stageN || o.gv ? 'first' : 'village');   // guild village: raids / defence fight at once if (o.mount) preloadMounts(sc);
   if (!o.gv && !o.room && !o.stageN && !sc.textures.exists('monument')) sc.load.image('monument', monumentPng);   // (🗿 the village only)
+  if (!o.gv && !o.room && !o.stageN) for (const [p, u] of Object.entries(PLZ_PNG)) { const k = 'plz_' + p.split('/').pop()!.replace('.webp', ''); if (!sc.textures.exists(k)) sc.load.image(k, u); }   // (👑 the plazas)
   if (o.gv || o.room) for (const [p, u] of Object.entries(ROOM_PNG)) if (!sc.textures.exists(baseName(p))) sc.load.image(baseName(p), u);
   const tiles: [string, string][] = [['td_tl1', tl1Wang], ['td_tl2', tl2Wang], ['td_tl3', tl3Wang], ['td_ft2', ft2Wang], ['td_ft3', ft3Wang], ['td_tl5', tl5Wang], ['td_tl6', tl6Wang], ['td_tl7', tl7Wang], ['td_tl8', tl8Wang], ['td_tl9', tl9Wang]];
   for (const [k, u] of tiles) if (!sc.textures.exists(k)) sc.load.image(k, u);
@@ -479,7 +490,7 @@ export class TopDownScene extends Phaser.Scene {
 
   create() {
     unpackAtlas(this, 'obj', 'o_');   // map objects back under their own keys before anything is placed
-    this.pChest = null; this.pvpLoot = new Map(); this.bv = undefined; this.vpod = undefined;   // (the scene instance survives a restart: its battlefield objects are gone)
+    this.pChest = null; this.pvpLoot = new Map(); this.bv = undefined; this.vpod = undefined; this.fplz = undefined;   // (the scene instance survives a restart: its battlefield objects are gone)
     if (!runtime.state) runtime.state = loadGame() ?? startNewGame();
     applyGfx(this.game, uiOpt(S()));   // (FPS cap + low graphics from the settings)
     if (TEST_HOOKS) (window as unknown as { __tdS: typeof S }).__tdS = S;   // tests only (localhost)
@@ -850,6 +861,7 @@ export class TopDownScene extends Phaser.Scene {
         || (Math.abs(y - 300) < 20 + wob * 5 && ((x > 90 && x < NORTH_X) || (x > SOUTH_X && x < MW - 90)));   // (the lanes: a tidy grid of streets)
       if (streamAt(x, y, wob) || pd < POND.r + wob * 22) t = 'w';
       else if (isle < 1) t = 'c';   // the island plaza
+      else if (inPlz(x, y, wob * 10)) t = 'c';   // (👑 the fashion / podium plazas)
       else if (Math.hypot((x - GATE_PLAZA.x) / (GATE_PLAZA.rx + wob * 22), (y - GATE_PLAZA.y) / (GATE_PLAZA.ry + wob * 16)) < 1) t = 'c';   // (🌋 the south plaza)
       else if (street) t = 'c';
       else if (yardAt(x, y)) t = isl > 0.74 ? 'g' : 'c';
@@ -944,6 +956,11 @@ export class TopDownScene extends Phaser.Scene {
     }
     // wooden bridge over the river (drawn planks, walkable)
     for (const BR of BRS) {
+    const art = 'art' in BR ? String(BR.art ?? '') : '';
+    if (art) {   // (👑 a PixelLab bridge picture over the gap)
+      if (this.textures.exists(art)) this.add.image((BR.x0 + BR.x1) / 2, (BR.y0 + BR.y1) / 2, art).setDisplaySize(BR.x1 - BR.x0 + 6, BR.y1 - BR.y0 + 6).setDepth(1.25);
+      continue;
+    }
     for (let y = BR.y0; y <= BR.y1; y++) for (let x = Math.round(BR.x0); x <= BR.x1; x++) {
       const rail = y < BR.y0 + 3 || y > BR.y1 - 3, gap = (x - Math.round(BR.x0)) % 6 === 0;
       const col = rail ? [62, 44, 30] : gap ? [44, 31, 22] : pick(PAL.plank, hash(Math.floor((x - BR.x0) / 6), 7) * 0.6 + hash(x, y) * 0.4);
@@ -970,6 +987,8 @@ export class TopDownScene extends Phaser.Scene {
   fires: { g: Phaser.GameObjects.Image; core: Phaser.GameObjects.Image; x: number; y: number }[] = [];
   /** 🏆 the village podium (world/villagePodium.ts) */
   vpod?: VillagePodium;
+  /** 👑 the fashion thrones (world/fashionPlaza.ts) */
+  fplz?: FashionPlaza;
   /** ❄ the main village in its winter season (systems/season.ts) */
   get winter() { return !this.stageN && !this.gv && !this.wild && !this.town && this.inside < 0 && winterOn(); }
   surfAt(x: number, y: number) { x = Math.round(x); y = Math.round(y); return x < 0 || y < 0 || x >= MW || y >= MH ? 'edge' : this.surf[y * MW + x]; }
@@ -1811,9 +1830,12 @@ export class TopDownScene extends Phaser.Scene {
     // 🌋 the south plaza and its road stay clear (trees, crates, rocks); lantern posts line the road, braziers flank the plaza
     for (let j = -GATE_PLAZA.ry - 70; j <= GATE_PLAZA.ry + 40; j += 4) for (let i = -GATE_PLAZA.rx - 60; i <= GATE_PLAZA.rx + 60; i += 4) this.reserved.add(Math.round((GATE_PLAZA.x + i) / 4) + ',' + Math.round((GATE_PLAZA.y + j) / 4));
     for (let y = 600; y < GATE_PLAZA.y; y += 4) for (let i = -50; i <= 50; i += 4) this.reserved.add(Math.round((southX(y) + i) / 4) + ',' + Math.round(y / 4));
-    // (❄ the island plaza stays open: the podium, the monument, the well)
+    // (👑 the two new plazas and their bridges stay clear)
+    for (const P of [FP_A, FP_B]) for (let j = -P.ry - 24; j <= P.ry + 24; j += 4) for (let i = -P.rx - 24; i <= P.rx + 24; i += 4) this.reserved.add(Math.round((P.x + i) / 4) + ',' + Math.round((P.y + j) / 4));
+    for (const B of VBRIDGES) if (B.art) for (let y = B.y0 - 24; y <= B.y1 + 24; y += 4) for (let x = B.x0 - 24; x <= B.x1 + 24; x += 4) this.reserved.add(Math.round(x / 4) + ',' + Math.round(y / 4));
+    // (❄ the island plaza stays open: the monument, the well)
     for (let j = -ISLE.ry; j <= ISLE.ry; j += 4) for (let i = -ISLE.rx; i <= ISLE.rx; i += 4) this.reserved.add(Math.round((ISLE.x + i) / 4) + ',' + Math.round((ISLE.y + j) / 4));
-    if (OM.pp_vil_lanternpost) for (const y of [660, 780, 860, 1040]) for (const s of [-1, 1]) { const x = southX(y) + s * 40; if (!this.isBlocked(x, y)) this.obj('pp_vil_lanternpost', x, y, 0.4, 4, true, 0.8); }
+    if (OM.pp_vil_lanternpost) for (const y of [660, 780, 860, 1040]) for (const s of [-1, 1]) { const x = southX(y) + s * 40; if (!this.isBlocked(x, y) && !inPlz(x, y, 16)) this.obj('pp_vil_lanternpost', x, y, 0.4, 4, true, 0.8); }
     for (const s of [-1, 1]) { const k = OM.pp_dung_brazier ? 'pp_dung_brazier' : OM.pp_war_brazier ? 'pp_war_brazier' : ''; const x = GATE_PLAZA.x + s * (GATE_PLAZA.rx + 18), y = GATE_PLAZA.y - 6;
       if (k && !this.isBlocked(x, y)) { this.obj(k, x, y, 0.4, 6, true, 0.8); const l = this.add.image(x, y - (OM[k].foot - OM[k].top) * 0.6, 'td_glow').setTint(0xffa04a).setBlendMode(Phaser.BlendModes.ADD).setDepth(99990).setScale(0.8); this.tweens.add({ targets: l, alpha: { from: 0.55, to: 0.95 }, duration: 300, yoyo: true, repeat: -1 }); } }
     const near = (x: number, y: number) => this.reserved.has(Math.round(x / 4) + ',' + Math.round(y / 4));
@@ -1826,9 +1848,14 @@ export class TopDownScene extends Phaser.Scene {
       this.contact(MONUMENT.x, MONUMENT.y - 1, m.displayWidth * 0.8, 7, 0.4);
       this.add.text(MONUMENT.x, MONUMENT.y - m.displayHeight - 4, '🗿 อนุสาวรีย์ผู้ร่วมสร้างตำนาน', { fontFamily: 'sans-serif', fontSize: '7px', color: '#ffd84a', stroke: '#1a1008', strokeThickness: 3, resolution: 8 }).setOrigin(0.5, 1).setDepth(99980).setData('mm', '🗿 อนุสาวรีย์').setData('mmAt', [MONUMENT.x, MONUMENT.y]);
     }
-    // 🏆 (director 28 Nov) the podium in the middle of the main street, on the island: this week's top 3 in what they wear
-    this.vpod = new VillagePodium(this, ISLE.x, 548, (x, y) => this.block(x, y));
+    // 🏆 the weekly podium on its own plaza (director 29 Nov: moved off the island, beside the fashion thrones)
+    this.vpod = new VillagePodium(this, FP_B.x, FP_B.y + 6, (x, y) => this.block(x, y));
+    for (const [x, y] of plazaLamps(FP_B.x, FP_B.y, FP_B.rx, FP_B.ry)) plazaLamp(this, x, y, (a, b) => this.block(a, b));
+    for (const [k, x, y] of [['plz_gold_pile', FP_B.x - 54, FP_B.y + 24], ['plz_gold_bars', FP_B.x + 54, FP_B.y + 24]] as [string, number, number][]) plazaProp(this, k, x, y, 0.55, (a, b) => this.block(a, b));   // (💰 gold either side of the podium's steps)
     if (isOnline()) void weeklyBoard().then(v => { const b = (v as { boards?: Record<string, never[]> } | null)?.boards; if (b && this.vpod && this.sys.isActive()) this.vpod.setBoards(b); });
+    // 👑 the fashion thrones: the 3 richest wardrobes (systems/fashion.ts), their pets and mounts
+    this.fplz = new FashionPlaza(this, FP_A.x, FP_A.y, FP_A.rx, FP_A.ry, (x, y) => this.block(x, y));
+    if (isOnline()) void fashionBoard().then(v => { if (v && this.fplz && this.sys.isActive()) this.fplz.set(v.top as FRow[], v.guard); });
     // each building gets its own working clutter at its sides (the front door stays clear)
     const DRESS: Record<string, [string, number, number][]> = {
       forge: [['ore_1', -86, -4], ['rock_2', -96, 10], ['barrel_2', 84, -2], ['crate_1', 96, 12], ['logs_1', 74, 22]],
@@ -1848,7 +1875,7 @@ export class TopDownScene extends Phaser.Scene {
     // rocky, reedy banks along the river and around the pond
     for (let y = 20; y < MH - 10; y += 14) for (const side of [-1, 1]) {
       const x = riverX(y) + side * (40 + rnd() * 10);
-      if ((y > BRIDGE.y0 - 30 && y < BRIDGE.y1 + 30) || (y > BRIDGE2.y0 - 30 && y < BRIDGE2.y1 + 30) || Math.hypot((x - ISLE.x) / (ISLE.rx + 70), (y - ISLE.y) / (ISLE.ry + 70)) < 1) continue;
+      if ((y > BRIDGE.y0 - 30 && y < BRIDGE.y1 + 30) || (y > BRIDGE2.y0 - 30 && y < BRIDGE2.y1 + 30) || inPlz(x, y, 30) || VBRIDGES.some(B => B.art && x > B.x0 - 30 && x < B.x1 + 30 && y > B.y0 - 30 && y < B.y1 + 30) || Math.hypot((x - ISLE.x) / (ISLE.rx + 70), (y - ISLE.y) / (ISLE.ry + 70)) < 1) continue;
       if (this.isBlocked(x, y) || this.surfAt(x, y) !== 'grass') continue;
       const r = rnd();
       if (r < 0.28) this.obj(pick('rock', 8), x, y, 0.5, 3, true, 0.75 + rnd() * 0.3);
@@ -3187,7 +3214,7 @@ export class TopDownScene extends Phaser.Scene {
       this.bots?.update();
       this.peers?.update(dt);
     }
-    this.vpod?.update(time);
+    this.vpod?.update(time); this.fplz?.update(time);
     // the top of the head (director: the name sits ON the head, never over the face); the HP bar only where there is fighting
     const head = this.riding ? this.riding.headY() : h.y - headH(this, this.F.key) * h.scaleY - this.wingLift, fight = this.fightMap();
     const ttl0 = titleOf(S()), hs = headStack(head, fight, !!ttl0);   // (bar → name → title → bubble, none on another — director 22 Nov)

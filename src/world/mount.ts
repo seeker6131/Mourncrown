@@ -30,6 +30,17 @@ export function createMountAnims(sc: Phaser.Scene) {
     if (m.idleN && sc.textures.exists(`m_${key}_idlea`) && !sc.anims.exists(`m_${key}_idlea_${d}`)) sc.anims.create({ key: `m_${key}_idlea_${d}`, frames: sc.anims.generateFrameNumbers(`m_${key}_idlea`, { start: d * m.idleN, end: d * m.idleN + m.idleN - 1 }), frameRate: 7, repeat: -1 });
   }
 }
+/** 👑 only the standing pictures of a few mounts (the fashion plaza's honour guard), then their idle animations */
+export function loadMountIdle(sc: Phaser.Scene, ids: MountId[], done: () => void) {
+  let n = 0;
+  for (const id of ids) { const key = MOUNTS[id]?.key, m = key ? MAN[key] : undefined; if (!m) continue;
+    for (const part of ['idle', 'idlea']) { const u = file(key, part); if (u && !sc.textures.exists(`m_${key}_${part}`)) { sc.load.spritesheet(`m_${key}_${part}`, u, { frameWidth: m.fs, frameHeight: m.fs }); n++; } } }
+  const fin = () => { createMountAnims(sc); done(); };
+  if (!n) { fin(); return; }
+  sc.load.once('complete', fin); if (!sc.load.isLoading()) sc.load.start();
+}
+/** the foot row share of a mount's frame (sprites stand on their feet) */
+export const mountFoot = (id: MountId) => { const m = MAN[MOUNTS[id].key]; return m ? m.foot / m.fs : 0.85; };
 export const mountReady = (sc: Phaser.Scene, id: MountId) => !!MAN[MOUNTS[id].key] && sc.textures.exists(`m_${MOUNTS[id].key}_idle`);
 
 /** top row of the body in one idle frame of a hero form (cached): the hips are cut a fixed share down from there */
