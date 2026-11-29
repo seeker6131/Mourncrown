@@ -96,7 +96,7 @@ export function buildGuild(h: GuildHost, c: Phaser.GameObjects.Container) {
       c.add(k.button(R - 116, top + 70, 108, 17, '🚩 ธงกิลด์', () => { h.guildTab = 'flag'; fd.px = ''; h.rebuild(); }, { size: 8, color: 0x3a2a5a }));
       g0.log.slice(0, 7).forEach((l, i) => T(L + 12, top + 88 + i * 15, `${new Date(l.t).toLocaleTimeString().slice(0, 5)}  ${l.text}`, 8, '#e8dcc0', CW - 24));
       T(L + 8, top + H - 80, 'บริจาคเข้าคลัง → หัวหน้าอัปอาคาร/ป้อม • ของส่วนตัวไม่โดนปล้น แต่คลังหมู่บ้านโดน', 7.5, '#a89878', CW - 16);
-    }
+    } break;   // (ผัดไข่เค็ม 29 Nov: the overview drew the member list on top of itself — the case fell through)
     case 'members': {
       g0.members.forEach((m, i) => {
         const ry = top + 6 + i * 22; g.fillStyle(m.id === g0.me ? 0x1f3a1f : 0x2a1d12, 0.85).fillRoundedRect(L + 4, ry, CW - 8, 20, 3);

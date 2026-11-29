@@ -304,8 +304,8 @@ function render() {
     const pct = (left: number, hard: number) => Math.round((1 - left / hard) * 100);
     body = `<div class="og"><div>${chips}<div class="show">${skinsOf(cls).map(d => skCard(d)).join('')}</div>
       <div class="bars">
-        <div class="bar${v.lt.left <= 10 ? ' hot' : ''}">🌈 LIMITED — ${tr('อีก')} <b style="color:#ff9cff">${v.lt.left}</b> ${tr('กล่อง ได้แน่นอน')}<i><b style="width:${pct(v.lt.left, SG_RATE.lt.hard)}%;background:linear-gradient(90deg,#ff6a6a,#ffd84a,#6aff9a,#6ab8ff,#c08aff)"></b></i></div>
-        <div class="bar${v.sl.left <= 8 ? ' hot' : ''}">🟧 SUPERLEGEND — ${tr('อีก')} <b style="color:#ffb84a">${v.sl.left}</b> ${tr('กล่อง ได้แน่นอน')}<i><b style="width:${pct(v.sl.left, SG_RATE.sl.hard)}%;background:linear-gradient(90deg,#c0601a,#ffd84a)"></b></i></div></div>
+        <div class="bar${v.sl.left <= 8 ? ' hot' : ''}">🟧 SUPERLEGEND — ${tr('อีก')} <b style="color:#ffb84a">${v.sl.left}</b> ${tr('กล่อง ได้แน่นอน')}<i><b style="width:${pct(v.sl.left, SG_RATE.sl.hard)}%;background:linear-gradient(90deg,#c0601a,#ffd84a)"></b></i></div>
+        <div class="bar${v.lt.left <= 10 ? ' hot' : ''}">🌈 LIMITED — ${tr('อีก')} <b style="color:#ff9cff">${v.lt.left}</b> ${tr('กล่อง ได้แน่นอน')}<i><b style="width:${pct(v.lt.left, SG_RATE.lt.hard)}%;background:linear-gradient(90deg,#ff6a6a,#ffd84a,#6aff9a,#6ab8ff,#c08aff)"></b></i></div></div>
       <button class="btn rt" style="background:#2a1d3a">ℹ ${tr('โอกาสที่จะได้')}</button>
       ${showRates ? RATES() : ''}</div>
       <div><div class="stage"><canvas class="cv"></canvas><div class="scd">⏳ <span class="left">${skinEventLeft()}</span></div></div>
