@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { startNewGame } from '../src/core/save';
 import { handlers, useMem, newMem } from '../src/server/handlers';
-import { lootOpt, toggleLoot, lootSkip, lootDis, disMatch } from '../src/systems/lootOpt';
+import { lootOpt, lootState, setLootState, toggleDisSet, lootSkip, lootDis, disMatch } from '../src/systems/lootOpt';
+import { disBag, disBagList } from '../src/systems/inventory';
 import { ITEMS } from '../src/data/items';
 import { isGear } from '../src/systems/loot';
 
@@ -12,13 +13,32 @@ const vip = () => { const s = startNewGame() as ReturnType<typeof startNewGame> 
 const drop = (id: string, rar: number, set?: string) => { const m = newMem(); useMem(m); m.drops.set(1, { id, qty: 1, gear: { rar, ...(set ? { set } : {}) }, until: ctx.now + 60000 } as never); return m; };
 
 describe('👑 VIP loot settings: tick up to 3 rarities to pick up / to dismantle', () => {
-  it('tick boxes: at most 3 each; only C..SR; the first version\'s numbers still read', () => {
+  it('one choice per rarity (29 Nov): keep / dismantle / leave — no limits; SL always kept; Legend never left; old saves still read', () => {
     const s = vip();
-    expect(toggleLoot(s, 'keep', 1)).toBe(true); expect(toggleLoot(s, 'keep', 2)).toBe(true); expect(toggleLoot(s, 'keep', 3)).toBe(true);
-    expect(toggleLoot(s, 'keep', 0)).toBe(false);   // (a 4th: refused)
-    expect(toggleLoot(s, 'keep', 5)).toBe(false);   // (SL: not a choice — always picked up)
-    expect(toggleLoot(s, 'keep', 2)).toBe(true); expect(lootOpt(s).keep).toEqual([1, 3]);   // (untick)
+    expect([0, 1, 2, 3, 4, 5].map(r => lootState(s, r))).toEqual(['keep', 'keep', 'keep', 'keep', 'keep', 'keep']);
+    for (const r of [0, 1, 2, 3, 4]) expect(setLootState(s, r, 'dis')).toBe(true);
+    expect(lootOpt(s).dis).toEqual([0, 1, 2, 3, 4]);   // (all five: the old limit of 4 is gone — player report 29 Nov)
+    expect(setLootState(s, 5, 'dis')).toBe(false); expect(setLootState(s, 4, 'skip')).toBe(false);
+    setLootState(s, 0, 'skip'); setLootState(s, 1, 'skip');
+    expect([0, 1, 2, 3, 4].map(r => lootState(s, r))).toEqual(['skip', 'skip', 'dis', 'dis', 'dis']);
+    // set pieces of a dismantle rarity: kept (picked up) while "set pieces too" is off, dismantled when on — never left behind
+    expect(lootSkip(s, true, 2, ctx.now, true)).toBe(false); expect(lootSkip(s, true, 0, ctx.now, true)).toBe(true);
+    toggleDisSet(s); expect(lootOpt(s).disSet).toBe(true); expect([0, 1, 2, 3, 4].map(r => lootState(s, r))).toEqual(['skip', 'skip', 'dis', 'dis', 'dis']);
+    expect(lootSkip(s, true, 2, ctx.now, true)).toBe(false); expect(lootSkip(s, true, 1, ctx.now)).toBe(true);
+    for (const r of [0, 1, 2, 3]) setLootState(s, r, 'keep'); expect(lootOpt(s).keep).toEqual([]);   // (all kept = pick up everything)
     (s as unknown as { lootOpt: unknown }).lootOpt = { keep: 2, dis: 1 }; expect(lootOpt(s)).toEqual({ keep: [2, 3], dis: [0, 1], disSet: false });
+  });
+  it('dismantle the bag by the settings: only unequipped, not upgraded, matching gear (sets only when ticked; never SL)', () => {
+    const s = vip(); s.inventory = [];
+    const mk = (uid: number, rar: number, extra: object = {}) => s.inventory.push({ uid, id: gearId, qty: 1, upg: 0, rar, ...extra } as never);
+    mk(901, 3); mk(902, 3, { upg: 2 }); mk(903, 3, { set: 'soul' }); mk(904, 1); mk(905, 3); s.equip.weapon = 905;
+    setLootState(s, 3, 'dis');
+    expect(disBagList(s, ctx.now).map(i => i.uid)).toEqual([901]);
+    const r = disBag(s, ctx.now); expect(r.n).toBe(1); expect(r.shards).toBeGreaterThan(0);
+    expect(s.inventory.some(i => i.uid === 901)).toBe(false); expect(s.inventory.some(i => i.uid === 905)).toBe(true);
+    toggleDisSet(s); expect(disBagList(s, ctx.now).map(i => i.uid)).toEqual([903]);
+    const n = startNewGame(); expect(disBagList(n, ctx.now)).toEqual([]);   // (not VIP)
+    expect((handlers.disBag(n, {}, ctx) as { refused?: string }).refused).toBe('vip');
   });
   it('what stays on the ground: an unticked rarity (unless it is to be dismantled); never Legend / SL; not for non-VIP', () => {
     const s = vip(); (s as unknown as { lootOpt: unknown }).lootOpt = { keep: [2, 3], dis: [0] };

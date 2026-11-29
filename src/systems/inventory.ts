@@ -1,7 +1,8 @@
 import { energy, restoreEnergy, TONIC_DAY, TONIC_GATHER, TONIC_HUNT, GATHER_FULL, GATHER_TAIL } from './economy';
 // Inventory / Equipment / Upgrade — pure functions over GameState.
 import type { GameState, InvItem } from '../core/state';
-import { dismantleYield } from './lootOpt';
+import { dismantleYield, lootOpt, disMatch } from './lootOpt';
+import { vipActive } from './premium';
 import { invSize } from '../core/state';
 import { baseTier, isGear } from './loot';
 import { itemDef, MAX_UPGRADE, maxUpgrade, upgradeChanceOf, upgradeCost, type EquipSlot } from '../data/items';
@@ -148,6 +149,20 @@ export function dismantle(s: GameState, uid: number): { shards: number; cores: n
   addItem(s, 'mana_shard', shards);
   if (cores) addItem(s, 'ancient_core', cores);
   return { shards, cores };
+}
+
+/** 👑 (VIP) what "dismantle the bag by my settings" would take: unequipped, not upgraded gear whose rarity is set to dismantle
+ *  (set pieces only when "set pieces too" is on; SL never) — director 29 Nov: players woke to a bag full of SR they never ticked */
+export function disBagList(s: GameState, now = Date.now()) {
+  if (!vipActive(s, now)) return [];
+  const o = lootOpt(s);
+  return s.inventory.filter(it => { const d = itemDef(it.id); return isGear(d) && !isEquipped(s, it.uid) && !(it.upg ?? 0) && (!it.set || o.disSet) && disMatch(o.dis, it.rar ?? d.rarity); });
+}
+/** dismantle all of disBagList at once (server-checked) */
+export function disBag(s: GameState, now = Date.now()) {
+  let n = 0, shards = 0, cores = 0;
+  for (const it of disBagList(s, now)) { const r = dismantle(s, it.uid); if (r) { n++; shards += r.shards; cores += r.cores; } }
+  return { n, shards, cores };
 }
 
 /** Sell `qty` of a stack to an NPC. Equipped items cannot be sold. Returns the gold received (0 = nothing sold). */

@@ -42,7 +42,7 @@ import { energy, gatherMult, huntMult, clampRes } from '../systems/economy';
 import { applyKill, payOf } from '../systems/rewards';
 import { gatherReward, brew, type Vein } from '../systems/alchemy';
 import { derive } from '../systems/stats';
-import { addItem, sellUid, sellJunk, tryUpgrade, dismantle, equip, unequipUid, useItem } from '../systems/inventory';
+import { addItem, sellUid, sellJunk, tryUpgrade, dismantle, disBag, equip, unequipUid, useItem } from '../systems/inventory';
 import { dismantleYield, disMatch, autoDis } from '../systems/lootOpt';
 import { luckyReady, setBlocked, LUCKY_TRY } from '../systems/luckySet';
 import { spinWheel, openPick, WHEEL_OPEN } from '../systems/wheel';
@@ -456,6 +456,8 @@ export const handlers = {
     return r;
   },
   dismantle: (s: GameState, a: { uid: number }) => dismantle(s, a.uid),
+  /** 👑 (VIP) dismantle every bag item the loot settings say to dismantle (systems/inventory.ts disBag) */
+  disBag: (s: GameState, _a: unknown, c: Ctx) => vipActive(s, c.now) ? disBag(s, c.now) : no('vip'),
   equip: (s: GameState, a: { uid: number }) => equip(s, a.uid),
   unequip: (s: GameState, a: { uid: number }) => unequipUid(s, a.uid),
   useItem: (s: GameState, a: { uid: number }, c: Ctx) => {

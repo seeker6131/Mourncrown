@@ -1,34 +1,47 @@
-// VIP loot settings (players asked, director: VIP only, tick up to 3 rarities each): which GEAR rarities to pick up (the
-// rest stays on the ground) and which to dismantle into mana shards on pickup. Materials, potions and other items are
+// VIP loot settings (players asked, director: VIP only): for each GEAR rarity, pick it up / dismantle it into mana shards on
+// pickup / leave it on the ground (29 Nov: one choice per rarity, no limits). Materials, potions and other items are
 // always picked up. Safety ("อย่าให้เสีย"): Legend / SL are always picked up and never dismantled; set gear is never dismantled.
 import type { GameState } from '../core/state';
 import { vipActive } from './premium';
 
-/** the rarities the settings can tick: Common, Uncommon, Rare, Super Rare (Legend / SL: always kept) */
+/** the rarities "pick up" can name: Common, Uncommon, Rare, Super Rare — and 5 (SL) alone = "none of those" (Legend / SL: always kept) */
 export const LOOT_RARS = [0, 1, 2, 3];
-export const LOOT_MAX = 3;
 export const LOOT_DIS_MAX = 4;
-/** the rarities "dismantle on pickup" can tick: up to Legend (director 28 Nov — VIP asked; SL is never dismantled) */
+/** the rarities "dismantle on pickup" can name: up to Legend (director 28 Nov — VIP asked; SL is never dismantled) */
 export const DIS_RARS = [0, 1, 2, 3, 4];
-export const DIS_MAX = 4;
-export interface LootOpt { /** gear rarities picked up ([] = all) */ keep: number[]; /** gear rarities dismantled on pickup ([] = none) */ dis: number[]; /** set pieces of those rarities too (player report 18 Nov: the bag filled with Rare set pieces) */ disSet: boolean }
-const list = (v: unknown, old: (n: number) => number[], rars = LOOT_RARS, max = LOOT_MAX): number[] => {
+export interface LootOpt { /** gear rarities picked up ([] = all; [5] = only Legend / SL) */ keep: number[]; /** gear rarities dismantled on pickup ([] = none) */ dis: number[]; /** set pieces of those rarities too (player report 18 Nov: the bag filled with Rare set pieces) */ disSet: boolean }
+const list = (v: unknown, old: (n: number) => number[], rars: number[]): number[] => {
   if (typeof v === 'number') return old(v);   // (the first version kept one number: "this rarity and up" / "this and lower")
-  return Array.isArray(v) ? [...new Set(v.map(Number).filter(n => rars.includes(n)))].sort().slice(0, max) : [];
+  return Array.isArray(v) ? [...new Set(v.map(Number).filter(n => rars.includes(n)))].sort() : [];
 };
 export const lootOpt = (s: GameState): LootOpt => {
   const o = (s as GameState & { lootOpt?: { keep?: unknown; dis?: unknown; disSet?: unknown } }).lootOpt ?? {};
-  return { keep: list(o.keep, k => k <= 0 ? [] : LOOT_RARS.filter(r => r >= k)), dis: list(o.dis, d => LOOT_RARS.filter(r => r <= d), DIS_RARS, DIS_MAX), disSet: !!o.disSet };
+  return { keep: list(o.keep, k => k <= 0 ? [] : LOOT_RARS.filter(r => r >= k), [...LOOT_RARS, 5]), dis: list(o.dis, d => LOOT_RARS.filter(r => r <= d), DIS_RARS), disSet: !!o.disSet };
 };
-/** tick / untick one rarity; false = already 3 ticked */
-export function toggleLoot(s: GameState, which: 'keep' | 'dis', rar: number): boolean {
-  const o = lootOpt(s), l = o[which], i = l.indexOf(rar);
-  const rars = which === 'dis' ? DIS_RARS : LOOT_RARS, max = which === 'dis' ? DIS_MAX : LOOT_MAX;
-  if (i >= 0) l.splice(i, 1); else { if (l.length >= max || !rars.includes(rar)) return false; l.push(rar); l.sort(); }
-  (s as GameState & { lootOpt?: LootOpt }).lootOpt = o; return true;
+/** 🧭 what happens to dropped gear of one rarity (director 29 Nov: one clear choice per rarity instead of two tick lists) */
+export type LootSt = 'keep' | 'dis' | 'skip';
+export function lootState(s: GameState, rar: number): LootSt {
+  if (rar >= 5) return 'keep';
+  const o = lootOpt(s);
+  if (o.dis.includes(rar)) return 'dis';
+  if (rar === 4) return 'keep';
+  return o.keep.length && !o.keep.includes(rar) ? 'skip' : 'keep';
+}
+/** write the two lists back from one choice per rarity. Set pieces of a "dismantle" rarity: dismantled too (disSet), else
+ *  picked up and kept (they are on the pick-up list) — never quietly left on the ground */
+function writeOpt(s: GameState, sts: LootSt[], disSet: boolean) {
+  const dis = DIS_RARS.filter(r => sts[r] === 'dis');
+  const kl = LOOT_RARS.filter(r => sts[r] === 'keep' || (sts[r] === 'dis' && !disSet));
+  (s as GameState & { lootOpt?: LootOpt }).lootOpt = { keep: kl.length === LOOT_RARS.length ? [] : kl.length ? kl : [5], dis, disSet };
+}
+/** set one rarity's choice; false = not allowed (SL is always kept; Legend is never left on the ground) */
+export function setLootState(s: GameState, rar: number, st: LootSt): boolean {
+  if (rar >= 5 || rar < 0 || (rar === 4 && st === 'skip')) return false;
+  const sts = DIS_RARS.map(r => r === rar ? st : lootState(s, r));
+  writeOpt(s, sts, lootOpt(s).disSet); return true;
 }
 /** set pieces: dismantle them too, or keep them (default) */
-export function toggleDisSet(s: GameState) { const o = lootOpt(s); o.disSet = !o.disSet; (s as GameState & { lootOpt?: LootOpt }).lootOpt = o; return o.disSet; }
+export function toggleDisSet(s: GameState) { const on = !lootOpt(s).disSet; writeOpt(s, DIS_RARS.map(r => lootState(s, r)), on); return on; }
 /** (device) send with a pickup: set pieces may be dismantled too */
 export const lootDisSet = (s: GameState, now = Date.now()) => vipActive(s, now) && lootOpt(s).disSet;
 /** (device) leave this drop on the ground: VIP, gear, a rarity not ticked and not to be dismantled — a set piece of a dismantle
