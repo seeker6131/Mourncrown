@@ -1,12 +1,16 @@
+import { openWeekly } from './weeklyDom';
+import { TOWER_TOP, TOWER_SECS, towerStage, towerBossFloor, towerCount, towerWaves } from '../systems/tower';
+import { towerBoard } from '../net/cloud';
 import { buffAt } from '../systems/skillCast';
 import { openSkinGacha } from './skinDom';
 import { openSkinTest } from './skinTest';
 import { openSkinChest, skinEventShown } from './skinChest';
 import { openWiki } from './wiki';
+import { ptTradable, ptWait, PT_LV } from '../systems/petTrade';
 import { tdQuest, rewardText } from '../systems/tdQuests';
 import { sortItems, sortLabel, cycleSort } from './itemSort';
-import { classPassives, passiveLv, passiveCost, passiveText, PASSIVE_MAX, resetCost, pointsSpent } from '../systems/passives';
-import { REF_NEW_DIA, REF_INVITER_DIA, REF_WING_AT, refLink } from '../systems/refer';
+import { classPassives, passiveLv, passiveCost, passiveText, PASSIVE_MAX, resetCost, pointsSpent, classFormPassives, fpLv, fpCost, fpUnlocked, FORM_PASSIVE_GOLD } from '../systems/passives';
+import { REF_ON, REF_NEW_DIA, REF_INVITER_DIA, REF_WING_AT, refLink } from '../systems/refer';
 import { PVP, isPvp, HEAVEN } from '../world/stages';
 import { PVP_HOURS } from '../systems/pvp';
 import { brRound, brNext } from '../systems/br';
@@ -33,7 +37,7 @@ import { invSize, type InvItem } from '../core/state';
 import { BUILDINGS, RES_NAMES, levelCost, forgeRecipe, unlockedPlots, MEALS, mealPower, type BuildingId, type Cost, type MealId } from '../data/buildings';
 import { buildingAt, canAfford, levelOf, underConstruction } from '../systems/settlement';
 import { buffClash, clock, type Incoming } from '../systems/buffs';
-import { lootOpt, toggleLoot, toggleDisSet, LOOT_RARS, LOOT_MAX } from '../systems/lootOpt';
+import { lootOpt, toggleLoot, toggleDisSet, LOOT_RARS, LOOT_MAX, DIS_RARS, DIS_MAX } from '../systems/lootOpt';
 import { WHEEL_SEGS, WHEEL_PRICE, WHEEL_OPEN, pickChoices, type WheelPrize } from '../systems/wheel';
 import { DWHEEL_SEGS, DWHEEL_PRICE, DWHEEL_PRICE10, DWHEEL_OPEN, DIAMOND_ODDS_SHOWN, STAR_TRADE, dChance } from '../systems/diamondWheel';
 import { SKILL_MAX, currentSkills, nextForm, activeTier, SKILL_GROWTH, skillCd } from '../systems/stats';
@@ -99,7 +103,7 @@ import { buildGuild, buildStash, buildTrophy, type GuildTab, type GuildHost } fr
 import type { DefenseId } from '../data/guild';
 import { GEAR_SLOTS, isGearType, SLOT_TH, type EquipSlot } from '../data/items';
 
-type PanelId = 'chars' | 'charsend' | 'wardrobe' | 'bag' | 'stats' | 'quest' | 'menu' | 'shop' | 'smith' | 'dialog' | 'plot' | 'job' | 'forms' | 'uiopt' | 'stages' | 'premium' | 'market' | 'alchemy' | 'login' | 'collection' | 'dungeon' | 'profile' | 'guild' | 'stash' | 'trophy' | 'bounty' | 'mounts' | 'potion' | 'farm' | 'cbt' | 'mail' | 'lootopt' | 'wheel' | 'pick' | 'dwheel' | 'wslot' | 'refer' | 'sup';
+type PanelId = 'chars' | 'charsend' | 'wardrobe' | 'bag' | 'stats' | 'quest' | 'menu' | 'shop' | 'smith' | 'dialog' | 'plot' | 'job' | 'forms' | 'uiopt' | 'stages' | 'premium' | 'market' | 'alchemy' | 'login' | 'collection' | 'dungeon' | 'profile' | 'guild' | 'stash' | 'trophy' | 'bounty' | 'mounts' | 'potion' | 'farm' | 'cbt' | 'mail' | 'lootopt' | 'wheel' | 'pick' | 'dwheel' | 'wslot' | 'refer' | 'sup' | 'tower';
 
 const NPC_INFO: Record<string, { name: string; tex: string }> = {
   elder: { name: 'ผู้เฒ่าอัลดริค', tex: 'npc_elder' },
@@ -219,6 +223,7 @@ export class Panels implements GuildHost {
       case 'login': this.buildLogin(c); break;
       case 'collection': this.buildCollection(c); break;
       case 'dungeon': this.buildDungeon(c); break;
+      case 'tower': this.buildTower(c); break;
       case 'profile': this.buildProfile(c); break;
       case 'guild': buildGuild(this, c); break;
       case 'stash': buildStash(this, c); break;
@@ -289,7 +294,7 @@ export class Panels implements GuildHost {
       }
     }
     const d = derive(s);
-    c.add(k.text(ex + 6, ey + 146, `ATK ${d.atk}   MATK ${d.matk}\nDEF ${d.def}   HP ${d.maxHp}\nคริ ${(d.crit * 100).toFixed(1)}%`, 8, '#f3e6c4', { lineSpacing: 3 }));
+    c.add(k.text(ex + 6, ey + 146, `ATK ${d.atk}${noMatk() ? '' : `   MATK ${d.matk}`}\nDEF ${d.def}   HP ${d.maxHp}\nคริ ${(d.crit * 100).toFixed(1)}%`, 8, '#f3e6c4', { lineSpacing: 3 }));
     c.add(k.button(ex + 4, ey + 204, 104, 20, '👑 ตั้งค่าเก็บของ', () => this.open('lootopt'), { size: 8, color: 0x4a2a6a }));   // (VIP: pick-up filter + auto-dismantle)
     c.add(k.button(ex + 4, ey + 228, 104, 20, '📦 คลังเก็บของ', () => this.open('stash'), { size: 8, color: 0x4a3a10 }));
     c.add(k.button(ex + 4, ey + 251, 104, 18, sortLabel(), () => { cycleSort(); sfx.click(); this.rebuild(); }, { size: 7.5, color: 0x2a3a4a }));   // (↕ player request 24 Nov: sort by colour / value)   // (player feedback: the shared chest was hidden in the characters window)
@@ -302,8 +307,9 @@ export class Panels implements GuildHost {
     this.bagPage = Math.min(this.bagPage, pages - 1);
     const gx = ex + 122, gy = ey + 24;
     // tabs: items / mounts / followers (director: use and take off right from the bag)
-    ([['items', '🎒 ไอเทม'], ['mounts', '🐎 พาหนะ'], ['pets', '⛈ ผู้ติดตาม']] as const).forEach(([id, label], i) => c.add(k.button(gx + i * 66, ey - 2, 63, 20, label, () => { this.bagTab = id; this.rebuild(); }, { size: 7.5, color: this.bagTab === id ? 0x6a4a10 : 0x2a1d12 })));
-    c.add(k.button(gx + 3 * 66, ey - 2, 63, 20, '💎 สกิน', () => { sfx.click(); this.close(); openSkinGacha(); }, { size: 7.5, color: 0x5a2a6a }));   // (💎 director 25 Nov: a skin tab by the bag — wear / take off)
+    // (director 28 Nov: "an aura tab in the bag — wear and take off like the rest")
+    ([['items', '🎒 ไอเทม'], ['mounts', '🐎 พาหนะ'], ['pets', '⛈ ผู้ติดตาม'], ['auras', '💫 ออร่า']] as const).forEach(([id, label], i) => c.add(k.button(gx + i * 56, ey - 2, 54, 20, label, () => { this.bagTab = id; this.rideSel = ''; this.rebuild(); }, { size: 7, color: this.bagTab === id ? 0x6a4a10 : 0x2a1d12 })));
+    c.add(k.button(gx + 4 * 56, ey - 2, 54, 20, '💎 สกิน', () => { sfx.click(); this.close(); openSkinGacha(); }, { size: 7.5, color: 0x5a2a6a }));   // (💎 director 25 Nov: a skin tab by the bag — wear / take off)
     if (this.bagTab !== 'items') { this.bagRides(c, g, gx, gy, x + W - 14 - gx, H - 44 - 24); return; }
     const view = sortItems(s.inventory);   // (↕ the chosen order — only how it is shown)
     for (let j = 0; j < Math.min(per, N - this.bagPage * per); j++) {
@@ -317,7 +323,7 @@ export class Panels implements GuildHost {
         if (it.qty > 1) c.add(k.text(cx + cs - 2, cy + cs - 1, String(it.qty), 8.5, '#ffffff').setOrigin(1, 1));
         if (it.upg) c.add(k.text(cx + cs - 2, cy + 1, '+' + it.upg, 8, '#9fffb0').setOrigin(1, 0));
         if (isEquipped(s, it.uid)) c.add(k.text(cx + 2, cy + 1, 'E', 8, '#ffd84a'));
-        if (it.set) c.add(k.text(cx + cs - 2, cy + cs - 12, '◆', 8, '#' + SETS[it.set].col.toString(16).padStart(6, '0')).setOrigin(1, 0));
+        if (it.set && SETS[it.set]) c.add(k.text(cx + cs / 2, cy + cs - 1, 'SET', 6.5, '#140c04', { backgroundColor: '#' + SETS[it.set].col.toString(16).padStart(6, '0'), padding: { x: 2, y: 0 }, fontStyle: 'bold', strokeThickness: 0 }).setOrigin(0.5, 1));   // (a SET tag in the set's colour — director 27 Nov: easy to see)
         const z = ui.add.zone(cx, cy, cs, cs).setOrigin(0).setInteractive();
         z.on('pointerup', () => { if (this.dbl(it.uid) && isGearType(def.type)) { this.toggleWear(it.uid); return; } sfx.click(); this.selUid = it.uid; this.rebuild(); });   // double tap = wear / take off
         c.add(z);
@@ -339,7 +345,14 @@ export class Panels implements GuildHost {
     const s = S(), ui = this.ui, k = this.k, pets = this.bagTab === 'pets';
     type E = { id: string; name: string; desc: string; tex: string; frame: number; tint?: number; on: boolean; use: () => void; off: () => void; emoji?: string };
     const list: E[] = [];
-    if (pets) {
+    if (this.bagTab === 'auras') {   // 💫 the fashion auras owned (one at a time), and the 30-day storm glow
+      const now = Date.now(), on = activeFAura(s, now);
+      for (const a of FAURAS) if (fauraOwned(s, a.id, now)) list.push({ id: 'fa:' + a.id, name: `💫 ${a.name}`, desc: `${a.desc}\nผู้เล่นคนอื่นเห็น (ใส่ได้ทีละอัน)`, tex: '', frame: 0, emoji: '💫', on: on === a.id,
+        use: () => act('fauraSet', { id: a.id }), off: () => act('fauraSet', { id: null }) });
+      if (stormAuraLeft(s, now) > 0) { const ps = s as { auraOff?: boolean };
+        list.push({ id: 'storm', name: '⚡ แสงพายุ', desc: `เรืองแสงรอบตัว (จากกงล้อเพชร)\nเหลือ ${Math.ceil(stormAuraLeft(s, now) / 864e5)} วัน`, tex: '', frame: 0, emoji: '⚡', on: !ps.auraOff,
+          use: () => { ps.auraOff = false; }, off: () => { ps.auraOff = true; } }); }
+    } else if (pets) {
       if (cosOwned(s, 'pet')) list.push({ id: 'cloud', name: '⛈ เมฆพายุ', desc: 'ลอยเหนือหัว มีฟ้าแลบ ผู้เล่นคนอื่นเห็น\n💨 วิ่งเร็วขึ้น 5%\n⚡ ลูกศรชี้ทางไปบอสเร่ร่อน + จุดบนแผนที่เล็ก\n⚡ บอกเมื่อบอสโผล่แผนที่อื่น', tex: 'pet_cloud', frame: 0, emoji: '⛈', on: cosOn(s, 'pet'),
         use: () => { setWing(s, null); if (mountOn(s)) act('mountSelect', { id: null }); act('cosmetic', { k: 'pet', on: true }); }, off: () => act('cosmetic', { k: 'pet', on: false }) });   // (one at a time: mount / wings / cloud — director)
       // 🦊 the season fox (season pass): looks only, goes with anything (it walks at the feet)
@@ -358,7 +371,7 @@ export class Panels implements GuildHost {
       const owned = WINGS.filter(w => ownsWing(s, w.id));
       if (owned.length && owned.some(w => !ui.textures.exists('wing_' + w.id))) ensureAllWings(ui, owned.map(w => w.id), () => { if (this.cur === 'bag') this.rebuild(); });
       for (const w of owned) list.push({ id: 'wing:' + w.id, name: `🪽 ${w.name}`, desc: `[${TIER_NAME[w.tier]}] ใส่แล้วตัวลอย ปีกกระพือ ผู้เล่นคนอื่นเห็น\n💨 วิ่งเร็วขึ้น ${Math.round((wingSpeed(w) - 1) * 100)}%${w.tier === 'X' ? '\n✨ ออร่าพิเศษ' : w.tier === 'SL' ? '\n✨ ออร่าบาง' : ''}\nใส่ได้ทีละอย่าง: พาหนะ / ปีก / เมฆพายุ`, tex: 'wing_' + w.id, frame: 0, emoji: '🪽', on: activeWing(s)?.id === w.id,
-        use: () => { setWing(s, w.id); if (mountOn(s)) act('mountSelect', { id: null }); if (cosOn(s, 'pet')) act('cosmetic', { k: 'pet', on: false }); }, off: () => { setWing(s, null); } });
+        use: () => { setWing(s, w.id); if (cosOn(s, 'pet')) act('cosmetic', { k: 'pet', on: false }); }, off: () => { setWing(s, null); } });
     } else {
       const ride = mountOn(s), black = !!activeHorseSkin(s);
       for (const id of MOUNT_ORDER) {
@@ -366,10 +379,11 @@ export class Panels implements GuildHost {
         const d = MOUNTS[id], vs: (string | null)[] = id === 'horse' && cosOwned(s, 'horse') ? [null, 'horse_black'] : [null];
         for (const skin of vs) list.push({ id: id + (skin ?? ''), name: skin ? '🐴 ม้าดำนิล' : d.name, desc: `💨 วิ่งเร็วขึ้น ${Math.round((rideSpeed(d.speed, skin) - 1) * 100)}%\n${skin ? 'ม้าศึกสีดำนิล — เร็วกว่าม้าปกติ' : d.desc}`, tex: `m_${d.key}_idle`, frame: 1, tint: skin ? SKIN_TINT[skin] : undefined,
           on: ride === id && (id !== 'horse' || black === !!skin),
-          use: () => { setWing(s, null); if (cosOn(s, 'pet')) act('cosmetic', { k: 'pet', on: false }); if (id === 'horse' && cosOwned(s, 'horse')) act('cosmetic', { k: 'horse', on: !!skin }); act('mountSelect', { id }); },
+          use: () => { if (cosOn(s, 'pet')) act('cosmetic', { k: 'pet', on: false }); if (id === 'horse' && cosOwned(s, 'horse')) act('cosmetic', { k: 'horse', on: !!skin }); act('mountSelect', { id }); },
           off: () => act('mountSelect', { id: null }) });
       }
     }
+    if (!list.length && this.bagTab === 'auras') { c.add(k.text(x + w / 2, y + h / 2, 'ยังไม่มีออร่า\nได้จาก 💎 ร้านเพชร → ออร่า / อีเวนต์', 9, '#c8b898', { align: 'center' }).setOrigin(0.5)); return; }
     if (!list.length) { c.add(k.text(x + w / 2, y + h / 2, pets ? 'ยังไม่มีผู้ติดตาม\nได้จาก 💎 กงล้อเพชร (หรือแลกดาว ⭐)' : 'ยังไม่มีพาหนะ\nซื้อม้าได้ที่ เมนู → 🐎 สัตว์ขี่', 9, '#8a7a60', { align: 'center' }).setOrigin(0.5)); return; }
     const sel = list.find(q => q.id === this.rideSel) ?? list[0], cs = 56, gap = 6, gw = Math.min(3, list.length) * (cs + gap);
     list.forEach((q, i) => {
@@ -388,12 +402,25 @@ export class Panels implements GuildHost {
     if (dw < 90) return;
     g.fillStyle(0x0a0705, 0.6).fillRoundedRect(dx, y, dw, h, 4).lineStyle(1, GOLD_D, 1).strokeRoundedRect(dx, y, dw, h, 4);
     c.add(k.text(dx + 8, y + 8, sel.name, 11, '#ffe7a0'));
-    c.add(k.text(dx + 8, y + 28, sel.on ? (pets ? '✅ กำลังใช้อยู่' : '✅ กำลังขี่อยู่') : '✔ เป็นของคุณ', 8, '#9fffb0'));
+    const useLike = pets || this.bagTab === 'auras';
+    c.add(k.text(dx + 8, y + 28, sel.on ? (useLike ? '✅ กำลังใช้อยู่' : '✅ กำลังขี่อยู่') : '✔ เป็นของคุณ', 8, '#9fffb0'));
     c.add(k.text(dx + 8, y + 46, sel.desc, 8, '#e8dcc0', { wordWrap: { width: dw - 16 }, lineSpacing: 3 }));
-    c.add(k.button(dx + 8, y + h - 32, dw - 16, 24, sel.on ? (pets ? '📦 ถอด (เก็บ)' : '🚶 ลงจากหลัง') : (pets ? '✨ ใช้' : '🐎 ขี่'), () => { (sel.on ? sel.off : sel.use)(); this.rideDone(); }, { size: 9.5, color: sel.on ? 0x3a2a2a : 0x1f4a2a }));
+    c.add(k.button(dx + 8, y + h - 32, dw - 16, 24, sel.on ? (useLike ? '📦 เลิกใช้' : '🚶 ลงจากหลัง') : (useLike ? '✨ ใช้' : '🐎 ขี่'), () => { (sel.on ? sel.off : sel.use)(); this.rideDone(); }, { size: 9.5, color: sel.on ? 0x3a2a2a : 0x1f4a2a }));
+    { // 📜 trade (director 26 Nov): Legend / SL wings + slot-machine mounts become a transfer deed; the rest are bound
+      const wid = sel.id.startsWith('wing:') ? sel.id.slice(5) : null, mid = !pets && (MOUNT_ORDER as string[]).includes(sel.id) ? sel.id : null, kk: 'w' | 'm' | null = wid ? 'w' : mid ? 'm' : null, tid = wid ?? mid;
+      if (kk && tid && ptTradable(kk, tid)) {
+        const wait = ptWait(s, kk, tid), lvOk = s.level >= PT_LV;
+        c.add(k.button(dx + 8, y + h - 60, dw - 16, 22, !lvOk ? `📜 ทำใบโอนได้ที่ Lv${PT_LV}` : wait > 0 ? `📜 ทำใบโอนได้อีก ${Math.ceil(wait / 864e5)} วัน` : '📜 ทำใบโอน (เทรด / ขาย)', async () => {
+          if (!confirm(tr('ทำใบโอนแล้วของนี้จะออกจากตัว กลายเป็นไอเทมในกระเป๋า (เทรด / ขายในตลาดได้ • ใช้ใบโอนเพื่อรับคืน) — ทำเลยไหม?'))) return;
+          const r = (isOnline() ? await actServer('ptPack', { k: kk, id: tid }) : act('ptPack', { k: kk, id: tid })) as { ok?: boolean; refused?: string };
+          if (!r || r.refused) { sfx.error(); bus.emit(EV.TOAST, r?.refused === 'bag' ? 'กระเป๋าเต็ม' : r?.refused === 'new' ? 'เพิ่งได้มา — รอให้ครบ 3 วันก่อน' : r?.refused === 'lv' ? `ต้อง Lv${PT_LV} ขึ้นไป` : 'ทำใบโอนไม่ได้', '#ff8a6a'); return; }
+          sfx.page(); bus.emit(EV.TOAST, '📜 ได้ใบโอนแล้ว อยู่ในกระเป๋า — เทรด / ขายในตลาดได้', '#9fffb0'); saveGame(s); bus.emit(EV.STATE_CHANGED); this.rebuild();
+        }, { size: 8, color: 0x5a4a20, disabled: !lvOk || wait > 0 }));
+      } else c.add(k.text(dx + 8, y + h - 52, '🔒 ผูกตัวละคร (เทรดไม่ได้)', 8, '#a89878'));
+    }
   }
   rideDone() { sfx.click(); bus.emit(EV.STATE_CHANGED); saveGame(S()); this.rebuild(); }
-  bagTab: 'items' | 'mounts' | 'pets' = 'items'; rideSel = '';
+  bagTab: 'items' | 'mounts' | 'pets' | 'auras' = 'items'; rideSel = '';
 
   /** 🔍 an item's details as text (stats, special lines, set, wrong class) — the market's look-inside (player report 23 Nov) */
   itemInfoText(it: InvItem) {
@@ -401,7 +428,7 @@ export class Panels implements GuildHost {
     const CLS_TH: Record<string, string> = { sword: '⚔ สายดาบ', archer: '🏹 สายธนู', mage: '✦ สายเวท', cleric: '✚ สายนักบวช' };
     const out = [(isGear(def) ? `★ ${RARITY_NAMES[rr]}` : RARITY_NAMES[def.rarity]) + (def.cls ? `  ${CLS_TH[def.cls]}` : isGear(def) ? '  ทุกสาย' : ''), ...statLines(def, it)];
     if (def.cls && s.cls && s.cls !== 'novice' && def.cls !== s.cls) out.push('⚠ ไม่ตรงสายคุณ: ค่าพลังเหลือ 60%');
-    for (const a of it.aff ?? []) out.push('✦ ' + affixText(a as never));
+    for (const a of it.aff ?? []) if (!(a.k === 'matk' && noMatk())) out.push('✦ ' + affixText(a as never));
     if (it.set) { const st = SETS[it.set]; if (st) out.push(`◆ ${st.name}`, `  2 ชิ้น: ${fxText(st.b2)}`, `  3 ชิ้น: ${fxText(st.b3)}`); }
     out.push(def.desc);
     return out.filter(Boolean).join('\n');
@@ -435,7 +462,7 @@ export class Panels implements GuildHost {
     const lines = statLines(def, it);
     let info = lines.join('\n');
     if (offCls) info += '\n⚠ ไม่ตรงสาย: ค่าพลังเหลือ 60%';
-    const aff = (it.aff ?? []).map(a => '✦ ' + affixText(a as never)).join('\n');
+    const aff = (it.aff ?? []).filter(a => !(a.k === 'matk' && noMatk())).map(a => '✦ ' + affixText(a as never)).join('\n');
     if (aff) info += '\n' + aff;
     if (it.set) { const st = SETS[it.set], worn = GEAR_SLOTS.filter(sl => { const u = s.equip[sl]; return u != null && s.inventory.find(q => q.uid === u)?.set === it.set; }).length;
       info += `\n◆ ${st.name} (สวม ${worn}/3)\n  2 ชิ้น: ${fxText(st.b2)}\n  3 ชิ้น: ${fxText(st.b3)}`; }
@@ -459,6 +486,12 @@ export class Panels implements GuildHost {
     if (mode === 'bag') {
       const inc: Incoming | null = def.buff ? { slot: 'buff', stat: def.buff.stat, pct: def.buff.pct } : def.elixir ? { slot: 'elixir', name: def.name } : null, clash = inc ? buffClash(s, inc) : null, ask = !!clash && this.buffAsk !== `i${it.uid}`;
       if (def.sbox) btn('🎁 เปิดกล่องลับ', () => { sfx.click(); this.close(); openSbox(); }, 0x6a3a9a);
+      else if (def.tok) btn('📜 ใช้ใบโอน (รับเข้าตัว)', () => {
+        const r = act('useItem', { uid: it.uid }) as unknown as { ok?: boolean; refused?: string } | null;
+        if (!r || r.refused) { sfx.error(); bus.emit(EV.TOAST, r?.refused === 'owned' ? 'มีอันนี้อยู่แล้ว — เทรด / ขายใบโอนต่อได้' : 'ใช้ใบโอนไม่ได้', '#ff8a6a'); return; }
+        sfx.levelUp(); bus.emit(EV.TOAST, `✨ ได้รับ ${def.name.replace('📜 ใบโอน ', '')} แล้ว! (กระเป๋า → ${def.tok!.k === 'w' ? '⛈ ผู้ติดตาม' : '🐎 พาหนะ'})`, '#9fffb0');
+        this.selUid = null; saveGame(s); bus.emit(EV.STATE_CHANGED); this.rebuild();
+      }, 0x6a4a10);
       else if (def.pick !== undefined) btn('🎁 เปิดหีบ เลือกอุปกรณ์', () => { sfx.click(); this.pickUid = it.uid; this.open('pick'); }, 0x6a4a10);
       else if (def.type === 'consumable') btn(ask || !clash ? 'ใช้' : '⚠ ยืนยัน ใช้ทับบัพเดิม', () => {
         if (ask) { sfx.click(); this.buffAsk = `i${it.uid}`; bus.emit(EV.TOAST, `⚠ จะทับบัพ ${clash} — คนละบัพจะทับกัน (บัพเดียวกันจะบวกเวลา) • แตะอีกครั้งเพื่อยืนยัน`, '#ffd84a'); this.rebuild(); return; }
@@ -477,7 +510,7 @@ export class Panels implements GuildHost {
         if (isEquipped(s, it.uid)) btn('ถอดออก', () => { act('unequip', { uid: it.uid }); sfx.equip(); saveGame(s); bus.emit(EV.STATE_CHANGED); this.rebuild(); });
         else {
           btn('สวมใส่', () => { act('equip', { uid: it.uid }); sfx.equip(); bus.emit(EV.TOAST, `สวมใส่ ${def.name}`, '#ffe7a0'); saveGame(s); bus.emit(EV.STATE_CHANGED); this.rebuild(); }, 0x1f3a5a);   // the item jumps into its slot at once
-          btn('ย่อยเป็นวัตถุดิบ', () => { const r = act('dismantle', { uid: it.uid }); if (r) { sfx.upgradeOk(); bus.emit(EV.TOAST, `ได้ผลึกมานา x${r.shards}${r.cores ? ` แก่นโบราณ x${r.cores}` : ''}`, '#c89aff'); this.selUid = null; saveGame(s); bus.emit(EV.STATE_CHANGED); this.rebuild(); } }, 0x4a2a5a);
+          btn('ย่อยเป็นวัตถุดิบ', () => { if (def.rarity >= 4 && !confirm(tr(`ย่อย ${def.name} (${RARITY_NAMES[def.rarity]})? ย่อยแล้วเอาคืนไม่ได้`))) return; const r = act('dismantle', { uid: it.uid }); if (r) { sfx.upgradeOk(); bus.emit(EV.TOAST, `ได้ผลึกมานา x${r.shards}${r.cores ? ` แก่นโบราณ x${r.cores}` : ''}`, '#c89aff'); this.selUid = null; saveGame(s); bus.emit(EV.STATE_CHANGED); this.rebuild(); } }, 0x4a2a5a);
         }
       }
     } else if (mode === 'sell') {
@@ -625,8 +658,8 @@ export class Panels implements GuildHost {
     g.lineStyle(1, GOLD, 1).strokeRoundedRect(lx + 6, ly + 22, 238, 34, 4);
     c.add(k.text(lx + 125, ly + 27, `พลังรบ  ${d.power.toLocaleString()}`, 15, '#ffd84a').setOrigin(0.5, 0));
     const rows: [string, string][] = [
-      ['HP', String(d.maxHp)], ['MP', String(d.maxMp)], ['ATK', String(d.atk)], ['MATK', String(d.matk)], ['DEF', String(d.def)],
-      ['คริติคอล', (d.crit * 100).toFixed(1) + '%'], ['ความเร็วโจมตี', (1000 / d.attackInterval).toFixed(2) + '/วิ'],
+      ['HP', String(d.maxHp)], ['MP', String(d.maxMp)], ['ATK', String(d.atk)], ...(noMatk() ? [] : [['MATK', String(d.matk)] as [string, string]]), ['DEF', String(d.def)],
+      ['คริติคอล', (d.crit * 100).toFixed(1) + '%' + (d.critCap ? ' ' + tr('ตัน') : '') + ' (' + tr('คริแรง') + ' x' + d.critMul.toFixed(2) + ')'], ['ความเร็วโจมตี', (1000 / d.attackInterval).toFixed(2) + '/วิ' + (d.aspdCap ? ' ' + tr('ตัน') + (d.hitMul > 1.001 ? ' (' + tr('ตีแรง') + ' +' + Math.round((d.hitMul - 1) * 100) + '%)' : '') : '')],
       ['ความเร็วเดิน', String(Math.round(d.moveSpeed))], ['ดูดเลือด', (d.leech * 100).toFixed(0) + '%'],
       ['🍀 โชค', '+' + Math.round(d.mf)], ['EXP', '+' + Math.round((d.expBonus - 1) * 100) + '%'],
     ];
@@ -636,9 +669,9 @@ export class Panels implements GuildHost {
       c.add(k.text(lx + 118 + col * 120, ly + 64 + row * 20, v, 9, '#ffffff').setOrigin(1, 0));
     });
     { const spent = pointsSpent(s), cost = resetCost(s);   // 🔄 every skill point back (director 23 Nov)
-      c.add(k.button(lx + 8, ly + 216, 234, 20, spent ? `🔄 รีเซ็ตแต้มสกิล (คืน ${spent} แต้ม) • ${cost ? `💰${cost.toLocaleString()}` : 'ฟรีครั้งแรก!'}` : '🔄 รีเซ็ตแต้มสกิล (ยังไม่ได้ใช้แต้ม)', () => {
+      c.add(k.button(lx + 8, ly + 216, 234, 20, spent ? `🔄 รีเซ็ตแต้มสกิล (คืน ${spent} แต้ม) • ${cost ? `💰${cost.toLocaleString()}` : 'ฟรี 1 ครั้ง!'}` : '🔄 รีเซ็ตแต้มสกิล (ยังไม่ได้ใช้แต้ม)', () => {
         if (!spent) { sfx.error(); return; }
-        if (!confirm(tr(`รีเซ็ตแต้มสกิลทั้งหมด? สกิลและสกิลติดตัวจะกลับเป็นเลเวลเริ่มต้น แล้วได้แต้มคืน`) + ` (${spent}) ${cost ? `💰${cost.toLocaleString()}` : tr('ฟรีครั้งแรก!')}`)) return;
+        if (!confirm(tr(`รีเซ็ตแต้มสกิลทั้งหมด? สกิลและสกิลติดตัวจะกลับเป็นเลเวลเริ่มต้น แล้วได้แต้มคืน`) + ` (${spent}) ${cost ? `💰${cost.toLocaleString()}` : tr('ฟรี 1 ครั้ง!')}`)) return;
         const done = (r: unknown) => { const q = r as { ok?: boolean; back?: number; refused?: string }; if (q?.ok) { s.skillLv = {}; (s as { passive?: object }).passive = {}; sfx.levelUp(); bus.emit(EV.STATE_CHANGED); bus.emit(EV.TOAST, `🔄 คืนแต้มสกิล ${q.back} แต้มแล้ว — อัปใหม่ได้เลย`, '#9fffb0'); } else { sfx.error(); bus.emit(EV.TOAST, q?.refused === 'gold' ? 'ทองไม่พอ' : 'รีเซ็ตไม่ได้', '#ff8a8a'); } this.rebuild(); };
         if (isOnline()) actServer('resetPoints', {}).then(done); else done(act('resetPoints', {}));
       }, { size: 8, color: spent ? 0x3a2a5a : 0x2a1d12, disabled: !spent })); }
@@ -651,8 +684,8 @@ export class Panels implements GuildHost {
     g.fillStyle(s.skillPts ? 0x1f3a1f : 0x2a1d12, 1).fillRoundedRect(rx + 6, ly + 4, rw - 12, 20, 4);
     c.add(k.text(rx + 12, ly + 7, `✨ แต้มสกิล: ${s.skillPts}`, 10, s.skillPts ? '#9fffb0' : '#a89878'));
     // ⭐ (director 23 Nov) two tabs: the form's active skills / the class's passives (systems/passives.ts)
-    const pas = s.cls !== 'novice' && this.skTab === 'passive';
-    if (s.cls !== 'novice') (['active', 'passive'] as const).forEach((tb, i) => c.add(k.button(rx + rw - 150 + i * 72, ly + 5, 68, 18, tb === 'active' ? '🔥 สกิล' : '⭐ ติดตัว', () => { this.skTab = tb; this.rebuild(); }, { size: 8, color: this.skTab === tb ? 0x6a4a10 : 0x2a1d12 })));
+    const pas = s.cls !== 'novice' && this.skTab === 'passive', fpTab = s.cls !== 'novice' && this.skTab === 'form';
+    if (s.cls !== 'novice') (['active', 'passive', 'form'] as const).forEach((tb, i) => c.add(k.button(rx + rw - 176 + i * 58, ly + 5, 55, 18, tb === 'active' ? '🔥 สกิล' : tb === 'passive' ? '⭐ ติดตัว' : '🌟 ร่าง', () => { this.skTab = tb; this.rebuild(); }, { size: 8, color: this.skTab === tb ? 0x6a4a10 : 0x2a1d12 })));
     else c.add(k.text(rx + rw - 12, ly + 9, s.skillPts ? 'กด + เพื่ออัปสกิล' : 'แต้มได้จาก: เลเวลอัป • บอสครั้งแรก • เควสต์หลัก • ล็อกอิน 7 วัน', 7.5, s.skillPts ? '#c8f0c0' : '#8a7a60').setOrigin(1, 0));
     if (pas) classPassives(s.cls).forEach((p, i) => {
       const sy = ly + 30 + i * 58, lv = passiveLv(s, p.id), max = lv >= PASSIVE_MAX, cost = passiveCost(lv), can = !max && s.skillPts >= cost;
@@ -663,10 +696,31 @@ export class Panels implements GuildHost {
       c.add(k.text(rx + 38, sy + 26, max ? '✔ อัปเต็มแล้ว' : `อัป Lv ${lv + 1}: ${passiveText(p, lv + 1)} • ใช้ ${cost} แต้ม`, 7.5, max ? '#ffd84a' : can ? '#9fffb0' : '#8a7a60', { wordWrap: { width: rw - 100 } }));
       c.add(k.button(x + W - 54, sy + 8, 34, 24, max ? 'MAX' : '+', () => {
         if (!can) { sfx.error(); bus.emit(EV.TOAST, max ? 'อัปเต็มแล้ว' : `แต้มสกิลไม่พอ (ต้องใช้ ${cost} แต้ม)`, '#ffb080'); return; }
-        if (act('upPassive', { id: p.id })) { sfx.levelUp(); bus.emit(EV.STATE_CHANGED); bus.emit(EV.TOAST, `⭐ ${p.name} Lv ${lv + 1}! ${passiveText(p, lv + 1)}`, '#ffd84a'); this.rebuild(); }
+        this.passAct('upPassive', p.id, () => { sfx.levelUp(); bus.emit(EV.STATE_CHANGED); bus.emit(EV.TOAST, `⭐ ${p.name} Lv ${lv + 1}! ${passiveText(p, lv + 1)}`, '#ffd84a'); this.rebuild(); });
       }, { size: max ? 8 : 12, disabled: !can, color: 0x6a4a10 }));
     });
-    if (!pas) currentSkills(s).map(id => SKILL_BY_ID[id]).forEach((sk, i) => {
+    // 🌟 (director 29 Nov) the form passives: one per form 2-5 — unlock with gold once the form is reached, then skill points
+    if (fpTab) classFormPassives(s.cls).forEach((p, i) => {
+      const sy = ly + 30 + i * 58, reached = (s.tier ?? 0) >= p.tier, unl = fpUnlocked(s, p.id), lv = fpLv(s, p.id), max = lv >= PASSIVE_MAX, cost = fpCost(lv), gold = FORM_PASSIVE_GOLD[p.tier];
+      const can = reached && unl && !max && s.skillPts >= cost;
+      g.fillStyle(reached ? 0x1a120c : 0x120d0a, 1).fillRoundedRect(rx + 6, sy - 2, rw - 12, 54, 4);
+      const tex = 'icon_pas_' + p.id;
+      if (ui.textures.exists(tex)) c.add(ui.add.image(rx + 20, sy + 16, tex).setDisplaySize(28, 28).setAlpha(reached && unl ? 1 : 0.45));
+      else c.add(k.text(rx + 20, sy + 14, p.icon, 18).setOrigin(0.5).setAlpha(reached && unl ? 1 : 0.45));
+      c.add(k.text(rx + 38, sy, `${p.name}  ${tr('ร่าง')} ${p.tier + 1}  •  Lv ${lv}${max ? ' (MAX)' : `/${PASSIVE_MAX}`}`, 9, reached ? '#ffd84a' : '#8a7a60'));
+      // (director 29 Nov: "so clear nobody has to ask") what it does — with this level's numbers (Lv1's before it is learnt) — then one short line for the next step
+      c.add(k.text(rx + 38, sy + 12, p.desc(Math.max(1, lv)), 7.5, lv ? '#ffe7a0' : '#c8b898', { wordWrap: { width: rw - 110 } }));
+      c.add(k.text(rx + 38, sy + 38, !reached ? `🔒 ${tr('ต้องเปลี่ยนเป็นร่าง')} ${p.tier + 1} ${tr('ก่อน')} (Lv ${FORM_LEVEL[p.tier]})` : !unl ? `${tr('ปลดล็อกด้วย')} 💰${gold.toLocaleString()}` : max ? tr('✔ อัปเต็มแล้ว') : `${tr('อัป')} Lv ${lv + 1}: ${lv ? p.val(lv) + ' → ' : ''}${p.val(lv + 1)} • ${tr('ใช้')} ${cost} ${tr('แต้ม')}`, 7.5, !reached ? '#8a7a60' : !unl ? '#ffd27a' : max ? '#ffd84a' : can ? '#9fffb0' : '#8a7a60'));
+      if (reached && !unl) c.add(k.button(x + W - 74, sy + 8, 54, 24, `💰${gold >= 1000 ? gold / 1000 + 'k' : gold}`, () => {
+        if (s.gold < gold) { sfx.error(); bus.emit(EV.TOAST, tr('ทองไม่พอ'), '#ffb080'); return; }
+        this.passAct('unlockPassive', p.id, () => { sfx.levelUp(); bus.emit(EV.STATE_CHANGED); bus.emit(EV.TOAST, `🌟 ${p.name} ${tr('ปลดล็อกแล้ว! อัปด้วยแต้มสกิลได้เลย')}`, '#ffd84a'); this.rebuild(); });
+      }, { size: 8, color: 0x6a4a10 }));
+      else c.add(k.button(x + W - 54, sy + 8, 34, 24, max ? 'MAX' : reached ? '+' : '🔒', () => {
+        if (!can) { sfx.error(); bus.emit(EV.TOAST, !reached ? `${tr('ต้องเปลี่ยนเป็นร่าง')} ${p.tier + 1} ${tr('ก่อน')}` : max ? tr('อัปเต็มแล้ว') : `${tr('แต้มสกิลไม่พอ')} (${tr('ต้องใช้')} ${cost} ${tr('แต้ม')})`, '#ffb080'); return; }
+        this.passAct('upPassive', p.id, () => { sfx.levelUp(); bus.emit(EV.STATE_CHANGED); bus.emit(EV.TOAST, `🌟 ${p.name} Lv ${lv + 1}! ${p.desc(lv + 1)}`, '#ffd84a'); this.rebuild(); });
+      }, { size: max ? 8 : 12, disabled: !can, color: 0x6a4a10 }));
+    });
+    if (!pas && !fpTab) currentSkills(s).map(id => SKILL_BY_ID[id]).forEach((sk, i) => {
       const sy = ly + 30 + i * 62;
       c.add(ui.add.image(rx + 20, sy + 16, ui.textures.exists('sk_' + sk.id) ? 'sk_' + sk.id : skillIconKey(ui, sk)).setDisplaySize(30, 30));   // (the same picture as the skill button — a player saw different ones)
       const slv = s.skillLv[sk.id] ?? 1, max = slv >= SKILL_MAX, can = !max && s.skillPts >= 1;
@@ -691,7 +745,16 @@ export class Panels implements GuildHost {
     });
   }
 
-  skTab: 'active' | 'passive' = 'active';
+  skTab: 'active' | 'passive' | 'form' = 'active';
+  /** (KXZ 29 Nov: "upgrading one form passive resets the other") passives go up only when the SERVER says so — the game
+   *  used to raise them here first, and when the server saw other numbers (gold / points) it put the whole state back,
+   *  so a passive just raised seemed to vanish */
+  passBusy = false;
+  passAct(name: 'upPassive' | 'unlockPassive', id: string, ok: () => void) {
+    if (this.passBusy) return;
+    const fin = (r: unknown) => { this.passBusy = false; if (r && !refused(r)) ok(); else { sfx.error(); bus.emit(EV.TOAST, tr('เซิร์ฟเวอร์ไม่รับ — ทองหรือแต้มไม่พอ'), '#ffb080'); this.rebuild(); } };
+    if (isOnline()) { this.passBusy = true; actServer(name, { id }).then(fin, () => { this.passBusy = false; }); } else fin(act(name, { id }));
+  }
   // ---------------- VILLAGE PLOT ----------------
   openPlot(i: number) { this.plot = i; this.open('plot'); }
   /** the bounty board: this slot's wandering lord, where, how long, what it pays */
@@ -1230,20 +1293,23 @@ export class Panels implements GuildHost {
     }
     // tick boxes: up to 3 rarities each (Legend / SL are always picked up and never dismantled)
     const row = (yy: number, which: 'keep' | 'dis', title: string, note: string) => {
-      const cur = lootOpt(s)[which];
-      c.add(k.text(x + 16, yy, `${title}  (${cur.length}/${LOOT_MAX})`, 10.5, '#ffd84a')); c.add(k.text(x + 16, yy + 16, note, 7.5, '#c8b898', { wordWrap: { width: W - 32 } }));
-      const bw = (W - 32 - (LOOT_RARS.length - 1) * 6) / LOOT_RARS.length;
-      LOOT_RARS.forEach((r, i) => {
+      const cur = lootOpt(s)[which], rars = which === 'dis' ? DIS_RARS : LOOT_RARS, max = which === 'dis' ? DIS_MAX : LOOT_MAX;
+      c.add(k.text(x + 16, yy, `${title}  (${cur.length}/${max})`, 10.5, '#ffd84a')); c.add(k.text(x + 16, yy + 16, note, 7.5, '#c8b898', { wordWrap: { width: W - 32 } }));
+      const bw = (W - 32 - (rars.length - 1) * 6) / rars.length;
+      rars.forEach((r, i) => {
         const on = cur.includes(r), bx = x + 16 + i * (bw + 6), by = yy + 40;
         g.fillStyle(on ? 0x3a2a10 : 0x2a1d12, 0.95).fillRoundedRect(bx, by, bw, 34, 4).lineStyle(on ? 2 : 1, on ? GOLD : GOLD_D, 1).strokeRoundedRect(bx, by, bw, 34, 4);
         c.add(k.text(bx + bw / 2, by + 10, `${on ? '☑' : '☐'} ${names[r]}`, 9, r ? col(r) : '#f3e6c4').setOrigin(0.5, 0));
         const z = ui.add.zone(bx, by, bw, 34).setOrigin(0).setInteractive();
-        z.on('pointerup', () => { if (!toggleLoot(s, which, r)) { sfx.error(); bus.emit(EV.TOAST, `เลือกได้ไม่เกิน ${LOOT_MAX} อย่าง — เอาอันเดิมออกก่อน`, '#ff8a8a'); return; } sfx.click(); saveGame(s); this.rebuild(); });
+        z.on('pointerup', () => {
+          // (👑 Legend: a check first — it is gone for good once dismantled)
+          if (which === 'dis' && r === 4 && !cur.includes(4) && !confirm(tr('ย่อย Legend อัตโนมัติ? ของ Legend ที่เก็บได้จะกลายเป็นผลึกทันที (ของเซ็ตไม่ย่อย ถ้าไม่ได้ติ๊ก "ย่อยชิ้นส่วนเซ็ตด้วย") • SL ไม่ย่อยเสมอ'))) return;
+          if (!toggleLoot(s, which, r)) { sfx.error(); bus.emit(EV.TOAST, `เลือกได้ไม่เกิน ${max} อย่าง — เอาอันเดิมออกก่อน`, '#ff8a8a'); return; } sfx.click(); saveGame(s); this.rebuild(); });
         c.add(z);
       });
     };
     row(top, 'keep', '⛏ เก็บอุปกรณ์ระดับ (ติ๊กได้ไม่เกิน 3)', 'ไม่ติ๊กเลย = เก็บทุกระดับ • ระดับที่ไม่ได้ติ๊กจะทิ้งไว้บนพื้น • Legend / SL เก็บเสมอ • วัตถุดิบ ยา ของอื่นเก็บเสมอ');
-    row(top + 92, 'dis', '⚙ ย่อยอัตโนมัติเมื่อเก็บ (ติ๊กได้ไม่เกิน 3)', 'ระดับที่ติ๊ก → เก็บแล้วกลายเป็นเศษมานาทันที (ไม่กินช่องกระเป๋า) • ไม่ย่อย Legend / SL เด็ดขาด');
+    row(top + 92, 'dis', '⚙ ย่อยอัตโนมัติเมื่อเก็บ (ติ๊กได้ไม่เกิน 4 • ถึง Legend)', 'ระดับที่ติ๊ก → เก็บแล้วกลายเป็นเศษมานาทันที (ไม่กินช่องกระเป๋า) • Legend ย่อยเฉพาะถ้าติ๊ก • ไม่ย่อย SL เด็ดขาด');
     { const on = lootOpt(s).disSet, by = top + 172, bw = W - 32;   // (player report 18 Nov: Rare set pieces filled the bag)
       g.fillStyle(on ? 0x3a2a10 : 0x2a1d12, 0.95).fillRoundedRect(x + 16, by, bw, 24, 4).lineStyle(on ? 2 : 1, on ? GOLD : GOLD_D, 1).strokeRoundedRect(x + 16, by, bw, 24, 4);
       c.add(k.text(x + 16 + bw / 2, by + 6, `${on ? '☑' : '☐'} ย่อยชิ้นส่วนเซ็ตด้วย (ระดับที่ติ๊กด้านบน) — ไม่ติ๊ก = เก็บของเซ็ตไว้เสมอ`, 8.5, on ? '#ffd84a' : '#f3e6c4').setOrigin(0.5, 0));
@@ -1396,12 +1462,10 @@ export class Panels implements GuildHost {
         if (!accountName()) askName(n => bus.emit(EV.TOAST, `✔ ยินดีต้อนรับ ${n}!`, '#ffd84a'));
       });
     }, 0x1f4a6a);
+    // (director 27 Nov: what has a button on the game screen — Wiki, the skin chest, offline farming, the weekly boards — is not repeated here)
     // 📱 several devices (director 16 Nov): a code for the other device, a code from it, heroes played here before
     b('🎁 กล่องลับเทวา (ซื้อ / เปิด)', () => { this.close(); openSbox(); }, 0x5a2a7a);
-    b('📖 Wiki — คู่มือ ของ มอน แผนที่ ทุกอย่าง', () => { this.close(); openWiki(); }, 0x5a4a20);
-    if (skinEventShown()) b('🎁 อีเวนต์กล่องสมบัติสกิน', () => { this.close(); openSkinChest(); }, 0x8a4a10);   // (🎁 only during the 7-day event)
     if (((s as { skins?: string[] }).skins ?? []).length) b('💎 สกินของฉัน (สวม / ถอด)', () => { this.close(); openSkinGacha(); }, 0x7a2a8a);
-    b((s as { off?: { end?: number } }).off?.end ? '🎁 ฟาร์มออฟไลน์ (รางวัลรอรับ)' : (s as { off?: unknown }).off ? '🌙 ฟาร์มออฟไลน์ (เปิดอยู่)' : '🌙 ฟาร์มออฟไลน์ (ปิดเกมแล้วยังได้ของ)', () => { saveGame(s); this.close(); openOffFarm((this.ui as unknown as { td?: { stageN?: number; wild?: boolean; dungeon?: unknown } }).td?.stageN ?? 0); }, 0x3a2a6a);
     if (accountToken()) b('📱 เล่นบนอีกเครื่อง (รับโค้ด)', () => { saveGame(s); this.close(); openShowCode(); }, 0x1f4a6a);
     b('📱 ใส่โค้ดจากอีกเครื่อง', () => { saveGame(s); this.close(); openEnterCode(() => location.reload()); }, 0x2a4a5a);
     if (prevHeroes().length) b('↩ ตัวละครเดิมบนเครื่องนี้', () => { saveGame(s); this.close(); openPrev(() => location.reload()); }, 0x3a3a5a);
@@ -1415,7 +1479,7 @@ export class Panels implements GuildHost {
     });
     b('🖥 ปรับ UI & เสียง (แถบเลื่อน)', () => this.open('uiopt'), 0x2a4a5a);
     b(lang() === 'en' ? '🌐 ภาษาไทย' : '🌐 Language: English', () => { saveGame(s); setLang(lang() === 'en' ? 'th' : 'en'); location.reload(); }, 0x2a4a5a);
-    b('🤝 เชิญเพื่อน รับเพชร + ปีก Limited', () => this.open('refer'), 0x1f5a2a);
+    if (REF_ON) b('🤝 เชิญเพื่อน รับเพชร + ปีก Limited', () => this.open('refer'), 0x1f5a2a);
     if (isAdmin()) b('👑 เปลี่ยนอาชีพ / ร่าง (เทสสกิล)', () => this.open('forms'), 0x5a4a10);
     if (isAdmin()) b('🧪 ห้องเทสสกิน (ท่าทาง + เอฟเฟกต์)', () => { this.close(); openSkinTest(); }, 0x2a6a3a);   // (the director's account only — to test skills and moves)
     // sign out (Google accounts only — a guest who signs out could never come back to that hero)
@@ -1469,7 +1533,7 @@ export class Panels implements GuildHost {
         }
         c.add(k.text(cx + 68, cy + 8, a.name, 10, '#ffe7a0', { fontStyle: 'bold' }));
         c.add(k.text(cx + 68, cy + 24, a.desc, 7, '#c8b898', { wordWrap: { width: cw - 74 } }));
-        c.add(k.text(cx + 68, cy + 52, own ? '✔ มีแล้ว (ถาวร)' : `💎${FAURA_PRICE} • ถาวร`, 8, own ? '#9fffb0' : '#8fe8ff'));
+        c.add(k.text(cx + 68, cy + 52, own ? '✔ มีแล้ว (ถาวร)' : a.gift ? '🎁 ของแจก • รับที่ 📬 จดหมาย' : `💎${FAURA_PRICE} • ถาวร`, 8, own ? '#9fffb0' : a.gift ? '#ffd84a' : '#8fe8ff'));
         const by = cy + ch - 48;
         if (own) c.add(k.button(cx + 68, by + 12, cw - 74, 22, on ? '✔ ใส่อยู่ (กดถอด)' : '💫 ใส่ออร่านี้', () => {
           const r = act('fauraSet', { id: on ? null : a.id }); if (refused(r)) { sfx.error(); return; }
@@ -1477,7 +1541,7 @@ export class Panels implements GuildHost {
         }, { size: 8.5, color: on ? 0x4a3a10 : 0x1f4a2a }));
         else {
           c.add(k.button(cx + 68, by, cw - 74, 20, '👁 ลองใส่ 10 วินาที', () => { sfx.click(); bus.emit('aura:try', a.id); bus.emit(EV.TOAST, `👁 ลองใส่ ${a.name} — ดูที่ตัวละครของคุณ`, '#ffd84a'); this.close(); }, { size: 8, color: 0x2a3a5a }));
-          c.add(k.button(cx + 68, by + 24, cw - 74, 20, `ซื้อ 💎${FAURA_PRICE}`, () => {
+          if (!a.gift) c.add(k.button(cx + 68, by + 24, cw - 74, 20, `ซื้อ 💎${FAURA_PRICE}`, () => {
             if (diamonds(s) < FAURA_PRICE) { sfx.error(); bus.emit(EV.TOAST, 'เพชรไม่พอ — เติมเพชรได้ที่แท็บ 💳 เติมเพชร', '#ff9a6a'); return; }
             if (!window.confirm(tr(`ซื้อออร่า ${a.name} (ถาวร) ราคา 💎${FAURA_PRICE}?`))) return;
             const r = act('fauraBuy', { id: a.id });
@@ -1626,7 +1690,7 @@ export class Panels implements GuildHost {
         const ry = top + 24 + i * 30, d = itemDef(l.item.id), rr = l.item.rar ?? d.rarity;
         g.fillStyle(this.mkSel === l.id ? 0x3a2a10 : 0x1a140e, 0.9).fillRoundedRect(x + 14, ry, W - 28, 27, 3).lineStyle(1, RARITY_COLORS[rr], 0.5).strokeRoundedRect(x + 14, ry, W - 28, 27, 3);
         c.add(this.ico(x + 28, ry + 13, `icon_${d.icon}`, 26));
-        c.add(k.text(x + 44, ry + 3, `${d.name}${l.item.upg ? ' +' + l.item.upg : ''}${l.item.qty > 1 ? ' x' + l.item.qty : ''}`, 8.5, rcol(rr)));
+        { const nt = k.text(x + 44, ry + 3, `${d.name}${l.item.upg ? ' +' + l.item.upg : ''}${l.item.qty > 1 ? ' x' + l.item.qty : ''}`, 8.5, rcol(rr)); c.add(nt); const st = l.item.set ? SETS[l.item.set] : undefined; if (st) { const hx = '#' + st.col.toString(16).padStart(6, '0'); c.add(k.text(x + 50 + nt.displayWidth, ry + 2, `🛡 เซ็ต ${st.name}`, 8, '#140c04', { backgroundColor: hx, padding: { x: 4, y: 1 }, fontStyle: 'bold', strokeThickness: 0 })); c.add(k.text(x + 28, ry + 26, 'SET', 7, '#140c04', { backgroundColor: hx, padding: { x: 2, y: 0 }, fontStyle: 'bold', strokeThickness: 0 }).setOrigin(0.5, 1)); } }   // (director 27 Nov: the set must be easy to see — a coloured tag + SET on the icon)   // (◆ the set, in its colour — player request 26 Nov)
         c.add(k.text(x + 44, ry + 15, [isGear(d) ? RARITY_NAMES[rr] : '', ...statLines(d, fakeInv(l.item)).slice(0, 2), (l.item.aff?.length ? `✦${l.item.aff.length} ค่าพิเศษ` : '')].filter(Boolean).join('  •  '), 6.8, '#c8b898'));
         { const z = ui.add.zone(x + 14, ry, W - 230, 27).setOrigin(0).setInteractive({ useHandCursor: true }); z.on('pointerup', () => { sfx.click(); this.showItemInfo(fakeInv(l.item)); }); c.add(z); }   // (🔍 tap to look inside)
         c.add(k.text(x + W - 200, ry + 8, l.seller, 7.5, '#9ad8ff'));
@@ -1651,7 +1715,7 @@ export class Panels implements GuildHost {
         const ry = top + 24 + i * 30, d = itemDef(l.item.id), rr = l.item.rar ?? d.rarity;
         g.fillStyle(0x1a140e, 0.9).fillRoundedRect(x + 14, ry, W - 28, 27, 3).lineStyle(1, RARITY_COLORS[rr], 0.5).strokeRoundedRect(x + 14, ry, W - 28, 27, 3);
         c.add(this.ico(x + 28, ry + 13, `icon_${d.icon}`, 26));
-        c.add(k.text(x + 44, ry + 3, `${d.name}${l.item.upg ? ' +' + l.item.upg : ''}${l.item.qty > 1 ? ' x' + l.item.qty : ''}`, 8.5, rcol(rr)));
+        { const nt = k.text(x + 44, ry + 3, `${d.name}${l.item.upg ? ' +' + l.item.upg : ''}${l.item.qty > 1 ? ' x' + l.item.qty : ''}`, 8.5, rcol(rr)); c.add(nt); const st = l.item.set ? SETS[l.item.set] : undefined; if (st) { const hx = '#' + st.col.toString(16).padStart(6, '0'); c.add(k.text(x + 50 + nt.displayWidth, ry + 2, `🛡 เซ็ต ${st.name}`, 8, '#140c04', { backgroundColor: hx, padding: { x: 4, y: 1 }, fontStyle: 'bold', strokeThickness: 0 })); c.add(k.text(x + 28, ry + 26, 'SET', 7, '#140c04', { backgroundColor: hx, padding: { x: 2, y: 0 }, fontStyle: 'bold', strokeThickness: 0 }).setOrigin(0.5, 1)); } }   // (director 27 Nov: the set must be easy to see — a coloured tag + SET on the icon)   // (◆ the set, in its colour — player request 26 Nov)
         c.add(k.text(x + 44, ry + 15, [isGear(d) ? RARITY_NAMES[rr] : '', ...statLines(d, fakeInv(l.item)).slice(0, 2), (l.item.aff?.length ? `✦${l.item.aff.length} ค่าพิเศษ` : '')].filter(Boolean).join('  •  '), 6.8, '#c8b898'));
         c.add(k.text(x + W - 150, ry + 8, ago(l.at), 7.5, '#9ad8ff').setOrigin(1, 0));
         c.add(k.text(x + W - 22, ry + 3, `💰 ${l.price.toLocaleString()}`, 9, '#ffd84a').setOrigin(1, 0));
@@ -1746,7 +1810,7 @@ export class Panels implements GuildHost {
     if (this.potTab === 'auto') {   // ⚔ MMO-style AUTO (player feedback 14 Nov) — VIP only (director)
       type O = [string, boolean, () => void];
       const rowA = (i: number, label: string, opts: O[]) => {
-        const ry = y + 56 + i * 25, n = opts.length, ow = (W - 176 - 16 - (n - 1) * 4) / n;
+        const ry = y + 56 + i * 23, n = opts.length, ow = (W - 176 - 16 - (n - 1) * 4) / n;
         g.fillStyle(0x0a0705, 0.45).fillRoundedRect(x + 10, ry - 2, W - 20, 22, 4);
         c.add(k.text(lx, ry + 3, label, 8.5, vip ? '#f3e6c4' : '#7a6a58'));
         opts.forEach(([t, on, cb], j) => c.add(k.button(bx + j * (ow + 4), ry, ow, 18, t, cb, { size: 8, color: on ? 0x1f5a2a : 0x3a3a3a, disabled: !vip })));
@@ -1756,12 +1820,13 @@ export class Panels implements GuildHost {
       rowA(1, '🎯 เลือกเป้าหมาย', pick('aPick', [['near', 'ใกล้สุด'], ['weak', 'เลือดน้อยสุด'], ['strong', 'ตัวถึกสุด']]));
       rowA(2, '👹 บอส / มอนเอลีท', pick('aBoss', [['all', 'ตีปกติ'], ['first', 'ตีก่อน'], ['skip', 'ไม่ตี']]));
       rowA(3, '🤝 มอนที่คนอื่นตีอยู่', pick('aKs', [[true, 'ไม่แย่ง'], [false, 'ตีด้วย']]));
-      rowA(4, '✨ สกิลที่ให้ใช้', [0, 1, 2].map(i => [`${p.aSk[i] ? '☑' : '☐'} ช่อง ${i + 1}`, p.aSk[i], () => { const a = [...p.aSk] as PotSet['aSk']; a[i] = !a[i]; set({ aSk: a }); }] as O));
+      rowA(4, '✨ สกิลที่ให้ใช้', [0, 1, 2, 3].map(i => [`${p.aSk[i] !== false ? '☑' : '☐'} ช่อง ${i + 1}`, p.aSk[i] !== false, () => { const a = [0, 1, 2, 3].map(k => p.aSk[k] !== false); a[i] = !a[i]; set({ aSk: a }); }] as O));
       rowA(5, '⏱ ใช้สกิลโจมตีเมื่อ', pick('aSkWhen', [['always', 'ตลอด'], ['boss', 'เจอบอส'], ['pack', 'มอน ≥3']]));
       rowA(6, '💧 เก็บ MP ไว้อย่างน้อย', MP_KEEP.map(v => [v ? `${v}%` : 'ไม่เก็บ', p.aMp === v, () => set({ aMp: v })] as O));
       rowA(7, '💰 เดินไปเก็บของที่ตก', pick('aLoot', [[true, 'เก็บ'], [false, 'ไม่เก็บ']]));
       rowA(8, '🧪 ยา HP หมด', pick('aNoPot', [['fight', 'สู้ต่อ'], ['home', 'เดินกลับบ้าน']]));
       rowA(9, '🎒 กระเป๋าเต็ม', pick('aBag', [['fight', 'สู้ต่อ'], ['stop', 'หยุดออโต้'], ['home', 'เดินกลับบ้าน']]));
+      rowA(10, '▶ ตายแล้วกลับไปฟาร์ม', pick('aRes', [['down', 'แมพต่ำลง 1'], ['same', 'แมพเดิม'], ['off', 'ไม่กลับ']]));
       c.add(k.text(x + W / 2, y + 308, vip ? 'รัศมีนับจากจุดที่กดเปิด AUTO (มีวงบนพื้น) • มอนในวงหมด ฮีโร่กลับไปรอกลางวง • มีผลทันที' : '🔒 ตั้งค่าออโต้ละเอียด เฉพาะ VIP — ผู้เล่นทั่วไปใช้ออโต้แบบพื้นฐาน', 7.5, vip ? '#c8b898' : '#ffd84a', { align: 'center' }).setOrigin(0.5, 0));
       c.add(k.button(x + W / 2 - 90, y + 324, 180, 22, vip ? '👑 ตั้งค่าเลือกเก็บของ (VIP)' : '👑 ดู VIP', () => { sfx.click(); this.open(vip ? 'lootopt' : 'premium'); }, { size: 8.5, color: 0x3a2a08 }));
       return;
@@ -1838,6 +1903,7 @@ export class Panels implements GuildHost {
     const ty = y + 28;
     c.add(k.button(x + 12, ty, 92, 20, '🌿 ป่าดงดิบ', () => go(WILD), { size: 8.5, color: 0x1f5a2a }));
     { const br = brRound(), lob = br?.phase === 'lobby'; c.add(k.button(x + 216, ty, 96, 20, lob ? '⚔ สมรภูมิทีม' : br ? `⚔ รอบหน้า ${Math.ceil(brNext() / 60000)} น.` : `⚔ PvP ${PVP_HOURS.map(([a]) => a + ':00').join('/')}`, () => go(PVP), { size: 8.5, color: lob ? 0x8a1a1a : 0x3a2a2a })); }   // (⚔ the battlefield: Lv40+, open hours, entry fee — systems/pvp.ts)
+    c.add(k.button(x + 316, ty, 84, 20, '🗼 หอคอย', () => { sfx.click(); this.open('tower'); }, { size: 8.5, color: 0x3a2a6a }));   // 🗼 (director 27 Nov)
     { const di = act('dungeonInfo', {}); c.add(k.button(x + 108, ty, 104, 20, `⚔ ดันเจี้ยน ${di.max - di.used}/${di.max}`, () => this.open('dungeon'), { size: 8.5, color: 0x6a2a10 })); }
     const pw = 22, px0 = x + W - 14 - LANDS.length * (pw + 5);
     // 🪽 Fallen Heaven (director 22 Nov): one big map for the whole server, any level, Lv110 monsters, a boss every 10 minutes
@@ -1967,8 +2033,8 @@ export class Panels implements GuildHost {
     const mx = sx + cw + 8, mw = 196;
     g.fillStyle(0x0a0705, 0.6).fillRoundedRect(mx, sy, mw, H - 44, 5);
     c.add(k.text(mx + 8, sy + 6, '📊 ค่าพลัง', 10, '#ffe7a0'));
-    const rows: [string, string][] = [['HP', d.maxHp.toLocaleString()], ['MP', d.maxMp.toLocaleString()], ['ATK', d.atk.toLocaleString()], ['MATK', d.matk.toLocaleString()], ['DEF', d.def.toLocaleString()],
-      ['คริ', (d.crit * 100).toFixed(1) + '%'], ['ตีเร็ว', (1000 / d.attackInterval).toFixed(2) + '/วิ'], ['ดูดเลือด', Math.round(d.leech * 100) + '%'], ['🍀 โชค', '+' + Math.round(d.mf)], ['EXP', '+' + Math.round((d.expBonus - 1) * 100) + '%']];
+    const rows: [string, string][] = [['HP', d.maxHp.toLocaleString()], ['MP', d.maxMp.toLocaleString()], ['ATK', d.atk.toLocaleString()], ...(noMatk() ? [] : [['MATK', d.matk.toLocaleString()] as [string, string]]), ['DEF', d.def.toLocaleString()],
+      ['คริ', (d.crit * 100).toFixed(1) + '%' + (d.critCap ? ' ' + tr('ตัน') : '') + ' (' + tr('คริแรง') + ' x' + d.critMul.toFixed(2) + ')'], ['ตีเร็ว', (1000 / d.attackInterval).toFixed(2) + '/วิ' + (d.aspdCap ? ' ' + tr('ตัน') + (d.hitMul > 1.001 ? ' (' + tr('ตีแรง') + ' +' + Math.round((d.hitMul - 1) * 100) + '%)' : '') : '')], ['ดูดเลือด', Math.round(d.leech * 100) + '%'], ['🍀 โชค', '+' + Math.round(d.mf)], ['EXP', '+' + Math.round((d.expBonus - 1) * 100) + '%']];
     rows.forEach(([a, b], i) => { const ry = sy + 26 + i * 18; c.add(k.text(mx + 12, ry, a, 9, '#c8b898')); c.add(k.text(mx + mw - 12, ry, b, 9, '#ffffff').setOrigin(1, 0)); });
     const sf = setBonus(GEAR_SLOTS.map(sl => s.inventory.find(q => q.uid === s.equip[sl])?.set));
     c.add(k.text(mx + 12, sy + 214, Object.keys(sf).length ? `◆ โบนัสเซ็ต: ${fxText(sf)}` : '◆ ยังไม่มีโบนัสเซ็ต', 8, Object.keys(sf).length ? '#7ad88a' : '#8a7a60', { wordWrap: { width: mw - 20 } }));
@@ -1984,26 +2050,67 @@ export class Panels implements GuildHost {
   }
 
   // ---------------- DAILY DUNGEON ----------------
+  /** 📅 the land chosen in the dungeon window on a Saturday / Sunday (-1 = the hero's own) */
+  dgPick = -1;
   buildDungeon(c: Phaser.GameObjects.Container) {
-    const s = S(), ui = this.ui, k = this.k, di = act('dungeonInfo', {}), st = dungeonStage(di.li, s.level), set = SETS[LAND_SET[st.land.id]];
-    const W = Math.min(460, ui.VW - 20), H = 260, left = di.max - di.used;
+    const s = S(), ui = this.ui, k = this.k, di = act('dungeonInfo', {}) as ReturnType<typeof act<'dungeonInfo'>> & { today?: number };
+    // 📅 (director 28 Nov) the land by the day: Monday land 1 … Friday land 5; the weekend — choose (the buttons below)
+    const today = di.today ?? -1, li = today >= 0 ? today : (this.dgPick >= 0 && this.dgPick < LANDS.length ? this.dgPick : di.li);
+    const st = dungeonStage(li, s.level), set = SETS[LAND_SET[st.land.id]];
+    const W = Math.min(480, ui.VW - 20), H = 300, left = di.max - di.used;
     const { x, y, g } = this.window(c, W, H, '⚔ ดันเจี้ยนรายวัน — ถ้ำเงา');
     loadIdle(ui, [st.land.boss.key], () => { if (this.cur === 'dungeon') this.rebuild(); });
     g.fillStyle(0x0a0705, 0.6).fillRoundedRect(x + 14, y + 32, W - 28, H - 80, 4);
     if (ui.textures.exists(`c_${st.land.boss.key}_idle`)) { const im = ui.add.image(x + W - 70, y + 150, `c_${st.land.boss.key}_idle`, 0).setOrigin(0.5, 1); im.setScale(96 / im.height); c.add(im); }
     c.add(k.text(x + 24, y + 40, [
-      `ดินแดน: ${st.land.name} (ตามเลเวลของคุณ) • มอน Lv${st.level}`,
-      `คลื่นมอน ${DUNGEON_WAVES.join(' → ')} ตัว แล้วบอส ${st.land.boss.name}`,
+      `${today >= 0 ? '📅 วันนี้' : '📅 เสาร์-อาทิตย์ เลือกเองได้'}: ${st.land.name} • มอน Lv${st.level} (ตามเลเวลคุณ)`,
+      `🕳 ถ้ำ: เดินลึกเข้าไป เจอมอน ${DUNGEON_WAVES.length} คลื่น (${DUNGEON_WAVES.join(' → ')} ตัว แกร่งขึ้นทุกคลื่น)`,
+      `สุดถ้ำ: บอส ${st.land.boss.name} + ลูกน้อง 2 ตัว`,
       `เวลา ${DUNGEON_SECS / 60} นาที • ในดันเจี้ยนมอนจะไล่ตีคุณ!`,
       '',
       '🎁 รางวัล: ชิ้นส่วน ' + set.name + ' (Rare ขึ้นไป) 1-2 ชิ้น',
       '   + ทอง + ผลึกมานา 3-5 • มอนทองก็มีโอกาสเกิด',
       '',
       `เข้าได้วันละ ${di.max} ครั้ง (VIP 3) • วันนี้เหลือ ${left} ครั้ง`,
-    ].join('\n'), 8.5, '#e8dcc0', { lineSpacing: 3 }));
+      `🗓 จ. ${LANDS[0].name} • อ. ${LANDS[1].name} • พ. ${LANDS[2].name} • พฤ. ${LANDS[3].name} • ศ. ${LANDS[4].name} • ส.-อา. เลือกเอง`,
+    ].join('\n'), 8.5, '#e8dcc0', { lineSpacing: 3, wordWrap: { width: W - 150 } }));
+    if (today < 0) LANDS.forEach((L, i) => c.add(k.button(x + 16 + i * ((W - 32) / LANDS.length), y + H - 74, (W - 32) / LANDS.length - 4, 22, `${i === li ? '✔ ' : ''}${SETS[LAND_SET[L.id]].name}`, () => { this.dgPick = i; this.rebuild(); }, { size: 8, color: i === li ? 0x7a5a10 : 0x3a2c14 })));
     c.add(k.button(x + W / 2 - 80, y + H - 40, 160, 28, left > 0 ? '⚔ เข้าดันเจี้ยน' : 'วันนี้ครบแล้ว', () => {
-      this.close(); (ui as unknown as { enterStage?: (n: number) => void }).enterStage?.(DUNGEON + di.li);
+      this.close(); (ui as unknown as { enterStage?: (n: number) => void }).enterStage?.(DUNGEON + li);
     }, { size: 11, color: 0x7a2a10, disabled: left <= 0 }));
+  }
+
+  // ---------------- 🗼 THE TOWER (systems/tower.ts) ----------------
+  towerTop: { m: string; top: { name: string; lv: number; cls: string; v: number }[] } | null = null; towerTopT = 0;
+  buildTower(c: Phaser.GameObjects.Container) {
+    const s = S(), ui = this.ui, k = this.k, ti = act('towerInfo', {}) as { best: number; start: number; next: number; ends: number };
+    const W = Math.min(560, ui.VW - 16), H = 300, f = ti.next || ti.start, st = towerStage(f), days = Math.max(0, Math.ceil((ti.ends - Date.now()) / 86400000));
+    const { x, y, g } = this.window(c, W, H, '🗼 หอคอยต้องสาป 100 ชั้น');
+    loadIdle(ui, [st.land.boss.key], () => { if (this.cur === 'tower') this.rebuild(); });
+    g.fillStyle(0x0a0705, 0.6).fillRoundedRect(x + 14, y + 32, W * 0.6 - 18, H - 80, 4).fillRoundedRect(x + W * 0.6 + 4, y + 32, W * 0.4 - 18, H - 80, 4);
+    c.add(k.text(x + 24, y + 40, [
+      `ชั้นสูงสุดสัปดาห์นี้: ${ti.best} / ${TOWER_TOP}`,
+      `เข้าแล้วเริ่มที่ชั้น ${ti.start} (เช็คพอยต์ทุก 10 ชั้น)`,
+      `ชั้น ${f}: ${towerWaves(f).length + 1} ด่าน • มอน ${towerCount(f)} ตัว${towerBossFloor(f) ? ` • 👑 ${st.land.boss.name}` : ''} • Lv${st.level}`,
+      `เวลาชั้นละ ${TOWER_SECS / 60} นาที • ชั้นบอสทุก 10 ชั้น`,
+      '⚔ มอนในหอคอยไม่ให้ EXP — ปีนเพื่อรางวัลชั้นและอันดับ',
+      '',
+      '🎁 ผ่านชั้นครั้งแรกของสัปดาห์: ทอง + ผลึกมานา',
+      '   ชั้นบอส: ชิ้นส่วนเซ็ต (Rare ขึ้นไป)',
+      '🏷 ชั้น 50 / 100: ฉายาถาวร • 🎁 ชั้นบอสได้กล่องลับ (ลุ้นปีก)',
+      '🔁 รางวัลชั้นได้ครั้งเดียวต่อสัปดาห์ (ผ่านซ้ำไม่ได้อะไร)',
+      '♾ เข้าได้ไม่จำกัด • ตาย / ออก = กลับไปเช็คพอยต์',
+      `🔄 รีเซ็ตทุกวันจันทร์ (อีก ${days} วัน)`,
+    ].join('\n'), 8.5, '#e8dcc0', { lineSpacing: 3 }));
+    // this month's board
+    c.add(k.text(x + W * 0.6 + 14, y + 40, '🏆 อันดับสัปดาห์นี้', 9.5, '#ffd84a', { fontStyle: 'bold' }));
+    const rows = this.towerTop?.top ?? [];
+    if (!rows.length) c.add(k.text(x + W * 0.6 + 14, y + 60, isOnline() ? (this.towerTop ? 'ยังไม่มีใครปีน — เป็นคนแรกเลย!' : 'กำลังโหลด…') : 'ต่อเน็ตเพื่อดูอันดับ', 8, '#a89878', { wordWrap: { width: W * 0.4 - 36 } }));
+    rows.slice(0, 10).forEach((r, i) => { c.add(k.text(x + W * 0.6 + 14, y + 58 + i * 17, `${i + 1}. ${r.name}`, 8, i < 3 ? '#ffe7a0' : '#e8dcc0')); c.add(k.text(x + W - 22, y + 58 + i * 17, `ชั้น ${r.v}`, 8, '#9fe8ff').setOrigin(1, 0)); });
+    if (isOnline() && Date.now() - this.towerTopT > 60000) { this.towerTopT = Date.now(); void towerBoard().then(b => { if (b) this.towerTop = b; if (this.cur === 'tower') this.rebuild(); }); }
+    c.add(k.button(x + W / 2 - 90, y + H - 40, 180, 28, ti.next ? `⬆ ไปต่อชั้น ${ti.next}` : `🗼 เข้าหอคอย ชั้น ${ti.start}`, () => {
+      this.close(); (ui as unknown as { enterTower?: (f: number) => void }).enterTower?.(f);
+    }, { size: 11, color: 0x3a2a6a }));
   }
 
   // ---------------- COLLECTION: achievements / titles / monster codex ----------------
@@ -2488,11 +2595,13 @@ export class Panels implements GuildHost {
   }
 }
 
+/** (director 29 Nov: "take MATK off — it does nothing") only the mage line uses MATK: other heroes don't see it on items or in their stats */
+const noMatk = () => S().cls !== 'mage';
 function statLines(def: ItemDef, it?: InvItem): string[] {
   const m = it ? upgradeMult(it.upg) * rarMult(it) : 1;
   const out: string[] = [];
   if (def.atk) out.push(`ATK +${Math.round(def.atk * m)}`);
-  if (def.matk) out.push(`MATK +${Math.round(def.matk * m)}`);
+  if (def.matk && !noMatk()) out.push(`MATK +${Math.round(def.matk * m)}`);
   if (def.def) out.push(`DEF +${Math.round(def.def * m)}`);
   if (def.hp) out.push(`HP +${Math.round(def.hp * m)}`);
   if (def.mp) out.push(`MP +${def.mp}`);

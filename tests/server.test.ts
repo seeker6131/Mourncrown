@@ -53,17 +53,22 @@ describe('server checks', () => {
 
 describe('daily dungeon', () => {
   const D = 200;
-  it('2 runs a day, land must match your level', () => {
-    expect(handlers.enterMap(s, { n: D + 3 }, c())).toEqual({ refused: 'level' });
+  beforeEach(() => { t = 1_800_259_200_000; });   // (a Monday, 15:00 Bangkok: land 1's day)
+  it('2 runs a day; 📅 the land of the day (Mon land 1 … Fri land 5), any level; Saturday / Sunday any land', () => {
+    expect(handlers.enterMap(s, { n: D + 3 }, c())).toEqual({ refused: 'day' });
     expect(handlers.enterMap(s, { n: D }, c())).toEqual({ ok: true });
     expect(handlers.enterMap(s, { n: D }, c())).toEqual({ ok: true });
     expect(handlers.enterMap(s, { n: D }, c())).toEqual({ refused: 'runs' });
+    s = startNewGame(); handlers.enterMap(s, { n: 0 }, c()); t += 4 * 864e5;   // Friday: land 5, a Lv1 hero may go
+    expect(handlers.enterMap(s, { n: D + 4 }, c())).toEqual({ ok: true });
+    s = startNewGame(); handlers.enterMap(s, { n: 0 }, c()); t += 864e5;   // Saturday: any land
+    expect(handlers.enterMap(s, { n: D + 2 }, c())).toEqual({ ok: true });
   });
   it('the chest opens only after every wave died', async () => {
     const { LANDS, DUNGEON_WAVES } = await import('../src/world/stages');
     handlers.enterMap(s, { n: D }, c());
     expect(handlers.dungeonClear(s, {}, c())).toEqual({ refused: 'waves' });
-    const L = LANDS[0], mobs = DUNGEON_WAVES.reduce((a, b) => a + b, 0);
+    const L = LANDS[0], mobs = DUNGEON_WAVES.reduce((a, b) => a + b, 0) + 2;   // (+ the boss's 2 guards)
     for (let i = 0; i < mobs; i++) { const m = L.mobs[i % L.mobs.length]; handlers.kill(s, sp({ kind: m.kind, key: m.key, name: m.name, size: m.size, boss: false }), c()); }
     handlers.kill(s, sp({ kind: L.boss.kind, key: L.boss.key, name: L.boss.name, size: L.boss.size, boss: true }), c());
     const r = handlers.dungeonClear(s, {}, c()) as { gear: { set?: string }[] };
@@ -74,13 +79,28 @@ describe('daily dungeon', () => {
     const { LANDS, DUNGEON_WAVES } = await import('../src/world/stages');
     for (const k of Object.keys(s.equip)) (s.equip as Record<string, number | null>)[k] = null; for (const k of Object.keys(s.base)) (s.base as Record<string, number>)[k] = 0;   // (a weak hero: its damage budget runs out)
     handlers.enterMap(s, { n: D }, c());
-    const L = LANDS[0], mobs = DUNGEON_WAVES.reduce((a, b) => a + b, 0), now = t, at = { now, rnd: () => 0.5 };   // (everything in the same instant)
+    const L = LANDS[0], mobs = DUNGEON_WAVES.reduce((a, b) => a + b, 0) + 2, now = t, at = { now, rnd: () => 0.5 };   // (everything in the same instant)
     const one = (m: { kind: typeof L.boss.kind; key: string; name: string; size: number; boss: boolean }) => ({ ...m, sid: handlers.spawn(s, { key: m.key, boss: m.boss }, at).sid });
     const all = [...Array(mobs)].map((_, i) => L.mobs[i % L.mobs.length]).map(m => one({ kind: m.kind, key: m.key, name: m.name, size: m.size, boss: false }));
     all.push(one({ kind: L.boss.kind, key: L.boss.key, name: L.boss.name, size: L.boss.size, boss: true }));
-    const out = all.map(a => handlers.kill(s, a, at));
+    const out = all.map((a, i) => handlers.kill(s, a, { ...at, now: now + Math.floor(i / 20) * 1100 }));   // (33 kills: no area skill drops more than 25 a second)
     expect(out.some(r => (r as { refused?: string }).refused)).toBe(true);   // some pay was refused…
     t = now + 30000; expect((handlers.dungeonClear(s, {}, c()) as { gold: number }).gold).toBeGreaterThan(0);   // …the chest still opens
+  });
+  it('👑 VIP auto-dismantle holds for the chest too (player report 28 Nov) — not for others, not without "set pieces too"', async () => {
+    const { useMem, newMem } = await import('../src/server/handlers');
+    const run = (vip: boolean, disSet: boolean) => {
+      s = startNewGame(); handlers.enterMap(s, { n: 0 }, c());
+      Object.assign(s, { vipUntil: vip ? t + 864e5 * 9 : 0, lootOpt: { keep: [], dis: [2, 3, 4], disSet } });
+      handlers.enterMap(s, { n: D }, c()); t += 60000; useMem(newMem());
+      const sh0 = s.inventory.find(i => i.id === 'mana_shard')?.qty ?? 0;
+      const r = handlers.dungeonClear(s, {}, c()) as { shards: number; gear: { id: string; dis?: { shards: number } }[] };
+      return { r, got: (s.inventory.find(i => i.id === 'mana_shard')?.qty ?? 0) - sh0, kept: s.inventory.filter(i => r.gear.some(g => g.id === i.id)).length };
+    };
+    const a = run(true, true);
+    expect(a.r.gear.every(g => g.dis && g.dis.shards > 0)).toBe(true); expect(a.kept).toBe(0);
+    expect(a.got).toBe(a.r.shards + a.r.gear.reduce((n, g) => n + g.dis!.shards, 0));
+    for (const [vip, ds] of [[false, true], [true, false]] as const) { const b = run(vip, ds); expect(b.r.gear.some(g => g.dis)).toBe(false); expect(b.kept).toBeGreaterThan(0); }
   });
   it('a server restart mid-run does not lose the clear; leaving the dungeon does', async () => {
     const { useMem, newMem } = await import('../src/server/handlers');
@@ -123,7 +143,7 @@ describe('🐛 19 Nov: kills of monsters the server forgot', () => {
     t += 5000;
     const k = { sid: a.sid, kind: mob.kind, key: mob.key, name: mob.name, size: mob.size, boss: false, share: 1, n: 1 };
     expect((handlers.kill(s, k, c()) as { refused?: string }).refused).toBeUndefined();
-    expect((handlers.kill(s, k, c()) as { refused?: string }).refused).toBe('paid');   // (the same number again: nothing)
+    { const g = s.gold, r2 = handlers.kill(s, k, c()) as { again?: boolean }; expect(r2.again).toBe(true); expect(s.gold).toBe(g); }   // (the same number again soon: the same answer, paid once)
     expect((handlers.kill(s, { ...k, sid: a.sid + 999, key: L.boss.key, kind: L.boss.kind, boss: true }, c()) as { refused?: string }).refused).toBe('spawn');
   });
   it('a new monster under a number already paid is paid again (the game restarted its count)', () => {

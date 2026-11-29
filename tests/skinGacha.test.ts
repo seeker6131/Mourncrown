@@ -7,7 +7,7 @@ import { sgRoll, sgSpark, skinWear, skinOn, sgView, sgSync, sgCost, setSkinEv, S
 const hero = (dia = 1e6) => { const s = startNewGame(); s.cls = 'sword'; (s as { diamonds?: number }).diamonds = dia; return s; };
 const never = () => 0.999999;   // (the worst luck every roll: only the guarantees give a skin)
 
-it('the guarantees hold with the worst luck: SL by roll 50, Limited by roll 120', () => {
+it('the guarantees hold with the worst luck: SL by roll 40, Limited by roll 100', () => {
   const s = hero(); let firstSl = 0, firstLt = 0;
   for (let i = 1; i <= SG_RATE.lt.hard; i++) {
     const r = sgRoll(s, 'sword', 1, never); if (typeof r === 'string') throw new Error(r);

@@ -11,6 +11,18 @@ import { TEST_HOOKS } from './core/testHooks';
 import { tr, lang } from './core/i18n';
 catchRefLink();   // (🤝 opened through a friend's invite link)
 
+// ⚡ (26 Nov, stutter on a strong PC) Phaser redraws a Text — a new canvas picture uploaded to the graphics card — on EVERY
+// setColor / setFill / setShadow / setBackgroundColor, even when nothing changes; the HUD set the same colours several times a
+// frame (~4 uploads a frame, standing still). Unchanged = nothing to do.
+{
+  const P = (Phaser.GameObjects as unknown as { TextStyle: { prototype: Record<string, unknown> } }).TextStyle.prototype as unknown as Record<string, (...a: unknown[]) => unknown> & { parent: unknown };
+  const same = (k: string, read: (s: Record<string, unknown>, a: unknown[]) => boolean) => { const f = P[k]; P[k] = function (this: Record<string, unknown>, ...a: unknown[]) { return read(this, a) ? this.parent : f.apply(this, a); }; };
+  same('setColor', (s, a) => s.color === a[0]);
+  same('setFill', (s, a) => s.color === a[0]);
+  same('setBackgroundColor', (s, a) => s.backgroundColor === a[0]);
+  same('setShadow', (s, a) => s.shadowOffsetX === (a[0] ?? 0) && s.shadowOffsetY === (a[1] ?? 0) && s.shadowColor === (a[2] ?? '#000') && s.shadowBlur === (a[3] ?? 0) && s.shadowStroke === (a[4] ?? false) && s.shadowFill === (a[5] ?? true));
+}
+
 // Language: every text object goes through tr() (English by default, Thai when chosen)
 {
   const T = Phaser.GameObjects.Text.prototype as unknown as { setText(v: string | string[]): unknown };
@@ -36,7 +48,8 @@ catchRefLink();   // (🤝 opened through a friend's invite link)
 }
 
 // Render at device resolution (capped) for crisp text; CSS scales the canvas down.
-export const DPR = Math.min(window.devicePixelRatio || 1, 2);
+// (player report 26 Nov: a big PC screen drew up to 3840×2160 every frame — no more pixels than 2560×1440; text stays sharp)
+export const DPR = Math.max(1, Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(2560 * 1440 / Math.max(1, window.innerWidth * window.innerHeight))));
 
 const parent = document.getElementById('game')!;
 
@@ -57,7 +70,22 @@ const game = new Phaser.Game({
   scene: [BootScene, TitleScene, TopDownScene, TdUIScene],
   fps: { target: 60 },
 });
-gameRef.g = game as unknown as typeof gameRef.g;   // (DOM windows draw item icons from the game's pictures)
+gameRef.g = game as unknown as typeof gameRef.g;
+// 🖥 GPU memory (player report 26 Nov: on a PC the whole screen kept flashing white, text / icons vanished, even outside the
+// browser = the graphics driver reset). Phaser makes ~105 square buffers for the sprite glows (skins, wings, VIP auras), up
+// to the screen's height: ~270 MB at 1080p, over 1 GB on a 2K / 4K screen. The glowing sprites are far under 512 px, so keep
+// the small buffers + the 3 full-screen ones (bigger sprites still use those, as Phaser does past its largest size).
+function trimFxTargets() {
+  type RT = { width: number; destroy(): void };
+  const pm = (game.renderer as unknown as { pipelines?: { renderTargets: RT[]; frameInc: number; maxDimension: number; pipelines: { values(): Iterable<{ renderTargets?: RT[] }> } } }).pipelines;
+  if (!pm?.renderTargets?.length || !pm.frameInc) return;
+  const t = pm.renderTargets, sq = t.length - 3, n = Math.floor(512 / pm.frameInc);
+  if (n * 3 >= sq) return;
+  const drop = new Set(t.slice(n * 3, sq)); drop.forEach(x => x.destroy());
+  pm.renderTargets = t.slice(0, n * 3).concat(t.slice(sq)); pm.maxDimension = n * pm.frameInc;
+  for (const p of Array.from(pm.pipelines.values())) if (Array.isArray(p.renderTargets)) p.renderTargets = p.renderTargets.filter(x => !drop.has(x));
+}
+game.events.once(Phaser.Core.Events.READY, () => { try { trimFxTargets(); } catch { /* (never stop the game for this) */ } });   // (DOM windows draw item icons from the game's pictures)
 
 function resize() {
   game.scale.resize(Math.round(window.innerWidth * DPR), Math.round(window.innerHeight * DPR));
@@ -82,6 +110,8 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator && (location.protocol =
 // (no server at first — no signal, or the server restarting: it keeps trying; once through, the title shows 'continue')
 const titleIdle = () => { const t = game.scene.getScene('Title') as (Phaser.Scene & { busy?: boolean }) | null; return t && t.sys.isActive() && !t.busy ? t : null; };   // (not while it is starting the game — e.g. back to the map after an update)
 const lateCloud = () => { titleIdle()?.scene.restart(); };
+// 🛟 problems on this device (errors, a "please wait" left up, low frame rate) go to the back office by themselves
+import('./net/probe').then(p => p.probeInit(game, () => { const td = game.scene.getScene('TopDown') as (Phaser.Scene & { stageN?: number }) | null; return `${game.scene.getScenes(true).map(s => s.scene.key).join(',')} map ${td?.sys.isActive() ? td.stageN : '-'}`; }));
 import('./net/cloud').then(m => m.cloudBoot(() => !!game.scene.getScene('TopDown')?.sys.isActive(), lateCloud).then(took => {
   import('./net/play').then(p => p.play.start());   // the character on the server (every valuable action runs there)
   import('./core/update').then(u => u.watchUpdates());   // a new version: reload at the next map change

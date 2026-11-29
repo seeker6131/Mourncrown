@@ -41,6 +41,12 @@ AURAS = {
     'soft pink and magenta, the centre of the ellipse empty and dark, seamless loop, about 2 seconds',
     'two tall separate streams of many small glowing pink cherry flower petals spiralling upward on the left and right of a standing hero, '   # (try 2: the first was small and lopsided)
     'soft rose and white glow, open in the middle, about twice as tall as the hero, no dark shapes, seamless loop, about 1.5 seconds'),
+  'xmas': (   # 🎄 คริสต์มาส (director 27 Nov: a Christmas aura for everyone)
+    'a flat magic seal lying on the ground under the feet of a standing hero, seen from the front and above so it is a wide flat ellipse: '
+    'a christmas wreath ring of dark green holly leaves with bright red berries, small golden bells and tiny white snowflakes around its rim, '
+    'soft warm golden light, slowly turning, deep green red and gold, the centre of the ellipse empty and dark, seamless loop, about 2 seconds',
+    'two tall separate columns of softly swirling white snowflakes mixed with tiny twinkling red and gold star lights rising on the left and right of a standing hero, '
+    'gentle like a snowy christmas night, wispy, open in the middle and open at the top, no solid shapes, seamless loop, about 1.5 seconds'),
 }
 if __name__ == '__main__':
     only = set(sys.argv[1:]); b0 = P.call('GET', '/balance')['credits']['usd']

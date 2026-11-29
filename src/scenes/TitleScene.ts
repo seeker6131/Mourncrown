@@ -34,31 +34,61 @@ export class TitleScene extends Phaser.Scene {
     const u = this.scale.height / 360, VW = this.scale.width / u;
     this.cameras.main.setOrigin(0, 0).setZoom(u);
     const k = new UIKit(this, () => u);
-    if (this.textures.exists('ai_keyart')) {
-      // the cover is wider than phones: fill the height, crop the plain forest on the left first so the heroes and
-      // the curse on the right stay whole — but never cut into the logo (it starts ~23% in from the left)
-      const bg = this.add.image(0, 0, 'ai_keyart').setOrigin(0, 0);
+    if (this.textures.exists('ai_cover')) {
+      // (director 27 Nov) the pixel cover fills the screen (nearest-neighbour, never blurred), centred on the four heroes; a
+      // wide screen crops a little sky / ground (more off the top, the heroes' feet stay), a narrow one the forest at the sides
+      const bg = this.add.image(0, 0, 'ai_cover').setOrigin(0, 0);
       const sc = Math.max(VW / bg.width, 360 / bg.height); bg.setScale(sc);
-      const iw = bg.width * sc; this.artLeft = Math.min(0, Math.max(VW - iw, 6 - bg.width * 0.23 * sc)); bg.x = this.artLeft;
-      this.artMid = this.artLeft + iw * 0.5;   // logo / village centre
-      // the cover art carries the MOURNCROWN logo itself; only darken the bottom for the buttons
+      bg.x = Math.round(VW / 2 - bg.width * sc / 2); bg.y = Math.round((360 - bg.height * sc) * 0.3);
+      this.artLeft = bg.x; this.artMid = VW / 2;
+      // ✨ (director 27 Nov: "a little movement") light only — the picture itself stays still and sharp: the crown's glow
+      //  breathes, the halos shimmer, the mage's orb blinks, lightning now and then in the storm, embers rise
+      const P = (ax: number, ay: number) => ({ x: bg.x + ax * sc, y: bg.y + ay * sc });
+      const glow = (ax: number, ay: number, w: number, h: number, tint: number, a0: number, a1: number, ms: number, delay = 0) => {
+        const q = P(ax, ay), im = this.add.image(q.x, q.y, 'fx_glow').setTint(tint).setBlendMode(Phaser.BlendModes.ADD).setAlpha(a0);
+        im.setScale(w * sc / Math.max(1, im.width), h * sc / Math.max(1, im.height));
+        this.tweens.add({ targets: im, alpha: a1, duration: ms, yoyo: true, repeat: -1, ease: 'Sine.easeInOut', delay });
+        return im;
+      };
+      glow(343, 50, 150, 110, 0x5aff9a, 0.18, 0.5, 1800);   // the crown's curse
+      const ring = glow(343, 70, 260, 150, 0xb05aff, 0.08, 0.22, 2600, 400);   // the storm's eye
+      this.tweens.add({ targets: ring, angle: 360, duration: 24000, repeat: -1 });
+      [[192, 203], [291, 226], [430, 213], [545, 209]].forEach(([x, y], i) => glow(x, y, 46, 16, 0xffd86a, 0.12, 0.55, 1100, i * 280));   // halos
+      glow(441, 238, 30, 30, 0xbfe8ff, 0.2, 0.8, 700, 150);   // the mage's orb
+      const flash = this.add.rectangle(VW / 2, 180, VW, 360, 0xd8c0ff, 0).setBlendMode(Phaser.BlendModes.ADD);
+      const bolt = () => {   // lightning somewhere in the sky, a double flicker, then quiet for a few seconds
+        if (!this.sys.isActive()) return;
+        const q = P(80 + Math.random() * 528, 30 + Math.random() * 90), b = this.add.image(q.x, q.y, 'fx_glow').setTint(0xe8d0ff).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
+        b.setScale(70 * sc / Math.max(1, b.width), 90 * sc / Math.max(1, b.height));
+        this.tweens.chain({ targets: b, tweens: [{ alpha: 0.9, duration: 60 }, { alpha: 0.1, duration: 80 }, { alpha: 0.7, duration: 50 }, { alpha: 0, duration: 380 }], onComplete: () => b.destroy() });
+        this.tweens.chain({ targets: flash, tweens: [{ alpha: 0.07, duration: 60 }, { alpha: 0, duration: 80 }, { alpha: 0.05, duration: 50 }, { alpha: 0, duration: 380 }] });
+        this.time.delayedCall(3500 + Math.random() * 5000, bolt);
+      };
+      this.time.delayedCall(1500, bolt);
+      for (let i = 0; i < 18; i++) {   // embers rising from the ground
+        const e = this.add.rectangle(0, 0, 1.2, 1.2, Math.random() < 0.5 ? 0xffa040 : 0xffd080).setBlendMode(Phaser.BlendModes.ADD);
+        const fly = () => { e.setPosition(Math.random() * VW, 330 + Math.random() * 40).setAlpha(0.9);
+          this.tweens.add({ targets: e, y: e.y - 120 - Math.random() * 140, x: e.x + Math.random() * 60 - 30, alpha: 0, duration: 3500 + Math.random() * 3000, onComplete: fly }); };
+        this.time.delayedCall(Math.random() * 4000, fly);
+      }
       const sh = this.add.graphics();
-      sh.fillGradientStyle(0x0b0906, 0x0b0906, 0x0b0906, 0x0b0906, 0, 0, 0.8, 0.8).fillRect(0, 210, VW, 150);
+      sh.fillStyle(0x0b0906, 0.35).fillRect(0, 76, VW, 92);   // (a soft band behind the logo: it reads on the castle)
+      sh.fillGradientStyle(0x0b0906, 0x0b0906, 0x0b0906, 0x0b0906, 0, 0, 0.85, 0.85).fillRect(0, 230, VW, 130);
     } else this.add.graphics().fillGradientStyle(0x1a1438, 0x1a1438, 0x1b2420, 0x1b2420, 1).fillRect(0, 0, VW, 360);
     // motes
     for (let i = 0; i < 30; i++) {
       const m = this.add.image(Math.random() * VW, Math.random() * 360, 'fx_glow').setScale(0.08).setTint(0xe0ff8a).setBlendMode(Phaser.BlendModes.ADD);
       this.tweens.add({ targets: m, y: m.y - 40 - Math.random() * 40, x: m.x + Math.random() * 40 - 20, alpha: { from: 0.9, to: 0 }, duration: 3000 + Math.random() * 3000, repeat: -1, delay: Math.random() * 3000 });
     }
-    // logo: drawn only when the cover art is missing (the cover has the logo in it)
-    const art = this.textures.exists('ai_keyart');
-    const title = k.text(VW / 2, 68, art ? '' : 'MOURNCROWN', 38, '#ffe7a0', { fontFamily: 'Georgia, serif', fontStyle: 'bold', strokeThickness: 7, stroke: '#2a1408' }).setOrigin(0.5);
+    // logo: drawn by the game (sharp on any screen, never baked into the picture)
+    const art = this.textures.exists('ai_cover');
+    const title = k.text(VW / 2, art ? 100 : 68, 'MOURNCROWN', art ? 34 : 38, '#ffe7a0', { fontFamily: 'Georgia, serif', fontStyle: 'bold', strokeThickness: 7, stroke: '#2a1408' }).setOrigin(0.5);
     title.setShadow(0, 3, '#000000', 6, true, true);
     const cx = art ? Math.max(90, this.artMid) : VW / 2;
-    const sub = k.text(cx, art ? 220 : 104, lang() === 'en' ? 'Lift the curse • defend the last village' : 'ป่าต้องสาป • ชำระคำสาป ปกป้องหมู่บ้านสุดท้าย', 12, '#f3e6c4').setOrigin(0.5);
+    const sub = k.text(cx, art ? 156 : 104, lang() === 'en' ? 'Lift the curse • defend the last village' : 'ป่าต้องสาป • ชำระคำสาป ปกป้องหมู่บ้านสุดท้าย', 12, '#f3e6c4').setOrigin(0.5);
     sub.setShadow(0, 2, '#000000', 4, true, true);
     { // ✨ OPEN BETA (director 22 Nov: the cover says it) — a gold badge under the logo with a soft pulsing glow
-      const by = art ? 110 : 128, bw = 132, bh = 22, g = this.add.graphics();
+      const by = art ? 133 : 128, bw = 132, bh = 22, g = this.add.graphics();
       const glow = this.add.image(cx, by, 'fx_glow').setTint(0xffc84a).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.55); glow.setScale(bw * 1.6 / Math.max(1, glow.width), bh * 3 / Math.max(1, glow.height));
       g.fillStyle(0x1a0f06, 0.88).fillRoundedRect(cx - bw / 2, by - bh / 2, bw, bh, 6).lineStyle(1.5, 0xffd84a, 1).strokeRoundedRect(cx - bw / 2, by - bh / 2, bw, bh, 6).lineStyle(1, 0x8a5a1a, 1).strokeRoundedRect(cx - bw / 2 + 3, by - bh / 2 + 3, bw - 6, bh - 6, 4);
       const bt = k.text(cx, by, 'OPEN BETA', 13, '#ffe7a0', { fontFamily: 'Georgia, serif', fontStyle: 'bold', stroke: '#3a1a04', strokeThickness: 4 }).setOrigin(0.5);
@@ -84,7 +114,7 @@ export class TitleScene extends Phaser.Scene {
     // a guest plays at once; a Google account keeps the hero on any device (it can be linked later in the menu — nothing is lost)
     const linked = googleLinked(), save = hasSave();
     let by = art ? 236 : 150, gy = -1;
-    if (!linked) { gy = by + 22; by += 44; k.text(cx, gy - 22, '🔑 เคยเล่นแล้ว / ย้ายเครื่อง? เข้า Google บัญชีเดิม หรือกด 📱 ใส่โค้ดย้ายเครื่อง (มุมซ้ายบน)', 8.5, '#ffe7a0').setOrigin(0.5); }   // Google sign-in in the middle of the screen (Google draws it over the game) — a player changed phones, pressed guest and thought the hero was gone
+    if (!linked) { gy = by + 22; by += 44; k.text(cx, gy - 22, '🔑 เคยเล่นแล้ว / ย้ายเครื่อง? เข้า Google บัญชีเดิม หรือกด 📱 ใส่โค้ดย้ายเครื่อง (มุมซ้ายบน)', 8.5, '#ffe7a0', art ? { backgroundColor: 'rgba(12,8,6,0.72)', padding: { x: 6, y: 2 } } : {}).setOrigin(0.5); }   // Google sign-in in the middle of the screen (Google draws it over the game) — a player changed phones, pressed guest and thought the hero was gone
     if (save) {
       this.add.existing(k.button(cx - 80, by, 160, 30, linked ? '▶ เล่นต่อ' : '▶ เล่นต่อ (แขก)', () => start(false), { size: 12, color: 0x1f4a2a }));
       this.add.existing(k.button(cx - 55, by + 36, 110, 18, 'เริ่มเกมใหม่', () => start(true), { size: 9 }));

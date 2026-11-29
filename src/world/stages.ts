@@ -1,6 +1,8 @@
 // 50 stages in 5 lands. Monster level, numbers and loot rarity scale with the stage; every 10th stage is a boss.
 import type { MonsterKind } from '../data/monsters';
 import { expBase } from '../systems/stats';
+/** 🐺 (director 26 Nov: "monsters x3, players walk too long") monsters on a farming map, times the old count (at most 120 — phones) */
+export const MON_DENSITY = 3;
 
 export interface StageMon { key: string; kind: MonsterKind; name: string; size: number }
 export interface Land { id: string; name: string; ground: 'forest' | 'haunt' | 'lava' | 'snow' | 'dung' | 'heaven'; mobs: StageMon[]; boss: StageMon }
@@ -23,7 +25,7 @@ export const LANDS: Land[] = [
 export const STAGES: Stage[] = Array.from({ length: 50 }, (_, i) => {
   const n = i + 1, land = LANDS[Math.floor(i / 10)], boss = n % 10 === 0;
   const level = Math.round(1 + (n - 1) * 2.05);
-  return { n, land, level, req: Math.max(1, level - 2), count: 34 + Math.floor(n / 2), boss,   // (director 15 Nov: more monsters, less walking)
+  return { n, land, level, req: Math.max(1, level - 2), count: Math.min(120, Math.round((34 + Math.floor(n / 2)) * MON_DENSITY)), boss,   // (director 15 Nov: more monsters, less walking; 26 Nov: x3 — players asked, the pay per kill follows: systems/rewards.ts KILL_PAY)
            minRar: n >= 41 ? 2 : n >= 21 ? 1 : 0, mf: n * 3 + (boss ? 60 : 0) };
 });
 /** 🐾 (director 24 Nov, player report: "map 6 shows a slime, but slimes are few") the monster on a map's card is that map's own:
@@ -44,12 +46,25 @@ export const wildStage = (level: number): Stage => ({ n: WILD, land: LANDS[0], l
 /** Daily dungeon (ถ้ำเงา): map id DUNGEON + land index. Waves of the land's monsters at the hero's level, then its boss. */
 export const DUNGEON = 200;
 export const isDungeon = (n: number) => n >= DUNGEON && n < DUNGEON + LANDS.length;
-export const DUNGEON_WAVES = [6, 8, 10];          // + the land boss as the last wave
-export const DUNGEON_NEED = DUNGEON_WAVES.reduce((a, b) => a + b, 0) + 1;
-export const DUNGEON_SECS = 300;
+// 🕳 (director 27 Nov) the dungeon is a cave: waves wait along the tunnel, each stronger; at the end the boss + 2 guards
+export const DUNGEON_WAVES = [4, 5, 6, 7, 8];
+export const DUNGEON_MINIONS = 2;
+/** each wave is this much tougher than the one before (HP and hits) */
+export const DUNGEON_WAVE_K = 0.18;
+export const DUNGEON_NEED = DUNGEON_WAVES.reduce((a, b) => a + b, 0) + DUNGEON_MINIONS + 1;
+export const DUNGEON_SECS = 480;   // (8 min: the walk down the tunnel takes time — was 300)
 /** the best land a hero of this level may enter */
 export const dungeonLand = (level: number) => { let li = 0; LANDS.forEach((_, i) => { if (level >= STAGES[i * 10].req) li = i; }); return li; };
-export const dungeonStage = (li: number, level: number): Stage => { const f = STAGES[li * 10]; return { n: DUNGEON + li, land: LANDS[li], level: Math.max(f.level, level), req: f.req, count: 0, boss: false, minRar: Math.max(1, f.minRar), mf: 40 + li * 20 }; };
+/** (director 28 Nov, players: "bosses by day — anyone may go, sets easier to find") the dungeon's land by the day of the week
+ *  (Bangkok): Monday land 1 … Friday land 5; Saturday / Sunday: any land, the player chooses. -1 = choose */
+export const dungeonToday = (now = Date.now()) => { const d = new Date(now + 7 * 3600000).getUTCDay(); return d >= 1 && d <= 5 ? (d - 1) % LANDS.length : -1; };
+/** may this hero enter land `li`'s dungeon today */
+export const dungeonOpen = (li: number, now = Date.now()) => li >= 0 && li < LANDS.length && (dungeonToday(now) < 0 || dungeonToday(now) === li);
+/** the land offered first: today's, or (the weekend) the hero's own */
+export const dungeonPick = (level: number, now = Date.now()) => { const t = dungeonToday(now); return t >= 0 ? t : dungeonLand(level); };
+/** any level may go to any land's dungeon now: the monsters are at the hero's own level and the luck is the hero's own land's
+ *  (not the land's) — the land picks the monsters, the boss and the set */
+export const dungeonStage = (li: number, level: number): Stage => { const own = dungeonLand(level), f = STAGES[own * 10]; return { n: DUNGEON + li, land: LANDS[li], level: Math.max(f.level, level), req: 1, count: 0, boss: false, minRar: Math.max(1, f.minRar), mf: 40 + own * 20 }; };
 /** ⚔ the village raid's map (หมู่บ้านกลาง, docs/VILLAGE_RAID.md): every small monster of every land comes (no bosses) */
 export const RAID = 300;
 export const isRaid = (n: number) => n === RAID;
@@ -79,9 +94,18 @@ export const heavenStage = (lv = HEAVEN_LV): Stage => ({ n: HEAVEN, land: HEAVEN
 export const HEAVEN_BANDS: [number, number][] = [[30, 45], [46, 60], [61, 75], [76, 90], [91, 999]];   // (director 23 Nov: Lv30+, five bands)
 /** 🔒 the level to enter (director 23 Nov) */
 export const HEAVEN_REQ = 30;
+/** 🌋 the world boss's arena (director 26 Nov — systems/worldBoss.ts): one small map, the boss only (no other monsters),
+ *  every hero of any level fights the same boss in one room */
+export const WBOSS_N = 600;
+/** the round arena of the world boss's map (its middle as a share of the map, its radii in px) — the map draws it, the room keeps the boss inside it (director: "never out of the round arena") */
+export const WB_ARENA = { fx: 0.57, fy: 0.53, rx: 560, ry: 380 };
+export const inWbArena = (x: number, y: number, W: number, H: number, k = 1) => Math.hypot((x - W * WB_ARENA.fx) / (WB_ARENA.rx * k), (y - H * WB_ARENA.fy) / (WB_ARENA.ry * k)) <= 1;
+export const isWbMap = (n: number) => n === WBOSS_N;
+export const WB_LAND: Land = { id: 'wboss', name: 'บัลลังก์ราชันย์', ground: 'heaven', boss: M('bs7', 'mourncrown', 'ราชันย์มงกุฎไว้ทุกข์', 192), mobs: [] };
+export const wbossStage = (level: number): Stage => ({ n: WBOSS_N, land: WB_LAND, level: Math.max(1, Math.min(100, level)), req: 1, count: 0, boss: false, minRar: 0, mf: 0 });
 /** a map as players read it (25 Nov: world chat said "map 500" for the Fallen Heaven) — the special maps by name, the rest "แผนที่ n" */
 export function mapName(n: number) {
-  return n === HEAVEN ? HEAVEN_LAND.name : n === WILD ? 'ป่าดงดิบ' : n === 400 ? 'สนามรบ' : n === 300 ? 'ป้องกันหมู่บ้าน' : `แผนที่ ${n}`;
+  return n === HEAVEN ? HEAVEN_LAND.name : n === WILD ? 'ป่าดงดิบ' : n === 400 ? 'สนามรบ' : n === WBOSS_N ? '🌋 บอสโลก' : n === TOWER ? `🗼 หอคอยชั้น ${TOWER_CUR.f}` : n === 300 ? 'ป้องกันหมู่บ้าน' : `แผนที่ ${n}`;
 }
 /** 💪 harder than a normal map of the same level (director 23 Nov: "monsters strong"); its boss far harder */
 export const HEAVEN_MON = { hp: 1.35, atk: 1.25 }, HEAVEN_BOSS = { hp: 3, atk: 1.6 };
@@ -97,7 +121,27 @@ export function heavenLevel(band: number, lvs: number[]) {
   const s = [...lvs].sort((a, b) => a - b), med = s[Math.floor(s.length / 2)];
   return Math.max(lo, Math.min(hi, med));
 }
-export const stageOf = (n: number, level: number): Stage => n === WILD ? wildStage(level) : isDungeon(n) ? dungeonStage(n - DUNGEON, level) : isRaid(n) ? raidStage(level) : isPvp(n) ? pvpStage(level) : isHeaven(n) ? heavenStage(heavenLevel(heavenBand(level), [level])) : STAGES[n - 1];
+/** 🗼 the Cursed Tower (systems/tower.ts has its rules): one map id for all 100 floors; the floor being shown / checked now */
+export const TOWER = 700;
+export const isTower = (n: number) => n === TOWER;
+export const TOWER_CUR = { f: 1 };
+export const towerBossFloor = (f: number) => f % 10 === 0;
+/** (director 28 Nov: "floors must not repeat — maps and monsters") the ground turns every floor (forest → haunted → lava → snow →
+ *  dungeon → …); the floor's 3 monster kinds come from every land's monsters, shifted each floor; a boss floor's boss turns too */
+export const towerLandIdx = (f: number) => ((Math.max(1, f) - 1) % LANDS.length + LANDS.length) % LANDS.length;
+const TOWER_POOL = (): StageMon[] => LANDS.flatMap(l => l.mobs);
+/** (28 Nov) the land a floor had before the update (20 floors each) — for games not refreshed yet (systems/tower.ts TOWER_OLD_UNTIL) */
+export const towerLandOld = (f: number): Land => LANDS[Math.max(0, Math.min(LANDS.length - 1, Math.floor((f - 1) / 20)))];
+export function towerLand(f: number): Land {
+  const base = LANDS[towerLandIdx(f)], P = TOWER_POOL(), k = (f * 5) % P.length;
+  const mobs = [P[k], P[(k + 4) % P.length], P[(k + 9) % P.length]].filter((m, i, a) => a.findIndex(q => q.key === m.key) === i);
+  const boss = LANDS[(Math.max(1, Math.floor(f / 10)) - 1 + LANDS.length) % LANDS.length].boss;
+  return { ...base, mobs, boss };
+}
+/** the monsters' level on a floor (1 → Lv4, 50 → Lv57, 100 → Lv110) */
+export const towerLevel = (f: number) => Math.round(3 + f * 1.07);
+export const towerStage = (f: number): Stage => ({ n: TOWER, land: towerLand(f), level: towerLevel(f), req: 1, count: 0, boss: towerBossFloor(f), minRar: f >= 60 ? 2 : f >= 30 ? 1 : 0, mf: 20 + f });
+export const stageOf = (n: number, level: number): Stage => n === WILD ? wildStage(level) : isTower(n) ? towerStage(TOWER_CUR.f) : isDungeon(n) ? dungeonStage(n - DUNGEON, level) : isRaid(n) ? raidStage(level) : isPvp(n) ? pvpStage(level) : isWbMap(n) ? wbossStage(level) : isHeaven(n) ? heavenStage(heavenLevel(heavenBand(level), [level])) : STAGES[n - 1];
 /** mine pits of the Deepwild: each pit has its own ore, rare gem and the level needed to dig there */
 export const PITS = [
   { ore: 'ore_iron', gem: 'gem_emerald', req: 1, name: 'เหมืองเหล็ก' },

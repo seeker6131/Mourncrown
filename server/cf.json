@@ -10,7 +10,7 @@
   ],
   "limits": {
     "maxOnline": 100,
-    "dayHours": 350,
-    "_note": "money cap (director 23 Nov 2026: budget 1,500 THB/month): max players online at once, and player-hours per UTC day (resets 07:00 Thai). Workers Paid $5. Cost = $5 + DO requests $0.15/M over 1M + duration $12.5/M GB-s over 400k. Measured 14 Nov: ~15.8k DO requests + ~62 GB-s per player-hour -> 350 h/day ~ 1,165 THB/month if hit every day; if newer systems push it to ~22k/ph -> ~1,510 THB. (Was 50 / 200 for 600 THB.) 0 = no limit. Then python3 -I tools/deploy_server.py"
+    "dayHours": 700,
+    "_note": "money cap (director 23 Nov 2026: budget 1,500 THB/month). 28 Nov re-measure by Durable Object class (tools/cf_usage.py + namespace breakdown): incoming WebSocket messages ('hibernation' invocations) bill at 20:1 — 27 Nov: Player 5.3M + Room 3.8M msgs → ~0.46M billable + ~0.2M http/alarm per day; active time Player 160k s + Room 270k s/day ≈ 54k GB-s/day. ≈ $5 + $3 requests + $15 duration ≈ $23/month (~800 THB) at ~375 player-hours/day; 450 h/day ≈ $27 (~950 THB). Duration (the Room awake while players share a map: positions 5/s) is the biggest part. 28 Nov: spawns / bot kills batched (net/client.ts spawnNote) to cut the Player messages. 0 = no limit. Then python3 -I tools/deploy_server.py"
   }
 }

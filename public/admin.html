@@ -299,6 +299,7 @@ async function show() {
       const d = await api('/admin/sup'), day = t => t ? new Date(t + 7 * 3600000).toISOString().slice(0, 10) : '';
       d.pass = await api('/admin/pass').catch(() => null);   // (🎟 the season pass)
       d.skinev = await api('/admin/skinev').catch(() => null);   // (🎁 the skin chest event)
+      d.wboss = await api('/admin/wboss').catch(() => null);   // (🌋 the world boss event)
       main.innerHTML = `<div class="grid">
           <div class="stat"><div class="v" style="font-size:18px;color:${d.on ? 'var(--green)' : 'var(--red)'}">${d.on ? '🟢 กำลังนับยอด' : '⏸ ไม่ได้นับ'}</div><div class="k">${d.season ? 'ช่วงนับ ' + day(d.season.from) + ' ถึง ' + day(d.season.to) : 'ยังไม่ได้ตั้งช่วงนับ'}</div></div>
           <div class="stat"><div class="v">${num(d.rows.length)}</div><div class="k">ผู้สนับสนุน</div></div>
@@ -314,6 +315,11 @@ async function show() {
         <p class="dim">กดเริ่ม = เปิดทันที นับ 7 วัน • จบแล้วปุ่ม/เมนู/ตู้/ตั๋ว หายจากเกมเอง (สกินที่ได้อยู่ถาวร) • เริ่มรอบใหม่ = ตัวนับการันตีและตั๋วเริ่มจาก 0</p>
         <div class="row"><input id="seDays" type="number" min="1" max="30" value="7" style="width:60px"> วัน <button class="btn green" id="seStart">▶ เริ่มอีเวนต์</button><button class="btn" id="seOff">⏹ ปิดอีเวนต์</button></div>
         <p class="dim">${d.skinev?.on ? '🟢 อีเวนต์เปิดอยู่ — จบ ' + new Date(d.skinev.ev.to).toLocaleString('th-TH') : '⏸ ไม่มีอีเวนต์'}</p>
+        <h2>🌋 อีเวนต์บอสโลก</h2>
+        <p class="dim">บอสเปิดตลอดช่วงอีเวนต์ • บอสตาย/หมดเวลา = จบ แจกรางวัลเข้าจดหมายอัตโนมัติ • เริ่มรอบใหม่ = ดาเมจทุกคนเริ่มจาก 0</p>
+        <p class="dim">${d.wboss?.ev ? `ช่วง ${new Date(d.wboss.ev.from).toLocaleString('th-TH')} → ${new Date(d.wboss.ev.to).toLocaleString('th-TH')} • เลือด ${num(d.wboss.ev.hp)} • ตีไปแล้ว ${num(d.wboss.board?.sum || 0)} (${d.wboss.ev.hp ? ((d.wboss.board?.sum || 0) / d.wboss.ev.hp * 100).toFixed(2) : 0}%) • คนตี ${num(d.wboss.board?.hitters || 0)} คน • ในห้องตอนนี้ ${num(d.wboss.board?.n || 0)}${d.wboss.board?.done ? ' • ✅ จบแล้ว' + (d.wboss.board.done.killed ? ' (บอสตาย — ปิดโดย ' + esc(d.wboss.board.done.last) + ')' : ' (หมดเวลา)') : ''}` : '⏸ ปิดอยู่'}</p>
+        <div class="row"><input id="wbHp" type="number" min="1" placeholder="เลือดบอส" value="${d.wboss?.ev?.hp || 2000000000}" style="width:140px"><input id="wbDays" type="number" min="1" max="30" value="5" style="width:60px"> วัน <button class="btn green" id="wbStart18">▶ เริ่มวันนี้ 18:00</button><button class="btn" id="wbStartNow">▶ เริ่มตอนนี้</button><button class="btn" id="wbHpSave">💾 เปลี่ยนเลือด (รอบเดิม)</button><button class="btn" id="wbOff">⏹ ปิด</button></div>
+        <div class="tw"><table><tr><th>#</th><th>ผู้เล่น</th><th>ดาเมจ</th></tr>${(d.wboss?.board?.top || []).slice(0, 30).map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r[0])}</td><td>${num(r[1])}</td></tr>`).join('')}</table></div>
         <h2>👑 ใครสนับสนุนเท่าไร</h2>
         <div class="tw"><table><tr><th>ผู้เล่น</th><th>ยอด (บาท)</th><th>ขั้น</th><th>บนกำแพง</th><th></th></tr>${d.rows.map(r => `<tr><td>${esc(r.name || r.id)}<div class="dim">${esc(r.id)}</div></td><td>฿${num(r.paid)}</td><td>${r.tier}/7</td><td>${r.wall ? '✅' : ''}</td><td><button class="btn" data-sid="${esc(r.id)}" data-paid="${r.paid}">แก้ยอด (คืนเงิน)</button></td></tr>`).join('') || '<tr><td colspan="5" class="dim">ยังไม่มี</td></tr>'}</table></div>`;
       const at = v => v ? Date.parse(v + 'T00:00:00+07:00') : 0;
@@ -321,6 +327,10 @@ async function show() {
       $('psSave').onclick = async () => { const from = at($('psFrom').value), to = at($('psTo').value) + 86400000; if (!$('psId').value || !from || to <= from) return alert('ใส่รหัส + วันเริ่ม/วันจบให้ถูก'); await api('/admin/pass', { id: $('psId').value, name: $('psName').value, from, to }); show(); };
       $('seStart').onclick = async () => { const n = Number($('seDays').value) || 7; if (!confirm(`เริ่มอีเวนต์กล่องสกิน ${n} วัน ตอนนี้? (รอบใหม่ = ตั๋ว/การันตีเริ่มจาก 0)`)) return; await api('/admin/skinev', { days: n }); show(); };
       $('seOff').onclick = async () => { if (!confirm('ปิดอีเวนต์กล่องสกินตอนนี้? ปุ่มและตั๋วจะหายจากเกม')) return; await api('/admin/skinev', { off: true }); show(); };
+      $('wbStart18').onclick = async () => { if (!confirm('เริ่มบอสโลกรอบใหม่ วันนี้ 18:00? (ดาเมจทุกคนเริ่มจาก 0)')) return; await api('/admin/wboss', { start: '18', days: Number($('wbDays').value) || 5, hp: Number($('wbHp').value) || 0 }); show(); };
+      $('wbStartNow').onclick = async () => { if (!confirm('เริ่มบอสโลกรอบใหม่ ตอนนี้เลย? (ดาเมจทุกคนเริ่มจาก 0)')) return; await api('/admin/wboss', { start: 'now', days: Number($('wbDays').value) || 5, hp: Number($('wbHp').value) || 0 }); show(); };
+      $('wbHpSave').onclick = async () => { const hp = Number($('wbHp').value) || 0; if (!hp || !confirm(`เปลี่ยนเลือดบอสรอบนี้เป็น ${hp.toLocaleString()}? (ดาเมจที่ตีไปแล้วยังอยู่)`)) return; await api('/admin/wboss', { hp }); show(); };
+      $('wbOff').onclick = async () => { if (!confirm('ปิดบอสโลก? (ไม่แจกรางวัล — ถ้าจะแจก ให้รอหมดเวลา)')) return; await api('/admin/wboss', { off: true }); show(); };
       $('psOff').onclick = async () => { if (!confirm('ปิด Season Pass?')) return; await api('/admin/pass', { from: 0 }); show(); };
       $('supOff').onclick = async () => { if (!confirm('ปิดการนับยอดผู้สนับสนุน?')) return; await api('/admin/sup', { from: 0 }); show(); };
       main.querySelectorAll('[data-sid]').forEach(b => b.onclick = async () => { const v = prompt('ยอดใหม่ (บาท) — ขั้นจะคิดใหม่จากยอดนี้', b.dataset.paid); if (v === null) return; const r = await api('/admin/supset', { id: b.dataset.sid, paid: Number(v) || 0 }); alert(r.ok ? 'แก้แล้ว: ขั้น ' + r.tier : 'ไม่สำเร็จ: ' + (r.error || '')); show(); });

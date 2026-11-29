@@ -23,6 +23,14 @@ async function req(path: string, init: RequestInit = {}, a = acc()) {
   const r = await fetch(SERVER + path, { ...init, headers: { 'content-type': 'application/json', ...(a ? { 'x-mc-token': a.token } : {}), ...(init.headers ?? {}) } });
   return { status: r.status, body: await r.json().catch(() => ({})) as Record<string, unknown> };
 }
+/** 🏆 the weekly boards (top 10 of each + last week's winners) — null when offline / not signed in */
+export async function weeklyBoard(): Promise<Record<string, unknown> | null> { if (!ok() || !acc()) return null; try { const r = await req('/weekly'); return r.status === 200 ? r.body : null; } catch { return null; } }
+/** 🛟 problem reports from this device (net/probe.ts) — true when the server took them */
+export async function sendProbes(list: unknown[]): Promise<boolean> { if (!ok() || !acc()) return false; try { const r = await req('/probe', { method: 'POST', body: JSON.stringify({ list }), keepalive: true }); return r.status === 200; } catch { return false; } }
+/** 🗼 this month's tower board (top 10 + my floor) — null when offline / not signed in */
+export async function towerBoard(): Promise<{ top: { name: string; lv: number; cls: string; v: number }[]; m: string } | null> { if (!ok() || !acc()) return null; try { const r = await req('/tower'); return r.status === 200 ? r.body as never : null; } catch { return null; } }
+/** 🌋 the world boss board (HP, top 100, my place) — null when offline / not signed in */
+export async function wbBoard(): Promise<Record<string, unknown> | null> { if (!ok() || !acc()) return null; try { const r = await req('/wboss'); return r.status === 200 ? r.body : null; } catch { return null; } }
 /** 💳 top-up: the director's bank QR with the pack's price written in (or why not: closed / noqr / login / net) */
 export async function payQr(pack: string): Promise<{ qr: string; thb: number; dia: number; days?: number; first: boolean } | { error: string }> {
   if (!ok() || !acc()) return { error: 'login' };

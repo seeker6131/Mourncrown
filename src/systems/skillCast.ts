@@ -39,7 +39,7 @@ export function selfEffect(s: GameState, sk: SkillDef, nowMs = Date.now()): { he
   return {};
 }
 /** Damage of one skill hit on a monster with `def`. */
-export function skillHit(s: GameState, sk: SkillDef, def: number, rnd: () => number = Math.random) {
-  const d = derive(s);
-  return calcDamage(sk.stat === 'matk' ? d.matk : d.atk, def, sk.power * skillMult(s, sk.id), d.crit, rnd);
+export function skillHit(s: GameState, sk: SkillDef, def: number, rnd: () => number = Math.random, boss = false) {
+  const d = derive(s);   // (🌟 the form passives: DEF ignored, crit damage, the extra on bosses)
+  return calcDamage(sk.stat === 'matk' ? d.matk : d.atk, def * (1 - d.pierce), sk.power * skillMult(s, sk.id) * (boss ? 1 + d.bossDmg : 1), d.crit, rnd, 0, d.critMul);
 }

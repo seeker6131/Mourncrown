@@ -1,5 +1,5 @@
 import { townBroken } from './town';
-import { passiveBonus } from './passives';
+import { passiveBonus, formBonus, fpLevels } from './passives';
 import { TROPHY_BONUS } from '../data/guild';
 import { setBonus } from '../data/sets';
 // Character / Stats / Progression — pure functions over GameState.
@@ -9,6 +9,7 @@ import { rarMult } from './loot';
 import { CLASSES, FORM_LEVEL, classSkills, type ClassId } from '../data/classes';
 import { GEAR_SLOTS } from '../data/items';
 import { paraBonus, paraGain } from './paragon';
+import { wkAdd } from './weekCount';
 
 export interface Derived {
   maxHp: number; maxMp: number;
@@ -21,6 +22,11 @@ export interface Derived {
   mf: number; // magic find %
   expBonus: number; // multiplier
   power: number; // combat power score
+  /** 🌟 form passives (systems/passives.ts): crit damage multiplier, share of a monster's DEF ignored, extra damage on
+   *  bosses / golden monsters (fraction) */
+  critMul: number; pierce: number; bossDmg: number;
+  /** normal hits only: attack speed past the cap, as damage (1 = none) */
+  hitMul: number; critCap: boolean; aspdCap: boolean;
 }
 
 export const MAX_LEVEL = 100;
@@ -92,17 +98,28 @@ export function derive(s: GameState, paraK = 1): Derived {
   const matk = Math.round((6 + L * 2.5 + g.matk) * ab * (1 + (cb.matk ?? 0) * tf / 100) * (1 + pa.atk / 100) * (1 + pb.matk / 100));
   const def = Math.round((L * 1 + g.def) * hb * (1 + ((cb.def ?? 0) * tf + (sbOn?.def ?? 0) + tow * 3 + (buff?.stat === 'def' ? buff.pct : 0) + (el?.def ?? 0) + (sf.def ?? 0) + tro.def + pa.def + pb.def) / 100));
   const maxHp = Math.round((140 + L * 22 + g.hp) * hb * (1 + (el?.hp ?? 0) / 100) * (1 + (sf.hp ?? 0) / 100) * (1 + ((cb.hp ?? 0) * tf + tow * 2 + tro.hp + pa.hp + pb.hp) / 100));
-  const crit = Math.min(0.75, 0.05 + (g.crit + pa.crit) / 100);
-  const attackInterval = Math.max(300, Math.round(700 / (1 + g.aspd / 100)));
+  const fb = formBonus(s), rawCrit = 0.05 + (g.crit + pa.crit) / 100;
+  const crit = Math.min(0.75, rawCrit);
+  // (KXZ's idea, director 29 Nov "nobody is form 5 yet — it is wasted": for EVERYONE now) crit past the 75% cap turns into
+  //  crit damage, point for point; เพชฌฆาต / จุดตาย add their own crit damage on top
+  const critMul = 1.8 + fb.critDmg / 100 + Math.max(0, rawCrit - 0.75);
+  // (🌟 เลือดเดือด: below half HP the hero hits harder — shown in the stats too)
+  const low = fb.lowAtk > 0 && (s.hp ?? maxHp) > 0 && (s.hp ?? maxHp) < maxHp * 0.5 ? 1 + fb.lowAtk / 100 : 1;
+  const rawInt = 700 / (1 + g.aspd / 100), attackInterval = Math.max(300, Math.round(rawInt));
+  // (director 29 Nov: "like the crit — tell them when it is capped and what the rest becomes") attack speed past the cap
+  //  (300 ms, 3.33 hits a second) turns into normal-hit damage, point for point
+  const hitMul = rawInt < 300 ? 300 / rawInt : 1;
   return {
-    maxHp, maxMp: Math.round((60 + L * 5 + g.mp) * (1 + pb.mp / 100)), atk, matk, def, crit,
-    evade: 0.03 + pb.evade / 100,
+    maxHp, maxMp: Math.round((60 + L * 5 + g.mp) * (1 + pb.mp / 100)), atk: Math.round(atk * low), matk: Math.round(matk * low), def, crit,
+    evade: 0.03 + (pb.evade + fb.evade) / 100,
+    critMul, pierce: Math.min(0.6, fb.pierce / 100), bossDmg: fb.bossDmg / 100, hitMul, critCap: rawCrit >= 0.75, aspdCap: rawInt <= 300,
     attackInterval,
     moveSpeed: Math.min(140, 92 * (1 + g.move / 100)),
     leech: Math.min(0.3, g.leech / 100),
     mf: g.mf,
     expBonus: (1 + g.exp / 100) * (starve < 1 ? 0.7 : 1),
-    power: Math.round(atk * 2 + matk * 1.5 + def * 3 + maxHp / 5 + crit * 400 + (1000 / attackInterval) * 40),
+    // (🌟 the form passives count in the power: each of their levels +0.25%, 40 levels = +10%)
+    power: Math.round((atk * 2 + matk * 1.5 + def * 3 + maxHp / 5 + crit * 400 + (1000 / attackInterval) * 40) * (1 + fpLevels(s) / 400)),
   };
 }
 
@@ -119,6 +136,8 @@ export function gainExp(s: GameState, amount: number): number {
     s.skillPts = (s.skillPts ?? 0) + 1;
     gained++;
   }
+  if (gained) extraPts(s);
+  if (gained) wkAdd(s, 'lv', gained);   // (🏆 the weekly board)
   if (gained) {
     const d = derive(s);
     s.hp = d.maxHp; s.mp = d.maxMp;
@@ -126,15 +145,26 @@ export function gainExp(s: GameState, amount: number): number {
   return gained;
 }
 
+/** 🌟 (director 29 Nov: "spread the points any way — everything full at Lv100") one more skill point for every level
+ *  past 1, on top of the old one, and 5 more on reaching Lv100; heroes already past Lv1 get theirs at once (server on
+ *  connect + every level up). Lv100: 99 + 99 + 5 + bosses 5 + quests 6 (+ 1 per 7 login days) ≈ 214 ≥ 212 = form 5's
+ *  skills (36) + the class passives (88) + the form passives (88); Lv99 ≈ 207 — not yet. */
+export const LV100_PTS = 5;
+export function extraPts(s: GameState) {
+  const v = s as GameState & { spX?: number }, want = Math.max(0, (s.level ?? 1) - 1) + ((s.level ?? 1) >= MAX_LEVEL ? LV100_PTS : 0), had = v.spX ?? 0;
+  if (had >= want) return 0;
+  s.skillPts = (s.skillPts ?? 0) + (want - had); v.spX = want; return want - had;
+}
+
 export interface DamageResult { dmg: number; crit: boolean; miss: boolean }
 
-export function calcDamage(atk: number, def: number, mult: number, critChance: number, rnd: () => number = Math.random, evade = 0): DamageResult {
+export function calcDamage(atk: number, def: number, mult: number, critChance: number, rnd: () => number = Math.random, evade = 0, critMul = 1.8): DamageResult {
   if (rnd() < evade) return { dmg: 0, crit: false, miss: true };
   const crit = rnd() < critChance;
   const base = atk * mult * (0.9 + rnd() * 0.2);
   // diminishing defence formula
   let dmg = base * (100 / (100 + def * 3));
-  if (crit) dmg *= 1.8;
+  if (crit) dmg *= critMul;   // (🌟 the hero's: derive().critMul — 1.8, more with เพชฌฆาต / จุดตาย)
   return { dmg: Math.max(1, Math.round(dmg)), crit, miss: false };
 }
 
@@ -147,7 +177,7 @@ export const SKILL_GROWTH = 0.10;
 let cdMemo: { s: GameState | null; t: number; k: number } = { s: null, t: 0, k: 1 };   // (the HUD asks every frame: derive at most 4 times a second)
 export function skillCd(s: GameState, sk: { cooldown: number }) {
   const now = Date.now(); if (cdMemo.s !== s || now - cdMemo.t > 250) { const sp = 700 / derive(s).attackInterval; cdMemo = { s, t: now, k: Math.min(1.43, 1 + Math.max(0, sp - 1) * 0.5) }; }
-  return Math.round(sk.cooldown / cdMemo.k);
+  return Math.round(sk.cooldown / cdMemo.k * (1 - Math.min(30, formBonus(s).cdr) / 100));   // (🌟 วงจรมานา)
 }
 export function skillMult(s: GameState, id: string) { return (1 + SKILL_GROWTH * ((s.skillLv?.[id] ?? 1) - 1)) * (activeTier(s) >= 4 ? 1.25 : 1); }   // (form 5 uses form 4's skills, 25% harder — director 22 Nov, until its own skills are made)
 export function upSkill(s: GameState, id: string): boolean {

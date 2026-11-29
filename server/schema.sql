@@ -78,3 +78,7 @@ CREATE INDEX IF NOT EXISTS off_log_id ON off_log (id, at);
 
 -- 📈 (25 Nov) the most players online in each hour (hour = unix ms / 3600000) — the new back office's growth charts
 CREATE TABLE IF NOT EXISTS stats_hourly (hour INTEGER PRIMARY KEY, online INTEGER NOT NULL);
+-- 🛟 problem reports from players' devices (src/net/probe.ts): script errors, a "please wait" left up, low frame rate
+CREATE TABLE IF NOT EXISTS probes (at INTEGER NOT NULL, id TEXT NOT NULL, kind TEXT NOT NULL, detail TEXT);
+CREATE INDEX IF NOT EXISTS probes_at ON probes (at);
+CREATE INDEX IF NOT EXISTS probes_id ON probes (id, at);

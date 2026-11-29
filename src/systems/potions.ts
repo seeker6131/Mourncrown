@@ -26,7 +26,7 @@ export interface PotSet {
   /** leave monsters another player is fighting alone (no stealing) */
   aKs: boolean;
   /** which of the three skill slots AUTO may cast */
-  aSk: [boolean, boolean, boolean];
+  aSk: boolean[];   // (4 slots since 26 Nov — an old save's missing 4th counts as on)
   /** attack skills: always, only on a boss / elite, or only when 3+ monsters are close */
   aSkWhen: 'always' | 'boss' | 'pack';
   /** keep this much MP (%) — no attack skills below it (heal / shield still allowed) */
@@ -37,8 +37,10 @@ export interface PotSet {
   aNoPot: 'fight' | 'home';
   /** bag full: fight on, stop AUTO, or walk home */
   aBag: 'fight' | 'stop' | 'home';
+  /** ▶ after a death on a monster map: walk back and farm one map lower, the same map, or stay home (systems/autoBack.ts) */
+  aRes: 'down' | 'same' | 'off';
 }
-export const POT_DEFAULT: PotSet = { auto: true, hp: 35, mpAuto: false, mp: 20, big: true, vipAuto: true, aRange: 0, aPick: 'near', aBoss: 'all', aKs: false, aSk: [true, true, true], aSkWhen: 'always', aMp: 0, aLoot: true, aNoPot: 'fight', aBag: 'fight' };
+export const POT_DEFAULT: PotSet = { auto: true, hp: 35, mpAuto: false, mp: 20, big: true, vipAuto: true, aRange: 0, aPick: 'near', aBoss: 'all', aKs: false, aSk: [true, true, true, true], aSkWhen: 'always', aMp: 0, aLoot: true, aNoPot: 'fight', aBag: 'fight', aRes: 'down' };
 export const RANGE_STEPS = [0, 150, 300, 500], MP_KEEP = [0, 20, 40, 60];
 /** the AUTO settings in force: the player's own for a VIP, the plain defaults for everyone else (director) */
 export const autoOf = (s: GameState, vip: boolean): PotSet => (vip ? potOf(s) : { ...potOf(s), ...Object.fromEntries(Object.entries(POT_DEFAULT).filter(([k]) => k.startsWith('a') && k !== 'auto')) } as PotSet);

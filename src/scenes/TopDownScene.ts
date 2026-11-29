@@ -2,12 +2,17 @@
 // Ground is painted per pixel from distance fields (grass, dirt road, cobble plaza, river, pond); props are code-drawn
 // placeholders until the PixelLab/ChatGPT art arrives. The hero is the PixelLab villager (8 directions).
 // Open with ?td in the URL.
+import { formBonus } from '../systems/passives';
 import { SkinFx, skinFxAt } from '../world/skinFx';
 import { SKIN_BY_ID, SKINS, SKIN_SCALE } from '../data/skins';
 import { skinShown } from '../systems/skinGacha';
 import Phaser from 'phaser';
-import { Combat, MONSTER_PFX } from '../world/tdCombat';
-import { STAGES, WILD, PITS, DUNGEON, isDungeon, stageOf, DUNGEON_SECS, DUNGEON_WAVES, RAID, isRaid, raidStage, dungeonLand, PVP, isPvp, isHeaven, heavenRoomOf, mapName } from '../world/stages';
+import { Combat, MONSTER_PFX, RANGED_REACH, isRangedHero } from '../world/tdCombat';
+import { makeCaveGeo, makeTowerGeo, caveWaveAt, type Cave } from '../world/cave';
+import { STAGES, WILD, PITS, DUNGEON, isDungeon, stageOf, DUNGEON_SECS, DUNGEON_WAVES, RAID, isRaid, raidStage, dungeonLand, dungeonPick, PVP, isPvp, isHeaven, heavenRoomOf, mapName, isWbMap, WBOSS_N, WB_ARENA } from '../world/stages';
+import { wbFlag } from '../systems/worldBoss';
+import { WarMusic } from '../audio/warMusic';
+import { wbLive, wbShown, refreshWb } from '../ui/worldBossDom';
 import { CLUSTER } from '../systems/spawnRate';
 import { CHEST_OPEN_MS, CHEST_REACH } from '../systems/pvpChest';
 import { brRound, brNext } from '../systems/br';
@@ -28,7 +33,7 @@ import { PathGrid } from '../world/pathfind';
 import { ensurePfx, pfxFor } from '../world/pfx';
 import { act, actServer, isOnline, refused, callServer } from '../net/client';
 import { TUT_STEPS, tutStep, tutActive } from '../systems/progress';
-import { titleOf } from '../data/achievements';
+import { titleOf, SPECIAL_TITLES } from '../data/achievements';
 import { energyLeft, resCap } from '../systems/economy';
 import { type Vein } from '../systems/alchemy';
 import { itemDef, RARITY_NAMES } from '../data/items';
@@ -53,12 +58,14 @@ import { activeWing } from '../systems/wings';
 import { wingSpeed, WING_LIFT } from '../data/wings';
 import { WingView, liftSprite } from '../world/wingView';
 import { AuraView } from '../world/auraView';
+import { TOWER, isTower, TOWER_CUR, TOWER_TOP, TOWER_SECS, towerLandIdx, towerBossFloor, towerCount, towerWaves } from '../systems/tower';
 import { activeFAura } from '../systems/fashionAura';
 import { potOf, pickPotion, POT_CD, autoOf, potCount } from '../systems/potions';
+import { abNote, abDied, abClear, abTake } from '../systems/autoBack';
 import { farmGoal, farmLeft, farmDone, FARM_KEYS, FARM_NAMES, type FarmGoal } from '../systems/farm';
 import { accountName } from '../net/cloud';
 import { RoomLink } from '../net/room';
-import { partyRoom, friendShard, party } from '../net/party';
+import { partyRoom, friendShard, party, follow, setFollow, myRoom, roomStage, roomLabel } from '../net/party';
 import { BotCrowd } from '../world/botCrowd';
 import { botRoomOk } from '../systems/bots';
 import { openMonument } from '../ui/monumentDom';
@@ -67,8 +74,17 @@ import monumentPng from '../assets/td/monument.png';
 /** a normal swing's animation (9 frames at 18 a second) — the old pace of every hero's swings */
 const SWING_MS = 500;
 /** 🗿 the supporters' monument on the west side of the plaza (supporter tier 4: names carved on it) */
-const MONUMENT = { x: 515, y: 545 };
+const MONUMENT = { x: 712, y: 622 };   // (❄ 28 Nov: on the island plaza, west of the podium)
+/** the market stalls along the main street and the island's well */
+const VSTALLS: [number, number][] = [[290, 640], [470, 640], [1130, 640], [1330, 640]];
+const VWELL = { x: 892, y: 624 };
 import { TEST_HOOKS } from '../core/testHooks';
+import { winterOn } from '../systems/season';
+import { towerIntro, towerBanner, towerTrack, towerTrackOff, towerClearCard, towerTime, towerFlash } from '../ui/towerFx';
+import { VillagePodium } from '../world/villagePodium';
+import { weeklyBoard } from '../net/cloud';
+import { snowGround, snowTex, snowKindOf } from '../world/winter';
+const WINTER_ART = import.meta.glob('../assets/td/winter/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 import { OtherPlayers } from '../world/others';
 import { formName } from '../data/classes';
 import { bus, EV } from '../core/events';
@@ -131,13 +147,24 @@ import ft3Wang from '../assets/td/ft3_wang.png';
 
 // hero forms (PixelLab characters listed in chars.json)
 /** Village plots (index = save plot number). 0-8 are the NPCs' buildings, standing from the start; 9 is the player's home. */
+// ❄ (director 28 Nov: "an all-new village — tidier rows of houses, a stream right through the middle, the podium in the middle of
+//  the main street, wider, nicer roads") 1600×1280: a stream winds north → south through the middle and parts round an island
+//  plaza (the podium, the monument, the well); the main street runs west → east across it on two bridges; a second street
+//  further south; the north lane to the map gate, the south lane to the world boss plaza. Houses in rows facing the streets.
 const PLOTS: { x: number; y: number }[] = [
-  { x: 722, y: 650 }, { x: 300, y: 660 }, { x: 150, y: 330 }, { x: 702, y: 322 }, { x: 1100, y: 600 }, { x: 120, y: 650 },
-  { x: 440, y: 880 }, { x: 790, y: 880 }, { x: 1000, y: 800 },
-  { x: 1150, y: 935 },
+  { x: 400, y: 860 },   // 0 forge
+  { x: 400, y: 1170 },  // 1 barn
+  { x: 200, y: 240 },   // 2 lumber
+  { x: 200, y: 470 },   // 3 tavern
+  { x: 1400, y: 470 },  // 4 kitchen
+  { x: 1200, y: 470 },  // 5 market
+  { x: 200, y: 860 },   // 6 warehouse
+  { x: 1250, y: 1170 }, // 7 quarry
+  { x: 1400, y: 860 },  // 8 tower
+  { x: 1450, y: 1170 }, // 9 the player's home
 ];
 /** NPC houses that are always there (not plots) */
-const HOUSES: [string, number, number][] = [['townhall_1', 345, 322], ['house_1', 846, 300], ['house_0', 1090, 330], ['house_2', 1180, 760]];
+const HOUSES: [string, number, number][] = [['townhall_1', 400, 470], ['house_1', 1200, 860], ['house_0', 1200, 240], ['house_2', 1400, 240]];
 /** organic stone yard under / in front of every building (jagged edge from noise) */
 function yardAt(x: number, y: number) {
   const n = fbm(x / 38, y / 38) - 0.5;
@@ -181,30 +208,35 @@ const fbm = (x: number, y: number) => vnoise(x, y) * 0.55 + vnoise(x * 2.1, y * 
 const pick = (p: RGB[], r: number) => p[Math.min(p.length - 1, Math.floor(r * p.length))];
 
 // ---- layout (distance fields) ----
-const riverX = (y: number) => 930 + Math.sin(y / 130) * 46 + Math.sin(y / 47) * 10;
-const roadY = (x: number) => 420 + Math.sin(x / 160) * 18;
-const PLAZA = { x: 520, y: 410, r: 92 };
-const POND = { x: 200, y: 845, r: 70 };
-const BRIDGE = { y0: roadY(930) - 20, y1: roadY(930) + 20 };
-/** south road: forge -> second bridge -> the east district */
-const road2Y = (x: number) => 712 + Math.sin(x / 90) * 10;
-const BRIDGE2 = { y0: road2Y(930) - 20, y1: road2Y(930) + 20 };
-const onBridge = (y: number) => (y > BRIDGE.y0 && y < BRIDGE.y1) || (y > BRIDGE2.y0 && y < BRIDGE2.y1);
-function surface(x: number, y: number) {
-  const n = (fbm(x / 22, y / 22) - 0.5) * 10;
-  const dr = Math.abs(x - riverX(y));
-  if (dr < 26 + n * 0.6) return onBridge(y) && dr < 40 ? 'bridge' : 'water';
-  if (dr < 31 + n) return onBridge(y) ? 'bridge' : 'mud';
-  const dp = Math.hypot(x - POND.x, (y - POND.y) * 1.3);
-  if (dp < POND.r + n) return 'water';
-  if (dp < POND.r + 5 + n) return 'mud';
-  if (Math.hypot(x - PLAZA.x, (y - PLAZA.y) * 1.15) < PLAZA.r + (fbm(x / 38, y / 38) - 0.5) * 46 + n * 0.5) return 'cobble';
-  const road = Math.abs(y - roadY(x)) < 15 + n;
-  const north = x > PLAZA.x - 16 - n && x < PLAZA.x + 16 + n && y < PLAZA.y;
-  const south = Math.abs(x - (PLAZA.x - 40 + (y - PLAZA.y) * 0.35)) < 13 + n && y > PLAZA.y && y < MH - 40;
-  if (road || north || south) return 'dirt';
-  return 'grass';
+/** the stream's middle line (north → south) */
+const riverX = (y: number) => 800 + Math.sin((y - 560) / 190) * 55 + Math.sin(y / 47) * 8;
+/** the main street (west → east) and the second street */
+const roadY = (_x: number) => 560;
+const road2Y = (_x: number) => 940;
+/** the island plaza the stream parts round (rx / ry = the island, w = the width of the two arms) */
+const ISLE = { x: 800, y: 560, rx: 150, ry: 105, w: 36 };
+const PLAZA = { x: ISLE.x, y: ISLE.y, r: 100 };
+/** the north lane (to the map gate) and the south lane (to the world boss plaza) */
+const NORTH_X = 560, SOUTH_X = 1040;
+const southX = (_y: number) => SOUTH_X;
+/** 🌋 the south plaza at the end of the south lane: paved, open, the world boss gate in the middle during the event */
+const GATE_PLAZA = { x: SOUTH_X, y: 1180, rx: 84, ry: 60 };
+const POND = { x: 190, y: 1140, r: 62 };
+/** water: the stream, its two arms round the island, the pond */
+function streamAt(x: number, y: number, wob: number) {
+  const eo = Math.hypot((x - ISLE.x) / (ISLE.rx + ISLE.w), (y - ISLE.y) / (ISLE.ry + ISLE.w));
+  if (eo < 1) return Math.hypot((x - ISLE.x) / ISLE.rx, (y - ISLE.y) / ISLE.ry) >= 1 + wob * 0.05;
+  return Math.abs(x - riverX(y)) < 30 + wob * 14;
 }
+/** the bridges: the main street over both arms, the second street over the stream */
+const VBRIDGES = [
+  { x0: ISLE.x - ISLE.rx - ISLE.w - 16, x1: ISLE.x - ISLE.rx + 14, y0: 532, y1: 588 },
+  { x0: ISLE.x + ISLE.rx - 14, x1: ISLE.x + ISLE.rx + ISLE.w + 16, y0: 532, y1: 588 },
+  { x0: riverX(940) - 56, x1: riverX(940) + 56, y0: 918, y1: 962 },
+];
+const BRIDGE = { y0: 532, y1: 588 };
+const BRIDGE2 = { y0: 918, y1: 962 };
+const onBridge = (y: number) => (y > BRIDGE.y0 && y < BRIDGE.y1) || (y > BRIDGE2.y0 && y < BRIDGE2.y1);
 
 /** queue the files a TopDown scene waits for, on any scene's loader (textures are shared by the whole game, so the title
  *  screen can fetch the village while the player is still on it — director: 'please wait' after start was too long).
@@ -235,6 +267,8 @@ export interface NavSpec { map?: number; wild?: string; village?: string }
 const navAuto = { on: false };
 /** rocks of every kind (rocks, ore, pebbles, boulders, rock piles, crystals) never block the way */
 const ROCKY = /^(rock_|ore_|pebble_|pp_\w+_(boulder|rockpile|vinerock|skullrock|crystal))/;
+/** ▶ AUTO: a roaming boss this close to the hero is fought first on the plain setting too (player report 27 Nov) */
+const WB_NEAR = 320;
 export class TopDownScene extends Phaser.Scene {
   hero!: Phaser.GameObjects.Sprite;
   shadow!: Phaser.GameObjects.Image;
@@ -244,6 +278,9 @@ export class TopDownScene extends Phaser.Scene {
   /** 💫 the fashion aura worn (or being tried on in the shop) */
   fAura?: AuraView; fAuraTry: { id: string; until: number } | null = null;
   blocked!: Uint8Array;
+  /** what blocks the HERO on a monster map: walls, water, the map's edge — not rocks, trees and the like (players 27 Nov: stuck
+   *  on rocks all the time; director: walk straight through). Monsters and the server's room still go round them (`blocked`). */
+  hard!: Uint8Array; softProps = false; hgrid?: PathGrid;
   keys?: Record<string, Phaser.Input.Keyboard.Key>;
   dir = 0;
   joy = { id: -1, x: 0, y: 0, dx: 0, dy: 0 };
@@ -308,6 +345,8 @@ export class TopDownScene extends Phaser.Scene {
     const st0 = runtime.state;   // (not there yet on the very first boot)
     queueTd(this, { gv: this.gv, room: this.inside >= 0, stageN: this.stageN, st: this.stageN && this.stageN !== WILD ? this.st : null, boss: !!(this.st?.boss || this.dungeon),
       mount: !!(st0 && mountOn(st0)), form: this.gv || testBots.n || !st0 ? null : this.F.key });
+    // ❄ the winter village: the PixelLab snowy buildings (art-source/pixellab/winter); the rest get code snow (world/winter.ts)
+    if (!this.stageN && !this.gv && this.inside < 0 && winterOn()) for (const [f, url] of Object.entries(WINTER_ART)) { const k = 'ow_' + f.split('/').pop()!.replace('.webp', ''); if (!this.textures.exists(k)) this.load.image(k, url); }
   }
 
   /** what the scene did not wait for: the other hero forms, the remaining effects, mounts and riding poses — loaded behind
@@ -327,7 +366,9 @@ export class TopDownScene extends Phaser.Scene {
   village?: Village;
   portals: { x: number; y: number; to: number | 'select' | 'starter' | 'guild' | 'out' | 'leave'; label: Phaser.GameObjects.Text }[] = [];
   get wild() { return this.stageN === WILD; }
-  get dungeon() { return isDungeon(this.stageN); }
+  /** the dungeon's way of playing (one cave, timed, alone) — the daily dungeon and 🗼 the tower */
+  get dungeon() { return isDungeon(this.stageN) || isTower(this.stageN); }
+  get tower() { return isTower(this.stageN); }
   /** ⚔ the village raid's map (หมู่บ้านกลาง) */
   get townRaid() { return isRaid(this.stageN); }
   rv?: RaidView;
@@ -409,9 +450,11 @@ export class TopDownScene extends Phaser.Scene {
   warSide: null | 'home' | 'enemy' = null; warT = 0; warShown = false;
   /** after a reload for an update: put the hero back on the spot, the Deepwild farm back on (core/resume.ts) */
   resumePos: { x: number; y: number } | null = null; resumeFarm = false;
-  init(data: { stage?: number; room?: number; guild?: boolean; inside?: number; at?: number; raid?: boolean; war?: 'home' | 'enemy'; pos?: { x: number; y: number }; farm?: boolean }) {
+  init(data: { stage?: number; /** 🗼 the tower floor */ floor?: number; room?: number; guild?: boolean; inside?: number; at?: number; raid?: boolean; war?: 'home' | 'enemy'; pos?: { x: number; y: number }; farm?: boolean }) {
     this.resumePos = data?.pos && data.pos.x >= 0 ? data.pos : null; this.resumeFarm = !!data?.farm;
-    this.stageN = data?.stage ?? 0; this.roomPick = data?.room; MW = isHeaven(this.stageN) ? 3072 : this.wild || isPvp(this.stageN) ? 2560 : this.stageN ? 2048 : 1280; MH = isHeaven(this.stageN) ? 2048 : this.wild || isPvp(this.stageN) ? 1792 : this.stageN ? 1408 : 1024;   // (⚔ the team battlefield is big: chests take finding)
+    this.stageN = data?.stage ?? 0; this.roomPick = data?.room;
+    if (isTower(this.stageN)) TOWER_CUR.f = Math.max(1, Math.min(TOWER_TOP, Math.floor(data?.floor ?? TOWER_CUR.f)));   // (🗼 the floor shown — before anything reads the stage)
+ MW = isHeaven(this.stageN) ? 3072 : this.wild || isPvp(this.stageN) ? 2560 : this.stageN ? 2048 : 1600; MH = isHeaven(this.stageN) ? 2048 : this.wild || isPvp(this.stageN) ? 1792 : this.stageN ? 1408 : 1280;   // (⚔ the team battlefield is big: chests take finding)
     const st0 = runtime.state;
     // (players 17 Nov: guild members always landed in the guild village — on start, after a recall, a death, a map's "village"
     //  gate. Now the home village is home for everyone; the guild village only when asked for: its gate, the guild menu, a war)
@@ -425,23 +468,28 @@ export class TopDownScene extends Phaser.Scene {
     if (this.gv) { MW = this.inside >= 0 ? RW : GV.VW; MH = this.inside >= 0 ? RH : GV.VH; }
     else if (!this.stageN && this.inside >= 100) { MW = RW; MH = RH; }
     if (this.dungeon) { MW = 1536; MH = 1024; }
+    if (isWbMap(this.stageN)) { MW = 1600; MH = 1120; }   // (🌋 the world boss's arena: small — walk in and there it is)
     if (this.townRaid) { MW = RAID_W; MH = RAID_H; }
-    if (this.wild) this.makeWild(); else if (this.dungeon) this.makeTrails((this.stageN - DUNGEON) * 10 + 2);
+    this.cave = undefined;
+    if (this.wild) this.makeWild(); else if (this.dungeon) this.makeCave(this.tower ? towerLandIdx(TOWER_CUR.f) * 10 + 2 : (this.stageN - DUNGEON) * 10 + 2);
     else if (this.townRaid) { this.makeTrails(7); this.clearings = [...RAID_BLD.map(b => ({ x: b.x, y: b.y - 30, r: 150 })), { x: 768, y: 540, r: 300 }, { x: 768, y: 720, r: 220 }]; }   // (the five buildings stand in open ground)
+    else if (isWbMap(this.stageN)) this.makeArena();
     else if (this.stageN) this.makeTrails(this.stageN);
   }
 
   create() {
     unpackAtlas(this, 'obj', 'o_');   // map objects back under their own keys before anything is placed
-    this.pChest = null; this.pvpLoot = new Map(); this.bv = undefined;   // (the scene instance survives a restart: its battlefield objects are gone)
+    this.pChest = null; this.pvpLoot = new Map(); this.bv = undefined; this.vpod = undefined;   // (the scene instance survives a restart: its battlefield objects are gone)
     if (!runtime.state) runtime.state = loadGame() ?? startNewGame();
     applyGfx(this.game, uiOpt(S()));   // (FPS cap + low graphics from the settings)
     if (TEST_HOOKS) (window as unknown as { __tdS: typeof S }).__tdS = S;   // tests only (localhost)
     if (TEST_HOOKS) (window as unknown as { __town: typeof setTownView }).__town = setTownView;
     this.selectUi = null; this.atkReady = 0; this.portalCool = this.time.now + 1500; this.makingUi = false; this.portalArmed = false;
-    this.crowd = undefined; this.farm = null; this.grid = undefined; this.path = null; this.lamps = []; this.fires = []; this.nodes = []; this.casts = []; this.tall = []; this.faded.clear(); this.dayT = -1e9; this.reserved = new Set(); this.dead = false; this.attacking = false; this.portals = []; this.skillReady = {};
+    this.crowd = undefined; this.farm = null; this.grid = undefined; this.hgrid = undefined; this.path = null; this.lamps = []; this.fires = []; this.nodes = []; this.casts = []; this.tall = []; this.faded.clear(); this.dayT = -1e9; this.reserved = new Set(); this.dead = false; this.attacking = false; this.portals = []; this.skillReady = {};
     this.combat = new Combat(this as never); this.rv = undefined; raidFlag.on = this.townRaid; raidFlag.wave = 0; this.events.once('shutdown', () => { raidFlag.on = false; });
-    this.blocked = new Uint8Array((MW / CELL) * (MH / CELL));
+    wbFlag.on = isWbMap(this.stageN); this.events.once('shutdown', () => { wbFlag.on = false; this.warMusic?.stop(); this.warMusic = undefined; });
+    if (wbFlag.on) { this.warMusic = new WarMusic(); this.time.delayedCall(600, () => this.warMusic?.start()); }   // (🥁 director: war music in the boss room)
+    this.blocked = new Uint8Array((MW / CELL) * (MH / CELL)); this.hard = new Uint8Array(this.blocked.length); this.softProps = this.stageN > 0;
     this.paintGround();
     this.animateWater();
     this.makePropTextures();
@@ -454,6 +502,9 @@ export class TopDownScene extends Phaser.Scene {
     // the game reloads itself for an update: where to bring the player back (a dungeon run / raid / war cannot be resumed: it waits)
     resumeFrom(() => { saveGame(S()); return { busy: this.dungeon || this.raidMode || !!this.warSide, at: { stage: this.stageN, room: this.roomPick, guild: this.gv, inside: this.inside, x: Math.round(this.hero.x), y: Math.round(this.hero.y), farm: !!this.farm, at: Date.now() } }; });
     if (this.resumePos) { const rp = this.resumePos; this.resumePos = null; this.time.delayedCall(60, () => { if (!this.hero?.active) return; this.hero.setPosition(rp.x, rp.y); this.cameras.main.centerOn(rp.x, rp.y); }); }   // (a spot that is blocked now is fixed by the stuck rescue in update())
+    this.abT = 0;
+    if (this.stageN >= 1 && this.stageN <= 50) this.events.once('shutdown', () => { if (!this.dead) abClear(); });   // (▶ the map left by hand: AUTO doesn't come back here)
+    if (!this.stageN && !this.gv && this.inside < 0) this.time.delayedCall(2200, () => this.autoBack());
     if (this.resumeFarm && this.wild) { this.resumeFarm = false; this.time.delayedCall(1500, () => { if (this.sys.isActive() && !this.farm) this.startFarm(); }); }
     createFx2Anims(this); createMountAnims(this);
     this.time.delayedCall(300, () => this.loadLater());
@@ -461,13 +512,29 @@ export class TopDownScene extends Phaser.Scene {
     { const s0 = S(), d0 = derive(s0); if (s0.hp <= 0) s0.hp = d0.maxHp; }
     this.titleTx = this.add.text(0, 0, '', { fontFamily: 'sans-serif', fontSize: '7px', color: '#ffd84a', stroke: '#1a1208', strokeThickness: 3, resolution: 6 }).setOrigin(0.5).setDepth(99995);
     // register the map with the server BEFORE anything spawns (entering clears the server's spawn list)
-    if (refused(act('enterMap', { n: this.stageN }))) { bus.emit(EV.TOAST, 'เซิร์ฟปฏิเสธการเข้าแผนที่', '#ff8a6a'); this.time.delayedCall(50, () => this.scene.restart({ stage: 0 })); }
+    if (refused(act('enterMap', { n: this.stageN, ...(this.tower ? { f: TOWER_CUR.f } : {}) }))) { bus.emit(EV.TOAST, 'เซิร์ฟปฏิเสธการเข้าแผนที่', '#ff8a6a'); this.time.delayedCall(50, () => this.scene.restart({ stage: 0 })); }
     ensurePfx(this, pfxFor(currentSkills(S())));   // skill effects for the current form (loaded in the background)
     if (this.stageN && !this.wild) ensurePfx(this, MONSTER_PFX(this.st.land.id));   // monsters / boss attacking the hero
     this.placeProps();
+    // 🏳 (players 28 Nov: "there is no button to get out") a way out of the tower / the dungeon from anywhere in it
+    if (this.dungeon && this.inside < 0) {
+      document.getElementById('mc-exit')?.remove();
+      const b = document.createElement('button'); b.id = 'mc-exit'; b.textContent = `🏳 ${tr(this.tower ? 'ออกจากหอคอย' : 'ออกจากดันเจี้ยน')}`;
+      b.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 54px);transform:translateX(-50%);z-index:7;border:1px solid #c8a04a;border-radius:10px;background:rgba(40,24,10,.85);color:#ffe7a0;font:700 12px system-ui;padding:4px 12px;cursor:pointer';
+      b.onclick = () => {
+        if (!this.sys.isActive() || this.portalCool > this.time.now + 9000) return;
+        if (!this.dDone && !confirm(tr(this.tower ? 'ออกจากหอคอย? ครั้งหน้าเริ่มที่ชั้นเช็คพอยต์' : 'ออกจากดันเจี้ยน? รอบนี้จะหายไป (นับเป็น 1 ครั้งของวันนี้)'))) return;
+        b.remove(); this.portalCool = this.time.now + 99999; this.cameras.main.fadeOut(250); this.time.delayedCall(260, () => showWait()); this.time.delayedCall(300, () => this.scene.restart({ stage: 0 }));
+      };
+      document.body.appendChild(b); this.events.once('shutdown', () => b.remove());
+    } else document.getElementById('mc-exit')?.remove();
     // return scroll: back to the village from any map
     const recall = () => { if (!this.stageN || this.dead) return; if (isPvp(this.stageN)) { bus.emit(EV.TOAST, '⚔ ในสมรภูมิใช้ม้วนกลับบ้านไม่ได้ — เดินไปที่ประตูทางออก', '#ff8a6a'); return; } this.portalCool = this.time.now + 99999; fx2(this, 'fx_recall', this.hero.x, this.hero.y + 6, this.hero.y + 1); sfx.cast(); this.time.delayedCall(650, () => this.cameras.main.fadeOut(250)); this.time.delayedCall(910, () => showWait()); this.time.delayedCall(950, () => this.scene.restart({ stage: 0 })); };
     bus.on('td:recall', recall); this.events.once('shutdown', () => bus.off('td:recall', recall));
+    const goWb = () => { if (!this.dead && !isWbMap(this.stageN)) this.enterStage(WBOSS_N); };   // 🌋 the event window's "go fight" button
+    bus.on('td:wboss', goWb); this.events.once('shutdown', () => bus.off('td:wboss', goWb));
+    const wbEv = () => { if (!this.stageN && !this.gv && this.inside < 0 && wbShown() && !this.portals.some(p => p.to === WBOSS_N)) this.wbPortal(); };   // (the event opened while in the village)
+    bus.on('wb:ev', wbEv); this.events.once('shutdown', () => bus.off('wb:ev', wbEv)); void refreshWb();
     // (23 Nov audit: the main quest's "use skills" counted here only — kills paid by the map room carry no casts) every 3 s
     //  the casts go to the server too, so its count and the quest's match
     this.time.addEvent({ delay: 3000, loop: true, callback: () => { if (castQ.n > 0 && isOnline()) { const n = castQ.n; castQ.n = 0; void callServer('casts', { n }); } } });
@@ -531,10 +598,10 @@ export class TopDownScene extends Phaser.Scene {
         const sc = this, start = { x: this.hero.x, y: this.hero.y }, village = rid === 'v';
         this.bots = new BotCrowd({
           scene: this, village, mw: MW, mh: MH, mobs: this.st?.land.mobs.map(m => m.key) ?? [], peers: () => sc.peers,
-          get entry() { const g = sc.portals.find(p => p.to === 0) ?? sc.portals.find(p => p.to === 'select'); return village ? { x: PLAZA.x + 6, y: 112 } : g ? { x: g.x, y: g.y + 30 } : start; },
+          get entry() { const g = sc.portals.find(p => p.to === 0) ?? sc.portals.find(p => p.to === 'select'); return village ? { x: NORTH_X, y: 112 } : g ? { x: g.x, y: g.y + 30 } : start; },
           grid() { const g = (sc.grid ??= new PathGrid(MW, MH, (x, y) => sc.isBlocked(x, y))); if (!g.reach) { const e = this.entry; g.flood(e.x, e.y); } return g; },
           spots: village ? [...PLOTS.slice(0, 9).map(p => ({ x: p.x, y: p.y + 34, door: true })), ...HOUSES.map(([, x, y]) => ({ x, y: y + 32, door: true })),
-            { x: 600, y: 548 }, { x: 652, y: 528 }, { x: 436, y: 550 }, { x: MONUMENT.x, y: MONUMENT.y + 30 }, { x: PLAZA.x - 40, y: PLAZA.y + 30 }, { x: PLAZA.x + 50, y: PLAZA.y + 10 }, { x: 590, y: 345 }]
+            ...VSTALLS.map(([x, y]) => ({ x, y: y + 26 })), { x: MONUMENT.x, y: MONUMENT.y + 30 }, { x: PLAZA.x - 60, y: PLAZA.y + 70 }, { x: PLAZA.x + 60, y: PLAZA.y + 70 }, { x: VWELL.x, y: VWELL.y + 24 }]
             : this.clearings.filter(c => !c.boss).map(c => ({ x: c.x, y: c.y, r: c.r })),   // (maps: the open clearings)
         }, link, rid);
       }
@@ -564,11 +631,20 @@ export class TopDownScene extends Phaser.Scene {
       if (this.town) { this.town.render(); this.town.sync(); if (this.defendNext) this.time.delayedCall(800, () => bus.emit('td:defend')); }
       if (this.town && this.warSide === 'home' && WC.war) { const w = WC.war; this.time.delayedCall(400, () => { if (this.town && !this.defense) { this.defense = new DefenseBattle(this as never, this.town, w); this.defense.start(); } }); }
     }
+    const uiN0 = (this.scene.get('TdUI') as unknown as { madeN?: number }).madeN ?? 0;
     if (!this.scene.isActive('TdUI')) this.scene.launch('TdUI'); else this.scene.get('TdUI').scene.restart();
+    // (players 26 Nov: stuck on "please wait" for good) when every file of this map was already loaded, Phaser runs this
+    //  create inside its own scene queue and drops the HUD start / restart queued here — do it again if it never came
+    this.time.delayedCall(120, () => {
+      if (!this.sys.isActive()) return; const ui = this.scene.get('TdUI') as Phaser.Scene & { madeN?: number }; if (!ui) return;
+      if (ui.sys.settings.status < Phaser.Scenes.START) this.scene.launch('TdUI');
+      else if ((ui.madeN ?? 0) === uiN0 && ui.sys.settings.status === Phaser.Scenes.RUNNING) ui.scene.restart();
+    });
     this.scene.bringToTop('TdUI');
     if (!this.stageN && !this.gv && this.inside < 0) {
-      this.addPortal(PLAZA.x + 6, 72, 'select', 'ประตูแผนที่ ▲'); this.addPortal(70, roadY(70), WILD, '◀ ป่าดงดิบ');
+      this.addPortal(NORTH_X, 72, 'select', 'ประตูแผนที่ ▲'); this.addPortal(70, roadY(70), WILD, '◀ ป่าดงดิบ');
       if (S().level >= GUILD_UNLOCK_LV || guildOf(S())) this.addPortal(MW - 40, roadY(MW - 40), 'guild', guildOf(S()) ? 'หมู่บ้านกิลด์ ▶' : '🏛 กิลด์ ▶');
+      if (wbShown()) this.wbPortal();
     }
     if (this.raid) this.addPortal(GV.SOUTH_GATE.x, GV.VH - 40, 'leave', '🏳 ถอนทัพ ▼');
     else if (this.town) { this.addPortal(GV.NORTH_GATE.x, 64, 'select', 'ประตูแผนที่ ▲'); this.addPortal(GV.WEST_EXIT.x + 6, GV.WEST_EXIT.y, WILD, '◀ ป่าดงดิบ'); this.addPortal(GV.SOUTH_GATE.x, GV.VH - 40, 'starter', 'หมู่บ้านเริ่มต้น ▼'); }
@@ -606,7 +682,7 @@ export class TopDownScene extends Phaser.Scene {
       this.input.on('pointerup', end); this.input.on('pointerupoutside', end); }
 
     this.addOverlay();
-    ambience(this, this.inside >= 0 ? 'room' : this.stageN && !this.wild ? this.st.land.ground : this.wild ? 'forest' : 'village');
+    ambience(this, this.inside >= 0 ? 'room' : this.stageN && !this.wild ? this.st.land.ground : this.wild ? 'forest' : this.winter ? 'snow' : 'village');   // (❄ the winter village: snow falling)
     // UI lives on its own unzoomed camera
     const ui = [this.vignette, this.label, this.joyG = this.add.graphics(), this.arrowG = this.add.graphics().setDepth(100003),
       ...(this.arrowTs = [0, 1, 2].map(() => this.add.text(0, 0, '', { fontFamily: 'sans-serif', fontSize: Math.round(this.scale.height / 46) + 'px', color: '#fff4c8', stroke: '#0b0f0c', strokeThickness: 3 }).setOrigin(0.5).setDepth(100003)))];
@@ -617,7 +693,7 @@ export class TopDownScene extends Phaser.Scene {
     this.events.on('addedtoscene', (o: Phaser.GameObjects.GameObject) => { if (!this.makingUi) uiCam.ignore(o); });
     cam.ignore(ui);
     this.scale.on('resize', () => uiCam.setSize(this.scale.width, this.scale.height));
-    if (this.input.keyboard) { this.keys = this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT') as Record<string, Phaser.Input.Keyboard.Key>; this.input.keyboard.on('keydown-SPACE', () => this.attack()); ['ONE', 'TWO', 'THREE'].forEach((k, i) => this.input.keyboard!.on('keydown-' + k, () => this.castSkill(i))); this.input.keyboard.on('keydown-Q', () => this.toggleAuto()); }
+    if (this.input.keyboard) { this.keys = this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT') as Record<string, Phaser.Input.Keyboard.Key>; this.input.keyboard.on('keydown-SPACE', () => this.attack()); ['ONE', 'TWO', 'THREE', 'FOUR'].forEach((k, i) => this.input.keyboard!.on('keydown-' + k, () => this.castSkill(i))); this.input.keyboard.on('keydown-Q', () => this.toggleAuto()); }
     this.input.mouse?.disableContextMenu();
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => { if (this.ui?.blocks(p) || this.selectUi) return;
       // 🖱 a mouse (PC — a player's report): click the ground to walk there, click a monster (or right-click) to attack
@@ -640,7 +716,7 @@ export class TopDownScene extends Phaser.Scene {
     if (this.inside >= 0) return { x: DOOR.x, y: DOOR.y - 26 };
     if (this.raidMode) return { x: GV.SOUTH_GATE.x, y: GV.SOUTH_GATE.y - 40 };
     if (this.gv) { if (this.arriveAt >= 0) { const d = GV.doorOf(this.arriveAt); return { x: d.x, y: d.y + 22 }; } return GV.VILLAGE_SPAWN; }
-    return { x: PLAZA.x, y: PLAZA.y + 40 };
+    return { x: PLAZA.x, y: PLAZA.y + 80 };
   }
   /** a room of the guild village: floor, walls and door drawn in code (src/world/interiors.ts) */
   paintRoom() {
@@ -753,7 +829,7 @@ export class TopDownScene extends Phaser.Scene {
         V[j * VW + i] = t; continue;
       }
       if (this.stageN) {   // wild stage: one winding trail from the west gate to the east gate, clearings along it, a pond
-        const off = this.trailOff(x, y), n = this.dungeon ? (this.stageN - DUNGEON) * 10 + 2 : this.stageN;
+        const off = this.trailOff(x, y), n = this.tower ? towerLandIdx(TOWER_CUR.f) * 10 + 2 : this.dungeon ? (this.stageN - DUNGEON) * 10 + 2 : this.stageN;
         const g0 = this.st.land.ground;
         const clr = this.clearings.find(c => Math.hypot(x - c.x, (y - c.y) * 1.2) < c.r);
         if (off > 70 && this.ponds.some(c => Math.hypot(x - c.x, (y - c.y) * 1.3) < c.r)) t = 'w';
@@ -767,14 +843,16 @@ export class TopDownScene extends Phaser.Scene {
       // grass islands left inside the larger stone areas
       const wob = fbm(x / 46, y / 46) - 0.5, isl = fbm(x / 24 + 9, y / 24 + 4);
       if (this.gv) { V[j * VW + i] = gvTerrain(x, y, wob, isl); continue; }
-      const rd = Math.abs(x - riverX(y)), pd = Math.hypot(x - POND.x, (y - POND.y) * 1.3);
-      const roadW = 22 + wob * 26;
-      const onRoad = Math.abs(y - roadY(x)) < roadW || (x > 730 && x < 1130 && Math.abs(y - road2Y(x)) < roadW * 0.8) || (Math.abs(x - PLAZA.x) < roadW && y < PLAZA.y) || (Math.abs(x - (PLAZA.x - 40 + (y - PLAZA.y) * 0.35)) < roadW && y > PLAZA.y);
-      const roadCore = Math.abs(y - roadY(x)) < 12 || (Math.abs(x - PLAZA.x) < 12 && y < PLAZA.y) || (Math.abs(x - (PLAZA.x - 40 + (y - PLAZA.y) * 0.35)) < 12 && y > PLAZA.y);
-      if (rd < 30 + wob * 14 || pd < POND.r + wob * 22) t = 'w';
-      else if (Math.hypot(x - PLAZA.x, (y - PLAZA.y) * 1.1) < PLAZA.r + 18 + wob * 60) t = isl > 0.72 && !roadCore ? 'g' : 'c';
-      else if (yardAt(x, y)) t = isl > 0.74 && !roadCore ? 'g' : 'c';
-      else if (onRoad) t = 'd';
+      const pd = Math.hypot(x - POND.x, (y - POND.y) * 1.3), isle = Math.hypot((x - ISLE.x) / ISLE.rx, (y - ISLE.y) / ISLE.ry);
+      // (❄ 28 Nov: wide paved streets with a straight edge, a little wobble only)
+      const street = Math.abs(y - 560) < 31 + wob * 6 || Math.abs(y - 940) < 25 + wob * 6
+        || (Math.abs(x - NORTH_X) < 23 + wob * 6 && y < 940) || (Math.abs(x - SOUTH_X) < 25 + wob * 6 && y > 300 && y < GATE_PLAZA.y)
+        || (Math.abs(y - 300) < 20 + wob * 5 && ((x > 90 && x < NORTH_X) || (x > SOUTH_X && x < MW - 90)));   // (the lanes: a tidy grid of streets)
+      if (streamAt(x, y, wob) || pd < POND.r + wob * 22) t = 'w';
+      else if (isle < 1) t = 'c';   // the island plaza
+      else if (Math.hypot((x - GATE_PLAZA.x) / (GATE_PLAZA.rx + wob * 22), (y - GATE_PLAZA.y) / (GATE_PLAZA.ry + wob * 16)) < 1) t = 'c';   // (🌋 the south plaza)
+      else if (street) t = 'c';
+      else if (yardAt(x, y)) t = isl > 0.74 ? 'g' : 'c';
       V[j * VW + i] = t;
     }
     // roads touching the plaza become paved; roads never touch water (the bridge spans the gap)
@@ -836,7 +914,7 @@ export class TopDownScene extends Phaser.Scene {
     // per-pixel surface from the same vertices (bilinear, threshold 0.5)
     const S: string[] = new Array(MW * MH);
     this.surf = S;
-    const BRS = this.stageN ? [] : this.gv ? gvBridges() : [roadY(930), road2Y(930)].map(cy => ({ x0: riverX(cy) - 46, x1: riverX(cy) + 46, y0: cy - 15, y1: cy + 15 }));
+    const BRS = this.stageN ? [] : this.gv ? gvBridges() : VBRIDGES;
     // one 16px cell at a time: a cell whose four corners agree is one surface throughout (most of the map), only the
     // cells on an edge are worked out per pixel — same result as per-pixel everywhere, a fraction of the work (load time)
     const dryWater = !!LS && (land === 'haunt' || land === 'snow');
@@ -873,6 +951,7 @@ export class TopDownScene extends Phaser.Scene {
     }
     ctx.fillStyle = 'rgba(8,14,12,0.45)'; ctx.fillRect(Math.round(BR.x0), BR.y1 + 1, Math.round(BR.x1 - BR.x0), 3);
     }
+    if (this.winter) snowGround(ctx, MW, MH, S);   // ❄ the winter village: snow on the ground, frost on the stones, cold water
     if (this.textures.exists('td_ground')) this.textures.remove('td_ground');
     this.textures.addCanvas('td_ground', cv);
     this.add.image(0, 0, 'td_ground').setOrigin(0).setDepth(0);
@@ -889,9 +968,16 @@ export class TopDownScene extends Phaser.Scene {
       alpha: { start: 1, end: 0 }, tint: [0xffe08a, 0xff9a3c, 0xff6a2a], frequency: 140, blendMode: 'ADD' }).setDepth(99992);
   }
   fires: { g: Phaser.GameObjects.Image; core: Phaser.GameObjects.Image; x: number; y: number }[] = [];
+  /** 🏆 the village podium (world/villagePodium.ts) */
+  vpod?: VillagePodium;
+  /** ❄ the main village in its winter season (systems/season.ts) */
+  get winter() { return !this.stageN && !this.gv && !this.wild && !this.town && this.inside < 0 && winterOn(); }
   surfAt(x: number, y: number) { x = Math.round(x); y = Math.round(y); return x < 0 || y < 0 || x >= MW || y >= MH ? 'edge' : this.surf[y * MW + x]; }
 
-  block(x: number, y: number) { const i = Math.floor(y / CELL) * (MW / CELL) + Math.floor(x / CELL); if (i >= 0 && i < this.blocked.length) this.blocked[i] = 1; }
+  block(x: number, y: number, soft = false) { const i = Math.floor(y / CELL) * (MW / CELL) + Math.floor(x / CELL); if (i >= 0 && i < this.blocked.length) { this.blocked[i] = 1; if (!soft) this.hard[i] = 1; } }
+  /** the hero's own check: on a monster map props don't block (see `hard`) */
+  heroBlocked(x: number, y: number) { if (x < 0 || y < 0 || x >= MW || y >= MH) return true; return (this.softProps ? this.hard : this.blocked)[Math.floor(y / CELL) * (MW / CELL) + Math.floor(x / CELL)] === 1; }
+  heroCanStand(x: number, y: number) { return !this.heroBlocked(x - 5, y) && !this.heroBlocked(x + 5, y) && !this.heroBlocked(x, y - 2) && !this.heroBlocked(x, y + 1); }
   isBlocked(x: number, y: number) {
     if (x < 0 || y < 0 || x >= MW || y >= MH) return true;
     return this.blocked[Math.floor(y / CELL) * (MW / CELL) + Math.floor(x / CELL)] === 1;
@@ -954,7 +1040,7 @@ export class TopDownScene extends Phaser.Scene {
   prop(key: string, x: number, y: number, foot: number, ox = 0.5) {
     const im = this.add.image(x, y, key).setOrigin(ox, 1).setDepth(y);
     this.contact(x, y - 1, Math.max(10, im.width * 0.8), Math.max(5, im.width * 0.22), 0.4);
-    for (let j = -2; j <= 1; j++) for (let i = -foot; i <= foot; i += 2) this.block(x + i, y + j);
+    for (let j = -2; j <= 1; j++) for (let i = -foot; i <= foot; i += 2) this.block(x + i, y + j, true);
     return im;
   }
 
@@ -984,6 +1070,63 @@ export class TopDownScene extends Phaser.Scene {
       this.add.image(Math.round(x), Math.round(y), 'o_' + kk).setOrigin(0.5, m.foot / m.h).setDepth(y).setScale(0.7 + rnd() * 0.4).setTint(tint); n++;
     }
   }
+  /** 🕳 the dungeon cave (world/cave.ts): the floor is the tunnel, everything else black rock (director 27 Nov) */
+  cave?: Cave;
+  makeCave(n: number) {
+    const c = this.cave = this.tower ? makeCaveGeo(MW, MH, n + TOWER_CUR.f * 7) : makeCaveGeo(MW, MH, n),   // (🗼 a tunnel of its own every floor)
+      lane = c.pts.filter(p => p.s < c.L * 0.3);
+    this.trailMain = x => lane.reduce((b, p) => Math.abs(p.x - x) < Math.abs(b.x - x) ? p : b, lane[0]).y;
+    this.trailOff = (x, y) => Math.max(0, c.off(x, y));
+    this.clearings = [{ x: c.hall.x, y: c.hall.y, r: c.hall.rx * 0.9, boss: true }];   // (the boss's hall: a stone floor)
+    this.ponds = [];
+  }
+  /** after the land's props: only what stands in the tunnel stays; the rock round it is solid and black; torches, rubble,
+   *  crystals and bones line the walls; braziers and pillars in the boss's hall */
+  caveFinish(rnd: () => number) {
+    const c = this.cave!, inside = (x: number, y: number, m = 0) => c.off(x, y) <= m;
+    for (const o of [...this.children.list]) {
+      const g = o as Phaser.GameObjects.Image & { x: number; y: number };
+      // (only the map's own dressing: props 'o_*', their lights / contact shadows, fires — never pooled things like the water ripples)
+      const key = o instanceof Phaser.GameObjects.Image ? o.texture.key : '';
+      const prop = o instanceof Phaser.GameObjects.Image && (key.startsWith('o_') || key === 'td_glow' || key.startsWith('pxsh') || key === 'td_tree' || key === 'td_pine' || key === 'td_rock');
+      if ((prop || o instanceof Phaser.GameObjects.Particles.ParticleEmitter) && !inside(g.x, g.y, 6)) o.destroy();
+    }
+    this.tall = this.tall.filter(o => o.active); this.lamps = this.lamps.filter(o => o.active); this.fires = this.fires.filter(f => f.g.active);
+    // the rock: solid for everyone (hard — not a prop)
+    for (let y = CELL / 2; y < MH; y += CELL) for (let x = CELL / 2; x < MW; x += CELL) if (!inside(x, y, 0)) this.block(x, y);
+    // the drawing: black rock with a soft dark rim, a little dimmer inside (a cave), painted into the ground (the minimap shows it too)
+    const tex = this.textures.get('td_ground'), cv = tex.getSourceImage() as HTMLCanvasElement, ctx = cv.getContext('2d')!;
+    const img = ctx.getImageData(0, 0, MW, MH), d = img.data;
+    for (let y = 0; y < MH; y += 2) for (let x = 0; x < MW; x += 2) {
+      const o = c.off(x + 1, y + 1), k = o <= -1 ? 0.78 : o <= 10 ? 0.78 - (o + 1) / 11 * 0.78 : 0;   // (k: how much light reaches here)
+      const rim = o > -12 && o <= 10 ? 1 - Math.abs(o + 1) / 11 : 0;   // (the wall face: a warm brown band)
+      for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) {
+        const i = ((y + dy) * MW + x + dx) * 4;
+        d[i] = Math.round(d[i] * k + 34 * rim * (k > 0 ? 1 : 0.6)); d[i + 1] = Math.round(d[i + 1] * k + 24 * rim * (k > 0 ? 1 : 0.6)); d[i + 2] = Math.round(d[i + 2] * k + 16 * rim * (k > 0 ? 1 : 0.6));
+      }
+    }
+    ctx.putImageData(img, 0, 0); (tex as Phaser.Textures.CanvasTexture).refresh();
+    this.cameras.main.setBackgroundColor('#000000');
+    // dressing along the walls (both sides, never in the middle of the way)
+    const side = (s: number, sd: number, inset: number) => { const p = c.at(s), h = c.half(s) - inset; return { x: p.x + p.nx * h * sd, y: p.y + p.ny * h * sd }; };
+    const has = (k: string) => !!OM[k];
+    const WALL = ['pp_dung_rubble', 'pp_dung_bones', 'pp_dung_crystal', 'pp_dung_barrel', 'pp_dung_chains', 'pp_forest_shrooms', 'pp_haunt_glowshroom'].filter(has);
+    for (let s = 70; s < c.L - 40; s += 46 + rnd() * 40) {
+      const sd = rnd() < 0.5 ? -1 : 1, q = side(s, sd, 6 + rnd() * 6);
+      if (rnd() < 0.55) this.obj(rnd() < 0.7 ? `rock_${Math.floor(rnd() * 8)}` : `ore_${Math.floor(rnd() * 7)}`, q.x, q.y, 0.6, 4)?.setTint(0x8a7a6a);
+      else if (WALL.length) { const k = WALL[Math.floor(rnd() * WALL.length)]; this.obj(k, q.x, q.y, 0.4, 4)?.setScale(0.8);
+        if (k.includes('crystal') || k.includes('glowshroom')) this.lamps.push(this.add.image(q.x, q.y - 10, 'td_glow').setTint(k.includes('crystal') ? 0x8ac8ff : 0x8affc8).setBlendMode(Phaser.BlendModes.ADD).setDepth(99990).setScale(0.5)); }
+    }
+    if (has('pp_dung_torch')) for (let s = 120, sd = 1; s < c.L - 60; s += 230, sd = -sd) {   // torches on alternate walls, flickering
+      const q = side(s, sd, 4), im = this.obj('pp_dung_torch', q.x, q.y, 0.3, 3); if (!im) continue;
+      const l = this.add.image(q.x, q.y - (OM.pp_dung_torch.foot - OM.pp_dung_torch.top) * 0.75, 'td_glow').setTint(0xffa04a).setBlendMode(Phaser.BlendModes.ADD).setDepth(99990).setScale(1.1);
+      this.tweens.add({ targets: l, alpha: { from: 0.65, to: 1 }, scale: { from: 1.0, to: 1.2 }, duration: 260 + rnd() * 200, yoyo: true, repeat: -1 }); this.lamps.push(l);
+    }
+    const H = c.hall;   // the boss's hall: braziers round it, two pillars at the way in
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + 0.3, x = H.x + Math.cos(a) * H.rx * 0.82, y = H.y + Math.sin(a) * H.ry * 0.8; if (!inside(x, y, -4)) continue;
+      const k = i % 2 && has('pp_dung_pillar') ? 'pp_dung_pillar' : 'pp_dung_brazier'; if (!has(k)) continue; this.obj(k, x, y, 0.4, 5);
+      if (k === 'pp_dung_brazier') { const l = this.add.image(x, y - 22, 'td_glow').setTint(0xff7a3a).setBlendMode(Phaser.BlendModes.ADD).setDepth(99990).setScale(1.2); this.tweens.add({ targets: l, alpha: { from: 0.7, to: 1 }, duration: 300, yoyo: true, repeat: -1 }); this.lamps.push(l); } }
+  }
   makeTrails(n: number) {
     const W = MW, H = MH;
     const wave = (x: number, base: number, ph: number) => base + Math.sin(x / 190 + ph) * 90 + Math.sin(x / 67 + ph * 2) * 18;
@@ -1002,15 +1145,171 @@ export class TopDownScene extends Phaser.Scene {
     this.ponds = [{ x: W * (0.2 + r() * 0.6), y: (y1(W * 0.5) + y2(W * 0.5)) / 2, r: 50 + r() * 20 }, { x: W * (0.2 + r() * 0.6), y: (y2(W * 0.5) + y3(W * 0.5)) / 2, r: 45 + r() * 20 }];
   }
 
+  // ---------- 🌋 the world boss's arena (map WBOSS_N — systems/worldBoss.ts) ----------
+  arena = { cx: 0, cy: 0, rx: 0, ry: 0 };
+  warMusic?: WarMusic;
+  /** a round arena in the middle (open ground — the boss runs around it), a short road in from the gate on the left */
+  makeArena() {
+    const W = MW, H = MH, A = this.arena = { cx: W * WB_ARENA.fx, cy: H * WB_ARENA.fy, rx: WB_ARENA.rx, ry: WB_ARENA.ry };
+    const road = (x: number) => A.cy + Math.sin(x / 120) * 14;
+    this.trailMain = x => (x < A.cx - A.rx * 0.7 ? road(x) : A.cy);
+    this.trailOff = (x, y) => { const e = Math.hypot((x - A.cx) / A.rx, (y - A.cy) / A.ry); return Math.min(e <= 1 ? 0 : (e - 1) * Math.min(A.rx, A.ry), x < A.cx ? Math.abs(y - road(x)) : 999); };
+    this.clearings = [{ x: A.cx, y: A.cy, r: 320 }, { x: A.cx - 300, y: A.cy - 140, r: 130 }, { x: A.cx + 300, y: A.cy + 140, r: 130 }, { x: A.cx + 280, y: A.cy - 160, r: 120 }, { x: A.cx - 280, y: A.cy + 160, r: 120 }];
+    this.ponds = [];
+  }
+  /** the arena's dressing: a ring of statues, pillars and fire from every land around it (director: "things from every map"),
+   *  battle debris on the outer ground, and a rune circle drawn on the floor */
+  wbArena(rnd: () => number, pick: (k: string, n: number) => string, free: (x: number, y: number, r: number) => boolean) {
+    const A = this.arena, has = (k: string) => !!OM[k];
+    const ring = ['pp_heaven_statue', 'pp_dung_statue', 'pp_lava_obelisk', 'pp_haunt_angel', 'pp_snow_statue', 'pp_forest_shrine', 'pp_heaven_pillar', 'pp_dung_pillar', 'pp_lava_pillar', 'pp_heaven_arch'].filter(has);
+    const fire = ['pp_dung_brazier', 'pp_war_brazier', 'pp_dung_torch'].filter(has);
+    const N = 22;
+    for (let i = 0; i < N; i++) {
+      const a = i / N * Math.PI * 2; if (Math.cos(a) < -0.9) continue;   // (the way in on the left stays open)
+      const x = A.cx + Math.cos(a) * (A.rx + 34), y = A.cy + Math.sin(a) * (A.ry + 26), k = i % 2 ? fire[i % fire.length] : ring[(i >> 1) % ring.length];
+      if (!k || this.isBlocked(x, y)) continue;
+      const im = this.obj(k, x, y, 0.4, 10, true, k.includes('brazier') || k.includes('torch') ? 0.9 : 0.85);
+      if (im && k.includes('snow')) im.setTint(0xa8c8ff); if (im && k.includes('heaven')) im.setTint(0xc4c4f0);
+      if (im && fire.includes(k)) { const l = this.add.image(x, y - (OM[k].foot - OM[k].top) * 0.7, 'td_glow').setTint(0xff7a3a).setBlendMode(Phaser.BlendModes.ADD).setDepth(99990).setScale(0.9); this.tweens.add({ targets: l, alpha: { from: 0.55, to: 0.95 }, duration: 260 + Math.random() * 200, yoyo: true, repeat: -1 }); }
+    }
+    // battle debris of every land on the ground outside the arena (bones, weapons, rubble, crystals, banners)
+    const debris = ['pp_war_weapons', 'pp_war_banner', 'pp_war_crater', 'pp_lava_bones', 'pp_lava_spike', 'pp_dung_rubble', 'pp_dung_chains', 'pp_haunt_skulls', 'pp_haunt_grave1', 'pp_snow_spike', 'pp_heaven_rubble', 'pp_heaven_crystal', 'pp_forest_rockpile'].filter(has);
+    for (let n = 0, k = 0; k < 700 && n < 46; k++) {
+      const x = 30 + rnd() * (MW - 60), y = 60 + rnd() * (MH - 80), e = Math.hypot((x - A.cx) / A.rx, (y - A.cy) / A.ry);
+      if (e < 1.14 || this.trailOff(x, y) < 40 || !free(x, y, 16)) continue;
+      const key = debris[Math.floor(rnd() * debris.length)]; if (!key) break;
+      const im = this.obj(key, x, y, 0.5, 4, true, 0.85); if (im && key.includes('snow')) im.setTint(0xa8c8ff); n++;
+    }
+    for (let k = 0; k < 40; k++) { const a = rnd() * Math.PI * 2, d = 0.25 + rnd() * 0.7, x = A.cx + Math.cos(a) * A.rx * d, y = A.cy + Math.sin(a) * A.ry * d; this.add.image(Math.round(x), Math.round(y), 'o_' + pick('pebble', 6)).setOrigin(0.5, 0.85).setDepth(2).setTint(0x9a8ab8); }
+    // the rune circle on the floor (drawn — it glows slowly)
+    const g = this.add.graphics().setDepth(1.5).setBlendMode(Phaser.BlendModes.ADD);
+    const ell = (r: number, w: number, col: number, al: number) => { g.lineStyle(w, col, al); g.strokeEllipse(A.cx, A.cy, A.rx * 2 * r, A.ry * 2 * r); };
+    // a seal in the middle (not across the whole floor): two rings, rune ticks, a six-point star
+    const R = 0.34;
+    ell(R, 4, 0x9a3aff, 0.4); ell(R * 0.86, 2, 0xff7a3a, 0.4); ell(R * 0.4, 2, 0xc07aff, 0.35);
+    for (let i = 0; i < 36; i++) { const a = i / 36 * Math.PI * 2, r1 = i % 3 ? R * 0.9 : R * 0.8; g.lineStyle(2, 0xc07aff, 0.38); g.lineBetween(A.cx + Math.cos(a) * A.rx * r1, A.cy + Math.sin(a) * A.ry * r1, A.cx + Math.cos(a) * A.rx * R * 0.97, A.cy + Math.sin(a) * A.ry * R * 0.97); }
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 - Math.PI / 2, b = a + Math.PI * 2 / 3; g.lineStyle(2, 0xff8a4a, 0.3); g.lineBetween(A.cx + Math.cos(a) * A.rx * R * 0.84, A.cy + Math.sin(a) * A.ry * R * 0.84, A.cx + Math.cos(b) * A.rx * R * 0.84, A.cy + Math.sin(b) * A.ry * R * 0.84); }
+    ell(0.97, 3, 0x7a2aff, 0.22);   // (the arena's edge)
+    this.tweens.add({ targets: g, alpha: { from: 0.55, to: 1 }, duration: 2200, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+  }
+  /** 🌋 the village's world boss gate: big, south of the village, a pillar of fire-violet light — gone when the event ends */
+  wbPortal() {
+    const x = Math.round(GATE_PLAZA.x), y = GATE_PLAZA.y + 4;   // (the middle of the south plaza)
+    this.addPortal(x, y, WBOSS_N, '');
+    const p = this.portals[this.portals.length - 1]; p.label.setText('🌋 บอสโลก').setFontSize(11).setColor('#ffd0a0').setStroke('#3a0808', 4).setY(y - 64);
+    this.tweens.add({ targets: p.label, scale: { from: 1, to: 1.12 }, duration: 600, yoyo: true, repeat: -1 });
+    const big = fx2(this, 'fx_warp2', x, y, 2.1, 1.7); big?.setBlendMode(Phaser.BlendModes.ADD).setTint(0xff6a8a);
+    const beam = this.add.rectangle(x, y - 70, 34, 140, 0xb05aff, 0.22).setBlendMode(Phaser.BlendModes.ADD).setDepth(y - 1);
+    const core = this.add.rectangle(x, y - 70, 10, 140, 0xffc08a, 0.35).setBlendMode(Phaser.BlendModes.ADD).setDepth(y - 1);
+    this.tweens.add({ targets: [beam, core], alpha: { from: 0.5, to: 1 }, scaleX: { from: 0.85, to: 1.15 }, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    const r1 = this.add.ellipse(x, y, 110, 40).setStrokeStyle(2, 0xff7a4a, 0.9).setDepth(2.2).setBlendMode(Phaser.BlendModes.ADD), r2 = this.add.ellipse(x, y, 80, 28).setStrokeStyle(2, 0xc07aff, 0.9).setDepth(2.2).setBlendMode(Phaser.BlendModes.ADD);
+    this.tweens.add({ targets: r1, scale: { from: 0.8, to: 1.25 }, alpha: { from: 1, to: 0 }, duration: 1400, repeat: -1 });
+    this.tweens.add({ targets: r2, scale: { from: 0.7, to: 1.3 }, alpha: { from: 1, to: 0 }, duration: 1400, delay: 700, repeat: -1 });
+    if (this.textures.exists('td_glow')) this.add.particles(x, y - 6, 'td_glow', { lifespan: 1600, speedY: { min: -70, max: -30 }, speedX: { min: -14, max: 14 }, scale: { start: 0.35, end: 0 }, alpha: { start: 0.8, end: 0 }, tint: [0xff6a3a, 0xc07aff, 0xffd08a], blendMode: 'ADD', frequency: 90 }).setDepth(y + 1);
+    for (let dy = -6; dy <= 6; dy += 3) for (let dx = -40; dx <= 40; dx += 4) this.reserved.add(Math.round((x + dx) / 4) + ',' + Math.round((y + dy) / 4));
+  }
+
   // ---------- daily dungeon ----------
-  dWave = 0; dEnd = 0; dDone = false;
+  dWave = 0; dEnd = 0; dDone = false; twWarn = 0;
+  /** (cave) where the next wave waits / the hall: the point the hero walks to (AUTO, the guide arrow); null = nothing left */
+  caveNext(): { x: number; y: number; s: number } | null {
+    const c = this.cave, d = this.combat.dungeon; if (!c || !d || this.dDone) return null;
+    const n = this.caveWaves(); if (d.wave > n) return null;
+    if (d.wave === n) return { x: c.hall.x, y: c.hall.y, s: c.L };
+    const s = Math.min(c.L, caveWaveAt(c, d.wave, n) + 60), p = c.at(s); return { x: p.x, y: p.y, s };
+  }
+  caveT = 0;
+  /** (cave) the hero walked far enough down the tunnel and the last wave is dead: the next one comes out ahead */
+  caveStep(time: number) {
+    const c = this.cave, d = this.combat.dungeon; if (!c || !d || this.dDone || this.dead || time < this.caveT) return;
+    this.caveT = time + 250;
+    const n = this.caveWaves(); if (d.left > 0 || d.wave > n) return;
+    const h = this.hero, s = c.near(h.x, h.y).s, inHall = Math.hypot((h.x - c.hall.x) / c.hall.rx, (h.y - c.hall.y) / c.hall.ry) < 1.25;
+    if (d.wave < n ? s >= caveWaveAt(c, d.wave, n) - 30 : inHall || s >= c.L - 80) { this.cavePrep(d.wave); this.combat.nextWave(); }
+  }
+  cavePick: () => { x: number; y: number } = () => ({ x: 0, y: 0 });
+  /** the packs met down the tunnel before the hall (🗼 the tower floor's own count) */
+  caveWaves() { return this.tower ? towerWaves(TOWER_CUR.f).length : DUNGEON_WAVES.length; }
+  /** spots for wave k: a stretch of tunnel ahead of where it is met (the boss: the hall's middle, its guards beside it) */
+  cavePrep(k: number) {
+    const c = this.cave!, n = this.caveWaves();
+    if (this.tower && k >= n) k = -1;   // (🗼 the hall: the boss in the far middle, the pack spread over the far side)
+    if (k < 0) {   // 🗼 the hall: the boss in the far middle, the rest spread over the far side (never on the hero)
+      const H = c.hall, boss = { x: H.x + H.rx * 0.35, y: H.y }; let first = true;
+      this.cavePick = () => {
+        if (first && towerBossFloor(TOWER_CUR.f)) { first = false; return boss; } first = false;
+        for (let i = 0; i < 40; i++) { const a = (Math.random() - 0.5) * Math.PI * 1.3, r = 0.35 + Math.random() * 0.5, x = H.x + Math.cos(a) * H.rx * r, y = H.y + Math.sin(a) * H.ry * r; if (this.canStand(x, y) && Math.hypot(x - this.hero.x, y - this.hero.y) > 140) return { x, y }; }
+        return { x: H.x + 60, y: H.y };
+      };
+      return;
+    }
+    if (k >= n) { const H = c.hall, list = [{ x: H.x + 30, y: H.y }, { x: H.x - 40, y: H.y + 36 }, { x: H.x - 40, y: H.y - 36 }]; let i = 0; this.cavePick = () => list[Math.min(i++, list.length - 1)]; return; }
+    const s0 = caveWaveAt(c, k, n) + 150, s1 = s0 + 170;
+    this.cavePick = () => {
+      for (let i = 0; i < 30; i++) { const s = s0 + Math.random() * (s1 - s0), p = c.at(s), w = c.half(s) * 0.62 * (Math.random() * 2 - 1), x = p.x + p.nx * w, y = p.y + p.ny * w; if (this.canStand(x, y)) return { x, y }; }
+      const p = c.at(s0); return { x: p.x, y: p.y };
+    };
+  }
   startDungeon(spot: () => { x: number; y: number }) {
-    this.dWave = 0; this.dDone = false; this.dEnd = this.time.now + DUNGEON_SECS * 1000;
+    this.dWave = 0; this.dDone = false; this.dEnd = this.time.now + (this.tower ? TOWER_SECS : DUNGEON_SECS) * 1000;
+    if (this.tower && this.cave) {   // 🗼 one floor: walk into the hall, its monsters come out, kill them all → the stairs up
+      const f = TOWER_CUR.f, W = towerWaves(f).length; this.caveT = 0;
+      const boss = towerBossFloor(f); this.twWarn = 0;
+      // 🎬 (director 28 Nov: "like a AAA game") the floor's title card, the stage track, a banner as each pack comes, the boss's entrance
+      this.combat.startTower(f, () => this.cavePick(), w => {
+        this.dWave = w; towerTrack(w - 1, W + 1, boss, f);
+        if (w <= W) { towerBanner(`⚔ ${tr('ด่าน')} ${w} / ${W + 1}`, tr('มอนพุ่งออกมาแล้ว!')); this.cameras.main.shake(160, 0.004); sfx.hit?.(); }
+        else if (boss) { towerBanner(`👑 ${this.st.land.boss.name}`, tr('บอสปรากฏตัว!'), true); towerFlash('rgba(255,60,40,.55)'); this.cameras.main.shake(700, 0.012); sfx.bossRoar(); }
+        else { towerBanner(`⚔ ${tr('ด่านสุดท้าย')}`, tr('ห้องโถง — กวาดให้เกลี้ยง!')); this.cameras.main.shake(260, 0.006); }
+      }, () => this.clearTower());
+      towerIntro(f, this.st.land.name, W + 1, boss); towerTrack(0, W + 1, boss, f);
+      this.events.once('shutdown', () => towerTrackOff());
+      void spot; return;
+    }
+    if (this.cave) {   // 🕳 the cave: waves wait down the tunnel (caveStep starts each one), the boss + 2 guards in the hall at the end
+      this.caveT = 0;
+      this.combat.startDungeon(this.stageN - DUNGEON, S().level, () => this.cavePick(), w => {
+        this.dWave = w; bus.emit(EV.TOAST, w > DUNGEON_WAVES.length ? `👑 ${this.st.land.boss.name} และลูกน้องในห้องโถงสุดถ้ำ!` : `⚔ คลื่นที่ ${w}/${DUNGEON_WAVES.length} โผล่ออกมาข้างหน้า!`, '#ffb080');
+      }, () => this.clearDungeon(), () => bus.emit(EV.TOAST, '✔ เคลียร์แล้ว! เดินลึกเข้าไปในถ้ำต่อ ➜', '#9fffb0'));
+      void spot; return;
+    }
     const c = this.clearings.reduce((b, q) => Math.abs(q.x - MW * 0.55) < Math.abs(b.x - MW * 0.55) ? q : b, this.clearings[0]);
     const near = () => { for (let i = 0; i < 40; i++) { const x = c.x + (Math.random() - 0.5) * c.r * 2.4, y = c.y + (Math.random() - 0.5) * c.r * 1.8; if (!this.isBlocked(x, y) && this.surfAt(x, y) !== 'water') return { x, y }; } return spot(); };
     this.combat.startDungeon(this.stageN - DUNGEON, S().level, near, w => {
       this.dWave = w; bus.emit(EV.TOAST, w > DUNGEON_WAVES.length ? `👑 คลื่นสุดท้าย: ${this.st.land.boss.name}!` : `⚔ คลื่นที่ ${w}/${DUNGEON_WAVES.length + 1}`, '#ffb080');
     }, () => this.clearDungeon());
+  }
+  /** 🗼 the floor is clear: the server checks it and pays the first clear; then up the stairs to the next floor */
+  clearTower(tries = 0) {
+    if ((this.dDone && !tries) || this.dead) return; this.dDone = true;
+    const done = (r: ReturnType<typeof act<'towerClear'>>) => this.towerCleared(r, tries);
+    if (isOnline()) actServer('towerClear', {}).then(done); else done(act('towerClear', {}));
+  }
+  towerCleared(r: ReturnType<typeof act<'towerClear'>>, tries = 0) {
+    // (players 28 Nov: "after floor 30 it did not move on", "no way out") an answer lost while the connection dropped is asked
+    //  again (the server answers the same, paid once); any other refusal says why and opens the way home right by the hero
+    if (refused(r)) {
+      const why = (r as { refused: string }).refused;
+      if (['timeout', 'offline'].includes(why) && tries < 8 && this.sys.isActive()) { bus.emit(EV.TOAST, '📡 กำลังส่งผลชั้นนี้ให้เซิร์ฟ…', '#c8f0ff'); this.time.delayedCall(2500, () => { if (this.sys.isActive() && this.tower) this.clearTower(tries + 1); }); return; }
+      this.dDone = true; bus.emit(EV.TOAST, `⚠ เซิร์ฟไม่รับผลชั้นนี้ (${why}) — กด 🏳 ออกจากหอคอย แล้วเข้าใหม่ได้`, '#ff8a6a'); return;
+    }
+    sfx.chest(); this.levelUpFx(); this.combat.vfx.star(this.hero.x, this.hero.y - 30, 0xffd84a, 2.4);
+    const parts = [r.gold ? `💰${r.gold.toLocaleString()}` : '', r.shards ? `💎ผลึก ${r.shards}` : '', (r as { boxes?: number }).boxes ? `🎁กล่องลับ ${(r as { boxes?: number }).boxes}` : '', ...r.gear.map(g => (g as { dis?: { shards: number } }).dis ? `⚙ ${itemDef(g.id).name} → 💎${(g as { dis: { shards: number } }).dis.shards}` : `🛡 ${itemDef(g.id).name}`), r.title ? `🏷 ฉายา「${SPECIAL_TITLES[r.title] ?? r.title}」` : ''].filter(Boolean).join(' • ');
+    void parts;   // (the clear card shows the rewards — no toast on top of it)
+    towerClearCard(r.f, r.first, r.gold, r.shards, (r as { boxes?: number }).boxes ?? 0, r.gear, r.title ? SPECIAL_TITLES[r.title] ?? r.title : ''); { const W1 = towerWaves(r.f).length + 1; towerTrack(W1, W1, towerBossFloor(r.f), r.f); }   // 🎬 the clear card
+    // (director 28 Nov: "rewards must be clear and must arrive") the set piece pops up like any rare drop; a full bag → the mailbox
+    for (const g of r.gear) if (!(g as { dis?: unknown }).dis) bus.emit('loot:popup', { id: g.id, rar: g.rar, set: g.set });   // (👑 dismantled by the VIP setting: no popup)
+    if ((r as { mailed?: boolean }).mailed) bus.emit(EV.TOAST, '📬 กระเป๋าเต็ม — รางวัลหอคอยส่งไปที่จดหมายแล้ว (เมนู → จดหมาย)', '#ffd84a');
+    saveGame(S()); bus.emit(EV.STATE_CHANGED);
+    if (r.next) {   // up the stairs after a breath (the way out stays open: walk into it to go home)
+      bus.emit(EV.TOAST, `⬆ วาปขึ้นชั้น ${r.next} ใน 4 วินาที… (จะพอแค่นี้ กด 🏳 ออกจากหอคอย)`, '#c8f0ff');
+      this.time.delayedCall(4000, () => { if (!this.sys.isActive() || this.dead || !this.tower) return; towerFlash(); this.levelUpFx(); this.cameras.main.fadeOut(250); this.time.delayedCall(260, () => { showWait(); this.scene.restart({ stage: TOWER, floor: r.next }); }); });
+    } else bus.emit(EV.TOAST, '👑 พิชิตยอดหอคอยแล้ว! กด 🏳 ออกจากหอคอย', '#ffd84a');
+  }
+  /** 🗼 into the tower at floor f (the tower window): the server checks the floor may be entered */
+  enterTower(f: number) {
+    const s = S(); if (s.outfit === 'gather') s.outfit = 'hunt';
+    saveGame(s); this.portalCool = this.time.now + 99999; this.cameras.main.fadeOut(250); this.time.delayedCall(260, () => showWait()); this.time.delayedCall(300, () => this.scene.restart({ stage: TOWER, floor: f }));
   }
   clearDungeon() {
     if (this.dDone || this.dead) return;
@@ -1021,7 +1320,9 @@ export class TopDownScene extends Phaser.Scene {
     if (refused(r)) { bus.emit(EV.TOAST, 'เซิร์ฟไม่รับผลดันเจี้ยน', '#ff8a6a'); return; }
     this.dDone = true; sfx.chest(); this.levelUpFx(); this.combat.vfx.star(this.hero.x, this.hero.y - 30, 0xffd84a, 2.4);
     bus.emit(EV.TOAST, `🎁 ผ่านดันเจี้ยน! 💰${r.gold.toLocaleString()} + ผลึกมานา ${r.shards}`, '#ffd84a');
-    for (const g of r.gear) { bus.emit(EV.TOAST, `◆ ${SETS[g.set!].name}: ${idef(g.id).name}`, '#' + SETS[g.set!].col.toString(16).padStart(6, '0')); bus.emit('loot:popup', { id: g.id, rar: g.rar, set: g.set }); }
+    for (const g of r.gear) { const dz = (g as { dis?: { shards: number; cores: number } }).dis; if (dz) { bus.emit(EV.TOAST, `⚙ ${idef(g.id).name} → ${idef('mana_shard').name} x${dz.shards}${dz.cores ? ` + ${idef('ancient_core').name} x${dz.cores}` : ''}`, '#b8a8ff'); continue; }   // (👑 dismantled by the VIP setting)
+      bus.emit(EV.TOAST, g.set && SETS[g.set] ? `◆ ${SETS[g.set].name}: ${idef(g.id).name}` : `◆ ${idef(g.id).name}`, g.set && SETS[g.set] ? '#' + SETS[g.set].col.toString(16).padStart(6, '0') : '#ffe7a0'); bus.emit('loot:popup', { id: g.id, rar: g.rar, set: g.set }); }
+    { const lk = (r as { lucky?: { set: string; rar: number } }).lucky; if (lk && SETS[lk.set]) { sfx.levelUp(); this.cameras.main.flash(500, 255, 230, 140); bus.emit(EV.TOAST, `🍀 โชคดีมาก! ได้ ${SETS[lk.set].name} ครบชุด 3 ชิ้น (${lk.rar >= 5 ? 'SL' : lk.rar >= 4 ? 'Legend' : 'Super Rare'}) — รับที่ 📬 จดหมาย`, '#9fffb0'); } }   // (🍀 the lucky set of the 3 days)
     { const pp = this.landing(this.hero.x + 40, this.hero.y) ?? { x: this.hero.x, y: this.hero.y }; this.addPortal(pp.x, pp.y, 0, 'กลับหมู่บ้าน'); } saveGame(S()); bus.emit(EV.STATE_CHANGED);
   }
 
@@ -1214,9 +1515,11 @@ export class TopDownScene extends Phaser.Scene {
       const r = rnd(), im = this.add.image(Math.round(x), Math.round(y), 'o_' + (r < 0.5 ? pick('rock', 8) : r < 0.75 && g !== 'heaven' ? pick('tuft', 2) : pick('pebble', 6))).setOrigin(0.5, 0.85).setDepth(y);
       if (g === 'heaven') im.setTint(0xb8b0e0);   // (🪽 no green tufts in the fallen heaven; stones in its violet)
     }
+    if (this.cave) this.caveFinish(rnd);
     const gy = this.trailMain(24);
     this.gateSpots = [];   // (player report 14 Nov: a dungeon has no corner gates — the last map's spots put heroes inside its walls)
-    this.addPortal(46, gy, 0, 'กลับหมู่บ้าน'); if (!this.dungeon && !this.townRaid) this.cornerGates();
+    if (isWbMap(this.stageN)) this.wbArena(rnd, pick, free);
+    this.addPortal(46, gy, 0, 'กลับหมู่บ้าน'); if (!this.dungeon && !this.townRaid && !isWbMap(this.stageN)) this.cornerGates();
     { const ax = this.dungeon ? 130 : 56; this.arrive(ax, this.trailMain(ax)); }   // (player report 23 Nov: the dungeon started ON its way-out door — one step left and the day's run was gone)
     // monsters appear anywhere walkable, away from the gate and out of the hero's sight
     const spot = () => {
@@ -1250,11 +1553,12 @@ export class TopDownScene extends Phaser.Scene {
       }
       return { x: MW * 0.5, y: this.trailMain(MW * 0.5) };
     };
-    if (this.dungeon) { this.portals[this.portals.length - 1].label.setText('ออกจากดันเจี้ยน'); this.startDungeon(spot); return; }
+    if (this.dungeon) { this.portals[this.portals.length - 1].label.setText(this.tower ? 'ออกจากหอคอย' : 'ออกจากดันเจี้ยน'); this.startDungeon(spot); return; }
     if (this.townRaid) {   // ⚔ the village raid: the room brings the monsters; the five central buildings stand here
       this.rv = new RaidView(this as never, raidAtLocal() ?? 0); this.combat.stage = raidStage(S().level);
       this.hero.setPosition(768, 590); this.cameras.main.centerOn(768, 590); void spot; return;
     }
+    if (isWbMap(this.stageN)) { this.combat.stage = this.st; void spot; return; }   // (🌋 only the room's boss here — no monsters of one's own)
     const boss = this.clearings.find(c => c.boss) ?? null;
     this.combat.spawnMap(this.stageN, spot, boss ? { x: boss.x, y: boss.y } : null);
     if (isPvp(this.stageN) && brRound()?.phase !== 'fight') this.combat.setHold(true);   // (⚔ the lobby: nothing to farm while waiting — director 15 Nov)
@@ -1318,6 +1622,11 @@ export class TopDownScene extends Phaser.Scene {
       if (s.level < 100) bus.emit(EV.TOAST, '⚠ ดินแดนเทวาล่มสลาย: มอน Lv110 — แข็งแกร่งพอค่อยลุยลึก ระวังตัวด้วย!', '#ffb08a');
       saveGame(s); this.portalCool = this.time.now + 99999; this.cameras.main.fadeOut(250); this.time.delayedCall(260, () => showWait()); this.time.delayedCall(300, () => this.scene.restart({ stage: n })); return;
     }
+    if (isWbMap(n)) {   // 🌋 the world boss: anyone, any level — only while the event is on
+      if (!wbLive()) { sfx.error(); bus.emit(EV.TOAST, wbShown() ? '🌋 บอสโลกยังไม่เปิด / จบแล้ว' : '🌋 ตอนนี้ไม่มีอีเวนต์บอสโลก', '#ff8a6a'); return; }
+      if (s.outfit === 'gather') s.outfit = 'hunt';
+      saveGame(s); this.portalCool = this.time.now + 99999; this.cameras.main.fadeOut(250); this.time.delayedCall(260, () => showWait()); this.time.delayedCall(300, () => this.scene.restart({ stage: n })); return;
+    }
     if (isRaid(n)) {   // ⚔ the village raid: anyone may come, any level
       if (s.outfit === 'gather') s.outfit = 'hunt';
       saveGame(s); this.portalCool = this.time.now + 99999; this.cameras.main.fadeOut(250); this.time.delayedCall(260, () => showWait()); this.time.delayedCall(300, () => this.scene.restart({ stage: RAID })); return;
@@ -1367,10 +1676,10 @@ export class TopDownScene extends Phaser.Scene {
   bountyT = 0;
 
   /** the stage select is a TdUI panel (same skin as the other windows) */
-  stageSelect() {   // 🗺 the new map window (ui/mapSelectDom.ts — director 22 Nov: beautiful, modern, easy to pick and read)
+  stageSelect(pick?: number) {   // 🗺 the new map window (ui/mapSelectDom.ts — director 22 Nov: beautiful, modern, easy to pick and read)
     const u = this.ui; this.portalCool = this.time.now + 600; if (!u) return;
     const faces = new Map<string, string>(), tex = u.textures;
-    openMapSelect({ s: S(), dungeon: () => act('dungeonInfo', {}) as { used: number; max: number }, go: n => this.enterStage(n), openDungeon: () => u.panels.open('dungeon'),
+    openMapSelect({ s: S(), dungeon: () => act('dungeonInfo', {}) as { used: number; max: number }, go: n => this.enterStage(n), openDungeon: () => u.panels.open('dungeon'), openTower: () => u.panels.open('tower'), pick,
       load: (keys, done) => loadIdle(u, keys, done),
       face: key => { if (faces.has(key)) return faces.get(key)!; const k = `c_${key}_idle`; if (!tex.exists(k)) return ''; try { const d = tex.getBase64(k, 0) as string; faces.set(key, d); return d; } catch { return ''; } } });
   }
@@ -1448,9 +1757,11 @@ export class TopDownScene extends Phaser.Scene {
     if (!OM[k]) { if (!OM[name] || !makeRuin(this, 'o_' + name, 'o_' + k)) return this.obj(name, x, y, fw, fd, shadow, sc); OM[k] = OM[name]; }
     return this.obj(k, x, y, fw, fd, shadow, sc);
   }
+  /** a picture's key — in the winter village its snowy copy (world/winter.ts) */
+  okey(name: string) { if (!this.winter) return 'o_' + name; if (this.textures.exists('ow_' + name)) return 'ow_' + name; const k = snowKindOf(name); return k ? snowTex(this, 'o_' + name, 'os_' + name, k) : 'o_' + name; }
   obj(name: string, x: number, y: number, fw = 0.5, fd = 6, shadow = true, sc = 1) {
     const m = OM[name]; if (!m) return null;
-    const im = this.add.image(Math.round(x), Math.round(y), 'o_' + name).setOrigin(0.5, m.foot / m.h).setDepth(y).setScale(sc);
+    const im = this.add.image(Math.round(x), Math.round(y), this.okey(name)).setOrigin(0.5, m.foot / m.h).setDepth(y).setScale(sc);
     if ((m.foot - m.top) * sc > 36) this.tall.push(im);   // tall things fade when the hero walks behind them
     const w = (m.x1 - m.x0) * fw * sc;
     if (shadow) {
@@ -1460,7 +1771,7 @@ export class TopDownScene extends Phaser.Scene {
       const tree = /^(oak|pine|dead|jtree|palm)_/.test(name);
       if ((m.foot - m.top) * sc > 24) this.castShadow(im, false, tree ? Math.round((m.foot - m.top) * 0.38) : 0);
     }
-    if (!ROCKY.test(name)) for (let j = -fd; j <= 1; j += 2) for (let i = -w / 2; i <= w / 2; i += 2) this.block(x + i, y + j);   // (director: every kind of rock can be walked over — heroes kept getting stuck)
+    if (!ROCKY.test(name)) for (let j = -fd; j <= 1; j += 2) for (let i = -w / 2; i <= w / 2; i += 2) this.block(x + i, y + j, true);   // (director: every kind of rock can be walked over — heroes kept getting stuck)
     if (m.chim) this.smoke(Math.round(x) - m.w / 2 * sc + m.chim[0] * sc, Math.round(y) - m.foot * sc + m.chim[1] * sc);
     return im;
   }
@@ -1497,16 +1808,27 @@ export class TopDownScene extends Phaser.Scene {
       for (let j = -(m.foot - m.top) - 60; j <= 40; j += 4) for (let i = -(m.x1 - m.x0) * 0.75; i <= (m.x1 - m.x0) * 0.75; i += 4) if (!this.isBlocked(x + i, y + j)) this.reserved.add(Math.round((x + i) / 4) + ',' + Math.round((y + j) / 4));
     }
     for (const P of PLOTS) for (let j = -200; j <= 150; j += 4) for (let i = -96; i <= 96; i += 4) this.reserved.add(Math.round((P.x + i) / 4) + ',' + Math.round((P.y + j) / 4));
+    // 🌋 the south plaza and its road stay clear (trees, crates, rocks); lantern posts line the road, braziers flank the plaza
+    for (let j = -GATE_PLAZA.ry - 70; j <= GATE_PLAZA.ry + 40; j += 4) for (let i = -GATE_PLAZA.rx - 60; i <= GATE_PLAZA.rx + 60; i += 4) this.reserved.add(Math.round((GATE_PLAZA.x + i) / 4) + ',' + Math.round((GATE_PLAZA.y + j) / 4));
+    for (let y = 600; y < GATE_PLAZA.y; y += 4) for (let i = -50; i <= 50; i += 4) this.reserved.add(Math.round((southX(y) + i) / 4) + ',' + Math.round(y / 4));
+    // (❄ the island plaza stays open: the podium, the monument, the well)
+    for (let j = -ISLE.ry; j <= ISLE.ry; j += 4) for (let i = -ISLE.rx; i <= ISLE.rx; i += 4) this.reserved.add(Math.round((ISLE.x + i) / 4) + ',' + Math.round((ISLE.y + j) / 4));
+    if (OM.pp_vil_lanternpost) for (const y of [660, 780, 860, 1040]) for (const s of [-1, 1]) { const x = southX(y) + s * 40; if (!this.isBlocked(x, y)) this.obj('pp_vil_lanternpost', x, y, 0.4, 4, true, 0.8); }
+    for (const s of [-1, 1]) { const k = OM.pp_dung_brazier ? 'pp_dung_brazier' : OM.pp_war_brazier ? 'pp_war_brazier' : ''; const x = GATE_PLAZA.x + s * (GATE_PLAZA.rx + 18), y = GATE_PLAZA.y - 6;
+      if (k && !this.isBlocked(x, y)) { this.obj(k, x, y, 0.4, 6, true, 0.8); const l = this.add.image(x, y - (OM[k].foot - OM[k].top) * 0.6, 'td_glow').setTint(0xffa04a).setBlendMode(Phaser.BlendModes.ADD).setDepth(99990).setScale(0.8); this.tweens.add({ targets: l, alpha: { from: 0.55, to: 0.95 }, duration: 300, yoyo: true, repeat: -1 }); } }
     const near = (x: number, y: number) => this.reserved.has(Math.round(x / 4) + ',' + Math.round(y / 4));
     // market stalls and village clutter around the plaza
-    for (const [x, y] of [[600, 520], [652, 500], [436, 522]]) this.obj(pick('stall', 5), x, y, 0.8, 10);
-    for (const [k, x, y] of [['well_0', 590, 318], ['sign_0', 880, 456]] as [string, number, number][]) this.obj(k, x, y, 0.7, 4);
+    VSTALLS.forEach(([x, y], i) => this.obj(`stall_${i % 5}`, x, y, 0.8, 10));
+    for (const [k, x, y] of [['well_0', VWELL.x, VWELL.y], ['sign_0', NORTH_X + 46, 150]] as [string, number, number][]) this.obj(k, x, y, 0.7, 4);
     if (this.textures.exists('monument')) {   // 🗿 the supporters' monument (its names: walk up to it)
       const m = this.add.image(MONUMENT.x, MONUMENT.y, 'monument').setOrigin(0.5, 1).setScale(0.7).setDepth(MONUMENT.y);
       for (let dy = -14; dy <= 2; dy++) for (let dx = -28; dx <= 28; dx++) this.block(MONUMENT.x + dx, MONUMENT.y + dy);
       this.contact(MONUMENT.x, MONUMENT.y - 1, m.displayWidth * 0.8, 7, 0.4);
       this.add.text(MONUMENT.x, MONUMENT.y - m.displayHeight - 4, '🗿 อนุสาวรีย์ผู้ร่วมสร้างตำนาน', { fontFamily: 'sans-serif', fontSize: '7px', color: '#ffd84a', stroke: '#1a1008', strokeThickness: 3, resolution: 8 }).setOrigin(0.5, 1).setDepth(99980).setData('mm', '🗿 อนุสาวรีย์').setData('mmAt', [MONUMENT.x, MONUMENT.y]);
     }
+    // 🏆 (director 28 Nov) the podium in the middle of the main street, on the island: this week's top 3 in what they wear
+    this.vpod = new VillagePodium(this, ISLE.x, 548, (x, y) => this.block(x, y));
+    if (isOnline()) void weeklyBoard().then(v => { const b = (v as { boards?: Record<string, never[]> } | null)?.boards; if (b && this.vpod && this.sys.isActive()) this.vpod.setBoards(b); });
     // each building gets its own working clutter at its sides (the front door stays clear)
     const DRESS: Record<string, [string, number, number][]> = {
       forge: [['ore_1', -86, -4], ['rock_2', -96, 10], ['barrel_2', 84, -2], ['crate_1', 96, 12], ['logs_1', 74, 22]],
@@ -1526,23 +1848,23 @@ export class TopDownScene extends Phaser.Scene {
     // rocky, reedy banks along the river and around the pond
     for (let y = 20; y < MH - 10; y += 14) for (const side of [-1, 1]) {
       const x = riverX(y) + side * (40 + rnd() * 10);
-      if ((y > BRIDGE.y0 - 30 && y < BRIDGE.y1 + 30) || (y > BRIDGE2.y0 - 30 && y < BRIDGE2.y1 + 30)) continue;
+      if ((y > BRIDGE.y0 - 30 && y < BRIDGE.y1 + 30) || (y > BRIDGE2.y0 - 30 && y < BRIDGE2.y1 + 30) || Math.hypot((x - ISLE.x) / (ISLE.rx + 70), (y - ISLE.y) / (ISLE.ry + 70)) < 1) continue;
       if (this.isBlocked(x, y) || this.surfAt(x, y) !== 'grass') continue;
       const r = rnd();
       if (r < 0.28) this.obj(pick('rock', 8), x, y, 0.5, 3, true, 0.75 + rnd() * 0.3);
-      else if (r < 0.75) this.add.image(Math.round(x), Math.round(y), 'o_' + pick('reed', 4)).setOrigin(0.5, 0.9).setDepth(y);
+      else if (r < 0.75) this.add.image(Math.round(x), Math.round(y), this.okey(pick('reed', 4))).setOrigin(0.5, 0.9).setDepth(y);
     }
     for (let a = 0; a < Math.PI * 2; a += 0.22) {
       const x = POND.x + Math.cos(a) * (POND.r + 14 + rnd() * 8), y = POND.y + Math.sin(a) * (POND.r / 1.3 + 12 + rnd() * 6);
       if (this.isBlocked(x, y) || this.surfAt(x, y) !== 'grass') continue;
-      if (rnd() < 0.35) this.obj(pick('rock', 8), x, y, 0.5, 3, true, 0.7 + rnd() * 0.3); else this.add.image(Math.round(x), Math.round(y), 'o_' + pick('reed', 4)).setOrigin(0.5, 0.9).setDepth(y);
+      if (rnd() < 0.35) this.obj(pick('rock', 8), x, y, 0.5, 3, true, 0.7 + rnd() * 0.3); else this.add.image(Math.round(x), Math.round(y), this.okey(pick('reed', 4))).setOrigin(0.5, 0.9).setDepth(y);
     }
     // a few lone trees inside the village, beside the paths
     { let placed = 0; const roadAt = (x: number, y: number) => ['cobble', 'dirt'].includes(this.surfAt(x, y));
       for (let k = 0; k < 400 && placed < 8; k++) {
         const x = 110 + rnd() * (MW - 220), y = 250 + rnd() * (MH - 380);
         if (!free(x, y, 44) || near(x, y) || this.isBlocked(x, y) || !(roadAt(x + 40, y) || roadAt(x - 40, y) || roadAt(x, y + 36))) continue;
-        if (Math.hypot(x - PLAZA.x, y - PLAZA.y) < PLAZA.r + 60) continue;
+        if (Math.hypot((x - ISLE.x) / (ISLE.rx + 80), (y - ISLE.y) / (ISLE.ry + 80)) < 1) continue;
         this.obj(rnd() < 0.6 ? pick('oak', 3) : pick('pine', 3), x, y, 0.22, 16, true, 0.8); placed++;
       } }
     // forest edge and clusters
@@ -1550,7 +1872,7 @@ export class TopDownScene extends Phaser.Scene {
       const x = 16 + rnd() * (MW - 32), y = 50 + rnd() * (MH - 60);
       const edge = Math.min(x, MW - x, y, MH - y);
       const dense = edge < 80 || fbm(x / 140, y / 140) > 0.62;
-      const inVillage = x > 60 && x < 1240 && y > 230 && y < MH - 60 && edge > 70;
+      const inVillage = edge > 70;   // (❄ the new village fills the map: trees only round its edge)
       if (!dense || inVillage || !free(x, y, 48) || near(x, y)) continue;   // roots stay off roads
       const r = rnd();
       this.obj(r < 0.45 ? pick('pine', 3) : r < 0.9 ? pick('oak', 3) : pick('dead', 2), x, y, 0.22, 16, true);
@@ -1559,35 +1881,34 @@ export class TopDownScene extends Phaser.Scene {
       const x = 20 + rnd() * (MW - 40), y = 30 + rnd() * (MH - 40);
       if (!free(x, y, 10) || near(x, y)) continue;
       const r = rnd();
-      if (r < 0.5) this.add.image(Math.round(x), Math.round(y), 'o_' + pick('bush', 5)).setOrigin(0.5, 0.85).setDepth(y);
+      if (r < 0.5) this.add.image(Math.round(x), Math.round(y), this.okey(pick('bush', 5))).setOrigin(0.5, 0.85).setDepth(y);
       else if (r < 0.85) this.obj(pick('rock', 8), x, y, 0.6, 4);
       else this.obj(pick('stump', 5), x, y, 0.5, 3);
     }
     this.villageProps(rnd, free, (x, y) => Math.min(Math.abs(y - roadY(x)), Math.abs(y - road2Y(x))));
     // campfires: flickering warm light + rising embers
-    for (const [x, y] of [[300, 560]]) this.campfire(x, y);
+    for (const [x, y] of [[330, 1050]]) this.campfire(x, y);
     // ground decals: pebbles/leaves along the road edges, flowers and tufts in the grass, reeds on the banks
     const nearSurf = (x: number, y: number, t: string, r: number) => [[r, 0], [-r, 0], [0, r], [0, -r]].some(([a, b]) => this.surfAt(x + a, y + b) === t);
     for (let k = 0; k < 2600; k++) {
       const x = 8 + rnd() * (MW - 16), y = 8 + rnd() * (MH - 16);
       const sf = this.surfAt(x, y);
-      if (sf === 'grass' && !this.isBlocked(x, y) && nearSurf(x, y, 'water', 6)) { if (rnd() < 0.5) this.add.image(Math.round(x), Math.round(y), 'o_' + pick('reed', 4)).setOrigin(0.5, 0.9).setDepth(y); continue; }
+      if (sf === 'grass' && !this.isBlocked(x, y) && nearSurf(x, y, 'water', 6)) { if (rnd() < 0.5) this.add.image(Math.round(x), Math.round(y), this.okey(pick('reed', 4))).setOrigin(0.5, 0.9).setDepth(y); continue; }
       if (sf === 'dirt' || sf === 'cobble') { if (nearSurf(x, y, 'grass', 6) && rnd() < 0.35) this.add.image(Math.round(x), Math.round(y), 'o_' + (rnd() < 0.6 ? pick('pebble', 6) : pick('leaf', 3))).setDepth(1.2); continue; }
       if (sf !== 'grass' || this.isBlocked(x, y) || rnd() > 0.28) continue;
+      if (this.winter) { if (rnd() < 0.25) this.add.image(Math.round(x), Math.round(y), 'o_' + pick('pebble', 6)).setOrigin(0.5, 0.8).setDepth(1.2).setTint(0xc8d4e4); continue; }   // (❄ under the snow: no flowers / green tufts)
       const r = rnd();
       this.add.image(Math.round(x), Math.round(y), 'o_' + (r < 0.4 ? pick('flower', 5) : r < 0.75 ? pick('tuft', 2) : r < 0.9 ? pick('leaf', 3) : pick('pebble', 6))).setOrigin(0.5, 0.8).setDepth(r < 0.75 ? y : 1.2);
     }
-    // fences along the road, lamps around the plaza
-    for (let x = 40; x < 860; x += 30) {
-      const y = Math.round(roadY(x) + 40);
-      if (Math.abs(x - PLAZA.x) < PLAZA.r + 40 || near(x, y) || this.isBlocked(x, y)) continue;
-      if (this.surfAt(x, y) === 'grass') this.obj('fenceh_0', x, y, 1, 3, false);
+    // (❄ 28 Nov) lamps along the main street and round the island, a campfire by the pond
+    for (let x = 120; x < MW - 100; x += 150) for (const y of [520, 604]) {
+      if (Math.abs(x - ISLE.x) < ISLE.rx + ISLE.w + 40 || near(x, y) || this.isBlocked(x, y)) continue;
+      this.obj('lamp_0', x, y, 0.2, 2); this.lamps.push(this.add.image(x + 6, y - 26, 'td_glow').setBlendMode(Phaser.BlendModes.ADD).setDepth(99990));
     }
-    for (let a = 0; a < 6; a++) {
-      const x = Math.round(PLAZA.x + Math.cos(a * Math.PI / 3 + 0.5) * (PLAZA.r + 14)), y = Math.round(PLAZA.y + Math.sin(a * Math.PI / 3 + 0.5) * (PLAZA.r + 14));
-      if (this.surfAt(x, y) !== 'grass') continue;
-      this.obj('lamp_0', x, y, 0.2, 2);
-      this.lamps.push(this.add.image(x + 6, y - 26, 'td_glow').setBlendMode(Phaser.BlendModes.ADD).setDepth(99990));
+    for (const a of [0.75, 2.39]) for (const s of [1, -1]) {
+      const x = Math.round(ISLE.x + Math.cos(a) * ISLE.rx * 0.8), y = Math.round(ISLE.y + Math.sin(a) * s * ISLE.ry * 0.8);
+      if (Math.abs(y - 560) < 40 || this.isBlocked(x, y)) continue;
+      this.obj('lamp_0', x, y, 0.2, 2); this.lamps.push(this.add.image(x + 6, y - 26, 'td_glow').setBlendMode(Phaser.BlendModes.ADD).setDepth(99990));
     }
   }
 
@@ -1665,6 +1986,7 @@ export class TopDownScene extends Phaser.Scene {
   stageTitle0() {
     if (this.rv) return this.rv.title(Date.now());
     if (this.gv && WC.war && !WC.war.over) return warLine(WC.war) + (this.warSide === 'enemy' ? ' • 👁 หมู่บ้านศัตรู' : this.warSide === 'home' ? ' • 👁 หมู่บ้านเรา' : ' • กด ⚔ ดูสงคราม'); if (this.wild) return `🌿 ป่าดงดิบ • 👥 ${testBots.n ? this.online : (this.link?.others.size ?? 0) + 1}/100 • ⚡ แรง ${energyLeft(S())}`;   // (real players here — director: no bots)
+    if (this.tower) { const left = Math.max(0, Math.ceil((this.dEnd - this.time.now) / 1000)); return this.dDone ? `🗼 หอคอยชั้น ${TOWER_CUR.f} • ผ่านแล้ว!` : `🗼 หอคอยชั้น ${TOWER_CUR.f}${towerBossFloor(TOWER_CUR.f) ? ' 👑' : ''} • มอน Lv${this.st.level} • ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; }
     if (this.dungeon) { const left = Math.max(0, Math.ceil((this.dEnd - this.time.now) / 1000)); return this.dDone ? '⚔ ดันเจี้ยน • ผ่านแล้ว! ออกทางประตู' : `⚔ ดันเจี้ยน ${this.st.land.name} • คลื่น ${Math.min(this.dWave, DUNGEON_WAVES.length + 1)}/${DUNGEON_WAVES.length + 1} • ⏱ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; }
     if (isPvp(this.stageN)) return this.bv ? this.bv.title(Date.now()) : `⚔ สมรภูมิทีม • มอน Lv${this.st.level}`;
     const st = this.stageN ? STAGES[this.stageN - 1] : null; if (st) return `แผนที่ ${st.n} ${st.land.name} (มอน Lv${st.level})`;
@@ -1699,6 +2021,7 @@ export class TopDownScene extends Phaser.Scene {
     const list: { x: number; y: number; hy?: number; label: string; col: number }[] = [];
     if (tut) list.push({ x: tut.x, y: tut.y, label: tut.label, col: 0xffd24a });
     else if (dm) list.push({ x: dm.x, y: dm.y, hy: dm.y - headH(this, dm.m.key) * dm.sp.scaleY - 10, label: dm.boss ? `👑 ${dm.m.name}` : dm.m.name, col: 0xff8a5a });
+    else if (this.cave && this.caveNext()) { const nx = this.caveNext()!; list.push({ x: nx.x, y: nx.y, label: this.tower ? tr('🗼 ห้องโถง') : nx.s >= this.cave.L ? tr('👑 ห้องบอส') : tr('⚔ ลึกเข้าไปในถ้ำ'), col: 0xffb04a }); }
     else if (!this.townRaid) {
       const sel = near('select'), home = this.stageN ? near(0) : undefined;
       if (home) list.push({ x: home.x, y: home.y, label: '🏠 กลับบ้าน', col: 0x7aff9a });
@@ -1780,6 +2103,22 @@ export class TopDownScene extends Phaser.Scene {
   autoStuck = { x: 0, y: 0, t: 0 };
   autoBad = new Map<object, number>();
   autoTarget: object | null = null;
+  /** (player report 28 Nov: "someone else drags the boss away and AUTO turns to another monster") the roaming boss / bounty lord
+   *  this hero is fighting: followed wherever it goes on the map until it falls or leaves — loot, golden monsters and the farm
+   *  circle wait */
+  autoBoss: object | null = null; bossStuck = 0;
+  dodgeFor: object | null = null; dodgeSide = 1; kiteSide = 1;
+  /** a step away along (ox, oy) turned `ang` radians to `side` (then the other side): the first way with open ground a few
+   *  steps ahead — the hero curves round instead of backing into trees / the map edge. [x, y, side used] */
+  weave(ox: number, oy: number, side: number, angs: number[]): [number, number, number] | null {
+    const h = this.hero;
+    for (const sd of [side, -side]) for (const a0 of angs) {
+      const a = a0 * sd, c = Math.cos(a), sn = Math.sin(a), ax = ox * c - oy * sn, ay = ox * sn + oy * c;
+      if (this.heroCanStand(h.x + ax * 8, h.y + ay * 8) && this.heroCanStand(h.x + ax * 22, h.y + ay * 22)) return [ax, ay, sd];
+    }
+    for (const sd of [side, -side]) for (const a0 of angs) { const a = a0 * sd, ax = ox * Math.cos(a) - oy * Math.sin(a), ay = ox * Math.sin(a) + oy * Math.cos(a); if (this.heroCanStand(h.x + ax * 8, h.y + ay * 8)) return [ax, ay, sd]; }
+    return null;
+  }
   /** where AUTO was switched on: the middle of the hunting circle (settings: range) */
   autoHome: { x: number; y: number; n: number } | null = null;
   autoRing?: Phaser.GameObjects.Graphics;
@@ -1793,7 +2132,7 @@ export class TopDownScene extends Phaser.Scene {
       if (!best) { bus.emit(EV.TOAST, 'ไปตรงนั้นไม่ได้', '#ff9a6a'); return; }
       [gx, gy] = best;
     }
-    if (S().auto) { S().auto = false; bus.emit(EV.STATE_CHANGED); }
+    if (S().auto) { S().auto = false; abClear(); bus.emit(EV.STATE_CHANGED); }
     this.walkGoal = { x: gx, y: gy, key: {} }; this.path = null;
     this.walkMark ??= this.add.graphics();
     if (!quiet) bus.emit(EV.TOAST, '🚶 กำลังเดินไปจุดที่เลือก — ขยับจอยเพื่อยกเลิก', '#ffe7a0');
@@ -2037,7 +2376,7 @@ export class TopDownScene extends Phaser.Scene {
       this.ui?.panels.open('farm'); return;
     }
     if (this.wild && s.auto) { this.stopFarm('⏹ หยุดฟาร์มออโต้'); return; }
-    s.auto = !s.auto; this.autoBad.clear(); saveGame(s);
+    s.auto = !s.auto; this.autoBad.clear(); saveGame(s); if (!s.auto) abClear();
     this.autoHome = s.auto ? { x: this.hero.x, y: this.hero.y, n: this.stageN } : null;   // (the hunting circle's middle — AUTO settings)
     // director: auto fights monsters and guild battles (each player chooses: watch their hero fight, or play by hand);
     // gathering in the Deepwild is always by hand
@@ -2046,15 +2385,41 @@ export class TopDownScene extends Phaser.Scene {
     bus.emit(EV.STATE_CHANGED);
   }
   /** returns the direction to walk this frame (or 0,0) and attacks / casts / gathers when in reach */
+  followMapT = 0; followNoteT = 0;
+  /** 👣 following a party friend (net/party.ts follow): on another map — go there (if the level allows); here — walk after them,
+   *  a little behind; close enough — null (AUTO fights around them, or the hero stands) */
+  followStep(time: number): [number, number] | null {
+    const m = party.p?.members.find(q => q.id === follow.id), s = S();
+    if (!m) { setFollow(''); bus.emit(EV.TOAST, '👣 เลิกเดินตาม — เพื่อนไม่อยู่ในปาร์ตี้แล้ว', '#ffd8a0'); return null; }
+    const base = (r: string) => r.replace(/-\d+$/, '');
+    if (base(m.room) !== base(myRoom())) {
+      if (time < this.followMapT) return null;
+      this.followMapT = time + 4000;
+      const st = roomStage(m.room), busy = this.dungeon || this.raid || this.defense || this.townRaid || this.warSide || isPvp(this.stageN);
+      if (st && st <= STAGES.length && st !== this.stageN && !busy) {
+        const all = !!(s as unknown as { tdUnlockAll?: boolean }).tdUnlockAll;
+        if (!all && s.level < STAGES[st - 1].req) { setFollow(''); bus.emit(EV.TOAST, `👣 ${m.name} ไปแผนที่ ${st} — เลเวลยังไม่ถึง (ต้อง Lv${STAGES[st - 1].req}) เลิกเดินตาม`, '#ff8a6a'); return null; }
+        bus.emit(EV.TOAST, `👣 ตาม ${m.name} ไปแผนที่ ${st}`, '#9fffb0'); this.enterStage(st); return null;
+      }
+      if (time > this.followNoteT) { this.followNoteT = time + 30000; bus.emit(EV.TOAST, `👣 ${m.name} อยู่ที่ ${roomLabel(m.room)} — รอเพื่อนกลับมาแผนที่มอน`, '#ffd8a0'); }
+      return null;
+    }
+    const o = this.link?.others.get(follow.id); if (!o) return null;
+    const h = this.hero, d = Math.hypot(o.x - h.x, o.y - h.y);
+    if (d > (s.auto ? 170 : 46)) { const st = this.steer(o, o.x, o.y + 14, time); this.autoBad.delete(o); return st; }   // (a friend is never "unreachable" for long: plan again next time)
+    if (!s.auto && this.autoTarget === o) this.autoTarget = null;
+    if (s.auto) this.autoHome = { x: o.x, y: o.y, n: this.stageN };   // (AUTO's farm circle goes with the friend)
+    return null;
+  }
   autoStep(time: number): [number, number] {
     const s = S(), h = this.hero, d = derive(s);
     const bad = (o: object) => (this.autoBad.get(o) ?? 0) > time;
     const near = <T extends { x: number; y: number }>(list: T[]) => list.reduce<T | null>((b, q) => !b || Math.hypot(q.x - h.x, q.y - h.y) < Math.hypot(b.x - h.x, b.y - h.y) ? q : b, null);
     let tx: number, ty: number, reach: number, target: object;
-    const ranged = ['hr4', 'hr5', 'hr6', 'hr7', 'hr8', 'hr9'].includes(this.F.key);
+    const ranged = isRangedHero(S(), this.F.key);
     if (this.raid || this.defense) {   // guild battles: guards near the hero first, then the nearest building (enemy village) / raider (home)
       const f = this.battleFoe(ranged, bad); if (!f) return [0, 0];
-      if (f.d < 150) for (let i = 0; i < 3; i++) {
+      if (f.d < 150) for (let i = 0; i < 4; i++) {
         const id = currentSkills(s)[i], sk = id ? SKILL_BY_ID[id] : null;
         if (!sk || (this.skillReady[id] ?? 0) > this.time.now || (s.mp ?? 0) < sk.mp) continue;
         if (sk.kind === 'heal' && s.hp > d.maxHp * 0.6) continue;
@@ -2066,49 +2431,82 @@ export class TopDownScene extends Phaser.Scene {
     } else {
       if (this.wild) { if (this.farm && vipActive(s)) return this.farmStep(time); if (this.farm) this.stopFarm('👑 VIP หมดอายุ — หยุดฟาร์มออโต้'); s.auto = false; return [0, 0]; }
       if (!this.stageN || this.wild) { if (time > this.autoTipT) { this.autoTipT = time + 15000; bus.emit(EV.TOAST, 'ออโต้ทำงานเฉพาะแผนที่มอน/ดันเจี้ยน — ป่าดงดิบต้องเก็บเอง', '#e8c872'); } return [0, 0]; }
+      if (this.stageN <= 50 && time > this.abT) { this.abT = time + 15000; abNote(this.stageN, s.name ?? ''); }   // (▶ the comeback note: systems/autoBack.ts)
       // ⚔ MMO-style AUTO (player feedback 14 Nov) — the player's own settings for a VIP, the plain defaults for others (director)
       if (!this.autoHome || this.autoHome.n !== this.stageN) this.autoHome = { x: h.x, y: h.y, n: this.stageN };   // (AUTO already on when the map was entered)
       const ao = autoOf(s, vipActive(s)), home = this.autoHome, inR = (q: { x: number; y: number }) => !ao.aRange || !home || Math.hypot(q.x - home.x, q.y - home.y) <= ao.aRange;
       // bag full / out of HP potions: as chosen (fight on, stop, or walk home)
       const full = s.inventory.length >= invSize(s), noPot = potCount(s, 'hp') === 0 && !(potOf(s).vipAuto && vipActive(s));
-      const quit = (why: string, how: 'stop' | 'home') => { s.auto = false; saveGame(s); bus.emit(EV.STATE_CHANGED); bus.emit(EV.TOAST, why, '#ffd8a0'); if (how === 'home') this.navHome(); return [0, 0] as [number, number]; };
+      const quit = (why: string, how: 'stop' | 'home') => { s.auto = false; abClear(); saveGame(s); bus.emit(EV.STATE_CHANGED); bus.emit(EV.TOAST, why, '#ffd8a0'); if (how === 'home') this.navHome(); return [0, 0] as [number, number]; };
       if (full && ao.aBag !== 'fight') return quit(ao.aBag === 'home' ? '🎒 กระเป๋าเต็ม — ออโต้พาเดินกลับหมู่บ้าน' : '🎒 กระเป๋าเต็ม — หยุดออโต้', ao.aBag);
       if (noPot && ao.aNoPot === 'home') return quit('🧪 ยา HP หมด — ออโต้พาเดินกลับหมู่บ้าน', 'home');
       // pick up loot lying close by before the next fight
-      const lt = !ao.aLoot || full ? null : near(this.combat.ground.filter(g => g.landed && !g.busy && !g.skip && g.retryT <= this.time.now && !bad(g) && Math.hypot(g.x - h.x, g.y - h.y) < 260 && inR(g)));   // (never walk to loot the VIP setting leaves on the ground: it went back and forth)
+      const all0 = this.combat.alive(); if (this.autoBoss && (!all0.includes(this.autoBoss as never) || ao.aBoss === 'skip')) this.autoBoss = null;
+      const lt = !ao.aLoot || full || this.autoBoss ? null : near(this.combat.ground.filter(g => g.landed && !g.busy && !g.skip && g.retryT <= this.time.now && !bad(g) && Math.hypot(g.x - h.x, g.y - h.y) < 260 && inR(g)));   // (never walk to loot the VIP setting leaves on the ground: it went back and forth)
       if (lt) { const st = this.steer(lt, lt.x, lt.y, time); if (st) return st; }
       const big = (q: { boss: boolean; elite: boolean; wb?: boolean }) => q.boss || q.elite || !!q.wb;
       // (player report 24 Nov: "hitting the roaming boss, auto turns to a golden monster") a roaming boss is everyone's fight:
       //  "don't steal" never counts there (others hitting it made it drop out of the list), and the hero stays on it while it
       //  lives even when it wanders out of the farm circle
-      const ok = (q: (typeof all)[number]) => !bad(q) && (inR(q) || (q === this.autoTarget && !!q.wb)) && !(ao.aBoss === 'skip' && big(q)) && !(ao.aKs && q.tgt && !q.wb);   // (tgt: another player is fighting it)
+      // (player report 26 Nov: "boss first, yet it hits normal monsters with the boss right there") a roaming / world boss close by
+      //  counts even outside the farm circle when bosses come first
+      const ok = (q: (typeof all)[number]) => q === this.autoBoss || !bad(q) && (inR(q) || (q === this.autoTarget && !!q.wb) || ((!!q.wb || !!q.bounty) && ao.aBoss !== 'skip' && Math.hypot(q.x - h.x, q.y - h.y) < (ao.aBoss === 'first' ? 500 : WB_NEAR))) && !(ao.aBoss === 'skip' && big(q)) && !(ao.aKs && q.tgt && !q.wb);   // (tgt: another player is fighting it)
       const all = this.combat.alive(), alive = all.filter(ok);
-      const foes = alive.filter(q => !q.animal), bosses = ao.aBoss === 'first' ? foes.filter(big) : [];
+      // (players 27 Nov: "AUTO leaves the boss for a golden monster until the boss runs off") a roaming / world boss comes
+      //  before golden monsters, and once the hero fights it, it stays on it
+      const foes = alive.filter(q => !q.animal), bossy = foes.filter(q => q.boss || !!q.wb || !!q.bounty), bosses = ao.aBoss === 'first' ? (bossy.length ? bossy : foes.filter(big)) : bossy.filter(q => q === this.autoTarget || q === this.autoBoss || ((!!q.wb || !!q.bounty) && Math.hypot(q.x - h.x, q.y - h.y) < WB_NEAR));   // (players 27 Nov: the 👑 bounty lord too — timed and worth the most)
+      // (player report 27 Nov: "AUTO walks right past the roaming boss, 10 times, I must walk up and hit it myself") on the plain
+      //  setting the boss was just one more monster: the nearest small one always won. A roaming boss close by now comes first
+      //  on every setting but "don't hit" (non-VIP heroes can't change the setting)
       const pool = bosses.length ? bosses : foes.length ? foes : alive;
       // stay on the one being fought until it falls (no hopping between targets); else the next one by the chosen rule
-      const cur = pool.find(q => q === this.autoTarget);
+      const cur = pool.find(q => q === this.autoBoss) ?? pool.find(q => q === this.autoTarget);
       const m = cur ?? (ao.aPick === 'near' ? near(pool) : pool.reduce<(typeof pool)[number] | null>((b, q) => !b ? q : ao.aPick === 'weak' ? (q.hp < b.hp ? q : b) : (q.max > b.max ? q : b), null));
+      if (!m && this.cave) { const nx = this.caveNext(); if (nx && Math.hypot(nx.x - h.x, nx.y - h.y) > 20) return this.steer(nx, nx.x, nx.y, time) ?? [0, 0]; }   // (🕳 the cave: walk on to the next wave / the hall)
       if (!m) {   // nothing left in the circle: walk back to its middle and wait for the next spawn
         if (home && ao.aRange && Math.hypot(home.x - h.x, home.y - h.y) > 24) return this.steer(home, home.x, home.y, time) ?? [0, 0];
         return [0, 0];
       }
+      if ((m.wb || m.bounty || m.boss) && this.autoBoss !== m) { this.autoBoss = m; this.bossStuck = 0; }   // (followed from now on — see autoBoss; llSJllSJ 29 Nov: the map's own boss too — after a dodge / a loot pickup AUTO went to small monsters)
       const dist = Math.hypot(m.x - h.x, m.y - h.y);
       // skills: the slots allowed; attacks only when the rule says so and MP stays above the reserve; heal / shield when hurt
       const pack = all.filter(q => !q.animal && Math.hypot(q.x - h.x, q.y - h.y) < 90).length >= 3;
       const atkOk = (ao.aSkWhen === 'always' || (ao.aSkWhen === 'boss' && big(m)) || (ao.aSkWhen === 'pack' && pack)) && (s.mp ?? 0) >= d.maxMp * ao.aMp / 100;
-      if (dist < 150) for (let i = 0; i < 3; i++) {
+      if (dist < 230) for (let i = 0; i < 4; i++) {
         const id = currentSkills(s)[i], sk = id ? SKILL_BY_ID[id] : null;
-        if (!sk || !ao.aSk[i] || (this.skillReady[id] ?? 0) > this.time.now || (s.mp ?? 0) < sk.mp) continue;
+        if (!sk || ao.aSk[i] === false || (this.skillReady[id] ?? 0) > this.time.now || (s.mp ?? 0) < sk.mp) continue;
         if (sk.kind === 'heal' && s.hp > d.maxHp * 0.6) continue;
         if (sk.kind === 'shield' && s.hp > d.maxHp * 0.85) continue;
         if (sk.kind !== 'heal' && sk.kind !== 'shield' && !atkOk) continue;
-        if (sk.kind !== 'heal' && sk.kind !== 'shield' && sk.kind !== 'buff' && dist > (sk.kind === 'shot' || sk.kind === 'pierce' || sk.kind === 'rain' ? 150 : sk.kind === 'spin' ? 24 + m.m.size * 0.3 : 60)) continue;   // (a spin hits round the hero: wait until the monster is right there — a player saw it wasted)
+        if (sk.kind !== 'heal' && sk.kind !== 'shield' && sk.kind !== 'buff' && dist > (sk.kind === 'shot' || sk.kind === 'pierce' || sk.kind === 'rain' || sk.atTarget ? 220 : sk.pull ? sk.pull : sk.kind === 'spin' ? 24 + m.m.size * 0.3 : 60)) continue;   // (a spin hits round the hero: wait until the monster is right there — a player saw it wasted)
         this.castSkill(i); return [0, 0];
       }
-      tx = m.x; ty = m.y; reach = ranged ? 120 : 20 + m.m.size * 0.25; target = m;
+      tx = m.x; ty = m.y; reach = ranged ? RANGED_REACH : 20 + m.m.size * 0.25; target = m;
     }
     const dx = tx - h.x, dy = ty - h.y, dist = Math.hypot(dx, dy);
-    if (dist <= reach) {
+    // 🛡 a boss's red circle about to go off under the hero: walk out of it first (every class — director 27 Nov)
+    { const z = this.combat.danger; if (z && time < z.until) { const ex = (h.x - z.x) / z.rx, ey = (h.y - z.y) / z.ry, e = Math.hypot(ex, ey);
+      if (e < 1.05) {   // (director 29 Nov: "dodge smoothly, round about — not only backwards into the forest") out of the circle on a curve: outward and to one side, the open side; blocked = the other side
+        const ox = e > 0.05 ? ex / e : (dx ? -Math.sign(dx) : 1), oy = e > 0.05 ? ey / e : 0;
+        if (this.dodgeFor !== z) { this.dodgeFor = z; this.dodgeSide = Math.random() < 0.5 ? 1 : -1; }
+        const w = this.weave(ox, oy, this.dodgeSide, [0.9, 0.5, 0, 1.4]); if (w) { this.dodgeSide = w[2]; return [w[0], w[1]]; } } } }
+    // 🏹 ranged: shoot from afar — a monster / boss that comes too close: step back a little, then stand and shoot again
+    //  (director 27 Nov: "shoot, back off, dodge, keep a good distance, stand still at times")
+    if (ranged && target && 'm' in (target as object)) {
+      const q = target as { boss?: boolean; wb?: boolean; m: { size: number } }, big = !!q.boss || !!q.wb, near0 = big ? 120 + q.m.size * 0.35 : 64;
+      if (dist < near0 && time > this.kiteRest) {
+        if (!this.kiteT) this.kiteT = time;
+        if (time - this.kiteT < (big ? 900 : 550)) { const bx = -dx / Math.max(1, dist), by = -dy / Math.max(1, dist);
+          // (director 29 Nov) back off on a curve round the foe (one side, the other when blocked) — straight back ran into the forest
+          const w = this.weave(bx, by, this.kiteSide, [1.0, 0.6, 0.2, 1.5]); if (w) { this.kiteSide = w[2]; return [w[0], w[1]]; } }
+        this.kiteT = 0; this.kiteRest = time + (big ? 1400 : 1000);   // (then a moment standing still, shooting)
+      } else if (dist >= near0) this.kiteT = 0;
+    }
+    // (player report 27 Nov: "AUTO walks past the roaming boss") a big boss standing half on a rock: the path ends a step short
+    //  of `reach`, the hero stood there, AUTO called it unreachable and walked off for 10 s. The swing itself reaches further
+    //  (tdCombat heroAttack: 30 + size / 4) — stopped that close for a moment, just swing
+    const swingR = !ranged && target && 'm' in (target as object) ? 28 + (target as { m: { size: number } }).m.size * 0.25 : 0;
+    if (dist <= reach || (dist <= swingR && target === this.autoTarget && time - this.autoStuck.t > 500)) {
       this.dir = (Math.round((Math.PI / 2 - Math.atan2(dy, dx)) / (Math.PI / 4)) % 8 + 8) % 8;
       this.path = null; this.attack(); return [0, 0];
     }
@@ -2134,15 +2532,25 @@ export class TopDownScene extends Phaser.Scene {
   path: { x: number; y: number }[] | null = null; pathFor: object | null = null; pathT = 0; pathGoal = { x: 0, y: 0 };
   steer(target: object, tx: number, ty: number, time: number): [number, number] | null {
     const h = this.hero;
-    this.grid ??= new PathGrid(MW, MH, (x, y) => this.isBlocked(x, y));
+    this.hgrid ??= new PathGrid(MW, MH, (x, y) => this.heroBlocked(x, y));   // (AUTO walks the hero's way: straight through props on a monster map — its own grid; `grid` stays the monsters' / the room's)
     if (target !== this.autoTarget) { this.autoTarget = target; this.autoStuck = { x: h.x, y: h.y, t: time }; this.path = null; }
     // stuck for a moment: plan again; still stuck after a while: give up on this target
     if (Math.hypot(h.x - this.autoStuck.x, h.y - this.autoStuck.y) > 6) this.autoStuck = { x: h.x, y: h.y, t: time };
-    else if (time - this.autoStuck.t > 3500) { this.autoBad.set(target, time + 10000); this.autoStuck.t = time; this.path = null; return null; }
+    else if (time - this.autoStuck.t > 3500) {
+      this.autoStuck.t = time; this.path = null;
+      // (player report 29 Nov: "AUTO stuck at a wall") a followed boss gets two tries, then it is let go for a moment
+      const boss = target === this.autoBoss;
+      if (!boss || ++this.bossStuck >= 2) { if (boss) { this.autoBoss = null; this.bossStuck = 0; } this.autoBad.set(target, time + (boss ? 4000 : 10000)); return null; }
+    }
     else if (time - this.autoStuck.t > 1200 && time - this.pathT > 600) this.path = null;
     const moved = Math.hypot(tx - this.pathGoal.x, ty - this.pathGoal.y) > 24;
     if (!this.path || this.pathFor !== target || (moved && time - this.pathT > 300) || time - this.pathT > 3000) {
-      this.path = this.grid.find(h.x, h.y, tx, ty); this.pathFor = target; this.pathT = time; this.pathGoal = { x: tx, y: ty };
+      this.path = this.hgrid.find(h.x, h.y, tx, ty); this.pathFor = target; this.pathT = time; this.pathGoal = { x: tx, y: ty };
+      if (!this.path && target === this.autoBoss) {   // (a followed boss with no way to it — across a trench / water: a spot within reach of it instead; 29 Nov: walking straight at it pushed the hero into the wall)
+        const R = isRangedHero(S(), this.F.key) ? RANGED_REACH * 0.85 : 34;
+        for (let k = 0; k < 12 && !this.path; k++) { const a = k * Math.PI / 6; this.path = this.hgrid.find(h.x, h.y, tx + Math.cos(a) * R, ty + Math.sin(a) * R); }
+        if (!this.path) { this.autoBoss = null; this.bossStuck = 0; this.autoBad.set(target, time + 4000); return null; }
+      }
       if (!this.path) { this.autoBad.set(target, time + 10000); return null; }   // no way there (across water, walled in)
     }
     while (this.path.length > 1 && Math.hypot(this.path[0].x - h.x, this.path[0].y - h.y) < 7) this.path.shift();
@@ -2161,14 +2569,21 @@ export class TopDownScene extends Phaser.Scene {
     if (typeof r === 'string') { if (r === 'mp') bus.emit(EV.TOAST, 'MP ไม่พอ', '#8fc8ff'); return; }
     if (this.warSide || isPvp(this.stageN)) this.skillReady[id] = this.time.now + skillCd(s, r) * 1.5;   // (⚔ guild war / battlefield: skills come back slower, the fights last — director 15 Nov)
     castQ.n = Math.min(50, castQ.n + 1);
+    // (director 29 Nov: "I stood watching them hit the roaming boss — no effects, no sound") the skill's name goes to the others
+    //  on a map where a roaming boss / bounty lord is out too (their game shows its effect + sound: world/others.ts bossOut)
+    const loud = this.townRaid || isWbMap(this.stageN) || this.combat.mons.some(m => m.alive && (m.wb || m.bounty));
     { const sk = SKILL_BY_ID[id]; if (sk && sk.kind !== 'heal' && sk.kind !== 'shield' && sk.kind !== 'buff') this.pvpStrike('sk'); }   // (⚔ battlefield: an attack skill can strike a hero)
     if (hasAnim(this.F.key, this.swing)) {
-      this.attacking = true; playAnim(this.hero, this.F.key, this.swing, this.dir, false); if (!this.townRaid && (this.wild || !skinShown(s))) this.link?.hit(this.swing, this.dir);
+      this.attacking = true; playAnim(this.hero, this.F.key, this.swing, this.dir, false); if (!loud && (this.wild || !skinShown(s))) this.link?.hit(this.swing, this.dir);
       this.hero.once('animationcomplete', () => { this.attacking = false; setIdle(this.hero, this.F.key, this.dir); });
     }
-    if (this.townRaid || (!this.wild && skinShown(s))) this.link?.hit(this.swing, this.dir, r.id);   // (⚔ the raid: the others see + hear this skill; 💎 a skin's skill: everyone sees its effect)
+    if (loud || (!this.wild && skinShown(s))) this.link?.hit(this.swing, this.dir, r.id);   // (⚔ the raid: the others see + hear this skill; 💎 a skin's skill: everyone sees its effect)
     sfx.cast(r.stat === 'matk'); playSkill(r);
     this.combat.castSkill(r);
+    { const cd = formBonus(s).cdr; if (cd > 0) this.combat.tag('cdr', 9000, this.hero.x, this.hero.y - 66, `⏳ คูลดาวน์ -${Math.round(cd)}%`, '#9ad8ff', 9); }   // (🌟 วงจรมานา: seen now and then)
+    { const ec = formBonus(s).echo;   // 🌟 เวทสะท้อน: an attack skill may go off once more, free (never in a war / battlefield / village raid)
+      if (ec > 0 && r.kind !== 'heal' && r.kind !== 'shield' && r.kind !== 'buff' && !this.warSide && !isPvp(this.stageN) && !this.townRaid && Math.random() < ec / 100)
+        this.time.delayedCall(450, () => { if (this.dead || !this.combat) return; playSkill(r); this.combat.castSkill({ ...r, back: undefined }); this.combat.float(this.hero.x, this.hero.y - 58, '🔁 เวทสะท้อน!', '#d6a8ff', 10); }); }
     this.raid?.skill(r);
     this.defense?.skill(r);
     bus.emit(EV.STATE_CHANGED);
@@ -2286,6 +2701,18 @@ export class TopDownScene extends Phaser.Scene {
   /** 🧭 the quest guide walks to a gate instead of jumping (player feedback 14 Nov: warping was too easy) —
    *  to a gate that leads straight there, else the map-select gate (stepping on it then enters map n) */
   navGo: { at: object; then: () => void; until: number } | null = null;
+  abT = 0; kiteT = 0; kiteRest = 0;
+  /** ▶ back in the village after a death on a monster map / a dropped game: AUTO walks back to farm (systems/autoBack.ts) */
+  autoBack() {
+    if (!this.sys.isActive() || this.stageN || this.gv || this.dead || this.inside >= 0 || !this.hero?.active) return;
+    const s = S(), r = abTake(s.name ?? '', autoOf(s, vipActive(s)).aRes);
+    if (!r) return;
+    if (r === 'tired') { s.auto = false; saveGame(s); bus.emit(EV.STATE_CHANGED); bus.emit(EV.TOAST, '▶ ล้ม 3 ครั้งใน 15 นาที — ออโต้หยุดพากลับไปฟาร์ม ลองเสริมของ หรือเลือกแผนที่ง่ายลง', '#ffb08a'); return; }
+    const st = STAGES[r.stage - 1]; if (!st || (s.level < st.req && !(s as unknown as { tdUnlockAll?: boolean }).tdUnlockAll)) return;
+    bus.emit(EV.TOAST, tr('▶ ออโต้พากลับไปฟาร์มต่อ: แผนที่') + ` ${r.stage}`, '#9fe8ff');
+    this.navTo(r.stage);
+    if (this.navGo) { const go = this.navGo.then; this.navGo.then = () => { const s1 = S(); s1.auto = true; saveGame(s1); bus.emit(EV.STATE_CHANGED); go(); }; }
+  }
   navTo(n: number) {
     const h = this.hero, d = (p: { x: number; y: number }) => Math.hypot(p.x - h.x, p.y - h.y);
     const p = this.portals.filter(q => q.to === n).sort((a, b) => d(a) - d(b))[0] ?? this.portals.filter(q => q.to === 'select').sort((a, b) => d(a) - d(b))[0];
@@ -2321,7 +2748,7 @@ export class TopDownScene extends Phaser.Scene {
     switch (q.metric) {
       case 'animals': case 'ore': go(WILD, q.metric === 'ore' ? 'ไปป่าดงดิบ — ขุดแร่ที่เหมือง (กด AUTO ในชุดชาวบ้านได้)' : 'ไปป่าดงดิบ — ล่ากวาง / หมูป่า'); break;
       case 'map': { const n = Math.min(q.need, best); go(n, n < q.need ? `ไปแผนที่ ${n} (แผนที่ ${q.need} ต้องเลเวลสูงกว่านี้)` : `ไปแผนที่ ${n}`); break; }
-      case 'dungeons': go(DUNGEON + dungeonLand(s.level), 'ไปดันเจี้ยนรายวัน — ล้มทุกคลื่นในเวลา'); break;
+      case 'dungeons': go(DUNGEON + dungeonPick(s.level), 'ไปดันเจี้ยนรายวัน — ล้มทุกคลื่นในเวลา'); break;
       case 'wbLand': { const L = q.land ?? 1, lo = (L - 1) * 10 + 1, n = Math.min(L * 10, best);
         if (best < lo) { bus.emit(EV.TOAST, `🧭 บอสนี้อยู่แผนที่ ${lo}–${L * 10} — ต้องเลเวล ${STAGES[lo - 1].req} ก่อน`, '#ffb08a'); break; }
         go(n, `ไปแผนที่ ${n} — รอบอสเร่ร่อนโผล่ (เมฆพายุช่วยนำทางไปหาบอสได้)`); break; }
@@ -2337,7 +2764,7 @@ export class TopDownScene extends Phaser.Scene {
   /** my swing / skill: the nearest other hero in reach (in front for melee) is struck — the room checks and works it out */
   pvpStrike(k: 'atk' | 'sk') {
     if (!isPvp(this.stageN) || !this.link) return;
-    const h = this.hero, ranged = ['hr4', 'hr5', 'hr6', 'hr7', 'hr8', 'hr9'].includes(this.F.key) || k === 'sk', reach = ranged ? 170 : 58;
+    const h = this.hero, ranged = isRangedHero(S(), this.F.key) || k === 'sk', reach = ranged ? 170 : 58;
     let best: { id: string; d: number } | null = null;
     for (const o of this.link.others.values()) {
       const d = Math.hypot(o.x - h.x, o.y - h.y); if (d > reach || o.hp <= 0 || this.bv?.mate(o.id)) continue;
@@ -2445,7 +2872,7 @@ export class TopDownScene extends Phaser.Scene {
     this.deathFx(h, 0xbfe8ff, () => {
       if (this.bv && this.bv.started && !this.bv.done) { bus.emit(EV.TOAST, '💀 คุณตกรอบ — ดูทีมสู้ต่อ หรือกด 🏠 กลับบ้าน (ของที่ฟาร์มได้ไม่หาย)', '#ffb08a'); this.bv.fallen(() => this.brHome()); return; }   // (⚔ team round: out — watch your team)
       if (this.rv?.started && !this.rv.done) { bus.emit(EV.TOAST, '💀 คุณล้มแล้ว — ดูเพื่อนป้องกันต่อ หรือกด 🏠 กลับบ้าน (กลับมาช่วยรอบนี้ไม่ได้แล้ว • ไม่เสียของ)', '#ffb08a'); this.rv.fallen(() => this.raidBack()); return; }   // (⚔ the raid: watch until the end)
-      if (this.stageN) { this.time.delayedCall(1200, () => { const s0 = S(); s0.hp = derive(s0).maxHp; saveGame(s0); showWait(); this.time.delayedCall(30, () => this.scene.restart({ stage: 0 })); }); return; }
+      if (this.stageN) { if (this.stageN <= 50 && S().auto) abDied(S().name ?? ''); this.time.delayedCall(1200, () => { const s0 = S(); s0.hp = derive(s0).maxHp; saveGame(s0); showWait(); this.time.delayedCall(30, () => this.scene.restart({ stage: 0 })); }); return; }
       this.time.delayedCall(900, () => {
         const sp = this.spawnPoint(); h.setPosition(sp.x, sp.y).setAngle(0).setAlpha(0).setVisible(true).clearTint();
         setIdle(h, this.F.key, 0);
@@ -2579,16 +3006,22 @@ export class TopDownScene extends Phaser.Scene {
     return this.grid;
   }
   /** a skill / knockback may put the hero here: feet fit and it is part of the walkable map (not a closed pocket) */
-  canLand(x: number, y: number) { return this.canStand(x, y) && this.openGrid().near(x, y); }
+  canLand(x: number, y: number) { return this.heroCanStand(x, y) && this.heroGrid().near(x, y); }   // (the hero's own test: props don't stop a dash / leap on a monster map)
+  /** the hero's path grid (props walkable on a monster map), the area reachable from the entrance marked */
+  heroGrid() {
+    this.hgrid ??= new PathGrid(MW, MH, (x, y) => this.heroBlocked(x, y));
+    if (!this.hgrid.reach) { const e = this.portals[0] ?? { x: this.hero.x, y: this.hero.y }; this.hgrid.flood(e.x, e.y); }
+    return this.hgrid;
+  }
   /** nearest good landing spot to (x, y) within ~30 px, or null */
-  landing(x: number, y: number) { if (this.canLand(x, y)) return { x, y }; return this.openGrid().rescue(x, y, 5); }
+  landing(x: number, y: number) { if (this.canLand(x, y)) return { x, y }; return this.heroGrid().rescue(x, y, 5); }
   /** other players who may grab loot (simulated crowd in the Deepwild) */
   others() { const c = this.crowd; return c ? c.list.map(p => ({ x: p.x, y: p.y, name: p.name, grab: (x: number, y: number) => c.grab(p, x, y, this.time.now) })) : []; }
   stunUntil = 0;
   /** animal kick: pushed back a little and dazed (can't move or swing) */
   stunHero(ms: number, fx: number, fy: number) {
     const h = this.hero, a = Math.atan2(h.y - fy, h.x - fx);
-    for (let i = 0; i < 18; i += 2) { const nx = h.x + Math.cos(a) * 2, ny = h.y + Math.sin(a) * 2; if (!this.canStand(nx, ny)) break; h.x = nx; h.y = ny; }
+    for (let i = 0; i < 18; i += 2) { const nx = h.x + Math.cos(a) * 2, ny = h.y + Math.sin(a) * 2; if (!this.heroCanStand(nx, ny)) break; h.x = nx; h.y = ny; }
     this.stunUntil = this.time.now + ms; this.attacking = false; setIdle(h, this.F.key, this.dir);
     h.setTintFill(0xfff0a0); this.time.delayedCall(90, () => h.clearTint());
     this.combat.float(h.x, h.y - 46, '💫 มึน!', '#ffe080', 10);
@@ -2675,17 +3108,21 @@ export class TopDownScene extends Phaser.Scene {
     }
     if (mx || my) this.manualT = time;
     if ((mx || my || S().auto) && this.walkGoal) { this.walkStop(); this.navGo = null; }   // (the stick or AUTO takes over — and the quest walk is called off)
+    if (follow.id && (mx || my)) { setFollow(''); bus.emit(EV.TOAST, '👣 เลิกเดินตามแล้ว (ขยับเอง)', '#ffd8a0'); }   // (👣 the stick takes over)
+    else if (follow.id && !this.dead && !this.attacking && !this.panelBlocks && !this.selectUi) { const f = this.followStep(time); if (f) [mx, my] = f; }
     if (S().auto && !mx && !my && !this.dead && !this.attacking && !this.panelBlocks && !this.selectUi) [mx, my] = this.autoStep(time);
     else if (this.walkGoal && !this.dead && !this.attacking && !this.panelBlocks && !this.selectUi) [mx, my] = this.walkStep(time);
     const len = Math.hypot(mx, my);
     const h = this.hero; this.heroMoving = false;
     if (this.dead) { /* dying */ } else if (time < this.stunUntil) { /* dazed */ } else if (this.attacking) { /* finish the swing first */ } else if (len > 0) {
       mx /= len; my /= len;
-      const wg = this.riding || isPvp(this.stageN) ? null : activeWing(S());   // (⚔ battlefield: no speed bought with diamonds)   // (🪽 / ⛈: one at a time, never on a mount — director)
-      const sp = 108 * (this.riding ? rideSpeed(MOUNTS[this.riding.id].speed, this.riding.skin) : vipActive(S()) && !isPvp(this.stageN) ? VIP_WALK : 1) * (this.riding || isPvp(this.stageN) ? 1 : wg ? wingSpeed(wg) : activePet(S()) ? CLOUD_SPEED : 1) * dt / 1000;   // (⛈ storm cloud +5%)   // VIP walks x1.15 (mounts faster)   // director: a little faster (was 92); a mount faster still (dragon > horse)
+      const wg = isPvp(this.stageN) ? null : activeWing(S());   // (⚔ battlefield: no speed bought with diamonds)
+      // (director 27 Nov: wings stay on while riding — the faster of the two counts, they never add up)
+      const walkK = (vipActive(S()) && !isPvp(this.stageN) ? VIP_WALK : 1) * (isPvp(this.stageN) ? 1 : wg ? wingSpeed(wg) : activePet(S()) ? CLOUD_SPEED : 1);
+      const sp = 108 * (this.riding ? Math.max(rideSpeed(MOUNTS[this.riding.id].speed, this.riding.skin), wg ? walkK : 1) : walkK) * dt / 1000;   // (⛈ storm cloud +5%)   // VIP walks x1.15 (mounts faster)   // director: a little faster (was 92); a mount faster still (dragon > horse)
       this.heroMoving = true;
       const nx = h.x + mx * sp, ny = h.y + my * sp;
-      const ok = (x: number, y: number) => this.canStand(x, y), x0 = h.x, y0 = h.y;
+      const ok = (x: number, y: number) => this.heroCanStand(x, y), x0 = h.x, y0 = h.y;
       if (ok(nx, h.y)) h.x = nx;
       if (ok(h.x, ny)) h.y = ny;
       if (h.x === x0 && h.y === y0) {   // (head-on into a rock / tree corner: slide round it — turn a little either way first)
@@ -2716,20 +3153,22 @@ export class TopDownScene extends Phaser.Scene {
     if (this.supAura) this.supAura.setVisible(h.visible && !this.dead && !this.fAura).setPosition(h.x, h.y + 2).setDepth(h.y - 4);
     if (this.heroRing) { const fight = (!!this.stageN && !this.wild) || !!this.raid || !!this.defense; this.heroRing.setVisible(fight && h.visible && !this.dead && !this.upgRing).setPosition(h.x, h.y - 1).setDepth(h.y - 3); }   // (centred on the feet — 2px lower read as floating, director)
     { // riding: on when a mount is chosen, outdoors, not in a fight / at work (attacks and gathering get off for 2.5 s)
-      const want = activeWing(S()) || isPvp(this.stageN) ? null : mountOn(S()), can = !!want && this.inside < 0 && !this.dead && time > this.rideBlockT && mountReady(this, want);
+      const want = isPvp(this.stageN) ? null : mountOn(S()), can = !!want && this.inside < 0 && !this.dead && time > this.rideBlockT && mountReady(this, want);
       const skin = want === 'horse' ? activeHorseSkin(S()) : null;
       if (can && (!this.riding || this.riding.id !== want || this.riding.skin !== skin)) { this.riding?.destroy(); this.riding = new Riding(this, want!, h.x, h.y, skin); this.combat.vfx.dust(h.x, h.y, 6, 16); }
       else if (!can && this.riding) { this.riding.destroy(); this.riding = undefined; this.combat.vfx.dust(h.x, h.y, 6, 16); if (h.alpha === 0) h.setAlpha(1); }
       if (this.riding) { this.riding.update(h.x, h.y, this.dir, this.heroMoving, this.F.key, h.scaleX, time); h.setAlpha(0); }
     }
     {   // 🪽 the wings: float (legs still, the shadow stays on the ground), flap; on the ground while gathering in the Deepwild
-      const w = this.riding || this.dead || this.inside >= 0 ? null : activeWing(S()), id = w?.id ?? '';
+      const w = this.dead || this.inside >= 0 || isPvp(this.stageN) ? null : activeWing(S()), id = w?.id ?? '';
       if (this.wingView && this.wingView.id !== id) { this.wingView.destroy(); this.wingView = undefined; }
       if (id && !this.wingView) this.wingView = new WingView(this, id);
-      const grounded = !w || (this.wild && S().outfit === 'gather');
+      const grounded = !w || !!this.riding || (this.wild && S().outfit === 'gather');   // (on a mount: the mount carries the hero, no floating)
       this.wingLift = grounded ? 0 : WING_LIFT + Math.sin(time / 230) * 1.5;
       liftSprite(h, this.wingLift);
-      this.wingView?.update(h.x, h.y, this.wingLift, headH(this, this.F.key) * h.scaleY, this.dir, this.heroMoving, time, h.visible && !this.dead);
+      const body = headH(this, this.F.key) * h.scaleY;
+      if (this.riding) this.wingView?.ride(this.riding, body, this.dir, this.heroMoving, time, !this.dead);   // (🪽 on the rider's back — director 27 Nov)
+      else this.wingView?.update(h.x, h.y, this.wingLift, body, this.dir, this.heroMoving, time, h.visible && !this.dead);
     }
     {   // 💫 the fashion aura (or one tried on in the shop): not in PvP, not indoors, not when dead
       const tr = this.fAuraTry && this.fAuraTry.until > Date.now() ? this.fAuraTry.id : null, id = isPvp(this.stageN) || this.inside >= 0 ? '' : tr ?? activeFAura(S()) ?? '';
@@ -2748,6 +3187,7 @@ export class TopDownScene extends Phaser.Scene {
       this.bots?.update();
       this.peers?.update(dt);
     }
+    this.vpod?.update(time);
     // the top of the head (director: the name sits ON the head, never over the face); the HP bar only where there is fighting
     const head = this.riding ? this.riding.headY() : h.y - headH(this, this.F.key) * h.scaleY - this.wingLift, fight = this.fightMap();
     const ttl0 = titleOf(S()), hs = headStack(head, fight, !!ttl0);   // (bar → name → title → bubble, none on another — director 22 Nov)
@@ -2769,9 +3209,11 @@ export class TopDownScene extends Phaser.Scene {
 // never embedded: a forced move (skill, knockback) must not leave the hero where the collision test fails in every direction
     if (!this.dead && time > this.unstuckT && !this.tweens.isTweening(this.hero)) {
       this.unstuckT = time + 300;
-      if (!this.canStand(this.hero.x, this.hero.y)) { const p = this.openGrid().rescue(this.hero.x, this.hero.y); if (p) { this.hero.setPosition(p.x, p.y); this.combat.vfx.dust(p.x, p.y, 6, 20); } }
+      if (!this.heroCanStand(this.hero.x, this.hero.y)) { const p = this.heroGrid().rescue(this.hero.x, this.hero.y); if (p) { this.hero.setPosition(p.x, p.y); this.combat.vfx.dust(p.x, p.y, 6, 20); } }
     }
-    if (this.dungeon && !this.dDone && !this.dead && this.dEnd && time > this.dEnd) { this.dEnd = 0; bus.emit(EV.TOAST, '⏱ หมดเวลา! ดันเจี้ยนล้มเหลว', '#ff6a5a'); this.time.delayedCall(1500, () => { showWait(); this.scene.restart({ stage: 0 }); }); }
+    if (this.cave) this.caveStep(time);
+    if (this.tower && !this.dDone && !this.dead && this.dEnd) { const left = Math.ceil((this.dEnd - time) / 1000); for (const w of [60, 30, 10]) if (left <= w && left > 0 && !(this.twWarn & w)) { this.twWarn |= w; towerTime(left); } }   // 🎬 the time running out
+    if (this.dungeon && !this.dDone && !this.dead && this.dEnd && time > this.dEnd) { this.dEnd = 0; bus.emit(EV.TOAST, this.tower ? '⏱ หมดเวลา! ออกจากหอคอย' : '⏱ หมดเวลา! ดันเจี้ยนล้มเหลว', '#ff6a5a'); this.time.delayedCall(1500, () => { showWait(); this.scene.restart({ stage: 0 }); }); }
     if (time > this.bountyT) {   // a new wandering lord: announce it once (server-wide in the online game)
       this.bountyT = time + 30000;
       const b = act('bountyInfo', {});
@@ -2788,7 +3230,7 @@ export class TopDownScene extends Phaser.Scene {
       if (this.navGo && this.navGo.at === p && time < this.navGo.until) { const f = this.navGo.then; this.navGo = null; this.walkStop(); f(); }   // (🧭 the quest guide walked here)
       else if (p.to === 'select') this.stageSelect();
       else if (p.to === WILD) this.enterStage(WILD);
-      else if (p.to === 0 && this.dungeon && !this.dDone && !confirm(tr('ออกจากดันเจี้ยน? รอบนี้จะหายไป (นับเป็น 1 ครั้งของวันนี้)'))) this.walkStop();
+      else if (p.to === 0 && this.dungeon && !this.dDone && !confirm(tr(this.tower ? 'ออกจากหอคอย? ครั้งหน้าเริ่มที่ชั้นเช็คพอยต์' : 'ออกจากดันเจี้ยน? รอบนี้จะหายไป (นับเป็น 1 ครั้งของวันนี้)'))) this.walkStop();
       else if (p.to === 0) { this.portalCool = time + 99999; this.cameras.main.fadeOut(250); this.time.delayedCall(260, () => showWait()); this.time.delayedCall(300, () => this.scene.restart({ stage: 0 })); }
       else if (p.to === 'leave') { this.portalCool = time + 99999; this.raid?.finish('leave'); }
       else if (p.to === 'starter' || p.to === 'out' || (p.to === 'guild' && guildOf(S()))) {

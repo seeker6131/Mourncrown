@@ -14,7 +14,7 @@ export const CHAR_KEYS = [
   'name', 'level', 'exp', 'statPoints', 'base', 'hp', 'mp', 'inventory', 'equip', 'quests', 'pos', 'map', 'mapPos',
   'cls', 'tier', 'look', 'useTier', 'outfit', 'prevOutfit', 'skillLv', 'skillPts', 'buff', 'elixir',
   'bossDefeated', 'bossFirst', 'tdq', 'tdKills', 'tdCasts', 'tdMaxMap', 'tut', 'tutBase', 'tutPaid', 'slPity',
-  'dng', 'bounty', 'energy', 'heroHungry', 'auto', 'farm', 'pot', 'daily', 'kills', 'playTime',
+  'dng', 'bounty', 'energy', 'heroHungry', 'auto', 'farm', 'pot', 'daily', 'kills', 'playTime', 'spX', 'pUnl',
 ] as const;
 export const FREE_SLOTS = 2, MAX_SLOTS = 4, SLOT_PRICE = 300;   // (💎 a slot past the free ones)
 

@@ -36,7 +36,7 @@ interface Guard { type: GuardType; sp: Phaser.GameObjects.Sprite; sh: Phaser.Gam
 const ART: Record<GuildBld, string> = { hall: 'townhall', barracks: 'tower', forge: 'forge', kitchen: 'kitchen', tavern: 'tavern', market: 'market', warehouse: 'warehouse', lumber: 'lumber', quarry: 'quarry', barn: 'barn' };
 const artLv = (lv: number) => lv >= 5 ? 2 : lv >= 3 ? 1 : 0;
 const DEF_SC: Record<string, number> = { spikes: 0.62, palisade: 0.7, archer: 0.62, cannon: 0.6, ballista: 0.62, bunker: 0.6, banner: 0.8 };
-const RANGED = new Set(['hr4', 'hr5', 'hr6', 'hr7', 'hr8', 'hr9']);
+const RANGED = new Set(['hr4', 'hr5', 'hr6', 'hr7', 'hr8', 'hr9', 'hr14', 'hr15']);   // (+ form 5 of the archer / mage lines)
 const dirOf = (dx: number, dy: number) => (Math.round((Math.PI / 2 - Math.atan2(dy, dx)) / (Math.PI / 4)) % 8 + 8) % 8;
 
 export class RaidBattle {
@@ -165,13 +165,13 @@ export class RaidBattle {
   /** a hero swing: a guard in reach first, else the nearest building / defense in reach */
   heroAttack(form: string) {
     const h = this.sc.hero, ranged = RANGED.has(form), reach = ranged ? 150 : 46, d = derive(S());
-    const magic = ['hr7', 'hr8', 'hr9'].includes(form);
+    const magic = ['hr7', 'hr8', 'hr9', 'hr15'].includes(form);
     this.sc.time.delayedCall(hitMs(form, 'attack', ranged ? 260 : 120), () => {
       if (this.over) return;
       const g = this.guards.filter(q => q.alive && Math.hypot(q.x - h.x, q.y - h.y) < reach + 8).sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y))[0];
       const t = g ? null : this.targets.filter(q => q.alive && this.dist(q, h.x, h.y) < reach).sort((a, b) => this.dist(a, h.x, h.y) - this.dist(b, h.x, h.y))[0];
       const tx = g ? g.x : t?.x, ty = g ? g.y - 18 : t ? t.y - 30 : 0; if (tx === undefined) return;
-      const r = calcDamage(magic ? d.matk : d.atk, g ? 8 : 0, 1, d.crit);
+      const r = calcDamage(magic ? d.matk : d.atk, g ? 8 : 0, 1, d.crit, Math.random, 0, d.critMul);
       const land = () => {
         if (this.over) return;
         fx2(this.sc, r.crit ? 'fx_hit_crit' : magic ? 'fx_hit_magic' : ranged ? 'fx_hit_arrow' : +form.replace(/\D/g, '') >= 10 ? 'fx_hit_holy' : form === 'hero' || form === 'hg' ? 'fx_hit_punch' : 'fx_hit_sword', tx, ty, 99952, 0.9);
@@ -189,9 +189,9 @@ export class RaidBattle {
     const mult = sk.power * skillMult(s, sk.id) * (far ? 1 : Math.max(1, sk.count ?? 1));
     this.sc.time.delayedCall(sk.kind === 'leap' ? 360 : 260, () => {
       if (this.over) return;
-      for (const g of this.guards) if (g.alive && Math.hypot(g.x - h.x, g.y - h.y) < R) { const r = calcDamage(atk, 8, mult, d.crit); this.sc.combat.float(g.x, g.y - 40, `${r.dmg}`, '#ffcf3a', 11); this.hurtGuard(g, r.dmg); }
+      for (const g of this.guards) if (g.alive && Math.hypot(g.x - h.x, g.y - h.y) < R) { const r = calcDamage(atk, 8, mult, d.crit, Math.random, 0, d.critMul); this.sc.combat.float(g.x, g.y - 40, `${r.dmg}`, '#ffcf3a', 11); this.hurtGuard(g, r.dmg); }
       const tg = this.targets.filter(t => t.alive && this.dist(t, h.x, h.y) < R).sort((a, b) => this.dist(a, h.x, h.y) - this.dist(b, h.x, h.y));
-      for (const t of far ? tg.slice(0, sk.count ?? 1) : tg) { const r = calcDamage(atk, 0, mult, d.crit); this.sc.combat.float(t.x, t.y - 50, `${r.dmg}`, '#ffcf3a', 13); fx2(this.sc, 'fx_boom', t.x, t.y - 10, 99952, 0.8); this.hurtTarget(t, r.dmg); }
+      for (const t of far ? tg.slice(0, sk.count ?? 1) : tg) { const r = calcDamage(atk, 0, mult, d.crit, Math.random, 0, d.critMul); this.sc.combat.float(t.x, t.y - 50, `${r.dmg}`, '#ffcf3a', 13); fx2(this.sc, 'fx_boom', t.x, t.y - 10, 99952, 0.8); this.hurtTarget(t, r.dmg); }
     });
   }
   /** distance from the hero to a building / defense footprint (a box from its foot up to its back wall) */
@@ -232,7 +232,7 @@ export class RaidBattle {
   }
   hurtHero(dmg: number, x: number, y: number) {
     const s = S(), d = derive(s), r = calcDamage(dmg, d.def, 1, 0.05, Math.random, d.evade);
-    if (r.miss) { this.sc.combat.float(this.sc.hero.x, this.sc.hero.y - 40, 'MISS', '#cfcfcf', 10); return; }
+    if (r.miss) { (this.sc.combat as unknown as { dodge(): void }).dodge(); return; }
     s.hp = Math.max(0, s.hp - r.dmg); sfx.hurt();
     this.sc.combat.float(this.sc.hero.x, this.sc.hero.y - 40, `-${r.dmg}`, '#ff6a5a', 10); this.sc.combat.vfx.impact(x, y, 0xff8a5a);
     this.sc.hero.setTintFill(0xff8080); this.sc.time.delayedCall(70, () => this.sc.hero.clearTint());

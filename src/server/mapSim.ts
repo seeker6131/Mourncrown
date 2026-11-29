@@ -3,21 +3,23 @@
 // Same behaviour as the old single-player code (world/tdCombat.ts): peaceful until hit, a charge then a chase after the
 // one who hit them last, home again when that player gets away; bosses add a ground blast and a charge; game animals
 // bolt and now and then kick back. The map's walls come from the players' games (Grid, checked by the room).
+import { WB_SPECIAL_MS, WB_CHARGE_WIND, WB_CHARGE_HIT } from '../systems/worldBoss';
 import { STAGES, WILD, WILD_GAME, LANDS, wildStage, scaleStats, gearHp, isHeaven, heavenStage, HEAVEN_LAND, HEAVEN_MON, HEAVEN_BOSS, HEAVEN_BOSS_MS, bandOfRoom, heavenLevel, type Stage, type StageMon } from '../world/stages';
 import { MONSTERS } from '../data/monsters';
 import { monTarget, respawnMs, lowWater, SIGHT, SEEK_SPEED, SEEK_GIVEUP, packN, PACK_R, WANDER, CLUSTER } from '../systems/spawnRate';
-import { RAID_LAND, isRaid, mobFor } from '../world/stages';
+import { RAID_LAND, isRaid, mobFor, isWbMap, wbossStage, WB_LAND, inWbArena } from '../world/stages';
 import { RAID_SECS, RAID_BLD, RAID_GATES, raidTotal, raidHp, raidBldHp, RAID_WAVES, RAID_WAVE_SIZE, RAID_WAVE_GAP, RAID_BLD_SHARE, RAID_ALIVE_MAX, raidSpeed, RAID_GROUP, RAID_GROUP_GAP } from '../systems/townRaid';
 import type { TownBld } from '../systems/town';
 
 /** the map's walls (1 bit a cell, row by row), meadows, gate and boss meadow — sent by the players' games */
 export interface Grid { w: number; h: number; c: number; bits: Uint8Array; /** cells under a tree crown: walkable, but no monster appears there */ hide?: Uint8Array; clear: { x: number; y: number; r: number; boss?: boolean }[]; gate: { x: number; y: number } }
 export interface SimPlayer { id: string; x: number; y: number; hp: number; lv: number }
-export interface SMon { /** ⚔ (roaming boss) each hitter's damage a second, from their gear — it toughens to who fights it */ hd?: Record<string, number>;
+export interface SMon { /** 🌋 the world boss (systems/worldBoss.ts): its HP is the event's; it runs to a new spot now and then */ wbg?: boolean; runTo?: { x: number; y: number }; qT?: number;
+  /** ⚔ (roaming boss) each hitter's damage a second, from their gear — it toughens to who fights it */ hd?: Record<string, number>;
   sid: number; mob: StageMon; boss: boolean; elite: boolean; animal: boolean; hp: number; max: number; dmg: Record<string, number>; alive: boolean;
   x: number; y: number; hx: number; hy: number; dir: number; mv: boolean; atT: number; last: number; hitT: number; tgt?: string;
   wanderT: number; idle: boolean; fleeT: number; spT: number; chT: number; chargeEnd: number; cvx: number; cvy: number; join: number; /** seconds it has tried to move and not got anywhere */ stuck: number;
-  /** a roaming boss (wb): its level and when it leaves */ wb?: boolean; /** gave up a chase: does not notice heroes again until then */ calmT?: number; /** walking over slowly to this hero (noticed, not hit yet) */ seek?: string; lv?: number; until?: number; /** (roaming boss) next time it drifts toward the crowd */ driftT?: number;
+  /** a roaming boss (wb): its level and when it leaves */ wb?: boolean; /** the last time any hero hit it (a roaming boss stays while it is fought) */ lastHit?: number; /** gave up a chase: does not notice heroes again until then */ calmT?: number; /** walking over slowly to this hero (noticed, not hit yet) */ seek?: string; lv?: number; until?: number; /** (roaming boss) next time it drifts toward the crowd */ driftT?: number;
   /** (village raid) what it goes for: a building or the heroes; its wave */ role?: 'bld' | 'hero'; wave?: number;
 }
 /** ⚔ the village raid as the room runs it */
@@ -33,6 +35,8 @@ export type Row = [number, string, string, number, number, number, number, numbe
 
 const dirOf = (dx: number, dy: number) => (Math.round((Math.PI / 2 - Math.atan2(dy, dx)) / (Math.PI / 4)) % 8 + 8) % 8;
 export const BOSS_RESPAWN = 300000;
+/** 🌋 the world boss's running speed (px/s) */
+export const WB_RUN = 150;
 /** roaming bosses (director): any of the five land bosses wanders into any monster map now and then — first one 3-6
  *  minutes after players arrive, then 8-14 minutes after the last one died or left; it stays 8 minutes. HP and level
  *  follow the players farming there: level = their median (never under the map's, at most 10 above), HP 1.5x a land
@@ -68,8 +72,8 @@ export class MapSim {
   private seekers = new Map<string, number>();
   constructor(room: string, public grid: Grid, private rnd: () => number = Math.random) {
     this.n = mapOfRoom(room); this.wild = this.n === WILD; this.band = isHeaven(this.n) ? bandOfRoom(room) : -1;
-    this.stage = this.wild ? wildStage(1) : isHeaven(this.n) ? heavenStage(heavenLevel(this.band, [])) : STAGES[this.n - 1] ?? null;
-    if (isRaid(this.n)) this.regular = false;   // (the raid's monsters come only from startRaid)
+    this.stage = this.wild ? wildStage(1) : isWbMap(this.n) ? wbossStage(1) : isHeaven(this.n) ? heavenStage(heavenLevel(this.band, [])) : STAGES[this.n - 1] ?? null;
+    if (isRaid(this.n) || isWbMap(this.n)) this.regular = false;   // (the raid's monsters come only from startRaid; the world boss's map has only the boss)
     this.sid = 1_000_000 + Math.floor(rnd() * 100_000_000);
   }
   get W() { return this.grid.w * this.grid.c; }
@@ -135,7 +139,7 @@ export class MapSim {
     const m = this.mons.get(sid); if (!m || !m.alive) return;
     if (this.raid?.fallen.has(by)) return;   // (director: a hero who fell in the raid is out — back on another device or not)
     const fresh = !m.hitT;
-    m.hitT = now; m.tgt = by;
+    m.hitT = now; m.tgt = by; m.lastHit = now;
     // director 15 Nov: hit one and its pack (the 5 nearest close by) rushes the player at once
     if (fresh && !m.animal && !m.boss && !m.wb) {
       [...this.mons.values()].filter(o => o !== m && o.alive && !o.animal && !o.boss && !o.wb && !o.hitT && Math.hypot(o.x - m.x, o.y - m.y) < PACK_R)
@@ -192,7 +196,10 @@ export class MapSim {
       if (c) { const dx = c.x - cur.hx, dy = c.y - cur.hy, dd = Math.hypot(dx, dy);
         if (dd > 260) { const k = Math.min(100, dd - 220) / dd, nx = cur.hx + dx * k, ny = cur.hy + dy * k; if (this.free(nx, ny)) { cur.hx = nx; cur.hy = ny; } } }
     }
-    if (cur) { if (!cur.hitT && (now > (cur.until ?? 0) || now - cur.join > WB.idle)) { this.mons.delete(cur.sid); this.ev.wb.push({ k: 'leave', sid: cur.sid, key: cur.mob.key, name: cur.mob.name, x: Math.round(cur.x), y: Math.round(cur.y) }); this.wbAt = hv ? next10(now) : now + this.between(WB.gap); } return; }
+    // (player report 27 Nov: "we were all hitting it and it left the map") it leaves only when nobody has hit it for a while —
+    //  nobody since it came (WB.idle), or its time is up and the fight has stopped (a minute without a hit). Before, a boss
+    //  older than 3 min left the moment its fight flag dropped for a beat (its charge, a hero backing off)
+    if (cur) { const since = now - (cur.lastHit ?? cur.join); if (since > WB.idle || (now > (cur.until ?? 0) && since > 60000 && !cur.hitT)) { this.mons.delete(cur.sid); this.ev.wb.push({ k: 'leave', sid: cur.sid, key: cur.mob.key, name: cur.mob.name, x: Math.round(cur.x), y: Math.round(cur.y) }); this.wbAt = hv ? next10(now) : now + this.between(WB.gap); } return; }
     if (!this.warned && now >= this.wbAt - 60000) { this.warned = true; this.ev.wb.push({ k: 'warn', sid: 0, key: '', name: '', x: 0, y: 0 }); }   // a minute's warning
     if (now < this.wbAt) return;
     this.warned = false;
@@ -221,6 +228,7 @@ export class MapSim {
     return null;
   }
   private step(m: SMon, x: number, y: number) {
+    if (m.wbg) { if (!inWbArena(x, m.y, this.W, this.H, 0.9)) x = m.x; if (!inWbArena(x, y, this.W, this.H, 0.9)) y = m.y; }   // (🌋 the world boss never leaves the round arena — it stops at its edge)
     let moved = false;
     if (this.free(x, m.y)) { m.x = x; moved = true; }
     if (this.free(m.x, y)) { m.y = y; moved = true; }
@@ -233,12 +241,20 @@ export class MapSim {
     const due = this.later.filter(l => l.at <= now); this.later = this.later.filter(l => l.at > now); for (const l of due) l.f();
     if (this.raid) { this.raidTick(now, dt, players); return this.ev; }
     if (isRaid(this.n)) return this.ev;   // (the raid map between raids: empty)
+    if (isWbMap(this.n)) { this.wbossTick(now, players); for (const m of this.mons.values()) this.think(m, now, dt, players); return this.ev; }
     this.keepUp(now, players);
     for (const m of this.mons.values()) this.think(m, now, dt, players);
     return this.ev;
   }
   private think(m: SMon, now: number, dt: number, players: SimPlayer[]) {
     const base = MONSTERS[m.mob.kind], reach = base.attackRange + m.mob.size * 0.2;
+    if (m.wbg && m.runTo) {   // 🌋 the world boss runs to its new spot (nothing stops it on the way)
+      const dx = m.runTo.x - m.x, dy = m.runTo.y - m.y, d = Math.hypot(dx, dy);
+      if (d < 10) { m.runTo = undefined; m.mv = false; m.stuck = 0; return; }
+      const ox = m.x, oy = m.y, sp = Math.min(d, WB_RUN * dt); this.step(m, m.x + dx / d * sp, m.y + dy / d * sp); m.dir = dirOf(dx, dy); m.mv = true;
+      if (Math.hypot(m.x - ox, m.y - oy) < 0.3) { m.stuck += dt; if (m.stuck > 2) { m.runTo = undefined; m.stuck = 0; m.hx = m.x; m.hy = m.y; } } else m.stuck = 0;
+      return;
+    }
     let p = m.tgt ? players.find(q => q.id === m.tgt && q.hp > 0) : undefined;
     if (m.tgt && !p) { m.tgt = undefined; m.hitT = 0; }
     // director (14 Nov): ONE monster — the nearest — notices a hero walking close by and walks over slowly; it fights when
@@ -290,7 +306,7 @@ export class MapSim {
     if (angry && p && !busy && dist < aggro && dist > reach * 0.8 && now - m.hitT > 120) {
       want = 'chase';
       const rush = now - m.hitT < 1600;
-      const sp = Math.min(dist - reach * 0.7, (rush ? (m.boss ? Math.min((base.speed + 20) * 1.4, 72) : Math.min((base.speed + 20) * 2.2, 150)) : Math.min((base.speed + 8) * 1.35, 96)) * dt);   // (stops at arm's length, never on top of the player)
+      const sp = Math.min(dist - reach * 0.7, (rush && m.boss ? Math.min((base.speed + 20) * 1.4, 72) : Math.min((base.speed + 8) * 1.35, 96) * (m.boss ? 1 : 0.85)) * dt);   // (stops at arm's length, never on top of the player; 27 Nov: no sprint for plain monsters — their chase pace)
       this.step(m, m.x + dx / dist * sp, m.y + dy / dist * sp); m.dir = dirOf(dx, dy); m.mv = true;
     } else if (!busy && ((m.hitT > 0 && !m.animal && dist >= aggro) || (!angry && !(m.animal && m.fleeT > now) && homeD > wanderLim + 30))) {
       // back home: after a chase, or a calm one that strayed (a fleeing animal, a charge) far from its spot
@@ -310,14 +326,14 @@ export class MapSim {
     if (m.boss && dist < 200 && now - m.spT > 6500) {
       m.spT = now; m.atT = now + 600; m.dir = dirOf(dx, dy); const cx = p.x, cy = p.y;
       this.ev.fx.push({ sid, k: 'special', x: Math.round(cx), y: Math.round(cy) });
-      this.later.push({ at: now + 1100, f: () => { if (!m.alive) return; for (const q of this.lastPlayers) if (q.hp > 0 && Math.hypot((q.x - cx) / 46, (q.y - cy) / 27.6) < 1) this.ev.atk.push({ to: q.id, sid, k: 'special' }); } });
+      this.later.push({ at: now + (m.wbg ? WB_SPECIAL_MS : 1100), f: () => { if (!m.alive) return; for (const q of this.lastPlayers) if (q.hp > 0 && Math.hypot((q.x - cx) / 46, (q.y - cy) / 27.6) < 1) this.ev.atk.push({ to: q.id, sid, k: 'special' }); } });
     }
     // boss: kept at a distance, it flares and charges at where the player stood
     if (m.boss && !busy && now - m.spT > 1500 && dist > reach + 40 && dist < 230 && now - m.chT > 5500) {
-      m.chT = now; m.chargeEnd = now + 900; m.dir = dirOf(dx, dy); const tx = p.x, ty = p.y;
+      m.chT = now; m.chargeEnd = now + (m.wbg ? WB_CHARGE_HIT + 80 : 900); m.dir = dirOf(dx, dy); const tx = p.x, ty = p.y;
       this.ev.fx.push({ sid, k: 'charge', x: Math.round(tx), y: Math.round(ty) });
-      this.later.push({ at: now + 380, f: () => { if (!m.alive) return; const ax = tx - m.x, ay = ty - m.y, ad = Math.max(1, Math.hypot(ax, ay)), go = Math.max(0, Math.min(ad - reach * 0.6, 150)); m.cvx = ax / ad * go / 0.42; m.cvy = ay / ad * go / 0.42; m.chargeEnd = now + 800; } });
-      this.later.push({ at: now + 820, f: () => { m.cvx = m.cvy = 0; const q = this.lastPlayers.find(o => o.id === who); if (m.alive && q && q.hp > 0 && Math.hypot(q.x - m.x, q.y - m.y) < reach + 18) this.ev.atk.push({ to: who, sid, k: 'charge' }); } });
+      this.later.push({ at: now + (m.wbg ? WB_CHARGE_WIND : 380), f: () => { if (!m.alive) return; const ax = tx - m.x, ay = ty - m.y, ad = Math.max(1, Math.hypot(ax, ay)), go = Math.max(0, Math.min(ad - reach * 0.6, 150)); m.cvx = ax / ad * go / 0.42; m.cvy = ay / ad * go / 0.42; m.chargeEnd = now + 800; } });
+      this.later.push({ at: now + (m.wbg ? WB_CHARGE_HIT : 820), f: () => { m.cvx = m.cvy = 0; const q = this.lastPlayers.find(o => o.id === who); if (m.alive && q && q.hp > 0 && Math.hypot(q.x - m.x, q.y - m.y) < reach + 18) this.ev.atk.push({ to: who, sid, k: 'charge' }); } });
       return;
     }
     // a swing (or a shot) at the one it chases; the hit lands a moment later if they are still in reach
@@ -410,6 +426,51 @@ export class MapSim {
       if (m.alive && q && q.hp > 0 && Math.hypot(q.x - m.x, q.y - m.y) <= reach + (base.ranged ? 80 : 30)) this.ev.atk.push({ to: who, sid, k: base.ranged ? 'shot' : 'hit' });
     } });
   }
+  // ---------------------------------------------------------------- 🌋 the world boss (map WBOSS_N)
+  /** set by the room: the event is open and the boss alive; its HP left and full HP (the room keeps the real totals) */
+  wbOn = false; wbHp = 0; wbMax = 0; private wbMoveAt = 0;
+  /** the world boss: comes when the event is open, runs to a new spot now and then, slams the ground under several heroes at
+   *  once — faster and on more heroes as its HP drops (half: x1.3, a quarter: x1.8) */
+  private wbossTick(now: number, players: SimPlayer[]) {
+    let b = [...this.mons.values()].find(m => m.wbg);
+    if (!this.wbOn || this.wbHp <= 0) { if (b) this.mons.delete(b.sid); return; }
+    if (!b) {
+      if (!players.length) return;
+      const at = this.wbSpot(null) ?? { x: this.W / 2, y: this.H / 2 };
+      b = { sid: this.sid++, mob: WB_LAND.boss, boss: true, elite: false, animal: false, hp: this.wbHp, max: this.wbMax, dmg: {}, alive: true, x: at.x, y: at.y, hx: at.x, hy: at.y, dir: 0, mv: false,
+        atT: -1e9, last: -1e9, hitT: 0, wanderT: 0, idle: false, fleeT: 0, spT: -1e9, chT: -1e9, chargeEnd: 0, cvx: 0, cvy: 0, join: now, stuck: 0, wb: true, wbg: true, lv: 100 };
+      this.mons.set(b.sid, b); this.wbMoveAt = now + 20000; return;
+    }
+    b.max = this.wbMax;   // (the back office may change the full HP)
+    const frac = b.hp / Math.max(1, b.max), rage = frac < 0.25 ? 2 : frac < 0.5 ? 1 : 0;
+    // 🏃 off to another spot (director: "it runs and moves, it doesn't stand still") — a red flare first, then it runs
+    if (!b.runTo && now >= this.wbMoveAt && players.some(p => p.hp > 0)) {
+      const to = this.wbSpot(b);
+      if (to) { b.runTo = to; b.hx = to.x; b.hy = to.y; b.hitT = 0; b.tgt = undefined; this.ev.fx.push({ sid: b.sid, k: 'charge', x: Math.round(to.x), y: Math.round(to.y) }); }
+      this.wbMoveAt = now + (rage === 2 ? 13000 : rage ? 17000 : 22000) + this.rnd() * 8000;
+    }
+    // 💥 the ground bursts under several heroes at once
+    const near = players.filter(p => p.hp > 0 && Math.hypot(p.x - b!.x, p.y - b!.y) < 420);
+    if (!b.runTo && near.length && now - (b.qT ?? 0) > (rage === 2 ? 4500 : rage ? 6000 : 8000)) {
+      b.qT = now; b.atT = now + 600; const sid = b.sid, boss = b;
+      const pick = [...near].sort(() => this.rnd() - 0.5).slice(0, rage === 2 ? 6 : rage ? 4 : 3);
+      for (const p of pick) {
+        const cx = p.x, cy = p.y; this.ev.fx.push({ sid, k: 'special', x: Math.round(cx), y: Math.round(cy) });
+        this.later.push({ at: now + 1100, f: () => { if (!boss.alive) return; for (const q of this.lastPlayers) if (q.hp > 0 && Math.hypot((q.x - cx) / 46, (q.y - cy) / 27.6) < 1) this.ev.atk.push({ to: q.id, sid, k: 'special' }); } });
+      }
+    }
+  }
+  /** a free open spot 260-650 px from the boss (or anywhere for the first one), away from the edges and the way in */
+  private wbSpot(b: SMon | null) {
+    const g = this.grid.gate;
+    for (let i = 0; i < 80; i++) {
+      const x = 140 + this.rnd() * (this.W - 280), y = 140 + this.rnd() * (this.H - 280);
+      if (!inWbArena(x, y, this.W, this.H, 0.8) || !this.free(x, y) || !this.reachable(x, y) || Math.hypot(x - g.x, y - g.y) < 240) continue;   // (inside the arena only)
+      if (b) { const d = Math.hypot(x - b.x, y - b.y); if (d < 260 || d > 650) continue; }
+      return { x, y };
+    }
+    return null;
+  }
   /** the players as of the last beat (for hits that land later) */
   lastPlayers: SimPlayer[] = [];
   /** 🪽 (Fallen Heaven) this room's level band (0-based); -1 elsewhere */
@@ -429,6 +490,7 @@ export class MapSim {
    *  boss's warning. 0 = keep ticking now; Infinity = nothing will ever come (the Deepwild) */
   quietUntil(now: number) {
     if (isRaid(this.n)) return this.raid && !this.raid.done ? 0 : Infinity;
+    if (isWbMap(this.n)) return this.wbOn ? 0 : Infinity;   // (🌋 the world boss: always moving while the event is on)
     if (this.regular || [...this.mons.values()].some(m => m.alive)) return 0;
     if (this.warned) return now < this.wbAt ? this.wbAt : 0;   // (warned: nothing to do until it arrives)
     if (this.wild || !this.stage) return Infinity;

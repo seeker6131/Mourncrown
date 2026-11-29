@@ -24,7 +24,8 @@ describe('a kill still counts after the server forgot this player (its object sl
     useMem(newMem()); const s = startNewGame(); s.level = 5;
     handlers.spawn(s, { key: mob(1).key, boss: false, sid: 500 }, ctx);   // (the first monster after the restart)
     expect(refused(handlers.kill(s, killArgs(1, 120), ctx))).toBeNull();          // spawned before: paid
-    expect(refused(handlers.kill(s, killArgs(1, 120), ctx))).toBe('paid');        // the same one again: no (already paid)
+    { const g = s.gold, e = s.exp, r2 = handlers.kill(s, killArgs(1, 120), ctx) as { again?: boolean };   // the same one again (a resend): the same answer, not paid again
+      expect(r2.again).toBe(true); expect(s.gold).toBe(g); expect(s.exp).toBe(e); }
     expect(refused(handlers.kill(s, killArgs(1, 9999), ctx))).toBe('spawn');      // invented, newer than the restart: no
     expect(refused(handlers.kill(s, killArgs(1, 500), ctx))).toBeNull();          // registered: paid
   });
@@ -73,10 +74,58 @@ describe('bounty lord pays even after a restart or the 20-minute mark (player re
     const { s, args } = await setup(); useMem(newMem());
     const c2 = { ...ctx, admin: true, now: ctx.now + 60000 };
     const r = handlers.kill(s, args, c2); expect(refused(r)).toBeNull(); expect(paid(r)).toBe(true);
-    expect(paid(handlers.kill(s, args, c2))).toBe(false);
+    const g = s.gold, r2 = handlers.kill(s, args, c2) as { again?: boolean }; expect(r2.again).toBe(true); expect(s.gold).toBe(g);   // (a resend: shown again, never paid twice)
+    expect(paid(handlers.kill(s, args, { ...c2, now: c2.now + 120000 }))).toBe(false);   // (much later: never the bounty again)
   });
   it('the fight ran past the slot end: still paid', async () => {
     const { s, args } = await setup(); const c2 = { ...ctx, admin: true, now: ctx.now + 20 * 60000 };
     const r = handlers.kill(s, args, c2); expect(paid(r)).toBe(true);
+  });
+});
+
+describe('🐛 28 Nov: "some monsters give no EXP / gold" (numbers reused after a reload)', () => {
+  it('a number paid over a minute ago is a new monster: paid (as a plain one)', () => {
+    useMem(newMem()); const s = startNewGame(); s.level = 5;
+    handlers.spawn(s, { key: mob(1).key, boss: false, sid: 5 }, ctx);
+    expect(refused(handlers.kill(s, killArgs(1, 5), ctx))).toBeNull();
+    // the game reloaded: its count starts again; this monster was made before the connection opened (never registered)
+    const g = s.gold, r = handlers.kill(s, killArgs(1, 5), { ...ctx, now: ctx.now + 90000 });
+    expect(refused(r)).toBeNull(); expect((r as { again?: boolean }).again).toBeUndefined(); expect((r as { exp: number }).exp).toBeGreaterThan(0); void g;
+  });
+  it('a plain monster left over under that number with another kind: paid as the kind named; a boss is not', () => {
+    useMem(newMem()); const s = startNewGame(); s.level = 5;
+    const L = STAGES[0].land, other = L.mobs.find(m => m.key !== L.mobs[0].key) ?? L.mobs[0];
+    handlers.spawn(s, { key: other.key, boss: false, sid: 9 }, ctx);   // (left from before the reload)
+    expect(refused(handlers.kill(s, killArgs(1, 9), { ...ctx, now: ctx.now + 5000 }))).toBeNull();
+    handlers.spawn(s, { key: L.boss.key, boss: true, sid: 10 }, ctx);
+    expect(refused(handlers.kill(s, killArgs(1, 10), { ...ctx, now: ctx.now + 9000 }))).toBe('spawnkey');
+  });
+});
+
+describe('👑 28 Nov VIP audit: the village shop is in the village', () => {
+  it('away from the village only a VIP buys, and only potions; in the village everyone buys', async () => {
+    const { grantVip } = await import('../src/systems/premium');
+    useMem(newMem()); const s = startNewGame(); s.level = 10; s.gold = 100000;
+    handlers.enterMap(s, { n: 1 }, ctx);
+    expect(refused(handlers.shopBuy(s, { id: 'hp_potion', qty: 1 }, ctx))).toBe('away');
+    grantVip(s, 3, ctx.now);
+    expect(refused(handlers.shopBuy(s, { id: 'hp_potion', qty: 1 }, ctx))).toBeNull();
+    handlers.enterMap(s, { n: 0 }, ctx);
+    const s2 = startNewGame(); s2.gold = 100000; useMem(newMem()); handlers.enterMap(s2, { n: 0 }, ctx);
+    expect(refused(handlers.shopBuy(s2, { id: 'hp_potion', qty: 1 }, ctx))).toBeNull();
+  });
+});
+
+describe('📦 28 Nov: spawns go to the server in batches', () => {
+  it('a batch registers the spawns (a boss too), bot kills drop theirs; then kills pay', () => {
+    useMem(newMem()); const s = startNewGame(); s.level = 99;
+    const n = STAGES.findIndex(x => x.boss) + 1, L = STAGES[n - 1].land, mob = L.mobs[0];
+    handlers.enterMap(s, { n }, ctx);
+    const r = handlers.spawns(s, { list: [{ key: mob.key, boss: false, sid: 11 }, { key: L.boss.key, boss: true, sid: 12 }, { key: mob.key, boss: false, sid: 13 }], gone: [] }, ctx) as { list: { sid: number }[] };
+    expect(r.list.map(x => x.sid)).toEqual([11, 12, 13]);
+    handlers.spawns(s, { list: [], gone: [13] }, ctx);
+    const k = (sid: number, m: typeof mob, boss: boolean) => ({ sid, kind: m.kind, key: m.key, name: m.name, size: m.size, boss, share: 1, n });
+    expect(refused(handlers.kill(s, k(12, L.boss, true), { ...ctx, admin: true }))).toBeNull();   // (the boss: registered by the batch)
+    expect(refused(handlers.kill(s, k(11, mob, false), { ...ctx, admin: true }))).toBeNull();
   });
 });

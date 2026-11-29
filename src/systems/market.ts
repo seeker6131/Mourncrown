@@ -33,7 +33,8 @@ export function listItem(s: GameState, uid: number, qty: number, price: number, 
   const q = Math.floor(Number(qty)), n = Math.max(1, Math.min(Number.isFinite(q) ? q : 1, it.qty)), pr = priceRange(it, n);   // (🛡 junk numbers = 1)
   if (!(price >= pr.min && price <= pr.max)) return 'price';
   (s as MS & { mkDay?: { d: number; n: number } }).mkDay = { d: dayOf(now), n: listedToday(s, now) + 1 };
-  const l: Listing = { id: `L${now}${uid}`, seller: 'คุณ', item: { id: it.id, qty: n, upg: it.upg, rar: it.rar, aff: it.aff }, price: Math.round(price), until: now + LISTING_HOURS * 3600000 };
+  // (player report 27 Nov: a set piece put up for sale lost its set — the set name now goes with it)
+  const l: Listing = { id: `L${now}${uid}`, seller: 'คุณ', item: { id: it.id, qty: n, upg: it.upg, rar: it.rar, aff: it.aff, ...(it.set ? { set: it.set } : {}) }, price: Math.round(price), until: now + LISTING_HOURS * 3600000 };
   removeUid(s, uid, n);
   (s as MS).myListings = [...myListings(s), l];
   return l;
@@ -42,7 +43,7 @@ export function listItem(s: GameState, uid: number, qty: number, price: number, 
 export function cancelListing(s: GameState, id: string): boolean {
   const l = myListings(s).find(q => q.id === id); if (!l) return false;
   if (s.inventory.length >= invSize(s) && !ITEMS[l.item.id]?.stack) return false;
-  if (!addItem(s, l.item.id, l.item.qty, l.item.upg, { rar: l.item.rar, aff: l.item.aff })) return false;
+  if (!addItem(s, l.item.id, l.item.qty, l.item.upg, { rar: l.item.rar, aff: l.item.aff, set: l.item.set })) return false;   // (the set mark comes back too — 27 Nov)
   (s as MS).myListings = myListings(s).filter(q => q.id !== id);
   { const m = (s as MS & { mkDay?: { d: number; n: number } }).mkDay, day = dayOf(Date.now()); if (m && m.d === day && m.n > 0 && Number(id.slice(1, 14)) >= day * 86400000 - 7 * 3600000) m.n--; }   // (taken back the same day: it gives its daily listing back — a player could not re-list or re-price)
   return true;

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { newGameState as newGame } from '../src/core/state';
-import { spinWings, setWing, activeWing, ownsWing, WSLOT_PRICE, WSLOT_PRICE10 } from '../src/systems/wings';
+import { spinWings, spinMounts, setWing, activeWing, ownsWing, WSLOT_PRICE, WSLOT_PRICE10, WS_PITY } from '../src/systems/wings';
 import { WINGS } from '../src/data/wings';
 
 let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -17,8 +17,16 @@ describe('🪽 wing slot machine (director 14 Nov)', () => {
     const s = rich(); let wings = 0, ltd = 0;
     for (let i = 0; i < 3000; i++) { const r = spinWings(s, 10, rnd, false); if (typeof r !== 'object') { s.inventory.length = 0; continue; } for (const p of r.prizes) if (p.wing) { wings++; if (p.wing.startsWith('x_') || p.wing === 'ltd') ltd++; } s.inventory.length = 0; }
     expect(ltd).toBe(0);
-    expect(wings / 30000).toBeGreaterThan(0.005); expect(wings / 30000).toBeLessThan(0.015);   // (16 Nov: rarer — about 1 spin in 100 without Limited)
+    expect(wings / 30000).toBeGreaterThan(0.028); expect(wings / 30000).toBeLessThan(0.05);   // (26 Nov evening: ~1 spin in 27 with the hidden guarantee — was ~1 in 100 this morning)
     expect(s.wings!.length).toBeLessThanOrEqual(WINGS.length); expect((s.stars ?? 0)).toBeGreaterThan(0);
+  });
+  it('the hidden guarantee: never more than WS_PITY spins without a wing (or a mount), and never a Limited from it', () => {
+    const s = rich(); let gap = 0, worst = 0;
+    for (let i = 0; i < 600; i++) { const r = spinWings(s, 10, () => 0.9999, true); s.inventory.length = 0; if (typeof r !== 'object') continue; for (const p of r.prizes) { if (p.wing) { expect(p.wing.startsWith('x_') || p.wing === 'ltd').toBe(false); worst = Math.max(worst, gap); gap = 0; } else gap++; } }
+    expect(worst).toBe(WS_PITY - 1);
+    const m = rich(); let mg = 0, mw = 0;
+    for (let i = 0; i < 300; i++) { const r = spinMounts(m, 10, () => 0.9999); m.inventory.length = 0; if (typeof r !== 'object') continue; for (const p of r.prizes) { if (p.mount) { expect(p.mount).not.toBe('gdragon'); mw = Math.max(mw, mg); mg = 0; } else mg++; } }
+    expect(mw).toBe(WS_PITY - 1);
   });
   it('Limited wings can come out once the director opens them (CBT, kept for OBT)', () => {
     const s = rich(); let ltd = 0;

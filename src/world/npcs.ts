@@ -42,7 +42,12 @@ export class Village {
     const out: Pt[] = []; let k = key(ti, tj);
     while (k !== key(si, sj) && from.has(k)) { out.push({ x: (k % gw) * G + 4, y: Math.floor(k / gw) * G + 4 }); k = from.get(k)!; }
     out.reverse(); out.push(b);
-    return out.filter((_, idx) => idx % 2 === 1 || idx === out.length - 1);   // thin the path a little
+    // (director 28 Nov: "villagers should walk smoothly") no zig-zag along the grid: from each point go straight to the farthest
+    //  point still in clear sight (a few px of room either side), so they walk in long straight lines and turn only at corners
+    const clear = (p: Pt, q: Pt) => { const d = Math.hypot(q.x - p.x, q.y - p.y), n = Math.ceil(d / 4); for (let k = 1; k < n; k++) { const x = p.x + (q.x - p.x) * k / n, y = p.y + (q.y - p.y) * k / n; if (this.s.isBlocked(x, y) || this.s.isBlocked(x + 4, y) || this.s.isBlocked(x - 4, y)) return false; } return true; };
+    const smooth: Pt[] = []; let cur = a, k0 = 0;
+    while (k0 < out.length) { let far = k0; for (let j = out.length - 1; j > k0; j--) if (clear(cur, out[j])) { far = j; break; } smooth.push(out[far]); cur = out[far]; k0 = far + 1; }
+    return smooth;
   }
 
   /** nearest walkable point to p (so routine targets never sit inside a building footprint) */
@@ -67,7 +72,7 @@ export class Village {
     const shadow = pxShadow(sc, home.x, home.y, fw, fw * 0.34, 1).setAlpha(a0 * 0.5);
     const tag = sc.add.text(home.x, home.y, name, { fontFamily: 'sans-serif', fontSize: '6px', color: '#e8e0c8', stroke: '#0b0f0c', strokeThickness: 2, resolution: 8 }).setOrigin(0.5, 1).setDepth(99990).setAlpha(a0 * 0.85);
     if (key.startsWith('np') && !this.noMap) tag.setData('mm', name).setData('npc', true);   // (the minimap's names — not the animals)
-    this.npcs.push({ key, name, sp, shadow, tag, plan, i: -1, path: [], until: sc.time.now + Math.random() * 3000, dir: 0, speed, home, back: home, hidden: !visible, anim: anim ?? (hasAnim(key, 'chop') ? 'chop' : hasAnim(key, 'mine') ? 'mine' : hasAnim(key, 'attack') ? 'attack' : 'walk') });
+    this.npcs.push({ key, name, sp, shadow, tag, plan, i: -1, path: [], until: sc.time.now + Math.random() * 3000, dir: 0, speed, home, back: home, hidden: !visible, anim: anim ?? (hasAnim(key, 'chop') ? 'chop' : hasAnim(key, 'mine') ? 'mine' : 'walk') });   // (director 28 Nov: "the guard swings at nothing" — the attack swing only when asked: the smith's hammer)
   }
 
   next(n: Npc, now: number) {
@@ -104,9 +109,9 @@ export class Village {
         const p = n.path[0];
         if (!p) { n.sp.off('animationcomplete'); setIdle(n.sp, n.key, n.dir); this.next(n, now); }
         else {
-          const dx = p.x - n.sp.x, dy = p.y - n.sp.y, d = Math.hypot(dx, dy), sp = n.speed * 1.3 * dt / 1000;
+          const dx = p.x - n.sp.x, dy = p.y - n.sp.y, d = Math.hypot(dx, dy), sp = n.speed * 1.6 * Math.min(dt, 50) / 1000;
           if (d <= sp) { n.sp.setPosition(p.x, p.y); n.path.shift(); }
-          else { n.sp.x += dx / d * sp; n.sp.y += dy / d * sp; n.dir = dirOf(dx, dy); playAnim(n.sp, n.key, 'walk', n.dir); }
+          else { n.sp.x += dx / d * sp; n.sp.y += dy / d * sp; if (d > 3) n.dir = dirOf(dx, dy); playAnim(n.sp, n.key, 'walk', n.dir); }
         }
       } else if (now > n.until) { n.sp.off('animationcomplete'); n.bob?.remove(); n.bob = undefined; n.sp.setScale(1); setIdle(n.sp, n.key, n.dir); this.next(n, now); }
       n.sp.setDepth(n.sp.y); n.shadow.setPosition(n.sp.x, n.sp.y - 1); n.tag.setPosition(n.sp.x, n.sp.y - n.sp.displayHeight * n.sp.originY - 2);
@@ -120,34 +125,34 @@ export function populateVillage(v: Village, roadY: (x: number) => number) {
   const work = (ms: number, face?: number): Step => ({ kind: 'work', ms, face });
   const inside = (ms: number): Step => ({ kind: 'inside', ms });
   const N = 4, S = 0, E = 2, W = 6;
-  const door = { townhall: { x: 345, y: 336 }, tavern: { x: 702, y: 336 }, house1: { x: 846, y: 314 }, house0: { x: 1090, y: 344 },
-    house2: { x: 1180, y: 774 }, kitchen: { x: 1100, y: 614 }, lumber: { x: 150, y: 344 }, barn: { x: 300, y: 674 } };
-  // blacksmith: home → forge, hammering → home
+  // (❄ 28 Nov: the new village — stream through the middle, island plaza, rows of houses; doors = building foot + 14)
+  const door = { townhall: { x: 400, y: 484 }, tavern: { x: 200, y: 484 }, house1: { x: 1200, y: 874 }, house0: { x: 1200, y: 254 },
+    house2: { x: 1400, y: 254 }, kitchen: { x: 1400, y: 484 }, lumber: { x: 200, y: 254 }, barn: { x: 400, y: 1184 }, quarry: { x: 1250, y: 1184 } };
   // shopkeepers stay at their posts so the player never has to chase them (they only turn around now and then)
-  v.add('np3', 'ช่างเหล็ก', { x: 722, y: 690 }, [go(722, 690), work(600000, S)], 26, true);
-  // elder: stands before the town hall, strolls to the plaza, back
-  v.add('np1', 'ผู้เฒ่า', { x: 372, y: 360 }, [go(372, 360), work(600000, S)], 16, true);
-  // merchant: minds the market stalls
-  v.add('np2', 'พ่อค้า', { x: 600, y: 540 }, [go(600, 540), work(600000, S)], 26, true);
+  v.add('np3', 'ช่างเหล็ก', { x: 400, y: 900 }, [go(400, 900), work(600000, S)], 26, true, hasAnim('np3', 'attack') ? 'attack' : undefined);   // (hammering)
+  // elder: stands before the town hall
+  v.add('np1', 'ผู้เฒ่า', { x: 430, y: 508 }, [go(430, 508), work(600000, S)], 16, true);
+  // merchant: minds the market stalls on the main street
+  v.add('np2', 'พ่อค้า', { x: 1130, y: 668 }, [go(1130, 668), work(600000, S)], 26, true);
   // lumberjack: chops at the western woods, carries logs to the lumber yard
-  v.add('np4', 'คนตัดไม้', door.lumber, [go(70, 250), work(9000, W), go(250, 366), work(4000, N), go(door.lumber.x, door.lumber.y), inside(6000)]);
-  // miner: off to the rocks in the south-east
-  v.add('np5', 'คนขุดแร่', door.house2, [go(1235, 560), work(10000, E), go(door.house2.x, door.house2.y), inside(8000)]);
-  // cook: kitchen yard, fetches water at the well
-  v.add('np6', 'แม่ครัว', door.kitchen, [go(1070, 628), work(9000, S), go(596, 334), work(4000, N), go(door.kitchen.x, door.kitchen.y), inside(7000)]);
-  // barmaid: in front of the tavern, serving at the plaza
-  v.add('np7', 'สาวโรงเตี๊ยม', door.tavern, [go(680, 350), work(8000, S), go(560, 430), work(5000, W), go(door.tavern.x, door.tavern.y), inside(6000)]);
-  // guard: patrols plaza ↔ bridge, never goes home
-  v.add('np8', 'ยาม', { x: 520, y: 320 }, [go(520, 320), work(5000, S), go(880, roadY(880)), work(5000, E), go(620, roadY(620)), work(3000, S)], 22, true);
-  // kid: runs laps around the plaza
-  v.add('np9', 'เด็ก', { x: 520, y: 470 }, [0, 1, 2, 3, 4, 5].map(a => go(520 + Math.cos(a * Math.PI / 3) * 70, 410 + Math.sin(a * Math.PI / 3) * 55)).concat([work(3000)]), 44, true);
+  v.add('np4', 'คนตัดไม้', door.lumber, [go(60, 230), work(9000, W), go(270, 272), work(4000, N), go(door.lumber.x, door.lumber.y), inside(6000)]);
+  // miner: off to the quarry's rocks in the south-east
+  v.add('np5', 'คนขุดแร่', door.quarry, [go(1330, 1205), work(10000, E), go(door.quarry.x, door.quarry.y), inside(8000)]);
+  // cook: kitchen yard, fetches water at the island's well
+  v.add('np6', 'แม่ครัว', door.kitchen, [go(1370, 504), work(9000, S), go(892, 650), work(4000, N), go(door.kitchen.x, door.kitchen.y), inside(7000)]);
+  // barmaid: in front of the tavern, serving on the island plaza
+  v.add('np7', 'สาวโรงเตี๊ยม', door.tavern, [go(232, 504), work(8000, S), go(760, 640), work(5000, W), go(door.tavern.x, door.tavern.y), inside(6000)]);
+  // guard: patrols the north lane ↔ the bridges, never goes home
+  v.add('np8', 'ยาม', { x: 560, y: 300 }, [go(560, 300), work(5000, S), go(1000, roadY(1000)), work(5000, E), go(600, roadY(600)), work(3000, S)], 22, true);
+  // kid: runs laps around the island plaza
+  v.add('np9', 'เด็ก', { x: 800, y: 600 }, [0, 1, 2, 3, 4, 5].map(a => go(800 + Math.cos(a * Math.PI / 3) * 95, 604 + Math.sin(a * Math.PI / 3) * 28)).concat([work(3000)]), 44, true);
   // elf: leaves west to hunt, comes back hours later
-  v.add('np10', 'เอลฟ์', door.house2, [go(14, roadY(14)), inside(25000), go(door.house2.x, door.house2.y), inside(9000)], 30);
-  // animals wander near home and rest
+  v.add('np10', 'เอลฟ์', door.house1, [go(14, roadY(14)), inside(25000), go(door.house1.x, door.house1.y), inside(9000)], 30);
+  // animals wander near the barn and rest
   const wander = (ms: number): Step[] => [{ kind: 'wander' }, work(ms), { kind: 'wander' }, work(ms * 1.5)];
-  v.add('an1', 'แมว', { x: 660, y: 352 }, wander(4000), 18, true);
-  v.add('an2', 'แกะ', { x: 250, y: 700 }, wander(6000), 10, true);
-  v.add('an3', 'วัว', { x: 350, y: 704 }, wander(8000), 8, true);
-  v.add('an4', 'หมู', { x: 270, y: 724 }, wander(5000), 10, true);
-  v.add('an5', 'ไก่', { x: 380, y: 690 }, wander(2500), 14, true);
+  v.add('an1', 'แมว', { x: 262, y: 506 }, wander(4000), 18, true);
+  v.add('an2', 'แกะ', { x: 280, y: 1050 }, wander(6000), 10, true);
+  v.add('an3', 'วัว', { x: 300, y: 1000 }, wander(8000), 8, true);
+  v.add('an4', 'หมู', { x: 260, y: 1020 }, wander(5000), 10, true);
+  v.add('an5', 'ไก่', { x: 520, y: 1010 }, wander(2500), 14, true);
 }

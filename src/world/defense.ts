@@ -27,8 +27,8 @@ interface Unit { role?: 'b' | 'u' | 'h'; tb?: Bld; tu?: Unit; side: 'atk' | 'def
   x: number; y: number; hp: number; max: number; atk: number; range: number; rate: number; speed: number; last: number; dir: number; alive: boolean; busy: boolean; ranged: boolean; magic: boolean }
 interface Bld { n?: number; dmg0?: number; orig?: string; fx?: Phaser.GameObjects.GameObject[]; fk?: string; id: string; name: string; kind: 'hall' | 'building' | 'defense' | 'house'; x: number; y: number; rx: number; hp: number; max: number; alive: boolean; img?: Phaser.GameObjects.Image; shoot?: { dmg: number; range: number; rate: number; next: number; aoe?: number; spikes?: boolean } }
 
-const RANGED = new Set(['hr4', 'hr5', 'hr6', 'hr7', 'hr8', 'hr9', 'np10']);
-const MAGIC = new Set(['hr7', 'hr8', 'hr9']);
+const RANGED = new Set(['hr4', 'hr5', 'hr6', 'hr7', 'hr8', 'hr9', 'hr14', 'hr15', 'np10']);   // (+ form 5 of the archer / mage lines)
+const MAGIC = new Set(['hr7', 'hr8', 'hr9', 'hr15']);   // (the mage line's forms — hr15 = form 5: it hit with ATK, found 28 Nov)
 const dirOf = (dx: number, dy: number) => (Math.round((Math.PI / 2 - Math.atan2(dy, dx)) / (Math.PI / 4)) % 8 + 8) % 8;
 
 export class DefenseBattle {
@@ -146,7 +146,7 @@ export class DefenseBattle {
     this.sc.time.delayedCall(hitMs(form, 'attack', ranged ? 260 : 120), () => {
       const t = this.units.filter(u => u.side === 'atk' && u.alive && Math.hypot(u.x - h.x, u.y - h.y) < reach).sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y))[0];
       if (!t || this.over) return;
-      const r = calcDamage(magic ? d.matk : d.atk, 6, 1, d.crit), land = () => { if (!t.alive) return; fx2(this.sc, r.crit ? 'fx_hit_crit' : magic ? 'fx_hit_magic' : ranged ? 'fx_hit_arrow' : 'fx_hit_sword', t.x, t.y - 18, 99952, 0.85); this.sc.combat.float(t.x, t.y - 40, `${r.dmg}`, r.crit ? '#ffcf3a' : '#ffffff', r.crit ? 14 : 10); this.hurt(t, r.dmg, true); };
+      const r = calcDamage(magic ? d.matk : d.atk, 6, 1, d.crit, Math.random, 0, d.critMul), land = () => { if (!t.alive) return; fx2(this.sc, r.crit ? 'fx_hit_crit' : magic ? 'fx_hit_magic' : ranged ? 'fx_hit_arrow' : 'fx_hit_sword', t.x, t.y - 18, 99952, 0.85); this.sc.combat.float(t.x, t.y - 40, `${r.dmg}`, r.crit ? '#ffcf3a' : '#ffffff', r.crit ? 14 : 10); this.hurt(t, r.dmg, true); };
       if (ranged) this.sc.combat.vfx.bolt(h.x, h.y - 18, t.x, t.y - 18, magic ? 0xc08aff : 0xffe8a0, 1, 900, land, !magic); else land();
     });
   }
@@ -156,7 +156,7 @@ export class DefenseBattle {
     const R = far ? 170 : (sk.radius ?? sk.range ?? 50) + 12, mult = sk.power * skillMult(s, sk.id) * (far ? 1 : Math.max(1, sk.count ?? 1));
     this.sc.time.delayedCall(sk.kind === 'leap' ? 360 : 260, () => {
       const tg = this.units.filter(u => u.side === 'atk' && u.alive && Math.hypot(u.x - h.x, u.y - h.y) < R);
-      for (const u of far ? tg.slice(0, sk.count ?? 1) : tg) { const r = calcDamage(sk.stat === 'matk' ? d.matk : d.atk, 6, mult, d.crit); this.sc.combat.float(u.x, u.y - 40, `${r.dmg}`, '#ffcf3a', 12); this.hurt(u, r.dmg, true); }
+      for (const u of far ? tg.slice(0, sk.count ?? 1) : tg) { const r = calcDamage(sk.stat === 'matk' ? d.matk : d.atk, 6, mult, d.crit, Math.random, 0, d.critMul); this.sc.combat.float(u.x, u.y - 40, `${r.dmg}`, '#ffcf3a', 12); this.hurt(u, r.dmg, true); }
     });
   }
   hurt(u: Unit, dmg: number, byHero = false) {
@@ -198,7 +198,7 @@ export class DefenseBattle {
   hitHero(dmg: number) {
     const s = S(), d = derive(s), r = calcDamage(dmg, d.def, 1, 0.05, Math.random, d.evade), h = this.sc.hero;
     if (this.sc.time.now < this.heroDownUntil) return;
-    if (r.miss) { this.sc.combat.float(h.x, h.y - 40, 'MISS', '#cfcfcf', 10); return; }
+    if (r.miss) { (this.sc.combat as unknown as { dodge(): void }).dodge(); return; }
     s.hp = Math.max(0, s.hp - r.dmg); sfx.hurt(); this.sc.combat.float(h.x, h.y - 40, `-${r.dmg}`, '#ff6a5a', 10);
     h.setTintFill(0xff8080); this.sc.time.delayedCall(70, () => h.clearTint());
     if (s.hp <= 0) {   // knocked out: back on your feet at the plaza a moment later, the fight goes on

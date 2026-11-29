@@ -4,7 +4,9 @@
 import { showGoogleButton } from './googleBtn';
 import { tr } from '../core/i18n';
 
-export function openLinkGoogle(done: (r: 'linked' | 'switched') => void) {
+/** force: (director 29 Nov: "a guest must sign in, then move") no ✕ at first — "play on for now" shows only after a failed /
+ *  cancelled sign-in or 25 s, so nobody is ever stuck when Google itself cannot answer */
+export function openLinkGoogle(done: (r: 'linked' | 'switched') => void, force = false) {
   if (document.getElementById('mc-link')) return;
   const wrap = document.createElement('div'); wrap.id = 'mc-link';
   wrap.style.cssText = 'position:fixed;inset:0;z-index:30;display:grid;place-items:center;background:rgba(6,4,10,.72);font-family:system-ui,sans-serif';
@@ -15,14 +17,16 @@ export function openLinkGoogle(done: (r: 'linked' | 'switched') => void) {
       <span style="font-size:12px;color:#c8b898;line-height:1.5">${tr('ถ้าบัญชี Google นี้เคยมีตัวละครอยู่แล้ว เกมจะสลับไปใช้ตัวละครเดิมของบัญชีนั้นแทน')}</span>
       <div class="slot"></div>
       <span class="err" style="min-height:16px;font-size:13px;color:#ff8a6a"></span>
-      <button class="close" style="font-size:15px;padding:8px;border:0;border-radius:8px;background:#4a3a2a;color:#fff">${tr('ปิด')}</button>
+      <button class="close" style="font-size:15px;padding:8px;border:0;border-radius:8px;background:#4a3a2a;color:#fff;${force ? 'display:none' : ''}">${force ? tr('เล่นต่อไปก่อน (ผูกทีหลัง)') : tr('ปิด')}</button>
     </div>`;
   document.body.append(wrap);
-  const err = wrap.querySelector('.err') as HTMLElement;
+  const err = wrap.querySelector('.err') as HTMLElement, closeB = wrap.querySelector('.close') as HTMLElement;
+  const letGo = () => { closeB.style.display = ''; };
+  if (force) { wrap.style.zIndex = '59'; setTimeout(letGo, 25000); }
   const off = showGoogleButton(r => {
-    if (r === 'fail') { err.textContent = tr('เข้าสู่ระบบไม่สำเร็จ ลองใหม่อีกครั้ง'); return; }
-    if (r === 'cancel') { err.textContent = tr('ยกเลิกแล้ว — เล่นตัวละครบนเครื่องนี้ต่อ'); return; }
+    if (r === 'fail') { err.textContent = tr('เข้าสู่ระบบไม่สำเร็จ ลองใหม่อีกครั้ง'); letGo(); return; }
+    if (r === 'cancel') { err.textContent = tr('ยกเลิกแล้ว — เล่นตัวละครบนเครื่องนี้ต่อ'); letGo(); return; }
     off(); wrap.remove(); done(r);
   }, wrap.querySelector('.slot') as HTMLElement);
-  (wrap.querySelector('.close') as HTMLElement).onclick = () => { off(); wrap.remove(); };
+  closeB.onclick = () => { off(); wrap.remove(); };
 }

@@ -13,16 +13,41 @@ import { isAdmin } from './cloud';
 export const refused = (r: unknown): r is { refused: string } => !!r && typeof r === 'object' && 'refused' in (r as object) && !!(r as { refused?: string }).refused;
 const local = (name: string, args: unknown) => (handlers as unknown as Record<string, (s: unknown, a: unknown, c: unknown) => unknown>)[name](S(), args, { now: Date.now(), rnd: Math.random, admin: TEST_HOOKS || isAdmin() })   // (the server checks the admin for real; this only lets the device show the same result);
 /** actions the server alone decides when online (they roll dice or hand out loot) */
-export const SERVER_ONLY = new Set(['sgRoll', 'sgSpark', 'resetPoints', 'offStart', 'offStop', 'offCancel', 'kill', 'gather', 'upgradeItem', 'craft', 'pickup', 'dungeonClear', 'marketCancel', 'marketBuy', 'marketBrowse', 'marketHistory', 'wheelSpin', 'openPick', 'dwheelSpin', 'starTrade', 'guildCreate', 'guildBrowse', 'guildJoinReal', 'guildLeave', 'cbtClaim', 'dungeonTicket', 'charCreate', 'charSwitch', 'charSlotBuy', 'charGive']);
+export const SERVER_ONLY = new Set(['ptPack', 'sgRoll', 'sgSpark', 'resetPoints', 'offStart', 'offStop', 'offCancel', 'kill', 'gather', 'upgradeItem', 'craft', 'pickup', 'dungeonClear', 'marketCancel', 'marketBuy', 'marketBrowse', 'marketHistory', 'wheelSpin', 'openPick', 'dwheelSpin', 'starTrade', 'guildCreate', 'guildBrowse', 'guildJoinReal', 'guildLeave', 'cbtClaim', 'dungeonTicket', 'charCreate', 'charSwitch', 'charSlotBuy', 'charGive']);
 export const isOnline = () => play.online;
 /** an answer that means "not done" */
 const failed = (r: unknown) => r === false || r === null || refused(r);
 /** actions often refused in normal play (no toast — the resync alone fixes the screen) */
 const QUIET = new Set(['spawn', 'hit', 'kill', 'gather', 'pickup', 'move', 'pot', 'potion']);
 
+// 📦 (28 Nov — the server quota: the spawn / bot-kill notes were most of the messages) spawns and bot kills wait here and go as one
+//  message about once a second; any other action sends them first, so the server always knows a monster before its kill
+type SpawnNote = { key: string; boss: boolean; animal?: boolean; sid: number; then?: (r: { sid: number; elite: boolean }) => void };
+const spawnQ: SpawnNote[] = [], goneQ: number[] = []; let spawnT: ReturnType<typeof setTimeout> | null = null;
+export function flushSpawns() {
+  if (spawnT) { clearTimeout(spawnT); spawnT = null; }
+  if (!spawnQ.length && !goneQ.length) return;
+  const list = spawnQ.splice(0), gone = goneQ.splice(0);
+  if (!play.online) return;
+  play.send('spawns', { list: list.map(({ then: _t, ...x }) => x), gone }).then(o => {
+    const ans = (o.r as { list?: { sid: number; elite: boolean }[] } | null)?.list ?? [];
+    list.forEach((x, i) => { const a = ans[i]; if (a && x.then) x.then(a); });
+  });
+}
+const later = () => { if (!spawnT) spawnT = setTimeout(flushSpawns, 900); };
+/** a monster spawned on this device: named here at once, told to the server with the next batch (online) */
+export function spawnNote(args: { key: string; boss: boolean; animal?: boolean }, then?: (r: { sid: number; elite: boolean }) => void): { sid: number; elite: boolean } {
+  const r = local('spawn', args) as { sid: number; elite: boolean };
+  if (play.online) { spawnQ.push({ ...args, sid: r.sid, then }); if (spawnQ.length >= 60) flushSpawns(); else later(); }
+  return r;
+}
+/** a bot took this monster (the test crowd): its spawn is gone — told with the next batch */
+export function botKillNote(sid: number) { local('botKill', { sid }); if (play.online) { goneQ.push(sid); if (goneQ.length >= 100) flushSpawns(); else later(); } }
+
 export function act<K extends keyof Handlers>(name: K, args: Parameters<Handlers[K]>[1], then?: (r: ReturnType<Handlers[K]>) => void): ReturnType<Handlers[K]> {
   const r = local(name, args) as ReturnType<Handlers[K]>;
-  if (play.online) {   // the server runs it too (its dice, its clock); its answer corrects this device
+  if (play.online) {
+    flushSpawns();   // (the monsters spawned so far reach the server before this action)   // the server runs it too (its dice, its clock); its answer corrects this device
     const sent = name === 'spawn' && r && typeof r === 'object' && 'sid' in (r as object) ? { ...(args as object), sid: (r as { sid: number }).sid } : args;   // same monster number on both sides
     play.send(name, sent).then(o => {
       if (failed(o.r) && !failed(r) && !(refused(o.r) && ['offline', 'timeout'].includes(o.r.refused))) {   // worked here, not on the server: show the truth now
@@ -36,11 +61,13 @@ export function act<K extends keyof Handlers>(name: K, args: Parameters<Handlers
 /** an action decided by the server (online) — offline it runs here */
 export async function actServer<K extends keyof Handlers>(name: K, args: Parameters<Handlers[K]>[1]): Promise<ReturnType<Handlers[K]>> {
   if (!play.online) return local(name, args) as ReturnType<Handlers[K]>;
+  flushSpawns();
   return (await play.send(name, args)).r as ReturnType<Handlers[K]>;
 }
 
 /** an action only the server object knows (not a shared rule): the answer, or refused 'offline' */
 export async function callServer(name: string, args: unknown): Promise<unknown> {
   if (!play.online) return { refused: 'offline' };
+  flushSpawns();
   return (await play.send(name, args)).r;
 }

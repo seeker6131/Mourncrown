@@ -7,9 +7,11 @@ import { MONSTERS } from '../data/monsters';
 import { itemDef } from '../data/items';
 import { stageOf, scaleStats, WILD, DUNGEON, isDungeon, type StageMon, isRaid, isHeaven } from '../world/stages';
 import { derive, gainExp } from './stats';
+import { wkAdd } from './weekCount';
 import { addItem } from './inventory';
-import { pickBase, rollRarity, makeGear, isGear } from './loot';
+import { pickBase, rollRarity, makeGear, isGear, SET_TOP } from './loot';
 import { LAND_SET } from '../data/sets';
+import { setBlocked } from './luckySet';
 
 export interface KillResult {
   elite?: boolean;
@@ -21,6 +23,14 @@ export interface KillResult {
 
 /** ⚡ stamina tonic drop chances (director 23 Nov: brew / shop / monster drops) */
 export const TONIC_DROP = 0.002, TONIC_DROP_ELITE = 0.03, TONIC_DROP_BOSS = 0.15;
+/** 🐺 (26 Nov) maps hold 3x the monsters (world/stages.ts MON_DENSITY): a strong hero then kills ~1.7x as many an hour (walking
+ *  time goes, fighting time stays — measured with AUTO), so an ordinary / golden monster of a farming map pays this share of
+ *  its EXP, gold and drop chances: the hour stays about what it was (director: "the EXP as with fewer monsters"). Bosses,
+ *  dungeons, the raid, the Fallen Heaven and the Deepwild are unchanged. */
+export const KILL_PAY = 0.65;
+/** 🧪 potion materials from every monster (the kitchen's recipes: data/alchemy.ts) — secret */
+export const POT_MATS: [string, number][] = [['slime_gel', 0.03], ['wolf_pelt', 0.02], ['spore_cap', 0.025], ['wisp_essence', 0.01]];
+export const payOf = (stageN: number, boss: boolean) => !boss && stageN >= 1 && stageN <= 50 ? KILL_PAY : 1;
 /** guaranteed SL after this many gear drops without one */
 export const SL_PITY = 15000;
 const between = (rnd: () => number, a: number, b: number) => a + Math.floor(rnd() * (b - a + 1));
@@ -32,10 +42,11 @@ export type Give = (id: string, qty: number, gear?: { rar?: number; aff?: { k: s
 export function applyKill(s: GameState, stageN: number, mon: StageMon, boss: boolean, lastOfStage: boolean, rnd: () => number = Math.random, elite = false, give: Give = (id, q, g) => addItem(s, id, q, 0, g), lvOver = 0): KillResult {
   const st0 = stageOf(stageN, s.level), st = lvOver ? { ...st0, level: lvOver } : st0, base = MONSTERS[mon.kind], sc = scaleStats(base, st.level, boss), d = derive(s);   // (lvOver: 🪽 the heaven room's level)
   const animal = !!base.animal;
-  const vip = ((s as GameState & { vipUntil?: number }).vipUntil ?? 0) > Date.now();
-  const gold = animal || (!boss && !elite && rnd() >= 0.4) ? 0 : Math.round(between(rnd, sc.gold[0], sc.gold[1]) * (vip ? 1.3 : 1) * (elite ? 5 : 1)), exp = Math.round(sc.exp * d.expBonus * (base.animal ? 0.5 : 1) * (elite ? 3 : 1));
+  const vip = ((s as GameState & { vipUntil?: number }).vipUntil ?? 0) > Date.now(), pay = animal ? 1 : payOf(stageN, boss);
+  const gold = animal || (!boss && !elite && rnd() >= 0.4) ? 0 : Math.round(between(rnd, sc.gold[0], sc.gold[1]) * (vip ? 1.3 : 1) * (elite ? 5 : 1) * pay), exp = Math.round(sc.exp * d.expBonus * (base.animal ? 0.5 : 1) * (elite ? 3 : 1) * pay);
   s.gold += gold;
   (s as GameState & { tdKills?: number }).tdKills = ((s as GameState & { tdKills?: number }).tdKills ?? 0) + 1;
+  wkAdd(s, 'kills', 1);   // (🏆 the weekly board)
   const levels = gainExp(s, isRaid(stageN) ? Math.round(exp * RAID_EXP_MULT) : exp);   // (⚔ the raid: a quarter of the EXP)
   const effN = isDungeon(stageN) ? (stageN - DUNGEON) * 10 + 5 : stageN === WILD ? 1 : isRaid(stageN) ? Math.max(1, Math.min(50, Math.round(s.level / 2.05))) : isHeaven(stageN) ? Math.max(1, Math.min(50, Math.round(st.level / 2.05))) : stageN;   // (🪽 Fallen Heaven: loot like the last map)   // (the raid: like a map of your level)   // map tier for drop rates
   const k = stageN === WILD ? 1 + s.level / 25 : 1 + effN / 12;
@@ -47,23 +58,26 @@ export function applyKill(s: GameState, stageN: number, mon: StageMon, boss: boo
   const mats: KillResult['mats'] = [];
   if (animal && rnd() < 0.35 && give('wolf_pelt', 1)) mats.push({ id: 'wolf_pelt', qty: 1 });   // hides for building upgrades
   // ⚡ the stamina tonic now and then from any monster (a golden one / a boss more often) — never shown as a rate
-  if (!animal && rnd() < (boss ? TONIC_DROP_BOSS : elite ? TONIC_DROP_ELITE : TONIC_DROP) && give('tonic_stamina', 1)) mats.push({ id: 'tonic_stamina', qty: 1 });
+  if (!animal && rnd() < (boss ? TONIC_DROP_BOSS : elite ? TONIC_DROP_ELITE : TONIC_DROP) * pay && give('tonic_stamina', 1)) mats.push({ id: 'tonic_stamina', qty: 1 });
+  // 🧪 (player report 28 Nov: "not enough potions — the later maps drop nothing to brew them") potion materials now and
+  //  then from any monster that does not drop them itself (rates never shown)
+  if (!animal) for (const [id, ch] of POT_MATS) if (!base.drops.some(dr => dr.id === id) && rnd() < ch * pay && give(id, 1)) mats.push({ id, qty: 1 });
   for (const dr of base.drops) {
-    if (isGear(itemDef(dr.id)) || rnd() >= dr.chance) continue;
+    if (isGear(itemDef(dr.id)) || rnd() >= dr.chance * pay) continue;
     const qty = dr.min ? between(rnd, dr.min, dr.max ?? dr.min) : 1;
     if (give(dr.id, qty)) mats.push({ id: dr.id, qty });
   }
   // gear: rarity floor and magic find grow with the stage
   const gear: KillResult['gear'] = [];
-  const n = animal ? 0 : boss ? 3 : elite ? 1 : rnd() < 0.04 + effN * 0.0006 ? 1 : 0;
-  const setId = LAND_SET[st.land.id];
+  const n = animal ? 0 : boss ? 3 : elite ? (rnd() < pay ? 1 : 0) : rnd() < (0.04 + effN * 0.0006) * pay ? 1 : 0;
+  const setId = setBlocked(s, Date.now()) ? undefined : LAND_SET[st.land.id];   // (🍀 resting after a lucky set: no set pieces — never told)
   for (let i = 0; i < n; i++) {
-    let rar = Math.min(5, rollRarity(rnd, st.mf + d.mf, boss ? Math.max(st.minRar, 2) : elite ? st.minRar + 1 : st.minRar));
+    const set = (boss && i === 0) || (elite && rnd() < 0.2) ? setId : undefined;   // (decided first: a set piece rolls Legend / SL more often)
+    let rar = Math.min(5, rollRarity(rnd, st.mf + d.mf, boss ? Math.max(st.minRar, 2) : elite ? st.minRar + 1 : st.minRar, set && boss ? SET_TOP : 1));   // (director 27 Nov: golden monsters' set pieces keep the plain odds — on the last maps they start at Super Rare)
     // SL pity: no SL in SL_PITY gear drops -> the next one is SL
     const pv = s as GameState & { slPity?: number }; pv.slPity = rar === 5 ? 0 : (pv.slPity ?? 0) + 1;
     if (pv.slPity >= SL_PITY) { rar = 5; pv.slPity = 0; }
     const b = pickBase(rnd, rar, s.cls);
-    const set = (boss && i === 0) || (elite && rnd() < 0.15) ? setId : undefined;
     if (give(b.id, 1, { ...makeGear(rnd, b.id, rar), ...(set ? { set } : {}) })) gear.push({ id: b.id, rar, set });
   }
   if (boss) s.bossDefeated = (s.bossDefeated ?? 0) + 1;

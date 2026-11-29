@@ -4,7 +4,7 @@
 import { tr } from '../core/i18n';
 import { bus } from '../core/events';
 import { askTrade } from './tradeDom';
-import { party, partyInvite, partyAnswer, partyLeave, partyKick, roomLabel, roomStage, myRoom } from '../net/party';
+import { party, partyInvite, partyAnswer, partyLeave, partyKick, roomLabel, roomStage, myRoom, follow, setFollow } from '../net/party';
 import { PARTY_MAX, partyExpBonus } from '../systems/party';
 
 const esc = (t: string) => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
@@ -23,6 +23,7 @@ export function openParty(o: { me: () => string; nearby: () => Nearby[]; online:
       return `<div style="display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:8px;background:#211a26;margin-bottom:4px">
         <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${m.id === pv!.leader ? '👑 ' : ''}<b style="color:${self ? '#ffe7a0' : '#8fffa8'}"><span data-notr>${esc(m.name)}</span></b> <span style="opacity:.7">Lv${m.lv}</span><br><span style="font-size:12px;opacity:.7">📍 ${esc(tr(roomLabel(m.room)))}</span></span>
         ${!self && st && st !== roomStage(myRoom()) ? `<button data-go="${st}" style="${BTN};background:#2f5a8a">${tr('ไปหา')}</button>` : ''}
+        ${!self ? `<button data-follow="${m.id}" data-name="${esc(m.name)}" style="${BTN};background:${follow.id === m.id ? '#7a3a6a' : '#3a6a4a'}">${follow.id === m.id ? tr('⏹ เลิกตาม') : tr('👣 ตาม')}</button>` : ''}
         ${!self ? `<button data-trade="${m.id}" data-name="${esc(m.name)}" style="${BTN};background:#8a6a10">${tr('เทรด')}</button>` : ''}
         ${lead && !self ? `<button data-kick="${m.id}" style="${BTN};background:#6a2a2a">${tr('เชิญออก')}</button>` : ''}
       </div>`;
@@ -43,6 +44,7 @@ export function openParty(o: { me: () => string; nearby: () => Nearby[]; online:
     p.querySelector<HTMLButtonElement>('.leave')?.addEventListener('click', () => { void partyLeave(); });
     p.querySelectorAll<HTMLButtonElement>('button[data-inv]').forEach(b => b.onclick = async () => { b.disabled = true; const r = await partyInvite(b.dataset.inv!); b.textContent = r ? tr('ส่งแล้ว') : tr('เชิญ'); if (!r) b.disabled = false; });
     p.querySelectorAll<HTMLButtonElement>('button[data-trade]').forEach(b => b.onclick = () => { closeParty(); void askTrade(b.dataset.trade!, b.dataset.name ?? ''); });   // 🤝 trade (ui/tradeDom.ts)
+    p.querySelectorAll<HTMLButtonElement>('button[data-follow]').forEach(b => b.onclick = () => { const id = b.dataset.follow!; if (follow.id === id) setFollow(''); else { setFollow(id, b.dataset.name ?? ''); closeParty(); } });   // 👣 (TopDownScene.followStep)
     p.querySelectorAll<HTMLButtonElement>('button[data-kick]').forEach(b => b.onclick = () => { void partyKick(b.dataset.kick!); });
     p.querySelectorAll<HTMLButtonElement>('button[data-go]').forEach(b => b.onclick = () => { closeParty(); bus.emit('td:goStage', Number(b.dataset.go)); });
   };

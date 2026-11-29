@@ -26,11 +26,13 @@ export function itemSources(d: ItemDef): string[] {
   if (d.id === 'mana_shard') out.push('ย่อยอุปกรณ์ / มอนทุกแมพ');
   if (d.id === 'ancient_core') out.push('ย่อยของแรร์ / บอส / บอสค่าหัว');
   if (d.id === 'wolf_pelt') out.push('ล่าสัตว์ในป่าดงดิบ');
+  if (['slime_gel', 'wolf_pelt', 'spore_cap', 'wisp_essence'].includes(d.id)) out.push('มอนทุกแมพ (บางครั้ง)');
   if (d.id === 'abyss_shard') out.push('ด่านเทวาล่มสลาย (Lv100+) / ร้านเพชร 💎');
   if (d.id === 'secret_box') out.push('มอนทุกแผนที่ (เทวาล่มสลายบ่อยสุด) / บอส / ซื้อ 💎10 (เมนู → 🎁 กล่องลับเทวา) / ตลาดกลาง');
   if (d.id.startsWith('ore_')) out.push('ขุดเหมืองในป่าดงดิบ 🌿');
   if (d.id.startsWith('gem_')) out.push('ผลึกเรืองแสงในเหมืองป่าดงดิบ (หายาก)');
   if (d.pick !== undefined) out.push('🎡 กงล้อทอง / ตู้สุ่มปีก');
+  if (d.tok) out.push('ทำจากปีก / พาหนะของตัวเอง (กระเป๋า → 📜 ทำใบโอน) / เทรด / ตลาดผู้เล่น');
   if (isGear(d)) out.push('ดรอปจากมอน / บอส / ตู้สุ่ม / ตลาดผู้เล่น');
   return out;
 }

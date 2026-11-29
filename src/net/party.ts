@@ -51,6 +51,11 @@ bus.on('net:pinv', (m: { from: string; name: string; lv: number; until: number }
 bus.on('net:pno', (m: { name: string }) => bus.emit(EV.TOAST, `${m.name} ปฏิเสธคำเชิญปาร์ตี้`, '#ffd8a0'));
 bus.on('net:pnear', (m: { n: number; until: number }) => { party.near = { n: Number(m.n) || 0, until: Date.now() + 30000 }; bus.emit('party:changed'); });
 bus.on('net:pchat', (m: { id: string; name: string; text: string; at?: number }) => bus.emit('chat:line', { ch: 'party', id: m.id, name: m.name, text: m.text, at: m.at }));
+/** 👣 following a party friend (players 28 Nov: "a party follow system") — the button in ui/partyDom.ts; TopDownScene.followStep
+ *  walks the hero after them and goes to the map they go to */
+export const follow = { id: '', name: '' };
+export function setFollow(id: string, name = '') { follow.id = id; follow.name = name; bus.emit('party:changed'); }
+bus.on('party:changed', () => { if (follow.id && !party.has(follow.id)) { follow.id = ''; follow.name = ''; } });
 /** the room this game is in now ('' = none): friends see where I am (TopDownScene sets it) */
 let room = '', sent = '';
 function syncWhere() { if (!party.p || room === sent || !play.online) return; sent = room; void play.send('partyWhere', { room }); }

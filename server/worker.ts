@@ -1,7 +1,10 @@
 // Mourncrown game server — Cloudflare Worker + D1 + Durable Objects (free plan). Deployed by tools/deploy_server.py.
+import { comeback } from '../src/systems/comeback';
+import { weekId, weekEnd, wkPay, wkExpire, WK_BOARDS, type WkBoard } from '../src/systems/weekly';
+import { podiumLook, type PLook } from '../src/systems/podium';
 import { skinOn, setSkinEv, skinEvOn, SG_EVENT_DAYS, SKIN_EV_FIRST, type SkinEv } from '../src/systems/skinGacha';
 import { SBOX, SBOX_MAX, SBOX_PRICE, sboxMilestones, sboxGive, sboxCapNow } from '../src/systems/secretBox';
-import { REF_NEW_DIA, REF_INVITER_DIA, REF_WING_AT, REF_WING, REF_MAX, REF_DAYS, REF_AGE, REF_KILLS, refCode } from '../src/systems/refer';
+import { REF_ON, REF_NEW_DIA, REF_INVITER_DIA, REF_WING_AT, REF_WING, REF_MAX, REF_DAYS, REF_AGE, REF_KILLS, refCode } from '../src/systems/refer';
 import { loseWarBag, warBag, PVP_SHIELD_MS, pvpDamage } from '../src/systems/pvp';
 import { CHEST_LIFE, CHEST_OPEN_MS, CHEST_REACH, CHEST_SIGHT } from '../src/systems/pvpChest';
 import { brRoundById, brZone, brResult, brPay, brRoll, BR_CHESTS, BR_DC_MS, BR_MIN_TEAMS, BR_TEAM_MAX, BR_ZONE_DMG, type BrPrize } from '../src/systems/br';
@@ -15,6 +18,8 @@ import { MONSTERS, type MonsterKind } from '../src/data/monsters';
 import { MapSim, mapOfRoom, gridOk, WB, type Grid, type SimPlayer } from '../src/server/mapSim';
 import { itemDef, ITEMS, maxUpgrade } from '../src/data/items';
 import { isGear, makeGearFor } from '../src/systems/loot';
+import { luckyReady, luckySlot, luckyRar, luckyPieces, luckyRestEnd } from '../src/systems/luckySet';
+import { SETS } from '../src/data/sets';
 import { invSize, newGameState, type GameState } from '../src/core/state';
 import { addItem, countItem, removeItem } from '../src/systems/inventory';
 import { activeFAura } from '../src/systems/fashionAura';
@@ -39,11 +44,15 @@ import { charList, createChar, switchChar } from '../src/systems/chars';
 import { supCount, supSeasonOn, supSet, supTier, type SupSeason } from '../src/systems/supporter';
 import { KEEP_OPTS, ALWAYS_KEEP, wipeSave, wipeSummary } from '../src/systems/obtWipe';
 import { WING_BY_ID } from '../src/data/wings';
+import { xmasGift } from '../src/systems/xmas';
+import { towerMonth } from '../src/systems/tower';
 import { MOUNTS } from '../src/data/mounts';
-import { isRaid, isHeaven, heavenStage } from '../src/world/stages';
+import { isRaid, isHeaven, heavenStage, isWbMap } from '../src/world/stages';
+import { WB_EV_FIRST, WB_DAYS, WB_HP, WB_MIN, WB_BANDS, wbBand, wbOpen, milesCrossed, giveWb, rankReward, fmtDmg, type WbEv } from '../src/systems/worldBoss';
 import { TOWN_BLDS, TOWN_NAME, setTown, repairNeed, repairPoints, repairProgress, isRepaired, type TownRow, type TownBld } from '../src/systems/town';
 import { RAID_SECS, RAID_MIN_KILLS, RAID_ON, raidChest, nextRaid, type RaidPlan } from '../src/systems/townRaid';
-import { gainExp, derive } from '../src/systems/stats';
+import { gainExp, derive, extraPts } from '../src/systems/stats';
+import { formBonus } from '../src/systems/passives';
 import type { RaidRun } from '../src/server/mapSim';
 import { BOT_ROOM_MAX, botRoomOk, botsIn } from '../src/systems/bots';
 import { setPassSeason, passOn, passBuy, passAdd, PASS_SEASON, PASS_FLAGS, type PassSeason } from '../src/systems/seasonPass';
@@ -72,6 +81,12 @@ let skinEvC: { at: number; z: SkinEv | null } | null = null;
 async function skinEvent(env: Env) {
   if (!skinEvC || Date.now() - skinEvC.at > 60000) { let z: SkinEv | null = null; try { const v = await kvGet(env, 'skin_ev'); z = v === 'off' ? null : v ? JSON.parse(v) : SKIN_EV_FIRST; /* (nothing set: the first event) */ } catch { z = null; } skinEvC = { at: Date.now(), z }; }
   setSkinEv(skinEvC.z); return skinEvC.z;
+}
+/** 🌋 the world boss event (back office → kv 'wboss': 'off' / a JSON event; nothing set = the first event), kept a minute */
+let wbEvC: { at: number; z: WbEv | null } | null = null;
+async function wbossEvent(env: Env) {
+  if (!wbEvC || Date.now() - wbEvC.at > 60000) { let z: WbEv | null = null; try { const v = await kvGet(env, 'wboss'); z = v === 'off' ? null : v ? JSON.parse(v) : WB_EV_FIRST; } catch { z = WB_EV_FIRST; } wbEvC = { at: Date.now(), z }; }
+  return wbEvC.z;
 }
 /** 🛡 what a hero really owns / wears, for the map rooms (a hacked game can't show others wings, mounts, auras... it hasn't got) */
 type Looks = { /** 💎 the gacha skin worn (src/systems/skinGacha.ts) */ sko?: string; w: string[]; m: string[]; pe: number; fo: number; sn: number; nc: number; sk: number; wu: number; a: number; au: string };
@@ -110,6 +125,58 @@ async function townInfo(env: Env, fresh = false) {
 }
 let wallC: { at: number; v: { name: string; tier: number }[] } | null = null;   // (👑 the supporters' wall, cached in this worker)
 async function kvSet(env: Env, k: string, v: string) { await env.DB.prepare('INSERT INTO kv (k, v, at) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, at = excluded.at').bind(k, v, Date.now()).run(); }
+// 🏆 the weekly boards (src/systems/weekly.ts): read from the saves (the server writes `wk` / `wkPrev`); real players only —
+//  not the admin, not banned, not the AI's test heroes (the same rule as the back office)
+const WK_REAL = "a.banned = 0 AND NOT (a.google_sub IS NULL AND (json_extract(s.data,'$.tut') = 99 OR json_extract(s.data,'$.tut') IS NULL OR (CAST(json_extract(s.data,'$.level') AS INTEGER) >= 9 AND COALESCE(json_extract(s.data,'$.playTime'),0) < 120)))";
+async function wkTop(env: Env, w: number, k: WkBoard, n: number) {
+  if (!WK_BOARDS.some(b => b.k === k)) return [];
+  const admins = (env.ADMINS ?? '').split(',').filter(Boolean), notAdmin = admins.length ? `AND a.id NOT IN (${admins.map((_, i) => `?${i + 2}`).join(',')})` : '';   // (numbered like ?1 — never mixed with plain ?)
+  const v = `CASE WHEN json_extract(s.data,'$.wk.w') = ?1 THEN json_extract(s.data,'$.wk.${k}') WHEN json_extract(s.data,'$.wkPrev.w') = ?1 THEN json_extract(s.data,'$.wkPrev.${k}') ELSE 0 END`;
+  // (a tie: whoever got there first — the time the number last went up; the tower's older saves: their last clear's time)
+  const at = `COALESCE(CASE WHEN json_extract(s.data,'$.wk.w') = ?1 THEN json_extract(s.data,'$.wk.${k}At') WHEN json_extract(s.data,'$.wkPrev.w') = ?1 THEN json_extract(s.data,'$.wkPrev.${k}At') END${k === 'tower' ? ", json_extract(s.data,'$.tw.lc.at')" : ''}, 9e15)`;
+  return (await env.DB.prepare(`SELECT s.id, COALESCE(a.name, json_extract(s.data,'$.name')) AS name, json_extract(s.data,'$.level') AS lv, json_extract(s.data,'$.cls') AS cls, ${v} AS v FROM saves s JOIN accounts a ON a.id = s.id WHERE ${WK_REAL} ${notAdmin.replace(/\?/g, () => '?')} AND ${v} > 0 ORDER BY v DESC, ${at} ASC LIMIT ${Math.max(1, Math.min(50, n))}`)
+    .bind(w, ...admins).all<{ id: string; name: string | null; lv: number; cls: string; v: number }>()).results;
+}
+let towerC: { at: number; m: string; out: unknown } | null = null;
+/** 🗼 the tower: this month's highest floors (real players only, as the weekly boards) — kept a minute */
+async function towerTop(env: Env) {
+  const now = Date.now(), m = towerMonth(now);
+  if (towerC && towerC.m === m && now - towerC.at < 60000) return towerC.out;
+  const admins = (env.ADMINS ?? '').split(',').filter(Boolean), notAdmin = admins.length ? `AND a.id NOT IN (${admins.map((_, i) => `?${i + 2}`).join(',')})` : '';
+  const rows = (await env.DB.prepare(`SELECT COALESCE(a.name, json_extract(s.data,'$.name')) AS name, json_extract(s.data,'$.level') AS lv, json_extract(s.data,'$.cls') AS cls, json_extract(s.data,'$.tw.best') AS v FROM saves s JOIN accounts a ON a.id = s.id WHERE json_extract(s.data,'$.tw.m') = ?1 AND json_extract(s.data,'$.tw.best') > 0 AND ${WK_REAL} ${notAdmin} ORDER BY v DESC LIMIT 10`)
+    .bind(m, ...admins).all<{ name: string | null; lv: number; cls: string; v: number }>()).results;
+  const out = { m, top: rows.map(r => ({ name: r.name ?? '?', lv: r.lv, cls: r.cls, v: r.v })) };
+  towerC = { at: now, m, out }; return out;
+}
+let wkBoardC: { at: number; w: number; out: unknown } | null = null;
+/** this week's boards (top 10 each) + last week's winners — kept a minute */
+async function wkBoards(env: Env) {
+  const now = Date.now(), w = weekId(now);
+  if (wkBoardC && wkBoardC.w === w && now - wkBoardC.at < 60000) return wkBoardC.out;
+  const out: Record<string, unknown> = { w, ends: weekEnd(w), boards: {}, last: {} };
+  const top3 = new Set<string>(), rowsOf: Record<string, Awaited<ReturnType<typeof wkTop>>> = {};
+  for (const b of WK_BOARDS) { rowsOf[b.k] = await wkTop(env, w, b.k, 10); rowsOf[b.k].slice(0, 3).forEach(r => top3.add(r.id)); }
+  // 🏆 the podium (src/systems/podium.ts): what places 1-3 wear, from their saves
+  const looks = new Map<string, PLook>();
+  if (top3.size) { const ids = [...top3]; for (const r of (await env.DB.prepare(`SELECT id, data FROM saves WHERE id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all<{ id: string; data: string }>()).results) { try { looks.set(r.id, podiumLook(JSON.parse(r.data) as GameState, now)); } catch { /* a broken save: no look */ } } }
+  for (const b of WK_BOARDS) {
+    (out.boards as Record<string, unknown>)[b.k] = rowsOf[b.k].map((r, i) => ({ name: r.name ?? '?', lv: r.lv, cls: r.cls, v: r.v, ...(i < 3 && looks.has(r.id) ? { look: looks.get(r.id) } : {}) }));
+    (out.last as Record<string, unknown>)[b.k] = (await wkTop(env, w - 1, b.k, 3)).map(r => ({ name: r.name ?? '?', v: r.v }));
+  }
+  wkBoardC = { at: now, w, out }; return out;
+}
+let wkPaidW = 0;
+/** last week's top 3 of each board get their title + gift (once: a kv row claims the week; each letter also pays once) */
+async function wkPayout(env: Env) {
+  const now = Date.now(), last = weekId(now) - 1; if (wkPaidW >= last) return;
+  wkPaidW = last;
+  if (await kvGet(env, 'wk_paid:' + last)) return;
+  await kvSet(env, 'wk_paid:' + last, String(now));
+  for (const b of WK_BOARDS) {
+    const top = await wkTop(env, last, b.k, 3);
+    await Promise.allSettled(top.map((r, i) => env.PLAYER.get(env.PLAYER.idFromName(r.id)).fetch(new Request('https://p/wkpay?id=' + r.id, { method: 'POST', body: JSON.stringify({ w: last, k: b.k, rank: i + 1 }) }))));
+  }
+}
 /** a paid slip → the player's diamonds (the Player object skips a ref it already has) → the record says 'ok' */
 async function payCredit(env: Env, id: string, ref: string, dia: number, thb: number, pack: string) {
   try {
@@ -120,7 +187,7 @@ async function payCredit(env: Env, id: string, ref: string, dia: number, thb: nu
   } catch { await flag(env, id, 'pay:credit', `${ref} ${pack} ${dia}💎 — not given yet (back office → 💳 → ส่งเพชรอีกครั้ง)`); return false; }
 }
 
-const ORIGINS = ['https://seeker6131.github.io', 'https://mourncrown.pages.dev', 'http://localhost:5174', 'http://localhost:5180', 'http://localhost:4173', 'http://localhost:5173'];
+const ORIGINS = ['https://seeker6131.github.io', 'https://mourncrown.pages.dev', 'https://mourncrown.com', 'https://www.mourncrown.com', 'http://localhost:5174', 'http://localhost:5180', 'http://localhost:4173', 'http://localhost:5173'];
 const MAX_SAVE = 900_000;          // bytes of save JSON
 const SAVE_GAP = 3000;             // ms between two saves of one account
 const NEW_PER_HOUR = 20;           // new guest accounts per IP per hour
@@ -172,6 +239,26 @@ async function who(req: Request, env: Env) {
 }
 /** a device-move code lasts this long */
 const XFER_MS = 10 * 60000;
+/** (29 Nov: the game moved to mourncrown.com — GitHub locked, the old Pages site cannot be updated) a game opened on the OLD
+ *  site is not let in: its whole screen says where to go (the maintenance screen it already has), and a guest (no Google)
+ *  sees a move code of its own hero to type on the new site (📱 ใส่โค้ดย้ายเครื่อง). The admin still plays anywhere. */
+const OLD_SITES = ['https://mourncrown.pages.dev', 'https://seeker6131.github.io'];
+async function oldSite(req: Request, env: Env, a: { id: string }) {
+  if (!OLD_SITES.includes(req.headers.get('Origin') ?? '') || isAdminId(env, a.id)) return null;
+  const acc = await env.DB.prepare('SELECT google_sub FROM accounts WHERE id = ?').bind(a.id).first<{ google_sub: string | null }>();
+  let msg = 'เกมย้ายบ้านแล้ว! เล่นต่อที่ mourncrown.com — เปิดลิงก์นี้ แล้วกด ลงชื่อเข้าใช้ด้วย Google บัญชีเดิม ตัวละครมาครบ' + ' | The game moved to mourncrown.com — open it and sign in with the same Google account.';
+  if (!acc?.google_sub) {   // a guest: its own move code (kept 8 minutes, then a fresh one — the screen asks again every minute)
+    const now = Date.now(), old = await env.DB.prepare('SELECT v, at FROM kv WHERE k = ?').bind('xferid:' + a.id).first<{ v: string; at: number }>();
+    let code = old && now - old.at < XFER_MS - 2 * 60000 ? old.v : '';
+    if (!code) {
+      const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', r = new Uint8Array(8); crypto.getRandomValues(r); for (const x of r) code += A[x % A.length];
+      if (old) await env.DB.prepare('DELETE FROM kv WHERE k = ?').bind('xfer:' + old.v).run();
+      await env.DB.prepare('INSERT OR REPLACE INTO kv (k, v, at) VALUES (?, ?, ?), (?, ?, ?)').bind('xfer:' + code, a.id, now, 'xferid:' + a.id, code, now).run();
+    }
+    msg = `เกมย้ายบ้านแล้ว! เล่นต่อที่ mourncrown.com — ตัวละครนี้ยังไม่ผูก Google: ที่เว็บใหม่ หน้าแรกกด 📱 ใส่โค้ดย้ายเครื่อง แล้วพิมพ์โค้ด ${code} (โค้ดเปลี่ยนเองทุกไม่กี่นาที ใช้โค้ดล่าสุดบนจอนี้) | The game moved to mourncrown.com — on the new site tap 📱 (top left) and type ${code} (it changes every few minutes: use the newest one here).`;
+  }
+  return refuseWs({ why: 'maint', msg });
+}
 async function newAccount(env: Env, ipHash: string, sub: string | null) {
   const id = rand(12), token = rand(32), now = Date.now();
   await env.DB.prepare('INSERT INTO accounts (id, token_hash, google_sub, ip_hash, created, seen) VALUES (?, ?, ?, ?, ?, ?)').bind(id, await sha(token), sub, ipHash, now, now).run();
@@ -279,6 +366,7 @@ export default {
         const t = url.searchParams.get('t') ?? '';
         const a = await byToken(env, t);
         if (!a) return new Response('auth', { status: 401 });
+        { const o = await oldSite(req, env, a); if (o) return o; }   // (🏰 the old site: sent to mourncrown.com)
         const g = await gate(env, a.id); if (!g.ok) return refuseWs(g);
         const u = new URL(req.url); u.pathname = '/ws'; u.search = ''; u.searchParams.set('id', a.id);
         return env.PLAYER.get(env.PLAYER.idFromName(a.id)).fetch(new Request(u.toString(), req));
@@ -326,6 +414,10 @@ export default {
       // 🔧 maintenance: only the admin's requests go through (top-ups, saves, market, guilds wait) — '/me' still answers
       if (path !== '/me' && !path.startsWith('/admin/') && !isAdminId(env, me.id)) { const mt = await maintOf(env); if (mt) return json(req, { error: 'maint', msg: mt.msg }, 503); }
 
+      // 🌋 the world boss board (the event window: HP, the top 100, my place)
+      if (path === '/weekly') return json(req, await wkBoards(env));
+      if (path === '/tower') return json(req, await towerTop(env));   // 🗼 this month's tower board (src/systems/tower.ts)   // 🏆 the weekly boards (src/systems/weekly.ts)
+      if (path === '/wboss') return json(req, await (await env.ROOM.get(env.ROOM.idFromName('m600')).fetch(new Request('https://r/wbview?id=' + me.id))).json());
       if (path === '/me') return json(req, { id: me.id, google: !!me.google_sub, name: me.name, admin: (env.ADMINS ?? '').split(',').includes(me.id) });
 
       // 💳 top-up (src/systems/topup.ts): the director's bank QR with the price written in → the player pays and uploads the slip →
@@ -394,6 +486,16 @@ export default {
 
       // the player's name: set once (changing it later is a support / shop matter), unique ignoring case
       // 🚩 a player reports someone's chat line: kept for the admin; 3 different players in a day = a day without chat
+      if (path === '/probe' && req.method === 'POST') {   // 🛟 problem reports from this player's device (src/net/probe.ts) — at most 12 an hour each
+        const b = await req.json().catch(() => ({})) as { list?: unknown[] }, now = Date.now();
+        const list = (Array.isArray(b.list) ? b.list : []).slice(0, 10).filter((p): p is Record<string, unknown> => !!p && typeof p === 'object' && ['err', 'stuck', 'fps'].includes(String((p as { k?: unknown }).k)));
+        const had = (await env.DB.prepare('SELECT COUNT(*) AS n FROM probes WHERE id = ? AND at > ?').bind(me.id, now - 3600000).first<{ n: number }>())?.n ?? 0;
+        for (const p of list.slice(0, Math.max(0, 12 - had))) {
+          const d = JSON.stringify({ m: p.m, s: p.s, ms: p.ms, fps: p.fps, dev: p.dev, where: p.where, b: p.b, t: p.at }).slice(0, 700);
+          await env.DB.prepare('INSERT INTO probes (at, id, kind, detail) VALUES (?, ?, ?, ?)').bind(now, me.id, String(p.k), d).run();
+        }
+        return json(req, { ok: true });
+      }
       if (path === '/report' && req.method === 'POST') {
         const b = await req.json().catch(() => ({})) as { target?: string; text?: string; room?: string };
         const target = String(b.target ?? '').slice(0, 40), now = Date.now(), day = now - 86400000;
@@ -483,8 +585,9 @@ export default {
             market: Object.entries(mk).map(([id, m]) => ({ id, name: ITEMS[id]?.name ?? id, n: m.n, avg: m.n ? Math.round(m.sum / m.n) : 0, pn: m.pn, pavg: m.pn ? Math.round(m.psum / m.pn) : 0 })).sort((x, y) => y.n - x.n).slice(0, 30), prevSince });
         }
         if (path === '/admin/players') {
-          const q = (url.searchParams.get('q') ?? '').trim().toLowerCase().slice(0, 32), sort = url.searchParams.get('sort') === 'lv' ? "CAST(json_extract(s.data,'$.level') AS INTEGER) DESC" : 'a.seen DESC';
-          const page = Math.max(0, Number(url.searchParams.get('page')) || 0), only = url.searchParams.get('all') === '1' ? 's.id IS NOT NULL' : REAL;   // (all=1: the test accounts too)
+          const sk = url.searchParams.get('sort'), q = (url.searchParams.get('q') ?? '').trim().toLowerCase().slice(0, 32);
+          const sort = sk === 'lv' ? "CAST(json_extract(s.data,'$.level') AS INTEGER) DESC" : sk === 'vip' ? "CAST(json_extract(s.data,'$.vipUntil') AS INTEGER) ASC" : 'a.seen DESC';   // (👑 VIP: who has it now, ending soonest first — director 27 Nov)
+          const page = Math.max(0, Number(url.searchParams.get('page')) || 0), only = (url.searchParams.get('all') === '1' ? 's.id IS NOT NULL' : REAL) + (sk === 'vip' ? ` AND CAST(json_extract(s.data,'$.vipUntil') AS INTEGER) > ${Date.now()}` : '');   // (all=1: the test accounts too)
           const rows = q ? await all(`SELECT ${pick}, ${TEST} AS test FROM accounts a LEFT JOIN saves s ON s.id = a.id WHERE a.name_key LIKE ? OR a.id = ? ORDER BY ${sort} LIMIT 50 OFFSET ?`, `%${q}%`, q, page * 50)
             : await all(`SELECT ${pick}, ${TEST} AS test FROM accounts a LEFT JOIN saves s ON s.id = a.id WHERE ${only} ORDER BY ${sort} LIMIT 50 OFFSET ?`, page * 50);
           return json(req, { rows });
@@ -508,6 +611,11 @@ export default {
           const caught = await all("SELECT f.id, a.name, a.banned, json_extract(s.data,'$.level') AS lv, f.what, COUNT(*) AS n, MAX(f.at) AS at, (SELECT detail FROM flags g WHERE g.id = f.id AND g.what = f.what ORDER BY g.at DESC LIMIT 1) AS last FROM flags f LEFT JOIN accounts a ON a.id = f.id LEFT JOIN saves s ON s.id = f.id WHERE f.at >= ? AND f.what NOT LIKE 'admin:%' AND f.what NOT LIKE 'pay:%' GROUP BY f.id, f.what ORDER BY at DESC LIMIT 150", since);
           const top = await all("SELECT e.id, a.name, a.banned, json_extract(s.data,'$.level') AS lv, SUM(CASE WHEN e.src IN ('kill','roomKill','wbKill') THEN e.g_in ELSE 0 END) AS gold, SUM(CASE WHEN e.src IN ('kill','roomKill') THEN e.n ELSE 0 END) AS kills, SUM(CASE WHEN e.src = 'wbKill' THEN e.n ELSE 0 END) AS wb FROM econ e LEFT JOIN accounts a ON a.id = e.id LEFT JOIN saves s ON s.id = e.id WHERE e.day = ? GROUP BY e.id ORDER BY gold DESC LIMIT 20", day);
           return json(req, { caught, top, day });
+        }
+        if (path === '/admin/probes') {   // 🛟 problems from players' devices: the last 2 days, newest first, + counts by kind / by device for 24 h
+          const since = now - 2 * 86400000;
+          return json(req, { rows: await all('SELECT p.at, p.kind, p.detail, p.id, a.name FROM probes p LEFT JOIN accounts a ON a.id = p.id WHERE p.at > ? ORDER BY p.at DESC LIMIT 300', since),
+            day: await all('SELECT kind, COUNT(*) AS n, COUNT(DISTINCT id) AS who FROM probes WHERE at > ? GROUP BY kind', day) });
         }
         if (path === '/admin/flags') return json(req, { rows: await all('SELECT f.at, f.what, f.detail, f.id, a.name FROM flags f LEFT JOIN accounts a ON a.id = f.id WHERE f.at >= ? ORDER BY f.at DESC LIMIT 200', await wipeAt(env)) });   // (OBT only)
         if (path === '/admin/reports') return json(req, { rows: await all('SELECT r.at, r.room, r.text, r.target, t.name AS target_name, t.muted_until, b.name AS by_name FROM reports r LEFT JOIN accounts t ON t.id = r.target LEFT JOIN accounts b ON b.id = r.by_id WHERE r.at >= ? ORDER BY r.at DESC LIMIT 200', await wipeAt(env)) });   // (OBT only)
@@ -717,6 +825,19 @@ export default {
           const z = await skinEvent(env);
           return json(req, { ev: z, on: skinEvOn(z, now) });
         }
+        // 🌋 the world boss event (src/systems/worldBoss.ts): start (now / today 18:00) for N days, change its HP, stop
+        if (path === '/admin/wboss') {
+          if (req.method === 'POST') {
+            const b = await req.json().catch(() => ({})) as { off?: boolean; hp?: number; days?: number; start?: string }, cur = await wbossEvent(env);
+            const days = Math.max(1, Math.min(30, Number(b.days) || WB_DAYS)), hp = Math.max(0, Math.min(1e13, Math.floor(Number(b.hp) || 0)));
+            const bkk = new Date(now + 7 * 3600000), six = Date.UTC(bkk.getUTCFullYear(), bkk.getUTCMonth(), bkk.getUTCDate(), 11);
+            const z = b.off ? 'off' : b.start ? JSON.stringify({ id: 'wb' + now.toString(36), from: b.start === 'now' ? now : six, to: (b.start === 'now' ? now : six) + days * 86400000, hp: hp || WB_HP })
+              : cur ? JSON.stringify({ ...cur, ...(hp ? { hp } : {}), ...(b.days ? { to: cur.from + days * 86400000 } : {}) }) : null;
+            if (z) { await kvSet(env, 'wboss', z); wbEvC = null; await flag(env, me.id, 'admin:wboss', b.off ? 'off' : z.slice(0, 200)); }
+          }
+          const board = await (await env.ROOM.get(env.ROOM.idFromName('m600')).fetch(new Request('https://r/wbview?id=' + me.id))).json().catch(() => null);
+          return json(req, { ev: await wbossEvent(env), board });
+        }
         // 🎟 the season pass's season (src/systems/seasonPass.ts) + who bought it
         if (path === '/admin/pass') {
           if (req.method === 'POST') {
@@ -745,6 +866,15 @@ export default {
           const out = await r.json() as { ok?: boolean; error?: string };
           if (out.ok) await flag(env, id, 'admin:letter', `${title} — by ${me.id}`);
           return json(req, out, out.ok ? 200 : 400);
+        }
+        if (path === '/admin/grantpet' && req.method === 'POST') {   // 🐉 (director 27 Nov) a mount / wing put straight into what the hero owns — no letter, no popup (a quiet thank-you)
+          const b = await req.json().catch(() => ({})) as { id?: string; mount?: string; wing?: string };
+          const id = String(b.id ?? ''), mount = b.mount && b.mount in MOUNTS ? b.mount : '', wing = b.wing && WING_BY_ID[b.wing] ? b.wing : '';
+          if (!id || !(await one('SELECT 1 AS x FROM saves WHERE id = ?', id))) return json(req, { error: 'target' }, 400);
+          if (!mount && !wing) return json(req, { error: 'what' }, 400);
+          const out = await (await env.PLAYER.get(env.PLAYER.idFromName(id)).fetch(new Request('https://p/grantpet?id=' + id, { method: 'POST', body: JSON.stringify({ mount, wing }) }))).json() as { ok?: boolean; got?: string[] };
+          await flag(env, id, 'admin:grantpet', `${(out.got ?? []).join(', ') || 'มีอยู่แล้ว'} — by ${me.id}`);
+          return json(req, { ok: true, got: out.got ?? [] });
         }
         if (path === '/admin/give' && req.method === 'POST') {   // send gold / wood / stone / food / items to a player (bug compensation) — no diamonds (real money only)
           const b = await req.json().catch(() => ({})) as { id?: string; exp?: number; gold?: number; wood?: number; stone?: number; food?: number; items?: { id: string; qty: number }[]; note?: string };
@@ -865,17 +995,47 @@ const WB_STAY = 10000;   // 👹 on the boss's map at least this long before its
 const MOVE_FLAG_N = 15;   // (the rule itself: src/server/moveCheck.ts)
 /** ⚔ the hero's real damage a second from its gear (basic swings with crits, x2.5 for skills) — the room's hits are held to
  *  DPS_K times this (23 Nov: the cap went by level only, so a damage hack with weak gear got 5x through on roaming bosses) */
-function heroDps(s: GameState) { try { const d = derive(s); return Math.round(Math.max(d.atk, d.matk) * (1 + d.crit) * (1000 / d.attackInterval) * 2.5); } catch { return 0; } }
+/** 🙏 one-off compensation letters for one player each (key = letter id, given once — remembered in compGot even after the
+ *  letter is claimed and gone). 29 Nov: a market sale's gold lost in a server restart (fixed in claim()). */
+const COMP: { id: string; key: string; gold: number; title: string; text: string }[] = [
+  { id: 'ee8752795ceb7bd550f1f6ea', key: 'comp_mp29', gold: 1357401, title: '🏪 คืนเงินขายของในตลาด', text: 'เงินจากการขาย eye_of_dawn (29 พ.ย. ตี 2:45) หายไปตอนเซิร์ฟเวอร์รีสตาร์ท — ทีมงานแก้ระบบแล้วและคืนทองให้ครบ ขออภัยในความไม่สะดวกครับ' },
+  { id: 'ee8752795ceb7bd550f1f6ea', key: 'comp_mp27', gold: 647343, title: '🏪 คืนเงินขายของในตลาด (เพิ่มเติม)', text: 'เงินจากการขาย oblivion_blade, dragon_helm (27 พ.ย.) และของอีก 1 ชิ้น (28 พ.ย.) หายไปตอนเซิร์ฟเวอร์รีสตาร์ท — ทีมงานเช็คย้อนหลังแล้วคืนให้ครบ ขออภัยครับ' },
+  { id: '51b20ae1810ec763e9ea7c8e', key: 'comp_mpA', gold: 352129, title: '🏪 คืนเงินขายของในตลาด', text: 'เงินจากการขายของในตลาดบางส่วนหายไปตอนเซิร์ฟเวอร์รีสตาร์ท (27-29 พ.ย.) — ทีมงานเช็คย้อนหลังแล้วคืนให้ ขออภัยในความไม่สะดวกครับ' },   // Mc
+  { id: 'e771a0d7ac28edcc1c21f75c', key: 'comp_mpA', gold: 154395, title: '🏪 คืนเงินขายของในตลาด', text: 'เงินจากการขายของในตลาดบางส่วนหายไปตอนเซิร์ฟเวอร์รีสตาร์ท (27-29 พ.ย.) — ทีมงานเช็คย้อนหลังแล้วคืนให้ ขออภัยในความไม่สะดวกครับ' },   // ตะบันรูเธอ
+  { id: '4ffff54f65e3633142d8e0fa', key: 'comp_mpA', gold: 120981, title: '🏪 คืนเงินขายของในตลาด', text: 'เงินจากการขายของในตลาดบางส่วนหายไปตอนเซิร์ฟเวอร์รีสตาร์ท (27-29 พ.ย.) — ทีมงานเช็คย้อนหลังแล้วคืนให้ ขออภัยในความไม่สะดวกครับ' },   // AdamHumto
+  { id: 'b5b8b9b9c8d87021efda6089', key: 'comp_mpA', gold: 119190, title: '🏪 คืนเงินขายของในตลาด', text: 'เงินจากการขายของในตลาดบางส่วนหายไปตอนเซิร์ฟเวอร์รีสตาร์ท (27-29 พ.ย.) — ทีมงานเช็คย้อนหลังแล้วคืนให้ ขออภัยในความไม่สะดวกครับ' },   // ABCD
+  { id: '414b121461af9d763276f50d', key: 'comp_mpA', gold: 110484, title: '🏪 คืนเงินขายของในตลาด', text: 'เงินจากการขายของในตลาดบางส่วนหายไปตอนเซิร์ฟเวอร์รีสตาร์ท (27-29 พ.ย.) — ทีมงานเช็คย้อนหลังแล้วคืนให้ ขออภัยในความไม่สะดวกครับ' },   // Topper
+  { id: '02c527eed5b1674854ea92d0', key: 'comp_mpA', gold: 76276, title: '🏪 คืนเงินขายของในตลาด', text: 'เงินจากการขายของในตลาดบางส่วนหายไปตอนเซิร์ฟเวอร์รีสตาร์ท (27-29 พ.ย.) — ทีมงานเช็คย้อนหลังแล้วคืนให้ ขออภัยในความไม่สะดวกครับ' },   // archer007
+  { id: '01843b18f32de932e261dd8e', key: 'comp_mpA', gold: 42882, title: '🏪 คืนเงินขายของในตลาด', text: 'เงินจากการขายของในตลาดบางส่วนหายไปตอนเซิร์ฟเวอร์รีสตาร์ท (27-29 พ.ย.) — ทีมงานเช็คย้อนหลังแล้วคืนให้ ขออภัยในความไม่สะดวกครับ' },   // Magekey
+  { id: 'da02fcc6e638df37374f2c89', key: 'comp_mpA', gold: 40396, title: '🏪 คืนเงินขายของในตลาด', text: 'เงินจากการขายของในตลาดบางส่วนหายไปตอนเซิร์ฟเวอร์รีสตาร์ท (27-29 พ.ย.) — ทีมงานเช็คย้อนหลังแล้วคืนให้ ขออภัยในความไม่สะดวกครับ' },   // ์ฉันผิดเอง
+  { id: '0453c0da8a338d5d8598cce1', key: 'comp_mpA', gold: 19366, title: '🏪 คืนเงินขายของในตลาด', text: 'เงินจากการขายของในตลาดบางส่วนหายไปตอนเซิร์ฟเวอร์รีสตาร์ท (27-29 พ.ย.) — ทีมงานเช็คย้อนหลังแล้วคืนให้ ขออภัยในความไม่สะดวกครับ' },   // Xiaoyao
+  { id: '4473c83c0e83dbe360e7ee54', key: 'comp_mpA', gold: 10887, title: '🏪 คืนเงินขายของในตลาด', text: 'เงินจากการขายของในตลาดบางส่วนหายไปตอนเซิร์ฟเวอร์รีสตาร์ท (27-29 พ.ย.) — ทีมงานเช็คย้อนหลังแล้วคืนให้ ขออภัยในความไม่สะดวกครับ' },   // Sigxheart
+  { id: 'c485f1fc51d0988a21605a0a', key: 'comp_mpA', gold: 8659, title: '🏪 คืนเงินขายของในตลาด', text: 'เงินจากการขายของในตลาดบางส่วนหายไปตอนเซิร์ฟเวอร์รีสตาร์ท (27-29 พ.ย.) — ทีมงานเช็คย้อนหลังแล้วคืนให้ ขออภัยในความไม่สะดวกครับ' },   // Aren
+  { id: 'b21bba59de134f3dc60f79aa', key: 'comp_mpA', gold: 7539, title: '🏪 คืนเงินขายของในตลาด', text: 'เงินจากการขายของในตลาดบางส่วนหายไปตอนเซิร์ฟเวอร์รีสตาร์ท (27-29 พ.ย.) — ทีมงานเช็คย้อนหลังแล้วคืนให้ ขออภัยในความไม่สะดวกครับ' },   // ทศกัณฐ์
+  { id: '7ae41f2f37caac93264be216', key: 'comp_mpA', gold: 6488, title: '🏪 คืนเงินขายของในตลาด', text: 'เงินจากการขายของในตลาดบางส่วนหายไปตอนเซิร์ฟเวอร์รีสตาร์ท (27-29 พ.ย.) — ทีมงานเช็คย้อนหลังแล้วคืนให้ ขออภัยในความไม่สะดวกครับ' },   // JCN
+];
+function compMail(st: GameState, id: string) {
+  const got = ((st as { compGot?: string[] }).compGot ??= []); let any = false;
+  for (const c of COMP) if (c.id === id && !got.includes(c.key)) { addMail(st, { id: c.key, from: 'ทีมงาน Mourncrown', title: c.title, text: c.text, gold: c.gold }); got.push(c.key); any = true; }
+  return any;
+}
+function heroDps(s: GameState) { try { const d = derive(s), fb = formBonus(s);
+  // (🌟 the form passives: the cap allows what they can add — crit damage, DEF ignored, the boss extra, เลือดเดือด, the echo / chain / blast)
+  const fk = (1 + d.crit * (d.critMul - 1.8) / 1.8) * (1 + d.bossDmg) / (1 - d.pierce * 0.5) * (1 + fb.lowAtk / 100) * (1 + (fb.echo + fb.chain * 0.5 + fb.judge * 1.5) / 100);
+  return Math.round(Math.max(d.atk, d.matk) * (1 + d.crit) * (1000 / d.attackInterval) * 2.5 * fk * d.hitMul); } catch { return 0; } }
 const DPS_K = 3;
 /** ⚔ a roaming boss lasts at least this many seconds of its hitters' damage (director: 1-2 minutes) */
 const WB_MIN_SECS = 90;
-const roomCap = (room: string) => room === 'chat-world' ? 5000 : room.startsWith('m300') ? 50 : room.startsWith('m500') ? 200 : room.startsWith('chat') ? 60 : room.startsWith('w') ? 100 : room.startsWith('m') ? 30 : 50;
+const roomCap = (room: string) => room === 'chat-world' ? 5000 : room.startsWith('m300') ? 50 : room.startsWith('m500') ? 200 : room.startsWith('m600') ? 300 : room.startsWith('chat') ? 60 : room.startsWith('w') ? 100 : room.startsWith('m') ? 30 : 50;
 // Positions are relayed as they come (the sender is rate-limited), chat is filtered. Uses the hibernation WebSocket
 // API so an idle room costs nothing. Monsters are still each player's own (step 3 moves combat here).
 interface Who { /** 🏃 where the room trusts the hero to be, when, its store of distance, the last long jump, odd steps, held until, corrections (src/server/moveCheck.ts) */ tx?: number; ty?: number; tT?: number; bk?: number; jT?: number; sk?: number[]; hold?: number; fixN?: number; fixT0?: number; /** ⚔ real damage a second (Player /lv) and the hits held back by the cap in this minute */ dps?: number; wbud?: number; wbudT?: number; hitN?: number; clip?: number; clipT?: number; clipFlagT?: number; /** 🏃 speed watch: the last spot / when, the distance and time walked in this window, windows too fast in a row, last flag */ sx?: number; sy?: number; sT?: number; sD?: number; sMs?: number; sBad?: number; sFlagT?: number; id: string; room: string; name: string; lv?: number; lvT?: number; /** 👑 supporter tier (from the Player, every 10 min) */ sup?: number; supT?: number; /** 🎟 the season plate worn (5) */ pl?: number; /** 🛡 what the hero really owns (Player /lv) */ own?: Looks | null; p?: Record<string, unknown>; n: number; win: number; chatT: number; join: number; bud: number; budT: number;
   /** ⚔ PvP: the hero's fighting numbers (from its Player), server-side HP, last hit sent, fallen at */ pv?: { pw: number; atk: number; matk: number; def: number; hp: number; crit: number; iv: number; cls: string; lv: number; t: number }; php?: number; phT?: number; paT?: number; dead?: number; /** 📦 the chest this game was shown / hinted about */ pcs?: number; pch?: number; /** ⚔ the round this game was sent the teams of */ brSeen?: number }
 const RUDE = ['fuck', 'shit', 'bitch', 'dick', 'เหี้ย', 'ควย', 'สัส', 'เย็ด', 'ระยำ', 'ชาติหมา', 'หี', 'แตด'];
 const cleanChat = (t: string) => { let o = t.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 90); for (const w of RUDE) o = o.split(w).join('*'.repeat(w.length)); return o; };
+type WbDone = { at: number; killed: boolean; last?: string; lastName?: string; paid?: boolean };
+/** one hero on the world boss board: name, total damage, level at the latest hit (→ the board by level) */
+type WbRow = [string, number, number?];
 export class Room {
   /** the map's monsters: the room runs them (src/server/mapSim.ts) — no player's game steers them. In memory: a room
    *  that sleeps forgets, and the map fills up again when the players' games send its walls. */
@@ -915,6 +1075,7 @@ export class Room {
     if (this.sim) this.sim.grid = g; else {
       this.sim = new MapSim(room, g); this.sim.regular = (!SOLO_MONSTERS || isHeaven(this.sim.n)) && !isRaid(this.sim.n);   // (🪽 Fallen Heaven: the room runs every monster — everyone fights the same ones)
       if (isRaid(this.sim.n)) this.refreshPlan();
+      if (isWbMap(this.sim.n)) this.state.waitUntil?.(this.wbLoad().then(() => this.wbSync(Date.now())).catch(() => undefined));   // (🌋)
       if (this.wbKeep > Date.now() - WB.life) this.sim.wbAt = this.wbKeep;   // (the room slept: the boss keeps its time)
       this.start();
     }
@@ -944,6 +1105,7 @@ export class Room {
     const now = Date.now(), ev = this.sim.run(now, this.players());
     if (now - this.payT >= 3000) this.flushPay();
     if (isRaid(this.sim.n)) this.raidBeat(now);
+    if (isWbMap(this.sim.n)) this.wbBeat(now);
     if (this.sim.wbAt !== this.wbKeep) { this.wbKeep = this.sim.wbAt; this.store.put('wbAt', this.wbKeep).catch(() => undefined); }
     const ms = JSON.stringify({ t: 'ms', a: this.sim.rows(now) });
     for (const w of socks) { try { w.send(ms); } catch { /* closing */ } }
@@ -953,8 +1115,100 @@ export class Room {
     // nothing to move (the common monsters are on the players' devices): stop ticking, wake a minute before the next boss
     let q = this.sim.quietUntil(now);
     const b = this.sim.boss();   // a roaming boss nobody is near: it stands still; wake when someone comes close (a position / a hit) or when it is due to leave
-    if (!q && SOLO_MONSTERS && b && !this.sim.bossNear(now, this.players())) q = Math.min(b.join + WB.idle + 500, now + 60000);
+    if (!q && SOLO_MONSTERS && b && !b.wbg && !this.sim.bossNear(now, this.players())) q = Math.min(b.join + WB.idle + 500, now + 60000);
     if (q) { this.flushPay(); if (this.timer) clearInterval(this.timer); this.timer = null; if (q !== Infinity) this.store.setAlarm(Math.max(now + 1000, q)).catch(() => undefined); }
+  }
+  // ---------------------------------------------------------------- 🌋 the world boss's room (map m600 — src/systems/worldBoss.ts)
+  /** the event, the damage of every hero (id → [name, damage]), the sum, and how it ended — kept in storage (days long) */
+  wb: { ev: WbEv | null; sum: number; d: Record<string, WbRow>; done: WbDone | null; dirty: boolean; savedT: number; evT: number; /** the latest hitter with WB_MIN damage (the last hit counts only for a real fighter) */ lastOk?: [string, string] } | null = null;
+  private wbLoading: Promise<NonNullable<Room['wb']>> | null = null;
+  private wbLoad() {
+    if (this.wb) return Promise.resolve(this.wb);
+    return this.wbLoading ??= (async () => {
+      const ev = await wbossEvent(this.env), s = await this.store.get('wb').catch(() => null) as { id: string; sum: number; d: Record<string, WbRow>; done: WbDone | null } | null;
+      const same = !!ev && s?.id === ev.id;
+      this.wb = { ev, sum: same ? s!.sum : 0, d: same ? s!.d : {}, done: same ? s!.done : null, dirty: false, savedT: Date.now(), evT: Date.now() };
+      await this.store.put('wbroom', 1).catch(() => undefined);
+      if (ev && !this.wb.done && ev.to > Date.now()) await this.store.setAlarm(ev.to + 1500).catch(() => undefined);
+      if (this.wb.done && !this.wb.done.paid) this.wbPayAll();   // (it ended while the payouts were cut off: again — each reward pays once)
+      return this.wb;
+    })();
+  }
+  private wbSave() { const w = this.wb; if (!w?.ev || !w.dirty) return; w.dirty = false; w.savedT = Date.now(); this.store.put('wb', { id: w.ev.id, sum: w.sum, d: w.d, done: w.done }).catch(() => undefined); }
+  /** the room's boss follows the event: open or not, HP left */
+  private wbSync(now: number) {
+    const w = this.wb, sim = this.sim; if (!w || !sim) return;
+    const max = w.ev?.hp ?? 0; sim.wbMax = max; sim.wbHp = Math.max(0, max - w.sum); sim.wbOn = wbOpen(w.ev, now) && !w.done && sim.wbHp > 0;
+    const b = sim.boss(); if (b?.wbg) { b.max = max; b.hp = sim.wbHp; }
+  }
+  private wbBeat(now: number) {
+    const w = this.wb; if (!w) { this.wbLoad().catch(() => undefined); return; }
+    if (now - w.evT > 60000) { w.evT = now; this.state.waitUntil?.(wbossEvent(this.env).then(ev => {   // (the back office may move / stop / re-size it)
+      if (ev?.id !== w.ev?.id) { this.wb = null; this.wbLoading = null; return; }   // (a new event: start over from storage)
+      w.ev = ev; if (ev && !w.done && ev.to > Date.now()) this.store.setAlarm(ev.to + 1500).catch(() => undefined);
+    }).catch(() => undefined)); }
+    if (w.ev && !w.done && now >= w.ev.to) { this.state.waitUntil?.(this.wbEnd(now, false)); return; }
+    this.wbSync(now);
+    if (w.dirty && now - w.savedT > 3000) this.wbSave();
+  }
+  private async wbHit(me: Who, n: number, sid: number, now: number, lv: number) {
+    const w = await this.wbLoad(); if (!w.ev || w.done || !wbOpen(w.ev, now) || !this.sim) return;
+    const cur: WbRow = w.d[me.id] ?? [me.name, 0, lv], prev = cur[1]; cur[0] = me.name || cur[0]; cur[1] = prev + n; cur[2] = lv; w.d[me.id] = cur; w.sum += n; w.dirty = true;
+    this.sim.hit(sid, me.id, now, this.players()); if (!this.timer) this.start();
+    if (cur[1] >= WB_MIN) w.lastOk = [me.id, me.name];
+    const goals = milesCrossed(prev, cur[1]).map(arg => ({ kind: 'mile', arg }));
+    if (goals.length) this.wbPay(me.id, goals);
+    this.wbSync(now);
+    if (w.sum >= w.ev.hp) { const ok = cur[1] >= WB_MIN ? [me.id, me.name] : w.lastOk; await this.wbEnd(now, true, ok?.[0], ok?.[1]); }   // (director: one stray hit never takes the last-hit reward — the latest real fighter gets it)
+  }
+  private wbPay(pid: string, list: { kind: string; arg: number }[]) {
+    const ev = this.wb?.ev?.id; if (!ev) return Promise.resolve();
+    const go = this.env.PLAYER.get(this.env.PLAYER.idFromName(pid)).fetch(new Request('https://p/wbpay?id=' + pid, { method: 'POST', body: JSON.stringify({ ev, list }) })).then(() => undefined).catch(() => undefined);
+    this.state.waitUntil?.(go); return go;
+  }
+  /** the boss fell (or the time ran out): the board is final, the rewards go out by mail, the whole game hears it */
+  private async wbEnd(now: number, killed: boolean, last?: string, lastName?: string) {
+    const w = await this.wbLoad(); if (w.done || !w.ev) return;
+    w.done = { at: now, killed, last, lastName }; w.dirty = true; this.wbSave(); this.wbSync(now);
+    const top = Object.values(w.d).sort((a, b) => b[1] - a[1]).slice(0, 3).map(v => v[0]);   // (the whole server's top 3)
+    const msg = JSON.stringify({ t: 'wbend', killed: killed ? 1 : 0, last: lastName ?? '', top });
+    for (const s of this.state.getWebSockets()) { try { s.send(msg); } catch { /* closing */ } }
+    const text = killed ? `👑🌋 ราชันย์มงกุฎไว้ทุกข์ล้มแล้ว! ${lastName ?? ''} ตีปิดฉาก • อันดับ 1-3: ${top.join(', ')} — รางวัลส่งเข้าจดหมายแล้ว` : `🌋 อีเวนต์บอสโลกจบแล้ว • อันดับ 1-3: ${top.join(', ')} — รางวัลส่งเข้าจดหมายแล้ว`;
+    this.state.waitUntil?.(this.env.ROOM.get(this.env.ROOM.idFromName('chat-world')).fetch(new Request('https://r/say', { method: 'POST', body: JSON.stringify({ text }) })).catch(() => undefined));
+    if (killed && lastName) this.state.waitUntil?.(this.env.ROOM.get(this.env.ROOM.idFromName('chat-world')).fetch(new Request('https://r/wbkill', { method: 'POST', body: JSON.stringify({ name: lastName }) })).catch(() => undefined));   // (a big banner on every screen)
+    this.wbPayAll();
+  }
+  /** every reward of the ended event (each one pays once: the letter id is the guard) */
+  private wbPayAll() {
+    const w = this.wb; if (!w?.done || !w.ev) return;
+    const ranked = Object.entries(w.d).filter(([, v]) => v[1] >= WB_MIN).sort((a, b) => b[1][1] - a[1][1]), pays = new Map<string, { kind: string; arg: number }[]>(), seen = [0, 0, 0];
+    ranked.forEach(([pid, v]) => {   // (🏆 rewards by the rank inside the hero's level band — the whole server's board is to look at only)
+      const band = wbBand(v[2] ?? 1), rank = ++seen[band], l: { kind: string; arg: number }[] = [];
+      if (rankReward(rank)) l.push({ kind: 'rank', arg: band * 1000 + rank }); if (w.done!.killed) l.push({ kind: 'kill', arg: 0 }); if (l.length) pays.set(pid, l);
+    });
+    if (w.done.killed && w.done.last) { const l = pays.get(w.done.last) ?? []; l.push({ kind: 'last', arg: 0 }); pays.set(w.done.last, l); }
+    const all = [...pays];
+    this.state.waitUntil?.((async () => {
+      for (let i = 0; i < all.length; i += 20) await Promise.allSettled(all.slice(i, i + 20).map(([pid, l]) => this.wbPay(pid, l)));
+      if (this.wb?.done) { this.wb.done.paid = true; this.wb.dirty = true; this.wbSave(); }
+    })());
+  }
+  private async wbAlarm() {
+    const w = await this.wbLoad(), now = Date.now();
+    if (w.ev && !w.done && now >= w.ev.to) await this.wbEnd(now, false);
+    else if (w.ev && !w.done) await this.store.setAlarm(w.ev.to + 1500).catch(() => undefined);
+    else if (w.done && !w.done.paid) this.wbPayAll();
+  }
+  /** the board: HP, the top 100 with their damage, my place */
+  private async wbView(id: string) {
+    const w = await this.wbLoad(), now = Date.now();
+    if (w.ev && !w.done && now >= w.ev.to) await this.wbEnd(now, false);
+    const ranked = Object.entries(w.d).sort((a, b) => b[1][1] - a[1][1]), mi = ranked.findIndex(([pid]) => pid === id);
+    const bands = WB_BANDS.map((_, bi) => ranked.filter(([, v]) => wbBand(v[2] ?? 1) === bi));
+    const mine = mi >= 0 ? wbBand(ranked[mi][1][2] ?? 1) : -1, row = (v: WbRow) => [v[0], Math.round(v[1]), v[2] ?? 0];
+    return { ev: w.ev, max: w.ev?.hp ?? 0, sum: w.sum, done: w.done ? { at: w.done.at, killed: w.done.killed, last: w.done.lastName ?? '' } : null, n: this.state.getWebSockets().length, hitters: ranked.length,
+      top: ranked.slice(0, 100).map(([, v]) => row(v)), bands: bands.map(b => b.slice(0, 100).map(([, v]) => row(v))),
+      me: mi >= 0 ? { rank: bands[mine].findIndex(([pid]) => pid === id) + 1, band: mine, orank: mi + 1, d: Math.round(ranked[mi][1][1]) } : null, now };
   }
   // ---------------------------------------------------------------- ⚔ the village raid's room (map m300)
   plan: RaidPlan | null = null; planT = 0; rsT = 0;
@@ -1000,6 +1254,7 @@ export class Room {
   }
   /** the boss's time is near: tick again (after a sleep the room has forgotten the map: the games send it again) */
   async alarm() {
+    if (await this.store.get('wbroom').catch(() => null)) await this.wbAlarm();   // (🌋 the world boss's room: the event's end)
     if (!this.state.getWebSockets().length) return;
     if (!this.wbKeep) this.wbKeep = Number(await this.store.get('wbAt').catch(() => 0)) || 0;
     if (this.sim) { if (this.sim.wbAt !== this.wbKeep && this.wbKeep) this.sim.wbAt = this.wbKeep; this.start(); return; }
@@ -1007,6 +1262,7 @@ export class Room {
   }
   /** (chat-world) roaming bosses alive now, by map — for the map-select screen */
   bosses = new Map<number, { name: string; until: number }>();
+  bossList() { const now = Date.now(); return [...this.bosses].filter(([, v]) => v.until > now).map(([n, v]) => ({ n, name: v.name, left: v.until - now })); }
   /** (chat-world) who is playing now: account → last sign of life (15 min without one = gone) */
   online = new Map<string, number>(); onlineT = 0;
   /** (chat-world) player-minutes played today (UTC day — Cloudflare's day), kept in storage across restarts */
@@ -1119,11 +1375,17 @@ export class Room {
   }
   async fetch(req: Request) {
     const u = new URL(req.url), id = u.searchParams.get('id') ?? '', name = (u.searchParams.get('name') || 'ผู้กล้า#' + id.slice(0, 4)).slice(0, 16);
+    if (u.pathname === '/wbview') return new Response(JSON.stringify(await this.wbView(id)));   // 🌋 the world boss board (worker /wboss)
     if (u.pathname === '/party') return new Response(JSON.stringify(await this.partyOp(await req.json() as Record<string, unknown>)));   // 👥 (a Player) invite / answer / leave / kick / say / info
     if (u.pathname === '/pgroups') {   // 👥 (a map room) which of these heroes are in a party, with whom — and where they are now
       const b = await req.json() as { room?: string; ps?: { id: string; lv: number }[] }, now = Date.now(), bk = await this.pLoad(), g: Record<string, string[]> = {};
       for (const q of (b.ps ?? []).slice(0, 300)) { const p = partyOf(bk, String(q.id)); if (!p) continue; g[q.id] = p.members; const i = bk.info.get(q.id); if (i) { i.room = String(b.room ?? '').slice(0, 32); i.lv = Math.max(1, Math.min(999, Number(q.lv) || i.lv)); i.seen = now; } }
       return new Response(JSON.stringify({ g }));
+    }
+    if (u.pathname === '/wbkill') {   // 🌋 (from the world boss's room) the boss fell: a big banner on every screen online
+      const b = await req.json() as { name?: string }, m = JSON.stringify({ t: 'wbk', name: String(b.name ?? '').slice(0, 16) });
+      for (const ws of this.state.getWebSockets()) { try { ws.send(m); } catch { /* closing */ } }
+      return new Response('{}');
     }
     if (u.pathname === '/sboxnote') {   // (from a player) 🎁 someone opened a wing: world chat + a big banner with an aura for everyone online
       const b = await req.json() as { name: string; wing: string; tier: string }, now = Date.now(), tn = b.tier === 'X' ? 'Limited' : b.tier;
@@ -1139,8 +1401,8 @@ export class Room {
       const text = b.k === 'spawn' ? `👹 บอสเร่ร่อน "${b.name}" ปรากฏตัวที่ ${mapName(b.n)}! ไปรุมกันเร็ว` : b.k === 'dead' ? `👑 ${b.by} ปราบ "${b.name}" ที่ ${mapName(b.n)} สำเร็จ!` : `💨 "${b.name}" หายไปจาก ${mapName(b.n)} แล้ว`;
       const line = { id: '', name: '📢 ประกาศ', text, at: now };
       this.hist = [...this.hist, line].slice(-100);
-      const msg = JSON.stringify({ t: 'c', id: '', name: line.name, text });
-      for (const w of this.state.getWebSockets()) { try { w.send(msg); } catch { /* closing */ } }
+      const msg = JSON.stringify({ t: 'c', id: '', name: line.name, text }), rb = JSON.stringify({ t: 'rb', k: b.k, n: b.n, name: b.name, left: 8 * 60000 });   // (👹 the games' boss button blinks / counts — ui/bossListDom.ts)
+      for (const w of this.state.getWebSockets()) { try { w.send(msg); w.send(rb); } catch { /* closing */ } }
       return new Response('{}');
     }
     if (u.pathname === '/say') {   // (the raid room) a line for everyone in world chat
@@ -1178,7 +1440,7 @@ export class Room {
     }
     if (u.pathname === '/onlinelist') { const now = Date.now(); await this.useLoad(now); for (const [k, t] of this.online) if (now - t > 5 * 60000) this.online.delete(k); return new Response(JSON.stringify({ ids: [...this.online.keys()], h: Math.round(this.use.mins / 6) / 10 })); }   // (the back office)
     if (u.pathname === '/count') { const now = Date.now(); await this.useLoad(now); for (const [k, t] of this.online) if (now - t > 5 * 60000) this.online.delete(k); return new Response(JSON.stringify({ n: this.online.size, shown: this.online.size + await botsNow(this.env, now), h: Math.round(this.use.mins / 6) / 10 })); }
-    if (u.pathname === '/bosslist') { const now = Date.now(); return new Response(JSON.stringify([...this.bosses].filter(([, v]) => v.until > now).map(([n, v]) => ({ n, name: v.name, left: v.until - now })))); }
+    if (u.pathname === '/bosslist') return new Response(JSON.stringify(this.bossList()));
     for (const old of this.state.getWebSockets(id)) { try { old.close(4000, 'again'); } catch { /* gone */ } }   // one connection per player
     const pair = new WebSocketPair(), client = pair[0], server = pair[1] as WSX;
     if (this.all().filter(x => x.a.id !== id).length >= roomCap(u.searchParams.get('room') ?? '')) {   // full: the game moves on to the next room of this map
@@ -1187,7 +1449,7 @@ export class Room {
     }
     this.state.acceptWebSocket(server, [id]);
     server.serializeAttachment({ id, room: u.searchParams.get('room') ?? '', name, n: 0, win: Date.now(), chatT: 0, join: Date.now(), bud: 0, budT: Date.now() } as Who);
-    if ((u.searchParams.get('room') ?? '').startsWith('chat')) { server.send(JSON.stringify({ t: 'hi', you: id, name, hist: this.hist })); return new Response(null, { status: 101, webSocket: client } as ResponseInit); }
+    if ((u.searchParams.get('room') ?? '').startsWith('chat')) { server.send(JSON.stringify({ t: 'hi', you: id, name, hist: this.hist, ...(u.searchParams.get('room') === 'chat-world' ? { rb: this.bossList() } : {}) })); return new Response(null, { status: 101, webSocket: client } as ResponseInit); }
     const others = this.state.getWebSockets().filter(w => w !== server).map(w => (w as WSX).deserializeAttachment() as Who).filter(o => o && o.id !== id && o.p);
     // srv: the room runs this map's monsters (the game sends the map's walls and only shows them)
     const bn = botRoomOk(u.searchParams.get('room') ?? '') ? await botsPerRoom(this.env) : 0;   // (🤖 + the server's clock: every game shows them alike)
@@ -1429,6 +1691,7 @@ export class Room {
       me.hitN = (me.hitN ?? 0) + 1; if (want > pool + 1) me.clip = (me.clip ?? 0) + 1;
       if (!n) { (ws as WSX).serializeAttachment(me); return; }
       me.bud -= n; if (r.wb && me.wbud !== undefined) me.wbud -= n; (ws as WSX).serializeAttachment(me);
+      if (r.wbg) { await this.wbHit(me, n, r.sid, now, lv); return; }   // 🌋 the world boss: its own totals (the room keeps them across days)
       // ⚔ (director 23 Nov: "a roaming boss must take 1-2 minutes; everyone may hit it") a new hitter makes the boss tougher by
       //  their own damage: its HP is at least WB_MIN_SECS of everyone's damage together, so a strong hero cannot end it in
       //  seconds before newer players arrive (never weaker; the Fallen Heaven's boss has its own rules)
@@ -1482,7 +1745,7 @@ export class Room {
 /** actions only the server itself may run (the map room's pay) — refused when a game sends them */
 const ROOM_ONLY = new Set(['wbKill']);
 /** 🌙 actions that mean the hero is playing again (they end an offline trip first) */
-const OFF_STOP = new Set(['kill', 'spawn', 'pickup', 'enterMap', 'gather', 'collect', 'foxHunt', 'dungeonStart', 'dungeonClear', 'mirror']);
+const OFF_STOP = new Set(['kill', 'spawn', 'spawns', 'pickup', 'enterMap', 'gather', 'collect', 'foxHunt', 'dungeonStart', 'dungeonClear', 'mirror']);
 const MARKET = new Set(['marketList', 'marketCancel', 'marketBrowse', 'marketBuy', 'marketHistory']);
 /** actions that change the guild itself: run by the guild's own object on the one shared copy (all members see it) */
 const GUILD_ACTS = new Set(['guildSync', 'guildUpgrade', 'guildCollect', 'guildFlag', 'guildRole', 'guildKick', 'guildShop', 'guildInvite', 'donate', 'houseBuild', 'houseRepair', 'bldRepair', 'hireGuard', 'dismissGuard', 'defBuild', 'defUpgrade', 'defRepair', 'defRemove', 'seasonClaim', 'raidStart', 'raidEnd', 'warStart', 'warSync', 'warHit', 'warKill', 'warEnd', 'warDone']);
@@ -1506,6 +1769,7 @@ export class Player {
   private async persist() {
     if (!this.dirty || !this.st) return;
     if ((await wipeAt(this.env)) > this.loadT) { this.loaded = false; this.st = null; this.dirty = false; return; }   // (🧹 never write a copy from before the wipe over it)
+    if (this.state.getWebSockets().length) (this.st as { lastOn?: number }).lastOn = Date.now();   // (💌 when this hero last PLAYED — a save merged with no game open doesn't count)
     const data = JSON.stringify(this.st), now = Date.now(); this.rev++; this.at = now; this.dirty = false;
     await this.env.DB.prepare('INSERT INTO saves (id, rev, at, size, data) VALUES (?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET rev = excluded.rev, at = excluded.at, size = excluded.size, data = excluded.data').bind(this.id, this.rev, now, data.length, data).run();
   }
@@ -1605,6 +1869,7 @@ export class Player {
   private async refer(name: string, a: Record<string, unknown>): Promise<{ r: unknown; own: St }> {
     const DB = this.env.DB, st = this.st as unknown as GameState;
     if (name === 'refUse') {
+      if (!REF_ON) return { r: { refused: 'closed' }, own: {} };   // (🤝 switched off — director 26 Nov)
       const code = String(a.code ?? '').trim().toUpperCase().replace(/[^0-9A-F]/g, '').slice(0, 8); if (code.length !== 8) return { r: { refused: 'code' }, own: {} };
       if (await DB.prepare('SELECT 1 AS x FROM referrals WHERE invitee = ?').bind(this.id).first()) return { r: { refused: 'used' }, own: {} };
       const me = await DB.prepare('SELECT created, ip_hash FROM accounts WHERE id = ?').bind(this.id).first<{ created: number; ip_hash: string | null }>();
@@ -1627,7 +1892,7 @@ export class Player {
   }
   /** (every couple of minutes) pay what this player's referral has earned */
   private async refCheck() {
-    const st = this.st as unknown as GameState | null; if (!st || st.level < 10) return;
+    const st = this.st as unknown as GameState | null; if (!REF_ON || !st || st.level < 10) return;   // (🤝 switched off: no more rewards)
     const DB = this.env.DB, r = await DB.prepare('SELECT inviter, lv10, lv30 FROM referrals WHERE invitee = ?').bind(this.id).first<{ inviter: string; lv10: number; lv30: number }>(); if (!r) return;
     if (!r.lv10) {
       const b = this.snap(); (st as { diamonds?: number }).diamonds = ((st as { diamonds?: number }).diamonds ?? 0) + REF_NEW_DIA;
@@ -1726,9 +1991,17 @@ export class Player {
     if (!this.st) return { own: {}, text: '' };
     const DB = this.env.DB, now = Date.now(), b = this.snap(), st = this.st as St & { myListings?: Listing[]; gold: number };
     const paid = (await DB.prepare('SELECT listing, gold FROM market_pay WHERE seller = ? AND done = 0').bind(this.id).all<{ listing: string; gold: number }>()).results;
-    let gold = 0; const sold: string[] = [];
-    for (const p of paid) { gold += p.gold; sold.push(p.listing); await DB.prepare('UPDATE market_pay SET done = 1 WHERE listing = ?').bind(p.listing).run(); }
+    // (Hyaii 29 Nov: a 1.36M sale marked paid, the gold never seen) the gold is SAVED first, then the market marks it paid — it
+    //  used to mark first and save up to 30 s later, so a server restart (an update) in between lost the sale. Paid listings
+    //  are remembered on the hero (mpPaid), so a restart between the two steps can never pay the same sale twice.
+    let gold = 0; const sold: string[] = [], had = new Set((st as { mpPaid?: string[] }).mpPaid ?? []);
+    for (const p of paid) { sold.push(p.listing); if (!had.has(p.listing)) { gold += p.gold; had.add(p.listing); } }
     if (gold) { const eb = this.eSnap(); st.gold += gold; st.myListings = (st.myListings ?? []).filter(l => !sold.includes(l.id)); this.eAdd('marketSold', eb); }
+    if (sold.length) {
+      (st as { mpPaid?: string[] }).mpPaid = [...had].slice(-300);
+      this.dirty = true; await this.persist(); await this.eFlush(true);
+      for (const id of sold) await DB.prepare('UPDATE market_pay SET done = 1 WHERE listing = ?').bind(id).run();
+    }
     // (player report 17 Nov: two listings shown as "expired" forever, "cancel" did nothing — they had been sold and paid long
     //  ago, but the entries stayed in the player's list) anything of mine the market no longer holds as open leaves the list
     { const mine = st.myListings ?? [];
@@ -1750,6 +2023,23 @@ export class Player {
   /** the players' market (shared by everyone, in the database) */
   /** 🎁 a kill that would find Secret Boxes gets them only while the whole server's allowance for today lasts (100-200 a day,
    *  director 23 Nov) — one atomic step in D1, so two players can never go past it */
+  /** 🍀 the lucky set of the 3 days (systems/luckySet.ts): a dungeon clear drew it — the first in D1 for this 3-day slot wins a
+   *  full 3-piece set (mailed), rests 15 days; everyone hears it in world chat */
+  private async luckyGrant(out: { r: unknown; own: St }) {
+    const r = out.r as { luckyWant?: string; lucky?: { set: string; rar: number } } | null, set = r?.luckyWant; if (!r || !set) return;
+    delete r.luckyWant;
+    const st = this.st as unknown as GameState & { luckyAt?: number; mail?: unknown[] }, now = Date.now();
+    if (!st || !SETS[set] || !luckyReady(st, now)) return;
+    const row = await this.env.DB.prepare("INSERT INTO kv (k, v, at) VALUES (?1, ?2, ?3) ON CONFLICT(k) DO NOTHING RETURNING v").bind('lucky_set:' + luckySlot(now), this.id, now).first<{ v: string }>().catch(() => null);
+    if (!row) return;   // (someone has it already this time)
+    const rar = luckyRar(Math.random), loot = luckyPieces(Math.random, rar, (st as { cls?: string }).cls, set);
+    if (!addLootMail(st, { from: '🍀 โชคดีจากดันเจี้ยน', title: `${SETS[set].name} ครบชุด 3 ชิ้น!`, text: 'โชคดีมาก! คุณได้เซ็ตครบชุดจากดันเจี้ยน — รับของได้เลย' }, loot, now)) return;
+    st.luckyAt = now; (st as { luckyUntil?: number }).luckyUntil = luckyRestEnd(now, Math.random); r.lucky = { set, rar }; out.own.mail = st.mail as never; this.dirty = true;
+    await flag(this.env, this.id, 'lucky:' + rar, `${set} x3 (slot ${luckySlot(now)})`);
+    const name = String((st as { name?: string }).name ?? 'ผู้เล่น'), tier = rar >= 5 ? 'SL' : rar >= 4 ? 'Legend' : 'Super Rare';
+    this.state.waitUntil?.(this.env.ROOM.get(this.env.ROOM.idFromName('chat-world')).fetch(new Request('https://r/say', { method: 'POST', body: JSON.stringify({ text: `🍀 ${name} โชคดี! ได้ ${SETS[set].name} ระดับ ${tier} ครบชุด 3 ชิ้นจากดันเจี้ยน` }) })).catch(() => undefined));
+    await this.later();
+  }
   private async sboxGrant(out: { r: unknown; own: St }) {
     const r = out.r as { sboxWant?: number; sbox?: number } | null, want = Math.max(0, Math.min(5, Math.floor(r?.sboxWant ?? 0))); if (!r || !want || !this.st) return;
     delete r.sboxWant;
@@ -1971,10 +2261,16 @@ export class Player {
       this.state.acceptWebSocket(server, [id]); server.serializeAttachment({ id });
       // the director's account plays like everyone (director 22 Nov): once, a fresh hero with 💎10,000 💰10,000 (src/systems/adminKit.ts)
       if (this.st && (this.env.ADMINS ?? '').split(',').includes(id)) { const eb = this.eSnap(), n = adminPlain(this.st as unknown as GameState); if (n) { this.st = n as unknown as typeof this.st; this.eAdd('adminPlain', eb); await this.later(); } }
+      if (this.st && wkExpire(this.st as unknown as GameState, Date.now())) await this.later();   // 🏆 a 7-day weekly title ran out
+      this.state.waitUntil?.(wkPayout(this.env).catch(() => undefined));   // 🏆 last week's top 3 paid (once — the first game to connect in a new week does it)
+      if (this.st && comeback(this.st as unknown as GameState, Number((this.st as { lastOn?: number }).lastOn ?? this.at) || 0, Date.now())) await this.later();   // 💌 back after 3+ days: a gift letter (src/systems/comeback.ts)
+      if (this.st && xmasGift(this.st as unknown as GameState, Date.now())) await this.later();   // 🎄 the Christmas aura letter, 27 Nov – 5 Dec (src/systems/xmas.ts)
       if (this.st && ensureHomeVillage(this.st as unknown as GameState)) await this.later();
       if (this.st && blackHorseFix(this.st as unknown as GameState)) await this.later();
+      if (this.st && extraPts(this.st as unknown as GameState)) await this.later();   // 🌟 the extra skill point of every level already reached (src/systems/stats.ts)
       if (this.st && snakeGift(this.st as unknown as GameState, Date.now())) { addMail(this.st as unknown as GameState, { id: 'snake', from: 'ทีมงาน Mourncrown', title: '🐍 ของขวัญเปิดเซิร์ฟ: งูน้อยนาคราช', text: 'ขอบคุณที่มาเล่นช่วงเปิดเซิร์ฟ! งูน้อยนาคราชเป็นของคุณแล้ว (ถาวร) — เลื้อยตามตัว และช่วยแบกของ: กระเป๋า +5 ช่องตอนพาออกมา • เปิดได้ที่ กระเป๋า → ⛈ ผู้ติดตาม' }); await this.later(); }   // (🐍 the OBT gift, until 30 Nov)   // (the black horse prize without the horse — 18 Nov)
       if (this.st) { const hf = homeFix(this.st as unknown as GameState); if (hf) await this.later(); if (hf === 2) addMail(this.st as unknown as GameState, { id: 'homefix', from: 'ทีมงาน Mourncrown', title: '🏠 ขออภัยเรื่องบ้านหาย', text: 'บ้านที่สร้างไว้หายหลังอัปเดตเพราะบั๊กของเรา — ทีมงานสร้างบ้าน Lv1 คืนให้แล้ว (เควสต่อจากนี้ทำต่อได้เลย) ขออภัยในความไม่สะดวกครับ 🙏' }); }   // (the lost-house bug: src/systems/settlement.ts homeFix)   // the home village's NPC buildings live here too (they used to exist on the device only)
+      if (this.st && compMail(this.st as unknown as GameState, this.id)) await this.later();   // 🙏 one-off compensation letters (COMP below)
       const mailNew = !!this.st && await this.mailAll(); if (mailNew) await this.later();   // letters to everyone from the back office, not had yet
       if (this.cbtLetter()) await this.later();
       // 🌙 (24 Nov, director) back in the game: a trip that counted stops and waits to be claimed (the game shows a popup); away for
@@ -2107,6 +2403,13 @@ export class Player {
       for (const w of this.state.getWebSockets()) { try { w.close(1012, 'wiped'); } catch { /* gone */ } }   // (the game reconnects and takes the server's copy)
       return new Response('{}');
     }
+    if (u.pathname === '/grantpet' && this.st) {   // (the back office, /admin/grantpet) quietly: the game only sees what it owns change (a 'note' with no text = no popup)
+      const j = JSON.parse(await req.text()) as { mount?: string; wing?: string }, st = this.st as unknown as GameState & { wings?: string[]; mounts?: string[] }, b = this.snap(), got: string[] = [];
+      if (j.mount && j.mount in MOUNTS && !(st.mounts ??= []).includes(j.mount)) { st.mounts.push(j.mount); got.push('mount:' + j.mount); }
+      if (j.wing && WING_BY_ID[j.wing] && !(st.wings ??= []).includes(j.wing)) { st.wings.push(j.wing); got.push('wing:' + j.wing); }
+      if (got.length) { this.dirty = true; await this.persist(); this.send({ t: 'note', own: this.diff(b) }); }
+      return new Response(JSON.stringify({ ok: true, got }));
+    }
     if (u.pathname === '/grantwing' && this.st) {   // (the back office) a wing given by hand — the invite reward for a checked case
       const j = JSON.parse(await req.text()) as { wing: string }, st = this.st as unknown as GameState & { wings?: string[] }, b = this.snap();
       if (!(st.wings ?? []).includes(j.wing)) (st.wings ??= []).push(j.wing);
@@ -2168,6 +2471,17 @@ export class Player {
       addMail(st, { from: 'หมู่บ้านกลาง', title: `🎁 หีบผู้พิทักษ์${b.mvp ? ' 🏅 MVP x2' : ''}`, text: `ขอบคุณที่ช่วยป้องกันหมู่บ้านกลาง${b.won ? ' — ป้องกันสำเร็จ!' : ''} (ได้ EXP +${c.exp.toLocaleString()} แล้ว)`, gold: c.gold, items: c.items, until: Date.now() + 7 * 86400000 });
       await this.later();
       this.send({ t: 'note', own: this.diff(sn), text: `📬 หีบผู้พิทักษ์${b.mvp ? ' (MVP x2)' : ''} ส่งเข้ากล่องจดหมายแล้ว — 💰${c.gold.toLocaleString()} + ผลึกมานา x${c.items[0].qty} + ยาฟื้นพลังใหญ่ x${c.items[1].qty} • EXP +${c.exp.toLocaleString()}` });
+      return new Response('{}');
+    }
+    if (u.pathname === '/wkpay' && this.st) {   // 🏆 a weekly-board place (from wkPayout): the 7-day title + the gift letter, once
+      const b = JSON.parse(await req.text()) as { w?: number; k?: string; rank?: number }, sn = this.snap();
+      if (WK_BOARDS.some(q => q.k === b.k) && wkPay(this.st as unknown as GameState, Number(b.w) || 0, b.k as WkBoard, Number(b.rank) || 0, Date.now())) { await this.later(); this.send({ t: 'note', own: this.diff(sn), text: '🏆 คุณติดอันดับประจำสัปดาห์! รางวัลอยู่ใน 📬 จดหมาย' }); }
+      return new Response('{}');
+    }
+    if (u.pathname === '/wbpay' && this.st) {   // 🌋 world boss rewards (from its room): into the mailbox, each one once
+      const b = JSON.parse(await req.text()) as { ev?: string; list?: { kind: string; arg: number }[] }, sn = this.snap(); let any = false;
+      for (const x of (b.list ?? []).slice(0, 6)) if ((x.kind === 'rank' || x.kind === 'mile' || x.kind === 'kill' || x.kind === 'last') && giveWb(this.st as unknown as GameState, String(b.ev ?? ''), x.kind, Number(x.arg) || 0)) any = true;
+      if (any) { await this.later(); this.send({ t: 'note', own: this.diff(sn), text: '📬 รางวัลบอสโลกมาแล้ว! เปิดที่ เมนู → 📬 จดหมาย' }); }
       return new Response('{}');
     }
     if (u.pathname === '/payb' && this.st) {   // the map room: the kills of the last few seconds in one call (saves the daily quota)
@@ -2263,6 +2577,7 @@ export class Player {
       : gid && GUILD_ACTS.has(m.name) ? await this.guildAct(gid, m.name, m.args) : this.run(m.name, m.args);
     this.eAdd(m.name, eb);
     if (m.name === 'kill') await this.sboxGrant(out);
+    if (m.name === 'dungeonClear') await this.luckyGrant(out);
     if (Object.keys(out.own).length) { await this.later(); await this.eFlush(); }
     ws.send(JSON.stringify({ t: 'r', q: m.q, ...out }));
     if (m.name === 'kill') await this.killNote((out.r as { refused?: string } | null)?.refused);

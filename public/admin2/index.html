@@ -26,7 +26,7 @@ header h1 .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--
 header h1 small { font-weight: 500; color: var(--dim); font-size: 12px; }
 .ibtn { background: var(--panel2); border: 1px solid var(--line); color: var(--text); border-radius: 10px; padding: 7px 10px; font-size: 14px; cursor: pointer; }
 main { padding: 14px 14px calc(90px + env(safe-area-inset-bottom)); max-width: 1100px; margin: 0 auto; }
-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: grid; grid-template-columns: repeat(5, 1fr); background: var(--panel); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: grid; grid-template-columns: repeat(6, 1fr); background: var(--panel); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
 nav button { background: none; border: 0; color: var(--dim); padding: 8px 2px 9px; font-size: 11.5px; cursor: pointer; display: grid; justify-items: center; gap: 2px; border-top: 3px solid transparent; }
 nav button b { font-size: 21px; line-height: 1.1; }
 nav button.on { color: var(--text); font-weight: 700; }
@@ -80,6 +80,7 @@ label.f { display: block; font-size: 12px; color: var(--dim); margin: 8px 0 4px;
   <button data-z="money"><b>💰</b>เงิน</button>
   <button data-z="cheat"><b>🛡</b>กันโกง<span class="badge" id="bCheat" hidden></span></button>
   <button data-z="players"><b>👥</b>ผู้เล่น</button>
+  <button data-z="probe"><b>🛟</b>ปัญหา<span class="badge" id="bProbe" hidden></span></button>
   <button data-z="tools"><b>🛠</b>เครื่องมือ</button>
 </nav>
 <div id="sheet"><div class="in" id="sheetIn"></div></div>
@@ -117,7 +118,7 @@ function daysOf(n) { const out = []; const today = new Date(Date.now() + 7 * 360
 const fill = (days, rows, key = 'n') => { const m = new Map(rows.map(r => [r.day, Number(r[key]) || 0])); return days.map(d => m.get(d) || 0); };
 // ---------- zones ----------
 let zone = 'ov', growDays = 14, GROW = null, CHEAT_N = 0;
-const ZNAME = { ov: 'ภาพรวม', money: 'เงิน & เศรษฐกิจ', cheat: 'กันโกง & รายงาน', players: 'ผู้เล่น', tools: 'เครื่องมือ' };
+const ZNAME = { ov: 'ภาพรวม', money: 'เงิน & เศรษฐกิจ', cheat: 'กันโกง & รายงาน', players: 'ผู้เล่น', tools: 'เครื่องมือ', probe: 'ปัญหาจากเครื่องผู้เล่น' };
 async function grow() { if (!GROW || GROW.days !== growDays || Date.now() - GROW.t > 60000) { GROW = Object.assign(await api('/admin/growth?days=' + growDays), { t: Date.now(), days: growDays }); } return GROW; }
 const segDays = () => `<div class="seg" id="segDays">${[7, 14, 30, 90].map(d => `<button data-d="${d}" class="${d === growDays ? 'on' : ''}">${d} วัน</button>`).join('')}</div>`;
 function bindSeg() { document.querySelectorAll('#segDays button').forEach(b => b.onclick = () => { growDays = Number(b.dataset.d); show(zone); }); }
@@ -173,6 +174,19 @@ const ZONES = {
     chart('cPacks', { type: 'doughnut', legend: true, data: { labels: g.packs.map(r => PACK(r.pack)), datasets: [{ data: g.packs.map(r => r.thb), backgroundColor: pal, borderWidth: 0 }] }, options: { plugins: { legend: { display: true, position: 'right', labels: { boxWidth: 10 } }, tooltip: { callbacks: { label: c => c.label + ': ' + baht(c.raw) } } } } });
     chart('cGold', { type: 'line', legend: true, data: { labels: days.map(dayLbl), datasets: [{ label: 'เข้า', data: fill(days, g.gold, 'gin'), borderColor: css('--gold'), tension: .3 }, { label: 'ออก', data: fill(days, g.gold, 'gout'), borderColor: css('--red'), tension: .3 }] } });
   },
+  // 🛟 problems the players' devices reported by themselves (src/net/probe.ts): errors, a stuck "please wait", low frame rate
+  async probe() {
+    const d = await api('/admin/probes'), K = { err: '💥 เกม error', stuck: '⏳ ค้างหน้ารอ', fps: '🐢 FPS ต่ำ' }, day = Object.fromEntries((d.day || []).map(r => [r.kind, r]));
+    const rows = (d.rows || []).map(r => { let x = {}; try { x = JSON.parse(r.detail || '{}'); } catch {} return { ...r, x }; });
+    const grp = new Map(); for (const r of rows) { const key = r.kind + '|' + (r.kind === 'err' ? r.x.m : r.kind === 'fps' ? (r.x.dev || '?') : (r.x.where || '?')); const g = grp.get(key) || { kind: r.kind, key, n: 0, who: new Set(), last: r, names: new Set() }; g.n++; g.who.add(r.id); if (r.name) g.names.add(r.name); grp.set(key, g); }
+    const groups = [...grp.values()].sort((a, b) => b.who.size - a.who.size || b.n - a.n);
+    const kpi = (k, c) => `<div class="kpi" style="--c:var(${c})"><div class="k">${K[k]} (24 ชม.)</div><div class="v">${day[k]?.who ?? 0}</div><div class="s">คน · ${day[k]?.n ?? 0} ครั้ง</div></div>`;
+    main.innerHTML = `<div class="grid">${kpi('stuck', '--red')}${kpi('err', '--orange')}${kpi('fps', '--blue')}</div>
+      <h2>รวมตามปัญหา (2 วัน · เรียงตามจำนวนคนที่เจอ)</h2>
+      ${groups.length ? groups.slice(0, 60).map(g => `<div class="row ${g.kind === 'stuck' ? 'danger' : ''}"><div class="main"><div class="n">${K[g.kind]} <span class="tag">${g.who.size} คน · ${g.n} ครั้ง</span></div>
+        <div class="d">${esc(g.kind === 'err' ? (g.last.x.m || '') : g.kind === 'fps' ? `FPS ~${g.last.x.fps} · ${g.last.x.dev || '?'}` : `${Math.round((g.last.x.ms || 0) / 1000)} วิ · ${g.last.x.where || ''}`)}</div>
+        <div class="d dim">${esc(g.kind === 'err' ? (g.last.x.s || '') : '')} ${esc([...g.names].slice(0, 6).join(', '))} · ล่าสุด ${new Date(g.last.at).toLocaleString('th-TH')} · v${esc(g.last.x.b || '?')}</div></div></div>`).join('') : '<div class="empty">ยังไม่มีปัญหาเข้ามา 🎉</div>'}`;
+  },
   // 🛡 anti-cheat
   async cheat() {
     const [c, g, rp] = await Promise.all([api('/admin/cheat'), grow(), api('/admin/reports')]), days = daysOf(growDays);
@@ -202,12 +216,12 @@ const ZONES = {
   async players() {
     const g = await grow(), days = daysOf(growDays);
     main.innerHTML = `<div class="card"><input id="q" placeholder="🔎 ค้นชื่อ หรือวาง UID (รหัสผู้เล่น)" autocomplete="off"></div>
-    <div class="seg" style="margin-bottom:10px" id="psort"><button data-s="seen" class="on">เล่นล่าสุด</button><button data-s="lv">เลเวลสูงสุด</button></div>
+    <div class="seg" style="margin-bottom:10px" id="psort"><button data-s="seen" class="on">เล่นล่าสุด</button><button data-s="lv">เลเวลสูงสุด</button><button data-s="vip">👑 VIP (ใกล้หมดก่อน)</button></div>
     <div id="plist"><div class="empty">กำลังโหลด…</div></div>
     <h2>ภาพรวมผู้เล่น <span style="flex:1"></span>${segDays()}</h2>
     <div class="charts">${box('cLv', '📶 เลเวล (คนที่เล่นใน 7 วัน)')}${box('cCls', '⚔ อาชีพ')}${box('cNew', '🆕 คนใหม่ต่อวัน', growDays + ' วัน')}</div>`;
     bindSeg();
-    let sort = 'seen'; const load = async () => { const q = $('q').value.trim(); const r = await api('/admin/players?sort=' + sort + (q ? '&q=' + encodeURIComponent(q) : '')); $('plist').innerHTML = (r.rows || []).map(playerRow).join('') || '<div class="empty">ไม่พบ</div>'; bindRows(); };
+    let sort = 'seen'; const load = async () => { const q = $('q').value.trim(); const r = await api('/admin/players?sort=' + sort + (q ? '&q=' + encodeURIComponent(q) : '')); $('plist').innerHTML = (sort === 'vip' ? `<div class="dim" style="margin:0 0 6px">👑 VIP ที่ยังใช้งาน: ${(r.rows || []).length}${(r.rows || []).length >= 50 ? '+' : ''} คน</div>` : '') + ((r.rows || []).map(playerRow).join('') || '<div class="empty">ไม่พบ</div>'); bindRows(); };
     let t; $('q').oninput = () => { clearTimeout(t); t = setTimeout(load, 350); };
     document.querySelectorAll('#psort button').forEach(b => b.onclick = () => { sort = b.dataset.s; document.querySelectorAll('#psort button').forEach(x => x.classList.toggle('on', x === b)); load(); });
     load();
@@ -251,9 +265,11 @@ const ZONES = {
   },
 };
 // ---------- players: rows + the player sheet ----------
+/** 👑 time left on a VIP: "เหลือ 12 วัน" / "เหลือ 5 ชม." (director 27 Nov) */
+function vipLeft(until) { const ms = until - Date.now(); if (ms <= 0) return 'หมดแล้ว'; const d = Math.floor(ms / 864e5); return d >= 1 ? `เหลือ ${d} วัน` : `เหลือ ${Math.max(1, Math.round(ms / 36e5))} ชม.`; }
 function playerRow(p) {
   const vip = p.vip && p.vip > Date.now();
-  return `<div class="row click" data-id="${esc(p.id)}"><div class="main"><div class="n">${esc(p.name || '(ยังไม่ตั้งชื่อ)')}</div><div class="d"><span class="tag">Lv${esc(p.lv ?? '?')}</span><span class="tag">${esc(CLS[p.cls] || p.cls || '-')}</span>${p.google ? '<span class="tag g">Google</span>' : '<span class="tag">guest</span>'}${vip ? '<span class="tag o">VIP</span>' : ''}${p.banned ? '<span class="tag r">แบน</span>' : ''} ${ago(p.seen)}</div></div><span class="dim">›</span></div>`;
+  return `<div class="row click" data-id="${esc(p.id)}"><div class="main"><div class="n">${esc(p.name || '(ยังไม่ตั้งชื่อ)')}</div><div class="d"><span class="tag">Lv${esc(p.lv ?? '?')}</span><span class="tag">${esc(CLS[p.cls] || p.cls || '-')}</span>${p.google ? '<span class="tag g">Google</span>' : '<span class="tag">guest</span>'}${vip ? `<span class="tag o">👑 VIP ${vipLeft(p.vip)}</span>` : ''}${p.banned ? '<span class="tag r">แบน</span>' : ''} ${ago(p.seen)}</div></div><span class="dim">›</span></div>`;
 }
 function bindRows() { document.querySelectorAll('.row.click[data-id]').forEach(r => r.onclick = () => openPlayer(r.dataset.id)); }
 const sheet = $('sheet'); sheet.onclick = e => { if (e.target === sheet) sheet.classList.remove('on'); };
@@ -266,11 +282,11 @@ async function openPlayer(id) {
     <div class="grid" style="margin-top:10px">
       <div class="kpi" style="--c:var(--purple)"><div class="k">เลเวล</div><div class="v">${esc(s.level ?? '?')}</div><div class="s">${esc(CLS[s.cls] || s.cls || '-')} ร่าง ${esc((s.tier ?? 0) + 1)}</div></div>
       <div class="kpi" style="--c:var(--gold)"><div class="k">ทอง / เพชร</div><div class="v" style="font-size:18px">${num(s.gold)}</div><div class="s">💎 ${num(s.diamonds)}</div></div>
-      <div class="kpi" style="--c:${vip ? 'var(--gold)' : 'var(--line)'}"><div class="k">VIP</div><div class="v" style="font-size:18px">${vip ? 'ถึง ' + new Date(s.vipUntil).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' }) : '—'}</div><div class="s">เติมแล้ว ${baht(s.topupThb)}</div></div>
+      <div class="kpi" style="--c:${vip ? 'var(--gold)' : 'var(--line)'}"><div class="k">VIP</div><div class="v" style="font-size:18px">${vip ? vipLeft(s.vipUntil) + ' <span style="font-size:11px;opacity:.7">(ถึง ' + new Date(s.vipUntil).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' }) + ')</span>' : '—'}</div><div class="s">เติมแล้ว ${baht(s.topupThb)}</div></div>
       <div class="kpi"><div class="k">บัญชี</div><div class="v" style="font-size:16px">${a.google ? 'Google' : 'guest'}${a.banned ? ' • <span style="color:var(--red)">แบน</span>' : ''}</div><div class="s">สมัคร ${tAt(a.created)} • เล่นล่าสุด ${ago(a.seen)}</div></div>
     </div>
     <h2>จัดการ</h2><div class="btns">
-      <button class="btn" id="pWarn">✉️ จดหมายเตือน</button><button class="btn" id="pLetter">✉️ จดหมาย</button><button class="btn" id="pGive">🎁 ส่งของ</button>
+      <button class="btn" id="pWarn">✉️ จดหมายเตือน</button><button class="btn" id="pLetter">✉️ จดหมาย</button><button class="btn" id="pGive">🎁 ส่งของ</button><button class="btn" id="pPet">🐉 เสกสัตว์ขี่ / ปีก (เงียบ)</button>
       ${a.banned ? '<button class="btn green" id="pUnban">✅ ปลดแบน</button>' : '<button class="btn red" id="pBan">🚫 แบน</button>'}
       <button class="btn" id="pMute">🔇 ปิดแชต 24 ชม.</button><button class="btn" id="pMove">🔁 ย้ายตัวละครนี้ไปบัญชีอื่น</button>
       <a class="btn" href="../admin.html" title="ส่งอุปกรณ์ / VIP ด้วยมือ ฯลฯ">🗂 แบบเต็ม</a></div>
@@ -286,11 +302,17 @@ async function openPlayer(id) {
   if ($('pUnban')) $('pUnban').onclick = () => act(a.id, 'unban', nm, () => openPlayer(a.id));
   $('pMute').onclick = () => act(a.id, 'mute', nm, () => openPlayer(a.id));
   $('pMove').onclick = async () => { const to = prompt(`ย้ายตัวละคร ${nm || a.id} (Lv${s.level}) ไปบัญชีไหน?\nวาง UID ของบัญชีปลายทาง (บัญชีนี้จะถูกปิดถาวร)`); if (!to) return; if (!confirm(`ยืนยันย้าย ${a.id} → ${to.trim()}?\nย้อนกลับไม่ได้`)) return; const r = await api('/admin/movehero', { from: a.id, to: to.trim() }); toast(r.ok ? '🔁 ย้ายแล้ว' : 'ไม่สำเร็จ: ' + (r.error || '?')); if (r.ok) openPlayer(to.trim()); };
+  $('pPet').onclick = () => { $('pForm').innerHTML = `<div class="card" style="margin-top:10px"><b>🐉 เสกเข้าตัวเลย (ไม่มีจดหมาย ไม่มีป้อบอัพ)</b>
+      <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr))"><div><label class="f">🐎 สัตว์ขี่</label><select id="ptM"><option value="">— ไม่เสก —</option>${Object.entries(PET_M).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></div><div><label class="f">🪽 ปีก</label><select id="ptW"><option value="">— ไม่เสก —</option>${Object.entries(PET_W).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></div></div>
+      <div class="btns" style="margin-top:8px"><button class="btn z" id="ptGo">🐉 เสก</button></div></div>`;
+    $('ptGo').onclick = async () => { const m = $('ptM').value, w = $('ptW').value; if (!m && !w) return toast('ยังไม่ได้เลือก'); if (!confirm(`เสกให้ ${nm || a.id}?\n${[m && PET_M[m], w && PET_W[w]].filter(Boolean).join(' + ')}`)) return; const r = await api('/admin/grantpet', { id: a.id, mount: m, wing: w }); toast(r.ok ? (r.got && r.got.length ? '✅ เสกแล้ว: ' + r.got.join(', ') : 'มีอยู่แล้ว ไม่ได้เพิ่ม') : 'ไม่สำเร็จ: ' + (r.error || '?')); }; };
   $('pGive').onclick = () => { $('pForm').innerHTML = `<div class="card" style="margin-top:10px"><b>🎁 ส่งเข้ากล่องจดหมาย</b>
       <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(110px,1fr))"><div><label class="f">💰 ทอง</label><input id="gGold" type="number" min="0"></div><div><label class="f">⭐ EXP</label><input id="gExp" type="number" min="0"></div><div><label class="f">🪵 ไม้</label><input id="gWood" type="number" min="0"></div><div><label class="f">🪨 หิน</label><input id="gStone" type="number" min="0"></div><div><label class="f">🍖 อาหาร</label><input id="gFood" type="number" min="0"></div></div>
       <label class="f">ข้อความ</label><input id="gNote" placeholder="เช่น ชดเชยบัคฟาร์มออฟไลน์"><div class="btns" style="margin-top:8px"><button class="btn z" id="gSend">🎁 ส่ง</button></div></div>`;
     $('gSend').onclick = async () => { const g = { id: a.id, gold: +$('gGold').value || 0, exp: +$('gExp').value || 0, wood: +$('gWood').value || 0, stone: +$('gStone').value || 0, food: +$('gFood').value || 0, note: $('gNote').value.trim() }; if (!(g.gold || g.exp || g.wood || g.stone || g.food)) return toast('ยังไม่ได้ใส่ของ'); if (!confirm(`ส่งให้ ${nm || a.id}?`)) return; const r = await api('/admin/give', g); toast(r.ok ? '✅ ส่งแล้ว' : 'ไม่สำเร็จ: ' + (r.error || '?')); }; };
 }
+const PET_M = { dragon: '🔥 มังกรเพลิงนิรันดร์ (มังกรแดง, Limited)', gdragon: '✨ มังกรทองเหินฟ้า (Limited)', wolf: 'หมาป่าเงาจันทร์ (L)', bear: 'หมีศึกเกราะเหล็ก (L)', stag: 'กวางวิญญาณพงไพร (SL)', panther: 'เสือดำทมิฬ (SL)', horse: 'ม้าศึก' };
+const PET_W = { legend: 'ปีกนางฟ้าขาว (L)', l_hawk: 'ปีกเหยี่ยวทอง (L)', l_fairy: 'ปีกผีเสื้อมรกต (L)', l_bat: 'ปีกค้างคาวรัตติกาล (L)', l_leaf: 'ปีกใบไม้ร่วง (L)' };
 const LETTERS = { warn: ['⚠️ แจ้งเตือนจากทีมงาน', 'สวัสดีครับ ระบบตรวจพบว่าตัวละครของคุณเคลื่อนที่/โจมตีเร็วกว่าปกติหลายครั้ง (เหมือนใช้โปรแกรมช่วยเล่น)\nถ้าใช้อยู่ รบกวนปิดนะครับ ถ้ายังพบอีกจะระงับบัญชีครับ 🙏\nถ้าคิดว่าระบบเข้าใจผิด ทักแอดมินใน Discord ได้เลยครับ'] };
 function letter(id, kind, nm) {
   const t = LETTERS[kind] || ['', ''];
@@ -313,7 +335,7 @@ const setTheme = t => { if (t === 'light') document.documentElement.dataset.them
 setTheme((() => { try { return localStorage.getItem('mc_admin2_theme') || 'dark'; } catch { return 'dark'; } })());
 $('theme').onclick = () => { setTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light'); show(zone); };
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-if (!token) loginView(); else { show('ov'); api('/admin/cheat').then(c => { const n = new Set((c.caught || []).filter(r => ['speed', 'dmgCap', 'roomOnly', 'badNumbers'].includes(r.what) && !r.banned).map(r => r.id)).size; if (n) { $('bCheat').hidden = false; $('bCheat').textContent = n; } }).catch(() => {}); }
+if (!token) loginView(); else { show('ov'); api('/admin/probes').then(d => { const n = (d.day || []).reduce((a, r) => a + (r.kind === 'fps' ? 0 : r.who), 0); if (n) { $('bProbe').hidden = false; $('bProbe').textContent = n; } }).catch(() => {}); api('/admin/cheat').then(c => { const n = new Set((c.caught || []).filter(r => ['speed', 'dmgCap', 'roomOnly', 'badNumbers'].includes(r.what) && !r.banned).map(r => r.id)).size; if (n) { $('bCheat').hidden = false; $('bCheat').textContent = n; } }).catch(() => {}); }
 setInterval(() => { if (zone === 'ov' && !sheet.classList.contains('on') && document.visibilityState === 'visible') show('ov'); }, 60000);
 </script>
 </body>

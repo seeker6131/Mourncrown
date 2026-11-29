@@ -1,5 +1,6 @@
 // Other real players in this map (net/room.ts): their own hero form, name over the head with the HP bar under it, the
 // VIP aura by card, a chat bubble when they talk. Positions are smoothed between the updates the server relays.
+import { wbFlag } from '../systems/worldBoss';
 import { SkinFx, skinFxAt } from './skinFx';
 import { SKIN_BY_ID, SKIN_SCALE, type SkinDef } from '../data/skins';
 import { AuraView } from './auraView';
@@ -27,6 +28,7 @@ import { SKILL_PFX, ensurePfx, playPfx } from './pfx';
 import { fx2, preloadSkinFx } from './fx2';
 import { SUP_AURA_TIER } from '../systems/supporter';
 import { SupPlate, plateOver } from './supPlate';
+import { TradeHead, TRADE_NEAR } from '../ui/tradeHead';
 import { headStack } from './headStack';
 import { party } from '../net/party';
 
@@ -35,8 +37,8 @@ interface View { sp: Phaser.GameObjects.Sprite; sh: Phaser.GameObjects.Image; ta
 /** how far in the past other players are shown (a bit more than the 0.2 s between their updates) */
 
 export class OtherPlayers {
-  views = new Map<string, View>(); bars: Phaser.GameObjects.Graphics;
-  constructor(public sc: Phaser.Scene, public link: RoomLink) { this.bars = sc.add.graphics().setDepth(99990); }
+  views = new Map<string, View>(); bars: Phaser.GameObjects.Graphics; private trade: TradeHead;
+  constructor(public sc: Phaser.Scene, public link: RoomLink) { this.bars = sc.add.graphics().setDepth(99990); this.trade = new TradeHead(sc); }
   /** the room's news: a swing to animate, a chat line to show over the speaker, someone left */
   event(e: RoomEvent, heroBubble: (text: string) => void) {
     if (e.t === 'bye') { this.drop(e.id); return; }
@@ -46,16 +48,19 @@ export class OtherPlayers {
       v.dir = e.d; v.busy = this.sc.time.now + 450; playAnim(v.sp, v.form, k, e.d, false);
       v.sp.off('animationcomplete').once('animationcomplete', () => { if (!v.moving && v.sp.active) setIdle(v.sp, v.form, v.dir); });
       if (v.sk && !gfx.low) { this.skinHit(v, e.s, e.d); return; }   // (💎 director 25 Nov: everyone sees a skin's own effects — its skills and its normal hits, in the village too)
-      if (e.s && raidFlag.on && !gfx.low) this.skillFx(v, e.s, e.d);
+      if (e.s && (raidFlag.on || wbFlag.on || this.bossOut()) && !gfx.low) this.skillFx(v, e.s, e.d);   // (🌋 director: in the world boss's room everyone's skills show too — 29 Nov: and on any map while a roaming boss / bounty lord is out)
     }
   }
+  /** (director 29 Nov: "hear and see the others' skills when they fight the boss — make it epic") a roaming boss / bounty lord
+   *  is alive on this map */
+  private bossOut() { const c = (this.sc as unknown as { combat?: { mons: { alive: boolean; wb?: unknown; bounty?: unknown }[] } }).combat; return !!c?.mons.some(m => m.alive && (m.wb || m.bounty)); }
   /** 💎 another player's skin: its own effect for this skill (or its normal hit when no skill), in front of them / around them */
   private skinHit(v: View, skill: string | undefined, d: number) {
     const def = v.sk!.def, sk = skill ? SKILL_BY_ID[skill] : undefined, fx = Math.sin(d * Math.PI / 4), fy = Math.cos(d * Math.PI / 4);
     const self = !!sk && ['buff', 'heal', 'shield', 'spin', 'nova'].includes(sk.kind), far = !!sk && ['rain', 'shot', 'pierce'].includes(sk.kind);
     const dist = self ? 0 : far ? 50 : 22, at = () => ({ x: v.sp.x + fx * dist, y: v.sp.y - 18 + fy * dist * 0.6 });
     this.sc.time.delayedCall(sk ? (far ? 300 : 120) : 200, () => { if (!v.sp.active) return; const p = at(); skinFxAt(this.sc, def, sk ? skill! : 'hit', p.x, p.y, v.sp.y + 3, { flip: fx < -0.2, alpha: 0.8 }); });
-    if (skill && raidFlag.on) { const me = (this.sc as unknown as { hero?: { x: number; y: number } }).hero, dd = me ? Math.hypot(me.x - v.sp.x, me.y - v.sp.y) : 0; if (sk && dd < 520) playSkill(sk, 0.4 * (1 - dd / 650)); }
+    if (skill && (raidFlag.on || wbFlag.on || this.bossOut())) { const me = (this.sc as unknown as { hero?: { x: number; y: number } }).hero, dd = me ? Math.hypot(me.x - v.sp.x, me.y - v.sp.y) : 0; if (sk && dd < 520) playSkill(sk, 0.4 * (1 - dd / 650)); }
   }
   /** ⚔ (village raid only — director) a friend's skill: its effect at their spot, a little fainter, and its sound, softer
    *  than your own and fading with distance; a few at a time at most (phones) */
@@ -83,7 +88,8 @@ export class OtherPlayers {
   update(dt: number) {
     const now = this.sc.time.now; this.bars.clear();
     for (const id of [...this.views.keys()]) if (!this.link.others.has(id)) this.drop(id);
-    let spots: { x: number; y: number }[] | undefined;   // (👑 where everyone stands, for the see-through plates — made once a frame)
+    let spots: { x: number; y: number }[] | undefined;
+    const me0 = (this.sc as unknown as { hero?: { x: number; y: number } }).hero; let tw: { id: string; name: string; x: number; y: number; d: number } | null = null;   // (🤝 the one next to the hero)   // (👑 where everyone stands, for the see-through plates — made once a frame)
     for (const o of this.link.others.values()) {
       const form = CH[o.f] && this.sc.textures.exists(`c_${o.f}_idle`) ? o.f : 'hero';
       let v = this.views.get(o.id);
@@ -112,11 +118,12 @@ export class OtherPlayers {
       if (rid && !v.ride) v.ride = new Riding(this.sc, rid, o.x, o.y, skin);
       if (v.ride) { v.ride.update(Math.round(o.x), Math.round(o.y), o.d, moving, form, v.sp.scaleX, now); v.sp.setAlpha(0); v.sh.setVisible(false); }
       // their wings (🪽): float, flap, effects (low graphics: the wings only)
-      { const wid = o.wg && !rid && WING_BY_ID[o.wg] ? o.wg : '';
+      { const wid = o.wg && WING_BY_ID[o.wg] ? o.wg : '';   // (🪽 on a mount too — director 27 Nov)
         if (v.wing && v.wing.id !== wid) { v.wing.destroy(); v.wing = undefined; }
         if (wid && !v.wing) v.wing = new WingView(this.sc, wid, !gfx.low);
-        v.lift = wid ? WING_LIFT + Math.sin(now / 230) * 1.5 : 0; liftSprite(v.sp, v.lift);
-        v.wing?.update(o.x, o.y, v.lift, headH(this.sc, form) * v.sp.scaleY, o.d, moving, now, true); }
+        v.lift = wid && !v.ride ? WING_LIFT + Math.sin(now / 230) * 1.5 : 0; liftSprite(v.sp, v.lift);
+        if (v.ride) v.wing?.ride(v.ride, headH(this.sc, form) * v.sp.scaleY, o.d, moving, now, true);
+        else v.wing?.update(o.x, o.y, v.lift, headH(this.sc, form) * v.sp.scaleY, o.d, moving, now, true); }
       // their storm cloud
       const pe = o.pe && !gfx.low;   // (low graphics: other players' pets hidden)
       if (pe && !v.pet) v.pet = new StormCloud(this.sc, o.x, o.y - 30); else if (!pe && v.pet) { v.pet.destroy(); v.pet = undefined; }
@@ -133,6 +140,7 @@ export class OtherPlayers {
       const hs = headStack(head, fight, false);   // (bar → name → bubble — director 22 Nov)
       if (fight) hpBar(this.bars, o.x, hs.bar, o.hp / 100, 22);
       v.tag.setText(o.name).setPosition(Math.round(o.x), Math.round(hs.name));
+      if (me0 && this.link.online) { const d = Math.hypot(o.x - me0.x, o.y - me0.y); if (d < TRADE_NEAR && (!tw || d < tw.d)) tw = { id: o.id, name: o.name, x: o.x, y: v.bubble ? hs.bubble - 14 : hs.name - 9, d }; }
       // 👑 the supporter plate (the room never sends it on the battlefield); see-through when it covers someone
       { const on = (o.sp ?? 0) >= SUP_AURA_TIER && !o.au; if (on && !v.supAura) v.supAura = fx2(this.sc, 'fx_sup_aura', o.x, o.y, o.y - 4, 0.7)?.setAlpha(0.9) ?? null; else if (!on && v.supAura) { v.supAura.destroy(); v.supAura = null; }
         v.supAura?.setPosition(Math.round(o.x), Math.round(o.y) + 2).setDepth(o.y - 4); }   // (👑 supporter tier 3+: the gold aura)
@@ -157,6 +165,7 @@ export class OtherPlayers {
       }
       if (v.glow) v.glow.outerStrength = 1.5 + Math.sin(now / 90 + o.x) * 0.5;
     }
+    this.trade.update(tw);
   }
-  destroy() { for (const id of [...this.views.keys()]) this.drop(id); this.bars.destroy(); }
+  destroy() { for (const id of [...this.views.keys()]) this.drop(id); this.bars.destroy(); this.trade.destroy(); }
 }

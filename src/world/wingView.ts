@@ -29,6 +29,8 @@ function px(sc: Phaser.Scene) {
   mk('wpx_feather', 3, 6, c => { c.fillStyle = '#fff'; c.fillRect(1, 0, 1, 6); c.fillRect(0, 1, 3, 3); c.globalAlpha = 0.5; c.fillRect(0, 4, 3, 1); });
 }
 
+/** wings on a rider: a little smaller than on foot (they sit over the animal) */
+export const WING_RIDE_K = 0.9;
 export class WingView {
   sp?: Phaser.GameObjects.Sprite; glow?: Phaser.FX.Glow; em?: Phaser.GameObjects.Particles.ParticleEmitter; em2?: Phaser.GameObjects.Particles.ParticleEmitter;
   bolt?: Phaser.GameObjects.Graphics; halo?: Phaser.GameObjects.Image; def: WingDef; dead = false; seed = Math.random() * 1000; boltT = 0; boltEnd = 0;
@@ -66,21 +68,28 @@ export class WingView {
       this.em2 = sc.add.particles(0, 0, 'wpx_feather', { speedY: { min: 6, max: 14 }, speedX: { min: -10, max: 10 }, rotate: { min: -40, max: 40 }, lifespan: 1800, alpha: { start: 0.95, end: 0 }, tint: 0x2a2030, frequency: 300, emitZone: { type: 'random', source: new Phaser.Geom.Rectangle(4, -18, 18, 20) } as never });
     }
   }
-  /** x, feet = where the hero stands; lift = how high it floats; body = the hero's height (px); dir 0-7; moving flaps faster */
-  update(x: number, feet: number, lift: number, body: number, dir: number, moving: boolean, time: number, visible: boolean) {
+  /** 🪽 on a mount (director 27 Nov): on the rider's back — the rider sprite stands at the hips (the seat), so the wings sit a
+   *  little above it; layered between the animal's body and the rider (seen from behind: over the rider, under the rump band) */
+  ride(r: { rider: Phaser.GameObjects.Sprite; back: Phaser.GameObjects.Sprite }, body: number, dir: number, moving: boolean, time: number, visible: boolean) {
+    const hips = r.rider.y, base = r.back.depth + 0.3;   // (the rider's depth: the mount's back layer is 0.3 under it)
+    this.update(r.rider.x, hips + body * 0.45, 0, body * WING_RIDE_K, dir, moving, time, visible && r.rider.visible, base);
+  }
+  /** x, feet = where the hero stands; lift = how high it floats; body = the hero's height (px); dir 0-7; moving flaps faster;
+   *  at = the depth to layer round (a rider: its own depth, not its feet's) */
+  update(x: number, feet: number, lift: number, body: number, dir: number, moving: boolean, time: number, visible: boolean, at?: number) {
     const sp = this.sp, m = META[this.id]; if (!sp || !m) return;
     const [row, mir] = ROW[((dir % 8) + 8) % 8], ri = m.dirs.indexOf(row), info = m.a[row];
     const f = Math.floor((time + this.seed) / (moving ? 120 : 230)) % m.frames, mid = info.mid[f];
     const sc = (body * 1.25) / m.w, y = feet - lift - body * 0.58;
     sp.setFrame(ri * m.frames + f).setScale(mir ? -sc : sc, sc).setOrigin(mid[0] / m.cw, mid[1] / m.ch)
-      .setPosition(Math.round(x), Math.round(y)).setDepth(feet + (info.front ? 0.6 : -0.6)).setVisible(visible);
+      .setPosition(Math.round(x), Math.round(y)).setDepth(at !== undefined ? at + (info.front ? 0.15 : -0.15) : feet + (info.front ? 0.6 : -0.6)).setVisible(visible);
     if (this.glow) { const big = this.def.box || this.def.tier === 'X'; this.glow.outerStrength = (this.def.box ? 2.6 : big ? 2 : 1) + Math.sin((time + this.seed) / 260) * (big ? 0.9 : 0.3); }
-    const ex = Math.round(x), ey = Math.round(y), dep = feet + 1;
+    const ex = Math.round(x), ey = Math.round(y), dep = at !== undefined ? at + 0.4 : feet + 1;
     this.em?.setPosition(ex, ey).setDepth(dep).setVisible(visible); if (this.em) this.em.emitting = visible;
     this.em2?.setPosition(ex, ey).setDepth(dep).setVisible(visible); if (this.em2) this.em2.emitting = visible;
     if (this.halo) {
       if (this.def.fx === 'fallen') this.halo.setPosition(ex, feet - lift - body - 2).setDepth(dep);
-      else this.halo.setPosition(ex, ey).setDepth(feet - 1).setScale(0.9 + Math.sin(time / 500) * 0.08);
+      else this.halo.setPosition(ex, ey).setDepth(at !== undefined ? at - 0.25 : feet - 1).setScale(0.9 + Math.sin(time / 500) * 0.08);
       this.halo.setVisible(visible);
     }
     if (this.bolt) {   // storm: a zig-zag bolt along one wing every 0.6-1.6 s, flickering twice

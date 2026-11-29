@@ -1,8 +1,13 @@
+import type { GameState } from '../core/state';
+import { fontText, fontOk } from './dmgFont';
+import { WB_BOSS, WB_HIT, WB_SPECIAL_MS, WB_CHARGE_WIND } from '../systems/worldBoss';
 import { MOUNTS } from '../data/mounts';
 import { dailyToasts } from '../systems/daily';
 import { raidAtk, raidFlag } from '../systems/townRaid';
 import { isPvp, mobFor, stageOf, dungeonHpK, isHeaven, HEAVEN_MON, HEAVEN_BOSS } from './stages';
 import { PVP_MON_HP, PVP_MON_ATK } from '../systems/pvp';
+import { TOWER_CUR, towerStage, towerBossFloor, towerWaves, towerHall, towerK } from '../systems/tower';
+import { passiveBonus, formBonus } from '../systems/passives';
 import { fx2, hasFx2, fx2Size } from './fx2';
 import { skinBoom, SKIN_BIG } from './skinFx';
 import { skinShown } from '../systems/skinGacha';
@@ -20,9 +25,9 @@ import type { FoxPet } from './petFox';
 import { FOX_REACH } from '../systems/foxPet';
 import { isGear } from '../systems/loot';
 import { saveGame } from '../core/save';
-import { derive, gainExp, calcDamage } from '../systems/stats';
+import { derive, gainExp, calcDamage, type Derived } from '../systems/stats';
 import { addItem } from '../systems/inventory';
-import { act, actServer, isOnline, refused } from '../net/client';
+import { act, actServer, isOnline, refused, spawnNote, botKillNote } from '../net/client';
 import { sfx, atkLine } from '../audio/sfx';
 import { element } from '../audio/skillSfx';
 import { SKILL_PFX, playPfx } from './pfx';
@@ -36,12 +41,16 @@ import type { SkillDef } from '../data/skills';
 import { CH, playAnim, setIdle, hasAnim, hitMs, animMs, preloadChars, createCharAnims, headH } from './chars';
 import { WB } from '../server/mapSim';
 import type { MonRow, RoomEvent } from '../net/room';
-import { STAGES, WILD, WILD_GAME, LANDS, wildStage, dungeonStage, DUNGEON_WAVES, scaleStats, type Stage, type StageMon, isRaid } from './stages';
+import { STAGES, WILD, WILD_GAME, LANDS, wildStage, dungeonStage, DUNGEON_WAVES, DUNGEON_MINIONS, DUNGEON_WAVE_K, scaleStats, type Stage, type StageMon, isRaid } from './stages';
 import { isGearType } from '../data/items';
 
+/** 🌟 monster DEF after the armour-piercing passives; bosses, golden monsters and roaming bosses take the boss passives extra */
+const isBossy = (m: { boss: boolean; elite?: boolean; wb?: unknown; wbg?: unknown }) => !!(m.boss || m.elite || m.wb || m.wbg);
+const mdef = (m: { def: number }, d: Derived) => m.def * (1 - d.pierce);
+const bossK = (m: { boss: boolean; elite?: boolean; wb?: unknown; wbg?: unknown }, d: Derived) => isBossy(m) ? 1 + d.bossDmg : 1;
 export interface Mon {
   sp: Phaser.GameObjects.Sprite; m: StageMon; hp: number; max: number; atk: number; def: number; exp: number; gold: [number, number];
-  x: number; y: number; hx: number; hy: number; dir: number; last: number; alive: boolean; bar: Phaser.GameObjects.Graphics; boss: boolean; hitT: number; atkT: number; spT?: number; animal?: boolean; wanderT?: number; fleeT?: number; sid: number; elite: boolean; /** (shared map) the other player it is after */ tgt?: string; /** (mirror) where the host has it */ nx?: number; ny?: number; mvF?: number; atF?: number; goneT?: number; bounty?: boolean; /** (online) this game's own monster, not the room's: the bounty lord */ local?: boolean; /** a roaming boss (run by the room) */ wb?: boolean; chT?: number; chargeT?: number; px?: number; py?: number; leapT?: number; leapUntil?: number; packed?: boolean; stepT?: number; stepN?: number;
+  x: number; y: number; hx: number; hy: number; dir: number; last: number; alive: boolean; bar: Phaser.GameObjects.Graphics; boss: boolean; hitT: number; atkT: number; spT?: number; animal?: boolean; /** 🌋 the world boss */ wbg?: boolean; /** rooted / stunned until (a 4th skill) */ ccT?: number; /** 🏃 its own pace (27 Nov): 0.7 slow · 0.85 normal · 1.05 a charger (flashes red as it comes) — plain monsters only */ spd?: number; flashT?: number; wanderT?: number; fleeT?: number; sid: number; elite: boolean; /** (shared map) the other player it is after */ tgt?: string; /** (mirror) where the host has it */ nx?: number; ny?: number; mvF?: number; atF?: number; goneT?: number; bounty?: boolean; /** (online) this game's own monster, not the room's: the bounty lord */ local?: boolean; /** a roaming boss (run by the room) */ wb?: boolean; chT?: number; chargeT?: number; px?: number; py?: number; leapT?: number; leapUntil?: number; packed?: boolean; stepT?: number; stepN?: number;
 }
 
 /** loot flies to the hero from this far (px) — the reach of a ranged skill */
@@ -73,8 +82,12 @@ const RANGED_COL: Record<string, number> = { wisp: 0x9affd8, ghost: 0x9ad8ff, sk
 const dirOf = (dx: number, dy: number) => (Math.round((Math.PI / 2 - Math.atan2(dy, dx)) / (Math.PI / 4)) % 8 + 8) % 8;
 /** wild game that wanders every map (meat and hides) */
 const GAME: StageMon[] = WILD_GAME;
-const RANGED = new Set(['hr4', 'hr5', 'hr6', 'hr7', 'hr8', 'hr9']);
-const MAGIC = new Set(['hr7', 'hr8', 'hr9']);
+const RANGED = new Set(['hr4', 'hr5', 'hr6', 'hr7', 'hr8', 'hr9', 'hr14', 'hr15']);   // (hr14 / hr15: form 5 archer / mage — were missing)
+/** shoots from afar: an archer / mage form — also in a skin (its key is the skin's, not the form's: 27 Nov, AUTO ran under the world boss's feet) */
+export const isRangedHero = (s: GameState, formKey: string) => RANGED.has(formKey) || ((s.cls === 'archer' || s.cls === 'mage') && ((s as { useTier?: number }).useTier ?? s.tier ?? 0) >= 1);
+/** how far a bow / staff hero stands to shoot (AUTO stops here; the world boss's sword reaches ~122) */
+export const RANGED_REACH = 200;
+const MAGIC = new Set(['hr7', 'hr8', 'hr9', 'hr15']);   // (the mage line's forms — hr15 = form 5: it hit with ATK, found 28 Nov)
 /** damage number styles: physical / physical crit / magic / magic crit */
 const DMG = {
   phys: { col: '#ffffff', stroke: '#2a1a10', size: 10 },
@@ -84,7 +97,7 @@ const DMG = {
 };
 
 const AURA = [0.32, 0.42, 0.55, 0.75, 0.95, 1.25];
-interface Loot { did: number; id: string; qty: number; rar: number; set?: string; /** 👑 left on the ground by the VIP loot setting */ skip?: boolean; x: number; y: number; im: Phaser.GameObjects.Image; aura: Phaser.GameObjects.Image; beam?: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite; born: number; landed: boolean; busy: boolean; retryT: number; lured?: boolean }
+interface Loot { did: number; id: string; qty: number; rar: number; set?: string; /** 👑 left on the ground by the VIP loot setting */ skip?: boolean; x: number; y: number; im: Phaser.GameObjects.Image; aura: Phaser.GameObjects.Image; beam?: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite; born: number; landed: boolean; busy: boolean; retryT: number; lured?: boolean; /** (director 28 Nov) a roaming boss's / bounty lord's drop: flies to the hero from anywhere (each hitter's own loot — the server keeps it per player) */ magnet?: boolean }
 
 /** the map room as the fight sees it (net/room.ts RoomLink) */
 export interface NetLink { me: string; online: boolean; isHost: boolean; others: Map<string, { x: number; y: number }>; dmg(sid: number, n: number): void; mons(a: MonRow[]): void; matk(to: string, sid: number, k?: string): void }
@@ -136,7 +149,7 @@ export class Combat {
   ground: Loot[] = [];
   hitSfxT = 0;
   bagWarnT = 0;
-  dropLoot(x: number, y: number, drops: { did: number; id: string; qty: number; rar: number; set?: string }[]) {
+  dropLoot(x: number, y: number, drops: { did: number; id: string; qty: number; rar: number; set?: string }[], magnet = false) {
     const sc = this.s;
     drops.forEach((d, i) => {
       const def = itemDef(d.id), key = sc.textures.exists(`icon_${def.icon}`) ? `icon_${def.icon}` : 'td_glow', col = RARITY_COLORS[d.rar];
@@ -154,7 +167,7 @@ export class Combat {
         sc.tweens.add({ targets: beam, alpha: { from: 0.35, to: 0.85 }, duration: 500, yoyo: true, repeat: -1 });
       }
       const im = sc.add.image(x, y - 8, key).setDepth(ty + 1); im.setScale(13 / Math.max(im.width, im.height, 1));
-      const g: Loot = { ...d, x: tx, y: ty, im, aura, beam, born: sc.time.now, landed: false, busy: false, retryT: 0 };
+      const g: Loot = { ...d, x: tx, y: ty, im, aura, beam, born: sc.time.now, landed: false, busy: false, retryT: 0, magnet };
       this.ground.push(g);
       // pop out of the monster in a little arc, then land
       sc.tweens.addCounter({ from: 0, to: 1, duration: 380, delay: i * 70, ease: 'Linear',
@@ -212,7 +225,7 @@ export class Combat {
       if (!g.landed || g.busy) continue;
       const d = Math.hypot(g.x - h.x, g.y - h.y);
       if (g.skip === undefined) g.skip = lootSkip(S(), isGear(itemDef(g.id)), g.rar, undefined, !!g.set);   // 👑 VIP: gear below the chosen rarity stays on the ground
-      if (!g.skip && !this.s.dead && time > g.retryT && d < LOOT_REACH) { this.flyLoot(g); continue; }   // (director: as far as a ranged skill reaches)
+      if (!g.skip && !this.s.dead && time > g.retryT && (d < LOOT_REACH || g.magnet)) { this.flyLoot(g); continue; }   // (director: as far as a ranged skill reaches)
       if (!g.skip && !this.s.dead && time > g.retryT && d < FOX_REACH && this.s.fox?.idle) { this.foxFetch(g); continue; }   // (🦊 a little further: the fox runs and carries it back)
       // left on the ground: someone else may take it
       if (time - g.born > 3500 && d > 110 && others.length) {
@@ -224,15 +237,31 @@ export class Combat {
   }
 
   /** Daily dungeon: waves of the land's monsters, then its boss. They fight back (challenge mode) and never respawn. */
-  dungeon: { wave: number; left: number; onWave: (w: number) => void; onClear: () => void } | null = null;
-  startDungeon(li: number, level: number, pick: () => { x: number; y: number }, onWave: (w: number) => void, onClear: () => void) {
+  dungeon: { wave: number; left: number; onWave: (w: number) => void; onClear: () => void; /** (cave) the scene starts each wave as the hero walks on */ onWaveDone?: () => void; /** 🗼 the tower floor (one wave) */ tower?: number } | null = null;
+  startDungeon(li: number, level: number, pick: () => { x: number; y: number }, onWave: (w: number) => void, onClear: () => void, onWaveDone?: () => void) {
     this.stage = dungeonStage(li, level); this.pickSpot = pick; this.bossSpot = null;
-    this.dungeon = { wave: 0, left: 0, onWave, onClear }; this.nextWave();
+    this.dungeon = { wave: 0, left: 0, onWave, onClear, onWaveDone }; if (!onWaveDone) this.nextWave();   // (cave: the first wave waits down the tunnel)
+  }
+  /** 🗼 one tower floor (systems/tower.ts): its monsters all at once in the hall when the hero walks in (onWaveDone: the cave's way) */
+  startTower(f: number, pick: () => { x: number; y: number }, onWave: (w: number) => void, onClear: () => void) {
+    TOWER_CUR.f = f; this.stage = towerStage(f); this.pickSpot = pick; this.bossSpot = null;
+    this.dungeon = { wave: 0, left: 0, onWave, onClear, onWaveDone: () => undefined, tower: f };
   }
   nextWave() {
     const d = this.dungeon!, L = this.stage!.land;
+    if (d.tower) {   // 🗼 (director 28 Nov) packs down the floor's tunnel one after another, then the hall: a boss floor's boss + 2 guards, else a big pack
+      const W = towerWaves(d.tower);
+      if (d.wave < W.length) { const n = W[d.wave]; for (let i = 0; i < n; i++) { const p = this.pickSpot!(); this.spawn(L.mobs[(i + d.wave) % L.mobs.length], p.x, p.y, false); } d.left = n; }
+      else if (towerBossFloor(d.tower)) { const p = this.pickSpot!(); this.spawn(L.boss, p.x, p.y, true); for (let i = 0; i < 2; i++) { const q = this.pickSpot!(); this.spawn(L.mobs[i % L.mobs.length], q.x, q.y, false); } d.left = 3; }
+      else { const n = towerHall(d.tower); for (let i = 0; i < n; i++) { const p = this.pickSpot!(); this.spawn(L.mobs[i % L.mobs.length], p.x, p.y, false); } d.left = n; }
+      d.wave++; d.onWave(d.wave); return;
+    }
     if (d.wave < DUNGEON_WAVES.length) { const n = DUNGEON_WAVES[d.wave]; for (let i = 0; i < n; i++) { const p = this.pickSpot!(); this.spawn(L.mobs[(i + d.wave) % L.mobs.length], p.x, p.y, false); } d.left = n; }
-    else { const p = this.pickSpot!(); this.spawn(L.boss, p.x, p.y, true); d.left = 1; }
+    else {   // the end: the boss and its guards (the first spot is the boss's, the next ones beside it)
+      const p = this.pickSpot!(); this.spawn(L.boss, p.x, p.y, true);
+      for (let i = 0; i < DUNGEON_MINIONS; i++) { const q = this.pickSpot!(); this.spawn(L.mobs[i % L.mobs.length], q.x, q.y, false); }
+      d.left = 1 + DUNGEON_MINIONS;
+    }
     d.wave++; d.onWave(d.wave);
   }
   /** bring a dead monster back somewhere else on the map */
@@ -243,7 +272,7 @@ export class Combat {
     { const sh = m.sp.getData('sh') as Phaser.GameObjects.Image | undefined; if (sh) this.s.tweens.add({ targets: sh, alpha: 0, duration: 400 }); }
     (m.sp.getData('aura') as Phaser.GameObjects.Image | undefined)?.destroy(); (m.sp.getData('aura2') as Phaser.GameObjects.Sprite | undefined)?.destroy(); (m.sp.getData('ring') as Phaser.GameObjects.Sprite | undefined)?.destroy();
     this.s.burst(m.sp, 0xbfe8ff); m.sp.setVisible(false); fx2(this.s, 'fx_mon_death', m.x, m.y - 6, m.y + 1, 0.8);
-    act('botKill', { sid: m.sid });
+    botKillNote(m.sid);
     if (!this.dungeon) this.respawn(m);
   }
   respawn(m: Mon) {
@@ -303,10 +332,12 @@ export class Combat {
   spawn(m: StageMon, x: number, y: number, boss: boolean, forced?: { sid: number; hpMult: number }, mir?: { sid: number; elite: boolean }) {
     const base = MONSTERS[m.kind]; const st = scaleStats(base, this.stage!.level, boss);
     const online = isOnline() && !mir && !forced;
-    const reg0 = mir ? (act('mirror', { sid: mir.sid, key: m.key, boss, elite: mir.elite }), mir) : forced ? { sid: forced.sid, elite: false } : act('spawn', { key: m.key, boss, animal: !!base.animal }, online ? r => { if (r.elite) this.makeGolden(r.sid); } : undefined);
+    const reg0 = mir ? (act('mirror', { sid: mir.sid, key: m.key, boss, elite: mir.elite }), mir) : forced ? { sid: forced.sid, elite: false } : spawnNote({ key: m.key, boss, animal: !!base.animal }, online ? r => { if (r.elite) this.makeGolden(r.sid); } : undefined);   // (📦 told to the server in a batch)
     const reg = { sid: reg0.sid, elite: online ? false : reg0.elite };   // online: the server says later whether it is golden   // the server names the spawn and decides golden monsters
     if (reg.elite) st.hp *= 5;
     if (this.dungeon && !boss) st.hp = Math.round(st.hp * dungeonHpK(this.stage!.level));   // (timed waves: less of the gear HP)
+    if (this.dungeon?.tower) { const k = towerK(this.dungeon.tower) * (boss ? 1.15 : 1); st.hp = Math.round(st.hp * k); st.atk = Math.round(st.atk * k); }   // (🗼 the floor's own toughness)
+    else if (this.dungeon) { const k = boss ? 1.15 : 1 + DUNGEON_WAVE_K * this.dungeon.wave; st.hp = Math.round(st.hp * k); st.atk = Math.round(st.atk * k); }   // (🕳 each wave down the tunnel is tougher — director 27 Nov)
     if (isPvp(this.stage?.n ?? 0)) { st.hp = Math.round(st.hp * PVP_MON_HP); st.atk = Math.round(st.atk * PVP_MON_ATK); }   // (⚔ battlefield: tough, soft-hitting)
     if (forced) { st.hp *= forced.hpMult; st.atk = Math.round(st.atk * 2.2); st.exp *= 20; }
     const sc = this.s;
@@ -348,6 +379,26 @@ export class Combat {
     if (this.shieldHp <= 0) { this.shieldEnd?.(); this.shieldEnd = null; }
     return dmg - a;
   }
+  /** 🌟 one hit on the hero from monster `m` (null = no attacker): the skill shield, โล่มานา (MP pays a share), สะท้อนบาป
+   *  (a share back at the attacker), then HP — and พรคุ้มภัย (a killing blow leaves the hero standing, once a minute) */
+  guardT = -1e9; fightT = -1e9; thornT = 0; regenT = 0; wasLow = false;
+  takeHit(m: Mon | null, dmg: number) {
+    const s = S(); if (dmg <= 0) return 0;
+    const fb = formBonus(s), now = this.s.time.now, h = this.s.hero; this.fightT = now;
+    let left = this.absorb(dmg);
+    if (fb.manaShield > 0 && left > 0) { const pay = Math.min(Math.round(left * fb.manaShield / 100), Math.floor(s.mp)); if (pay > 0) { s.mp -= pay; left -= pay; this.float(h.x - 12, h.y - 46, `🔵 โล่มานา -${pay}`, '#8ac8ff', 9); } }
+    if (fb.thorns > 0 && m && m.alive && !isPvp(this.stage?.n ?? 0)) {
+      const back = Math.max(1, Math.round(dmg * fb.thorns / 100));
+      if (now > this.thornT) { this.thornT = now + 1200; this.float(m.x, m.y - m.m.size - 14, `🌵 สะท้อน ${back}`, '#ffd27a', 10); }
+      this.hurtMon(m, back, false, false, true);
+    }
+    s.hp = Math.max(0, s.hp - left);
+    if (s.hp <= 0 && fb.guard > 0 && !raidFlag.on && now - this.guardT > 60000) {
+      this.guardT = now; const heal = Math.max(1, Math.round(derive(s).maxHp * fb.guard / 100)); s.hp = heal;
+      this.float(h.x, h.y - 60, `👼 พรคุ้มภัย! +${heal}`, '#fff3a0', 11); this.ring(h.x, h.y - 6, 46, 0xfff3a0, 520); this.sparks(h.x, h.y - 18, 0xffffff, 16);
+    }
+    return left;
+  }
   alive() { return this.mons.filter(m => m.alive); }
   /** 💎 the gacha skin this hero shows (worn, or the admin's try-on) */
   skinDef() { if ((this.s as unknown as { wild?: boolean }).wild) return undefined; const id = skinShown(S()); return id ? SKIN_BY_ID[id] : undefined; }   // (none in the Deepwild)
@@ -382,21 +433,49 @@ export class Combat {
   nearest(r: number) { const h = this.s.hero; return this.alive().filter(m => Math.hypot(m.x - h.x, m.y - h.y) < r).sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y)); }
   hitSk(m: Mon, sk: SkillDef, knock = 0) {
     if (!m.alive) return 0;
-    const r = skillHit(S(), sk, m.def);
+    const r = skillHit(S(), sk, m.def, Math.random, isBossy(m));
+    this.passTags(m, derive(S()), r.crit);
     this.hurtMon(m, r.dmg, r.crit, sk.stat === 'matk');
+    if (sk.cc && m.alive && !m.boss && !m.wb && !m.wbg && (m.local || !this.mirror)) this.stunMon(m, sk.cc, sk.color ?? 0x9ae8ff);
     if (knock && m.alive && !m.boss) { const h = this.s.hero, a = Math.atan2(m.y - h.y, m.x - h.x), nx = m.x + Math.cos(a) * knock, ny = m.y + Math.sin(a) * knock; if (!this.s.isBlocked(nx, ny)) { m.x = nx; m.y = ny; } }
     return r.dmg;
+  }
+  /** (4th skills) a monster held in place: a glowing bond under it and stars over its head for the time */
+  stunMon(m: Mon, ms: number, col: number) {
+    const now = this.s.time.now; m.ccT = now + ms;
+    const g = this.s.add.ellipse(m.x, m.y + 2, m.m.size * 0.9, m.m.size * 0.34).setStrokeStyle(2, col, 0.95).setFillStyle(col, 0.18).setDepth(m.y - 1).setBlendMode(Phaser.BlendModes.ADD);
+    const st = this.s.add.text(m.x, m.y - m.m.size * 0.85, '✦ ✦', { fontFamily: 'sans-serif', fontSize: '8px', color: '#fff6b0', stroke: '#2a1a00', strokeThickness: 2, resolution: 4 }).setOrigin(0.5).setDepth(99990);
+    this.s.tweens.add({ targets: g, alpha: { from: 1, to: 0.5 }, duration: 260, yoyo: true, repeat: Math.max(0, Math.floor(ms / 520) - 1) });
+    const ev = this.s.time.addEvent({ delay: 50, loop: true, callback: () => { if (!m.alive || this.s.time.now > (m.ccT ?? 0)) { g.destroy(); st.destroy(); ev.remove(); return; } g.setPosition(m.x, m.y + 2); st.setPosition(m.x, m.y - m.m.size * 0.85).setAngle(Math.sin(this.s.time.now / 120) * 12); } });
   }
   ring(x: number, y: number, r: number, col: number, dur = 380) {
     this.vfx.wave(x, y, r, col, dur); this.vfx.glow(x, y - 6, col, r / 30, dur, 0.8);
   }
 
   /** Cast a skill (already paid for by systems/skillCast.beginCast). Returns the text to float over the hero. */
+  private leapAim: { m: Mon; extra: number; id: string } | null = null;
   castSkill(sk: SkillDef) {
+    if (sk.back) {   // (4th skill) a jump back first — away from the nearest foe — then the skill from there
+      const h0 = this.s.hero, f = this.nearest(240)[0], a0 = f ? Math.atan2(h0.y - f.y, h0.x - f.x) : Math.atan2(-Math.cos(this.s.dir * Math.PI / 4), -Math.sin(this.s.dir * Math.PI / 4));
+      // (player report 27 Nov: back against a wall = stuck) the way back blocked: jump out to the side that is free the farthest
+      const reach = (a: number) => { let bx = h0.x, by = h0.y, got = 0; for (let d = 4; d <= sk.back!; d += 4) { const nx = h0.x + Math.cos(a) * d, ny = h0.y + Math.sin(a) * d; if (!this.s.canLand(nx, ny)) break; bx = nx; by = ny; got = d; } return { bx, by, got }; };
+      // (director 27 Nov: "sure at the map edge?") look round 12 ways — never back toward the foe — and take the longest jump
+      let best = reach(a0); if (best.got < sk.back * 0.5) for (const da of [Math.PI / 2, -Math.PI / 2, Math.PI / 3, -Math.PI / 3, Math.PI * 2 / 3, -Math.PI * 2 / 3, Math.PI / 6, -Math.PI / 6, Math.PI * 5 / 6, -Math.PI * 5 / 6]) { const r = reach(a0 + da); if (r.got > best.got + 4) best = r; }
+      const { bx, by } = best;
+      this.vfx.dust(h0.x, h0.y, 8, 26);
+      this.s.tweens.add({ targets: h0, x: bx, y: by, duration: 170, ease: 'Quad.easeOut' }); this.s.tweens.add({ targets: h0, scale: h0.scale * 1.12, duration: 85, yoyo: true });
+      // (player report 27 Nov: "after the jump the arrows land short of the monster") the jump took the hero out of the shot's
+      //  reach: the arrows go for the foe aimed at before the jump, and fly that much further
+      this.leapAim = f ? { m: f, extra: Math.hypot(bx - h0.x, by - h0.y), id: sk.id } : null;
+      this.s.time.delayedCall(180, () => this.castSkill({ ...sk, back: undefined }));
+      return;
+    }
     const skin = this.skinDef();   // (💎 director 25 Nov: a skin's skills show ONLY its own effects — nothing old stacked on top)
     const h = this.s.hero, col = skin ? skin.fire[0] : sk.color ?? 0xffe8a0, s = S();
-    const near = this.nearest(240)[0];
-    const aim = near ? Math.atan2(near.y - h.y, near.x - h.x) : Math.atan2(Math.cos(this.s.dir * Math.PI / 4), Math.sin(this.s.dir * Math.PI / 4));
+    const la = this.leapAim?.id === sk.id ? this.leapAim : null; this.leapAim = null;   // (🦘 a jump-back skill: its foe and the extra reach)
+    const near = la && la.m.alive ? la.m : this.nearest(240)[0];
+    const aim = near ? Math.atan2(near.y - near.m.size * 0.35 - (h.y - 18), near.x - h.x) :   // (aimed where the shot flies: from the hand to the monster's middle — 27 Nov, shots missed)
+      Math.atan2(Math.cos(this.s.dir * Math.PI / 4), Math.sin(this.s.dir * Math.PI / 4));
     const fx = Math.cos(aim), fy = Math.sin(aim);
     if (near) this.s.dir = dirOf(fx, fy);
     // the 4th-form finishers get a big PixelLab effect on top (where the hero lands, or on each target hit)
@@ -412,7 +491,7 @@ export class Combat {
     const sfk = 'fx_sk_' + sk.id, designed = hasFx2(sfk);
     if (designed || u || skin) this.vfx.quietUntil = this.s.time.now + (skin ? 2600 : 1300);
     if (skin) {   // (💎 a skin: exactly one effect per skill — its own; director 25 Nov: "at the right angle, never drifting off the hero")
-      const at = SK_AT[sk.id] ?? (sk.kind === 'rain' || sk.kind === 'shot' || sk.kind === 'pierce' ? 'target' : sk.kind === 'strike' ? 'front' : sk.kind === 'dash' || sk.kind === 'leap' ? 'land' : 'hero');
+      const at = sk.atTarget ? 'target' : SK_AT[sk.id] ?? (sk.kind === 'rain' || sk.kind === 'shot' || sk.kind === 'pierce' ? 'target' : sk.kind === 'strike' ? 'front' : sk.kind === 'dash' || sk.kind === 'leap' ? 'land' : 'hero');
       const pw = sk.kind === 'heal' || sk.kind === 'shield' || sk.kind === 'buff' ? 0 : 1, rot = SKIN_ROT.has(sk.id), body = -20;   // (self buffs glow, never explode; body = the hero's middle)
       if (at === 'hero') this.s.time.delayedCall(40, () => this.fxS(sfk, sk.id, h.x, h.y + body, h.y + 1, 1.1, pw, false, { follow: true, origin: [0.5, 0.5] }));
       else if (at === 'front') this.fxS(sfk, sk.id, h.x + fx * 22, h.y + body + 4 + fy * 12, h.y + 2, 1, pw, !rot && fx < -0.2, { follow: true, origin: [0.5, 0.5], rot: rot ? aim : undefined });
@@ -422,7 +501,7 @@ export class Combat {
         this.fxS(sfk, sk.id, m.x, sk.kind === 'rain' ? m.y + 2 : ty, m.y + 2, 0.95, i ? 0.6 : pw, !rot && m.x < h.x, { origin: sk.kind === 'rain' ? [0.5, 0.8] : [0.5, 0.5], rot: rot ? a : undefined });
       }));
     } else if (designed) {
-      const at = SK_AT[sk.id] ?? (sk.kind === 'rain' || sk.kind === 'shot' || sk.kind === 'pierce' ? 'target' : sk.kind === 'strike' ? 'front' : sk.kind === 'dash' || sk.kind === 'leap' ? 'land' : 'hero');
+      const at = sk.atTarget ? 'target' : SK_AT[sk.id] ?? (sk.kind === 'rain' || sk.kind === 'shot' || sk.kind === 'pierce' ? 'target' : sk.kind === 'strike' ? 'front' : sk.kind === 'dash' || sk.kind === 'leap' ? 'land' : 'hero');
       const pw = sk.kind === 'heal' || sk.kind === 'shield' || sk.kind === 'buff' ? 0 : 1;   // (💎 skin: self buffs glow, never explode)
       if (at === 'hero') this.s.time.delayedCall(60, () => this.fxS(sfk, sk.id, h.x, h.y + 4, h.y + 1, 1.1, pw));
       else if (at === 'front') this.fxS(sfk, sk.id, h.x + fx * 24, h.y - 4 + fy * 14, h.y + 2, 1, pw, fx < -0.2);
@@ -484,7 +563,7 @@ export class Combat {
         break;
       }
       case 'shot': case 'pierce': {
-        const n = sk.count ?? 1, spr = sk.spread ?? (sk.kind === 'pierce' ? 0.12 : 0.18), pierce = sk.kind === 'pierce', len = pierce ? 230 : 190;
+        const n = sk.count ?? 1, spr = sk.spread ?? (sk.kind === 'pierce' ? 0.12 : 0.18), pierce = sk.kind === 'pierce', len = (pierce ? 270 : 240) + (la?.extra ?? 0);
         const magic = sk.stat === 'matk';
         times(n, sk.id === 'a2_double' || sk.id === 'm3_volley' ? 110 : 0, i => {
           const a = sk.id === 'a2_double' || sk.id === 'm3_volley' ? aim + (i - (n - 1) / 2) * 0.05 : aim + (i - (n - 1) / 2) * spr;
@@ -492,9 +571,11 @@ export class Combat {
           // who is on the line? (sorted by distance) — first one only unless piercing
           const on = this.alive().map(m => { const px = m.x - sx, py = m.y - m.m.size * 0.35 - sy, t = px * Math.cos(a) + py * Math.sin(a), dd = Math.abs(-px * Math.sin(a) + py * Math.cos(a)); return { m, t, dd }; })
             .filter(o => o.t > 0 && o.t < len && o.dd < 12 + o.m.m.size * 0.2).sort((p, q) => p.t - q.t);
-          const hits = pierce ? on : on.slice(0, 1);
+          // 🎯 lock-on (director 27 Nov: "lock the target"): a single-target shot always flies into the nearest monster in reach
+          const lk = !pierce && near && near.alive && Math.hypot(near.x - sx, near.y - near.m.size * 0.35 - sy) <= len + 20 ? near : null;
+          const hits = pierce ? on : lk ? [{ m: lk, t: Math.hypot(lk.x - sx, lk.y - lk.m.size * 0.35 - sy), dd: 0 }] : on.slice(0, 1);
           const stopT = !pierce && hits[0] ? hits[0].t : len;
-          const tx = sx + Math.cos(a) * stopT, ty = sy + Math.sin(a) * stopT;
+          const tx = lk ? lk.x : sx + Math.cos(a) * stopT, ty = lk ? lk.y - lk.m.size * 0.35 : sy + Math.sin(a) * stopT;
           const big = sk.proj === 'fire' || sk.id === 'm2_fire';
           if (i === 0) this.vfx.glow(sx, sy, col, magic ? 1 : 0.6, 220);
           const proj = skin ? undefined : el === 'fire' ? 'px_fx_fireball' : el === 'ice' ? 'px_fx_icespike' : undefined;
@@ -514,7 +595,7 @@ export class Combat {
         break;
       }
       case 'rain': {
-        const tg = this.nearest(230).slice(0, sk.count ?? 5);
+        const tg = this.nearest(260).slice(0, sk.count ?? 5);
         tg.forEach((m, i) => this.s.time.delayedCall(i * 90, () => {
           if (!m.alive) return;
           const tx = m.x, ty = m.y - m.m.size * 0.3;
@@ -548,14 +629,25 @@ export class Combat {
         break;
       }
       case 'nova': {
-        const r = sk.radius ?? 64;
-        circle(h.x, h.y, r / 45, 650); blast(h.x, h.y - 8, r / 55);
-        this.vfx.wave(h.x, h.y, r * 1.15, col, 520); this.vfx.wave(h.x, h.y, r * 0.75, 0xffffff, 380); this.vfx.glow(h.x, h.y - 10, col, r / 22, 460); this.vfx.burst(h.x, h.y - 10, col, 34, r * 3.2, 600, 0.2);
+        const r = sk.radius ?? 64, nt = sk.atTarget ? this.nearest(RANGED_REACH + 40)[0] : undefined, c = nt ? { x: nt.x, y: nt.y } : { x: h.x, y: h.y };   // (atTarget: the burst lands on the target)
+        if (sk.pull) {   // (4th skills) monsters around are dragged into the middle first (never bosses / the room's own)
+          for (const m of this.alive()) if (!m.boss && !m.wb && !m.wbg && (m.local || !this.mirror) && Math.hypot(m.x - c.x, m.y - c.y) < sk.pull) {
+            const a2 = Math.atan2(m.y - c.y, m.x - c.x), to = { x: c.x + Math.cos(a2) * 18, y: c.y + Math.sin(a2) * 12 };
+            if (this.s.isBlocked(to.x, to.y)) continue;
+            this.s.tweens.add({ targets: m, x: to.x, y: to.y, duration: 220, ease: 'Quad.easeIn', onComplete: () => { m.hx = m.x; m.hy = m.y; } });
+          }
+          this.vfx.wave(c.x, c.y, sk.pull, col, 260);
+        }
+        const go = () => {
+        circle(c.x, c.y, r / 45, 650); blast(c.x, c.y - 8, r / 55);
+        this.vfx.wave(c.x, c.y, r * 1.15, col, 520); this.vfx.wave(c.x, c.y, r * 0.75, 0xffffff, 380); this.vfx.glow(c.x, c.y - 10, col, r / 22, 460); this.vfx.burst(c.x, c.y - 10, col, 34, r * 3.2, 600, 0.2);
         if (sk.id === 't3_quake') { this.vfx.debris(h.x, h.y, col, 20); this.vfx.dust(h.x, h.y, 14, 60); }
         if (sk.id === 'a3_trap') this.vfx.burst(h.x, h.y, 0x6ad86a, 20, 120, 700, 0.16, -60);
         let total = 0;
-        for (const m of this.alive()) if (Math.hypot(m.x - h.x, m.y - h.y) < r + m.m.size * 0.25) total += this.hitSk(m, sk, 26);
+        for (const m of this.alive()) if (Math.hypot(m.x - c.x, m.y - c.y) < r + m.m.size * 0.25) total += this.hitSk(m, sk, nt ? 8 : 26);
         if (sk.id === 'm4_dread' && total > 0) { const d = derive(s), heal = Math.min(Math.round(total * 0.1), d.maxHp - s.hp); s.hp += heal; if (heal > 0) this.float(h.x, h.y - 40, `+${heal}`, '#7aff8a', 10); }
+        };
+        if (sk.pull) this.s.time.delayedCall(240, go); else go();
         break;
       }
       case 'buff': case 'heal': case 'shield': {
@@ -599,32 +691,58 @@ export class Combat {
 
   /** hero swing: hit monsters in front (melee) or the nearest in sight (ranged forms) */
   heroAttack(formKey: string, mult = 1) {   // (mult: the swing's share when swings are paced by attack speed — TopDownScene.attack)
-    const h = this.s.hero, d = derive(S()), ranged = RANGED.has(formKey);
+    const h = this.s.hero, d = derive(S()), ranged = isRangedHero(S(), formKey);
     const fx = Math.sin(this.s.dir * Math.PI / 4), fy = Math.cos(this.s.dir * Math.PI / 4);
     const targets = this.mons.filter(m => m.alive).filter(m => {
       const dx = m.x - h.x, dy = m.y - h.y, dist = Math.hypot(dx, dy);
-      if (ranged) return dist < 150;
+      if (ranged) return dist < RANGED_REACH + 30;   // (players 26 Nov: a bow / staff must shoot from far — was 150)
       const reach = 30 + m.m.size * 0.25;
       return dist < reach && (dx * fx + dy * fy) > -6;
     }).sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y));
     const hits = ranged ? targets.slice(0, 1) : targets.slice(0, 3);
     const magic = MAGIC.has(formKey);
     // damage and the slash effect land on the frame where the weapon / bow / staff strikes
+    mult *= d.hitMul;   // (attack speed past the cap: normal hits hit harder)
     this.s.time.delayedCall(hitMs(formKey, formKey === 'hg' ? (hasAnim('hg', 'hunt') ? 'hunt' : 'chop') : 'attack', ranged ? 260 : 120), () => {
       const sd = this.skinDef(), pl = hasFx2('fx_hit_sword'), wfx = sd ? sd.fire[0] : strikeColor(S());   // 💎 the weapon effect colour (diamond shop) — every class line (director)
       if (!sd && !ranged && (!pl || formKey === 'hg' || wfx !== null)) this.slash(h.x + fx * 10, h.y - 14 + fy * 6, this.s.dir, formKey);
       for (const m of hits) {
         if (!m.alive) continue;
         if (ranged) { if (magic) this.magicBolt(h.x, h.y - 20, m, wfx ?? (formKey === 'hr9' ? 0xff3a5a : formKey === 'hr8' ? 0xc08aff : 0x6ad8ff), pl); else this.arrow(h.x, h.y - 18, m, pl, wfx ?? undefined); }
-        const r = calcDamage(magic ? d.matk : d.atk, m.def, mult, d.crit);
-        this.s.time.delayedCall(ranged ? 170 : 0, () => { if (m.alive) { this.hitFx(m, formKey, r.crit, magic, ranged, wfx); this.leech(r.dmg, d.leech, d.maxHp); } this.hurtMon(m, r.dmg, r.crit, magic, pl); });
+        const r = calcDamage(magic ? d.matk : d.atk, mdef(m, d), mult * bossK(m, d), d.crit, Math.random, 0, d.critMul);
+        this.s.time.delayedCall(ranged ? 170 : 0, () => { if (m.alive) { this.hitFx(m, formKey, r.crit, magic, ranged, wfx); this.leech(r.dmg, d.leech, d.maxHp); this.passTags(m, d, r.crit); } this.hurtMon(m, r.dmg, r.crit, magic, pl); });
       }
+      // 🏹 ยิงเบิ้ล (archer passive, director 27 Nov): a chance of a second arrow at the same target — normal shots only, not on the battlefield
+      const dbl = passiveBonus(S()).dbl, m2 = hits[0];
+      if (ranged && !magic && dbl > 0 && m2 && !isPvp(this.stage?.n ?? 0) && Math.random() < dbl / 100) this.s.time.delayedCall(120, () => {
+        if (!m2.alive || this.s.dead) return;
+        const h2 = this.s.hero; this.arrow(h2.x, h2.y - 18, m2, pl, wfx ?? undefined); this.tag('dbl', 1500, h2.x, h2.y - 50, '🏹 ยิงเบิ้ล!', '#bfffa0', 10);
+        const r = calcDamage(d.atk, mdef(m2, d), mult * bossK(m2, d), d.crit, Math.random, 0, d.critMul);
+        this.s.time.delayedCall(170, () => { if (m2.alive) { this.hitFx(m2, formKey, r.crit, false, true, wfx); this.leech(r.dmg, d.leech, d.maxHp); } this.hurtMon(m2, r.dmg, r.crit, false, pl); });
+      });
+      // 🌟 form passives that fire on a normal hit (never on the battlefield)
+      const fb = formBonus(S()), pvp = isPvp(this.stage?.n ?? 0), m3 = hits[0];
+      if (!pvp && m3 && ranged && !magic && fb.chain > 0 && Math.random() < fb.chain / 100) this.s.time.delayedCall(200, () => {   // ⚡ ธนูลูกโซ่
+        if (this.s.dead) return;
+        const t = this.alive().filter(q => q !== m3 && Math.hypot(q.x - m3.x, q.y - m3.y) < 120).sort((p, q) => Math.hypot(p.x - m3.x, p.y - m3.y) - Math.hypot(q.x - m3.x, q.y - m3.y))[0]; if (!t) return;
+        this.arrow(m3.x, m3.y - 12, t, pl, 0x7ad8ff);
+        const r = calcDamage(d.atk, mdef(t, d), mult * 0.5 * bossK(t, d), d.crit, Math.random, 0, d.critMul);
+        this.s.time.delayedCall(150, () => { if (!t.alive) return; this.float(t.x, t.y - t.m.size - 10, '⚡ ลูกโซ่!', '#9ae8ff', 10); this.hurtMon(t, r.dmg, r.crit, false); });
+      });
+      if (!pvp && m3 && fb.judge > 0 && Math.random() < fb.judge / 100) this.s.time.delayedCall(60, () => {   // 🔨 ค้อนพิพากษา
+        if (this.s.dead) return;
+        const h3 = this.s.hero; this.ring(h3.x, h3.y - 4, 74, 0xfff0a0, 420); this.sparks(h3.x, h3.y - 14, 0xfff6c0, 14);
+        this.float(h3.x, h3.y - 56, '🔨 พิพากษา!', '#fff0a0', 10);
+        for (const q of this.alive()) if (Math.hypot(q.x - h3.x, q.y - h3.y) < 78) { const r = calcDamage(d.atk, mdef(q, d), mult * 1.5 * bossK(q, d), d.crit, Math.random, 0, d.critMul); this.hurtMon(q, r.dmg, r.crit, false, true); }
+      });
     });
   }
 
   /** 🩸 life steal (gear "ดูดเลือด %", director 15 Nov: normal attacks only — skills never): heals that share of the damage
    *  dealt, at most 5% of max HP a second (a hit on a crowd cannot make the hero unkillable); off in the village raid
    *  (no healing there). It never worked before: the stat was shown but nothing used it. */
+  /** a boss's red circle about to go off (AUTO walks out of it) */
+  danger: { x: number; y: number; rx: number; ry: number; until: number } | null = null;
   leechT = 0; leechPool = 0;
   leech(dmg: number, pct: number, maxHp: number) {
     if (pct <= 0 || raidFlag.on || this.s.dead) return;
@@ -682,7 +800,7 @@ export class Combat {
         .sort((p, q) => Math.hypot(p.x - m.x, p.y - m.y) - Math.hypot(q.x - m.x, q.y - m.y)).slice(0, packN(this.stage?.level ?? 99))
         .forEach((o, i) => this.s.time.delayedCall(120 + i * 140, () => { if (o.alive) { o.hitT = this.s.time.now; o.packed = true; } }));
     }
-    if (!far || now - (m.leapT ?? 0) < 2500 || this.dungeon) return;
+    if (!far || !m.elite || now - (m.leapT ?? 0) < 2500 || this.dungeon) return;   // (director 27 Nov: only a golden monster leaps at the hero — the rest walk in)
     m.leapT = now; m.leapUntil = now + 380;
     const ax = h.x - m.x, ay = h.y - m.y, ad = Math.max(1, Math.hypot(ax, ay)), go = Math.min(ad - 28, 150);
     if (go <= 10) return;
@@ -698,14 +816,15 @@ export class Combat {
     const net = this.live;
     const viaRoom = !!net && !m.local;
     if (viaRoom) { net!.dmg(m.sid, dmg); m.tgt = undefined; } else m.hp -= dmg;   // online the room takes the HP off and says when it dies
-    m.hitT = this.s.time.now;
+    m.hitT = this.s.time.now; this.fightT = m.hitT;
     if (this.s.time.now > this.hitSfxT) { this.hitSfxT = this.s.time.now + 70; sfx.hitBy(atkLine(S().cls, this.s.hero.texture.key.startsWith('c_hg') ? 'hg' : ''), crit); }   // (the hit sound by class line)
     const st = magic ? (crit ? DMG.magicCrit : DMG.magic) : (crit ? DMG.physCrit : DMG.phys);
     this.dmgText(m.x + (Math.random() - 0.5) * 10, m.y - m.m.size * 0.75, dmg, st, crit, magic);
     if (fxDone) { /* the PixelLab hit effect is the only one (no stacked effects) */ }
     else if (!magic) this.vfx.impact(m.x, m.y - m.m.size * 0.4, crit ? 0xffd040 : 0xfff4dc, crit);
     else if (crit) this.vfx.star(m.x, m.y - m.m.size * 0.4, 0xff9cff, 1.4);
-    m.sp.setTintFill(0xffffff); this.s.time.delayedCall(60, () => m.sp.clearTint());
+    if (m.wbg) { m.sp.setTint(0xffb0a0); this.s.time.delayedCall(50, () => m.sp.clearTint()); }   // (🌋 a light flush: a white flash many times a second turned the huge boss into a white shape — a player's screenshot)
+    else { m.sp.setTintFill(0xffffff); this.s.time.delayedCall(60, () => m.sp.clearTint()); }
     const h = this.s.hero, a = Math.atan2(m.y - h.y, m.x - h.x), far = Math.hypot(m.x - h.x, m.y - h.y) > 90, kb = m.boss ? 1 : far ? 0 : 6;   // shots from afar no longer push it back
     m.x += Math.cos(a) * kb; m.y += Math.sin(a) * kb;
     if (!viaRoom && m.hp <= 0) { this.kill(m); return; }
@@ -724,6 +843,10 @@ export class Combat {
 
   kill(m: Mon, share = 1) {
     m.alive = false; m.bar.clear(); m.goneT = this.s.time.now + 1800;
+    { const ks = formBonus(S()).killShield; if (ks > 0 && !this.s.dead && !raidFlag.on) {   // 🌟 โล่โลหิต: a kill gives a shield for 5 s (the bigger shield stays)
+      const now = this.s.time.now, amt = Math.round(derive(S()).maxHp * ks / 100), had = this.shieldHp > 0 && now <= this.shieldUntil;
+      if (!had || this.shieldHp < amt) { this.shieldHp = amt; this.shieldUntil = Math.max(now + 5000, had ? this.shieldUntil : 0); if (!had) this.float(this.s.hero.x, this.s.hero.y - 52, `🩸 โล่โลหิต ${amt}`, '#ff8a8a', 10); }
+    } }
     { const sh = m.sp.getData('sh') as Phaser.GameObjects.Image | undefined; if (sh) this.s.tweens.add({ targets: sh, alpha: 0, duration: 400 }); }
     const ph = m.sp.getData('ph') as Phaser.GameObjects.Ellipse | undefined;
     if (ph) { this.s.tweens.add({ targets: ph, alpha: 0, scale: 1.4, duration: 300, onComplete: () => ph.destroy() }); m.sp.setVisible(false); }
@@ -739,7 +862,7 @@ export class Combat {
     { const rg = m.sp.getData('ring') as Phaser.GameObjects.Sprite | undefined; if (rg) this.s.tweens.add({ targets: rg, alpha: 0, duration: 500, onComplete: () => rg.destroy() }); }
     if (!this.dungeon && !m.bounty && !m.wb && (!this.mirror || m.local)) this.respawn(m);   // (own monsters come back; the room's boss does not)
     if (share <= 0) return;   // (shared map: too little of the damage was mine — no reward)
-    const at = { x: m.x, y: m.y, boss: m.boss };
+    const at = { x: m.x, y: m.y, boss: m.boss, big: !!(m.wb || m.bounty) };
     if (this.live && !m.local) { this.deadAt.set(m.sid, at); return; }   // shared map: the server pays each player (net:pay → onPay)
     const args = { sid: m.sid, kind: m.m.kind, key: m.m.key, name: m.m.name, size: m.m.size, boss: m.boss, share, n: this.stage?.n ?? 0, c: castQ.n }; castQ.n = 0;   // (n: the server may have forgotten which map this is)
     if (isOnline()) {   // the server rolls the loot
@@ -754,13 +877,13 @@ export class Combat {
   /** the roaming boss on this map now (the guide arrow points there) */
   wbAt: { x: number; y: number; name: string; sid: number } | null = null;
   /** where monsters died recently (the server's payment comes a moment later) */
-  deadAt = new Map<number, { x: number; y: number; boss: boolean }>();
+  deadAt = new Map<number, { x: number; y: number; boss: boolean; big?: boolean }>();
   /** the server paid this player for monster sid (shared map) */
   onPay(sid: number, r: ReturnType<typeof act<'kill'>>) { const at = this.deadAt.get(sid) ?? { x: this.s.hero.x, y: this.s.hero.y, boss: false }; this.deadAt.delete(sid); this.reward(at, r); }
   /** show a kill's reward: EXP / gold numbers, loot on the ground, level up, bounty / golden news */
-  reward(at: { x: number; y: number; boss: boolean }, r: ReturnType<typeof act<'kill'>>) {
+  reward(at: { x: number; y: number; boss: boolean; big?: boolean }, r: ReturnType<typeof act<'kill'>>) {
     const m = at, s = S();
-    if (this.dungeon) { const d = this.dungeon; if (--d.left <= 0) { if (d.wave > DUNGEON_WAVES.length) this.s.time.delayedCall(50, d.onClear); else this.s.time.delayedCall(1500, () => this.s.sys.isActive() && this.nextWave()); } }
+    if (this.dungeon) { const d = this.dungeon; if (--d.left <= 0) { if (d.tower ? d.wave > towerWaves(d.tower).length : d.wave > DUNGEON_WAVES.length) this.s.time.delayedCall(50, d.onClear); else if (d.onWaveDone) d.onWaveDone(); else this.s.time.delayedCall(1500, () => this.s.sys.isActive() && this.nextWave()); } }
     if (refused(r)) { if (r.refused !== 'paid') this.float(m.x, m.y - 20, `⛔ เซิร์ฟไม่รับ (${r.refused})`, '#ff8a6a', 8); return; }   // ('paid': a resend of a kill already paid — nothing to show)   // (the reason: a player's screenshot tells us which check)
     const bty = (r as { bounty?: { gold: number; name: string; dragon?: boolean } }).bounty;
     if (bty?.dragon) { bus.emit(EV.TOAST, '🐉✦ ลิมิเต็ด! ได้ "มังกรเพลิงนิรันดร์" — สัตว์ขี่ในตำนาน! (เมนู → 🐎 สัตว์ขี่)', '#ff9a3a'); { const pil = fx2(this.s, 'fx_drop_sl', m.x, m.y, m.y + 2, 1.2); this.s.time.delayedCall(3000, () => pil?.destroy()); } this.s.cameras.main.flash(300, 255, 140, 40); }   // (player report 16 Nov: the pillar loops — it stayed on the ground for good, looking like loot nobody could pick up)
@@ -773,7 +896,7 @@ export class Combat {
     for (const t of dailyToasts((r as { daily?: unknown }).daily)) bus.emit(EV.TOAST, t, '#9fffb0');   // (☀ counted by the server)
     { const nb = (r as { sbox?: number }).sbox; if (nb) { bus.emit(EV.TOAST, `🎁 ได้กล่องลับเทวา x${nb}! (เปิดที่กระเป๋า)`, '#e0c8ff'); this.vfx.star(m.x, m.y - 20, 0xc08aff, 2); } }   // (🎁 Secret Box)
     if (r.elite) { bus.emit(EV.TOAST, `✨ ปราบมอนทอง! ทอง x5 EXP x3`, '#ffd84a'); this.vfx.star(m.x, m.y - 20, 0xffd84a, 2); }
-    if (r.drops?.length) this.dropLoot(m.x, m.y, r.drops);
+    if (r.drops?.length) this.dropLoot(m.x, m.y, r.drops, !!at.big);
     if (r.gold) sfx.coinSoft();
     this.float(m.x, m.y - 20, r.gold ? `+${r.exp} EXP  +${r.gold}G` : `+${r.exp} EXP`, '#bfffb0', 8);
     if (r.levels > 0) this.float(this.s.hero.x, this.s.hero.y - 50, `LEVEL UP! Lv ${s.level}`, '#ffd24a', 14);
@@ -785,32 +908,59 @@ export class Combat {
 
   /** big readable damage numbers: pop in, hang, drift up; crits get a label and a bigger punch */
   dmgText(x: number, y: number, dmg: number, st: { col: string; stroke: string; size: number }, crit: boolean, magic: boolean) {
-    const z = this.s.cameras.main.zoom, res = Math.max(3, z * 3);
-    const txt = (crit ? (magic ? '✦' : '') : '') + dmg.toLocaleString();
-    const t = this.s.add.text(x, y, txt, { fontFamily: 'Arial Black, Impact, sans-serif', fontSize: st.size + 'px', fontStyle: 'bold', color: st.col, stroke: st.stroke, strokeThickness: crit ? 4 : 3, resolution: res })
-      .setOrigin(0.5).setDepth(99999).setScale(crit ? 1.9 : 1.3);
+    const txt = (crit ? (magic ? '✦' : '') : '') + dmg.toLocaleString('en-US');
+    const t = fontText(this.s, x, y, txt, st.col, st.size).setDepth(99999).setScale(crit ? 1.9 : 1.3);   // (⚡ one font picture — no new texture per hit)
     this.s.tweens.add({ targets: t, scale: 1, duration: crit ? 180 : 120, ease: 'Back.easeOut' });
     this.s.tweens.add({ targets: t, y: y - (crit ? 26 : 18), alpha: 0, delay: crit ? 520 : 380, duration: 600, ease: 'Quad.easeIn', onComplete: () => t.destroy() });
     if (crit) {
-      const lb = this.s.add.text(x, y - st.size * 0.9, magic ? 'MAGIC CRIT!' : 'CRITICAL!', { fontFamily: 'sans-serif', fontSize: '7px', fontStyle: 'bold', color: st.col, stroke: '#000000', strokeThickness: 2, resolution: res }).setOrigin(0.5).setDepth(99999);
+      const lb = fontText(this.s, x, y - st.size * 0.9, magic ? 'MAGIC CRIT!' : 'CRITICAL!', st.col, 7).setDepth(99999);
       this.s.tweens.add({ targets: lb, y: lb.y - 24, alpha: 0, delay: 420, duration: 600, onComplete: () => lb.destroy() });
     }
   }
 
+  /** (director 29 Nov: "make MISS / dodge and every passive clear — players must see they work") a dodged hit: a big word
+   *  and the hero flickers aside */
+  dodge() {
+    const h = this.s.hero; this.float(h.x, h.y - 44, 'หลบ!', '#7ae8ff', 13);
+    this.s.tweens.add({ targets: h, alpha: { from: 0.35, to: 1 }, duration: 240 });
+    const side = Math.random() < 0.5 ? -5 : 5; if (!this.s.isBlocked(h.x + side, h.y)) this.s.tweens.add({ targets: h, x: h.x + side, duration: 90, yoyo: true, ease: 'Quad.easeOut' });
+  }
+  /** a word that tells a passive is working, at most once per `ms` for each kind (no spam) */
+  tagT: Record<string, number> = {};
+  tag(k: string, ms: number, x: number, y: number, t: string, col: string, size = 9) {
+    const now = this.s.time.now; if ((this.tagT[k] ?? 0) > now) return; this.tagT[k] = now + ms; this.float(x, y, t, col, size);
+  }
+  /** 🌟 the passives that only change numbers show now and then on a hit: armour pierced, the boss extra, the stronger crit */
+  passTags(m: Mon, d: Derived, crit: boolean) {
+    const y = m.y - m.m.size - 16;
+    if (crit && d.critMul > 1.805) this.tag('crit', 2500, m.x, y - 10, `💥 คริแรง x${d.critMul.toFixed(2)}`, '#ffd040', 10);
+    else if (isBossy(m) && d.bossDmg > 0) this.tag('boss', 3000, m.x, y, `🎯 ตีบอส +${Math.round(d.bossDmg * 100)}%`, '#ffb070', 9);
+    else if (d.pierce > 0) this.tag('pierce', 4000, m.x, y, `🗡 ทะลวงเกราะ ${Math.round(d.pierce * 100)}%`, '#ffcf8a', 9);
+  }
   float(x: number, y: number, t: string, col: string, size: number) {
     const z = this.s.cameras.main.zoom;
-    const tx = this.s.add.text(x, y, t, { fontFamily: 'sans-serif', fontSize: size + 'px', color: col, stroke: '#0b0f0c', strokeThickness: 3, resolution: Math.max(2, z * 2) }).setOrigin(0.5).setDepth(99999);
+    const tx = fontOk(t) ? fontText(this.s, x, y, t, col, size).setDepth(99999)   // (⚡ numbers / MISS / EXP: the font picture)
+      : this.s.add.text(x, y, t, { fontFamily: 'sans-serif', fontSize: size + 'px', color: col, stroke: '#0b0f0c', strokeThickness: 3, resolution: Math.min(4, Math.max(2, z * 2)) }).setOrigin(0.5).setDepth(99999);   // (Thai / emoji: a Text, its canvas capped at 4×)
     this.s.tweens.add({ targets: tx, y: y - 18, alpha: 0, duration: 1100, ease: 'Quad.easeOut', onComplete: () => tx.destroy() });
   }
 
   update(time: number, dt: number) {
     const h = this.s.hero, s = S(), d = derive(s);
     this.updateLoot(time);
+    if (time > this.regenT) {   // 🌟 ใจศรัทธา: while fighting (a hit given or taken in the last 5 s), HP back every second (not in the village raid)
+      this.regenT = time + 1000; const rg = formBonus(s).regen;
+      if (rg > 0 && !this.s.dead && !raidFlag.on && time - this.fightT < 5000 && s.hp > 0 && s.hp < d.maxHp) { const heal = Math.min(d.maxHp - s.hp, Math.max(1, Math.round(d.maxHp * rg / 100))); s.hp += heal; this.float(h.x + 10, h.y - 30, `✚ +${heal}`, '#9affb0', 9); }
+      // 🔥 เลือดเดือด: a word when HP drops under half (the stronger attack is on)
+      const la = formBonus(s).lowAtk, low = la > 0 && s.hp > 0 && s.hp < d.maxHp * 0.5;
+      if (low && !this.wasLow) { this.float(h.x, h.y - 62, `🔥 เลือดเดือด! ATK +${Math.round(la)}%`, '#ff7a4a', 11); h.setTint(0xff9a7a); this.s.time.delayedCall(220, () => h.clearTint()); }
+      this.wasLow = low;
+    }
     if (time > this.keepT) { this.keepT = time + 400; this.keepUp(time); }
     if (this.mirror) this.updateMirror(time, dt);
     const net = this.live;
     for (const m of this.mons) {
       if (!m.alive || (this.mirror && !m.local)) continue;
+      if ((m.ccT ?? 0) > time) { this.place(m, true); continue; }   // (rooted / stunned: no step, no swing)
       // shared map: a monster goes after whoever hit it last (another player's spot comes from the room)
       const peer = m.tgt && net ? net.others.get(m.tgt) ?? null : null; if (m.tgt && !peer) m.tgt = undefined;
       const fx0 = peer ? peer.x : h.x, fy0 = peer ? peer.y : h.y, me0 = !peer && !this.s.dead;
@@ -859,7 +1009,12 @@ export class Combat {
         // director: a monster that gets hit charges straight in for a moment (faster than the hero), then chases a bit
         // slower than the hero (108 px/s) so the player can still get away
         const rush = time - m.hitT < 1600;   // (a boss is heavy: it charges, it does not sprint)
-        const sp = (rush ? (m.boss ? Math.min((base.speed + 20) * 1.4, 72) : Math.min((base.speed + 20) * 2.2, 150)) : Math.min((base.speed + 8) * 1.35, 96)) * dt / 1000, nx = m.x + dx / dist * sp, ny = m.y + dy / dist * sp;
+        // (director 27 Nov: "they charge in too fast to see the shots — a little slower, and a mix of slow and fast ones")
+        if (m.spd === undefined) { const r = Math.random(); m.spd = m.boss || m.wb || m.wbg ? 1 : m.elite ? 1.05 : r < 0.3 ? 0.7 : r < 0.85 ? 0.85 : 0.95; }   // (never faster than the hero walks; only a golden one charges)
+        if (rush && m.spd > 1 && (m.flashT ?? 0) < m.hitT - 1600) { m.flashT = time; m.sp.setTint(0xff6a5a); this.s.time.delayedCall(260, () => { if (m.alive) m.sp.clearTint(); }); }   // (⚡ a charger warns as it comes)
+        // (director 27 Nov: "they zip in — half as fast, like other MMOs") no sprint any more: a hit monster runs at its own chase pace,
+        //  slower than the hero (108 px/s) — slow ~60, normal ~75, a charger ~90 (it still flashes red)
+        const sp = (rush && m.boss ? Math.min((base.speed + 20) * 1.4, 72) : Math.min((base.speed + 8) * 1.35, 96) * (m.boss ? 1 : m.spd)) * dt / 1000, nx = m.x + dx / dist * sp, ny = m.y + dy / dist * sp;
         if (!this.s.isBlocked(nx, m.y)) m.x = nx;
         if (!this.s.isBlocked(m.x, ny)) m.y = ny;
         m.dir = dirOf(dx, dy); moving = true;
@@ -882,7 +1037,7 @@ export class Combat {
           this.s.tweens.add({ targets: boom, scale: 4, alpha: 0, duration: 450, onComplete: () => boom.destroy() });
           this.sparks(cx, cy - 6, 0xffa050, 14);
           if (!this.s.dead && Math.hypot((h.x - cx) / R, (h.y - cy) / (R * 0.6)) < 1) {
-            const r = calcDamage(m.atk * 2.2, d.def, 1, 0, Math.random, 0); s.hp = Math.max(0, s.hp - this.absorb(r.dmg));
+            const r = calcDamage(m.atk * 2.2, d.def, 1, 0, Math.random, 0); this.takeHit(m, r.dmg);
             this.float(h.x, h.y - 40, `-${r.dmg}`, '#ff4a3a', 13); if (s.hp <= 0) this.s.heroDie();
           }
         });
@@ -902,8 +1057,8 @@ export class Combat {
             onComplete: () => {
               if (!m.alive) return; this.vfx.dust(m.x, m.y, 8, 22);
               if (!this.s.dead && Math.hypot(h.x - m.x, h.y - m.y) < reach + 18) {
-                const r = calcDamage(m.atk * 1.3, d.def, 1, 0, Math.random, d.evade); s.hp = Math.max(0, s.hp - this.absorb(r.dmg));
-                this.float(h.x, h.y - 40, r.miss ? 'MISS' : `-${r.dmg}`, r.miss ? '#cfcfcf' : '#ff4a3a', 12);
+                const r = calcDamage(m.atk * 1.3, d.def, 1, 0, Math.random, d.evade); this.takeHit(m, r.dmg);
+                if (r.miss) this.dodge(); else this.float(h.x, h.y - 40, `-${r.dmg}`, '#ff4a3a', 12);
                 if (!r.miss) { sfx.hurt(); h.setTintFill(0xff8080); this.s.time.delayedCall(70, () => h.clearTint()); }
                 if (s.hp <= 0) this.s.heroDie();
               }
@@ -919,14 +1074,14 @@ export class Combat {
           if (peer && tgt) { if (m.alive) net?.matk(tgt, m.sid); return; }   // it hits the other player: their game takes the damage
           if (!m.alive || this.s.dead || Math.hypot(h.x - m.x, h.y - m.y) > reach + 30) return;
           const r = calcDamage(m.atk, d.def, 1, 0.05, Math.random, d.evade);
-          s.hp = Math.max(0, s.hp - this.absorb(r.dmg));
+          this.takeHit(m, r.dmg);
           if (!r.miss) {
             sfx.hurt();
             const heavy = m.boss || HEAVY.has(m.m.kind), left = h.x < m.x;
             if (m.boss && hasFx2(`fx_${m.m.key}_hit`)) fx2(this.s, `fx_${m.m.key}_hit`, h.x, h.y - 14, 99953, 0.9)?.setFlipX(left);
             else { playPfx(this.s, m.boss ? 'crit-hit' : heavy ? 'blunt-hit' : base.ranged ? 'hit-spark' : 'claw-swipe', h.x, h.y - (m.boss ? 4 : 6), { scale: m.boss ? 0.6 : heavy ? 0.6 : 0.7, flip: left }); if (m.boss) this.vfx.impact(h.x, h.y - 16, 0xff6a3a, true); }
           }
-          this.float(h.x, h.y - 40, r.miss ? 'MISS' : `-${r.dmg}`, r.miss ? '#cfcfcf' : '#ff6a5a', 10);
+          if (r.miss) this.dodge(); else this.float(h.x, h.y - 40, `-${r.dmg}`, '#ff6a5a', 10);
           if (!r.miss) { h.setTintFill(0xff8080); this.s.time.delayedCall(70, () => h.clearTint()); }
           if (s.hp <= 0) this.s.heroDie();
         };
@@ -991,7 +1146,7 @@ export class Combat {
         m.animal = !!MONSTERS[f.mob.kind]?.animal; m.sp.setAlpha(0); this.s.tweens.add({ targets: m.sp, alpha: 1, duration: 400 });
         if (isHeaven(this.stage?.n ?? 0) && lv && !wb) { const sc0 = scaleStats(MONSTERS[f.mob.kind], lv, !!boss); m.atk = Math.round(sc0.atk * HEAVEN_MON.atk); m.def = sc0.def; }   // (🪽 the room's level for this band)
         if (isRaid(this.stage?.n ?? 0)) m.atk = raidAtk(lv || S().level, raidFlag.wave);   // (⚔ the raid: every raider hits as hard as a monster of the raid's level — the strongest hero's; the weak fall first)
-        if (wb) { m.wb = true; m.atk = Math.round(scaleStats(MONSTERS[f.mob.kind], lv || this.stage?.level || 1, true).atk * WB.atk * (isHeaven(this.stage?.n ?? 0) ? HEAVEN_BOSS.atk : 1)); fx2(this.s, 'fx_boss_spawn', x, y, y + 1, 1.4); }
+        if (wb) { m.wb = true; m.wbg = key === WB_BOSS.key; m.atk = Math.round(scaleStats(MONSTERS[f.mob.kind], lv || this.stage?.level || 1, true).atk * WB.atk * (isHeaven(this.stage?.n ?? 0) ? HEAVEN_BOSS.atk : 1)); fx2(this.s, 'fx_boss_spawn', x, y, y + 1, 1.4); }
       }
       if (!m.alive) continue;
       m.nx = x; m.ny = y; m.dir = d; m.mvF = mv; m.atF = at; m.max = max; if (hp !== undefined) m.hp = hp;
@@ -1033,15 +1188,17 @@ export class Combat {
       const land = () => {
         if (!m.alive || this.s.dead) return;
         const mult = e.k === 'special' ? 2.2 : e.k === 'charge' ? 1.3 : 1, crit = e.k === 'hit' || e.k === 'shot' ? 0.05 : 0;
-        const r = calcDamage(m.atk * mult, d.def, 1, crit, Math.random, e.k === 'special' ? 0 : d.evade);
-        s.hp = Math.max(0, s.hp - this.absorb(r.dmg));
+        // 🌋 the world boss hits a share of the hero's max HP (director: potions and mana run out, heroes fall, go farm more)
+        const r = m.wbg ? (e.k !== 'special' && Math.random() < d.evade * 0.5 ? { dmg: 0, crit: false, miss: true } : { dmg: Math.round(d.maxHp * (WB_HIT[e.k as keyof typeof WB_HIT] ?? 0.13) * (0.9 + Math.random() * 0.2)), crit: false, miss: false })
+          : calcDamage(m.atk * mult, d.def, 1, crit, Math.random, e.k === 'special' ? 0 : d.evade);
+        this.takeHit(m, r.dmg);
         if (!r.miss) {
           sfx.hurt(); h.setTintFill(0xff8080); this.s.time.delayedCall(70, () => h.clearTint());
           const heavy = m.boss || HEAVY.has(m.m.kind), left = h.x < m.x;
           if (m.boss && hasFx2(`fx_${m.m.key}_hit`)) fx2(this.s, `fx_${m.m.key}_hit`, h.x, h.y - 14, 99953, 0.9)?.setFlipX(left);
           else if (e.k !== 'special') playPfx(this.s, m.boss ? 'crit-hit' : heavy ? 'blunt-hit' : e.k === 'shot' ? 'hit-spark' : 'claw-swipe', h.x, h.y - (m.boss ? 4 : 6), { scale: m.boss || heavy ? 0.6 : 0.7, flip: left });
         }
-        this.float(h.x, h.y - 40, r.miss ? 'MISS' : `-${r.dmg}`, r.miss ? '#cfcfcf' : '#ff6a5a', e.k === 'special' ? 13 : 10);
+        if (r.miss) this.dodge(); else this.float(h.x, h.y - 40, `-${r.dmg}`, '#ff6a5a', e.k === 'special' ? 13 : 10);
         if (s.hp <= 0) this.s.heroDie();
       };
       // a shot flies from the monster first (the room already waited for it to arrive: a quick bolt)
@@ -1049,6 +1206,8 @@ export class Combat {
       else land();
     } else if (e.t === 'mfx') {   // a boss's move everyone sees (the damage comes from the room as matk)
       const m = find(e.sid); if (!m || !m.alive) return;
+      if (e.k === 'special') this.danger = { x: e.x, y: e.y, rx: 46 * 1.25, ry: 27.6 * 1.25, until: this.s.time.now + (m.wbg ? WB_SPECIAL_MS : 1100) };   // (🛡 AUTO steps out of the red circle — director 27 Nov)
+      if (m.wbg) { this.wbFx(m, e); return; }   // (🌋 its own, bigger effects)
       if (e.k === 'special') {
         m.atkT = this.s.time.now + 600; if (hasAnim(m.m.key, 'special')) playAnim(m.sp, m.m.key, 'special', m.dir, false);
         const R = 46, warn = this.s.add.ellipse(e.x, e.y, R * 2, R * 1.2, 0xff2a2a, 0.18).setStrokeStyle(2, 0xff5a4a, 0.9).setDepth(2);
@@ -1064,6 +1223,45 @@ export class Combat {
         this.s.tweens.add({ targets: m.sp, alpha: { from: 1, to: 0.75 }, duration: 110, yoyo: true, repeat: 1 });
         this.s.time.delayedCall(380, () => { if (m.alive) { m.sp.clearTint(); this.vfx.dust(m.x, m.y, 8, 22); } });
       }
+    }
+  }
+  /** 🌋 the world boss's moves, drawn in code: the ground burst (a warning ring, then a violet-fire blast with a pillar of
+   *  light and shock rings) and its run (a red flare, a roar, dust) */
+  private wbFx(m: Mon, e: { k: string; x: number; y: number }) {
+    const sc = this.s, h = sc.hero, low = gfx.low;
+    if (e.k === 'special') {
+      m.atkT = sc.time.now + 700; if (hasAnim(m.m.key, 'special')) playAnim(m.sp, m.m.key, 'special', m.dir, false);
+      const R = 46, warn = sc.add.ellipse(e.x, e.y, R * 2, R * 1.2, 0xff2a2a, 0.16).setStrokeStyle(2, 0xff6a3a, 0.95).setDepth(2);
+      const fill = sc.add.ellipse(e.x, e.y, 4, 2.4, 0xff4a2a, 0.35).setDepth(2.1);
+      sc.tweens.add({ targets: fill, scaleX: R * 2 / 4, scaleY: R * 1.2 / 2.4, duration: WB_SPECIAL_MS - 50, ease: 'Quad.easeIn' });   // (fills up just as it goes off)
+      sc.tweens.add({ targets: warn, alpha: { from: 0.45, to: 1 }, duration: 170, yoyo: true, repeat: 4 });
+      sc.time.delayedCall(WB_SPECIAL_MS, () => {
+        warn.destroy(); fill.destroy(); if (!m.alive) return; this.glowTex();
+        const near = Math.hypot(h.x - e.x, h.y - e.y) < 260;
+        if (near && !low) sc.cameras.main.shake(180, 0.006);
+        sfx.bossRoar();
+        const beam = sc.add.rectangle(e.x, e.y - 70, 26, 150, 0xc07aff, 0.55).setBlendMode(Phaser.BlendModes.ADD).setDepth(e.y + 2);
+        const core = sc.add.rectangle(e.x, e.y - 70, 8, 150, 0xfff0d0, 0.9).setBlendMode(Phaser.BlendModes.ADD).setDepth(e.y + 3);
+        sc.tweens.add({ targets: [beam, core], scaleX: { from: 1.6, to: 0 }, alpha: { from: 1, to: 0 }, duration: 520, ease: 'Quad.easeOut', onComplete: () => { beam.destroy(); core.destroy(); } });
+        for (const [col, w, dl] of [[0xff6a3a, 3, 0], [0xc07aff, 2, 90], [0xffd08a, 1.5, 180]] as const) {
+          const ring = sc.add.ellipse(e.x, e.y, 20, 12).setStrokeStyle(w, col, 1).setBlendMode(Phaser.BlendModes.ADD).setDepth(2.5);
+          sc.tweens.add({ targets: ring, scaleX: 6.5, scaleY: 6.5, alpha: 0, duration: 650, delay: dl, ease: 'Cubic.easeOut', onComplete: () => ring.destroy() });
+        }
+        const flash = sc.add.image(e.x, e.y - 8, 'fx_dot').setTint(0xff8a4a).setBlendMode(Phaser.BlendModes.ADD).setDepth(e.y + 4).setScale(5);
+        sc.tweens.add({ targets: flash, scale: 9, alpha: 0, duration: 380, onComplete: () => flash.destroy() });
+        this.sparks(e.x, e.y - 6, 0xffa050, low ? 10 : 22); if (!low) this.sparks(e.x, e.y - 10, 0xc07aff, 16);
+        if (!low) for (let i = 0; i < 7; i++) {   // flying rocks
+          const a = Math.random() * Math.PI * 2, d = 30 + Math.random() * 40, rk = sc.add.rectangle(e.x, e.y - 4, 3, 3, 0x3a2a3a).setDepth(e.y + 5);
+          sc.tweens.add({ targets: rk, x: e.x + Math.cos(a) * d, y: e.y + Math.sin(a) * d * 0.6, duration: 420, ease: 'Quad.easeOut' });
+          sc.tweens.add({ targets: rk, alpha: 0, delay: 300, duration: 200, onComplete: () => rk.destroy() });
+        }
+      });
+    } else if (e.k === 'charge') {   // it runs off to a new spot
+      setIdle(m.sp, m.m.key, m.dir); m.sp.setTint(0xff5a4a); sfx.bossRoar();
+      if (!low) { const au = sc.add.image(m.x, m.y - 60, 'fx_dot').setTint(0xff3a2a).setBlendMode(Phaser.BlendModes.ADD).setDepth(m.y + 1).setScale(4); this.glowTex(); sc.tweens.add({ targets: au, scale: 8, alpha: 0, duration: 500, onComplete: () => au.destroy() }); }
+      sc.tweens.add({ targets: m.sp, alpha: { from: 1, to: 0.75 }, duration: 110, yoyo: true, repeat: 1 });
+      sc.time.delayedCall(WB_CHARGE_WIND, () => { if (m.alive) { m.sp.clearTint(); this.vfx.dust(m.x, m.y, 12, 30); } });
+      if (Math.hypot(h.x - m.x, h.y - m.y) < 500) bus.emit(EV.TOAST, '🌋 ราชันย์กำลังย้ายจุด — ตามไป!', '#ffb08a');
     }
   }
   /** this game moves the monsters (host) or shows the host's (mirror) */
