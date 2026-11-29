@@ -1,4 +1,5 @@
 import type { GameState } from '../core/state';
+import { SKILL_ULT, SKILL_AT } from './skillAt';
 import { fontText, fontOk } from './dmgFont';
 import { WB_BOSS, WB_HIT, WB_SPECIAL_MS, WB_CHARGE_WIND } from '../systems/worldBoss';
 import { MOUNTS } from '../data/mounts';
@@ -479,7 +480,7 @@ export class Combat {
     const fx = Math.cos(aim), fy = Math.sin(aim);
     if (near) this.s.dir = dirOf(fx, fy);
     // the 4th-form finishers get a big PixelLab effect on top (where the hero lands, or on each target hit)
-    const ULT: Record<string, [string, 'land' | 'targets', number]> = { s4_judgment: ['fx_ult_sword', 'land', 360], t4_titan: ['fx_ult_tank', 'land', 340], a4_storm: ['fx_ult_bow', 'targets', 600], m4_meteor: ['fx_ult_mage', 'targets', 650], s5_heaven: ['fx_ult_sword', 'land', 360], t5_wrath: ['fx_ult_tank', 'land', 340], a5_star: ['fx_ult_bow', 'targets', 600], m5_comet: ['fx_ult_mage', 'targets', 650] };   // (form 5's finishers too)
+    const ULT = SKILL_ULT;   // (form 5's finishers too)
     const u = ULT[sk.id];
     if (u && !skin) {
       if (u[1] === 'land') { if (sk.kind !== 'leap') this.s.time.delayedCall(u[2], () => this.fxS(u[0], sk.id + '_ult', h.x, h.y + 4, h.y + 2, 1.3, 1.4)); }   // (a leap's finisher starts in the leap, at the landing spot)
@@ -487,7 +488,7 @@ export class Combat {
     }
     // one designed PixelLab effect per skill (tools/gen_vfx2.py fx_sk_*): the old pixelfx layer and the code-drawn
     // decorations stay quiet for this cast, so nothing stacks (projectiles still fly; they carry the hit)
-    const SK_AT: Record<string, 'hero' | 'front' | 'land' | 'target'> = { v_bash: 'front', s2_cleave: 'front', s2_whirl: 'hero', s2_guard: 'hero', s3_charge: 'land', s3_crusade: 'front', s3_valor: 'hero', s4_blades: 'hero', s4_aegis: 'hero', a2_double: 'target', a2_fan: 'target', a2_focus: 'hero', a3_pierce: 'target', a3_rain: 'target', a3_trap: 'hero', a4_spirit: 'target', a4_wind: 'hero', m2_bolt: 'target', m2_fire: 'target', m2_heal: 'hero', m3_chain: 'target', m3_arcane: 'hero', m3_volley: 'target', m4_void: 'target', m4_dread: 'hero', t2_slam: 'front', t2_wall: 'hero', t2_recover: 'hero', t3_quake: 'hero', t3_ram: 'land', t3_bulwark: 'hero', t4_fortress: 'hero', t4_lion: 'hero' };
+    const SK_AT = SKILL_AT;
     const sfk = 'fx_sk_' + sk.id, designed = hasFx2(sfk);
     if (designed || u || skin) this.vfx.quietUntil = this.s.time.now + (skin ? 2600 : 1300);
     if (skin) {   // (💎 a skin: exactly one effect per skill — its own; director 25 Nov: "at the right angle, never drifting off the hero")
