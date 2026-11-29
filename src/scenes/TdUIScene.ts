@@ -836,16 +836,16 @@ export class TdUIScene extends Phaser.Scene {
     let open = false;
     // (29 Nov: the HUD is rebuilt on a resize / map change — the old button's poll must stop, or it writes to a destroyed text)
     const gone = () => !t.scene || !t.active || !im.scene;
-    const poll = async () => { if (gone()) { ev.remove(); tw.remove(); g.destroy(); return; } const st = await arenaStatus(); if (gone()) return; const was = open; open = !!st && st.phase !== 'closed'; if (open && !was && !isArena((this.td as unknown as { stageN: number }).stageN)) this.arenaPopup(); t.setText(open ? (st!.phase === 'prep' ? tr('🟢 เข้าได้') : tr('⚔ สู้อยู่')) : 'Event PvP').setColor(open ? '#7aff8a' : '#ffe7a0'); tw.timeScale = open ? 2.2 : 1; g.setTint(open ? 0xffe07a : 0xffc84a); };
+    const poll = async () => { if (gone()) { ev.remove(); tw.remove(); g.destroy(); return; } const st = await arenaStatus(); if (gone()) return; const was = open; open = !!st && st.phase !== 'closed'; if (open && !was && !isArena((this.td as unknown as { stageN: number }).stageN)) this.arenaPopup(st?.pot ?? 0); t.setText(open ? (st!.phase === 'prep' ? tr('🟢 เข้าได้') : tr('⚔ สู้อยู่')) : 'Event PvP').setColor(open ? '#7aff8a' : '#ffe7a0'); tw.timeScale = open ? 2.2 : 1; g.setTint(open ? 0xffe07a : 0xffc84a); };
     const ev = this.time.addEvent({ delay: 20000, loop: true, callback: () => void poll() }); void poll();
     t.once('destroy', () => { ev.remove(); tw.remove(); g.destroy(); });
   }
   /** 👑 the event just opened: a big notice in the middle of the screen with a join button (director 29 Nov) */
-  arenaPopup() {
+  arenaPopup(pot = 0) {
     if (document.getElementById('mc-arena-pop')) return;
     const p = document.createElement('div'); p.id = 'mc-arena-pop';
     p.style.cssText = 'position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:40;background:linear-gradient(180deg,#5a3a08,#2a1a04);border:2px solid #ffd84a;border-radius:16px;padding:14px 22px;color:#fff3d0;font:700 15px system-ui;text-align:center;box-shadow:0 0 30px rgba(255,200,60,.6);max-width:92vw';
-    p.innerHTML = `<div style="font-size:20px;color:#ffd84a">👑 ${tr('อีเวนต์ PvP วิหารทองคำมาแล้ว!')}</div><div style="margin:6px 0 10px;font-weight:500;font-size:13px">${tr('เตรียมตัว 5 นาที สู้ 5 นาที • มาช้าก็ยังเข้าได้ • รางวัลรวม 1,000,000 ทองตามอันดับ')}</div>
+    p.innerHTML = `<div style="font-size:20px;color:#ffd84a">👑 ${tr('อีเวนต์ PvP วิหารทองคำมาแล้ว!')}</div><div style="margin:6px 0 10px;font-weight:500;font-size:13px">${tr('เตรียมตัว 5 นาที สู้ 5 นาที • มาช้าก็ยังเข้าได้')} • ${pot ? `${tr('รางวัลตามอันดับ รวม')} ${pot.toLocaleString()} ${tr('ทอง')}` : tr('รอบทดสอบ — ไม่มีรางวัล')}</div>
       <button id="mc-arena-go" style="background:#ffd84a;color:#2a1a04;border:0;border-radius:10px;padding:8px 18px;font:800 15px system-ui;margin-right:8px">⚔ ${tr('เข้าร่วมเลย')}</button><button id="mc-arena-x" style="background:transparent;color:#ffe7a0;border:1px solid #ffd84a;border-radius:10px;padding:8px 14px;font:600 13px system-ui">${tr('ไว้ก่อน')}</button>`;
     document.body.appendChild(p); sfx.levelUp?.();
     const close = () => p.remove();

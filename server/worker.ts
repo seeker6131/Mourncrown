@@ -443,7 +443,7 @@ export default {
       // 🌋 the world boss board (the event window: HP, the top 100, my place)
       if (path === '/weekly') return json(req, await wkBoards(env));
       if (path === '/fashion') return json(req, await fashionTop(env));
-      if (path === '/arena') { const a = await arenaOf(env), now = Date.now(); return json(req, { phase: arenaPhase(a, now), ...(a && arenaPhase(a, now) !== 'closed' ? { start: a.start, fightAt: arenaFightAt(a), ends: arenaEnds(a) } : {}) }); }   // ⚔ the Golden Temple event: open or not   // 👑 the fashion thrones (src/systems/fashion.ts)
+      if (path === '/arena') { const a = await arenaOf(env), now = Date.now(); return json(req, { phase: arenaPhase(a, now), ...(a && arenaPhase(a, now) !== 'closed' ? { start: a.start, fightAt: arenaFightAt(a), ends: arenaEnds(a), pot: a.pot ?? 0 } : {}) }); }   // ⚔ the Golden Temple event: open or not   // 👑 the fashion thrones (src/systems/fashion.ts)
       if (path === '/tower') return json(req, await towerTop(env));   // 🗼 this month's tower board (src/systems/tower.ts)   // 🏆 the weekly boards (src/systems/weekly.ts)
       if (path === '/wboss') return json(req, await (await env.ROOM.get(env.ROOM.idFromName('m600')).fetch(new Request('https://r/wbview?id=' + me.id))).json());
       if (path === '/me') return json(req, { id: me.id, google: !!me.google_sub, name: me.name, admin: (env.ADMINS ?? '').split(',').includes(me.id) });
@@ -541,13 +541,13 @@ export default {
       // (admin) the latest reports: who, about whom, what was said
       // 👑 the back office (public/admin.html): everything about the game, for the admin accounts only (server/cf.json admins)
       if (path.startsWith('/admin/') && path === '/admin/arena' && isAdminId(env, me.id)) {   // ⚔ the Golden Temple event: open now / stop now / status
-        if (req.method === 'POST') { const b = await req.json() as { action?: string }; const v = b.action === 'open' ? { start: Date.now() } : null; await kvSet(env, 'arena', v ? JSON.stringify(v) : ''); arenaC = { at: Date.now(), v }; await flag(env, me.id, 'admin:arena', b.action === 'open' ? 'open' : 'stop');
+        if (req.method === 'POST') { const b = await req.json() as { action?: string; pot?: number }; const v = b.action === 'open' ? { start: Date.now(), pot: Math.max(0, Math.min(100_000_000, Math.floor(Number(b.pot) || 0))) } : null; await kvSet(env, 'arena', v ? JSON.stringify(v) : ''); arenaC = { at: Date.now(), v }; await flag(env, me.id, 'admin:arena', b.action === 'open' ? 'open' : 'stop');
           if (v) {   // (director 29 Nov: "a big notice to everyone that the event is on") world chat at once + the in-game banner for its 10 minutes
-            const cw = env.ROOM.get(env.ROOM.idFromName('chat-world')), text = '👑 อีเวนต์ PvP วิหารทองคำเปิดแล้ว! กดปุ่ม Event PvP ที่แถบบนเพื่อเข้าร่วม • เตรียมตัว 5 นาที สู้ 5 นาที • มาช้าก็ยังเข้าได้ • รางวัลรวม 1,000,000 ทอง';
+            const cw = env.ROOM.get(env.ROOM.idFromName('chat-world')), text = `👑 อีเวนต์ PvP วิหารทองคำเปิดแล้ว! กดปุ่ม Event PvP ที่แถบบนเพื่อเข้าร่วม • เตรียมตัว 5 นาที สู้ 5 นาที • มาช้าก็ยังเข้าได้ • ${v.pot ? `รางวัลรวม ${v.pot.toLocaleString()} ทอง` : 'รอบทดสอบ (ไม่มีรางวัล)'}`;
             await cw.fetch(new Request('https://r/say', { method: 'POST', body: JSON.stringify({ text }) })).catch(() => undefined);
             await cw.fetch(new Request('https://r/ann', { method: 'POST', body: JSON.stringify({ text, mins: 10 }) })).catch(() => undefined);
           } }
-        const a = await arenaOf(env), now = Date.now(); return json(req, { phase: arenaPhase(a, now), ...(a ? { start: a.start, fightAt: arenaFightAt(a), ends: arenaEnds(a) } : {}) });
+        const a = await arenaOf(env), now = Date.now(); return json(req, { phase: arenaPhase(a, now), ...(a ? { start: a.start, fightAt: arenaFightAt(a), ends: arenaEnds(a), pot: a.pot ?? 0 } : {}) });
       }
       if (path.startsWith('/admin/')) {
         if (!(env.ADMINS ?? '').split(',').includes(me.id)) return json(req, { error: 'admin' }, 403);
@@ -1652,14 +1652,14 @@ export class Room {
     this.brOut(tg.id, me);   // (out of the round — nothing farmed is lost)
   }
   // ---------------------------------------------------------------- ⚔ the Golden Temple event (src/systems/arena.ts): opened from the back office
-  arena: (ArenaScore & { r: number; sp: Record<string, number>; paid?: boolean }) | null = null; arenaLoaded = false; arenaSaveT = 0; arenaOutT = 0;
+  arena: (ArenaScore & { r: number; sp: Record<string, number>; paid?: boolean; pot?: number }) | null = null; arenaLoaded = false; arenaSaveT = 0; arenaOutT = 0;
   /** this opening's score (its id = the opening's start) — null while it is closed */
   private async arenaGet(now: number) {
     if (!this.arenaLoaded) { this.arenaLoaded = true; this.arena = await this.store.get('arena').catch(() => null) as typeof this.arena; }
     const ses = await arenaOf(this.env);
     if (this.arena && !this.arena.paid && (!ses || ses.start !== this.arena.r || now >= arenaEnds(ses))) { await this.arenaFinish(this.arena); }   // (over: the score, the pay, everyone home)
     if (!ses || arenaPhase(ses, now) === 'closed') return null;
-    if (!this.arena || this.arena.r !== ses.start) this.arena = { r: ses.start, kills: {}, deaths: {}, names: {}, first: {}, last: {}, sp: {} };
+    if (!this.arena || this.arena.r !== ses.start) this.arena = { r: ses.start, kills: {}, deaths: {}, names: {}, first: {}, last: {}, sp: {}, pot: ses.pot ?? 0 };
     return this.arena;
   }
   private arenaSave(force = false) { const now = Date.now(); if (!force && now - this.arenaSaveT < 3000) return; this.arenaSaveT = now; this.store.put('arena', this.arena).catch(() => undefined); }
@@ -1667,7 +1667,7 @@ export class Room {
   private async arenaOut(a: NonNullable<typeof this.arena>, now: number, force = false) {
     if (!force && now - this.arenaOutT < 1000) return; this.arenaOutT = now;
     const ses = { start: a.r };
-    this.send({ t: 'ascore', r: a.r, fightAt: arenaFightAt(ses), ends: arenaEnds(ses), rows: arenaRows(a).slice(0, 10).map(x => ({ id: x.id, name: x.name, k: x.k, d: x.d })), n: Object.keys(a.names).length });
+    this.send({ t: 'ascore', r: a.r, pot: a.pot ?? 0, fightAt: arenaFightAt(ses), ends: arenaEnds(ses), rows: arenaRows(a).slice(0, 10).map(x => ({ id: x.id, name: x.name, k: x.k, d: x.d })), n: Object.keys(a.names).length });
   }
   /** a hero is here (every position): in the list, its time counted; after the end: sent home */
   private async arenaSeen(ws: WebSocket, me: Who, now: number) {
@@ -1705,8 +1705,8 @@ export class Room {
   /** the opening is over: the crown, the pot by mail (once each), everyone sent home */
   private async arenaFinish(a: NonNullable<typeof this.arena>) {
     if (a.paid) return; a.paid = true; this.store.put('arena', a).catch(() => undefined);
-    const res = arenaResult(a);
-    this.send({ t: 'aend', r: a.r, champ: res.champ ? { name: res.champ.name, k: res.champ.k, d: res.champ.d } : null, share: res.share, n: res.payees.length, rows: res.rows.slice(0, 10).map(x => ({ id: x.id, name: x.name, k: x.k, d: x.d, g: res.pay[x.id] ?? 0 })), pays: res.pay, home: 1 });
+    const res = arenaResult(a, a.pot ?? 0);   // (0 = the admin's test round: the score, no prizes)
+    this.send({ t: 'aend', r: a.r, pot: res.pot, champ: res.champ ? { name: res.champ.name, k: res.champ.k, d: res.champ.d } : null, share: res.share, n: res.payees.length, rows: res.rows.slice(0, 10).map(x => ({ id: x.id, name: x.name, k: x.k, d: x.d, g: res.pay[x.id] ?? 0 })), pays: res.pay, home: 1 });
     await Promise.allSettled(res.payees.map(id => this.env.PLAYER.get(this.env.PLAYER.idFromName(id)).fetch(new Request('https://p/arenapay?id=' + id, { method: 'POST', body: JSON.stringify({ r: a.r, gold: res.pay[id] ?? 0, rank: res.payees.indexOf(id) + 1, champ: res.champ?.id === id, k: a.kills[id] ?? 0, d: a.deaths[id] ?? 0, n: res.payees.length, cname: res.champ?.name ?? '' }) }))));
   }
   /** to everyone in this room */
@@ -2589,7 +2589,7 @@ export class Player {
       const b = JSON.parse(await req.text()) as { r?: number; gold?: number; rank?: number; champ?: boolean; k?: number; d?: number; n?: number; cname?: string }, sn = this.snap();
       const r = Number(b.r) || 0, gold = Math.max(0, Math.min(1_000_000, Math.floor(Number(b.gold) || 0)));
       if (r && gold) {
-        addMail(this.st as unknown as GameState, { id: 'arena-' + r, from: 'วิหารทองคำ', title: b.champ ? '👑 แชมป์ศึกวิหารทองคำ!' : '⚔ ส่วนแบ่งศึกวิหารทองคำ', text: `${b.champ ? 'คุณคือแชมป์รอบนี้! ' : b.cname ? `แชมป์รอบนี้: ${String(b.cname).slice(0, 24)} • ` : ''}คุณได้อันดับ ${Number(b.rank) || 0} จาก ${Number(b.n) || 1} คน • ล้ม ${Number(b.k) || 0} ตาย ${Number(b.d) || 0} • รางวัลตามอันดับจากกองกลาง 1,000,000 ทอง`, gold });
+        addMail(this.st as unknown as GameState, { id: 'arena-' + r, from: 'วิหารทองคำ', title: b.champ ? '👑 แชมป์ศึกวิหารทองคำ!' : '⚔ ส่วนแบ่งศึกวิหารทองคำ', text: `${b.champ ? 'คุณคือแชมป์รอบนี้! ' : b.cname ? `แชมป์รอบนี้: ${String(b.cname).slice(0, 24)} • ` : ''}คุณได้อันดับ ${Number(b.rank) || 0} จาก ${Number(b.n) || 1} คน • ล้ม ${Number(b.k) || 0} ตาย ${Number(b.d) || 0} • รางวัลตามอันดับ`, gold });
         await this.later(); this.send({ t: 'note', own: this.diff(sn), text: `📬 ส่วนแบ่งศึกวิหารทองคำ 💰${gold.toLocaleString()} — เปิดที่ เมนู → 📬 จดหมาย` });
       }
       return new Response('{}');

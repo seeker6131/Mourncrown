@@ -28,7 +28,7 @@ export async function weeklyBoard(): Promise<Record<string, unknown> | null> { i
 /** 👑 the fashion thrones' top 3 + honour guard (server/worker.ts fashionTop) — null when offline / not signed in */
 export async function fashionBoard(): Promise<{ top: { name: string; v: number; look?: unknown; mounts?: string[]; pet?: string }[]; guard: { id: string; owner: string }[] } | null> { if (!ok() || !acc()) return null; try { const r = await req('/fashion'); return r.status === 200 ? r.body as never : null; } catch { return null; } }
 /** ⚔ the Golden Temple event: closed / prep / fight (the back office opens it) */
-export async function arenaStatus(): Promise<{ phase: 'closed' | 'prep' | 'fight'; start?: number; fightAt?: number; ends?: number } | null> { if (!ok() || !acc()) return null; try { const r = await req('/arena'); return r.status === 200 ? r.body as never : null; } catch { return null; } }
+export async function arenaStatus(): Promise<{ phase: 'closed' | 'prep' | 'fight'; start?: number; fightAt?: number; ends?: number; pot?: number } | null> { if (!ok() || !acc()) return null; try { const r = await req('/arena'); return r.status === 200 ? r.body as never : null; } catch { return null; } }
 /** 🛟 problem reports from this device (net/probe.ts) — true when the server took them */
 export async function sendProbes(list: unknown[]): Promise<boolean> { if (!ok() || !acc()) return false; try { const r = await req('/probe', { method: 'POST', body: JSON.stringify({ list }), keepalive: true }); return r.status === 200; } catch { return false; } }
 /** 🗼 this month's tower board (top 10 + my floor) — null when offline / not signed in */

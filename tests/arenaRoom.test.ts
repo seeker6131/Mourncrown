@@ -16,7 +16,7 @@ class FakeWS { att: Record<string, unknown> | undefined; out: Record<string, unk
 afterEach(() => { vi.useRealTimers(); __arenaSet(null); });
 
 it('👑 the Golden Temple event on the server: no hits while getting ready, the room counts KOs, respawn, the end pays everyone and sends them home', async () => {
-  const S = Date.UTC(2026, 10, 29, 13, 0); vi.useFakeTimers(); vi.setSystemTime(S); __arenaSet({ start: S });
+  const S = Date.UTC(2026, 10, 29, 13, 0); vi.useFakeTimers(); vi.setSystemTime(S); __arenaSet({ start: S, pot: ARENA_POT });
   const w = world(), room = 'm800';
   const join = (id: string) => { const s = new FakeWS(); s.att = { id, room, name: 'P' + id, n: 0, win: 0, chatT: 0, join: S - 60000, bud: 0, budT: S }; w.socks.push(s); return s; };
   const msg = (s: FakeWS, m: Record<string, unknown>) => { s.att!.n = 0; return w.room.webSocketMessage(s as never, JSON.stringify(m)); };
@@ -55,4 +55,15 @@ it('👑 the Golden Temple event on the server: no hits while getting ready, the
   // after the end: anyone still moving is sent home, nobody is paid twice
   await pos(b); for (let i = 0; i < 10; i++) await Promise.resolve();
   expect(b.got('aend').slice(-1)[0]).toMatchObject({ home: 1 }); expect(w.calls.filter(q => q.path === '/arenapay').length).toBe(3);
+});
+
+it('🧪 a test round (prize 0): the score and the end as usual, nobody paid', async () => {
+  const S = Date.UTC(2026, 10, 29, 15, 0); vi.useFakeTimers(); vi.setSystemTime(S); __arenaSet({ start: S, pot: 0 });
+  const w = world(), room = 'm800';
+  const join = (id: string) => { const s = new FakeWS(); s.att = { id, room, name: 'P' + id, n: 0, win: 0, chatT: 0, join: S - 60000, bud: 0, budT: S }; w.socks.push(s); return s; };
+  const pos = (s: FakeWS) => { s.att!.n = 0; return w.room.webSocketMessage(s as never, JSON.stringify({ t: 'p', x: 500, y: 500, d: 0, hp: 100, lv: 50 })); };
+  const a = join('A'), b = join('B'); await pos(a); await pos(b);
+  vi.setSystemTime(S + ARENA_PREP_MS + ARENA_FIGHT_MS + 1000); await pos(a); for (let i = 0; i < 10; i++) await Promise.resolve();
+  expect(a.got('aend').find(m => m.r)).toMatchObject({ pot: 0, home: 1 });
+  expect(w.calls.filter(q => q.path === '/arenapay').length).toBe(0);
 });

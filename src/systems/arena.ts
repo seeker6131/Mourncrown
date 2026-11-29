@@ -13,7 +13,7 @@ export const ARENA_POT = 1_000_000;
 /** in the session at least this long (or a knock-out) to share the pot */
 export const ARENA_MIN_STAY_MS = 60000;
 /** an opening (its start time, from the back office) */
-export interface ArenaSession { start: number }
+export interface ArenaSession { start: number; /** the prize gold (the back office sets it; 0 = a test round: no prizes) */ pot?: number }
 export const arenaFightAt = (a: ArenaSession) => a.start + ARENA_PREP_MS;
 export const arenaEnds = (a: ArenaSession) => a.start + ARENA_PREP_MS + ARENA_FIGHT_MS;
 export type ArenaPhase = 'closed' | 'prep' | 'fight';
@@ -27,14 +27,14 @@ export function arenaRows(a: ArenaScore) {
 /** the end: the champion (needs at least one knock-out) and the pot shared BY RANK (director 29 Nov: "1st gets the most, then
  *  down the table, all of it adding up to exactly 1M") — weights n, n-1 … 1 over the table of those who took part (a minute in,
  *  or a knock-out); the odd gold from rounding goes to the 1st */
-export function arenaResult(a: ArenaScore) {
+export function arenaResult(a: ArenaScore, pot = ARENA_POT) {
   const rows = arenaRows(a), champ = rows[0] && rows[0].k > 0 ? rows[0] : null;
   const ok = new Set(Object.keys(a.names).filter(id => (a.last[id] ?? 0) - (a.first[id] ?? 0) >= ARENA_MIN_STAY_MS || (a.kills[id] ?? 0) > 0));
   const payees = rows.filter(r => ok.has(r.id)).map(r => r.id), n = payees.length, W = n * (n + 1) / 2;
   const pay: Record<string, number> = {}; let given = 0;
-  payees.forEach((id, i) => { pay[id] = Math.floor(ARENA_POT * (n - i) / W); given += pay[id]; });
-  if (n) pay[payees[0]] += ARENA_POT - given;
-  return { champ, rows, payees, pay, share: n ? Math.floor(ARENA_POT / n) : 0 };
+  payees.forEach((id, i) => { pay[id] = Math.floor(pot * (n - i) / W); given += pay[id]; });
+  if (n && pot > 0) pay[payees[0]] += pot - given;
+  return { champ, rows, payees: pot > 0 ? payees : [], pay: pot > 0 ? pay : {}, share: n && pot > 0 ? Math.floor(pot / n) : 0, pot };
 }
 
 /** (device) this scene is the Golden Temple: everyone's skills show and sound (world/others.ts) */

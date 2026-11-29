@@ -1691,7 +1691,7 @@ export class TopDownScene extends Phaser.Scene {
         if (!st || st.phase === 'closed') { sfx.error(); bus.emit(EV.TOAST, '👑 อีเวนต์ PvP วิหารทองคำยังไม่เปิด — รอประกาศจากทีมงาน', '#ffb08a'); return; }
         if (!this.sys.isActive()) return;
         if (s.outfit === 'gather') s.outfit = 'hunt';
-        bus.emit(EV.TOAST, '👑 ศึกวิหารทองคำ: เตรียมตัว 5 นาที แล้วสู้ 5 นาที • ล้มมากสุดได้แชมป์ • ตายแล้วเกิดใหม่ใน 5 วิ • จบแล้วแบ่งทอง 1,000,000 เข้าจดหมาย', '#ffd84a');
+        bus.emit(EV.TOAST, `👑 ${tr('ศึกวิหารทองคำ: เตรียมตัว 5 นาที แล้วสู้ 5 นาที • ล้มมากสุดได้แชมป์ • ตายแล้วเกิดใหม่ใน 5 วิ')} • ${st.pot ? `${tr('รางวัลตามอันดับ รวม')} ${st.pot.toLocaleString()} ${tr('ทอง')}` : tr('รอบทดสอบ — ไม่มีรางวัล')}`, '#ffd84a');
         saveGame(s); this.portalCool = this.time.now + 99999; this.cameras.main.fadeOut(250); this.time.delayedCall(260, () => showWait()); this.time.delayedCall(300, () => this.scene.restart({ stage: ARENA }));
       });
       return;
@@ -3065,7 +3065,7 @@ export class TopDownScene extends Phaser.Scene {
       <div style="font-size:18px;color:#ffd84a">👑 ${tr('จบรอบศึกวิหารทองคำ')}</div>
       <div style="margin:8px 0;font-size:15px">${e.champ ? `${tr('แชมป์')}: <b style="color:#ffd84a">${esc(e.champ.name)}</b> (${e.champ.k} ${tr('ล้ม')} / ${e.champ.d} ${tr('ตาย')})` : tr('รอบนี้ไม่มีใครล้มใคร')}</div>
       <div>${e.rows.map((r, i) => `${i + 1}. ${esc(r.name)} — ${r.k}/${r.d}${r.g ? ` • 💰${r.g.toLocaleString()}` : ''}`).join('<br>')}</div>
-      <div style="margin-top:8px;color:#9ad8ff">💰 ${tr('รางวัลตามอันดับ รวม 1,000,000 ทอง')}${e.pays?.[me] ? ` • ${tr('คุณได้')} ${e.pays[me].toLocaleString()} ${tr('ทอง (ส่งเข้าจดหมาย)')}` : ''}</div>
+      <div style="margin-top:8px;color:#9ad8ff">💰 ${e.pot === 0 ? tr('รอบทดสอบ — ไม่มีรางวัล') : `${tr('รางวัลตามอันดับ รวม')} ${(e.pot ?? 1_000_000).toLocaleString()} ${tr('ทอง')}`}${e.pays?.[me] ? ` • ${tr('คุณได้')} ${e.pays[me].toLocaleString()} ${tr('ทอง (ส่งเข้าจดหมาย)')}` : ''}</div>
       <div style="margin-top:6px;font-size:11px;opacity:.8">${tr('กำลังพากลับหมู่บ้าน...')}</div></div>`;
     p.onclick = () => p.remove(); document.body.appendChild(p); setTimeout(() => p.remove(), 9000);
     sfx.levelUp?.();
