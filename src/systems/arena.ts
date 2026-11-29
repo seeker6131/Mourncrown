@@ -1,0 +1,28 @@
+// ⚔ The Golden Temple free-for-all (director 29 Nov): open all the time, every class, every level. A round lasts 10 minutes on
+// the clock; anyone can walk in any time. Fall → back in 5 s at a random spot away from the others. When the round ends the
+// most knock-outs wins the crown (a tie: fewer falls); the pot of 1,000,000 gold is shared out equally by everyone who took
+// part in the round (stayed at least a minute — no walk-in / walk-out sharing). The room (server/worker.ts) keeps the score.
+export const ARENA_ROUND_MS = 10 * 60000;
+export const ARENA_RESPAWN_MS = 5000;
+/** just (re)spawned: nobody can hurt you, and you cannot strike, for this long */
+export const ARENA_SHIELD_MS = 3000;
+export const ARENA_POT = 1_000_000;
+/** in the round at least this long to share the pot */
+export const ARENA_MIN_STAY_MS = 60000;
+export const arenaRound = (now: number) => Math.floor(now / ARENA_ROUND_MS);
+export const arenaEnds = (r: number) => (r + 1) * ARENA_ROUND_MS;
+export interface ArenaScore { kills: Record<string, number>; deaths: Record<string, number>; names: Record<string, string>; first: Record<string, number>; last: Record<string, number> }
+/** the table, best first: most knock-outs, then fewest falls, then whoever came first */
+export function arenaRows(a: ArenaScore) {
+  return Object.keys(a.names).map(id => ({ id, name: a.names[id], k: a.kills[id] ?? 0, d: a.deaths[id] ?? 0, t: a.first[id] ?? 0 }))
+    .sort((x, y) => y.k - x.k || x.d - y.d || x.t - y.t);
+}
+/** the end of a round: the champion (needs at least one knock-out) and who shares the pot, and how much each */
+export function arenaResult(a: ArenaScore) {
+  const rows = arenaRows(a), champ = rows[0] && rows[0].k > 0 ? rows[0] : null;
+  const payees = Object.keys(a.names).filter(id => (a.last[id] ?? 0) - (a.first[id] ?? 0) >= ARENA_MIN_STAY_MS || (a.kills[id] ?? 0) > 0);
+  return { champ, rows, payees, share: payees.length ? Math.floor(ARENA_POT / payees.length) : 0 };
+}
+
+/** (device) this scene is the Golden Temple: everyone's skills show and sound (world/others.ts) */
+export const arenaFlag = { on: false };

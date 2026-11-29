@@ -1,6 +1,7 @@
 // Other real players in this map (net/room.ts): their own hero form, name over the head with the HP bar under it, the
 // VIP aura by card, a chat bubble when they talk. Positions are smoothed between the updates the server relays.
 import { wbFlag } from '../systems/worldBoss';
+import { arenaFlag } from '../systems/arena';
 import { SkinFx, skinFxAt } from './skinFx';
 import { SKIN_BY_ID, SKIN_SCALE, type SkinDef } from '../data/skins';
 import { AuraView } from './auraView';
@@ -49,7 +50,7 @@ export class OtherPlayers {
       v.dir = e.d; v.busy = this.sc.time.now + 450; playAnim(v.sp, v.form, k, e.d, false);
       v.sp.off('animationcomplete').once('animationcomplete', () => { if (!v.moving && v.sp.active) setIdle(v.sp, v.form, v.dir); });
       if (v.sk && !gfx.low) { this.skinHit(v, e.s, e.d); return; }   // (💎 director 25 Nov: everyone sees a skin's own effects — its skills and its normal hits, in the village too)
-      if (e.s && (raidFlag.on || wbFlag.on || this.bossOut())) this.skillFx(v, e.s, e.d);   // (🌋 director: in the world boss's room everyone's skills show too — 29 Nov: and on any map while a roaming boss / bounty lord is out; the sound even on low graphics)
+      if (e.s && (raidFlag.on || wbFlag.on || arenaFlag.on || this.bossOut())) this.skillFx(v, e.s, e.d);   // (🌋 director: in the world boss's room everyone's skills show too — 29 Nov: and on any map while a roaming boss / bounty lord is out; the sound even on low graphics)
     }
   }
   /** (director 29 Nov: "hear and see the others' skills when they fight the boss — make it epic") a roaming boss / bounty lord
@@ -61,7 +62,7 @@ export class OtherPlayers {
     const self = !!sk && ['buff', 'heal', 'shield', 'spin', 'nova'].includes(sk.kind), far = !!sk && ['rain', 'shot', 'pierce'].includes(sk.kind);
     const dist = self ? 0 : far ? 50 : 22, at = () => ({ x: v.sp.x + fx * dist, y: v.sp.y - 18 + fy * dist * 0.6 });
     this.sc.time.delayedCall(sk ? (far ? 300 : 120) : 200, () => { if (!v.sp.active) return; const p = at(); skinFxAt(this.sc, def, sk ? skill! : 'hit', p.x, p.y, v.sp.y + 3, { flip: fx < -0.2, alpha: 0.8 }); });
-    if (skill && (raidFlag.on || wbFlag.on || this.bossOut())) { const me = (this.sc as unknown as { hero?: { x: number; y: number } }).hero, dd = me ? Math.hypot(me.x - v.sp.x, me.y - v.sp.y) : 0; if (sk && dd < 520) playSkill(sk, 0.4 * (1 - dd / 650)); }
+    if (skill && (raidFlag.on || wbFlag.on || arenaFlag.on || this.bossOut())) { const me = (this.sc as unknown as { hero?: { x: number; y: number } }).hero, dd = me ? Math.hypot(me.x - v.sp.x, me.y - v.sp.y) : 0; if (sk && dd < 520) playSkill(sk, 0.4 * (1 - dd / 650)); }
   }
   /** ⚔ a friend's skill on a boss map (the raid, the world boss, a roaming boss / bounty lord out): its effect, a little fainter,
    *  and its sound, softer than your own and fading with distance */

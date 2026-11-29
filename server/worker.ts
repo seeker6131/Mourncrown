@@ -48,7 +48,8 @@ import { WING_BY_ID } from '../src/data/wings';
 import { xmasGift } from '../src/systems/xmas';
 import { towerMonth } from '../src/systems/tower';
 import { MOUNTS } from '../src/data/mounts';
-import { isRaid, isHeaven, heavenStage, isWbMap } from '../src/world/stages';
+import { isRaid, isHeaven, heavenStage, isWbMap, isArena } from '../src/world/stages';
+import { arenaRound, arenaEnds, arenaRows, arenaResult, ARENA_RESPAWN_MS, ARENA_SHIELD_MS, type ArenaScore } from '../src/systems/arena';
 import { WB_EV_FIRST, WB_DAYS, WB_HP, WB_MIN, WB_BANDS, wbBand, wbOpen, milesCrossed, giveWb, rankReward, fmtDmg, type WbEv } from '../src/systems/worldBoss';
 import { TOWN_BLDS, TOWN_NAME, setTown, repairNeed, repairPoints, repairProgress, isRepaired, type TownRow, type TownBld } from '../src/systems/town';
 import { RAID_SECS, RAID_MIN_KILLS, RAID_ON, raidChest, nextRaid, type RaidPlan } from '../src/systems/townRaid';
@@ -1635,6 +1636,55 @@ export class Room {
     if (cur > 0) return;
     this.brOut(tg.id, me);   // (out of the round — nothing farmed is lost)
   }
+  // ---------------------------------------------------------------- ⚔ the Golden Temple free-for-all (src/systems/arena.ts)
+  arena: (ArenaScore & { r: number; sp: Record<string, number>; paid?: boolean }) | null = null; arenaLoaded = false; arenaSaveT = 0; arenaOutT = 0;
+  private async arenaGet(now: number) {
+    if (!this.arenaLoaded) { this.arenaLoaded = true; this.arena = await this.store.get('arena').catch(() => null) as typeof this.arena; }
+    const r = arenaRound(now);
+    if (this.arena && this.arena.r !== r) { await this.arenaFinish(this.arena); this.arena = null; }
+    if (!this.arena) this.arena = { r, kills: {}, deaths: {}, names: {}, first: {}, last: {}, sp: {} };
+    return this.arena;
+  }
+  private arenaSave(force = false) { const now = Date.now(); if (!force && now - this.arenaSaveT < 3000) return; this.arenaSaveT = now; this.store.put('arena', this.arena).catch(() => undefined); }
+  /** the score to everyone (a second apart at most) */
+  private arenaOut(a: NonNullable<typeof this.arena>, now: number, force = false) {
+    if (!force && now - this.arenaOutT < 1000) return; this.arenaOutT = now;
+    this.send({ t: 'ascore', r: a.r, ends: arenaEnds(a.r), rows: arenaRows(a).slice(0, 10).map(x => ({ id: x.id, name: x.name, k: x.k, d: x.d })), n: Object.keys(a.names).length });
+  }
+  /** a hero is here (every position): in the round's list, its time in the round counted */
+  private async arenaSeen(ws: WebSocket, me: Who, now: number) {
+    const a = await this.arenaGet(now);
+    if (!a.names[me.id]) { a.names[me.id] = me.name; a.first[me.id] = now; a.sp[me.id] = now; this.arenaOut(a, now, true); this.arenaSave(true); }
+    a.last[me.id] = now; this.arenaSave(); this.arenaOut(a, now);
+  }
+  private async arenaMsg(ws: WebSocket, me: Who, m: Record<string, unknown>, now: number) {
+    const a = await this.arenaGet(now);
+    if (m.t === 'ares') { if (me.dead && now - me.dead >= ARENA_RESPAWN_MS - 500) { me.dead = 0; me.php = undefined; (ws as WSX).serializeAttachment(me); a.sp[me.id] = now; } return; }   // (back in after a fall)
+    const meP = me.p as { x: number; y: number; hp: number } | undefined; if (!meP || me.dead || now - (a.sp[me.id] ?? 0) < ARENA_SHIELD_MS) return;
+    const tgtId = String(m.to ?? ''), tw = this.all().find(x => x.a.id === tgtId); if (!tw || tgtId === me.id) return;
+    const tg = tw.a, tp = tg.p as { x: number; y: number; hp: number } | undefined; if (!tp || tg.dead || now - (a.sp[tgtId] ?? 0) < ARENA_SHIELD_MS) return;
+    const st = await this.pvStat(ws, me, now), bb = await this.pvStat(tw.w, tg, now); if (!st || !bb) return;
+    const skill = m.k === 'sk', ranged = st.cls === 'archer' || st.cls === 'mage';
+    if (now - (me.paT ?? 0) < Math.max(450, st.iv * 0.8) * (skill ? 0.5 : 1)) return;
+    const dist = Math.hypot(tp.x - meP.x, tp.y - meP.y); if (dist > (ranged || skill ? 180 : 64)) return;
+    me.paT = now; (ws as WSX).serializeAttachment(me);
+    const dmg = pvpDamage(st, bb, { skill, dist, crit: Math.random() < Math.min(0.5, st.crit) });
+    const back = tg.php === undefined ? bb.hp : Math.min(bb.hp, tg.php + (now - (tg.phT ?? now)) / 1000 * bb.hp * 0.04);
+    const cur = Math.min(back, bb.hp * Math.max(1, tp.hp) / 100) - dmg; tg.phT = now; tg.php = Math.max(0, cur);
+    this.send({ t: 'php', id: tg.id, by: me.id, dmg, hp: Math.max(0, Math.round(100 * cur / bb.hp)) });
+    if (cur > 0) { (tw.w as WSX).serializeAttachment(tg); return; }
+    tg.dead = now; tg.php = undefined; (tw.w as WSX).serializeAttachment(tg);
+    a.kills[me.id] = (a.kills[me.id] ?? 0) + 1; a.deaths[tg.id] = (a.deaths[tg.id] ?? 0) + 1; a.names[me.id] ??= me.name; a.names[tg.id] ??= tg.name;
+    this.send({ t: 'pkill', id: tg.id, name: tg.name, by: me.id, kname: me.name, arena: 1 });
+    this.arenaSave(true); this.arenaOut(a, now, true);
+  }
+  /** a round is over: the crown and the pot (each payee gets a letter with the gold, once) */
+  private async arenaFinish(a: NonNullable<typeof this.arena>) {
+    if (a.paid) return; a.paid = true; this.store.put('arena', a).catch(() => undefined);
+    const res = arenaResult(a);
+    this.send({ t: 'aend', r: a.r, champ: res.champ ? { name: res.champ.name, k: res.champ.k, d: res.champ.d } : null, share: res.share, n: res.payees.length, rows: res.rows.slice(0, 5).map(x => ({ name: x.name, k: x.k, d: x.d })) });
+    await Promise.allSettled(res.payees.map(id => this.env.PLAYER.get(this.env.PLAYER.idFromName(id)).fetch(new Request('https://p/arenapay?id=' + id, { method: 'POST', body: JSON.stringify({ r: a.r, gold: res.share, champ: res.champ?.id === id, k: a.kills[id] ?? 0, d: a.deaths[id] ?? 0, n: res.payees.length, cname: res.champ?.name ?? '' }) }))));
+  }
   /** to everyone in this room */
   private send(o: unknown) { const t = JSON.stringify(o); for (const w of this.state.getWebSockets()) { try { w.send(t); } catch { /* closing */ } } }
   private others(ws: WebSocket, msg: string) { for (const w of this.state.getWebSockets()) if (w !== ws) { try { w.send(msg); } catch { /* closing */ } } }
@@ -1671,6 +1721,7 @@ export class Room {
         }
       }
       me.p = p; (ws as WSX).serializeAttachment(me);
+      if (isArena(mapOfRoom(room))) await this.arenaSeen(ws, me, now);
       if (isPvp(mapOfRoom(room))) {
         const b = await this.brGet(room); b.names[me.id] = me.name;
         if (me.brSeen !== b.id) { me.brSeen = b.id; (ws as WSX).serializeAttachment(me); try { ws.send(JSON.stringify({ t: 'bteams', teams: this.brTeamsOut(), started: !!b.roster, done: b.done, alive: b.alive })); } catch { /* closing */ } }
@@ -1701,6 +1752,8 @@ export class Room {
       this.choose(room);
     } else if ((m.t === 'tcreate' || m.t === 'tjoin' || m.t === 'tleave') && isPvp(mapOfRoom(room))) {
       await this.brGet(room); this.brTeamMsg(me, m, now);
+    } else if ((m.t === 'pa' || m.t === 'ares') && isArena(mapOfRoom(room))) {   // ⚔ the Golden Temple free-for-all
+      await this.arenaMsg(ws, me, m, now);
     } else if ((m.t === 'pa' || m.t === 'ppick' || m.t === 'pcopen' || m.t === 'pcdone') && isPvp(mapOfRoom(room))) {   // ⚔ PvP: I hit a hero / I pick up battlefield loot
       await this.pvpMsg(ws, me, m, now);
     } else if (m.t === 'dmg' && this.sim) {   // I hit a monster: the room takes the HP off (no more than this hero could deal)
@@ -2503,6 +2556,15 @@ export class Player {
     if (u.pathname === '/wkpay' && this.st) {   // 🏆 a weekly-board place (from wkPayout): the 7-day title + the gift letter, once
       const b = JSON.parse(await req.text()) as { w?: number; k?: string; rank?: number }, sn = this.snap();
       if (WK_BOARDS.some(q => q.k === b.k) && wkPay(this.st as unknown as GameState, Number(b.w) || 0, b.k as WkBoard, Number(b.rank) || 0, Date.now())) { await this.later(); this.send({ t: 'note', own: this.diff(sn), text: '🏆 คุณติดอันดับประจำสัปดาห์! รางวัลอยู่ใน 📬 จดหมาย' }); }
+      return new Response('{}');
+    }
+    if (u.pathname === '/arenapay' && this.st) {   // ⚔ the Golden Temple round's share of the pot (from its room): a letter with the gold, once a round
+      const b = JSON.parse(await req.text()) as { r?: number; gold?: number; champ?: boolean; k?: number; d?: number; n?: number; cname?: string }, sn = this.snap();
+      const r = Number(b.r) || 0, gold = Math.max(0, Math.min(1_000_000, Math.floor(Number(b.gold) || 0)));
+      if (r && gold) {
+        addMail(this.st as unknown as GameState, { id: 'arena-' + r, from: 'วิหารทองคำ', title: b.champ ? '👑 แชมป์ศึกวิหารทองคำ!' : '⚔ ส่วนแบ่งศึกวิหารทองคำ', text: `${b.champ ? 'คุณคือแชมป์รอบนี้! ' : b.cname ? `แชมป์รอบนี้: ${String(b.cname).slice(0, 24)} • ` : ''}ล้ม ${Number(b.k) || 0} ตาย ${Number(b.d) || 0} • กองกลาง 1,000,000 ทอง หาร ${Number(b.n) || 1} คน`, gold });
+        await this.later(); this.send({ t: 'note', own: this.diff(sn), text: `📬 ส่วนแบ่งศึกวิหารทองคำ 💰${gold.toLocaleString()} — เปิดที่ เมนู → 📬 จดหมาย` });
+      }
       return new Response('{}');
     }
     if (u.pathname === '/wbpay' && this.st) {   // 🌋 world boss rewards (from its room): into the mailbox, each one once

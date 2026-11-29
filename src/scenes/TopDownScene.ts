@@ -85,6 +85,11 @@ import { towerIntro, towerBanner, towerTrack, towerTrackOff, towerClearCard, tow
 import { VillagePodium } from '../world/villagePodium';
 import { FashionPlaza, plazaLamps, plazaLamp, plazaProp, type FRow } from '../world/fashionPlaza';
 import { Culler } from '../world/cull';
+import { ARENA, isArena } from '../world/stages';
+import { arenaFlag, ARENA_RESPAWN_MS } from '../systems/arena';
+/** ⚔ the Golden Temple's PixelLab pictures (art-source/pixellab/duel → src/assets/td/duel), loaded as duel_<name> there */
+const DUEL_PNG = import.meta.glob('../assets/td/duel/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+import duelGround from '../assets/td/duel/ground.json';
 /** 🚀 hide far-off map objects — off until its screenshots check passes (29 Nov: some pixels still differed) */
 const CULL_ON = false;
 import { weeklyBoard, fashionBoard } from '../net/cloud';
@@ -249,6 +254,10 @@ const VBRIDGES: { x0: number; x1: number; y0: number; y1: number; art?: string }
   { x0: 792, x1: 900, y0: 797, y1: 819, art: 'plz_bridge_h' },   // (👑 the fashion plaza ↔ the weekly podium)
 ];
 const BRIDGE = { y0: 532, y1: 588 };
+/** ⚔ the Golden Temple (1280×896): the roundabout road's middle line is 1 (inside < 1 < outside), plus the two straight lanes */
+const DUEL = { cx: 640, cy: 448, rx: 230, ry: 190, w: 0.3 };
+const duelRing = (x: number, y: number) => Math.hypot((x - DUEL.cx) / DUEL.rx, (y - DUEL.cy) / DUEL.ry);
+const duelRoad = (x: number, y: number) => Math.abs(duelRing(x, y) - 1) < DUEL.w || (Math.abs(y - DUEL.cy) < 44 && Math.abs(x - DUEL.cx) > DUEL.rx * 0.95);
 const BRIDGE2 = { y0: 918, y1: 962 };
 const onBridge = (y: number) => (y > BRIDGE.y0 && y < BRIDGE.y1) || (y > BRIDGE2.y0 && y < BRIDGE2.y1);
 
@@ -263,6 +272,7 @@ export function queueTd(sc: Phaser.Scene, o: { gv: boolean; room?: boolean; stag
   loadPlates(sc);   // 👑 the four supporter plates
   preloadFx2(sc, o.stageN || o.gv ? 'first' : 'village');   // guild village: raids / defence fight at once if (o.mount) preloadMounts(sc);
   if (!o.gv && !o.room && !o.stageN && !sc.textures.exists('monument')) sc.load.image('monument', monumentPng);   // (🗿 the village only)
+  if (o.stageN === ARENA) for (const [p, u] of Object.entries(DUEL_PNG)) { const k = 'duel_' + p.split('/').pop()!.replace('.webp', ''); if (!sc.textures.exists(k)) sc.load.image(k, u); }   // (⚔ the Golden Temple)
   if (!o.gv && !o.room && !o.stageN) for (const [p, u] of Object.entries(PLZ_PNG)) { const k = 'plz_' + p.split('/').pop()!.replace('.webp', ''); if (!sc.textures.exists(k)) sc.load.image(k, u); }   // (👑 the plazas)
   if (o.gv || o.room) for (const [p, u] of Object.entries(ROOM_PNG)) if (!sc.textures.exists(baseName(p))) sc.load.image(baseName(p), u);
   const tiles: [string, string][] = [['td_tl1', tl1Wang], ['td_tl2', tl2Wang], ['td_tl3', tl3Wang], ['td_ft2', ft2Wang], ['td_ft3', ft3Wang], ['td_tl5', tl5Wang], ['td_tl6', tl6Wang], ['td_tl7', tl7Wang], ['td_tl8', tl8Wang], ['td_tl9', tl9Wang]];
@@ -488,12 +498,14 @@ export class TopDownScene extends Phaser.Scene {
     if (this.gv) { MW = this.inside >= 0 ? RW : GV.VW; MH = this.inside >= 0 ? RH : GV.VH; }
     else if (!this.stageN && this.inside >= 100) { MW = RW; MH = RH; }
     if (this.dungeon) { MW = 1536; MH = 1024; }
-    if (isWbMap(this.stageN)) { MW = 1600; MH = 1120; }   // (🌋 the world boss's arena: small — walk in and there it is)
+    if (isWbMap(this.stageN)) { MW = 1600; MH = 1120; }
+    if (isArena(this.stageN)) { MW = 1280; MH = 896; }   // (⚔ the Golden Temple: one roundabout, everyone close)   // (🌋 the world boss's arena: small — walk in and there it is)
     if (this.townRaid) { MW = RAID_W; MH = RAID_H; }
     this.cave = undefined;
     if (this.wild) this.makeWild(); else if (this.dungeon) this.makeCave(this.tower ? towerLandIdx(TOWER_CUR.f) * 10 + 2 : (this.stageN - DUNGEON) * 10 + 2);
     else if (this.townRaid) { this.makeTrails(7); this.clearings = [...RAID_BLD.map(b => ({ x: b.x, y: b.y - 30, r: 150 })), { x: 768, y: 540, r: 300 }, { x: 768, y: 720, r: 220 }]; }   // (the five buildings stand in open ground)
     else if (isWbMap(this.stageN)) this.makeArena();
+    else if (isArena(this.stageN)) { this.trailMain = () => MH / 2; this.trailOff = (x, y) => Math.abs(duelRing(x, y) - 1) * 100; this.clearings = []; this.ponds = []; }
     else if (this.stageN) this.makeTrails(this.stageN);
   }
 
@@ -507,8 +519,8 @@ export class TopDownScene extends Phaser.Scene {
     this.selectUi = null; this.atkReady = 0; this.portalCool = this.time.now + 1500; this.makingUi = false; this.portalArmed = false;
     this.crowd = undefined; this.farm = null; this.grid = undefined; this.hgrid = undefined; this.path = null; this.lamps = []; this.fires = []; this.nodes = []; this.casts = []; this.tall = []; this.faded.clear(); this.dayT = -1e9; this.reserved = new Set(); this.dead = false; this.attacking = false; this.portals = []; this.skillReady = {};
     this.combat = new Combat(this as never); this.rv = undefined; raidFlag.on = this.townRaid; raidFlag.wave = 0; this.events.once('shutdown', () => { raidFlag.on = false; });
-    wbFlag.on = isWbMap(this.stageN); this.events.once('shutdown', () => { wbFlag.on = false; this.warMusic?.stop(); this.warMusic = undefined; });
-    if (wbFlag.on) { this.warMusic = new WarMusic(); this.time.delayedCall(600, () => this.warMusic?.start()); }   // (🥁 director: war music in the boss room)
+    wbFlag.on = isWbMap(this.stageN); arenaFlag.on = isArena(this.stageN); this.events.once('shutdown', () => { wbFlag.on = false; arenaFlag.on = false; this.warMusic?.stop(); this.warMusic = undefined; document.getElementById('mc-arena')?.remove(); });
+    if (wbFlag.on || arenaFlag.on) { this.warMusic = new WarMusic(); this.time.delayedCall(600, () => this.warMusic?.start()); }   // (🥁 director: war music in the boss room)
     this.blocked = new Uint8Array((MW / CELL) * (MH / CELL)); this.hard = new Uint8Array(this.blocked.length); this.softProps = this.stageN > 0;
     this.paintGround();
     this.animateWater();
@@ -536,6 +548,7 @@ export class TopDownScene extends Phaser.Scene {
     ensurePfx(this, pfxFor(currentSkills(S())));   // skill effects for the current form (loaded in the background)
     if (this.stageN && !this.wild) ensurePfx(this, MONSTER_PFX(this.st.land.id));   // monsters / boss attacking the hero
     this.placeProps();
+    if (isArena(this.stageN)) { const p = this.arenaSpot(); this.hero.setPosition(p.x, p.y); this.cameras.main.centerOn(p.x, p.y); }   // (⚔ in at a random spot, away from the others)
     // 🚀 (director 29 Nov: lighter on phones, nothing lost) map objects far outside the view are not drawn (world/cull.ts) —
     //  the map's static pictures and words, taken once it is built; the hero, labels on the minimap and the water's own ripples stay out
     this.culler = new Culler();
@@ -545,13 +558,13 @@ export class TopDownScene extends Phaser.Scene {
       this.culler!.add(o as Phaser.GameObjects.Image);
     } });
     // 🏳 (players 28 Nov: "there is no button to get out") a way out of the tower / the dungeon from anywhere in it
-    if (this.dungeon && this.inside < 0) {
+    if ((this.dungeon && this.inside < 0) || isArena(this.stageN)) {
       document.getElementById('mc-exit')?.remove();
-      const b = document.createElement('button'); b.id = 'mc-exit'; b.textContent = `🏳 ${tr(this.tower ? 'ออกจากหอคอย' : 'ออกจากดันเจี้ยน')}`;
+      const b = document.createElement('button'); b.id = 'mc-exit'; b.textContent = `🏳 ${tr(isArena(this.stageN) ? 'ออกจากวิหาร' : this.tower ? 'ออกจากหอคอย' : 'ออกจากดันเจี้ยน')}`;
       b.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 54px);transform:translateX(-50%);z-index:7;border:1px solid #c8a04a;border-radius:10px;background:rgba(40,24,10,.85);color:#ffe7a0;font:700 12px system-ui;padding:4px 12px;cursor:pointer';
       b.onclick = () => {
         if (!this.sys.isActive() || this.portalCool > this.time.now + 9000) return;
-        if (!this.dDone && !confirm(tr(this.tower ? 'ออกจากหอคอย? ครั้งหน้าเริ่มที่ชั้นเช็คพอยต์' : 'ออกจากดันเจี้ยน? รอบนี้จะหายไป (นับเป็น 1 ครั้งของวันนี้)'))) return;
+        if (!this.dDone && !isArena(this.stageN) && !confirm(tr(this.tower ? 'ออกจากหอคอย? ครั้งหน้าเริ่มที่ชั้นเช็คพอยต์' : 'ออกจากดันเจี้ยน? รอบนี้จะหายไป (นับเป็น 1 ครั้งของวันนี้)'))) return;
         b.remove(); this.portalCool = this.time.now + 99999; this.cameras.main.fadeOut(250); this.time.delayedCall(260, () => showWait()); this.time.delayedCall(300, () => this.scene.restart({ stage: 0 }));
       };
       document.body.appendChild(b); this.events.once('shutdown', () => b.remove());
@@ -617,7 +630,8 @@ export class TopDownScene extends Phaser.Scene {
         if ((e as { t: string }).t === 'fix') {   // 🏃 the map room cut a step back (moving faster than the game allows): stand where it says
           const f = e as unknown as { x: number; y: number }, h = this.hero; if (h && Math.hypot(h.x - f.x, h.y - f.y) > 6) h.setPosition(f.x, f.y); return; }   // (no tween is stopped: the respawn fade ends the death)
         if (e.t === 'bteams' || e.t === 'bstart' || e.t === 'bend') { this.brEvent(e, link); return; }
-        if (e.t === 'php' || e.t === 'pkill' || e.t === 'pdrop' || e.t === 'pgone') { this.pvpEvent(e, link.me); return; }
+        if (e.t === 'ascore' || e.t === 'aend') { this.arenaEvent(e, link.me); return; }
+        if (e.t === 'php' || e.t === 'pkill' || e.t === 'pdrop' || e.t === 'pgone') { if (e.t === 'pkill' && isArena(this.stageN)) { this.arenaKill(e, link.me); return; } this.pvpEvent(e, link.me); return; }
         if (e.t === 'pchint' || e.t === 'pchest' || e.t === 'pcopen' || e.t === 'pcstop' || e.t === 'pcgone') { this.chestEvent(e, link.me); return; }
         this.peers?.event(e, t => this.heroSay(t)); if (e.t === 'c') bus.emit('td:chat', e);
       }, isPvp(this.stageN) ? 1 : friendShard(rid));   // (👥 the same room of this map as a party friend)
@@ -840,6 +854,7 @@ export class TopDownScene extends Phaser.Scene {
    *  the per-pixel surface map (collision, prop placement, water fx) is derived from the same vertices. */
   paintGround() {
     if (this.inside >= 0) { this.paintRoom(); return; }
+    if (isArena(this.stageN)) { this.paintDuel(); return; }
     // 16px PixelLab tilesets (FT2 plaza stone, FT3 river bank); roads are paved until a good flat dirt set (FT1) arrives
     const T = 16, VW = MW / T + 1, VH = MH / T + 1, NX = MW / T, NY = MH / T;
     type Ter = 'g' | 'd' | 'c' | 'w';
@@ -1671,6 +1686,11 @@ export class TopDownScene extends Phaser.Scene {
       if (s.outfit === 'gather') s.outfit = 'hunt';
       saveGame(s); this.portalCool = this.time.now + 99999; this.cameras.main.fadeOut(250); this.time.delayedCall(260, () => showWait()); this.time.delayedCall(300, () => this.scene.restart({ stage: n })); return;
     }
+    if (isArena(n)) {   // 👑 the Golden Temple free-for-all: anyone, any level, any time (systems/arena.ts)
+      if (s.outfit === 'gather') s.outfit = 'hunt';
+      bus.emit(EV.TOAST, '👑 ศึกวิหารทองคำ: ล้มมากสุดได้แชมป์ • ตายแล้วเกิดใหม่ใน 5 วิ • จบรอบแบ่งทอง 1,000,000 ให้ทุกคน', '#ffd84a');
+      saveGame(s); this.portalCool = this.time.now + 99999; this.cameras.main.fadeOut(250); this.time.delayedCall(260, () => showWait()); this.time.delayedCall(300, () => this.scene.restart({ stage: ARENA })); return;
+    }
     if (isRaid(n)) {   // ⚔ the village raid: anyone may come, any level
       if (s.outfit === 'gather') s.outfit = 'hunt';
       saveGame(s); this.portalCool = this.time.now + 99999; this.cameras.main.fadeOut(250); this.time.delayedCall(260, () => showWait()); this.time.delayedCall(300, () => this.scene.restart({ stage: RAID })); return;
@@ -1842,6 +1862,7 @@ export class TopDownScene extends Phaser.Scene {
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const pick = (k: string, n: number) => `${k}_${Math.floor(rnd() * n)}`;
     if (this.wild) { this.placeWild(rnd, pick, free); this.wildProps?.(); this.cornerGates(); this.arrive(64, this.trailMain(64)); return; }
+    if (isArena(this.stageN)) { this.placeDuel(rnd); return; }
     if (this.stageN) { this.placeStage(rnd, pick, free); return; }
     if (this.inside >= 0) { this.placeRoom(); return; }
     if (this.town) { this.town.place(rnd, pick, free); this.villageProps(rnd, free, (x, y) => GV.laneDist(x, y)); return; }
@@ -2633,7 +2654,7 @@ export class TopDownScene extends Phaser.Scene {
     castQ.n = Math.min(50, castQ.n + 1);
     // (director 29 Nov: "I stood watching them hit the roaming boss — no effects, no sound") the skill's name goes to the others
     //  on a map where a roaming boss / bounty lord is out too (their game shows its effect + sound: world/others.ts bossOut)
-    const loud = this.townRaid || isWbMap(this.stageN) || this.combat.mons.some(m => m.alive && (m.wb || m.bounty));
+    const loud = this.townRaid || isWbMap(this.stageN) || isArena(this.stageN) || this.combat.mons.some(m => m.alive && (m.wb || m.bounty));
     { const sk = SKILL_BY_ID[id]; if (sk && sk.kind !== 'heal' && sk.kind !== 'shield' && sk.kind !== 'buff') this.pvpStrike('sk'); }   // (⚔ battlefield: an attack skill can strike a hero)
     if (hasAnim(this.F.key, this.swing)) {
       this.attacking = true; playAnim(this.hero, this.F.key, this.swing, this.dir, false); if (!loud && (this.wild || !skinShown(s))) this.link?.hit(this.swing, this.dir);
@@ -2825,7 +2846,7 @@ export class TopDownScene extends Phaser.Scene {
   pvpPickT = 0;
   /** my swing / skill: the nearest other hero in reach (in front for melee) is struck — the room checks and works it out */
   pvpStrike(k: 'atk' | 'sk') {
-    if (!isPvp(this.stageN) || !this.link) return;
+    if ((!isPvp(this.stageN) && !isArena(this.stageN)) || !this.link) return;
     const h = this.hero, ranged = isRangedHero(S(), this.F.key) || k === 'sk', reach = ranged ? 170 : 58;
     let best: { id: string; d: number } | null = null;
     for (const o of this.link.others.values()) {
@@ -2927,7 +2948,119 @@ export class TopDownScene extends Phaser.Scene {
     const s0 = S(); s0.hp = derive(s0).maxHp; saveGame(s0); this.portalCool = this.time.now + 99999;
     this.cameras.main.fadeOut(300); this.time.delayedCall(320, () => { showWait(); this.scene.restart({ stage: 0 }); });
   }
+  // ---------------------------------------------------------------- ⚔ the Golden Temple free-for-all (systems/arena.ts; the room keeps the score)
+  /** the floor: PixelLab Wang tiles (32 px) — white-gold marble roundabout on bright sand (no trees: ruins only) */
+  paintDuel() {
+    const T = 32, VW = MW / T + 1, VH = MH / T + 1, cv = document.createElement('canvas'); cv.width = MW; cv.height = MH; const ctx = cv.getContext('2d')!;
+    const g = duelGround as { tile: number; cols: number; corners: string[]; road: string }, img = this.textures.get('duel_ground').getSourceImage() as HTMLImageElement;
+    const lut: Record<string, number[]> = {}; g.corners.forEach((c, i) => (lut[c] ??= []).push(i));
+    const V = (i: number, j: number) => duelRoad(Math.min(MW, i * T), Math.min(MH, j * T)) ? g.road : g.road === 'l' ? 'u' : 'l';
+    for (let j = 0; j < VH - 1; j++) for (let i = 0; i < VW - 1; i++) {
+      const k = V(i, j) + V(i + 1, j) + V(i, j + 1) + V(i + 1, j + 1), list = lut[k] ?? lut[g.road === 'l' ? 'uuuu' : 'llll'] ?? [0], n = list[Math.floor(hash(i * 7 + 3, j * 13 + 1) * list.length)];
+      ctx.drawImage(img, (n % g.cols) * T, Math.floor(n / g.cols) * T, T, T, i * T, j * T, T, T);
+    }
+    const S: string[] = new Array(MW * MH); for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) S[y * MW + x] = duelRoad(x, y) ? 'cobble' : 'grass';
+    this.surf = S;
+    if (this.textures.exists('td_ground')) this.textures.remove('td_ground');
+    this.textures.addCanvas('td_ground', cv); this.add.image(0, 0, 'td_ground').setOrigin(0).setDepth(0);
+    for (let x = 0; x < MW; x += CELL) { this.block(x, 0); this.block(x, MH - 1); }
+    for (let y = 0; y < MH; y += CELL) { this.block(0, y); this.block(MW - 1, y); }
+  }
+  /** the ruins: a collapsed temple front over the north road, broken pillars and an altar in the island, statues, braziers,
+   *  banners and fallen columns round the edge (all PixelLab) — the roads stay clear */
+  placeDuel(rnd: () => number) {
+    const put = (k: string, x: number, y: number, sc: number, solid = true) => {
+      if (!this.textures.exists('duel_' + k)) return null;
+      const im = this.add.image(Math.round(x), Math.round(y), 'duel_' + k).setOrigin(0.5, 1).setScale(sc).setDepth(y);
+      if (solid) { const w = im.displayWidth * 0.36; for (let i = -w; i <= w; i += 2) for (let j = -8; j <= 0; j += 2) this.block(x + i, y + j); }
+      return im;
+    };
+    const glow = (x: number, y: number, s = 0.9) => { const l = this.add.image(x, y, 'td_glow').setTint(0xffc860).setBlendMode(Phaser.BlendModes.ADD).setDepth(99990).setScale(s); this.tweens.add({ targets: l, alpha: { from: 0.5, to: 0.9 }, duration: 380, yoyo: true, repeat: -1 }); };
+    const { cx, cy, rx, ry } = DUEL;
+    put('ruin_arch', cx, cy - ry - 70, 1.3); put('r_fountain', cx, cy + 22, 1.1); put('r_altar', cx, cy - 46, 1.0);
+    put('r_pillar_snap', cx - 92, cy - 10, 0.95); put('r_pillar_snap', cx + 92, cy - 4, 0.9); put('r_rubble', cx - 60, cy + 70, 0.9); put('r_rubble', cx + 70, cy + 76, 0.8);
+    for (const sx of [-1, 1]) {
+      put('r_angel', cx + sx * (rx + 150), cy - 150, 1.1); put('r_angel', cx + sx * (rx + 150), cy + 210, 1.1);
+      const bx = cx + sx * (rx + 70), by = cy - 70; if (put('r_brazier', bx, by, 1.0)) glow(bx, by - 46);
+      const bx2 = cx + sx * (rx + 70), by2 = cy + 120; if (put('r_brazier', bx2, by2, 1.0)) glow(bx2, by2 - 46);
+      put('r_banner', cx + sx * 150, cy - ry - 40, 1.0); put('r_banner', cx + sx * 150, cy + ry + 70, 1.0);
+      put('r_wall', cx + sx * (rx + 320), cy - 260, 1.1); put('r_wall', cx + sx * (rx + 300), cy + 300, 1.1);
+      put('r_column_fallen', cx + sx * 330, cy + ry + 150, 1.1); put('r_column_fallen', cx + sx * 360, cy - ry - 120, 1.0);
+    }
+    // broken pillars and rubble scattered on the sand (never on the roads)
+    for (let n = 0, k = 0; k < 300 && n < 18; k++) {
+      const x = 60 + rnd() * (MW - 120), y = 90 + rnd() * (MH - 140);
+      if (duelRoad(x, y) || Math.abs(duelRing(x, y) - 1) < DUEL.w + 0.15 || this.isBlocked(x, y) || this.isBlocked(x + 20, y) || this.isBlocked(x - 20, y)) continue;
+      if (n % 3) put('r_rubble', x, y, 0.55 + rnd() * 0.25, false);
+      else put('r_pillar_snap', x, y, 0.75 + rnd() * 0.2);
+      n++;
+    }
+  }
+  /** a random spot on the field, as far as it can find from the other heroes (director: "spawn away from the fight") */
+  arenaSpot() {
+    let best = { x: DUEL.cx, y: DUEL.cy + DUEL.ry, d: -1 };
+    const others = [...(this.link?.others.values() ?? [])];
+    for (let k = 0; k < 40; k++) {
+      const a = Math.random() * Math.PI * 2, r = 0.7 + Math.random() * 0.6, x = DUEL.cx + Math.cos(a) * DUEL.rx * r, y = DUEL.cy + Math.sin(a) * DUEL.ry * r;
+      if (x < 40 || y < 60 || x > MW - 40 || y > MH - 40 || !this.heroCanStand(x, y)) continue;
+      const d = others.length ? Math.min(...others.map(o => Math.hypot(o.x - x, o.y - y))) : Math.random() * 100;
+      if (d > best.d) best = { x, y, d };
+    }
+    return best;
+  }
+  /** I fell: back in 5 s at a random spot, full HP (the room lets me be hit again 3 s later) */
+  arenaDie() {
+    if (this.dead) return;
+    this.dead = true; this.attacking = false; const h = this.hero;
+    this.deathFx(h, 0xffe08a, () => {
+      bus.emit(EV.TOAST, `💀 ${tr('เกิดใหม่ใน')} ${Math.round(ARENA_RESPAWN_MS / 1000)} ${tr('วินาที')}`, '#ffd07a');
+      this.time.delayedCall(Math.max(500, ARENA_RESPAWN_MS - 900), () => {
+        if (!this.sys.isActive()) return;
+        const s0 = S(); s0.hp = derive(s0).maxHp; s0.mp = derive(s0).maxMp;
+        const p = this.arenaSpot(); h.setPosition(p.x, p.y).setAngle(0).setAlpha(0).setVisible(true).clearTint(); setIdle(h, this.F.key, 0);
+        this.cameras.main.centerOn(p.x, p.y); this.link?.ares();
+        fx2(this, 'fx_warp2', p.x, p.y + 2, p.y + 1, 1); this.tweens.add({ targets: h, alpha: 1, duration: 400, onComplete: () => { this.dead = false; } }); this.shadow.setAlpha(0.5);
+      });
+    });
+  }
+  /** a knock-out in the temple: the feed (and my own fall) */
+  arenaKill(e: { id: string; name: string; by: string; kname: string }, me: string) {
+    const o = this.link?.others.get(e.id); if (o) o.hp = 0;
+    bus.emit(EV.TOAST, e.id === me ? `💀 ${e.kname} ${tr('ล้มคุณ')}` : e.by === me ? `⚔ ${tr('คุณล้ม')} ${e.name}!` : `⚔ ${e.kname} ${tr('ล้ม')} ${e.name}`, e.id === me ? '#ff6a5a' : e.by === me ? '#ffd84a' : '#ffffff');
+    if (e.by === me) { sfx.levelUp?.(); this.combat.float(this.hero.x, this.hero.y - 56, '⚔ KO!', '#ffd84a', 14); }
+    if (e.id === me) { S().hp = 0; this.heroDie(); }
+    else if (o) this.time.delayedCall(ARENA_RESPAWN_MS, () => { if (o) o.hp = 100; });
+  }
+  /** the score at the top + the end of a round */
+  arenaEvent(e: Extract<RoomEvent, { t: 'ascore' | 'aend' }>, me: string) {
+    let box = document.getElementById('mc-arena');
+    if (!box) {
+      box = document.createElement('div'); box.id = 'mc-arena';
+      box.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 80px);transform:translateX(-50%);z-index:7;background:rgba(30,20,6,.82);border:1px solid #d9b45a;border-radius:10px;color:#ffe7a0;font:600 11px system-ui;padding:4px 10px;text-align:center;pointer-events:none;min-width:180px';
+      document.body.appendChild(box);
+    }
+    const esc = (t: string) => t.replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]!));
+    if (e.t === 'ascore') {
+      const mine = e.rows.find(r => r.id === me), top = e.rows.slice(0, 3).map((r, i) => `${['🥇', '🥈', '🥉'][i]} ${esc(r.name)} ${r.k}/${r.d}`).join(' · ');
+      const tick = () => { const left = Math.max(0, e.ends - Date.now()); if (box) box.innerHTML = `⚔ ${tr('วิหารทองคำ')} ⏱ ${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')} • ${tr('คน')} ${e.n} • ${tr('คุณ')} ${mine ? `${mine.k} ${tr('ล้ม')} / ${mine.d} ${tr('ตาย')}` : '0 / 0'}<br><span style="font-weight:500">${top || tr('ยังไม่มีใครล้มใคร')}</span>`; };
+      tick(); clearInterval(this.arenaT); this.arenaT = window.setInterval(() => { if (!document.getElementById('mc-arena')) { clearInterval(this.arenaT); return; } tick(); }, 1000);
+      return;
+    }
+    // the round is over: the crown and everyone's share
+    const p = document.createElement('div');
+    p.style.cssText = 'position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55)';
+    p.innerHTML = `<div style="background:linear-gradient(180deg,#3a2a0a,#1a1206);border:2px solid #ffd84a;border-radius:14px;padding:14px 22px;color:#fff3d0;font:600 13px system-ui;text-align:center;max-width:90vw">
+      <div style="font-size:18px;color:#ffd84a">👑 ${tr('จบรอบศึกวิหารทองคำ')}</div>
+      <div style="margin:8px 0;font-size:15px">${e.champ ? `${tr('แชมป์')}: <b style="color:#ffd84a">${esc(e.champ.name)}</b> (${e.champ.k} ${tr('ล้ม')} / ${e.champ.d} ${tr('ตาย')})` : tr('รอบนี้ไม่มีใครล้มใคร')}</div>
+      <div>${e.rows.map((r, i) => `${i + 1}. ${esc(r.name)} — ${r.k}/${r.d}`).join('<br>')}</div>
+      <div style="margin-top:8px;color:#9ad8ff">💰 ${tr('กองกลาง')} 1,000,000 ${tr('หาร')} ${e.n} ${tr('คน')} = ${e.share.toLocaleString()} ${tr('ทองต่อคน (ส่งเข้าจดหมาย)')}</div>
+      <div style="margin-top:6px;font-size:11px;opacity:.8">${tr('รอบใหม่เริ่มแล้ว — สู้ต่อได้เลย')}</div></div>`;
+    p.onclick = () => p.remove(); document.body.appendChild(p); setTimeout(() => p.remove(), 9000);
+    sfx.levelUp?.();
+  }
+  arenaT = 0;
   heroDie() {
+    if (isArena(this.stageN)) { this.arenaDie(); return; }
     if (this.dead) return;
     this.dead = true; this.attacking = false;
     const h = this.hero;
