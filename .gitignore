@@ -8,3 +8,4 @@ __pycache__/
 /*.png
 server/.build/
 handoff/
+handoff_out/

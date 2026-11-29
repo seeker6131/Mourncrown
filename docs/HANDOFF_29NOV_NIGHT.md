@@ -2,7 +2,7 @@
 
 ไฟล์ที่ได้รับ:
 1. `mourncrown-code-29nov-night.tar.gz` = โค้ดทั้งหมดล่าสุด (src tests tools public server docs .claude + ไฟล์ราก + art-source/pixellab/plaza, duel) — **ตรงกับที่อัพขึ้น mourncrown.com และ worker 'mourncrown' แล้วทุกอย่าง**
-2. `mourncrown-29nov-patches.zip` = 23 commit (git format-patch) ต่อจาก snapshot 29 พ.ย. — ถ้า repo ยังเป็น snapshot นั้น ใช้ `git am *.patch` ได้; ไม่งั้นแตก tar ทับแทน
+2. `mourncrown-29nov-patches.zip` = 22 commit (git format-patch) ต่อจาก snapshot 29 พ.ย. — ถ้า repo ยังเป็น snapshot นั้น ใช้ `git am *.patch` ได้; ไม่งั้นแตก tar ทับแทน
 3. ไฟล์นี้
 
 ## วิธีเริ่ม (GitHub ยังล็อก 403)
