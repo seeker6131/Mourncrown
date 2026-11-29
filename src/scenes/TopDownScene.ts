@@ -1344,6 +1344,7 @@ export class TopDownScene extends Phaser.Scene {
     if (refused(r)) {
       const why = (r as { refused: string }).refused;
       if (['timeout', 'offline'].includes(why) && tries < 8 && this.sys.isActive()) { bus.emit(EV.TOAST, '📡 กำลังส่งผลชั้นนี้ให้เซิร์ฟ…', '#c8f0ff'); this.time.delayedCall(2500, () => { if (this.sys.isActive() && this.tower) this.clearTower(tries + 1); }); return; }
+      probeNote('dng', JSON.stringify({ ...(r as object), n: this.stageN }));   // (BB 29 Nov: "killed them all, the floor did not pass" — the back office hears why)
       this.dDone = true; bus.emit(EV.TOAST, `⚠ เซิร์ฟไม่รับผลชั้นนี้ (${why}) — กด 🏳 ออกจากหอคอย แล้วเข้าใหม่ได้`, '#ff8a6a'); return;
     }
     sfx.chest(); this.levelUpFx(); this.combat.vfx.star(this.hero.x, this.hero.y - 30, 0xffd84a, 2.4);
