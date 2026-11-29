@@ -6,7 +6,7 @@
 import type Phaser from 'phaser';
 import { sendProbes } from './cloud';
 
-export interface Probe { k: 'err' | 'stuck' | 'fps'; at: number; m?: string; s?: string; ms?: number; fps?: number; dev?: string; where?: string; b?: string }
+export interface Probe { k: 'err' | 'stuck' | 'fps' | 'dng'; at: number; m?: string; s?: string; ms?: number; fps?: number; dev?: string; where?: string; b?: string }
 const KEY = 'mcProbe', MAX_KEEP = 10, MAX_ERR = 5, STUCK_MS = 30000, FPS_LOW = 25, FPS_EVERY = 10 * 60000;
 declare const __BUILD__: string;
 const build = () => { try { return __BUILD__; } catch { return '?'; } };
@@ -24,6 +24,8 @@ async function flushProbes() {
 }
 function add(p: Omit<Probe, 'at' | 'b'>) { queue.push({ ...p, at: Date.now(), b: build() }); if (queue.length > MAX_KEEP) queue = queue.slice(-MAX_KEEP); keep(); void flushProbes(); }
 
+/** (Hizeds 29 Nov) a dungeon / tower result the server would not take, with its reason — the back office sees why */
+export function probeNote(k: 'dng', m: string) { add({ k, m: m.slice(0, 300), where: whereOf() }); }
 /** where the player is (active scenes + map), for the report */
 let whereOf: () => string = () => '';
 /** the device in a few words: screen, pixel ratio, graphics chip, browser */

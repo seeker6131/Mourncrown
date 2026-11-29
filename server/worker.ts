@@ -509,7 +509,7 @@ export default {
       // 🚩 a player reports someone's chat line: kept for the admin; 3 different players in a day = a day without chat
       if (path === '/probe' && req.method === 'POST') {   // 🛟 problem reports from this player's device (src/net/probe.ts) — at most 12 an hour each
         const b = await req.json().catch(() => ({})) as { list?: unknown[] }, now = Date.now();
-        const list = (Array.isArray(b.list) ? b.list : []).slice(0, 10).filter((p): p is Record<string, unknown> => !!p && typeof p === 'object' && ['err', 'stuck', 'fps'].includes(String((p as { k?: unknown }).k)));
+        const list = (Array.isArray(b.list) ? b.list : []).slice(0, 10).filter((p): p is Record<string, unknown> => !!p && typeof p === 'object' && ['err', 'stuck', 'fps', 'dng'].includes(String((p as { k?: unknown }).k)));
         const had = (await env.DB.prepare('SELECT COUNT(*) AS n FROM probes WHERE id = ? AND at > ?').bind(me.id, now - 3600000).first<{ n: number }>())?.n ?? 0;
         for (const p of list.slice(0, Math.max(0, 12 - had))) {
           const d = JSON.stringify({ m: p.m, s: p.s, ms: p.ms, fps: p.fps, dev: p.dev, where: p.where, b: p.b, t: p.at }).slice(0, 700);
@@ -1018,9 +1018,11 @@ const MOVE_FLAG_N = 15;   // (the rule itself: src/server/moveCheck.ts)
  *  DPS_K times this (23 Nov: the cap went by level only, so a damage hack with weak gear got 5x through on roaming bosses) */
 /** 🙏 one-off compensation letters for one player each (key = letter id, given once — remembered in compGot even after the
  *  letter is claimed and gone). 29 Nov: a market sale's gold lost in a server restart (fixed in claim()). */
-const COMP: { id: string; key: string; gold: number; title: string; text: string }[] = [
+const COMP: { id: string; key: string; gold: number; title: string; text: string; runs?: number }[] = [
   { id: 'ee8752795ceb7bd550f1f6ea', key: 'comp_mp29', gold: 1357401, title: '🏪 คืนเงินขายของในตลาด', text: 'เงินจากการขาย eye_of_dawn (29 พ.ย. ตี 2:45) หายไปตอนเซิร์ฟเวอร์รีสตาร์ท — ทีมงานแก้ระบบแล้วและคืนทองให้ครบ ขออภัยในความไม่สะดวกครับ' },
   { id: 'ee8752795ceb7bd550f1f6ea', key: 'comp_mp27', gold: 647343, title: '🏪 คืนเงินขายของในตลาด (เพิ่มเติม)', text: 'เงินจากการขาย oblivion_blade, dragon_helm (27 พ.ย.) และของอีก 1 ชิ้น (28 พ.ย.) หายไปตอนเซิร์ฟเวอร์รีสตาร์ท — ทีมงานเช็คย้อนหลังแล้วคืนให้ครบ ขออภัยครับ' },
+  { id: '4ffff54f65e3633142d8e0fa', key: 'comp_dng29', gold: 0, runs: 3, title: '🕳 คืนรอบดันเจี้ยน', text: 'รอบดันเจี้ยนที่เซิร์ฟไม่รับผล (29 พ.ย.) — ทีมงานคืนรอบให้ 3 รอบ เข้าได้เลยวันนี้ ขออภัยครับ' },   // AdamHumto (Hizeds)
+  { id: 'b81c81c8a9dec14cf740fc97', key: 'comp_dng29', gold: 0, runs: 3, title: '🕳 คืนรอบดันเจี้ยน', text: 'รอบดันเจี้ยนที่เซิร์ฟไม่รับผล (29 พ.ย.) — ทีมงานคืนรอบให้ 3 รอบ เข้าได้เลยวันนี้ ขออภัยครับ' },   // Methee (Hizeds)
   { id: '51b20ae1810ec763e9ea7c8e', key: 'comp_mpA', gold: 352129, title: '🏪 คืนเงินขายของในตลาด', text: 'เงินจากการขายของในตลาดบางส่วนหายไปตอนเซิร์ฟเวอร์รีสตาร์ท (27-29 พ.ย.) — ทีมงานเช็คย้อนหลังแล้วคืนให้ ขออภัยในความไม่สะดวกครับ' },   // Mc
   { id: 'e771a0d7ac28edcc1c21f75c', key: 'comp_mpA', gold: 154395, title: '🏪 คืนเงินขายของในตลาด', text: 'เงินจากการขายของในตลาดบางส่วนหายไปตอนเซิร์ฟเวอร์รีสตาร์ท (27-29 พ.ย.) — ทีมงานเช็คย้อนหลังแล้วคืนให้ ขออภัยในความไม่สะดวกครับ' },   // ตะบันรูเธอ
   { id: '4ffff54f65e3633142d8e0fa', key: 'comp_mpA', gold: 120981, title: '🏪 คืนเงินขายของในตลาด', text: 'เงินจากการขายของในตลาดบางส่วนหายไปตอนเซิร์ฟเวอร์รีสตาร์ท (27-29 พ.ย.) — ทีมงานเช็คย้อนหลังแล้วคืนให้ ขออภัยในความไม่สะดวกครับ' },   // AdamHumto
@@ -1037,7 +1039,11 @@ const COMP: { id: string; key: string; gold: number; title: string; text: string
 ];
 function compMail(st: GameState, id: string) {
   const got = ((st as { compGot?: string[] }).compGot ??= []); let any = false;
-  for (const c of COMP) if (c.id === id && !got.includes(c.key)) { addMail(st, { id: c.key, from: 'ทีมงาน Mourncrown', title: c.title, text: c.text, gold: c.gold }); got.push(c.key); any = true; }
+  for (const c of COMP) if (c.id === id && !got.includes(c.key)) {
+    addMail(st, { id: c.key, from: 'ทีมงาน Mourncrown', title: c.title, text: c.text, ...(c.gold ? { gold: c.gold } : {}) });
+    if (c.runs) { const day = dayKey(Date.now()), t = st as GameState & { dng?: { day: string; used: number; extra?: number } };   // (🕳 dungeon runs back: extra runs for the day of the visit)
+      if (t.dng?.day !== day) t.dng = { day, used: 0 }; t.dng.extra = (t.dng.extra ?? 0) + c.runs; }
+    got.push(c.key); any = true; }
   return any;
 }
 function heroDps(s: GameState) { try { const d = derive(s), fb = formBonus(s);

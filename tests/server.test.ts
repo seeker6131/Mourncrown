@@ -67,7 +67,7 @@ describe('daily dungeon', () => {
   it('the chest opens only after every wave died', async () => {
     const { LANDS, DUNGEON_WAVES } = await import('../src/world/stages');
     handlers.enterMap(s, { n: D }, c());
-    expect(handlers.dungeonClear(s, {}, c())).toEqual({ refused: 'waves' });
+    expect(handlers.dungeonClear(s, {}, c())).toMatchObject({ refused: 'waves', got: 0 });   // (the reason comes with its numbers — Hizeds 29 Nov)
     const L = LANDS[0], mobs = DUNGEON_WAVES.reduce((a, b) => a + b, 0) + 2;   // (+ the boss's 2 guards)
     for (let i = 0; i < mobs; i++) { const m = L.mobs[i % L.mobs.length]; handlers.kill(s, sp({ kind: m.kind, key: m.key, name: m.name, size: m.size, boss: false }), c()); }
     handlers.kill(s, sp({ kind: L.boss.kind, key: L.boss.key, name: L.boss.name, size: L.boss.size, boss: true }), c());

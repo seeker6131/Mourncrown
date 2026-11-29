@@ -647,9 +647,11 @@ export const handlers = {
     const d = mem.dungeon && isDungeon(mem.map) ? mem.dungeon : run && c.now - run.at < (DUNGEON_SECS + 30) * 1000 ? { li: run.li, start: run.at, kills: DUNGEON_NEED, sids: undefined } : null;
     if (!d) return no('map');
     const secs = (c.now - d.start) / 1000;
-    if (Math.max(d.kills, d.sids?.size ?? 0) < DUNGEON_NEED) return no('waves');
-    if (!c.admin && secs < 20) return no('fast');
-    if (secs > DUNGEON_SECS + 30) return no('time');
+    // (Hizeds 29 Nov: "the server would not take my dungeon, 4 times" — nobody could tell why) every refusal says why, with numbers
+    const got = Math.max(d.kills, d.sids?.size ?? 0);
+    if (got < DUNGEON_NEED) return Object.assign(no('waves'), { got, need: DUNGEON_NEED, secs: Math.round(secs) });
+    if (!c.admin && secs < 20) return Object.assign(no('fast'), { secs: Math.round(secs) });
+    if (secs > DUNGEON_SECS + 30) return Object.assign(no('time'), { secs: Math.round(secs), max: DUNGEON_SECS });
     mem.dungeon = null; if (run) delete (s as { dng?: { run?: unknown } }).dng!.run; pstats(s).dungeons++;
     const st = stageOf(DUNGEON + d.li, s.level), set = setBlocked(s, c.now) ? undefined : LAND_SET[LANDS[d.li].id], gear: { id: string; rar: number; set?: string; dis?: { shards: number; cores: number } }[] = [];
     for (let i = 0; i < (c.rnd() < 0.5 ? 2 : 1); i++) {   // set pieces: Rare or better (director 28 Nov: a little easier — never shown)

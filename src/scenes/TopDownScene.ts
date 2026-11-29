@@ -3,6 +3,7 @@
 // placeholders until the PixelLab/ChatGPT art arrives. The hero is the PixelLab villager (8 directions).
 // Open with ?td in the URL.
 import { formBonus } from '../systems/passives';
+import { probeNote } from '../net/probe';
 import { SkinFx, skinFxAt } from '../world/skinFx';
 import { SKIN_BY_ID, SKINS, SKIN_SCALE } from '../data/skins';
 import { skinShown } from '../systems/skinGacha';
@@ -1354,7 +1355,13 @@ export class TopDownScene extends Phaser.Scene {
     this.dungeonCleared(act('dungeonClear', {}));
   }
   dungeonCleared(r: ReturnType<typeof act<'dungeonClear'>>) {
-    if (refused(r)) { bus.emit(EV.TOAST, 'เซิร์ฟไม่รับผลดันเจี้ยน', '#ff8a6a'); return; }
+    if (refused(r)) {   // (Hizeds 29 Nov) why, in plain words — and the back office hears it (probes 'dngNo')
+      const q = r as { refused: string; got?: number; need?: number; secs?: number };
+      const why = q.refused === 'waves' ? `${tr('เซิร์ฟนับมอนได้')} ${q.got ?? 0}/${q.need ?? 0} ${tr('ตัว')}` : q.refused === 'time' ? tr('เกินเวลาดันเจี้ยน') : q.refused === 'fast' ? tr('จบเร็วผิดปกติ') : q.refused === 'map' ? tr('เซิร์ฟไม่เห็นว่าอยู่ในดันเจี้ยน (เน็ตหลุด?)') : q.refused;
+      bus.emit(EV.TOAST, `${tr('เซิร์ฟไม่รับผลดันเจี้ยน')}: ${why}`, '#ff8a6a');
+      probeNote('dng', JSON.stringify({ ...q, n: this.stageN }));
+      return;
+    }
     this.dDone = true; sfx.chest(); this.levelUpFx(); this.combat.vfx.star(this.hero.x, this.hero.y - 30, 0xffd84a, 2.4);
     bus.emit(EV.TOAST, `🎁 ผ่านดันเจี้ยน! 💰${r.gold.toLocaleString()} + ผลึกมานา ${r.shards}`, '#ffd84a');
     for (const g of r.gear) { const dz = (g as { dis?: { shards: number; cores: number } }).dis; if (dz) { bus.emit(EV.TOAST, `⚙ ${idef(g.id).name} → ${idef('mana_shard').name} x${dz.shards}${dz.cores ? ` + ${idef('ancient_core').name} x${dz.cores}` : ''}`, '#b8a8ff'); continue; }   // (👑 dismantled by the VIP setting)
