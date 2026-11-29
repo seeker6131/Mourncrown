@@ -236,6 +236,8 @@ async function byToken(env: Env, t: string) {
 let maintC: { at: number; v: { on: boolean; msg: string; since: number } | null } = { at: 0, v: null };
 let arenaC: { at: number; v: ArenaSession | null } = { at: 0, v: null };
 /** ⚔ the Golden Temple's opening (the back office's button) — kept 5 s */
+/** (tests only) set the opening without the database */
+export function __arenaSet(v: ArenaSession | null) { arenaC = { at: Number.MAX_SAFE_INTEGER, v }; }
 async function arenaOf(env: Env): Promise<ArenaSession | null> { if (Date.now() - arenaC.at > 5000) { try { const v = await kvGet(env, 'arena'); arenaC = { at: Date.now(), v: v ? JSON.parse(v) : null }; } catch { arenaC.at = Date.now() - 3000; } } return arenaC.v; }
 async function maintOf(env: Env) { if (Date.now() - maintC.at > 10000) { try { const v = await kvGet(env, 'maint'); maintC = { at: Date.now(), v: v ? JSON.parse(v) : null }; } catch { maintC.at = Date.now() - 5000; } } return maintC.v?.on ? maintC.v : null; }
 let wipeC = { at: 0, v: 0 };
@@ -1671,11 +1673,15 @@ export class Room {
   }
   private async arenaMsg(ws: WebSocket, me: Who, m: Record<string, unknown>, now: number) {
     const a = await this.arenaGet(now); if (!a) return;
-    if (m.t === 'ares') { if (me.dead && now - me.dead >= ARENA_RESPAWN_MS - 500) { me.dead = 0; me.php = undefined; (ws as WSX).serializeAttachment(me); a.sp[me.id] = now; } return; }   // (back in after a fall)
+    // (a fall is over after the respawn time even if the game's 'back in' was lost — never stuck unable to hit / be hit)
+    if (me.dead && now - me.dead >= ARENA_RESPAWN_MS + 3000) { me.dead = 0; me.php = undefined; a.sp[me.id] = now - ARENA_SHIELD_MS + 1000; (ws as WSX).serializeAttachment(me); }
+    if (m.t === 'ares') { if (me.dead && now - me.dead >= ARENA_RESPAWN_MS - 2000) { me.dead = 0; me.php = undefined; (ws as WSX).serializeAttachment(me); a.sp[me.id] = now; } return; }   // (back in after a fall)
     if (arenaPhase({ start: a.r }, now) !== 'fight') return;   // (the 5 minutes to get ready: no hits)
     const meP = me.p as { x: number; y: number; hp: number } | undefined; if (!meP || me.dead || now - (a.sp[me.id] ?? 0) < ARENA_SHIELD_MS) return;
     const tgtId = String(m.to ?? ''), tw = this.all().find(x => x.a.id === tgtId); if (!tw || tgtId === me.id) return;
-    const tg = tw.a, tp = tg.p as { x: number; y: number; hp: number } | undefined; if (!tp || tg.dead || now - (a.sp[tgtId] ?? 0) < ARENA_SHIELD_MS) return;
+    const tg = tw.a, tp = tg.p as { x: number; y: number; hp: number } | undefined;
+    if (tg.dead && now - tg.dead >= ARENA_RESPAWN_MS + 3000) { tg.dead = 0; tg.php = undefined; a.sp[tgtId] = now - ARENA_SHIELD_MS + 1000; (tw.w as WSX).serializeAttachment(tg); }
+    if (!tp || tg.dead || now - (a.sp[tgtId] ?? 0) < ARENA_SHIELD_MS) return;
     const st = await this.pvStat(ws, me, now), bb = await this.pvStat(tw.w, tg, now); if (!st || !bb) return;
     const skill = m.k === 'sk', ranged = st.cls === 'archer' || st.cls === 'mage';
     if (now - (me.paT ?? 0) < Math.max(450, st.iv * 0.8) * (skill ? 0.5 : 1)) return;

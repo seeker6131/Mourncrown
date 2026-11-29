@@ -548,7 +548,7 @@ export class TopDownScene extends Phaser.Scene {
     ensurePfx(this, pfxFor(currentSkills(S())));   // skill effects for the current form (loaded in the background)
     if (this.stageN && !this.wild) ensurePfx(this, MONSTER_PFX(this.st.land.id));   // monsters / boss attacking the hero
     this.placeProps();
-    if (isArena(this.stageN)) { const p = this.arenaSpot(); this.hero.setPosition(p.x, p.y); this.cameras.main.centerOn(p.x, p.y); }   // (⚔ in at a random spot, away from the others)
+    if (isArena(this.stageN)) { const p = this.arenaSpot(); this.hero.setPosition(p.x, p.y); this.cameras.main.centerOn(p.x, p.y); if (S().auto) { S().auto = false; bus.emit(EV.STATE_CHANGED); } }   // (⚔ in at a random spot, away from the others; AUTO off — director: no AUTO here)
     // 🚀 (director 29 Nov: lighter on phones, nothing lost) map objects far outside the view are not drawn (world/cull.ts) —
     //  the map's static pictures and words, taken once it is built; the hero, labels on the minimap and the water's own ripples stay out
     this.culler = new Culler();
@@ -2459,6 +2459,7 @@ export class TopDownScene extends Phaser.Scene {
   }
   toggleAuto() {
     const s = S();
+    if (isArena(this.stageN) && !s.auto) { sfx.error(); bus.emit(EV.TOAST, '👑 วิหารทองคำห้ามใช้ออโต้ — สู้ด้วยมือเท่านั้น', '#ffb08a'); return; }   // (director 29 Nov: no AUTO in the PvP event)
     if (this.wild && !s.auto) {   // the Deepwild: VIP only (director) — choose what to gather first
       if (!vipActive(s)) { sfx.error(); bus.emit(EV.TOAST, '👑 ฟาร์มทรัพยากรออโต้ เฉพาะ VIP — ผู้เล่นทั่วไปเก็บเองด้วยมือ', '#ffd84a'); return; }
       this.ui?.panels.open('farm'); return;
