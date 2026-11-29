@@ -24,11 +24,17 @@ export function arenaRows(a: ArenaScore) {
   return Object.keys(a.names).map(id => ({ id, name: a.names[id], k: a.kills[id] ?? 0, d: a.deaths[id] ?? 0, t: a.first[id] ?? 0 }))
     .sort((x, y) => y.k - x.k || x.d - y.d || x.t - y.t);
 }
-/** the end of a round: the champion (needs at least one knock-out) and who shares the pot, and how much each */
+/** the end: the champion (needs at least one knock-out) and the pot shared BY RANK (director 29 Nov: "1st gets the most, then
+ *  down the table, all of it adding up to exactly 1M") — weights n, n-1 … 1 over the table of those who took part (a minute in,
+ *  or a knock-out); the odd gold from rounding goes to the 1st */
 export function arenaResult(a: ArenaScore) {
   const rows = arenaRows(a), champ = rows[0] && rows[0].k > 0 ? rows[0] : null;
-  const payees = Object.keys(a.names).filter(id => (a.last[id] ?? 0) - (a.first[id] ?? 0) >= ARENA_MIN_STAY_MS || (a.kills[id] ?? 0) > 0);
-  return { champ, rows, payees, share: payees.length ? Math.floor(ARENA_POT / payees.length) : 0 };
+  const ok = new Set(Object.keys(a.names).filter(id => (a.last[id] ?? 0) - (a.first[id] ?? 0) >= ARENA_MIN_STAY_MS || (a.kills[id] ?? 0) > 0));
+  const payees = rows.filter(r => ok.has(r.id)).map(r => r.id), n = payees.length, W = n * (n + 1) / 2;
+  const pay: Record<string, number> = {}; let given = 0;
+  payees.forEach((id, i) => { pay[id] = Math.floor(ARENA_POT * (n - i) / W); given += pay[id]; });
+  if (n) pay[payees[0]] += ARENA_POT - given;
+  return { champ, rows, payees, pay, share: n ? Math.floor(ARENA_POT / n) : 0 };
 }
 
 /** (device) this scene is the Golden Temple: everyone's skills show and sound (world/others.ts) */

@@ -10,7 +10,8 @@ import { WingView, liftSprite } from './wingView';
 import { WING_BY_ID, WING_LIFT } from '../data/wings';
 import { DELAY } from '../net/interp';
 import Phaser from 'phaser';
-import { CH, setIdle, playAnim, hasAnim, headH } from './chars';
+import { CH, setIdle, playAnim, hasAnim, headH, clsOfForm } from './chars';
+import { sfx, atkLine } from '../audio/sfx';
 import { hpBar } from './hpBar';
 import { pxShadow } from './pxShadow';
 import { VIP_AURA } from '../systems/premium';
@@ -49,20 +50,26 @@ export class OtherPlayers {
       const v = this.views.get(e.id), k = v ? (hasAnim(v.form, e.k) ? e.k : hasAnim(v.form, 'attack') ? 'attack' : '') : ''; if (!v || !k) return;
       v.dir = e.d; v.busy = this.sc.time.now + 450; playAnim(v.sp, v.form, k, e.d, false);
       v.sp.off('animationcomplete').once('animationcomplete', () => { if (!v.moving && v.sp.active) setIdle(v.sp, v.form, v.dir); });
+      if (!e.s && (arenaFlag.on || raidFlag.on || wbFlag.on || this.bossOut())) {   // (⚔ the temple / a boss fight — director: "the sounds must be 100%") their normal swing, by class
+        const me = (this.sc as unknown as { hero?: { x: number; y: number } }).hero, d = me ? Math.hypot(me.x - v.sp.x, me.y - v.sp.y) : 0;
+        if (d < 320) sfx.atk(atkLine(clsOfForm(v.form), v.form));
+      }
       if (v.sk && !gfx.low) { this.skinHit(v, e.s, e.d); return; }   // (💎 director 25 Nov: everyone sees a skin's own effects — its skills and its normal hits, in the village too)
       if (e.s && (raidFlag.on || wbFlag.on || arenaFlag.on || this.bossOut())) this.skillFx(v, e.s, e.d);   // (🌋 director: in the world boss's room everyone's skills show too — 29 Nov: and on any map while a roaming boss / bounty lord is out; the sound even on low graphics)
     }
   }
   /** (director 29 Nov: "hear and see the others' skills when they fight the boss — make it epic") a roaming boss / bounty lord
    *  is alive on this map */
+  /** another hero's skill sound (director 29 Nov: "every sound must be there"): always heard in sight, softer than your own */
+  private vol(d: number) { return d > 640 ? 0 : Math.max(0.3, Math.min(0.6, 0.7 - d / 1200)); }   // (director: "not loud — just there")
   private bossOut() { const c = (this.sc as unknown as { combat?: { mons: { alive: boolean; wb?: unknown; bounty?: unknown }[] } }).combat; return !!c?.mons.some(m => m.alive && (m.wb || m.bounty)); }
   /** 💎 another player's skin: its own effect for this skill (or its normal hit when no skill), in front of them / around them */
   private skinHit(v: View, skill: string | undefined, d: number) {
     const def = v.sk!.def, sk = skill ? SKILL_BY_ID[skill] : undefined, fx = Math.sin(d * Math.PI / 4), fy = Math.cos(d * Math.PI / 4);
     const self = !!sk && ['buff', 'heal', 'shield', 'spin', 'nova'].includes(sk.kind), far = !!sk && ['rain', 'shot', 'pierce'].includes(sk.kind);
     const dist = self ? 0 : far ? 50 : 22, at = () => ({ x: v.sp.x + fx * dist, y: v.sp.y - 18 + fy * dist * 0.6 });
-    this.sc.time.delayedCall(sk ? (far ? 300 : 120) : 200, () => { if (!v.sp.active) return; const p = at(); skinFxAt(this.sc, def, sk ? skill! : 'hit', p.x, p.y, v.sp.y + 3, { flip: fx < -0.2, alpha: 0.8 }); });
-    if (skill && (raidFlag.on || wbFlag.on || arenaFlag.on || this.bossOut())) { const me = (this.sc as unknown as { hero?: { x: number; y: number } }).hero, dd = me ? Math.hypot(me.x - v.sp.x, me.y - v.sp.y) : 0; if (sk && dd < 520) playSkill(sk, 0.4 * (1 - dd / 650)); }
+    this.sc.time.delayedCall(sk ? (far ? 300 : 120) : 200, () => { if (!v.sp.active) return; const p = at(); skinFxAt(this.sc, def, sk ? skill! : 'hit', p.x, p.y, v.sp.y + 3, { flip: fx < -0.2, alpha: 1 }); });
+    if (skill && (raidFlag.on || wbFlag.on || arenaFlag.on || this.bossOut())) { const me = (this.sc as unknown as { hero?: { x: number; y: number } }).hero, dd = me ? Math.hypot(me.x - v.sp.x, me.y - v.sp.y) : 0; if (sk && this.vol(dd) > 0) playSkill(sk, this.vol(dd)); }
   }
   /** ⚔ a friend's skill on a boss map (the raid, the world boss, a roaming boss / bounty lord out): its effect, a little fainter,
    *  and its sound, softer than your own and fading with distance */
@@ -70,10 +77,10 @@ export class OtherPlayers {
   private skillFx(v: View, id: string, d: number) {
     const sk = SKILL_BY_ID[id]; if (!sk) return;
     const me = (this.sc as unknown as { hero?: { x: number; y: number } }).hero, dist = me ? Math.hypot(me.x - v.sp.x, me.y - v.sp.y) : 0;
-    if (dist < 560) playSkill(sk, 0.55 * (1 - dist / 700));   // (🔊 softer than your own, fading with distance — heard on low graphics too)
+    if (this.vol(dist) > 0) playSkill(sk, this.vol(dist));   // (🔊 always there, softer than your own — heard on low graphics too)
     if (gfx.low) return;
     const now = this.sc.time.now; if (now - this.fxT > 1500) this.fxBusy = 0;
-    if (this.fxBusy >= 6) return; this.fxBusy++; this.fxT = now;   // (a few at a time at most: phones)
+    if (this.fxBusy >= (arenaFlag.on ? 12 : 6)) return;   // (the temple: more at once — director wants every skill seen) this.fxBusy++; this.fxT = now;   // (a few at a time at most: phones)
     const fx = Math.sin(d * Math.PI / 4), fy = Math.cos(d * Math.PI / 4), x0 = v.sp.x, y0 = v.sp.y;
     // (director 29 Nov: "still can't see the others' skills at the boss") the same designed PixelLab effect the caster sees
     //  (fx_sk_<id>, world/skillAt.ts), the finishers' big one on top; the old pixelfx pack only where there is no designed one;
@@ -81,11 +88,11 @@ export class OtherPlayers {
     const at = sk.atTarget ? 'target' : SKILL_AT[id] ?? (sk.kind === 'rain' || sk.kind === 'shot' || sk.kind === 'pierce' ? 'target' : sk.kind === 'strike' ? 'front' : sk.kind === 'dash' || sk.kind === 'leap' ? 'land' : 'hero');
     const spot = at === 'hero' ? { x: x0, y: y0 + 4 } : at === 'front' ? { x: x0 + fx * 24, y: y0 - 4 + fy * 14 } : at === 'land' ? { x: x0, y: y0 + 2 } : { x: x0 + fx * 70, y: y0 - 10 + fy * 44 };
     const ult = SKILL_ULT[id];
-    if (ult) this.sc.time.delayedCall(ult[2], () => fx2(this.sc, ult[0], ult[1] === 'land' ? x0 : x0 + fx * 70, ult[1] === 'land' ? y0 + 4 : y0 + fy * 44, y0 + 2, 1.1)?.setAlpha(0.85));
-    if (fx2(this.sc, 'fx_sk_' + (SKILL_FX_LIKE[id] ?? id), spot.x, spot.y, y0 + 2, at === 'hero' ? 1 : 0.95)?.setAlpha(0.85).setFlipX(at === 'front' && fx < -0.2)) return;
+    if (ult) this.sc.time.delayedCall(ult[2], () => fx2(this.sc, ult[0], ult[1] === 'land' ? x0 : x0 + fx * 70, ult[1] === 'land' ? y0 + 4 : y0 + fy * 44, y0 + 2, 1.3));
+    if (fx2(this.sc, 'fx_sk_' + (SKILL_FX_LIKE[id] ?? id), spot.x, spot.y, y0 + 2, at === 'hero' ? 1.15 : 1.1)?.setFlipX(at === 'front' && fx < -0.2)) return;   // (full strength — director: "only faint")
     const uses = SKILL_PFX[id] ?? []; ensurePfx(this.sc, uses.map(u => u.fx));
     let shown = false;
-    for (const u of uses) if (playPfx(this.sc, u.fx, u.at === 'front' ? spot.x : x0, u.at === 'front' ? spot.y : y0 + 2, { scale: (u.scale ?? 1) * 0.9, delay: u.delay, flip: fx < -0.2 }) >= 0) shown = true;
+    for (const u of uses) if (playPfx(this.sc, u.fx, u.at === 'front' ? spot.x : x0, u.at === 'front' ? spot.y : y0 + 2, { scale: (u.scale ?? 1) * 1.1, delay: u.delay, flip: fx < -0.2 }) >= 0) shown = true;
     if (!shown) fx2(this.sc, sk.stat === 'matk' ? 'fx_hit_magic' : sk.kind === 'heal' || sk.kind === 'shield' || sk.kind === 'buff' ? 'fx_hit_holy' : 'fx_hit_crit', spot.x, spot.y - 6, y0 + 2, 1.4)?.setAlpha(0.9);
   }
   say(v: View, text: string) {

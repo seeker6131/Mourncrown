@@ -47,10 +47,11 @@ it('👑 the Golden Temple event on the server: no hits while getting ready, the
   vi.setSystemTime(S + ARENA_PREP_MS + ARENA_FIGHT_MS + 1000); await pos(a);
   for (let i = 0; i < 10; i++) await Promise.resolve();
   const end = a.got('aend').find(m => m.r) as { champ: { name: string; k: number }; share: number; n: number; home: number };
-  expect(end).toMatchObject({ champ: { name: 'PA', k: 1 }, n: 3, share: Math.floor(ARENA_POT / 3), home: 1 });
+  expect(end).toMatchObject({ champ: { name: 'PA', k: 1 }, n: 3, home: 1 });
   expect(c.got('aend').filter(m => m.r).length).toBe(1);   // (everyone in the room is told, not only the one who moved)
   const pays = w.calls.filter(q => q.path === '/arenapay'); expect(pays.map(p => p.id).sort()).toEqual(['A', 'B', 'C']);
-  expect(JSON.parse(pays.find(p => p.id === 'A')!.body)).toMatchObject({ champ: true, gold: Math.floor(ARENA_POT / 3), k: 1 });
+  const golds = pays.map(p => JSON.parse(p.body).gold as number); expect(golds.reduce((x, y) => x + y, 0)).toBe(ARENA_POT);
+  expect(JSON.parse(pays.find(p => p.id === 'A')!.body)).toMatchObject({ champ: true, rank: 1, k: 1 }); expect(JSON.parse(pays.find(p => p.id === 'A')!.body).gold).toBe(Math.max(...golds));
   // after the end: anyone still moving is sent home, nobody is paid twice
   await pos(b); for (let i = 0; i < 10; i++) await Promise.resolve();
   expect(b.got('aend').slice(-1)[0]).toMatchObject({ home: 1 }); expect(w.calls.filter(q => q.path === '/arenapay').length).toBe(3);

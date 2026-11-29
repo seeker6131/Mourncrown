@@ -541,7 +541,12 @@ export default {
       // (admin) the latest reports: who, about whom, what was said
       // 👑 the back office (public/admin.html): everything about the game, for the admin accounts only (server/cf.json admins)
       if (path.startsWith('/admin/') && path === '/admin/arena' && isAdminId(env, me.id)) {   // ⚔ the Golden Temple event: open now / stop now / status
-        if (req.method === 'POST') { const b = await req.json() as { action?: string }; const v = b.action === 'open' ? { start: Date.now() } : null; await kvSet(env, 'arena', v ? JSON.stringify(v) : ''); arenaC = { at: Date.now(), v }; await flag(env, me.id, 'admin:arena', b.action === 'open' ? 'open' : 'stop'); }
+        if (req.method === 'POST') { const b = await req.json() as { action?: string }; const v = b.action === 'open' ? { start: Date.now() } : null; await kvSet(env, 'arena', v ? JSON.stringify(v) : ''); arenaC = { at: Date.now(), v }; await flag(env, me.id, 'admin:arena', b.action === 'open' ? 'open' : 'stop');
+          if (v) {   // (director 29 Nov: "a big notice to everyone that the event is on") world chat at once + the in-game banner for its 10 minutes
+            const cw = env.ROOM.get(env.ROOM.idFromName('chat-world')), text = '👑 อีเวนต์ PvP วิหารทองคำเปิดแล้ว! กดปุ่ม Event PvP ที่แถบบนเพื่อเข้าร่วม • เตรียมตัว 5 นาที สู้ 5 นาที • มาช้าก็ยังเข้าได้ • รางวัลรวม 1,000,000 ทอง';
+            await cw.fetch(new Request('https://r/say', { method: 'POST', body: JSON.stringify({ text }) })).catch(() => undefined);
+            await cw.fetch(new Request('https://r/ann', { method: 'POST', body: JSON.stringify({ text, mins: 10 }) })).catch(() => undefined);
+          } }
         const a = await arenaOf(env), now = Date.now(); return json(req, { phase: arenaPhase(a, now), ...(a ? { start: a.start, fightAt: arenaFightAt(a), ends: arenaEnds(a) } : {}) });
       }
       if (path.startsWith('/admin/')) {
@@ -1701,8 +1706,8 @@ export class Room {
   private async arenaFinish(a: NonNullable<typeof this.arena>) {
     if (a.paid) return; a.paid = true; this.store.put('arena', a).catch(() => undefined);
     const res = arenaResult(a);
-    this.send({ t: 'aend', r: a.r, champ: res.champ ? { name: res.champ.name, k: res.champ.k, d: res.champ.d } : null, share: res.share, n: res.payees.length, rows: res.rows.slice(0, 5).map(x => ({ name: x.name, k: x.k, d: x.d })), home: 1 });
-    await Promise.allSettled(res.payees.map(id => this.env.PLAYER.get(this.env.PLAYER.idFromName(id)).fetch(new Request('https://p/arenapay?id=' + id, { method: 'POST', body: JSON.stringify({ r: a.r, gold: res.share, champ: res.champ?.id === id, k: a.kills[id] ?? 0, d: a.deaths[id] ?? 0, n: res.payees.length, cname: res.champ?.name ?? '' }) }))));
+    this.send({ t: 'aend', r: a.r, champ: res.champ ? { name: res.champ.name, k: res.champ.k, d: res.champ.d } : null, share: res.share, n: res.payees.length, rows: res.rows.slice(0, 10).map(x => ({ id: x.id, name: x.name, k: x.k, d: x.d, g: res.pay[x.id] ?? 0 })), pays: res.pay, home: 1 });
+    await Promise.allSettled(res.payees.map(id => this.env.PLAYER.get(this.env.PLAYER.idFromName(id)).fetch(new Request('https://p/arenapay?id=' + id, { method: 'POST', body: JSON.stringify({ r: a.r, gold: res.pay[id] ?? 0, rank: res.payees.indexOf(id) + 1, champ: res.champ?.id === id, k: a.kills[id] ?? 0, d: a.deaths[id] ?? 0, n: res.payees.length, cname: res.champ?.name ?? '' }) }))));
   }
   /** to everyone in this room */
   private send(o: unknown) { const t = JSON.stringify(o); for (const w of this.state.getWebSockets()) { try { w.send(t); } catch { /* closing */ } } }
@@ -2581,10 +2586,10 @@ export class Player {
       return new Response('{}');
     }
     if (u.pathname === '/arenapay' && this.st) {   // ⚔ the Golden Temple round's share of the pot (from its room): a letter with the gold, once a round
-      const b = JSON.parse(await req.text()) as { r?: number; gold?: number; champ?: boolean; k?: number; d?: number; n?: number; cname?: string }, sn = this.snap();
+      const b = JSON.parse(await req.text()) as { r?: number; gold?: number; rank?: number; champ?: boolean; k?: number; d?: number; n?: number; cname?: string }, sn = this.snap();
       const r = Number(b.r) || 0, gold = Math.max(0, Math.min(1_000_000, Math.floor(Number(b.gold) || 0)));
       if (r && gold) {
-        addMail(this.st as unknown as GameState, { id: 'arena-' + r, from: 'วิหารทองคำ', title: b.champ ? '👑 แชมป์ศึกวิหารทองคำ!' : '⚔ ส่วนแบ่งศึกวิหารทองคำ', text: `${b.champ ? 'คุณคือแชมป์รอบนี้! ' : b.cname ? `แชมป์รอบนี้: ${String(b.cname).slice(0, 24)} • ` : ''}ล้ม ${Number(b.k) || 0} ตาย ${Number(b.d) || 0} • กองกลาง 1,000,000 ทอง หาร ${Number(b.n) || 1} คน`, gold });
+        addMail(this.st as unknown as GameState, { id: 'arena-' + r, from: 'วิหารทองคำ', title: b.champ ? '👑 แชมป์ศึกวิหารทองคำ!' : '⚔ ส่วนแบ่งศึกวิหารทองคำ', text: `${b.champ ? 'คุณคือแชมป์รอบนี้! ' : b.cname ? `แชมป์รอบนี้: ${String(b.cname).slice(0, 24)} • ` : ''}คุณได้อันดับ ${Number(b.rank) || 0} จาก ${Number(b.n) || 1} คน • ล้ม ${Number(b.k) || 0} ตาย ${Number(b.d) || 0} • รางวัลตามอันดับจากกองกลาง 1,000,000 ทอง`, gold });
         await this.later(); this.send({ t: 'note', own: this.diff(sn), text: `📬 ส่วนแบ่งศึกวิหารทองคำ 💰${gold.toLocaleString()} — เปิดที่ เมนู → 📬 จดหมาย` });
       }
       return new Response('{}');

@@ -431,6 +431,13 @@ export class Combat {
     if (power > 0) { this.s.time.delayedCall(what === 'hit' ? 0 : 160, () => skinBoom(this.s, def, x, y, power * 0.7, gfx.low)); if (power >= 1 && !gfx.low) this.s.cameras.main.shake(110, 0.0028); }   // (its art explodes already: the boom adds the shards / flash, smaller)
     return sp;
   }
+  /** where a skill's effect lands: the nearest monsters — or, in the Golden Temple (no monsters), the hero it was aimed at
+   *  (director 29 Nov: "skills fire anywhere, never on the hero") — a picture only, the room decides the hit */
+  visTargets(r: number): Mon[] {
+    const n = this.nearest(r); if (n.length) return n;
+    const t = (this.s as unknown as { arenaTgt?: { x: number; y: number; at: number } }).arenaTgt;
+    return t && this.s.time.now - t.at < 1200 ? [{ x: t.x, y: t.y, alive: true, m: { size: 44 } } as unknown as Mon] : [];
+  }
   nearest(r: number) { const h = this.s.hero; return this.alive().filter(m => Math.hypot(m.x - h.x, m.y - h.y) < r).sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y)); }
   hitSk(m: Mon, sk: SkillDef, knock = 0) {
     if (!m.alive) return 0;
@@ -484,7 +491,7 @@ export class Combat {
     const u = ULT[sk.id];
     if (u && !skin) {
       if (u[1] === 'land') { if (sk.kind !== 'leap') this.s.time.delayedCall(u[2], () => this.fxS(u[0], sk.id + '_ult', h.x, h.y + 4, h.y + 2, 1.3, 1.4)); }   // (a leap's finisher starts in the leap, at the landing spot)
-      else this.nearest(230).slice(0, sk.count ?? 5).forEach((m, i) => this.s.time.delayedCall(u[2] + i * 90, () => this.fxS(u[0], sk.id + '_ult', m.x, m.y + 2, m.y + 2, 0.9, i ? 0.6 : 1)));
+      else this.visTargets(230).slice(0, sk.count ?? 5).forEach((m, i) => this.s.time.delayedCall(u[2] + i * 90, () => this.fxS(u[0], sk.id + '_ult', m.x, m.y + 2, m.y + 2, 0.9, i ? 0.6 : 1)));
     }
     // one designed PixelLab effect per skill (tools/gen_vfx2.py fx_sk_*): the old pixelfx layer and the code-drawn
     // decorations stay quiet for this cast, so nothing stacks (projectiles still fly; they carry the hit)
@@ -497,7 +504,7 @@ export class Combat {
       if (at === 'hero') this.s.time.delayedCall(40, () => this.fxS(sfk, sk.id, h.x, h.y + body, h.y + 1, 1.1, pw, false, { follow: true, origin: [0.5, 0.5] }));
       else if (at === 'front') this.fxS(sfk, sk.id, h.x + fx * 22, h.y + body + 4 + fy * 12, h.y + 2, 1, pw, !rot && fx < -0.2, { follow: true, origin: [0.5, 0.5], rot: rot ? aim : undefined });
       else if (at === 'land') this.s.time.delayedCall(sk.kind === 'leap' ? 340 : 210, () => this.fxS(sfk, sk.id, h.x, h.y + 4, h.y + 2, 1.1, pw, false, { origin: [0.5, 0.8] }));
-      else this.nearest(sk.kind === 'rain' ? 240 : 200).slice(0, Math.max(1, sk.count ?? 1)).forEach((m, i) => this.s.time.delayedCall((sk.kind === 'rain' ? 420 : 240) + i * 80, () => {
+      else this.visTargets(sk.kind === 'rain' ? 240 : 200).slice(0, Math.max(1, sk.count ?? 1)).forEach((m, i) => this.s.time.delayedCall((sk.kind === 'rain' ? 420 : 240) + i * 80, () => {
         if (!m.alive) return; const ty = m.y - m.m.size * 0.35, a = Math.atan2(ty - (h.y + body), m.x - h.x);
         this.fxS(sfk, sk.id, m.x, sk.kind === 'rain' ? m.y + 2 : ty, m.y + 2, 0.95, i ? 0.6 : pw, !rot && m.x < h.x, { origin: sk.kind === 'rain' ? [0.5, 0.8] : [0.5, 0.5], rot: rot ? a : undefined });
       }));
@@ -507,7 +514,7 @@ export class Combat {
       if (at === 'hero') this.s.time.delayedCall(60, () => this.fxS(sfk, sk.id, h.x, h.y + 4, h.y + 1, 1.1, pw));
       else if (at === 'front') this.fxS(sfk, sk.id, h.x + fx * 24, h.y - 4 + fy * 14, h.y + 2, 1, pw, fx < -0.2);
       else if (at === 'land') this.s.time.delayedCall(sk.kind === 'leap' ? 340 : 210, () => this.fxS(sfk, sk.id, h.x, h.y + 2, h.y + 2, 1.1, pw));
-      else this.nearest(sk.kind === 'rain' ? 240 : 200).slice(0, Math.max(1, sk.count ?? 1)).forEach((m, i) => this.s.time.delayedCall((sk.kind === 'rain' ? 420 : 240) + i * 80, () => { if (m.alive) this.fxS(sfk, sk.id, m.x, m.y - m.m.size * 0.3, m.y + 2, 0.95, i ? 0.6 : pw); }));
+      else this.visTargets(sk.kind === 'rain' ? 240 : 200).slice(0, Math.max(1, sk.count ?? 1)).forEach((m, i) => this.s.time.delayedCall((sk.kind === 'rain' ? 420 : 240) + i * 80, () => { if (m.alive) this.fxS(sfk, sk.id, m.x, m.y - m.m.size * 0.3, m.y + 2, 0.95, i ? 0.6 : pw); }));
     }
     this.float(h.x, h.y - 56, sk.name, '#' + col.toString(16).padStart(6, '0'), 10);
     const times = (n: number, gap: number, f: (i: number) => void) => { for (let i = 0; i < n; i++) this.s.time.delayedCall(i * gap, () => f(i)); };

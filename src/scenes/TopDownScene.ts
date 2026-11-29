@@ -103,7 +103,7 @@ import { bus, EV } from '../core/events';
 import { tick as settleTick, buildingAt, underConstruction, ensureNpcVillage, VILLAGE_PLOT_OF, VILLAGE_HOME_PLOT } from '../systems/settlement';
 import { BUILDINGS, RES_NAMES, type BuildingId } from '../data/buildings';
 import type { TdUIScene } from './TdUIScene';
-import { CH, preloadChars, createCharAnims, setIdle, playAnim, hasAnim, hitMs, formKeyOf, headH, loadIdle } from '../world/chars';
+import { CH, preloadChars, createCharAnims, setIdle, playAnim, hasAnim, hitMs, formKeyOf, headH, loadIdle, clsOfForm } from '../world/chars';
 import objMeta from '../assets/td/obj/objs.json';
 import { GuildTown, gvTerrain, gvBridges } from '../world/guildTown';
 import { pxShadow } from '../world/pxShadow';
@@ -2659,6 +2659,7 @@ export class TopDownScene extends Phaser.Scene {
     if (typeof r === 'string') { if (r === 'mp') bus.emit(EV.TOAST, 'MP ไม่พอ', '#8fc8ff'); return; }
     if (this.warSide || isPvp(this.stageN)) this.skillReady[id] = this.time.now + skillCd(s, r) * 1.5;   // (⚔ guild war / battlefield: skills come back slower, the fights last — director 15 Nov)
     castQ.n = Math.min(50, castQ.n + 1);
+    this.arenaAim();   // (⚔ the temple: face the nearest hero, the effect lands on them)
     // (director 29 Nov: "I stood watching them hit the roaming boss — no effects, no sound") the skill's name goes to the others
     //  on a map where a roaming boss / bounty lord is out too (their game shows its effect + sound: world/others.ts bossOut)
     const loud = this.townRaid || isWbMap(this.stageN) || isArena(this.stageN) || this.combat.mons.some(m => m.alive && (m.wb || m.bounty));
@@ -2868,8 +2869,8 @@ export class TopDownScene extends Phaser.Scene {
     if (e.t === 'php') {
       if (e.id === me) {   // I was hit: the room's count is the truth (never more HP than it says)
         const d = derive(s), hp = Math.round(d.maxHp * e.hp / 100); if (hp < s.hp) s.hp = Math.max(0, hp);
-        this.combat.float(h.x, h.y - 40, `-${e.dmg}`, '#ff5a4a', 11); h.setTintFill(0xff8a7a); this.time.delayedCall(80, () => h.clearTint()); sfx.hurt?.();
-      } else { const o = this.link?.others.get(e.id); if (o) { o.hp = e.hp; this.combat.float(o.x, o.y - 40, `-${e.dmg}`, e.by === me ? '#ffd84a' : '#ffffff', 10); } }
+        this.combat.float(h.x, h.y - 40, `-${e.dmg}`, '#ff5a4a', 11); h.setTintFill(0xff8a7a); this.time.delayedCall(80, () => h.clearTint()); { const by = this.link?.others.get(e.by), f = by ? (this.peers?.views.get(e.by)?.form ?? '') : ''; if (by) sfx.hitBy(atkLine(clsOfForm(f), f)); } sfx.hurt?.();   // (the blow landing on me, by their class, then my grunt)
+      } else { const o = this.link?.others.get(e.id); if (o) { o.hp = e.hp; this.combat.float(o.x, o.y - 40, `-${e.dmg}`, e.by === me ? '#ffd84a' : '#ffffff', 10); if (e.by === me) { sfx.hit(); fx2(this, 'fx_hit_crit', o.x, o.y - 18, o.y + 2, 0.8); } } }   // (⚔ my hit on a hero: its sound + a spark on them — director: "no hit sound")
       return;
     }
     if (e.t === 'pkill') {
@@ -3063,13 +3064,24 @@ export class TopDownScene extends Phaser.Scene {
     p.innerHTML = `<div style="background:linear-gradient(180deg,#3a2a0a,#1a1206);border:2px solid #ffd84a;border-radius:14px;padding:14px 22px;color:#fff3d0;font:600 13px system-ui;text-align:center;max-width:90vw">
       <div style="font-size:18px;color:#ffd84a">👑 ${tr('จบรอบศึกวิหารทองคำ')}</div>
       <div style="margin:8px 0;font-size:15px">${e.champ ? `${tr('แชมป์')}: <b style="color:#ffd84a">${esc(e.champ.name)}</b> (${e.champ.k} ${tr('ล้ม')} / ${e.champ.d} ${tr('ตาย')})` : tr('รอบนี้ไม่มีใครล้มใคร')}</div>
-      <div>${e.rows.map((r, i) => `${i + 1}. ${esc(r.name)} — ${r.k}/${r.d}`).join('<br>')}</div>
-      <div style="margin-top:8px;color:#9ad8ff">💰 ${tr('กองกลาง')} 1,000,000 ${tr('หาร')} ${e.n} ${tr('คน')} = ${e.share.toLocaleString()} ${tr('ทองต่อคน (ส่งเข้าจดหมาย)')}</div>
+      <div>${e.rows.map((r, i) => `${i + 1}. ${esc(r.name)} — ${r.k}/${r.d}${r.g ? ` • 💰${r.g.toLocaleString()}` : ''}`).join('<br>')}</div>
+      <div style="margin-top:8px;color:#9ad8ff">💰 ${tr('รางวัลตามอันดับ รวม 1,000,000 ทอง')}${e.pays?.[me] ? ` • ${tr('คุณได้')} ${e.pays[me].toLocaleString()} ${tr('ทอง (ส่งเข้าจดหมาย)')}` : ''}</div>
       <div style="margin-top:6px;font-size:11px;opacity:.8">${tr('กำลังพากลับหมู่บ้าน...')}</div></div>`;
     p.onclick = () => p.remove(); document.body.appendChild(p); setTimeout(() => p.remove(), 9000);
     sfx.levelUp?.();
   }
   arenaT = 0; arenaOver = false;
+  /** ⚔ the hero my skill / swing goes at in the temple (for its picture; tdCombat.visTargets) */
+  arenaTgt?: { x: number; y: number; at: number };
+  /** turn to the nearest standing hero in reach and remember it (the room still decides whether it hits) */
+  arenaAim(reach = 260) {
+    if (!isArena(this.stageN) || !this.link) return;
+    const h = this.hero; let best: { x: number; y: number; d: number } | null = null;
+    for (const o of this.link.others.values()) { const d = Math.hypot(o.x - h.x, o.y - h.y); if (d <= reach && o.hp > 0 && (!best || d < best.d)) best = { x: o.x, y: o.y, d }; }
+    if (!best) return;
+    this.dir = (Math.round(Math.atan2(best.x - h.x, best.y - h.y) / (Math.PI / 4)) + 8) % 8;
+    this.arenaTgt = { x: best.x, y: best.y - 18, at: this.time.now };
+  }
   heroDie() {
     if (isArena(this.stageN)) { this.arenaDie(); return; }
     if (this.dead) return;
@@ -3283,7 +3295,7 @@ export class TopDownScene extends Phaser.Scene {
     this.time.delayedCall(Math.max(60, hitMs(F.key, this.swing, 210) - 90), () => sfx.atk(atkLine(S().cls, F.key)));   // the whoosh / twang / shimmer just before the weapon lands — by class (director 25 Nov)
     { const sd = this.wild ? null : skinShown(S()), def = sd ? SKIN_BY_ID[sd] : undefined;   // (💎 director 25 Nov: a skin's normal hit shows even with nothing to hit — the village too)
       if (def && (!this.stageN || !this.combat.nearest(40).length)) this.time.delayedCall(Math.max(60, hitMs(F.key, this.swing, 210)), () => { const fx = Math.sin(this.dir * Math.PI / 4), fy = Math.cos(this.dir * Math.PI / 4); skinFxAt(this, def, 'hit', this.hero.x + fx * 22, this.hero.y - 18 + fy * 10, this.hero.y + 3, { flip: fx < -0.2 }); }); }
-    if (this.stageN) { this.combat.heroAttack(F.key, paced ? gap / SWING_MS : 1); this.pvpStrike('atk'); }
+    if (this.stageN) { this.arenaAim(180); this.combat.heroAttack(F.key, paced ? gap / SWING_MS : 1); this.pvpStrike('atk'); }
     else if (this.defense) this.defense.heroAttack(F.key);
     else if (this.raid) this.raid.heroAttack(F.key);
     h.once('animationcomplete', () => { this.attacking = false; h.anims.timeScale = 1; setIdle(h, F.key, this.dir); });

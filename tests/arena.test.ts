@@ -13,12 +13,13 @@ describe('👑 Golden Temple free-for-all (director 29 Nov)', () => {
     const a = { kills: { a: 5, b: 5, c: 1 }, deaths: { a: 3, b: 1, c: 0 }, names: { a: 'A', b: 'B', c: 'C', d: 'D' }, first: { a: 0, b: 0, c: 0, d: 0 }, last: { a: 120000, b: 120000, c: 30000, d: 90000 } };
     const r = arenaResult(a);
     expect(r.champ?.id).toBe('b');
-    expect(r.payees.sort()).toEqual(['a', 'b', 'c', 'd']);   // (c stayed 30 s but scored: in; d stayed 90 s: in)
-    expect(r.share).toBe(Math.floor(ARENA_POT / 4));
+    expect(r.payees).toEqual(['b', 'a', 'c', 'd']);   // (the table: c stayed 30 s but scored: in; d stayed 90 s: in)
+    expect(Object.values(r.pay).reduce((x, y) => x + y, 0)).toBe(ARENA_POT);   // (exactly the pot)
+    expect(r.pay.b).toBeGreaterThan(r.pay.a); expect(r.pay.a).toBeGreaterThan(r.pay.c); expect(r.pay.c).toBeGreaterThan(r.pay.d);
     expect(arenaRows(a)[0].id).toBe('b');
   });
   it('a walk-in, walk-out without a knock-out does not share; no knock-outs = no champion', () => {
     const a = { ...base(), names: { x: 'X', y: 'Y' }, first: { x: 0, y: 0 }, last: { x: 10000, y: 70000 } } as never;
-    const r = arenaResult(a); expect(r.champ).toBeNull(); expect(r.payees).toEqual(['y']); expect(r.share).toBe(ARENA_POT);
+    const r = arenaResult(a); expect(r.champ).toBeNull(); expect(r.payees).toEqual(['y']); expect(r.pay.y).toBe(ARENA_POT);
   });
 });
