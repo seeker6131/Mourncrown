@@ -3,7 +3,7 @@ import { comeback } from '../src/systems/comeback';
 import { weekId, weekEnd, wkPay, wkExpire, WK_BOARDS, type WkBoard } from '../src/systems/weekly';
 import { fashionScore, fashionShow, honourGuard, type FParts } from '../src/systems/fashion';
 import { podiumLook, type PLook } from '../src/systems/podium';
-import { skinOn, setSkinEv, skinEvOn, SG_EVENT_DAYS, SKIN_EV_FIRST, type SkinEv } from '../src/systems/skinGacha';
+import { skinOn, setSkinEv, skinEvOn, SG_EVENT_DAYS, SKIN_EV_FIRST, XMAS_END, type SkinEv } from '../src/systems/skinGacha';
 import { SBOX, SBOX_MAX, SBOX_PRICE, sboxMilestones, sboxGive, sboxCapNow } from '../src/systems/secretBox';
 import { REF_ON, REF_NEW_DIA, REF_INVITER_DIA, REF_WING_AT, REF_WING, REF_MAX, REF_DAYS, REF_AGE, REF_KILLS, refCode } from '../src/systems/refer';
 import { loseWarBag, warBag, PVP_SHIELD_MS, pvpDamage } from '../src/systems/pvp';
@@ -855,10 +855,10 @@ export default {
         // 🎁 the skin chest event (src/systems/skinGacha.ts): start now for N days (default 7) / stop
         if (path === '/admin/skinev') {
           if (req.method === 'POST') {
-            const b = await req.json().catch(() => ({})) as { days?: number; off?: boolean };
-            const days = Math.max(1, Math.min(30, Number(b.days) || SG_EVENT_DAYS));
-            await kvSet(env, 'skin_ev', b.off ? 'off' : JSON.stringify({ id: 'e' + now.toString(36), from: now, to: now + days * 86400000 })); skinEvC = null;
-            await flag(env, me.id, 'admin:skinev', b.off ? 'off' : `${days} days`);
+            const b = await req.json().catch(() => ({})) as { days?: number; off?: boolean; theme?: string };
+            const days = Math.max(1, Math.min(30, Number(b.days) || SG_EVENT_DAYS)), xmas = b.theme === 'xmas';   // (🎄 the Christmas box: to the end of 25 Dec)
+            await kvSet(env, 'skin_ev', b.off ? 'off' : JSON.stringify(xmas ? { id: 'x' + now.toString(36), from: now, to: XMAS_END, theme: 'xmas' } : { id: 'e' + now.toString(36), from: now, to: now + days * 86400000 })); skinEvC = null;
+            await flag(env, me.id, 'admin:skinev', b.off ? 'off' : xmas ? 'xmas' : `${days} days`);
           }
           const z = await skinEvent(env);
           return json(req, { ev: z, on: skinEvOn(z, now) });

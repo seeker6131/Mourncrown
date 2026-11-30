@@ -1236,5 +1236,74 @@
  },
  "sk_s_xm": {
   "cid": "bcbbc22a-1b15-42c5-b521-63b93cbde641"
+ },
+ "sk_a_xm": {
+  "cid": "4e642b4f-d87f-4310-95c8-4b1172461ca2"
+ },
+ "sk_m_xm": {
+  "cid": "319666ec-0cbc-4f50-a9c5-5cdf405fa9cd"
+ },
+ "sk_t_xm": {
+  "cid": "5d6c932e-20f4-4597-8aaa-07c862efff35"
+ },
+ "hr13_ride": {
+  "cid": "0770ea01-697f-4196-92cd-c9e8b3cb6c67",
+  "src": "hr13"
+ },
+ "sk_s_lt2_ride": {
+  "cid": "506629f2-49b4-4879-8691-ea351e3663fd",
+  "src": "sk_s_lt2"
+ },
+ "hr14_ride": {
+  "cid": "5395cb50-03fe-4029-adac-593b41fb2479",
+  "src": "hr14"
+ },
+ "hr15_ride": {
+  "cid": "45d9725e-5990-4d49-b999-14f5564b4702",
+  "src": "hr15"
+ },
+ "hr16_ride": {
+  "cid": "003c135a-757b-483c-b80f-d0bb083d6592",
+  "src": "hr16"
+ },
+ "sk_s_sl2_ride": {
+  "cid": "b63be5d7-e36d-4cad-9ace-200278742b6e",
+  "src": "sk_s_sl2"
+ },
+ "sk_a_sl2_ride": {
+  "cid": "91ac7afb-5c7a-4d08-a7ee-48920ba15f65",
+  "src": "sk_a_sl2"
+ },
+ "sk_a_lt2_ride": {
+  "cid": "c92ab3fc-0d24-4735-bf26-0964e63e5f0b",
+  "src": "sk_a_lt2"
+ },
+ "sk_m_sl2_ride": {
+  "cid": "5446f79c-a56c-4ca8-b1d8-a693eea2666f",
+  "src": "sk_m_sl2"
+ },
+ "sk_m_lt2_ride": {
+  "cid": "a4bce8b5-4f62-4497-80fa-ec69b7b9e22b",
+  "src": "sk_m_lt2"
+ },
+ "sk_t_sl2_ride": {
+  "cid": "fcd4ad9e-799e-40bf-9939-639d31e44eea",
+  "src": "sk_t_sl2"
+ },
+ "sk_t_lt2_ride": {
+  "cid": "e77a39c3-e9dd-4dcc-8b53-bf8f1365a147",
+  "src": "sk_t_lt2"
+ },
+ "sk_s_xm_ride": {
+  "cid": "6f69fbce-d526-4c86-8fe7-0127c6a33869",
+  "src": "sk_s_xm"
+ },
+ "sk_a_xm_ride": {
+  "cid": "8436faa4-36ee-415c-94af-1f5a89624f49",
+  "src": "sk_a_xm"
+ },
+ "sk_m_xm_ride": {
+  "cid": "e1ba11b7-5a5d-4f89-a23c-e9623642f137",
+  "src": "sk_m_xm"
  }
 }

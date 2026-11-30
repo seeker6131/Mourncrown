@@ -5,7 +5,7 @@
 import type { ClassId } from './classes';
 
 export type SkinTier = 'sl' | 'lt';
-export interface SkinDef { id: string; cls: ClassId; tier: SkinTier; name: string; /** fire / spark colours */ fire: number[]; /** smoke colour */ smoke: number; /** glow under the feet */ glow: number }
+export interface SkinDef { id: string; cls: ClassId; tier: SkinTier; name: string; /** fire / spark colours */ fire: number[]; /** smoke colour */ smoke: number; /** glow under the feet */ glow: number; /** 🎄 an event's own skin: in the box only while that event runs (its tier's usual skin steps aside) */ ev?: string }
 export const SKINS: SkinDef[] = [   // (take 2, director 24 Nov: SL grand fantasy, Limited demon forms)
   { id: 'sk_s_sl2', cls: 'sword', tier: 'sl', name: 'อัศวินมังกรเพลิง', fire: [0xff6a1a, 0xffc04a, 0xff3a10], smoke: 0x2e2026, glow: 0xff5a1a },
   { id: 'sk_s_lt2', cls: 'sword', tier: 'lt', name: 'จอมมารเงา', fire: [0xff2a2a, 0xff7a3a, 0x9a0a1a], smoke: 0x1e1018, glow: 0xff2a3a },
@@ -15,9 +15,20 @@ export const SKINS: SkinDef[] = [   // (take 2, director 24 Nov: SL grand fantas
   { id: 'sk_m_lt2', cls: 'mage', tier: 'lt', name: 'จอมเวทนรก', fire: [0xff8a2a, 0xffd04a, 0xff3a1a], smoke: 0x241a1a, glow: 0xff7a2a },
   { id: 'sk_t_sl2', cls: 'cleric', tier: 'sl', name: 'ป้อมศิลา', fire: [0xff8a3a, 0xffc070, 0xd05a20], smoke: 0x2e2a22, glow: 0xff9040 },
   { id: 'sk_t_lt2', cls: 'cleric', tier: 'lt', name: 'อสูรเกราะลาวา', fire: [0xff5a1a, 0xffb03a, 0xc02a0a], smoke: 0x2a1a14, glow: 0xff6a1a },
+  // 🎄 (director 30 Nov) the Christmas LIMITED skins: the Limited of the Christmas box until 25 Dec (tools/gen_skins.py *_xm)
+  { id: 'sk_s_xm', cls: 'sword', tier: 'lt', ev: 'xmas', name: 'อัศวินซานต้า', fire: [0xff3a3a, 0xffe07a, 0xffffff], smoke: 0x2a1a1e, glow: 0xff5a5a },
+  { id: 'sk_a_xm', cls: 'archer', tier: 'lt', ev: 'xmas', name: 'เอลฟ์ธนูคริสต์มาส', fire: [0x5aff7a, 0xffe07a, 0xffffff], smoke: 0x1a2a1e, glow: 0x6aff8a },
+  { id: 'sk_m_xm', cls: 'mage', tier: 'lt', ev: 'xmas', name: 'จอมเวทซานต้า', fire: [0xffe07a, 0xffffff, 0x9ad8ff], smoke: 0x22222e, glow: 0xffd84a },
+  { id: 'sk_t_xm', cls: 'cleric', tier: 'lt', ev: 'xmas', name: 'ทหารนัทแครกเกอร์', fire: [0xff4a3a, 0x5ae07a, 0xffd84a], smoke: 0x2a1a1a, glow: 0xff6a4a },
 ];
 export const SKIN_BY_ID: Record<string, SkinDef> = Object.fromEntries(SKINS.map(s => [s.id, s]));
 export const skinsOf = (cls: ClassId) => SKINS.filter(s => s.cls === cls);
+/** what the skin box holds for a class during an event (theme): the event's own skins take their tier's place (🎄 Christmas:
+ *  the usual Superlegend + the Christmas Limited); no theme = the usual skins only */
+export function boxSkins(cls: ClassId, theme?: string | null): SkinDef[] {
+  const own = skinsOf(cls), th = theme ? own.filter(k => k.ev === theme) : [];
+  return [...own.filter(k => !k.ev && !th.some(q => q.tier === k.tier)), ...th];
+}
 /** (director 24 Nov: "bigger than everyone else would not look good") skins are drawn on a 64 px canvas: shown at this scale the
  *  body is about 10% taller than a hero form (44 px) — it stands out a little, never towers */
 export const SKIN_SCALE = 0.78;

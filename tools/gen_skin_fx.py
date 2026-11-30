@@ -89,6 +89,11 @@ SKIN = {
   'sk_m_lt2': ('mage', 'lt', 'made of infernal fire: orange and yellow hellfire, burning skulls, black smoke'),
   'sk_t_sl2': ('cleric', 'sl', 'made of stone and runes: glowing bronze-gold runes, flying rock chunks, warm orange light'),
   'sk_t_lt2': ('cleric', 'lt', 'made of lava: molten orange-red lava, black volcanic rock shards, fiery eruptions'),
+  # 🎄 (director 30 Nov: Christmas LIMITED, "grand") — festive light, never fire-and-gore
+  'sk_s_xm': ('sword', 'lt', 'made of Christmas magic: brilliant red and gold light, swirling red-and-white candy-cane ribbons of light, bursting white snowflakes and glittering golden stars'),
+  'sk_a_xm': ('archer', 'lt', 'made of Christmas magic: vivid emerald green and gold light, jingling golden bells of light, holly leaves, bursting snowflakes and sparkling stars'),
+  'sk_m_xm': ('mage', 'lt', 'made of Christmas magic: radiant golden starlight and pure white snow, a big glowing Christmas star bursting, swirling snowflakes and twinkling sparkles'),
+  'sk_t_xm': ('cleric', 'lt', 'made of Christmas magic: red, green and gold light, bursting gift-wrap ribbons and bows of light, golden sparkles and a flurry of snowflakes'),
 }
 TIER = {'sl': 'grand and glowing, with shards and sparks flying out',
         'lt': 'EPIC and overwhelming: bigger and more explosive, a double shockwave, a storm of shards and glittering sparks flying out'}
@@ -104,7 +109,8 @@ def jobs(skins):
 
 if __name__ == '__main__':
     skins = sys.argv[1:] or list(SKIN)
-    todo = [j for j in jobs(skins) if not os.path.exists(os.path.join(GAME, j[0] + '.json'))]
+    only = os.environ.get('ONLY')   # (one effect first: the sample — ONLY=s4_judgment)
+    todo = [j for j in jobs(skins) if not os.path.exists(os.path.join(GAME, j[0] + '.json')) and (not only or j[0].endswith('_' + only))]
     b0 = P.call('GET', '/balance')['credits']['usd']; print('todo', len(todo), f'balance ${b0:.3f}', flush=True)
     def run(j):
         if P.call('GET', '/balance')['credits']['usd'] < 0.8: return j[0], 'skipped: balance low'

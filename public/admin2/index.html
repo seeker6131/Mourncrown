@@ -250,7 +250,7 @@ const ZONES = {
       <div class="dim" style="margin-top:6px">เปิดแล้ว: เข้าได้ + เตรียมตัว 5 นาที → สู้ 5 นาที → จบสรุปคะแนน ทอง 1,000,000 หารทุกคนเข้าจดหมาย เด้งทุกคนกลับบ้าน แล้วปิดเอง</div></div>
     <h2>🎁 อีเวนต์กล่องสมบัติสกิน</h2><div class="card">
       <div style="margin-bottom:8px">${ev.on ? `🟢 เปิดอยู่ ถึง ${tAt(ev.ev?.to)}` : '⚪ ไม่ได้เปิด'}</div>
-      <div class="btns"><input id="evDays" type="number" min="1" max="30" value="7" style="width:90px"><button class="btn z" id="evGo">▶ เริ่มรอบใหม่</button>${ev.on ? '<button class="btn" id="evOff">⏹ ปิด</button>' : ''}</div><div class="dim" style="margin-top:6px">เริ่มรอบใหม่ = ตั๋ว/การันตีของทุกคนเริ่ม 0</div></div>
+      <div class="btns"><input id="evDays" type="number" min="1" max="30" value="7" style="width:90px"><button class="btn z" id="evGo">▶ เริ่มรอบใหม่</button><button class="btn z" id="evXmas" style="background:#1f6a3a">🎄 กล่องคริสต์มาส (ถึง 25 ธ.ค.)</button>${ev.on ? '<button class="btn" id="evOff">⏹ ปิด</button>' : ''}</div>${ev.ev && ev.ev.theme === 'xmas' ? '<div class="dim" style="margin-top:6px">🎄 ตอนนี้: กล่องคริสต์มาส (สกินลิมิเต็ดคริสต์มาส)</div>' : ''}<div class="dim" style="margin-top:6px">เริ่มรอบใหม่ = ตั๋ว/การันตีของทุกคนเริ่ม 0</div></div>
     <h2>🤖 ฮีโร่ในหมู่บ้าน (บอท)</h2><div class="card"><div class="btns"><button class="btn" id="bMinus">−</button><b style="min-width:40px;text-align:center;font-size:20px" id="bN">${bots.n}</b><button class="btn" id="bPlus">+</button><button class="btn z" id="bGo">บันทึก</button><span class="dim">ตอนนี้เดินอยู่ ${num(bots.now)} ตัว (สูงสุดต่อห้อง ${bots.max})</span></div></div>
     <h2>🔧 ปิดปรับปรุงเซิร์ฟ</h2><div class="card danger">
       <div style="margin-bottom:8px">${m.on ? '🔴 <b>ปิดปรับปรุงอยู่</b> (แอดมินเข้าได้คนเดียว)' : '🟢 เซิร์ฟเปิดปกติ'}</div>
@@ -265,6 +265,7 @@ const ZONES = {
     if ($('arTest')) $('arTest').onclick = async () => { if (!confirm('เปิดรอบทดสอบหาบัค (ไม่มีรางวัล)? ผู้เล่นทุกคนจะเห็นประกาศว่าเป็นรอบทดสอบ')) return; await api('/admin/arena', { action: 'open', pot: 0 }); toast('🧪 เปิดรอบทดสอบแล้ว'); show('tools'); };
     if ($('arStop')) $('arStop').onclick = async () => { if (!confirm('ปิดอีเวนต์ทันที? จะสรุปคะแนนและจ่ายรางวัลให้คนที่อยู่ในสนาม')) return; await api('/admin/arena', { action: 'stop' }); toast('⏹ ปิดอีเวนต์แล้ว'); show('tools'); };
     $('evGo').onclick = async () => { const d = Number($('evDays').value) || 7; if (!confirm(`เริ่มอีเวนต์รอบใหม่ ${d} วัน? (ตั๋ว/การันตีของทุกคนเริ่ม 0)`)) return; await api('/admin/skinev', { days: d }); toast('▶ เริ่มแล้ว'); show('tools'); };
+    if ($('evXmas')) $('evXmas').onclick = async () => { if (!confirm('เริ่มกล่องคริสต์มาส ถึงสิ้นวันที่ 25 ธ.ค.? (สกินลิมิเต็ดในกล่องเปลี่ยนเป็นชุดคริสต์มาส · ตั๋ว/การันตีของทุกคนเริ่ม 0)')) return; await api('/admin/skinev', { theme: 'xmas' }); toast('🎄 เริ่มแล้ว'); show('tools'); };
     if ($('evOff')) $('evOff').onclick = async () => { if (!confirm('ปิดอีเวนต์ตอนนี้?')) return; await api('/admin/skinev', { off: true }); toast('⏹ ปิดแล้ว'); show('tools'); };
     let bn = bots.n; $('bMinus').onclick = () => { bn = Math.max(0, bn - 1); $('bN').textContent = bn; }; $('bPlus').onclick = () => { bn = Math.min(bots.max, bn + 1); $('bN').textContent = bn; };
     $('bGo').onclick = async () => { await api('/admin/bots', { n: bn }); toast('บันทึกแล้ว'); show('tools'); };

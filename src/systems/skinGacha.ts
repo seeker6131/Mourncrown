@@ -6,7 +6,7 @@
 // rolls and spends the diamonds; the game only shows. Skins are looks only (no power).
 import type { GameState } from '../core/state';
 import type { ClassId } from '../data/classes';
-import { SKINS, SKIN_BY_ID, skinsOf, type SkinTier } from '../data/skins';
+import { SKINS, SKIN_BY_ID, skinsOf, boxSkins, type SkinTier } from '../data/skins';
 import { addItem } from './inventory';
 
 export const SG_PRICE = 30, SG_PRICE10 = 270;
@@ -41,7 +41,9 @@ type SG = GameState & { diamonds?: number; stars?: number; skins?: string[]; ski
 export const sgOf = (s: GameState): SGState => ((s as SG).sg ??= { pity: {}, tickets: 0, hist: [] });
 /** 🎁 the skin chest event (director 25 Nov: "only a 7-day event — when it ends the menu, the chest and the tickets are all
  *  gone"): the back office starts it (server kv 'skin_ev'); a new event starts the counters and tickets from zero */
-export interface SkinEv { id: string; from: number; to: number }
+export interface SkinEv { id: string; from: number; to: number; /** 🎄 'xmas': the Christmas box (its own Limited skins, its own chest) */ theme?: string }
+/** 🎄 (director 30 Nov) the Christmas box runs to the end of 25 Dec, Bangkok */
+export const XMAS_END = Date.parse('2026-12-26T00:00:00+07:00');
 export let SKIN_EV: SkinEv | null = null;
 export function setSkinEv(z: SkinEv | null) { SKIN_EV = z; }
 export const skinEvOn = (z: SkinEv | null | undefined, now: number) => !!z && !!z.id && now >= z.from && now < z.to;
@@ -64,7 +66,7 @@ export function sgView(s: GameState, cls: ClassId) {
   return { tickets: g.tickets, sl: { left: Math.max(1, SG_RATE.sl.hard - p.sl), now: sgChance('sl', p.sl) }, lt: { left: Math.max(1, SG_RATE.lt.hard - p.lt), now: sgChance('lt', p.lt) }, hist: g.hist.slice(-50).reverse(), owned: (s as SG).skins ?? [] };
 }
 function giveSkin(s: GameState, cls: ClassId, tier: SkinTier): SGPrize {
-  const def = skinsOf(cls).find(k => k.tier === tier); if (!def) return {};
+  const def = boxSkins(cls, SKIN_EV?.theme).find(k => k.tier === tier); if (!def) return {};
   const g = sgOf(s); g.hist.push({ id: def.id, t: Date.now(), cls }); if (g.hist.length > 60) g.hist.splice(0, g.hist.length - 60);
   if (ownsSkin(s, def.id)) { g.tickets += SG_TICKET_DUP[tier]; return { skin: def.id, tier, dup: SG_TICKET_DUP[tier] }; }
   ((s as SG).skins ??= []).push(def.id); return { skin: def.id, tier };
@@ -91,6 +93,7 @@ export function sgRoll(s: GameState, cls: ClassId, n: number, rnd: () => number)
 /** (server) buy a skin outright with tickets */
 export function sgSpark(s: GameState, id: string): 'skin' | 'owned' | 'tickets' | { ok: true; skin: string } {
   const def = SKIN_BY_ID[id]; if (!def) return 'skin';
+  if (def.ev && def.ev !== SKIN_EV?.theme) return 'skin';   // (🎄 an event skin: only while its event runs)
   if (ownsSkin(s, id)) return 'owned';
   const g = sgOf(s), cost = SG_SPARK[def.tier]; if (g.tickets < cost) return 'tickets';
   g.tickets -= cost; ((s as SG).skins ??= []).push(id); g.hist.push({ id, t: Date.now(), cls: def.cls });

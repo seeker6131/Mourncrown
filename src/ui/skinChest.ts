@@ -6,7 +6,7 @@
 // Everything that moves is drawn in code on a canvas (glow, rays, sparks, coins, rings) around the one chest picture.
 import { runtime, bus, EV } from '../core/events';
 import { act, callServer, isOnline, refused } from '../net/client';
-import { SKINS, SKIN_BY_ID, SKIN_PLATE, skinsOf, type SkinDef } from '../data/skins';
+import { SKINS, SKIN_BY_ID, SKIN_PLATE, skinsOf, boxSkins, type SkinDef } from '../data/skins';
 import { SG_RATE, SG_SPARK, SG_TICKET_DUP, sgCost, sgView, ownsSkin, type SGPrize, type SkinEv } from '../systems/skinGacha';
 import { SKILL_BY_ID } from '../data/skills';
 import { itemDef } from '../data/items';
@@ -16,11 +16,16 @@ import { saveGame } from '../core/save';
 import { sfx } from '../audio/sfx';
 import { tr } from '../core/i18n';
 import type { ClassId } from '../data/classes';
-import chestUrl from '../assets/event/chest.png?url';
+import chestPlain from '../assets/event/chest.png?url';
+import chestXmas from '../assets/event/chest_xmas.png?url';
 import CH from '../assets/td/chars.json';
 
 // ---------------------------------------------------------------- the event (asked from the server)
 export const skinEvent: { ev: SkinEv | null; admin: boolean; skew: number } = { ev: null, admin: false, skew: 0 };
+/** 🎄 the event's theme ('xmas') and its chest picture — the box's skins follow the theme (data/skins.ts boxSkins) */
+export const evTheme = () => skinEvent.ev?.theme ?? null;
+export const chestOf = () => (evTheme() === 'xmas' ? chestXmas : chestPlain);
+export const boxOf = (cls: ClassId) => boxSkins(cls, evTheme());
 /** ask the server whether the event is on (on start and every few minutes); the HUD button and the menu follow it */
 export async function refreshSkinEvent() {
   try {
@@ -87,7 +92,7 @@ const rainbow = (t: number, a = 1) => `hsla(${(t / 6) % 360},100%,65%,${a})`;
  *  (a white flash, two shock rings, sparks / coins / stars flung out) — the best prize's colour: white / gold / rainbow */
 class ChestStage {
   c: CanvasRenderingContext2D; ps: P[] = []; t0 = performance.now(); mode: 'idle' | 'charge' | 'boom' = 'idle'; modeT = 0; tier = 0;
-  white?: HTMLCanvasElement; chest = img(chestUrl); rings: { t: number; col: string }[] = []; onBoom?: () => void; onDone?: () => void; boomed = false; dpr = Math.min(2, window.devicePixelRatio || 1);
+  white?: HTMLCanvasElement; chest = img(chestOf()); rings: { t: number; col: string }[] = []; onBoom?: () => void; onDone?: () => void; boomed = false; dpr = Math.min(2, window.devicePixelRatio || 1);
   constructor(public cv: HTMLCanvasElement, public scale = 2.6) {
     this.c = cv.getContext('2d')!; const r = cv.getBoundingClientRect(); cv.width = Math.round((r.width || 300) * this.dpr); cv.height = Math.round((r.height || 240) * this.dpr);
     requestAnimationFrame(this.frame);
@@ -265,7 +270,7 @@ export function skinEventPopup() {
   css();
   const w = document.createElement('div'); w.id = 'mc-evpop'; w.setAttribute('data-notr-skip', '');
   w.style.cssText = 'position:fixed;inset:0;z-index:63;display:grid;place-items:center;background:rgba(4,2,10,.8);font-family:system-ui,sans-serif;color:#fff';
-  const pick = SKINS.filter(d => d.tier === 'lt').slice(0, 4);
+  const pick = SKINS.filter(d => d.tier === 'lt' && (d.ev ?? null) === evTheme()).slice(0, 4);   // (🎄 the event's own Limited skins)
   w.innerHTML = `<div style="width:min(420px,90vw);padding:12px 14px;border-radius:16px;background:linear-gradient(180deg,#2a1440,#140a22);border:2px solid #d8a84a;box-shadow:0 0 40px rgba(255,190,90,.45);display:grid;gap:8px;text-align:center">
     <div style="font:900 12px system-ui;letter-spacing:3px;color:#ffb84a">${tr('อีเวนต์ใหม่!')}</div>
     <div style="font:900 20px system-ui;background:linear-gradient(90deg,#ffe7a0,#ffb84a,#ff9cff);-webkit-background-clip:text;color:transparent">🎁 ${tr('กล่องสมบัติสกิน')}</div>
@@ -302,7 +307,7 @@ function render() {
   let body = '';
   if (tab === 'open') {
     const pct = (left: number, hard: number) => Math.round((1 - left / hard) * 100);
-    body = `<div class="og"><div>${chips}<div class="show">${skinsOf(cls).map(d => skCard(d)).join('')}</div>
+    body = `<div class="og"><div>${chips}<div class="show">${boxOf(cls).map(d => skCard(d)).join('')}</div>
       <div class="bars">
         <div class="bar${v.sl.left <= 8 ? ' hot' : ''}">🟧 SUPERLEGEND — ${tr('อีก')} <b style="color:#ffb84a">${v.sl.left}</b> ${tr('กล่อง ได้แน่นอน')}<i><b style="width:${pct(v.sl.left, SG_RATE.sl.hard)}%;background:linear-gradient(90deg,#c0601a,#ffd84a)"></b></i></div>
         <div class="bar${v.lt.left <= 10 ? ' hot' : ''}">🌈 LIMITED — ${tr('อีก')} <b style="color:#ff9cff">${v.lt.left}</b> ${tr('กล่อง ได้แน่นอน')}<i><b style="width:${pct(v.lt.left, SG_RATE.lt.hard)}%;background:linear-gradient(90deg,#ff6a6a,#ffd84a,#6aff9a,#6ab8ff,#c08aff)"></b></i></div></div>
@@ -317,7 +322,7 @@ function render() {
   } else if (tab === 'ticket') {
     body = `${chips}<div style="text-align:center;font:900 30px system-ui;color:#ffe7a0">🎟 ${v.tickets}</div>
       <div class="dim">${tr('ทุกกล่องที่เปิดได้ตั๋ว 1 ใบ • ได้สกินซ้ำได้ตั๋วเพิ่ม')} (SL +${SG_TICKET_DUP.sl} • LIMITED +${SG_TICKET_DUP.lt})</div>
-      <div class="show" style="max-width:420px;width:100%;justify-self:center">${skinsOf(cls).map(d => `<div>${skCard(d)}<button class="btn sp" data-id="${d.id}" style="width:100%;margin-top:5px" ${ownsSkin(s, d.id) || v.tickets < SG_SPARK[d.tier] ? 'disabled' : ''}>${ownsSkin(s, d.id) ? '✔ ' + tr('มีแล้ว') : `🎟 ${SG_SPARK[d.tier]} ${tr('แลกเลย')}`}</button></div>`).join('')}</div>
+      <div class="show" style="max-width:420px;width:100%;justify-self:center">${boxOf(cls).map(d => `<div>${skCard(d)}<button class="btn sp" data-id="${d.id}" style="width:100%;margin-top:5px" ${ownsSkin(s, d.id) || v.tickets < SG_SPARK[d.tier] ? 'disabled' : ''}>${ownsSkin(s, d.id) ? '✔ ' + tr('มีแล้ว') : `🎟 ${SG_SPARK[d.tier]} ${tr('แลกเลย')}`}</button></div>`).join('')}</div>
       <div class="warn">⚠ ${tr('ตั๋วหายเมื่อจบอีเวนต์ (ไม่ทบไปรอบหน้า)')}</div>`;
   } else if (!book) {
     body = `<div class="dim">${tr('แตะสกินเพื่อดูท่าทาง เอฟเฟกต์ และคุณสมบัติ')}</div><div class="grid">${SKINS.map(d => skCard(d, true)).join('')}</div>`;

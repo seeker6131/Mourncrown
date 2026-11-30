@@ -74,7 +74,7 @@ import { refreshSkinEvent, skinEventShown, skinEventLeft, openSkinChest, skinEve
 import { ensureDot } from '../world/skinFx';
 import { openWiki } from '../ui/wiki';
 import { openBossList, bossesNow } from '../ui/bossListDom';
-import chestUrl from '../assets/event/chest.png?url';
+import { chestOf } from '../ui/skinChest';
 import { wbFlag, fmtDmg, WB_BANDS } from '../systems/worldBoss';
 import { wb, wbShown, wbLive, wbLeft, refreshWb, openWorldBoss, wbToast } from '../ui/worldBossDom';
 import wbBossUrl from '../assets/td/bs7_idle.webp?url';
@@ -283,12 +283,13 @@ export class TdUIScene extends Phaser.Scene {
       if (!this.sys.isActive() || !this.root?.active) return;
       this.evChest?.destroy(true); this.evChest = undefined;
       if (!skinEventShown() || wbFlag.on) return;
-      if (!this.textures.exists('ev_chest')) { if (!this.evLoading) { this.evLoading = true; this.load.image('ev_chest', chestUrl); this.load.once('filecomplete-image-ev_chest', () => { this.evLoading = false; build(); }); this.load.start(); } return; }
+      const ck = chestOf(), ek = ck.includes('xmas') ? 'ev_chest_x' : 'ev_chest';   // (🎄 the Christmas box has its own chest)
+      if (!this.textures.exists(ek)) { if (!this.evLoading) { this.evLoading = true; this.load.image(ek, ck); this.load.once('filecomplete-image-' + ek, () => { this.evLoading = false; build(); }); this.load.start(); } return; }
       ensureDot(this);
       const k = this.kit, x = this.VW - 172, y = 92, c = this.add.container(x, y);
       const glow = this.add.image(0, 0, 'fx_skin_dot').setTint(0xffc24a).setBlendMode(Phaser.BlendModes.ADD).setScale(2.6).setAlpha(0.55);
       const glow2 = this.add.image(0, 0, 'fx_skin_dot').setTint(0xc08aff).setBlendMode(Phaser.BlendModes.ADD).setScale(1.8).setAlpha(0.4);
-      const ch = this.add.image(0, -2, 'ev_chest'); ch.setScale(40 / ch.height);
+      const ch = this.add.image(0, -2, ek); ch.setScale(40 / ch.height);
       const sp = this.add.particles(0, 0, 'fx_skin_dot', { x: { min: -20, max: 20 }, y: { min: -4, max: 14 }, speedY: { min: -26, max: -12 }, lifespan: 900, scale: { start: 0.14, end: 0 }, alpha: { start: 1, end: 0 }, tint: [0xffe7a0, 0xffc24a, 0xd8a8ff], frequency: 120, blendMode: Phaser.BlendModes.ADD });
       const lb = k.text(0, 24, '', 7.5, '#ffe7a0', { backgroundColor: 'rgba(30,14,40,0.75)', padding: { x: 4, y: 1 }, fontStyle: 'bold', align: 'center' }).setOrigin(0.5, 0);
       const z = this.add.zone(0, 4, 56, 62).setInteractive({ useHandCursor: true });
