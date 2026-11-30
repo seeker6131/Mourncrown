@@ -41,3 +41,11 @@ describe('a speed hack gets nowhere', () => {
     expect(walk(fresh(), 350, 120, 3000).cuts).toBeGreaterThan(5);
   });
 });
+it('🚀 the cap follows the fastest thing in the game: riding the rocket flat out is never pulled back, a 270 px/s hack still is', async () => {
+  const { MOUNTS } = await import('../src/data/mounts');
+  const { HERO_PX, FASTEST } = await import('../src/server/moveCheck');
+  expect(FASTEST).toBe(MOUNTS.rocket.speed); expect(MOVE_CAP).toBe(259);
+  const run = (pxs: number) => { const me: MoveMem = {}; let x = 0, cut = 0; for (let t = 0; t <= 120000; t += 200) { x += pxs * 0.2; if (moveCheck(me, x, 0, t).cut) cut++; } return cut; };
+  expect(run(HERO_PX * MOUNTS.rocket.speed)).toBe(0);
+  expect(run(270)).toBeGreaterThan(0);
+});

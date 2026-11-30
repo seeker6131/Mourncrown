@@ -20,7 +20,7 @@ export const MOUNTS: Record<MountId, MountDef> = {
   // 🚀 (director 30 Nov: "a NASA-like rocket, flames out of the tail — funny and new"; the hero sits astride it) — PixelLab picture
   //  with no flame (tools/gen_mounts.py mt_rocket2); the exhaust is the game's own (world/mount.ts jet). Seat / nozzle read by eye
   //  on the grid. Not in MOUNT_ORDER yet: how players get it is still to be decided (the admin tests it).
-  rocket: { id: 'rocket', name: 'จรวดซิ่งอวกาศ', key: 'mt_rocket2', speed: 1.4, scale: 1.0, fly: 5, desc: '🚀 จรวดพ่นไฟ ลอยเหนือพื้น วิ่งเร็วขึ้น 40%',
+  rocket: { id: 'rocket', name: 'จรวดซิ่งอวกาศ', key: 'mt_rocket2', speed: 1.65, scale: 1.0, fly: 5, desc: '🚀 จรวดพ่นไฟ ลอยเหนือพื้น วิ่งเร็วขึ้น 65%',   // (director 30 Nov: the fastest in the game — the red dragon's 1.5 + 10%; ~178 px/s, under the room's 250 cap)
     seat: [[42, 42], [47, 42], [47, 36], [45, 34], [42, 38], [41, 34], [40, 36], [40, 40]],   // (director 30 Nov, in the game: "sits too high / toward the tail" — the middle of the body, between nozzle and nose)
     jet: [[42, 12], [18, 26], [11, 46], [32, 62], [42, 61], [53, 62], [76, 42], [73, 30]] },   // (30 Nov: S / N redrawn straight — tools/gen_rotfix.py)
 };
