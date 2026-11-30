@@ -22,7 +22,7 @@ export async function refreshPromo() {
 
 const CSS = `
 #mc-promo{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:rgba(6,4,10,.82);font-family:system-ui,sans-serif}
-#mc-promo .bx{width:min(520px,94vw);max-height:94vh;overflow:auto;padding:10px 12px;background:linear-gradient(180deg,#2a1218,#160a10);border:2px solid #ffb347;border-radius:14px;box-shadow:0 0 34px rgba(255,120,60,.4);color:#f3e6c4;display:grid;gap:8px;font-size:12.5px;line-height:1.35}
+#mc-promo .bx{width:min(520px,94vw);max-height:96vh;overflow:auto;padding:8px 12px;background:linear-gradient(180deg,#2a1218,#160a10);border:2px solid #ffb347;border-radius:14px;box-shadow:0 0 34px rgba(255,120,60,.4);color:#f3e6c4;display:grid;gap:6px;font-size:12.5px;line-height:1.3}
 #mc-promo .hd{display:flex;align-items:center;gap:8px}
 #mc-promo .hd b{font-size:16px;background:linear-gradient(90deg,#ffe07a,#ff7a4a,#ffe07a);-webkit-background-clip:text;background-clip:text;color:transparent;animation:mcPrSh 2.4s linear infinite;background-size:200% 100%}
 @keyframes mcPrSh{to{background-position:200% 0}}
@@ -32,7 +32,7 @@ const CSS = `
 #mc-promo .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
 #mc-promo .tabs button{background:#3a1e22;color:#d8c0a0;padding:7px 4px;font-size:13px}
 #mc-promo .tabs button.on{background:linear-gradient(180deg,#ff8a3a,#b03a1a);color:#fff}
-#mc-promo .card{background:rgba(255,255,255,.05);border:1px solid rgba(255,190,110,.3);border-radius:10px;padding:8px 10px;display:grid;gap:6px}
+#mc-promo .card{background:rgba(255,255,255,.05);border:1px solid rgba(255,190,110,.3);border-radius:10px;padding:6px 9px;display:grid;gap:5px}
 #mc-promo .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;text-align:center;font-size:11.5px;color:#e8d8b8}
 #mc-promo .steps div{background:rgba(0,0,0,.25);border-radius:8px;padding:5px 3px}
 #mc-promo .steps b{display:block;color:#ffe07a;font-size:13px}
@@ -40,6 +40,7 @@ const CSS = `
 #mc-promo .plats button{background:#2a2228;border:2px solid transparent;font-size:13px;padding:7px 4px}
 #mc-promo .plats button.on{border-color:#ffe07a;box-shadow:0 0 10px rgba(255,220,120,.4)}
 #mc-promo input.lk{width:100%;box-sizing:border-box;padding:7px 9px;border-radius:8px;border:1px solid #6a4a3a;background:#120a0c;color:#f3e6c4;font-size:12.5px}
+#mc-promo .links{display:grid;grid-template-columns:1fr 1fr;gap:4px}#mc-promo .links div{display:flex;align-items:center;gap:6px;background:rgba(0,0,0,.25);border-radius:8px;padding:4px 6px;font-size:12px}#mc-promo .links b{flex:1;color:#9fd4ff;word-break:break-all;font-size:11px}#mc-promo .links button{padding:3px 7px;font-size:11.5px;background:#2a4a6a}
 #mc-promo .att{display:flex;gap:8px;align-items:center}
 #mc-promo .att label{flex:1;text-align:center;padding:8px;border-radius:9px;background:#2a3a5a;color:#fff;font-weight:700;cursor:pointer}
 #mc-promo .att img{height:46px;border-radius:6px;border:1px solid #ffb347}
@@ -59,6 +60,8 @@ const icon = (id: string) => { const u = iconUrl(itemDef(id).icon ?? ''); return
 const ICON_OF: Record<string, string> = { sl: 'sword5', set: 'armor4', gold: '' };
 const rowName = (k: string, qty?: number) => NAME[k] ? tr(NAME[k]) : `${itemDef(k).name}${qty && qty > 1 ? ' x' + qty : ''}`;
 const rowIcon = (k: string) => { if (k in ICON_OF) { const u = ICON_OF[k] ? iconUrl(ICON_OF[k]) : ''; return u ? `<img class="ic" src="${u}">` : k === 'gold' ? '💰 ' : ''; } return icon(k); };
+/** (director 1 Dec) the links a post should carry — copied with one tap */
+const LINKS: [string, string][] = [[tr('🎮 เกม'), 'https://mourncrown.com'], ['💬 Discord', 'https://discord.gg/VVhnEKBAe']];
 const PLAT: Record<string, [string, string]> = { fb: ['Facebook', '#1877f2'], tt: ['TikTok', '#111'], yt: ['YouTube', '#e62117'] };
 const ST: Record<string, [string, string]> = { wait: ['⏳ รอตรวจ', '#ffd84a'], ok: ['✅ ผ่าน', '#7aff8a'], no: ['❌ ไม่ผ่าน', '#ff7a6a'] };
 const ERR: Record<string, string> = { closed: 'อีเวนต์ปิดแล้ว', wait: 'รอแอดมินตรวจโพสต์ก่อนหน้าก่อน (รอได้ 5 โพสต์)', day: 'ส่งครบ 20 โพสต์ในวันนี้แล้ว', big: 'รูปใหญ่เกิน', image: 'รูปไม่ถูกต้อง', plat: 'เลือกช่องทางก่อน', login: 'ต้องต่อเซิร์ฟก่อน', net: 'ส่งไม่สำเร็จ ลองใหม่' };
@@ -111,13 +114,16 @@ export function openPromo(start?: 'send' | 'open' | 'rate') {
     el.innerHTML = mine?.rows.length ? mine.rows.slice(0, 5).map(r => { const [st, c] = ST[r.status] ?? ST.wait; return `<div><span>${new Date(r.at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} • ${PLAT[r.plat]?.[0] ?? r.plat}</span><b style="color:${c}">${tr(st)}${r.status === 'ok' && r.posts ? ` +${r.posts * PROMO_PER_POST} ${tr('กล่อง')}` : ''}</b></div>`; }).join('') : `<span style="color:#a89878">${tr('ยังไม่เคยส่งโพสต์')}</span>`; };
   if (tab === 'send') {
     let plat = '', img = '';
-    body.innerHTML = `<div class="card"><div class="steps"><div><b>1</b>${tr('โพสต์ชวนเพื่อน + รูปในเกม')}</div><div><b>2</b>${tr('แคปโพสต์ แนบส่งที่นี่')}</div><div><b>3</b>${tr(`แอดมินตรวจ ได้ ${PROMO_PER_POST} กล่องทางจดหมาย`)}</div></div>
+    body.innerHTML = `<div class="card"><div class="steps"><div><b>1</b>${tr('โพสต์ชวนเพื่อน + รูปในเกม + ลิงก์ mourncrown.com')}</div><div><b>2</b>${tr('แคปให้เห็นทั้งโพสต์ แคปชั่น และลิงก์')}</div><div><b>3</b>${tr(`แอดมินตรวจ ได้ ${PROMO_PER_POST} กล่องทางจดหมาย`)}</div></div>
       <div class="plats">${Object.entries(PLAT).map(([k, [n, c]]) => `<button data-p="${k}" style="background:${c}">${n}</button>`).join('')}</div>
       <input class="lk" placeholder="${tr('ลิงก์โพสต์ (ไม่ใส่ก็ได้)')}" maxlength="300">
+      <div style="font-size:11.5px;color:#ffd0a0;background:rgba(255,120,60,.12);border:1px dashed #ff9a5a;border-radius:8px;padding:5px 8px">📸 ${tr('รูปที่แคปต้องเห็น: ① โพสต์ของคุณ ② แคปชั่นชวนเล่น ③ ลิงก์ mourncrown.com ในโพสต์ — ไม่ครบแอดมินไม่ผ่านนะ')}</div>
+      <div class="links">${LINKS.map(([n, u]) => `<div><span>${n}</span><b>${u.replace('https://', '')}</b><button data-cp="${u}">📋 ${tr('คัดลอก')}</button></div>`).join('')}</div>
       <div class="att"><label>📎 ${tr('แนบรูปโพสต์')}<input type="file" accept="image/*" style="display:none"></label><img class="pv" style="display:none"></div>
       <button class="go send">📤 ${tr('ส่งให้แอดมินตรวจ')}</button><div class="e">${isOnline() ? '' : tr('ต้องต่อเซิร์ฟก่อน')}</div></div>
       <div class="card"><b style="color:#ffe07a">${tr('โพสต์ของฉัน')}</b><div class="mine"></div></div>`;
     const e = body.querySelector('.e') as HTMLElement, pv = body.querySelector('.pv') as HTMLImageElement, go = body.querySelector('.send') as HTMLButtonElement;
+    body.querySelectorAll<HTMLButtonElement>('.links button').forEach(b => b.onclick = () => { const u = b.dataset.cp!; const done = () => { sfx.click(); bus.emit(EV.TOAST, `📋 ${tr('คัดลอกแล้ว')}: ${u}`, '#9fffb0'); }; navigator.clipboard?.writeText(u).then(done, () => window.prompt(tr('คัดลอกลิงก์นี้'), u)) ?? window.prompt(tr('คัดลอกลิงก์นี้'), u); });
     body.querySelectorAll<HTMLButtonElement>('.plats button').forEach(b => b.onclick = () => { sfx.click(); plat = b.dataset.p!; body.querySelectorAll('.plats button').forEach(x => x.classList.toggle('on', x === b)); });
     (body.querySelector('input[type=file]') as HTMLInputElement).onchange = async ev => {
       const f = (ev.target as HTMLInputElement).files?.[0]; if (!f) return; e.textContent = tr('กำลังย่อรูป...');
