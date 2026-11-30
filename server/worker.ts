@@ -27,7 +27,7 @@ import { activeFAura } from '../src/systems/fashionAura';
 import { TRADE_LV, TRADE_AGE_DAYS, TRADE_DAILY, TRADE_TTL, EMPTY as T_EMPTY, checkOffer, takeOffer, giveOffer, roomFor, tradeDayStart, type Offer } from '../src/systems/trade';
 import { MARKET_FEE, type Listing } from '../src/systems/market';
 import { startNewGame } from '../src/core/save';
-import { adminPlain } from '../src/systems/adminKit';
+import { adminPlain, adminTestGifts } from '../src/systems/adminKit';
 import { offSettle, offAway, offBack, type OffResult } from '../src/systems/offFarm';
 import { goalProgress, rivals, type GuildState, rivalOf, raidedBy, weekOf, hallLv, type RaidHit, type Rival, botGuild, maxGuild } from '../src/systems/guild';
 import { startWar, warTick, warDone, WAR_SECS } from '../src/systems/war';
@@ -274,7 +274,7 @@ async function oldSite(req: Request, env: Env, a: { id: string }) {
   if (!OLD_SITES.includes(req.headers.get('Origin') ?? '') || isAdminId(env, a.id)) return null;
   const acc = await env.DB.prepare('SELECT google_sub FROM accounts WHERE id = ?').bind(a.id).first<{ google_sub: string | null }>();
   let msg = 'เกมย้ายบ้านแล้ว! เล่นต่อที่ mourncrown.com — เปิดลิงก์นี้ แล้วกด ลงชื่อเข้าใช้ด้วย Google บัญชีเดิม ตัวละครมาครบ' + ' | The game moved to mourncrown.com — open it and sign in with the same Google account.';
-  if (!acc?.google_sub) {   // a guest: its own move code (kept 8 minutes, then a fresh one — the screen asks again every minute)
+  {   // its own move code (kept 8 minutes, then a fresh one — the screen asks again every minute). (Mol2ez 30 Nov: "I never linked Google — nothing to tap": a hero linked to a Google account the player forgot gets the code too)
     const now = Date.now(), old = await env.DB.prepare('SELECT v, at FROM kv WHERE k = ?').bind('xferid:' + a.id).first<{ v: string; at: number }>();
     let code = old && now - old.at < XFER_MS - 2 * 60000 ? old.v : '';
     if (!code) {
@@ -282,7 +282,7 @@ async function oldSite(req: Request, env: Env, a: { id: string }) {
       if (old) await env.DB.prepare('DELETE FROM kv WHERE k = ?').bind('xfer:' + old.v).run();
       await env.DB.prepare('INSERT OR REPLACE INTO kv (k, v, at) VALUES (?, ?, ?), (?, ?, ?)').bind('xfer:' + code, a.id, now, 'xferid:' + a.id, code, now).run();
     }
-    msg = `เกมย้ายบ้านแล้ว! เล่นต่อที่ mourncrown.com — ตัวละครนี้ยังไม่ผูก Google: ที่เว็บใหม่ หน้าแรกกด 📱 ใส่โค้ดย้ายเครื่อง แล้วพิมพ์โค้ด ${code} (โค้ดเปลี่ยนเองทุกไม่กี่นาที ใช้โค้ดล่าสุดบนจอนี้) | The game moved to mourncrown.com — on the new site tap 📱 (top left) and type ${code} (it changes every few minutes: use the newest one here).`;
+    msg = acc?.google_sub ? `เกมย้ายบ้านแล้ว! เล่นต่อที่ mourncrown.com — กด ลงชื่อเข้าใช้ด้วย Google บัญชีเดิม หรือ (จำบัญชีไม่ได้) หน้าแรกกด 📱 ใส่โค้ดย้ายเครื่อง แล้วพิมพ์โค้ด ${code} (โค้ดเปลี่ยนเองทุกไม่กี่นาที ใช้โค้ดล่าสุดบนจอนี้) | The game moved to mourncrown.com — sign in with the same Google account, or tap 📱 (top left) and type ${code}` : `เกมย้ายบ้านแล้ว! เล่นต่อที่ mourncrown.com — ตัวละครนี้ยังไม่ผูก Google: ที่เว็บใหม่ หน้าแรกกด 📱 ใส่โค้ดย้ายเครื่อง แล้วพิมพ์โค้ด ${code} (โค้ดเปลี่ยนเองทุกไม่กี่นาที ใช้โค้ดล่าสุดบนจอนี้) | The game moved to mourncrown.com — on the new site tap 📱 (top left) and type ${code} (it changes every few minutes: use the newest one here).`;
   }
   return refuseWs({ why: 'maint', msg });
 }
@@ -2372,6 +2372,7 @@ export class Player {
       this.state.acceptWebSocket(server, [id]); server.serializeAttachment({ id });
       // the director's account plays like everyone (director 22 Nov): once, a fresh hero with 💎10,000 💰10,000 (src/systems/adminKit.ts)
       if (this.st && (this.env.ADMINS ?? '').split(',').includes(id)) { const eb = this.eSnap(), n = adminPlain(this.st as unknown as GameState); if (n) { this.st = n as unknown as typeof this.st; this.eAdd('adminPlain', eb); await this.later(); } }
+      if (this.st && (this.env.ADMINS ?? '').split(',').includes(id) && adminTestGifts(this.st as unknown as GameState)) await this.later();   // (🎄🚀 the director's test pieces: the rocket + the Christmas skins — players get nothing)
       if (this.st && wkExpire(this.st as unknown as GameState, Date.now())) await this.later();   // 🏆 a 7-day weekly title ran out
       this.state.waitUntil?.(wkPayout(this.env).catch(() => undefined));   // 🏆 last week's top 3 paid (once — the first game to connect in a new week does it)
       if (this.st && comeback(this.st as unknown as GameState, Number((this.st as { lastOn?: number }).lastOn ?? this.at) || 0, Date.now())) await this.later();   // 💌 back after 3+ days: a gift letter (src/systems/comeback.ts)

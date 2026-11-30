@@ -11,6 +11,7 @@ import { WINGS, TIER_NAME, wingSpeed } from '../data/wings';
 import { MOUNTS, MOUNT_ORDER } from '../data/mounts';
 import { SETS, fxText } from '../data/sets';
 import { SKINS, SKIN_PLATE } from '../data/skins';
+import { isAdmin } from '../net/cloud';   // (🎄 event skins: the admin sees them before the players)
 import { BUILDINGS } from '../data/buildings';
 import { classPassives, PASSIVE_MAX } from '../systems/passives';
 import { VIP_PERKS } from '../systems/premium';
@@ -159,7 +160,7 @@ function build(): Entry[] {
     }
   }
   // skins
-  for (const d of SKINS) out.push({ cat: 'skin', id: d.id, name: d.name, sub: `${SKIN_PLATE[d.tier]} • ${CLS_TH[d.cls]}`, col: d.tier === 'lt' ? '#ff9cff' : '#ffb84a', sheet: charSheet(d.id),
+  for (const d of SKINS.filter(k => !k.ev || isAdmin())) out.push({ cat: 'skin', id: d.id, name: d.name, sub: `${SKIN_PLATE[d.tier]} • ${CLS_TH[d.cls]}`, col: d.tier === 'lt' ? '#ff9cff' : '#ffb84a', sheet: charSheet(d.id),
     rows: [['คืออะไร', 'ชุดสวยหายากของอาชีพ ใส่แล้วเปลี่ยนหน้าตาทุกร่าง (สวยอย่างเดียว ไม่เพิ่มพลัง)'],
       ['ได้มาจาก', 'อีเวนต์กล่องสมบัติสกิน (เปิดกล่อง / แลกตั๋ว)'],
       ['คุณสมบัติ', 'ออร่า ไฟ ควันรอบตัว • ป้ายใต้เท้า • รอยเท้าเรืองแสง • เอฟเฟกต์สกิลใหม่ทั้งชุด 13 แบบ • คนอื่นเห็น'],

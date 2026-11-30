@@ -55,3 +55,14 @@ export function adminForm(s: GameState, cls: ClassId, tier: number) {
   const d = derive(s); s.hp = d.maxHp; s.mp = d.maxMp;
   return { ok: true as const };
 }
+
+/** 🎄🚀 (director 30 Nov: "the rocket is the admin's alone; the Santa skins will be given free later — the admin account has
+ *  them all now to test") on every load of the director's account: the rocket and the 4 Christmas skins, worn nothing changed.
+ *  Returns true when something was added. */
+export const ADMIN_TEST_SKINS = ['sk_s_xm', 'sk_a_xm', 'sk_m_xm', 'sk_t_xm'];
+export function adminTestGifts(s: GameState): boolean {
+  const p = s as GameState & { skins?: string[]; mounts?: string[] }; let n = 0;
+  for (const id of ADMIN_TEST_SKINS) if (!(p.skins ??= []).includes(id)) { p.skins.push(id); n++; }
+  if (!(p.mounts ??= []).includes('rocket')) { p.mounts.push('rocket'); n++; }
+  return n > 0;
+}

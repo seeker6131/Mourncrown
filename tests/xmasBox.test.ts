@@ -26,3 +26,12 @@ it('🎄 a Christmas skin is bought with tickets only while the Christmas box ru
   setSkinEv({ id: 'x1', from: 0, to: XMAS_END, theme: 'xmas' });
   expect(sgSpark(s, 'sk_m_xm')).toMatchObject({ ok: true, skin: 'sk_m_xm' });
 });
+it('🚀🎄 the admin account gets the rocket and the 4 Christmas skins (once; nothing worn changes); the rocket is never a deed', async () => {
+  const { adminTestGifts } = await import('../src/systems/adminKit');
+  const { ptPack } = await import('../src/systems/petTrade');
+  const s = rich() as ReturnType<typeof rich> & { mounts?: string[]; skinOn?: object };
+  expect(adminTestGifts(s)).toBe(true);
+  expect(s.skins).toEqual(expect.arrayContaining(['sk_s_xm', 'sk_a_xm', 'sk_m_xm', 'sk_t_xm'])); expect(s.mounts).toContain('rocket');
+  expect(adminTestGifts(s)).toBe(false); expect(s.skinOn).toBeUndefined();
+  s.level = 100; expect(ptPack(s, 'm', 'rocket')).toBe('kind');
+});

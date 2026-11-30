@@ -326,7 +326,7 @@ function render() {
       <div class="show" style="max-width:420px;width:100%;justify-self:center">${boxOf(cls).map(d => `<div>${skCard(d)}<button class="btn sp" data-id="${d.id}" style="width:100%;margin-top:5px" ${ownsSkin(s, d.id) || v.tickets < SG_SPARK[d.tier] ? 'disabled' : ''}>${ownsSkin(s, d.id) ? '✔ ' + tr('มีแล้ว') : `🎟 ${SG_SPARK[d.tier]} ${tr('แลกเลย')}`}</button></div>`).join('')}</div>
       <div class="warn">⚠ ${tr('ตั๋วหายเมื่อจบอีเวนต์ (ไม่ทบไปรอบหน้า)')}</div>`;
   } else if (!book) {
-    body = `<div class="dim">${tr('แตะสกินเพื่อดูท่าทาง เอฟเฟกต์ และคุณสมบัติ')}</div><div class="grid">${SKINS.map(d => skCard(d, true)).join('')}</div>`;
+    body = `<div class="dim">${tr('แตะสกินเพื่อดูท่าทาง เอฟเฟกต์ และคุณสมบัติ')}</div><div class="grid">${SKINS.filter(d => !d.ev || d.ev === evTheme() || ownsSkin(s, d.id) || skinEvent.admin).map(d => skCard(d, true)).join('')}</div>`;
   } else {
     const d = SKIN_BY_ID[book], mine = ownsSkin(s, d.id), worn = (s as { skinOn?: Partial<Record<ClassId, string>> }).skinOn?.[d.cls] === d.id;
     body = `<button class="btn back" style="justify-self:start;background:#2a1d3a">← ${tr('สารบัญ')}</button><div class="bk"><div>
