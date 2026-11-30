@@ -18,6 +18,17 @@ SIZE = 64   # (a bigger canvas than the 48 px forms: more detail — the game sc
 SLASH2 = ('a short, powerful diagonal slash: he raises the sword a little, cuts down across his body once and stops in a strong guard. '
           'The blade stays perfectly straight and rigid in his hands the whole time. Feet stay planted.')
 SKINS = {   # key: (class action, description)
+    # 🎄 (director 30 Nov: "Christmas LIMITED skins for every hero, grand") — a gacha event box until 25 Dec
+    'sk_s_xm': (SLASH2, 'a festive Santa Claus paladin knight in gleaming red and white plate armour trimmed with soft white fur and gold holly leaves, '
+                        'a red knight helmet shaped like a Santa hat with white fur rim and a white pom-pom, glowing warm golden eyes, a short red cape lined with white fur, '
+                        'holding a broad straight rigid greatsword striped red and white like a candy cane with a glowing golden edge'),
+    'sk_a_xm': (F.SHOOT, 'a festive Christmas elf ranger in green and red leather armour with gold bells and white fur trim, a pointed green elf hood-hat with a little gold bell, '
+                         'pointed elf ears, rosy cheeks, holding a large rigid longbow striped red and white like a candy cane with a glowing gold string'),
+    'sk_m_xm': (F.CAST2, 'a festive winter Santa archmage in a long flowing red velvet robe with thick white fur trim and glowing gold snowflake embroidery, '
+                         'a tall red Santa wizard hat with a white fur rim and a white pom-pom, a short white beard, holding a tall rigid staff topped with a large glowing golden Christmas star'),
+    'sk_t_xm': (F.SMASH, 'a huge festive nutcracker soldier guardian in bright red and gold royal armour with white fur trim, a tall black bearskin helmet with a gold band, '
+                         'a square jaw and stern face, a big round shield painted like a wrapped green Christmas present with a red ribbon bow on one arm, '
+                         'and a rigid giant war hammer shaped like a red and white candy cane'),
     # (director 24 Nov, take 2: "not grand enough — some swords break"): same size as the heroes, the grandeur from the design —
     # bold silhouette, glowing parts, ornaments close to the body (no wide wings: they warp in the moves); a short rigid weapon
     'sk_s_sl2': (SLASH2, 'a legendary flame dragon emperor knight in heavy ornate crimson armour with gleaming gold dragon-scale trim, '
