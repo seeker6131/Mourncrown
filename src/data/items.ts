@@ -195,9 +195,9 @@ for (const d of Object.values(ITEMS)) {
 export const TOK_WINGS = WINGS.filter(w => (w.tier === 'L' || w.tier === 'SL') && !w.box && !w.season).map(w => w.id);
 export const TOK_MOUNTS: MountId[] = ['wolf', 'bear', 'stag', 'panther'];
 for (const id of TOK_WINGS) { const w = WINGS.find(q => q.id === id)!;
-  ITEMS['tok_w_' + id] = { id: 'tok_w_' + id, name: `📜 ใบโอน ${w.name}`, type: 'consumable', icon: 'scroll_return', desc: `ใบโอนปีก ${w.name} [${w.tier === 'SL' ? 'SL' : 'Legend'}] — ใช้เพื่อรับปีก • เทรด / ขายในตลาดได้`, price: w.tier === 'SL' ? 40000 : 20000, rarity: w.tier === 'SL' ? 5 : 4, tok: { k: 'w', id } }; }
+  ITEMS['tok_w_' + id] = { id: 'tok_w_' + id, name: `📜 ใบโอน ${w.name}`, type: 'consumable', icon: 'deed', desc: `ใบโอนปีก ${w.name} [${w.tier === 'SL' ? 'SL' : 'Legend'}] — ใช้เพื่อรับปีก • เทรด / ขายในตลาดได้`, price: w.tier === 'SL' ? 40000 : 20000, rarity: w.tier === 'SL' ? 5 : 4, tok: { k: 'w', id } }; }
 for (const id of TOK_MOUNTS) { const m = MOUNTS[id];
-  ITEMS['tok_m_' + id] = { id: 'tok_m_' + id, name: `📜 ใบโอน ${m.name}`, type: 'consumable', icon: 'scroll_return', desc: `ใบโอนพาหนะ ${m.name} — ใช้เพื่อรับพาหนะ • เทรด / ขายในตลาดได้`, price: m.speed >= 1.45 ? 30000 : 15000, rarity: m.speed >= 1.45 ? 5 : 4, tok: { k: 'm', id } }; }
+  ITEMS['tok_m_' + id] = { id: 'tok_m_' + id, name: `📜 ใบโอน ${m.name}`, type: 'consumable', icon: 'deed', desc: `ใบโอนพาหนะ ${m.name} — ใช้เพื่อรับพาหนะ • เทรด / ขายในตลาดได้`, price: m.speed >= 1.45 ? 30000 : 15000, rarity: m.speed >= 1.45 ? 5 : 4, tok: { k: 'm', id } }; }
 
 export function itemDef(id: string): ItemDef {
   const d = ITEMS[id];

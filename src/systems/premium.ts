@@ -40,7 +40,7 @@ export const DIAMOND_SHOP: DiamondItem[] = [
   { id: 'fx_void', name: 'เอฟเฟกต์ดาบ: ม่วงทมิฬ', desc: 'แสงโจมตี สีม่วงเข้ม', price: 300, soon: true },
   { id: 'fx_frost', name: 'เอฟเฟกต์ดาบ: น้ำแข็ง', desc: 'แสงโจมตี สีฟ้าน้ำแข็ง', price: 300, soon: true },
   { id: 'fx_blood', name: 'เอฟเฟกต์ดาบ: เลือดชาด', desc: 'แสงโจมตี สีแดงเลือด', price: 300, soon: true },
-  { id: 'cls_ticket', name: '📜 ใบเปลี่ยนอาชีพ', desc: 'เลเวล ร่าง ของ คงเดิม • คืนแต้มสกิลทั้งหมด', price: 300, icon: 'scroll_return' },   // (opens its own window — systems/classTicket.ts)
+  { id: 'cls_ticket', name: '📜 ใบเปลี่ยนอาชีพ', desc: 'เลเวล ร่าง ของ คงเดิม • คืนแต้มสกิลทั้งหมด', price: 300, icon: 'cls_ticket' },   // (opens its own window — systems/classTicket.ts)
   { id: 'abyss1', name: 'ผลึกอเวจี x1', desc: `ปลุกพลัง SL เกิน +10 วันละ ${ABYSS_DIA_DAY} ชิ้น`, price: ABYSS_DIA, icon: 'abyss' },
   { id: 'scroll10', name: 'ม้วนกลับหมู่บ้าน x10', desc: 'ประหยัดเวลาเดินกลับ', price: 40, icon: 'scroll_return' },
   { id: 'build_now', name: 'สร้าง/อัปอาคารเสร็จทันที', desc: 'ข้ามเวลารอ ทุกหลัง ที่กำลังสร้าง', price: 30, icon: 'shop_build' },

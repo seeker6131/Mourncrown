@@ -83,6 +83,7 @@ import { ACHS, CODEX, achProgress, titlesOf, titleOf, pstats, achDone, SPECIAL_T
 import { MARKET_FEE, MAX_LISTINGS, LISTING_HOURS, feeOf, suggestPrice, myListings, sampleListings, priceRange, DAILY_LISTINGS, listedToday } from '../systems/market';
 import { openTopup } from './topupDom';
 import { ctView } from '../systems/classTicket';
+import { moveCheck, moveCost } from '../systems/upgMove';
 import { askCharName } from './charDom';
 import { askQty } from './qtyDom';
 import { fuseSlots, fodderOk, fuseBonus, FUSE_CAP } from '../systems/fusion';
@@ -2675,7 +2676,10 @@ export class Panels implements GuildHost {
     const W = Math.min(520, ui.VW - 20), H = 300;
     const { x, y, g } = this.window(c, W, H, 'โรงตีเหล็กของบรอม');
     const gear = s.inventory.filter(i => isGearType(itemDef(i.id).type));
-    c.add(k.text(x + 14, y + 30, `ผลึกมานา: ${countItem(s, 'mana_shard')}   ทอง: ${s.gold.toLocaleString()} G`, 9, '#ffe7a0'));
+    const mv = this.smithMode === 'move';
+    c.add(k.text(x + 14, y + 30, mv ? `💎 ${((s as unknown as { diamonds?: number }).diamonds ?? 0).toLocaleString()}   ทอง: ${s.gold.toLocaleString()} G` : `ผลึกมานา: ${countItem(s, 'mana_shard')}   ทอง: ${s.gold.toLocaleString()} G`, 9, '#ffe7a0'));
+    // ⚒ (director 30 Nov — llSJllSJ / BaNaNa) two modes: upgrade / move the + to another piece (systems/upgMove.ts)
+    ([['up', '⚒ ตีบวก'], ['move', '🔀 ย้าย +']] as const).forEach(([m, lb], j) => c.add(k.button(x + W - 14 - (2 - j) * 74, y + 26, 70, 18, lb, () => { this.smithMode = m; this.mvTo = null; this.fusePick = false; this.fodder = []; this.rebuild(); }, { size: 8, color: this.smithMode === m ? 0x6a4a10 : 0x2a1d12 })));
     const cols = 6, cs = 32, top = y + 48;
     gear.forEach((it, i) => {
       const def = itemDef(it.id);
@@ -2684,12 +2688,23 @@ export class Panels implements GuildHost {
       c.add(this.ico(cx + cs / 2, cy + cs / 2, `icon_${def.icon}`, cs));
       if (it.upg) c.add(k.text(cx + cs - 2, cy + 1, '+' + it.upg, 7.5, '#9fffb0').setOrigin(1, 0));
       if (isEquipped(s, it.uid)) c.add(k.text(cx + 2, cy + 1, 'E', 7, '#ffd84a'));
-      const picking = this.fusePick && this.selUid !== null, ok = picking && fodderOk(s, it.uid, this.selUid!), chosen = this.fodder.includes(it.uid);
+      const picking = !mv && this.fusePick && this.selUid !== null, ok = picking && fodderOk(s, it.uid, this.selUid!), chosen = this.fodder.includes(it.uid);
+      if (mv && this.selUid !== null && it.uid !== this.selUid) {   // 🔀 where the + can go: green; the chosen target: gold
+        const f = moveCheck(s, this.selUid, it.uid);
+        if (it.uid === this.mvTo) g.lineStyle(2.5, 0xffd84a, 1).strokeRoundedRect(cx - 1, cy - 1, cs + 2, cs + 2, 4);
+        else if (!f || ['today', 'diamonds', 'gold'].includes(f)) g.lineStyle(1.5, 0x9fffb0, 0.9).strokeRoundedRect(cx - 1, cy - 1, cs + 2, cs + 2, 4);
+        else g.fillStyle(0x000000, 0.55).fillRoundedRect(cx, cy, cs, cs, 4);
+      }
       if (picking) { if (chosen) g.lineStyle(2.5, 0xff7a3a, 1).strokeRoundedRect(cx - 1, cy - 1, cs + 2, cs + 2, 4); else if (ok) g.lineStyle(1.5, 0x9fffb0, 0.9).strokeRoundedRect(cx - 1, cy - 1, cs + 2, cs + 2, 4); else g.fillStyle(0x000000, 0.55).fillRect(cx, cy, cs, cs); }
       if (chosen) c.add(k.text(cx + cs / 2, cy + cs / 2, '🔥', 14).setOrigin(0.5));
       const z = ui.add.zone(cx, cy, cs, cs).setOrigin(0).setInteractive();
       z.on('pointerup', () => {
         sfx.click(); this.fuseConfirm = false;
+        if (mv) {   // 🔀 first the piece whose + moves, then where it goes
+          if (this.selUid === null || it.uid === this.selUid || (!it.upg && this.mvTo === null && !s.inventory.find(q => q.uid === this.selUid)?.upg)) { this.selUid = it.uid; this.mvTo = null; }
+          else { const f = moveCheck(s, this.selUid, it.uid); if (f && !['today', 'diamonds', 'gold'].includes(f)) { if (it.upg) { this.selUid = it.uid; this.mvTo = null; } else bus.emit(EV.TOAST, ({ rarity: 'ต้องเป็นระดับเดียวกัน', slot: 'ต้องเป็นช่องเดียวกัน (อาวุธ→อาวุธ, หมวก→หมวก)', lower: 'ชิ้นปลายทางต้อง + ต่ำกว่า', max: 'ย้ายได้ถึง +10 เท่านั้น', none: 'ชิ้นนี้ยังไม่มี +' } as Record<string, string>)[f] ?? 'ย้ายไปชิ้นนี้ไม่ได้', '#ff9a6a'); } else this.mvTo = it.uid; }
+          this.rebuild(); return;
+        }
         if (picking) {   // 🔥 choosing what to sacrifice
           if (chosen) this.fodder = this.fodder.filter(u => u !== it.uid);
           else if (!ok) bus.emit(EV.TOAST, it.uid === this.selUid ? 'นี่คือของที่จะตีบวก' : 'สังเวยได้เฉพาะ Rare / Super Rare / Legend ที่ไม่ได้สวมและไม่ใช่ชุดเซ็ต', '#ff9a6a');
@@ -2703,7 +2718,44 @@ export class Panels implements GuildHost {
     if (!gear.length) c.add(k.text(x + 14, top, 'ไม่มีอุปกรณ์', 9, '#8a7a60'));
     this.fodder = this.fodder.filter(u => this.selUid !== null && fodderOk(s, u, this.selUid));
     const dx = x + 14 + cols * (cs + 4) + 6;
-    this.itemDetail(c, g, dx, top - 18, x + W - 14 - dx, H - 48, 'smith');
+    if (mv) this.movePanel(c, g, dx, top - 18, x + W - 14 - dx, H - 48); else this.itemDetail(c, g, dx, top - 18, x + W - 14 - dx, H - 48, 'smith');
+  }
+  smithMode: 'up' | 'move' = 'up'; mvTo: number | null = null;
+  /** 🔀 the move-the-+ panel: from → to, the price, the button */
+  movePanel(c: Phaser.GameObjects.Container, g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number) {
+    const s = S(), k = this.k;
+    g.fillStyle(0x0a0705, 0.6).fillRoundedRect(x, y, w, h, 6);
+    const a = this.selUid !== null ? s.inventory.find(i => i.uid === this.selUid) : undefined, b = this.mvTo !== null ? s.inventory.find(i => i.uid === this.mvTo) : undefined;
+    c.add(this.ico(x + 16, y + 13, 'icon_upg_move', 20)); c.add(k.text(x + w / 2 + 8, y + 6, '🔀 ย้าย + ไปชิ้นใหม่', 11, '#ffe7a0').setOrigin(0.5, 0));
+    const box = (bx: number, it: InvItem | undefined, label: string, after: number | null) => {
+      g.fillStyle(0x1e1628, 1).fillRoundedRect(bx, y + 30, (w - 40) / 2, 74, 6);
+      c.add(k.text(bx + (w - 40) / 4, y + 34, label, 7.5, '#a89878').setOrigin(0.5, 0));
+      if (!it) { c.add(k.text(bx + (w - 40) / 4, y + 62, '—', 12, '#5a5040').setOrigin(0.5)); return; }
+      const d = itemDef(it.id);
+      c.add(this.ico(bx + (w - 40) / 4, y + 62, `icon_${d.icon}`, 26));
+      c.add(k.fit(k.text(bx + (w - 40) / 4, y + 78, d.name, 7.5, '#' + RARITY_COLORS[d.rarity].toString(16).padStart(6, '0')).setOrigin(0.5, 0), (w - 40) / 2 - 6));
+      c.add(k.text(bx + (w - 40) / 4, y + 89, after === null ? `+${it.upg}` : `+${it.upg} → +${after}`, 8, after === null ? '#ffd84a' : '#9fffb0').setOrigin(0.5, 0));
+    };
+    box(x + 10, a, 'ชิ้นที่มี +', b && a ? 0 : null);
+    c.add(k.text(x + w / 2, y + 60, '➜', 14, '#d9b45a').setOrigin(0.5));
+    box(x + 30 + (w - 40) / 2, b, 'ย้ายไปชิ้นนี้', b && a ? a.upg : null);
+    const f = a && b ? moveCheck(s, a.uid, b.uid) : null, cost = a ? moveCost(Math.max(1, a.upg), itemDef(a.id).rarity) : null;
+    c.add(k.text(x + 10, y + 112, cost ? `ราคา: 💎 ${cost.dia} + 💰 ${cost.gold.toLocaleString()}` : 'แตะของที่มี + ก่อน แล้วแตะชิ้นที่จะย้ายไป (กรอบเขียว)', 8.5, cost ? '#8fe8ff' : '#c8b898', { wordWrap: { width: w - 20 } }));
+    c.add(k.text(x + 10, y + 132, 'ระดับเดียวกัน · ช่องเดียวกัน · อาวุธข้ามสายได้\nถึง +10 · วันละ 1 ครั้ง · ในหมู่บ้าน', 7.5, '#a89878', { lineSpacing: 3 }));
+    const td = (this.ui as unknown as { td?: { stageN?: number; dungeon?: unknown } }).td, home = !!td && !td.stageN && !td.dungeon;
+    const why = !a ? 'เลือกของที่มี +' : !b ? 'เลือกชิ้นปลายทาง' : f === 'today' ? 'วันนี้ย้ายแล้ว — พรุ่งนี้ใหม่' : f === 'diamonds' ? 'เพชรไม่พอ' : f === 'gold' ? 'ทองไม่พอ' : f ? 'ย้ายไม่ได้' : !home ? 'ใช้ได้ในหมู่บ้านเท่านั้น' : '';
+    c.add(k.button(x + 10, y + h - 34, w - 20, 26, why || `🔀 ย้าย +${a!.upg}`, () => {
+      if (!a || !b || this.busyAct) return;
+      if (!confirm(tr(`🔀 +${a.upg}: ${itemDef(a.id).name} → ${itemDef(b.id).name}?\n💎 ${cost!.dia} + 💰 ${cost!.gold.toLocaleString()} — ชิ้นเดิมจะกลับเป็น +0`))) return;
+      this.busyAct = true;
+      const done = (r: unknown) => {
+        this.busyAct = false;
+        if (refused(r)) { sfx.error(); bus.emit(EV.TOAST, ({ away: 'ใช้ได้ในหมู่บ้านเท่านั้น', today: 'วันนี้ย้ายแล้ว', diamonds: 'เพชรไม่พอ', gold: 'ทองไม่พอ', offline: 'ต่อเน็ตก่อน แล้วลองใหม่', timeout: 'เซิร์ฟเวอร์ไม่ตอบ — ลองใหม่อีกครั้ง' } as Record<string, string>)[(r as { refused: string }).refused] ?? 'ย้ายไม่ได้', '#ff8a6a'); this.rebuild(); return; }
+        sfx.upgradeOk(); bus.emit(EV.TOAST, `🔀 ย้ายแล้ว! ${itemDef(b.id).name} เป็น +${(r as { upg: number }).upg}`, '#ffd84a');
+        this.selUid = this.mvTo; this.mvTo = null; saveGame(s); bus.emit(EV.STATE_CHANGED); this.rebuild();
+      };
+      if (isOnline()) actServer('upgMove', { from: a.uid, to: b.uid }).then(done); else done(act('upgMove', { from: a.uid, to: b.uid }));
+    }, { size: 10, color: 0x6a3a8a, disabled: !!why }));
   }
 }
 

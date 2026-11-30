@@ -16,7 +16,7 @@ export const CHAR_KEYS = [
   'cls', 'tier', 'look', 'useTier', 'outfit', 'prevOutfit', 'skillLv', 'skillPts', 'buff', 'elixir',
   'bossDefeated', 'bossFirst', 'tdq', 'tdKills', 'tdCasts', 'tdMaxMap', 'tut', 'tutBase', 'tutPaid', 'slPity',
   'dng', 'bounty', 'energy', 'heroHungry', 'auto', 'farm', 'pot', 'daily', 'kills', 'playTime', 'spX', 'pUnl',
-  'passive', 'clsT',   // (🐞 30 Nov: the passive levels were the account's — passives.ts splitPassives; 📜 the class ticket — classTicket.ts)
+  'passive', 'clsT', 'umv',   // (🐞 30 Nov: the passive levels were the account's — passives.ts splitPassives; 📜 the class ticket — classTicket.ts)
 ] as const;
 export const FREE_SLOTS = 2, MAX_SLOTS = 4, SLOT_PRICE = 300;   // (💎 a slot past the free ones)
 

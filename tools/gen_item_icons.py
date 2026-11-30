@@ -27,6 +27,10 @@ ICONS = {
  'gem0': 'a glowing green forest heart gem', 'potion_hp': 'a small round red health potion bottle', 'potion_hp_l': 'a large red health potion flask with a gold cap',
  'potion_mp': 'a small round blue mana potion bottle', 'gel': 'a blob of green slime gel', 'spore': 'a purple spotted mushroom cap', 'pelt': 'a folded grey wolf pelt',
  'fang': 'a single sharp goblin fang',
+ # 📜 (director 30 Nov: "the deeds / tickets need their own pictures" — they all reused the return scroll)
+ 'cls_ticket': 'a rolled royal purple scroll tied with a gold cord, showing a small crossed sword, bow, staff and shield emblem in gold',
+ 'upg_move': 'a small dark iron blacksmith anvil with a glowing golden curved arrow arching over it from left to right, a few sparks',
+ 'deed': 'an open cream parchment ownership deed with a big red wax seal and a gold ribbon, ornate border, a small golden wing emblem',
  'scroll_return': 'a rolled parchment scroll glowing with a blue teleport rune', 'ration': 'a small burlap sack of travel rations with bread and dried meat',
  'tonic_atk': 'a small round flask of glowing red-orange strength tonic with a sword emblem', 'tonic_def': 'a small square flask of steel-blue defence tonic with a shield emblem',
  'tonic_exp': 'a small star-shaped flask of shimmering golden experience tonic',
