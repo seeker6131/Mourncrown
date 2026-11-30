@@ -23,7 +23,7 @@ class PlayLink {
     ws.onmessage = e => {
       let m: { t: string; q?: number; has?: boolean } & Partial<Out> & { sid?: number }; try { m = JSON.parse(String(e.data)); } catch { return; }
       if (m.t === 'full') { const f = m as unknown as { why: string; n: number; max: number; msg?: string }; this.full = { why: f.why, n: f.n, max: f.max, at: Date.now(), msg: f.msg }; return; }
-      if (m.t === 'hi') { this.full = null; this.wiped(m.own); this.apply(m.own); this.ready = !!m.has; this.delay = 1000; if (!m.has) setTimeout(() => this.retry(), 4000); return; }   // (no save on the server yet: the first upload seeds it)
+      if (m.t === 'hi') { this.full = null; this.wiped(m.own); this.apply(m.own); this.ready = !!m.has; this.delay = 1000; if (!m.has) setTimeout(() => this.retry(), 4000); else bus.emit('net:ready'); return; }   // (no save on the server yet: the first upload seeds it)
       if (m.t === 'r') { this.apply(m.own); const f = this.wait.get(m.q!); this.wait.delete(m.q!); f?.({ r: m.r, own: m.own ?? {} }); return; }
       if (m.t === 'on') { bus.emit('net:online', Number((m as { n?: number }).n) || 0); return; }   // how many are playing now
       if ((m as { t: string }).t === 'ann') { bus.emit('net:ann', m); return; }

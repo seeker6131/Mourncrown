@@ -80,3 +80,38 @@ describe('🗼 28 Nov: the tower is for racing, not farming levels', () => {
     expect(r.exp).toBe(0); expect(s.exp).toBe(exp0); expect(r.drops.length).toBe(0); expect(s.gold).toBe(g0); expect(r.gold).toBe(0);
   });
 });
+describe('🗼🕳 kills lost while the connection was down (llSJllSJ 30 Nov: "the tower is still bugged")', () => {
+  const T0 = Date.parse('2026-12-08T12:00:00+07:00');   // (after the old-game allowance)
+  it('a floor the game says is clear is taken when the server saw at least half of it (time checks still hold)', () => {
+    const s = newGameState(); s.level = 30; const mem = newMem(); useMem(mem);
+    const need = towerCount(1), half = Math.ceil(need / 2);
+    handlers.enterMap(s, { n: TOWER, f: 1 }, ctx(T0)); mem.tower!.kills = half - 1;
+    expect(handlers.towerClear(s, {}, ctx(T0 + 20000))).toMatchObject({ refused: 'kills', got: half - 1, need });
+    mem.tower!.kills = half;
+    expect(handlers.towerClear(s, {}, ctx(T0 + towerMinMs(1) - 500))).toEqual({ refused: 'fast' });
+    const r = handlers.towerClear(s, {}, ctx(T0 + 20000)) as { f: number; short?: number };
+    expect(r.f).toBe(1); expect(r.short).toBe(need - half);
+  });
+  it('the dungeon too: half of its monsters seen by the server is enough, under half is not', async () => {
+    const { DUNGEON, DUNGEON_NEED } = await import('../src/world/stages');
+    const s = newGameState(); s.level = 30; const mem = newMem(); useMem(mem);
+    const at = Date.parse('2026-11-29T12:00:00+07:00');   // (a Sunday: any land)
+    expect('ok' in handlers.enterMap(s, { n: DUNGEON, f: 0 } as never, ctx(at))).toBe(true);
+    mem.dungeon!.kills = Math.ceil(DUNGEON_NEED / 2) - 1;
+    expect(handlers.dungeonClear(s, {}, ctx(at + 60000))).toMatchObject({ refused: 'waves' });
+    mem.dungeon!.kills = Math.ceil(DUNGEON_NEED / 2);
+    const r = handlers.dungeonClear(s, {}, ctx(at + 60000)) as { gold: number; short?: number };
+    expect(r.gold).toBeGreaterThan(0); expect(r.short).toBe(DUNGEON_NEED - Math.ceil(DUNGEON_NEED / 2));
+  });
+  it('the server forgot (restart / sleep) mid-floor: a kill there is not refused as "not on a map"; the clear counts on trust', async () => {
+    const { towerLand, TOWER_CUR } = await import('../src/world/stages');
+    const s = newGameState(); s.level = 30; useMem(newMem());
+    handlers.enterMap(s, { n: TOWER, f: 1 }, ctx(T0)); TOWER_CUR.f = 1;
+    useMem(newMem());   // (memory lost)
+    const m = towerLand(1).mobs[0];
+    handlers.spawn(s, { key: m.key, boss: false, sid: 9 }, ctx(T0 + 5000));
+    const k = handlers.kill(s, { sid: 9, kind: m.kind, key: m.key, name: m.name, size: m.size, boss: false, share: 1, n: TOWER }, { ...ctx(T0 + 15000), admin: true });
+    expect((k as { refused?: string }).refused).toBeUndefined();
+    expect((handlers.towerClear(s, {}, ctx(T0 + 20000)) as { f: number }).f).toBe(1);
+  });
+});

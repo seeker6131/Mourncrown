@@ -1347,6 +1347,7 @@ export class TopDownScene extends Phaser.Scene {
       probeNote('dng', JSON.stringify({ ...(r as object), n: this.stageN }));   // (BB 29 Nov: "killed them all, the floor did not pass" — the back office hears why)
       this.dDone = true; bus.emit(EV.TOAST, `⚠ เซิร์ฟไม่รับผลชั้นนี้ (${why}) — กด 🏳 ออกจากหอคอย แล้วเข้าใหม่ได้`, '#ff8a6a'); return;
     }
+    if ((r as { short?: number }).short) probeNote('dng', JSON.stringify({ taken: 1, short: (r as { short?: number }).short, f: r.f, n: this.stageN }));   // (30 Nov: taken with kills the server never saw — how often, how many)
     sfx.chest(); this.levelUpFx(); this.combat.vfx.star(this.hero.x, this.hero.y - 30, 0xffd84a, 2.4);
     const parts = [r.gold ? `💰${r.gold.toLocaleString()}` : '', r.shards ? `💎ผลึก ${r.shards}` : '', (r as { boxes?: number }).boxes ? `🎁กล่องลับ ${(r as { boxes?: number }).boxes}` : '', ...r.gear.map(g => (g as { dis?: { shards: number } }).dis ? `⚙ ${itemDef(g.id).name} → 💎${(g as { dis: { shards: number } }).dis.shards}` : `🛡 ${itemDef(g.id).name}`), r.title ? `🏷 ฉายา「${SPECIAL_TITLES[r.title] ?? r.title}」` : ''].filter(Boolean).join(' • ');
     void parts;   // (the clear card shows the rewards — no toast on top of it)
@@ -1378,6 +1379,7 @@ export class TopDownScene extends Phaser.Scene {
       probeNote('dng', JSON.stringify({ ...q, n: this.stageN }));
       return;
     }
+    if ((r as { short?: number }).short) probeNote('dng', JSON.stringify({ taken: 1, short: (r as { short?: number }).short, n: this.stageN }));   // (30 Nov: taken with kills the server never saw)
     this.dDone = true; sfx.chest(); this.levelUpFx(); this.combat.vfx.star(this.hero.x, this.hero.y - 30, 0xffd84a, 2.4);
     bus.emit(EV.TOAST, `🎁 ผ่านดันเจี้ยน! 💰${r.gold.toLocaleString()} + ผลึกมานา ${r.shards}`, '#ffd84a');
     for (const g of r.gear) { const dz = (g as { dis?: { shards: number; cores: number } }).dis; if (dz) { bus.emit(EV.TOAST, `⚙ ${idef(g.id).name} → ${idef('mana_shard').name} x${dz.shards}${dz.cores ? ` + ${idef('ancient_core').name} x${dz.cores}` : ''}`, '#b8a8ff'); continue; }   // (👑 dismantled by the VIP setting)

@@ -79,6 +79,11 @@ import { GEAR_SLOTS, type EquipSlot } from '../data/items';
 
 /** admin: the director's test accounts (server/cf.json) skip the speed / damage checks — nobody else ever does */
 export interface Ctx { now: number; rnd: () => number; admin?: boolean }
+/** 🗼🕳 (llSJllSJ / BB 30 Nov: "the tower is still bugged" — probes: got 13 of 15, 8 of 15, dungeon 31 of 33) a kill made while
+ *  the phone's connection was down never reaches the server, and neither did a monster that appeared then — the game only
+ *  asks for the clear once every monster on ITS screen died. So the server takes the clear when it saw at least half of
+ *  them; the time checks still hold, and the shortfall goes back with the answer (the game reports it: probes 'dng' with taken: 1). */
+export const clearFloor = (need: number) => Math.ceil(need / 2);
 /** potions a VIP can buy away from the shop */
 const VIP_POTIONS = ['hp_potion', 'hp_potion_l', 'mp_potion'];
 export type Refused = { refused: string };
@@ -255,6 +260,8 @@ export const handlers = {
     // the server's memory of this player (map, spawned monsters) is lost whenever its object sleeps or the server restarts:
     // the game names the map it is on — taken when the hero's level may be there (a farming map or the Deepwild; never a dungeon)
     if (!mem.map && a.n && (a.n === WILD || isHeaven(a.n) || (STAGES[a.n - 1] && s.level >= STAGES[a.n - 1].req))) { mem.map = a.n; mem.dmg = dpsOf(s) * 5; mem.dmgT = c.now; }
+    // (30 Nov) …and the tower / a dungeon the save says is being run right now (its floor / run then counts on trust at the clear)
+    if (!mem.map && a.n && ((isTower(a.n) && (() => { const r = towerOf(s, c.now).run; return !!r && c.now - r.at < (TOWER_SECS + 30) * 1000; })()) || (isDungeon(a.n) && (() => { const r = (s as { dng?: { run?: { li: number; at: number } } }).dng?.run; return !!r && r.li === a.n - DUNGEON && c.now - r.at < (DUNGEON_SECS + 30) * 1000; })()))) { mem.map = a.n; mem.dmg = dpsOf(s) * 5; mem.dmgT = c.now; }
     const n = mem.map, base = MONSTERS[a.kind]; if (!n || !base) return no('map');
     // a monster spawned before this memory began (forgotten in a restart) counts as a plain one, once — never golden or a
     // boss; numbers from after the restart must have been registered (an invented / replayed kill is refused)
@@ -654,9 +661,10 @@ export const handlers = {
     const secs = (c.now - d.start) / 1000;
     // (Hizeds 29 Nov: "the server would not take my dungeon, 4 times" — nobody could tell why) every refusal says why, with numbers
     const got = Math.max(d.kills, d.sids?.size ?? 0);
-    if (got < DUNGEON_NEED - 1) return Object.assign(no('waves'), { got, need: DUNGEON_NEED, secs: Math.round(secs) });   // (one short is let through: StormWizard 29 Nov — a single lost kill cost the whole run; the time checks below still hold)
+    if (got < clearFloor(DUNGEON_NEED)) return Object.assign(no('waves'), { got, need: DUNGEON_NEED, secs: Math.round(secs) });   // (see clearFloor; the time checks below still hold)
     if (!c.admin && secs < 20) return Object.assign(no('fast'), { secs: Math.round(secs) });
     if (secs > DUNGEON_SECS + 30) return Object.assign(no('time'), { secs: Math.round(secs), max: DUNGEON_SECS });
+    const short = Math.max(0, DUNGEON_NEED - got);
     mem.dungeon = null; if (run) delete (s as { dng?: { run?: unknown } }).dng!.run; pstats(s).dungeons++;
     const st = stageOf(DUNGEON + d.li, s.level), set = setBlocked(s, c.now) ? undefined : LAND_SET[LANDS[d.li].id], gear: { id: string; rar: number; set?: string; dis?: { shards: number; cores: number } }[] = [];
     for (let i = 0; i < (c.rnd() < 0.5 ? 2 : 1); i++) {   // set pieces: Rare or better (director 28 Nov: a little easier — never shown)
@@ -668,7 +676,7 @@ export const handlers = {
     const gold = Math.round(200 + st.level * 40), shards = 3 + Math.floor(c.rnd() * 3);
     s.gold += gold; addItem(s, 'mana_shard', shards); passAdd(s, PASS_SEASON, 'dungeon', c.now);
     const luckyWant = set && luckyReady(s, c.now) && c.rnd() < LUCKY_TRY ? set : undefined;   // (🍀 the lucky set of the 3 days — the Player object asks D1 who is first: server/worker.ts luckyGrant)
-    return { gold, shards, gear, ...(luckyWant ? { luckyWant } : {}) };
+    return { gold, shards, gear, ...(luckyWant ? { luckyWant } : {}), ...(short > 1 ? { short } : {}) };
   },
   /** 🎟 the season pass: the season, this hero's points / level / what was claimed */
   passInfo: (s: GameState, _a: object, c: Ctx) => {
@@ -693,10 +701,10 @@ export const handlers = {
     if (!d && lc && c.now - lc.at < 120000) return Object.assign({}, lc.r, { again: true }) as never;
     if (!d) return no('map');
     const ms = c.now - d.start;
-    if (d.kills < towerCount(d.f) - 1 && !(c.now < TOWER_OLD_UNTIL && d.kills >= towerOldCount(d.f) - 1)) return Object.assign(no('kills'), { got: d.kills, need: towerCount(d.f) });   // (one short is let through, with numbers when refused — StormWizard 29 Nov)   // (a game not refreshed since the update: its old floor, for a day)
+    if (d.kills < clearFloor(towerCount(d.f)) && !(c.now < TOWER_OLD_UNTIL && d.kills >= towerOldCount(d.f) - 1)) return Object.assign(no('kills'), { got: d.kills, need: towerCount(d.f) });   // (one short is let through, with numbers when refused — StormWizard 29 Nov)   // (a game not refreshed since the update: its old floor, for a day)
     if (!c.admin && ms < towerMinMs(d.f)) return no('fast');
     if (ms > (TOWER_SECS + 30) * 1000) return no('time');
-    const f = d.f, first = f > t.best; mem.tower = null; delete t.run;
+    const f = d.f, first = f > t.best, short = Math.max(0, towerCount(f) - d.kills); mem.tower = null; delete t.run;
     TOWER_CUR.f = f;
     const gold = towerGold(f, first), shards = towerShards(f, first), gear: { id: string; rar: number; set?: string; dis?: { shards: number; cores: number } }[] = [];
     // (players 28 Nov: "the shards never came") a full bag lost them — what does not fit goes to the mailbox, always received
@@ -716,7 +724,7 @@ export const handlers = {
     if (first) t.best = f;
     wkMax(s, 'tower', f, c.now);   // (🏆 the weekly tower board: the highest floor cleared this week)
     if (f < TOWER_TOP) t.next = { f: f + 1, at: c.now };
-    const out = { f, first, gold, shards, boxes, gear, title, best: t.best, next: f < TOWER_TOP ? f + 1 : 0, mailed };
+    const out = { f, first, gold, shards, boxes, gear, title, best: t.best, next: f < TOWER_TOP ? f + 1 : 0, mailed, ...(short > 1 ? { short } : {}) };
     (t as { lc?: { at: number; r: object } }).lc = { at: c.now, r: out };
     return out;
   },

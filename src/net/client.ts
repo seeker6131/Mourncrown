@@ -27,8 +27,8 @@ const spawnQ: SpawnNote[] = [], goneQ: number[] = []; let spawnT: ReturnType<typ
 export function flushSpawns() {
   if (spawnT) { clearTimeout(spawnT); spawnT = null; }
   if (!spawnQ.length && !goneQ.length) return;
+  if (!play.online) return;   // (🗼 30 Nov: kept, not dropped — they go when the connection is back: net:ready below)
   const list = spawnQ.splice(0), gone = goneQ.splice(0);
-  if (!play.online) return;
   play.send('spawns', { list: list.map(({ then: _t, ...x }) => x), gone }).then(o => {
     const ans = (o.r as { list?: { sid: number; elite: boolean }[] } | null)?.list ?? [];
     list.forEach((x, i) => { const a = ans[i]; if (a && x.then) x.then(a); });
@@ -38,10 +38,14 @@ const later = () => { if (!spawnT) spawnT = setTimeout(flushSpawns, 900); };
 /** a monster spawned on this device: named here at once, told to the server with the next batch (online) */
 export function spawnNote(args: { key: string; boss: boolean; animal?: boolean }, then?: (r: { sid: number; elite: boolean }) => void): { sid: number; elite: boolean } {
   const r = local('spawn', args) as { sid: number; elite: boolean };
-  if (play.online) { spawnQ.push({ ...args, sid: r.sid, then }); if (spawnQ.length >= 60) flushSpawns(); else later(); }
+  // (🗼 llSJllSJ 30 Nov: "the tower is still bugged") a monster that appeared while the phone's connection was down was never
+  //  told — the server then refused its kill, and the floor / dungeon came up short. It waits here (the newest 200) instead.
+  spawnQ.push({ ...args, sid: r.sid, then }); if (spawnQ.length > 200) spawnQ.splice(0, spawnQ.length - 200);
+  if (play.online) { if (spawnQ.length >= 60) flushSpawns(); else later(); }
   return r;
 }
 /** a bot took this monster (the test crowd): its spawn is gone — told with the next batch */
+bus.on('net:ready', () => { if (spawnQ.length || goneQ.length) flushSpawns(); });   // (the spawns kept while offline)
 export function botKillNote(sid: number) { local('botKill', { sid }); if (play.online) { goneQ.push(sid); if (goneQ.length >= 100) flushSpawns(); else later(); } }
 
 export function act<K extends keyof Handlers>(name: K, args: Parameters<Handlers[K]>[1], then?: (r: ReturnType<Handlers[K]>) => void): ReturnType<Handlers[K]> {
