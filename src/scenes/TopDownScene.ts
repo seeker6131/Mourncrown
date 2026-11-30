@@ -1386,6 +1386,21 @@ export class TopDownScene extends Phaser.Scene {
       bus.emit(EV.TOAST, g.set && SETS[g.set] ? `◆ ${SETS[g.set].name}: ${idef(g.id).name}` : `◆ ${idef(g.id).name}`, g.set && SETS[g.set] ? '#' + SETS[g.set].col.toString(16).padStart(6, '0') : '#ffe7a0'); bus.emit('loot:popup', { id: g.id, rar: g.rar, set: g.set }); }
     { const lk = (r as { lucky?: { set: string; rar: number } }).lucky; if (lk && SETS[lk.set]) { sfx.levelUp(); this.cameras.main.flash(500, 255, 230, 140); bus.emit(EV.TOAST, `🍀 โชคดีมาก! ได้ ${SETS[lk.set].name} ครบชุด 3 ชิ้น (${lk.rar >= 5 ? 'SL' : lk.rar >= 4 ? 'Legend' : 'Super Rare'}) — รับที่ 📬 จดหมาย`, '#9fffb0'); } }   // (🍀 the lucky set of the 3 days)
     { const pp = this.landing(this.hero.x + 40, this.hero.y) ?? { x: this.hero.x, y: this.hero.y }; this.addPortal(pp.x, pp.y, 0, 'กลับหมู่บ้าน'); } saveGame(S()); bus.emit(EV.STATE_CHANGED);
+    this.dungeonAgain();
+  }
+  /** ⚔ (director 1 Dec — llSJllSJ) runs left today: a second circle "go again" beside the way home; a VIP on AUTO goes by itself.
+   *  The runs a day stay the same (the server counts them on the way in: handlers enterMap) */
+  dungeonAgain() {
+    const n = this.stageN; if (!isDungeon(n)) return;
+    const info = act('dungeonInfo', {}) as { used: number; max: number }, left = Math.max(0, (info?.max ?? 0) - (info?.used ?? 0));
+    if (left <= 0) { bus.emit(EV.TOAST, tr('วันนี้ลงดันเจี้ยนครบแล้ว — ซื้อตั๋วเพิ่มได้ที่ ร้านค้า → 🎟'), '#c8b898'); return; }
+    const pp = this.landing(this.hero.x - 40, this.hero.y) ?? { x: this.hero.x - 40, y: this.hero.y };
+    this.addPortal(pp.x, pp.y, n, `⚔ ${tr('ลงอีกรอบ')} (${tr('เหลือ')} ${left})`);
+    const s = S();
+    if (vipActive(s) && s.auto) {   // 👑 VIP on AUTO: the next run by itself, unless the player moves away / leaves first
+      bus.emit(EV.TOAST, `👑 ${tr('VIP ออโต้: ลงรอบต่อไปใน 6 วินาที')} (${tr('เหลือ')} ${left}) — ${tr('ปิด AUTO เพื่อหยุด')}`, '#ffd84a');
+      this.time.delayedCall(6000, () => { const s2 = S(); if (this.sys.isActive() && !this.dead && this.stageN === n && this.dDone && s2.auto && vipActive(s2)) this.enterStage(n); });
+    } else bus.emit(EV.TOAST, `⚔ ${tr('ลงอีกรอบได้ — เดินเข้าวงเวท "ลงอีกรอบ"')} (${tr('เหลือ')} ${left} ${tr('รอบวันนี้')})`, '#9fd4ff');
   }
 
   // ---------- the Deepwild: one big shared jungle for gathering (no monsters) ----------

@@ -21,14 +21,14 @@ export const PROMO_WAIT_MAX = 5, PROMO_DAY_MAX = 20;
 export type PromoKind = 'sl' | 'set' | 'pick_sr' | 'pick_rare' | 'secret_box' | 'hp_potion_l' | 'mana_shard' | 'gold' | 'tonic_exp';
 /** the odds, shown in the game exactly as they are (sum 100) */
 export const PROMO_RATES: { k: PromoKind; pct: number; qty?: number; gold?: [number, number] }[] = [
-  { k: 'sl', pct: 5 },
-  { k: 'set', pct: 2 },
+  { k: 'sl', pct: 3 },   // (director 1 Dec: the Legend set comes more often than SL)
+  { k: 'set', pct: 8 },
   { k: 'pick_sr', pct: 5, qty: 1 },
   { k: 'pick_rare', pct: 8, qty: 1 },
   { k: 'secret_box', pct: 10, qty: 1 },
   { k: 'hp_potion_l', pct: 12, qty: 10 },
   { k: 'mana_shard', pct: 20, qty: 10 },
-  { k: 'gold', pct: 35, gold: [20000, 50000] },
+  { k: 'gold', pct: 31, gold: [20000, 50000] },
   { k: 'tonic_exp', pct: 3, qty: 1 },
 ];
 

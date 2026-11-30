@@ -1,7 +1,7 @@
 // 🗡 Changing a weapon to another class line (director 30 Nov, player Hizeds: "I changed class — my weapon is useless now").
 // One weapon becomes the weapon of the SAME rarity of another class line, keeping its +, its rolls and its set (ATK rolls turn
 // into MATK when it becomes a mage's weapon, and back). Paid with diamonds + gold by rarity — an SL weapon sells for real money,
-// so its price stays near a new one's (director). No lock after: free to trade (director: "ให้อิสระ"). In the village; the
+// so its price stays near a new one's (director). No lock after: free to trade (director: free). In the village; the
 // server alone decides (server/handlers.ts wpnConvert).
 import type { GameState } from '../core/state';
 import { ITEMS, itemDef, type ItemDef } from '../data/items';
