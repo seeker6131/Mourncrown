@@ -88,7 +88,7 @@ export class Minimap {
       if (this.zone.input) this.zone.input.hitArea.setSize(w, hh);
       if (this.back.input) this.back.input.hitArea.setSize(ui.VW, ui.VH);
       this.labels.forEach(t => t.destroy()); this.labels = [];
-      const lab = (lx: number, ly: number, t: string, col: string, sz: number, ox = 0.5) => { const tx = ui.kit.text(x + lx * sx, y + Math.max(sz + 2, ly * sy), t, sz, col, { stroke: '#000000', strokeThickness: 3 }).setOrigin(ox, 1); this.labels.push(tx); ui.root.add(tx); };
+      const lab = (lx: number, ly: number, t: string, col: string, sz: number, ox = 0.5) => { const tx = ui.kit.text(x + lx * sx, y + Math.max(sz + 2, ly * sy), t, sz, col, { stroke: '#000000', strokeThickness: 3 }).setOrigin(ox, 1); const r = tx.getBounds(); if (this.labels.some(o => Phaser.Geom.Rectangle.Overlaps(o.getBounds(), r))) { tx.destroy(); return; } this.labels.push(tx); ui.root.add(tx); };   // (30 Nov: two exits side by side read "ทางออกทางออก" — one label is enough)
       if (this.big) { for (const e of m.marks) lab(e.x, e.y - 6 / sy, e.label, e.col, 8); for (const e of m.exits) lab(e.x, e.y - 8 / sy, '🚪 ' + e.label, '#9fffb0', 9);
         if (this.pick) { const t = ui.kit.text(x + w / 2, y + hh + 6, '👆 แตะจุดบนแผนที่ = เดินไปที่นั่นเอง • แตะนอกแผนที่ = ปิด', 8, '#ffe7a0', { stroke: '#000000', strokeThickness: 3 }).setOrigin(0.5, 0); ui.root.add(t); this.labels.push(t); } }
       else for (const e of m.exits) lab(e.x + (e.x < m.w / 2 ? 4 : -4) / sx, e.y - 5 / sy, 'ทางออก', '#9fffb0', 6.5, e.x < m.w / 2 ? 0 : 1);

@@ -94,7 +94,7 @@ import { SKIN_TINT } from '../world/mount';
 import { DIAMOND_PACKS, VIP_CARDS, VIP_PERKS, DIAMOND_SHOP, FX_COLOR, diamonds, vipLeftMs, vipGiftReady } from '../systems/premium';
 import { stageFood, supplyMinutes } from '../systems/supplies';
 import { potOf, setPot, potCount, HP_STEPS, MP_STEPS, RANGE_STEPS, MP_KEEP, type PotSet } from '../systems/potions';
-import { farmGoal, setFarmGoal, farmDone, FARM_KEYS, FARM_NAMES, FARM_STEPS } from '../systems/farm';
+import { farmGoal, setFarmGoal, farmDone, farmAmt, FARM_KEYS, FARM_NAMES, FARM_STEPS } from '../systems/farm';
 import { energyLeft, BED_REGEN, GATHER_REGEN } from '../systems/economy';
 import { homeOf } from '../systems/guild';
 import { lang, setLang, tr } from '../core/i18n';
@@ -1956,14 +1956,14 @@ export class Panels implements GuildHost {
     const s = S(), k = this.k, goal = farmGoal(s);
     const W = Math.min(460, this.ui.VW - 20), H = 238;
     const { x, y, g } = this.window(c, W, H, '👑 ฟาร์มทรัพยากรออโต้ (VIP)');
-    c.add(k.text(x + W / 2, y + 30, 'เลือกว่าจะเก็บอะไร เท่าไร แล้วกดเริ่ม — ครบแล้วหยุดเอง', 8.5, '#c8b898').setOrigin(0.5, 0));
+    c.add(k.text(x + W / 2, y + 30, 'เลือกว่าจะเก็บอะไร เท่าไร แล้วกดเริ่ม — ครบแล้วหยุดเอง • ∞ = เก็บจนแรงหมด / คลังเต็ม', 8.5, '#c8b898').setOrigin(0.5, 0));
     const bx = x + 118, bw = (W - 118 - 16 - (FARM_STEPS.length - 1) * 4) / FARM_STEPS.length;
     FARM_KEYS.forEach((key, i) => {
       const ry = y + 50 + i * 30, have = key === 'ore' ? '' : `มี ${s.res[key].toLocaleString()}`;
       g.fillStyle(0x0a0705, 0.45).fillRoundedRect(x + 10, ry - 3, W - 20, 26, 4);
       c.add(k.text(x + 18, ry + 1, FARM_NAMES[key], 10, '#f3e6c4'));
       if (have) c.add(k.text(x + 18, ry + 13, have, 7, '#9a8a70'));
-      FARM_STEPS.forEach((v, j) => c.add(k.button(bx + j * (bw + 4), ry, bw, 20, v ? String(v) : 'ไม่เอา', () => { sfx.click(); setFarmGoal(s, { [key]: v }); saveGame(s); this.rebuild(); }, { size: 8.5, color: goal[key] === v ? 0x1f5a2a : 0x3a3a3a })));
+      FARM_STEPS.forEach((v, j) => c.add(k.button(bx + j * (bw + 4), ry, bw, 20, v ? farmAmt(v) : 'ไม่เอา', () => { sfx.click(); setFarmGoal(s, { [key]: v }); saveGame(s); this.rebuild(); }, { size: 8.5, color: goal[key] === v ? 0x1f5a2a : 0x3a3a3a })));
     });
     const en = energyLeft(s);
     c.add(k.text(x + W / 2, y + H - 52, `⚡ แรงวันนี้เหลือ ${en}  •  แร่ต้องมีเลเวลถึงเหมืองนั้น  •  ขยับเองเมื่อไหร่ก็ควบคุมได้ทันที`, 7.5, '#ffd8a0').setOrigin(0.5, 0));

@@ -35,7 +35,7 @@ import { ensurePfx, pfxFor } from '../world/pfx';
 import { act, actServer, isOnline, refused, callServer } from '../net/client';
 import { TUT_STEPS, tutStep, tutActive } from '../systems/progress';
 import { titleOf, SPECIAL_TITLES } from '../data/achievements';
-import { energyLeft, resCap } from '../systems/economy';
+import { energyLeft, huntLeft, resCap } from '../systems/economy';
 import { type Vein } from '../systems/alchemy';
 import { itemDef, RARITY_NAMES } from '../data/items';
 import { tr } from '../core/i18n';
@@ -63,7 +63,7 @@ import { TOWER, isTower, TOWER_CUR, TOWER_TOP, TOWER_SECS, towerLandIdx, towerBo
 import { activeFAura } from '../systems/fashionAura';
 import { potOf, pickPotion, POT_CD, autoOf, potCount } from '../systems/potions';
 import { abNote, abDied, abClear, abTake } from '../systems/autoBack';
-import { farmGoal, farmLeft, farmDone, FARM_KEYS, FARM_NAMES, type FarmGoal } from '../systems/farm';
+import { farmGoal, farmLeft, farmDone, farmAmt, FARM_KEYS, FARM_NAMES, type FarmGoal } from '../systems/farm';
 import { accountName } from '../net/cloud';
 import { RoomLink } from '../net/room';
 import { partyRoom, friendShard, party, follow, setFollow, myRoom, roomStage, roomLabel } from '../net/party';
@@ -2423,7 +2423,7 @@ export class TopDownScene extends Phaser.Scene {
     if (farmDone(goal)) { bus.emit(EV.TOAST, 'เลือกของที่จะฟาร์มอย่างน้อย 1 อย่าง', '#ff8a6a'); return; }
     this.farm = { goal, got: { wood: 0, stone: 0, ore: 0, food: 0 }, base: { wood: s.res.wood, stone: s.res.stone, food: s.res.food } };
     s.auto = true; this.autoBad.clear(); saveGame(s);
-    bus.emit(EV.TOAST, `🌿 เริ่มฟาร์มออโต้: ${FARM_KEYS.filter(k => goal[k]).map(k => `${FARM_NAMES[k]} ${goal[k]}`).join(' • ')}`, '#9fffb0');
+    bus.emit(EV.TOAST, `🌿 เริ่มฟาร์มออโต้: ${FARM_KEYS.filter(k => goal[k]).map(k => `${FARM_NAMES[k]} ${farmAmt(goal[k])}`).join(' • ')}`, '#9fffb0');
     bus.emit(EV.STATE_CHANGED);
   }
   stopFarm(why: string) {
@@ -2435,8 +2435,14 @@ export class TopDownScene extends Phaser.Scene {
   farmStep(time: number): [number, number] {
     const s = S(), f = this.farm!, h = this.hero;
     f.got.wood = Math.max(f.got.wood, s.res.wood - f.base.wood); f.got.stone = Math.max(f.got.stone, s.res.stone - f.base.stone); f.got.food = Math.max(f.got.food, s.res.food - f.base.food);
+    // ⚡ out of energy: that part is done (a dead animal gives no meat once the hunting energy is gone — it hunted forever;
+    //  ∞ runs until here — llSJllSJ 30 Nov)
+    const why: string[] = [];
+    if (energyLeft(s) <= 0 && (['wood', 'stone', 'ore'] as const).some(k => f.goal[k] > f.got[k])) { for (const k of ['wood', 'stone', 'ore'] as const) f.goal[k] = f.got[k]; why.push('⚡ แรงเก็บของหมด'); }
+    if (huntLeft(s) <= 0 && f.goal.food > f.got.food) { f.goal.food = f.got.food; why.push('⚡ แรงล่าหมด'); }
     const left = farmLeft(f.goal, f.got);
-    if (farmDone(left)) { sfx.levelUp(); this.stopFarm('✔ ฟาร์มครบตามที่สั่งแล้ว'); return [0, 0]; }
+    if (farmDone(left)) { sfx.levelUp(); this.stopFarm(why.length ? `${why.join(' • ')} — หยุดฟาร์มออโต้ (ฟื้นแรง: นอนเตียงบ้าน / ยาฟื้นแรง)` : '✔ ฟาร์มครบตามที่สั่งแล้ว'); return [0, 0]; }
+    if (why.length) bus.emit(EV.TOAST, `${why.join(' • ')} — ฟาร์มอย่างอื่นต่อ`, '#ffd8a0');
     const cap = resCap(s), now = this.time.now, bad = (o: object) => (this.autoBad.get(o) ?? 0) > time;
     for (const k of ['wood', 'stone', 'food'] as const) if (left[k] > 0 && s.res[k] >= cap) { f.goal[k] = f.got[k]; bus.emit(EV.TOAST, `📦 คลัง${FARM_NAMES[k]}เต็ม — ข้ามไป`, '#ffd8a0'); }
     type T = { x: number; y: number; reach: number; obj: object };

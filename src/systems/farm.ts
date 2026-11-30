@@ -7,7 +7,11 @@ import type { GameState } from '../core/state';
 export type FarmKey = 'wood' | 'stone' | 'ore' | 'food';
 export type FarmGoal = Record<FarmKey, number>;
 export const FARM_KEYS: FarmKey[] = ['wood', 'stone', 'ore', 'food'];
-export const FARM_STEPS = [0, 50, 100, 200, 400, 700];   // (director 17 Nov: up to 700 — players asked for 1500-2000)
+/** ∞ (llSJllSJ 30 Nov: "make it dig without a limit") — until the daily ⚡ energy or the warehouse runs out; the energy still
+ *  caps the day, so nothing more comes into the game (a number, not Infinity: it rides the synced save as JSON) */
+export const FARM_INF = 99999;
+export const FARM_STEPS = [0, 50, 100, 200, 400, 700, FARM_INF];   // (director 17 Nov: up to 700 — players asked for 1500-2000)
+export const farmAmt = (v: number) => (v >= FARM_INF ? '∞' : String(v));
 export const FARM_NAMES: Record<FarmKey, string> = { wood: '🪵 ไม้', stone: '🪨 หิน', ore: '⛏ แร่', food: '🍖 เนื้อ' };
 export const FARM_DEFAULT: FarmGoal = { wood: 50, stone: 0, ore: 0, food: 50 };
 
