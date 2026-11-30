@@ -491,7 +491,7 @@ export class Panels implements GuildHost {
     if (mode === 'bag') {
       const inc: Incoming | null = def.buff ? { slot: 'buff', stat: def.buff.stat, pct: def.buff.pct } : def.elixir ? { slot: 'elixir', name: def.name } : null, clash = inc ? buffClash(s, inc) : null, ask = !!clash && this.buffAsk !== `i${it.uid}`;
       if (def.sbox) btn('🎁 เปิดกล่องลับ', () => { sfx.click(); this.close(); openSbox(); }, 0x6a3a9a);
-      if (def.promo) { btn('🎁 เปิด 1 กล่อง', () => { sfx.click(); this.close(); void openPromoN(1); }, 0x8a2a2a); if (it.qty > 1) btn(`🎁 เปิดทั้งหมด (${Math.min(100, it.qty)})`, () => { sfx.click(); this.close(); void openPromoN(Math.min(100, it.qty)); }, 0xb03a1a); }
+      else if (def.promo) { btn('🎁 เปิด 1 กล่อง', () => { sfx.click(); this.close(); void openPromoN(1); }, 0x8a2a2a); if (it.qty > 1) btn(`🎁 เปิดทั้งหมด (${Math.min(100, it.qty)})`, () => { sfx.click(); this.close(); void openPromoN(Math.min(100, it.qty)); }, 0xb03a1a); }
       else if (def.tok) btn('📜 ใช้ใบโอน (รับเข้าตัว)', () => {
         const r = act('useItem', { uid: it.uid }) as unknown as { ok?: boolean; refused?: string } | null;
         if (!r || r.refused) { sfx.error(); bus.emit(EV.TOAST, r?.refused === 'owned' ? 'มีอันนี้อยู่แล้ว — เทรด / ขายใบโอนต่อได้' : 'ใช้ใบโอนไม่ได้', '#ff8a6a'); return; }
@@ -1827,7 +1827,7 @@ export class Panels implements GuildHost {
     } else if (this.mkTab === 'sell') {
       const cols = 7, cs = 30;
       // (player report 23 Nov: a dropped staff could not be listed — only the first 35 bag items were shown, with no pages)
-      const sellable = s.inventory.filter(it => !isEquipped(s, it.uid)), per = 35, pages = Math.max(1, Math.ceil(sellable.length / per));
+      const sellable = s.inventory.filter(it => !isEquipped(s, it.uid) && itemDef(it.id).pick === undefined && !itemDef(it.id).bound), per = 35, pages = Math.max(1, Math.ceil(sellable.length / per));
       this.mkSellPage = Math.min(this.mkSellPage, pages - 1);
       if (pages > 1) {
         const py = top + 5 * (cs + 3) + 4, pw = cols * (cs + 3) - 3;
