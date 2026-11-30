@@ -3224,7 +3224,7 @@ export class TopDownScene extends Phaser.Scene {
   }
   tutText() { const s = S(); return tutActive(s) ? `🎓 ${tutStep(s) + 1}/${TUT_STEPS.length}  ${TUT_STEPS[tutStep(s)]}` : ''; }
   titleTx!: Phaser.GameObjects.Text;
-  stepT = 0; unstuckT = 0;
+  stepT = 0; unstuckT = 0; pocketX = 0; pocketY = 0; pocketT = 0;
   /** the hero's feet fit here (the same test walking uses) */
   canStand(x: number, y: number) { return !this.isBlocked(x - 5, y) && !this.isBlocked(x + 5, y) && !this.isBlocked(x, y - 2) && !this.isBlocked(x, y + 1); }
   /** path grid with the area reachable from the map's entrance marked */
@@ -3439,6 +3439,17 @@ export class TopDownScene extends Phaser.Scene {
     if (!this.dead && time > this.unstuckT && !this.tweens.isTweening(this.hero)) {
       this.unstuckT = time + 300;
       if (!this.heroCanStand(this.hero.x, this.hero.y)) { const p = this.heroGrid().rescue(this.hero.x, this.hero.y); if (p) { this.hero.setPosition(p.x, p.y); this.combat.vfx.dust(p.x, p.y, 6, 20); } }
+      // (Zenty 30 Nov, the tower on a panther: "stuck walking, freed only after a while") standing on a good spot that is cut off
+      //  from the way in (a pocket between walls / rocks): pushing to move for 1.5 s without moving → out to the nearest spot
+      //  that is joined to the entrance. A hero just pushing against a wall on open ground is never moved.
+      else {
+        const h = this.hero, moved = Math.hypot(h.x - this.pocketX, h.y - this.pocketY) > 3;
+        if (moved || !this.heroMoving) { this.pocketX = h.x; this.pocketY = h.y; this.pocketT = time; }
+        else if (time - this.pocketT > 1500 && !this.heroGrid().near(h.x, h.y)) {
+          const p = this.heroGrid().rescue(h.x, h.y); this.pocketT = time;
+          if (p) { h.setPosition(p.x, p.y); this.path = null; this.combat.vfx.dust(p.x, p.y, 6, 20); }
+        }
+      }
     }
     if (this.cave) this.caveStep(time);
     if (this.tower && !this.dDone && !this.dead && this.dEnd) { const left = Math.ceil((this.dEnd - time) / 1000); for (const w of [60, 30, 10]) if (left <= w && left > 0 && !(this.twWarn & w)) { this.twWarn |= w; towerTime(left); } }   // 🎬 the time running out
