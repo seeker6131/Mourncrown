@@ -906,11 +906,11 @@ export default {
           return json(req, out, out.ok ? 200 : 400);
         }
         if (path === '/admin/grantpet' && req.method === 'POST') {   // 🐉 (director 27 Nov) a mount / wing put straight into what the hero owns — no letter, no popup (a quiet thank-you)
-          const b = await req.json().catch(() => ({})) as { id?: string; mount?: string; wing?: string };
-          const id = String(b.id ?? ''), mount = b.mount && b.mount in MOUNTS ? b.mount : '', wing = b.wing && WING_BY_ID[b.wing] ? b.wing : '';
+          const b = await req.json().catch(() => ({})) as { id?: string; mount?: string; wing?: string; pet?: string };
+          const id = String(b.id ?? ''), mount = b.mount && b.mount in MOUNTS ? b.mount : '', wing = b.wing && WING_BY_ID[b.wing] ? b.wing : '', pet = b.pet === 'cloud' ? 'cloud' : '';   // (⛈ director 30 Nov: "a button to send the cloud")
           if (!id || !(await one('SELECT 1 AS x FROM saves WHERE id = ?', id))) return json(req, { error: 'target' }, 400);
-          if (!mount && !wing) return json(req, { error: 'what' }, 400);
-          const out = await (await env.PLAYER.get(env.PLAYER.idFromName(id)).fetch(new Request('https://p/grantpet?id=' + id, { method: 'POST', body: JSON.stringify({ mount, wing }) }))).json() as { ok?: boolean; got?: string[] };
+          if (!mount && !wing && !pet) return json(req, { error: 'what' }, 400);
+          const out = await (await env.PLAYER.get(env.PLAYER.idFromName(id)).fetch(new Request('https://p/grantpet?id=' + id, { method: 'POST', body: JSON.stringify({ mount, wing, pet }) }))).json() as { ok?: boolean; got?: string[] };
           await flag(env, id, 'admin:grantpet', `${(out.got ?? []).join(', ') || 'มีอยู่แล้ว'} — by ${me.id}`);
           return json(req, { ok: true, got: out.got ?? [] });
         }
@@ -2516,7 +2516,8 @@ export class Player {
       return new Response('{}');
     }
     if (u.pathname === '/grantpet' && this.st) {   // (the back office, /admin/grantpet) quietly: the game only sees what it owns change (a 'note' with no text = no popup)
-      const j = JSON.parse(await req.text()) as { mount?: string; wing?: string }, st = this.st as unknown as GameState & { wings?: string[]; mounts?: string[] }, b = this.snap(), got: string[] = [];
+      const j = JSON.parse(await req.text()) as { mount?: string; wing?: string; pet?: string }, st = this.st as unknown as GameState & { wings?: string[]; mounts?: string[]; pets?: string[] }, b = this.snap(), got: string[] = [];
+      if (j.pet === 'cloud' && !(st.pets ??= []).includes('cloud')) { st.pets.push('cloud'); got.push('pet:cloud'); }
       if (j.mount && j.mount in MOUNTS && !(st.mounts ??= []).includes(j.mount)) { st.mounts.push(j.mount); got.push('mount:' + j.mount); }
       if (j.wing && WING_BY_ID[j.wing] && !(st.wings ??= []).includes(j.wing)) { st.wings.push(j.wing); got.push('wing:' + j.wing); }
       if (got.length) { this.dirty = true; await this.persist(); this.send({ t: 'note', own: this.diff(b) }); }
