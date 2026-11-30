@@ -21,7 +21,7 @@ export const MOUNTS: Record<MountId, MountDef> = {
   //  with no flame (tools/gen_mounts.py mt_rocket2); the exhaust is the game's own (world/mount.ts jet). Seat / nozzle read by eye
   //  on the grid. Not in MOUNT_ORDER yet: how players get it is still to be decided (the admin tests it).
   rocket: { id: 'rocket', name: 'จรวดซิ่งอวกาศ', key: 'mt_rocket2', speed: 1.4, scale: 1.0, fly: 5, desc: '🚀 จรวดพ่นไฟ ลอยเหนือพื้น วิ่งเร็วขึ้น 40%',
-    seat: [[42, 30], [38, 36], [41, 37], [42, 37], [42, 34], [43, 34], [46, 36], [46, 33]],
+    seat: [[42, 42], [47, 42], [47, 36], [45, 34], [42, 38], [41, 34], [40, 36], [40, 40]],   // (director 30 Nov, in the game: "sits too high / toward the tail" — the middle of the body, between nozzle and nose)
     jet: [[42, 12], [18, 26], [11, 46], [32, 62], [42, 61], [53, 62], [76, 42], [73, 30]] },   // (30 Nov: S / N redrawn straight — tools/gen_rotfix.py)
 };
 export const MOUNT_ORDER: MountId[] = ['horse', 'dragon', 'wolf', 'bear', 'stag', 'panther', 'gdragon'];
