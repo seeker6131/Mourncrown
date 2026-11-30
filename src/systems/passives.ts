@@ -117,15 +117,36 @@ export const RESET_GOLD_PER_LV = 300;
 /** (director 29 Nov: "one free reset for everyone after the update" — the form passives came) */
 export const FREE_RESET_V = 2;
 export const resetCost = (s: GameState) => { const r = s as PS & { spReset?: number; spFreeV?: number }; return (r.spReset ?? 0) > 0 && (r.spFreeV ?? 0) >= FREE_RESET_V ? s.level * RESET_GOLD_PER_LV : 0; };
+/** the class a passive id belongs to (a class passive or a form passive) */
+export const passiveCls = (id: string): string | undefined => PASSIVE_BY_ID[id]?.cls ?? FORM_PASSIVE_BY_ID[id]?.cls;
+/** 🐞 (30 Nov) the passive levels were one map for the whole account (not in chars.ts CHAR_KEYS): a points reset on one
+ *  character took back the points another character (another class) had put in. Once per account: each class's levels go
+ *  to the character of that class (no account had two of one class — checked in D1), the rest stay with the one played. */
+export function splitPassives(s: GameState) {
+  const p = s as PS & { pSplit?: number; alts?: Record<string, Record<string, unknown>> };
+  if (p.pSplit) return;
+  p.pSplit = 1;
+  const all = p.passive ?? {}, alts = Object.values(p.alts ?? {}); if (!alts.length) return;
+  const mine: Record<string, number> = {};
+  for (const [id, lv] of Object.entries(all)) {
+    const c = passiveCls(id), alt = c && c !== s.cls ? alts.find(a => a.cls === c) : undefined;
+    if (alt) ((alt.passive ??= {}) as Record<string, number>)[id] = lv; else mine[id] = lv;
+  }
+  p.passive = mine;
+}
+/** points this character put in: its active skills and its own class's passives */
 export function pointsSpent(s: GameState) {
   const act = Object.values(s.skillLv ?? {}).reduce((a, lv) => a + Math.max(0, (Number(lv) || 1) - 1), 0);
-  let pas = 0; for (const [id, lv0] of Object.entries((s as PS).passive ?? {})) { const f = !!FORM_PASSIVE_BY_ID[id]; if (!PASSIVE_BY_ID[id] && !f) continue; for (let l = 0; l < Math.min(PASSIVE_MAX, Number(lv0) || 0); l++) pas += f ? fpCost(l) : passiveCost(l); }
+  let pas = 0; for (const [id, lv0] of Object.entries((s as PS).passive ?? {})) { const f = !!FORM_PASSIVE_BY_ID[id]; if (!PASSIVE_BY_ID[id] && !f) continue; if (passiveCls(id) !== s.cls) continue; for (let l = 0; l < Math.min(PASSIVE_MAX, Number(lv0) || 0); l++) pas += f ? fpCost(l) : passiveCost(l); }
   return act + pas;
 }
+/** take back this character's own class passives (others' stay — see splitPassives) */
+export function clearOwnPassives(s: GameState) { (s as PS).passive = Object.fromEntries(Object.entries((s as PS).passive ?? {}).filter(([id]) => passiveCls(id) !== s.cls)); }
 export function resetPoints(s: GameState): { ok: true; back: number; gold: number } | { refused: string } {
+  splitPassives(s);
   const back = pointsSpent(s); if (!back) return { refused: 'none' };
   const gold = resetCost(s); if (s.gold < gold) return { refused: 'gold' };
-  s.gold -= gold; s.skillLv = {}; (s as PS).passive = {}; /* (an empty field, not a deleted one: a deleted field never reached the game, which kept showing MAX — 24 Nov) */ s.skillPts = (s.skillPts ?? 0) + back;
+  s.gold -= gold; s.skillLv = {}; clearOwnPassives(s); /* (an empty field, not a deleted one: a deleted field never reached the game, which kept showing MAX — 24 Nov) */ s.skillPts = (s.skillPts ?? 0) + back;
   const r = s as PS & { spReset?: number; spFreeV?: number }; r.spReset = (r.spReset ?? 0) + 1; r.spFreeV = FREE_RESET_V;   // (the unlocks with gold stay)
   return { ok: true, back, gold };
 }

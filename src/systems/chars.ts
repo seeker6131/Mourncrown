@@ -8,6 +8,7 @@ import { startNewGame } from '../core/save';
 import { invSize } from '../core/state';
 import { itemDef } from '../data/items';
 import { isEquipped } from './inventory';
+import { splitPassives } from './passives';
 
 /** the keys that belong to one character (swapped when switching) — anything else is shared by the account */
 export const CHAR_KEYS = [
@@ -15,6 +16,7 @@ export const CHAR_KEYS = [
   'cls', 'tier', 'look', 'useTier', 'outfit', 'prevOutfit', 'skillLv', 'skillPts', 'buff', 'elixir',
   'bossDefeated', 'bossFirst', 'tdq', 'tdKills', 'tdCasts', 'tdMaxMap', 'tut', 'tutBase', 'tutPaid', 'slPity',
   'dng', 'bounty', 'energy', 'heroHungry', 'auto', 'farm', 'pot', 'daily', 'kills', 'playTime', 'spX', 'pUnl',
+  'passive', 'clsT',   // (🐞 30 Nov: the passive levels were the account's — passives.ts splitPassives; 📜 the class ticket — classTicket.ts)
 ] as const;
 export const FREE_SLOTS = 2, MAX_SLOTS = 4, SLOT_PRICE = 300;   // (💎 a slot past the free ones)
 
@@ -37,16 +39,18 @@ export function switchChar(s: GameState, slot: number): { ok: true } | { refused
   const p = s as CS & Bag, me = activeSlot(s);
   if (slot === me) return { refused: 'same' };
   const next = p.alts?.[String(slot)]; if (!next) return { refused: 'slot' };
+  splitPassives(s);
   const cur = take(p); for (const k of CHAR_KEYS) delete p[k];
-  Object.assign(p, next); p.alts = { ...(p.alts ?? {}), [String(me)]: cur }; delete p.alts[String(slot)];
+  Object.assign(p, next); p.passive ??= {}; p.clsT ??= null;   /* (empty, not missing: a missing field never reaches the game, which kept the other character's) */ p.alts = { ...(p.alts ?? {}), [String(me)]: cur }; delete p.alts[String(slot)];
   p.slot = slot;
   return { ok: true };
 }
 /** a new level-1 character in a free slot (not played yet: switch to it) — the name is checked by the server first */
 export function createChar(s: GameState, name: string): { ok: true; slot: number } | { refused: string } {
   const slot = freeSlot(s); if (!slot) return { refused: 'slots' };
+  splitPassives(s);
   const fresh = take(startNewGame() as unknown as Bag);
-  fresh.name = name; fresh.tut = 99;   // (the village and its lessons are already known to this account)
+  fresh.name = name; fresh.passive = {}; fresh.tut = 99;   // (the village and its lessons are already known to this account)
   { // the account counts item numbers once for every character (the chest and sending items need them unique)
     const inv = fresh.inventory as GameState['inventory'], eq = fresh.equip as Record<string, number | null>, map = new Map<number, number>();
     for (const it of inv) { const n = s.nextUid++; map.set(it.uid, n); it.uid = n; }

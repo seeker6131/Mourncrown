@@ -7,6 +7,7 @@
 import { sgRoll, sgSpark, sgView, skinWear, SKIN_OPEN, SKIN_EV, skinEvOn, sgSync } from '../systems/skinGacha';
 import { ptPack, ptUse } from '../systems/petTrade';
 import { upPassive, resetPoints, unlockFormPassive } from '../systems/passives';
+import { useClassTicket } from '../systems/classTicket';
 import { PVP, isPvp, PVP_LAND, dungeonHpK, HEAVEN, isHeaven, HEAVEN_LAND, heavenStage, HEAVEN_REQ, HEAVEN_MON } from '../world/stages';
 import { PVP_REQ, PVP_FEE, PVP_GOLD, PVP_MON_HP, PVP_GATE, clearWarBag, warBag } from '../systems/pvp';
 import { brRound } from '../systems/br';
@@ -576,6 +577,9 @@ export const handlers = {
     if (wasVillager) { const w = ({ sword: 'wood_sword', archer: 'short_bow', mage: 'apprentice_wand', cleric: 'iron_mace' } as Record<string, string>)[s.cls]; if (w && addItem(s, w, 1)) { equip(s, s.inventory[s.inventory.length - 1].uid); weapon = w; } }
     return { ok: true, weapon, refund: lastRefund };
   },
+  /** 📜 the class change ticket (systems/classTicket.ts): diamonds — the server alone; in the village only (never mid-fight,
+   *  in the Golden Temple, a dungeon or the tower) */
+  classTicket: (s: GameState, a: { cls: string }, c: Ctx) => (mem.map !== 0 ? no('away') : useClassTicket(s, String(a?.cls ?? ''), c.now)),
   /** list an item on the market: in the village — VIP anywhere (director) */
   marketList: (s: GameState, a: { uid: number; qty: number; price: number }, c: Ctx) => (mem.map !== 0 && !vipActive(s, c.now) ? 'away' as const : listItem(s, a.uid, a.qty, a.price, c.now)),
   marketCancel: (s: GameState, a: { id: string }) => cancelListing(s, a.id),

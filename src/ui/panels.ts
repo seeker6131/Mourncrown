@@ -9,7 +9,7 @@ import { openWiki } from './wiki';
 import { ptTradable, ptWait, PT_LV } from '../systems/petTrade';
 import { tdQuest, rewardText } from '../systems/tdQuests';
 import { sortItems, sortLabel, cycleSort } from './itemSort';
-import { classPassives, passiveLv, passiveCost, passiveText, PASSIVE_MAX, resetCost, pointsSpent, classFormPassives, fpLv, fpCost, fpUnlocked, FORM_PASSIVE_GOLD } from '../systems/passives';
+import { classPassives, passiveLv, passiveCost, passiveText, PASSIVE_MAX, resetCost, pointsSpent, classFormPassives, fpLv, fpCost, fpUnlocked, FORM_PASSIVE_GOLD, splitPassives, clearOwnPassives } from '../systems/passives';
 import { REF_ON, REF_NEW_DIA, REF_INVITER_DIA, REF_WING_AT, refLink } from '../systems/refer';
 import { PVP, isPvp, HEAVEN } from '../world/stages';
 import { PVP_HOURS, PVP_GATE } from '../systems/pvp';
@@ -82,6 +82,7 @@ import { SUP_TIERS, SUP_OPEN, supTier, supPaid, supNext } from '../systems/suppo
 import { ACHS, CODEX, achProgress, titlesOf, titleOf, pstats, achDone, SPECIAL_TITLES } from '../data/achievements';
 import { MARKET_FEE, MAX_LISTINGS, LISTING_HOURS, feeOf, suggestPrice, myListings, sampleListings, priceRange, DAILY_LISTINGS, listedToday } from '../systems/market';
 import { openTopup } from './topupDom';
+import { ctView } from '../systems/classTicket';
 import { askCharName } from './charDom';
 import { askQty } from './qtyDom';
 import { fuseSlots, fodderOk, fuseBonus, FUSE_CAP } from '../systems/fusion';
@@ -104,7 +105,7 @@ import { buildGuild, buildStash, buildTrophy, type GuildTab, type GuildHost } fr
 import type { DefenseId } from '../data/guild';
 import { GEAR_SLOTS, isGearType, SLOT_TH, type EquipSlot } from '../data/items';
 
-type PanelId = 'chars' | 'charsend' | 'wardrobe' | 'bag' | 'stats' | 'quest' | 'menu' | 'shop' | 'smith' | 'dialog' | 'plot' | 'job' | 'forms' | 'uiopt' | 'stages' | 'premium' | 'market' | 'alchemy' | 'login' | 'collection' | 'dungeon' | 'profile' | 'guild' | 'stash' | 'trophy' | 'bounty' | 'mounts' | 'potion' | 'farm' | 'cbt' | 'mail' | 'lootopt' | 'wheel' | 'pick' | 'dwheel' | 'wslot' | 'refer' | 'sup' | 'tower';
+type PanelId = 'clsTicket' | 'chars' | 'charsend' | 'wardrobe' | 'bag' | 'stats' | 'quest' | 'menu' | 'shop' | 'smith' | 'dialog' | 'plot' | 'job' | 'forms' | 'uiopt' | 'stages' | 'premium' | 'market' | 'alchemy' | 'login' | 'collection' | 'dungeon' | 'profile' | 'guild' | 'stash' | 'trophy' | 'bounty' | 'mounts' | 'potion' | 'farm' | 'cbt' | 'mail' | 'lootopt' | 'wheel' | 'pick' | 'dwheel' | 'wslot' | 'refer' | 'sup' | 'tower';
 
 const NPC_INFO: Record<string, { name: string; tex: string }> = {
   elder: { name: 'ผู้เฒ่าอัลดริค', tex: 'npc_elder' },
@@ -219,6 +220,7 @@ export class Panels implements GuildHost {
       case 'potion': this.buildPotion(c); break;
       case 'farm': this.buildFarm(c); break;
       case 'premium': this.buildPremium(c); break;
+      case 'clsTicket': this.buildClsTicket(c); break;
       case 'market': this.buildMarket(c); break;
       case 'alchemy': this.buildAlchemy(c); break;
       case 'login': this.buildLogin(c); break;
@@ -673,7 +675,7 @@ export class Panels implements GuildHost {
       c.add(k.button(lx + 8, ly + 216, 234, 20, spent ? `🔄 รีเซ็ตแต้มสกิล (คืน ${spent} แต้ม) • ${cost ? `💰${cost.toLocaleString()}` : 'ฟรี 1 ครั้ง!'}` : '🔄 รีเซ็ตแต้มสกิล (ยังไม่ได้ใช้แต้ม)', () => {
         if (!spent) { sfx.error(); return; }
         if (!confirm(tr(`รีเซ็ตแต้มสกิลทั้งหมด? สกิลและสกิลติดตัวจะกลับเป็นเลเวลเริ่มต้น แล้วได้แต้มคืน`) + ` (${spent}) ${cost ? `💰${cost.toLocaleString()}` : tr('ฟรี 1 ครั้ง!')}`)) return;
-        const done = (r: unknown) => { const q = r as { ok?: boolean; back?: number; refused?: string }; if (q?.ok) { s.skillLv = {}; (s as { passive?: object }).passive = {}; sfx.levelUp(); bus.emit(EV.STATE_CHANGED); bus.emit(EV.TOAST, `🔄 คืนแต้มสกิล ${q.back} แต้มแล้ว — อัปใหม่ได้เลย`, '#9fffb0'); } else { sfx.error(); bus.emit(EV.TOAST, q?.refused === 'gold' ? 'ทองไม่พอ' : 'รีเซ็ตไม่ได้', '#ff8a8a'); } this.rebuild(); };
+        const done = (r: unknown) => { const q = r as { ok?: boolean; back?: number; refused?: string }; if (q?.ok) { splitPassives(s); s.skillLv = {}; clearOwnPassives(s); sfx.levelUp(); bus.emit(EV.STATE_CHANGED); bus.emit(EV.TOAST, `🔄 คืนแต้มสกิล ${q.back} แต้มแล้ว — อัปใหม่ได้เลย`, '#9fffb0'); } else { sfx.error(); bus.emit(EV.TOAST, q?.refused === 'gold' ? 'ทองไม่พอ' : 'รีเซ็ตไม่ได้', '#ff8a8a'); } this.rebuild(); };
         if (isOnline()) actServer('resetPoints', {}).then(done); else done(act('resetPoints', {}));
       }, { size: 8, color: spent ? 0x3a2a5a : 0x2a1d12, disabled: !spent })); }
     { const pv = paraView(s), on = s.level >= MAX_LEVEL;   // ⭐ glory stars (src/ui/paraDom.ts)
@@ -1632,6 +1634,7 @@ export class Panels implements GuildHost {
         c.add(k.text(cx + 44, cy + 24, it.desc, 6.8, '#c8b898', { wordWrap: { width: cw - 120 } }));
         const label = owned ? (worn ? 'ใช้อยู่' : 'ใช้') : it.soon ? 'เร็วๆ นี้' : `💎 ${it.price}`;
         c.add(k.button(cx + cw - 72, cy + ch - 26, 66, 20, label, () => {
+          if (it.id === 'cls_ticket') { this.ctSel = null; this.open('clsTicket'); return; }   // (📜 its own window)
           const r = act('buyDiamond', { id: it.id });
           if (r === 'ok' || r === 'owned') { sfx.coin(); bus.emit(EV.TOAST, r === 'ok' ? `ซื้อ ${it.name} แล้ว` : `ใช้ ${it.name}`, '#9fffb0'); saveGame(s); bus.emit(EV.STATE_CHANGED); }
           else bus.emit(EV.TOAST, r === 'diamonds' ? 'เพชรไม่พอ — เติมเพชรได้ที่แท็บ 💳 เติมเพชร' : r === 'max' ? (it.id === 'abyss1' ? 'วันนี้ซื้อครบแล้ว — พรุ่งนี้มาใหม่' : 'ขยายครบแล้ว') : r === 'bag' ? 'กระเป๋าเต็ม' : 'เร็วๆ นี้', '#ff9a6a');
@@ -1639,6 +1642,63 @@ export class Panels implements GuildHost {
         }, { size: 8.5, color: it.soon && !owned ? 0x2a2420 : 0x1f4a5a, disabled: worn }));   // (a closed shelf: tapping says 'coming soon' — director)
       });
     }
+  }
+  // ---------------- 📜 CLASS CHANGE TICKET (systems/classTicket.ts) ----------------
+  ctSel: ClassId | null = null; ctBusy = false;
+  buildClsTicket(c: Phaser.GameObjects.Container) {
+    const s = S(), ui = this.ui, k = this.k, now = Date.now(), v = ctView(s, now), tier = Math.max(1, s.tier ?? 1);
+    const W = Math.min(600, ui.VW - 16), H = 272;
+    const { x, y, g } = this.window(c, W, H, '📜 ใบเปลี่ยนอาชีพ');
+    const td = (ui as unknown as { td?: { stageN?: number; dungeon?: unknown; raid?: unknown; defense?: unknown; warSide?: unknown } }).td;
+    const home = !!td && !td.stageN && !td.dungeon && !td.raid && !td.defense && !td.warSide;
+    const dia = (s as unknown as { diamonds?: number }).diamonds ?? 0;
+    c.add(k.text(x + 14, y + 30, `อาชีพตอนนี้: ${formName(s.cls, tier)} (ร่าง ${tier + 1}) • Lv ${s.level}`, 9, '#ffe7a0'));
+    c.add(k.text(x + W - 14, y + 30, `💎 ${dia.toLocaleString()}`, 9.5, '#8fe8ff').setOrigin(1, 0));
+    let top = y + 50;
+    // the three other class lines: their own picture in this form
+    const lines = (['sword', 'archer', 'mage', 'cleric'] as ClassId[]).filter(q => q !== s.cls);
+    if (this.ctSel && !lines.includes(this.ctSel)) this.ctSel = null;
+    const keys = lines.map(q => formKeyOf(q, tier));
+    loadIdle(ui, keys, () => { if (this.cur === 'clsTicket') this.rebuild(); });
+    const cw = (W - 28 - 12) / 3, ch = 112;
+    lines.forEach((q, i) => {
+      const cx = x + 14 + i * (cw + 6), on = this.ctSel === q, d = CLASSES[q];
+      g.fillStyle(on ? 0x2a3a1a : 0x1a140e, 0.95).fillRoundedRect(cx, top, cw, ch, 5).lineStyle(on ? 2 : 1, on ? 0xffd84a : 0x4a3a2a, 1).strokeRoundedRect(cx, top, cw, ch, 5);
+      const pk = `c_${keys[i]}_idle`;
+      if (ui.textures.exists(pk)) { const im = ui.add.image(cx + 34, top + ch / 2 + 4, pk, 0); im.setScale(80 / Math.max(im.width, im.height)); c.add(im); }
+      c.add(k.text(cx + 66, top + 8, formName(q, tier), 10, on ? '#ffd84a' : '#ffe7a0'));
+      c.add(k.text(cx + 66, top + 28, d.desc, 7.5, '#c8b898', { wordWrap: { width: cw - 72, useAdvancedWrap: true }, lineSpacing: 2, maxLines: 5 }));
+      const z = ui.add.zone(cx, top, cw, ch).setOrigin(0).setInteractive({ useHandCursor: true });
+      z.on('pointerup', () => { sfx.click(); this.ctSel = q; this.rebuild(); }); c.add(z);
+      if (on) c.add(k.text(cx + cw - 8, top + 6, '✔', 11, '#ffd84a').setOrigin(1, 0));
+    });
+    top += ch + 10;
+    // what happens
+    const spent = pointsSpent(s), to = this.ctSel;
+    c.add(k.text(x + 14, top, [
+      `✨ คืนแต้มสกิล + สกิลติดตัว ${spent} แต้ม (ฟรี) • 🌟 สกิลติดตัวร่างที่เคยปลดด้วยทอง ปลดให้ฟรี`,
+      '📦 เลเวล ร่าง ของ สกิน คงเดิม • ใช้ได้สัปดาห์ละครั้ง ในหมู่บ้าน',
+      '🗡 อาวุธเลือกใส่เองในกระเป๋า (อาวุธต่างสายใส่ได้ แต่แรงแค่ 60%)',
+    ].join('\n'), 7.5, '#c8b898', { lineSpacing: 3, wordWrap: { width: W - 28 } }));
+    // the button: every reason it cannot be used, said on it
+    const why = v.why === 'week' ? `ใช้ใบถัดไปได้อีก ${Math.max(1, Math.ceil((v.nextAt - now) / 864e5))} วัน` : v.why === 'novice' ? 'ต้องเลือกอาชีพแรกก่อน (Lv10)' : !to ? 'เลือกอาชีพก่อน' : !home ? 'ใช้ได้ในหมู่บ้านเท่านั้น' : '';   // (the week first: no need to pick a class to learn it is locked)
+    const by = y + H - 38;
+    if (v.why === 'diamonds' && !why) { c.add(k.button(x + W / 2 - 120, by, 240, 26, `💎 เพชรไม่พอ (ต้องการ ${v.price}) — เติมเพชร`, () => { this.premTab = 'topup'; this.open('premium'); }, { size: 9, color: 0x1f4a5a })); return; }
+    c.add(k.button(x + W / 2 - 130, by, 260, 26, why || `📜 เปลี่ยนเป็น ${formName(to!, tier)} • 💎 ${v.price}`, () => {
+      if (this.ctBusy || !to) return;
+      if (!confirm(tr(`เปลี่ยนอาชีพเป็น ${formName(to, tier)}? ใช้เพชร ${v.price} • แต้มสกิลคืนทั้งหมด`))) return;
+      this.ctBusy = true;
+      const done = (r: unknown) => {
+        this.ctBusy = false;
+        if (refused(r)) { sfx.error(); bus.emit(EV.TOAST, ({ away: 'ใช้ได้ในหมู่บ้านเท่านั้น — กลับหมู่บ้านก่อน', week: 'ใช้ใบเปลี่ยนอาชีพได้สัปดาห์ละครั้ง', diamonds: 'เพชรไม่พอ', same: 'เป็นอาชีพนี้อยู่แล้ว', offline: 'ต่อเน็ตก่อน แล้วลองใหม่', timeout: 'เซิร์ฟเวอร์ไม่ตอบ — ลองใหม่อีกครั้ง' } as Record<string, string>)[(r as { refused: string }).refused] ?? 'ทำไม่ได้ตอนนี้', '#ff8a6a'); if (this.cur === 'clsTicket') this.rebuild(); return; }
+        const q = r as { refund?: number };
+        sfx.levelUp(); saveGame(s); this.close(); bus.emit(EV.STATE_CHANGED);
+        (ui.world as unknown as { levelUpFx(): void }).levelUpFx();
+        bus.emit(EV.TOAST, `📜 กลายเป็น ${formName(to, tier)}!`, '#ffd84a');
+        if (q.refund) bus.emit(EV.TOAST, `✨ คืนแต้มสกิล ${q.refund} แต้ม — ไปอัปสกิลชุดใหม่ได้เลย (หน้าตัวละคร)`, '#9fffb0');
+      };
+      if (isOnline()) actServer('classTicket', { cls: to }).then(done); else done(act('classTicket', { cls: to }));
+    }, { size: 10, color: 0x6a3a8a, disabled: !!why }));
   }
   premPage = 0; mkSellPage = 0; infoCard?: Phaser.GameObjects.Container;
   /** the wheel the top bar's 🎡 opens (the one looked at last) */
