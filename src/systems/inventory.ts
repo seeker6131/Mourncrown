@@ -161,7 +161,7 @@ export function disBagList(s: GameState, now = Date.now()) {
 /** 🛡 (Prx 29 Nov, again: "set to dismantle White/Green/Blue and sets — a Green set staff stayed") the server's safety net:
  *  gear that came into the bag DURING an action (uid >= fromUid) and matches the VIP dismantle setting is dismantled right
  *  there, whatever path brought it. The caller skips actions where the player chose the item (market buy, mail, trade, chest…). */
-export const DIS_NET_SKIP = new Set(['marketBuy', 'marketCancel', 'mailClaim', 'stashTake', 'trophyTake', 'charSwitch', 'charGive', 'charCreate', 'equip', 'unequip', 'openPick', 'craft', 'adminForm', 'dev', 'devTest', 'cbtClaim', 'starTrade', 'guildShop', 'useItem', 'skinWear', 'classTicket', 'upgMove']);
+export const DIS_NET_SKIP = new Set(['marketBuy', 'marketCancel', 'mailClaim', 'stashTake', 'trophyTake', 'charSwitch', 'charGive', 'charCreate', 'equip', 'unequip', 'openPick', 'craft', 'adminForm', 'dev', 'devTest', 'cbtClaim', 'starTrade', 'guildShop', 'useItem', 'skinWear', 'classTicket', 'upgMove', 'wpnConvert']);
 export function disNet(s: GameState, fromUid: number, now = Date.now()) {
   let n = 0, shards = 0, cores = 0;
   for (const it of disBagList(s, now)) { if ((it.uid ?? 0) < fromUid) continue; const r = dismantle(s, it.uid); if (r) { n++; shards += r.shards; cores += r.cores; } }

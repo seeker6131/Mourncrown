@@ -6,6 +6,7 @@ import { openSkinGacha } from './skinDom';
 import { openSkinTest } from './skinTest';
 import { openSkinChest, skinEventShown } from './skinChest';
 import { openPromoN } from './promoDom';
+import { cvCost, cvTarget, cvCheck, CV_LINES } from '../systems/wpnConvert';
 import { openWiki } from './wiki';
 import { ptTradable, ptWait, PT_LV } from '../systems/petTrade';
 import { tdQuest, rewardText } from '../systems/tdQuests';
@@ -2677,11 +2678,12 @@ export class Panels implements GuildHost {
     const s = S(), ui = this.ui, k = this.k;
     const W = Math.min(520, ui.VW - 20), H = 300;
     const { x, y, g } = this.window(c, W, H, 'โรงตีเหล็กของบรอม');
-    const gear = s.inventory.filter(i => isGearType(itemDef(i.id).type));
+    const cv = this.smithMode === 'cv';
+    const gear = s.inventory.filter(i => isGearType(itemDef(i.id).type) && (!cv || (itemDef(i.id).type === 'weapon' && !!itemDef(i.id).cls)));   // (🗡 change mode: weapons only)
     const mv = this.smithMode === 'move';
-    c.add(k.text(x + 14, y + 30, mv ? `💎 ${((s as unknown as { diamonds?: number }).diamonds ?? 0).toLocaleString()}   ทอง: ${s.gold.toLocaleString()} G` : `ผลึกมานา: ${countItem(s, 'mana_shard')}   ทอง: ${s.gold.toLocaleString()} G`, 9, '#ffe7a0'));
+    c.add(k.text(x + 14, y + 30, mv || cv ? `💎 ${((s as unknown as { diamonds?: number }).diamonds ?? 0).toLocaleString()}   ทอง: ${s.gold.toLocaleString()} G` : `ผลึกมานา: ${countItem(s, 'mana_shard')}   ทอง: ${s.gold.toLocaleString()} G`, 9, '#ffe7a0'));
     // ⚒ (director 30 Nov — llSJllSJ / BaNaNa) two modes: upgrade / move the + to another piece (systems/upgMove.ts)
-    ([['up', '⚒ ตีบวก'], ['move', '🔀 ย้าย +']] as const).forEach(([m, lb], j) => c.add(k.button(x + 14 + j * 76, y + H - 30, 72, 20, lb, () => { this.smithMode = m; this.mvTo = null; this.fusePick = false; this.fodder = []; this.rebuild(); }, { size: 8, color: this.smithMode === m ? 0x6a4a10 : 0x2a1d12 })));
+    ([['up', '⚒ ตีบวก'], ['move', '🔀 ย้าย +'], ['cv', '🗡 เปลี่ยนอาวุธ']] as const).forEach(([m, lb], j) => c.add(k.button(x + 14 + j * 72, y + H - 30, 68, 20, lb, () => { this.smithMode = m; this.mvTo = null; this.cvTo = null; this.fusePick = false; this.fodder = []; this.rebuild(); }, { size: 8, color: this.smithMode === m ? 0x6a4a10 : 0x2a1d12 })));
     const cols = 6, cs = 32, top = y + 48;
     gear.forEach((it, i) => {
       const def = itemDef(it.id);
@@ -2702,6 +2704,7 @@ export class Panels implements GuildHost {
       const z = ui.add.zone(cx, cy, cs, cs).setOrigin(0).setInteractive();
       z.on('pointerup', () => {
         sfx.click(); this.fuseConfirm = false;
+        if (cv) { this.selUid = it.uid; this.cvTo = null; this.rebuild(); return; }   // 🗡 the weapon to change
         if (mv) {   // 🔀 first the piece whose + moves, then where it goes
           if (this.selUid === null || it.uid === this.selUid || (!it.upg && this.mvTo === null && !s.inventory.find(q => q.uid === this.selUid)?.upg)) { this.selUid = it.uid; this.mvTo = null; }
           else { const f = moveCheck(s, this.selUid, it.uid); if (f && !['today', 'diamonds', 'gold'].includes(f)) { if (it.upg) { this.selUid = it.uid; this.mvTo = null; } else bus.emit(EV.TOAST, ({ rarity: 'ต้องเป็นระดับเดียวกัน', slot: 'ต้องเป็นช่องเดียวกัน (อาวุธ→อาวุธ, หมวก→หมวก)', lower: 'ชิ้นปลายทางต้อง + ต่ำกว่า', max: 'ย้ายได้ถึง +10 เท่านั้น', none: 'ชิ้นนี้ยังไม่มี +' } as Record<string, string>)[f] ?? 'ย้ายไปชิ้นนี้ไม่ได้', '#ff9a6a'); } else this.mvTo = it.uid; }
@@ -2720,9 +2723,45 @@ export class Panels implements GuildHost {
     if (!gear.length) c.add(k.text(x + 14, top, 'ไม่มีอุปกรณ์', 9, '#8a7a60'));
     this.fodder = this.fodder.filter(u => this.selUid !== null && fodderOk(s, u, this.selUid));
     const dx = x + 14 + cols * (cs + 4) + 6;
-    if (mv) this.movePanel(c, g, dx, top - 18, x + W - 14 - dx, H - 48); else this.itemDetail(c, g, dx, top - 18, x + W - 14 - dx, H - 48, 'smith');
+    if (cv) this.cvPanel(c, g, dx, top - 18, x + W - 14 - dx, H - 48); else if (mv) this.movePanel(c, g, dx, top - 18, x + W - 14 - dx, H - 48); else this.itemDetail(c, g, dx, top - 18, x + W - 14 - dx, H - 48, 'smith');
   }
-  smithMode: 'up' | 'move' = 'up'; mvTo: number | null = null;
+  smithMode: 'up' | 'move' | 'cv' = 'up'; mvTo: number | null = null; cvTo: string | null = null;
+  /** 🗡 the change-weapon panel: the weapon → the class line → the price, the button */
+  cvPanel(c: Phaser.GameObjects.Container, g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number) {
+    const s = S(), k = this.k;
+    g.fillStyle(0x0a0705, 0.6).fillRoundedRect(x, y, w, h, 6);
+    c.add(k.text(x + w / 2, y + 6, '🗡 เปลี่ยนอาวุธเป็นอาชีพอื่น', 11, '#ffe7a0').setOrigin(0.5, 0));
+    const a = this.selUid !== null ? s.inventory.find(i => i.uid === this.selUid) : undefined, da = a ? itemDef(a.id) : undefined;
+    if (!a || !da || da.type !== 'weapon' || !da.cls) { c.add(k.text(x + 10, y + 34, 'แตะอาวุธทางซ้ายก่อน\nได้อาวุธอาชีพใหม่ ระดับเดิม + เดิม ออฟเดิม\n(ATK ⇄ MATK สลับให้เองเมื่อเป็น/เลิกเป็นคทา)', 8.5, '#c8b898', { lineSpacing: 4, wordWrap: { width: w - 20 } })); return; }
+    const LN: Record<string, string> = { sword: '⚔ ดาบ', archer: '🏹 ธนู', mage: '🔮 คทา', cleric: '🔨 ค้อน' };
+    const lines = CV_LINES.filter(l => l !== da.cls), bw = (w - 20 - 8) / 3;
+    lines.forEach((l, j) => c.add(k.button(x + 10 + j * (bw + 4), y + 28, bw, 22, LN[l], () => { sfx.click(); this.cvTo = l; this.rebuild(); }, { size: 8.5, color: this.cvTo === l ? 0x6a4a10 : 0x2a1d12 })));
+    const nd = this.cvTo ? cvTarget(da.rarity, this.cvTo) : undefined;
+    const col = '#' + RARITY_COLORS[da.rarity].toString(16).padStart(6, '0');
+    g.fillStyle(0x1e1628, 1).fillRoundedRect(x + 10, y + 56, w - 20, 50, 6);
+    c.add(this.ico(x + 32, y + 81, `icon_${da.icon}`, 26));
+    c.add(k.text(x + w / 2, y + 74, '➜', 14, '#d9b45a').setOrigin(0.5));
+    if (nd) c.add(this.ico(x + w - 32, y + 81, `icon_${nd.icon}`, 26));
+    c.add(k.fit(k.text(x + w / 2, y + 88, nd ? `${nd.name} +${a.upg}` : 'เลือกอาชีพปลายทาง', 8, nd ? col : '#a89878').setOrigin(0.5, 0), w - 90));
+    const cost = cvCost(da.rarity);
+    c.add(k.text(x + 10, y + 112, `ราคา: 💎 ${cost.dia} + 💰 ${cost.gold.toLocaleString()}`, 8.5, '#8fe8ff'));
+    c.add(k.text(x + 10, y + 130, '+ / ออฟ / เซ็ต ติดไปครบ · ซื้อขายต่อได้\nใช้ได้ในหมู่บ้าน · ที่สวมอยู่เปลี่ยนได้เฉพาะเป็นอาชีพตัวเอง', 7.5, '#a89878', { lineSpacing: 3, wordWrap: { width: w - 20 } }));
+    const f = this.cvTo ? cvCheck(s, a.uid, this.cvTo) : null;
+    const td = (this.ui as unknown as { td?: { stageN?: number; dungeon?: unknown } }).td, home = !!td && !td.stageN && !td.dungeon;
+    const why = !this.cvTo ? 'เลือกอาชีพปลายทาง' : f === 'diamonds' ? 'เพชรไม่พอ' : f === 'gold' ? 'ทองไม่พอ' : f === 'equipped' ? 'ถอดอาวุธก่อน (สวมอยู่)' : f ? 'เปลี่ยนไม่ได้' : !home ? 'ใช้ได้ในหมู่บ้านเท่านั้น' : '';
+    c.add(k.button(x + 10, y + h - 34, w - 20, 26, why || `🗡 เปลี่ยนเป็น ${nd!.name}`, () => {
+      if (!this.cvTo || !nd || this.busyAct) return;
+      if (!confirm(tr(`🗡 ${da.name} +${a.upg} → ${nd.name} +${a.upg}?\n💎 ${cost.dia} + 💰 ${cost.gold.toLocaleString()}`))) return;
+      this.busyAct = true; const to = this.cvTo;
+      const done = (r: unknown) => {
+        this.busyAct = false;
+        if (refused(r)) { sfx.error(); bus.emit(EV.TOAST, ({ away: 'ใช้ได้ในหมู่บ้านเท่านั้น', diamonds: 'เพชรไม่พอ', gold: 'ทองไม่พอ', equipped: 'ถอดอาวุธก่อน (สวมอยู่)', offline: 'ต่อเน็ตก่อน แล้วลองใหม่', timeout: 'เซิร์ฟเวอร์ไม่ตอบ — ลองใหม่อีกครั้ง' } as Record<string, string>)[(r as { refused: string }).refused] ?? 'เปลี่ยนไม่ได้', '#ff8a6a'); this.rebuild(); return; }
+        sfx.upgradeOk(); bus.emit(EV.TOAST, `🗡 เปลี่ยนแล้ว! ได้ ${nd.name} +${a.upg}`, '#ffd84a');
+        this.cvTo = null; saveGame(s); bus.emit(EV.STATE_CHANGED); this.rebuild();
+      };
+      if (isOnline()) actServer('wpnConvert', { uid: a.uid, to }).then(done); else done(act('wpnConvert', { uid: a.uid, to }));
+    }, { size: 10, color: 0x6a3a1a, disabled: !!why }));
+  }
   /** 🔀 the move-the-+ panel: from → to, the price, the button */
   movePanel(c: Phaser.GameObjects.Container, g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number) {
     const s = S(), k = this.k;

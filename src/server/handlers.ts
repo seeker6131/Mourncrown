@@ -9,6 +9,7 @@ import { ptPack, ptUse } from '../systems/petTrade';
 import { upPassive, resetPoints, unlockFormPassive } from '../systems/passives';
 import { useClassTicket } from '../systems/classTicket';
 import { upgMove } from '../systems/upgMove';
+import { wpnConvert } from '../systems/wpnConvert';
 import { PVP, isPvp, PVP_LAND, dungeonHpK, HEAVEN, isHeaven, HEAVEN_LAND, heavenStage, HEAVEN_REQ, HEAVEN_MON } from '../world/stages';
 import { PVP_REQ, PVP_FEE, PVP_GOLD, PVP_MON_HP, PVP_GATE, clearWarBag, warBag } from '../systems/pvp';
 import { brRound } from '../systems/br';
@@ -463,6 +464,8 @@ export const handlers = {
   unlockPassive: (s: GameState, a: { id: string }) => unlockFormPassive(s, String(a?.id ?? '')),
   /** ⚒ move the + of one piece to another (systems/upgMove.ts): diamonds — the server alone; in the village only */
   upgMove: (s: GameState, a: { from: number; to: number }, c: Ctx) => (mem.map !== 0 ? no('away') : upgMove(s, Number(a?.from), Number(a?.to), c.now)),
+  /** 🗡 change a weapon to another class line (systems/wpnConvert.ts): diamonds — the server alone; in the village only */
+  wpnConvert: (s: GameState, a: { uid: number; to: string }) => (mem.map !== 0 ? no('away') : wpnConvert(s, Number(a?.uid), String(a?.to ?? ''))),
   upgradeItem: (s: GameState, a: { uid: number; fodder?: number[] }, c: Ctx) => {
     if (townBroken.has('forge')) return 'broken' as const;   // (🏘 the shared forge is broken: docs/VILLAGE_RAID.md)
     const awake = (s.inventory.find(i => i.uid === a.uid)?.upg ?? 0) >= MAX_UPGRADE;   // (💠 awakening: no fusion, nothing sacrificed)
