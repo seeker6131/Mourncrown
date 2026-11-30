@@ -910,9 +910,10 @@ export default {
           const id = String(b.id ?? ''), mount = b.mount && b.mount in MOUNTS ? b.mount : '', wing = b.wing && WING_BY_ID[b.wing] ? b.wing : '', pet = b.pet === 'cloud' ? 'cloud' : '';   // (⛈ director 30 Nov: "a button to send the cloud")
           if (!id || !(await one('SELECT 1 AS x FROM saves WHERE id = ?', id))) return json(req, { error: 'target' }, 400);
           if (!mount && !wing && !pet) return json(req, { error: 'what' }, 400);
-          const out = await (await env.PLAYER.get(env.PLAYER.idFromName(id)).fetch(new Request('https://p/grantpet?id=' + id, { method: 'POST', body: JSON.stringify({ mount, wing, pet }) }))).json() as { ok?: boolean; got?: string[] };
-          await flag(env, id, 'admin:grantpet', `${(out.got ?? []).join(', ') || 'มีอยู่แล้ว'} — by ${me.id}`);
-          return json(req, { ok: true, got: out.got ?? [] });
+          const out = await (await env.PLAYER.get(env.PLAYER.idFromName(id)).fetch(new Request('https://p/grantpet?id=' + id, { method: 'POST', body: JSON.stringify({ mount, wing, pet }) }))).json() as { ok?: boolean; got?: string[]; pets?: string[]; error?: string };
+          if (!out.ok) return json(req, { error: out.error ?? 'grant' }, 500);
+          await flag(env, id, 'admin:grantpet', `${(out.got ?? []).join(', ') || 'มีอยู่แล้ว'} (pets: ${(out.pets ?? []).join('/') || '-'}) — by ${me.id}`);
+          return json(req, { ok: true, got: out.got ?? [], pets: out.pets ?? [] });
         }
         if (path === '/admin/give' && req.method === 'POST') {   // send gold / wood / stone / food / items to a player (bug compensation) — no diamonds (real money only)
           const b = await req.json().catch(() => ({})) as { id?: string; exp?: number; gold?: number; wood?: number; stone?: number; food?: number; items?: { id: string; qty: number }[]; note?: string };
@@ -2521,8 +2522,9 @@ export class Player {
       if (j.mount && j.mount in MOUNTS && !(st.mounts ??= []).includes(j.mount)) { st.mounts.push(j.mount); got.push('mount:' + j.mount); }
       if (j.wing && WING_BY_ID[j.wing] && !(st.wings ??= []).includes(j.wing)) { st.wings.push(j.wing); got.push('wing:' + j.wing); }
       if (got.length) { this.dirty = true; await this.persist(); this.send({ t: 'note', own: this.diff(b) }); }
-      return new Response(JSON.stringify({ ok: true, got }));
+      return new Response(JSON.stringify({ ok: true, got, pets: st.pets ?? [] }));   // (what the server sees — 30 Nov: "already has it" with no cloud in the save)
     }
+    if (u.pathname === '/grantpet') return new Response(JSON.stringify({ ok: false, error: 'nostate' }));   // (the hero did not load: say so, never "already has it")
     if (u.pathname === '/grantwing' && this.st) {   // (the back office) a wing given by hand — the invite reward for a checked case
       const j = JSON.parse(await req.text()) as { wing: string }, st = this.st as unknown as GameState & { wings?: string[] }, b = this.snap();
       if (!(st.wings ?? []).includes(j.wing)) (st.wings ??= []).push(j.wing);
