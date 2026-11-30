@@ -1305,5 +1305,9 @@
  "sk_m_xm_ride": {
   "cid": "e1ba11b7-5a5d-4f89-a23c-e9623642f137",
   "src": "sk_m_xm"
+ },
+ "sk_t_xm_ride": {
+  "cid": "96bc3a47-a278-4989-bc69-d3a085da4aae",
+  "src": "sk_t_xm"
  }
 }
