@@ -297,7 +297,7 @@ export class TdUIScene extends Phaser.Scene {
       this.tweens.add({ targets: ch, y: -7, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
       this.time.addEvent({ delay: 2800, loop: true, callback: () => { if (ch.active) this.tweens.add({ targets: ch, angle: { from: -6, to: 6 }, duration: 90, yoyo: true, repeat: 3, onComplete: () => ch.setAngle(0) }); } });   // (a little shake now and then: "open me")
       this.tweens.add({ targets: [glow, glow2], alpha: { from: 0.25, to: 0.7 }, scale: '+=0.4', duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-      const upd = () => lb.setText(`🎁 ${tr('อีเวนต์สกิน')}\n${skinEventLeft(true)}`);
+      const upd = () => { lb.setText(`🎁 ${tr('อีเวนต์สกิน')}\n${skinEventLeft(true)}`); c.x = Math.min(x, this.VW - 148 - lb.width / 2); };   // (30 Nov: a long label ran under the minimap)
       if (skinEventOn()) this.time.delayedCall(2500, () => skinEventPopup());   // (📣 once per event on this device)
       upd(); this.time.addEvent({ delay: 1000, loop: true, callback: () => { if (!skinEventShown()) { build(); return; } if (lb.active) upd(); } });
     };
@@ -315,7 +315,7 @@ export class TdUIScene extends Phaser.Scene {
       this.wbBtn?.destroy(true); this.wbBtn = undefined;
       if (!wbShown() || wbFlag.on) return;
       ensureDot(this);
-      const k = this.kit, x = this.VW - 246, y = 92, c = this.add.container(x, y);
+      const k = this.kit, x = this.VW - 256, y = 92, c = this.add.container(x, y);   // (30 Nov: 10 px further from the skin chest — the two labels touched)
       const glow = this.add.image(0, 0, 'fx_skin_dot').setTint(0xff4a2a).setBlendMode(Phaser.BlendModes.ADD).setScale(2.8).setAlpha(0.6);
       const glow2 = this.add.image(0, 0, 'fx_skin_dot').setTint(0xb05aff).setBlendMode(Phaser.BlendModes.ADD).setScale(1.9).setAlpha(0.45);
       if (!this.textures.exists('wb_face')) {   // (director 27 Nov: the boss's own picture on the button, not the 🌋 — loaded once, then built again)

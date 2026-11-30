@@ -21,6 +21,15 @@ export class UIKit {
     });
   }
 
+  /** keep a text on one line inside maxW: shrink a little first, then cut with '…' (player 30 Nov: "things overlap") */
+  fit(t: Phaser.GameObjects.Text, maxW: number, minScale = 0.85) {
+    if (t.width <= maxW) return t;
+    const sc = Math.max(minScale, maxW / t.width); t.setScale(sc);
+    if (t.width * sc <= maxW) return t;
+    let str = t.text; while (str.length > 1 && t.width * sc > maxW) { str = str.slice(0, -1).trimEnd(); t.setData('noTr', true).setText(str + '…'); }
+    return t;
+  }
+
   /** Ornate panel frame. */
   frame(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number, alpha = 0.94, title?: boolean) {
     g.fillStyle(0x000000, 0.35).fillRoundedRect(x + 2, y + 3, w, h, 6);

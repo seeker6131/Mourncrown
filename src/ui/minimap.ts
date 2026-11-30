@@ -50,6 +50,10 @@ export class Minimap {
         t.setFontSize(sz).setStroke('#000000', big ? 3 : 1.5).setColor(e.npc ? '#fff4d8' : '#ffd84a').setAlpha(big ? 1 : 0.7).setOrigin(0.5, e.npc ? 0 : 1)
           .setPosition(x + Phaser.Math.Clamp(e.x * sx, 8, w - 8), e.npc ? y + Phaser.Math.Clamp(e.y * sy + (big ? 3 : 1.5), 0, hh - sz - 1) : y + Phaser.Math.Clamp(e.y * sy - (big ? 3 : 1.5), sz + 1, hh)).setVisible(true);
       });
+      // (director 30 Nov: "nothing on top of anything") a name that would cover one already shown is left out — buildings
+      //  first, then NPCs, never over an exit; the big map (tap) has room for more of them
+      const shown: Phaser.Geom.Rectangle[] = this.labels.filter(l => l.visible).map(l => l.getBounds()), order = this.names.map((t, i) => i).filter(i => this.names[i].visible).sort((a, b) => Number(!!list[a]?.npc) - Number(!!list[b]?.npc));
+      for (const i of order) { const r = this.names[i].getBounds(); r.setTo(r.x + 1, r.y + 1, r.width - 2, r.height - 2); if (shown.some(o => Phaser.Geom.Rectangle.Overlaps(o, r))) this.names[i].setVisible(false); else shown.push(r); }
     }
     // (small map with names: a hint that it opens)
     if (!this.tip) { this.tip = ui.kit.text(0, 0, '🔍 แตะเพื่อดูชื่อ', 5.5, '#ffe7a0', { stroke: '#000000', strokeThickness: 2 }).setOrigin(1, 0); ui.root.add(this.tip); }

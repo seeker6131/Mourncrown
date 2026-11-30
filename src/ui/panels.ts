@@ -2154,7 +2154,7 @@ export class Panels implements GuildHost {
     const s = S(), ui = this.ui, k = this.k;
     const W = Math.min(640, ui.VW - 12), H = 340;
     const { x, y, g } = this.window(c, W, H, '🏆 สะสม & ฉายา');
-    ([['ach', '🏆 ความสำเร็จ / ฉายา'], ['special', '🎖 ฉายาพิเศษ'], ['codex', '📖 สมุดมอน']] as const).forEach(([id, label], i) => c.add(k.button(x + 14 + i * 138, y + 28, 132, 20, label, () => { this.colTab = id; this.colPage = 0; this.rebuild(); }, { size: 9, color: this.colTab === id ? 0x6a4a10 : 0x2a1d12 })));
+    ([['ach', '🏆 ความสำเร็จ / ฉายา'], ['special', '🏅 ฉายาพิเศษ'], ['codex', '📖 สมุดมอน']] as const).forEach(([id, label], i) => c.add(k.button(x + 14 + i * 138, y + 28, 132, 20, label, () => { this.colTab = id; this.colPage = 0; this.rebuild(); }, { size: 9, color: this.colTab === id ? 0x6a4a10 : 0x2a1d12 })));
     const cur = titleOf(s);
     c.add(k.text(x + W - 16, y + 32, `ฉายาตอนนี้: ${cur ?? '-'}`, 8.5, '#ffd84a').setOrigin(1, 0));
     const top = y + 56;
@@ -2374,12 +2374,12 @@ export class Panels implements GuildHost {
       k.iconSlot(g, cx + 4, cy + (ch - 34) / 2, 34, RARITY_COLORS[d.rarity], false);
       if (ui.textures.exists(`icon_${d.icon}`)) c.add(this.ico(cx + 21, cy + ch / 2, `icon_${d.icon}`, 34));
       const have = countItem(s, r.out);
-      c.add(k.text(cx + 44, cy + 3, d.name + (have ? ` (มี ${have})` : ''), 9, rc));
-      c.add(k.text(cx + 44, cy + 15, d.stamina ? 'ฟื้นแรงเก็บของ 300 + แรงล่า 100 • วันละ 3 ขวด' : d.desc, 7, '#e8dcc0', { wordWrap: { width: cw - 100 } }));
-      let nx = cx + 44; const ny = cy + ch - 15;
+      c.add(k.text(cx + 44, cy + 1, d.name + (have ? ` (มี ${have})` : ''), 9, rc));
+      c.add(k.fit(k.text(cx + 44, cy + 13, d.stamina ? 'ฟื้นแรงเก็บของ 300 + แรงล่า 100 • วันละ 3 ขวด' : d.desc, 7, '#e8dcc0'), cw - 100));   // (one line: a 2nd line ran under the ore icons)
+      let nx = cx + 44; const ny = cy + ch - 13;
       for (const [id, n] of Object.entries(r.need)) {
         const ok = countItem(s, id) >= n, dd = itemDef(id);
-        if (ui.textures.exists(`icon_${dd.icon}`)) { const im = ui.add.image(nx + 6, ny + 5, `icon_${dd.icon}`); im.setScale(13 / Math.max(im.width, im.height)); c.add(im); }
+        if (ui.textures.exists(`icon_${dd.icon}`)) { const im = ui.add.image(nx + 6, ny + 6, `icon_${dd.icon}`); im.setScale(11 / Math.max(im.width, im.height)); c.add(im); }   // (11 px: 13 covered the line above)
         const t = k.text(nx + 13, ny, `${countItem(s, id)}/${n}`, 7, ok ? '#9fffb0' : '#ff8a6a'); c.add(t); nx += 16 + t.width;
       }
       c.add(k.text(nx + 2, ny, `💰${r.gold} 🍖${r.food}`, 7, s.gold >= r.gold && s.res.food >= r.food ? '#ffe7a0' : '#ff8a6a'));
