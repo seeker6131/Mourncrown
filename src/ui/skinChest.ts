@@ -26,6 +26,7 @@ export const skinEvent: { ev: SkinEv | null; admin: boolean; skew: number } = { 
 export const evTheme = () => skinEvent.ev?.theme ?? null;
 export const chestOf = () => (evTheme() === 'xmas' ? chestXmas : chestPlain);
 export const boxOf = (cls: ClassId) => boxSkins(cls, evTheme());
+const boxTitle = () => (evTheme() === 'xmas' ? `🎄 ${tr('กล่องสมบัติคริสต์มาส')}` : `🎁 ${tr('กล่องสมบัติสกิน')}`);
 /** ask the server whether the event is on (on start and every few minutes); the HUD button and the menu follow it */
 export async function refreshSkinEvent() {
   try {
@@ -273,7 +274,7 @@ export function skinEventPopup() {
   const pick = SKINS.filter(d => d.tier === 'lt' && (d.ev ?? null) === evTheme()).slice(0, 4);   // (🎄 the event's own Limited skins)
   w.innerHTML = `<div style="width:min(420px,90vw);padding:12px 14px;border-radius:16px;background:linear-gradient(180deg,#2a1440,#140a22);border:2px solid #d8a84a;box-shadow:0 0 40px rgba(255,190,90,.45);display:grid;gap:8px;text-align:center">
     <div style="font:900 12px system-ui;letter-spacing:3px;color:#ffb84a">${tr('อีเวนต์ใหม่!')}</div>
-    <div style="font:900 20px system-ui;background:linear-gradient(90deg,#ffe7a0,#ffb84a,#ff9cff);-webkit-background-clip:text;color:transparent">🎁 ${tr('กล่องสมบัติสกิน')}</div>
+    <div style="font:900 20px system-ui;background:linear-gradient(90deg,#ffe7a0,#ffb84a,#ff9cff);-webkit-background-clip:text;color:transparent">${boxTitle()}</div>
     <div style="position:relative;height:110px"><canvas class="cv" style="position:absolute;inset:0;width:100%;height:100%"></canvas></div>
     <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px">${pick.map(d => `<div style="background:rgba(0,0,0,.3);border:1px solid #ff9cff;border-radius:8px;padding:2px"><canvas width="64" height="56" data-pv="${d.id}" style="height:48px;width:auto;max-width:100%;image-rendering:pixelated;display:block;margin:0 auto"></canvas></div>`).join('')}</div>
     <div style="font-size:12px;line-height:1.6;color:#e8dcff">${tr('สกิน SUPERLEGEND / LIMITED อาชีพละ 2 ตัว • เอฟเฟกต์สกิลใหม่ทั้งชุด • ออร่า ไฟ รอยเท้าเรืองแสง • คนอื่นเห็น')}<br>SL ${tr('การันตีภายใน')} ${SG_RATE.sl.hard} ${tr('กล่อง')} / LIMITED ${tr('การันตีภายใน')} ${SG_RATE.lt.hard} ${tr('กล่อง')}</div>
@@ -345,7 +346,7 @@ function render() {
       </div></div>`;
   }
   w.innerHTML = `<div class="box">
-    <div class="hd"><span style="font-size:19px">🎁</span><span class="ttl">${tr('กล่องสมบัติสกิน')}</span><span class="cd">⏳ <span class="left">${skinEventLeft()}</span></span><button class="x">✕</button></div>
+    <div class="hd"><span style="font-size:19px">${evTheme() === 'xmas' ? '🎄' : '🎁'}</span><span class="ttl">${tr(evTheme() === 'xmas' ? 'กล่องสมบัติคริสต์มาส' : 'กล่องสมบัติสกิน')}</span><span class="cd">⏳ <span class="left">${skinEventLeft()}</span></span><button class="x">✕</button></div>
     <div class="tabs">${([['open', '🎁 ' + tr('เปิดกล่อง')], ['ticket', '🎟 ' + tr('แลกตั๋ว')], ['book', '📖 ' + tr('สารบัญสกิน')]] as const).map(([k, n]) => `<button class="tb${tab === k ? ' on' : ''}" data-t="${k}">${n}</button>`).join('')}</div>
     ${body}<span class="e warn" style="min-height:14px"></span></div>`;
   document.body.append(w);

@@ -113,7 +113,7 @@ if __name__ == '__main__':
     todo = [j for j in jobs(skins) if not os.path.exists(os.path.join(GAME, j[0] + '.json')) and (not only or j[0].endswith('_' + only))]
     b0 = P.call('GET', '/balance')['credits']['usd']; print('todo', len(todo), f'balance ${b0:.3f}', flush=True)
     def run(j):
-        if P.call('GET', '/balance')['credits']['usd'] < 0.8: return j[0], 'skipped: balance low'
+        if P.call('GET', '/balance')['credits']['usd'] < float(os.environ.get('MIN', 0.8)): return j[0], 'skipped: balance low'
         k, r = V.one(*j)
         for ext in ('.png', '.json'):
             src = os.path.join(V.OUT, k + ext)

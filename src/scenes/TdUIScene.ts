@@ -298,7 +298,7 @@ export class TdUIScene extends Phaser.Scene {
       this.tweens.add({ targets: ch, y: -7, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
       this.time.addEvent({ delay: 2800, loop: true, callback: () => { if (ch.active) this.tweens.add({ targets: ch, angle: { from: -6, to: 6 }, duration: 90, yoyo: true, repeat: 3, onComplete: () => ch.setAngle(0) }); } });   // (a little shake now and then: "open me")
       this.tweens.add({ targets: [glow, glow2], alpha: { from: 0.25, to: 0.7 }, scale: '+=0.4', duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-      const upd = () => { lb.setText(`🎁 ${tr('อีเวนต์สกิน')}\n${skinEventLeft(true)}`); lb.x = Math.max(-30, Math.min(0, this.VW - 148 - lb.width / 2 - x)); };   // (30 Nov: a long label ran under the minimap — only the label steps left, never onto the world boss button)
+      const upd = () => { lb.setText(`${ek === 'ev_chest_x' ? '🎄 ' + tr('อีเวนต์คริสต์มาส') : '🎁 ' + tr('อีเวนต์สกิน')}\n${skinEventLeft(true)}`); lb.x = Math.max(-30, Math.min(0, this.VW - 148 - lb.width / 2 - x)); };   // (30 Nov: a long label ran under the minimap — only the label steps left, never onto the world boss button)
       if (skinEventOn()) this.time.delayedCall(2500, () => skinEventPopup());   // (📣 once per event on this device)
       upd(); this.time.addEvent({ delay: 1000, loop: true, callback: () => { if (!skinEventShown()) { build(); return; } if (lb.active) upd(); } });
     };
