@@ -21,6 +21,17 @@ MOUNTS = {   # key: (size, quadruped template, description)
     'mt_gdragon2': (96, 'lion', 'a majestic four-legged golden riding dragon with ONE horned golden head, its golden wings FOLDED tightly flat against its sides, a long level back with an EMPTY large ornate white and gold saddle clearly on the middle of it, nobody riding it, shining gold scales with a white-gold belly, a small flame flickering from its mouth, long golden tail, standing square, symmetrical, the front view looks straight at the viewer'),   # (wings folded: the game draws flapping wings behind the rider — the open-wing one hid the rider from the side)
     'mt_hydra': (96, None, 'a majestic golden three-headed dragon flying in the air, three long necks each with a clearly separate horned golden head, shining gold scales with white-gold belly, big golden wings spread wide, small flames flickering from its mouths, an EMPTY ornate white and gold saddle on its back between the wings, nobody riding it, legs tucked under the body, hovering'),   # (Limited 150%: flies — wings flap, never walks; director: gold, a little fire)
     'mt_gdragon': (96, 'lion', 'a majestic four-legged golden riding dragon with ONE horned golden head, a long level back with an EMPTY large ornate white and gold saddle clearly on the middle of it, nobody riding it, shining gold scales with a white-gold belly, big golden wings spread out to the sides, a small flame flickering from its mouth, long golden tail, proud and majestic'),   # (Limited 150%: the game lifts it and flaps — director: one head, a back to sit on; the upright try is mt_gdragon_up)
+    # 🚀 (director 30 Nov: "a NASA-like rocket with flames out of the tail — funny and new") a ride-on toy rocket lying flat like a
+    #  hover-bike; NO flames / smoke in the picture: the game draws the exhaust (rule: effects never in the frames); no logos
+    'mt_rocket': (88, None, 'a cartoon white and red space rocket lying flat and level like a hover-bike, a pointed red nose cone at the front, '
+                            'round blue porthole windows along its white body, three red tail fins and a round dark engine nozzle at the back, '
+                            'an EMPTY small black leather seat with handlebars on the middle of its back, nobody riding it, hovering a little above the ground, '
+                            'the rocket points the way it faces, no flames, no smoke, no text, no logos'),
+    # (take 2) the first came WITH an astronaut on it ("seat with handlebars" read as a rider) — an unmanned object only
+    'mt_rocket2': (88, None, 'an unmanned toy space rocket object lying flat and level on the ground, no pilot, no astronaut, no person, no character, nobody at all, '
+                             'a smooth white body with red stripes, a pointed red nose cone at the front, two round blue porthole windows on its side, '
+                             'three red tail fins and a round dark engine nozzle at the back, a flat padded black strip along the top of its body, '
+                             'the nose points the way it faces, no flames, no smoke, no text, no logos'),
     'mt_dragon': (88, 'lion', 'a young four-legged riding dragon with emerald green scales, golden belly, small folded wings, short horns, an EMPTY ornate red-and-gold saddle on its back, nobody riding it, proud and majestic'),
 }
 def bal(): return P.call('GET', '/balance')['credits']['usd']

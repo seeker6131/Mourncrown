@@ -27,12 +27,16 @@ MAP = {
     'mt_panther2': {d: (d, False) for d in DIRS},
     'mt_gdragon': {d: (d, False) for d in DIRS},
     'mt_gdragon2': {d: (d, False) for d in DIRS},
+    # 🚀 30 Nov: the pictures are named one step round (like the fire dragon) — read by eye: 'south-east' has the nose at the viewer
+    'mt_rocket2': {'south': ('south-east', False), 'south-east': ('east', False), 'east': ('north-east', False), 'north-east': ('north', False),
+                   'north': ('north-west', False), 'north-west': ('north', True), 'west': ('north-east', True), 'south-west': ('south', False)},
 }
 def load(z, n): return Image.open(io.BytesIO(z.read(n))).convert('RGBA')
 def centre(im, n): c = Image.new('RGBA', (n, n)); c.paste(im, ((n - im.width) // 2, (n - im.height) // 2)); return c
 
 man = json.load(open(os.path.join(OUT, 'mounts.json'))) if os.path.exists(os.path.join(OUT, 'mounts.json')) else {}
 for key, mp in MAP.items():
+    if os.environ.get('ONLY') and key not in os.environ['ONLY'].split(','): continue   # (one new mount, the others untouched)
     zp = os.path.join(CH, key + '.zip')
     if not os.path.exists(zp): continue
     z = zipfile.ZipFile(zp); names = z.namelist()

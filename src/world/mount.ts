@@ -61,6 +61,7 @@ export const SKIN_TINT: Record<string, number> = { horse_black: 0x5a5866 };
 export class Riding {
   back: Phaser.GameObjects.Sprite; front: Phaser.GameObjects.Sprite; fronts: Phaser.GameObjects.Sprite[] = []; rider: Phaser.GameObjects.Sprite; sh: Phaser.GameObjects.Image;
   embers?: Phaser.GameObjects.Particles.ParticleEmitter;
+  jet?: Phaser.GameObjects.Particles.ParticleEmitter; jetGlow?: Phaser.GameObjects.Image; jetA = 0; jets: Phaser.GameObjects.Particles.ParticleEmitter[] = [];
   info: MInfo; key: string; dir = -1; form = ''; moving = false; cut = 0; riderTop = 0;
   constructor(public sc: Phaser.Scene, public id: MountId, x: number, y: number, public skin: string | null = null) {
     const def = MOUNTS[id]; this.key = def.key; this.info = MAN[def.key];
@@ -71,6 +72,18 @@ export class Riding {
     this.front = sc.add.sprite(x, y, tex, 0).setOrigin(0.5, oy).setScale(def.scale);
     for (let i = 0; i < 2; i++) this.fronts.push(sc.add.sprite(x, y, tex, 0).setOrigin(0.5, oy).setScale(def.scale).setVisible(false));
     if (skin && SKIN_TINT[skin]) for (const sp of [this.back, this.front, ...this.fronts]) sp.setTint(SKIN_TINT[skin]);   // (the black horse: the same animal, darkened)
+    if (def.jet) {   // 🚀 the exhaust: a hot white core fading through yellow and orange to red smoke, out of the nozzle, away from the nose
+      if (!sc.textures.exists('px_flame')) { const c = document.createElement('canvas'); c.width = 16; c.height = 16; const k = c.getContext('2d')!, g = k.createRadialGradient(8, 8, 0, 8, 8, 8); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.45, 'rgba(255,255,255,0.75)'); g.addColorStop(1, 'rgba(255,255,255,0)'); k.fillStyle = g; k.fillRect(0, 0, 16, 16); sc.textures.addCanvas('px_flame', c); }
+      // three layers of fixed colours (angle / speed read live on each emit): a colour-over-life setting came out white, and an
+      //  additive flame washes to white on snow — the red tips are drawn normally so the fire reads on any ground
+      const lay = (tint: number[], life: [number, number], sc0: number, sp: number, add: boolean) => sc.add.particles(x, y, 'px_flame', { lifespan: { min: life[0], max: life[1] },
+        scale: { start: sc0, end: sc0 * 0.25 }, alpha: { start: add ? 1 : 0.85, end: 0 }, tint, angle: { onEmit: () => this.jetA + (Math.random() * 16 - 8) },
+        speed: { onEmit: () => ((this.moving ? 52 : 26) + Math.random() * 16) * sp }, frequency: 7, quantity: 1, blendMode: add ? Phaser.BlendModes.ADD : Phaser.BlendModes.NORMAL });
+      // (one continuous tapering jet, not separate fireballs: many small overlapping puffs, short lives, slow)
+      this.jets = [lay([0xff3a10, 0xd8200c, 0xff5a1a], [200, 320], 0.42, 1.1, false), lay([0xff9a1a, 0xffb02a, 0xff7a10], [130, 220], 0.36, 1, true), lay([0xfff4c0, 0xffffff, 0xffe070], [70, 130], 0.26, 0.85, true)];
+      this.jet = this.jets[0];
+      this.jetGlow = sc.add.image(x, y, 'px_flame').setTint(0xffb040).setBlendMode(Phaser.BlendModes.ADD).setOrigin(0.15, 0.5).setAlpha(0.85);   // (a stretched cone of light along the jet)
+    }
     if (def.fire) {
       if (!sc.textures.exists('px_ember')) { const c = document.createElement('canvas'); c.width = 2; c.height = 2; const k = c.getContext('2d')!; k.fillStyle = '#ffb040'; k.fillRect(0, 0, 2, 2); sc.textures.addCanvas('px_ember', c); }
       this.embers = sc.add.particles(x, y, 'px_ember', { x: { min: -14, max: 14 }, speedY: { min: -38, max: -18 }, speedX: { min: -8, max: 8 }, lifespan: { min: 500, max: 900 }, alpha: { start: 1, end: 0 }, scale: { start: 1, end: 0.4 }, tint: [0xffd060, 0xff8030, 0xff4020], frequency: 70, blendMode: Phaser.BlendModes.ADD });
@@ -126,8 +139,14 @@ export class Riding {
     this.rider.setPosition(Math.round(wx), Math.round(wy - lift + (pose ? 1 : 3) * heroScale + (def.fly ? 0 : bob))).setScale(heroScale).setDepth(y);
     this.sh.setPosition(x, y).setScale(def.fly ? 0.8 : 1);
     this.embers?.setPosition(wx, wy - 6 - lift).setDepth(y + 0.4);
+    if (this.jet && def.jet) {   // 🚀 out of the nozzle, straight away from the seat; behind the rocket when the tail points away from us
+      const [jx, jy] = def.jet[dir] ?? def.jet[0], nx = x + (jx - m.fs / 2) * s, ny = ly + (jy - m.foot) * s, a = Math.atan2(jy - sy, jx - sx) * 180 / Math.PI;
+      const back = dir === 0 || dir === 1 || dir === 7, dz = back ? y - 0.5 : y + 0.5, hot = moving ? 1 : 0.55;
+      this.jetA = a; this.jets.forEach((e, i) => e.setPosition(nx, ny).setDepth(dz + i * 0.002).frequency = moving ? 14 : 30);
+      this.jetGlow!.setPosition(nx, ny).setDepth(dz + 0.01).setRotation(a * Math.PI / 180).setAlpha((0.65 + Math.random() * 0.3) * hot).setScale((1.5 + Math.random() * 0.4) * hot, 0.55 * hot);
+    }
   }
   /** world y of the rider's head (for the HP bar) */
   headY() { return this.rider.y - this.riderTop * this.rider.scaleY - 4; }
-  destroy() { this.back.destroy(); this.front.destroy(); this.fronts.forEach(f => f.destroy()); this.rider.destroy(); this.sh.destroy(); this.embers?.destroy(); }
+  destroy() { this.back.destroy(); this.front.destroy(); this.fronts.forEach(f => f.destroy()); this.rider.destroy(); this.sh.destroy(); this.embers?.destroy(); this.jets.forEach(e => e.destroy()); this.jetGlow?.destroy(); }
 }

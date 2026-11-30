@@ -2,9 +2,9 @@
 // and the game seats the hero's own picture on it (world/mount.ts), so every hero form rides every mount.
 // The dragon is LIMITED and rare: earned only by playing (bounty lords, season #1) — never sold, since it is faster
 // (no pay-to-win). The horse is bought with gold (a gold sink).
-export type MountId = 'horse' | 'dragon' | 'wolf' | 'bear' | 'stag' | 'panther' | 'gdragon';
+export type MountId = 'horse' | 'dragon' | 'wolf' | 'bear' | 'stag' | 'panther' | 'gdragon' | 'rocket';
 /** seat: per direction (S, SE, E, NE, N, NW, W, SW) the point in the mount picture (px of its frame) where the rider's hips go */
-export interface MountDef { id: MountId; name: string; key: string; speed: number; scale: number; seat: [number, number][]; /** per direction, extra parts of the animal drawn in front of the rider: [x0, x1, y0] rects (the head / neck when it is on the near side); the body under the saddle is always in front */ front?: [number, number, number][][]; desc: string; price?: { gold: number; lv: number }; limited?: string; fire?: boolean; /** flies (px above the ground): the flap loops even standing still, the shadow stays on the ground */ fly?: number }
+export interface MountDef { id: MountId; name: string; key: string; speed: number; scale: number; seat: [number, number][]; /** per direction, extra parts of the animal drawn in front of the rider: [x0, x1, y0] rects (the head / neck when it is on the near side); the body under the saddle is always in front */ front?: [number, number, number][][]; desc: string; price?: { gold: number; lv: number }; limited?: string; fire?: boolean; /** flies (px above the ground): the flap loops even standing still, the shadow stays on the ground */ fly?: number; /** 🚀 per direction, the engine nozzle in the picture (px of its frame): the game's exhaust flame comes out there, away from the seat */ jet?: [number, number][] }
 export const MOUNTS: Record<MountId, MountDef> = {
   horse: { id: 'horse', name: 'ม้าศึก', key: 'mt_horse', speed: 1.3, scale: 0.92, desc: 'ม้าแข็งแรงพร้อมอาน วิ่งเร็วขึ้น 30%', price: { gold: 30000, lv: 15 },
     seat: [[56, 34], [44, 31], [52, 32], [50, 34], [55, 36], [54, 34], [52, 32], [60, 31]], front: [[[44, 68, 34]], [[56, 84, 18]], [[62, 92, 16]], [], [[44, 70, 34]], [], [[12, 42, 16]], [[20, 48, 18]]] },
@@ -17,6 +17,12 @@ export const MOUNTS: Record<MountId, MountDef> = {
   stag: { id: 'stag', name: 'กวางวิญญาณพงไพร', key: 'mt_stag2', speed: 1.45, scale: 1.0, desc: 'กวางขาว เขาเถาวัลย์เรืองแสง วิ่งเร็วขึ้น 45%', seat: [[56,40],[48,46],[48,46],[54,47],[56,47],[56,49],[64,46],[60,44]], front: [[[42,70,44]],[[56,112,44]],[[60,112,0]],[[14,59,56]],[[40,72,54]],[[54,112,56]],[[14,50,0]],[[14,54,42]]] },
   panther: { id: 'panther', name: 'เสือดำทมิฬ', key: 'mt_panther2', speed: 1.45, scale: 1.05, desc: 'เสือดำลายม่วง ตาเหลือง วิ่งเร็วขึ้น 45%', seat: [[50,32],[46,34],[47,33],[50,34],[50,34],[49,36],[54,33],[58,34]], front: [[[34,66,38]],[[54,104,38]],[[60,104,0]],[[14,46,44]],[[36,64,42]],[[52,104,46]],[[14,42,0]],[[14,54,40]]] },
   gdragon: { id: 'gdragon', name: 'มังกรทองเหินฟ้า', key: 'mt_gdragon2', speed: 1.5, scale: 0.9, fire: true, desc: '✦ ลิมิเต็ด ✦ มังกรทองบินได้ วิ่งเร็วขึ้น 50%', limited: 'ตู้สุ่ม', seat: [[65,54],[56,56],[61,58],[68,58],[65,54],[66,60],[66,58],[70,54]], front: [[[48,82,58]],[[70,132,48]],[[80,132,0],[38,80,65]],[[68,132,62]],[[50,80,66]],[[18,66,62]],[[18,52,0],[52,94,65]],[[18,64,48]]], fly: 12 },
+  // 🚀 (director 30 Nov: "a NASA-like rocket, flames out of the tail — funny and new"; the hero sits astride it) — PixelLab picture
+  //  with no flame (tools/gen_mounts.py mt_rocket2); the exhaust is the game's own (world/mount.ts jet). Seat / nozzle read by eye
+  //  on the grid. Not in MOUNT_ORDER yet: how players get it is still to be decided (the admin tests it).
+  rocket: { id: 'rocket', name: 'จรวดซิ่งอวกาศ', key: 'mt_rocket2', speed: 1.4, scale: 1.0, fly: 5, desc: '🚀 จรวดพ่นไฟ ลอยเหนือพื้น วิ่งเร็วขึ้น 40%',
+    seat: [[44, 33], [38, 36], [41, 37], [42, 37], [44, 35], [43, 34], [46, 36], [46, 33]],
+    jet: [[46, 15], [18, 26], [11, 46], [32, 62], [56, 62], [53, 62], [76, 42], [73, 30]] },
 };
 export const MOUNT_ORDER: MountId[] = ['horse', 'dragon', 'wolf', 'bear', 'stag', 'panther', 'gdragon'];
 /** a bounty lord drops the dragon this rarely (never shown to players) */
