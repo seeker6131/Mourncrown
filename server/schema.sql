@@ -82,3 +82,8 @@ CREATE TABLE IF NOT EXISTS stats_hourly (hour INTEGER PRIMARY KEY, online INTEGE
 CREATE TABLE IF NOT EXISTS probes (at INTEGER NOT NULL, id TEXT NOT NULL, kind TEXT NOT NULL, detail TEXT);
 CREATE INDEX IF NOT EXISTS probes_at ON probes (at);
 CREATE INDEX IF NOT EXISTS probes_id ON probes (id, at);
+-- 📣 the post event (src/systems/promoBox.ts): a player's screenshot of their post waits for an admin (status wait / ok / no);
+--    the picture is dropped once decided (img = '')
+CREATE TABLE IF NOT EXISTS promo_posts (pid INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL, name TEXT, plat TEXT NOT NULL, link TEXT, img TEXT, at INTEGER NOT NULL, status TEXT NOT NULL, by_id TEXT, done_at INTEGER, posts INTEGER);
+CREATE INDEX IF NOT EXISTS promo_posts_st ON promo_posts (status, at);
+CREATE INDEX IF NOT EXISTS promo_posts_id ON promo_posts (id, at);

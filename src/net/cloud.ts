@@ -45,6 +45,16 @@ export async function paySlip(pack: string, img: string): Promise<{ ok: true; di
   if (!ok() || !acc()) return { error: 'login' };
   try { const r = await req('/pay/slip', { method: 'POST', body: JSON.stringify({ pack, img }) }); return r.status === 200 && r.body.ok ? { ok: true, dia: Number(r.body.dia), days: Number(r.body.days) || 0 } : { error: String(r.body.error ?? 'service') }; } catch { return { error: 'net' }; }
 }
+/** 📣 the post event: send the screenshot of a post (base64 JPEG) → the admins' queue */
+export async function promoPost(plat: string, link: string, img: string): Promise<{ ok: true } | { error: string }> {
+  if (!ok() || !acc()) return { error: 'login' };
+  try { const r = await req('/promo/post', { method: 'POST', body: JSON.stringify({ plat, link, img }) }); return r.status === 200 && r.body.ok ? { ok: true } : { error: String(r.body.error ?? 'service') }; } catch { return { error: 'net' }; }
+}
+/** 📣 my last posts (and whether the event is on) */
+export async function promoMine(): Promise<{ on: boolean; rows: { pid: number; plat: string; at: number; status: string; posts?: number }[] } | null> {
+  if (!ok() || !acc()) return null;
+  try { const r = await req('/promo/mine'); return r.status === 200 ? r.body as never : null; } catch { return null; }
+}
 /** 🚩 report a player's chat line (the server keeps it for the admin; 3 reporters in a day = no chat for a day) */
 export async function reportChat(target: string, text: string, room: string): Promise<'ok' | 'again' | 'limit' | 'fail'> {
   if (!ok() || !acc()) return 'fail';

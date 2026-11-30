@@ -5,6 +5,7 @@ import { buffAt } from '../systems/skillCast';
 import { openSkinGacha } from './skinDom';
 import { openSkinTest } from './skinTest';
 import { openSkinChest, skinEventShown } from './skinChest';
+import { openPromoN } from './promoDom';
 import { openWiki } from './wiki';
 import { ptTradable, ptWait, PT_LV } from '../systems/petTrade';
 import { tdQuest, rewardText } from '../systems/tdQuests';
@@ -490,6 +491,7 @@ export class Panels implements GuildHost {
     if (mode === 'bag') {
       const inc: Incoming | null = def.buff ? { slot: 'buff', stat: def.buff.stat, pct: def.buff.pct } : def.elixir ? { slot: 'elixir', name: def.name } : null, clash = inc ? buffClash(s, inc) : null, ask = !!clash && this.buffAsk !== `i${it.uid}`;
       if (def.sbox) btn('🎁 เปิดกล่องลับ', () => { sfx.click(); this.close(); openSbox(); }, 0x6a3a9a);
+      if (def.promo) { btn('🎁 เปิด 1 กล่อง', () => { sfx.click(); this.close(); void openPromoN(1); }, 0x8a2a2a); if (it.qty > 1) btn(`🎁 เปิดทั้งหมด (${Math.min(100, it.qty)})`, () => { sfx.click(); this.close(); void openPromoN(Math.min(100, it.qty)); }, 0xb03a1a); }
       else if (def.tok) btn('📜 ใช้ใบโอน (รับเข้าตัว)', () => {
         const r = act('useItem', { uid: it.uid }) as unknown as { ok?: boolean; refused?: string } | null;
         if (!r || r.refused) { sfx.error(); bus.emit(EV.TOAST, r?.refused === 'owned' ? 'มีอันนี้อยู่แล้ว — เทรด / ขายใบโอนต่อได้' : 'ใช้ใบโอนไม่ได้', '#ff8a6a'); return; }

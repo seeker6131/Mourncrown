@@ -70,6 +70,7 @@ import { skillIconKey } from '../ui/skin';
 import { formName } from '../data/classes';
 import { Panels } from '../ui/panels';
 import { sfx } from '../audio/sfx';
+import { openPromo, promoEv, refreshPromo } from '../ui/promoDom';
 import { refreshSkinEvent, skinEventShown, skinEventLeft, openSkinChest, skinEventOn, skinEventPopup } from '../ui/skinChest';
 import { ensureDot } from '../world/skinFx';
 import { openWiki } from '../ui/wiki';
@@ -306,6 +307,34 @@ export class TdUIScene extends Phaser.Scene {
     bus.on('skinev', build); const iv = window.setInterval(() => void refreshSkinEvent(), 5 * 60000);
     this.events.once('shutdown', () => { bus.off('skinev', build); clearInterval(iv); });
   }
+  // 📣 the post event's glowing sign (director 30 Nov: "a glowing sign button: event — come get SL"): the red event box
+  // floating in a warm glow, its label blinking; shown while the back office has the event on
+  promoBtn?: Phaser.GameObjects.Container;
+  promoBtnInit() {
+    this.promoBtn = undefined;
+    const build = () => {
+      if (!this.sys.isActive() || !this.root?.active) return;
+      this.promoBtn?.destroy(true); this.promoBtn = undefined;
+      if (!promoEv.on || wbFlag.on) return;
+      ensureDot(this);
+      const k = this.kit, x = 80, y = 122, c = this.add.container(x, y);   // (left, under the quest tracker: top right is full and the tutorial bar sits there)
+      const glow = this.add.image(0, 0, 'fx_skin_dot').setTint(0xff6a3a).setBlendMode(Phaser.BlendModes.ADD).setScale(2.8).setAlpha(0.6);
+      const glow2 = this.add.image(0, 0, 'fx_skin_dot').setTint(0xffd84a).setBlendMode(Phaser.BlendModes.ADD).setScale(1.8).setAlpha(0.45);
+      const ic = this.add.image(0, -4, this.textures.exists('icon_promo_box') ? 'icon_promo_box' : 'icon_secret_box').setScale(1.05);
+      const sp = this.add.particles(0, 0, 'fx_skin_dot', { x: { min: -18, max: 18 }, y: { min: -4, max: 12 }, speedY: { min: -30, max: -12 }, lifespan: 850, scale: { start: 0.15, end: 0 }, alpha: { start: 1, end: 0 }, tint: [0xffe07a, 0xff7a4a, 0xff4a5a], frequency: 110, blendMode: Phaser.BlendModes.ADD });
+      const lb = k.text(0, 22, `📣 ${tr('เชิญรับ SL')}\n🔥 ${tr('จำนวนจำกัด')}`, 7.5, '#ffe07a', { backgroundColor: 'rgba(60,12,10,0.85)', padding: { x: 4, y: 1 }, fontStyle: 'bold', align: 'center' }).setOrigin(0.5, 0);
+      const z = this.add.zone(0, 4, 56, 62).setInteractive({ useHandCursor: true });
+      z.on('pointerup', () => { sfx.click(); openPromo(); });
+      c.add([glow, glow2, sp, ic, lb, z]); this.root.add(c); this.promoBtn = c;
+      this.tweens.add({ targets: ic, y: -9, duration: 850, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      this.tweens.add({ targets: [glow, glow2], alpha: { from: 0.25, to: 0.75 }, scale: '+=0.45', duration: 1000, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      this.tweens.add({ targets: lb, alpha: { from: 1, to: 0.55 }, duration: 700, yoyo: true, repeat: -1 });
+    };
+    const first = () => void refreshPromo().then(build);
+    first(); bus.on('promoev', build); bus.on('net:ready', first);
+    const iv = window.setInterval(() => void refreshPromo(), 5 * 60000);
+    this.events.once('shutdown', () => { bus.off('promoev', build); bus.off('net:ready', first); clearInterval(iv); });
+  }
   // 🌋 the world boss event's button (director 26 Nov: "beside the skin chest, blinking, wiggling"): a burning crown with a
   // pulsing fire glow and embers; tap = the board / rewards / go fight. Shown from the event's announcement to its end
   wbBtn?: Phaser.GameObjects.Container;
@@ -314,7 +343,8 @@ export class TdUIScene extends Phaser.Scene {
     const build = () => {
       if (!this.sys.isActive() || !this.root?.active) return;
       this.wbBtn?.destroy(true); this.wbBtn = undefined;
-      if (!wbShown() || wbFlag.on) return;
+      if (wbFlag.on) return;
+      const soon = !wbShown();   // (director 30 Nov: keep the button between events — "เร็วๆนี้")
       ensureDot(this);
       const k = this.kit, x = this.VW - 256, y = 92, c = this.add.container(x, y);   // (30 Nov: 10 px further from the skin chest — the two labels touched)
       const glow = this.add.image(0, 0, 'fx_skin_dot').setTint(0xff4a2a).setBlendMode(Phaser.BlendModes.ADD).setScale(2.8).setAlpha(0.6);
@@ -327,14 +357,14 @@ export class TdUIScene extends Phaser.Scene {
       const sp = this.add.particles(0, 0, 'fx_skin_dot', { x: { min: -16, max: 16 }, y: { min: -2, max: 12 }, speedY: { min: -34, max: -14 }, lifespan: 800, scale: { start: 0.16, end: 0 }, alpha: { start: 1, end: 0 }, tint: [0xff7a3a, 0xffd08a, 0xc07aff], frequency: 70 });
       const lb = k.text(0, 22, '', 7.5, '#ffd0a0', { backgroundColor: 'rgba(40,8,10,0.8)', padding: { x: 4, y: 1 }, fontStyle: 'bold', align: 'center' }).setOrigin(0.5, 0);
       const z = this.add.zone(0, 4, 56, 62).setInteractive({ useHandCursor: true });
-      z.on('pointerup', () => { sfx.click(); openWorldBoss(); });
+      z.on('pointerup', () => { sfx.click(); if (soon) bus.emit(EV.TOAST, tr('🌋 บอสโลก — เร็วๆนี้! รอประกาศนะ'), '#ffd0a0'); else openWorldBoss(); });
       c.add([glow, glow2, sp, ic, lb, z]); this.root.add(c); this.wbBtn = c;
       this.tweens.add({ targets: ic, y: -8, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
       this.time.addEvent({ delay: 2200, loop: true, callback: () => { if (ic.active) this.tweens.add({ targets: ic, angle: { from: -10, to: 10 }, duration: 80, yoyo: true, repeat: 3, onComplete: () => ic.setAngle(0) }); } });   // (a wiggle now and then)
       this.tweens.add({ targets: [glow, glow2], alpha: { from: 0.2, to: 0.85 }, scale: '+=0.5', duration: 600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });   // (it blinks)
       // 📣 (director 27 Nov) the call to arms under the button while the boss can be fought: small, a wiggle now and then, × hides it 30 min
       let st1: Phaser.GameObjects.Text | undefined;
-      if (wbLive() && !wbStripOff()) {
+      if (!soon && wbLive() && !wbStripOff()) {
         const sc = this.add.container(0, 48), sg = this.add.graphics();
         st1 = k.text(-8, 4, '', 7.5, '#ffe0b0', { fontStyle: 'bold', align: 'center' }).setOrigin(0.5, 0);
         const st2 = k.text(-8, 16, `${tr('ไม่ล้ม = ไม่มีรางวัลปราบบอส')} · ${tr('แตะเพื่อไปตี ›')}`, 6.5, '#ffb08a', { align: 'center' }).setOrigin(0.5, 0);
@@ -348,8 +378,8 @@ export class TdUIScene extends Phaser.Scene {
         const glowT = { a: 0.9 }; this.tweens.add({ targets: glowT, a: 0.3, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut', onUpdate: () => { if (sg.active) draw(glowT.a); } });
         this.time.addEvent({ delay: 6000, loop: true, callback: () => { if (sc.active) this.tweens.add({ targets: sc, angle: { from: -3, to: 3 }, duration: 90, yoyo: true, repeat: 2, onComplete: () => sc.setAngle(0) }); } });
       }
-      const upd = () => { const left = fmtDmg(Math.max(0, wb.max - wb.sum)); lb.setText(`${tr('บอสโลก')}\n${wbLive() ? left + ' HP' : wbLeft(true)}`); if (st1?.active) st1.setText(`🔥 ${tr('ช่วยกันโค่นบอสโลก!')} (${left} HP)`); };
-      upd(); this.time.addEvent({ delay: 1000, loop: true, callback: () => { if (!wbShown()) { build(); return; } if (lb.active) upd(); } });
+      const upd = () => { const left = fmtDmg(Math.max(0, wb.max - wb.sum)); lb.setText(`${tr('บอสโลก')}\n${soon ? tr('เร็วๆนี้') : wbLive() ? left + ' HP' : wbLeft(true)}`); if (st1?.active) st1.setText(`🔥 ${tr('ช่วยกันโค่นบอสโลก!')} (${left} HP)`); };
+      upd(); this.time.addEvent({ delay: 1000, loop: true, callback: () => { if (wbShown() === soon) { build(); return; } if (lb.active) upd(); } });
     };
     this.time.delayedCall(50, build);   // (the scene is not active yet inside create)
     let was = wbLive();
@@ -456,6 +486,7 @@ export class TdUIScene extends Phaser.Scene {
     this.wbBar = undefined;   // (🌋 the scene object outlives a restart: the boss room's bar must not follow the hero out — it drew on destroyed texts every frame and froze the game: players 26 Nov)
     this.evChestInit();   // (🎁 the skin chest event's button)
     this.wbBtnInit();   // (🌋 the world boss event's button, beside it)
+    this.promoBtnInit();   // (📣 the post event's glowing sign)
 
     // AUTO toggle (above the attack button)
     {

@@ -5,6 +5,7 @@ import { fashionScore, fashionShow, honourGuard, type FParts } from '../src/syst
 import { podiumLook, type PLook } from '../src/systems/podium';
 import { skinOn, setSkinEv, skinEvOn, SG_EVENT_DAYS, SKIN_EV_FIRST, XMAS_END, type SkinEv } from '../src/systems/skinGacha';
 import { SBOX, SBOX_MAX, SBOX_PRICE, sboxMilestones, sboxGive, sboxCapNow } from '../src/systems/secretBox';
+import { PROMO, PROMO_MAX, PROMO_PER_POST, PROMO_WAIT_MAX, PROMO_DAY_MAX, promoGive } from '../src/systems/promoBox';
 import { REF_ON, REF_NEW_DIA, REF_INVITER_DIA, REF_WING_AT, REF_WING, REF_MAX, REF_DAYS, REF_AGE, REF_KILLS, refCode } from '../src/systems/refer';
 import { loseWarBag, warBag, PVP_SHIELD_MS, pvpDamage } from '../src/systems/pvp';
 import { CHEST_LIFE, CHEST_OPEN_MS, CHEST_REACH, CHEST_SIGHT } from '../src/systems/pvpChest';
@@ -81,6 +82,9 @@ async function passSeason(env: Env) {
 }
 /** 🎁 the skin chest event (back office → kv 'skin_ev'), kept a minute; the rules read it (src/systems/skinGacha.ts) */
 let skinEvC: { at: number; z: SkinEv | null } | null = null;
+/** 📣 the post event on / off (back office, D1 kv 'promo_on'; nothing set = on) — read at most once a minute */
+let promoC: { at: number; on: boolean } | null = null;
+async function promoOn(env: Env) { if (!promoC || Date.now() - promoC.at > 60000) { let on = true; try { on = (await kvGet(env, 'promo_on')) !== 'off'; } catch { /* keep on */ } promoC = { at: Date.now(), on }; } return promoC.on; }
 async function skinEvent(env: Env) {
   if (!skinEvC || Date.now() - skinEvC.at > 60000) { let z: SkinEv | null = null; try { const v = await kvGet(env, 'skin_ev'); z = v === 'off' ? null : v ? JSON.parse(v) : SKIN_EV_FIRST; /* (nothing set: the first event) */ } catch { z = null; } skinEvC = { at: Date.now(), z }; }
   setSkinEv(skinEvC.z); return skinEvC.z;
@@ -445,6 +449,21 @@ export default {
       if (path === '/weekly') return json(req, await wkBoards(env));
       if (path === '/fashion') return json(req, await fashionTop(env));
       if (path === '/arena') { const a = await arenaOf(env), now = Date.now(); return json(req, { phase: arenaPhase(a, now), ...(a && arenaPhase(a, now) !== 'closed' ? { start: a.start, fightAt: arenaFightAt(a), ends: arenaEnds(a), pot: a.pot ?? 0 } : {}) }); }   // ⚔ the Golden Temple event: open or not   // 👑 the fashion thrones (src/systems/fashion.ts)
+      // 📣 the post event: a player sends the screenshot of a post (Facebook / TikTok / YouTube) → the admins' queue; their own list
+      if (path === '/promo/post' && req.method === 'POST') {
+        if (!(await promoOn(env))) return json(req, { error: 'closed' }, 403);
+        const b = await req.json().catch(() => ({})) as { plat?: string; link?: string; img?: string };
+        const plat = ['fb', 'tt', 'yt'].includes(String(b.plat)) ? String(b.plat) : '', img = String(b.img ?? '');
+        if (!plat) return json(req, { error: 'plat' }, 400);
+        if (!/^data:image\/jpeg;base64,/.test(img)) return json(req, { error: 'image' }, 400); if (img.length > 700_000) return json(req, { error: 'big' }, 400);
+        const now = Date.now(), c = await env.DB.prepare("SELECT SUM(CASE WHEN status = 'wait' THEN 1 ELSE 0 END) AS w, SUM(CASE WHEN at >= ? THEN 1 ELSE 0 END) AS d FROM promo_posts WHERE id = ?").bind(now - 864e5, me.id).first<{ w?: number; d?: number }>();
+        if ((c?.w ?? 0) >= PROMO_WAIT_MAX) return json(req, { error: 'wait' }, 429);
+        if ((c?.d ?? 0) >= PROMO_DAY_MAX) return json(req, { error: 'day' }, 429);
+        const nm = await env.DB.prepare('SELECT name FROM accounts WHERE id = ?').bind(me.id).first<{ name?: string }>();
+        await env.DB.prepare("INSERT INTO promo_posts (id, name, plat, link, img, at, status) VALUES (?, ?, ?, ?, ?, ?, 'wait')").bind(me.id, String(nm?.name ?? ''), plat, (/^https?:\/\/[^\s<>"']+$/i.test(String(b.link ?? '').trim()) ? String(b.link).trim().slice(0, 300) : ''), img, now).run();   // (only a real web link — never a script link in the back office)
+        return json(req, { ok: true });
+      }
+      if (path === '/promo/mine') return json(req, { on: await promoOn(env), rows: (await env.DB.prepare("SELECT pid, plat, at, status, posts FROM promo_posts WHERE id = ? ORDER BY at DESC LIMIT 10").bind(me.id).all()).results });
       if (path === '/tower') return json(req, await towerTop(env));   // 🗼 this month's tower board (src/systems/tower.ts)   // 🏆 the weekly boards (src/systems/weekly.ts)
       if (path === '/wboss') return json(req, await (await env.ROOM.get(env.ROOM.idFromName('m600')).fetch(new Request('https://r/wbview?id=' + me.id))).json());
       if (path === '/me') return json(req, { id: me.id, google: !!me.google_sub, name: me.name, admin: (env.ADMINS ?? '').split(',').includes(me.id) });
@@ -853,6 +872,46 @@ export default {
           return json(req, { n, max: 12, def: BOT_ROOM_MAX, now: per.reduce((a, q) => a + q.k, 0), rooms: per });
         }
         // 🎁 the skin chest event (src/systems/skinGacha.ts): start now for N days (default 7) / stop
+        if (path === '/admin/promo') {   // 📣 the post event: on / off (the glowing button in every game follows within a minute or two)
+          if (req.method === 'POST') {
+            const b = await req.json().catch(() => ({})) as { on?: boolean };
+            if (b.on !== undefined) { await kvSet(env, 'promo_on', b.on ? 'on' : 'off'); promoC = null; await flag(env, me.id, 'admin:promo', b.on ? 'on' : 'off'); }
+          }
+          const sent = await one("SELECT COUNT(*) AS n, COALESCE(SUM(CAST(substr(detail, 1, instr(detail, ' ') - 1) AS INTEGER)), 0) AS posts FROM flags WHERE what = 'admin:promogive'").catch(() => null) as { n?: number; posts?: number } | null;
+          const wait = await one("SELECT COUNT(*) AS n FROM promo_posts WHERE status = 'wait'").catch(() => null) as { n?: number } | null;
+          return json(req, { on: await promoOn(env), sends: sent?.n ?? 0, posts: sent?.posts ?? 0, wait: wait?.n ?? 0 });
+        }
+        if (path === '/admin/promoq') {   // 📣 the posts waiting (newest last = first come first served) or recently decided — without the pictures
+          const st = url.searchParams.get('st') === 'done' ? 'done' : 'wait';
+          return json(req, { rows: await all(st === 'wait' ? "SELECT pid, id, name, plat, link, at, status FROM promo_posts WHERE status = 'wait' ORDER BY at LIMIT 100" : "SELECT pid, id, name, plat, link, at, status, by_id, done_at, posts FROM promo_posts WHERE status != 'wait' ORDER BY done_at DESC LIMIT 100") });
+        }
+        if (path === '/admin/promoimg') { const r = await one('SELECT img FROM promo_posts WHERE pid = ?', Number(url.searchParams.get('pid'))) as { img?: string } | null; return json(req, { img: r?.img ?? '' }); }
+        if (path === '/admin/promodo' && req.method === 'POST') {   // 📣 approve (boxes into the mailbox) or turn down one post
+          const b = await req.json().catch(() => ({})) as { pid?: number; ok?: boolean; posts?: number };
+          const row = await one("SELECT pid, id FROM promo_posts WHERE pid = ? AND status = 'wait'", Number(b.pid)) as { pid: number; id: string } | null;
+          if (!row) return json(req, { error: 'gone' }, 400);
+          const posts = Math.max(1, Math.min(20, Math.floor(Number(b.posts) || 1)));
+          // (claim the row first: two admins pressing at once never pay twice)
+          const claim = await env.DB.prepare("UPDATE promo_posts SET status = ?, by_id = ?, done_at = ?, posts = ?, img = '' WHERE pid = ? AND status = 'wait'").bind(b.ok ? 'ok' : 'no', me.id, Date.now(), b.ok ? posts : 0, row.pid).run() as { meta?: { changes?: number } };
+          if (!claim.meta?.changes) return json(req, { error: 'gone' }, 400);
+          if (!b.ok) { await flag(env, row.id, 'admin:promono', `post #${row.pid} — by ${me.id}`); return json(req, { ok: true }); }
+          const qty = posts * PROMO_PER_POST;
+          const r = await env.PLAYER.get(env.PLAYER.idFromName(row.id)).fetch(new Request('https://p/gift?id=' + row.id, { method: 'POST', body: JSON.stringify({ items: [{ id: PROMO, qty }], note: `ขอบคุณที่โพสต์ชวนเพื่อน! โพสต์ผ่านแล้ว ได้กล่องอีเวนต์ ${qty} กล่อง • กดรับแล้วเปิดได้ที่กระเป๋า หรือปุ่มเรืองแสง 📣 อีเวนต์` }) }));
+          const out = await r.json() as { ok?: boolean; error?: string };
+          if (!out.ok) { await env.DB.prepare("UPDATE promo_posts SET status = 'wait', by_id = NULL, done_at = NULL, posts = NULL WHERE pid = ?").bind(row.pid).run(); return json(req, { error: out.error ?? 'gift' }, 400); }   // (not sent: back in the queue — the picture is gone, the admin decides from the row)
+          await flag(env, row.id, 'admin:promogive', `${posts} posts (${qty} boxes) #${row.pid} — by ${me.id}`);
+          return json(req, { ok: true, qty });
+        }
+        if (path === '/admin/promogive' && req.method === 'POST') {   // 📣 a checked post (or several): 10 event boxes each, into the mailbox
+          const b = await req.json().catch(() => ({})) as { id?: string; posts?: number; note?: string };
+          const id = String(b.id ?? ''); if (!id || !(await one('SELECT 1 AS x FROM saves WHERE id = ?', id))) return json(req, { error: 'target' }, 400);
+          const posts = Math.max(1, Math.min(20, Math.floor(Number(b.posts) || 1))), qty = posts * PROMO_PER_POST;
+          const note = `ขอบคุณที่โพสต์ชวนเพื่อน! ${posts} โพสต์ = กล่องอีเวนต์ ${qty} กล่อง • กดรับแล้วเปิดที่ปุ่มเรืองแสง 📣 อีเวนต์ หรือ กระเป๋า` + (String(b.note ?? '').trim() ? '\n' + String(b.note).trim().slice(0, 120) : '');
+          const r = await env.PLAYER.get(env.PLAYER.idFromName(id)).fetch(new Request('https://p/gift?id=' + id, { method: 'POST', body: JSON.stringify({ items: [{ id: PROMO, qty }], note }) }));
+          const out = await r.json() as { ok?: boolean; text?: string; error?: string };
+          if (out.ok) await flag(env, id, 'admin:promogive', `${posts} posts (${qty} boxes) — by ${me.id}`);
+          return json(req, { ...out, qty }, out.ok ? 200 : 400);
+        }
         if (path === '/admin/skinev') {
           if (req.method === 'POST') {
             const b = await req.json().catch(() => ({})) as { days?: number; off?: boolean; theme?: string };
@@ -2190,6 +2249,21 @@ export class Player {
     this.eAdd('sboxOpen', eb); await this.later();
     return { r: { ok: true, ...res }, own: this.diff(b) };
   }
+  /** 📣 open post-event boxes (systems/promoBox.ts): the server rolls; gear goes to the mailbox; an SL / a set is told to everyone */
+  private async promoOpen(a: Record<string, unknown>): Promise<{ r: unknown; own: St }> {
+    const st = this.st as unknown as GameState, n = Math.max(1, Math.min(PROMO_MAX, Math.floor(Number(a.n) || 1)));
+    if (countItem(st, PROMO) < n) return { r: { refused: 'box' }, own: {} };
+    const b = this.snap(), eb = this.eSnap(), now = Date.now();
+    removeItem(st, PROMO, n);
+    const res = promoGive(st, n, Math.random, now);
+    if (res.sl.length || res.sets.length) {
+      await flag(this.env, this.id, 'promo:win', `SL ${res.sl.length} · set ${res.sets.length} of ${n}`);
+      const name = String((st as { name?: string }).name ?? 'ผู้เล่น'), what = [res.sl.length ? `อุปกรณ์ SL x${res.sl.length}` : '', res.sets.length ? `เซ็ต Legend ครบชุด x${res.sets.length}` : ''].filter(Boolean).join(' + ');
+      this.state.waitUntil?.(this.env.ROOM.get(this.env.ROOM.idFromName('chat-world')).fetch(new Request('https://r/say', { method: 'POST', body: JSON.stringify({ text: `📣 ${name} เปิดกล่องอีเวนต์โพสต์ ได้ ${what}!` }) })).catch(() => undefined));
+    }
+    this.eAdd('promoOpen', eb); this.dirty = true; await this.later();
+    return { r: { ok: true, ...res }, own: this.diff(b) };
+  }
   // ---------------------------------------------------------------- 🤝 trade (src/systems/trade.ts) — the table lives in D1 `trades`
   // Each step of this hero's trades runs one at a time; every change of the bag goes to the database in the SAME step as the
   // trade's change (D1 batch = one transaction), so an item is never both in the bag and on the table, nor in neither.
@@ -2695,6 +2769,8 @@ export class Player {
       : m.name.startsWith('trade') ? await this.trade(m.name, (m.args ?? {}) as Record<string, unknown>)
       : m.name === 'sboxOpen' ? await this.sboxOpen((m.args ?? {}) as Record<string, unknown>)
       : m.name === 'sboxBuy' ? await this.sboxBuy((m.args ?? {}) as Record<string, unknown>)
+      : m.name === 'promoOpen' ? await this.promoOpen((m.args ?? {}) as Record<string, unknown>)
+      : m.name === 'promoInfo' ? { r: { on: await promoOn(this.env) }, own: {} }
       : m.name === 'townDonate' ? await this.townDonate((m.args ?? {}) as Record<string, unknown>)
       : m.name === 'townInfo' ? { r: await this.townView(), own: {} }
       : m.name.startsWith('party') ? { r: await this.party(m.name, (m.args ?? {}) as Record<string, unknown>), own: {} }

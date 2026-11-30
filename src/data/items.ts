@@ -33,6 +33,8 @@ export interface ItemDef {
   heal?: number; // consumable HP
   /** ⚡ gives daily gathering / hunting energy back (systems/economy.ts) */ stamina?: boolean;
   /** 🎁 a Secret Box: opened by the server (systems/secretBox.ts), never by useItem */ sbox?: boolean;
+  /** 📣 the post event's box: opened by the server (systems/promoBox.ts), never by useItem */ promo?: boolean;
+  /** cannot be traded or put on the market */ bound?: boolean;
   /** 📜 a transfer deed for a wing / mount (systems/petTrade.ts): used = the owner gets it */ tok?: { k: 'w' | 'm'; id: string };
   /** + this % of max HP / MP on top (director 15 Nov: potions must matter at every level) */ healPct?: number; manaPct?: number;
   mana?: number; // consumable MP
@@ -177,6 +179,7 @@ export const ITEMS: Record<string, ItemDef> = {
   pick_rare: { id: 'pick_rare', name: 'หีบเลือกอุปกรณ์ Rare', type: 'consumable', icon: 'pick_rare', desc: 'เปิดแล้วเลือกอุปกรณ์ระดับ Rare ได้ 1 ชิ้น (อาวุธ/เกราะ/เครื่องประดับ ตรงอาชีพตัวเอง)', price: 0, rarity: 2, pick: 2, stack: true },
   pick_sr: { id: 'pick_sr', name: 'หีบเลือกอุปกรณ์ Super Rare', type: 'consumable', icon: 'pick_sr', desc: 'เปิดแล้วเลือกอุปกรณ์ระดับ Super Rare ได้ 1 ชิ้น (อาวุธ/เกราะ/เครื่องประดับ ตรงอาชีพตัวเอง)', price: 0, rarity: 3, pick: 3, stack: true },
   pick_legend: { id: 'pick_legend', name: 'หีบเลือกอุปกรณ์ Legend', type: 'consumable', icon: 'pick_legend', desc: 'เปิดแล้วเลือกอุปกรณ์ระดับ Legend ได้ 1 ชิ้น (อาวุธ/เกราะ/เครื่องประดับ ตรงอาชีพตัวเอง)', price: 0, rarity: 4, pick: 4, stack: true },
+  promo_box: { id: 'promo_box', name: 'กล่องอีเวนต์โพสต์', type: 'consumable', icon: 'promo_box', desc: 'ได้จากอีเวนต์โพสต์ชวนเพื่อน (โพสต์ละ 10 กล่อง) • เปิดลุ้นอุปกรณ์ SL 5% / เซ็ต Legend ครบชุด 2% / ทอง / ของรางวัล • ซื้อขาย/แลกเปลี่ยนไม่ได้', price: 0, rarity: 5, stack: true, promo: true, bound: true },
   secret_box: { id: 'secret_box', name: 'กล่องลับเทวา', type: 'consumable', icon: 'secret_box', desc: 'กล่องปริศนา ดรอปจากมอนทุกแผนที่ (เทวาล่มสลายบ่อยสุด) หรือซื้อ 💎10 • เปิดลุ้นปีก SL / Limited หรือของรางวัล • เก็บไว้เปิดพร้อมกันหลายใบได้ • ขายในตลาดได้', price: 1500, rarity: 4, stack: true, sbox: true },
   abyss_shard: { id: 'abyss_shard', name: 'ผลึกอเวจี', type: 'material', icon: 'abyss', desc: 'ใช้ปลุกพลังอุปกรณ์ SL เกิน +10 (ต้อง Lv100) • ได้จากด่านเทวาล่มสลาย (Lv100+) และร้านเพชร', price: 600, rarity: 4, stack: true },
   mana_shard: { id: 'mana_shard', name: 'ผลึกมานา', type: 'material', icon: 'shard', desc: 'ใช้ในการตีบวกอุปกรณ์', price: 40, rarity: 1, stack: true },

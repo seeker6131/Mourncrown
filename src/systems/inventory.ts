@@ -79,7 +79,7 @@ export function useItem(s: GameState, uid: number, now = Date.now()): { heal: nu
   const it = s.inventory.find(i => i.uid === uid);
   if (!it) return null;
   const d = itemDef(it.id);
-  if (d.type !== 'consumable' || d.pick !== undefined || d.sbox) return null;   // (a selector chest opens with openPick; 🎁 a Secret Box with sboxOpen)
+  if (d.type !== 'consumable' || d.pick !== undefined || d.sbox || d.promo) return null;   // (a selector chest opens with openPick; 🎁 a Secret Box with sboxOpen)
   // ⏳ a buff: the same one adds its time (up to 1 h, VIP 3 h); already full → nothing is used up
   if (d.stamina) {   // ⚡ the stamina tonic: a few a day, and only when tired
     const en = energy(s, now);

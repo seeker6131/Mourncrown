@@ -23,7 +23,7 @@ export const EMPTY: Offer = { items: [], gold: 0 };
 export const TRADE_FEE_TOK = 0.1;
 export const tradeFee = (o: Offer) => Math.ceil(Math.max(0, o.gold) * (o.items.some(t => ITEMS[t.id]?.tok) ? TRADE_FEE_TOK : TRADE_FEE_PCT)) + TRADE_FEE_ITEM * o.items.length;
 /** can this bag item go on the table */
-export const tradable = (s: GameState, it: InvItem) => !isEquipped(s, it.uid) && itemDef(it.id).pick === undefined && !!ITEMS[it.id];
+export const tradable = (s: GameState, it: InvItem) => !isEquipped(s, it.uid) && itemDef(it.id).pick === undefined && !itemDef(it.id).bound && !!ITEMS[it.id];
 
 /** the hero's wish (uids + quantities + gold) checked against the bag: the offer, or why not */
 export function checkOffer(s: GameState, raw: { items?: { uid: number; qty: number }[]; gold?: number }): Offer | 'item' | 'slots' | 'gold' {
