@@ -33,11 +33,27 @@ export function canBrew(s: GameState, r: Recipe): BrewFail | null {
   return null;
 }
 export function brew(s: GameState, out: string): BrewFail | 'ok' {
-  const r = RECIPES.find(q => q.out === out)!; const f = canBrew(s, r); if (f) return f;
+  const r = RECIPES.find(q => q.out === out); if (!r) return 'items';   // (an unknown recipe: refused, never a crash)
+  const f = canBrew(s, r); if (f) return f;
   if (!addItem(s, r.out, r.qty)) return 'bag';
   for (const [id, n] of Object.entries(r.need)) removeItem(s, id, n);
   s.gold -= r.gold; s.res.food -= r.food;
   return 'ok';
+}
+/** ⚗ (ผัดไข่เค็ม 30 Nov: "brew 10 at a time — I pressed a thousand times") up to n (≤ BREW_MAX), one by one: stops at the first thing
+ *  that runs out and says what it was; the same ingredients as n single brews */
+export const BREW_MAX = 99;
+export function brewMany(s: GameState, out: string, n: number): { made: number; stop: BrewFail | null } {
+  const k = Math.max(1, Math.min(BREW_MAX, Math.floor(Number(n) || 1))); let made = 0, stop: BrewFail | null = null;
+  for (let i = 0; i < k; i++) { const r = brew(s, out); if (r !== 'ok') { stop = r; break; } made++; }
+  return { made, stop };
+}
+/** how many could be brewed now (for the "all" button) */
+export function brewMax(s: GameState, r: Recipe): number {
+  if (levelOf(s, 'kitchen') < r.kitchen) return 0;
+  let m = BREW_MAX; for (const [id, n] of Object.entries(r.need)) m = Math.min(m, Math.floor(countItem(s, id) / n));
+  if (r.gold) m = Math.min(m, Math.floor(s.gold / r.gold)); if (r.food) m = Math.min(m, Math.floor(s.res.food / r.food));
+  return Math.max(0, m);
 }
 type ES = GameState & { elixir?: { atk?: number; def?: number; hp?: number; crit?: number; aspd?: number; exp?: number; until: number; name: string } };
 export const activeElixir = (s: GameState, now = Date.now()) => { const e = (s as ES).elixir; return e && e.until > now ? e : null; };

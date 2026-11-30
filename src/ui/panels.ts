@@ -72,7 +72,7 @@ import { openSbox } from './sboxDom';
 import { claimMainQuest } from './questClaim';
 import { showWait } from '../core/wait';
 import { askName } from '../net/namePrompt';
-import { canBrew, activeElixir } from '../systems/alchemy';
+import { canBrew, activeElixir, brewMax } from '../systems/alchemy';
 import { LOGIN_REWARDS, loginInfo } from '../systems/progress';
 import { SETS, LAND_SET, fxText, setBonus } from '../data/sets';
 import { vipActive, vipLeftMs as vipLeft2 } from '../systems/premium';
@@ -1700,6 +1700,8 @@ export class Panels implements GuildHost {
       if (isOnline()) actServer('classTicket', { cls: to }).then(done); else done(act('classTicket', { cls: to }));
     }, { size: 10, color: 0x6a3a8a, disabled: !!why }));
   }
+  /** ⚗ how many a brew press makes: 1, 10, or 0 = as many as possible */
+  brewN: 1 | 10 | 0 = 1;
   premPage = 0; mkSellPage = 0; infoCard?: Phaser.GameObjects.Container;
   /** the wheel the top bar's 🎡 opens (the one looked at last) */
   lastWheel: 'wheel' | 'dwheel' = DWHEEL_OPEN ? 'dwheel' : 'wheel';
@@ -2425,7 +2427,9 @@ export class Panels implements GuildHost {
     const { x, y, g } = this.window(c, W, H, '⚗ ปรุงยาจากแร่');
     const kl = levelOf(s, 'kitchen'), el = activeElixir(s);
     c.add(k.text(x + 14, y + 30, `ครัว Lv${kl} • 💰${s.gold.toLocaleString()} • 🍖${s.res.food}` + (el ? `   ✨ ${el.name} เหลือ ${Math.ceil((el.until - Date.now()) / 60000)} นาที` : '   แร่หาได้จาก 🌿 ป่าดงดิบ (เหมือง)'), 8.5, el ? '#ff9cff' : '#ffe7a0'));
-    c.add(k.text(x + W - 14, y + 30, 'ยาใหม่จะแทนที่ยาเก่า', 7.5, '#a89878').setOrigin(1, 0));
+    // ⚗ (ผัดไข่เค็ม 30 Nov: "brew 10 at a time — I pressed a thousand times") how many each press: 1 / 10 / as many as possible
+    ([[1, '×1'], [10, '×10'], [0, 'ทั้งหมด']] as const).forEach(([n, lb], j) => c.add(k.button(x + W - 14 - (3 - j) * 44, y + 26, 42, 17, lb, () => { this.brewN = n; this.rebuild(); }, { size: 8, color: this.brewN === n ? 0x1f5a2a : 0x2a1d12 })));
+    c.add(k.text(x + W - 14 - 3 * 44 - 6, y + 30, 'ยาใหม่แทนยาเก่า', 7, '#a89878').setOrigin(1, 0));
     const cols = 2, rows = Math.ceil(RECIPES.length / cols), top = y + 46, cw = (W - 28 - 6) / cols, ch = (H - 56 - 4 * (rows - 1)) / rows;   // (the stamina tonic made it 11 recipes)
     RECIPES.forEach((r, i) => {
       const d = itemDef(r.out), cx = x + 14 + (i % cols) * (cw + 6), cy = top + Math.floor(i / cols) * (ch + 4);
@@ -2444,9 +2448,16 @@ export class Panels implements GuildHost {
       }
       c.add(k.text(nx + 2, ny, `💰${r.gold} 🍖${r.food}`, 7, s.gold >= r.gold && s.res.food >= r.food ? '#ffe7a0' : '#ff8a6a'));
       const lock = kl < r.kitchen;
-      c.add(k.button(cx + cw - 52, cy + 6, 46, 22, lock ? `🔒ครัว${r.kitchen}` : 'ปรุง', () => {
-        const res = act('brew', { out: r.out });
-        if (res === 'ok') { sfx.upgradeOk(); bus.emit(EV.TOAST, `ปรุงสำเร็จ! ${d.name} — ดื่มได้ในกระเป๋า`, rc); bus.emit(EV.STATE_CHANGED); saveGame(s); this.rebuild(); }
+      const want = this.brewN || brewMax(s, r), many = this.brewN !== 1;
+      c.add(k.button(cx + cw - 52, cy + 6, 46, 22, lock ? `🔒ครัว${r.kitchen}` : many ? `ปรุง×${Math.max(1, want)}` : 'ปรุง', () => {
+        const res0 = act('brew', { out: r.out, n: Math.max(1, want) });
+        const res = typeof res0 === 'object' && res0 && 'made' in res0 ? (res0.made ? 'ok' : res0.stop ?? 'items') : res0, made = typeof res0 === 'object' && res0 && 'made' in res0 ? res0.made : 1;
+        if (res === 'ok') {
+          sfx.upgradeOk(); bus.emit(EV.TOAST, `ปรุงสำเร็จ! ${d.name}${made > 1 ? ` ×${made}` : ''} — ดื่มได้ในกระเป๋า`, rc);
+          const st = typeof res0 === 'object' && res0 && 'stop' in res0 ? res0.stop : null;
+          if (st && made < want) bus.emit(EV.TOAST, `หยุดที่ ×${made}: ${({ items: 'แร่หมด', gold: 'ทองหมด', food: 'อาหารหมด', bag: 'กระเป๋าเต็ม', kitchen: 'ครัวเลเวลไม่ถึง' } as Record<string, string>)[st] ?? ''}`, '#ffd8a0');
+          bus.emit(EV.STATE_CHANGED); saveGame(s); this.rebuild();
+        }
         else if (refused(res)) { sfx.error(); bus.emit(EV.TOAST, '🍲 โรงครัวกลางพัง — ช่วยกันซ่อมก่อนถึงจะปรุงได้', '#ff8a8a'); }
         else { sfx.error(); bus.emit(EV.TOAST, { kitchen: `ต้องอัปเกรดครัวเป็น Lv${r.kitchen}`, items: 'แร่ไม่พอ — ไปขุดที่เหมืองใน 🌿 ป่าดงดิบ', gold: 'ทองไม่พอ', food: 'อาหารไม่พอ — ล่าสัตว์ใน 🌿 ป่าดงดิบ', bag: 'กระเป๋าเต็ม' }[res], '#ff8a8a'); }
       }, { size: lock ? 7 : 9.5, color: d.rarity >= 3 ? 0x6a1a8a : 0x5a3a10, disabled: lock || !!f }));

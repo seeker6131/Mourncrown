@@ -41,7 +41,7 @@ import { potLeft, potBought } from '../systems/shopCap';
 import { buyFAura, setFAura } from '../systems/fashionAura';
 import { energy, gatherMult, huntMult, clampRes } from '../systems/economy';
 import { applyKill, payOf } from '../systems/rewards';
-import { gatherReward, brew, type Vein } from '../systems/alchemy';
+import { gatherReward, brew, type Vein, brewMany } from '../systems/alchemy';
 import { derive } from '../systems/stats';
 import { addItem, sellUid, sellJunk, tryUpgrade, dismantle, disBag, equip, unequipUid, useItem } from '../systems/inventory';
 import { dismantleYield, disMatch, autoDis } from '../systems/lootOpt';
@@ -416,7 +416,11 @@ export const handlers = {
     const counts = fillRooms((a.bots ?? 0) + 1, MAP_ROOM_CAP);
     return { room: 1, rooms: counts.length, players: counts[0], cap: MAP_ROOM_CAP, total: (a.bots ?? 0) + 1 };
   },
-  brew(s: GameState, a: { out: string }) { if (townBroken.has('kitchen')) return no('broken'); const r = brew(s, a.out); if (r === 'ok') pstats(s).brews++; return r; },
+  brew(s: GameState, a: { out: string; n?: number }) {
+    if (townBroken.has('kitchen')) return no('broken');
+    if (a?.n === undefined) { const r = brew(s, String(a?.out ?? '')); if (r === 'ok') pstats(s).brews++; return r; }   // (a game not refreshed: one at a time, the old answer)
+    const r = brewMany(s, String(a.out ?? ''), Number(a.n)); pstats(s).brews += r.made; return r;   // (⚗ many at once)
+  },
   achClaim: (s: GameState, a: { id: string }) => claimAch(s, a.id),
   setTitle: (s: GameState, a: { id: string | null }) => setTitle(s, a.id),
   shopBuy(s: GameState, a: { id: string; qty?: number }, c: Ctx) {
