@@ -2679,7 +2679,7 @@ export class Panels implements GuildHost {
     const mv = this.smithMode === 'move';
     c.add(k.text(x + 14, y + 30, mv ? `💎 ${((s as unknown as { diamonds?: number }).diamonds ?? 0).toLocaleString()}   ทอง: ${s.gold.toLocaleString()} G` : `ผลึกมานา: ${countItem(s, 'mana_shard')}   ทอง: ${s.gold.toLocaleString()} G`, 9, '#ffe7a0'));
     // ⚒ (director 30 Nov — llSJllSJ / BaNaNa) two modes: upgrade / move the + to another piece (systems/upgMove.ts)
-    ([['up', '⚒ ตีบวก'], ['move', '🔀 ย้าย +']] as const).forEach(([m, lb], j) => c.add(k.button(x + W - 14 - (2 - j) * 74, y + 26, 70, 18, lb, () => { this.smithMode = m; this.mvTo = null; this.fusePick = false; this.fodder = []; this.rebuild(); }, { size: 8, color: this.smithMode === m ? 0x6a4a10 : 0x2a1d12 })));
+    ([['up', '⚒ ตีบวก'], ['move', '🔀 ย้าย +']] as const).forEach(([m, lb], j) => c.add(k.button(x + 14 + j * 76, y + H - 30, 72, 20, lb, () => { this.smithMode = m; this.mvTo = null; this.fusePick = false; this.fodder = []; this.rebuild(); }, { size: 8, color: this.smithMode === m ? 0x6a4a10 : 0x2a1d12 })));
     const cols = 6, cs = 32, top = y + 48;
     gear.forEach((it, i) => {
       const def = itemDef(it.id);
