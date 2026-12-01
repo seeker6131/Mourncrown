@@ -695,6 +695,7 @@ const EN: Record<string, string> = {
   '🩸 ดินแดนไร้กฎใช้ม้วนกลับบ้านไม่ได้ — เดินไปที่ประตูกลับหมู่บ้าน': '🩸 No return scroll in the Lawless Land — walk to the village gate',
   '💀 ถูกล้มในดินแดนไร้กฎ — ของที่ฟาร์มได้รอบนี้ตกอยู่ที่พื้น': '💀 Felled in the Lawless Land — what you farmed this visit dropped on the ground',
   '🩸 แมพใหม่! Free PK — ดินแดนไร้กฎ: ฆ่าไม่เลี้ยง ตีกันได้ทุกคน • กดปุ่ม 🩸 Free PK ซ้ายบนได้เลย': '🩸 New map! Free PK — the Lawless Land: no mercy, everyone can fight everyone • tap the 🩸 Free PK button (top left)',
+  'ตีคนด้วยมือ — ปิดออโต้แล้ว': 'Hitting a player by hand — AUTO off', 'ล็อคเป้า': 'Target locked', 'ปลดล็อคเป้า': 'Target released',
   'ผู้ครองบัลลังก์': 'Throne holder', 'บัลลังก์ว่าง — ล้มผู้เล่นเพื่อครอง': 'The throne is empty — fell a player to take it', 'คุณครองบัลลังก์ดินแดนไร้กฎ!': 'You hold the throne of the Lawless Land!',
   '💀 ถูกล้มในดินแดนไร้กฎ': '💀 Felled in the Lawless Land', '🎒 กระเป๋าเต็ม — เก็บของที่พื้นไม่ได้': '🎒 Bag full — cannot pick it up',
   'ดินแดนไร้กฎ: ตีกันได้ทุกคน (ไม่มีปาร์ตี้) • ถูกผู้เล่นล้ม = ของที่ฟาร์มในแมพนี้รอบนี้ตกพื้น • ชุดที่ใส่ไม่หลุด • ออกได้ทางประตูเท่านั้น': 'Lawless Land: everyone can fight everyone (no party) • felled by a player = what you farmed here this visit drops • worn gear never drops • leave by the gates only',
