@@ -37,8 +37,9 @@ git log --oneline -3      # บนสุดต้องเป็น "Restore the
 
 ## 2. แล้วอ่านต่อ
 1. `HANDOFF.md` หัวข้อ §0 (สถานะล่าสุด ใหม่สุดอยู่บนสุด)
-2. `.claude/skills/mourncrown-dev/SKILL.md` วิธีทำงาน แก้บัค และทดสอบในเกมจริงด้วย Playwright
-3. `.claude/skills/pixellab-art/SKILL.md` ก่อนเจนภาพ PixelLab ทุกครั้ง
+2. `.claude/skills/mourncrown-knowledge/SKILL.md` — **เกมทั้งเกม**: ทุกระบบ ทุกไฟล์ แมพ อาชีพ ไอเทม เซิร์ฟ หลังบ้าน ฐานข้อมูล บทเรียนจากบัค
+3. `.claude/skills/mourncrown-dev/SKILL.md` วิธีทำงาน แก้บัค และทดสอบในเกมจริงด้วย Playwright
+4. `.claude/skills/pixellab-art/SKILL.md` ก่อนเจนภาพ PixelLab ทุกครั้ง
 
 ## 3. กฎของผู้กำกับ (ต้องทำตามทุกข้อ)
 - ผู้กำกับพิมพ์ไทยสั้น ๆ → **ตอบไทยสั้น ๆ ทุกครั้งต้องบอกความเสี่ยง + ยอด PixelLab** (ตอนส่งต่อเหลือ $0.49) + ข้อความ Discord ใน code block แบบคุยชิล ๆ

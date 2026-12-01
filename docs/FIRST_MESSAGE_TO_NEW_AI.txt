@@ -2,7 +2,7 @@
 repo: seeker6131/Mourncrown · ใช้ branch: ccr-dcfcac78-b3qj60 (ของล่าสุดอยู่ที่นี่ และที่ ccr-094079ee-cvxqav ซึ่งตรงกัน)
 
 ก่อนอัพครั้งแรก: ตั้ง environment ตาม docs/START_HERE_AI3.md ข้อ 1.5 (Cloudflare token + PixelLab key เป็น network secret, allowed hosts)
-งานแรก: อ่าน docs/START_HERE_AI3.md, HANDOFF.md §0, .claude/skills/mourncrown-dev/SKILL.md แล้วรันตรวจให้ผ่าน แล้วรายงานว่าพร้อม
+งานแรก: อ่าน docs/START_HERE_AI3.md, HANDOFF.md §0 และ skill ทั้ง 3 ใน .claude/skills/ (mourncrown-knowledge = รู้จักเกมทั้งเกม, mourncrown-dev = วิธีทำงาน, pixellab-art = ภาพ) แล้วรันตรวจให้ผ่าน แล้วรายงานว่าพร้อม
 
 กฎ:
 - ตรวจก่อนอัพทุกครั้ง (ห้ามต่อ | grep): npx tsc --noEmit -p . && npx tsc --noEmit --strict --target es2022 --module esnext --moduleResolution bundler --skipLibCheck --resolveJsonModule server/worker.ts && npm test && npm run build
