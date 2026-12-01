@@ -218,7 +218,7 @@ export const handlers = {
   /** (map room) a roaming boss died: gold / EXP by your share of the damage; items only for the one who struck it down —
    *  Rare and up (Super Rare sometimes, Legend / SL rarely; never Common / Uncommon). Rates are never shown in the game. */
   wbKill(s: GameState, a: { sid: number; key: string; kind: MonsterKind; lv: number; share: number; killer: boolean }, c: Ctx) {
-    const n = mem.map; if (!n || n === WILD || isDungeon(n) || (!STAGES[n - 1] && !isHeaven(n))) return no('map');
+    const n = mem.map; if (!n || n === WILD || isDungeon(n) || (!STAGES[n - 1] && !isHeaven(n) && !isFpk(n))) return no('map');
     const L = isHeaven(n) ? (HEAVEN_LAND.boss.key === a.key && HEAVEN_LAND.boss.kind === a.kind ? HEAVEN_LAND : null) : LANDS.find(l => l.boss.key === a.key && l.boss.kind === a.kind), base = MONSTERS[a.kind]; if (!L || !base) return no('kind');   // (🪽 Fallen Heaven: its own boss every 10 minutes)
     if (!rateOk('wb', 3, c.now)) return no('rate');
     const lv = Math.max(1, Math.min(100, Math.round(Number(a.lv) || 1))), share = Math.max(0, Math.min(1, Number(a.share) || 0)), st = scaleStats(base, lv, true), dps = dpsOf(s);
@@ -236,7 +236,7 @@ export const handlers = {
     const wd = s as GameState & { wbDay?: { day: string; n: number } }, today = dayKey(c.now); if (wd.wbDay?.day !== today) wd.wbDay = { day: today, n: 0 }; wd.wbDay.n++;
     const low = !isHeaven(n) && (s.level - lv >= WB_OVER || wd.wbDay.n > WB_DAY);
     const gold = Math.round((est.gold[0] + est.gold[1]) / 2 * 10 * share * (vip ? 1.3 : 1) * (low ? WB_LOW.gold : 1)), exp = Math.min(Math.round(est.exp * 8 * d.expBonus * share), Math.round(expToNext(s.level) * WB_EXP_CAP));
-    s.gold += gold; const levels = gainExp(s, exp);
+    s.gold += gold; const levels = gainExp(s, exp); if (isFpk(n) && gold) warBag(s).gold += gold;   // (🩸 Free PK: at stake like any gold farmed there)
     const drops: { did: number; id: string; qty: number; rar: number; set?: string }[] = [], gear: { id: string; rar: number }[] = [];
     // (director 23 Nov: "everyone may hit it") not only the one who strikes it down: every hero who did 5%+ rolls an item
     const helper = !a.killer && share >= WB_HELP;

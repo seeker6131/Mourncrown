@@ -521,7 +521,7 @@ export class TopDownScene extends Phaser.Scene {
     this.crowd = undefined; this.farm = null; this.grid = undefined; this.hgrid = undefined; this.path = null; this.lamps = []; this.fires = []; this.nodes = []; this.casts = []; this.tall = []; this.faded.clear(); this.dayT = -1e9; this.reserved = new Set(); this.dead = false; this.attacking = false; this.portals = []; this.skillReady = {};
     this.autoHome = null; this.autoTarget = null; this.autoBoss = null; this.autoBad.clear(); this.farmJob = null; this.swingOn = { t: null, hp: 0, at: 0 };   // (1 Dec: AUTO's circle and targets from the last visit of this map stayed — the circle sat on an old spot by a wall)
     this.combat = new Combat(this as never); this.rv = undefined; raidFlag.on = this.townRaid; raidFlag.wave = 0; this.events.once('shutdown', () => { raidFlag.on = false; });
-    wbFlag.on = isWbMap(this.stageN); arenaFlag.on = isArena(this.stageN); fpkFlag.on = isFpk(this.stageN); this.fpkIn = this.time.now; this.fpkLock = ''; this.fpkLockG = undefined; this.fpkLockT = undefined; document.getElementById('mc-fpk')?.remove(); if (fpkFlag.on) { const k = this.fpkHud().querySelector<HTMLDivElement>('#mc-fpk-k'); if (k) k.textContent = `👑 ${tr('บัลลังก์ว่าง — ล้มผู้เล่นเพื่อครอง')}`; } this.arenaOver = false; this.events.once('shutdown', () => { wbFlag.on = false; arenaFlag.on = false; fpkFlag.on = false; this.warMusic?.stop(); this.warMusic = undefined; document.getElementById('mc-arena')?.remove(); });
+    wbFlag.on = isWbMap(this.stageN); arenaFlag.on = isArena(this.stageN); fpkFlag.on = isFpk(this.stageN); this.fpkIn = this.time.now; this.fpkLock = ''; this.pkOn = false; this.fpkLockG = undefined; this.fpkLockT = undefined; document.getElementById('mc-fpk')?.remove(); if (fpkFlag.on) { const k = this.fpkHud().querySelector<HTMLDivElement>('#mc-fpk-k'); if (k) k.textContent = `👑 ${tr('บัลลังก์ว่าง — ล้มผู้เล่นเพื่อครอง')}`; } this.arenaOver = false; this.events.once('shutdown', () => { wbFlag.on = false; arenaFlag.on = false; fpkFlag.on = false; this.warMusic?.stop(); this.warMusic = undefined; document.getElementById('mc-arena')?.remove(); });
     if (wbFlag.on || arenaFlag.on) { this.warMusic = new WarMusic(); this.time.delayedCall(600, () => this.warMusic?.start()); }   // (🥁 director: war music in the boss room)
     this.blocked = new Uint8Array((MW / CELL) * (MH / CELL)); this.hard = new Uint8Array(this.blocked.length); this.softProps = this.stageN > 0;
     this.paintGround();
@@ -2708,8 +2708,9 @@ export class TopDownScene extends Phaser.Scene {
     castQ.n = Math.min(50, castQ.n + 1);
     this.arenaAim();   // (⚔ the temple: face the nearest hero, the effect lands on them)
     // (director 29 Nov: "I stood watching them hit the roaming boss — no effects, no sound") the skill's name goes to the others
+    //  (director 1 Dec: "everyone sees every skill of everyone, like ROV") — on every fighting map now
     //  on a map where a roaming boss / bounty lord is out too (their game shows its effect + sound: world/others.ts bossOut)
-    const loud = this.townRaid || isWbMap(this.stageN) || isArena(this.stageN) || isFpk(this.stageN) || this.combat.mons.some(m => m.alive && (m.wb || m.bounty));
+    const loud = this.townRaid || this.stageN > 0 || isWbMap(this.stageN) || isArena(this.stageN) || isFpk(this.stageN) || this.combat.mons.some(m => m.alive && (m.wb || m.bounty));
     { const sk = SKILL_BY_ID[id]; if (sk && sk.kind !== 'heal' && sk.kind !== 'shield' && sk.kind !== 'buff') this.pvpStrike('sk'); }   // (⚔ battlefield: an attack skill can strike a hero)
     if (hasAnim(this.F.key, this.swing)) {
       this.attacking = true; playAnim(this.hero, this.F.key, this.swing, this.dir, false); if (!loud && (this.wild || !skinShown(s))) this.link?.hit(this.swing, this.dir);
@@ -2903,13 +2904,11 @@ export class TopDownScene extends Phaser.Scene {
   pvpStrike(k: 'atk' | 'sk') {
     if ((!isPvp(this.stageN) && !isArena(this.stageN) && !isFpk(this.stageN)) || !this.link) return;
     if (isFpk(this.stageN) && this.time.now - this.fpkIn < FPK_SHIELD_MS) return;   // (🩸 just arrived: the room refuses it anyway)
-    if (isFpk(this.stageN)) {   // 🩸 (director 1 Dec) only the hero tapped and locked on is struck; AUTO never strikes a hero — a
-      //  swing / skill pressed by hand on the locked hero turns AUTO off ("hitting people by hand cancels AUTO")
-      const o = this.fpkLockOn(); if (!o || this.byAuto) return;
+    if (isFpk(this.stageN)) {   // 🩸 (director 1 Dec) heroes are struck only in "hit people" mode (the ⚔ button / a tap on a hero), and then only the locked one
+      if (!this.pkOn) return;
+      const o = this.pkTarget(); if (!o) return;
       const ranged = isRangedHero(S(), this.F.key) || k === 'sk', d = Math.hypot(o.x - this.hero.x, o.y - this.hero.y);
-      if (d > (ranged ? 170 : 58)) return;
-      if (S().auto) { S().auto = false; this.autoTarget = null; this.autoBoss = null; bus.emit(EV.STATE_CHANGED); bus.emit(EV.TOAST, `⚔ ${tr('ตีคนด้วยมือ — ปิดออโต้แล้ว')}`, '#ffb08a'); }
-      this.link.pa(o.id, k);
+      if (d <= (ranged ? 170 : 58)) this.link.pa(o.id, k);
       return;
     }
     const h = this.hero, ranged = isRangedHero(S(), this.F.key) || k === 'sk', reach = ranged ? 170 : 58;
@@ -2925,6 +2924,7 @@ export class TopDownScene extends Phaser.Scene {
     const s = S(), h = this.hero;
     if (e.t === 'php') {
       if (e.id === me) {   // I was hit: the room's count is the truth (never more HP than it says)
+        if (isFpk(this.stageN) && S().auto && !this.pkOn && e.by && this.link?.others.has(e.by)) { this.fpkLock = e.by; this.pkToggle(true, true); bus.emit(EV.TOAST, `⚔ ${tr('โดนตี! ออโต้สวนกลับ')}`, '#ff8a6a'); }   // (🩸 players 1 Dec: hit by a hero while on AUTO = strike back)
         const d = derive(s), hp = Math.round(d.maxHp * e.hp / 100); if (hp < s.hp) s.hp = Math.max(0, hp);
         this.combat.float(h.x, h.y - 40, `-${e.dmg}`, '#ff5a4a', 11); h.setTintFill(0xff8a7a); this.time.delayedCall(80, () => h.clearTint()); { const by = this.link?.others.get(e.by), f = by ? (this.peers?.views.get(e.by)?.form ?? '') : ''; if (by) sfx.hitBy(atkLine(clsOfForm(f), f)); } sfx.hurt?.();   // (the blow landing on me, by their class, then my grunt)
       } else { const o = this.link?.others.get(e.id); if (o) { o.hp = e.hp; this.combat.float(o.x, o.y - 40, `-${e.dmg}`, e.by === me ? '#ffd84a' : '#ffffff', 10); if (e.by === me) { sfx.hit(); fx2(this, 'fx_hit_crit', o.x, o.y - 18, o.y + 2, 0.8); } } }   // (⚔ my hit on a hero: its sound + a spark on them — director: "no hit sound")
@@ -3135,6 +3135,32 @@ export class TopDownScene extends Phaser.Scene {
   /** 🎯 the hero locked on (tap a hero — director 1 Dec: "tap anyone's character and it locks; no AUTO for hitting people") */
   /** set while AUTO itself swings / casts (a hand press is never this) */
   byAuto = false;
+  /** 🩸 "hit people" mode (the ⚔ button — director 1 Dec: "AUTO switches to hunting people"): chase the locked / nearest hero
+   *  and strike heroes only (no monster is touched); with no hero in reach AUTO farms monsters as usual */
+  pkOn = false;
+  pkToggle(on = !this.pkOn, quiet = false) {
+    if (!isFpk(this.stageN)) return;
+    this.pkOn = on; if (!on) this.fpkLock = '';
+    if (!quiet) { sfx.click(); bus.emit(EV.TOAST, on ? `⚔ ${tr('โหมดตีคน: ไล่ตีคนที่ใกล้ที่สุด / คนที่จิ้ม (ไม่ตีมอน)')}` : `🐺 ${tr('กลับมาตีมอน')}`, on ? '#ff8a6a' : '#c8e8a0'); }
+    bus.emit('fpk:pk', on);
+  }
+  /** the hero to hit now: the locked one, else the nearest in sight (which then is locked) */
+  pkTarget() {
+    const o0 = this.fpkLockOn(); if (o0 || !this.link) return o0;
+    const h = this.hero; let best: { o: ReturnType<TopDownScene['fpkLockOn']>; d: number } | null = null;
+    for (const o of this.link.others.values()) { const d = Math.hypot(o.x - h.x, o.y - h.y); if (o.hp > 0 && d < 320 && (!best || d < best.d)) best = { o, d }; }
+    if (!best?.o) return null;
+    this.fpkLock = best.o.id; return best.o;
+  }
+  /** "hit people" mode with a hero to go for: walk to them, swing when in reach (AUTO's own step waits) */
+  pkStep(time: number): [number, number] | null {
+    const o = this.pkTarget(); if (!o) return null;
+    const h = this.hero, ranged = isRangedHero(S(), this.F.key), d = Math.hypot(o.x - h.x, o.y - h.y);
+    if (d > (ranged ? 150 : 44)) return this.steer(o, o.x, o.y, time) ?? [(o.x - h.x) / d, (o.y - h.y) / d];
+    this.dir = (Math.round((Math.PI / 2 - Math.atan2(o.y - h.y, o.x - h.x)) / (Math.PI / 4)) % 8 + 8) % 8;
+    this.attack();
+    return [0, 0];
+  }
   fpkLock = ''; fpkLockG?: Phaser.GameObjects.Graphics; fpkLockT?: Phaser.GameObjects.Text;
   /** the locked hero, if still here, standing and in sight (else the lock ends) */
   fpkLockOn() {
@@ -3150,13 +3176,14 @@ export class TopDownScene extends Phaser.Scene {
     for (const o of this.link.others.values()) { const d = Math.hypot(o.x - w.x, o.y - 16 - w.y); if (d < 24 && o.hp > 0 && (!best || d < best.d)) best = { id: o.id, name: (o as { name?: string }).name ?? '', d }; }
     if (!best) return false;
     sfx.click();
-    if (this.fpkLock === best.id) { this.fpkLock = ''; bus.emit(EV.TOAST, `🎯 ${tr('ปลดล็อคเป้า')}`, '#c8c8c8'); return true; }
-    this.fpkLock = best.id; bus.emit(EV.TOAST, `🎯 ${tr('ล็อคเป้า')}: ${best.name}`, '#ff8a6a');
+    if (this.fpkLock === best.id && this.pkOn) { this.pkToggle(false, true); bus.emit(EV.TOAST, `🎯 ${tr('ปลดล็อคเป้า')}`, '#c8c8c8'); return true; }
+    this.fpkLock = best.id; this.pkToggle(true, true); bus.emit(EV.TOAST, `🎯 ${tr('ล็อคเป้า')}: ${best.name}`, '#ff8a6a');
     return true;
   }
   /** the red ring under the locked hero, every frame */
   fpkLockDraw() {
-    const o = isFpk(this.stageN) ? this.fpkLockOn() : null;
+    const o = isFpk(this.stageN) && this.pkOn ? this.fpkLockOn() : null;
+    this.combat.pvpOnly = !!o;   // (🩸 a hero to hit: swings / skills touch heroes only)
     if (!o) { this.fpkLockG?.clear(); this.fpkLockT?.setVisible(false); return; }
     if (!this.fpkLockG?.active) this.fpkLockG = this.add.graphics();
     if (!this.fpkLockT?.active) this.fpkLockT = this.add.text(0, 0, '🎯', { fontFamily: 'sans-serif', fontSize: '10px', resolution: 6 }).setOrigin(0.5, 1);
@@ -3170,7 +3197,7 @@ export class TopDownScene extends Phaser.Scene {
     let box = document.getElementById('mc-fpk');
     if (!box) {
       box = document.createElement('div'); box.id = 'mc-fpk';
-      box.style.cssText = 'position:fixed;left:calc(env(safe-area-inset-left,0px) + 52px);top:calc(env(safe-area-inset-top,0px) + 96px);z-index:6;pointer-events:none;font:700 11px system-ui;display:flex;flex-direction:column;gap:3px;max-width:230px';
+      box.style.cssText = 'position:fixed;left:calc(env(safe-area-inset-left,0px) + 52px);top:calc(env(safe-area-inset-top,0px) + 96px);z-index:6;pointer-events:none;font:700 11px system-ui;display:flex;flex-direction:column;gap:3px;max-width:270px';
       box.innerHTML = '<div id="mc-fpk-k" style="padding:3px 8px;border-radius:8px;background:rgba(50,8,8,.82);border:1px solid #d9a03a;color:#ffe07a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div><div id="mc-fpk-f" style="display:flex;flex-direction:column;gap:2px"></div>';
       document.body.appendChild(box); this.events.once('shutdown', () => document.getElementById('mc-fpk')?.remove());
     }
@@ -3198,7 +3225,7 @@ export class TopDownScene extends Phaser.Scene {
     const h = this.hero; let best: { x: number; y: number; d: number } | null = null;
     for (const o of this.link.others.values()) { const d = Math.hypot(o.x - h.x, o.y - h.y); if (d <= reach && o.hp > 0 && (!best || d < best.d)) best = { x: o.x, y: o.y, d }; }
     if (!best) return;
-    if (isFpk(this.stageN)) { const o = this.fpkLockOn(); if (!o || this.byAuto || Math.hypot(o.x - h.x, o.y - h.y) > reach) return; best = { x: o.x, y: o.y, d: 0 }; }   // (🩸 only the locked hero; AUTO never turns on heroes)
+    if (isFpk(this.stageN)) { const o = this.pkOn ? this.pkTarget() : null; if (!o || Math.hypot(o.x - h.x, o.y - h.y) > reach) return; best = { x: o.x, y: o.y, d: 0 }; }   // (🩸 "hit people" mode: the locked hero only)
     this.dir = (Math.round(Math.atan2(best.x - h.x, best.y - h.y) / (Math.PI / 4)) + 8) % 8;
     this.arenaTgt = { x: best.x, y: best.y - 18, at: this.time.now };
   }
@@ -3449,7 +3476,10 @@ export class TopDownScene extends Phaser.Scene {
     if ((mx || my || S().auto) && this.walkGoal) { this.walkStop(); this.navGo = null; }   // (the stick or AUTO takes over — and the quest walk is called off)
     if (follow.id && (mx || my)) { setFollow(''); bus.emit(EV.TOAST, '👣 เลิกเดินตามแล้ว (ขยับเอง)', '#ffd8a0'); }   // (👣 the stick takes over)
     else if (follow.id && !this.dead && !this.attacking && !this.panelBlocks && !this.selectUi) { const f = this.followStep(time); if (f) [mx, my] = f; }
-    if (S().auto && !mx && !my && !this.dead && !this.attacking && !this.panelBlocks && !this.selectUi) [mx, my] = this.autoStep(time);
+    let pkMoved = false;
+    if (this.pkOn && isFpk(this.stageN) && !mx && !my && !this.dead && !this.attacking && !this.panelBlocks && !this.selectUi) { const r = this.pkStep(time); if (r) { [mx, my] = r; pkMoved = true; } }   // (🩸 hit people mode: a hero to go for comes first)
+    if (pkMoved) { /* the hunt for a hero */ }
+    else if (S().auto && !mx && !my && !this.dead && !this.attacking && !this.panelBlocks && !this.selectUi) [mx, my] = this.autoStep(time);
     else if (this.walkGoal && !this.dead && !this.attacking && !this.panelBlocks && !this.selectUi) [mx, my] = this.walkStep(time);
     const len = Math.hypot(mx, my);
     const h = this.hero; this.heroMoving = false;

@@ -70,3 +70,22 @@ describe('🩸 Free PK — ดินแดนไร้กฎ (director 1 Dec)', 
     expect(b).toBe(60);
   });
 });
+
+import { MapSim, type Grid, type SimPlayer } from '../src/server/mapSim';
+import { HEAVEN_BOSS_MS } from '../src/world/stages';
+import { FPK_BOSS } from '../src/systems/fpk';
+describe('👹 Free PK boss — every 10 minutes, rock hard, its HP never grows', () => {
+  const grid = (): Grid => { const c = 8, w = 240, h = 168; return { w, h, c, bits: new Uint8Array(Math.ceil(w * h / 8)), clear: [{ x: 600, y: 600, r: 90 }], gate: { x: 46, y: 600 } }; };
+  const bossHp = (players: SimPlayer[]) => {
+    let seed = 5; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    const sim = new MapSim('m900', grid(), rnd); const t0 = 7 * HEAVEN_BOSS_MS + 1234;
+    sim.run(t0, players); expect(sim.wbAt).toBe(8 * HEAVEN_BOSS_MS);
+    for (let t = 8 * HEAVEN_BOSS_MS - 1000; t < 8 * HEAVEN_BOSS_MS + 2000; t += 200) sim.run(t, players);
+    const b = sim.boss(); expect(b?.mob.key).toBe(FPK_LAND.boss.key); expect(b?.lv).toBe(FPK_BOSS.lv); return b!.max;
+  };
+  it('the same HP for one weak hero as for many strong ones', () => {
+    const one = bossHp([{ id: 'A', x: 900, y: 900, hp: 100, lv: 5 }]);
+    const many = bossHp(Array.from({ length: 12 }, (_, i) => ({ id: 'P' + i, x: 900 + i * 10, y: 900, hp: 100, lv: 100 })));
+    expect(many).toBe(one); expect(one).toBeGreaterThan(1e5);
+  });
+});

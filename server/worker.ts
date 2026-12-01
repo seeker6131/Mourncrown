@@ -1948,7 +1948,7 @@ export class Room {
       // ⚔ (director 23 Nov: "a roaming boss must take 1-2 minutes; everyone may hit it") a new hitter makes the boss tougher by
       //  their own damage: its HP is at least WB_MIN_SECS of everyone's damage together, so a strong hero cannot end it in
       //  seconds before newer players arrive (never weaker; the Fallen Heaven's boss has its own rules)
-      if (r.wb && me.dps && !isHeaven(mapOfRoom(room)) && !(r.hd ??= {})[me.id]) {
+      if (r.wb && me.dps && !isHeaven(mapOfRoom(room)) && !isFpk(mapOfRoom(room)) && !(r.hd ??= {})[me.id]) {   // (🩸 Free PK: its HP never grows — director 1 Dec)
         r.hd[me.id] = me.dps * 0.8; const floor = Object.values(r.hd).reduce((a, b) => a + b, 0) * WB_MIN_SECS;
         if (r.max < floor) { const add = floor - r.max; r.max += add; r.hp += add; }
       }

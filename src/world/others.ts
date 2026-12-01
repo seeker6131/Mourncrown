@@ -51,18 +51,20 @@ export class OtherPlayers {
       const v = this.views.get(e.id), k = v ? (hasAnim(v.form, e.k) ? e.k : hasAnim(v.form, 'attack') ? 'attack' : '') : ''; if (!v || !k) return;
       v.dir = e.d; v.busy = this.sc.time.now + 450; playAnim(v.sp, v.form, k, e.d, false);
       v.sp.off('animationcomplete').once('animationcomplete', () => { if (!v.moving && v.sp.active) setIdle(v.sp, v.form, v.dir); });
-      if (!e.s && (arenaFlag.on || fpkFlag.on || raidFlag.on || wbFlag.on || this.bossOut())) {   // (⚔ the temple / a boss fight — director: "the sounds must be 100%") their normal swing, by class
+      if (!e.s && this.allFx()) {   // (⚔ the temple / a boss fight — director: "the sounds must be 100%") their normal swing, by class
         const me = (this.sc as unknown as { hero?: { x: number; y: number } }).hero, d = me ? Math.hypot(me.x - v.sp.x, me.y - v.sp.y) : 0;
         if (d < 320) sfx.atk(atkLine(clsOfForm(v.form), v.form));
       }
       if (v.sk && !gfx.low) { this.skinHit(v, e.s, e.d); return; }   // (💎 director 25 Nov: everyone sees a skin's own effects — its skills and its normal hits, in the village too)
-      if (e.s && (raidFlag.on || wbFlag.on || arenaFlag.on || fpkFlag.on || this.bossOut())) this.skillFx(v, e.s, e.d);   // (🌋 director: in the world boss's room everyone's skills show too — 29 Nov: and on any map while a roaming boss / bounty lord is out; the sound even on low graphics)
+      if (e.s && this.allFx()) this.skillFx(v, e.s, e.d);   // (🌋 director: in the world boss's room everyone's skills show too — 29 Nov: and on any map while a roaming boss / bounty lord is out; the sound even on low graphics)
     }
   }
   /** (director 29 Nov: "hear and see the others' skills when they fight the boss — make it epic") a roaming boss / bounty lord
    *  is alive on this map */
   /** another hero's skill sound (director 29 Nov: "every sound must be there"): always heard in sight, softer than your own */
   private vol(d: number) { if (fpkFlag.on) return d > 700 ? 0 : Math.max(0.55, Math.min(1, 1.1 - d / 900)); return d > 640 ? 0 : Math.max(0.3, Math.min(0.6, 0.7 - d / 1200)); }   // (director: "not loud — just there"; 🩸 Free PK: full sound near you — director 1 Dec: with sound, never faint)
+  /** (director 1 Dec: "everyone sees every skill of everyone — like ROV") every fighting map shows the others' swings and skills */
+  private allFx() { return arenaFlag.on || fpkFlag.on || raidFlag.on || wbFlag.on || this.bossOut() || ((this.sc as unknown as { stageN?: number }).stageN ?? 0) > 0; }
   private bossOut() { const c = (this.sc as unknown as { combat?: { mons: { alive: boolean; wb?: unknown; bounty?: unknown }[] } }).combat; return !!c?.mons.some(m => m.alive && (m.wb || m.bounty)); }
   /** 💎 another player's skin: its own effect for this skill (or its normal hit when no skill), in front of them / around them */
   private skinHit(v: View, skill: string | undefined, d: number) {
@@ -70,7 +72,7 @@ export class OtherPlayers {
     const self = !!sk && ['buff', 'heal', 'shield', 'spin', 'nova'].includes(sk.kind), far = !!sk && ['rain', 'shot', 'pierce'].includes(sk.kind);
     const dist = self ? 0 : far ? 50 : 22, at = () => ({ x: v.sp.x + fx * dist, y: v.sp.y - 18 + fy * dist * 0.6 });
     this.sc.time.delayedCall(sk ? (far ? 300 : 120) : 200, () => { if (!v.sp.active) return; const p = at(); skinFxAt(this.sc, def, sk ? skill! : 'hit', p.x, p.y, v.sp.y + 3, { flip: fx < -0.2, alpha: 1 }); });
-    if (skill && (raidFlag.on || wbFlag.on || arenaFlag.on || fpkFlag.on || this.bossOut())) { const me = (this.sc as unknown as { hero?: { x: number; y: number } }).hero, dd = me ? Math.hypot(me.x - v.sp.x, me.y - v.sp.y) : 0; if (sk && this.vol(dd) > 0) playSkill(sk, this.vol(dd)); }
+    if (skill && this.allFx()) { const me = (this.sc as unknown as { hero?: { x: number; y: number } }).hero, dd = me ? Math.hypot(me.x - v.sp.x, me.y - v.sp.y) : 0; if (sk && this.vol(dd) > 0) playSkill(sk, this.vol(dd)); }
   }
   /** ⚔ a friend's skill on a boss map (the raid, the world boss, a roaming boss / bounty lord out): its effect, a little fainter,
    *  and its sound, softer than your own and fading with distance */

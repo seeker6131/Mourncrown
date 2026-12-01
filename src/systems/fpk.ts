@@ -16,6 +16,9 @@ export const FPK_SHIELD_MS = 10000;
 export const FPK_REPEAT = 3, FPK_REPEAT_MS = 10 * 60000;
 /** a fallen hero's loot stays on the ground this long */
 export const FPK_DROP_MS = 60000;
+/** 👹 the boss (director 1 Dec: "a boss every 10 minutes, rock hard — its HP must never grow"): on every 10th minute of the
+ *  clock, one fixed level, HP = a lone hero's roaming boss of that level x hp — the same however many come or how strong they are */
+export const FPK_BOSS = { lv: 90, hp: 8, atk: 1.6 };
 /** set while the map is on screen (world/others.ts: every skill effect + sound at full strength) */
 export const fpkFlag = { on: false };
 /** counts a kill of `victim` by `killer` (the room's memory); true = this fall drops the bag */

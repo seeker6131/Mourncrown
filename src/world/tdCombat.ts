@@ -436,13 +436,13 @@ export class Combat {
   /** where a skill's effect lands: the nearest monsters — or, in the Golden Temple (no monsters), the hero it was aimed at
    *  (director 29 Nov: "skills fire anywhere, never on the hero") — a picture only, the room decides the hit */
   visTargets(r: number): Mon[] {
-    const n = this.nearest(r); if (n.length) return n;
+    const n = this.pvpOnly ? [] : this.nearest(r); if (n.length) return n;
     const t = (this.s as unknown as { arenaTgt?: { x: number; y: number; at: number } }).arenaTgt;
     return t && this.s.time.now - t.at < 1200 ? [{ x: t.x, y: t.y, alive: true, m: { size: 44 } } as unknown as Mon] : [];
   }
   nearest(r: number) { const h = this.s.hero; return this.alive().filter(m => Math.hypot(m.x - h.x, m.y - h.y) < r).sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y)); }
   hitSk(m: Mon, sk: SkillDef, knock = 0) {
-    if (!m.alive) return 0;
+    if (!m.alive || this.pvpOnly) return 0;   // (🩸 "hit people" mode: skills never touch monsters)
     const r = skillHit(S(), sk, m.def, Math.random, isBossy(m));
     this.passTags(m, derive(S()), r.crit);
     this.hurtMon(m, r.dmg, r.crit, sk.stat === 'matk');
@@ -702,6 +702,8 @@ export class Combat {
   /** hero swing: hit monsters in front (melee) or the nearest in sight (ranged forms) */
   /** the foe AUTO wants hit by the next swing (used once) */
   prefer: Mon | null = null;
+  /** 🩸 Free PK "hit people" mode with a hero to hit: swings and skills strike that hero only, never a monster */
+  pvpOnly = false;
   heroAttack(formKey: string, mult = 1) {   // (mult: the swing's share when swings are paced by attack speed — TopDownScene.attack)
     const h = this.s.hero, d = derive(S()), ranged = isRangedHero(S(), formKey);
     const fx = Math.sin(this.s.dir * Math.PI / 4), fy = Math.cos(this.s.dir * Math.PI / 4);
@@ -710,7 +712,7 @@ export class Combat {
       if (ranged) return dist < RANGED_REACH + 30;   // (players 26 Nov: a bow / staff must shoot from far — was 150)
       const reach = 30 + m.m.size * 0.25;
       return dist < reach && (dx * fx + dy * fy) > -6;
-    }).sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y));
+    }).filter(() => !this.pvpOnly).sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y));
     // (1 Dec — Prx / BaNaNa: "boss / elite first, yet it shoots the crab next to me") AUTO's chosen foe is hit first when in
     //  reach; a bow / staff used to shoot only the nearest monster, whatever AUTO had picked
     const pf = this.prefer; this.prefer = null;
@@ -722,6 +724,8 @@ export class Combat {
     this.s.time.delayedCall(hitMs(formKey, formKey === 'hg' ? (hasAnim('hg', 'hunt') ? 'hunt' : 'chop') : 'attack', ranged ? 260 : 120), () => {
       const sd = this.skinDef(), pl = hasFx2('fx_hit_sword'), wfx = sd ? sd.fire[0] : strikeColor(S());   // 💎 the weapon effect colour (diamond shop) — every class line (director)
       if (!sd && !ranged && (!pl || formKey === 'hg' || wfx !== null)) this.slash(h.x + fx * 10, h.y - 14 + fy * 6, this.s.dir, formKey);
+      if (!hits.length && ranged) { const t = (this.s as unknown as { arenaTgt?: { x: number; y: number; at: number } }).arenaTgt;
+        if (t && this.s.time.now - t.at < 1500) { const fake = { x: t.x, y: t.y + 18, alive: true, m: { size: 44 } } as unknown as Mon; if (magic) this.magicBolt(h.x, h.y - 20, fake, wfx ?? (formKey === 'hr9' ? 0xff3a5a : formKey === 'hr8' ? 0xc08aff : 0x6ad8ff)); else this.arrow(h.x, h.y - 18, fake, false, wfx ?? undefined); } }   // (🩸 shooting a hero: the arrow / bolt flies to them — players 1 Dec "can't see it")
       for (const m of hits) {
         if (!m.alive) continue;
         if (ranged) { if (magic) this.magicBolt(h.x, h.y - 20, m, wfx ?? (formKey === 'hr9' ? 0xff3a5a : formKey === 'hr8' ? 0xc08aff : 0x6ad8ff), pl); else this.arrow(h.x, h.y - 18, m, pl, wfx ?? undefined); }

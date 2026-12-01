@@ -527,6 +527,19 @@ ${tr('ตีกันได้ทุกคน')}`, 7.5, '#ffb0a0', { backgroundC
       const z = this.add.zone(0, 0, 54, 26).setInteractive();
       z.on('pointerup', () => { sfx.click(); this.td.toggleAuto(); });
       this.autoBtn.add([this.autoBg, this.autoTx, z]); this.root.add(this.autoBtn);
+      // 🩸 Free PK: the "hit people" switch, left of AUTO (director 1 Dec: "the simplest hit-people button — so it doesn't hit monsters")
+      if (fpkFlag.on) {
+        ensureDot(this);
+        const pb = this.add.container(x - 64, y), pg = this.add.graphics(), pt = k.text(0, 0, `⚔ ${tr('ตีคน')}`, 9, '#ffffff').setOrigin(0.5);
+        const glow = this.add.image(0, 0, 'fx_skin_dot').setTint(0xff2a2a).setBlendMode(Phaser.BlendModes.ADD).setScale(1.6, 0.9).setAlpha(0);
+        const draw = (on: boolean) => { pg.clear().fillStyle(on ? 0x8a1010 : 0x2a1414, 0.92).fillRoundedRect(-30, -13, 60, 26, 7).lineStyle(1.5, on ? 0xffd07a : 0xb05a4a, 1).strokeRoundedRect(-30, -13, 60, 26, 7); pt.setColor(on ? '#ffe07a' : '#ffd0c0'); glow.setAlpha(on ? 0.7 : 0); };
+        const pz = this.add.zone(0, 0, 60, 28).setInteractive();
+        pz.on('pointerup', () => (this.td as unknown as { pkToggle(on?: boolean): void }).pkToggle());
+        pb.add([glow, pg, pt, pz]); this.root.add(pb); draw(!!(this.td as unknown as { pkOn?: boolean }).pkOn);
+        this.tweens.add({ targets: glow, scaleX: 2, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        const onPk = (on: boolean) => { if (pg.active) draw(on); };
+        bus.on('fpk:pk', onPk); this.events.once('shutdown', () => bus.off('fpk:pk', onPk));
+      }
       // 🌙 offline farming on the game screen (director 22 Nov: "clear on the screen; VIP has an aura") — next to AUTO
       { const ob = this.add.container(x, y - 31), og = this.add.graphics(), vip = vipActive(S());   // (above AUTO: the mount button sits on its left)
         const glow = vip && this.textures.exists('fx_glow') ? this.add.image(0, 0, 'fx_glow').setTint(0xffd84a).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.6) : null;

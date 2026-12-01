@@ -4,6 +4,8 @@
 // one who hit them last, home again when that player gets away; bosses add a ground blast and a charge; game animals
 // bolt and now and then kick back. The map's walls come from the players' games (Grid, checked by the room).
 import { WB_SPECIAL_MS, WB_CHARGE_WIND, WB_CHARGE_HIT } from '../systems/worldBoss';
+import { isFpk, fpkStage, FPK_LAND } from '../world/stages';
+import { FPK_BOSS } from '../systems/fpk';
 import { STAGES, WILD, WILD_GAME, LANDS, wildStage, scaleStats, gearHp, isHeaven, heavenStage, HEAVEN_LAND, HEAVEN_MON, HEAVEN_BOSS, HEAVEN_BOSS_MS, bandOfRoom, heavenLevel, type Stage, type StageMon } from '../world/stages';
 import { MONSTERS } from '../data/monsters';
 import { monTarget, respawnMs, lowWater, SIGHT, SEEK_SPEED, SEEK_GIVEUP, packN, PACK_R, WANDER, CLUSTER } from '../systems/spawnRate';
@@ -72,7 +74,7 @@ export class MapSim {
   private seekers = new Map<string, number>();
   constructor(room: string, public grid: Grid, private rnd: () => number = Math.random) {
     this.n = mapOfRoom(room); this.wild = this.n === WILD; this.band = isHeaven(this.n) ? bandOfRoom(room) : -1;
-    this.stage = this.wild ? wildStage(1) : isWbMap(this.n) ? wbossStage(1) : isHeaven(this.n) ? heavenStage(heavenLevel(this.band, [])) : STAGES[this.n - 1] ?? null;
+    this.stage = this.wild ? wildStage(1) : isWbMap(this.n) ? wbossStage(1) : isFpk(this.n) ? fpkStage(FPK_BOSS.lv) : isHeaven(this.n) ? heavenStage(heavenLevel(this.band, [])) : STAGES[this.n - 1] ?? null;
     if (isRaid(this.n) || isWbMap(this.n)) this.regular = false;   // (the raid's monsters come only from startRaid; the world boss's map has only the boss)
     this.sid = 1_000_000 + Math.floor(rnd() * 100_000_000);
   }
@@ -187,8 +189,8 @@ export class MapSim {
   /** the roaming boss: comes, stays a while, goes (only on monster maps, only while somebody is there) */
   private roaming(now: number, players: SimPlayer[]) {
     if (this.wild || !this.stage || !players.length) return;
-    const hv = isHeaven(this.n), next10 = (t: number) => Math.ceil((t + 1) / HEAVEN_BOSS_MS) * HEAVEN_BOSS_MS;   // (🪽 Fallen Heaven: its boss on every 10th minute of the clock — director 22 Nov)
-    if (!this.wbAt) { this.wbAt = hv ? next10(now) : now + this.between(WB.first); return; }
+    const hv = isHeaven(this.n), fp = isFpk(this.n), next10 = (t: number) => Math.ceil((t + 1) / HEAVEN_BOSS_MS) * HEAVEN_BOSS_MS;   // (🪽 Fallen Heaven: its boss on every 10th minute of the clock — director 22 Nov)
+    if (!this.wbAt) { this.wbAt = hv || fp ? next10(now) : now + this.between(WB.first); return; }   // (🩸 Free PK: on every 10th minute too)
     const cur = [...this.mons.values()].find(m => m.wb);
     // director 15 Nov: the roaming boss drifts toward where most players are (its home moves ~100 px every 15 s, it walks there)
     if (cur && !cur.hitT && now > (cur.driftT ?? 0)) {
@@ -203,7 +205,7 @@ export class MapSim {
     if (!this.warned && now >= this.wbAt - 60000) { this.warned = true; this.ev.wb.push({ k: 'warn', sid: 0, key: '', name: '', x: 0, y: 0 }); }   // a minute's warning
     if (now < this.wbAt) return;
     this.warned = false;
-    const mob = hv ? HEAVEN_LAND.boss : LANDS[Math.floor(this.rnd() * LANDS.length)].boss, w0 = wbStats(this.stage.level, players.map(p => p.lv), mob, hv ? 40 : WB.maxPlayers), w = hv ? { ...w0, hp: Math.round(w0.hp * HEAVEN_BOSS.hp) } : w0, at = this.nearCrowd(players) ?? this.spot(players);
+    const mob = hv ? HEAVEN_LAND.boss : fp ? FPK_LAND.boss : LANDS[Math.floor(this.rnd() * LANDS.length)].boss, w0 = fp ? wbStats(FPK_BOSS.lv, [], mob, 1) : wbStats(this.stage.level, players.map(p => p.lv), mob, hv ? 40 : WB.maxPlayers), w = hv ? { ...w0, hp: Math.round(w0.hp * HEAVEN_BOSS.hp) } : fp ? { ...w0, hp: Math.round(w0.hp * FPK_BOSS.hp), atk: Math.round(w0.atk * FPK_BOSS.atk) } : w0, at = this.nearCrowd(players) ?? this.spot(players);   // (🩸 Free PK: one fixed HP — never by who is here)
     const m: SMon = { sid: this.sid++, mob, boss: true, elite: false, animal: false, hp: w.hp, max: w.hp, dmg: {}, alive: true, x: at.x, y: at.y, hx: at.x, hy: at.y, dir: 0, mv: false,
       atT: -1e9, last: -1e9, hitT: 0, wanderT: 0, idle: false, fleeT: 0, spT: -1e9, chT: -1e9, chargeEnd: 0, cvx: 0, cvy: 0, join: now, stuck: 0, wb: true, lv: w.lv, until: now + WB.life };
     this.mons.set(m.sid, m);
@@ -323,13 +325,18 @@ export class MapSim {
     if (!angry || !p) return;
     const who = p.id, sid = m.sid;
     // boss: a blast on the ground where the player stands (everyone inside when it goes off is hit)
-    if (m.boss && dist < 200 && now - m.spT > 6500) {
-      m.spT = now; m.atT = now + 600; m.dir = dirOf(dx, dy); const cx = p.x, cy = p.y;
-      this.ev.fx.push({ sid, k: 'special', x: Math.round(cx), y: Math.round(cy) });
-      this.later.push({ at: now + (m.wbg ? WB_SPECIAL_MS : 1100), f: () => { if (!m.alive) return; for (const q of this.lastPlayers) if (q.hp > 0 && Math.hypot((q.x - cx) / 46, (q.y - cy) / 27.6) < 1) this.ev.atk.push({ to: q.id, sid, k: 'special' }); } });
+    const fpB = m.wb && isFpk(this.n);   // (🩸 Free PK's boss — director 1 Dec: "skills all out, spectacular": blasts twice as often, on up to 3 heroes at once)
+    if (m.boss && dist < 200 && now - m.spT > (fpB ? 3500 : 6500)) {
+      m.spT = now; m.atT = now + 600; m.dir = dirOf(dx, dy);
+      const spots = fpB ? [p, ...this.lastPlayers.filter(q => q.id !== p.id && q.hp > 0 && Math.hypot(q.x - m.x, q.y - m.y) < 260).slice(0, 2)].map(q => ({ x: q.x, y: q.y })) : [{ x: p.x, y: p.y }];
+      for (const sp of spots) {
+        const cx = sp.x, cy = sp.y;
+        this.ev.fx.push({ sid, k: 'special', x: Math.round(cx), y: Math.round(cy) });
+        this.later.push({ at: now + (m.wbg ? WB_SPECIAL_MS : 1100), f: () => { if (!m.alive) return; for (const q of this.lastPlayers) if (q.hp > 0 && Math.hypot((q.x - cx) / 46, (q.y - cy) / 27.6) < 1) this.ev.atk.push({ to: q.id, sid, k: 'special' }); } });
+      }
     }
     // boss: kept at a distance, it flares and charges at where the player stood
-    if (m.boss && !busy && now - m.spT > 1500 && dist > reach + 40 && dist < 230 && now - m.chT > 5500) {
+    if (m.boss && !busy && now - m.spT > 1500 && dist > reach + 40 && dist < 230 && now - m.chT > (fpB ? 3000 : 5500)) {
       m.chT = now; m.chargeEnd = now + (m.wbg ? WB_CHARGE_HIT + 80 : 900); m.dir = dirOf(dx, dy); const tx = p.x, ty = p.y;
       this.ev.fx.push({ sid, k: 'charge', x: Math.round(tx), y: Math.round(ty) });
       this.later.push({ at: now + (m.wbg ? WB_CHARGE_WIND : 380), f: () => { if (!m.alive) return; const ax = tx - m.x, ay = ty - m.y, ad = Math.max(1, Math.hypot(ax, ay)), go = Math.max(0, Math.min(ad - reach * 0.6, 150)); m.cvx = ax / ad * go / 0.42; m.cvy = ay / ad * go / 0.42; m.chargeEnd = now + 800; } });
