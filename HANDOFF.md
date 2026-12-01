@@ -2,11 +2,19 @@
 
 > ใช้ได้กับ AI ทุกตัว (Claude / ChatGPT-Codex / อื่นๆ). ผู้ทำต่อต้องมีสิทธิ์ push ที่ repo `seeker6131/Mourncrown` (เดิมชื่อ RPG-Newgame) และรัน `npm`, `python3`, Playwright ได้
 
-อัปเดต: 2026-11-24 19:30 · branch **`ccr-dcfcac78-b3qj60`** (push ที่นี่เท่านั้น) · เว็บ: **https://mourncrown.pages.dev/** (ลิงก์เก่า seeker6131.github.io/Mourncrown พาไปอัตโนมัติ)
+อัปเดต: 2026-12-01 19:10 · branch **`ccr-dcfcac78-b3qj60`** (push ที่นี่เท่านั้น) · เว็บ: **https://mourncrown.pages.dev/** (ลิงก์เก่า seeker6131.github.io/Mourncrown พาไปอัตโนมัติ)
 ประวัติงานเก่าทั้งหมด (ละเอียด แต่บางส่วนล้าสมัย): `docs/HANDOFF_HISTORY.md` · ดีไซน์: `docs/GAME_DESIGN.md` · ความเสี่ยงออนไลน์: `docs/ONLINE_RISKS.md`
 
 ---
 ## 0. ⭐ สถานะล่าสุด (2026-11-24 00:40 — OBT เปิดแล้ว ~20-35 คนออนไลน์; ทุกอย่างข้างล่างอัพแล้ว เว้นแต่เขียนว่าไม่) — อ่านส่วนนี้ก่อน
+
+### 📶 1 ธ.ค. 19:10 — ออโต้ + การเชื่อมต่อ (อัพแล้ว, ข่าว 41-43) · ส่งต่อบัญชี AI ใหม่: `handoff/` (ไม่อยู่ใน git)
+- ป่าดงดิบ ฟาร์มออโต้ล่าสัตว์ติดขอบ: แรงกระเด็นตอนโดนตีเช็คกำแพง/ขอบ (`tdCombat` hit kb) · สัตว์ไม่หนีเข้าจุดที่ฮีโร่ยืนไม่ได้ (`Host.heroBlocked`) · ระยะล่า 26+size/4 (`farmStep`) — ทดสอบขอบ 4 ด้าน 4/4
+- Fallen Heaven ออโต้ค้างจุดเดียว: ตีตัวไหน 6 วิเลือดไม่ลด (มอนผีจากห้อง) = ปล่อย 20 วิ (`swingOn`, ไม่ใช้กับบอส) · `create()` รีเซ็ต autoHome/autoTarget/autoBoss/autoBad
+- ออโต้ "บอส/อีลิทก่อน" แต่ธนู/เวทยิงตัวใกล้สุด: `combat.prefer` = เป้าที่ออโต้เลือก ถูกตีก่อนเสมอ (`heroAttack`)
+- 📶 การเชื่อมต่อ (`src/net/netWatch.ts`): ping ทุก 15 วิ (Cloudflare ตอบ pong เอง `autoPong` ไม่ปลุก DO; เซิร์ฟตอบ 'ping' เองเป็นสำรอง) · เงียบ 40 วิ = ตาย → ต่อใหม่ทันที · กลับมามีเน็ต/กลับมาที่จอ = ต่อทันที · รอ 0.5→5 วิ (±25%) · socket เก่าที่ปิดช้าไม่เปิดซ้อน · รายงาน probe kind `net` ทุก 10 นาที (drops, dead, backMs, upSec)
+- ✅ ต้องเช็คหลังอัพ: `python3 -I tools/d1_read.py "SELECT detail FROM probes WHERE kind='net' ORDER BY at DESC LIMIT 30"` — backMs ควร < 3000, dead ต่ำ; Cloudflare ก่อนแก้: 18.5M req/วัน, 6 exceptions (เซิร์ฟดี ปัญหาคือเน็ตฝั่งผู้เล่น + การอัพเตะทุกคน 1 ครั้ง)
+- ตรวจ SL/เซ็ต (1 ธ.ค.): SL 112 ชิ้นทั้งเซิร์ฟ (36 คน), Legend 574 (89 คน); อีเวนต์โพสต์วันแรก 20 โพสต์ = 200 กล่อง → SL ~12, เซ็ต L ~11 ชุด; แนะนำจำกัด 1-2 โพสต์/คน/วัน (รอผู้กำกับตัดสิน)
 
 ### 🛡 1 ธ.ค. — หลังบ้าน: ส่งชุด Set (อัพแล้ว)
 - admin2 → ผู้เล่น → 🛡 ส่งชุด Set: เลือกเซ็ต / ระดับ SR-L-SL / อาวุธของอาชีพ / ชิ้น / + / ออฟสูงสุด → `/admin/giveset` → DO `/giveset` (สุ่มออฟเหมือนดรอป ใส่ set, ส่งจดหมาย loot) · ธง `admin:giveset`
