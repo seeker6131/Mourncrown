@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { startNewGame } from '../src/core/save';
 import { handlers, useMem, newMem } from '../src/server/handlers';
-import { FPK, FPK_LAND, LANDS, STAGES, stageOf, fpkTier, mapName } from '../src/world/stages';
-import { FPK_MULT, fpkRepeatOk, FPK_REPEAT, FPK_REPEAT_MS } from '../src/systems/fpk';
+import { FPK, FPK_LAND, LANDS, STAGES, stageOf, fpkTier, mapName, HEAVEN, HEAVEN_LAND } from '../src/world/stages';
+import { FPK_MULT, FPK_EXP_GOLD, fpkRepeatOk, FPK_REPEAT, FPK_REPEAT_MS } from '../src/systems/fpk';
 import { applyKill, payOf, KILL_PAY, DROP_K } from '../src/systems/rewards';
 import { warBag, loseWarBag } from '../src/systems/pvp';
 import { addItem } from '../src/systems/inventory';
@@ -30,7 +30,10 @@ describe('🩸 Free PK — ดินแดนไร้กฎ (director 1 Dec)', 
     const m = FPK_LAND.mobs[0];
     const a = startNewGame(); a.level = 60; const b = startNewGame(); b.level = 60;
     const n = STAGES[fpkTier(60) - 1].n, ra = applyKill(a, FPK, m, false, false, () => 0.1), rb = applyKill(b, n, m, false, false, () => 0.1);
-    expect(ra.exp / rb.exp).toBeGreaterThan(FPK_MULT * 0.9); expect(ra.exp / rb.exp).toBeLessThan(FPK_MULT * 1.2);
+    expect(ra.exp / rb.exp).toBeGreaterThan(FPK_EXP_GOLD / KILL_PAY * 0.9); expect(ra.exp / rb.exp).toBeLessThan(FPK_EXP_GOLD / KILL_PAY * 1.1);
+    { const h = startNewGame(); h.level = 60; const rh = applyKill(h, HEAVEN, HEAVEN_LAND.mobs[0], false, false, () => 0.1, false, () => true, 60), rf = applyKill(startNewGame(), FPK, m, false, false, () => 0.1); void rf;
+      const f2 = startNewGame(); f2.level = 60; const rf2 = applyKill(f2, FPK, HEAVEN_LAND.mobs[0], false, false, () => 0.1);
+      expect(rf2.exp).toBeGreaterThan(rh.exp); expect(rf2.gold).toBeGreaterThan(rh.gold); }   // (director: more EXP and gold than the Fallen Heaven, per kill at the same level)
     useMem(newMem()); const s = startNewGame(); s.level = 60; handlers.enterMap(s, { n: FPK }, ctx(1));
     expect(killOne(s, LANDS[0].mobs[0], 1000).refused).toBe('kind');
     const r = killOne(s, m, 2000); expect(r.refused).toBeUndefined(); expect(r.exp).toBeGreaterThan(0);

@@ -175,13 +175,13 @@ export class TdUIScene extends Phaser.Scene {
     if (tex && this.textures.exists(tex)) { const im = this.add.image(0, 0, tex); im.setScale(R * 1.6 / Math.max(im.width, im.height)); c.add(im); }
     const lb = this.kit.text(0, R + 1, tr('ตีคน'), 8, '#ffffff', { fontStyle: 'bold', backgroundColor: 'rgba(60,6,8,0.85)', padding: { x: 4, y: 0 } }).setOrigin(0.5, 0);
     const z = this.add.zone(0, 0, R * 2 + 8, R * 2 + 8).setInteractive();
-    z.on('pointerdown', () => c.setScale(0.92)); z.on('pointerout', () => c.setScale(1));
-    z.on('pointerup', () => { c.setScale(1); (this.td as unknown as { pkToggle(on?: boolean): void }).pkToggle(); });
+    const td = this.td as unknown as { pkSetHold(on: boolean): void };
+    z.on('pointerdown', () => { c.setScale(0.92); td.pkSetHold(true); draw(true); });   // (held = go for the nearest hero and hit — no lock needed)
+    const up = () => { c.setScale(1); td.pkSetHold(false); draw(false); };
+    z.on('pointerup', up); z.on('pointerout', up); z.on('pointerupoutside', up);
     c.add([lb, z]); c.setDepth(-1); this.root.add(c); this.pkBtn = c;
-    const draw = (on: boolean) => { if (!fill.active) return; fill.clear().fillStyle(on ? 0xb01818 : 0x3a1010, on ? 0.75 : 0.45).fillCircle(0, 0, R); glow.setFillStyle(0xff2a2a, on ? 0.35 : 0); lb.setColor(on ? '#ffe07a' : '#ffffff'); };
-    draw(!!(this.td as unknown as { pkOn?: boolean }).pkOn);
-    const onPk = (on: boolean) => draw(on);
-    bus.on('fpk:pk', onPk); c.once('destroy', () => bus.off('fpk:pk', onPk));
+    function draw(on: boolean) { if (!fill.active) return; fill.clear().fillStyle(on ? 0xb01818 : 0x3a1010, on ? 0.75 : 0.45).fillCircle(0, 0, R); glow.setFillStyle(0xff2a2a, on ? 0.35 : 0); lb.setColor(on ? '#ffe07a' : '#ffffff'); }
+    draw(false);
     this.tweens.add({ targets: glow, scale: 1.15, duration: 650, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
   }
   /** the skill buttons (3, forms 3-5: 4) around the attack button (stages only) */
@@ -553,6 +553,15 @@ ${tr('ตีกันได้ทุกคน')}`, 7.5, '#ffb0a0', { backgroundC
       const z = this.add.zone(0, 0, 54, 26).setInteractive();
       z.on('pointerup', () => { sfx.click(); this.td.toggleAuto(); });
       this.autoBtn.add([this.autoBg, this.autoTx, z]); this.root.add(this.autoBtn);
+      // 🩸 Free PK: AUTO hit players, beside the normal AUTO (above the offline button — the mount button keeps its place)
+      if (fpkFlag.on) {
+        const pb = this.add.container(x, y - 62), pg = this.add.graphics(), pt = k.text(0, 0, `🤖 ${tr('ออโต้ตีคน')}`, 8, '#ffffff').setOrigin(0.5);
+        const pdraw = (on: boolean) => { if (!pg.active) return; pg.clear().fillStyle(on ? 0x9a1414 : 0x2a1414, 0.92).fillRoundedRect(-30, -13, 60, 26, 7).lineStyle(1.5, on ? 0xffd07a : 0xb05a4a, 1).strokeRoundedRect(-30, -13, 60, 26, 7); pt.setColor(on ? '#ffe07a' : '#ffd0c0'); };
+        const pz = this.add.zone(0, 0, 60, 26).setInteractive();
+        pz.on('pointerup', () => (this.td as unknown as { pkAutoToggle(): void }).pkAutoToggle());
+        pb.add([pg, pt, pz]); this.root.add(pb); pdraw(false);
+        const onPa = (on: boolean) => pdraw(on); bus.on('fpk:pkauto', onPa); this.events.once('shutdown', () => bus.off('fpk:pkauto', onPa));
+      }
 
       // 🌙 offline farming on the game screen (director 22 Nov: "clear on the screen; VIP has an aura") — next to AUTO
       { const ob = this.add.container(x, y - 31), og = this.add.graphics(), vip = vipActive(S());   // (above AUTO: the mount button sits on its left)

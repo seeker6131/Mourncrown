@@ -8,6 +8,9 @@
 // - Every hero's skills show here at full strength, with their sound (director: "everyone's effects, with sound, never faint").
 /** a farming map of the hero's level pays KILL_PAY (systems/rewards.ts); here it pays this many times that */
 export const FPK_MULT = 1.5;
+/** EXP and gold per kill (director 1 Dec: "EXP must be more than the Fallen Heaven — gold too"): the Fallen Heaven pays 1 per kill;
+ *  here a kill pays this much EXP and gold (its gear chances stay at FPK_MULT) */
+export const FPK_EXP_GOLD = 1.35;
 /** the monsters here: more HP, harder hits (tanks and healers matter — players 1 Dec) */
 export const FPK_MON = { hp: 1.5, atk: 1.5 };
 /** just arrived: nobody can hurt you, and you cannot strike, for this long */
