@@ -20,6 +20,21 @@ git log --oneline -3      # บนสุดต้องเป็น "Restore the
 ⚠️ **ห้ามเริ่มงานจาก branch `ccr-dcfcac78-b3qj60` บน GitHub** เพราะเป็นของเก่า (ค้างที่ 28 พ.ย.) ถ้าอัพจากตรงนั้น ของใหม่ในเกมจะหายหมด
 ถามผู้กำกับก่อนว่าจะให้ push ไปที่ branch ไหน (เดิมใช้ `ccr-dcfcac78-b3qj60` แต่ตอนนี้ของล่าสุดอยู่ที่ `ccr-094079ee-cvxqav`)
 
+## 1.5 ตั้งค่าเครื่อง (environment) ให้อัพได้ — ทำครั้งเดียว ต้องทำก่อนอัพครั้งแรก
+
+บัญชีเดิมใช้ environment ส่วนตัวชื่อ "Mourncrown" ซึ่ง**ไม่ตามมาที่บัญชีใหม่** ต้องสร้างใหม่ (claude.ai → Claude Code → เมนู environment → New / Edit)
+- **Repository:** `seeker6131/Mourncrown`
+- **Network:** Limited + เปิด package managers + MCP servers · Allowed hosts:
+  `mourncrown.egowenit.workers.dev`, `mourncrown.com`, `www.mourncrown.com`, `mourncrown.pages.dev`, `seeker6131.github.io`
+- **Network secrets (ใส่ค่าในหน้าตั้งค่าเท่านั้น ห้ามวางในแชต):**
+  1. host `api.cloudflare.com` · header `Authorization` · ค่า `Bearer <Cloudflare API token>`
+     ใช้กับ deploy_server.py / deploy_web_cf.py / d1_read.py / cf_usage.py (สคริปต์ส่ง `Bearer proxy-injected` แล้ว proxy ใส่ token จริงให้)
+     ถ้าต้องสร้าง token ใหม่ (Cloudflare → My Profile → API Tokens) ต้องมีสิทธิ์ของบัญชี `2a23c3f4cabf7dee140f122ac5876004`:
+     Workers Scripts **Edit** · Workers KV Storage **Edit** · D1 **Edit** · Account Analytics **Read** · Zone `mourncrown.com`: Workers Routes **Edit** + Zone **Read**
+  2. host `api.pixellab.ai` · header `Authorization` · ค่า `Bearer <PixelLab API key>` (ใช้เจนภาพ)
+- AI ในเซสชันขอ secret เองได้ด้วยเครื่องมือ `request_credential` ซึ่งจะเด้งฟอร์มให้ผู้กำกับกรอก AI ไม่เห็นค่า
+- **ทดสอบหลังตั้งค่า:** `python3 -I tools/d1_read.py "SELECT COUNT(*) AS n FROM saves"` ต้องได้ตัวเลข (ไม่ใช่ 401/403)
+
 ## 2. แล้วอ่านต่อ
 1. `HANDOFF.md` หัวข้อ §0 (สถานะล่าสุด ใหม่สุดอยู่บนสุด)
 2. `.claude/skills/mourncrown-dev/SKILL.md` วิธีทำงาน แก้บัค และทดสอบในเกมจริงด้วย Playwright
