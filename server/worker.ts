@@ -18,8 +18,9 @@ import { moveCheck } from '../src/server/moveCheck';
 import { STAGES, WILD, stageOf, scaleStats } from '../src/world/stages';
 import { MONSTERS, type MonsterKind } from '../src/data/monsters';
 import { MapSim, mapOfRoom, gridOk, WB, type Grid, type SimPlayer } from '../src/server/mapSim';
-import { itemDef, ITEMS, maxUpgrade } from '../src/data/items';
-import { isGear, makeGearFor } from '../src/systems/loot';
+import { itemDef, ITEMS, maxUpgrade, GEAR_SLOTS } from '../src/data/items';
+import { isGear, makeGearFor, pickBase } from '../src/systems/loot';
+import { cvTarget } from '../src/systems/wpnConvert';
 import { luckyReady, luckySlot, luckyRar, luckyPieces, luckyRestEnd } from '../src/systems/luckySet';
 import { SETS } from '../src/data/sets';
 import { invSize, newGameState, type GameState } from '../src/core/state';
@@ -980,6 +981,14 @@ export default {
           const r = await env.PLAYER.get(env.PLAYER.idFromName(id)).fetch(new Request('https://p/gift?id=' + id, { method: 'POST', body: JSON.stringify(b) }));
           const out = await r.json() as { ok?: boolean; text?: string; error?: string };
           if (out.ok) await flag(env, id, 'admin:give', `${out.text} — by ${me.id}`);
+          return json(req, out, out.ok ? 200 : 400);
+        }
+        if (path === '/admin/giveset' && req.method === 'POST') {   // 🛡 (director 1 Dec) set pieces into the player's mailbox
+          const b = await req.json().catch(() => ({})) as { id?: string };
+          const id = String(b.id ?? ''); if (!id || !(await one('SELECT 1 AS x FROM saves WHERE id = ?', id))) return json(req, { error: 'target' }, 400);
+          const r = await env.PLAYER.get(env.PLAYER.idFromName(id)).fetch(new Request('https://p/giveset?id=' + id, { method: 'POST', body: JSON.stringify(b) }));
+          const out = await r.json() as { ok?: boolean; text?: string; error?: string };
+          if (out.ok) await flag(env, id, 'admin:giveset', `${out.text} — by ${me.id}`);
           return json(req, out, out.ok ? 200 : 400);
         }
         if (path === '/admin/givegear' && req.method === 'POST') {   // ⚔ (24 Nov) gear with real affixes (as a drop could roll, or every roll at its top) + upgrade, into the player's mailbox
@@ -2520,6 +2529,26 @@ export class Player {
       this.dirty = true; await this.persist();
       this.send({ t: 'note', own: this.diff(b), text: '📬 มีจดหมายใหม่! เปิดที่ เมนู → 📬 จดหมาย' });
       return new Response(JSON.stringify({ ok: true, text: `ส่งเข้ากล่องจดหมายแล้ว: ${got}` }));
+    }
+    if (u.pathname === '/giveset') {   // (the back office) 🛡 set pieces (director 1 Dec): chosen set / rarity / slots, rolled like real drops, into the mailbox
+      if (!this.st) return new Response(JSON.stringify({ error: 'nosave' }), { status: 400 });
+      const g = JSON.parse(await req.text()) as { set: string; rar: number; slots: string[]; cls?: string; upg?: number; max?: boolean; note?: string };
+      if (!SETS[g.set]) return new Response(JSON.stringify({ error: 'set' }), { status: 400 });
+      const rar = Math.max(2, Math.min(5, Math.floor(Number(g.rar) || 4))), slots = [...new Set((g.slots ?? []).filter(x => (GEAR_SLOTS as string[]).includes(x)))];
+      if (!slots.length) return new Response(JSON.stringify({ error: 'slots' }), { status: 400 });
+      const cls = ['sword', 'archer', 'mage', 'cleric'].includes(String(g.cls)) ? String(g.cls) : String((this.st as { cls?: string }).cls ?? 'sword');
+      const loot = slots.map(slot => {
+        const base = slot === 'weapon' ? cvTarget(rar, cls) : pickBase(Math.random, rar, undefined, slot);
+        if (!base) return null;
+        const upg = Math.max(0, Math.min(maxUpgrade(base.rarity, 100), Math.floor(Number(g.upg) || 0)));
+        return { ...makeGearFor(base.id, !!g.max), qty: 1, set: g.set, ...(upg ? { upg } : {}) };
+      }).filter(Boolean);
+      const b = this.snap();
+      const m = addLootMail(this.st as unknown as GameState, { from: 'แอดมิน', title: `🛡 ${SETS[g.set].name} จากแอดมิน`, text: String(g.note ?? '').slice(0, 300) || 'ของขวัญจากแอดมิน' }, loot as never);
+      if (!m) return new Response(JSON.stringify({ error: 'mail' }), { status: 400 });
+      this.dirty = true; await this.persist();
+      this.send({ t: 'note', own: this.diff(b), text: '📬 มีจดหมายใหม่! เปิดที่ เมนู → 📬 จดหมาย' });
+      return new Response(JSON.stringify({ ok: true, text: `${SETS[g.set].name} x${loot.length} (${(loot as { id: string }[]).map(l => l.id).join(', ')})` }));
     }
     if (u.pathname === '/givegear') {   // (the back office) ⚔ gear with real affixes into the mailbox (a loot letter: gear keeps its rolls)
       if (!this.st) return new Response(JSON.stringify({ error: 'nosave' }), { status: 400 });
