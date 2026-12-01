@@ -80,3 +80,17 @@ it('🛡 just arrived: shielded and cannot strike; the same pair again and again
   await pos(a, d.x, d.y); await msg(a, { t: 'ppick', did: d.did });
   expect(a.got('pgone').some(m => m.did === d.did)).toBe(false);
 });
+
+it('🏹 a fast archer: every shot at its own speed lands, a skill right after a swing too, and a target a step past the screen reach still counts', async () => {
+  const S = Date.UTC(2026, 11, 1, 16, 0); vi.useFakeTimers(); vi.setSystemTime(S);
+  const w = world({ gold: 0, items: [] });
+  const fast = { pw: 3000, atk: 500, matk: 500, def: 100, hp: 600000, crit: 0, iv: 320, cls: 'archer', lv: 50 };
+  (w.room as unknown as { env: { PLAYER: { get: (id: string) => { fetch: (r: Request) => Promise<Response> } } } }).env.PLAYER.get = () => ({ fetch: async (r: Request) => new Response(JSON.stringify(new URL(r.url).pathname === '/pvpstat' ? fast : {})) });
+  const { join, msg, pos } = setup(w, S);
+  const a = join('A'), b = join('B');
+  await pos(a, 500, 500); await pos(b, 700, 500);   // (200 px: past the 170 a bow reaches on screen — the target was shown 330 ms behind)
+  for (let i = 0; i < 10; i++) { vi.setSystemTime(S + i * 320); await pos(b, 700, 500); await msg(a, { t: 'pa', to: 'B', k: 'atk' }); }
+  expect(b.got('php').length).toBe(10);
+  vi.setSystemTime(Date.now() + 20); await msg(a, { t: 'pa', to: 'B', k: 'sk' });
+  expect(b.got('php').length).toBe(11);
+});
