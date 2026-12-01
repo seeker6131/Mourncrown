@@ -22,7 +22,7 @@ describe('🩸 Free PK — ดินแดนไร้กฎ (director 1 Dec)', 
     expect(mapName(FPK)).toContain('ดินแดนไร้กฎ');
   });
   it('loot tier, rarity floor and magic find follow the farming map of the hero level', () => {
-    for (const lv of [1, 20, 41, 60, 99, 100]) { const t = fpkTier(lv), st = stageOf(FPK, lv); expect(t).toBeGreaterThanOrEqual(1); expect(t).toBeLessThanOrEqual(50); expect(st.minRar).toBe(STAGES[t - 1].minRar); expect(st.mf).toBe(STAGES[t - 1].mf); }
+    for (const lv of [1, 20, 41, 60, 99, 100]) { const t = fpkTier(lv), st = stageOf(FPK, lv); expect(t).toBeGreaterThanOrEqual(1); expect(t).toBeLessThanOrEqual(50); expect(st.minRar).toBe(STAGES[t - 1].minRar); expect(st.mf).toBe(STAGES[t - 1].n * 3); }
     expect(Math.abs(STAGES[fpkTier(60) - 1].level - 60)).toBeLessThanOrEqual(2);
   });
   it('pays FPK_MULT times a farming map (EXP and gold), only its own monsters count, no boss', () => {
