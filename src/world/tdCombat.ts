@@ -834,7 +834,8 @@ export class Combat {
     if (m.wbg) { m.sp.setTint(0xffb0a0); this.s.time.delayedCall(50, () => m.sp.clearTint()); }   // (🌋 a light flush: a white flash many times a second turned the huge boss into a white shape — a player's screenshot)
     else { m.sp.setTintFill(0xffffff); this.s.time.delayedCall(60, () => m.sp.clearTint()); }
     const h = this.s.hero, a = Math.atan2(m.y - h.y, m.x - h.x), far = Math.hypot(m.x - h.x, m.y - h.y) > 90, kb = m.boss ? 1 : far ? 0 : 6;   // shots from afar no longer push it back
-    m.x += Math.cos(a) * kb; m.y += Math.sin(a) * kb;
+    { const nx = m.x + Math.cos(a) * kb, ny = m.y + Math.sin(a) * kb;   // (1 Dec — ผัดไข่เค็ม: the push had no wall check — hit game was shoved off the map's edge, out of the hero's reach)
+      if (kb && !this.s.isBlocked(nx, ny) && (!m.animal || !this.s.heroBlocked(nx, ny))) { m.x = nx; m.y = ny; } }
     if (!viaRoom && m.hp <= 0) { this.kill(m); return; }
     if (this.mirror && !m.local) return;   // (the host's game decides how it reacts)
     if (!m.animal && !m.boss) this.answer(m, far);
