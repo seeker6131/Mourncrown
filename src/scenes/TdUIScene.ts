@@ -158,6 +158,32 @@ export class TdUIScene extends Phaser.Scene {
     c.setDepth(-1); this.root.add(c);
     this.atkBtn = { c, glow, key: `${tex}|${letter}|${look.f5}|${bs}` };
   }
+  /** 🩸 Free PK: the "hit people" button — the attack button's twin, beside it on the bottom row (director 1 Dec: "a pair with
+   *  the normal attack button, only the name differs"); a switch: lit = chase and strike heroes only (no monster is touched) */
+  pkBtn?: Phaser.GameObjects.Container;
+  buildPkBtn() {
+    this.pkBtn?.destroy(true); this.pkBtn = undefined;
+    if (!fpkFlag.on) return;
+    const s = S(), bs = uiOpt(s).btn, u = bs * this.VH / 400, R9 = this.VH / 9 * bs, ax = this.VW - R9 * 1.3, ay = this.VH - R9 * 1.3, R = R9 * 0.7 * 0.78;
+    const cls = s.cls ?? 'novice', letter = cls === 'cleric' ? 't' : cls === 'novice' || !s.tier ? 'v' : cls[0];
+    const tierNow = (s as { useTier?: number }).useTier ?? s.tier ?? 0, look = ringLook(letter + (tierNow >= 4 ? '5' : '1'));
+    const c = this.add.container(ax - 180 * u, ay + 6 * u), glow = this.add.circle(0, 0, R * 1.45, 0xff2a2a, 0).setBlendMode(Phaser.BlendModes.ADD);
+    const g = this.add.graphics(); drawRing(g, R, look);
+    const fill = this.add.graphics();
+    const wu = s.equip?.weapon, w = wu != null ? s.inventory.find(i => i.uid === wu) : null, tex = w ? 'icon_' + itemDef(w.id).icon : '';
+    c.add([glow, fill, g]);
+    if (tex && this.textures.exists(tex)) { const im = this.add.image(0, 0, tex); im.setScale(R * 1.6 / Math.max(im.width, im.height)); c.add(im); }
+    const lb = this.kit.text(0, R + 1, tr('ตีคน'), 8, '#ffffff', { fontStyle: 'bold', backgroundColor: 'rgba(60,6,8,0.85)', padding: { x: 4, y: 0 } }).setOrigin(0.5, 0);
+    const z = this.add.zone(0, 0, R * 2 + 8, R * 2 + 8).setInteractive();
+    z.on('pointerdown', () => c.setScale(0.92)); z.on('pointerout', () => c.setScale(1));
+    z.on('pointerup', () => { c.setScale(1); (this.td as unknown as { pkToggle(on?: boolean): void }).pkToggle(); });
+    c.add([lb, z]); c.setDepth(-1); this.root.add(c); this.pkBtn = c;
+    const draw = (on: boolean) => { if (!fill.active) return; fill.clear().fillStyle(on ? 0xb01818 : 0x3a1010, on ? 0.75 : 0.45).fillCircle(0, 0, R); glow.setFillStyle(0xff2a2a, on ? 0.35 : 0); lb.setColor(on ? '#ffe07a' : '#ffffff'); };
+    draw(!!(this.td as unknown as { pkOn?: boolean }).pkOn);
+    const onPk = (on: boolean) => draw(on);
+    bus.on('fpk:pk', onPk); c.once('destroy', () => bus.off('fpk:pk', onPk));
+    this.tweens.add({ targets: glow, scale: 1.15, duration: 650, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+  }
   /** the skill buttons (3, forms 3-5: 4) around the attack button (stages only) */
   buildSkills() {
     this.skillBtns.forEach(b => b.c.destroy()); this.skillBtns = [];
@@ -527,19 +553,7 @@ ${tr('ตีกันได้ทุกคน')}`, 7.5, '#ffb0a0', { backgroundC
       const z = this.add.zone(0, 0, 54, 26).setInteractive();
       z.on('pointerup', () => { sfx.click(); this.td.toggleAuto(); });
       this.autoBtn.add([this.autoBg, this.autoTx, z]); this.root.add(this.autoBtn);
-      // 🩸 Free PK: the "hit people" switch, left of AUTO (director 1 Dec: "the simplest hit-people button — so it doesn't hit monsters")
-      if (fpkFlag.on) {
-        ensureDot(this);
-        const pb = this.add.container(x - 64, y), pg = this.add.graphics(), pt = k.text(0, 0, `⚔ ${tr('ตีคน')}`, 9, '#ffffff').setOrigin(0.5);
-        const glow = this.add.image(0, 0, 'fx_skin_dot').setTint(0xff2a2a).setBlendMode(Phaser.BlendModes.ADD).setScale(1.6, 0.9).setAlpha(0);
-        const draw = (on: boolean) => { pg.clear().fillStyle(on ? 0x8a1010 : 0x2a1414, 0.92).fillRoundedRect(-30, -13, 60, 26, 7).lineStyle(1.5, on ? 0xffd07a : 0xb05a4a, 1).strokeRoundedRect(-30, -13, 60, 26, 7); pt.setColor(on ? '#ffe07a' : '#ffd0c0'); glow.setAlpha(on ? 0.7 : 0); };
-        const pz = this.add.zone(0, 0, 60, 28).setInteractive();
-        pz.on('pointerup', () => (this.td as unknown as { pkToggle(on?: boolean): void }).pkToggle());
-        pb.add([glow, pg, pt, pz]); this.root.add(pb); draw(!!(this.td as unknown as { pkOn?: boolean }).pkOn);
-        this.tweens.add({ targets: glow, scaleX: 2, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-        const onPk = (on: boolean) => { if (pg.active) draw(on); };
-        bus.on('fpk:pk', onPk); this.events.once('shutdown', () => bus.off('fpk:pk', onPk));
-      }
+
       // 🌙 offline farming on the game screen (director 22 Nov: "clear on the screen; VIP has an aura") — next to AUTO
       { const ob = this.add.container(x, y - 31), og = this.add.graphics(), vip = vipActive(S());   // (above AUTO: the mount button sits on its left)
         const glow = vip && this.textures.exists('fx_glow') ? this.add.image(0, 0, 'fx_glow').setTint(0xffd84a).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.6) : null;
@@ -713,7 +727,7 @@ ${tr('ตีกันได้ทุกคน')}`, 7.5, '#ffb0a0', { backgroundC
     this.events.once('shutdown', () => this.scale.off('resize', this.onResize, this));
     this.refresh();
     if (wbFlag.on) this.wbHud();   // (🌋 the clean screen of the world boss's room — before the skills / potions are made)
-    this.buildSkills(); this.buildAttack();
+    this.buildSkills(); this.buildAttack(); this.buildPkBtn();
     this.time.delayedCall(60, hideWait);
     this.time.delayedCall(6000, () => {   // 🤝 came through a friend's link: the server takes the code once (it checks the rules)
       let code = ''; try { code = localStorage.getItem(REF_KEY) ?? ''; if (!REF_ON && code) { localStorage.removeItem(REF_KEY); code = ''; } } catch { /* storage blocked */ }
