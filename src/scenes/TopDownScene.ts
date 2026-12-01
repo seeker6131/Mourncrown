@@ -2629,8 +2629,9 @@ export class TopDownScene extends Phaser.Scene {
       // (1 Dec — ผัดไข่เค็ม / Baby, Fallen Heaven: "AUTO stays on one spot though monsters are elsewhere") a room monster whose
       //  death never reached this game stays as a ghost: it takes no damage, so AUTO swung at it for ever (standing still, the
       //  stuck check never ran). No HP lost in 6 s of swinging = let it go for a while and pick another
-      const hpNow = (target as { hp?: number }).hp;
-      if (typeof hpNow === 'number') {
+      const hpNow = (target as { hp?: number }).hp, big0 = !!(target as { boss?: boolean; wb?: boolean; bounty?: unknown }).boss || !!(target as { wb?: boolean }).wb || !!(target as { bounty?: unknown }).bounty;
+      if ('m' in (target as object)) this.combat.prefer = target as never;   // (this swing goes to the chosen foe, not the nearest — tdCombat heroAttack)
+      if (typeof hpNow === 'number' && !big0) {   // (never a boss: its HP comes from the room and may lag — it was dropped for a crab)
         if (this.swingOn.t !== target || hpNow < this.swingOn.hp) this.swingOn = { t: target, hp: hpNow, at: time };
         else if (time - this.swingOn.at > 6000) { this.autoBad.set(target, time + 20000); if (this.autoBoss === target) this.autoBoss = null; this.autoTarget = null; this.swingOn = { t: null, hp: 0, at: 0 }; return [0, 0]; }
       }

@@ -698,6 +698,8 @@ export class Combat {
   }
 
   /** hero swing: hit monsters in front (melee) or the nearest in sight (ranged forms) */
+  /** the foe AUTO wants hit by the next swing (used once) */
+  prefer: Mon | null = null;
   heroAttack(formKey: string, mult = 1) {   // (mult: the swing's share when swings are paced by attack speed — TopDownScene.attack)
     const h = this.s.hero, d = derive(S()), ranged = isRangedHero(S(), formKey);
     const fx = Math.sin(this.s.dir * Math.PI / 4), fy = Math.cos(this.s.dir * Math.PI / 4);
@@ -707,6 +709,10 @@ export class Combat {
       const reach = 30 + m.m.size * 0.25;
       return dist < reach && (dx * fx + dy * fy) > -6;
     }).sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y));
+    // (1 Dec — Prx / BaNaNa: "boss / elite first, yet it shoots the crab next to me") AUTO's chosen foe is hit first when in
+    //  reach; a bow / staff used to shoot only the nearest monster, whatever AUTO had picked
+    const pf = this.prefer; this.prefer = null;
+    if (pf && targets.includes(pf)) { targets.splice(targets.indexOf(pf), 1); targets.unshift(pf); }
     const hits = ranged ? targets.slice(0, 1) : targets.slice(0, 3);
     const magic = MAGIC.has(formKey);
     // damage and the slash effect land on the frame where the weapon / bow / staff strikes
