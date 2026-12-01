@@ -61,7 +61,7 @@ export interface Host extends Phaser.Scene {
   canStand?(x: number, y: number): boolean;
   /** 🦊 the season fox, when it is out (src/world/petFox.ts) */
   fox?: FoxPet;
-  hero: Phaser.GameObjects.Sprite; dir: number; isBlocked(x: number, y: number): boolean; surfAt(x: number, y: number): string;
+  hero: Phaser.GameObjects.Sprite; dir: number; isBlocked(x: number, y: number): boolean; /** where the hero can stand (hunted game keeps to it) */ heroBlocked(x: number, y: number): boolean; surfAt(x: number, y: number): string;
   burst(sp: Phaser.GameObjects.Sprite, soul: number): void; heroDie(): void; dead: boolean; stageN: number;
   /** an animal kicks back: push the hero away and stun for ms */
   stunHero(ms: number, fromX: number, fromY: number): void;
@@ -1008,8 +1008,13 @@ export class Combat {
           const sp = (fleeing ? Math.min(base.speed * 1.4, 84) : base.speed * 1.25) * dt / 1000, nx = m.x + tx * sp, ny = m.y + ty * sp;
           // wander around their own spawn point (fleeing game may go a bit further)
           const lim = fleeing ? 220 : m.boss ? 60 : WANDER;
-          if (!this.s.isBlocked(nx, m.y) && Math.abs(nx - m.hx) < lim) m.x = nx; else if (!fleeing) m.wanderT = 0;
-          if (!this.s.isBlocked(m.x, ny) && Math.abs(ny - m.hy) < lim * 0.75) m.y = ny; else if (!fleeing) m.wanderT = 0;
+          // (player report 1 Dec — ผัดไข่เค็ม: a hunted animal ran into the map's edge / a tree's foot, and AUTO ran into the edge
+          //  beside it, never in reach) game never steps where the hero cannot stand (12 px ahead kept clear); pinned = it stops
+          const free = (x: number, y: number) => !this.s.isBlocked(x, y) && (!m.animal || !this.s.heroBlocked(x + tx * 12, y + ty * 12));
+          const x0 = m.x, y0 = m.y;
+          if (free(nx, m.y) && Math.abs(nx - m.hx) < lim) m.x = nx; else if (!fleeing) m.wanderT = 0;
+          if (free(m.x, ny) && Math.abs(ny - m.hy) < lim * 0.75) m.y = ny; else if (!fleeing) m.wanderT = 0;
+          if (fleeing && m.x === x0 && m.y === y0) m.fleeT = 0;
           m.dir = dirOf(tx, ty); moving = true;
         }
       }

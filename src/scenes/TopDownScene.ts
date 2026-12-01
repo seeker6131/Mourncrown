@@ -2470,7 +2470,7 @@ export class TopDownScene extends Phaser.Scene {
       const want = n.kind === 'wood' ? left.wood > 0 : n.vein ? (left.ore > 0 || (left.stone > 0 && !n.vein.rare && !n.vein.gold)) && s.level >= n.vein.req : left.stone > 0;
       if (want) cands.push({ x: n.x, y: n.y, reach: 26, obj: n });
     }
-    if (left.food > 0) for (const m of this.combat.alive()) if (m.animal && !bad(m)) cands.push({ x: m.x, y: m.y, reach: 20 + m.m.size * 0.25, obj: m });
+    if (left.food > 0) for (const m of this.combat.alive()) if (m.animal && !bad(m)) cands.push({ x: m.x, y: m.y, reach: 26 + m.m.size * 0.25, obj: m });   // (1 Dec: the swing lands within 30 + size/4 — AUTO stopped 10 px short and ran on into walls)
     // player report: hunting an animal, the hero walked past a tree and went to chop it, leaving the animal half dead —
     // keep the job picked until it is done (felled / mined out / killed) or no longer wanted
     const t = cands.find(q => q.obj === this.farmJob) ?? cands.reduce<T | null>((b, q) => !b || Math.hypot(q.x - h.x, q.y - h.y) < Math.hypot(b.x - h.x, b.y - h.y) ? q : b, null);
