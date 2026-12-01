@@ -4,6 +4,7 @@
 import type { RaidState, RaidEnd } from '../world/townRaidView';
 import { Track } from './interp';
 import { SERVER, accountToken } from './cloud';
+import { watchSocket, onNetBack, noteDrop, noteBack, nextWait, spread } from './netWatch';
 
 export interface Pos { x: number; y: number; d: number; f: string; mv: number; hp: number; a: number; r: string; lv: number; /** ⛈ cloud pet out, gold name, black horse skin (systems/cosmetics.ts) */ pe?: number; /** 🦊 the season fox out */ fo?: number; nc?: number; sk?: number; /** ⚔ weapon circle: 1 = +5, 2 = +10 */ wu?: number; /** 🪽 wings out (data/wings.ts id) */ wg?: string; /** 💫 the fashion aura worn (systems/fashionAura.ts id) */ au?: string; /** 🐍 the gift snake out */ sn?: number; /** 👑 supporter tier (the room adds it from the server's character; never sent by a game) */ sp?: number }
 export interface Other extends Pos { id: string; name: string; tx: number; ty: number; seen: number; /** the reported spots on the sender's clock (smooth movement: net/interp.ts) */ tr: Track; ts?: number }
@@ -21,22 +22,27 @@ export class RoomLink {
   botN = 0; botOff = 0;
   /** this game moves the map's monsters (the room's longest-staying player) */
   get isHost() { return this.online && !!this.me && this.host === this.me; }
-  private last = ''; private lastT = 0; private wait = 1000;
+  private last = ''; private lastT = 0; private wait = 500; private reT: ReturnType<typeof setTimeout> | undefined; private downAt = 0; private offBack: () => void = () => undefined;
   /** the map's base room; full rooms send us on to base-2, base-3 ... (30 players a room) */
   private shard = 1;
-  constructor(public base: string, private on: (e: RoomEvent) => void, shard = 1) { this.shard = Math.max(1, Math.min(50, Math.floor(shard) || 1)); this.open(); }   // (shard: 👥 the room a party friend is in)
+  constructor(public base: string, private on: (e: RoomEvent) => void, shard = 1) { this.shard = Math.max(1, Math.min(50, Math.floor(shard) || 1)); this.open();
+    this.offBack = onNetBack(() => { if (!this.closed && (!this.ws || this.ws.readyState === WebSocket.CLOSED)) { clearTimeout(this.reT); this.wait = 500; this.open(); } }); }   // (📶 back on the network / on screen: now)   // (shard: 👥 the room a party friend is in)
   get room() { return this.shard > 1 ? `${this.base}-${this.shard}` : this.base; }
   get online() { return !!this.ws && this.ws.readyState === WebSocket.OPEN; }
   private open() {
     const t = accountToken(); if (!t || this.closed || typeof WebSocket === 'undefined') return;
+    clearTimeout(this.reT);
     const ws = new WebSocket(SERVER.replace(/^http/, 'ws') + '/room/' + this.room + '?t=' + encodeURIComponent(t)); this.ws = ws;
-    ws.onopen = () => { this.wait = 1000; this.last = ''; };
+    let upAt = 0;
+    ws.onopen = () => { this.wait = 500; this.last = ''; upAt = Date.now(); if (this.downAt) { noteBack(Date.now() - this.downAt); this.downAt = 0; } };
+    watchSocket(ws, () => { if (this.ws !== ws || this.closed) return; this.ws = null; this.downAt = Date.now(); this.wait = 500; this.open(); });   // (📶 net/netWatch.ts: silent for 40 s = dead — a new one now)
     ws.onmessage = e => { try { this.got(JSON.parse(String(e.data))); } catch { /* bad line */ } };
     ws.onclose = e => {
-      if (this.ws === ws) this.ws = null; if (this.closed) return;
+      if (this.ws !== ws) return; this.ws = null; if (this.closed) return;   // (📶 a socket already given up on: its late close opens nothing)
       if (e.code === 4001 && this.shard < 50) { this.shard++; this.open(); return; }   // full: the next room of this map
       if (e.code === 4002) { setTimeout(() => this.open(), 60000); return; }   // the server's cap (director's money limit): try again in a minute
-      setTimeout(() => this.open(), this.wait); this.wait = Math.min(15000, this.wait * 2);
+      noteDrop(upAt ? Date.now() - upAt : 0); if (!this.downAt) this.downAt = Date.now();
+      this.reT = setTimeout(() => this.open(), spread(this.wait)); this.wait = nextWait(this.wait);
     };
   }
   private put(o: Partial<Other> & { id: string }) {
@@ -82,5 +88,5 @@ export class RoomLink {
   /** the map's walls, meadows and gate (the room runs the monsters on them) */
   grid(g: { w: number; h: number; c: number; b: string; hb?: string; cl: { x: number; y: number; r: number; boss?: boolean }[]; gate: { x: number; y: number } }) { if (this.online) this.ws!.send(JSON.stringify({ t: 'grid', ...g })); }
   chat(text: string) { if (this.online && text.trim()) this.ws!.send(JSON.stringify({ t: 'c', text: text.slice(0, 90) })); }
-  close() { this.closed = true; try { this.ws?.close(); } catch { /* gone */ } this.ws = null; }
+  close() { this.closed = true; clearTimeout(this.reT); this.offBack(); try { this.ws?.close(); } catch { /* gone */ } this.ws = null; }
 }

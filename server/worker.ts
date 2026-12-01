@@ -67,7 +67,11 @@ import { newBook, invite as pInvite, answer as pAnswer, leave as pLeave, partyOf
 // not yet decide the rules; step 2 moves src/server/handlers.ts here (docs/ONLINE_RISKS.md).
 interface D1Result<T> { results: T[] }
 interface D1Stmt { bind(...v: unknown[]): D1Stmt; first<T>(): Promise<T | null>; run(): Promise<unknown>; all<T>(): Promise<D1Result<T>> }
-interface DOState { acceptWebSocket(ws: WebSocket, tags?: string[]): void; getWebSockets(tag?: string): WebSocket[]; waitUntil?(p: Promise<unknown>): void }
+interface DOState { acceptWebSocket(ws: WebSocket, tags?: string[]): void; getWebSockets(tag?: string): WebSocket[]; waitUntil?(p: Promise<unknown>): void; setWebSocketAutoResponse?(pair: unknown): void }
+declare const WebSocketRequestResponsePair: (new (req: string, res: string) => unknown) | undefined;
+/** 📶 (director 1 Dec: "make the connection solid") the games ping every 15 s; Cloudflare answers "pong" itself — the object is
+ *  not woken, nothing billed for time — so a dead link (phone switching Wi-Fi / 4G) is seen and remade in seconds */
+function autoPong(state: DOState) { try { if (typeof WebSocketRequestResponsePair !== 'undefined' && WebSocketRequestResponsePair) state.setWebSocketAutoResponse?.(new WebSocketRequestResponsePair('ping', 'pong')); } catch { /* older runtime: the games fall back to their own timer */ } }
 interface DONamespace { idFromName(n: string): unknown; get(id: unknown): { fetch(r: Request): Promise<Response> } }
 interface Env { DB: { prepare(sql: string): D1Stmt; batch(list: D1Stmt[]): Promise<unknown> }; GOOGLE_CLIENT_ID?: string; ADMINS?: string; MAX_ONLINE?: string; DAY_HOURS?: string; THUNDER_API_KEY?: string; THUNDER_URL?: string; ROOM: DONamespace; PLAYER: DONamespace; GUILD: DONamespace }
 declare const WebSocketPair: { new(): { 0: WebSocket; 1: WebSocket } };
@@ -537,7 +541,7 @@ export default {
       // 🚩 a player reports someone's chat line: kept for the admin; 3 different players in a day = a day without chat
       if (path === '/probe' && req.method === 'POST') {   // 🛟 problem reports from this player's device (src/net/probe.ts) — at most 12 an hour each
         const b = await req.json().catch(() => ({})) as { list?: unknown[] }, now = Date.now();
-        const list = (Array.isArray(b.list) ? b.list : []).slice(0, 10).filter((p): p is Record<string, unknown> => !!p && typeof p === 'object' && ['err', 'stuck', 'fps', 'dng'].includes(String((p as { k?: unknown }).k)));
+        const list = (Array.isArray(b.list) ? b.list : []).slice(0, 10).filter((p): p is Record<string, unknown> => !!p && typeof p === 'object' && ['err', 'stuck', 'fps', 'dng', 'net'].includes(String((p as { k?: unknown }).k)));
         const had = (await env.DB.prepare('SELECT COUNT(*) AS n FROM probes WHERE id = ? AND at > ?').bind(me.id, now - 3600000).first<{ n: number }>())?.n ?? 0;
         for (const p of list.slice(0, Math.max(0, 12 - had))) {
           const d = JSON.stringify({ m: p.m, s: p.s, ms: p.ms, fps: p.fps, dev: p.dev, where: p.where, b: p.b, t: p.at }).slice(0, 700);
@@ -1157,7 +1161,7 @@ export class Room {
   grids = new Map<string, { g: Grid; ids: Set<string> }>(); used = ''; askT = new Map<string, number>();
   /** (chat channels) the last lines, for whoever joins */
   hist: { id: string; name: string; text: string; at: number }[] = [];
-  constructor(private state: DOState, private env: Env) {}
+  constructor(private state: DOState, private env: Env) { autoPong(state); }
   private all(skip?: WebSocket) { return this.state.getWebSockets().filter(w => w !== skip).map(w => ({ w, a: (w as WSX).deserializeAttachment() as Who })).filter(x => x.a); }
   private async lvOf(ws: WebSocket, me: Who, now: number) {
     if (!me.lv || !me.dps || now - (me.lvT ?? 0) > 60000) {   // the level (and real damage) from the player's character on the server (not what the game says), once a minute
@@ -1783,6 +1787,7 @@ export class Room {
   private send(o: unknown) { const t = JSON.stringify(o); for (const w of this.state.getWebSockets()) { try { w.send(t); } catch { /* closing */ } } }
   private others(ws: WebSocket, msg: string) { for (const w of this.state.getWebSockets()) if (w !== ws) { try { w.send(msg); } catch { /* closing */ } } }
   async webSocketMessage(ws: WebSocket, data: string | ArrayBuffer) {
+    if (data === 'ping') { try { ws.send('pong'); } catch { /* closing */ } return; }   // (📶 normally Cloudflare answers this itself — autoPong)
     const me = (ws as WSX).deserializeAttachment() as Who; if (!me || typeof data !== 'string' || data.length > 48000) return;   // (🪽 the Fallen Heaven's walls are a big map: ~33k characters)
     const now = Date.now(); if (now - me.win > 1000) { me.win = now; me.n = 0; }
     if (++me.n > 20) return;   // at most 20 messages a second
@@ -1933,7 +1938,7 @@ export class Player {
   /** ⚔ (set just before an enterMap into the Golden Temple) the back office has it closed */
   arenaClosed = false;
   st: St | null = null; mem: Mem = newMem(); goalSend: { kind: string; n: number }[] = []; rev = 0; at = 0; dirty = false; loaded = false; id = '';
-  constructor(private state: DOState & { storage: DOStore }, private env: Env) {}
+  constructor(private state: DOState & { storage: DOStore }, private env: Env) { autoPong(state); }
   loadT = 0;
   private async load(id: string) {
     if (this.loaded && (await wipeAt(this.env)) > this.loadT) { this.loaded = false; this.st = null; this.dirty = false; this.mem = newMem(); }   // (🧹 wiped since this copy was read: read the new one)
@@ -2760,6 +2765,7 @@ export class Player {
     this.eAdd('roomKill', eb); await this.sboxGrant(out); this.send({ t: 'pay', sid: p.sid, ...out });
   }
   async webSocketMessage(ws: WebSocket, data: string | ArrayBuffer) {
+    if (data === 'ping') { try { ws.send('pong'); } catch { /* closing */ } return; }   // (📶 normally Cloudflare answers this itself — autoPong)
     if (typeof data !== 'string' || data.length > 20000) return;
     const me = (ws as WSX).deserializeAttachment() as { id: string };
     { const mt = await maintOf(this.env); if (mt && !isAdminId(this.env, me.id)) { try { ws.send(JSON.stringify({ t: 'full', why: 'maint', n: 0, max: 0, msg: mt.msg })); ws.close(4002, 'maint'); } catch { /* gone */ } return; } }   // (🔧 maintenance)
