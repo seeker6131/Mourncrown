@@ -518,6 +518,7 @@ export class TopDownScene extends Phaser.Scene {
     if (TEST_HOOKS) (window as unknown as { __town: typeof setTownView }).__town = setTownView;
     this.selectUi = null; this.atkReady = 0; this.portalCool = this.time.now + 1500; this.makingUi = false; this.portalArmed = false;
     this.crowd = undefined; this.farm = null; this.grid = undefined; this.hgrid = undefined; this.path = null; this.lamps = []; this.fires = []; this.nodes = []; this.casts = []; this.tall = []; this.faded.clear(); this.dayT = -1e9; this.reserved = new Set(); this.dead = false; this.attacking = false; this.portals = []; this.skillReady = {};
+    this.autoHome = null; this.autoTarget = null; this.autoBoss = null; this.autoBad.clear(); this.farmJob = null; this.swingOn = { t: null, hp: 0, at: 0 };   // (1 Dec: AUTO's circle and targets from the last visit of this map stayed — the circle sat on an old spot by a wall)
     this.combat = new Combat(this as never); this.rv = undefined; raidFlag.on = this.townRaid; raidFlag.wave = 0; this.events.once('shutdown', () => { raidFlag.on = false; });
     wbFlag.on = isWbMap(this.stageN); arenaFlag.on = isArena(this.stageN); this.arenaOver = false; this.events.once('shutdown', () => { wbFlag.on = false; arenaFlag.on = false; this.warMusic?.stop(); this.warMusic = undefined; document.getElementById('mc-arena')?.remove(); });
     if (wbFlag.on || arenaFlag.on) { this.warMusic = new WarMusic(); this.time.delayedCall(600, () => this.warMusic?.start()); }   // (🥁 director: war music in the boss room)
@@ -2228,6 +2229,8 @@ export class TopDownScene extends Phaser.Scene {
   }
   /** where AUTO was switched on: the middle of the hunting circle (settings: range) */
   autoHome: { x: number; y: number; n: number } | null = null;
+  /** the foe AUTO is swinging at and its HP when the swinging started (a ghost that never loses HP is let go) */
+  swingOn: { t: object | null; hp: number; at: number } = { t: null, hp: 0, at: 0 };
   autoRing?: Phaser.GameObjects.Graphics;
   /** 🗺 walk to a spot picked on the big map (round walls by the same path finder AUTO uses) */
   walkTo(x: number, y: number, quiet = false) {
@@ -2623,6 +2626,14 @@ export class TopDownScene extends Phaser.Scene {
     const swingR = !ranged && target && 'm' in (target as object) ? 28 + (target as { m: { size: number } }).m.size * 0.25 : 0;
     if (dist <= reach || (dist <= swingR && target === this.autoTarget && time - this.autoStuck.t > 500)) {
       this.dir = (Math.round((Math.PI / 2 - Math.atan2(dy, dx)) / (Math.PI / 4)) % 8 + 8) % 8;
+      // (1 Dec — ผัดไข่เค็ม / Baby, Fallen Heaven: "AUTO stays on one spot though monsters are elsewhere") a room monster whose
+      //  death never reached this game stays as a ghost: it takes no damage, so AUTO swung at it for ever (standing still, the
+      //  stuck check never ran). No HP lost in 6 s of swinging = let it go for a while and pick another
+      const hpNow = (target as { hp?: number }).hp;
+      if (typeof hpNow === 'number') {
+        if (this.swingOn.t !== target || hpNow < this.swingOn.hp) this.swingOn = { t: target, hp: hpNow, at: time };
+        else if (time - this.swingOn.at > 6000) { this.autoBad.set(target, time + 20000); if (this.autoBoss === target) this.autoBoss = null; this.autoTarget = null; this.swingOn = { t: null, hp: 0, at: 0 }; return [0, 0]; }
+      }
       this.path = null; this.attack(); return [0, 0];
     }
     return this.steer(target, tx, ty, time) ?? [0, 0];
