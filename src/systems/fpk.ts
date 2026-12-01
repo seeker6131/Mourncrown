@@ -1,0 +1,27 @@
+// 🩸 Free PK — ดินแดนไร้กฎ (director 1 Dec; the map: world/stages.ts FPK). The numbers, shared by the game and the server.
+// - Any level, open all the time, no entry fee. Everyone may strike everyone: no party, no teams (director: kill freely, no mercy).
+// - The monsters are tougher (FPK_MON) and pay FPK_PAY times a farming map of the hero's level (EXP, gold, drop chances).
+// - Falling to a hero: what was farmed here this visit (the war bag, systems/pvp.ts) falls on the ground for anyone to take;
+//   worn / brought gear, diamonds, wings and mounts never drop. Falling to a monster: nothing is lost (as on any map).
+// - Leaving alive (the gate): what was farmed is safe. The return scroll does not work here — walk to the gate.
+// - Other heroes are not shown on the minimap (director: no dots — you have to look).
+// - Every hero's skills show here at full strength, with their sound (director: "everyone's effects, with sound, never faint").
+/** a farming map of the hero's level pays KILL_PAY (systems/rewards.ts); here it pays this many times that */
+export const FPK_MULT = 1.5;
+/** the monsters here: more HP, harder hits (tanks and healers matter — players 1 Dec) */
+export const FPK_MON = { hp: 1.5, atk: 1.5 };
+/** just arrived: nobody can hurt you, and you cannot strike, for this long */
+export const FPK_SHIELD_MS = 10000;
+/** the same hero felled by the same hero more than this many times in FPK_REPEAT_MS: their bag no longer drops (no farming a friend's alt) */
+export const FPK_REPEAT = 3, FPK_REPEAT_MS = 10 * 60000;
+/** a fallen hero's loot stays on the ground this long */
+export const FPK_DROP_MS = 60000;
+/** set while the map is on screen (world/others.ts: every skill effect + sound at full strength) */
+export const fpkFlag = { on: false };
+/** counts a kill of `victim` by `killer` (the room's memory); true = this fall drops the bag */
+export function fpkRepeatOk(log: Map<string, number[]>, killer: string, victim: string, now: number) {
+  const k = killer + '>' + victim, t = (log.get(k) ?? []).filter(x => now - x < FPK_REPEAT_MS);
+  t.push(now); log.set(k, t);
+  if (log.size > 2000) { for (const [kk, v] of log) if (!v.some(x => now - x < FPK_REPEAT_MS)) log.delete(kk); }
+  return t.length <= FPK_REPEAT;
+}

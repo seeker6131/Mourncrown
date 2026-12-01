@@ -10,7 +10,8 @@ import { upPassive, resetPoints, unlockFormPassive } from '../systems/passives';
 import { useClassTicket } from '../systems/classTicket';
 import { upgMove } from '../systems/upgMove';
 import { wpnConvert } from '../systems/wpnConvert';
-import { PVP, isPvp, PVP_LAND, dungeonHpK, HEAVEN, isHeaven, HEAVEN_LAND, heavenStage, HEAVEN_REQ, HEAVEN_MON } from '../world/stages';
+import { PVP, isPvp, PVP_LAND, dungeonHpK, HEAVEN, isHeaven, HEAVEN_LAND, heavenStage, HEAVEN_REQ, HEAVEN_MON, FPK, isFpk, FPK_LAND } from '../world/stages';
+import { FPK_MON } from '../systems/fpk';
 import { PVP_REQ, PVP_FEE, PVP_GOLD, PVP_MON_HP, PVP_GATE, clearWarBag, warBag } from '../systems/pvp';
 import { brRound } from '../systems/br';
 import type { GameState } from '../core/state';
@@ -129,12 +130,15 @@ function dungeonRuns(s: GameState, now: number) {
 export const WB_EXP_CAP = 0.3;
 /** a hero this many levels above a roaming boss is 'far above' it: what it pays then (never shown in the game) */
 export const WB_OVER = 15, WB_DAY = 15, WB_HELP = 0.05, WB_HELP_MOUNT = 0.5, WB_LOW = { gold: 0.3, item: 0.4, mount: 0.15 };
+/** 🩸 in Free PK this item was farmed here this visit (it is at stake: no selling / dismantling it away before walking out) */
+const atStake = (s: GameState, uid: number) => mem.map === FPK && warBag(s).items.some(it => it.uid === uid || (it.uid === undefined && s.inventory.find(q => q.uid === uid)?.id === it.id));
 export const handlers = {
   /** entering a map (server remembers where the player is) */
   enterMap(s: GameState, a: { n: number; f?: number }, c: Ctx) {
     mem.spawns.clear(); mem.drops.clear(); mem.mapAt = c.now;
     { const t = s as { dng?: { run?: unknown } }; if (t.dng) delete t.dng.run; }   // (left the dungeon: its run is over)
     if (!isTower(a.n)) { const tw = (s as { tw?: { run?: unknown } }).tw; if (tw) delete tw.run; mem.tower = null; }   // (🗼 left the tower: the floor's run is over)
+    if (mem.map === FPK && a.n !== FPK) clearWarBag(s);   // (🩸 left Free PK alive — or fell to a monster: what was farmed there is safe now)
     if (a.n === 0) { mem.map = 0; heroFed(s); return { ok: true }; }   // home: the hero has eaten
     if (mem.map === PVP && a.n !== PVP) clearWarBag(s);   // (left the battlefield alive: what was farmed there is safe now)
     if (a.n === WILD) { mem.map = WILD; mem.nodes.clear(); return { ok: true }; }
@@ -149,6 +153,7 @@ export const handlers = {
       mem.map = PVP; mem.dmg = dpsOf(s) * 5; mem.dmgT = c.now; return { ok: true };
     }
     if (isRaid(a.n)) { mem.map = RAID; mem.dmg = dpsOf(s) * 5; mem.dmgT = c.now; return { ok: true }; }
+    if (isFpk(a.n)) { if (mem.map !== FPK) clearWarBag(s); mem.map = FPK; mem.supAt = c.now; mem.dmg = dpsOf(s) * 5; mem.dmgT = c.now; return { ok: true }; }   // 🩸 Free PK (systems/fpk.ts): anyone, any level, any time, free
     if (isArena(a.n)) { mem.map = a.n; return { ok: true }; }   // ⚔ the Golden Temple free-for-all: anyone, any level, any time (no monsters: the room keeps the score)
     if (isWbMap(a.n)) { mem.map = a.n; mem.dmg = dpsOf(s) * 5; mem.dmgT = c.now; return { ok: true }; }   // 🌋 the world boss's arena: anyone, any level (the room runs the boss; it is open only during the event)
     if (isHeaven(a.n) && s.level < HEAVEN_REQ && !c.admin) return no('level');   // (🔒 Lv30+ — director 23 Nov)
@@ -261,7 +266,7 @@ export const handlers = {
   kill(s: GameState, a: { sid: number; kind: MonsterKind; key: string; name: string; size: number; boss: boolean; share?: number; n?: number; c?: number }, c: Ctx) {
     // the server's memory of this player (map, spawned monsters) is lost whenever its object sleeps or the server restarts:
     // the game names the map it is on — taken when the hero's level may be there (a farming map or the Deepwild; never a dungeon)
-    if (!mem.map && a.n && (a.n === WILD || isHeaven(a.n) || (STAGES[a.n - 1] && s.level >= STAGES[a.n - 1].req))) { mem.map = a.n; mem.dmg = dpsOf(s) * 5; mem.dmgT = c.now; }
+    if (!mem.map && a.n && (a.n === WILD || isHeaven(a.n) || isFpk(a.n) || (STAGES[a.n - 1] && s.level >= STAGES[a.n - 1].req))) { mem.map = a.n; mem.dmg = dpsOf(s) * 5; mem.dmgT = c.now; }
     // (30 Nov) …and the tower / a dungeon the save says is being run right now (its floor / run then counts on trust at the clear)
     if (!mem.map && a.n && ((isTower(a.n) && (() => { const r = towerOf(s, c.now).run; return !!r && c.now - r.at < (TOWER_SECS + 30) * 1000; })()) || (isDungeon(a.n) && (() => { const r = (s as { dng?: { run?: { li: number; at: number } } }).dng?.run; return !!r && r.li === a.n - DUNGEON && c.now - r.at < (DUNGEON_SECS + 30) * 1000; })()))) { mem.map = a.n; mem.dmg = dpsOf(s) * 5; mem.dmgT = c.now; }
     const n = mem.map, base = MONSTERS[a.kind]; if (!n || !base) return no('map');
@@ -298,6 +303,7 @@ export const handlers = {
     else if (isDungeon(n)) { const L = LANDS[n - DUNGEON]; if (base.animal || ![...L.mobs, L.boss].some(m => m.kind === a.kind && m.key === a.key && (m === L.boss) === a.boss)) return no('kind'); mem.dungeon?.sids?.add(a.sid); }   // (the wave counts even when this kill's pay is refused below: area skills drop a whole wave at once)
     else if (isRaid(n)) { if (base.animal || !RAID_LAND.mobs.some(m => m.kind === a.kind && m.key === a.key) || a.boss) return no('kind'); }
     else if (isHeaven(n)) { if (base.animal || ![...HEAVEN_LAND.mobs, HEAVEN_LAND.boss].some(m => m.kind === a.kind && m.key === a.key && (m === HEAVEN_LAND.boss) === a.boss)) return no('kind'); }
+    else if (isFpk(n)) { if (base.animal || a.boss || !FPK_LAND.mobs.some(m => m.kind === a.kind && m.key === a.key)) return no('kind'); }   // 🩸 Free PK: its own monsters, no boss
     else if (isPvp(n)) {
       if (base.animal || !PVP_LAND.mobs.some(m => m.kind === a.kind && m.key === a.key) || a.boss) return no('kind');
       // (⚔ team round: monsters pay only during the fight, and only to a hero still in it — not in the lobby, not after a
@@ -306,7 +312,7 @@ export const handlers = {
     }
     else { const L = STAGES[n - 1].land; if (base.animal || ![...L.mobs, ...(STAGES[n - 1].boss ? [L.boss] : [])].some(m => m.kind === a.kind && m.key === a.key && (m === L.boss) === a.boss)) return no('kind'); }
     if (!rateOk('kill', 25, c.now)) return no('rate');   // area skills can drop a whole pack at once (pay only: the tower floor / dungeon count above already has it)
-    const st = isHeaven(n) && mem.roomLv ? heavenStage(mem.roomLv) : stageOf(n, s.level), hp = (isHeaven(n) ? HEAVEN_MON.hp : 1) * scaleStats(base, st.level, a.boss).hp * (sp.elite ? 5 : sp.bounty !== undefined ? BOUNTY_HP : 1) * (isPvp(n) ? PVP_MON_HP : 1) * (isDungeon(n) && !a.boss ? dungeonHpK(st.level) : 1), dps = dpsOf(s);
+    const st = isHeaven(n) && mem.roomLv ? heavenStage(mem.roomLv) : stageOf(n, s.level), hp = (isHeaven(n) ? HEAVEN_MON.hp : 1) * scaleStats(base, st.level, a.boss).hp * (sp.elite ? 5 : sp.bounty !== undefined ? BOUNTY_HP : 1) * (isPvp(n) ? PVP_MON_HP : isFpk(n) ? FPK_MON.hp : 1) * (isDungeon(n) && !a.boss ? dungeonHpK(st.level) : 1), dps = dpsOf(s);
     mem.dmg = Math.min(dps * 20 * 8, mem.dmg + (c.now - mem.dmgT) / 1000 * dps * 8); mem.dmgT = c.now;
     const part = hp * Math.max(0.5, Math.min(1, Number(a.share) || 1));   // (18 Nov audit: the game names its share — it was a way to pay a whole kill for 3% of the damage; the room's shared kills are paid by the room)
     if (!c.admin && mem.dmg < part) return no('dps');
@@ -331,6 +337,7 @@ export const handlers = {
     // 🐎 a golden monster may carry a mount (director 16 Nov)
     if (sp.elite && !isPvp(n)) { const md = rollMountDrop(s, c.rnd, GOLDEN_MOUNT); if (md) (r as { mount?: unknown }).mount = md; }
     if (isPvp(n) && r.gold) { const extra = r.gold * (PVP_GOLD - 1); s.gold += extra; r.gold += extra; warBag(s).gold += r.gold; }   // (⚔ gold x2 here — and it is at stake until you leave)
+    if (isFpk(n) && r.gold) warBag(s).gold += r.gold;   // (🩸 Free PK: the gold farmed here is at stake until you leave)
     if (isDungeon(n) && mem.dungeon) mem.dungeon.kills++;
     if (base.animal) {   // meat and hides follow the daily hunting energy
       const hm = huntMult(s, c.now); energy(s, c.now).hunt++;
@@ -343,7 +350,7 @@ export const handlers = {
     if (!base.animal && hm0.rest > 0 && r.exp > 0) { restExp = Math.round(r.exp * REST_EXP / 100); hm0.rest--; r.levels += gainExp(s, restExp); }
     // 👥 party friends near (the map room counts them from real positions): extra EXP on your own kill — nobody else's loot
     let partyExp = 0;
-    if (!base.animal && r.exp > 0 && mem.pnear > 0 && c.now - mem.pnearT < PNEAR_MS) { partyExp = Math.round(r.exp * partyExpBonus(mem.pnear) / 100); r.levels += gainExp(s, partyExp); }
+    if (!base.animal && r.exp > 0 && mem.pnear > 0 && !isFpk(n) && c.now - mem.pnearT < PNEAR_MS) { partyExp = Math.round(r.exp * partyExpBonus(mem.pnear) / 100); r.levels += gainExp(s, partyExp); }
     goalProgress(s, base.animal ? 'animal' : 'kill', 1, c.now);
     if (!base.animal) passAdd(s, PASS_SEASON, 'kill', c.now);   // (🎟 season pass points)
     if (isHeaven(n) && s.level >= ABYSS_LV && c.rnd() < ABYSS_KILL) give('abyss_shard', 1);   // (💠 Fallen Heaven, Lv100+)
@@ -371,7 +378,7 @@ export const handlers = {
     }
     if (!addItem(s, d.id, d.qty, 0, d.gear)) return no('bag');
     mem.drops.delete(a.did);
-    if (mem.map === PVP) { const last = s.inventory[s.inventory.length - 1], gear = !itemDef(d.id).stack; warBag(s).items.push(gear && last?.id === d.id ? { id: d.id, qty: 1, uid: last.uid } : { id: d.id, qty: d.qty }); }   // (⚔ farmed on the battlefield: at stake)
+    if (mem.map === PVP || mem.map === FPK) { const last = s.inventory[s.inventory.length - 1], gear = !itemDef(d.id).stack; warBag(s).items.push(gear && last?.id === d.id ? { id: d.id, qty: 1, uid: last.uid } : { id: d.id, qty: d.qty }); }   // (⚔ farmed on the battlefield: at stake)
     const rar = d.gear?.rar ?? itemDef(d.id).rarity;
     if (rar >= 5) { news.push({ t: c.now, name: s.name || 'ผู้เล่น', item: d.id, rar }); if (news.length > 50) news.shift(); }
     return { id: d.id, qty: d.qty, rar, set: d.gear?.set };
@@ -455,8 +462,8 @@ export const handlers = {
     if (!addItem(s, a.id, qty)) return no('bag');
     s.gold -= cost; potBought(s, a.id, qty, c.now); return { ok: true, qty, cost };
   },
-  sell: (s: GameState, a: { uid: number; qty: number }) => sellUid(s, a.uid, Math.max(1, Math.floor(a.qty))),
-  sellJunk: (s: GameState, a: { maxRar: number }) => sellJunk(s, Math.min(2, a.maxRar)),
+  sell: (s: GameState, a: { uid: number; qty: number }) => (atStake(s, a.uid) ? no('fight') : sellUid(s, a.uid, Math.max(1, Math.floor(a.qty)))),
+  sellJunk: (s: GameState, a: { maxRar: number }) => (mem.map === FPK ? { count: 0, gold: 0 } : sellJunk(s, Math.min(2, a.maxRar))),
   /** ⚒ +1 at the forge; fodder = spare gear sacrificed for a better chance (systems/fusion.ts) — gone whatever the result */
   /** ⭐ a passive skill up a level (skill points; systems/passives.ts) */
   upPassive: (s: GameState, a: { id: string }) => upPassive(s, String(a?.id ?? '')),
@@ -474,7 +481,7 @@ export const handlers = {
     if ((r === 'ok' || r === 'fail') && bonus > 0) for (const u of list) { const it = s.inventory.find(i => i.uid === u); if (it) s.inventory.splice(s.inventory.indexOf(it), 1); }
     return r;
   },
-  dismantle: (s: GameState, a: { uid: number }) => dismantle(s, a.uid),
+  dismantle: (s: GameState, a: { uid: number }) => (atStake(s, a.uid) ? null : dismantle(s, a.uid)),
   /** 👑 (VIP) dismantle every bag item the loot settings say to dismantle (systems/inventory.ts disBag) */
   disBag: (s: GameState, _a: unknown, c: Ctx) => vipActive(s, c.now) ? disBag(s, c.now) : no('vip'),
   equip: (s: GameState, a: { uid: number }) => equip(s, a.uid),
@@ -523,7 +530,7 @@ export const handlers = {
   casts(s: GameState, a: { n: number }, c: Ctx) { if (!rateOk('casts', 1, c.now)) return no('rate'); const n = Math.max(0, Math.min(20, Math.floor(Number(a.n) || 0))); const sv = s as GameState & { tdCasts?: number }; sv.tdCasts = (sv.tdCasts ?? 0) + n; return { ok: true }; },   // (🦊 the server knows the map)
   // 👥 characters on the account (systems/chars.ts) — online the server's own checks (unique names, the shown name) run first
   charCreate: (s: GameState, a: { name: string }) => { const n = String(a.name ?? '').trim(); if (!nameOk(n)) return no('name'); return createChar(s, n); },
-  charSwitch: (s: GameState, a: { slot: number }) => { const r = switchChar(s, Number(a.slot)); return 'refused' in r ? r : { ok: true as const, st: s }; },
+  charSwitch: (s: GameState, a: { slot: number }) => { if (mem.map === FPK) return no('fight'); const r = switchChar(s, Number(a.slot)); return 'refused' in r ? r : { ok: true as const, st: s }; },
   charSlotBuy: (s: GameState) => buySlot(s),
   charGive: (s: GameState, a: { uid: number; slot: number; qty?: number }) => giveToChar(s, Number(a.uid), Number(a.slot), Number(a.qty) || 0),   // (the diamond wheel's looks: on / off)
   /** guild war (mixed): the server runs the whole war; heroes add hits / kills (systems/war.ts) */
@@ -598,7 +605,7 @@ export const handlers = {
    *  in the Golden Temple, a dungeon or the tower) */
   classTicket: (s: GameState, a: { cls: string }, c: Ctx) => (mem.map !== 0 ? no('away') : useClassTicket(s, String(a?.cls ?? ''), c.now)),
   /** list an item on the market: in the village — VIP anywhere (director) */
-  marketList: (s: GameState, a: { uid: number; qty: number; price: number }, c: Ctx) => (mem.map !== 0 && !vipActive(s, c.now) ? 'away' as const : listItem(s, a.uid, a.qty, a.price, c.now)),
+  marketList: (s: GameState, a: { uid: number; qty: number; price: number }, c: Ctx) => ((mem.map !== 0 && !vipActive(s, c.now)) || mem.map === FPK ? 'away' as const : listItem(s, a.uid, a.qty, a.price, c.now)),
   marketCancel: (s: GameState, a: { id: string }) => cancelListing(s, a.id),
   /** the players' market lives on the game server (server/worker.ts Player): offline there is nothing to browse or buy */
   marketBrowse: (_s: GameState, _a: { type: number; rar: number; page: number; rx?: number; sort?: string }) => no('offline') as Refused | { list: import('../systems/market').Listing[]; total: number },

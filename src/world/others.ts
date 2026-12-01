@@ -2,6 +2,7 @@
 // VIP aura by card, a chat bubble when they talk. Positions are smoothed between the updates the server relays.
 import { wbFlag } from '../systems/worldBoss';
 import { arenaFlag } from '../systems/arena';
+import { fpkFlag } from '../systems/fpk';
 import { SkinFx, skinFxAt } from './skinFx';
 import { SKIN_BY_ID, SKIN_SCALE, type SkinDef } from '../data/skins';
 import { AuraView } from './auraView';
@@ -50,18 +51,18 @@ export class OtherPlayers {
       const v = this.views.get(e.id), k = v ? (hasAnim(v.form, e.k) ? e.k : hasAnim(v.form, 'attack') ? 'attack' : '') : ''; if (!v || !k) return;
       v.dir = e.d; v.busy = this.sc.time.now + 450; playAnim(v.sp, v.form, k, e.d, false);
       v.sp.off('animationcomplete').once('animationcomplete', () => { if (!v.moving && v.sp.active) setIdle(v.sp, v.form, v.dir); });
-      if (!e.s && (arenaFlag.on || raidFlag.on || wbFlag.on || this.bossOut())) {   // (⚔ the temple / a boss fight — director: "the sounds must be 100%") their normal swing, by class
+      if (!e.s && (arenaFlag.on || fpkFlag.on || raidFlag.on || wbFlag.on || this.bossOut())) {   // (⚔ the temple / a boss fight — director: "the sounds must be 100%") their normal swing, by class
         const me = (this.sc as unknown as { hero?: { x: number; y: number } }).hero, d = me ? Math.hypot(me.x - v.sp.x, me.y - v.sp.y) : 0;
         if (d < 320) sfx.atk(atkLine(clsOfForm(v.form), v.form));
       }
       if (v.sk && !gfx.low) { this.skinHit(v, e.s, e.d); return; }   // (💎 director 25 Nov: everyone sees a skin's own effects — its skills and its normal hits, in the village too)
-      if (e.s && (raidFlag.on || wbFlag.on || arenaFlag.on || this.bossOut())) this.skillFx(v, e.s, e.d);   // (🌋 director: in the world boss's room everyone's skills show too — 29 Nov: and on any map while a roaming boss / bounty lord is out; the sound even on low graphics)
+      if (e.s && (raidFlag.on || wbFlag.on || arenaFlag.on || fpkFlag.on || this.bossOut())) this.skillFx(v, e.s, e.d);   // (🌋 director: in the world boss's room everyone's skills show too — 29 Nov: and on any map while a roaming boss / bounty lord is out; the sound even on low graphics)
     }
   }
   /** (director 29 Nov: "hear and see the others' skills when they fight the boss — make it epic") a roaming boss / bounty lord
    *  is alive on this map */
   /** another hero's skill sound (director 29 Nov: "every sound must be there"): always heard in sight, softer than your own */
-  private vol(d: number) { return d > 640 ? 0 : Math.max(0.3, Math.min(0.6, 0.7 - d / 1200)); }   // (director: "not loud — just there")
+  private vol(d: number) { if (fpkFlag.on) return d > 700 ? 0 : Math.max(0.55, Math.min(1, 1.1 - d / 900)); return d > 640 ? 0 : Math.max(0.3, Math.min(0.6, 0.7 - d / 1200)); }   // (director: "not loud — just there"; 🩸 Free PK: full sound near you — director 1 Dec: with sound, never faint)
   private bossOut() { const c = (this.sc as unknown as { combat?: { mons: { alive: boolean; wb?: unknown; bounty?: unknown }[] } }).combat; return !!c?.mons.some(m => m.alive && (m.wb || m.bounty)); }
   /** 💎 another player's skin: its own effect for this skill (or its normal hit when no skill), in front of them / around them */
   private skinHit(v: View, skill: string | undefined, d: number) {
@@ -69,7 +70,7 @@ export class OtherPlayers {
     const self = !!sk && ['buff', 'heal', 'shield', 'spin', 'nova'].includes(sk.kind), far = !!sk && ['rain', 'shot', 'pierce'].includes(sk.kind);
     const dist = self ? 0 : far ? 50 : 22, at = () => ({ x: v.sp.x + fx * dist, y: v.sp.y - 18 + fy * dist * 0.6 });
     this.sc.time.delayedCall(sk ? (far ? 300 : 120) : 200, () => { if (!v.sp.active) return; const p = at(); skinFxAt(this.sc, def, sk ? skill! : 'hit', p.x, p.y, v.sp.y + 3, { flip: fx < -0.2, alpha: 1 }); });
-    if (skill && (raidFlag.on || wbFlag.on || arenaFlag.on || this.bossOut())) { const me = (this.sc as unknown as { hero?: { x: number; y: number } }).hero, dd = me ? Math.hypot(me.x - v.sp.x, me.y - v.sp.y) : 0; if (sk && this.vol(dd) > 0) playSkill(sk, this.vol(dd)); }
+    if (skill && (raidFlag.on || wbFlag.on || arenaFlag.on || fpkFlag.on || this.bossOut())) { const me = (this.sc as unknown as { hero?: { x: number; y: number } }).hero, dd = me ? Math.hypot(me.x - v.sp.x, me.y - v.sp.y) : 0; if (sk && this.vol(dd) > 0) playSkill(sk, this.vol(dd)); }
   }
   /** ⚔ a friend's skill on a boss map (the raid, the world boss, a roaming boss / bounty lord out): its effect, a little fainter,
    *  and its sound, softer than your own and fading with distance */
@@ -80,7 +81,7 @@ export class OtherPlayers {
     if (this.vol(dist) > 0) playSkill(sk, this.vol(dist));   // (🔊 always there, softer than your own — heard on low graphics too)
     if (gfx.low) return;
     const now = this.sc.time.now; if (now - this.fxT > 1500) this.fxBusy = 0;
-    if (this.fxBusy >= (arenaFlag.on ? 12 : 6)) return;   // (the temple: more at once — director wants every skill seen) this.fxBusy++; this.fxT = now;   // (a few at a time at most: phones)
+    if (this.fxBusy >= (arenaFlag.on || fpkFlag.on ? 12 : 6)) return;   // (the temple: more at once — director wants every skill seen) this.fxBusy++; this.fxT = now;   // (a few at a time at most: phones)
     const fx = Math.sin(d * Math.PI / 4), fy = Math.cos(d * Math.PI / 4), x0 = v.sp.x, y0 = v.sp.y;
     // (director 29 Nov: "still can't see the others' skills at the boss") the same designed PixelLab effect the caster sees
     //  (fx_sk_<id>, world/skillAt.ts), the finishers' big one on top; the old pixelfx pack only where there is no designed one;

@@ -85,7 +85,8 @@ import { towerIntro, towerBanner, towerTrack, towerTrackOff, towerClearCard, tow
 import { VillagePodium } from '../world/villagePodium';
 import { FashionPlaza, plazaLamps, plazaLamp, plazaProp, type FRow } from '../world/fashionPlaza';
 import { Culler } from '../world/cull';
-import { ARENA, isArena } from '../world/stages';
+import { ARENA, isArena, FPK, isFpk, FPK_LAND } from '../world/stages';
+import { fpkFlag, FPK_SHIELD_MS } from '../systems/fpk';
 import { arenaFlag, ARENA_RESPAWN_MS } from '../systems/arena';
 /** ⚔ the Golden Temple's PixelLab pictures (art-source/pixellab/duel → src/assets/td/duel), loaded as duel_<name> there */
 const DUEL_PNG = import.meta.glob('../assets/td/duel/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
@@ -484,7 +485,7 @@ export class TopDownScene extends Phaser.Scene {
     this.resumePos = data?.pos && data.pos.x >= 0 ? data.pos : null; this.resumeFarm = !!data?.farm;
     this.stageN = data?.stage ?? 0; this.roomPick = data?.room;
     if (isTower(this.stageN)) TOWER_CUR.f = Math.max(1, Math.min(TOWER_TOP, Math.floor(data?.floor ?? TOWER_CUR.f)));   // (🗼 the floor shown — before anything reads the stage)
- MW = isHeaven(this.stageN) ? 3072 : this.wild || isPvp(this.stageN) ? 2560 : this.stageN ? 2048 : 1600; MH = isHeaven(this.stageN) ? 2048 : this.wild || isPvp(this.stageN) ? 1792 : this.stageN ? 1408 : 1280;   // (⚔ the team battlefield is big: chests take finding)
+ MW = isHeaven(this.stageN) ? 3072 : isFpk(this.stageN) ? 1920 : this.wild || isPvp(this.stageN) ? 2560 : this.stageN ? 2048 : 1600; MH = isHeaven(this.stageN) ? 2048 : isFpk(this.stageN) ? 1344 : this.wild || isPvp(this.stageN) ? 1792 : this.stageN ? 1408 : 1280;   // (⚔ the team battlefield is big: chests take finding)
     const st0 = runtime.state;
     // (players 17 Nov: guild members always landed in the guild village — on start, after a recall, a death, a map's "village"
     //  gate. Now the home village is home for everyone; the guild village only when asked for: its gate, the guild menu, a war)
@@ -520,7 +521,7 @@ export class TopDownScene extends Phaser.Scene {
     this.crowd = undefined; this.farm = null; this.grid = undefined; this.hgrid = undefined; this.path = null; this.lamps = []; this.fires = []; this.nodes = []; this.casts = []; this.tall = []; this.faded.clear(); this.dayT = -1e9; this.reserved = new Set(); this.dead = false; this.attacking = false; this.portals = []; this.skillReady = {};
     this.autoHome = null; this.autoTarget = null; this.autoBoss = null; this.autoBad.clear(); this.farmJob = null; this.swingOn = { t: null, hp: 0, at: 0 };   // (1 Dec: AUTO's circle and targets from the last visit of this map stayed — the circle sat on an old spot by a wall)
     this.combat = new Combat(this as never); this.rv = undefined; raidFlag.on = this.townRaid; raidFlag.wave = 0; this.events.once('shutdown', () => { raidFlag.on = false; });
-    wbFlag.on = isWbMap(this.stageN); arenaFlag.on = isArena(this.stageN); this.arenaOver = false; this.events.once('shutdown', () => { wbFlag.on = false; arenaFlag.on = false; this.warMusic?.stop(); this.warMusic = undefined; document.getElementById('mc-arena')?.remove(); });
+    wbFlag.on = isWbMap(this.stageN); arenaFlag.on = isArena(this.stageN); fpkFlag.on = isFpk(this.stageN); this.fpkIn = this.time.now; document.getElementById('mc-fpk')?.remove(); if (fpkFlag.on) { const k = this.fpkHud().querySelector<HTMLDivElement>('#mc-fpk-k'); if (k) k.textContent = `👑 ${tr('บัลลังก์ว่าง — ล้มผู้เล่นเพื่อครอง')}`; } this.arenaOver = false; this.events.once('shutdown', () => { wbFlag.on = false; arenaFlag.on = false; fpkFlag.on = false; this.warMusic?.stop(); this.warMusic = undefined; document.getElementById('mc-arena')?.remove(); });
     if (wbFlag.on || arenaFlag.on) { this.warMusic = new WarMusic(); this.time.delayedCall(600, () => this.warMusic?.start()); }   // (🥁 director: war music in the boss room)
     this.blocked = new Uint8Array((MW / CELL) * (MH / CELL)); this.hard = new Uint8Array(this.blocked.length); this.softProps = this.stageN > 0;
     this.paintGround();
@@ -571,7 +572,7 @@ export class TopDownScene extends Phaser.Scene {
       document.body.appendChild(b); this.events.once('shutdown', () => b.remove());
     } else document.getElementById('mc-exit')?.remove();
     // return scroll: back to the village from any map
-    const recall = () => { if (!this.stageN || this.dead) return; if (isPvp(this.stageN)) { bus.emit(EV.TOAST, '⚔ ในสมรภูมิใช้ม้วนกลับบ้านไม่ได้ — เดินไปที่ประตูทางออก', '#ff8a6a'); return; } this.portalCool = this.time.now + 99999; fx2(this, 'fx_recall', this.hero.x, this.hero.y + 6, this.hero.y + 1); sfx.cast(); this.time.delayedCall(650, () => this.cameras.main.fadeOut(250)); this.time.delayedCall(910, () => showWait()); this.time.delayedCall(950, () => this.scene.restart({ stage: 0 })); };
+    const recall = () => { if (!this.stageN || this.dead) return; if (isPvp(this.stageN)) { bus.emit(EV.TOAST, '⚔ ในสมรภูมิใช้ม้วนกลับบ้านไม่ได้ — เดินไปที่ประตูทางออก', '#ff8a6a'); return; } if (isFpk(this.stageN)) { bus.emit(EV.TOAST, '🩸 ดินแดนไร้กฎใช้ม้วนกลับบ้านไม่ได้ — เดินไปที่ประตูกลับหมู่บ้าน', '#ff8a6a'); return; } this.portalCool = this.time.now + 99999; fx2(this, 'fx_recall', this.hero.x, this.hero.y + 6, this.hero.y + 1); sfx.cast(); this.time.delayedCall(650, () => this.cameras.main.fadeOut(250)); this.time.delayedCall(910, () => showWait()); this.time.delayedCall(950, () => this.scene.restart({ stage: 0 })); };
     bus.on('td:recall', recall); this.events.once('shutdown', () => bus.off('td:recall', recall));
     const goWb = () => { if (!this.dead && !isWbMap(this.stageN)) this.enterStage(WBOSS_N); };   // 🌋 the event window's "go fight" button
     bus.on('td:wboss', goWb); this.events.once('shutdown', () => bus.off('td:wboss', goWb));
@@ -632,6 +633,8 @@ export class TopDownScene extends Phaser.Scene {
           const f = e as unknown as { x: number; y: number }, h = this.hero; if (h && Math.hypot(h.x - f.x, h.y - f.y) > 6) h.setPosition(f.x, f.y); return; }   // (no tween is stopped: the respawn fade ends the death)
         if (e.t === 'bteams' || e.t === 'bstart' || e.t === 'bend') { this.brEvent(e, link); return; }
         if (e.t === 'ascore' || e.t === 'aend') { this.arenaEvent(e, link.me); return; }
+        if (e.t === 'fking') { this.fpkThrone(e, link.me); return; }
+        if (e.t === 'pkill' && isFpk(this.stageN)) this.fpkFeed(e, link.me);   // (🩸 the kill feed — then as on the battlefield)
         if (e.t === 'php' || e.t === 'pkill' || e.t === 'pdrop' || e.t === 'pgone') { if (e.t === 'pkill' && isArena(this.stageN)) { this.arenaKill(e, link.me); return; } this.pvpEvent(e, link.me); return; }
         if (e.t === 'pchint' || e.t === 'pchest' || e.t === 'pcopen' || e.t === 'pcstop' || e.t === 'pcgone') { this.chestEvent(e, link.me); return; }
         this.peers?.event(e, t => this.heroSay(t)); if (e.t === 'c') bus.emit('td:chat', e);
@@ -1585,7 +1588,7 @@ export class TopDownScene extends Phaser.Scene {
       const o = this.obj(rnd() < 0.7 ? pick('rock', 8) : pick('ore', 7), x, y, 0.6, 4); o?.setTint(g === 'lava' ? 0xd09080 : g === 'heaven' ? 0xb0a8d8 : 0x9aa8b8);
       void o;
     }
-    this.placeLandProps(isPvp(this.stageN) ? 'war' : g, rnd, free, (x, y) => this.trailOff(x, y), inClear);
+    this.placeLandProps(isPvp(this.stageN) || isFpk(this.stageN) ? 'war' : g, rnd, free, (x, y) => this.trailOff(x, y), inClear);
     if (g !== 'dung') this.roadEdges(rnd, g === 'snow' ? 0xc8dcff : g === 'lava' ? 0x9a7060 : g === 'haunt' || g === 'heaven' ? 0xa898c8 : 0xffffff);
     for (let k = 0; k < 220 * area; k++) {
       const x = 20 + rnd() * (MW - 40), y = 30 + rnd() * (MH - 40);
@@ -1704,6 +1707,11 @@ export class TopDownScene extends Phaser.Scene {
       if (!wbLive()) { sfx.error(); bus.emit(EV.TOAST, wbShown() ? '🌋 บอสโลกยังไม่เปิด / จบแล้ว' : '🌋 ตอนนี้ไม่มีอีเวนต์บอสโลก', '#ff8a6a'); return; }
       if (s.outfit === 'gather') s.outfit = 'hunt';
       saveGame(s); this.portalCool = this.time.now + 99999; this.cameras.main.fadeOut(250); this.time.delayedCall(260, () => showWait()); this.time.delayedCall(300, () => this.scene.restart({ stage: n })); return;
+    }
+    if (isFpk(n)) {   // 🩸 Free PK (systems/fpk.ts): anyone, any level, any time, free — the server checks too
+      if (s.outfit === 'gather') s.outfit = 'hunt';
+      bus.emit(EV.TOAST, `🩸 ${tr('ดินแดนไร้กฎ: ตีกันได้ทุกคน (ไม่มีปาร์ตี้) • ถูกผู้เล่นล้ม = ของที่ฟาร์มในแมพนี้รอบนี้ตกพื้น • ชุดที่ใส่ไม่หลุด • ออกได้ทางประตูเท่านั้น')}`, '#ff8a6a');
+      saveGame(s); this.portalCool = this.time.now + 99999; this.cameras.main.fadeOut(250); this.time.delayedCall(260, () => showWait()); this.time.delayedCall(300, () => this.scene.restart({ stage: FPK })); return;
     }
     if (isArena(n)) {   // 👑 the Golden Temple event: only while the back office has it open (the server checks too)
       void arenaStatus().then(st => {
@@ -2046,7 +2054,7 @@ export class TopDownScene extends Phaser.Scene {
     const dots: { x: number; y: number; kind: 'mon' | 'boss' | 'animal' | 'player' | 'friend' }[] = [];
     if (this.stageN) for (const m of this.combat.mons) if (m.alive) dots.push({ x: m.x, y: m.y, kind: m.boss ? 'boss' : m.animal ? 'animal' : 'mon' });
     for (const c of this.crowd?.list ?? []) dots.push({ x: c.x, y: c.y, kind: 'player' });
-    for (const o of this.link?.others.values() ?? []) dots.push({ x: o.x, y: o.y, kind: party.has(o.id) ? 'friend' : 'player' });   // (👥 party friends in green)
+    if (!isFpk(this.stageN)) for (const o of this.link?.others.values() ?? []) dots.push({ x: o.x, y: o.y, kind: party.has(o.id) ? 'friend' : 'player' });   // (👥 party friends in green; 🩸 Free PK: no hero dots — director 1 Dec)
     // names of the buildings and NPCs (director 16 Nov: tiny on the small map, readable when it is opened)
     const names: { x: number; y: number; label: string; npc: boolean }[] = [];
     if (this.inside < 0) for (const o of this.children.list) {
@@ -2096,7 +2104,8 @@ export class TopDownScene extends Phaser.Scene {
     if (this.tower) { const left = Math.max(0, Math.ceil((this.dEnd - this.time.now) / 1000)); return this.dDone ? `🗼 หอคอยชั้น ${TOWER_CUR.f} • ผ่านแล้ว!` : `🗼 หอคอยชั้น ${TOWER_CUR.f}${towerBossFloor(TOWER_CUR.f) ? ' 👑' : ''} • มอน Lv${this.st.level} • ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; }
     if (this.dungeon) { const left = Math.max(0, Math.ceil((this.dEnd - this.time.now) / 1000)); return this.dDone ? '⚔ ดันเจี้ยน • ผ่านแล้ว! ออกทางประตู' : `⚔ ดันเจี้ยน ${this.st.land.name} • คลื่น ${Math.min(this.dWave, DUNGEON_WAVES.length + 1)}/${DUNGEON_WAVES.length + 1} • ⏱ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; }
     if (isPvp(this.stageN)) return this.bv ? this.bv.title(Date.now()) : `⚔ สมรภูมิทีม • มอน Lv${this.st.level}`;
-    if (isArena(this.stageN)) return '👑 วิหารทองคำ • อีเวนต์ PvP';   // (was the village's name)
+    if (isArena(this.stageN)) return '👑 วิหารทองคำ • อีเวนต์ PvP';
+    if (isFpk(this.stageN)) return `🩸 ${FPK_LAND.name} • Lv${this.st.level}${this.time.now - this.fpkIn < FPK_SHIELD_MS ? ` • 🛡 ${tr('โล่')} ${Math.ceil((FPK_SHIELD_MS - (this.time.now - this.fpkIn)) / 1000)}s` : ''}`;   // (was the village's name)
     const st = this.stageN ? STAGES[this.stageN - 1] : null; if (st) return `แผนที่ ${st.n} ${st.land.name} (มอน Lv${st.level})`;
     if (this.raid) return this.raid.title();
     if (this.defense && !this.defense.over) return this.defense.title();
@@ -2699,7 +2708,7 @@ export class TopDownScene extends Phaser.Scene {
     this.arenaAim();   // (⚔ the temple: face the nearest hero, the effect lands on them)
     // (director 29 Nov: "I stood watching them hit the roaming boss — no effects, no sound") the skill's name goes to the others
     //  on a map where a roaming boss / bounty lord is out too (their game shows its effect + sound: world/others.ts bossOut)
-    const loud = this.townRaid || isWbMap(this.stageN) || isArena(this.stageN) || this.combat.mons.some(m => m.alive && (m.wb || m.bounty));
+    const loud = this.townRaid || isWbMap(this.stageN) || isArena(this.stageN) || isFpk(this.stageN) || this.combat.mons.some(m => m.alive && (m.wb || m.bounty));
     { const sk = SKILL_BY_ID[id]; if (sk && sk.kind !== 'heal' && sk.kind !== 'shield' && sk.kind !== 'buff') this.pvpStrike('sk'); }   // (⚔ battlefield: an attack skill can strike a hero)
     if (hasAnim(this.F.key, this.swing)) {
       this.attacking = true; playAnim(this.hero, this.F.key, this.swing, this.dir, false); if (!loud && (this.wild || !skinShown(s))) this.link?.hit(this.swing, this.dir);
@@ -2891,7 +2900,8 @@ export class TopDownScene extends Phaser.Scene {
   pvpPickT = 0;
   /** my swing / skill: the nearest other hero in reach (in front for melee) is struck — the room checks and works it out */
   pvpStrike(k: 'atk' | 'sk') {
-    if ((!isPvp(this.stageN) && !isArena(this.stageN)) || !this.link) return;
+    if ((!isPvp(this.stageN) && !isArena(this.stageN) && !isFpk(this.stageN)) || !this.link) return;
+    if (isFpk(this.stageN) && this.time.now - this.fpkIn < FPK_SHIELD_MS) return;   // (🩸 just arrived: the room refuses it anyway)
     const h = this.hero, ranged = isRangedHero(S(), this.F.key) || k === 'sk', reach = ranged ? 170 : 58;
     let best: { id: string; d: number } | null = null;
     for (const o of this.link.others.values()) {
@@ -3110,12 +3120,43 @@ export class TopDownScene extends Phaser.Scene {
   arenaT = 0; arenaOver = false;
   /** ⚔ the hero my skill / swing goes at in the temple (for its picture; tdCombat.visTargets) */
   arenaTgt?: { x: number; y: number; at: number };
+  /** 🩸 when this hero came into Free PK (the arrival shield) */
+  fpkIn = 0;
+  /** 🩸 the throne banner + the kill feed (DOM, top of the screen, small — director 1 Dec: "who rules the map, live; a feed
+   *  beside: who felled whom") */
+  fpkHud() {
+    let box = document.getElementById('mc-fpk');
+    if (!box) {
+      box = document.createElement('div'); box.id = 'mc-fpk';
+      box.style.cssText = 'position:fixed;left:calc(env(safe-area-inset-left,0px) + 52px);top:calc(env(safe-area-inset-top,0px) + 96px);z-index:6;pointer-events:none;font:700 11px system-ui;display:flex;flex-direction:column;gap:3px;max-width:230px';
+      box.innerHTML = '<div id="mc-fpk-k" style="padding:3px 8px;border-radius:8px;background:rgba(50,8,8,.82);border:1px solid #d9a03a;color:#ffe07a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div><div id="mc-fpk-f" style="display:flex;flex-direction:column;gap:2px"></div>';
+      document.body.appendChild(box); this.events.once('shutdown', () => document.getElementById('mc-fpk')?.remove());
+    }
+    return box;
+  }
+  fpkThrone(e: { id: string; name: string; n: number }, me: string) {
+    if (!isFpk(this.stageN)) return;
+    const el = this.fpkHud().querySelector<HTMLDivElement>('#mc-fpk-k'); if (!el) return;
+    const nm = (t: string) => t.replace(/[<>&"]/g, '');
+    el.innerHTML = e.id ? `👑 ${tr('ผู้ครองบัลลังก์')}: <span style="color:${e.id === me ? '#7aff9a' : '#ffffff'}">${nm(e.name)}</span> 🔥${e.n}` : `👑 ${tr('บัลลังก์ว่าง — ล้มผู้เล่นเพื่อครอง')}`;
+    if (e.id === me) { bus.emit(EV.TOAST, `👑 ${tr('คุณครองบัลลังก์ดินแดนไร้กฎ!')}`, '#ffe07a'); }
+  }
+  fpkFeed(e: { id: string; name: string; by: string; kname: string }, me: string) {
+    const f = this.fpkHud().querySelector<HTMLDivElement>('#mc-fpk-f'); if (!f) return;
+    const nm = (t: string) => t.replace(/[<>&"]/g, ''), row = document.createElement('div');
+    const mine = e.by === me || e.id === me;
+    row.style.cssText = `padding:2px 7px;border-radius:6px;background:rgba(0,0,0,${mine ? 0.75 : 0.55});color:#f3e6c4;font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:opacity .6s`;
+    row.innerHTML = `⚔ <span style="color:${e.by === me ? '#7aff9a' : '#ffb08a'}">${nm(e.kname || '?')}</span> ${tr('ล้ม')} <span style="color:${e.id === me ? '#ff6a5a' : '#ffffff'}">${nm(e.name)}</span>`;
+    f.prepend(row); while (f.children.length > 4) f.lastElementChild?.remove();
+    window.setTimeout(() => { row.style.opacity = '0'; window.setTimeout(() => row.remove(), 700); }, 9000);
+  }
   /** turn to the nearest standing hero in reach and remember it (the room still decides whether it hits) */
   arenaAim(reach = 260) {
-    if (!isArena(this.stageN) || !this.link) return;
+    if ((!isArena(this.stageN) && !isFpk(this.stageN)) || !this.link) return;
     const h = this.hero; let best: { x: number; y: number; d: number } | null = null;
     for (const o of this.link.others.values()) { const d = Math.hypot(o.x - h.x, o.y - h.y); if (d <= reach && o.hp > 0 && (!best || d < best.d)) best = { x: o.x, y: o.y, d }; }
     if (!best) return;
+    if (isFpk(this.stageN) && this.combat.mons.some(m => m.alive && Math.hypot(m.x - h.x, m.y - h.y) < best!.d)) return;   // (🩸 a monster nearer: keep fighting it — AUTO farms as usual)
     this.dir = (Math.round(Math.atan2(best.x - h.x, best.y - h.y) / (Math.PI / 4)) + 8) % 8;
     this.arenaTgt = { x: best.x, y: best.y - 18, at: this.time.now };
   }

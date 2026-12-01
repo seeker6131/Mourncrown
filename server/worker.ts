@@ -11,7 +11,8 @@ import { loseWarBag, warBag, PVP_SHIELD_MS, pvpDamage } from '../src/systems/pvp
 import { CHEST_LIFE, CHEST_OPEN_MS, CHEST_REACH, CHEST_SIGHT } from '../src/systems/pvpChest';
 import { brRoundById, brZone, brResult, brPay, brRoll, BR_CHESTS, BR_DC_MS, BR_MIN_TEAMS, BR_TEAM_MAX, BR_ZONE_DMG, type BrPrize } from '../src/systems/br';
 import { PVP_FEE } from '../src/systems/pvp';
-import { isPvp, mapName } from '../src/world/stages';
+import { isPvp, mapName, isFpk, FPK } from '../src/world/stages';
+import { FPK_SHIELD_MS, FPK_DROP_MS, fpkRepeatOk } from '../src/systems/fpk';
 import { blackHorseFix } from '../src/systems/diamondWheel';
 import { handlers, useMem, newMem, type Mem } from '../src/server/handlers';
 import { moveCheck } from '../src/server/moveCheck';
@@ -1146,7 +1147,7 @@ const WB_MIN_SECS = 90;
 const roomCap = (room: string) => room === 'chat-world' ? 5000 : room.startsWith('m300') ? 50 : room.startsWith('m500') ? 200 : room.startsWith('m600') ? 300 : room.startsWith('chat') ? 60 : room.startsWith('w') ? 100 : room.startsWith('m') ? 30 : 50;
 // Positions are relayed as they come (the sender is rate-limited), chat is filtered. Uses the hibernation WebSocket
 // API so an idle room costs nothing. Monsters are still each player's own (step 3 moves combat here).
-interface Who { /** 🏃 where the room trusts the hero to be, when, its store of distance, the last long jump, odd steps, held until, corrections (src/server/moveCheck.ts) */ tx?: number; ty?: number; tT?: number; bk?: number; jT?: number; sk?: number[]; hold?: number; fixN?: number; fixT0?: number; /** ⚔ real damage a second (Player /lv) and the hits held back by the cap in this minute */ dps?: number; wbud?: number; wbudT?: number; hitN?: number; clip?: number; clipT?: number; clipFlagT?: number; /** 🏃 speed watch: the last spot / when, the distance and time walked in this window, windows too fast in a row, last flag */ sx?: number; sy?: number; sT?: number; sD?: number; sMs?: number; sBad?: number; sFlagT?: number; id: string; room: string; name: string; lv?: number; lvT?: number; /** 👑 supporter tier (from the Player, every 10 min) */ sup?: number; supT?: number; /** 🎟 the season plate worn (5) */ pl?: number; /** 🛡 what the hero really owns (Player /lv) */ own?: Looks | null; p?: Record<string, unknown>; n: number; win: number; chatT: number; join: number; bud: number; budT: number;
+interface Who { /** 🩸 Free PK: told who holds the throne */ fkSeen?: boolean; /** 🏃 where the room trusts the hero to be, when, its store of distance, the last long jump, odd steps, held until, corrections (src/server/moveCheck.ts) */ tx?: number; ty?: number; tT?: number; bk?: number; jT?: number; sk?: number[]; hold?: number; fixN?: number; fixT0?: number; /** ⚔ real damage a second (Player /lv) and the hits held back by the cap in this minute */ dps?: number; wbud?: number; wbudT?: number; hitN?: number; clip?: number; clipT?: number; clipFlagT?: number; /** 🏃 speed watch: the last spot / when, the distance and time walked in this window, windows too fast in a row, last flag */ sx?: number; sy?: number; sT?: number; sD?: number; sMs?: number; sBad?: number; sFlagT?: number; id: string; room: string; name: string; lv?: number; lvT?: number; /** 👑 supporter tier (from the Player, every 10 min) */ sup?: number; supT?: number; /** 🎟 the season plate worn (5) */ pl?: number; /** 🛡 what the hero really owns (Player /lv) */ own?: Looks | null; p?: Record<string, unknown>; n: number; win: number; chatT: number; join: number; bud: number; budT: number;
   /** ⚔ PvP: the hero's fighting numbers (from its Player), server-side HP, last hit sent, fallen at */ pv?: { pw: number; atk: number; matk: number; def: number; hp: number; crit: number; iv: number; cls: string; lv: number; t: number }; php?: number; phT?: number; paT?: number; dead?: number; /** 📦 the chest this game was shown / hinted about */ pcs?: number; pch?: number; /** ⚔ the round this game was sent the teams of */ brSeen?: number }
 const RUDE = ['fuck', 'shit', 'bitch', 'dick', 'เหี้ย', 'ควย', 'สัส', 'เย็ด', 'ระยำ', 'ชาติหมา', 'หี', 'แตด'];
 const cleanChat = (t: string) => { let o = t.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 90); for (const w of RUDE) o = o.split(w).join('*'.repeat(w.length)); return o; };
@@ -1725,6 +1726,76 @@ export class Room {
     if (cur > 0) return;
     this.brOut(tg.id, me);   // (out of the round — nothing farmed is lost)
   }
+  // ---------------------------------------------------------------- 🩸 Free PK (src/systems/fpk.ts): everyone may strike everyone
+  /** who felled whom lately (a hero felled again and again by the same hero drops nothing after FPK_REPEAT times) */
+  private fpkLog = new Map<string, number[]>();
+  private fpkSweepT = 0;
+  /** heroes whose bag was full a moment ago */
+  private fpkFull = new Map<string, number>();
+  /** 👑 the throne (director 1 Dec: "who rules the map, live"): heroes felled in a row without falling, per hero here; the
+   *  one with the most holds the throne (a tie keeps the holder); a fall or leaving the map ends the run */
+  private fpkRun = new Map<string, { n: number; name: string }>();
+  private fpkKing = { id: '', n: 0 };
+  private fpkKingOut(force = false) {
+    const here = new Set(this.all().map(x => x.a.id));
+    for (const id of [...this.fpkRun.keys()]) if (!here.has(id)) this.fpkRun.delete(id);
+    let best = { id: '', n: 0 }; const cur = this.fpkRun.get(this.fpkKing.id);
+    if (cur) best = { id: this.fpkKing.id, n: cur.n };
+    for (const [id, r] of this.fpkRun) if (r.n > best.n) best = { id, n: r.n };
+    if (!force && best.id === this.fpkKing.id && best.n === this.fpkKing.n) return;
+    this.fpkKing = best;
+    this.send({ t: 'fking', id: best.id, name: best.id ? this.fpkRun.get(best.id)?.name ?? '' : '', n: best.n });
+  }
+  /** loot left too long on the ground: gone (everyone's screen too) */
+  private fpkSweep(now: number) {
+    if (now - this.fpkSweepT < 5000) return; this.fpkSweepT = now;
+    for (const [did, d] of this.pdrops) if (now > d.until) { this.pdrops.delete(did); this.send({ t: 'pgone', did }); }
+  }
+  private async fpkMsg(ws: WebSocket, me: Who, m: Record<string, unknown>, now: number) {
+    this.fpkSweep(now);
+    const meP = me.p as { x: number; y: number; hp: number } | undefined; if (!meP || (me.dead && now - me.dead < 6000)) return;
+    if (m.t === 'ppick') {   // walked onto a fallen hero's loot: the first to reach it takes it
+      const did = Number(m.did), d = this.pdrops.get(did); if (!d) return;
+      if (now > d.until) { this.pdrops.delete(did); this.send({ t: 'pgone', did }); return; }
+      if (Math.hypot(d.x - meP.x, d.y - meP.y) > 44 || now - (this.fpkFull.get(me.id) ?? 0) < 4000) return;   // (a full bag: not asked again every step)
+      this.pdrops.delete(did);   // (taken now: nobody else can claim it while the hero's own object answers)
+      let ok = false;
+      try { const r = await (await this.env.PLAYER.get(this.env.PLAYER.idFromName(me.id)).fetch(new Request('https://p/pvpgain?id=' + me.id, { method: 'POST', body: JSON.stringify({ gold: d.gold ?? 0, item: d.item }) }))).json() as { ok?: boolean; error?: string }; ok = !!r.ok; if (r.error === 'bag') this.fpkFull.set(me.id, now); } catch { ok = false; }
+      if (ok) this.send({ t: 'pgone', did }); else this.pdrops.set(did, d);   // (the bag was full / no answer: it stays on the ground)
+      return;
+    }
+    if (m.t !== 'pa') return;
+    const tgtId = String(m.to ?? ''), tw = this.all().find(x => x.a.id === tgtId); if (!tw || tgtId === me.id) return;
+    const tg = tw.a, tp = tg.p as { x: number; y: number; hp: number } | undefined; if (!tp || (tg.dead && now - tg.dead < 6000)) return;
+    if (now - (tg.join ?? 0) < FPK_SHIELD_MS || now - (me.join ?? 0) < FPK_SHIELD_MS) return;   // (just arrived: shielded — and cannot strike yet)
+    const a = await this.pvStat(ws, me, now), bb = await this.pvStat(tw.w, tg, now); if (!a || !bb) return;
+    const skill = m.k === 'sk', ranged = a.cls === 'archer' || a.cls === 'mage';
+    if (now - (me.paT ?? 0) < Math.max(450, a.iv * 0.8) * (skill ? 0.5 : 1)) return;   // (as fast as the hero really swings)
+    const dist = Math.hypot(tp.x - meP.x, tp.y - meP.y); if (dist > (ranged || skill ? 180 : 64)) return;
+    me.paT = now; (ws as WSX).serializeAttachment(me);
+    const dmg = pvpDamage(a, bb, { skill, dist, crit: Math.random() < Math.min(0.5, a.crit) });
+    // (the server's count, never above what the game says; it climbs back by regen / potions / life steal at most 4% of max HP a second)
+    const back = tg.php === undefined ? bb.hp : Math.min(bb.hp, tg.php + (now - (tg.phT ?? now)) / 1000 * bb.hp * 0.04);
+    const cur = Math.min(back, bb.hp * Math.max(1, tp.hp) / 100) - dmg; tg.phT = now; tg.php = Math.max(0, cur);
+    this.send({ t: 'php', id: tg.id, by: me.id, dmg, hp: Math.max(0, Math.round(100 * cur / bb.hp)) });
+    if (cur > 0) { (tw.w as WSX).serializeAttachment(tg); return; }
+    tg.dead = now; tg.php = undefined; (tw.w as WSX).serializeAttachment(tg);
+    this.send({ t: 'pkill', id: tg.id, name: tg.name, by: me.id, kname: me.name });
+    { const r = this.fpkRun.get(me.id) ?? { n: 0, name: me.name }; r.n++; r.name = me.name; this.fpkRun.set(me.id, r); this.fpkRun.delete(tg.id); this.fpkKingOut(); }   // (👑 the run goes on / ends)
+    if (!fpkRepeatOk(this.fpkLog, me.id, tg.id, now)) return;   // (the same pair again and again: nothing drops)
+    // what the fallen hero farmed here this visit leaves them (their own object decides) and falls around them
+    type Lost = { gold: number; items: { id: string; qty: number; gear?: Record<string, unknown> }[] };
+    const out = await this.env.PLAYER.get(this.env.PLAYER.idFromName(tg.id)).fetch(new Request('https://p/pvpdie?fpk=1&id=' + tg.id, { method: 'POST' })).then(r => r.json() as Promise<Lost>).catch(() => null);
+    if (!out || !Array.isArray(out.items)) return;
+    const at = (i: number, n: number) => { const ang = (i / Math.max(1, n)) * Math.PI * 2, r = n > 1 ? 18 + (i % 3) * 8 : 0; return { x: Math.round(tp.x + Math.cos(ang) * r), y: Math.round(tp.y + Math.sin(ang) * r * 0.7) }; };
+    const items: Lost['items'] = [];   // (the same stackable picked up many times: one pile)
+    for (const it of out.items) { const same = !it.gear && items.find(q => !q.gear && q.id === it.id); if (same) same.qty += it.qty; else items.push({ ...it }); }
+    const list: { did: number; x: number; y: number; id?: string; qty?: number; gold?: number }[] = [], n = (out.gold > 0 ? 1 : 0) + items.length;
+    let i = 0;
+    if (out.gold > 0) { const p = at(i++, n), did = this.pdid++; this.pdrops.set(did, { ...p, gold: out.gold, until: now + FPK_DROP_MS }); list.push({ did, ...p, gold: out.gold }); }
+    for (const it of items) { const p = at(i++, n), did = this.pdid++; this.pdrops.set(did, { ...p, item: { id: it.id, qty: it.qty, ...(it.gear ? { gear: it.gear } : {}) }, until: now + FPK_DROP_MS }); list.push({ did, ...p, id: it.id, qty: it.qty }); }
+    if (list.length) this.send({ t: 'pdrop', a: list });
+  }
   // ---------------------------------------------------------------- ⚔ the Golden Temple event (src/systems/arena.ts): opened from the back office
   arena: (ArenaScore & { r: number; sp: Record<string, number>; paid?: boolean; pot?: number }) | null = null; arenaLoaded = false; arenaSaveT = 0; arenaOutT = 0;
   /** this opening's score (its id = the opening's start) — null while it is closed */
@@ -1829,7 +1900,8 @@ export class Room {
       const sp = isPvp(mapOfRoom(room)) || chat ? 0 : await this.supOf(ws, me, now);   // (no plates on the battlefield — director)
       const pl = isPvp(mapOfRoom(room)) || chat ? 0 : me.pl ?? 0;   // (🎟 the season plate — not on the battlefield)
       this.others(ws, JSON.stringify({ t: 'p', id: me.id, name: me.name, ...p, ...(sp ? { sp } : {}), ...(pl ? { pl } : {}) }));
-      if (shared && !isPvp(mapOfRoom(room))) this.partyTick(room, now);   // (👥 the party EXP bonus: friends near each other)
+      if (isFpk(mapOfRoom(room))) { this.fpkSweep(now); if (!me.fkSeen) { me.fkSeen = true; (ws as WSX).serializeAttachment(me); const k = this.fpkKing; try { ws.send(JSON.stringify({ t: 'fking', id: k.id, name: k.id ? this.fpkRun.get(k.id)?.name ?? '' : '', n: k.n })); } catch { /* closing */ } } }   // (👑 who holds the throne, on arrival)
+      if (shared && !isPvp(mapOfRoom(room)) && !isFpk(mapOfRoom(room))) this.partyTick(room, now);   // (🩸 Free PK: no party here)   // (👥 the party EXP bonus: friends near each other)
       // a sleeping room wakes only for a reason: a boss is due (a missed alarm) or someone came near the standing boss
       // (not on every position — that kept the room awake all the time)
       if (this.sim && !this.timer && ((!SOLO_MONSTERS) || (this.sim.quietUntil(now) === 0 && !this.sim.boss()) || this.sim.bossNear(now, this.players()))) this.start();
@@ -1851,6 +1923,8 @@ export class Room {
       this.choose(room);
     } else if ((m.t === 'tcreate' || m.t === 'tjoin' || m.t === 'tleave') && isPvp(mapOfRoom(room))) {
       await this.brGet(room); this.brTeamMsg(me, m, now);
+    } else if ((m.t === 'pa' || m.t === 'ppick') && isFpk(mapOfRoom(room))) {   // 🩸 Free PK: I hit a hero / I pick up a fallen hero's loot
+      await this.fpkMsg(ws, me, m, now);
     } else if ((m.t === 'pa' || m.t === 'ares') && isArena(mapOfRoom(room))) {   // ⚔ the Golden Temple free-for-all
       await this.arenaMsg(ws, me, m, now);
     } else if ((m.t === 'pa' || m.t === 'ppick' || m.t === 'pcopen' || m.t === 'pcdone') && isPvp(mapOfRoom(room))) {   // ⚔ PvP: I hit a hero / I pick up battlefield loot
@@ -1912,6 +1986,7 @@ export class Room {
     const me = (ws as WSX).deserializeAttachment() as Who; if (me) this.others(ws, JSON.stringify({ t: 'bye', id: me.id }));
     try { ws.close(); } catch { /* already */ }
     if (me) { for (const v of this.grids.values()) v.ids.delete(me.id); if (mapOfRoom(me.room ?? '')) this.choose(me.room ?? ''); }
+    if (me && isFpk(mapOfRoom(me.room ?? '')) && !this.state.getWebSockets().some(w => w !== ws && ((w as WSX).deserializeAttachment() as Who)?.id === me.id)) { this.fpkRun.delete(me.id); this.fpkKingOut(); }   // (👑 left the map: off the throne)
     if (me && this.br && !this.br.roster && isPvp(mapOfRoom(me.room ?? '')) && !this.state.getWebSockets().some(w => w !== ws && ((w as WSX).deserializeAttachment() as Who)?.id === me.id)) this.brTeamMsg(me, { t: 'tleave' }, Date.now());   // (left in the lobby: off the team)
   }
   async webSocketError(ws: WebSocket) { await this.webSocketClose(ws); }
@@ -2312,6 +2387,7 @@ export class Player {
     return this.tLock(async () => {
       if (!this.st) return { r: { refused: 'nostate' }, own: {} };
       const DB = this.env.DB, now = Date.now(), me = this.id, st = this.st as unknown as GameState, no = (why: string) => ({ r: { refused: why }, own: {} as St });
+      if (this.mem.map === FPK && name !== 'tradeList' && name !== 'tradeGet' && name !== 'tradeCancel') return no('fight');   // (🩸 Free PK: no trading away what is at stake — walk out first)
       const b0 = this.snap(), pre = await this.tCollect();
       type Row = Record<string, unknown> & { id: string; a: string; b: string; state: string; upd: number };
       const get = async (id: unknown) => { const r = await DB.prepare('SELECT * FROM trades WHERE id = ?').bind(String(id ?? '').slice(0, 40)).first<Row>(); return r && (r.a === me || r.b === me) ? r : null; };
@@ -2577,7 +2653,8 @@ export class Player {
     if (u.pathname === '/pvpdie' && this.st) {
       const b = this.snap(), out = loseWarBag(this.st as unknown as GameState);
       this.dirty = true; await this.persist();
-      this.send({ t: 'note', own: this.diff(b), text: out.gold || out.items.length ? '💀 ล้มในสมรภูมิ — ของที่ได้จากสมรภูมิรอบนี้ตกอยู่ที่พื้น' : '💀 ล้มในสมรภูมิ' });
+      const fp = u.searchParams.get('fpk') === '1';
+      this.send({ t: 'note', own: this.diff(b), text: out.gold || out.items.length ? (fp ? '💀 ถูกล้มในดินแดนไร้กฎ — ของที่ฟาร์มได้รอบนี้ตกอยู่ที่พื้น' : '💀 ล้มในสมรภูมิ — ของที่ได้จากสมรภูมิรอบนี้ตกอยู่ที่พื้น') : fp ? '💀 ถูกล้มในดินแดนไร้กฎ' : '💀 ล้มในสมรภูมิ' });
       return new Response(JSON.stringify(out));
     }
     if (u.pathname === '/brrefund' && this.st) {   // ⚔ the round was called off (too few teams): the entry fee back, once
@@ -2605,8 +2682,9 @@ export class Player {
       const g = JSON.parse(await req.text()) as { gold?: number; item?: { id: string; qty: number; gear?: Record<string, unknown> } }, st = this.st as unknown as GameState, b = this.snap(), bag = warBag(st);
       if (g.gold) { st.gold += Math.max(0, Math.floor(g.gold)); bag.gold += Math.max(0, Math.floor(g.gold)); }
       if (g.item) {
-        if (g.item.gear) { if (st.inventory.length >= invSize(st)) return new Response(JSON.stringify({ error: 'bag' })); const it = { ...(g.item.gear as object), uid: st.nextUid++ } as GameState['inventory'][number]; st.inventory.push(it); bag.items.push({ id: it.id, qty: 1, uid: it.uid }); }
-        else { if (!addItem(st, g.item.id, g.item.qty)) return new Response(JSON.stringify({ error: 'bag' })); bag.items.push({ id: g.item.id, qty: g.item.qty }); }
+        const full = () => { this.send({ t: 'note', text: '🎒 กระเป๋าเต็ม — เก็บของที่พื้นไม่ได้' }); return new Response(JSON.stringify({ error: 'bag' })); };
+        if (g.item.gear) { if (st.inventory.length >= invSize(st)) return full(); const it = { ...(g.item.gear as object), uid: st.nextUid++ } as GameState['inventory'][number]; st.inventory.push(it); bag.items.push({ id: it.id, qty: 1, uid: it.uid }); }
+        else { if (!addItem(st, g.item.id, g.item.qty)) return full(); bag.items.push({ id: g.item.id, qty: g.item.qty }); }
       }
       this.dirty = true; await this.persist(); this.send({ t: 'note', own: this.diff(b), text: '' });
       return new Response(JSON.stringify({ ok: true }));

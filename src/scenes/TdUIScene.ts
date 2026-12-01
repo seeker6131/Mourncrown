@@ -2,7 +2,8 @@ import { openWeekly } from '../ui/weeklyDom';
 import { brRound, brNext } from '../systems/br';
 import { SKIN_BY_ID } from '../data/skins';
 import { claimMainQuest } from '../ui/questClaim';
-import { PVP, STAGES, ARENA, isArena } from '../world/stages';
+import { PVP, STAGES, ARENA, isArena, isFpk, FPK } from '../world/stages';
+import { fpkFlag } from '../systems/fpk';
 import { PVP_REQ, PVP_GATE } from '../systems/pvp';
 import { energyLeft, GATHER_FULL, GATHER_TAIL } from '../systems/economy';
 // HUD + menus for the top-down game. Runs on top of TopDownScene and reuses the shared Panels
@@ -315,7 +316,7 @@ export class TdUIScene extends Phaser.Scene {
     const build = () => {
       if (!this.sys.isActive() || !this.root?.active) return;
       this.promoBtn?.destroy(true); this.promoBtn = undefined;
-      if (!promoEv.on || wbFlag.on) return;
+      if (!promoEv.on || wbFlag.on || fpkFlag.on) return;
       ensureDot(this);
       const k = this.kit, x = 80, y = 122, c = this.add.container(x, y);   // (left, under the quest tracker: top right is full and the tutorial bar sits there)
       const glow = this.add.image(0, 0, 'fx_skin_dot').setTint(0xff6a3a).setBlendMode(Phaser.BlendModes.ADD).setScale(2.8).setAlpha(0.6);
@@ -334,6 +335,34 @@ export class TdUIScene extends Phaser.Scene {
     first(); bus.on('promoev', build); bus.on('net:ready', first);
     const iv = window.setInterval(() => void refreshPromo(), 5 * 60000);
     this.events.once('shutdown', () => { bus.off('promoev', build); bus.off('net:ready', first); clearInterval(iv); });
+  }
+  // 🩸 Free PK's button on the game screen (director 1 Dec: "put the Free PK button on the game screen — with an aura"): the
+  // game's own crossed-swords icon in a blood-red pulsing glow with rising embers, under the post event's sign (or in its
+  // place when that is off); tap = into the Lawless Land. Hidden while there.
+  fpkBtn?: Phaser.GameObjects.Container;
+  fpkBtnInit() {
+    this.fpkBtn = undefined;
+    const build = () => {
+      if (!this.sys.isActive() || !this.root?.active) return;
+      this.fpkBtn?.destroy(true); this.fpkBtn = undefined;
+      if (fpkFlag.on || wbFlag.on) return;
+      ensureDot(this);
+      const k = this.kit, x = 80, y = promoEv.on ? 192 : 122, c = this.add.container(x, y);
+      const glow = this.add.image(0, 0, 'fx_skin_dot').setTint(0xff1a1a).setBlendMode(Phaser.BlendModes.ADD).setScale(2.8).setAlpha(0.6);
+      const glow2 = this.add.image(0, 0, 'fx_skin_dot').setTint(0xff7a3a).setBlendMode(Phaser.BlendModes.ADD).setScale(1.8).setAlpha(0.45);
+      const ic = this.add.image(0, -4, this.textures.exists('icon_sword3') ? 'icon_sword3' : 'ui_fs').setScale(1.05);
+      const sp = this.add.particles(0, 0, 'fx_skin_dot', { x: { min: -18, max: 18 }, y: { min: -4, max: 12 }, speedY: { min: -34, max: -12 }, lifespan: 850, scale: { start: 0.16, end: 0 }, alpha: { start: 1, end: 0 }, tint: [0xff3a2a, 0xff8a4a, 0xffd07a], frequency: 90, blendMode: Phaser.BlendModes.ADD });
+      const lb = k.text(0, 22, `🩸 Free PK
+${tr('ตีกันได้ทุกคน')}`, 7.5, '#ffb0a0', { backgroundColor: 'rgba(60,6,8,0.85)', padding: { x: 4, y: 1 }, fontStyle: 'bold', align: 'center' }).setOrigin(0.5, 0);
+      const z = this.add.zone(0, 4, 56, 62).setInteractive({ useHandCursor: true });
+      z.on('pointerup', () => { sfx.click(); (this.td as unknown as { enterStage(n: number): void }).enterStage(FPK); });
+      c.add([glow, glow2, sp, ic, lb, z]); this.root.add(c); this.fpkBtn = c;
+      this.tweens.add({ targets: ic, y: -9, duration: 800, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      this.tweens.add({ targets: [glow, glow2], alpha: { from: 0.25, to: 0.8 }, scale: '+=0.45', duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      this.tweens.add({ targets: lb, alpha: { from: 1, to: 0.6 }, duration: 750, yoyo: true, repeat: -1 });
+    };
+    this.time.delayedCall(60, build); bus.on('promoev', build); bus.on('net:ready', build);   // (a moment later: the HUD's root is not up yet while create runs)
+    this.events.once('shutdown', () => { bus.off('promoev', build); bus.off('net:ready', build); });
   }
   // 🌋 the world boss event's button (director 26 Nov: "beside the skin chest, blinking, wiggling"): a burning crown with a
   // pulsing fire glow and embers; tap = the board / rewards / go fight. Shown from the event's announcement to its end
@@ -487,6 +516,7 @@ export class TdUIScene extends Phaser.Scene {
     this.evChestInit();   // (🎁 the skin chest event's button)
     this.wbBtnInit();   // (🌋 the world boss event's button, beside it)
     this.promoBtnInit();   // (📣 the post event's glowing sign)
+    this.fpkBtnInit();   // (🩸 Free PK, under it)
 
     // AUTO toggle (above the attack button)
     {
@@ -579,7 +609,7 @@ export class TdUIScene extends Phaser.Scene {
       bus.on('rb:note', onRb); bus.on('rb:list', show); this.events.once('shutdown', () => { bus.off('rb:note', onRb); bus.off('rb:list', show); });
       this.time.addEvent({ delay: 5000, loop: true, callback: show }); show(); }
     // 🤝 trading: not in a fight, PvP or a dungeon (ui/tradeDom.ts)
-    setTradeGuard(() => { const td = this.td as unknown as { dungeon?: unknown; raid?: unknown; defense?: unknown; townRaid?: boolean; warSide?: unknown; dead?: boolean; stageN?: number }; return td.dungeon || td.raid || td.defense || td.townRaid || td.warSide || td.dead || isPvp(td.stageN ?? 0) ? 'fight' : null; });
+    setTradeGuard(() => { const td = this.td as unknown as { dungeon?: unknown; raid?: unknown; defense?: unknown; townRaid?: boolean; warSide?: unknown; dead?: boolean; stageN?: number }; return td.dungeon || td.raid || td.defense || td.townRaid || td.warSide || td.dead || isPvp(td.stageN ?? 0) || isFpk(td.stageN ?? 0) ? 'fight' : null; });
     // 🤝 the party (net/party.ts): the window, an invite card, and the members under the buttons (where each one is)
     { const link = () => (this.td as unknown as { link?: { online: boolean; me: string; others: Map<string, { name: string; lv: number }> } }).link, myId = () => accountId() || link()?.me || '';
       const open = () => openParty({ me: myId, online: () => !!link()?.online, nearby: () => [...(link()?.others ?? new Map()).entries()].map(([id, o]) => ({ id, name: o.name, lv: o.lv })) });

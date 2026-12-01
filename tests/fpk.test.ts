@@ -1,0 +1,72 @@
+import { describe, it, expect } from 'vitest';
+import { startNewGame } from '../src/core/save';
+import { handlers, useMem, newMem } from '../src/server/handlers';
+import { FPK, FPK_LAND, LANDS, STAGES, stageOf, fpkTier, mapName } from '../src/world/stages';
+import { FPK_MULT, fpkRepeatOk, FPK_REPEAT, FPK_REPEAT_MS } from '../src/systems/fpk';
+import { applyKill, payOf, KILL_PAY, DROP_K } from '../src/systems/rewards';
+import { warBag, loseWarBag } from '../src/systems/pvp';
+import { addItem } from '../src/systems/inventory';
+
+const ctx = (t: number, admin = false, r = 0.5) => ({ now: t, rnd: () => r, admin });
+const killOne = (s: ReturnType<typeof startNewGame>, m: { key: string; kind: string; name: string; size: number }, t: number, r = 0.5) => {
+  const sp = handlers.spawn(s, { key: m.key, boss: false }, ctx(t)) as { sid: number };
+  return handlers.kill(s, { sid: sp.sid, kind: m.kind as never, key: m.key, name: m.name, size: m.size, boss: false, share: 1, n: FPK }, ctx(t + 60000, true, r)) as { refused?: string; exp?: number; gold?: number; partyExp?: number };
+};
+
+describe('🩸 Free PK — ดินแดนไร้กฎ (director 1 Dec)', () => {
+  it('any level, any time, free to enter', () => {
+    useMem(newMem()); const s = startNewGame(); s.level = 1; const g = s.gold;
+    expect(handlers.enterMap(s, { n: FPK }, ctx(1))).toEqual({ ok: true });
+    expect(s.gold).toBe(g);
+    expect(stageOf(FPK, 1).level).toBe(1); expect(stageOf(FPK, 77).level).toBe(77); expect(stageOf(FPK, 150).level).toBe(100);
+    expect(mapName(FPK)).toContain('ดินแดนไร้กฎ');
+  });
+  it('loot tier, rarity floor and magic find follow the farming map of the hero level', () => {
+    for (const lv of [1, 20, 41, 60, 99, 100]) { const t = fpkTier(lv), st = stageOf(FPK, lv); expect(t).toBeGreaterThanOrEqual(1); expect(t).toBeLessThanOrEqual(50); expect(st.minRar).toBe(STAGES[t - 1].minRar); expect(st.mf).toBe(STAGES[t - 1].mf); }
+    expect(Math.abs(STAGES[fpkTier(60) - 1].level - 60)).toBeLessThanOrEqual(2);
+  });
+  it('pays FPK_MULT times a farming map (EXP and gold), only its own monsters count, no boss', () => {
+    expect(payOf(FPK, false)).toBeCloseTo(KILL_PAY * FPK_MULT); expect(payOf(FPK, true)).toBe(1);
+    const m = FPK_LAND.mobs[0];
+    const a = startNewGame(); a.level = 60; const b = startNewGame(); b.level = 60;
+    const n = STAGES[fpkTier(60) - 1].n, ra = applyKill(a, FPK, m, false, false, () => 0.1), rb = applyKill(b, n, m, false, false, () => 0.1);
+    expect(ra.exp / rb.exp).toBeGreaterThan(FPK_MULT * 0.9); expect(ra.exp / rb.exp).toBeLessThan(FPK_MULT * 1.2);
+    useMem(newMem()); const s = startNewGame(); s.level = 60; handlers.enterMap(s, { n: FPK }, ctx(1));
+    expect(killOne(s, LANDS[0].mobs[0], 1000).refused).toBe('kind');
+    const r = killOne(s, m, 2000); expect(r.refused).toBeUndefined(); expect(r.exp).toBeGreaterThan(0);
+  });
+  it('gold farmed here is at stake; leaving alive makes it safe; a fall to a hero takes it', () => {
+    useMem(newMem()); const s = startNewGame(); s.level = 60; handlers.enterMap(s, { n: FPK }, ctx(1));
+    let gold = 0; for (let i = 0; i < 30; i++) gold += killOne(s, FPK_LAND.mobs[0], 1000 + i * 70000, 0.1).gold ?? 0;
+    expect(gold).toBeGreaterThan(0); expect(warBag(s).gold).toBe(gold);
+    const before = s.gold, lost = loseWarBag(s); expect(lost.gold).toBe(gold); expect(s.gold).toBe(before - gold); expect(warBag(s).gold).toBe(0);
+    handlers.enterMap(s, { n: FPK }, ctx(9e6)); killOne(s, FPK_LAND.mobs[0], 9e6 + 10); warBag(s).gold = 500;
+    handlers.enterMap(s, { n: 0 }, ctx(9.1e6)); expect(warBag(s).gold).toBe(0);   // (walked out: safe)
+  });
+  it('no party EXP here; no selling / dismantling / listing / trading what is at stake while inside', () => {
+    useMem(newMem()); const s = startNewGame(); s.level = 60; handlers.enterMap(s, { n: FPK }, ctx(1));
+    expect(addItem(s, 'slime_gel', 3)).toBe(true); const it = s.inventory.find(q => q.id === 'slime_gel')!;
+    warBag(s).items.push({ id: 'slime_gel', qty: 3 });
+    expect(handlers.sell(s, { uid: it.uid, qty: 1 })).toEqual({ refused: 'fight' });
+    expect(handlers.dismantle(s, { uid: it.uid })).toBeNull();
+    expect(handlers.marketList(s, { uid: it.uid, qty: 1, price: 10 }, ctx(5))).toBe('away');
+    expect(handlers.charSwitch(s, { slot: 1 })).toEqual({ refused: 'fight' });
+    handlers.enterMap(s, { n: 0 }, ctx(10)); expect((handlers.sell(s, { uid: it.uid, qty: 1 }) as { refused?: string }).refused).toBeUndefined();
+  });
+  it('the same hero felled by the same hero again and again stops dropping loot', () => {
+    const log = new Map<string, number[]>(), t = 1e6;
+    for (let i = 0; i < FPK_REPEAT; i++) expect(fpkRepeatOk(log, 'A', 'B', t + i)).toBe(true);
+    expect(fpkRepeatOk(log, 'A', 'B', t + 10)).toBe(false);
+    expect(fpkRepeatOk(log, 'C', 'B', t + 11)).toBe(true);
+    expect(fpkRepeatOk(log, 'A', 'B', t + FPK_REPEAT_MS + 20)).toBe(true);
+  });
+  it('📉 gear drops less often everywhere (DROP_K), bosses keep their sure drops', () => {
+    expect(DROP_K).toBeLessThan(1);
+    const s = startNewGame(); s.level = 40; let n = 0, b = 0; let seed = 3; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    for (let i = 0; i < 20000; i++) n += applyKill(s, 20, STAGES[19].land.mobs[0], false, false, rnd, false, () => true).gear.length;
+    const want = (0.04 + 20 * 0.0006) * KILL_PAY * DROP_K * 20000;
+    expect(n).toBeGreaterThan(want * 0.85); expect(n).toBeLessThan(want * 1.15);
+    for (let i = 0; i < 20; i++) b += applyKill(s, 20, STAGES[19].land.boss, true, false, rnd, false, () => true).gear.length;
+    expect(b).toBe(60);
+  });
+});

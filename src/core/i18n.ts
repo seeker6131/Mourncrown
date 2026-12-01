@@ -690,6 +690,14 @@ const EN: Record<string, string> = {
   'การันตีภายใน': 'guaranteed within', 'กำลังวาด...': 'being drawn...', 'กำลังสุ่ม...': 'Rolling...', 'ด้วยตั๋ว': 'with tickets', 'ตกลง': 'OK', 'ตัวนับแยกตามอาชีพ ไม่รีเซ็ตเมื่อเปลี่ยนรอบ': 'counters are per class and never reset when the round changes', 'ตั๋วสกิน': 'Skin tickets', 'ตู้สุ่มสกิน': 'Skin Gacha', 'ถอดสกิน': 'Take off', 'ที่เหลือ: ดาว ⭐ / ผลึกมานา / ยาฟื้นพลังใหญ่ / ทอง': 'The rest: stars ⭐ / mana crystals / large potions / gold', 'ทุกครั้งได้ 🎟 1 ใบ • สกินซ้ำได้ 🎟': 'every roll gives 🎟 1 • a duplicate skin gives 🎟', 'ประวัติล่าสุด': 'Recent rolls', 'มีแล้ว → ได้ตั๋ว': 'already owned → tickets', 'ยังไม่มี': 'none yet', 'รายละเอียดโอกาส': 'Chances', 'สวมสกิน': 'Wear', 'สวมอยู่': 'worn', 'สวมไม่ได้': 'Cannot wear it', 'สุ่ม 1 ครั้ง': 'Roll x1', 'สุ่ม 10 ครั้ง': 'Roll x10', 'สุ่มไม่สำเร็จ ลองใหม่อีกครั้ง': 'Roll failed, try again', 'อีก': 'in', 'แลกเลย': 'Get now', 'โอกาสต่อครั้ง': 'Chance per roll', 'โอกาสเพิ่มขึ้นทุกครั้งหลังครั้งที่': 'the chance rises with every roll after roll', 'ได้แน่นอน': 'guaranteed', '💎 สกิน': '💎 Skins', '💎 ตู้สุ่มสกิน (SUPERLEGEND / LIMITED)': '💎 Skin Gacha (SUPERLEGEND / LIMITED)', '🛡 แทงค์': '🛡 Tank', '⚔ ดาบ': '⚔ Sword', '🏹 ธนู': '🏹 Bow', '🔮 เวท': '🔮 Magic', '💎 สกิน ': '💎 skin ', 'จากตู้สุ่มสกิน': 'from the Skin Gacha',
   'ยังไม่ได้สกิน': 'No skin yet', 'รวม': 'total',
   'จอมมารเงา': 'Shadow Demon Lord', 'นักล่าวิญญาณ': 'Soul Hunter', 'จอมเวทนรก': 'Infernal Warlock', 'อสูรเกราะลาวา': 'Lava Demon Brute',
+  // 🩸 Free PK (1 Dec)
+  'ดินแดนไร้กฎ': 'Lawless Land', '🩸 ดินแดนไร้กฎ': '🩸 Lawless Land', 'ตีกันได้ทุกคน': 'everyone can fight everyone', 'ตีกันได้ทุกคน • มอนโหด ได้ของมากกว่า': 'Free PK • tough monsters, better loot',
+  '🩸 ดินแดนไร้กฎใช้ม้วนกลับบ้านไม่ได้ — เดินไปที่ประตูกลับหมู่บ้าน': '🩸 No return scroll in the Lawless Land — walk to the village gate',
+  '💀 ถูกล้มในดินแดนไร้กฎ — ของที่ฟาร์มได้รอบนี้ตกอยู่ที่พื้น': '💀 Felled in the Lawless Land — what you farmed this visit dropped on the ground',
+  '🩸 แมพใหม่! Free PK — ดินแดนไร้กฎ: ฆ่าไม่เลี้ยง ตีกันได้ทุกคน • กดปุ่ม 🩸 Free PK ซ้ายบนได้เลย': '🩸 New map! Free PK — the Lawless Land: no mercy, everyone can fight everyone • tap the 🩸 Free PK button (top left)',
+  'ผู้ครองบัลลังก์': 'Throne holder', 'บัลลังก์ว่าง — ล้มผู้เล่นเพื่อครอง': 'The throne is empty — fell a player to take it', 'คุณครองบัลลังก์ดินแดนไร้กฎ!': 'You hold the throne of the Lawless Land!',
+  '💀 ถูกล้มในดินแดนไร้กฎ': '💀 Felled in the Lawless Land', '🎒 กระเป๋าเต็ม — เก็บของที่พื้นไม่ได้': '🎒 Bag full — cannot pick it up',
+  'ดินแดนไร้กฎ: ตีกันได้ทุกคน (ไม่มีปาร์ตี้) • ถูกผู้เล่นล้ม = ของที่ฟาร์มในแมพนี้รอบนี้ตกพื้น • ชุดที่ใส่ไม่หลุด • ออกได้ทางประตูเท่านั้น': 'Lawless Land: everyone can fight everyone (no party) • felled by a player = what you farmed here this visit drops • worn gear never drops • leave by the gates only',
 };
 
 // longest phrases first so sentences beat the words inside them

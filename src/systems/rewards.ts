@@ -5,7 +5,8 @@ import { RAID_EXP_MULT } from './townRaid';
 import type { GameState } from '../core/state';
 import { MONSTERS } from '../data/monsters';
 import { itemDef } from '../data/items';
-import { stageOf, scaleStats, WILD, DUNGEON, isDungeon, type StageMon, isRaid, isHeaven } from '../world/stages';
+import { stageOf, scaleStats, WILD, DUNGEON, isDungeon, type StageMon, isRaid, isHeaven, isFpk, fpkTier, LANDS } from '../world/stages';
+import { FPK_MULT } from './fpk';
 import { derive, gainExp } from './stats';
 import { wkAdd } from './weekCount';
 import { addItem } from './inventory';
@@ -30,7 +31,10 @@ export const TONIC_DROP = 0.002, TONIC_DROP_ELITE = 0.03, TONIC_DROP_BOSS = 0.15
 export const KILL_PAY = 0.65;
 /** 🧪 potion materials from every monster (the kitchen's recipes: data/alchemy.ts) — secret */
 export const POT_MATS: [string, number][] = [['slime_gel', 0.03], ['wolf_pelt', 0.02], ['spore_cap', 0.025], ['wisp_essence', 0.01]];
-export const payOf = (stageN: number, boss: boolean) => !boss && stageN >= 1 && stageN <= 50 ? KILL_PAY : 1;
+export const payOf = (stageN: number, boss: boolean) => !boss && stageN >= 1 && stageN <= 50 ? KILL_PAY : !boss && isFpk(stageN) ? KILL_PAY * FPK_MULT : 1;   // (🩸 Free PK: more than a farming map of your level — systems/fpk.ts)
+/** 📉 (director 1 Dec: "items harder to get in the whole game, every map — lower the %") gear from ordinary and golden monsters
+ *  drops this share as often as before (bosses keep their sure drops). Never shown in the game. */
+export const DROP_K = 0.85;
 /** guaranteed SL after this many gear drops without one */
 export const SL_PITY = 15000;
 const between = (rnd: () => number, a: number, b: number) => a + Math.floor(rnd() * (b - a + 1));
@@ -48,7 +52,7 @@ export function applyKill(s: GameState, stageN: number, mon: StageMon, boss: boo
   (s as GameState & { tdKills?: number }).tdKills = ((s as GameState & { tdKills?: number }).tdKills ?? 0) + 1;
   wkAdd(s, 'kills', 1);   // (🏆 the weekly board)
   const levels = gainExp(s, isRaid(stageN) ? Math.round(exp * RAID_EXP_MULT) : exp);   // (⚔ the raid: a quarter of the EXP)
-  const effN = isDungeon(stageN) ? (stageN - DUNGEON) * 10 + 5 : stageN === WILD ? 1 : isRaid(stageN) ? Math.max(1, Math.min(50, Math.round(s.level / 2.05))) : isHeaven(stageN) ? Math.max(1, Math.min(50, Math.round(st.level / 2.05))) : stageN;   // (🪽 Fallen Heaven: loot like the last map)   // (the raid: like a map of your level)   // map tier for drop rates
+  const effN = isDungeon(stageN) ? (stageN - DUNGEON) * 10 + 5 : stageN === WILD ? 1 : isRaid(stageN) ? Math.max(1, Math.min(50, Math.round(s.level / 2.05))) : isHeaven(stageN) ? Math.max(1, Math.min(50, Math.round(st.level / 2.05))) : isFpk(stageN) ? fpkTier(s.level) : stageN;   // (🩸 Free PK: loot like the map of your level)   // (🪽 Fallen Heaven: loot like the last map)   // (the raid: like a map of your level)   // map tier for drop rates
   const k = stageN === WILD ? 1 + s.level / 25 : 1 + effN / 12;
   // monsters ≠ resources: wood / stone / meat come only from the Deepwild (animals + gathering); monsters give EXP, gold and items
   const wood = 0, stone = 0;
@@ -69,8 +73,8 @@ export function applyKill(s: GameState, stageN: number, mon: StageMon, boss: boo
   }
   // gear: rarity floor and magic find grow with the stage
   const gear: KillResult['gear'] = [];
-  const n = animal ? 0 : boss ? 3 : elite ? (rnd() < pay ? 1 : 0) : rnd() < (0.04 + effN * 0.0006) * pay ? 1 : 0;
-  const setId = setBlocked(s, Date.now()) ? undefined : LAND_SET[st.land.id];   // (🍀 resting after a lucky set: no set pieces — never told)
+  const n = animal ? 0 : boss ? 3 : elite ? (rnd() < pay * DROP_K ? 1 : 0) : rnd() < (0.04 + effN * 0.0006) * pay * DROP_K ? 1 : 0;
+  const setId = setBlocked(s, Date.now()) ? undefined : LAND_SET[isFpk(stageN) ? LANDS[Math.floor((effN - 1) / 10)].id : st.land.id];   // (🩸 Free PK: the set of your level's land)   // (🍀 resting after a lucky set: no set pieces — never told)
   for (let i = 0; i < n; i++) {
     const set = (boss && i === 0) || (elite && rnd() < 0.2) ? setId : undefined;   // (decided first: a set piece rolls Legend / SL more often)
     let rar = Math.min(5, rollRarity(rnd, st.mf + d.mf, boss ? Math.max(st.minRar, 2) : elite ? st.minRar + 1 : st.minRar, set && boss ? SET_TOP : 1));   // (director 27 Nov: golden monsters' set pieces keep the plain odds — on the last maps they start at Super Rare)

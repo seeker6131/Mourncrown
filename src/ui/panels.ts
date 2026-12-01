@@ -13,7 +13,7 @@ import { tdQuest, rewardText } from '../systems/tdQuests';
 import { sortItems, sortLabel, cycleSort } from './itemSort';
 import { classPassives, passiveLv, passiveCost, passiveText, PASSIVE_MAX, resetCost, pointsSpent, classFormPassives, fpLv, fpCost, fpUnlocked, FORM_PASSIVE_GOLD, splitPassives, clearOwnPassives } from '../systems/passives';
 import { REF_ON, REF_NEW_DIA, REF_INVITER_DIA, REF_WING_AT, refLink } from '../systems/refer';
-import { PVP, isPvp, HEAVEN } from '../world/stages';
+import { PVP, isPvp, HEAVEN, isFpk } from '../world/stages';
 import { PVP_HOURS, PVP_GATE } from '../systems/pvp';
 import { brRound, brNext } from '../systems/br';
 import { WINGS, WING_BY_ID, wingSpeed, TIER_NAME, TIER_COL } from '../data/wings';
@@ -503,6 +503,7 @@ export class Panels implements GuildHost {
       else if (def.type === 'consumable') btn(ask || !clash ? 'ใช้' : '⚠ ยืนยัน ใช้ทับบัพเดิม', () => {
         if (ask) { sfx.click(); this.buffAsk = `i${it.uid}`; bus.emit(EV.TOAST, `⚠ จะทับบัพ ${clash} — คนละบัพจะทับกัน (บัพเดียวกันจะบวกเวลา) • แตะอีกครั้งเพื่อยืนยัน`, '#ffd84a'); this.rebuild(); return; }
         this.buffAsk = '';
+        if (it.id === 'scroll_return' && isFpk(((this.ui as unknown as { td?: { stageN?: number } }).td?.stageN) ?? 0)) { sfx.error(); bus.emit(EV.TOAST, '🩸 ดินแดนไร้กฎใช้ม้วนกลับบ้านไม่ได้ — เดินไปที่ประตูกลับหมู่บ้าน', '#ff8a6a'); return; }
         if (it.id === 'scroll_return' && isPvp(((this.ui as unknown as { td?: { stageN?: number } }).td?.stageN) ?? 0)) { sfx.error(); bus.emit(EV.TOAST, '⚔ ในสมรภูมิใช้ม้วนกลับบ้านไม่ได้ — เดินไปที่ประตูทางออก', '#ff8a6a'); return; }   // (the war bag must be walked out)
         const r = act('useItem', { uid: it.uid }); if (!r) return;
         if (r.tired) { sfx.error(); bus.emit(EV.TOAST, r.tired === 'day' ? '🧪 ยาฟื้นแรงใช้ได้วันละ 3 ขวด — พรุ่งนี้ใช้ใหม่ได้' : '⚡ แรงยังเต็มอยู่ — เก็บไว้ใช้ตอนเหนื่อย', '#ffd84a'); return; }
