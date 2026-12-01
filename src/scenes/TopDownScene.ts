@@ -2582,12 +2582,15 @@ export class TopDownScene extends Phaser.Scene {
       const all = this.combat.alive(), alive = all.filter(ok);
       // (players 27 Nov: "AUTO leaves the boss for a golden monster until the boss runs off") a roaming / world boss comes
       //  before golden monsters, and once the hero fights it, it stays on it
-      const foes = alive.filter(q => !q.animal), bossy = foes.filter(q => q.boss || !!q.wb || !!q.bounty), nearB = bossy.filter(q => q === this.autoTarget || q === this.autoBoss || ((!!q.wb || !!q.bounty) && Math.hypot(q.x - h.x, q.y - h.y) < WB_NEAR)), elites = foes.filter(q => q.elite && !q.boss && !q.wb),
+      // (BaNaNa 1 Dec: "elite + boss first: hitting the boss, it runs off to a far elite now and then") a boss still alive close by
+      //  keeps AUTO here: when the boss is let go for a moment (a dodge / its charge got in the way) only monsters close by count
+      const bossHere = all.some(q => (q.boss || !!q.wb || !!q.bounty) && Math.hypot(q.x - h.x, q.y - h.y) < 420);
+      const foes = alive.filter(q => !q.animal && (!bossHere || q.boss || !!q.wb || !!q.bounty || Math.hypot(q.x - h.x, q.y - h.y) < 180)), bossy = foes.filter(q => q.boss || !!q.wb || !!q.bounty), nearB = bossy.filter(q => q === this.autoTarget || q === this.autoBoss || ((!!q.wb || !!q.bounty) && Math.hypot(q.x - h.x, q.y - h.y) < WB_NEAR)), elites = foes.filter(q => q.elite && !q.boss && !q.wb),
         bosses = ao.aBoss === 'first' && bossy.length ? bossy : nearB.length ? nearB : ao.aElite === 'first' ? elites : [];   // (Hizeds 29 Nov: bosses and elites each have their own setting)   // (players 27 Nov: the 👑 bounty lord too — timed and worth the most)
       // (player report 27 Nov: "AUTO walks right past the roaming boss, 10 times, I must walk up and hit it myself") on the plain
       //  setting the boss was just one more monster: the nearest small one always won. A roaming boss close by now comes first
       //  on every setting but "don't hit" (non-VIP heroes can't change the setting)
-      const pool = bosses.length ? bosses : foes.length ? foes : alive;
+      const pool = bosses.length ? bosses : foes.length ? foes : bossHere ? [] : alive;   // (a boss close by: wait for it rather than run off)
       // stay on the one being fought until it falls (no hopping between targets); else the next one by the chosen rule
       const cur = pool.find(q => q === this.autoBoss) ?? pool.find(q => q === this.autoTarget);
       const m = cur ?? (ao.aPick === 'near' ? near(pool) : pool.reduce<(typeof pool)[number] | null>((b, q) => !b ? q : ao.aPick === 'weak' ? (q.hp < b.hp ? q : b) : (q.max > b.max ? q : b), null));

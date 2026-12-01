@@ -1727,6 +1727,8 @@ export class Panels implements GuildHost {
   mhKey = ''; mhLoaded: { list: { item: import('../systems/market').Listing['item']; price: number; at: number }[]; total: number } | null = null;
   mhItem: Record<string, { n: number; avg: number; lo: number; hi: number } | null | 'loading'> = {};
   mkTab: 'buy' | 'sell' | 'mine' | 'hist' = 'buy'; mkType = 0; mkRar = -1; mkPage = 0; mkPrice = 0; mkSel: string | null = null;
+  /** the listing whose buy button was tapped once (a 2nd tap within 5 s buys) */
+  mkSure: { id: string; t: number } | null = null;
   mkSort: 'cheap' | 'new' | 'dear' = 'cheap'; mkDrop: '' | 'type' | 'rar' | 'sort' = '';
   /** 🏪 (director 24 Nov: "easier, pick the rarity, potions / others clearly apart, drop-downs, modern") the filter bar: three
    *  drop-downs — category (the server's market type), rarity (exactly this one), order. Returns the open list's drawer, to call
@@ -1796,7 +1798,12 @@ export class Panels implements GuildHost {
         { const z = ui.add.zone(x + 14, ry, W - 230, 27).setOrigin(0).setInteractive({ useHandCursor: true }); z.on('pointerup', () => { sfx.click(); this.showItemInfo(fakeInv(l.item)); }); c.add(z); }   // (🔍 tap to look inside)
         c.add(k.text(x + W - 200, ry + 8, l.seller, 7.5, '#9ad8ff'));
         c.add(k.text(x + W - 110, ry + 7, `💰 ${l.price.toLocaleString()}`, 9, '#ffd84a').setOrigin(1, 0));
-        c.add(k.button(x + W - 98, ry + 3, 78, 21, 'ซื้อ', () => { if (!online) { bus.emit(EV.TOAST, 'ตัวอย่างตลาด — ซื้อขายกับผู้เล่นจริงได้เมื่อเชื่อมต่อเซิร์ฟ', '#ffd84a'); return; } this.marketBuy(l.id); }, { size: 8.5, color: 0x1f4a2a }));
+        { const sure = this.mkSure?.id === l.id && Date.now() - this.mkSure.t < 5000;   // (player BaNaNa 2 Dec: "150k taken — I never pressed buy": one tap bought at once; now a 2nd tap confirms)
+          c.add(k.button(x + W - 98, ry + 3, 78, 21, sure ? `ยืนยัน ${l.price.toLocaleString()}?` : 'ซื้อ', () => {
+            if (!online) { bus.emit(EV.TOAST, 'ตัวอย่างตลาด — ซื้อขายกับผู้เล่นจริงได้เมื่อเชื่อมต่อเซิร์ฟ', '#ffd84a'); return; }
+            if (this.mkSure?.id !== l.id || Date.now() - this.mkSure.t > 5000 || Date.now() - this.mkSure.t < 350) { this.mkSure = { id: l.id, t: Date.now() }; sfx.click(); bus.emit(EV.TOAST, `แตะอีกครั้งเพื่อยืนยันซื้อ ${itemDef(l.item.id).name} 💰${l.price.toLocaleString()}`, '#ffd84a'); this.rebuild(); return; }
+            this.mkSure = null; this.marketBuy(l.id);
+          }, { size: sure ? 7 : 8.5, color: sure ? 0x8a2a10 : 0x1f4a2a })); }
       });
       c.add(k.button(x + 14, y + H - 30, 30, 18, '◀', () => { this.mkPage = (this.mkPage + pages - 1) % pages; this.rebuild(); }, { size: 8 }));
       c.add(k.text(x + 60, y + H - 27, `${this.mkPage + 1}/${pages}  •  ${total} รายการ  •  ${online ? 'จากผู้เล่นจริง' : 'ตัวอย่างจากผู้เล่นจำลอง (ออฟไลน์)'}`, 7.5, online ? '#9fffb0' : '#c8b898'));
