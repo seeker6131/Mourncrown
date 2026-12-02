@@ -4,7 +4,7 @@
 // one who hit them last, home again when that player gets away; bosses add a ground blast and a charge; game animals
 // bolt and now and then kick back. The map's walls come from the players' games (Grid, checked by the room).
 import { WB_SPECIAL_MS, WB_CHARGE_WIND, WB_CHARGE_HIT } from '../systems/worldBoss';
-import { isFpk, fpkStage, FPK_LAND } from '../world/stages';
+import { isFpk, fpkStage } from '../world/stages';
 import { FPK_BOSS } from '../systems/fpk';
 import { STAGES, WILD, WILD_GAME, LANDS, wildStage, scaleStats, gearHp, isHeaven, heavenStage, HEAVEN_LAND, HEAVEN_MON, HEAVEN_BOSS, HEAVEN_BOSS_MS, bandOfRoom, heavenLevel, type Stage, type StageMon } from '../world/stages';
 import { MONSTERS } from '../data/monsters';
@@ -205,7 +205,7 @@ export class MapSim {
     if (!this.warned && now >= this.wbAt - 60000) { this.warned = true; this.ev.wb.push({ k: 'warn', sid: 0, key: '', name: '', x: 0, y: 0 }); }   // a minute's warning
     if (now < this.wbAt) return;
     this.warned = false;
-    const mob = hv ? HEAVEN_LAND.boss : fp ? FPK_LAND.boss : LANDS[Math.floor(this.rnd() * LANDS.length)].boss, w0 = fp ? wbStats(FPK_BOSS.lv, [], mob, 1) : wbStats(this.stage.level, players.map(p => p.lv), mob, hv ? 40 : WB.maxPlayers), w = hv ? { ...w0, hp: Math.round(w0.hp * HEAVEN_BOSS.hp) } : fp ? { ...w0, hp: Math.round(w0.hp * FPK_BOSS.hp), atk: Math.round(w0.atk * FPK_BOSS.atk) } : w0, at = this.nearCrowd(players) ?? this.spot(players);   // (🩸 Free PK: one fixed HP — never by who is here)
+    const mob = hv ? HEAVEN_LAND.boss : fp ? LANDS[Math.floor(this.rnd() * LANDS.length)].boss : LANDS[Math.floor(this.rnd() * LANDS.length)].boss, w0 = fp ? wbStats(FPK_BOSS.lv, [], mob, 1) : wbStats(this.stage.level, players.map(p => p.lv), mob, hv ? 40 : WB.maxPlayers), w = hv ? { ...w0, hp: Math.round(w0.hp * HEAVEN_BOSS.hp) } : fp ? { ...w0, hp: Math.round(w0.hp * FPK_BOSS.hp), atk: Math.round(w0.atk * FPK_BOSS.atk) } : w0, at = this.nearCrowd(players) ?? this.spot(players);   // (🩸 Free PK: one fixed HP — never by who is here)
     const m: SMon = { sid: this.sid++, mob, boss: true, elite: false, animal: false, hp: w.hp, max: w.hp, dmg: {}, alive: true, x: at.x, y: at.y, hx: at.x, hy: at.y, dir: 0, mv: false,
       atT: -1e9, last: -1e9, hitT: 0, wanderT: 0, idle: false, fleeT: 0, spT: -1e9, chT: -1e9, chargeEnd: 0, cvx: 0, cvy: 0, join: now, stuck: 0, wb: true, lv: w.lv, until: now + WB.life };
     this.mons.set(m.sid, m);

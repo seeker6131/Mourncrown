@@ -3176,6 +3176,8 @@ export class TopDownScene extends Phaser.Scene {
   pkHold = false;
   /** heroes there is no way to reach right now (id → until) */
   pkBad = new Map<string, number>();
+  /** the hero being chased: how close we got and when (no progress for 5 s = let go) */
+  pkChase: { id: string; d: number; t: number } | null = null;
   /** 🤖 AUTO hit players (director 1 Dec: "an AUTO for people beside the normal AUTO: it runs to find players and fires every skill itself") */
   pkAuto = false;
   /** hitting heroes now: the button held, AUTO hit players, or a tapped hero */
@@ -3210,7 +3212,15 @@ export class TopDownScene extends Phaser.Scene {
     const h = this.hero, ranged = isRangedHero(S(), this.F.key), d = Math.hypot(o.x - h.x, o.y - h.y);
     let want = ranged ? 150 : 44;
     if (this.pkAuto) { const s0 = S(); for (const id of currentSkills(s0).slice(0, 4)) { const sk = id ? SKILL_BY_ID[id] : null; if (!sk || sk.kind === 'heal' || sk.kind === 'shield' || sk.kind === 'buff' || (this.skillReady[id] ?? 0) > this.time.now || (s0.mp ?? 0) < sk.mp) continue; want = Math.min(want, ((sk as { range?: number }).range ?? (sk.kind === 'shot' || sk.kind === 'pierce' || sk.kind === 'rain' ? 160 : 70)) - 10); } }   // (🤖 close enough for every skill that is ready)
-    if (d > want) { const st = this.steer(o, o.x, o.y, time); if (st) return st; this.pkBad.set(o.id, time + 10000); if (this.fpkLock === o.id) this.fpkLock = ''; return null; }   // (no way to them — behind water / a wall: another one for a while)
+    if (d > want) {
+      // (BaNaNa 2 Dec: "AUTO vs players sometimes lets go and runs to hit monsters mid-fight") a hero standing where the path
+      //  finder sees no way (on a prop, by the water) is still chased straight on; only no progress at all for 5 s lets them go
+      const ch = this.pkChase; if (!ch || ch.id !== o.id || d < ch.d - 16) this.pkChase = { id: o.id, d, t: time };
+      const st = this.steer(o, o.x, o.y, time); this.autoBad.delete(o);
+      if (time - this.pkChase!.t > 5000) { this.pkBad.set(o.id, time + 6000); if (this.fpkLock === o.id) this.fpkLock = ''; this.pkChase = null; return null; }
+      return st ?? [(o.x - h.x) / d, (o.y - h.y) / d];
+    }
+    this.pkChase = null;
     this.dir = (Math.round((Math.PI / 2 - Math.atan2(o.y - h.y, o.x - h.x)) / (Math.PI / 4)) % 8 + 8) % 8;
     if (this.pkAuto) {   // 🤖 every skill that is ready (heals / shields when they help), then the swing
       const s = S(), dd = derive(s);
