@@ -4,7 +4,8 @@
 // guild hall = ⭐, hall + half = ⭐⭐, everything = ⭐⭐⭐. The server checks the time and the damage, then pays out (raidEnd).
 import Phaser from 'phaser';
 import { S, bus, EV } from '../core/events';
-import { act, refused } from '../net/client';
+import { act, actServer, refused } from '../net/client';
+import { WC } from './warClient';
 import { derive, calcDamage, skillMult } from '../systems/stats';
 import type { SkillDef } from '../data/skills';
 import { saveGame } from '../core/save';
@@ -206,6 +207,15 @@ export class RaidBattle {
     t.fx = fk ? burnFx(this.sc, t.img, fk === 'ruin' ? 1 : f) : [];
   }
   hurtTarget(t: Target, dmg: number) {
+    if (this.data.war && WC.foe) {   // 🛡 (B1) striking back at the attackers' village: their war answers a moment later
+      sfx.hit(); if (t.img) { t.img.setTintFill(0xffffff); this.sc.time.delayedCall(50, () => t.img?.active && t.img.setTint(charTint(t.fk === 'ruin' ? 0 : Math.max(0, 1 - t.hp / t.max)))); }
+      void actServer('foeHit', { id: t.id, dmg: Math.round(dmg) }).then(r => {
+        const hp = (r as { hp?: number }).hp; if (refused(r) || typeof hp !== 'number' || !t.img?.active) return;
+        const max0 = t.hp; t.hp = Math.min(max0, hp); this.burn(t);
+        if (t.hp <= 0 && t.alive) { this.fall(t); fx2(this.sc, 'fx_coins', t.x, t.y - 40, 99955, 0.9); sfx.crit(); bus.emit(EV.TOAST, `🗡 คุณทำลาย ${t.name}!`, '#ffd84a'); }
+      });
+      return;
+    }
     if (this.data.war) {   // the server owns the building HP; it answers with what is left
       const r = act('warHit', { id: t.id, dmg: Math.round(dmg) }); sfx.hit();
       if (refused(r)) return;

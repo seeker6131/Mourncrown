@@ -2106,7 +2106,7 @@ export class TopDownScene extends Phaser.Scene {
       for (const m of o.got) bus.emit(EV.TOAST, m, m.startsWith('🏆') ? '#ffd84a' : m.startsWith('🏳') ? '#ffb080' : '#9fffb0');
       if (o.win) { fx2(this, 'fx_raid_victory', this.hero.x, this.hero.y - 20, 99995, 1.5); sfx.levelUp(); } else sfx.error();
       saveGame(S()); bus.emit(EV.STATE_CHANGED);
-      this.time.delayedCall(4500, () => { act('warDone', {}); WC.war = null; WC.side = null; saveGame(S()); if (this.warSide) { this.cameras.main.fadeOut(300); this.time.delayedCall(320, () => this.scene.restart({ stage: 0, guild: true })); } else this.town?.render(); });
+      this.time.delayedCall(4500, () => { if (!WC.foe) act('warDone', {}); WC.war = null; WC.side = null; WC.foe = false; saveGame(S()); if (this.warSide) { this.cameras.main.fadeOut(300); this.time.delayedCall(320, () => this.scene.restart({ stage: 0, guild: true })); } else this.town?.render(); });
     }
   }
   stageTitle0() {

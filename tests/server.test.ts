@@ -1,4 +1,5 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { SET_DROP } from '../src/systems/rewards';
 import { startNewGame } from '../src/core/save';
 import { handlers, useMem, newMem, UNKNOWN_OK } from '../src/server/handlers';
 import { WILD, STAGES } from '../src/world/stages';
@@ -54,7 +55,8 @@ describe('server checks', () => {
 
 describe('daily dungeon', () => {
   const D = 200;
-  beforeEach(() => { t = 1_800_259_200_000; });   // (a Monday, 15:00 Bangkok: land 1's day)
+  beforeEach(() => { t = 1_800_259_200_000; SET_DROP.dungeon = 1; });   // (a Monday, 15:00 Bangkok: land 1's day)   // (the chest's set pieces: always, for these tests)
+  afterEach(() => { SET_DROP.dungeon = 0.4; });
   it('2 runs a day; 📅 the land of the day (Mon land 1 … Fri land 5), any level; Saturday / Sunday any land', () => {
     expect(handlers.enterMap(s, { n: D + 3 }, c())).toEqual({ refused: 'day' });
     expect(handlers.enterMap(s, { n: D }, c())).toEqual({ ok: true });

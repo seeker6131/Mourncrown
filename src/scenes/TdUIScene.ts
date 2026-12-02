@@ -34,6 +34,7 @@ import { panelFrame } from '../ui/skin';
 import { bus, EV, S } from '../core/events';
 import { activeBuffs, clock } from '../systems/buffs';
 import { tr } from '../core/i18n';
+import { guildOf } from '../systems/guild';
 import { ringLook, drawRing } from '../ui/skillRing';
 import { derive, expToNext, nextForm, activeTier, currentSkills, MAX_LEVEL, skillCd } from '../systems/stats';
 import { paraView, paraExp, PARA_MAX } from '../systems/paragon';
@@ -60,7 +61,7 @@ import { accountToken, SERVER, googleLinked, accountName } from '../net/cloud';
 import { askName } from '../net/namePrompt';
 import { uiOpt } from '../core/uiOptions';
 import { hideWait } from '../core/wait';
-import { WC } from '../world/warClient';
+import { WC, joinFoe } from '../world/warClient';
 import { loadAtlas, unpackAtlas } from '../world/atlas';
 /** the PixelLab item icons have been loaded and swapped in (they stay for the whole session) */
 let ICONS_SWAPPED = false;
@@ -992,7 +993,26 @@ ${tr('ตีกันได้ทุกคน')}`, 7.5, '#ffb0a0', { backgroundC
     this.tweens.add({ targets: bg, alpha: 0.75, duration: 900, yoyo: true, repeat: 15 });
     sfx.click(); this.time.delayedCall(30000, done);
   }
+  /** 🚨 (B1, director 2 Dec) our guild is under attack: a big red alert for 5 s — who attacks, tap = go defend */
+  raidAlert(name: string) {
+    const k = this.kit, w = Math.min(this.VW * 0.7, 460), x = this.VW / 2, y = this.VH * 0.26;
+    const t1 = k.text(x, y + 8, `🚨 ${tr('กิลด์โดนบุก!!!')}`, 16, '#ff5a3a', { stroke: '#1a0604', strokeThickness: 4 }).setOrigin(0.5, 0).setDepth(9101);
+    const t2 = k.text(x, y + 36, `${tr('กิลด์')} ${name} ${tr('บุกหมู่บ้านเรา — เข้าไปป้องกัน!!')}`, 9.5, '#ffe7a0', { wordWrap: { width: w - 20 }, align: 'center', stroke: '#1a0604', strokeThickness: 2 }).setOrigin(0.5, 0).setDepth(9101);
+    const t3 = k.text(x, t2.y + t2.height + 6, `👆 ${tr('แตะเพื่อไปป้องกัน')}`, 8, '#9fffb0').setOrigin(0.5, 0).setDepth(9101);
+    const h = t3.y + t3.height + 8 - y, bg = this.add.graphics().setDepth(9100);
+    bg.fillStyle(0x2a0806, 0.9).fillRoundedRect(x - w / 2, y, w, h, 8).lineStyle(2.5, 0xff4a2a, 1).strokeRoundedRect(x - w / 2, y, w, h, 8);
+    const z = this.add.zone(x - w / 2, y, w, h).setOrigin(0).setInteractive().setDepth(9102), parts = [bg, t1, t2, t3, z];
+    let gone = false; const done = () => { if (gone) return; gone = true; this.tweens.add({ targets: [bg, t1, t2, t3], alpha: 0, duration: 350, onComplete: () => parts.forEach(o => o.destroy()) }); };
+    z.on('pointerup', () => { sfx.click(); done(); joinFoe('home'); });
+    this.tweens.add({ targets: t1, scale: 1.12, duration: 380, yoyo: true, repeat: 6 });
+    this.cameras.main.shake(250, 0.004); sfx.error(); this.time.delayedCall(5000, done);
+  }
+  incT = 0;
   update(time: number) {
+    if (time > this.incT) {   // (🚨 B1) a war on our guild just started: the alert, once per war
+      this.incT = time + 1000; const inc = guildOf(S())?.inc;
+      if (inc && inc.end > Date.now() && WC.incSeen !== inc.end && !WC.foe) { WC.incSeen = inc.end; this.raidAlert(inc.name); }
+    }
     if (this.news && time > this.newsT) { this.newsT = time + 2000; for (const n of act('news', { since: this.news.since })) { this.news.since = Math.max(this.news.since, n.t); this.news.push(`📢 ประกาศทั้งเซิร์ฟ: ${n.name} ได้รับ ${n.item === 'mount_dragon' ? '🐉 มังกรเพลิงนิรันดร์ จากกงล้อเพชร' : n.item === 'pet_cloud' ? '⛈ เมฆพายุ จากกงล้อเพชร' : n.item.startsWith('mount_') && n.item !== 'mount_dragon' ? `🐎 ${MOUNTS[n.item.slice(6) as keyof typeof MOUNTS]?.name ?? 'สัตว์ขี่'} จากตู้สุ่ม` : n.item.startsWith('skin_') ? `💎 สกิน ${SKIN_BY_ID[n.item.slice(5)]?.name ?? ''} [${n.rar >= 6 ? 'LIMITED' : 'SUPERLEGEND'}] จากตู้สุ่มสกิน`: n.item.startsWith('wing_') ? `🪽 ${WING_BY_ID[n.item.slice(5)]?.name ?? 'ปีก'} จากตู้สุ่มปีก` : `[${RN[n.rar]}] ${idef(n.item).name}`}!!`); } }
     this.minimap?.update(time); this.drawBuffs(time); this.raidBarHide?.();
     { const open = this.covered(); for (const id of ['mc-brteams', 'mc-brclock']) { const el = document.getElementById(id); if (el) el.style.visibility = open ? 'hidden' : 'visible'; } this.energyHide?.(open); }   // (⚔ the battlefield's boxes never cover a window)

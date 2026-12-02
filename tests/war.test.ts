@@ -104,4 +104,21 @@ describe('⚔ revenge (director 2 Dec: "they raid us — we want to hit back")',
     const ok = canRaid(B.s, rvA.id, T0 + 1000); expect('refused' in ok ? ok.refused : 'ok').toBe('ok');
     B.g.rev = []; const no = canRaid(B.s, rvA.id, T0 + 1000); expect('refused' in no ? no.refused : 'ok').toBe('weak');   // (without revenge: the strength rule)
   });
+  it('🛡 B1: the guild under attack sees the war with sides swapped, and its kills / hits weaken the attackers', async () => {
+    const { foeView, foeHit, foeKill } = await import('../src/systems/war');
+    const { rivalOf } = await import('../src/systems/guild');
+    const A = guild(); const ra = rivals(A.s, T0)[0];
+    startWar(A.s, ra.id, T0); const w = A.g.war!; expect(w.by).toBe(meOf(A.s)!.id);
+    warTick(A.s, T0 + 30000);
+    const v = foeView(w, rivalOf(A.s, T0));
+    expect(v.ours).toBe(w.theirs); expect(v.theirs).toBe(w.ours); expect(v.rival.name).toBe(A.g.name);
+    const t0 = w.ours.troops; foeKill(A.s, T0 + 30000); expect(w.ours.troops).toBeLessThan(t0);
+    const b = w.ours.blds.find(x => x.hp > 0)!; foeHit(A.s, b.id, b.hp + 1, 'ผู้ป้องกัน', T0 + 30000);
+    expect(b.hp).toBe(0); expect(w.feed[0].text).toContain('ฝ่ายป้องกัน'); expect(foeView(w, rivalOf(A.s, T0)).feed[0].text).toContain('ด้วยมือตัวเอง');
+    // the defenders alone wreck the attackers' village: the war ends, the attackers lose (and the points go nowhere wrong)
+    A.g.me = '';
+    for (const q of w.ours.blds) foeHit(A.s, q.id, q.max + 1, 'ผู้ป้องกัน', T0 + 31000);
+    expect(w.over).toBeDefined(); expect(w.over!.win).toBe(false);
+    const ov = foeView(w, rivalOf(A.s, T0)).over!; expect(ov.win).toBe(true); expect(ov.got[0]).toContain('ป้องกันสำเร็จ');
+  });
 });

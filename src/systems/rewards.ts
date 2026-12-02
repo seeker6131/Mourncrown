@@ -42,6 +42,9 @@ const between = (rnd: () => number, a: number, b: number) => a + Math.floor(rnd(
 /** Apply the rewards for killing `mon` in stage `stageN`. `lastOfStage` = it was the last monster alive. */
 /** elite = a golden monster (5x HP): 5x gold, 3x EXP, a sure gear drop one rarity higher, 15% chance it is a set piece */
 /** give = where loot goes (default: straight into the bag; the server drops it on the ground instead) */
+/** (director 2 Dec: "adjust the rates — maps must not drop full sets"; a player: "sets will have value… rarity") the chance of a
+ *  set piece: a map boss (was every kill), a golden monster (was 20%), each piece of the daily dungeon chest (was every piece) */
+export const SET_DROP = { boss: 0.3, elite: 0.1, dungeon: 0.4 };
 export type Give = (id: string, qty: number, gear?: { rar?: number; aff?: { k: string; v: number }[]; set?: string }) => boolean;
 export function applyKill(s: GameState, stageN: number, mon: StageMon, boss: boolean, lastOfStage: boolean, rnd: () => number = Math.random, elite = false, give: Give = (id, q, g) => addItem(s, id, q, 0, g), lvOver = 0): KillResult {
   const st0 = stageOf(stageN, s.level), st = lvOver ? { ...st0, level: lvOver } : st0, base = MONSTERS[mon.kind], sc = scaleStats(base, st.level, boss), d = derive(s);   // (lvOver: 🪽 the heaven room's level)
@@ -77,7 +80,7 @@ export function applyKill(s: GameState, stageN: number, mon: StageMon, boss: boo
   const n = animal ? 0 : boss ? 3 : elite ? (rnd() < pay * DROP_K ? 1 : 0) : rnd() < (0.04 + effN * 0.0006) * pay * DROP_K ? 1 : 0;
   const setId = setBlocked(s, Date.now()) ? undefined : LAND_SET[isFpk(stageN) ? LANDS[Math.floor((effN - 1) / 10)].id : st.land.id];   // (🩸 Free PK: the set of your level's land)   // (🍀 resting after a lucky set: no set pieces — never told)
   for (let i = 0; i < n; i++) {
-    const set = (boss && i === 0) || (elite && rnd() < 0.2) ? setId : undefined;   // (decided first: a set piece rolls Legend / SL more often)
+    const set = (boss && i === 0 && rnd() < SET_DROP.boss) || (elite && rnd() < SET_DROP.elite) ? setId : undefined;   // (decided first: a set piece rolls Legend / SL more often)
     let rar = Math.min(5, rollRarity(rnd, st.mf + d.mf, boss ? Math.max(st.minRar, 2) : elite ? st.minRar + 1 : st.minRar, set && boss ? SET_TOP : 1));   // (director 27 Nov: golden monsters' set pieces keep the plain odds — on the last maps they start at Super Rare)
     // SL pity: no SL in SL_PITY gear drops -> the next one is SL
     const pv = s as GameState & { slPity?: number }; pv.slPity = rar === 5 ? 0 : (pv.slPity ?? 0) + 1;

@@ -4,7 +4,8 @@
 // enemy got (what they wrecked) go to the server rules (dev 'guildDefend' -> raidOutcome: losses, or points + shield).
 import Phaser from 'phaser';
 import { S, bus, EV } from '../core/events';
-import { act, refused } from '../net/client';
+import { act, actServer, refused } from '../net/client';
+import { WC } from './warClient';
 import { derive, calcDamage, skillMult } from '../systems/stats';
 import { saveGame } from '../core/save';
 import { sfx } from '../audio/sfx';
@@ -166,7 +167,7 @@ export class DefenseBattle {
     u.alive = false; u.bar.clear(); u.tag.destroy(); u.sh.destroy();
     fx2(this.sc, 'fx_mon_death', u.x, u.y - 6, u.y + 1, 0.9);
     this.sc.tweens.add({ targets: u.sp, alpha: 0, angle: u.side === 'atk' ? 80 : -80, duration: 500, onComplete: () => u.sp.destroy() });
-    if (this.war) { if (u.side === 'atk' && byHero) act('warKill', {}); return; }
+    if (this.war) { if (u.side === 'atk' && byHero) { if (WC.foe) void actServer('foeKill', {}); else act('warKill', {}); } return; }   // (🛡 B1: the guild under attack — the war is the attackers')
     if (u.side === 'atk' && this.waves <= 0 && this.units.every(q => q.side !== 'atk' || !q.alive)) this.finish();
   }
   hurtBld(b: Bld, dmg: number) {

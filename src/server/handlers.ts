@@ -44,7 +44,7 @@ import { dayKey, dailyProgress, type DailyTask } from '../systems/daily';
 import { potLeft, potBought } from '../systems/shopCap';
 import { buyFAura, setFAura } from '../systems/fashionAura';
 import { energy, gatherMult, huntMult, clampRes } from '../systems/economy';
-import { applyKill, payOf } from '../systems/rewards';
+import { applyKill, payOf, SET_DROP } from '../systems/rewards';
 import { gatherReward, brew, type Vein, brewMany } from '../systems/alchemy';
 import { derive } from '../systems/stats';
 import { addItem, sellUid, sellJunk, tryUpgrade, dismantle, disBag, equip, unequipUid, useItem } from '../systems/inventory';
@@ -108,7 +108,7 @@ const cleanWreck = (w?: Wreck): Wreck | undefined => {
  *  in before each action (useMem); handlers run synchronously, so this is safe even with many players in one process */
 /** 👑 bounty lords' monster numbers start here (the game's own count never gets this far) */
 export const BOUNTY_SID = 1_000_000_000;
-export function newMem() { return { /** monsters paid that this memory never saw (UNKNOWN_OK of them are fine: a map holds at most ~120) */ unk: 0, /** the first monster number registered since this memory began (older ones were spawned before a restart) */ sidLow: 0, /** forgotten monsters already paid (each counts once) */ forgot: new Map<number, number>(), /** the last kills' answers (a resend after a lost answer gets the same one back — shown, never paid twice) */ paidR: new Map<number, unknown>(), raid: null as null | { rival: Rival; start: number; hp: number }, drops: new Map<number, Drop>(), did: 1, /** 🗼 the tower floor being climbed */ tower: null as null | { f: number; start: number; kills: number; /** the floor's monsters seen dying (counted even when a kill's pay is refused) */ sids?: Set<number> }, dungeon: null as null | { li: number; start: number; kills: number; /** the dungeon monsters seen dying (counted even when a kill's pay is refused) */ sids?: Set<number> }, spawns: new Map<number, { key: string; elite: boolean; boss: boolean; bounty?: number; /** rolled by this server (not copied from the room) */ srv?: boolean }>(), sid: 1, dmg: 0, dmgT: 0, map: 0, /** when the game last said which map it entered (0 = not since this memory began) */ mapAt: 0, supAt: 0, nodes: new Map<number, { hits: number; until: number }>(), rate: new Map<string, number[]>(), /** 👥 party friends near (from the map room) and when it was said */ pnear: 0, pnearT: 0, /** 🪽 the heaven room's level of the monster being paid (set only by the room's pay) */ roomLv: 0 }; }
+export function newMem() { return { /** monsters paid that this memory never saw (UNKNOWN_OK of them are fine: a map holds at most ~120) */ unk: 0, /** the first monster number registered since this memory began (older ones were spawned before a restart) */ sidLow: 0, /** forgotten monsters already paid (each counts once) */ forgot: new Map<number, number>(), /** the last kills' answers (a resend after a lost answer gets the same one back — shown, never paid twice) */ paidR: new Map<number, unknown>(), raid: null as null | { rival: Rival; start: number; hp: number }, drops: new Map<number, Drop>(), did: 1, /** 🗼 the tower floor being climbed */ tower: null as null | { f: number; start: number; kills: number; /** the floor's monsters seen dying (counted even when a kill's pay is refused) */ sids?: Set<number> }, dungeon: null as null | { li: number; start: number; kills: number; /** the dungeon monsters seen dying (counted even when a kill's pay is refused) */ sids?: Set<number> }, spawns: new Map<number, { key: string; elite: boolean; boss: boolean; bounty?: number; /** rolled by this server (not copied from the room) */ srv?: boolean }>(), sid: 1, dmg: 0, dmgT: 0, /** 🛡 (B1) when this hero first fought back as a defender */ foeT: 0, map: 0, /** when the game last said which map it entered (0 = not since this memory began) */ mapAt: 0, supAt: 0, nodes: new Map<number, { hits: number; until: number }>(), rate: new Map<string, number[]>(), /** 👥 party friends near (from the map room) and when it was said */ pnear: 0, pnearT: 0, /** 🪽 the heaven room's level of the monster being paid (set only by the room's pay) */ roomLv: 0 }; }
 export type Mem = ReturnType<typeof newMem>;
 let mem: Mem = newMem();
 export function useMem(m: Mem) { mem = m; }
@@ -566,6 +566,19 @@ export const handlers = {
   warKill(s: GameState, _a: object, c: Ctx) { if (!rateOk('warKill', 6, c.now)) return no('rate'); return warKill(s, c.now); },
   warEnd: (s: GameState, _a: object, c: Ctx) => ({ war: warEnd(s, c.now) }),
   warDone: (s: GameState, _a: object) => ({ over: warDone(s) }),
+  /** 🛡 (B1) the guild under attack fights back: these only check the hero (how hard it can hit, how fast it kills) — the guild
+   *  object (server/worker.ts) then passes the hit to the war, which lives with the attackers. Offline there is none. */
+  foeSync: (s: GameState, _a: object) => (guildOf(s)?.inc ? { go: true as const } : no('war')),
+  foeHit(s: GameState, a: { id: string; dmg: number }, c: Ctx) {
+    if (!guildOf(s)?.inc) return no('war');
+    const dps = dpsOf(s), dmg = Math.max(0, Number(a?.dmg) || 0);
+    if (!mem.foeT) { mem.dmg = dps * 5; mem.dmgT = c.now; mem.foeT = c.now; }
+    mem.dmg = Math.min(dps * 20 * 8, mem.dmg + (c.now - mem.dmgT) / 1000 * dps * 8); mem.dmgT = c.now;
+    if (!c.admin && mem.dmg < dmg) return no('dps');
+    mem.dmg = Math.max(0, mem.dmg - dmg);
+    return { go: true as const, id: String(a?.id ?? ''), dmg: Math.round(dmg) };
+  },
+  foeKill(s: GameState, _a: object, c: Ctx) { if (!guildOf(s)?.inc) return no('war'); if (!rateOk('foeKill', 6, c.now)) return no('rate'); return { go: true as const }; },
   /** repair a burnt guild building from the treasury (any member) / your own house from your own stock */
   bldRepair: (s: GameState, a: { t: GuildBld }, c: Ctx) => GUILD_BLD[a.t] ? bldRepair(s, a.t, c.now) : no('building'),
   houseRepair: (s: GameState, _a: object) => houseRepair(s),
@@ -703,8 +716,9 @@ export const handlers = {
     if (secs > DUNGEON_SECS + 30) return Object.assign(no('time'), { secs: Math.round(secs), max: DUNGEON_SECS });
     const short = Math.max(0, DUNGEON_NEED - got);
     mem.dungeon = null; if (run) delete (s as { dng?: { run?: unknown } }).dng!.run; pstats(s).dungeons++;
-    const st = stageOf(DUNGEON + d.li, s.level), set = setBlocked(s, c.now) ? undefined : LAND_SET[LANDS[d.li].id], gear: { id: string; rar: number; set?: string; dis?: { shards: number; cores: number } }[] = [];
+    const st = stageOf(DUNGEON + d.li, s.level), setL = setBlocked(s, c.now) ? undefined : LAND_SET[LANDS[d.li].id], gear: { id: string; rar: number; set?: string; dis?: { shards: number; cores: number } }[] = [];
     for (let i = 0; i < (c.rnd() < 0.5 ? 2 : 1); i++) {   // set pieces: Rare or better (director 28 Nov: a little easier — never shown)
+      const set = setL && c.rnd() < SET_DROP.dungeon ? setL : undefined;   // (director 2 Dec: no full sets from maps — a set piece now and then)
       const rar = Math.max(2, Math.min(5, rollSetRarity(c.rnd, st.mf, 2))), b = pickBase(c.rnd, rar, s.cls);
       const y = autoDis(s, itemDef(b.id).rarity, rar, !!set, c.now);   // (👑 VIP auto-dismantle holds for the chest too)
       if (y && addItem(s, 'mana_shard', y.shards)) { if (y.cores) addItem(s, 'ancient_core', y.cores); gear.push({ id: b.id, rar, set, dis: y }); continue; }
@@ -712,7 +726,7 @@ export const handlers = {
     }
     const gold = Math.round(200 + st.level * 40), shards = 3 + Math.floor(c.rnd() * 3);
     s.gold += gold; addItem(s, 'mana_shard', shards); passAdd(s, PASS_SEASON, 'dungeon', c.now);
-    const luckyWant = set && luckyReady(s, c.now) && c.rnd() < LUCKY_TRY ? set : undefined;   // (🍀 the lucky set of the 3 days — the Player object asks D1 who is first: server/worker.ts luckyGrant)
+    const luckyWant = setL && luckyReady(s, c.now) && c.rnd() < LUCKY_TRY ? setL : undefined;   // (🍀 the lucky set of the 3 days — the Player object asks D1 who is first: server/worker.ts luckyGrant)
     return { gold, shards, gear, ...(luckyWant ? { luckyWant } : {}), ...(short > 1 ? { short } : {}) };
   },
   /** 🎟 the season pass: the season, this hero's points / level / what was claimed */

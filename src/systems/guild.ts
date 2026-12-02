@@ -46,6 +46,8 @@ export interface GuildState {
   /** ⚔ (director 2 Dec: "they raid us — we want to hit back") guilds that raided us lately: a war on them is open for REV_MS,
    *  outside the daily match and its strength rule (the server puts them on the target list) */
   rev?: { id: string; name: string; until: number }[];
+  /** 🛡 (B1) a guild is at war with us right now (server/worker.ts /attacked): its id, name, when the war ends */
+  inc?: { id: string; name: string; end: number };
   /** (server) the season board of the real guilds: this week and last week */
   board?: { at: number; week: number; list: { name: string; score: number }[]; prev: { name: string; score: number }[] };
   /** a guild war in progress (systems/war.ts) */
@@ -519,9 +521,9 @@ export function raidOutcome(s: GameState, stars: number, name: string, now: numb
   if (wreck) applyWreck(s, wreck);
   const burnt = g.buildings.filter(b => (b.dmg ?? 0) > 0).length;
   if (burnt) g.unread.push(`🔥 อาคารถูกเผาเสียหาย ${burnt} หลัง${g.buildings.some(isRuin) ? ' (บางหลังพังเป็นซาก — หยุดทำงานจนกว่าจะซ่อม)' : ''} • ซ่อมด้วยของในคลังกิลด์ที่แท็บสร้าง`);
-  if ((meOf(s)!.houseDmg ?? 0) > 0) g.unread.push('🏠 บ้านของคุณโดนไฟไหม้ — ซ่อมเองด้วยไม้/หินของคุณ (เดินไปที่บ้าน หรือแท็บหน้าหลักกิลด์)');
+  if ((meOf(s)?.houseDmg ?? 0) > 0) g.unread.push('🏠 บ้านของคุณโดนไฟไหม้ — ซ่อมเองด้วยไม้/หินของคุณ (เดินไปที่บ้าน หรือแท็บหน้าหลักกิลด์)');
   if (!stars) seasonAdd(s, 8, now);   // beating a raid off counts for the season too
-  if (!stars) { meOf(s)!.pts += 20; log(g, 'defend', `🛡 ${name} บุกแต่ป้องกันได้! (+20 แต้มบุญ)`, now); g.unread.push(`🛡 ${name} บุกหมู่บ้าน แต่ป้อมและทหารป้องกันไว้ได้!`); g.shieldUntil = now + 4 * 3600000; return { stars }; }
+  if (!stars) { const me = meOf(s); if (me) me.pts += 20; log(g, 'defend', `🛡 ${name} บุกแต่ป้องกันได้! (+20 แต้มบุญ)`, now); g.unread.push(`🛡 ${name} บุกหมู่บ้าน แต่ป้อมและทหารป้องกันไว้ได้!`); g.shieldUntil = now + 4 * 3600000; return { stars }; }
   const take = RAID_TAKE[stars], free = 1 - vaultShare(whLv(s)); const lost: string[] = [];
   for (const k of RES) { const n = Math.floor(g.treasury[k] * free * take); g.treasury[k] -= n; if (n) lost.push(`${ICON[k]}${n}`); }
   for (const q of g.defenses) q.hp = Math.max(1, Math.round(q.hp * (1 - 0.25 * stars)));
@@ -587,8 +589,8 @@ export function raidResult(s: GameState, rv: Rival, destroyed: string[], now = D
   g.rev = g.rev?.filter(x => x.id !== rv.id);   // (⚔ revenge taken)
   if (rv.real) (g.out ??= []).push({ target: rv.id.slice(2), from: g.id, name: g.name, stars, destroyed: [...set], gain: { ...gain } });   // the server deals it to them
   g.rivals.list = g.rivals.list.filter(x => x.id !== rv.id);
-  const pts = Math.round((gain.gold * CONTRIB.gold + gain.wood + gain.stone * 1.5 + gain.food) / 10) + stars * 30; meOf(s)!.pts += pts;
-  log(g, 'raid', `${meOf(s)!.name} ปล้น${rv.name} ${'⭐'.repeat(stars) || 'ไม่ได้ดาว'} ได้ 💰${gain.gold} 🪵${gain.wood} 🪨${gain.stone} 🍖${gain.food}`, now);
+  const pts = Math.round((gain.gold * CONTRIB.gold + gain.wood + gain.stone * 1.5 + gain.food) / 10) + stars * 30, me = meOf(s); if (me) me.pts += pts;   // (🛡 a war that ends on the defenders' hit: the one who declared it may have left)
+  log(g, 'raid', `${me?.name ?? g.name} ปล้น${rv.name} ${'⭐'.repeat(stars) || 'ไม่ได้ดาว'} ได้ 💰${gain.gold} 🪵${gain.wood} 🪨${gain.stone} 🍖${gain.food}`, now);
   return { stars, gain, pts, destroyed: set.size, total: all.length };
 }
 /** a real guild as a raid target (the server sends this snapshot to the guild that was matched with it) */

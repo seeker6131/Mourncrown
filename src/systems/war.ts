@@ -17,7 +17,8 @@ export interface WarBld { id: string; kind: 'hall' | 'building' | 'defense' | 'h
 export interface WarSide { blds: WarBld[]; troops: number; troops0: number; atk: number; def: number; /** the defence at the start (the attackers' guard pressure wears it down to half) */ def0?: number }
 export interface War {
   rival: Rival; start: number; end: number; last: number; ours: WarSide; theirs: WarSide;
-  hero: { dmg: number; kills: number }; feed: { t: number; text: string; us: boolean }[];
+  hero: { dmg: number; kills: number }; feed: { t: number; text: string; us: boolean; /** the same line as the other guild reads it */ o?: string }[];
+  /** the member who declared it (the points of a win go to them) */ by?: string;
   over?: { win: boolean; ours: number; theirs: number; stars: number; got: string[] };
 }
 type R = { refused: string };
@@ -68,7 +69,7 @@ export function startWar(s: GameState, id: string, now = Date.now(), force?: Riv
   theirs.atk = rv.hall * 120 + rv.guards * 160 + homes * 90;
   theirs.def = theirs.def0 = rivalDefense(rv);
   g.raids.used++;   // a war is one of the day's raids
-  g.war = { rival: rv, start: now, end: now + WAR_SECS * 1000, last: now, ours, theirs, hero: { dmg: 0, kills: 0 }, feed: [] };
+  g.war = { rival: rv, start: now, end: now + WAR_SECS * 1000, last: now, ours, theirs, hero: { dmg: 0, kills: 0 }, feed: [], by: meOf(s)!.id };
   guildLog(g, 'raid', `⚔ ${meOf(s)!.name} ประกาศสงครามกับ ${rv.name}`, now);
   return { war: g.war };
 }
@@ -143,7 +144,7 @@ function settle(s: GameState, now: number, quit = false) {
   raidOutcome(s, stars, w.rival.name, now, wreck);
   for (const b of w.ours.blds) if (b.id.startsWith('d:')) { const q = g.defenses.find(x => 'd:' + x.slot === b.id); if (q) q.hp = Math.max(1, Math.round(defStat(DEFENSES[q.type], q.level).hp * b.hp / b.max)); }   // (war HP is by size: back to the defense's own scale)
   seasonAdd(s, win ? 40 : 10, now);
-  if (win) meOf(s)!.pts += 60;
+  if (win) { const m = meOf(s) ?? g.members.find(x => x.id === w.by); if (m) m.pts += 60; }
   const got = [`${win ? '🏆 ชนะสงคราม!' : quit ? '🏳 ถอยทัพ (นับว่าแพ้)' : '🏳 แพ้สงคราม'} หมู่บ้านเราเหลือ ${Math.round(ours * 100)}% • ${w.rival.name} เหลือ ${Math.round(theirs * 100)}%`,
     `ของเข้าคลัง 💰${r.gain.gold} 🪵${r.gain.wood} 🪨${r.gain.stone} 🍖${r.gain.food} • ฤดูกาล +${win ? 40 : 10}${win ? ' • แต้มบุญ +60' : ''}`, ...g.unread.splice(before)];
   w.over = { win, ours, theirs, stars, got };
@@ -151,3 +152,35 @@ function settle(s: GameState, now: number, quit = false) {
 }
 /** the result has been shown: clear the war */
 export function warDone(s: GameState) { const g = guildOf(s); if (g?.war?.over) { const o = g.war.over; g.war = undefined; return o; } return null; }
+
+// ---------------------------------------------------------------- 🛡 B1 (director 2 Dec): the guild under attack joins in
+// The war lives with the guild that declared it. The guild it hits is told at once (server/worker.ts /attacked) and its
+// members can fight back live: kill the raiders in their own village (the attackers' squad gets thinner) or strike the
+// attackers' village (its buildings fall). They see the same war with the sides swapped (foeView).
+const swapLine = (s: string) => s.startsWith('🔥 กองทัพเราทำลาย ') ? s.replace('🔥 กองทัพเราทำลาย ', '💥 ศัตรูทำลาย ').replace(/ ของศัตรู!$/, ' ของเรา!')
+  : s.startsWith('💥 ศัตรูทำลาย ') ? s.replace('💥 ศัตรูทำลาย ', '🔥 กองทัพเราทำลาย ').replace(/ ของเรา!$/, ' ของศัตรู!') : s;
+/** the war as the defending guild sees it (`atk` = the attackers' village as a target) */
+export function foeView(w: War, atk: Rival): War {
+  const o = w.over;
+  return {
+    rival: atk, start: w.start, end: w.end, last: w.last, ours: w.theirs, theirs: w.ours, hero: { dmg: 0, kills: 0 },
+    feed: w.feed.map(f => ({ t: f.t, us: !f.us, text: f.o ?? swapLine(f.text) })),
+    ...(o ? { over: { win: !o.win, ours: o.theirs, theirs: o.ours, stars: 0, got: [`${o.win ? '💥 ป้องกันไม่สำเร็จ' : '🛡 ป้องกันสำเร็จ!'} หมู่บ้านเราเหลือ ${Math.round(o.theirs * 100)}% • ${atk.name} เหลือ ${Math.round(o.ours * 100)}%`, 'ความเสียหาย / ของที่เสีย ดูในบันทึกกิลด์'] } } : {}),
+  };
+}
+/** a defender (`who`) hit one of the attackers' buildings */
+export function foeHit(s: GameState, id: string, dmg: number, who: string, now = Date.now()): R | { hp: number } {
+  const w = warTick(s, now); if (!w || w.over) return no('war');
+  const t = w.ours.blds.find(b => b.id === id); if (!t) return no('target');
+  if (t.hp <= 0) return { hp: 0 };
+  t.hp = Math.max(0, t.hp - Math.max(0, dmg));
+  if (t.hp <= 0) w.feed.unshift({ t: now, us: false, text: `🛡 ${who} (ฝ่ายป้องกัน) ทำลาย ${t.name} ของเรา!`, o: `🗡 ${who} ทำลาย ${t.name} ของศัตรูด้วยมือตัวเอง!` });
+  if (pctLeft(w.ours) <= 0) settle(s, now);
+  return { hp: t.hp };
+}
+/** a defender struck down one of the raiders: the attackers' squad gets thinner */
+export function foeKill(s: GameState, now = Date.now()): R | { troops: number } {
+  const w = warTick(s, now); if (!w || w.over) return no('war');
+  w.ours.troops = Math.max(0, w.ours.troops - w.ours.troops0 / 24);
+  return { troops: w.ours.troops };
+}

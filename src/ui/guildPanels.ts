@@ -26,7 +26,7 @@ import { DEV_TOOLS } from '../server/config';
 import { PALETTE, PATTERNS, PATTERN_NAMES, ICONS, ICON_NAMES, FLAG_W, FLAG_H, renderTpl, randomTpl, flagFor, type FlagTpl } from '../data/flag';
 import { flagStill } from '../world/flag';
 import { pctLeft, type War } from '../systems/war';
-import { WC } from '../world/warClient';
+import { WC, joinFoe } from '../world/warClient';
 import { isGearType } from '../data/items';
 
 /** the flag being designed (kept while the window rebuilds; saved only with the save button) */
@@ -242,6 +242,14 @@ export function buildGuild(h: GuildHost, c: Phaser.GameObjects.Container) {
     }
     case 'raid': {
       const sh = g0.shieldUntil - now;
+      if (g0.inc && g0.inc.end > now && !(g0.war && !g0.war.over)) {   // 🛡 (B1) another guild is at war with us now: go and defend / strike back
+        const l = Math.max(0, Math.ceil((g0.inc.end - now) / 1000));
+        T(L + 8, top + 8, `🚨 กิลด์ ${g0.inc.name} กำลังบุกหมู่บ้านเรา! • เหลือ ${Math.floor(l / 60)}:${String(l % 60).padStart(2, '0')}`, 11, '#ff7a5a', CW - 16);
+        T(L + 12, top + 34, 'ระบบสู้ให้อยู่แล้ว — ลงไปช่วยได้: ฆ่าทหารที่บุกบ้านเรา = กองทัพเขาอ่อนลง • ตีอาคารหมู่บ้านเขา = หมู่บ้านเขาพังเร็วขึ้น • จบแล้วฝั่งที่หมู่บ้านเหลือมากกว่าชนะ', 8.5, '#e8dcc0', CW - 24);
+        c.add(k.button(L + 10, top + 80, (CW - 30) / 2, 28, '🛡 ไปหมู่บ้านเรา (ป้องกัน)', () => { h.close(); joinFoe('home'); }, { size: 9.5, color: 0x1f4a2a }));
+        c.add(k.button(L + 20 + (CW - 30) / 2, top + 80, (CW - 30) / 2, 28, `⚔ บุกกลับหมู่บ้าน ${g0.inc.name}`, () => { h.close(); joinFoe('enemy'); }, { size: 9.5, color: 0x7a1a10 }));
+        break;
+      }
       if (g0.war && !g0.war.over) {   // a war is on: its score and where to watch / fight
         const w = (act('warSync', {}) as { war: War }).war, l = Math.max(0, Math.ceil((w.end - now) / 1000));
         T(L + 8, top + 8, `⚔ สงครามกับ ${w.rival.name} • เหลือ ${Math.floor(l / 60)}:${String(l % 60).padStart(2, '0')}`, 11, '#ffd84a');

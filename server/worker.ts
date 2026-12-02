@@ -33,7 +33,7 @@ import { startNewGame } from '../src/core/save';
 import { adminPlain, adminTestGifts } from '../src/systems/adminKit';
 import { offSettle, offAway, offBack, type OffResult } from '../src/systems/offFarm';
 import { goalProgress, rivals, type GuildState, rivalOf, raidedBy, weekOf, hallLv, type RaidHit, type Rival, botGuild, maxGuild } from '../src/systems/guild';
-import { startWar, warTick, warDone, WAR_SECS } from '../src/systems/war';
+import { startWar, warTick, warDone, WAR_SECS, foeView, foeHit, foeKill } from '../src/systems/war';
 import { dayKey } from '../src/systems/daily';
 import { grantCbt } from '../src/systems/cbtGift';
 import { ensureHomeVillage, homeFix } from '../src/systems/settlement';
@@ -2016,7 +2016,7 @@ const ROOM_ONLY = new Set(['wbKill']);
 const OFF_STOP = new Set(['kill', 'spawn', 'spawns', 'pickup', 'enterMap', 'gather', 'collect', 'foxHunt', 'dungeonStart', 'dungeonClear', 'mirror']);
 const MARKET = new Set(['marketList', 'marketCancel', 'marketBrowse', 'marketBuy', 'marketHistory']);
 /** actions that change the guild itself: run by the guild's own object on the one shared copy (all members see it) */
-const GUILD_ACTS = new Set(['guildSync', 'guildUpgrade', 'guildCollect', 'guildFlag', 'guildRole', 'guildKick', 'guildShop', 'guildInvite', 'donate', 'houseBuild', 'houseRepair', 'bldRepair', 'hireGuard', 'dismissGuard', 'defBuild', 'defUpgrade', 'defRepair', 'defRemove', 'seasonClaim', 'raidStart', 'raidEnd', 'warStart', 'warSync', 'warHit', 'warKill', 'warEnd', 'warDone']);
+const GUILD_ACTS = new Set(['guildSync', 'guildUpgrade', 'guildCollect', 'guildFlag', 'guildRole', 'guildKick', 'guildShop', 'guildInvite', 'donate', 'houseBuild', 'houseRepair', 'bldRepair', 'hireGuard', 'dismissGuard', 'defBuild', 'defUpgrade', 'defRepair', 'defRemove', 'seasonClaim', 'raidStart', 'raidEnd', 'warStart', 'warSync', 'warHit', 'warKill', 'warEnd', 'warDone', 'foeSync', 'foeHit', 'foeKill']);
 const GUILD_CAP = GUILD_MAX;   // members of a real guild (the village has GUILD_MAX house plots)
 /** the CBT gift (src/systems/cbtGift.ts): only the server hands it out */
 const CBT = new Set(['cbtClaim']);
@@ -3042,6 +3042,29 @@ export class Guild {
       const ng = (st as unknown as { guild: G }).guild; delete ng.me; this.g = ng; await this.save();
       return new Response(JSON.stringify(lost));
     }
+    if (u.pathname === '/attacked') {   // 🛡 (B1) a guild declared war on us: every member is told now (their games put up the alert)
+      const now = Date.now(), end = Math.min(now + (WAR_SECS + 5) * 1000, Number(body.end) || 0);
+      this.g.inc = { id: String(body.id), name: String(body.name ?? '').slice(0, 24), end };
+      this.g.log.unshift({ t: now, kind: 'raid', text: `⚔ กิลด์ ${this.g.inc.name} บุกหมู่บ้านเรา! สมาชิกเข้าไปป้องกันได้` }); this.g.log = this.g.log.slice(0, 60);
+      await this.save(); return new Response('{"ok":true}');
+    }
+    if (u.pathname === '/foe') {   // 🛡 (B1) a member of the guild we are at war with fights back (they see the war with the sides swapped)
+      const w = this.g.war; if (!w || w.rival.id !== 'g:' + String(body.gid)) return new Response('{"refused":"war"}');
+      const now = Date.now(), wasOver = !!w.over, by = w.by ?? this.g.members.find(m => m.role === 'leader')?.id ?? this.g.members[0]?.id ?? '';
+      const st = { guild: { ...this.g, me: by } } as unknown as GameState, who = String(body.who ?? 'ผู้เล่น').slice(0, 16);
+      let res: unknown = {};
+      if (body.op === 'hit') res = foeHit(st, String(body.id), Math.max(0, Number(body.dmg) || 0), who, now);
+      else if (body.op === 'kill') res = foeKill(st, now);
+      else warTick(st, now);
+      const ng = (st as unknown as { guild: G }).guild; delete ng.me; this.g = ng;
+      if (this.g.out?.length) await this.deal();
+      if (this.g.war?.over && !wasOver) await this.save(); else await this.state.storage.put('g', this.g);
+      if (body.op !== 'sync') return new Response(JSON.stringify(res));
+      // the attackers' village as a target (houses by plot, as their war counts them)
+      const rv = rivalOf(this.asSt(), now), hs = rv.houses.map(() => 0);
+      for (const m of this.g.members) if (m.house < hs.length && m.houseLv > 0 && (m.houseDmg ?? 0) < 1) hs[m.house] = m.houseLv;
+      return new Response(JSON.stringify({ war: this.g.war ? foeView(this.g.war, { ...rv, houses: hs }) : null }));
+    }
     if (u.pathname === '/goal') {   // a member's kills / ore / animals count toward the guild's daily goals
       const pid = String(body.pid); if (!this.g.members.some(m => m.id === pid)) return new Response('{}');
       const st = { guild: { ...this.g, me: pid } } as unknown as GameState, before = JSON.stringify(this.g);
@@ -3077,6 +3100,22 @@ export class Guild {
       let r: unknown; try { r = fn(st, body.args ?? {}, { now: Date.now(), rnd: Math.random, admin: (this.env.ADMINS ?? '').split(',').includes(pid) }); } catch (e) { r = { refused: 'error', detail: String(e).slice(0, 120) }; }
       const ng = st.guild as G | undefined; delete st.guild;
       if (ng) { delete ng.me; this.g = ng; if (this.g.out?.length) await this.deal(); if (JSON.stringify(this.g) !== before) await this.save(pid); }
+      // 🛡 (B1) a war on a real guild: they are told now, so their members can come and defend
+      if (body.name === 'warStart' && aid.startsWith('g:') && r && typeof r === 'object' && 'war' in r && this.g) {
+        const w = (r as { war: { end: number } }).war;
+        try { await this.gs(aid.slice(2)).fetch(new Request('https://g/attacked', { method: 'POST', body: JSON.stringify({ id: this.g.id, name: this.g.name, end: w.end }) })); } catch { /* they will learn at the end, as before */ }
+      }
+      // 🛡 (B1) fighting back: the hero was checked here; the war itself is with the attackers (after our own state is saved —
+      //  the war may end on this hit, and its loss comes back to this object while we wait)
+      if ((body.name === 'foeSync' || body.name === 'foeHit' || body.name === 'foeKill') && r && typeof r === 'object' && 'go' in r && this.g) {
+        const inc = this.g.inc, now2 = Date.now(), a = r as { id?: string; dmg?: number };
+        if (!inc || now2 > inc.end + 120000) r = { refused: 'war' };
+        else {
+          const op = body.name === 'foeHit' ? 'hit' : body.name === 'foeKill' ? 'kill' : 'sync', who = this.g.members.find(m => m.id === pid)?.name ?? 'ผู้เล่น';
+          try { r = await (await this.gs(inc.id).fetch(new Request('https://g/foe', { method: 'POST', body: JSON.stringify({ op, id: a.id, dmg: a.dmg, who, gid: this.g.id }) }))).json(); } catch { r = { refused: 'timeout' }; }
+          if (this.g && op === 'sync' && (r as { refused?: string }).refused === 'war' && now2 > inc.end) { delete this.g.inc; await this.save(); }
+        }
+      }
       return new Response(JSON.stringify({ r, player: st, guild: this.view(pid) }));
     }
     return new Response('{}', { status: 404 });

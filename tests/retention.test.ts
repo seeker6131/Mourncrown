@@ -2,7 +2,7 @@ import { invSize } from '../src/core/state';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { startNewGame } from '../src/core/save';
 import { derive } from '../src/systems/stats';
-import { applyKill } from '../src/systems/rewards';
+import { applyKill, SET_DROP } from '../src/systems/rewards';
 import { STAGES } from '../src/world/stages';
 import { setBonus } from '../src/data/sets';
 import { claimAch, achProgress, ACHS, pstats, titleOf } from '../src/data/achievements';
@@ -30,9 +30,10 @@ describe('golden monsters', () => {
     const n = applyKill(a, 1, mon, false, false, r), e = applyKill(b, 1, mon, false, false, r, true);
     expect(Math.abs(e.gold - n.gold * 5)).toBeLessThanOrEqual(3); expect(Math.abs(e.exp - n.exp * 3)).toBeLessThanOrEqual(2); expect(e.gear.length).toBe(1);   // (both paid KILL_PAY: rounding)
   });
-  it('a boss always drops one set piece of its land', () => {
-    const st = STAGES[9]; const r = applyKill(s, 10, st.land.boss, true, true, () => 0.5);
-    expect(r.gear.filter(g => g.set === 'root').length).toBeGreaterThanOrEqual(1);
+  it('a boss drops a set piece of its land now and then — no longer every kill (director 2 Dec: no full sets from maps)', () => {
+    const st = STAGES[9]; expect(SET_DROP.boss).toBeLessThan(0.5);
+    expect(applyKill(s, 10, st.land.boss, true, true, () => 0.1).gear.filter(g => g.set === 'root').length).toBe(1);
+    expect(applyKill(s, 10, st.land.boss, true, true, () => 0.5).gear.filter(g => g.set).length).toBe(0);
   });
 });
 describe('achievements / titles', () => {
