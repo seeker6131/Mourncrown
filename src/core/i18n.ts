@@ -692,6 +692,7 @@ const EN: Record<string, string> = {
   'จอมมารเงา': 'Shadow Demon Lord', 'นักล่าวิญญาณ': 'Soul Hunter', 'จอมเวทนรก': 'Infernal Warlock', 'อสูรเกราะลาวา': 'Lava Demon Brute',
   // 🩸 Free PK (1 Dec)
   'ตีกันได้ทุกคน • โหมดทดสอบดาเมจ ไม่มีรางวัล': 'everyone can fight everyone • damage test mode, no rewards', 'ดินแดนไร้กฎ: โหมดทดสอบดาเมจ PvP • ตีกันได้ทุกคน (ไม่มีปาร์ตี้) • มอนและบอสไม่ให้รางวัล • ออกได้ทางประตูเท่านั้น': 'Lawless Land: PvP damage test mode • everyone can fight everyone (no party) • monsters and the boss give no rewards • leave by the gate only',
+  '⚔ PvP กลับไปใช้สูตรดาเมจแบบเดิมก่อนปรับสมดุล — กำลังทำสูตรใหม่ที่ดีกว่า เทสให้เรียบร้อยก่อนแล้วจะแจ้งอีกครั้ง': '⚔ PvP is back to the damage rules from before the balance change — a better one is being made and fully tested first; news when it is ready',
   '🚫 ปิดแมพ 🩸 Free PK — ดินแดนไร้กฎ ชั่วคราว': '🚫 The 🩸 Free PK map (Lawless Land) is closed for now',
   'ดินแดนไร้กฎปิดอยู่': 'The Lawless Land is closed',
   'สำหรับเทสดาเมจ ไม่มีรางวัลใดๆ': 'for damage tests, no rewards of any kind',
