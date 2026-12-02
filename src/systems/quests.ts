@@ -2,7 +2,7 @@
 import type { GameState } from '../core/state';
 import { QUESTS, QUEST_BY_ID } from '../data/quests';
 import { addItem, countItem, removeItem } from './inventory';
-import { gainExp } from './stats';
+import { gainExp, derive } from './stats';
 import { itemDef } from '../data/items';
 import { isGear, makeGear } from './loot';
 
@@ -63,5 +63,8 @@ export function completeQuest(s: GameState, id: string): number {
     if (isGear(def)) addItem(s, it.id, it.qty, 0, makeGear(Math.random, it.id, 2));
     else addItem(s, it.id, it.qty);
   }
-  return gainExp(s, d.reward.exp);
+  return gainExp(s, questExp(s, id));
 }
+/** (director 2 Dec: "items that add EXP must really work" — VIP says "EXP x1.5 from everything") a quest's EXP counts the
+ *  hero's EXP bonus too: VIP, the wisdom tonic, gear, sets, the tavern */
+export function questExp(s: GameState, id: string) { return Math.round(QUEST_BY_ID[id].reward.exp * derive(s).expBonus); }

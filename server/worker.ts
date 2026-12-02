@@ -1154,6 +1154,8 @@ const cleanChat = (t: string) => { let o = t.replace(/[\u0000-\u001f]/g, ' ').tr
 type WbDone = { at: number; killed: boolean; last?: string; lastName?: string; paid?: boolean };
 /** one hero on the world boss board: name, total damage, level at the latest hit (→ the board by level) */
 type WbRow = [string, number, number?];
+/** a shared map's kill pay leaves the room this long after the monster falls (kills in that window go in one call) */
+const PAY_SOON_MS = 250;
 export class Room {
   /** the map's monsters: the room runs them (src/server/mapSim.ts) — no player's game steers them. In memory: a room
    *  that sleeps forgets, and the map fills up again when the players' games send its walls. */
@@ -1209,10 +1211,12 @@ export class Room {
   }
   /** the next roaming boss time, kept in storage so a room that slept still brings the boss on time */
   wbKeep = 0;
-  /** monster rewards waiting to be sent, per player: one call every 3 s instead of one per kill (the daily request quota) */
-  payQ = new Map<string, unknown[]>(); payT = 0;
+  /** monster rewards waiting to be sent, per player: sent PAY_SOON_MS after a kill — the kills of an area skill that fall
+   *  together still go in one call (the request quota), and the EXP / gold show at once (it was every 3 s) */
+  payQ = new Map<string, unknown[]>(); payT = 0; paySoon: ReturnType<typeof setTimeout> | null = null;
   private payNow(pid: string, p: unknown) { return this.env.PLAYER.get(this.env.PLAYER.idFromName(pid)).fetch(new Request('https://p/pay?id=' + pid, { method: 'POST', body: JSON.stringify(p) })); }
   private flushPay() {
+    if (this.paySoon) { clearTimeout(this.paySoon); this.paySoon = null; }
     this.payT = Date.now(); if (!this.payQ.size) return;
     const all = [...this.payQ]; this.payQ.clear();
     const go = Promise.allSettled(all.map(([pid, list]) => this.env.PLAYER.get(this.env.PLAYER.idFromName(pid)).fetch(new Request('https://p/payb?id=' + pid, { method: 'POST', body: JSON.stringify({ list }) }))));
@@ -1971,7 +1975,8 @@ export class Room {
         if (n) {
           const pays = Object.entries(sh).filter(([, v]) => v >= need).map(([pid, v]) => ({ pid, p: { n, sid, key: r.mob.key, kind: r.mob.kind, boss: r.boss, elite: r.elite, share: v, ...(r.wb ? { wb: true, lv: r.lv, killer: pid === me.id } : isHeaven(n) && r.lv ? { lv: r.lv } : {}) } }));   // (🪽 heaven: the room's level for this monster)
           if (r.wb) await Promise.allSettled(pays.map(({ pid, p }) => this.payNow(pid, p)));   // (a roaming boss: at once — the killer's item)
-          else for (const { pid, p } of pays) { const q = this.payQ.get(pid) ?? []; q.push(p); this.payQ.set(pid, q); if (q.length >= 10) this.flushPay(); }
+          else { for (const { pid, p } of pays) { const q = this.payQ.get(pid) ?? []; q.push(p); this.payQ.set(pid, q); if (q.length >= 10) this.flushPay(); }
+            if (this.payQ.size && !this.paySoon) this.paySoon = setTimeout(() => { this.paySoon = null; this.flushPay(); }, PAY_SOON_MS); }   // (player ผัดไข่เค็ม 2 Dec: the Fallen Heaven's EXP / gold came up to 3 s after the monster fell)
         }
       }
     } else if (m.t === 'c') {   // chat: one line every 2 seconds (the world: every 5), filtered

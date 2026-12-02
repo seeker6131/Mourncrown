@@ -1,6 +1,8 @@
 import type { GameState } from '../core/state';
 import { SKILL_ULT, SKILL_AT } from './skillAt';
 import { fontText, fontOk } from './dmgFont';
+/** how far above the hero's feet a kill's EXP / gold appears (over the name tag) */
+const GAIN_Y = 66;
 import { WB_BOSS, WB_HIT, WB_SPECIAL_MS, WB_CHARGE_WIND } from '../systems/worldBoss';
 import { MOUNTS } from '../data/mounts';
 import { dailyToasts } from '../systems/daily';
@@ -922,7 +924,8 @@ export class Combat {
     if (r.elite) { bus.emit(EV.TOAST, `✨ ปราบมอนทอง! ทอง x5 EXP x3`, '#ffd84a'); this.vfx.star(m.x, m.y - 20, 0xffd84a, 2); }
     if (r.drops?.length) this.dropLoot(m.x, m.y, r.drops, !!at.big);
     if (r.gold) sfx.coinSoft();
-    this.float(m.x, m.y - 20, r.gold ? `+${r.exp} EXP  +${r.gold}G` : `+${r.exp} EXP`, '#bfffb0', 8);
+    { const ex = r.exp + ((r as { restExp?: number }).restExp ?? 0) + ((r as { partyExp?: number }).partyExp ?? 0);   // (🛏 rest + 👥 party EXP were paid but never shown — players thought they did nothing)
+      this.gain(ex, r.gold); }
     if (r.levels > 0) this.float(this.s.hero.x, this.s.hero.y - 50, `LEVEL UP! Lv ${s.level}`, '#ffd24a', 14);
     if (r.food) this.float(m.x + 14, m.y - 8, `🍖${r.food}`, '#ffd8a0', 8);
 
@@ -930,6 +933,27 @@ export class Combat {
     saveGame(s); bus.emit(EV.STATE_CHANGED);
   }
 
+  /** (player ผัดไข่เค็ม + director 2 Dec: "EXP / gold must show at once, clearly, in a clear spot — never under the damage
+   *  numbers, not big") a kill's EXP and gold: above the hero's name, following the hero; several in a row stack upward */
+  private gains: Phaser.GameObjects.BitmapText[] = [];
+  gain(exp: number, gold: number) {
+    if (exp <= 0 && gold <= 0) return;
+    const f = (n: number) => n.toLocaleString('en-US'), txt = [exp > 0 ? `+${f(exp)} EXP` : '', gold > 0 ? `+${f(gold)} G` : ''].filter(Boolean).join('   ');
+    const h = this.s.hero, t = fontText(this.s, h.x, h.y - GAIN_Y, txt, gold > 0 && exp <= 0 ? '#ffd84a' : '#a8ff8a', 7.5).setDepth(99998);
+    if (gold > 0 && exp > 0) {   // (two colours: EXP green, gold yellow — one picture, tinted per letter)
+      const cut = txt.indexOf('+', 1); t.setCharacterTint(cut, -1, false, 0xffd84a);
+    }
+    this.gains = this.gains.filter(g => g.active); this.gains.unshift(t); if (this.gains.length > 5) this.gains.pop()?.destroy();
+    const born = this.s.time.now, life = 1600;
+    t.setScale(0.6); this.s.tweens.add({ targets: t, scale: 1, duration: 140, ease: 'Back.easeOut' });
+    const upd = () => {
+      if (!t.active) { this.s.events.off('update', upd); return; }
+      const age = this.s.time.now - born, lane = this.gains.indexOf(t);
+      if (age > life || lane < 0) { this.s.events.off('update', upd); t.destroy(); return; }
+      t.setPosition(this.s.hero.x, this.s.hero.y - GAIN_Y - lane * 11 - age / life * 10).setAlpha(age > life - 400 ? (life - age) / 400 : 1);
+    };
+    this.s.events.on('update', upd);
+  }
   /** big readable damage numbers: pop in, hang, drift up; crits get a label and a bigger punch */
   dmgText(x: number, y: number, dmg: number, st: { col: string; stroke: string; size: number }, crit: boolean, magic: boolean) {
     const txt = (crit ? (magic ? '✦' : '') : '') + dmg.toLocaleString('en-US');

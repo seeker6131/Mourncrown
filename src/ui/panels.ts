@@ -51,7 +51,7 @@ import { rarOf, rarMult, affixText, isGear, GEAR_BASES } from '../systems/loot';
 import { SHOP_SHARD_DAILY, itemDef, RARITY_COLORS, RARITY_NAMES, SHOP_STOCK, upgradeCost, upgradeChance, upgradeChanceOf, upgradeMult, MAX_UPGRADE, maxUpgrade, type ItemDef } from '../data/items';
 import { clampVitals, isEquipped, sellPrice, countItem } from '../systems/inventory';
 import { QUESTS, QUEST_BY_ID } from '../data/quests';
-import { activeQuest, nextAvailable, refreshCollect } from '../systems/quests';
+import { activeQuest, nextAvailable, refreshCollect, questExp } from '../systems/quests';
 import { SKILL_BY_ID, skillInfo } from '../data/skills';
 import { CLASSES, FORM_LEVEL, formName, formCode, classSkills, ALL_FORMS, type ClassId } from '../data/classes';
 import { saveGame, loadGame, deleteSave } from '../core/save';
@@ -2563,11 +2563,11 @@ export class Panels implements GuildHost {
       if (nextForm(s) !== null) btns.push(['✨ เปลี่ยนร่าง', () => this.open('job'), 0x6a3a8a]);
       const a = activeQuest(s);
       if (a?.status === 'ready') btns.push(['✔ ส่งภารกิจ', () => {
-        const def = QUEST_BY_ID[a.id];
+        const def = QUEST_BY_ID[a.id], qx = questExp(s, a.id);
         const lv = act('completeQuest', { id: a.id });
         if (lv < 0) { bus.emit(EV.TOAST, 'ของไม่ครบ', '#ff8a8a'); return; }
         sfx.levelUp();
-        bus.emit(EV.TOAST, `สำเร็จ! +${def.reward.exp} EXP +${def.reward.gold} G`, '#9fffb0');
+        bus.emit(EV.TOAST, `สำเร็จ! +${qx} EXP +${def.reward.gold} G`, '#9fffb0');
         for (const it of def.reward.items ?? []) bus.emit(EV.TOAST, `ได้รับ ${itemDef(it.id).name} x${it.qty}`, '#6fb6ff');
         if (lv > 0) bus.emit(EV.LEVEL_UP, s.level);
         this.dialogText = def.done;
