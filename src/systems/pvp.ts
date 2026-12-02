@@ -54,11 +54,11 @@ export function loseWarBag(s: GameState, now = Date.now()): WarBag {
  *  - class factor; mages see through 40% of defence (a little more vs heavy armour), hit a bit slower, from afar;
  *  - archers / mages lose 20% beyond 110 px (melee must be worth closing in), melee heroes take 15% less (frontline);
  *  - a skill x1.4, a critical x1.3. */
-export const PVP_CLASS: Record<string, number> = { sword: 1.1, cleric: 0.95, archer: 1.05, mage: 0.95, novice: 0.8 };   // (2 Dec, player kxkxkx: "mages own PvP" — a Lv88 mage hit a Lv100 archer 800, took 500: mage 1.05 → 0.95, archer 1.0 → 1.05)
-export const PVP_HITS = 24, PVP_MIN_HITS = 12, PVP_MAX_HITS = 50;   // (director 2 Dec: "PvP damage is huge — players complain": fights about twice as long — was 12 / 6 / 30)
+export const PVP_CLASS: Record<string, number> = { sword: 1.1, cleric: 0.95, archer: 1.0, mage: 1.05, novice: 0.8 };
+export const PVP_HITS = 12, PVP_MIN_HITS = 6, PVP_MAX_HITS = 30;
 export function pvpDamage(a: { pw: number; cls: string }, b: { pw: number; hp: number; cls: string }, o: { skill: boolean; dist: number; crit: boolean }) {
   const ranged = a.cls === 'mage' || a.cls === 'archer', melee = b.cls === 'sword' || b.cls === 'cleric';
-  let d = b.hp / PVP_HITS * Math.sqrt(Math.max(1, a.pw) / Math.max(1, b.pw)) * (PVP_CLASS[a.cls] ?? 0.8) * (o.skill ? 1.25 : 1) * (o.crit ? 1.3 : 1);
+  let d = b.hp / PVP_HITS * Math.sqrt(Math.max(1, a.pw) / Math.max(1, b.pw)) * (PVP_CLASS[a.cls] ?? 0.8) * (o.skill ? 1.4 : 1) * (o.crit ? 1.3 : 1);
   if (ranged && o.dist > 110) d *= 0.8;
   if (melee) d *= 0.85;
   return Math.max(1, Math.round(Math.max(b.hp / PVP_MAX_HITS, Math.min(d, b.hp / PVP_MIN_HITS))));

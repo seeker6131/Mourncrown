@@ -29,10 +29,10 @@ describe('⚔ PvP battlefield (director 15 Nov)', () => {
     expect(refused(handlers.enterMap(s, { n: PVP }, { ...ctx, now: lobby + 2000 }))).toBe('out');
     expect(refused(handlers.enterMap(s, { n: PVP }, { ...ctx, now: lobby + 20 * 60000 }))).toBeNull();
   });
-  it('long fights: equal power ≈ 24 hits (20-30), better gear fewer, never under 12 or one-shot (2 Dec: twice as long)', () => {
+  it('long fights: equal power ≈ 12 hits (10-15), better gear fewer, never under 6 or one-shot', () => {
     const t = { pw: 3000, hp: 6000, cls: 'archer' }, hits = (pw: number, cls = 'sword', crit = false) => Math.ceil(t.hp / pvpDamage({ pw, cls }, t, { skill: false, dist: 30, crit }));
-    expect(hits(3000)).toBeGreaterThanOrEqual(20); expect(hits(3000)).toBeLessThanOrEqual(30);
-    expect(hits(12000)).toBeLessThan(hits(3000)); expect(hits(1e9, 'sword', true)).toBe(12);
+    expect(hits(3000)).toBeGreaterThanOrEqual(10); expect(hits(3000)).toBeLessThanOrEqual(15);
+    expect(hits(12000)).toBeLessThan(hits(3000)); expect(hits(1e9, 'sword', true)).toBe(6);
   });
   it('the classes stay close at equal power (within ~25% per hit)', () => {
     const t = { pw: 3000, hp: 6000, cls: 'cleric' };

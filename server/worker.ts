@@ -1773,7 +1773,7 @@ export class Room {
     // (player KXZ 1 Dec: "shots often miss — no damage") swings and skills have their own clocks (a skill right after a swing was
     //  dropped), a swing as fast as the hero's own speed (the game's floor is 300 ms — 450 here dropped a third of a fast archer's
     //  shots), and the reach allows for the target shown 330 ms in the past on the shooter's screen (net/interp.ts DELAY)
-    if (skill ? now - (me.psT ?? 0) < 700 : now - (me.paT ?? 0) < Math.max(270, a.iv * 0.85)) return;   // (a skill at most every 0.7 s — 2 Dec: skills fired back to back ended fights in a second)
+    if (skill ? now - (me.psT ?? 0) < 300 : now - (me.paT ?? 0) < Math.max(270, a.iv * 0.85)) return;
     const dist = Math.hypot(tp.x - meP.x, tp.y - meP.y); if (dist > (ranged || skill ? 240 : 100)) return;
     if (skill) me.psT = now; else me.paT = now; (ws as WSX).serializeAttachment(me);
     const crit = Math.random() < Math.min(0.5, a.crit), dmg = pvpDamage(a, bb, { skill, dist, crit });

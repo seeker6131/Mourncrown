@@ -34,7 +34,7 @@ it('a whole team round on the server: teams, the fight, no friendly fire, a knoc
   // no friendly fire
   await msg(a, { t: 'pa', to: 'B', k: 'atk' }); expect(b.got('php').length).toBe(0);
   // A beats C (C reports full HP each time; the room keeps the real count)
-  for (let i = 0; i < 300 && !c.got('pkill').length; i++) { vi.setSystemTime(Date.now() + 600); await pos(c, 510, 500); await msg(a, { t: 'pa', to: 'C', k: 'atk' }); }
+  for (let i = 0; i < 40 && !c.got('pkill').length; i++) { vi.setSystemTime(Date.now() + 800); await pos(c, 510, 500); await msg(a, { t: 'pa', to: 'C', k: 'atk' }); }
   expect(c.got('pkill').slice(-1)[0]).toMatchObject({ id: 'C', by: 'A' });
   // C is out: cannot hit any more
   const before = a.got('php').length; vi.setSystemTime(Date.now() + 5000); await msg(c, { t: 'pa', to: 'A', k: 'atk' }); expect(a.got('php').length).toBe(before);
