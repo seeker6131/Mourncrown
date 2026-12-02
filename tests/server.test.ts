@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { startNewGame } from '../src/core/save';
-import { handlers } from '../src/server/handlers';
+import { handlers, useMem, newMem, UNKNOWN_OK } from '../src/server/handlers';
 import { WILD, STAGES } from '../src/world/stages';
 import type { GameState } from '../src/core/state';
 
@@ -21,7 +21,8 @@ describe('server checks', () => {
     expect(handlers.kill(s, sp({ kind: other.kind, key: other.key, name: other.name, size: other.size, boss: false }), c())).toEqual({ refused: 'kind' });
     const mine = STAGES[0].land.mobs[0];
     expect('gold' in handlers.kill(s, sp({ kind: mine.kind, key: mine.key, name: mine.name, size: mine.size, boss: false }), c())).toBe(true);
-    // a kill without a live spawn id (replayed / invented) is refused
+    // a kill without a live spawn id (replayed / invented): a fresh memory pays up to UNKNOWN_OK of them (lost on every deploy), then refuses
+    { const M = newMem(); useMem(M); handlers.enterMap(s, { n: 1 }, c()); M.unk = UNKNOWN_OK; M.sidLow = 1; M.sid = 10; }
     expect(handlers.kill(s, { sid: 999999, kind: mine.kind, key: mine.key, name: mine.name, size: mine.size, boss: false }, c())).toEqual({ refused: 'spawn' });
     handlers.enterMap(s, { n: WILD }, c());
     const r = handlers.kill(s, sp(deerB), c()); expect('food' in r && r.food > 0).toBe(true);

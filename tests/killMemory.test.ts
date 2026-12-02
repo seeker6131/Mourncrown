@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { startNewGame } from '../src/core/save';
-import { handlers, useMem, newMem } from '../src/server/handlers';
+import { handlers, useMem, newMem, UNKNOWN_OK } from '../src/server/handlers';
 import { STAGES } from '../src/world/stages';
 
 const ctx = { now: 1_800_000_000_000, rnd: () => 0.5, admin: false };
@@ -26,8 +26,10 @@ describe('a kill still counts after the server forgot this player (its object sl
     expect(refused(handlers.kill(s, killArgs(1, 120), ctx))).toBeNull();          // spawned before: paid
     { const g = s.gold, e = s.exp, r2 = handlers.kill(s, killArgs(1, 120), ctx) as { again?: boolean };   // the same one again (a resend): the same answer, not paid again
       expect(r2.again).toBe(true); expect(s.gold).toBe(g); expect(s.exp).toBe(e); }
-    expect(refused(handlers.kill(s, killArgs(1, 9999), ctx))).toBe('spawn');      // invented, newer than the restart: no
-    expect(refused(handlers.kill(s, killArgs(1, 500), ctx))).toBeNull();          // registered: paid
+    expect(refused(handlers.kill(s, killArgs(1, 9999), { ...ctx, now: ctx.now + 5000 }))).toBeNull();         // never seen, newer than the restart: paid as a plain one (the first UNKNOWN_OK — director 2 Dec)
+    for (let i = 0; i < UNKNOWN_OK; i++) handlers.kill(s, killArgs(1, 20000 + i * 300), { ...ctx, now: ctx.now + 10000 + i * 100 } as never);
+    expect(refused(handlers.kill(s, killArgs(1, 99999), { ...ctx, now: ctx.now + 99000 }))).toBe('spawn');      // …past that, invented numbers are refused
+    expect(refused(handlers.kill(s, killArgs(1, 500), { ...ctx, now: ctx.now + 99500 }))).toBeNull();          // registered: paid
   });
   it('a monster of another land on this map is refused', () => {
     useMem(newMem()); const s = startNewGame(); s.level = 5;
