@@ -96,7 +96,7 @@ describe('👹 Free PK boss — every 10 minutes, rock hard, its HP never grows'
 import { FPK_BOSS_LOOT } from '../src/systems/fpk';
 import { LAND_SET } from '../src/data/sets';
 describe('👹 Free PK boss loot — better than a roaming boss, set pieces', () => {
-  it('the one who strikes it down gets a set piece every time; helpers now and then; better SL / Legend odds', () => {
+  it('set pieces now and then (better than anywhere else), helpers less; better SL / Legend odds', () => {
     let seed = 11; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
     const b = FPK_LAND.boss; let killerSets = 0, helperSets = 0, rolls = 0, sl = 0, l = 0; const N = 600;
     for (let i = 0; i < N; i++) for (const killer of [true, false]) {
@@ -105,7 +105,7 @@ describe('👹 Free PK boss loot — better than a roaming boss, set pieces', ()
       const sets = r.drops.filter(d => d.set).length; for (const d of r.drops) if (d.set) expect(d.set).toBe(LAND_SET[LANDS.find(q => q.boss.key === b.key)!.id]); if (killer) killerSets += sets ? 1 : 0; else helperSets += sets ? 1 : 0;
       for (const d of r.drops.filter(d => !d.set)) { rolls++; if (d.rar === 5) sl++; else if (d.rar === 4) l++; }
     }
-    expect(killerSets).toBe(N);
+    expect(killerSets / N).toBeGreaterThan(FPK_BOSS_LOOT.setKill * 0.75); expect(killerSets / N).toBeLessThan(FPK_BOSS_LOOT.setKill * 1.25);
     expect(helperSets / N).toBeGreaterThan(FPK_BOSS_LOOT.setHelp * 0.75); expect(helperSets / N).toBeLessThan(FPK_BOSS_LOOT.setHelp * 1.25);
     expect(sl / rolls).toBeGreaterThan(0.008); expect((sl + l) / rolls).toBeGreaterThan(0.08);
   });

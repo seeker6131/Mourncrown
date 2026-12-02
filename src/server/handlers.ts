@@ -249,7 +249,7 @@ export const handlers = {
     }
     // 🩸 Free PK's boss: a set piece — for sure to the one who strikes it down, now and then to a helper (5%+); the set of the land
     //  of the hero's own level (systems/fpk.ts FPK_BOSS_LOOT)
-    if (isFpk(n) && !low && (a.killer || (helper && c.rnd() < FPK_BOSS_LOOT.setHelp))) {
+    if (isFpk(n) && !low && ((a.killer && c.rnd() < FPK_BOSS_LOOT.setKill) || (helper && c.rnd() < FPK_BOSS_LOOT.setHelp))) {
       const t = fpkTier(s.level), setId = setBlocked(s, c.now) ? undefined : LAND_SET[L.id];   // (director 2 Dec: "whichever boss, its own set" — the boss of each land comes in turn)
       if (setId) { const rar = Math.max(3, Math.min(5, rollSetRarity(c.rnd, t * 3, 3))), b = pickBase(c.rnd, rar, s.cls), g = { ...makeGear(c.rnd, b.id, rar), set: setId }, did = mem.did++;
         mem.drops.set(did, { id: b.id, qty: 1, gear: g, until: c.now + 120000 }); drops.push({ did, id: b.id, qty: 1, rar: g.rar ?? b.rarity, set: setId }); gear.push({ id: b.id, rar: g.rar ?? b.rarity }); }
