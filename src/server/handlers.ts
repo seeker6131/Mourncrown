@@ -10,6 +10,7 @@ import { upPassive, resetPoints, unlockFormPassive } from '../systems/passives';
 import { useClassTicket } from '../systems/classTicket';
 import { upgMove } from '../systems/upgMove';
 import { wpnConvert } from '../systems/wpnConvert';
+import { gearFuse } from '../systems/gearFuse';
 import { PVP, isPvp, PVP_LAND, dungeonHpK, HEAVEN, isHeaven, HEAVEN_LAND, heavenStage, HEAVEN_REQ, HEAVEN_MON, FPK, isFpk, FPK_LAND, fpkTier } from '../world/stages';
 import { FPK_MON, FPK_BOSS_LOOT, FPK_NO_PAY, FPK_GATE } from '../systems/fpk';
 import { PVP_REQ, PVP_FEE, PVP_GOLD, PVP_MON_HP, PVP_GATE, clearWarBag, warBag } from '../systems/pvp';
@@ -488,6 +489,8 @@ export const handlers = {
   /** ⚒ move the + of one piece to another (systems/upgMove.ts): diamonds — the server alone; in the village only */
   upgMove: (s: GameState, a: { from: number; to: number }, c: Ctx) => (mem.map !== 0 ? no('away') : upgMove(s, Number(a?.from), Number(a?.to), c.now)),
   /** 🗡 change a weapon to another class line (systems/wpnConvert.ts): diamonds — the server alone; in the village only */
+  /** 🔥 many spare pieces → one of the next rarity (systems/gearFuse.ts) — the server alone; in the village only */
+  gearFuse: (s: GameState, a: { uids: number[]; slot: string }, c: Ctx) => { if (mem.map !== 0) return no('away'); const r = gearFuse(s, a?.uids, a?.slot, c.rnd); if (!('refused' in r) && r.rar >= 5) { news.push({ t: c.now, name: s.name || 'ผู้เล่น', item: r.id, rar: r.rar }); if (news.length > 50) news.shift(); } return r; },
   wpnConvert: (s: GameState, a: { uid: number; to: string }) => (mem.map !== 0 ? no('away') : wpnConvert(s, Number(a?.uid), String(a?.to ?? ''))),
   upgradeItem: (s: GameState, a: { uid: number; fodder?: number[] }, c: Ctx) => {
     if (townBroken.has('forge')) return 'broken' as const;   // (🏘 the shared forge is broken: docs/VILLAGE_RAID.md)

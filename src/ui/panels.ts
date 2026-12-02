@@ -7,6 +7,7 @@ import { openSkinTest } from './skinTest';
 import { openSkinChest, skinEventShown } from './skinChest';
 import { openPromoN } from './promoDom';
 import { cvCost, cvTarget, cvCheck, CV_LINES } from '../systems/wpnConvert';
+import { FUSE_NEED, FUSE_GOLD, fuseOk, fuseCheck } from '../systems/gearFuse';
 import { openWiki } from './wiki';
 import { ptTradable, ptWait, PT_LV } from '../systems/petTrade';
 import { tdQuest, rewardText } from '../systems/tdQuests';
@@ -2688,14 +2689,17 @@ export class Panels implements GuildHost {
     const s = S(), ui = this.ui, k = this.k;
     const W = Math.min(520, ui.VW - 20), H = 300;
     const { x, y, g } = this.window(c, W, H, 'โรงตีเหล็กของบรอม');
-    const cv = this.smithMode === 'cv';
+    const cv = this.smithMode === 'cv', fz = this.smithMode === 'fuse';
+    if (fz) this.fzSel = this.fzSel.filter(u => !fuseOk(s, u));
     const gear = s.inventory.filter(i => isGearType(itemDef(i.id).type) && (!cv || (itemDef(i.id).type === 'weapon' && !!itemDef(i.id).cls)));   // (🗡 change mode: weapons only)
     const mv = this.smithMode === 'move';
-    c.add(k.text(x + 14, y + 30, mv || cv ? `💎 ${((s as unknown as { diamonds?: number }).diamonds ?? 0).toLocaleString()}   ทอง: ${s.gold.toLocaleString()} G` : `ผลึกมานา: ${countItem(s, 'mana_shard')}   ทอง: ${s.gold.toLocaleString()} G`, 9, '#ffe7a0'));
+    c.add(k.text(x + 14, y + 30, mv || cv || fz ? `💎 ${((s as unknown as { diamonds?: number }).diamonds ?? 0).toLocaleString()}   ทอง: ${s.gold.toLocaleString()} G` : `ผลึกมานา: ${countItem(s, 'mana_shard')}   ทอง: ${s.gold.toLocaleString()} G`, 9, '#ffe7a0'));
     // ⚒ (director 30 Nov — llSJllSJ / BaNaNa) two modes: upgrade / move the + to another piece (systems/upgMove.ts)
-    ([['up', '⚒ ตีบวก'], ['move', '🔀 ย้าย +'], ['cv', '🗡 เปลี่ยนอาวุธ']] as const).forEach(([m, lb], j) => c.add(k.button(x + 14 + j * 72, y + H - 30, 68, 20, lb, () => { this.smithMode = m; this.mvTo = null; this.cvTo = null; this.fusePick = false; this.fodder = []; this.rebuild(); }, { size: 8, color: this.smithMode === m ? 0x6a4a10 : 0x2a1d12 })));
-    const cols = 6, cs = 32, top = y + 48;
-    gear.forEach((it, i) => {
+    ([['up', '⚒ ตีบวก'], ['move', '🔀 ย้าย +'], ['cv', '🗡 เปลี่ยนอาวุธ'], ['fuse', '🔥 ฟิวชั่น']] as const).forEach(([m, lb], j) => c.add(k.button(x + 14 + j * 72, y + H - 30, 68, 20, lb, () => { this.smithMode = m; this.fzSel = []; this.fzSlot = null; this.mvTo = null; this.cvTo = null; this.fusePick = false; this.fodder = []; this.rebuild(); }, { size: 8, color: this.smithMode === m ? 0x6a4a10 : 0x2a1d12 })));
+    const cols = 6, cs = 32, top = y + 48, per = cols * 6, pages = Math.max(1, Math.ceil(gear.length / per));   // (6 rows: the mode buttons stay clear — more pieces turn the page)
+    this.smPage = Math.min(this.smPage, pages - 1);
+    if (pages > 1) { const px = x + 14 + cols * (cs + 4) - 4; c.add(k.button(px - 74, y + 26, 22, 16, '◀', () => { this.smPage = (this.smPage + pages - 1) % pages; this.rebuild(); }, { size: 8 })); c.add(k.text(px - 37, y + 34, `${this.smPage + 1}/${pages}`, 8, '#ffe7a0').setOrigin(0.5)); c.add(k.button(px - 22, y + 26, 22, 16, '▶', () => { this.smPage = (this.smPage + 1) % pages; this.rebuild(); }, { size: 8 })); }
+    gear.slice(this.smPage * per, this.smPage * per + per).forEach((it, i) => {
       const def = itemDef(it.id);
       const cx = x + 14 + (i % cols) * (cs + 4), cy = top + Math.floor(i / cols) * (cs + 4);
       k.iconSlot(g, cx, cy, cs, RARITY_COLORS[def.rarity], it.uid === this.selUid);
@@ -2711,10 +2715,20 @@ export class Panels implements GuildHost {
       }
       if (picking) { if (chosen) g.lineStyle(2.5, 0xff7a3a, 1).strokeRoundedRect(cx - 1, cy - 1, cs + 2, cs + 2, 4); else if (ok) g.lineStyle(1.5, 0x9fffb0, 0.9).strokeRoundedRect(cx - 1, cy - 1, cs + 2, cs + 2, 4); else g.fillStyle(0x000000, 0.55).fillRect(cx, cy, cs, cs); }
       if (chosen) c.add(k.text(cx + cs / 2, cy + cs / 2, '🔥', 14).setOrigin(0.5));
+      if (fz) { if (this.fzSel.includes(it.uid)) { g.lineStyle(2.5, 0xff7a3a, 1).strokeRoundedRect(cx - 1, cy - 1, cs + 2, cs + 2, 4); c.add(k.text(cx + cs / 2, cy + cs / 2, '🔥', 14).setOrigin(0.5)); } else if (fuseOk(s, it.uid)) g.fillStyle(0x000000, 0.55).fillRect(cx, cy, cs, cs); }
       const z = ui.add.zone(cx, cy, cs, cs).setOrigin(0).setInteractive();
       z.on('pointerup', () => {
         sfx.click(); this.fuseConfirm = false;
         if (cv) { this.selUid = it.uid; this.cvTo = null; this.rebuild(); return; }   // 🗡 the weapon to change
+        if (fz) {   // 🔥 tap = in / out of the fusion
+          const f = fuseOk(s, it.uid), r = itemDef(it.id).rarity, r0 = this.fzSel.length ? itemDef(s.inventory.find(q => q.uid === this.fzSel[0])?.id ?? it.id).rarity : r;
+          if (this.fzSel.includes(it.uid)) this.fzSel = this.fzSel.filter(u => u !== it.uid);
+          else if (f) bus.emit(EV.TOAST, f === 'equipped' ? 'ถอดออกก่อน (สวมอยู่)' : f === 'set' ? 'ชุดเซ็ตใส่ฟิวชั่นไม่ได้' : 'ใส่ได้เฉพาะ Rare / Super Rare / Legend', '#ff9a6a');
+          else if (r !== r0) bus.emit(EV.TOAST, 'ต้องเป็นระดับเดียวกันทั้งหมด', '#ff9a6a');
+          else if (this.fzSel.length >= FUSE_NEED[r]) bus.emit(EV.TOAST, `ครบ ${FUSE_NEED[r]} ชิ้นแล้ว`, '#ff9a6a');
+          else this.fzSel = [...this.fzSel, it.uid];
+          this.rebuild(); return;
+        }
         if (mv) {   // 🔀 first the piece whose + moves, then where it goes
           if (this.selUid === null || it.uid === this.selUid || (!it.upg && this.mvTo === null && !s.inventory.find(q => q.uid === this.selUid)?.upg)) { this.selUid = it.uid; this.mvTo = null; }
           else { const f = moveCheck(s, this.selUid, it.uid); if (f && !['today', 'diamonds', 'gold'].includes(f)) { if (it.upg) { this.selUid = it.uid; this.mvTo = null; } else bus.emit(EV.TOAST, ({ rarity: 'ต้องเป็นระดับเดียวกัน', slot: 'ต้องเป็นช่องเดียวกัน (อาวุธ→อาวุธ, หมวก→หมวก)', lower: 'ชิ้นปลายทางต้อง + ต่ำกว่า', max: 'ย้ายได้ถึง +10 เท่านั้น', none: 'ชิ้นนี้ยังไม่มี +' } as Record<string, string>)[f] ?? 'ย้ายไปชิ้นนี้ไม่ได้', '#ff9a6a'); } else this.mvTo = it.uid; }
@@ -2733,9 +2747,51 @@ export class Panels implements GuildHost {
     if (!gear.length) c.add(k.text(x + 14, top, 'ไม่มีอุปกรณ์', 9, '#8a7a60'));
     this.fodder = this.fodder.filter(u => this.selUid !== null && fodderOk(s, u, this.selUid));
     const dx = x + 14 + cols * (cs + 4) + 6;
-    if (cv) this.cvPanel(c, g, dx, top - 18, x + W - 14 - dx, H - 48); else if (mv) this.movePanel(c, g, dx, top - 18, x + W - 14 - dx, H - 48); else this.itemDetail(c, g, dx, top - 18, x + W - 14 - dx, H - 48, 'smith');
+    if (fz) this.fusePanel(c, g, dx, top - 18, x + W - 14 - dx, H - 48); else if (cv) this.cvPanel(c, g, dx, top - 18, x + W - 14 - dx, H - 48); else if (mv) this.movePanel(c, g, dx, top - 18, x + W - 14 - dx, H - 48); else this.itemDetail(c, g, dx, top - 18, x + W - 14 - dx, H - 48, 'smith');
   }
-  smithMode: 'up' | 'move' | 'cv' = 'up'; mvTo: number | null = null; cvTo: string | null = null;
+  fzSel: number[] = []; fzSlot: EquipSlot | null = null; smPage = 0;
+  /** 🔥 the fusion panel (systems/gearFuse.ts): fill with one rarity → pick the slot → fuse */
+  fusePanel(c: Phaser.GameObjects.Container, g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number) {
+    const s = S(), k = this.k;
+    g.fillStyle(0x0a0705, 0.6).fillRoundedRect(x, y, w, h, 6);
+    c.add(k.text(x + w / 2, y + 6, '🔥 ฟิวชั่นอุปกรณ์', 11, '#ffe7a0').setOrigin(0.5, 0));
+    const hex = (r: number) => '#' + RARITY_COLORS[r].toString(16).padStart(6, '0');
+    c.add(k.text(x + 10, y + 24, 'Rare 20 → Super Rare • SR 10 → Legend • Legend 8 → SL', 7.5, '#c8b898', { wordWrap: { width: w - 20 } }));
+    // fill buttons: the spare pieces of that rarity, those with the lowest + first
+    const bw = (w - 20 - 8) / 3;
+    ([2, 3, 4] as const).forEach((r, j) => {
+      const have = s.inventory.filter(i => itemDef(i.id).rarity === r && !fuseOk(s, i.uid)).length;
+      c.add(k.button(x + 10 + j * (bw + 4), y + 40, bw, 20, `${['Rare', 'SR', 'Legend'][j]} ${have}/${FUSE_NEED[r]}`, () => {
+        sfx.click();
+        const pool = s.inventory.filter(i => itemDef(i.id).rarity === r && !fuseOk(s, i.uid)).sort((a, b) => a.upg - b.upg || (a.aff ?? []).reduce((p, q) => p + q.v, 0) - (b.aff ?? []).reduce((p, q) => p + q.v, 0));
+        this.fzSel = pool.slice(0, FUSE_NEED[r]).map(i => i.uid); this.rebuild();
+      }, { size: 8, color: 0x2a1d12 }));
+    });
+    const first = this.fzSel.length ? s.inventory.find(i => i.uid === this.fzSel[0]) : undefined, r = first ? itemDef(first.id).rarity : 0, need = r ? FUSE_NEED[r] : 0;
+    g.fillStyle(0x1e1628, 1).fillRoundedRect(x + 10, y + 66, w - 20, 34, 6);
+    c.add(k.text(x + w / 2, y + 83, r ? `🔥 ${RARITY_NAMES[r]} ${this.fzSel.length}/${need}  ➜  ${RARITY_NAMES[r + 1]} 1 ชิ้น` : 'แตะปุ่มด้านบน หรือแตะของทางซ้าย', 8.5, r ? hex(r + 1) : '#a89878').setOrigin(0.5));
+    // the slot of the new piece
+    const sw = (w - 20 - 16) / 5;
+    GEAR_SLOTS.forEach((sl, j) => c.add(k.button(x + 10 + j * (sw + 4), y + 106, sw, 20, SLOT_TH[sl], () => { sfx.click(); this.fzSlot = sl; this.rebuild(); }, { size: 7, color: this.fzSlot === sl ? 0x6a4a10 : 0x2a1d12 })));
+    c.add(k.text(x + 10, y + 132, `ราคา: 💰 ${(r ? FUSE_GOLD[r] : 0).toLocaleString()}\nได้ของอาชีพตัวเอง ช่องที่เลือก ออฟสุ่มใหม่ +0\n⚠ ของที่ใส่หายถาวร (รวม + ของชิ้นนั้น) • ชุดเซ็ต / ของที่สวมใส่ไม่ได้`, 7.5, '#a89878', { lineSpacing: 3, wordWrap: { width: w - 20 } }));
+    const f = this.fzSlot ? fuseCheck(s, this.fzSel, this.fzSlot) : null;
+    const td = (this.ui as unknown as { td?: { stageN?: number; dungeon?: unknown } }).td, home = !!td && !td.stageN && !td.dungeon;
+    const why = !r ? 'เลือกของก่อน' : this.fzSel.length < need ? `ต้องครบ ${need} ชิ้น` : !this.fzSlot ? 'เลือกช่องของใหม่' : f === 'gold' ? 'ทองไม่พอ' : f ? 'ฟิวชั่นไม่ได้' : !home ? 'ใช้ได้ในหมู่บ้านเท่านั้น' : '';
+    c.add(k.button(x + 10, y + h - 34, w - 20, 26, why || `🔥 ฟิวชั่น → ${RARITY_NAMES[r + 1]}`, () => {
+      if (why || this.busyAct || !this.fzSlot) return;
+      if (!confirm(tr(`🔥 ใส่ ${RARITY_NAMES[r]} ${need} ชิ้น + 💰 ${FUSE_GOLD[r].toLocaleString()}\nได้ ${RARITY_NAMES[r + 1]} 1 ชิ้น (${SLOT_TH[this.fzSlot]})\nของที่ใส่จะหายถาวร — ยืนยัน?`))) return;
+      this.busyAct = true; const a = { uids: [...this.fzSel], slot: this.fzSlot };
+      const done = (res: unknown) => {
+        this.busyAct = false;
+        if (refused(res)) { sfx.error(); bus.emit(EV.TOAST, ({ away: 'ใช้ได้ในหมู่บ้านเท่านั้น', gold: 'ทองไม่พอ', equipped: 'ถอดออกก่อน (สวมอยู่)', set: 'ชุดเซ็ตใส่ฟิวชั่นไม่ได้', offline: 'ต่อเน็ตก่อน แล้วลองใหม่', timeout: 'เซิร์ฟเวอร์ไม่ตอบ — ลองใหม่อีกครั้ง' } as Record<string, string>)[(res as { refused: string }).refused] ?? 'ฟิวชั่นไม่ได้', '#ff8a6a'); this.rebuild(); return; }
+        const o = res as { id: string; uid: number };
+        sfx.upgradeOk(); bus.emit(EV.TOAST, `🔥 ฟิวชั่นสำเร็จ! ได้ ${itemDef(o.id).name} [${RARITY_NAMES[r + 1]}]`, hex(r + 1));
+        this.fzSel = []; this.smithMode = 'up'; this.selUid = o.uid; saveGame(s); bus.emit(EV.STATE_CHANGED); this.rebuild();
+      };
+      if (isOnline()) actServer('gearFuse', a).then(done); else done(act('gearFuse', a));
+    }, { size: 10, color: 0x6a3a1a, disabled: !!why }));
+  }
+  smithMode: 'up' | 'move' | 'cv' | 'fuse' = 'up'; mvTo: number | null = null; cvTo: string | null = null;
   /** 🗡 the change-weapon panel: the weapon → the class line → the price, the button */
   cvPanel(c: Phaser.GameObjects.Container, g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number) {
     const s = S(), k = this.k;
