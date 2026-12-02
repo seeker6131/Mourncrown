@@ -1,3 +1,5 @@
+import { FPK_GATE as FPK_GATE_T } from '../src/systems/fpk';
+FPK_GATE_T.closed = false;   // (the map's own rules — it is closed for players since 2 Dec: tests/fpk.test.ts checks the gate)
 import { it, expect } from 'vitest';
 import { startNewGame } from '../src/core/save';
 import { giveTestKit } from '../src/systems/testKit';

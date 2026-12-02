@@ -2,9 +2,9 @@ import { describe, it, expect } from 'vitest';
 import { startNewGame } from '../src/core/save';
 import { handlers, useMem, newMem } from '../src/server/handlers';
 import { FPK, FPK_LAND, LANDS, STAGES, stageOf, fpkTier, mapName, HEAVEN, HEAVEN_LAND } from '../src/world/stages';
-import { FPK_MULT, FPK_EXP_GOLD, fpkRepeatOk, FPK_REPEAT, FPK_REPEAT_MS, FPK_NO_PAY } from '../src/systems/fpk';
+import { FPK_MULT, FPK_EXP_GOLD, fpkRepeatOk, FPK_REPEAT, FPK_REPEAT_MS, FPK_NO_PAY, FPK_GATE } from '../src/systems/fpk';
 import { beforeEach, afterEach } from 'vitest';
-beforeEach(() => { FPK_NO_PAY.on = false; }); afterEach(() => { FPK_NO_PAY.on = true; });   // (the rewards' own rules — switched off for now: see the last test)
+beforeEach(() => { FPK_NO_PAY.on = false; FPK_GATE.closed = false; }); afterEach(() => { FPK_NO_PAY.on = true; FPK_GATE.closed = true; });   // (the rewards' own rules — switched off for now: see the last test)
 import { applyKill, payOf, KILL_PAY, DROP_K } from '../src/systems/rewards';
 import { warBag, loseWarBag } from '../src/systems/pvp';
 import { addItem } from '../src/systems/inventory';
@@ -139,5 +139,12 @@ describe('🧪 Free PK for damage tests (director 2 Dec): no reward of any kind'
     expect(s.exp).toBe(exp0); expect(s.gold).toBe(gold0); expect(s.level).toBe(lv0); expect(warBag(s).gold).toBe(0); expect(warBag(s).items).toEqual([]);
     const b = FPK_LAND.boss, w = handlers.wbKill(s, { sid: 1, key: b.key, kind: b.kind, lv: 90, share: 1, killer: true }, ctx(2e6, true, 0.001)) as { gold: number; exp: number; drops: unknown[]; mount: unknown; sboxWant: number; skillPt: number };
     expect([w.gold, w.exp, w.drops.length, w.sboxWant, w.skillPt]).toEqual([0, 0, 0, 0, 0]); expect(w.mount).toBeFalsy(); expect(s.gold).toBe(gold0);
+  });
+});
+
+describe('🚫 Free PK closed (director 2 Dec)', () => {
+  it('the server refuses entry while the gate is closed', () => {
+    FPK_GATE.closed = true; useMem(newMem()); const s = startNewGame(); s.level = 60;
+    expect((handlers.enterMap(s, { n: FPK }, ctx(1)) as { refused?: string }).refused).toBe('closed');
   });
 });

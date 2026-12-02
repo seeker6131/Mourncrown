@@ -86,7 +86,7 @@ import { VillagePodium } from '../world/villagePodium';
 import { FashionPlaza, plazaLamps, plazaLamp, plazaProp, type FRow } from '../world/fashionPlaza';
 import { Culler } from '../world/cull';
 import { ARENA, isArena, FPK, isFpk, FPK_LAND } from '../world/stages';
-import { FPK_NO_PAY } from '../systems/fpk';
+import { FPK_NO_PAY, FPK_GATE } from '../systems/fpk';
 import { fpkFlag, FPK_SHIELD_MS } from '../systems/fpk';
 import { fontText } from '../world/dmgFont';
 import { arenaFlag, ARENA_RESPAWN_MS } from '../systems/arena';
@@ -523,7 +523,7 @@ export class TopDownScene extends Phaser.Scene {
     this.crowd = undefined; this.farm = null; this.grid = undefined; this.hgrid = undefined; this.path = null; this.lamps = []; this.fires = []; this.nodes = []; this.casts = []; this.tall = []; this.faded.clear(); this.dayT = -1e9; this.reserved = new Set(); this.dead = false; this.attacking = false; this.portals = []; this.skillReady = {};
     this.autoHome = null; this.autoTarget = null; this.autoBoss = null; this.bossFight = null; this.autoBad.clear(); this.farmJob = null; this.swingOn = { t: null, hp: 0, at: 0 };   // (1 Dec: AUTO's circle and targets from the last visit of this map stayed — the circle sat on an old spot by a wall)
     this.combat = new Combat(this as never); this.rv = undefined; raidFlag.on = this.townRaid; raidFlag.wave = 0; this.events.once('shutdown', () => { raidFlag.on = false; });
-    wbFlag.on = isWbMap(this.stageN); arenaFlag.on = isArena(this.stageN); fpkFlag.on = isFpk(this.stageN); this.fpkIn = this.time.now; if (fpkFlag.on && !this.sys.game.device.input.touch) this.time.delayedCall(2500, () => bus.emit(EV.TOAST, `⌨ ${tr('คีย์ลัด: Space ตี • 1-4 สกิล • F1/F2 ยา • กด E ค้าง = ตีคน • R = ออโต้ตีคน • Q = ออโต้')}`, '#c8e8ff')); this.fpkLock = ''; this.pkOn = false; this.pkHold = false; this.pkAuto = false; this.fpkLockG = undefined; this.fpkLockT = undefined; document.getElementById('mc-fpk')?.remove(); if (fpkFlag.on) { const k = this.fpkHud().querySelector<HTMLDivElement>('#mc-fpk-k'); if (k) k.textContent = `👑 ${tr('บัลลังก์ว่าง — ล้มผู้เล่นเพื่อครอง')}`; } this.arenaOver = false; this.events.once('shutdown', () => { wbFlag.on = false; arenaFlag.on = false; fpkFlag.on = false; this.warMusic?.stop(); this.warMusic = undefined; document.getElementById('mc-arena')?.remove(); });
+    wbFlag.on = isWbMap(this.stageN); arenaFlag.on = isArena(this.stageN); fpkFlag.on = isFpk(this.stageN); this.fpkIn = this.time.now; if (fpkFlag.on && FPK_GATE.closed) this.time.delayedCall(300, () => { bus.emit(EV.TOAST, `🚫 ${tr('ดินแดนไร้กฎปิดอยู่')}`, '#ff8a6a'); this.scene.restart({ stage: 0 }); }); if (fpkFlag.on && !this.sys.game.device.input.touch) this.time.delayedCall(2500, () => bus.emit(EV.TOAST, `⌨ ${tr('คีย์ลัด: Space ตี • 1-4 สกิล • F1/F2 ยา • กด E ค้าง = ตีคน • R = ออโต้ตีคน • Q = ออโต้')}`, '#c8e8ff')); this.fpkLock = ''; this.pkOn = false; this.pkHold = false; this.pkAuto = false; this.fpkLockG = undefined; this.fpkLockT = undefined; document.getElementById('mc-fpk')?.remove(); if (fpkFlag.on) { const k = this.fpkHud().querySelector<HTMLDivElement>('#mc-fpk-k'); if (k) k.textContent = `👑 ${tr('บัลลังก์ว่าง — ล้มผู้เล่นเพื่อครอง')}`; } this.arenaOver = false; this.events.once('shutdown', () => { wbFlag.on = false; arenaFlag.on = false; fpkFlag.on = false; this.warMusic?.stop(); this.warMusic = undefined; document.getElementById('mc-arena')?.remove(); });
     if (wbFlag.on || arenaFlag.on) { this.warMusic = new WarMusic(); this.time.delayedCall(600, () => this.warMusic?.start()); }   // (🥁 director: war music in the boss room)
     this.blocked = new Uint8Array((MW / CELL) * (MH / CELL)); this.hard = new Uint8Array(this.blocked.length); this.softProps = this.stageN > 0;
     this.paintGround();
@@ -1716,6 +1716,7 @@ export class TopDownScene extends Phaser.Scene {
       if (s.outfit === 'gather') s.outfit = 'hunt';
       saveGame(s); this.portalCool = this.time.now + 99999; this.cameras.main.fadeOut(250); this.time.delayedCall(260, () => showWait()); this.time.delayedCall(300, () => this.scene.restart({ stage: n })); return;
     }
+    if (isFpk(n) && FPK_GATE.closed) { bus.emit(EV.TOAST, `🚫 ${tr('ดินแดนไร้กฎปิดอยู่')}`, '#ff8a6a'); return; }
     if (isFpk(n)) {   // 🩸 Free PK (systems/fpk.ts): anyone, any level, any time, free — the server checks too
       if (s.outfit === 'gather') s.outfit = 'hunt';
       bus.emit(EV.TOAST, `🩸 ${tr('ดินแดนไร้กฎ: โหมดทดสอบดาเมจ PvP • ตีกันได้ทุกคน (ไม่มีปาร์ตี้) • มอนและบอสไม่ให้รางวัล • ออกได้ทางประตูเท่านั้น')}`, '#ff8a6a');

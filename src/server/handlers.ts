@@ -11,7 +11,7 @@ import { useClassTicket } from '../systems/classTicket';
 import { upgMove } from '../systems/upgMove';
 import { wpnConvert } from '../systems/wpnConvert';
 import { PVP, isPvp, PVP_LAND, dungeonHpK, HEAVEN, isHeaven, HEAVEN_LAND, heavenStage, HEAVEN_REQ, HEAVEN_MON, FPK, isFpk, FPK_LAND, fpkTier } from '../world/stages';
-import { FPK_MON, FPK_BOSS_LOOT, FPK_NO_PAY } from '../systems/fpk';
+import { FPK_MON, FPK_BOSS_LOOT, FPK_NO_PAY, FPK_GATE } from '../systems/fpk';
 import { PVP_REQ, PVP_FEE, PVP_GOLD, PVP_MON_HP, PVP_GATE, clearWarBag, warBag } from '../systems/pvp';
 import { brRound } from '../systems/br';
 import type { GameState } from '../core/state';
@@ -155,6 +155,7 @@ export const handlers = {
       mem.map = PVP; mem.dmg = dpsOf(s) * 5; mem.dmgT = c.now; return { ok: true };
     }
     if (isRaid(a.n)) { mem.map = RAID; mem.dmg = dpsOf(s) * 5; mem.dmgT = c.now; return { ok: true }; }
+    if (isFpk(a.n) && FPK_GATE.closed) return no('closed');   // (🚫 director 2 Dec: Free PK closed)
     if (isFpk(a.n)) { if (mem.map !== FPK) clearWarBag(s); mem.map = FPK; mem.supAt = c.now; mem.dmg = dpsOf(s) * 5; mem.dmgT = c.now; return { ok: true }; }   // 🩸 Free PK (systems/fpk.ts): anyone, any level, any time, free
     if (isArena(a.n)) { mem.map = a.n; return { ok: true }; }   // ⚔ the Golden Temple free-for-all: anyone, any level, any time (no monsters: the room keeps the score)
     if (isWbMap(a.n)) { mem.map = a.n; mem.dmg = dpsOf(s) * 5; mem.dmgT = c.now; return { ok: true }; }   // 🌋 the world boss's arena: anyone, any level (the room runs the boss; it is open only during the event)

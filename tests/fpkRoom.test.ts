@@ -1,3 +1,5 @@
+import { FPK_GATE as FPK_GATE_T } from '../src/systems/fpk';
+FPK_GATE_T.closed = false;   // (the map's own rules — it is closed for players since 2 Dec: tests/fpk.test.ts checks the gate)
 import { it, expect, vi, afterEach } from 'vitest';
 import { Room } from '../server/worker';
 import { FPK_SHIELD_MS, FPK_REPEAT } from '../src/systems/fpk';

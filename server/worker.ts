@@ -13,7 +13,7 @@ import { CHEST_LIFE, CHEST_OPEN_MS, CHEST_REACH, CHEST_SIGHT } from '../src/syst
 import { brRoundById, brZone, brResult, brPay, brRoll, BR_CHESTS, BR_DC_MS, BR_MIN_TEAMS, BR_TEAM_MAX, BR_ZONE_DMG, type BrPrize } from '../src/systems/br';
 import { PVP_FEE } from '../src/systems/pvp';
 import { isPvp, mapName, isFpk, FPK } from '../src/world/stages';
-import { FPK_SHIELD_MS, FPK_DROP_MS, fpkRepeatOk } from '../src/systems/fpk';
+import { FPK_SHIELD_MS, FPK_DROP_MS, fpkRepeatOk, FPK_GATE } from '../src/systems/fpk';
 import { blackHorseFix } from '../src/systems/diamondWheel';
 import { handlers, useMem, newMem, type Mem } from '../src/server/handlers';
 import { moveCheck } from '../src/server/moveCheck';
@@ -1772,7 +1772,7 @@ export class Room {
     for (const [did, d] of this.pdrops) if (now > d.until) { this.pdrops.delete(did); this.send({ t: 'pgone', did }); }
   }
   private async fpkMsg(ws: WebSocket, me: Who, m: Record<string, unknown>, now: number) {
-    this.fpkSweep(now);
+    this.fpkSweep(now); if (FPK_GATE.closed) return;   // (🚫 director 2 Dec: Free PK closed — no hero hurts another there)
     const meP = me.p as { x: number; y: number; hp: number } | undefined; if (!meP || (me.dead && now - me.dead < 6000)) return;
     if (m.t === 'ppick') {   // walked onto a fallen hero's loot: the first to reach it takes it
       const did = Number(m.did), d = this.pdrops.get(did); if (!d) return;

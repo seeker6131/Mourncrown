@@ -3,7 +3,7 @@ import { brRound, brNext } from '../systems/br';
 import { SKIN_BY_ID } from '../data/skins';
 import { claimMainQuest } from '../ui/questClaim';
 import { PVP, STAGES, ARENA, isArena, isFpk, FPK } from '../world/stages';
-import { fpkFlag } from '../systems/fpk';
+import { fpkFlag, FPK_GATE } from '../systems/fpk';
 import { PVP_REQ, PVP_GATE } from '../systems/pvp';
 import { energyLeft, GATHER_FULL, GATHER_TAIL } from '../systems/economy';
 // HUD + menus for the top-down game. Runs on top of TopDownScene and reuses the shared Panels
@@ -371,7 +371,7 @@ export class TdUIScene extends Phaser.Scene {
     const build = () => {
       if (!this.sys.isActive() || !this.root?.active) return;
       this.fpkBtn?.destroy(true); this.fpkBtn = undefined;
-      if (fpkFlag.on || wbFlag.on) return;
+      if (fpkFlag.on || wbFlag.on || FPK_GATE.closed) return;
       ensureDot(this);
       const k = this.kit, x = 80, y = promoEv.on ? 192 : 122, c = this.add.container(x, y);
       const glow = this.add.image(0, 0, 'fx_skin_dot').setTint(0xff1a1a).setBlendMode(Phaser.BlendModes.ADD).setScale(2.8).setAlpha(0.6);

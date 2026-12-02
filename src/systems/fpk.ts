@@ -10,6 +10,8 @@
  *  nothing at all (no EXP, gold, drops, golden monsters, Secret Boxes, mounts, quest / daily / pass counts); so nothing is at
  *  stake either. on: false brings the rewards below back */
 export const FPK_NO_PAY = { on: true };
+/** 🚫 (director 2 Dec: "close the Free PK map") the server refuses entry, the buttons are hidden, a hero still inside is sent home — false opens it again */
+export const FPK_GATE = { closed: true };
 /** a farming map of the hero's level pays KILL_PAY (systems/rewards.ts); here it pays this many times that */
 export const FPK_MULT = 1.5;
 /** EXP and gold per kill (director 1 Dec: "EXP must be more than the Fallen Heaven — gold too"): the Fallen Heaven pays 1 per kill;
