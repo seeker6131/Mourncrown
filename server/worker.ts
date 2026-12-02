@@ -3,7 +3,7 @@ import { comeback } from '../src/systems/comeback';
 import { weekId, weekEnd, wkPay, wkExpire, WK_BOARDS, type WkBoard } from '../src/systems/weekly';
 import { fashionScore, fashionShow, honourGuard, type FParts } from '../src/systems/fashion';
 import { podiumLook, type PLook } from '../src/systems/podium';
-import { skinOn, setSkinEv, skinEvOn, SG_EVENT_DAYS, SKIN_EV_FIRST, XMAS_END, type SkinEv } from '../src/systems/skinGacha';
+import { skinOn, setSkinEv, skinEvOn, SG_EVENT_DAYS, SKIN_EV_FIRST, SKIN_EV_XMAS, XMAS_END, type SkinEv } from '../src/systems/skinGacha';
 import { SBOX, SBOX_MAX, SBOX_PRICE, sboxMilestones, sboxGive, sboxCapNow } from '../src/systems/secretBox';
 import { PROMO, PROMO_MAX, PROMO_PER_POST, PROMO_WAIT_MAX, PROMO_DAY_MAX, promoGive } from '../src/systems/promoBox';
 import { REF_ON, REF_NEW_DIA, REF_INVITER_DIA, REF_WING_AT, REF_WING, REF_MAX, REF_DAYS, REF_AGE, REF_KILLS, refCode } from '../src/systems/refer';
@@ -92,7 +92,7 @@ let skinEvC: { at: number; z: SkinEv | null } | null = null;
 let promoC: { at: number; on: boolean } | null = null;
 async function promoOn(env: Env) { if (!promoC || Date.now() - promoC.at > 60000) { let on = true; try { on = (await kvGet(env, 'promo_on')) !== 'off'; } catch { /* keep on */ } promoC = { at: Date.now(), on }; } return promoC.on; }
 async function skinEvent(env: Env) {
-  if (!skinEvC || Date.now() - skinEvC.at > 60000) { let z: SkinEv | null = null; try { const v = await kvGet(env, 'skin_ev'); z = v === 'off' ? null : v ? JSON.parse(v) : SKIN_EV_FIRST; /* (nothing set: the first event) */ } catch { z = null; } skinEvC = { at: Date.now(), z }; }
+  if (!skinEvC || Date.now() - skinEvC.at > 60000) { let z: SkinEv | null = null; try { const v = await kvGet(env, 'skin_ev'); z = v === 'off' ? null : v ? JSON.parse(v) : SKIN_EV_FIRST; if (z && Date.now() >= z.to && Date.now() < XMAS_END) z = SKIN_EV_XMAS; /* (🎄 nothing running / the last one over: the Christmas box until 25 Dec — director 2 Dec) */ /* (nothing set: the first event) */ } catch { z = null; } skinEvC = { at: Date.now(), z }; }
   setSkinEv(skinEvC.z); return skinEvC.z;
 }
 /** 🌋 the world boss event (back office → kv 'wboss': 'off' / a JSON event; nothing set = the first event), kept a minute */

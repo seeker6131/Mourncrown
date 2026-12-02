@@ -28,6 +28,7 @@ export function itemSources(d: ItemDef): string[] {
   if (d.id === 'wolf_pelt') out.push('ล่าสัตว์ในป่าดงดิบ');
   if (['slime_gel', 'wolf_pelt', 'spore_cap', 'wisp_essence'].includes(d.id)) out.push('มอนทุกแมพ (บางครั้ง)');
   if (d.id === 'abyss_shard') out.push('ด่านเทวาล่มสลาย (Lv100+) / ร้านเพชร 💎');
+  if (d.id === 'dng_ticket') out.push('🎄 กล่องสกินคริสต์มาส');
   if (d.id === 'promo_box') out.push('📣 อีเวนต์โพสต์ชวนเพื่อน (แอดมินส่งให้ โพสต์ละ 10 กล่อง)');
   if (d.id === 'secret_box') out.push('มอนทุกแผนที่ (เทวาล่มสลายบ่อยสุด) / บอส / ซื้อ 💎10 (เมนู → 🎁 กล่องลับเทวา) / ตลาดกลาง');
   if (d.id.startsWith('ore_')) out.push('ขุดเหมืองในป่าดงดิบ 🌿');

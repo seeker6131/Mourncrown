@@ -27,6 +27,7 @@ export const skinsOf = (cls: ClassId) => SKINS.filter(s => s.cls === cls);
  *  the usual Superlegend + the Christmas Limited); no theme = the usual skins only */
 export function boxSkins(cls: ClassId, theme?: string | null): SkinDef[] {
   const own = skinsOf(cls), th = theme ? own.filter(k => k.ev === theme) : [];
+  if (theme === 'xmas' && th.length) return th;   // (🎄 director 2 Dec: "only the Christmas skin in the box")
   return [...own.filter(k => !k.ev && !th.some(q => q.tier === k.tier)), ...th];
 }
 /** (director 24 Nov: "bigger than everyone else would not look good") skins are drawn on a 64 px canvas: shown at this scale the

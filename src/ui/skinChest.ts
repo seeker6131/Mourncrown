@@ -7,7 +7,7 @@
 import { runtime, bus, EV } from '../core/events';
 import { act, callServer, isOnline, refused } from '../net/client';
 import { SKINS, SKIN_BY_ID, SKIN_PLATE, skinsOf, boxSkins, type SkinDef } from '../data/skins';
-import { SG_RATE, SG_SPARK, SG_TICKET_DUP, sgCost, sgView, ownsSkin, type SGPrize, type SkinEv } from '../systems/skinGacha';
+import { SG_RATE, SG_RATE_XMAS, sgRate, SG_SPARK, SG_TICKET_DUP, sgCost, sgView, ownsSkin, type SGPrize, type SkinEv } from '../systems/skinGacha';
 import { SKILL_BY_ID } from '../data/skills';
 import { itemDef } from '../data/items';
 import { iconUrl } from '../core/gameRef';
@@ -181,7 +181,10 @@ const SKILLS_OF: Record<string, string[]> = {
 };
 let tab: 'open' | 'ticket' | 'book' = 'open', cls: ClassId = 'sword', count = 1, busy = false, book: string | null = null, bookAnim: 'idle' | 'walk' | 'attack' = 'walk', bookDir = 0, showRates = false;
 let timer = 0;
-const RATES = () => `<div class="rates">🌈 LIMITED ${(SG_RATE.lt.base * 100).toFixed(1)}% ${tr('ต่อกล่อง')} • ${tr('การันตีภายใน')} ${SG_RATE.lt.hard} ${tr('กล่อง')} (${tr('โอกาสเพิ่มขึ้นทุกกล่องหลังกล่องที่')} ${SG_RATE.lt.soft})<br>
+const RATES = () => evTheme() === 'xmas'   // (🎄 director 2 Dec: only the Christmas skin, sure within 30; its own other prizes)
+  ? `<div class="rates">🎄 LIMITED ${(SG_RATE_XMAS.base * 100).toFixed(1)}% ${tr('ต่อกล่อง')} • ${tr('การันตีภายใน')} ${SG_RATE_XMAS.hard} ${tr('กล่อง')} (${tr('โอกาสเพิ่มขึ้นทุกกล่องหลังกล่องที่')} ${SG_RATE_XMAS.soft})<br>
+        ${tr('รางวัลอื่น: ทอง 10,000 / ผลึกมานา x10 / แกนโบราณ x2 / ตั๋วดันเจี้ยน / ยาฟื้นพลังใหญ่ x5 / ยามานาใหญ่ x5 / ยาปัญญา x2 / ดาว ⭐ 10 / กล่องลับเทวา (หายาก)')}<br>${tr('ทุกกล่องได้ 🎟 1 ใบ • ตัวนับแยกตามสาย')}</div>`
+  : `<div class="rates">🌈 LIMITED ${(SG_RATE.lt.base * 100).toFixed(1)}% ${tr('ต่อกล่อง')} • ${tr('การันตีภายใน')} ${SG_RATE.lt.hard} ${tr('กล่อง')} (${tr('โอกาสเพิ่มขึ้นทุกกล่องหลังกล่องที่')} ${SG_RATE.lt.soft})<br>
         🟧 SUPERLEGEND ${(SG_RATE.sl.base * 100).toFixed(1)}% ${tr('ต่อกล่อง')} • ${tr('การันตีภายใน')} ${SG_RATE.sl.hard} ${tr('กล่อง')} (${tr('โอกาสเพิ่มขึ้นทุกกล่องหลังกล่องที่')} ${SG_RATE.sl.soft})<br>
         ${tr('รางวัลอื่น: ดาว ⭐ 5-15 / ผลึกมานา x6 / ยาฟื้นพลังใหญ่ x5 / ทอง 5,000 / ยาปัญญา / ยาฟื้นแรง x2 / ม้วนกลับหมู่บ้าน x3 / กล่องลับเทวา (หายาก)')}<br>${tr('ทุกกล่องได้ 🎟 1 ใบ • สกินซ้ำได้ 🎟')} ${SG_TICKET_DUP.sl}/${SG_TICKET_DUP.lt} • ${tr('ตัวนับแยกตามสาย')}</div>`;
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
@@ -272,12 +275,14 @@ export function skinEventPopup() {
   const w = document.createElement('div'); w.id = 'mc-evpop'; w.setAttribute('data-notr-skip', '');
   w.style.cssText = 'position:fixed;inset:0;z-index:63;display:grid;place-items:center;background:rgba(4,2,10,.8);font-family:system-ui,sans-serif;color:#fff';
   const pick = SKINS.filter(d => d.tier === 'lt' && (d.ev ?? null) === evTheme()).slice(0, 4);   // (🎄 the event's own Limited skins)
-  w.innerHTML = `<div style="width:min(420px,90vw);padding:12px 14px;border-radius:16px;background:linear-gradient(180deg,#2a1440,#140a22);border:2px solid #d8a84a;box-shadow:0 0 40px rgba(255,190,90,.45);display:grid;gap:8px;text-align:center">
-    <div style="font:900 12px system-ui;letter-spacing:3px;color:#ffb84a">${tr('อีเวนต์ใหม่!')}</div>
+  const xm = evTheme() === 'xmas';   // (🎄 director 2 Dec: "a beautiful Christmas popup")
+  const snow = xm ? `<div style="position:absolute;inset:0;overflow:hidden;pointer-events:none;border-radius:16px">${Array.from({ length: 26 }, (_, i) => `<i style="position:absolute;top:-8px;left:${(i * 37) % 100}%;width:${2 + (i % 3)}px;height:${2 + (i % 3)}px;border-radius:50%;background:#fff;opacity:${0.5 + (i % 4) * 0.12};animation:mcsnow ${5 + (i % 5)}s linear ${-(i * 0.7)}s infinite"></i>`).join('')}</div><style>@keyframes mcsnow{to{transform:translate(14px,460px)}}</style>` : '';
+  w.innerHTML = `<div style="position:relative;width:min(420px,90vw);padding:12px 14px;border-radius:16px;background:${xm ? 'linear-gradient(180deg,#8a1420 0%,#4a0a14 45%,#0e3a22 100%)' : 'linear-gradient(180deg,#2a1440,#140a22)'};border:2px solid ${xm ? '#ffd84a' : '#d8a84a'};box-shadow:0 0 40px ${xm ? 'rgba(255,90,90,.5)' : 'rgba(255,190,90,.45)'};display:grid;gap:${xm ? 5 : 8}px;text-align:center;max-height:96vh;overflow:auto">${snow}
+    <div style="font:900 12px system-ui;letter-spacing:3px;color:${xm ? '#9affb0' : '#ffb84a'}">${xm ? '🎅 ' + tr('อีเวนต์คริสต์มาส!') + ' 🎁' : tr('อีเวนต์ใหม่!')}</div>
     <div style="font:900 20px system-ui;background:linear-gradient(90deg,#ffe7a0,#ffb84a,#ff9cff);-webkit-background-clip:text;color:transparent">${boxTitle()}</div>
-    <div style="position:relative;height:110px"><canvas class="cv" style="position:absolute;inset:0;width:100%;height:100%"></canvas></div>
-    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px">${pick.map(d => `<div style="background:rgba(0,0,0,.3);border:1px solid #ff9cff;border-radius:8px;padding:2px"><canvas width="64" height="56" data-pv="${d.id}" style="height:48px;width:auto;max-width:100%;image-rendering:pixelated;display:block;margin:0 auto"></canvas></div>`).join('')}</div>
-    <div style="font-size:12px;line-height:1.6;color:#e8dcff">${tr('สกิน SUPERLEGEND / LIMITED อาชีพละ 2 ตัว • เอฟเฟกต์สกิลใหม่ทั้งชุด • ออร่า ไฟ รอยเท้าเรืองแสง • คนอื่นเห็น')}<br>SL ${tr('การันตีภายใน')} ${SG_RATE.sl.hard} ${tr('กล่อง')} / LIMITED ${tr('การันตีภายใน')} ${SG_RATE.lt.hard} ${tr('กล่อง')}</div>
+    <div style="position:relative;height:${xm ? 64 : 110}px"><canvas class="cv" style="position:absolute;inset:0;width:100%;height:100%"></canvas></div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px">${pick.map(d => `<div style="background:rgba(0,0,0,.3);border:1px solid ${xm ? '#ffd84a' : '#ff9cff'};border-radius:8px;padding:2px"><canvas width="64" height="56" data-pv="${d.id}" style="height:48px;width:auto;max-width:100%;image-rendering:pixelated;display:block;margin:0 auto"></canvas></div>`).join('')}</div>
+    ${xm ? `<div style="font-size:11.5px;line-height:1.45;color:#fff3d0">${tr('สกินคริสต์มาส 4 อาชีพ • เลือกอาชีพแล้วสุ่ม • การันตีภายใน 30 กล่อง')}<br>${tr('รางวัลอื่น: ทอง 10,000 • ตั๋วดันเจี้ยน • ยามานาใหญ่ • แกนโบราณ • กล่องลับเทวา')}<br><b style="color:#ffd84a">${tr('ถึง 25 ธ.ค. เท่านั้น!')}</b></div>` : `<div style="font-size:12px;line-height:1.6;color:#e8dcff">${tr('สกิน SUPERLEGEND / LIMITED อาชีพละ 2 ตัว • เอฟเฟกต์สกิลใหม่ทั้งชุด • ออร่า ไฟ รอยเท้าเรืองแสง • คนอื่นเห็น')}<br>SL ${tr('การันตีภายใน')} ${SG_RATE.sl.hard} ${tr('กล่อง')} / LIMITED ${tr('การันตีภายใน')} ${SG_RATE.lt.hard} ${tr('กล่อง')}</div>`}
     <div style="font:800 12px system-ui;color:#ffd8a0">⏳ ${tr('เหลือเวลา')} <span class="left">${skinEventLeft()}</span></div>
     <div style="display:grid;grid-template-columns:1fr 1.4fr;gap:6px"><button class="later" style="border:0;border-radius:10px;padding:9px;font:800 13px system-ui;background:#3a2a4a;color:#fff">${tr('ไว้ทีหลัง')}</button>
       <button class="goev" style="border:0;border-radius:10px;padding:9px;font:900 14px system-ui;color:#fff;background:linear-gradient(180deg,#ff9a3a,#c0451a)">🎁 ${tr('ไปเปิดกล่อง')}</button></div></div>`;
@@ -310,8 +315,8 @@ function render() {
     const pct = (left: number, hard: number) => Math.round((1 - left / hard) * 100);
     body = `<div class="og"><div>${chips}<div class="show">${boxOf(cls).map(d => skCard(d)).join('')}</div>
       <div class="bars">
-        <div class="bar${v.sl.left <= 8 ? ' hot' : ''}">🟧 SUPERLEGEND — ${tr('อีก')} <b style="color:#ffb84a">${v.sl.left}</b> ${tr('กล่อง ได้แน่นอน')}<i><b style="width:${pct(v.sl.left, SG_RATE.sl.hard)}%;background:linear-gradient(90deg,#c0601a,#ffd84a)"></b></i></div>
-        <div class="bar${v.lt.left <= 10 ? ' hot' : ''}">🌈 LIMITED — ${tr('อีก')} <b style="color:#ff9cff">${v.lt.left}</b> ${tr('กล่อง ได้แน่นอน')}<i><b style="width:${pct(v.lt.left, SG_RATE.lt.hard)}%;background:linear-gradient(90deg,#ff6a6a,#ffd84a,#6aff9a,#6ab8ff,#c08aff)"></b></i></div></div>
+        ${evTheme() === 'xmas' ? '' : `<div class="bar${v.sl.left <= 8 ? ' hot' : ''}">🟧 SUPERLEGEND — ${tr('อีก')} <b style="color:#ffb84a">${v.sl.left}</b> ${tr('กล่อง ได้แน่นอน')}<i><b style="width:${pct(v.sl.left, SG_RATE.sl.hard)}%;background:linear-gradient(90deg,#c0601a,#ffd84a)"></b></i></div>`}
+        <div class="bar${v.lt.left <= 10 ? ' hot' : ''}">${evTheme() === 'xmas' ? '🎄' : '🌈'} LIMITED — ${tr('อีก')} <b style="color:#ff9cff">${v.lt.left}</b> ${tr('กล่อง ได้แน่นอน')}<i><b style="width:${pct(v.lt.left, sgRate('lt').hard)}%;background:linear-gradient(90deg,#ff6a6a,#ffd84a,#6aff9a,#6ab8ff,#c08aff)"></b></i></div></div>
       <button class="btn rt" style="background:#2a1d3a">ℹ ${tr('โอกาสที่จะได้')}</button>
       ${showRates ? RATES() : ''}</div>
       <div><div class="stage"><canvas class="cv"></canvas><div class="scd">⏳ <span class="left">${skinEventLeft()}</span></div></div>

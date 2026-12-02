@@ -123,7 +123,7 @@ export const TICKET_PRICES = [3000, 6000, 10000];
 function dungeonRuns(s: GameState, now: number) {
   const t = s as GameState & { dng?: { day: string; used: number; extra?: number } }, day = dayKey(now);
   if (t.dng?.day !== day) t.dng = { day, used: 0 };
-  return Object.assign(t.dng, { max: (vipActive(s, now) ? 3 : 2) + (t.dng.extra ?? 0) }) as { day: string; used: number; max: number; extra?: number };
+  return Object.assign(t.dng, { max: (vipActive(s, now) ? 3 : 2) + (t.dng.extra ?? 0) + ((t.dng as { bonus?: number }).bonus ?? 0) }) as { day: string; used: number; max: number; extra?: number };   // (bonus: 🎟 dungeon tickets used today)
 }
 
 /** one roaming boss pays at most this share of the hero's level bar (no carrying new accounts up) */
@@ -500,6 +500,7 @@ export const handlers = {
   equip: (s: GameState, a: { uid: number }) => equip(s, a.uid),
   unequip: (s: GameState, a: { uid: number }) => unequipUid(s, a.uid),
   useItem: (s: GameState, a: { uid: number }, c: Ctx) => {
+    { const it = s.inventory.find(i => i.uid === a.uid); if (it?.id === 'dng_ticket') { const d = dungeonRuns(s, c.now) as { bonus?: number }; d.bonus = (d.bonus ?? 0) + 1; it.qty -= 1; if (it.qty <= 0) s.inventory.splice(s.inventory.indexOf(it), 1); const r = dungeonRuns(s, c.now); return { heal: 0, mana: 0, buff: 'ตั๋วดันเจี้ยน', dng: { used: r.used, max: r.max } } as unknown as ReturnType<typeof useItem>; } }   // (🎟 a dungeon ticket: one more run today)
     { const it = s.inventory.find(i => i.uid === a.uid); if (it && itemDef(it.id).tok) { const r = ptUse(s, a.uid, c.now); return (typeof r === 'string' ? no(r) : r) as unknown as ReturnType<typeof useItem>; } }   // (📜 a transfer deed: the wing / mount is yours)
     if (isRaid(mem.map) || raidFlag.on) { const it = s.inventory.find(i => i.uid === a.uid); if (it && itemDef(it.id).heal) return null; } return useItem(s, a.uid, c.now); },
   /** 📜 turn a Legend / SL wing or a slot-machine mount into a transfer deed (Lv30+, not got in the last 3 days) */
