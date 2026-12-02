@@ -6,7 +6,7 @@ import { MOUNTS } from '../data/mounts';
 import { dailyToasts } from '../systems/daily';
 import { raidAtk, raidFlag } from '../systems/townRaid';
 import { isPvp, mobFor, stageOf, dungeonHpK, isHeaven, HEAVEN_MON, HEAVEN_BOSS, isFpk } from './stages';
-import { FPK_MON } from '../systems/fpk';
+import { FPK_MON, fpkMonHp } from '../systems/fpk';
 import { PVP_MON_HP, PVP_MON_ATK } from '../systems/pvp';
 import { TOWER_CUR, towerStage, towerBossFloor, towerWaves, towerHall, towerK } from '../systems/tower';
 import { passiveBonus, formBonus } from '../systems/passives';
@@ -341,7 +341,7 @@ export class Combat {
     if (this.dungeon?.tower) { const k = towerK(this.dungeon.tower) * (boss ? 1.15 : 1); st.hp = Math.round(st.hp * k); st.atk = Math.round(st.atk * k); }   // (🗼 the floor's own toughness)
     else if (this.dungeon) { const k = boss ? 1.15 : 1 + DUNGEON_WAVE_K * this.dungeon.wave; st.hp = Math.round(st.hp * k); st.atk = Math.round(st.atk * k); }   // (🕳 each wave down the tunnel is tougher — director 27 Nov)
     if (isPvp(this.stage?.n ?? 0)) { st.hp = Math.round(st.hp * PVP_MON_HP); st.atk = Math.round(st.atk * PVP_MON_ATK); }   // (⚔ battlefield: tough, soft-hitting)
-    if (isFpk(this.stage?.n ?? 0)) { st.hp = Math.round(st.hp * FPK_MON.hp); st.atk = Math.round(st.atk * FPK_MON.atk); }   // (🩸 Free PK: tougher, harder hits — systems/fpk.ts)
+    if (isFpk(this.stage?.n ?? 0)) { { const ek = reg.elite ? 5 : 1; st.hp = fpkMonHp(st.hp / ek, derive(S()), S().cls === 'mage', st.def) * ek; } st.atk = Math.round(st.atk * FPK_MON.atk); }   // (🩸 tough for the hero who fights here — systems/fpk.ts)   // (🩸 Free PK: tougher, harder hits — systems/fpk.ts)
     if (forced) { st.hp *= forced.hpMult; st.atk = Math.round(st.atk * 2.2); st.exp *= 20; }
     const sc = this.s;
     let sp: Phaser.GameObjects.Sprite;

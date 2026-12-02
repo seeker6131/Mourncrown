@@ -12,7 +12,13 @@ export const FPK_MULT = 1.5;
  *  here a kill pays this much EXP and gold (its gear chances stay at FPK_MULT) */
 export const FPK_EXP_GOLD = 1.35;
 /** the monsters here: more HP, harder hits (tanks and healers matter — players 1 Dec) */
-export const FPK_MON = { hp: 3.5, atk: 2, chip: 0.025, bossChip: 0.06 };   // (director 2 Dec: "SL heroes kill too easily — tougher, and hit hard enough that potions get used": every hit takes at least `chip` of the hero's max HP, the boss `bossChip`, however strong the armour)
+export const FPK_MON = { hp: 3.5, atk: 2, chip: 0.025, bossChip: 0.06, hits: 10 };   // (director 2 Dec: "SL heroes kill too easily — tougher, and hit hard enough that potions get used": every hit takes at least `chip` of the hero's max HP, the boss `bossChip`, however strong the armour)
+/** (director 2 Dec: "still too soft — watch the dev account (SL) hit them") a monster here has at least `hits` times the hero's
+ *  own average blow (gear, criticals, attack speed bonus) — an SL hero needs ~10 hits, a plain one keeps the level's HP x hp */
+export function fpkMonHp(levelHp: number, h: { atk: number; matk: number; crit: number; critMul: number; hitMul?: number; pierce?: number }, magic: boolean, def: number) {
+  const blow = (magic ? h.matk : h.atk) * (h.hitMul ?? 1) * 100 / (100 + def * (1 - (h.pierce ?? 0)) * 3) * (1 + Math.min(1, h.crit) * (h.critMul - 1));
+  return Math.round(Math.max(levelHp * FPK_MON.hp, blow * FPK_MON.hits));
+}
 /** just arrived: nobody can hurt you, and you cannot strike, for this long */
 export const FPK_SHIELD_MS = 10000;
 /** the same hero felled by the same hero more than this many times in FPK_REPEAT_MS: their bag no longer drops (no farming a friend's alt) */
