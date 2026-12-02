@@ -44,7 +44,7 @@ import { dayKey, dailyProgress, type DailyTask } from '../systems/daily';
 import { potLeft, potBought } from '../systems/shopCap';
 import { buyFAura, setFAura } from '../systems/fashionAura';
 import { energy, gatherMult, huntMult, clampRes } from '../systems/economy';
-import { applyKill, payOf, SET_DROP } from '../systems/rewards';
+import { applyKill, payOf } from '../systems/rewards';
 import { gatherReward, brew, type Vein, brewMany } from '../systems/alchemy';
 import { derive } from '../systems/stats';
 import { addItem, sellUid, sellJunk, tryUpgrade, dismantle, disBag, equip, unequipUid, useItem } from '../systems/inventory';
@@ -716,9 +716,8 @@ export const handlers = {
     if (secs > DUNGEON_SECS + 30) return Object.assign(no('time'), { secs: Math.round(secs), max: DUNGEON_SECS });
     const short = Math.max(0, DUNGEON_NEED - got);
     mem.dungeon = null; if (run) delete (s as { dng?: { run?: unknown } }).dng!.run; pstats(s).dungeons++;
-    const st = stageOf(DUNGEON + d.li, s.level), setL = setBlocked(s, c.now) ? undefined : LAND_SET[LANDS[d.li].id], gear: { id: string; rar: number; set?: string; dis?: { shards: number; cores: number } }[] = [];
+    const st = stageOf(DUNGEON + d.li, s.level), set = setBlocked(s, c.now) ? undefined : LAND_SET[LANDS[d.li].id], gear: { id: string; rar: number; set?: string; dis?: { shards: number; cores: number } }[] = [];
     for (let i = 0; i < (c.rnd() < 0.5 ? 2 : 1); i++) {   // set pieces: Rare or better (director 28 Nov: a little easier — never shown)
-      const set = setL && c.rnd() < SET_DROP.dungeon ? setL : undefined;   // (director 2 Dec: no full sets from maps — a set piece now and then)
       const rar = Math.max(2, Math.min(5, rollSetRarity(c.rnd, st.mf, 2))), b = pickBase(c.rnd, rar, s.cls);
       const y = autoDis(s, itemDef(b.id).rarity, rar, !!set, c.now);   // (👑 VIP auto-dismantle holds for the chest too)
       if (y && addItem(s, 'mana_shard', y.shards)) { if (y.cores) addItem(s, 'ancient_core', y.cores); gear.push({ id: b.id, rar, set, dis: y }); continue; }
@@ -726,7 +725,7 @@ export const handlers = {
     }
     const gold = Math.round(200 + st.level * 40), shards = 3 + Math.floor(c.rnd() * 3);
     s.gold += gold; addItem(s, 'mana_shard', shards); passAdd(s, PASS_SEASON, 'dungeon', c.now);
-    const luckyWant = setL && luckyReady(s, c.now) && c.rnd() < LUCKY_TRY ? setL : undefined;   // (🍀 the lucky set of the 3 days — the Player object asks D1 who is first: server/worker.ts luckyGrant)
+    const luckyWant = set && luckyReady(s, c.now) && c.rnd() < LUCKY_TRY ? set : undefined;   // (🍀 the lucky set of the 3 days — the Player object asks D1 who is first: server/worker.ts luckyGrant)
     return { gold, shards, gear, ...(luckyWant ? { luckyWant } : {}), ...(short > 1 ? { short } : {}) };
   },
   /** 🎟 the season pass: the season, this hero's points / level / what was claimed */

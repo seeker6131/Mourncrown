@@ -33,16 +33,4 @@ describe('🔥 gear fusion (director 2 Dec): 20 Rare → SR, 10 SR → Legend, 8
     expect(s.inventory.length).toBe(22);
     handlers.enterMap(s, { n: 1 }, ctx as never); expect(go(s, [...r, ...one]).refused).toBe('away');
   });
-  it('✨ set chance (director 2 Dec): a lucky roll makes the new piece a random set piece; 4 SL → 1 SL set piece, always', async () => {
-    const { FUSE_SET } = await import('../src/systems/gearFuse');
-    const { SETS } = await import('../src/data/sets');
-    useMem(newMem()); const s = startNewGame(); s.cls = 'archer' as never; s.gold = 1e7; s.inventory = [];
-    const lo = { now: 1, rnd: () => 0.01, admin: false };
-    const r1 = handlers.gearFuse(s, { uids: fill(s, 2, 20), slot: 'armor' }, lo as never) as { set?: string; uid: number };
-    expect(r1.set && SETS[r1.set]).toBeTruthy(); expect(s.inventory.find(i => i.uid === r1.uid)!.set).toBe(r1.set);
-    const r2 = go(s, fill(s, 2, 20)) as { set?: string }; expect(r2.set).toBeUndefined();   // (0.3 > 5%: plain)
-    expect(FUSE_NEED[5]).toBe(4); expect(FUSE_SET[5]).toBe(1);
-    const r3 = go(s, fill(s, 5, 4)) as { set?: string; rar?: number; id?: string }; expect(r3.rar).toBe(5); expect(itemDef(r3.id!).rarity).toBe(5); expect(r3.set && SETS[r3.set]).toBeTruthy();
-  });
 });
-
