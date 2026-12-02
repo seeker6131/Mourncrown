@@ -2568,7 +2568,9 @@ export class TopDownScene extends Phaser.Scene {
       if (this.stageN <= 50 && time > this.abT) { this.abT = time + 15000; abNote(this.stageN, s.name ?? ''); }   // (▶ the comeback note: systems/autoBack.ts)
       // ⚔ MMO-style AUTO (player feedback 14 Nov) — the player's own settings for a VIP, the plain defaults for others (director)
       if (!this.autoHome || this.autoHome.n !== this.stageN) this.autoHome = { x: h.x, y: h.y, n: this.stageN };   // (AUTO already on when the map was entered)
-      const ao = autoOf(s, vipActive(s)), home = this.autoHome, inR = (q: { x: number; y: number }) => !ao.aRange || !home || Math.hypot(q.x - home.x, q.y - home.y) <= ao.aRange;
+      // (Baby 2 Dec: "every tower boss floor, AUTO won't hit the boss — I hit it by hand") the tower / dungeon must be cleared:
+      //  "don't hit bosses / golden ones", the farm circle and "don't steal" do not count there
+      const ao0 = autoOf(s, vipActive(s)), ao = this.combat.dungeon ? { ...ao0, aBoss: ao0.aBoss === 'skip' ? 'all' as const : ao0.aBoss, aElite: ao0.aElite === 'skip' ? 'all' as const : ao0.aElite, aRange: 0, aKs: false } : ao0, home = this.autoHome, inR = (q: { x: number; y: number }) => !ao.aRange || !home || Math.hypot(q.x - home.x, q.y - home.y) <= ao.aRange;
       // bag full / out of HP potions: as chosen (fight on, stop, or walk home)
       const full = s.inventory.length >= invSize(s), noPot = potCount(s, 'hp') === 0 && !(potOf(s).vipAuto && vipActive(s));
       const quit = (why: string, how: 'stop' | 'home') => { s.auto = false; abClear(); saveGame(s); bus.emit(EV.STATE_CHANGED); bus.emit(EV.TOAST, why, '#ffd8a0'); if (how === 'home') this.navHome(); return [0, 0] as [number, number]; };
