@@ -387,6 +387,7 @@ export class Combat {
   guardT = -1e9; fightT = -1e9; thornT = 0; regenT = 0; wasLow = false;
   takeHit(m: Mon | null, dmg: number) {
     const s = S(); if (dmg <= 0) return 0;
+    if (m && isFpk(this.stage?.n ?? 0)) dmg = Math.max(dmg, Math.round(derive(s).maxHp * (m.boss || m.wb ? FPK_MON.bossChip : FPK_MON.chip)));   // (🩸 Free PK: even the best armour feels every hit)
     const fb = formBonus(s), now = this.s.time.now, h = this.s.hero; this.fightT = now;
     let left = this.absorb(dmg);
     if (fb.manaShield > 0 && left > 0) { const pay = Math.min(Math.round(left * fb.manaShield / 100), Math.floor(s.mp)); if (pay > 0) { s.mp -= pay; left -= pay; this.float(h.x - 12, h.y - 46, `🔵 โล่มานา -${pay}`, '#8ac8ff', 9); } }

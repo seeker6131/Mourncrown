@@ -12,7 +12,7 @@ export const FPK_MULT = 1.5;
  *  here a kill pays this much EXP and gold (its gear chances stay at FPK_MULT) */
 export const FPK_EXP_GOLD = 1.35;
 /** the monsters here: more HP, harder hits (tanks and healers matter — players 1 Dec) */
-export const FPK_MON = { hp: 1.5, atk: 1.5 };
+export const FPK_MON = { hp: 3.5, atk: 2, chip: 0.025, bossChip: 0.06 };   // (director 2 Dec: "SL heroes kill too easily — tougher, and hit hard enough that potions get used": every hit takes at least `chip` of the hero's max HP, the boss `bossChip`, however strong the armour)
 /** just arrived: nobody can hurt you, and you cannot strike, for this long */
 export const FPK_SHIELD_MS = 10000;
 /** the same hero felled by the same hero more than this many times in FPK_REPEAT_MS: their bag no longer drops (no farming a friend's alt) */
@@ -21,7 +21,7 @@ export const FPK_REPEAT = 3, FPK_REPEAT_MS = 10 * 60000;
 export const FPK_DROP_MS = 60000;
 /** 👹 the boss (director 1 Dec: "a boss every 10 minutes, rock hard — its HP must never grow"): on every 10th minute of the
  *  clock, one fixed level, HP = a lone hero's roaming boss of that level x hp — the same however many come or how strong they are */
-export const FPK_BOSS = { lv: 90, hp: 8, atk: 1.6 };
+export const FPK_BOSS = { lv: 90, hp: 12, atk: 1.6 };
 /** set while the map is on screen (world/others.ts: every skill effect + sound at full strength) */
 export const fpkFlag = { on: false };
 /** counts a kill of `victim` by `killer` (the room's memory); true = this fall drops the bag */
