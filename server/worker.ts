@@ -90,6 +90,9 @@ async function passSeason(env: Env) {
 let skinEvC: { at: number; z: SkinEv | null } | null = null;
 /** 📣 the post event on / off (back office, D1 kv 'promo_on'; nothing set = on) — read at most once a minute */
 let promoC: { at: number; on: boolean } | null = null;
+/** 🔥 gear fusion on / off (director 2 Dec: "take it out of the game, a switch in the back office"; D1 kv 'fuse_on'; nothing set = OFF) */
+let fuseC: { at: number; on: boolean } | null = null;
+async function fuseOn(env: Env) { if (!fuseC || Date.now() - fuseC.at > 60000) { let on = false; try { on = (await kvGet(env, 'fuse_on')) === 'on'; } catch { /* keep off */ } fuseC = { at: Date.now(), on }; } return fuseC.on; }
 async function promoOn(env: Env) { if (!promoC || Date.now() - promoC.at > 60000) { let on = true; try { on = (await kvGet(env, 'promo_on')) !== 'off'; } catch { /* keep on */ } promoC = { at: Date.now(), on }; } return promoC.on; }
 async function skinEvent(env: Env) {
   if (!skinEvC || Date.now() - skinEvC.at > 60000) { let z: SkinEv | null = null; try { const v = await kvGet(env, 'skin_ev'); z = v === 'off' ? null : v ? JSON.parse(v) : SKIN_EV_FIRST; if (z && Date.now() >= z.to && Date.now() < XMAS_END) z = SKIN_EV_XMAS; /* (🎄 nothing running / the last one over: the Christmas box until 25 Dec — director 2 Dec) */ /* (nothing set: the first event) */ } catch { z = null; } skinEvC = { at: Date.now(), z }; }
@@ -878,6 +881,10 @@ export default {
           return json(req, { n, max: 12, def: BOT_ROOM_MAX, now: per.reduce((a, q) => a + q.k, 0), rooms: per });
         }
         // 🎁 the skin chest event (src/systems/skinGacha.ts): start now for N days (default 7) / stop
+        if (path === '/admin/fuse') {   // 🔥 gear fusion: open / close (the button in every game follows within a few minutes)
+          if (req.method === 'POST') { const b = await req.json().catch(() => ({})) as { on?: boolean }; if (b.on !== undefined) { await kvSet(env, 'fuse_on', b.on ? 'on' : 'off'); fuseC = null; await flag(env, me.id, 'admin:fuse', b.on ? 'on' : 'off'); } }
+          return json(req, { on: await fuseOn(env) });
+        }
         if (path === '/admin/promo') {   // 📣 the post event: on / off (the glowing button in every game follows within a minute or two)
           if (req.method === 'POST') {
             const b = await req.json().catch(() => ({})) as { on?: boolean };
@@ -2898,6 +2905,8 @@ export class Player {
       : m.name === 'sboxBuy' ? await this.sboxBuy((m.args ?? {}) as Record<string, unknown>)
       : m.name === 'promoOpen' ? await this.promoOpen((m.args ?? {}) as Record<string, unknown>)
       : m.name === 'promoInfo' ? { r: { on: await promoOn(this.env) }, own: {} }
+      : m.name === 'fuseInfo' ? { r: { on: await fuseOn(this.env) }, own: {} }
+      : m.name === 'gearFuse' && !(await fuseOn(this.env)) ? { r: { refused: 'closed' }, own: {} }
       : m.name === 'townDonate' ? await this.townDonate((m.args ?? {}) as Record<string, unknown>)
       : m.name === 'townInfo' ? { r: await this.townView(), own: {} }
       : m.name.startsWith('party') ? { r: await this.party(m.name, (m.args ?? {}) as Record<string, unknown>), own: {} }

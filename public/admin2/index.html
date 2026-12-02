@@ -235,6 +235,7 @@ const ZONES = {
   async tools() {
     const [ann, ob, bots, ev, ar] = await Promise.all([api('/admin/ann'), api('/admin/obt'), api('/admin/bots'), api('/admin/skinev').catch(() => ({})), api('/admin/arena').catch(() => ({ phase: 'closed' }))]);
     const pr = await api('/admin/promo').catch(() => ({ on: false }));
+    const fu = await api('/admin/fuse').catch(() => ({ on: false }));
     const m = ob.maint || { on: false, msg: '' }, a = ann.ann;
     main.innerHTML = `
     <h2>📢 ประกาศในเกม</h2><div class="card">
@@ -249,6 +250,9 @@ const ZONES = {
       <div style="margin-bottom:8px">${ar.phase === 'prep' ? `🟢 <b>เปิดอยู่ — ช่วงเตรียมตัว</b> เริ่มสู้ ${tAt(ar.fightAt)} • จบ ${tAt(ar.ends)}` : ar.phase === 'fight' ? `⚔ <b>กำลังสู้</b> จบ ${tAt(ar.ends)}` : '⚪ ปิดอยู่ (ผู้เล่นเห็นปุ่ม Event PvP แต่เข้าไม่ได้)'}</div>
       <div class="btns">${ar.phase === 'closed' ? '<input id="arPot" type="number" min="0" step="100000" value="1000000" placeholder="ทองรางวัลรวม" style="width:150px"><button class="btn z" id="arOpen">▶ เปิด (มีรางวัล)</button><button class="btn" id="arTest">🧪 เปิดทดสอบ (ไม่มีรางวัล)</button>' : `<span class="dim">${ar.pot ? `รางวัลรวม ${num(ar.pot)} ทอง` : 'รอบทดสอบ ไม่มีรางวัล'}</span><button class="btn red" id="arStop">⏹ ปิดทันที (สรุปคะแนน${ar.pot ? ' + จ่ายรางวัล' : ''})</button>`}</div>
       <div class="dim" style="margin-top:6px">เปิดแล้ว: เข้าได้ + เตรียมตัว 5 นาที → สู้ 5 นาที → จบสรุปคะแนน ทอง 1,000,000 หารทุกคนเข้าจดหมาย เด้งทุกคนกลับบ้าน แล้วปิดเอง</div></div>
+    <h2>🔥 ระบบฟิวชั่นอุปกรณ์ (โรงตีเหล็ก)</h2><div class="card">
+      <div style="margin-bottom:8px">${fu.on ? '🟢 <b>เปิดอยู่</b> — ผู้เล่นเห็นปุ่ม 🔥 ฟิวชั่น ที่โรงตีเหล็ก' : '⚪ ปิดอยู่ — ปุ่มฟิวชั่นหายจากเกม เซิร์ฟไม่รับฟิวชั่น'}</div>
+      <div class="btns">${fu.on ? '<button class="btn red" id="fuOff">⏹ ปิดฟิวชั่น</button>' : '<button class="btn z" id="fuOn">▶ เปิดฟิวชั่น</button>'}</div></div>
     <h2>📣 อีเวนต์โพสต์ชวนเพื่อน (เชิญรับ SL)</h2><div class="card">
       <div style="margin-bottom:8px">${pr.on ? '🟢 <b>เปิดอยู่</b> — ผู้เล่นเห็นปุ่มเรืองแสง' : '⚪ ปิดอยู่ — ปุ่มในเกมหายไป (กล่องที่มีอยู่ยังเปิดได้)'}</div>
       <div class="btns">${pr.on ? '<button class="btn red" id="prOff">⏹ ปิดอีเวนต์</button>' : '<button class="btn z" id="prOn">▶ เปิดอีเวนต์</button>'}</div>
@@ -278,6 +282,8 @@ const ZONES = {
       $('prList').querySelectorAll('[data-ok]').forEach(b => b.onclick = async () => { const id = b.dataset.ok, n = Math.max(1, Math.min(20, Math.floor(+$('prN' + id).value || 1))); if (!confirm(`ผ่าน #${id} — ส่ง ${n * 10} กล่องเข้าจดหมาย?`)) return; const r2 = await api('/admin/promodo', { pid: +id, ok: true, posts: n }); toast(r2.ok ? `✅ ส่งแล้ว ${r2.qty} กล่อง` : 'ไม่สำเร็จ: ' + (r2.error || '?')); prList('wait'); });
       $('prList').querySelectorAll('[data-no]').forEach(b => b.onclick = async () => { const id = b.dataset.no; if (!confirm(`ไม่ผ่าน #${id}?`)) return; const r2 = await api('/admin/promodo', { pid: +id, ok: false }); toast(r2.ok ? '❌ ไม่ผ่าน' : 'ไม่สำเร็จ: ' + (r2.error || '?')); prList('wait'); }); };
     $('prQ').onclick = () => prList('wait'); $('prDone').onclick = () => prList('done');
+    if ($('fuOn')) $('fuOn').onclick = async () => { if (!confirm('เปิดระบบฟิวชั่น? ปุ่มในเกมขึ้นภายใน ~2 นาที')) return; await api('/admin/fuse', { on: true }); toast('🔥 เปิดแล้ว'); show('tools'); };
+    if ($('fuOff')) $('fuOff').onclick = async () => { if (!confirm('ปิดระบบฟิวชั่น? ปุ่มในเกมหาย เซิร์ฟไม่รับฟิวชั่นทันที')) return; await api('/admin/fuse', { on: false }); toast('⏹ ปิดแล้ว'); show('tools'); };
     if ($('prOn')) $('prOn').onclick = async () => { if (!confirm('เปิดอีเวนต์โพสต์? ผู้เล่นจะเห็นปุ่มเรืองแสงภายใน ~5 นาที')) return; await api('/admin/promo', { on: true }); toast('📣 เปิดแล้ว'); show('tools'); };
     if ($('prOff')) $('prOff').onclick = async () => { if (!confirm('ปิดอีเวนต์โพสต์? ปุ่มในเกมจะหายไป (กล่องที่ผู้เล่นมีอยู่ยังเปิดได้)')) return; await api('/admin/promo', { on: false }); toast('⏹ ปิดแล้ว'); show('tools'); };
     if ($('evOff')) $('evOff').onclick = async () => { if (!confirm('ปิดอีเวนต์ตอนนี้?')) return; await api('/admin/skinev', { off: true }); toast('⏹ ปิดแล้ว'); show('tools'); };

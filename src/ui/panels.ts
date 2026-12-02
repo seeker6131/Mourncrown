@@ -8,6 +8,8 @@ import { openSkinChest, skinEventShown } from './skinChest';
 import { openPromoN } from './promoDom';
 import { cvCost, cvTarget, cvCheck, CV_LINES } from '../systems/wpnConvert';
 import { FUSE_NEED, FUSE_GOLD, fuseOk, fuseCheck } from '../systems/gearFuse';
+/** 🔥 is fusion open (the back office switch — server/worker.ts fuseOn); asked at most once a minute while the smithy is open */
+const fuseGate = { on: false, t: 0 };
 import { openWiki } from './wiki';
 import { ptTradable, ptWait, PT_LV } from '../systems/petTrade';
 import { tdQuest, rewardText } from '../systems/tdQuests';
@@ -2689,13 +2691,15 @@ export class Panels implements GuildHost {
     const s = S(), ui = this.ui, k = this.k;
     const W = Math.min(520, ui.VW - 20), H = 300;
     const { x, y, g } = this.window(c, W, H, 'โรงตีเหล็กของบรอม');
+    if (this.smithMode === 'fuse' && !fuseGate.on) this.smithMode = 'up';   // (🔥 fusion closed by the back office)
+    if (Date.now() - fuseGate.t > 60000) { fuseGate.t = Date.now(); void callServer('fuseInfo', {}).then(r => { const on = !refused(r as never) && !!(r as { on?: boolean })?.on; if (on !== fuseGate.on) { fuseGate.on = on; if (this.cur === 'smith') this.rebuild(); } }); }
     const cv = this.smithMode === 'cv', fz = this.smithMode === 'fuse';
     if (fz) this.fzSel = this.fzSel.filter(u => !fuseOk(s, u));
     const gear = s.inventory.filter(i => isGearType(itemDef(i.id).type) && (!cv || (itemDef(i.id).type === 'weapon' && !!itemDef(i.id).cls)));   // (🗡 change mode: weapons only)
     const mv = this.smithMode === 'move';
     c.add(k.text(x + 14, y + 30, mv || cv || fz ? `💎 ${((s as unknown as { diamonds?: number }).diamonds ?? 0).toLocaleString()}   ทอง: ${s.gold.toLocaleString()} G` : `ผลึกมานา: ${countItem(s, 'mana_shard')}   ทอง: ${s.gold.toLocaleString()} G`, 9, '#ffe7a0'));
     // ⚒ (director 30 Nov — llSJllSJ / BaNaNa) two modes: upgrade / move the + to another piece (systems/upgMove.ts)
-    ([['up', '⚒ ตีบวก'], ['move', '🔀 ย้าย +'], ['cv', '🗡 เปลี่ยนอาวุธ'], ['fuse', '🔥 ฟิวชั่น']] as const).forEach(([m, lb], j) => c.add(k.button(x + 14 + j * 72, y + H - 30, 68, 20, lb, () => { this.smithMode = m; this.fzSel = []; this.fzSlot = null; this.mvTo = null; this.cvTo = null; this.fusePick = false; this.fodder = []; this.rebuild(); }, { size: 8, color: this.smithMode === m ? 0x6a4a10 : 0x2a1d12 })));
+    ([['up', '⚒ ตีบวก'], ['move', '🔀 ย้าย +'], ['cv', '🗡 เปลี่ยนอาวุธ'], ['fuse', '🔥 ฟิวชั่น']] as const).filter(([m]) => m !== 'fuse' || fuseGate.on).forEach(([m, lb], j) => c.add(k.button(x + 14 + j * 72, y + H - 30, 68, 20, lb, () => { this.smithMode = m; this.fzSel = []; this.fzSlot = null; this.mvTo = null; this.cvTo = null; this.fusePick = false; this.fodder = []; this.rebuild(); }, { size: 8, color: this.smithMode === m ? 0x6a4a10 : 0x2a1d12 })));
     const cols = 6, cs = 32, top = y + 48, per = cols * 6, pages = Math.max(1, Math.ceil(gear.length / per));   // (6 rows: the mode buttons stay clear — more pieces turn the page)
     this.smPage = Math.min(this.smPage, pages - 1);
     if (pages > 1) { const px = x + 14 + cols * (cs + 4) - 4; c.add(k.button(px - 74, y + 26, 22, 16, '◀', () => { this.smPage = (this.smPage + pages - 1) % pages; this.rebuild(); }, { size: 8 })); c.add(k.text(px - 37, y + 34, `${this.smPage + 1}/${pages}`, 8, '#ffe7a0').setOrigin(0.5)); c.add(k.button(px - 22, y + 26, 22, 16, '▶', () => { this.smPage = (this.smPage + 1) % pages; this.rebuild(); }, { size: 8 })); }

@@ -747,6 +747,7 @@ const EN: Record<string, string> = {
   '✨ ฟิวชั่นมีโอกาสออกชิ้นเซ็ตแล้ว: Rare 5% • SR 8% • Legend 12% — เซ็ตสุ่ม ไม่การันตีว่าเซ็ตไหน': '✨ Fusion can now give a set piece: Rare 5% • SR 8% • Legend 12% — the set is random, not guaranteed which',
   '💎 ใหม่! SL 4 ชิ้น → SL ชิ้นเซ็ต 1 ชิ้น (ได้เซ็ตแน่นอน สุ่มเซ็ต) • ค่าทอง 300,000': '💎 New! 4 SL → 1 SL set piece (a set for sure, random set) • costs 300,000 gold',
   '⚖ ปรับเรทชิ้นเซ็ตจากแมพ ให้เซ็ตมีค่ามากขึ้น: บอสไม่ได้ให้เซ็ตทุกตัวแล้ว • มอนทอง / หีบดันเจี้ยนออกเซ็ตน้อยลง': '⚖ Set piece drops from maps adjusted so sets are worth more: bosses no longer give a set piece every kill • golden monsters / dungeon chests give fewer',
+  '🔥 ปิดระบบฟิวชั่นอุปกรณ์ชั่วคราว — กำลังปรับปรุง จะแจ้งอีกครั้งเมื่อเปิด': '🔥 Gear fusion is closed for now — being improved, we will tell you when it opens',
   'ดินแดนไร้กฎ': 'Lawless Land', '🩸 ดินแดนไร้กฎ': '🩸 Lawless Land', 'ตีกันได้ทุกคน': 'everyone can fight everyone', 'ตีกันได้ทุกคน • มอนโหด ได้ของมากกว่า': 'Free PK • tough monsters, better loot',
   '🩸 ดินแดนไร้กฎใช้ม้วนกลับบ้านไม่ได้ — เดินไปที่ประตูกลับหมู่บ้าน': '🩸 No return scroll in the Lawless Land — walk to the village gate',
   '💀 ถูกล้มในดินแดนไร้กฎ — ของที่ฟาร์มได้รอบนี้ตกอยู่ที่พื้น': '💀 Felled in the Lawless Land — what you farmed this visit dropped on the ground',
