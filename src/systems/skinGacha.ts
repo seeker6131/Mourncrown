@@ -14,8 +14,8 @@ export const SG_PRICE = 30, SG_PRICE10 = 270;
 export const sgCost = (n: number) => (n === 10 ? SG_PRICE10 : SG_PRICE * n);
 /** base chance per roll, the roll where the chance starts to climb, how much it climbs each roll after it, the sure roll */
 export const SG_RATE: Record<SkinTier, { base: number; soft: number; step: number; hard: number }> = {
-  sl: { base: 0.02, soft: 25, step: 0.06, hard: 40 },   // (26 Nov, director: easier, quietly — was 1.2% / 35 / 50: ~1 in 23 now, was 1 in 32)
-  lt: { base: 0.008, soft: 70, step: 0.035, hard: 100 },   // (was 0.5% / 90 / 120: ~1 in 57 now, was 1 in 76)
+  sl: { base: 0.03, soft: 20, step: 0.07, hard: 32 },   // (2 Dec, director: "a little easier" — was 2% / 25 / 40; 26 Nov was 1.2% / 35 / 50)
+  lt: { base: 0.012, soft: 55, step: 0.04, hard: 80 },   // (2 Dec — was 0.8% / 70 / 100; 26 Nov was 0.5% / 90 / 120)
 };
 /** tickets: one a roll; a duplicate skin gives these instead; a skin bought outright costs these */
 export const SG_TICKET_DUP: Record<SkinTier, number> = { sl: 20, lt: 40 };
