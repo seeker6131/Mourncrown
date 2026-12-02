@@ -6,7 +6,7 @@ import { FPK_SHIELD_MS, FPK_REPEAT } from '../src/systems/fpk';
 function world(lost: { gold: number; items: { id: string; qty: number; gear?: Record<string, unknown> }[] }, bagFull = false) {
   const socks: FakeWS[] = [], calls: { path: string; id: string; body: string }[] = [], store = new Map<string, unknown>();
   const state = { getWebSockets: (tag?: string) => socks.filter(w => !w.closed && (!tag || w.att?.id === tag)), acceptWebSocket() {}, waitUntil() {}, storage: { get: async (k: string) => store.get(k), put: async (k: string, v: unknown) => { store.set(k, JSON.parse(JSON.stringify(v))); }, delete: async (k: string) => store.delete(k), getAlarm: async () => null, setAlarm: async () => undefined } };
-  const stat = { pw: 3000, atk: 500, matk: 500, def: 100, hp: 6000, crit: 0, iv: 700, cls: 'sword', lv: 50 };
+  const stat = { pw: 3000, atk: 3000, matk: 3000, def: 100, hp: 6000, crit: 0, iv: 700, cls: 'sword', lv: 50 };
   const env = { PLAYER: { idFromName: (x: string) => x, get: (id: string) => ({ fetch: async (r: Request) => { const u = new URL(r.url); calls.push({ path: u.pathname, id, body: r.method === 'POST' ? await r.text() : '' });
     return new Response(JSON.stringify(u.pathname === '/pvpstat' ? stat : u.pathname === '/pvpdie' ? lost : u.pathname === '/pvpgain' ? (bagFull ? { error: 'bag' } : { ok: true }) : {})); } }) } };
   return { socks, calls, room: new Room(state as never, env as never) };

@@ -2724,7 +2724,7 @@ export class TopDownScene extends Phaser.Scene {
     //  (director 1 Dec: "everyone sees every skill of everyone, like ROV") — on every fighting map now
     //  on a map where a roaming boss / bounty lord is out too (their game shows its effect + sound: world/others.ts bossOut)
     const loud = this.townRaid || this.stageN > 0 || isWbMap(this.stageN) || isArena(this.stageN) || isFpk(this.stageN) || this.combat.mons.some(m => m.alive && (m.wb || m.bounty));
-    { const sk = SKILL_BY_ID[id]; if (sk && sk.kind !== 'heal' && sk.kind !== 'shield' && sk.kind !== 'buff') this.pvpStrike('sk'); }   // (⚔ battlefield: an attack skill can strike a hero)
+    { const sk = SKILL_BY_ID[id]; if (sk && sk.kind !== 'heal' && sk.kind !== 'shield' && sk.kind !== 'buff') this.pvpStrike('sk', id); }   // (⚔ battlefield: an attack skill can strike a hero)
     if (hasAnim(this.F.key, this.swing)) {
       this.attacking = true; playAnim(this.hero, this.F.key, this.swing, this.dir, false); if (!loud && (this.wild || !skinShown(s))) this.link?.hit(this.swing, this.dir);
       this.hero.once('animationcomplete', () => { this.attacking = false; setIdle(this.hero, this.F.key, this.dir); });
@@ -2914,14 +2914,14 @@ export class TopDownScene extends Phaser.Scene {
   pvpLoot = new Map<number, { x: number; y: number; im: Phaser.GameObjects.Image; tx: Phaser.GameObjects.Text }>();
   pvpPickT = 0;
   /** my swing / skill: the nearest other hero in reach (in front for melee) is struck — the room checks and works it out */
-  pvpStrike(k: 'atk' | 'sk') {
+  pvpStrike(k: 'atk' | 'sk', sid?: string) {
     if ((!isPvp(this.stageN) && !isArena(this.stageN) && !isFpk(this.stageN)) || !this.link) return;
     if (isFpk(this.stageN) && this.time.now - this.fpkIn < FPK_SHIELD_MS) return;   // (🩸 just arrived: the room refuses it anyway)
     if (isFpk(this.stageN)) {   // 🩸 (director 1 Dec) heroes are struck only in "hit people" mode (the ⚔ button / a tap on a hero), and then only the locked one
       if (!this.pkActive()) return;
       const o = this.pkTarget(); if (!o) return;
       const ranged = isRangedHero(S(), this.F.key) || k === 'sk', d = Math.hypot(o.x - this.hero.x, o.y - this.hero.y);
-      if (d <= (ranged ? 170 : 58)) this.link.pa(o.id, k);
+      if (d <= (ranged ? 170 : 58)) this.link.pa(o.id, k, sid);
       return;
     }
     const h = this.hero, ranged = isRangedHero(S(), this.F.key) || k === 'sk', reach = ranged ? 170 : 58;
@@ -2931,7 +2931,7 @@ export class TopDownScene extends Phaser.Scene {
       if (!ranged) { const a = Math.atan2(o.y - h.y, o.x - h.x), f = Math.PI / 2 - this.dir * Math.PI / 4; if (Math.cos(a - f) < 0.2 && d > 22) continue; }   // (melee: in front)
       if (!best || d < best.d) best = { id: o.id, d };
     }
-    if (best) this.link.pa(best.id, k);
+    if (best) this.link.pa(best.id, k, sid);
   }
   /** ⚔ a hit between heroes, shown so nobody wonders whether it landed (director 2 Dec: "clear damage numbers, the skill seen
    *  landing — like ROV"): a big number (mine: gold, a skill: orange, a critical: red and bigger, on me: red), the impact of the

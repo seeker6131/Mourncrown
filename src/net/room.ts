@@ -69,7 +69,7 @@ export class RoomLink {
     this.last = key; this.lastT = now; this.ws!.send(JSON.stringify({ t: 'p', ...p, ts: Math.round(now) }));   // (ts: my clock — the others space my spots by it)
   }
   /** ⚔ PvP: I hit hero `to` (k: 'atk' | 'sk'); I step on battlefield loot */
-  pa(to: string, k: 'atk' | 'sk') { if (this.online) this.ws!.send(JSON.stringify({ t: 'pa', to, k })); }
+  pa(to: string, k: 'atk' | 'sk', s?: string) { if (this.online) this.ws!.send(JSON.stringify({ t: 'pa', to, k, ...(s ? { s } : {}) })); }   // (s: the skill — the room uses its real %)
   /** 📦 I start opening the battlefield chest / I held on long enough */
   /** ⚔ team round lobby: make / join / leave a team */
   team(t: 'tcreate' | 'tjoin' | 'tleave', tid?: string) { if (this.online) this.ws!.send(JSON.stringify(tid ? { t, tid } : { t })); }

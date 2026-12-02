@@ -1,12 +1,13 @@
 import { it, expect, vi, afterEach } from 'vitest';
 import { Room, __arenaSet } from '../server/worker';
 import { ARENA_PREP_MS, ARENA_FIGHT_MS, ARENA_RESPAWN_MS, ARENA_POT } from '../src/systems/arena';
+import { PVP_MIN_HITS, PVP_MAX_HITS } from '../src/systems/pvp';
 
 // the same fake Durable Object world as tests/brRoom.test.ts
 function world() {
   const socks: FakeWS[] = [], calls: { path: string; id: string; body: string }[] = [], store = new Map<string, unknown>();
   const state = { getWebSockets: (tag?: string) => socks.filter(w => !w.closed && (!tag || w.att?.id === tag)), acceptWebSocket() {}, waitUntil() {}, storage: { get: async (k: string) => store.get(k), put: async (k: string, v: unknown) => { store.set(k, JSON.parse(JSON.stringify(v))); }, delete: async (k: string) => store.delete(k), getAlarm: async () => null, setAlarm: async () => undefined } };
-  const stat = { pw: 3000, atk: 500, matk: 500, def: 100, hp: 6000, crit: 0, iv: 700, cls: 'sword', lv: 50 };
+  const stat = { pw: 3000, atk: 3000, matk: 3000, def: 100, hp: 6000, crit: 0, iv: 700, cls: 'sword', lv: 50 };
   const env = { PLAYER: { idFromName: (x: string) => x, get: (id: string) => ({ fetch: async (r: Request) => { const u = new URL(r.url); calls.push({ path: u.pathname, id, body: r.method === 'POST' ? await r.text() : '' }); return new Response(JSON.stringify(u.pathname === '/pvpstat' ? stat : {})); } }) } };
   return { socks, calls, store, room: new Room(state as never, env as never) };
 }
@@ -31,8 +32,8 @@ it('👑 the Golden Temple event on the server: no hits while getting ready, the
   let hits = 0;
   for (let i = 0; i < 80 && !b.got('pkill').length; i++) { vi.setSystemTime(Date.now() + 800); await pos(b, 510, 500); await pos(c, 900, 900); await msg(a, { t: 'pa', to: 'B', k: 'atk' }); hits = b.got('php').length; }
   expect(b.got('pkill').slice(-1)[0]).toMatchObject({ id: 'B', by: 'A', arena: 1 });
-  expect(hits).toBeGreaterThanOrEqual(6); expect(hits).toBeLessThanOrEqual(40);   // (never one-shot, never endless: systems/pvp.ts pvpDamage)
-  const dmg = b.got('php').map(p => p.dmg as number); expect(Math.max(...dmg)).toBeLessThanOrEqual(6000 / 6 * 1.4 * 1.3 + 1);
+  expect(hits).toBeGreaterThanOrEqual(PVP_MIN_HITS); expect(hits).toBeLessThanOrEqual(PVP_MAX_HITS);   // (never one-shot, never endless: systems/pvp.ts pvpDamage)
+  const dmg = b.got('php').map(p => p.dmg as number); expect(Math.max(...dmg)).toBeLessThanOrEqual(6000 / PVP_MIN_HITS + 1);   // (no hit above 1/8 of the HP)
   // the score
   const sc = a.got('ascore').slice(-1)[0] as { rows: { id: string; k: number; d: number }[] };
   expect(sc.rows.find(r => r.id === 'A')).toMatchObject({ k: 1, d: 0 }); expect(sc.rows.find(r => r.id === 'B')).toMatchObject({ k: 0, d: 1 });
