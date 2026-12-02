@@ -161,7 +161,7 @@ export class MapSim {
   /** it died: gone from the list, back after a while somewhere else (a boss after 5 minutes at its meadow) */
   died(sid: number, now: number, players: number) {
     const m = this.mons.get(sid); if (!m) return; m.alive = false; this.mons.delete(sid);
-    if (m.wb) { this.wbAt = isHeaven(this.n) ? Math.ceil((now + 1) / HEAVEN_BOSS_MS) * HEAVEN_BOSS_MS : now + this.between(WB.gap); return; }   // (🪽 the next on the next 10th minute)
+    if (m.wb) { this.wbAt = isHeaven(this.n) || isFpk(this.n) ? Math.ceil((now + 1) / HEAVEN_BOSS_MS) * HEAVEN_BOSS_MS : now + this.between(WB.gap); return; }   // (🩸 Free PK too — director 2 Dec: "not every 10 minutes": after a death it waited 25-40)   // (🪽 the next on the next 10th minute)
     if (m.boss) { this.bossAt = now + BOSS_RESPAWN; return; }
     this.pending.push({ m, at: now + respawnMs(m.animal ? 12000 : 8000 + this.rnd() * 6000, players) });
   }
@@ -191,6 +191,7 @@ export class MapSim {
     if (this.wild || !this.stage || !players.length) return;
     const hv = isHeaven(this.n), fp = isFpk(this.n), next10 = (t: number) => Math.ceil((t + 1) / HEAVEN_BOSS_MS) * HEAVEN_BOSS_MS;   // (🪽 Fallen Heaven: its boss on every 10th minute of the clock — director 22 Nov)
     if (!this.wbAt) { this.wbAt = hv || fp ? next10(now) : now + this.between(WB.first); return; }   // (🩸 Free PK: on every 10th minute too)
+    if ((hv || fp) && this.wbAt % HEAVEN_BOSS_MS !== 0 && ![...this.mons.values()].some(m => m.wb)) this.wbAt = next10(now);   // (a time kept from the old 25-40 min rule, or restored after a restart: back on the 10th minute)
     const cur = [...this.mons.values()].find(m => m.wb);
     // director 15 Nov: the roaming boss drifts toward where most players are (its home moves ~100 px every 15 s, it walks there)
     if (cur && !cur.hitT && now > (cur.driftT ?? 0)) {
@@ -201,7 +202,7 @@ export class MapSim {
     // (player report 27 Nov: "we were all hitting it and it left the map") it leaves only when nobody has hit it for a while —
     //  nobody since it came (WB.idle), or its time is up and the fight has stopped (a minute without a hit). Before, a boss
     //  older than 3 min left the moment its fight flag dropped for a beat (its charge, a hero backing off)
-    if (cur) { const since = now - (cur.lastHit ?? cur.join); if (since > WB.idle || (now > (cur.until ?? 0) && since > 60000 && !cur.hitT)) { this.mons.delete(cur.sid); this.ev.wb.push({ k: 'leave', sid: cur.sid, key: cur.mob.key, name: cur.mob.name, x: Math.round(cur.x), y: Math.round(cur.y) }); this.wbAt = hv ? next10(now) : now + this.between(WB.gap); } return; }
+    if (cur) { const since = now - (cur.lastHit ?? cur.join); if (since > WB.idle || (now > (cur.until ?? 0) && since > 60000 && !cur.hitT)) { this.mons.delete(cur.sid); this.ev.wb.push({ k: 'leave', sid: cur.sid, key: cur.mob.key, name: cur.mob.name, x: Math.round(cur.x), y: Math.round(cur.y) }); this.wbAt = hv || fp ? next10(now) : now + this.between(WB.gap); } return; }
     if (!this.warned && now >= this.wbAt - 60000) { this.warned = true; this.ev.wb.push({ k: 'warn', sid: 0, key: '', name: '', x: 0, y: 0 }); }   // a minute's warning
     if (now < this.wbAt) return;
     this.warned = false;

@@ -110,3 +110,18 @@ describe('👹 Free PK boss loot — better than a roaming boss, set pieces', ()
     expect(sl / rolls).toBeGreaterThan(0.008); expect((sl + l) / rolls).toBeGreaterThan(0.08);
   });
 });
+
+describe('👹 Free PK boss on every 10th minute — after a fall and after it leaves too', () => {
+  it('dies → the next one on the next 10th minute; left alone → the same', () => {
+    const grid = (): Grid => { const c = 8, w = 240, h = 168; return { w, h, c, bits: new Uint8Array(Math.ceil(w * h / 8)), clear: [{ x: 600, y: 600, r: 90 }], gate: { x: 46, y: 600 } }; };
+    let seed = 9; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    const sim = new MapSim('m900', grid(), rnd), P: SimPlayer[] = [{ id: 'A', x: 900, y: 900, hp: 100, lv: 60 }], T = HEAVEN_BOSS_MS;
+    sim.run(3 * T + 500, P); for (let t = 4 * T - 500; t < 4 * T + 1500; t += 200) sim.run(t, P);
+    const b1 = sim.boss(); expect(b1).toBeTruthy();
+    sim.died(b1!.sid, 4 * T + 2000, 1); expect(sim.wbAt).toBe(5 * T);   // (killed: the next on the next 10th minute)
+    for (let t = 5 * T - 500; t < 5 * T + 1500; t += 200) sim.run(t, P);
+    const b2 = sim.boss(); expect(b2).toBeTruthy();
+    for (let t = 5 * T + 1500; t < 5 * T + 200000; t += 1000) sim.run(t, P);   // (nobody hits it: it leaves after a while)
+    if (!sim.boss()) expect(sim.wbAt % T).toBe(0);
+  });
+});
