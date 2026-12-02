@@ -43,7 +43,7 @@ import { lootOpt, lootState, setLootState, toggleDisSet, dismantleYield, type Lo
 import { disBagList } from '../systems/inventory';
 import { WHEEL_SEGS, WHEEL_PRICE, WHEEL_OPEN, pickChoices, type WheelPrize } from '../systems/wheel';
 import { DWHEEL_SEGS, DWHEEL_PRICE, DWHEEL_PRICE10, DWHEEL_OPEN, DIAMOND_ODDS_SHOWN, STAR_TRADE, dChance } from '../systems/diamondWheel';
-import { SKILL_MAX, currentSkills, nextForm, activeTier, SKILL_GROWTH, skillCd } from '../systems/stats';
+import { SKILL_MAX, currentSkills, nextForm, activeTier, SKILL_GROWTH, skillCd, FORM5_SK } from '../systems/stats';
 import { formKeyOf, loadIdle, setIdle, headH } from '../world/chars';
 import { ensureDaily, DAILY_NAMES, dayKey, dailyToasts } from '../systems/daily';
 import { derive, expToNext, MAX_LEVEL } from '../systems/stats';
@@ -669,7 +669,7 @@ export class Panels implements GuildHost {
     const rows: [string, string][] = [
       ['HP', String(d.maxHp)], ['MP', String(d.maxMp)], ['ATK', String(d.atk)], ...(noMatk() ? [] : [['MATK', String(d.matk)] as [string, string]]), ['DEF', String(d.def)],
       ['คริติคอล', (d.crit * 100).toFixed(1) + '%' + (d.critCap ? ' ' + tr('ตัน') : '') + ' (' + tr('คริแรง') + ' x' + d.critMul.toFixed(2) + ')'], ['ความเร็วโจมตี', (1000 / d.attackInterval).toFixed(2) + '/วิ' + (d.aspdCap ? ' ' + tr('ตัน') + (d.hitMul > 1.001 ? ' (' + tr('ตีแรง') + ' +' + Math.round((d.hitMul - 1) * 100) + '%)' : '') : '')],
-      ['ความเร็วเดิน', String(Math.round(d.moveSpeed))], ['ดูดเลือด', (d.leech * 100).toFixed(0) + '%'],
+      ['ความเร็วเดิน', String(Math.round(d.moveSpeed))], ['ดูดเลือด', (d.leech * 100).toFixed(0) + '%'], ['หลบ', (d.evade * 100).toFixed(1) + '%'],
       ['🍀 โชค', '+' + Math.round(d.mf)], ['EXP', '+' + Math.round((d.expBonus - 1) * 100) + '%'],
     ];
     rows.forEach(([a, v], i) => {
@@ -733,7 +733,7 @@ export class Panels implements GuildHost {
       const sy = ly + 30 + i * 62;
       c.add(ui.add.image(rx + 20, sy + 16, ui.textures.exists('sk_' + sk.id) ? 'sk_' + sk.id : skillIconKey(ui, sk)).setDisplaySize(30, 30));   // (the same picture as the skill button — a player saw different ones)
       const slv = s.skillLv[sk.id] ?? 1, max = slv >= SKILL_MAX, can = !max && s.skillPts >= 1;
-      const pct = (lv: number) => Math.round(sk.power * (1 + SKILL_GROWTH * (lv - 1)) * 100), st = sk.kind === 'heal' ? 'ของ HP สูงสุด (ฟื้นฟู)' : sk.kind === 'shield' ? 'ของ HP สูงสุด (โล่)' : sk.stat === 'matk' ? 'MATK' : 'ATK';   // (heal / shield: a share of max HP, not of ATK — 24 Nov)
+      const pct = (lv: number) => Math.round(sk.power * (1 + SKILL_GROWTH * (lv - 1)) * (activeTier(s) >= 4 ? FORM5_SK : 1) * 100), st = sk.kind === 'heal' ? 'ของ HP สูงสุด (ฟื้นฟู)' : sk.kind === 'shield' ? 'ของ HP สูงสุด (โล่)' : sk.stat === 'matk' ? 'MATK' : 'ATK';   // (heal / shield: a share of max HP, not of ATK — 24 Nov)
       c.add(k.text(rx + 38, sy, `${sk.name}  Lv ${slv}${max ? ' (MAX)' : `/${SKILL_MAX}`}`, 9, '#9ad8ff'));
       const info = k.text(rx + 38, sy + 11, skillInfo(sk), 7, '#ffe7a0', { wordWrap: { width: rw - 90 } }); c.add(info);   // (📖 what the skill does — director 15 Nov)
       const ny = Math.max(sy + 22, info.y + info.height + 1);

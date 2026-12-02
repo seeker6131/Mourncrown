@@ -179,7 +179,9 @@ export function skillCd(s: GameState, sk: { cooldown: number }) {
   const now = Date.now(); if (cdMemo.s !== s || now - cdMemo.t > 250) { const sp = 700 / derive(s).attackInterval; cdMemo = { s, t: now, k: Math.min(1.43, 1 + Math.max(0, sp - 1) * 0.5) }; }
   return Math.round(sk.cooldown / cdMemo.k * (1 - Math.min(30, formBonus(s).cdr) / 100));   // (🌟 วงจรมานา)
 }
-export function skillMult(s: GameState, id: string) { return (1 + SKILL_GROWTH * ((s.skillLv?.[id] ?? 1) - 1)) * (activeTier(s) >= 4 ? 1.25 : 1); }   // (form 5 uses form 4's skills, 25% harder — director 22 Nov, until its own skills are made)
+/** form 5 uses form 4's skills this much harder (the skill panel shows it too) */
+export const FORM5_SK = 1.25;
+export function skillMult(s: GameState, id: string) { return (1 + SKILL_GROWTH * ((s.skillLv?.[id] ?? 1) - 1)) * (activeTier(s) >= 4 ? FORM5_SK : 1); }   // (form 5 uses form 4's skills, 25% harder — director 22 Nov, until its own skills are made)
 export function upSkill(s: GameState, id: string): boolean {
   const lv = s.skillLv[id] ?? 1;
   if (s.skillPts < 1 || lv >= SKILL_MAX) return false;

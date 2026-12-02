@@ -1939,7 +1939,7 @@ export class Room {
     } else if (m.t === 'dmg' && this.sim) {   // I hit a monster: the room takes the HP off (no more than this hero could deal)
       const sid = Number(m.sid), r = this.sim.mons.get(sid); if (!r || !r.alive) return;
       if (this.sim.raid && !this.sim.raid.done && this.sim.raid.fallen.has(me.id)) return;   // (⚔ fell in this raid: out until it ends)
-      const lv = await this.lvOf(ws, me, now), cap = (lv * 30 + 100) * 10;   // damage per second, generous (by level)
+      const lv = await this.lvOf(ws, me, now), cap = Math.max((lv * 30 + 100) * 10, (me.dps ?? 0) * DPS_K);   // damage per second, generous (by level — or the hero's own gear: 2 Dec, an SL hero really dealing ~88k/s had 30-40% of the hits shown on screen never taken off the monster)
       me.bud = Math.min(cap * 4, me.bud + (now - me.budT) / 1000 * cap); me.budT = now;
       // ⚔ a roaming boss is one target: there the hits are also held to the hero's own gear (area skills on packs are not)
       const wcap = me.dps ? Math.max(600, me.dps * DPS_K) : Infinity;
