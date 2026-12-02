@@ -29,10 +29,10 @@ it('👑 the Golden Temple event on the server: no hits while getting ready, the
   // the fight: A beats B (B keeps saying full HP: the room keeps the real count)
   vi.setSystemTime(S + ARENA_PREP_MS + 1000);
   let hits = 0;
-  for (let i = 0; i < 80 && !b.got('pkill').length; i++) { vi.setSystemTime(Date.now() + 800); await pos(b, 510, 500); await pos(c, 900, 900); await msg(a, { t: 'pa', to: 'B', k: 'atk' }); hits = b.got('php').length; }
+  for (let i = 0; i < 300 && !b.got('pkill').length; i++) { vi.setSystemTime(Date.now() + 600); await pos(b, 510, 500); await pos(c, 900, 900); await msg(a, { t: 'pa', to: 'B', k: 'atk' }); hits = b.got('php').length; }
   expect(b.got('pkill').slice(-1)[0]).toMatchObject({ id: 'B', by: 'A', arena: 1 });
-  expect(hits).toBeGreaterThanOrEqual(6); expect(hits).toBeLessThanOrEqual(40);   // (never one-shot, never endless: systems/pvp.ts pvpDamage)
-  const dmg = b.got('php').map(p => p.dmg as number); expect(Math.max(...dmg)).toBeLessThanOrEqual(6000 / 6 * 1.4 * 1.3 + 1);
+  expect(hits).toBeGreaterThanOrEqual(12); expect(hits).toBeLessThanOrEqual(90);   // (2 Dec: fights about twice as long; the test target heals 4% a second between blows)   // (never one-shot, never endless: systems/pvp.ts pvpDamage)
+  const dmg = b.got('php').map(p => p.dmg as number); expect(Math.max(...dmg)).toBeLessThanOrEqual(6000 / 12 * 1.25 * 1.3 + 1);
   // the score
   const sc = a.got('ascore').slice(-1)[0] as { rows: { id: string; k: number; d: number }[] };
   expect(sc.rows.find(r => r.id === 'A')).toMatchObject({ k: 1, d: 0 }); expect(sc.rows.find(r => r.id === 'B')).toMatchObject({ k: 0, d: 1 });

@@ -21,7 +21,7 @@ function setup(w: ReturnType<typeof world>, S: number) {
   const join = (id: string, at = S - 60000) => { const s = new FakeWS(); s.att = { id, room, name: 'P' + id, n: 0, win: 0, chatT: 0, join: at, bud: 0, budT: S }; w.socks.push(s); return s; };
   const msg = (s: FakeWS, m: Record<string, unknown>) => { s.att!.n = 0; return w.room.webSocketMessage(s as never, JSON.stringify(m)); };
   const pos = (s: FakeWS, x = 500, y = 500) => msg(s, { t: 'p', x, y, d: 0, hp: 100, lv: 50 });
-  const fell = async (a: FakeWS, b: FakeWS) => { const n0 = b.got('pkill').length; for (let i = 0; i < 80 && b.got('pkill').length === n0; i++) { vi.setSystemTime(Date.now() + 800); await pos(b, 510, 500); await msg(a, { t: 'pa', to: b.att!.id, k: 'atk' }); } return b.got('pkill').length > n0; };
+  const fell = async (a: FakeWS, b: FakeWS) => { const n0 = b.got('pkill').length; for (let i = 0; i < 300 && b.got('pkill').length === n0; i++) { vi.setSystemTime(Date.now() + 600); await pos(b, 510, 500); await msg(a, { t: 'pa', to: b.att!.id, k: 'atk' }); } return b.got('pkill').length > n0; };
   return { join, msg, pos, fell };
 }
 
