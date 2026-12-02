@@ -1943,7 +1943,7 @@ export class Panels implements GuildHost {
     }
     row(0, '❤ ดื่มยา HP อัตโนมัติ', [['เปิด', p.auto, () => set({ auto: true })], ['ปิด', !p.auto, () => set({ auto: false })]]);
     row(1, 'ดื่มเมื่อ HP ต่ำกว่า', HP_STEPS.map(v => [`${v}%`, p.hp === v, () => set({ hp: v })] as [string, boolean, () => void]), !p.auto);
-    row(2, 'ใช้ยา HP ไหนก่อน', [['ยาใหญ่ก่อน', p.big, () => set({ big: true })], ['ยาเล็กก่อน', !p.big, () => set({ big: false })]]);
+    row(2, 'ใช้ยาขวดไหนก่อน (HP + MP)', [['ยาใหญ่ก่อน', p.big, () => set({ big: true })], ['ยาเล็กก่อน', !p.big, () => set({ big: false })]]);
     row(3, '💧 ดื่มยา MP อัตโนมัติ', [['เปิด', p.mpAuto, () => set({ mpAuto: true })], ['ปิด', !p.mpAuto, () => set({ mpAuto: false })]], !p.auto);
     row(4, 'ดื่มเมื่อ MP ต่ำกว่า', MP_STEPS.map(v => [`${v}%`, p.mp === v, () => set({ mp: v })] as [string, boolean, () => void]), !p.auto || !p.mpAuto);
     // VIP: buy potions here, away from the shop — and whether the system buys one by itself when out
@@ -1952,8 +1952,8 @@ export class Panels implements GuildHost {
     c.add(k.text(lx, vy + 2, vip ? '👑 VIP: ยาหมดให้ระบบซื้อให้เอง' : '👑 VIP เท่านั้น: ซื้อยาได้ทุกที่ ไม่ต้องกลับบ้าน', 9, vip ? '#ffe7a0' : '#8a7a60'));
     if (vip) [['ซื้อให้เอง', p.vipAuto, () => set({ vipAuto: true })], ['ฉันซื้อเอง', !p.vipAuto, () => set({ vipAuto: false })]].forEach(([t, on, cb], j) =>
       c.add(k.button(bx + j * (bw * 2 + 8), vy - 1, bw * 2 + 4, 20, t as string, cb as () => void, { size: 8.5, color: on ? 0x1f5a2a : 0x3a3a3a })));
-    const buys: [string, string, number][] = [['hp_potion', '❤ เล็ก', 5], ['hp_potion', '❤ เล็ก', 20], ['hp_potion_l', '❤ ใหญ่', 5], ['mp_potion', '💧 MP', 5]];
-    const pw = (W - 32 - 3 * 6) / 4;
+    const buys: [string, string, number][] = [['hp_potion', '❤ เล็ก', 5], ['hp_potion', '❤ เล็ก', 20], ['hp_potion_l', '❤ ใหญ่', 5], ['mp_potion', '💧 MP', 5], ['mp_potion_l', '💧 ใหญ่', 5]];
+    const pw = (W - 32 - 4 * 6) / 5;
     buys.forEach(([id, nm, q], j) => {
       const cost = itemDef(id).price * q;
       c.add(k.button(x + 16 + j * (pw + 6), vy + 26, pw, 26, `${nm} x${q}  💰${cost}`, () => {

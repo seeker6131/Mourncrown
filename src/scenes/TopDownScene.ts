@@ -2209,7 +2209,7 @@ export class TopDownScene extends Phaser.Scene {
     if (now < (kind === 'hp' ? this.potT : this.mpT)) return false;
     if (kind === 'hp' ? s.hp >= d.maxHp : s.mp >= d.maxMp) { if (manual) bus.emit(EV.TOAST, kind === 'hp' ? 'HP เต็มแล้ว' : 'MP เต็มแล้ว', '#c8d8c0'); return false; }
     let it = pickPotion(s, kind);
-    if (!it && vipActive(s) && potOf(s).vipAuto && !refused(act('autoPotion', { id: kind === 'mp' ? 'mp_potion' : potOf(s).big ? 'hp_potion_l' : 'hp_potion' }))) it = pickPotion(s, kind);   // VIP: buys one by itself (if chosen)
+    if (!it && vipActive(s) && potOf(s).vipAuto && !refused(act('autoPotion', { id: kind === 'mp' ? (potOf(s).big ? 'mp_potion_l' : 'mp_potion') : potOf(s).big ? 'hp_potion_l' : 'hp_potion' }))) it = pickPotion(s, kind);   // VIP: buys one by itself (if chosen)
     if (!it) { if (manual) { sfx.error(); bus.emit(EV.TOAST, kind === 'hp' ? 'ยา HP หมด — ซื้อที่ร้านค้า' : 'ยา MP หมด — ซื้อที่ร้านค้า', '#ff8a6a'); } return false; }
     const r = act('useItem', { uid: it.uid }) as { heal: number; mana: number } | null; if (!r) return false;
     if (kind === 'hp') this.potT = now + POT_CD; else this.mpT = now + POT_CD;

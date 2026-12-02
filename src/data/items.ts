@@ -169,6 +169,7 @@ export const ITEMS: Record<string, ItemDef> = {
   elix_frosttear: { id: 'elix_frosttear', name: 'ยาเทพเหมันต์', type: 'consumable', icon: 'elix_frosttear', desc: 'DEF +70% HP +40% นาน 10 นาที', price: 2000, rarity: 3, elixir: { def: 70, hp: 40, mins: 10 }, stack: true },
   elix_god: { id: 'elix_god', name: 'ยาสุดยอดมงกุฎกลวง', type: 'consumable', icon: 'elix_god', desc: 'ทุกค่าพลัง +40% คริ +20% ตีเร็ว +25% EXP +100% นาน 15 นาที', price: 6000, rarity: 4, elixir: { atk: 40, def: 40, hp: 40, crit: 20, aspd: 25, exp: 100, mins: 15 }, stack: true },
   mp_potion: { id: 'mp_potion', name: 'ยามานา', type: 'consumable', icon: 'potion_mp', desc: 'ฟื้นฟู MP 60 + 10% ของ MP สูงสุด', price: 45, rarity: 0, mana: 60, manaPct: 10, stack: true },
+  mp_potion_l: { id: 'mp_potion_l', name: 'ยามานาใหญ่', type: 'consumable', icon: 'potion_mp_l', desc: 'ฟื้นฟู MP 150 + 25% ของ MP สูงสุด', price: 120, rarity: 1, mana: 150, manaPct: 25, stack: true },   // (player Prx 2 Dec: the mages' mana shield empties MP — a big one like the big HP potion)
   // Materials
   slime_gel: { id: 'slime_gel', name: 'เจลสไลม์', type: 'material', icon: 'gel', desc: 'เจลเหนียวหนืด ขายได้', price: 8, rarity: 0, stack: true },
   spore_cap: { id: 'spore_cap', name: 'หมวกเห็ดสปอร์', type: 'material', icon: 'spore', desc: 'วัตถุดิบเควสต์และยา', price: 12, rarity: 0, stack: true },
@@ -209,7 +210,7 @@ export function itemDef(id: string): ItemDef {
 }
 
 /** the NPC shop sells supplies, not gear (gear comes from drops, the forge and the player market) */
-export const SHOP_STOCK = ['hp_potion', 'hp_potion_l', 'mp_potion', 'scroll_return', 'ration', 'tonic_atk', 'tonic_def', 'tonic_exp', 'tonic_stamina', 'mana_shard'];
+export const SHOP_STOCK = ['hp_potion', 'hp_potion_l', 'mp_potion', 'mp_potion_l', 'scroll_return', 'ration', 'tonic_atk', 'tonic_def', 'tonic_exp', 'tonic_stamina', 'mana_shard'];
 /** mana crystals the shop sells per day */
 export const SHOP_SHARD_DAILY = 5;
 

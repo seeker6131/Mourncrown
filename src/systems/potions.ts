@@ -53,11 +53,11 @@ type PS = GameState & { pot?: Partial<PotSet> };
 export const potOf = (s: GameState): PotSet => { const p = (s as PS).pot ?? {}; return { ...POT_DEFAULT, ...p, aElite: p.aElite ?? p.aBoss ?? POT_DEFAULT.aElite }; };
 export function setPot(s: GameState, ch: Partial<PotSet>) { (s as PS).pot = { ...potOf(s), ...ch }; }
 
-const HP_IDS = ['hp_potion_l', 'hp_potion'], MP_IDS = ['mp_potion'];
+const HP_IDS = ['hp_potion_l', 'hp_potion'], MP_IDS = ['mp_potion_l', 'mp_potion'];
 /** the potion this hero would drink now (by the setting's order), or null */
 export function pickPotion(s: GameState, kind: 'hp' | 'mp') {
-  const ids = kind === 'mp' ? MP_IDS : potOf(s).big ? HP_IDS : [...HP_IDS].reverse();
-  for (const id of ids) { const it = s.inventory.find(i => i.id === id); if (it) return it; }
+  const ids = (kind === 'mp' ? MP_IDS : HP_IDS), ord = potOf(s).big ? ids : [...ids].reverse();   // (the "big first" setting: both kinds)
+  for (const id of ord) { const it = s.inventory.find(i => i.id === id); if (it) return it; }
   return null;
 }
 /** how many potions of a kind the bag holds */

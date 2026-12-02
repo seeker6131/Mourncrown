@@ -5,6 +5,7 @@ export const RECIPES: Recipe[] = [
   // 🧪 potions from monster materials (director 23 Nov: potions scarcer — the kitchen and the market supply them)
   { out: 'hp_potion_l', qty: 2, need: { slime_gel: 3, wolf_pelt: 2 }, gold: 60, food: 4, kitchen: 1 },
   { out: 'mp_potion', qty: 3, need: { spore_cap: 3, wisp_essence: 1 }, gold: 40, food: 3, kitchen: 1 },
+  { out: 'mp_potion_l', qty: 2, need: { spore_cap: 3, wisp_essence: 2, slime_gel: 2 }, gold: 80, food: 5, kitchen: 1 },
   { out: 'tonic_stamina', qty: 1, need: { spore_cap: 3, slime_gel: 3, ore_iron: 2 }, gold: 500, food: 15, kitchen: 1 },
   { out: 'elix_iron', qty: 1, need: { ore_iron: 6 }, gold: 30, food: 4, kitchen: 1 },
   { out: 'elix_silver', qty: 1, need: { ore_silver: 6 }, gold: 50, food: 4, kitchen: 1 },
