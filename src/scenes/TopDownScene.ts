@@ -297,6 +297,8 @@ const navAuto = { on: false };
 const ROCKY = /^(rock_|ore_|pebble_|pp_\w+_(boulder|rockpile|vinerock|skullrock|crystal))/;
 /** ▶ AUTO: a roaming boss this close to the hero is fought first on the plain setting too (player report 27 Nov) */
 const WB_NEAR = 320;
+/** (Tom / BaNaNa 2 Dec) AUTO walks to loot this close — beyond a ranged hero's reach + the leap-back shot */
+const AUTO_LOOT_R = 460;
 export class TopDownScene extends Phaser.Scene {
   hero!: Phaser.GameObjects.Sprite;
   shadow!: Phaser.GameObjects.Image;
@@ -2547,7 +2549,7 @@ export class TopDownScene extends Phaser.Scene {
     if (s.auto) this.autoHome = { x: o.x, y: o.y, n: this.stageN };   // (AUTO's farm circle goes with the friend)
     return null;
   }
-  autoStep(time: number): [number, number] {
+  autoStep(time: number): [number, number] {   // (AUTO_LOOT_R: how far AUTO walks for loot)
     const s = S(), h = this.hero, d = derive(s);
     const bad = (o: object) => (this.autoBad.get(o) ?? 0) > time;
     const near = <T extends { x: number; y: number }>(list: T[]) => list.reduce<T | null>((b, q) => !b || Math.hypot(q.x - h.x, q.y - h.y) < Math.hypot(b.x - h.x, b.y - h.y) ? q : b, null);
@@ -2580,7 +2582,7 @@ export class TopDownScene extends Phaser.Scene {
       if (noPot && ao.aNoPot === 'home') return quit('🧪 ยา HP หมด — ออโต้พาเดินกลับหมู่บ้าน', 'home');
       // pick up loot lying close by before the next fight
       const all0 = this.combat.alive(); if (this.autoBoss && (!all0.includes(this.autoBoss as never) || ao.aBoss === 'skip')) this.autoBoss = null;
-      const lt = !ao.aLoot || full || this.autoBoss ? null : near(this.combat.ground.filter(g => g.landed && !g.busy && !g.skip && g.retryT <= this.time.now && !bad(g) && Math.hypot(g.x - h.x, g.y - h.y) < 260 && inR(g)));   // (never walk to loot the VIP setting leaves on the ground: it went back and forth)
+      const lt = !ao.aLoot || full || this.autoBoss ? null : near(this.combat.ground.filter(g => g.landed && !g.busy && !g.skip && g.retryT <= this.time.now && !bad(g) && Math.hypot(g.x - h.x, g.y - h.y) < AUTO_LOOT_R && inR(g)));   // (never walk to loot the VIP setting leaves on the ground: it went back and forth)   // (Tom / BaNaNa 2 Dec: "drops left on the ground" — a ranged hero kills from ~150 away, the leap-back shot takes it further: 260 left them behind)
       if (lt) { const st = this.steer(lt, lt.x, lt.y, time); if (st) return st; }
       const big = (q: { boss: boolean; elite: boolean; wb?: boolean }) => q.boss || q.elite || !!q.wb;
       // (player report 24 Nov: "hitting the roaming boss, auto turns to a golden monster") a roaming boss is everyone's fight:
