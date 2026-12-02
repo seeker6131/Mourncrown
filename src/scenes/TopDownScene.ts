@@ -2957,7 +2957,7 @@ export class TopDownScene extends Phaser.Scene {
     const s = S(), h = this.hero;
     if (e.t === 'php') {
       if (e.id === me) {   // I was hit: the room's count is the truth (never more HP than it says)
-        if (isFpk(this.stageN) && S().auto && !this.pkActive() && e.by && this.link?.others.has(e.by)) { this.fpkLock = e.by; this.pkToggle(true, true); bus.emit(EV.TOAST, `⚔ ${tr('โดนตี! ออโต้สวนกลับ')}`, '#ff8a6a'); }   // (🩸 players 1 Dec: hit by a hero while on AUTO = strike back)
+        if (isFpk(this.stageN) && !this.pkAuto && e.by && this.link?.others.has(e.by) && (S().auto || this.pkOn || this.time.now - this.combat.fightT < 6000)) { this.fpkLock = e.by; this.pkAutoToggle(); bus.emit(EV.TOAST, `⚔ ${tr('โดนตี! ออโต้สวนกลับ')}`, '#ff8a6a'); }   // (🩸 director 2 Dec: farming (AUTO or by hand) and a hero strikes = AUTO vs players takes over at once, on the one who struck)
         const d = derive(s), hp = Math.round(d.maxHp * e.hp / 100); if (hp < s.hp) s.hp = Math.max(0, hp);
         this.pvpShow(h.x, h.y, e, me, true);
         { const by = this.link?.others.get(e.by), f = by ? (this.peers?.views.get(e.by)?.form ?? '') : ''; if (by) sfx.hitBy(atkLine(clsOfForm(f), f)); } sfx.hurt?.();   // (the blow landing on me, by their class, then my grunt)
@@ -3178,6 +3178,8 @@ export class TopDownScene extends Phaser.Scene {
   pkBad = new Map<string, number>();
   /** the hero being chased: how close we got and when (no progress for 5 s = let go) */
   pkChase: { id: string; d: number; t: number } | null = null;
+  /** when "nobody to hit" may be said again */
+  pkNoneT = 0;
   /** 🤖 AUTO hit players (director 1 Dec: "an AUTO for people beside the normal AUTO: it runs to find players and fires every skill itself") */
   pkAuto = false;
   /** hitting heroes now: the button held, AUTO hit players, or a tapped hero */
@@ -3215,9 +3217,10 @@ export class TopDownScene extends Phaser.Scene {
     if (d > want) {
       // (BaNaNa 2 Dec: "AUTO vs players sometimes lets go and runs to hit monsters mid-fight") a hero standing where the path
       //  finder sees no way (on a prop, by the water) is still chased straight on; only no progress at all for 5 s lets them go
+      //  (director 2 Dec: "hunt them until they fall") never let go: no way found = straight at them, the path is planned again
       const ch = this.pkChase; if (!ch || ch.id !== o.id || d < ch.d - 16) this.pkChase = { id: o.id, d, t: time };
+      if (time - this.pkChase!.t > 4000) { this.path = null; this.autoTarget = null; this.pkChase = { id: o.id, d, t: time }; }
       const st = this.steer(o, o.x, o.y, time); this.autoBad.delete(o);
-      if (time - this.pkChase!.t > 5000) { this.pkBad.set(o.id, time + 6000); if (this.fpkLock === o.id) this.fpkLock = ''; this.pkChase = null; return null; }
       return st ?? [(o.x - h.x) / d, (o.y - h.y) / d];
     }
     this.pkChase = null;
@@ -3258,7 +3261,7 @@ export class TopDownScene extends Phaser.Scene {
   /** the red ring under the locked hero, every frame */
   fpkLockDraw() {
     const o = this.pkActive() ? this.fpkLockOn() : null;
-    this.combat.pvpOnly = !!o;   // (🩸 a hero to hit: swings / skills touch heroes only)
+    this.combat.pvpOnly = this.pkActive();   // (🩸 director 2 Dec: hitting people is apart from monsters, 100% — in this mode no swing / skill ever touches a monster, target or not)
     if (!o) { this.fpkLockG?.clear(); this.fpkLockT?.setVisible(false); return; }
     if (!this.fpkLockG?.active) this.fpkLockG = this.add.graphics();
     if (!this.fpkLockT?.active) this.fpkLockT = this.add.text(0, 0, '🎯', { fontFamily: 'sans-serif', fontSize: '10px', resolution: 6 }).setOrigin(0.5, 1);
@@ -3554,7 +3557,7 @@ export class TopDownScene extends Phaser.Scene {
     let pkMoved = false;
     if (this.pkActive() && !mx && !my && !this.dead && !this.attacking && !this.panelBlocks && !this.selectUi) { const r = this.pkStep(time); if (r) { [mx, my] = r; pkMoved = true; } }   // (🩸 hitting heroes: a hero to go for comes first)
     if (pkMoved) { /* the hunt for a hero */ }
-    else if (this.pkAuto && isFpk(this.stageN) && !mx && !my && !this.dead && !this.attacking && !this.panelBlocks && !this.selectUi) [mx, my] = this.autoStep(time);   // (🤖 nobody on the map: farm monsters meanwhile)
+    else if (this.pkActive() && !mx && !my && !this.dead) { [mx, my] = [0, 0]; if (time > this.pkNoneT) { this.pkNoneT = time + 8000; bus.emit(EV.TOAST, `⚔ ${tr(this.pkAuto ? 'ไม่มีผู้เล่นอื่นในแมพ — ออโต้ตีคนรออยู่' : 'ไม่มีผู้เล่นในระยะ')}`, '#ffb08a'); } }   // (🤖 nobody to hit: stand still and say so — never monsters, director 2 Dec)
     else if (S().auto && !mx && !my && !this.dead && !this.attacking && !this.panelBlocks && !this.selectUi) [mx, my] = this.autoStep(time);
     else if (this.walkGoal && !this.dead && !this.attacking && !this.panelBlocks && !this.selectUi) [mx, my] = this.walkStep(time);
     const len = Math.hypot(mx, my);

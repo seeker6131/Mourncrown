@@ -453,6 +453,7 @@ export class Combat {
   }
   /** (4th skills) a monster held in place: a glowing bond under it and stars over its head for the time */
   stunMon(m: Mon, ms: number, col: number) {
+    if (this.pvpOnly) return;
     const now = this.s.time.now; m.ccT = now + ms;
     const g = this.s.add.ellipse(m.x, m.y + 2, m.m.size * 0.9, m.m.size * 0.34).setStrokeStyle(2, col, 0.95).setFillStyle(col, 0.18).setDepth(m.y - 1).setBlendMode(Phaser.BlendModes.ADD);
     const st = this.s.add.text(m.x, m.y - m.m.size * 0.85, '✦ ✦', { fontFamily: 'sans-serif', fontSize: '8px', color: '#fff6b0', stroke: '#2a1a00', strokeThickness: 2, resolution: 4 }).setOrigin(0.5).setDepth(99990);
@@ -641,7 +642,7 @@ export class Combat {
       }
       case 'nova': {
         const r = sk.radius ?? 64, nt = sk.atTarget ? this.nearest(RANGED_REACH + 40)[0] : undefined, c = nt ? { x: nt.x, y: nt.y } : { x: h.x, y: h.y };   // (atTarget: the burst lands on the target)
-        if (sk.pull) {   // (4th skills) monsters around are dragged into the middle first (never bosses / the room's own)
+        if (sk.pull && !this.pvpOnly) {   // (4th skills) monsters around are dragged into the middle first (never bosses / the room's own) — never in "hit people" mode
           for (const m of this.alive()) if (!m.boss && !m.wb && !m.wbg && (m.local || !this.mirror) && Math.hypot(m.x - c.x, m.y - c.y) < sk.pull) {
             const a2 = Math.atan2(m.y - c.y, m.x - c.x), to = { x: c.x + Math.cos(a2) * 18, y: c.y + Math.sin(a2) * 12 };
             if (this.s.isBlocked(to.x, to.y)) continue;
@@ -833,6 +834,7 @@ export class Combat {
     this.s.tweens.add({ targets: m.sp, scaleY: { from: m.sp.scaleY * 0.85, to: m.sp.scaleY }, duration: 340, ease: 'Back.easeOut' });   // a crouch, then the jump
   }
   hurtMon(m: Mon, dmg: number, crit: boolean, magic = false, fxDone = false) {
+    if (this.pvpOnly) return;   // (🩸 director 2 Dec: in "hit people" mode nothing ever touches a monster — no damage, no thorns, no area skill)
     if (!m.alive) return;
     const net = this.live;
     const viaRoom = !!net && !m.local;
