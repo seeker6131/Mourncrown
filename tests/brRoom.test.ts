@@ -6,7 +6,7 @@ import { brRound, BR_DC_MS } from '../src/systems/br';
 function world() {
   const socks: FakeWS[] = [], calls: { path: string; id: string; body: string }[] = [], store = new Map<string, unknown>();
   const state = { getWebSockets: (tag?: string) => socks.filter(w => !w.closed && (!tag || w.att?.id === tag)), acceptWebSocket() {}, waitUntil() {}, storage: { get: async (k: string) => store.get(k), put: async (k: string, v: unknown) => { store.set(k, JSON.parse(JSON.stringify(v))); }, setAlarm: async () => {} } };
-  const stat = { pw: 3000, atk: 3000, matk: 3000, def: 100, hp: 6000, crit: 0, iv: 700, cls: 'sword', lv: 50 };
+  const stat = { pw: 3000, atk: 500, matk: 500, def: 100, hp: 6000, crit: 0, iv: 700, cls: 'sword', lv: 50 };
   const env = { PLAYER: { idFromName: (x: string) => x, get: (id: string) => ({ fetch: async (r: Request) => { const u = new URL(r.url); calls.push({ path: u.pathname, id, body: r.method === 'POST' ? await r.text() : '' }); return new Response(JSON.stringify(u.pathname === '/pvpstat' ? stat : { ok: 1 })); } }) }, ROOM: { idFromName: (x: string) => x, get: () => ({ fetch: async () => new Response('{}') }) } };
   return { socks, calls, store, room: new Room(state as never, env as never) };
 }

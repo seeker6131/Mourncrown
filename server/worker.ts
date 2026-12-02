@@ -7,8 +7,7 @@ import { skinOn, setSkinEv, skinEvOn, SG_EVENT_DAYS, SKIN_EV_FIRST, SKIN_EV_XMAS
 import { SBOX, SBOX_MAX, SBOX_PRICE, sboxMilestones, sboxGive, sboxCapNow } from '../src/systems/secretBox';
 import { PROMO, PROMO_MAX, PROMO_PER_POST, PROMO_WAIT_MAX, PROMO_DAY_MAX, promoGive } from '../src/systems/promoBox';
 import { REF_ON, REF_NEW_DIA, REF_INVITER_DIA, REF_WING_AT, REF_WING, REF_MAX, REF_DAYS, REF_AGE, REF_KILLS, refCode } from '../src/systems/refer';
-import { loseWarBag, warBag, PVP_SHIELD_MS, pvpDamage, pvpCrit, type PvStat } from '../src/systems/pvp';
-import { pvpStatOf } from '../src/systems/pvpStat';
+import { loseWarBag, warBag, PVP_SHIELD_MS, pvpDamage } from '../src/systems/pvp';
 import { CHEST_LIFE, CHEST_OPEN_MS, CHEST_REACH, CHEST_SIGHT } from '../src/systems/pvpChest';
 import { brRoundById, brZone, brResult, brPay, brRoll, BR_CHESTS, BR_DC_MS, BR_MIN_TEAMS, BR_TEAM_MAX, BR_ZONE_DMG, type BrPrize } from '../src/systems/br';
 import { PVP_FEE } from '../src/systems/pvp';
@@ -1149,19 +1148,12 @@ const roomCap = (room: string) => room === 'chat-world' ? 5000 : room.startsWith
 // Positions are relayed as they come (the sender is rate-limited), chat is filtered. Uses the hibernation WebSocket
 // API so an idle room costs nothing. Monsters are still each player's own (step 3 moves combat here).
 interface Who { /** 🩸 Free PK: told who holds the throne; the last skill that struck a hero */ fkSeen?: boolean; psT?: number; /** 🏃 where the room trusts the hero to be, when, its store of distance, the last long jump, odd steps, held until, corrections (src/server/moveCheck.ts) */ tx?: number; ty?: number; tT?: number; bk?: number; jT?: number; sk?: number[]; hold?: number; fixN?: number; fixT0?: number; /** ⚔ real damage a second (Player /lv) and the hits held back by the cap in this minute */ dps?: number; wbud?: number; wbudT?: number; hitN?: number; clip?: number; clipT?: number; clipFlagT?: number; /** 🏃 speed watch: the last spot / when, the distance and time walked in this window, windows too fast in a row, last flag */ sx?: number; sy?: number; sT?: number; sD?: number; sMs?: number; sBad?: number; sFlagT?: number; id: string; room: string; name: string; lv?: number; lvT?: number; /** 👑 supporter tier (from the Player, every 10 min) */ sup?: number; supT?: number; /** 🎟 the season plate worn (5) */ pl?: number; /** 🛡 what the hero really owns (Player /lv) */ own?: Looks | null; p?: Record<string, unknown>; n: number; win: number; chatT: number; join: number; bud: number; budT: number;
-  /** ⚔ PvP: the hero's fighting numbers (from its Player), server-side HP, last hit sent, fallen at */ pv?: PvStat & { t: number }; /** ⚔ when each skill last struck a hero (its own cooldown) */ skT?: Record<string, number>; php?: number; phT?: number; paT?: number; dead?: number; /** 📦 the chest this game was shown / hinted about */ pcs?: number; pch?: number; /** ⚔ the round this game was sent the teams of */ brSeen?: number }
+  /** ⚔ PvP: the hero's fighting numbers (from its Player), server-side HP, last hit sent, fallen at */ pv?: { pw: number; atk: number; matk: number; def: number; hp: number; crit: number; iv: number; cls: string; lv: number; t: number }; php?: number; phT?: number; paT?: number; dead?: number; /** 📦 the chest this game was shown / hinted about */ pcs?: number; pch?: number; /** ⚔ the round this game was sent the teams of */ brSeen?: number }
 const RUDE = ['fuck', 'shit', 'bitch', 'dick', 'เหี้ย', 'ควย', 'สัส', 'เย็ด', 'ระยำ', 'ชาติหมา', 'หี', 'แตด'];
 const cleanChat = (t: string) => { let o = t.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 90); for (const w of RUDE) o = o.split(w).join('*'.repeat(w.length)); return o; };
 type WbDone = { at: number; killed: boolean; last?: string; lastName?: string; paid?: boolean };
 /** one hero on the world boss board: name, total damage, level at the latest hit (→ the board by level) */
 type WbRow = [string, number, number?];
-/** ⚔ the skill a strike names: one of the hero's own attack skills, no sooner than 80% of its cooldown since it last struck
- *  (false = too soon: dropped); a strike naming none (an old game) or another skill: null (counted as an average skill) */
-function pvSkill(me: Who, a: PvStat, s: unknown, now: number): string | null | false {
-  const id = typeof s === 'string' ? s.slice(0, 24) : '', k = id ? a.sk?.[id] : undefined; if (!k) return null;
-  const t = (me.skT ??= {}); if (now - (t[id] ?? 0) < k.cd * 0.8) return false;
-  t[id] = now; return id;
-}
 /** a shared map's kill pay leaves the room this long after the monster falls (kills in that window go in one call) */
 const PAY_SOON_MS = 250;
 export class Room {
@@ -1734,9 +1726,8 @@ export class Room {
     const skill = m.k === 'sk', ranged = a.cls === 'archer' || a.cls === 'mage';
     if (now - (me.paT ?? 0) < Math.max(450, a.iv * 0.8) * (skill ? 0.5 : 1)) return;   // (as fast as the hero really swings)
     const dist = Math.hypot(tp.x - meP.x, tp.y - meP.y); if (dist > (ranged || skill ? 180 : 64)) return;
-    const sid = skill ? pvSkill(me, a, m.s, now) : null; if (sid === false) return;
     me.paT = now;
-    const dmg = pvpDamage(a, bb, { skill: sid ?? skill, crit: pvpCrit(a) }); b!.dmg[me.id] = (b!.dmg[me.id] ?? 0) + dmg;
+    const dmg = pvpDamage(a, bb, { skill, dist, crit: Math.random() < Math.min(0.5, a.crit) }); b!.dmg[me.id] = (b!.dmg[me.id] ?? 0) + dmg;
     // (the server's count, never above what the game says; it climbs back by regen / potions / life steal at most 4% of max HP a second)
     const back = tg.php === undefined ? bb.hp : Math.min(bb.hp, tg.php + (now - (tg.phT ?? now)) / 1000 * bb.hp * 0.04);
     const cur = Math.min(back, bb.hp * Math.max(1, tp.hp) / 100) - dmg; tg.phT = now;
@@ -1795,9 +1786,8 @@ export class Room {
     //  shots), and the reach allows for the target shown 330 ms in the past on the shooter's screen (net/interp.ts DELAY)
     if (skill ? now - (me.psT ?? 0) < 300 : now - (me.paT ?? 0) < Math.max(270, a.iv * 0.85)) return;
     const dist = Math.hypot(tp.x - meP.x, tp.y - meP.y); if (dist > (ranged || skill ? 240 : 100)) return;
-    const sid = skill ? pvSkill(me, a, m.s, now) : null; if (sid === false) return;
     if (skill) me.psT = now; else me.paT = now; (ws as WSX).serializeAttachment(me);
-    const crit = pvpCrit(a), dmg = pvpDamage(a, bb, { skill: sid ?? skill, crit });
+    const crit = Math.random() < Math.min(0.5, a.crit), dmg = pvpDamage(a, bb, { skill, dist, crit });
     // (the server's count, never above what the game says; it climbs back by regen / potions / life steal at most 4% of max HP a second)
     const back = tg.php === undefined ? bb.hp : Math.min(bb.hp, tg.php + (now - (tg.phT ?? now)) / 1000 * bb.hp * 0.04);
     const cur = Math.min(back, bb.hp * Math.max(1, tp.hp) / 100) - dmg; tg.phT = now; tg.php = Math.max(0, cur);
@@ -1860,9 +1850,8 @@ export class Room {
     const skill = m.k === 'sk', ranged = st.cls === 'archer' || st.cls === 'mage';
     if (now - (me.paT ?? 0) < Math.max(450, st.iv * 0.8) * (skill ? 0.5 : 1)) return;
     const dist = Math.hypot(tp.x - meP.x, tp.y - meP.y); if (dist > (ranged || skill ? 180 : 64)) return;
-    const sid = skill ? pvSkill(me, st, m.s, now) : null; if (sid === false) return;
     me.paT = now; (ws as WSX).serializeAttachment(me);
-    const crit = pvpCrit(st), dmg = pvpDamage(st, bb, { skill: sid ?? skill, crit });
+    const crit = Math.random() < Math.min(0.5, st.crit), dmg = pvpDamage(st, bb, { skill, dist, crit });
     const back = tg.php === undefined ? bb.hp : Math.min(bb.hp, tg.php + (now - (tg.phT ?? now)) / 1000 * bb.hp * 0.04);
     const cur = Math.min(back, bb.hp * Math.max(1, tp.hp) / 100) - dmg; tg.phT = now; tg.php = Math.max(0, cur);
     this.send({ t: 'php', id: tg.id, by: me.id, dmg, hp: Math.max(0, Math.round(100 * cur / bb.hp)), ...(skill ? { k: 1 } : {}), ...(crit ? { c: 1 } : {}) });
@@ -2674,7 +2663,7 @@ export class Player {
     if (u.pathname === '/gid') return new Response(JSON.stringify({ gid: (this.st as { guildId?: string } | null)?.guildId ?? null, lv: Number(this.st?.level) || 1 }));
     // ⚔ PvP (src/systems/pvp.ts): the map room asks for the hero's fighting numbers, takes the war bag of a fallen hero,
     // and hands loot picked up from the battlefield ground to whoever reached it
-    if (u.pathname === '/pvpstat') { const st = this.st as unknown as GameState | null; if (!st) return new Response('{}'); return new Response(JSON.stringify(pvpStatOf(st))); }   // (⚔ the real numbers of the character page + its attack skills — systems/pvpStat.ts)
+    if (u.pathname === '/pvpstat') { const st = this.st as unknown as GameState | null; if (!st) return new Response('{}'); const d = derive(st, 0.5); return new Response(JSON.stringify({ pw: d.power, atk: d.atk, matk: d.matk, def: d.def, hp: d.maxHp, crit: d.crit, iv: d.attackInterval, cls: (st as { cls?: string }).cls ?? 'novice', lv: st.level })); }
     if (u.pathname === '/pvpdie' && this.st) {
       const b = this.snap(), out = loseWarBag(this.st as unknown as GameState);
       this.dirty = true; await this.persist();
