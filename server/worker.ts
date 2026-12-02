@@ -1776,11 +1776,11 @@ export class Room {
     if (skill ? now - (me.psT ?? 0) < 300 : now - (me.paT ?? 0) < Math.max(270, a.iv * 0.85)) return;
     const dist = Math.hypot(tp.x - meP.x, tp.y - meP.y); if (dist > (ranged || skill ? 240 : 100)) return;
     if (skill) me.psT = now; else me.paT = now; (ws as WSX).serializeAttachment(me);
-    const dmg = pvpDamage(a, bb, { skill, dist, crit: Math.random() < Math.min(0.5, a.crit) });
+    const crit = Math.random() < Math.min(0.5, a.crit), dmg = pvpDamage(a, bb, { skill, dist, crit });
     // (the server's count, never above what the game says; it climbs back by regen / potions / life steal at most 4% of max HP a second)
     const back = tg.php === undefined ? bb.hp : Math.min(bb.hp, tg.php + (now - (tg.phT ?? now)) / 1000 * bb.hp * 0.04);
     const cur = Math.min(back, bb.hp * Math.max(1, tp.hp) / 100) - dmg; tg.phT = now; tg.php = Math.max(0, cur);
-    this.send({ t: 'php', id: tg.id, by: me.id, dmg, hp: Math.max(0, Math.round(100 * cur / bb.hp)) });
+    this.send({ t: 'php', id: tg.id, by: me.id, dmg, hp: Math.max(0, Math.round(100 * cur / bb.hp)), ...(skill ? { k: 1 } : {}), ...(crit ? { c: 1 } : {}) });   // (a skill / a critical: the games show it bigger — director 2 Dec "like ROV")
     if (cur > 0) { (tw.w as WSX).serializeAttachment(tg); return; }
     tg.dead = now; tg.php = undefined; (tw.w as WSX).serializeAttachment(tg);
     this.send({ t: 'pkill', id: tg.id, name: tg.name, by: me.id, kname: me.name });
@@ -1840,10 +1840,10 @@ export class Room {
     if (now - (me.paT ?? 0) < Math.max(450, st.iv * 0.8) * (skill ? 0.5 : 1)) return;
     const dist = Math.hypot(tp.x - meP.x, tp.y - meP.y); if (dist > (ranged || skill ? 180 : 64)) return;
     me.paT = now; (ws as WSX).serializeAttachment(me);
-    const dmg = pvpDamage(st, bb, { skill, dist, crit: Math.random() < Math.min(0.5, st.crit) });
+    const crit = Math.random() < Math.min(0.5, st.crit), dmg = pvpDamage(st, bb, { skill, dist, crit });
     const back = tg.php === undefined ? bb.hp : Math.min(bb.hp, tg.php + (now - (tg.phT ?? now)) / 1000 * bb.hp * 0.04);
     const cur = Math.min(back, bb.hp * Math.max(1, tp.hp) / 100) - dmg; tg.phT = now; tg.php = Math.max(0, cur);
-    this.send({ t: 'php', id: tg.id, by: me.id, dmg, hp: Math.max(0, Math.round(100 * cur / bb.hp)) });
+    this.send({ t: 'php', id: tg.id, by: me.id, dmg, hp: Math.max(0, Math.round(100 * cur / bb.hp)), ...(skill ? { k: 1 } : {}), ...(crit ? { c: 1 } : {}) });
     if (cur > 0) { (tw.w as WSX).serializeAttachment(tg); return; }
     tg.dead = now; tg.php = undefined; (tw.w as WSX).serializeAttachment(tg);
     a.kills[me.id] = (a.kills[me.id] ?? 0) + 1; a.deaths[tg.id] = (a.deaths[tg.id] ?? 0) + 1; a.names[me.id] ??= me.name; a.names[tg.id] ??= tg.name;

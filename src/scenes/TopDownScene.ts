@@ -87,6 +87,7 @@ import { FashionPlaza, plazaLamps, plazaLamp, plazaProp, type FRow } from '../wo
 import { Culler } from '../world/cull';
 import { ARENA, isArena, FPK, isFpk, FPK_LAND } from '../world/stages';
 import { fpkFlag, FPK_SHIELD_MS } from '../systems/fpk';
+import { fontText } from '../world/dmgFont';
 import { arenaFlag, ARENA_RESPAWN_MS } from '../systems/arena';
 /** ⚔ the Golden Temple's PixelLab pictures (art-source/pixellab/duel → src/assets/td/duel), loaded as duel_<name> there */
 const DUEL_PNG = import.meta.glob('../assets/td/duel/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
@@ -2927,14 +2928,35 @@ export class TopDownScene extends Phaser.Scene {
     }
     if (best) this.link.pa(best.id, k);
   }
+  /** ⚔ a hit between heroes, shown so nobody wonders whether it landed (director 2 Dec: "clear damage numbers, the skill seen
+   *  landing — like ROV"): a big number (mine: gold, a skill: orange, a critical: red and bigger, on me: red), the impact of the
+   *  attacker's class on the one struck (a skill: bigger), a white flash on them, a little shake when a heavy blow lands on me */
+  pvpShow(x: number, y: number, e: { id: string; by: string; dmg: number; k?: number; c?: number }, me: string, onMe: boolean) {
+    const mine = e.by === me, big = !!e.k || !!e.c;
+    const col = onMe ? '#ff4a3a' : mine ? (e.c ? '#ff3a3a' : e.k ? '#ffa030' : '#ffe04a') : '#ffffff';
+    const size = onMe ? (big ? 16 : 14) : mine ? (e.c ? 18 : e.k ? 16 : 14) : (big ? 13 : 11);
+    { const tx = fontText(this, x + (Math.random() - 0.5) * 14, y - 46, String(e.dmg), col, size * 1.35).setDepth(99999).setScale(1.5);   // (big, pops in, stays a moment)
+      this.tweens.add({ targets: tx, scale: 1, duration: 140, ease: 'Back.easeOut' });
+      this.tweens.add({ targets: tx, y: y - 74, duration: 1400, ease: 'Quad.easeOut' });
+      this.tweens.add({ targets: tx, alpha: 0, delay: 950, duration: 450, onComplete: () => tx.destroy() }); }
+    if (e.c) { const cr = this.add.text(x, y - 80, '💥', { fontFamily: 'sans-serif', fontSize: '16px', resolution: 4 }).setOrigin(0.5).setDepth(99999); this.tweens.add({ targets: cr, y: y - 96, alpha: 0, delay: 600, duration: 700, onComplete: () => cr.destroy() }); }
+    const f = this.peers?.views.get(e.by)?.form ?? (mine ? this.F.key : ''), cls = mine ? (S().cls ?? 'novice') : clsOfForm(f);
+    const hit = e.k ? 'fx_hit_crit' : cls === 'archer' ? 'fx_hit_arrow' : cls === 'mage' ? 'fx_hit_magic' : cls === 'cleric' ? 'fx_hit_holy' : 'fx_hit_sword';
+    fx2(this, hit, x, y - 18, y + 2, e.k ? 1.35 : e.c ? 1.15 : 0.95);
+    if (e.k && mine) fx2(this, 'fx_hit_crit', x, y - 8, y + 3, 0.8);   // (my skill landing: a second burst)
+    const sp = onMe ? this.hero : this.peers?.views.get(e.id)?.sp;
+    if (sp?.active) { sp.setTintFill(onMe ? 0xff8a7a : 0xffffff); this.time.delayedCall(80, () => { if (sp.active) sp.clearTint(); }); }
+    if (onMe && big) this.cameras.main.shake(110, 0.004);
+  }
   pvpEvent(e: Extract<RoomEvent, { t: 'php' | 'pkill' | 'pdrop' | 'pgone' }>, me: string) {
     const s = S(), h = this.hero;
     if (e.t === 'php') {
       if (e.id === me) {   // I was hit: the room's count is the truth (never more HP than it says)
         if (isFpk(this.stageN) && S().auto && !this.pkActive() && e.by && this.link?.others.has(e.by)) { this.fpkLock = e.by; this.pkToggle(true, true); bus.emit(EV.TOAST, `⚔ ${tr('โดนตี! ออโต้สวนกลับ')}`, '#ff8a6a'); }   // (🩸 players 1 Dec: hit by a hero while on AUTO = strike back)
         const d = derive(s), hp = Math.round(d.maxHp * e.hp / 100); if (hp < s.hp) s.hp = Math.max(0, hp);
-        this.combat.float(h.x, h.y - 40, `-${e.dmg}`, '#ff5a4a', 11); h.setTintFill(0xff8a7a); this.time.delayedCall(80, () => h.clearTint()); { const by = this.link?.others.get(e.by), f = by ? (this.peers?.views.get(e.by)?.form ?? '') : ''; if (by) sfx.hitBy(atkLine(clsOfForm(f), f)); } sfx.hurt?.();   // (the blow landing on me, by their class, then my grunt)
-      } else { const o = this.link?.others.get(e.id); if (o) { o.hp = e.hp; this.combat.float(o.x, o.y - 40, `-${e.dmg}`, e.by === me ? '#ffd84a' : '#ffffff', 10); if (e.by === me) { sfx.hit(); fx2(this, 'fx_hit_crit', o.x, o.y - 18, o.y + 2, 0.8); } } }   // (⚔ my hit on a hero: its sound + a spark on them — director: "no hit sound")
+        this.pvpShow(h.x, h.y, e, me, true);
+        { const by = this.link?.others.get(e.by), f = by ? (this.peers?.views.get(e.by)?.form ?? '') : ''; if (by) sfx.hitBy(atkLine(clsOfForm(f), f)); } sfx.hurt?.();   // (the blow landing on me, by their class, then my grunt)
+      } else { const o = this.link?.others.get(e.id); if (o) { o.hp = e.hp; this.pvpShow(o.x, o.y, e, me, false); if (e.by === me) sfx.hit(); } }
       return;
     }
     if (e.t === 'pkill') {
