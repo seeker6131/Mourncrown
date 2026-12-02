@@ -14,7 +14,7 @@ import { SETS } from '../data/sets';
 import { isEquipped } from '../systems/inventory';
 import { invSize } from '../core/state';
 import {
-  guildOf, meOf, isOfficer, hallLv, whLv, barracksLv, gbLv, tCap, villageCost, goals, rivals, rivalStructs, raidsLeft, repairCost, homeOf, houseLv, defensePower, isRuin, bldRepairCost, houseRepairCost,
+  guildOf, meOf, isOfficer, hallLv, whLv, barracksLv, gbLv, tCap, villageCost, goals, rivals, isRevenge, rivalStructs, raidsLeft, repairCost, homeOf, houseLv, defensePower, isRuin, bldRepairCost, houseRepairCost,
   guildUnlocked, guildOffers, guardsTotal, guardFoodH, houseCost, produce, season, seasonBoard, weekEnd, SEASON_REWARD,
 } from '../systems/guild';
 import {
@@ -257,10 +257,11 @@ export function buildGuild(h: GuildHost, c: Phaser.GameObjects.Container) {
       T(L + 8, top + 6, `ปล้นได้อีกวันนี้ ${raidsLeft(s)} ครั้ง • ${sh > 0 ? `โล่ของเรายังอยู่ ${hrs(sh)} (ไปปล้น = โล่หาย)` : 'ไม่มีโล่'} • ระบบจับคู่หมู่บ้านพลังใกล้กันให้ 3 แห่งต่อวัน`, 8, '#ffe7a0', CW - 16);
       T(L + 8, top + 22, '⚔ สงคราม: ระบบสู้ให้ 4 นาที กองเราบุกเขา–กองเขาบุกเรา พร้อมกัน ดูสด/ลงไปช่วยได้ทั้งสองฝั่ง ฝั่งที่หมู่บ้านเหลือมากกว่าชนะ • 🗡 ปล้นเดี่ยว: เข้าไปตีเอง 3 นาที', 7.5, '#9ad8ff', CW - 16);
       if (!rivals(s).length) T(L + 8, top + 70, '🏳 ยังไม่มีกิลด์อื่นให้บุก — ระบบหาให้ใหม่ทุก 30 นาที (มีแต่กิลด์ของผู้เล่นจริง)', 9, '#c8b89a');
-      rivals(s).forEach((r, i) => {
-        const by = top + 50 + i * 64, st = rivalStructs(r), rich = r.treasury.gold + r.treasury.wood + r.treasury.stone;
-        g.fillStyle(0x2a1d12, 0.9).fillRoundedRect(L + 6, by, CW - 12, 58, 4).lineStyle(1, GOLD_D, 1).strokeRoundedRect(L + 6, by, CW - 12, 58, 4);
-        T(L + 14, by + 4, `⚔ ${r.name}${r.real ? ' • กิลด์จริง' : ' • หมู่บ้านจำลอง'}`, 10, r.real ? '#ffd84a' : '#c8b89a');
+      const revs = rivals(s).filter(r => isRevenge(g0, r.id, now)), shown = [...revs, ...rivals(s).filter(r => !revs.includes(r))].slice(0, 3);   // (⚔ revenge first — three fit)
+      shown.forEach((r, i) => {
+        const rev = revs.includes(r), by = top + 50 + i * 64, st = rivalStructs(r), rich = r.treasury.gold + r.treasury.wood + r.treasury.stone;
+        g.fillStyle(rev ? 0x3a1410 : 0x2a1d12, 0.9).fillRoundedRect(L + 6, by, CW - 12, 58, 4).lineStyle(1, rev ? 0xff6a3a : GOLD_D, 1).strokeRoundedRect(L + 6, by, CW - 12, 58, 4);
+        T(L + 14, by + 4, rev ? `🔥 แก้แค้น! ${r.name} (ปล้นเรามา)` : `⚔ ${r.name}${r.real ? ' • กิลด์จริง' : ' • หมู่บ้านจำลอง'}`, 10, rev ? '#ff8a5a' : r.real ? '#ffd84a' : '#c8b89a');
         T(L + 14, by + 22, `หอกิลด์ Lv${r.hall} • ป้อม ${r.defenses.length} • ทหาร ${r.guards} • อาคาร ${st.length - r.defenses.length}`, 8, '#e8dcc0');
         T(L + 14, by + 38, `คลัง: ${rich > 60000 ? 'ร่ำรวย 💰💰💰' : rich > 25000 ? 'ปานกลาง 💰💰' : 'น้อย 💰'}`, 8, '#c8e8b0');
         c.add(k.button(R - 128, by + 6, 116, 26, '⚔ ประกาศสงคราม', () => { const rr = act('warStart', { id: r.id }); if (refused(rr)) { fail(rr); return; } WC.war = rr.war; WC.seen = 0; h.close(); bus.emit(EV.TOAST, `⚔ ประกาศสงครามกับ ${r.name}! กองทัพทั้งสองฝ่ายออกรบแล้ว`, '#ffd84a'); bus.emit('td:war', 'enemy'); }, { size: 9.5, color: 0x7a1a10, disabled: !off || raidsLeft(s) <= 0 }));

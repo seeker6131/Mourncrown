@@ -3060,6 +3060,11 @@ export class Guild {
         if (p && me) { const tier = Math.max(0, Number(p.tier) || 0); me.cls = String(p.cls ?? me.cls); me.lv = Number(p.level) || me.lv; me.t = Math.max(0, Math.min(Number(p.useTier ?? tier) || 0, tier)); if (p.look === 'f' || p.look === 'm') me.lk = p.look; }
       }
       try { await this.match(now); await this.board(now); } catch { /* the database is busy: keep yesterday's list */ }
+      // ⚔ (director 2 Dec) guilds that raided us lately: on the target list for revenge (outside the daily match) while not shielded
+      if (body.name === 'guildSync' || body.name === 'warStart' || body.name === 'raidStart') {
+        const L = this.g.rivals?.list ?? [], want = (this.g.rev ?? []).filter(x => x.until > now && !L.some(r => r.id === x.id));
+        if (want.length) { const got = (await Promise.all(want.map(x => this.snapOf(x.id.slice(2))))).filter((r): r is Rival => !!r); if (got.length) this.g.rivals = { ...(this.g.rivals ?? { day: dayKey(now) }), list: [...got, ...L] } as typeof this.g.rivals; }
+      }
       // going to war with a real guild: look at their village as it is now (they may have a shield by now)
       const aid = String((body.args as { id?: string } | undefined)?.id ?? '');
       if ((body.name === 'raidStart' || body.name === 'warStart') && aid.startsWith('g:')) {

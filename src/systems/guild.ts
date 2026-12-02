@@ -43,6 +43,9 @@ export interface GuildState {
   real?: boolean;
   /** (server) raids on real guilds waiting to be dealt to them */
   out?: RaidHit[];
+  /** ⚔ (director 2 Dec: "they raid us — we want to hit back") guilds that raided us lately: a war on them is open for REV_MS,
+   *  outside the daily match and its strength rule (the server puts them on the target list) */
+  rev?: { id: string; name: string; until: number }[];
   /** (server) the season board of the real guilds: this week and last week */
   board?: { at: number; week: number; list: { name: string; score: number }[]; prev: { name: string; score: number }[] };
   /** a guild war in progress (systems/war.ts) */
@@ -300,7 +303,7 @@ export function houseRepair(s: GameState): R | { ok: true } {
   me.houseDmg = 0; return { ok: true };
 }
 /** what burned in a raid on our village: share of each building's toughness lost (0..1), and our own house */
-export interface RaidHit { target: string; name: string; stars: number; destroyed: string[]; gain: Record<'gold' | 'wood' | 'stone' | 'food', number> }
+export interface RaidHit { target: string; /** the raiding guild's id (⚔ revenge) */ from?: string; name: string; stars: number; destroyed: string[]; gain: Record<'gold' | 'wood' | 'stone' | 'food', number> }
 export interface Wreck { b?: Partial<Record<GuildBld, number>>; house?: number; /** (war) members' houses by house plot: the share wrecked */ homes?: Record<number, number> }
 function applyWreck(s: GameState, w: Wreck) {
   const g = guildOf(s)!, me = meOf(s)!;
@@ -556,13 +559,16 @@ export function rivalStructs(r: Rival): RivalStruct[] {
   for (const q of r.defenses) out.push({ id: 'd:' + q.slot, kind: 'defense', type: q.type, level: q.level, hp: defStat(DEFENSES[q.type], q.level).hp, slot: q.slot });
   return out;
 }
+/** ⚔ revenge is open on this guild (it raided us within REV_MS) */
+export const REV_MS = 24 * 3600000;
+export const isRevenge = (g: { rev?: { id: string; until: number }[] }, id: string, now = Date.now()) => !!g.rev?.some(x => x.id === id && x.until > now);
 export function canRaid(s: GameState, id: string, now = Date.now()): R | { rival: Rival } {
   const g = guildOf(s); if (!g) return no('guild');
   if (!isOfficer(s)) return no('role');
   const day = dayKey(now); if (g.raids.day !== day) g.raids = { day, used: 0 };
   if (g.raids.used >= RAIDS_PER_DAY) return no('daily');
   const rv = rivals(s, now).find(x => x.id === id); if (!rv) return no('target');
-  if (rv.hall < hallLv(s, now) - 1) return no('weak');
+  if (rv.hall < hallLv(s, now) - 1 && !isRevenge(g, rv.id, now)) return no('weak');   // (⚔ revenge: whatever their strength)
   return { rival: rv };
 }
 /** raid result: stars from what was destroyed; loot = part of the rival's unprotected treasury + stored output */
@@ -578,7 +584,8 @@ export function raidResult(s: GameState, rv: Rival, destroyed: string[], now = D
   for (const k of RES) { gain[k] = Math.max(0, Math.min(gain[k], cap - g.treasury[k])); g.treasury[k] += gain[k]; }
   g.raids.used++; g.shieldUntil = Math.min(g.shieldUntil, now);   // attacking drops your own shield
   seasonAdd(s, stars * 10 + set.size, now);
-  if (rv.real) (g.out ??= []).push({ target: rv.id.slice(2), name: g.name, stars, destroyed: [...set], gain: { ...gain } });   // the server deals it to them
+  g.rev = g.rev?.filter(x => x.id !== rv.id);   // (⚔ revenge taken)
+  if (rv.real) (g.out ??= []).push({ target: rv.id.slice(2), from: g.id, name: g.name, stars, destroyed: [...set], gain: { ...gain } });   // the server deals it to them
   g.rivals.list = g.rivals.list.filter(x => x.id !== rv.id);
   const pts = Math.round((gain.gold * CONTRIB.gold + gain.wood + gain.stone * 1.5 + gain.food) / 10) + stars * 30; meOf(s)!.pts += pts;
   log(g, 'raid', `${meOf(s)!.name} ปล้น${rv.name} ${'⭐'.repeat(stars) || 'ไม่ได้ดาว'} ได้ 💰${gain.gold} 🪵${gain.wood} 🪨${gain.stone} 🍖${gain.food}`, now);
@@ -599,6 +606,8 @@ export function rivalOf(s: GameState, now = Date.now()): Rival {
 /** another guild raided this (real) guild: what it loses — the raider got less than this (no riches are made) */
 export function raidedBy(s: GameState, hit: RaidHit, now = Date.now()) {
   const g = guildOf(s)!, stars = Math.max(0, Math.min(3, Math.floor(hit.stars))), name = String(hit.name).slice(0, 24);
+  const revTxt = hit.from ? ' • ⚔ แก้แค้นได้ใน 24 ชม. (กิลด์ → แท็บ ⚔ สงคราม)' : '';
+  if (hit.from) g.rev = [{ id: 'g:' + String(hit.from), name, until: now + REV_MS }, ...(g.rev ?? []).filter(x => x.id !== 'g:' + String(hit.from) && x.until > now)].slice(0, 3);
   const lost = { gold: 0, wood: 0, stone: 0, food: 0 }, gone = new Set(hit.destroyed);
   for (const b of g.buildings) if (gone.has('b:' + b.type)) {
     b.dmg = 1;   // burnt down: it stops working until it is repaired
@@ -613,7 +622,7 @@ export function raidedBy(s: GameState, hit: RaidHit, now = Date.now()) {
   if (homes) for (const k of RES) { const n = Math.floor(g.treasury[k] * 0.02 * homes); g.treasury[k] -= n; lost[k] += n; }
   if (!stars) {
     seasonAdd(s, 8, now); g.shieldUntil = Math.max(g.shieldUntil, now + 4 * 3600000);
-    log(g, 'defend', `🛡 ${name} บุกแต่ป้องกันได้!`, now); g.unread.push(`🛡 กิลด์ ${name} บุกหมู่บ้าน แต่ป้อมและทหารป้องกันไว้ได้!`);
+    log(g, 'defend', `🛡 ${name} บุกแต่ป้องกันได้!`, now); g.unread.push(`🛡 กิลด์ ${name} บุกหมู่บ้าน แต่ป้อมและทหารป้องกันไว้ได้!${revTxt}`);
     return lost;
   }
   const take = RAID_TAKE[stars], free = 1 - vaultShare(whLv(s, now)); const txt: string[] = [];
@@ -622,7 +631,7 @@ export function raidedBy(s: GameState, hit: RaidHit, now = Date.now()) {
   const fallen = Math.min(guardsTotal(g), stars - 1); for (let i = 0; i < fallen; i++) { if (g.guards.spear) g.guards.spear--; else g.guards.archer--; }
   g.shieldUntil = Math.max(g.shieldUntil, now + SHIELD_H[stars] * 3600000);
   log(g, 'defend', `⚔ กิลด์ ${name} ปล้นหมู่บ้าน ${'⭐'.repeat(stars)} เสีย ${txt.join(' ')}`, now);
-  g.unread.push(`⚔ กิลด์ ${name} ปล้นหมู่บ้านได้ ${'⭐'.repeat(stars)} — เสีย ${txt.join(' ')}${fallen ? ` • ทหารเสียชีวิต ${fallen}` : ''}${gone.size ? ` • อาคาร/ป้อมพัง ${gone.size}` : ''} • ซ่อมได้ที่หน้าต่างกิลด์ • ได้โล่ ${SHIELD_H[stars]} ชม.`);
+  g.unread.push(`⚔ กิลด์ ${name} ปล้นหมู่บ้านได้ ${'⭐'.repeat(stars)} — เสีย ${txt.join(' ')}${fallen ? ` • ทหารเสียชีวิต ${fallen}` : ''}${revTxt}${gone.size ? ` • อาคาร/ป้อมพัง ${gone.size}` : ''} • ซ่อมได้ที่หน้าต่างกิลด์ • ได้โล่ ${SHIELD_H[stars]} ชม.`);
   return lost;
 }
 /** test buttons (DEV_TOOLS only, refused by the server for OBT): fill the treasury, skip 12 hours, an enemy raid right now */

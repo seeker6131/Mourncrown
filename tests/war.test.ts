@@ -87,3 +87,21 @@ describe('guild war between REAL guilds (online)', () => {
     expect(r.rank).toBe(5); expect(r.dragon).toBe(false);   // first of 2 guilds counts as 5th of 6
   });
 });
+
+describe('⚔ revenge (director 2 Dec: "they raid us — we want to hit back")', () => {
+  it('the raided guild may war the raider for 24 h, whatever its strength; once taken it is gone', async () => {
+    const { rivalOf, raidedBy, raidResult, canRaid, isRevenge, REV_MS } = await import('../src/systems/guild');
+    const A = guild(), B = guild(); A.g.real = B.g.real = true; B.g.shieldUntil = 0; A.g.shieldUntil = 0;
+    raidResult(A.s, rivalOf(B.s, T0), ['b:hall'], T0);
+    const hit = A.g.out![0]; expect(hit.from).toBe(A.g.id);
+    raidedBy(B.s, hit, T0);
+    expect(isRevenge(B.g, 'g:' + A.g.id, T0 + 1000)).toBe(true); expect(isRevenge(B.g, 'g:' + A.g.id, T0 + REV_MS + 1)).toBe(false);
+    expect(B.g.unread.some(t => t.includes('แก้แค้น'))).toBe(true);
+    // the server puts the raider on B's list; it is far weaker — still allowed, as revenge
+    const rvA = { ...rivalOf(A.s, T0), hall: 1 }; B.g.buildings.find(b => b.type === 'hall')!.level = 5;
+    B.g.rivals = { day: B.g.rivals.day, list: [rvA] } as typeof B.g.rivals; B.g.raids = { day: '', used: 0 };
+    const meB = B.g.members[0]; meB.role = 'leader';
+    const ok = canRaid(B.s, rvA.id, T0 + 1000); expect('refused' in ok ? ok.refused : 'ok').toBe('ok');
+    B.g.rev = []; const no = canRaid(B.s, rvA.id, T0 + 1000); expect('refused' in no ? no.refused : 'ok').toBe('weak');   // (without revenge: the strength rule)
+  });
+});
