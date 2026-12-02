@@ -86,6 +86,7 @@ import { VillagePodium } from '../world/villagePodium';
 import { FashionPlaza, plazaLamps, plazaLamp, plazaProp, type FRow } from '../world/fashionPlaza';
 import { Culler } from '../world/cull';
 import { ARENA, isArena, FPK, isFpk, FPK_LAND } from '../world/stages';
+import { FPK_NO_PAY } from '../systems/fpk';
 import { fpkFlag, FPK_SHIELD_MS } from '../systems/fpk';
 import { fontText } from '../world/dmgFont';
 import { arenaFlag, ARENA_RESPAWN_MS } from '../systems/arena';
@@ -1717,7 +1718,7 @@ export class TopDownScene extends Phaser.Scene {
     }
     if (isFpk(n)) {   // 🩸 Free PK (systems/fpk.ts): anyone, any level, any time, free — the server checks too
       if (s.outfit === 'gather') s.outfit = 'hunt';
-      bus.emit(EV.TOAST, `🩸 ${tr('ดินแดนไร้กฎ: ตีกันได้ทุกคน (ไม่มีปาร์ตี้) • ถูกผู้เล่นล้ม = ของที่ฟาร์มในแมพนี้รอบนี้ตกพื้น • ชุดที่ใส่ไม่หลุด • ออกได้ทางประตูเท่านั้น')}`, '#ff8a6a');
+      bus.emit(EV.TOAST, `🩸 ${tr('ดินแดนไร้กฎ: โหมดทดสอบดาเมจ PvP • ตีกันได้ทุกคน (ไม่มีปาร์ตี้) • มอนและบอสไม่ให้รางวัล • ออกได้ทางประตูเท่านั้น')}`, '#ff8a6a');
       saveGame(s); this.portalCool = this.time.now + 99999; this.cameras.main.fadeOut(250); this.time.delayedCall(260, () => showWait()); this.time.delayedCall(300, () => this.scene.restart({ stage: FPK })); return;
     }
     if (isArena(n)) {   // 👑 the Golden Temple event: only while the back office has it open (the server checks too)
@@ -2112,7 +2113,7 @@ export class TopDownScene extends Phaser.Scene {
     if (this.dungeon) { const left = Math.max(0, Math.ceil((this.dEnd - this.time.now) / 1000)); return this.dDone ? '⚔ ดันเจี้ยน • ผ่านแล้ว! ออกทางประตู' : `⚔ ดันเจี้ยน ${this.st.land.name} • คลื่น ${Math.min(this.dWave, DUNGEON_WAVES.length + 1)}/${DUNGEON_WAVES.length + 1} • ⏱ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; }
     if (isPvp(this.stageN)) return this.bv ? this.bv.title(Date.now()) : `⚔ สมรภูมิทีม • มอน Lv${this.st.level}`;
     if (isArena(this.stageN)) return '👑 วิหารทองคำ • อีเวนต์ PvP';
-    if (isFpk(this.stageN)) return `🩸 ${FPK_LAND.name} • Lv${this.st.level}${this.time.now - this.fpkIn < FPK_SHIELD_MS ? ` • 🛡 ${tr('โล่')} ${Math.ceil((FPK_SHIELD_MS - (this.time.now - this.fpkIn)) / 1000)}s` : ''}`;   // (was the village's name)
+    if (isFpk(this.stageN)) return `🩸 ${FPK_LAND.name}${FPK_NO_PAY.on ? ` • 🧪 ${tr('สำหรับเทสดาเมจ ไม่มีรางวัลใดๆ')}` : ''} • Lv${this.st.level}${this.time.now - this.fpkIn < FPK_SHIELD_MS ? ` • 🛡 ${tr('โล่')} ${Math.ceil((FPK_SHIELD_MS - (this.time.now - this.fpkIn)) / 1000)}s` : ''}`;   // (was the village's name)
     const st = this.stageN ? STAGES[this.stageN - 1] : null; if (st) return `แผนที่ ${st.n} ${st.land.name} (มอน Lv${st.level})`;
     if (this.raid) return this.raid.title();
     if (this.defense && !this.defense.over) return this.defense.title();

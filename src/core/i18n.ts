@@ -691,6 +691,11 @@ const EN: Record<string, string> = {
   'ยังไม่ได้สกิน': 'No skin yet', 'รวม': 'total',
   'จอมมารเงา': 'Shadow Demon Lord', 'นักล่าวิญญาณ': 'Soul Hunter', 'จอมเวทนรก': 'Infernal Warlock', 'อสูรเกราะลาวา': 'Lava Demon Brute',
   // 🩸 Free PK (1 Dec)
+  'ตีกันได้ทุกคน • โหมดทดสอบดาเมจ ไม่มีรางวัล': 'everyone can fight everyone • damage test mode, no rewards', 'ดินแดนไร้กฎ: โหมดทดสอบดาเมจ PvP • ตีกันได้ทุกคน (ไม่มีปาร์ตี้) • มอนและบอสไม่ให้รางวัล • ออกได้ทางประตูเท่านั้น': 'Lawless Land: PvP damage test mode • everyone can fight everyone (no party) • monsters and the boss give no rewards • leave by the gate only',
+  'สำหรับเทสดาเมจ ไม่มีรางวัลใดๆ': 'for damage tests, no rewards of any kind',
+  '⚔ ปรับสมดุล PvP ครั้งใหม่! ดาเมจคิดจาก ATK / MATK / DEF / % สกิล / คริแรง จริงตามหน้าตัวละคร — ใส่ของดีแรงขึ้นเห็นผลจริง ของเท่ากันสูสี • ตีครั้งเดียวไม่เกิน 1/4 ของเลือด (กันตายทีเดียว)': '⚔ New PvP balance! Damage now comes from your real ATK / MATK / DEF / skill % / crit damage, as on the character page — better gear is truly stronger, equal gear stays close • one hit never takes more than 1/4 of the HP (no one-shots)',
+  '🧪 ลองเทสได้ที่ห้อง 🩸 Free PK — ตอนนี้เป็นห้องเทสดาเมจ ไม่มีรางวัลใดๆ (มอน / บอส ไม่ให้ EXP ทอง ของ)': '🧪 Try it in 🩸 Free PK — it is a damage test room for now, with no rewards of any kind (monsters / the boss give no EXP, gold or items)',
+  '✨ EXP / ทองที่ได้จากการตีมอน เด้งขึ้นทันที ชัดเจนเหนือชื่อตัวละคร • 🗼 แก้ออโต้ในหอคอยไม่ตีบอส': '✨ EXP / gold from kills now pop up at once, clearly, above your name • 🗼 fixed AUTO not hitting the tower boss',
   'ดินแดนไร้กฎ': 'Lawless Land', '🩸 ดินแดนไร้กฎ': '🩸 Lawless Land', 'ตีกันได้ทุกคน': 'everyone can fight everyone', 'ตีกันได้ทุกคน • มอนโหด ได้ของมากกว่า': 'Free PK • tough monsters, better loot',
   '🩸 ดินแดนไร้กฎใช้ม้วนกลับบ้านไม่ได้ — เดินไปที่ประตูกลับหมู่บ้าน': '🩸 No return scroll in the Lawless Land — walk to the village gate',
   '💀 ถูกล้มในดินแดนไร้กฎ — ของที่ฟาร์มได้รอบนี้ตกอยู่ที่พื้น': '💀 Felled in the Lawless Land — what you farmed this visit dropped on the ground',

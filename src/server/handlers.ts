@@ -11,7 +11,7 @@ import { useClassTicket } from '../systems/classTicket';
 import { upgMove } from '../systems/upgMove';
 import { wpnConvert } from '../systems/wpnConvert';
 import { PVP, isPvp, PVP_LAND, dungeonHpK, HEAVEN, isHeaven, HEAVEN_LAND, heavenStage, HEAVEN_REQ, HEAVEN_MON, FPK, isFpk, FPK_LAND, fpkTier } from '../world/stages';
-import { FPK_MON, FPK_BOSS_LOOT } from '../systems/fpk';
+import { FPK_MON, FPK_BOSS_LOOT, FPK_NO_PAY } from '../systems/fpk';
 import { PVP_REQ, PVP_FEE, PVP_GOLD, PVP_MON_HP, PVP_GATE, clearWarBag, warBag } from '../systems/pvp';
 import { brRound } from '../systems/br';
 import type { GameState } from '../core/state';
@@ -212,7 +212,7 @@ export const handlers = {
     if (mem.spawns.size > 400) mem.spawns.delete(mem.spawns.keys().next().value!);
     // (online the game names the number it already uses; the server keeps its count past it)
     // (the game's number is used even when the server holds it already — a number moved here never matched the game's again)
-    const elite = !a.boss && !a.animal && mem.map !== WILD && !isTower(mem.map) && c.rnd() < 0.03, sid = a.sid && a.sid > 0 && a.sid < BOUNTY_SID && mem.spawns.get(a.sid)?.bounty === undefined ? a.sid : mem.sid++;
+    const elite = !a.boss && !a.animal && mem.map !== WILD && !isTower(mem.map) && !(FPK_NO_PAY.on && isFpk(mem.map)) && c.rnd() < 0.03, sid = a.sid && a.sid > 0 && a.sid < BOUNTY_SID && mem.spawns.get(a.sid)?.bounty === undefined ? a.sid : mem.sid++;
     mem.sid = Math.max(mem.sid, sid + 1); if (!mem.sidLow) mem.sidLow = sid;
     mem.spawns.set(sid, { key: a.key, elite, boss: !!a.boss, srv: true }); mem.forgot.delete(sid); mem.paidR.delete(sid);   // (a new monster under a number used before — the game restarted its count)
     return { sid, elite };
@@ -228,6 +228,7 @@ export const handlers = {
     const part = isFpk(n) ? 0 : st.hp * WB.hp * share * 0.5;   // (lenient: the room already capped every hit — 🩸 Free PK's boss is a fixed Lv90 whatever the heroes' level: the room's cap alone)
     if (!c.admin && mem.dmg < part) return no('dps');
     mem.dmg = Math.max(0, mem.dmg - part);
+    if (FPK_NO_PAY.on && isFpk(n)) return { sboxWant: 0, daily: [], skillPt: 0, elite: false, gold: 0, exp: 0, levels: 0, wood: 0, stone: 0, food: 0, mats: [] as { id: string; qty: number }[], gear: [] as { id: string; rar: number }[], cleared: false, drops: [] as { did: number; id: string; qty: number; rar: number; set?: string }[], restExp: 0, wb: { killer: !!a.killer, share }, mount: null as ReturnType<typeof rollMountDrop> };   // (🧪 Free PK: damage tests only — systems/fpk.ts FPK_NO_PAY)
     const d = derive(s), vip = ((s as GameState & { vipUntil?: number }).vipUntil ?? 0) > c.now;
     // (player report 15 Nov: new accounts carried to Lv30 in half an hour by a high-level friend's roaming bosses) the pay is
     //  worked out at the level of the boss or of the hero +5, whichever is lower, and one boss gives at most 30% of a level
@@ -331,6 +332,7 @@ export const handlers = {
     if (!c.admin && mem.dmg < part) return no('dps');
     { const sv = s as GameState & { tdCasts?: number }, nc = Math.max(0, Math.min(10, Math.floor(Number(a.c) || 0))); if (nc) sv.tdCasts = (sv.tdCasts ?? 0) + nc; }   // skills cast since the last kill (the quest counts them; casting runs on the device)
     mem.dmg = Math.max(0, mem.dmg - part); mem.spawns.delete(a.sid); mem.forgot.delete(a.sid); mem.forgot.set(a.sid, c.now); if (mem.forgot.size > 5000) mem.forgot.delete(mem.forgot.keys().next().value!);   // (every paid number: a resent / replayed kill pays nothing)
+    if (FPK_NO_PAY.on && isFpk(n)) { const z = { elite: false, gold: 0, exp: 0, levels: 0, wood: 0, stone: 0, food: 0, mats: [] as { id: string; qty: number }[], gear: [] as { id: string; rar: number; set?: string }[], cleared: false } as ReturnType<typeof applyKill>, out = { ...z, drops: [] as { did: number; id: string; qty: number; rar: number; set?: string }[], restExp: 0, partyExp: 0, daily: [] as DailyTask[] }; mem.paidR.set(a.sid, out); if (mem.paidR.size > 40) mem.paidR.delete(mem.paidR.keys().next().value!); return out; }   // (🧪 Free PK: damage tests only — nothing paid, nothing counted: systems/fpk.ts FPK_NO_PAY)
     // loot falls on the ground (server keeps it): the first player to reach it picks it up
     const drops: { did: number; id: string; qty: number; rar: number; set?: string }[] = [];
     const give = (id: string, qty: number, gear?: Drop['gear']) => { const did = mem.did++; mem.drops.set(did, { id, qty, gear, until: c.now + 60000 }); drops.push({ did, id, qty, rar: gear?.rar ?? itemDef(id).rarity, set: gear?.set }); return true; };

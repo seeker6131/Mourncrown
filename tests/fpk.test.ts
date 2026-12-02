@@ -2,7 +2,9 @@ import { describe, it, expect } from 'vitest';
 import { startNewGame } from '../src/core/save';
 import { handlers, useMem, newMem } from '../src/server/handlers';
 import { FPK, FPK_LAND, LANDS, STAGES, stageOf, fpkTier, mapName, HEAVEN, HEAVEN_LAND } from '../src/world/stages';
-import { FPK_MULT, FPK_EXP_GOLD, fpkRepeatOk, FPK_REPEAT, FPK_REPEAT_MS } from '../src/systems/fpk';
+import { FPK_MULT, FPK_EXP_GOLD, fpkRepeatOk, FPK_REPEAT, FPK_REPEAT_MS, FPK_NO_PAY } from '../src/systems/fpk';
+import { beforeEach, afterEach } from 'vitest';
+beforeEach(() => { FPK_NO_PAY.on = false; }); afterEach(() => { FPK_NO_PAY.on = true; });   // (the rewards' own rules — switched off for now: see the last test)
 import { applyKill, payOf, KILL_PAY, DROP_K } from '../src/systems/rewards';
 import { warBag, loseWarBag } from '../src/systems/pvp';
 import { addItem } from '../src/systems/inventory';
@@ -124,5 +126,18 @@ describe('👹 Free PK boss on every 10th minute — after a fall and after it l
     const b2 = sim.boss(); expect(b2).toBeTruthy();
     for (let t = 5 * T + 1500; t < 5 * T + 200000; t += 1000) sim.run(t, P);   // (nobody hits it: it leaves after a while)
     if (!sim.boss()) expect(sim.wbAt % T).toBe(0);
+  });
+});
+
+describe('🧪 Free PK for damage tests (director 2 Dec): no reward of any kind', () => {
+  it('its monsters and its boss pay nothing, no golden monsters, nothing at stake', () => {
+    FPK_NO_PAY.on = true;
+    useMem(newMem()); const s = startNewGame(); s.level = 60; handlers.enterMap(s, { n: FPK }, ctx(1));
+    const exp0 = s.exp, gold0 = s.gold, lv0 = s.level;
+    for (let i = 0; i < 20; i++) { const r = killOne(s, FPK_LAND.mobs[0], 1000 + i * 70000, 0.01) as { refused?: string; exp?: number; gold?: number; drops?: unknown[]; elite?: boolean };
+      expect(r.refused).toBeUndefined(); expect(r.exp).toBe(0); expect(r.gold).toBe(0); expect(r.drops).toEqual([]); expect(r.elite).toBe(false); }
+    expect(s.exp).toBe(exp0); expect(s.gold).toBe(gold0); expect(s.level).toBe(lv0); expect(warBag(s).gold).toBe(0); expect(warBag(s).items).toEqual([]);
+    const b = FPK_LAND.boss, w = handlers.wbKill(s, { sid: 1, key: b.key, kind: b.kind, lv: 90, share: 1, killer: true }, ctx(2e6, true, 0.001)) as { gold: number; exp: number; drops: unknown[]; mount: unknown; sboxWant: number; skillPt: number };
+    expect([w.gold, w.exp, w.drops.length, w.sboxWant, w.skillPt]).toEqual([0, 0, 0, 0, 0]); expect(w.mount).toBeFalsy(); expect(s.gold).toBe(gold0);
   });
 });

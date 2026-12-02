@@ -6,6 +6,10 @@
 // - Leaving alive (the gate): what was farmed is safe. The return scroll does not work here — walk to the gate.
 // - Other heroes are not shown on the minimap (director: no dots — you have to look).
 // - Every hero's skills show here at full strength, with their sound (director: "everyone's effects, with sound, never faint").
+/** 🧪 (director 2 Dec: "Free PK: take every reward out — keep it for testing the damage") true = its monsters and its boss pay
+ *  nothing at all (no EXP, gold, drops, golden monsters, Secret Boxes, mounts, quest / daily / pass counts); so nothing is at
+ *  stake either. on: false brings the rewards below back */
+export const FPK_NO_PAY = { on: true };
 /** a farming map of the hero's level pays KILL_PAY (systems/rewards.ts); here it pays this many times that */
 export const FPK_MULT = 1.5;
 /** EXP and gold per kill (director 1 Dec: "EXP must be more than the Fallen Heaven — gold too"): the Fallen Heaven pays 1 per kill;
