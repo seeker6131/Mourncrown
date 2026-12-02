@@ -519,7 +519,7 @@ export class TopDownScene extends Phaser.Scene {
     if (TEST_HOOKS) (window as unknown as { __town: typeof setTownView }).__town = setTownView;
     this.selectUi = null; this.atkReady = 0; this.portalCool = this.time.now + 1500; this.makingUi = false; this.portalArmed = false;
     this.crowd = undefined; this.farm = null; this.grid = undefined; this.hgrid = undefined; this.path = null; this.lamps = []; this.fires = []; this.nodes = []; this.casts = []; this.tall = []; this.faded.clear(); this.dayT = -1e9; this.reserved = new Set(); this.dead = false; this.attacking = false; this.portals = []; this.skillReady = {};
-    this.autoHome = null; this.autoTarget = null; this.autoBoss = null; this.autoBad.clear(); this.farmJob = null; this.swingOn = { t: null, hp: 0, at: 0 };   // (1 Dec: AUTO's circle and targets from the last visit of this map stayed — the circle sat on an old spot by a wall)
+    this.autoHome = null; this.autoTarget = null; this.autoBoss = null; this.bossFight = null; this.autoBad.clear(); this.farmJob = null; this.swingOn = { t: null, hp: 0, at: 0 };   // (1 Dec: AUTO's circle and targets from the last visit of this map stayed — the circle sat on an old spot by a wall)
     this.combat = new Combat(this as never); this.rv = undefined; raidFlag.on = this.townRaid; raidFlag.wave = 0; this.events.once('shutdown', () => { raidFlag.on = false; });
     wbFlag.on = isWbMap(this.stageN); arenaFlag.on = isArena(this.stageN); fpkFlag.on = isFpk(this.stageN); this.fpkIn = this.time.now; this.fpkLock = ''; this.pkOn = false; this.pkHold = false; this.pkAuto = false; this.fpkLockG = undefined; this.fpkLockT = undefined; document.getElementById('mc-fpk')?.remove(); if (fpkFlag.on) { const k = this.fpkHud().querySelector<HTMLDivElement>('#mc-fpk-k'); if (k) k.textContent = `👑 ${tr('บัลลังก์ว่าง — ล้มผู้เล่นเพื่อครอง')}`; } this.arenaOver = false; this.events.once('shutdown', () => { wbFlag.on = false; arenaFlag.on = false; fpkFlag.on = false; this.warMusic?.stop(); this.warMusic = undefined; document.getElementById('mc-arena')?.remove(); });
     if (wbFlag.on || arenaFlag.on) { this.warMusic = new WarMusic(); this.time.delayedCall(600, () => this.warMusic?.start()); }   // (🥁 director: war music in the boss room)
@@ -2584,7 +2584,8 @@ export class TopDownScene extends Phaser.Scene {
       //  before golden monsters, and once the hero fights it, it stays on it
       // (BaNaNa 1 Dec: "elite + boss first: hitting the boss, it runs off to a far elite now and then") a boss still alive close by
       //  keeps AUTO here: when the boss is let go for a moment (a dodge / its charge got in the way) only monsters close by count
-      const bossHere = all.some(q => (q.boss || !!q.wb || !!q.bounty) && Math.hypot(q.x - h.x, q.y - h.y) < 420);
+      if (this.autoBoss) this.bossFight = { m: this.autoBoss, t: time };   // (the boss being fought, and when last)
+      const bf = this.bossFight, bossHere = ao.aBoss !== 'skip' && !!bf && time - bf.t < 15000 && all.includes(bf.m as never) && Math.hypot((bf.m as { x: number }).x - h.x, (bf.m as { y: number }).y - h.y) < 420;   // (only a boss AUTO was fighting a moment ago — a boss merely standing by never holds AUTO back)
       const foes = alive.filter(q => !q.animal && (!bossHere || q.boss || !!q.wb || !!q.bounty || Math.hypot(q.x - h.x, q.y - h.y) < 180)), bossy = foes.filter(q => q.boss || !!q.wb || !!q.bounty), nearB = bossy.filter(q => q === this.autoTarget || q === this.autoBoss || ((!!q.wb || !!q.bounty) && Math.hypot(q.x - h.x, q.y - h.y) < WB_NEAR)), elites = foes.filter(q => q.elite && !q.boss && !q.wb),
         bosses = ao.aBoss === 'first' && bossy.length ? bossy : nearB.length ? nearB : ao.aElite === 'first' ? elites : [];   // (Hizeds 29 Nov: bosses and elites each have their own setting)   // (players 27 Nov: the 👑 bounty lord too — timed and worth the most)
       // (player report 27 Nov: "AUTO walks right past the roaming boss, 10 times, I must walk up and hit it myself") on the plain
@@ -2698,6 +2699,8 @@ export class TopDownScene extends Phaser.Scene {
     const wp = this.path[0], dx = wp.x - h.x, dy = wp.y - h.y, d = Math.hypot(dx, dy) || 1;
     return [dx / d, dy / d];
   }
+  /** the boss AUTO fought last and when (a boss let go for a moment keeps AUTO near it) */
+  bossFight: { m: object; t: number } | null = null;
   skillReady: Record<string, number> = {};
   /** skill button i (0-2): pay MP / check cooldown in systems, then play it */
   /** a window is open: the hero waits — unless AUTO is on (players: open the bag / shop while auto keeps fighting) */
