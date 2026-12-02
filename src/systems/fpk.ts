@@ -28,6 +28,10 @@ export const FPK_DROP_MS = 60000;
 /** 👹 the boss (director 1 Dec: "a boss every 10 minutes, rock hard — its HP must never grow"): on every 10th minute of the
  *  clock, one fixed level, HP = a lone hero's roaming boss of that level x hp — the same however many come or how strong they are */
 export const FPK_BOSS = { lv: 90, hp: 12, atk: 1.6 };
+/** its loot (director 2 Dec: "Free PK must be better — set pieces must drop"): the one who strikes it down a set piece for sure
+ *  (the set of the land of their level, Super Rare and up), helpers with 5%+ of the damage `setHelp`; every gear roll SL `sl` /
+ *  Legend `l` (a roaming boss elsewhere: 1% / 6%); mounts and the Secret Box twice as likely. Never shown in the game. */
+export const FPK_BOSS_LOOT = { sl: 0.02, l: 0.12, setHelp: 0.3, mount: { L: 0.06, SL: 0.01 }, sbox: 0.5 };
 /** set while the map is on screen (world/others.ts: every skill effect + sound at full strength) */
 export const fpkFlag = { on: false };
 /** counts a kill of `victim` by `killer` (the room's memory); true = this fall drops the bag */
