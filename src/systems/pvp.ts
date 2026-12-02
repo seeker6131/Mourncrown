@@ -62,14 +62,18 @@ export interface PvStat { pw: number; atk: number; matk: number; def: number; hp
  *  - 🏹 the archer's double shot and 🔁 the mage's echo roll as on monsters. */
 export const PVP_K = 0.443;
 export const PVP_CLASS: Record<string, number> = { sword: 1.05, archer: 1.45, mage: 0.7, cleric: 1.2, novice: 0.8 };
-export const PVP_MIN_HITS = 8, PVP_MAX_HITS = 40, PVP_CAST_MAX = 0.25;
+/** (director 2 Dec: "better gear must be felt, equal gear must be close") the caps only stop one-shots: a hit at most 1/4 of the
+ *  HP, a cast 40% — gear +30% ATK kills ~16% sooner, +30% DEF dies ~30% later (measured on the real Lv60+ heroes) */
+export const PVP_MIN_HITS = 4, PVP_MAX_HITS = 40, PVP_CAST_MAX = 0.4;
+/** (as other MMOs do) a critical hurts a hero half as much extra as a monster: critical damage x1.8 → x1.4 */
+export const PVP_CRIT_K = 0.5;
 /** a skill the game did not name (an old game): about the hero's own skills */
 const anySkill = (a: PvStat): PvSkill => { const v = Object.values(a.sk ?? {}); return v.length ? { p: v.reduce((x, y) => x + y.p, 0) / v.length, n: 1, m: a.cls === 'mage', cd: 0 } : { p: 2.5, n: 1, m: a.cls === 'mage', cd: 0 }; };
 export const pvpCrit = (a: PvStat, rnd: () => number = Math.random) => rnd() < Math.min(1, a.crit);
 export function pvpDamage(a: PvStat, b: Pick<PvStat, 'hp' | 'def'> & Partial<PvStat>, o: { skill?: string | boolean; crit: boolean; rnd?: () => number }) {
   const rnd = o.rnd ?? Math.random, sk = o.skill ? (typeof o.skill === 'string' && a.sk?.[o.skill]) || anySkill(a) : null;
   const stat = (sk ? sk.m : a.cls === 'mage') ? a.matk : a.atk;
-  const one = stat * (sk ? sk.p : a.hitMul ?? 1) * 100 / (100 + b.def * 3 * (1 - (a.pierce ?? 0))) * (o.crit ? a.critMul ?? 1.8 : 1) * PVP_K * (PVP_CLASS[a.cls] ?? 0.8);
+  const one = stat * (sk ? sk.p : a.hitMul ?? 1) * 100 / (100 + b.def * 3 * (1 - (a.pierce ?? 0))) * (o.crit ? 1 + ((a.critMul ?? 1.8) - 1) * PVP_CRIT_K : 1) * PVP_K * (PVP_CLASS[a.cls] ?? 0.8);
   const per = Math.max(b.hp / PVP_MAX_HITS, Math.min(b.hp / PVP_MIN_HITS, one));
   const twice = sk ? rnd() < (a.echo ?? 0) : rnd() < (a.dbl ?? 0);   // (🔁 echo: the cast again / 🏹 double shot: a second arrow)
   const cast = Math.min(per * (sk ? sk.n : 1), sk ? b.hp * PVP_CAST_MAX : Infinity);
