@@ -618,7 +618,7 @@ export const handlers = {
    *  in the Golden Temple, a dungeon or the tower) */
   classTicket: (s: GameState, a: { cls: string }, c: Ctx) => (mem.map !== 0 ? no('away') : useClassTicket(s, String(a?.cls ?? ''), c.now)),
   /** list an item on the market: in the village — VIP anywhere (director) */
-  marketList: (s: GameState, a: { uid: number; qty: number; price: number }, c: Ctx) => ((mem.map !== 0 && !vipActive(s, c.now)) || mem.map === FPK ? 'away' as const : listItem(s, a.uid, a.qty, a.price, c.now)),
+  marketList: (s: GameState, a: { uid: number; qty: number; price: number }, c: Ctx) => (mem.map !== 0 && !vipActive(s, c.now) ? 'away' as const : atStake(s, a.uid) ? 'stake' as const : listItem(s, a.uid, a.qty, a.price, c.now)),   // (🩸 player Baby 2 Dec: a VIP may list in Free PK too — only what was farmed there this visit waits until walking out)
   marketCancel: (s: GameState, a: { id: string }) => cancelListing(s, a.id),
   /** the players' market lives on the game server (server/worker.ts Player): offline there is nothing to browse or buy */
   marketBrowse: (_s: GameState, _a: { type: number; rar: number; page: number; rx?: number; sort?: string }) => no('offline') as Refused | { list: import('../systems/market').Listing[]; total: number },

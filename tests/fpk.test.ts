@@ -52,7 +52,8 @@ describe('🩸 Free PK — ดินแดนไร้กฎ (director 1 Dec)', 
     warBag(s).items.push({ id: 'slime_gel', qty: 3 });
     expect(handlers.sell(s, { uid: it.uid, qty: 1 })).toEqual({ refused: 'fight' });
     expect(handlers.dismantle(s, { uid: it.uid })).toBeNull();
-    expect(handlers.marketList(s, { uid: it.uid, qty: 1, price: 10 }, ctx(5))).toBe('away');
+    expect(handlers.marketList(s, { uid: it.uid, qty: 1, price: 10 }, ctx(5))).toBe('away');   // (not VIP: outside the village)
+    (s as { vipUntil?: number }).vipUntil = 1e15; expect(handlers.marketList(s, { uid: it.uid, qty: 1, price: 10 }, ctx(5))).toBe('stake');   // (VIP: but this was farmed here)
     expect(handlers.charSwitch(s, { slot: 1 })).toEqual({ refused: 'fight' });
     handlers.enterMap(s, { n: 0 }, ctx(10)); expect((handlers.sell(s, { uid: it.uid, qty: 1 }) as { refused?: string }).refused).toBeUndefined();
   });

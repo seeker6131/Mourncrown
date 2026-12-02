@@ -1881,6 +1881,7 @@ export class Panels implements GuildHost {
         c.add(k.button(dx + 8, top + H - 108, dw - 16, 24, away ? 'กลับหมู่บ้านเพื่อลงขาย' : `ลงขาย (${myListings(s).length}/${MAX_LISTINGS})`, () => {
           const r = act('marketList', { uid: it.uid, qty: it.qty, price: this.mkPrice });
           if (r === 'away') { sfx.error(); bus.emit(EV.TOAST, '👑 ลงขายนอกหมู่บ้านได้เฉพาะ VIP — กลับหมู่บ้านก่อน', '#ffd84a'); return; }
+          if (r === 'stake') { sfx.error(); bus.emit(EV.TOAST, '🩸 ของที่ได้จากดินแดนไร้กฎรอบนี้ ลงขายได้หลังเดินออกจากแมพ', '#ff8a6a'); return; }
           if (typeof r === 'string') { sfx.error(); bus.emit(EV.TOAST, { equipped: 'ถอดก่อนจึงจะลงขายได้', missing: 'ไม่พบของ', full: 'ลงขายได้สูงสุด 10 รายการ', price: 'ราคาต้องอยู่ระหว่าง 30% ถึง 5 เท่าของราคาแนะนำ', daily: `วันนี้ลงขายครบ ${DAILY_LISTINGS} ชิ้นแล้ว` }[r], '#ff8a6a'); return; }
           sfx.coin(); bus.emit(EV.TOAST, `ลงขาย ${d.name} ราคา ${this.mkPrice.toLocaleString()} 💰 แล้ว`, '#9fffb0'); this.selUid = null; saveGame(s); bus.emit(EV.STATE_CHANGED); this.rebuild();
         }, { size: 9.5, color: 0x1f4a2a, disabled: away }));
