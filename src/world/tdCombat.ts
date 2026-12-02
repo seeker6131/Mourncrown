@@ -2,7 +2,7 @@ import type { GameState } from '../core/state';
 import { SKILL_ULT, SKILL_AT } from './skillAt';
 import { fontText, fontOk } from './dmgFont';
 /** how far above the hero's feet a kill's EXP / gold appears (over the name tag) */
-const GAIN_Y = 66;
+const GAIN_Y = 66, GAIN_JOIN = 250;
 import { WB_BOSS, WB_HIT, WB_SPECIAL_MS, WB_CHARGE_WIND } from '../systems/worldBoss';
 import { MOUNTS } from '../data/mounts';
 import { dailyToasts } from '../systems/daily';
@@ -936,23 +936,32 @@ export class Combat {
   /** (player ผัดไข่เค็ม + director 2 Dec: "EXP / gold must show at once, clearly, in a clear spot — never under the damage
    *  numbers, not big") a kill's EXP and gold: above the hero's name, following the hero; several in a row stack upward */
   private gains: Phaser.GameObjects.BitmapText[] = [];
+  /** the newest line and what it holds: kills paid within GAIN_JOIN ms add up on one line (an area skill felling 10 at once
+   *  = one line, not 10 flashing) */
+  private gainLast: { t: Phaser.GameObjects.BitmapText; exp: number; gold: number; at: number } | null = null;
   gain(exp: number, gold: number) {
     if (exp <= 0 && gold <= 0) return;
-    const f = (n: number) => n.toLocaleString('en-US'), txt = [exp > 0 ? `+${f(exp)} EXP` : '', gold > 0 ? `+${f(gold)} G` : ''].filter(Boolean).join('   ');
-    const h = this.s.hero, t = fontText(this.s, h.x, h.y - GAIN_Y, txt, gold > 0 && exp <= 0 ? '#ffd84a' : '#a8ff8a', 7.5).setDepth(99998);
-    if (gold > 0 && exp > 0) {   // (two colours: EXP green, gold yellow — one picture, tinted per letter)
-      const cut = txt.indexOf('+', 1); t.setCharacterTint(cut, -1, false, 0xffd84a);
-    }
-    this.gains = this.gains.filter(g => g.active); this.gains.unshift(t); if (this.gains.length > 5) this.gains.pop()?.destroy();
-    const born = this.s.time.now, life = 1600;
+    const now = this.s.time.now, L = this.gainLast;
+    if (L && L.t.active && now - L.at < GAIN_JOIN) { L.exp += exp; L.gold += gold; this.gainText(L.t, L.exp, L.gold); return; }
+    const h = this.s.hero, t = fontText(this.s, h.x, h.y - GAIN_Y, '', '#a8ff8a', 7.5).setDepth(99998);
+    this.gainText(t, exp, gold); this.gainLast = { t, exp, gold, at: now };
+    this.gains = this.gains.filter(g => g.active); this.gains.unshift(t);
+    if (this.gains.length > 5) { const o = this.gains.pop()!; this.s.tweens.killTweensOf(o); o.destroy(); }
+    const born = now, life = 1600;
     t.setScale(0.6); this.s.tweens.add({ targets: t, scale: 1, duration: 140, ease: 'Back.easeOut' });
     const upd = () => {
       if (!t.active) { this.s.events.off('update', upd); return; }
       const age = this.s.time.now - born, lane = this.gains.indexOf(t);
-      if (age > life || lane < 0) { this.s.events.off('update', upd); t.destroy(); return; }
+      if (age > life || lane < 0) { this.s.events.off('update', upd); this.s.tweens.killTweensOf(t); t.destroy(); return; }
       t.setPosition(this.s.hero.x, this.s.hero.y - GAIN_Y - lane * 11 - age / life * 10).setAlpha(age > life - 400 ? (life - age) / 400 : 1);
     };
     this.s.events.on('update', upd);
+  }
+  /** one line: EXP green, gold yellow (one font picture, tinted per letter) */
+  private gainText(t: Phaser.GameObjects.BitmapText, exp: number, gold: number) {
+    const f = (n: number) => n.toLocaleString('en-US'), txt = [exp > 0 ? `+${f(exp)} EXP` : '', gold > 0 ? `+${f(gold)} G` : ''].filter(Boolean).join('   ');
+    t.setText(txt).setCharacterTint(0, -1, false, exp > 0 ? 0xa8ff8a : 0xffd84a);
+    if (gold > 0 && exp > 0) t.setCharacterTint(txt.indexOf('+', 1), -1, false, 0xffd84a);
   }
   /** big readable damage numbers: pop in, hang, drift up; crits get a label and a bigger punch */
   dmgText(x: number, y: number, dmg: number, st: { col: string; stroke: string; size: number }, crit: boolean, magic: boolean) {

@@ -1215,6 +1215,13 @@ export class Room {
    *  together still go in one call (the request quota), and the EXP / gold show at once (it was every 3 s) */
   payQ = new Map<string, unknown[]>(); payT = 0; paySoon: ReturnType<typeof setTimeout> | null = null;
   private payNow(pid: string, p: unknown) { return this.env.PLAYER.get(this.env.PLAYER.idFromName(pid)).fetch(new Request('https://p/pay?id=' + pid, { method: 'POST', body: JSON.stringify(p) })); }
+  /** the pay for one kill, for one player: out within PAY_SOON_MS (a player, 2 Dec: on the Fallen Heaven the EXP / gold came up to
+   *  3 s after the monster fell), at once when 10 are waiting */
+  queuePay(pid: string, p: unknown) {
+    const q = this.payQ.get(pid) ?? []; q.push(p); this.payQ.set(pid, q);
+    if (q.length >= 10) { this.flushPay(); return; }
+    if (!this.paySoon) this.paySoon = setTimeout(() => { this.paySoon = null; this.flushPay(); }, PAY_SOON_MS);
+  }
   private flushPay() {
     if (this.paySoon) { clearTimeout(this.paySoon); this.paySoon = null; }
     this.payT = Date.now(); if (!this.payQ.size) return;
@@ -1975,8 +1982,7 @@ export class Room {
         if (n) {
           const pays = Object.entries(sh).filter(([, v]) => v >= need).map(([pid, v]) => ({ pid, p: { n, sid, key: r.mob.key, kind: r.mob.kind, boss: r.boss, elite: r.elite, share: v, ...(r.wb ? { wb: true, lv: r.lv, killer: pid === me.id } : isHeaven(n) && r.lv ? { lv: r.lv } : {}) } }));   // (🪽 heaven: the room's level for this monster)
           if (r.wb) await Promise.allSettled(pays.map(({ pid, p }) => this.payNow(pid, p)));   // (a roaming boss: at once — the killer's item)
-          else { for (const { pid, p } of pays) { const q = this.payQ.get(pid) ?? []; q.push(p); this.payQ.set(pid, q); if (q.length >= 10) this.flushPay(); }
-            if (this.payQ.size && !this.paySoon) this.paySoon = setTimeout(() => { this.paySoon = null; this.flushPay(); }, PAY_SOON_MS); }   // (player ผัดไข่เค็ม 2 Dec: the Fallen Heaven's EXP / gold came up to 3 s after the monster fell)
+          else for (const { pid, p } of pays) this.queuePay(pid, p);
         }
       }
     } else if (m.t === 'c') {   // chat: one line every 2 seconds (the world: every 5), filtered
