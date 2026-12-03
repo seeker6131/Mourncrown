@@ -1,6 +1,7 @@
 // Potions in battle (director: a potion button beside the skills, and a settings menu — when to drink, or automatic).
 // Settings are the player's own preference (not valuable); drinking still goes through act('useItem') on the server.
 import type { GameState } from '../core/state';
+import { addItem, removeItem } from './inventory';
 
 export interface PotSet {
   /** drink by itself when low (works with or without AUTO fighting) */
@@ -57,7 +58,27 @@ type PS = GameState & { pot?: Partial<PotSet> };
 export const potOf = (s: GameState): PotSet => { const p = (s as PS).pot ?? {}; return { ...POT_DEFAULT, ...p, aElite: p.aElite ?? p.aBoss ?? POT_DEFAULT.aElite }; };
 export function setPot(s: GameState, ch: Partial<PotSet>) { (s as PS).pot = { ...potOf(s), ...ch }; }
 
-const HP_IDS = ['hp_potion_l', 'hp_potion'], MP_IDS = ['mp_potion_l', 'mp_potion'];
+const HP_IDS = ['hp_potion_l', 'hp_potion', 'hp_potion_g'], MP_IDS = ['mp_potion_l', 'mp_potion', 'mp_potion_g'];
+/** ✦ the divine potions first in the divine lands / sky stairs (anywhere else: only when nothing else is left) */
+let godFirst = false;
+export const setPotGodFirst = (on: boolean) => { godFirst = on; };
+const GOD_POTS = new Set(['hp_potion_g', 'mp_potion_g']);
+/** ✦ (director 4 Dec) a divine potion from old ones: either kind of the old potion (big or small) + a little gold */
+export const GOD_POT: Record<string, { from: Record<string, number>; gold: number }> = {
+  hp_potion_g: { from: { hp_potion_l: 3, hp_potion: 8 }, gold: 1500 },
+  mp_potion_g: { from: { mp_potion_l: 3, mp_potion: 8 }, gold: 1500 },
+};
+/** (server) make `n` divine potions `id` from the old potion `src` */
+export function potUpgrade(s: GameState, id: string, src: string, n = 1): { ok: true; n: number } | { refused: string } {
+  const r = GOD_POT[id], need = r?.from[src], k = Math.max(1, Math.min(99, Math.floor(Number(n) || 1)));
+  if (!r || !need) return { refused: 'bad' };
+  const have = s.inventory.filter(i => i.id === src).reduce((a, i) => a + (i.qty ?? 1), 0);
+  if (have < need * k) return { refused: 'pots' };
+  if (s.gold < r.gold * k) return { refused: 'gold' };
+  if (!addItem(s, id, k)) return { refused: 'bag' };
+  removeItem(s, src, need * k); s.gold -= r.gold * k;
+  return { ok: true, n: k };
+}
 /** the potion this hero would drink now (by the setting's order), or null */
 /** 🧪 the tonics / elixirs that can be drunk by themselves (the settings' buttons) */
 export const AUTO_TONICS = ['tonic_atk', 'tonic_def', 'tonic_exp', 'tonic_exp_god'];
@@ -71,7 +92,8 @@ export function buffWant(s: GameState, now = Date.now()) {
   return null;
 }
 export function pickPotion(s: GameState, kind: 'hp' | 'mp') {
-  const ids = (kind === 'mp' ? MP_IDS : HP_IDS), ord = potOf(s).big ? ids : [...ids].reverse();   // (the "big first" setting: both kinds)
+  const ids0 = (kind === 'mp' ? MP_IDS : HP_IDS).filter(i => !GOD_POTS.has(i)), god = kind === 'mp' ? 'mp_potion_g' : 'hp_potion_g';
+  const ord = [...(godFirst ? [god] : []), ...(potOf(s).big ? ids0 : [...ids0].reverse()), ...(godFirst ? [] : [god])];   // (the "big first" setting: both kinds; ✦ divine first in the divine lands)
   for (const id of ord) { const it = s.inventory.find(i => i.id === id); if (it) return it; }
   return null;
 }

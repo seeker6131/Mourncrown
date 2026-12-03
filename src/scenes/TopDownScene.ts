@@ -65,7 +65,7 @@ import { HV_CH, hvPick, hvCounts } from '../world/heavenCh';
 import { TOWER, isTower, TOWER_CUR, TOWER_TOP, TOWER_SECS, towerLandIdx, towerBossFloor, towerCount, towerWaves } from '../systems/tower';
 import { activeFAura } from '../systems/fashionAura';
 import { altarLiveC } from '../ui/altarClient';
-import { potOf, pickPotion, POT_CD, autoOf, potCount, buffWant } from '../systems/potions';
+import { potOf, pickPotion, POT_CD, autoOf, potCount, buffWant, setPotGodFirst } from '../systems/potions';
 import { abNote, abDied, abClear, abTake } from '../systems/autoBack';
 import { farmGoal, farmLeft, farmDone, farmAmt, FARM_KEYS, FARM_NAMES, type FarmGoal } from '../systems/farm';
 import { accountName } from '../net/cloud';
@@ -500,7 +500,7 @@ export class TopDownScene extends Phaser.Scene {
   init(data: { stage?: number; /** 🗼 the tower floor */ floor?: number; room?: number; guild?: boolean; inside?: number; at?: number; raid?: boolean; war?: 'home' | 'enemy'; pos?: { x: number; y: number }; farm?: boolean }) {
     this.resumePos = data?.pos && data.pos.x >= 0 ? data.pos : null; this.resumeFarm = !!data?.farm;
     this.stageN = data?.stage ?? 0; this.roomPick = data?.room;
-    setGodMap(isDivine(this.stageN) || isSky(this.stageN));   // (✦ ×10 numbers: the divine lands only)
+    setGodMap(isDivine(this.stageN) || isSky(this.stageN));   setPotGodFirst(isDivine(this.stageN) || isSky(this.stageN));   // (✦ divine potions first there)   // (✦ ×10 numbers: the divine lands only)
     if (isTower(this.stageN)) TOWER_CUR.f = Math.max(1, Math.min(TOWER_TOP, Math.floor(data?.floor ?? TOWER_CUR.f)));
     if (isSky(this.stageN)) SKY_CUR.t = Math.max(1, Math.min(20, Math.floor(data?.floor ?? SKY_CUR.t)));   // (☁ the sky tier)   // (🗼 the floor shown — before anything reads the stage)
  MW = isHeaven(this.stageN) || isDivine(this.stageN) ? 3072 : isFpk(this.stageN) ? 1920 : this.wild || isPvp(this.stageN) ? 2560 : this.stageN ? 2048 : 1600; MH = isHeaven(this.stageN) || isDivine(this.stageN) ? 2048 : isFpk(this.stageN) ? 1344 : this.wild || isPvp(this.stageN) ? 1792 : this.stageN ? 1408 : 1280;   // (⚔ the team battlefield is big: chests take finding)

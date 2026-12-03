@@ -103,7 +103,7 @@ import { cosOwned, cosOn, activeFox, stormAuraLeft, activeHorseSkin, rideSpeed, 
 import { SKIN_TINT } from '../world/mount';
 import { DIAMOND_PACKS, VIP_CARDS, VIP_PERKS, DIAMOND_SHOP, FX_COLOR, diamonds, vipLeftMs, vipGiftReady } from '../systems/premium';
 import { stageFood, supplyMinutes } from '../systems/supplies';
-import { potOf, setPot, potCount, HP_STEPS, MP_STEPS, RANGE_STEPS, MP_KEEP, AUTO_TONICS, AUTO_ELIXIRS, type PotSet } from '../systems/potions';
+import { potOf, setPot, potCount, HP_STEPS, MP_STEPS, RANGE_STEPS, MP_KEEP, AUTO_TONICS, AUTO_ELIXIRS, GOD_POT, type PotSet } from '../systems/potions';
 import { farmGoal, setFarmGoal, farmDone, farmAmt, FARM_KEYS, FARM_NAMES, FARM_STEPS } from '../systems/farm';
 import { energyLeft, BED_REGEN, GATHER_REGEN } from '../systems/economy';
 import { homeOf } from '../systems/guild';
@@ -504,6 +504,14 @@ export class Panels implements GuildHost {
     };
     if (mode === 'bag') {
       const inc: Incoming | null = def.buff ? { slot: 'buff', stat: def.buff.stat, pct: def.buff.pct } : def.elixir ? { slot: 'elixir', name: def.name } : null, clash = inc ? buffClash(s, inc) : null, ask = !!clash && this.buffAsk !== `i${it.uid}`;
+      { // ✦ (director 4 Dec) old potions → a divine potion for the divine lands (the server makes it)
+        const gid = /^hp_potion(_l)?$/.test(it.id) ? 'hp_potion_g' : /^mp_potion(_l)?$/.test(it.id) ? 'mp_potion_g' : '', gp = gid ? GOD_POT[gid] : null, need = gp?.from[it.id] ?? 0;
+        if (gp && need) btn(`✦ ${tr('อัปเป็น')} ${tr(itemDef(gid).name)} (${need} ${tr('ขวด')} + 💰${gp.gold.toLocaleString()})`, () => {
+          const fin = (r: unknown) => { const q = r as { ok?: boolean; refused?: string }; if (!q?.ok) { sfx.error(); bus.emit(EV.TOAST, q?.refused === 'gold' ? tr('ทองไม่พอ') : q?.refused === 'bag' ? tr('กระเป๋าเต็ม') : `${tr('ยาไม่พอ — ต้องใช้')} ${need} ${tr('ขวด')}`, '#ffb080'); return; }
+            sfx.levelUp(); bus.emit(EV.TOAST, `✦ ${tr('ได้')} ${tr(itemDef(gid).name)} x1`, '#ffd84a'); if (!s.inventory.find(i => i.uid === it.uid)) this.selUid = null; bus.emit(EV.STATE_CHANGED); this.rebuild(); };
+          if (isOnline()) actServer('potUpgrade', { id: gid, src: it.id, n: 1 }).then(fin); else fin(act('potUpgrade', { id: gid, src: it.id, n: 1 }));
+        }, 0x6a4a10, (it.qty ?? 1) < need || s.gold < gp.gold);
+      }
       if (def.sbox) btn('🎁 เปิดกล่องลับ', () => { sfx.click(); this.close(); openSbox(); }, 0x6a3a9a);
       else if (def.promo) { btn('🎁 เปิด 1 กล่อง', () => { sfx.click(); this.close(); void openPromoN(1); }, 0x8a2a2a); if (it.qty > 1) btn(`🎁 เปิดทั้งหมด (${Math.min(100, it.qty)})`, () => { sfx.click(); this.close(); void openPromoN(Math.min(100, it.qty)); }, 0xb03a1a); }
       else if (def.tok) btn('📜 ใช้ใบโอน (รับเข้าตัว)', () => {

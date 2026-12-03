@@ -20,9 +20,9 @@ Used ONLY in divine content (maps 510 / 520 / 530 and the sky dungeon 550). PvP 
 ## The three maps (`DIV_MAP`, room-run, Lv95+ may enter any)
 | n | req DP | mob Lv | mob HP | mob ATK | DEF | 🪶 feather chance |
 |---|---|---|---|---|---|---|
-| 510 | 40 | 115 | 160,000 | 4,500 | 104 | 4% |
-| 520 | 120 | 125 | 320,000 | 6,000 | 113 | 6% |
-| 530 | 200 | 135 | 650,000 | 8,000 | 122 | 8% |
+| 510 | 40 | 115 | 160,000 | 3,000 | 104 | 4% |
+| 520 | 120 | 125 | 320,000 | 4,000 | 113 | 6% |
+| 530 | 200 | 135 | 650,000 | 5,300 | 122 | 8% |
 
 - Elites (gold): HP ×3, ATK ×1.5 (`ELITE_K`). Kill EXP / gold ×4 of a normal map of the same level (`DIV_EXP_K`).
 - Map names on screen: `mapName` in `src/world/stages.ts` (land + I–X, never numbers).
@@ -30,7 +30,7 @@ Used ONLY in divine content (maps 510 / 520 / 530 and the sky dungeon 550). PvP 
 
 ### Map boss (`divBoss`)
 - Every 15 minutes (`DIV_BOSS_EVERY`). HP fixed when it appears, never grows mid-fight:
-  `REF_DPS (25,000) × divK(req, req) × 150 s × (3 + 0.7 × heroes in the room, max 8)`. ATK = map ATK × 1.8.
+  `REF_DPS (25,000) × divK(req, req) × 150 s × (3 + 0.7 × heroes in the room, max 8)`. ATK = map ATK × 1.5 (4 Dec: monsters −⅓, boss ×1.8 → ×1.5 — Lv95+ heroes died in 2.5–5 s to 4 monsters).
 - At 50% HP: a 15 s shield worth 10% of max HP; not broken in time = a blast of 60% of every hero's max HP (`SHIELD_BLAST`).
 - At 25% HP: enraged.
 - ❤ god heart: the one who strikes it down always; helpers with ≥5% of the damage 25% of the time (`HEART_HELP_*`).
@@ -78,3 +78,8 @@ Used ONLY in divine content (maps 510 / 520 / 530 and the sky dungeon 550). PvP 
 - 🏛 Temple of the gods (village x410 y262): 4 ways in + the inscribed stone (Lv100 guide) — `src/ui/templeDom.ts`.
 - 🏘 Buildings Lv6–10 for Lv100 heroes (feathers + food) — `GOD_BLD_*` in `src/data/buildings.ts`.
 - ⚔ Guild war: a damage ceiling per hero (god form ×1.2) — `src/systems/war.ts`.
+
+## ✦ Divine potions (4 Dec) — `src/systems/potions.ts`
+- `hp_potion_g` ยาฟื้นพลังเทพ: 45% of max HP · `mp_potion_g` ยามานาเทพ: 60% of max MP.
+- Made from old potions (bag → the potion → ✦ button, server-checked `potUpgrade`): 3 big or 8 small of the same kind + 1,500 gold each (`GOD_POT`). Never sold in the shop.
+- AUTO / the potion button drink them first in the divine lands and the sky stairs (`setPotGodFirst`), last anywhere else.

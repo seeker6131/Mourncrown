@@ -69,10 +69,11 @@ export const takeK = (dp: number, req: number) => dp >= req || req <= 0 ? 1 : 1 
 
 // ── the three maps ───────────────────────────────────────────────────────────────────────────────────────────
 export interface DivMap { n: number; req: number; lv: number; hp: number; atk: number; def: number; feather: number }
+// (director 4 Dec: "swarmed, dead in a moment" — real Lv95+ heroes died in 2.5-5 s to 4 monsters on 530) attack −⅓, the boss ×1.8 → ×1.5
 export const DIV_MAP: DivMap[] = [
-  { n: 510, req: 40, lv: 115, hp: 160_000, atk: 4500, def: 104, feather: 0.04 },
-  { n: 520, req: 120, lv: 125, hp: 320_000, atk: 6000, def: 113, feather: 0.06 },
-  { n: 530, req: 200, lv: 135, hp: 650_000, atk: 8000, def: 122, feather: 0.08 },
+  { n: 510, req: 40, lv: 115, hp: 160_000, atk: 3000, def: 104, feather: 0.04 },
+  { n: 520, req: 120, lv: 125, hp: 320_000, atk: 4000, def: 113, feather: 0.06 },
+  { n: 530, req: 200, lv: 135, hp: 650_000, atk: 5300, def: 122, feather: 0.08 },
 ];
 export const divMapOf = (n: number) => DIV_MAP.find(m => m.n === n);
 /** a Lv100 hero's real damage per second (measured on the live game, mage/archer about 20-30k) — the bosses' HP is set from it */
@@ -90,7 +91,7 @@ export const DIV_BOSS_EVERY = 15 * 60_000, DIV_SHIELD_AT = 0.5, DIV_ENRAGE_AT = 
 export function divBoss(n: number, heroes: number) {
   const m = divMapOf(n); if (!m) return null;
   const h = Math.max(1, Math.min(8, Math.floor(heroes) || 1));
-  return { hp: Math.round(REF_DPS * divK(m.req, m.req) * 150 * (3 + 0.7 * h)), atk: Math.round(m.atk * 1.8), lv: m.lv };
+  return { hp: Math.round(REF_DPS * divK(m.req, m.req) * 150 * (3 + 0.7 * h)), atk: Math.round(m.atk * 1.5), lv: m.lv };
 }
 /** the shield blast if the shield is not broken in time: 60% of a hero's max HP (no heal) */
 export const SHIELD_BLAST = 0.6;

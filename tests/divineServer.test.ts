@@ -144,3 +144,20 @@ describe('☁ the sky dungeon (server)', () => {
     expect((handlers.skyClear(s, {}, ctx(400000)) as { refused?: string }).refused).toBe('map');
   });
 });
+
+import { GOD_POT, pickPotion, setPotGodFirst } from '../src/systems/potions';
+describe('✦ divine potions (director 4 Dec)', () => {
+  it('old potions + a little gold make one; checked by the server; first in the divine lands, last elsewhere', () => {
+    useMem(newMem()); const s = hero(100); s.gold = 10_000;
+    expect(handlers.potUpgrade(s, { id: 'hp_potion_g', src: 'hp_potion_l' })).toEqual({ refused: 'pots' });
+    addItem(s, 'hp_potion_l', 7); addItem(s, 'mp_potion', 8);
+    expect(handlers.potUpgrade(s, { id: 'hp_potion_g', src: 'hp_potion_l', n: 2 })).toMatchObject({ ok: true, n: 2 });
+    expect(countItem(s, 'hp_potion_g')).toBe(2); expect(countItem(s, 'hp_potion_l')).toBe(1); expect(s.gold).toBe(10_000 - 2 * GOD_POT.hp_potion_g.gold);
+    expect(handlers.potUpgrade(s, { id: 'mp_potion_g', src: 'mp_potion' })).toMatchObject({ ok: true });
+    expect(handlers.potUpgrade(s, { id: 'hp_potion_g', src: 'mp_potion' })).toEqual({ refused: 'bad' });   // (an MP potion never makes an HP one)
+    addItem(s, 'hp_potion_l', 3); s.gold = 0; expect(handlers.potUpgrade(s, { id: 'hp_potion_g', src: 'hp_potion_l' })).toEqual({ refused: 'gold' });
+    addItem(s, 'hp_potion', 3);
+    setPotGodFirst(true); expect(pickPotion(s, 'hp')?.id).toBe('hp_potion_g');
+    setPotGodFirst(false); expect(pickPotion(s, 'hp')?.id).not.toBe('hp_potion_g');
+  });
+});

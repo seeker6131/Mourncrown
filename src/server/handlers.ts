@@ -4,6 +4,7 @@
 // Today this module runs inside the game (net/client.ts calls it directly); when the server exists it runs there
 // unchanged (no Phaser, pure rules) with the player's state loaded from the database, and the client copy is deleted.
 // Rules here: never trust numbers from the client — only ids; check everything; random rolls happen here.
+import { potUpgrade } from '../systems/potions';
 import { sgRoll, sgSpark, sgView, skinWear, SKIN_OPEN, SKIN_EV, skinEvOn, sgSync } from '../systems/skinGacha';
 import { ptPack, ptUse } from '../systems/petTrade';
 import { upPassive, resetPoints, unlockFormPassive } from '../systems/passives';
@@ -735,6 +736,8 @@ export const handlers = {
   acceptQuest: (s: GameState, a: { id: string }) => acceptQuest(s, a.id),
   completeQuest: (s: GameState, a: { id: string }) => completeQuest(s, a.id),
   /** dungeon cleared: the server checks every wave died in a believable time, then opens the chest */
+  /** ✦ old potions → divine potions (systems/potions.ts potUpgrade) */
+  potUpgrade: (s: GameState, a: { id: string; src: string; n?: number }) => potUpgrade(s, String(a?.id ?? ''), String(a?.src ?? ''), Number(a?.n) || 1),
   dungeonClear(s: GameState, _a: object, c: Ctx) {
     // (the server's memory is lost when it restarts mid-run: the run kept on the character still counts, its waves taken on trust)
     const run = (s as { dng?: { run?: { li: number; at: number } } }).dng?.run;
