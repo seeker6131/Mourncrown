@@ -1309,5 +1309,54 @@
  "sk_t_xm_ride": {
   "cid": "96bc3a47-a278-4989-bc69-d3a085da4aae",
   "src": "sk_t_xm"
+ },
+ "mo22": {
+  "cid": "a286bb39-a1cb-4327-915f-0b3b9129f256",
+  "walk": "done",
+  "attack": "done",
+  "zip": 1
+ },
+ "mo23": {
+  "cid": "d2450c09-5954-4e90-be68-8c99c99b2652",
+  "walk": "done",
+  "attack": "done",
+  "zip": 1
+ },
+ "mo24": {
+  "cid": "0a36b073-d46e-4d4c-83ab-57f36efac18d",
+  "walk": "done",
+  "attack": "done",
+  "zip": 1
+ },
+ "mo25": {
+  "cid": "1601a4cb-e20e-46e5-8112-8edc1d459d37",
+  "walk": "done",
+  "attack": "done",
+  "zip": 1
+ },
+ "bs8": {
+  "cid": "73bfd47f-5019-4b66-9c7b-77e96e3d4731",
+  "walk": "done",
+  "attack": "done",
+  "special": "done",
+  "die": "done",
+  "zip": 1
+ },
+ "bs9": {
+  "cid": "764cecc6-9596-44bf-950c-bbacc03abd98",
+  "walk": "done",
+  "attack": "done",
+  "special": "done",
+  "die": "done",
+  "zip": 1
+ },
+ "mo26": {
+  "cid": "00ddf6f9-4059-4150-bf55-7d370ba73ce3"
+ },
+ "mo27": {
+  "cid": "e677be51-5a97-4e9e-804b-c56375b4674e"
+ },
+ "mo28": {
+  "cid": "19d6b8b6-a2f4-4316-8aeb-c2b15cb1c040"
  }
 }
