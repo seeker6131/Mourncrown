@@ -1182,7 +1182,6 @@ function heroDps(s: GameState) { try { const d = derive(s), fb = formBonus(s);
   return Math.round(Math.max(d.atk, d.matk) * (1 + d.crit) * (1000 / d.attackInterval) * 2.5 * fk * d.hitMul); } catch { return 0; } }
 const DPS_K = 3;
 /** ⚔ a roaming boss lasts at least this many seconds of its hitters' damage (director: 1-2 minutes) */
-const WB_MIN_SECS = 90;
 const roomCap = (room: string) => room === 'chat-world' ? 5000 : room.startsWith('m300') ? 50 : room.startsWith('m500') ? 200 : room.startsWith('m600') ? 300 : room.startsWith('chat') ? 60 : room.startsWith('w') ? 100 : room.startsWith('m') ? 30 : 50;
 // Positions are relayed as they come (the sender is rate-limited), chat is filtered. Uses the hibernation WebSocket
 // API so an idle room costs nothing. Monsters are still each player's own (step 3 moves combat here).
@@ -1998,13 +1997,7 @@ export class Room {
       if (!n) { (ws as WSX).serializeAttachment(me); return; }
       me.bud -= n; if (r.wb && me.wbud !== undefined) me.wbud -= n; (ws as WSX).serializeAttachment(me);
       if (r.wbg) { await this.wbHit(me, n, r.sid, now, lv); return; }   // 🌋 the world boss: its own totals (the room keeps them across days)
-      // ⚔ (director 23 Nov: "a roaming boss must take 1-2 minutes; everyone may hit it") a new hitter makes the boss tougher by
-      //  their own damage: its HP is at least WB_MIN_SECS of everyone's damage together, so a strong hero cannot end it in
-      //  seconds before newer players arrive (never weaker; the Fallen Heaven's boss has its own rules)
-      if (r.wb && me.dps && !isHeaven(mapOfRoom(room)) && !isFpk(mapOfRoom(room)) && !(r.hd ??= {})[me.id]) {   // (🩸 Free PK: its HP never grows — director 1 Dec)
-        r.hd[me.id] = me.dps * 0.8; const floor = Object.values(r.hd).reduce((a, b) => a + b, 0) * WB_MIN_SECS;
-        if (r.max < floor) { const add = floor - r.max; r.max += add; r.hp += add; }
-      }
+      // (director 3 Dec: a roaming boss no longer grows when more heroes join the fight — its HP jumped back up mid-fight)
       r.hp -= n; r.dmg[me.id] = (r.dmg[me.id] ?? 0) + n; this.sim.hit(sid, me.id, now, this.players());
       if (!this.timer) this.start();
       const all = this.state.getWebSockets();

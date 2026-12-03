@@ -801,6 +801,7 @@ const EN: Record<string, string> = {
   "ขอบคุณที่ร่วมถวายของ ทั้งเซิร์ฟได้ EXP +30% และนี่คือของขวัญจากเทพ": "Thanks for your offerings — the whole server got EXP +30%, and here is a gift from the gods",
   '🔥 อีเวนต์บูชาเทพ (แลกแต้มที่ผู้เฒ่า)': '🔥 Altar event (trade points at the Elder)',
   'บูชาเทพ': 'Altar',
+  "🐉 แก้บัค: บอสเร่ร่อนไม่เด้งเลือดเพิ่มกลางไฟต์ตอนมีคนเข้ามาตีเพิ่มแล้ว": "🐉 Fix: a roaming boss no longer jumps back up in HP mid-fight when more players join",
   'ดินแดนไร้กฎ': 'Lawless Land', '🩸 ดินแดนไร้กฎ': '🩸 Lawless Land', 'ตีกันได้ทุกคน': 'everyone can fight everyone', 'ตีกันได้ทุกคน • มอนโหด ได้ของมากกว่า': 'Free PK • tough monsters, better loot',
   '🩸 ดินแดนไร้กฎใช้ม้วนกลับบ้านไม่ได้ — เดินไปที่ประตูกลับหมู่บ้าน': '🩸 No return scroll in the Lawless Land — walk to the village gate',
   '💀 ถูกล้มในดินแดนไร้กฎ — ของที่ฟาร์มได้รอบนี้ตกอยู่ที่พื้น': '💀 Felled in the Lawless Land — what you farmed this visit dropped on the ground',
