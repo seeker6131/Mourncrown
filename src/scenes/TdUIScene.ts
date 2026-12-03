@@ -1,4 +1,5 @@
 import { openWeekly } from '../ui/weeklyDom';
+import { gN } from '../core/godScale';
 import { brRound, brNext } from '../systems/br';
 import { SKIN_BY_ID } from '../data/skins';
 import { claimMainQuest } from '../ui/questClaim';
@@ -837,7 +838,7 @@ ${tr('ตีกันได้ทุกคน')}`, 7.5, '#ffb0a0', { backgroundC
     bar(52, 21, 152, 6, (s.mp ?? 0) / d.maxMp, 0x2a6ac8, 0x6aa8f0);
     const pv = s.level >= MAX_LEVEL ? paraView(s) : null, pn = paraExp();   // (⭐ Lv100: the bar fills glory stars)
     if (pv) bar(52, 30, 152, 5, pv.lv >= PARA_MAX ? 1 : pv.exp / pn, 0xb88a1a, 0xffd84a); else bar(52, 30, 152, 5, need > 0 ? s.exp / need : 1, 0x6a4ab8, 0x9a7ae0);
-    this.hpText.setText(`HP ${Math.round(s.hp)}/${d.maxHp}`);
+    this.hpText.setText(`HP ${gN(s.hp).toLocaleString('en-US')}/${gN(d.maxHp).toLocaleString('en-US')}`);   // (✦ god form ×10)
     this.expText.setText(pv ? (pv.lv >= PARA_MAX ? `⭐ ${pv.lv} MAX` : `⭐ ${Math.floor(pv.exp / pn * 100)}%${pv.free ? ` • +${pv.free}` : ''}`) : `EXP ${Math.floor(s.exp)}/${need}`);
     this.mpText.setText(`MP ${Math.round(s.mp ?? 0)}/${d.maxMp}`);
     this.lvText.setText(`Lv${s.level}${pv?.lv ? ` ⭐${pv.lv}` : ''}${vipActive(s) ? ' 👑' : ''}`).setColor(vipActive(s) ? '#ffd84a' : '#ffe7a0');

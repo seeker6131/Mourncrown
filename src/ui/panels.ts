@@ -41,6 +41,7 @@ export interface UIScene extends Phaser.Scene {
 }
 import { GOLD, GOLD_D } from './kit';
 import { S, bus, EV, runtime } from '../core/events';
+import { gN, godK } from '../core/godScale';
 import { invSize, type InvItem } from '../core/state';
 import { BUILDINGS, RES_NAMES, levelCost, forgeRecipe, unlockedPlots, MEALS, mealPower, type BuildingId, type Cost, type MealId } from '../data/buildings';
 import { buildingAt, canAfford, levelOf, underConstruction } from '../systems/settlement';
@@ -309,7 +310,7 @@ export class Panels implements GuildHost {
       }
     }
     const d = derive(s);
-    c.add(k.text(ex + 6, ey + 146, `ATK ${d.atk}${noMatk() ? '' : `   MATK ${d.matk}`}\nDEF ${d.def}   HP ${d.maxHp}\nคริ ${(d.crit * 100).toFixed(1)}%`, 8, '#f3e6c4', { lineSpacing: 3 }));
+    c.add(k.text(ex + 6, ey + 146, `ATK ${gN(d.atk).toLocaleString('en-US')}${noMatk() ? '' : `   MATK ${gN(d.matk).toLocaleString('en-US')}`}\nDEF ${gN(d.def).toLocaleString('en-US')}   HP ${gN(d.maxHp).toLocaleString('en-US')}\nคริ ${(d.crit * 100).toFixed(1)}%`, 8, '#f3e6c4', { lineSpacing: 3 }));
     c.add(k.button(ex + 4, ey + 204, 104, 20, '👑 ตั้งค่าเก็บของ', () => this.open('lootopt'), { size: 8, color: 0x4a2a6a }));   // (VIP: pick-up filter + auto-dismantle)
     c.add(k.button(ex + 4, ey + 228, 104, 20, '📦 คลังเก็บของ', () => this.open('stash'), { size: 8, color: 0x4a3a10 }));
     c.add(k.button(ex + 4, ey + 251, 104, 18, sortLabel(), () => { cycleSort(); sfx.click(); this.rebuild(); }, { size: 7.5, color: 0x2a3a4a }));   // (↕ player request 24 Nov: sort by colour / value)   // (player feedback: the shared chest was hidden in the characters window)
@@ -2979,7 +2980,7 @@ export class Panels implements GuildHost {
 /** (director 29 Nov: "take MATK off — it does nothing") only the mage line uses MATK: other heroes don't see it on items or in their stats */
 const noMatk = () => S().cls !== 'mage';
 function statLines(def: ItemDef, it?: InvItem): string[] {
-  const m = it ? upgradeMult(it.upg) * rarMult(it) * awakeK(it.dv) : 1;   // (✦ the divine awakening, as the stats count it)
+  const m = (it ? upgradeMult(it.upg) * rarMult(it) * awakeK(it.dv) : 1) * godK();   // (✦ the divine awakening, as the stats count it; ×10 in the god form)
   const out: string[] = [];
   if (def.atk) out.push(`ATK +${Math.round(def.atk * m)}`);
   if (def.matk && !noMatk()) out.push(`MATK +${Math.round(def.matk * m)}`);

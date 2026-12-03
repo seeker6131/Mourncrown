@@ -921,6 +921,7 @@ const EN: Record<string, string> = {
   "☁ ดันเจี้ยนบันไดสู่สรวง 20 ขั้น วันละ 3 รอบ — กด 🗺 เลือกแผนที่ → 🌑 แดนเทพ": "\u2601 Stairway to Heaven dungeon: 20 tiers, 3 runs a day \u2014 tap \ud83d\uddfa Map select \u2192 \ud83c\udf11 Divine Land",
   "✨ เอฟเฟกต์สกิลใหม่ 28 ท่า โปร่งเรืองแสง มุมตรงทิศที่เล็ง • สายตีใกล้: สกิลพุ่ง/กระโดดล้วงไกลเท่าระยะยิง": "\u2728 28 new skill effects, glowing and see-through, turned exactly to your aim \u2022 melee: dash / leap skills now reach as far as a ranged shot",
   "🔧 แก้บัค: สกิลตีฝูงบางครั้งดาเมจไม่เข้า (เซิร์ฟตัดทิ้ง) แก้แล้ว": "\ud83d\udd27 Fixed: area skills sometimes lost damage on packs (the server dropped it)",
+  "⚡ ร่างเทพ = จุติใหม่! เลขทุกอย่างในร่างเทพโต ×10 — ATK / HP / ดาเมจ / เลือดบอส ระดับหมื่น-แสน-ล้าน": "\u26a1 God form = rebirth! Every number in the god form grows \u00d710 \u2014 ATK / HP / damage / boss HP in the ten-thousands to millions",
   'ดินแดนไร้กฎ': 'Lawless Land', '🩸 ดินแดนไร้กฎ': '🩸 Lawless Land', 'ตีกันได้ทุกคน': 'everyone can fight everyone', 'ตีกันได้ทุกคน • มอนโหด ได้ของมากกว่า': 'Free PK • tough monsters, better loot',
   '🩸 ดินแดนไร้กฎใช้ม้วนกลับบ้านไม่ได้ — เดินไปที่ประตูกลับหมู่บ้าน': '🩸 No return scroll in the Lawless Land — walk to the village gate',
   '💀 ถูกล้มในดินแดนไร้กฎ — ของที่ฟาร์มได้รอบนี้ตกอยู่ที่พื้น': '💀 Felled in the Lawless Land — what you farmed this visit dropped on the ground',

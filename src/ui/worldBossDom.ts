@@ -2,6 +2,7 @@
 // boss's HP and the time left — and the button to go fight. The HUD button beside the skin chest opens it; the board comes
 // from the boss's room on the server (/wboss) every 20 s while the event is shown.
 import { bus, EV, runtime } from '../core/events';
+import { gN } from '../core/godScale';
 import { wbBoard } from '../net/cloud';
 import { isOnline } from '../net/client';
 import { WB_BANDS, WB_EV_FIRST, WB_RANKS, WB_MILES, WB_KILL, WB_LAST, WB_MIN, fmtDmg, type WbEv, type WbReward } from '../systems/worldBoss';
@@ -115,7 +116,7 @@ function render() {
     <div class="hd"><div class="boss" style="background-image:url(${bossUrl});background-size:${58 * 8}px 58px;background-position:0 0"></div>
       <div style="flex:1;min-width:0"><div class="ttl">🌋 ${tr('บอสโลก')} — ${tr('ราชันย์มงกุฎไว้ทุกข์')}</div><div class="sub">${status || tr('บอสตัวเดียวทั้งเซิร์ฟ เปิดตลอดอีเวนต์ ใครว่างก็เข้าไปตี!')}</div></div>
       <span class="cd">⏳ <span class="left">${wbLeft()}</span></span><button class="x">✕</button></div>
-    <div class="hp"><b style="width:${pct.toFixed(3)}%"></b><span>${left.toLocaleString()} / ${wb.max.toLocaleString()} (${pct.toFixed(2)}%)</span></div>
+    <div class="hp"><b style="width:${pct.toFixed(3)}%"></b><span>${gN(left).toLocaleString()} / ${gN(wb.max).toLocaleString()} (${pct.toFixed(2)}%)</span></div>
     <div class="tabs"><button class="tb${tab === 'rank' ? ' on' : ''}" data-t="rank">🏆 ${tr('อันดับ')}</button><button class="tb${tab === 'gift' ? ' on' : ''}" data-t="gift">🎁 ${tr('รางวัล')}</button></div>
     ${body}
     <button class="go" ${wbLive() ? '' : 'disabled'}>⚔ ${wbLive() ? tr('ไปตีบอสโลก!') : wb.done ? tr('อีเวนต์จบแล้ว') : tr('ยังไม่เปิด')}</button></div>`;

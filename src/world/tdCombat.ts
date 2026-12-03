@@ -25,6 +25,7 @@ import { MONSTERS } from '../data/monsters';
 import { monTarget, respawnMs, lowWater, SIGHT, SEEK_SPEED, SEEK_GIVEUP, packN, PACK_R, WANDER } from '../systems/spawnRate';
 import { RARITY_COLORS, RARITY_NAMES, itemDef } from '../data/items';
 import { S, bus, EV } from '../core/events';
+import { gN } from '../core/godScale';
 import { lootSkip, lootDis, lootDisSet } from '../systems/lootOpt';
 import type { FoxPet } from './petFox';
 import { FOX_REACH } from '../systems/foxPet';
@@ -402,7 +403,7 @@ export class Combat {
   absorb(dmg: number) {
     if (this.shieldHp <= 0 || this.s.time.now > this.shieldUntil) { this.shieldHp = 0; return dmg; }
     const a = Math.min(this.shieldHp, dmg); this.shieldHp -= a;
-    if (a > 0) this.float(this.s.hero.x, this.s.hero.y - 48, `🛡${a}`, '#ffe080', 8);
+    if (a > 0) this.float(this.s.hero.x, this.s.hero.y - 48, `🛡${gN(a)}`, '#ffe080', 8);
     if (this.shieldHp <= 0) { this.shieldEnd?.(); this.shieldEnd = null; }
     return dmg - a;
   }
@@ -414,16 +415,16 @@ export class Combat {
     if (m && isFpk(this.stage?.n ?? 0)) dmg = Math.max(dmg, Math.round(derive(s).maxHp * (m.boss || m.wb ? FPK_MON.bossChip : FPK_MON.chip)));   // (🩸 Free PK: even the best armour feels every hit)
     const fb = formBonus(s), now = this.s.time.now, h = this.s.hero; this.fightT = now;
     let left = this.absorb(dmg);
-    if (fb.manaShield > 0 && left > 0) { const pay = Math.min(Math.round(left * fb.manaShield / 100), Math.floor(s.mp)); if (pay > 0) { s.mp -= pay; left -= pay; this.float(h.x - 12, h.y - 46, `🔵 โล่มานา -${pay}`, '#8ac8ff', 9); } }
+    if (fb.manaShield > 0 && left > 0) { const pay = Math.min(Math.round(left * fb.manaShield / 100), Math.floor(s.mp)); if (pay > 0) { s.mp -= pay; left -= pay; this.float(h.x - 12, h.y - 46, `🔵 โล่มานา -${gN(pay)}`, '#8ac8ff', 9); } }
     if (fb.thorns > 0 && m && m.alive && !isPvp(this.stage?.n ?? 0)) {
       const back = Math.max(1, Math.round(dmg * fb.thorns / 100));
-      if (now > this.thornT) { this.thornT = now + 1200; this.float(m.x, m.y - m.m.size - 14, `🌵 สะท้อน ${back}`, '#ffd27a', 10); }
+      if (now > this.thornT) { this.thornT = now + 1200; this.float(m.x, m.y - m.m.size - 14, `🌵 สะท้อน ${gN(back)}`, '#ffd27a', 10); }
       this.hurtMon(m, back, false, false, true);
     }
     s.hp = Math.max(0, s.hp - left);
     if (s.hp <= 0 && fb.guard > 0 && !raidFlag.on && now - this.guardT > 60000) {
       this.guardT = now; const heal = Math.max(1, Math.round(derive(s).maxHp * fb.guard / 100)); s.hp = heal;
-      this.float(h.x, h.y - 60, `👼 พรคุ้มภัย! +${heal}`, '#fff3a0', 11); this.ring(h.x, h.y - 6, 46, 0xfff3a0, 520); this.sparks(h.x, h.y - 18, 0xffffff, 16);
+      this.float(h.x, h.y - 60, `👼 พรคุ้มภัย! +${gN(heal)}`, '#fff3a0', 11); this.ring(h.x, h.y - 6, 46, 0xfff3a0, 520); this.sparks(h.x, h.y - 18, 0xffffff, 16);
     }
     return left;
   }
@@ -696,7 +697,7 @@ export class Combat {
         if (sk.id === 'a3_trap') this.vfx.burst(h.x, h.y, 0x6ad86a, 20, 120, 700, 0.16, -60);
         let total = 0;
         for (const m of this.alive()) if (Math.hypot(m.x - c.x, m.y - c.y) < r + m.m.size * 0.25) total += this.hitSk(m, sk, nt ? 8 : 26);
-        if (sk.id === 'm4_dread' && total > 0) { const d = derive(s), heal = Math.min(Math.round(total * 0.1), d.maxHp - s.hp); s.hp += heal; if (heal > 0) this.float(h.x, h.y - 40, `+${heal}`, '#7aff8a', 10); }
+        if (sk.id === 'm4_dread' && total > 0) { const d = derive(s), heal = Math.min(Math.round(total * 0.1), d.maxHp - s.hp); s.hp += heal; if (heal > 0) this.float(h.x, h.y - 40, `+${gN(heal)}`, '#7aff8a', 10); }
         };
         if (sk.pull) this.s.time.delayedCall(240, go); else go();
         break;
@@ -708,11 +709,11 @@ export class Combat {
         circle(h.x, h.y, 0.75, 900); if (artOn) V.art('px_fx_pillar', h.x, h.y + 4, { oy: 1, s0: 0.6, s1: 1.1, sy: 1.4, a0: 1, dur: 800, tint: sk.kind === 'shield' ? undefined : col });
         if (!pf) { this.vfx.pillar(h.x, h.y, col, sk.kind === 'buff' ? 150 : 110, 600); this.vfx.wave(h.x, h.y, 36, col, 500); }
         this.vfx.glow(h.x, h.y - 16, col, 1.4, 400);
-        if (r.heal !== undefined) this.float(h.x, h.y - 40, `+${r.heal}`, '#7aff8a', 12);
+        if (r.heal !== undefined) this.float(h.x, h.y - 40, `+${gN(r.heal)}`, '#7aff8a', 12);
         if (r.shield) {
           this.shieldHp = r.shield; this.shieldUntil = this.s.time.now + 12000;
           this.shieldEnd?.(); this.shieldEnd = this.vfx.bubble(h, col, 12000);
-          this.float(h.x, h.y - 40, `🛡 ${r.shield}`, '#ffe080', 11);
+          this.float(h.x, h.y - 40, `🛡 ${gN(r.shield)}`, '#ffe080', 11);
         }
         break;
       }
@@ -811,7 +812,7 @@ export class Combat {
     if (now - this.leechT > 1000) { this.leechT = now; this.leechPool = maxHp * 0.05; }
     const heal = Math.min(Math.round(dmg * pct), Math.floor(this.leechPool), maxHp - s.hp); if (heal <= 0) return;
     this.leechPool -= heal; s.hp += heal;
-    this.float(this.s.hero.x + 8, this.s.hero.y - 34, `+${heal}`, '#7aff8a', 8);
+    this.float(this.s.hero.x + 8, this.s.hero.y - 34, `+${gN(heal)}`, '#7aff8a', 8);
   }
   /** PixelLab hit effect on the monster, by the hero's class line (tools/gen_vfx2.py) */
   hitFx(m: Mon, form: string, crit: boolean, magic: boolean, ranged: boolean, wfx: number | null = null) {
@@ -917,7 +918,7 @@ export class Combat {
     m.alive = false; m.bar.clear(); m.goneT = this.s.time.now + 1800;
     { const ks = formBonus(S()).killShield; if (ks > 0 && !this.s.dead && !raidFlag.on) {   // 🌟 โล่โลหิต: a kill gives a shield for 5 s (the bigger shield stays)
       const now = this.s.time.now, amt = Math.round(derive(S()).maxHp * ks / 100), had = this.shieldHp > 0 && now <= this.shieldUntil;
-      if (!had || this.shieldHp < amt) { this.shieldHp = amt; this.shieldUntil = Math.max(now + 5000, had ? this.shieldUntil : 0); if (!had) this.float(this.s.hero.x, this.s.hero.y - 52, `🩸 โล่โลหิต ${amt}`, '#ff8a8a', 10); }
+      if (!had || this.shieldHp < amt) { this.shieldHp = amt; this.shieldUntil = Math.max(now + 5000, had ? this.shieldUntil : 0); if (!had) this.float(this.s.hero.x, this.s.hero.y - 52, `🩸 โล่โลหิต ${gN(amt)}`, '#ff8a8a', 10); }
     } }
     { const sh = m.sp.getData('sh') as Phaser.GameObjects.Image | undefined; if (sh) this.s.tweens.add({ targets: sh, alpha: 0, duration: 400 }); }
     const ph = m.sp.getData('ph') as Phaser.GameObjects.Ellipse | undefined;
@@ -1011,7 +1012,7 @@ export class Combat {
   }
   /** big readable damage numbers: pop in, hang, drift up; crits get a label and a bigger punch */
   dmgText(x: number, y: number, dmg: number, st: { col: string; stroke: string; size: number }, crit: boolean, magic: boolean) {
-    const txt = (crit ? (magic ? '✦' : '') : '') + dmg.toLocaleString('en-US');
+    const txt = (crit ? (magic ? '✦' : '') : '') + gN(dmg).toLocaleString('en-US');   // (✦ god form: ×10 — core/godScale.ts)
     const t = fontText(this.s, x, y, txt, st.col, st.size).setDepth(99999).setScale(crit ? 1.9 : 1.3);   // (⚡ one font picture — no new texture per hit)
     this.s.tweens.add({ targets: t, scale: 1, duration: crit ? 180 : 120, ease: 'Back.easeOut' });
     this.s.tweens.add({ targets: t, y: y - (crit ? 26 : 18), alpha: 0, delay: crit ? 520 : 380, duration: 600, ease: 'Quad.easeIn', onComplete: () => t.destroy() });
@@ -1146,7 +1147,7 @@ export class Combat {
           this.sparks(cx, cy - 6, 0xffa050, 14);
           if (!this.s.dead && Math.hypot((h.x - cx) / R, (h.y - cy) / (R * 0.6)) < 1) {
             const r = calcDamage(m.atk * 2.2, d.def, 1, 0, Math.random, 0); this.takeHit(m, r.dmg);
-            this.float(h.x, h.y - 40, `-${r.dmg}`, '#ff4a3a', 13); if (s.hp <= 0) this.s.heroDie();
+            this.float(h.x, h.y - 40, `-${gN(r.dmg).toLocaleString('en-US')}`, '#ff4a3a', 13); if (s.hp <= 0) this.s.heroDie();
           }
         });
       }
@@ -1166,7 +1167,7 @@ export class Combat {
               if (!m.alive) return; this.vfx.dust(m.x, m.y, 8, 22);
               if (!this.s.dead && Math.hypot(h.x - m.x, h.y - m.y) < reach + 18) {
                 const r = calcDamage(m.atk * 1.3, d.def, 1, 0, Math.random, d.evade); this.takeHit(m, r.dmg);
-                if (r.miss) this.dodge(); else this.float(h.x, h.y - 40, `-${r.dmg}`, '#ff4a3a', 12);
+                if (r.miss) this.dodge(); else this.float(h.x, h.y - 40, `-${gN(r.dmg).toLocaleString('en-US')}`, '#ff4a3a', 12);
                 if (!r.miss) { sfx.hurt(); h.setTintFill(0xff8080); this.s.time.delayedCall(70, () => h.clearTint()); }
                 if (s.hp <= 0) this.s.heroDie();
               }
@@ -1189,7 +1190,7 @@ export class Combat {
             if (m.boss && hasFx2(`fx_${m.m.key}_hit`)) fx2(this.s, `fx_${m.m.key}_hit`, h.x, h.y - 14, 99953, 0.9)?.setFlipX(left);
             else { playPfx(this.s, m.boss ? 'crit-hit' : heavy ? 'blunt-hit' : base.ranged ? 'hit-spark' : 'claw-swipe', h.x, h.y - (m.boss ? 4 : 6), { scale: m.boss ? 0.6 : heavy ? 0.6 : 0.7, flip: left }); if (m.boss) this.vfx.impact(h.x, h.y - 16, 0xff6a3a, true); }
           }
-          if (r.miss) this.dodge(); else this.float(h.x, h.y - 40, `-${r.dmg}`, '#ff6a5a', 10);
+          if (r.miss) this.dodge(); else this.float(h.x, h.y - 40, `-${gN(r.dmg).toLocaleString('en-US')}`, '#ff6a5a', 10);
           if (!r.miss) { h.setTintFill(0xff8080); this.s.time.delayedCall(70, () => h.clearTint()); }
           if (s.hp <= 0) this.s.heroDie();
         };
@@ -1301,7 +1302,7 @@ export class Combat {
       if (e.k === 'stun') { m.dir = dirOf(h.x - m.x, h.y - m.y); if (hasAnim(m.m.key, 'attack')) playAnim(m.sp, m.m.key, 'attack', m.dir, false); this.s.stunHero(700, m.x, m.y); return; }
       const land = () => {
         if (!m.alive || this.s.dead) return;
-        if (e.k === 'blast') { const dmg = Math.round(d.maxHp * SHIELD_BLAST); this.takeHit(m, dmg); sfx.hurt(); this.s.cameras.main.shake(300, 0.012); this.float(h.x, h.y - 40, `-${dmg}`, '#ff4a3a', 15); if (s.hp <= 0) this.s.heroDie(); return; }   // (🌑 the divine boss's shield was not broken in time)
+        if (e.k === 'blast') { const dmg = Math.round(d.maxHp * SHIELD_BLAST); this.takeHit(m, dmg); sfx.hurt(); this.s.cameras.main.shake(300, 0.012); this.float(h.x, h.y - 40, `-${gN(dmg).toLocaleString('en-US')}`, '#ff4a3a', 15); if (s.hp <= 0) this.s.heroDie(); return; }   // (🌑 the divine boss's shield was not broken in time)
         const tk = this.divNow()?.tk ?? 1;   // (🌑 below the map's divine power: up to ×2 damage taken)
         const mult = (e.k === 'special' ? 2.2 : e.k === 'charge' ? 1.3 : 1) * tk, crit = e.k === 'hit' || e.k === 'shot' ? 0.05 : 0;
         // 🌋 the world boss hits a share of the hero's max HP (director: potions and mana run out, heroes fall, go farm more)
@@ -1314,7 +1315,7 @@ export class Combat {
           if (m.boss && hasFx2(`fx_${m.m.key}_hit`)) fx2(this.s, `fx_${m.m.key}_hit`, h.x, h.y - 14, 99953, 0.9)?.setFlipX(left);
           else if (e.k !== 'special') playPfx(this.s, m.boss ? 'crit-hit' : heavy ? 'blunt-hit' : e.k === 'shot' ? 'hit-spark' : 'claw-swipe', h.x, h.y - (m.boss ? 4 : 6), { scale: m.boss || heavy ? 0.6 : 0.7, flip: left });
         }
-        if (r.miss) this.dodge(); else this.float(h.x, h.y - 40, `-${r.dmg}`, '#ff6a5a', e.k === 'special' ? 13 : 10);
+        if (r.miss) this.dodge(); else this.float(h.x, h.y - 40, `-${gN(r.dmg).toLocaleString('en-US')}`, '#ff6a5a', e.k === 'special' ? 13 : 10);
         if (s.hp <= 0) this.s.heroDie();
       };
       // a shot flies from the monster first (the room already waited for it to arrive: a quick bolt)
