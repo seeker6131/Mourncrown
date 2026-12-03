@@ -1,6 +1,6 @@
 // Settlement: resources, building, upgrading, production and forge crafting — pure logic.
 import type { GameState } from '../core/state';
-import { BUILDINGS, NPC_BUILDINGS, levelCost, ratePerMin, storageCap, forgeRecipe, unlockedPlots, MEALS, mealPower, type BuildingId, type Cost, type ResKey, type MealId } from '../data/buildings';
+import { GOD_BLD_LV, GOD_BLD_REQ, BUILDINGS, NPC_BUILDINGS, levelCost, ratePerMin, storageCap, forgeRecipe, unlockedPlots, MEALS, mealPower, type BuildingId, type Cost, type ResKey, type MealId } from '../data/buildings';
 import { addItem, countItem, removeItem } from './inventory';
 import { villageUpkeep } from './supplies';
 import { buffCap, buffFull, sameBuff, stackUntil } from './buffs';
@@ -24,7 +24,7 @@ export function pay(s: GameState, c: Cost): boolean {
 }
 
 /** Construction time (scaffolding shown, production paused) in ms. */
-export function buildTime(level: number) { return [0, 20, 60, 180, 420, 900][level] * 1000; }
+export function buildTime(level: number) { return ([0, 20, 60, 180, 420, 900, 1800, 2700, 3600, 5400, 7200][level] ?? 7200) * 1000; }
 export function underConstruction(b: { done?: number }, now = Date.now()) { return !!b.done && now < b.done; }
 
 export function buildingAt(s: GameState, plot: number) { return s.buildings.find(b => b.plot === plot) ?? null; }
@@ -79,6 +79,7 @@ export function upgrade(s: GameState, plot: number): boolean {
   if (!b) return false;
   const d = BUILDINGS[b.type as BuildingId];
   if (b.level >= d.maxLevel) return false;
+  if (b.level >= GOD_BLD_LV && s.level < GOD_BLD_REQ) return false;   // (Lv6–10: the god levels)
   if (!pay(s, levelCost(d, b.level + 1))) return false;
   b.level++;
   b.done = Date.now() + buildTime(b.level);

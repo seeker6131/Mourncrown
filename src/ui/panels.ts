@@ -43,7 +43,7 @@ import { GOLD, GOLD_D } from './kit';
 import { S, bus, EV, runtime } from '../core/events';
 import { gN, godK } from '../core/godScale';
 import { invSize, type InvItem } from '../core/state';
-import { BUILDINGS, RES_NAMES, levelCost, forgeRecipe, unlockedPlots, MEALS, mealPower, type BuildingId, type Cost, type MealId } from '../data/buildings';
+import { GOD_BLD_LV, GOD_BLD_REQ, BUILDINGS, RES_NAMES, levelCost, forgeRecipe, unlockedPlots, MEALS, mealPower, type BuildingId, type Cost, type MealId } from '../data/buildings';
 import { buildingAt, canAfford, levelOf, underConstruction } from '../systems/settlement';
 import { buffClash, clock, type Incoming } from '../systems/buffs';
 import { lootOpt, lootState, setLootState, toggleDisSet, dismantleYield, type LootSt } from '../systems/lootOpt';
@@ -986,8 +986,10 @@ export class Panels implements GuildHost {
     c.add(k.text(lx + 8, Math.max(top + 50, dsc.y + dsc.height + 4), `ตอนนี้: ${d.effect(b.level)}`, 8.5, '#9ad8ff', { wordWrap: { width: lw - 16 } }));
     if (underConstruction(b)) {
       c.add(k.text(lx + 8, top + 90, `🔨 กำลังก่อสร้าง Lv ${b.level}… เสร็จใน ${Math.ceil((b.done! - Date.now()) / 1000)} วินาที`, 9, '#ffd84a', { wordWrap: { width: lw - 16 } }));
+    } else if (b.level < d.maxLevel && b.level >= GOD_BLD_LV && s.level < GOD_BLD_REQ) {
+      c.add(k.text(lx + 8, top + 86, `✨ Lv ${b.level + 1}–${d.maxLevel} = ขั้นเทพ ต้องเลเวลตัวละคร ${GOD_BLD_REQ}`, 9, '#ffd84a', { wordWrap: { width: lw - 16 } }));
     } else if (b.level < d.maxLevel) {
-      c.add(k.text(lx + 8, top + 86, `อัปเกรดเป็น Lv ${b.level + 1}: ${d.effect(b.level + 1)}`, 8.5, '#9fffb0', { wordWrap: { width: lw - 16 } }));
+      c.add(k.text(lx + 8, top + 86, `${b.level >= GOD_BLD_LV ? '✨ ' : ''}อัปเกรดเป็น Lv ${b.level + 1}: ${d.effect(b.level + 1)}`, 8.5, '#9fffb0', { wordWrap: { width: lw - 16 } }));
       const ey = this.addCost(c, lx + 8, top + 122, lw - 16, levelCost(d, b.level + 1));
       c.add(k.button(lx + 8, Math.max(ey + 4, top + H - 82), lw - 16, 26, `⬆ อัปเกรด Lv ${b.level + 1}`, () => {
         if (act('upgradeBuilding', { plot: this.plot })) { sfx.levelUp(); bus.emit(EV.TOAST, `เริ่มอัปเกรด ${d.name} → Lv ${b.level}`, '#9fffb0'); bus.emit(EV.STATE_CHANGED); this.close(); }

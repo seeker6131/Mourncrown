@@ -22,12 +22,13 @@ const rarOfIt = (it: InvItem) => it.rar ?? itemDef(it.id).rarity;
 //  them stronger is to awaken them — unlocked at Lv100, 5 stages, +10% of the piece's numbers each (on top of its upgrades),
 //  paid with the divine maps' feathers and gold that climbs fast (a high level earns a lot of gold: here it goes)
 export const AWAKE_LV = 100, AWAKE_MAX = 5, AWAKE_PCT = 10;   // (director 3 Dec: "it must be worth the SL it burns" — full = +50%, a GOD piece's ×1.5)
-export const AWAKE_COST: { mat_feather: number; mat_skylight: number; mat_godheart: number; gold: number }[] = [
-  { mat_feather: 20, mat_skylight: 0, mat_godheart: 0, gold: 500_000 },
-  { mat_feather: 40, mat_skylight: 0, mat_godheart: 0, gold: 1_000_000 },
-  { mat_feather: 60, mat_skylight: 5, mat_godheart: 0, gold: 2_000_000 },
-  { mat_feather: 80, mat_skylight: 10, mat_godheart: 1, gold: 3_000_000 },
-  { mat_feather: 100, mat_skylight: 20, mat_godheart: 2, gold: 5_000_000 },
+/** (director 3 Dec: "resources must stay needed") stages 3–5 also take stone 🪨 from the village's store */
+export const AWAKE_COST: { mat_feather: number; mat_skylight: number; mat_godheart: number; gold: number; stone: number }[] = [
+  { mat_feather: 20, mat_skylight: 0, mat_godheart: 0, gold: 500_000, stone: 0 },
+  { mat_feather: 40, mat_skylight: 0, mat_godheart: 0, gold: 1_000_000, stone: 0 },
+  { mat_feather: 60, mat_skylight: 5, mat_godheart: 0, gold: 2_000_000, stone: 1500 },
+  { mat_feather: 80, mat_skylight: 10, mat_godheart: 1, gold: 3_000_000, stone: 3000 },
+  { mat_feather: 100, mat_skylight: 20, mat_godheart: 2, gold: 5_000_000, stone: 6000 },
 ];
 /** (director 3 Dec: "drops must have a sink — SL must never flood the market") each stage also burns pieces of the same
  *  rarity and slot: 1 / 1 / 2 / 2 / 3 (9 for a full awakening). Never a worn, awakened, set or GOD piece. */
@@ -140,10 +141,11 @@ export function forgeBless(s: GameState, uid: number): { ok: true; dv: number } 
   const c = AWAKE_COST[awakeOf(it)];
   if (countItem(s, 'mat_feather') < c.mat_feather || countItem(s, 'mat_skylight') < c.mat_skylight || countItem(s, 'mat_godheart') < c.mat_godheart) return { refused: 'mats' };
   if (s.gold < c.gold) return { refused: 'gold' };
+  if ((s.res?.stone ?? 0) < c.stone) return { refused: 'stone' };
   const fod = fodderFor(s, it); if (fod.length < AWAKE_FODDER[awakeOf(it)]) return { refused: 'fodder' };
   for (const f of fod) removeUid(s, f.uid);
   for (const k of ['mat_feather', 'mat_skylight', 'mat_godheart'] as const) if (c[k]) removeItem(s, k, c[k]);
-  s.gold -= c.gold; it.dv = awakeOf(it) + 1;
+  s.gold -= c.gold; s.res.stone -= c.stone; it.dv = awakeOf(it) + 1;
   return { ok: true, dv: it.dv };
 }
 /** (server) 10 crown shards → the title */
