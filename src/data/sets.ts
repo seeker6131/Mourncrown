@@ -9,7 +9,7 @@ export const SETS: Record<string, GearSet> = {
   frost: { id: 'frost', name: 'เซ็ตเหมันต์', land: 'snow', b2: { def: 15 }, b3: { def: 25, hp: 15 }, col: 0x9ad8ff },
   crown: { id: 'crown', name: 'เซ็ตมงกุฎกลวง', land: 'dung', b2: { atk: 8, def: 8 }, b3: { atk: 12, def: 12, hp: 12, exp: 10 }, col: 0xffd84a },
   // ⚜ (director 3 Dec) crafted at the divine forge: full for everyone, plus divine power (systems/divine.ts — ×2 in god form)
-  divine: { id: 'divine', name: 'GOD Set', land: 'divine', b2: { atk: 10, hp: 10 }, b3: { atk: 15, hp: 15, def: 10 }, col: 0xfff0a0 },
+  divine: { id: 'divine', name: 'GOD Set', land: 'divine', b2: { atk: 20, hp: 20 }, b3: { atk: 35, hp: 35, def: 25, crit: 10 }, col: 0xfff0a0 },   // (the land sets top out at +15%)
 };
 /** the sets anything may hand out (boxes, the altar, events) — the divine set only from the divine forge */
 export const DROP_SETS = Object.keys(SETS).filter(k => k !== 'divine');

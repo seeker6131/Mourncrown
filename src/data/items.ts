@@ -11,6 +11,8 @@ export const isGearType = (t: string): t is EquipSlot => (GEAR_SLOTS as string[]
 export const SLOT_TH: Record<EquipSlot, string> = { weapon: 'อาวุธ', armor: 'เกราะ', helmet: 'หมวก', boots: 'รองเท้า', accessory: 'เครื่องประดับ' };
 
 export interface ItemDef {
+  /** ⚜ a GOD Set piece: made at the divine forge only (never in drops, the wheel, fusing or weapon swaps) */
+  god?: true;
   id: string;
   name: string;
   type: ItemType;
@@ -81,6 +83,8 @@ const ACC: Record<string, Prof> = {
   sage_pendant: r => ({ matk: T(r, 0.45), mp: 30 + r * 20 }),
 };
 
+/** ⚜ (director 3 Dec: "GOD must be truly godly, clearly above SL") a GOD Set piece = the SL numbers ×GOD_K (crit / attack speed ×GOD_K2) */
+export const GOD_K = 1.5, GOD_K2 = 1.25;
 export const ITEMS: Record<string, ItemDef> = {
   // Weapons
   wood_sword: { id: 'wood_sword', cls: 'sword', name: 'ดาบไม้ฝึกหัด', type: 'weapon', icon: 'sword0', desc: 'ดาบไม้สำหรับนักผจญภัยมือใหม่', price: 20, rarity: 0, atk: 4, look: 0 },
@@ -134,6 +138,15 @@ export const ITEMS: Record<string, ItemDef> = {
   worldbreaker: { id: 'worldbreaker', cls: 'cleric', name: 'ค้อนพสุธาแหลก', type: 'weapon', icon: 'hammer5', desc: 'ค้อนในตำนานที่ทุบแผ่นดินให้แยก', price: 40000, rarity: 5, look: 0 },
   dragonscale: { id: 'dragonscale', name: 'เกราะเกล็ดมังกร', type: 'armor', icon: 'armor4', desc: 'เกราะเกล็ดมังกรทองคำ ทนทานไฟ', price: 9000, rarity: 4, look: 3 },
   celestial_plate: { id: 'celestial_plate', name: 'เกราะเทพสวรรค์', type: 'armor', icon: 'armor5', desc: 'เกราะของเทพผู้พิทักษ์ ไม่มีสิ่งใดทะลุได้', price: 40000, rarity: 5, look: 3 },
+  // ⚜ GOD Set pieces (director 3 Dec: their own pictures) — made only at the divine forge (systems/divine.ts forgeSet), never dropped
+  god_sword: { id: 'god_sword', cls: 'sword', name: 'ดาบเทพ GOD', type: 'weapon', icon: 'god_sword', desc: 'ดาบทองขาวแห่งสรวงสวรรค์ หลอมจากขนนกเทวา', price: 60000, rarity: 5, look: 3, god: true },
+  god_staff: { id: 'god_staff', cls: 'mage', name: 'คทาเทพ GOD', type: 'weapon', icon: 'god_staff', desc: 'คทาที่มีดวงอาทิตย์ลอยอยู่ที่ปลาย', price: 60000, rarity: 5, look: 4, god: true },
+  god_bow: { id: 'god_bow', cls: 'archer', name: 'ธนูเทพ GOD', type: 'weapon', icon: 'god_bow', desc: 'ธนูปีกทอง สายธนูเป็นแสงสวรรค์', price: 60000, rarity: 5, look: 0, god: true },
+  god_hammer: { id: 'god_hammer', cls: 'cleric', name: 'ค้อนเทพ GOD', type: 'weapon', icon: 'god_hammer', desc: 'ค้อนทองขาวฝังอัญมณีสุริยะ', price: 60000, rarity: 5, look: 0, god: true },
+  god_armor: { id: 'god_armor', name: 'เกราะเทพ GOD', type: 'armor', icon: 'god_armor', desc: 'เกราะทองขาว ตราอาทิตย์กลางอก', price: 60000, rarity: 5, look: 3, god: true },
+  god_helm: { id: 'god_helm', name: 'หมวกเทพ GOD', type: 'helmet', icon: 'god_helm', desc: 'หมวกปีกทองมีรัศมีเหนือศีรษะ', price: 60000, rarity: 5, god: true },
+  god_boots: { id: 'god_boots', name: 'รองเท้าเทพ GOD', type: 'boots', icon: 'god_boots', desc: 'รองเท้าปีกทอง ก้าวเบาดั่งเมฆ', price: 60000, rarity: 5, god: true },
+  god_amulet: { id: 'god_amulet', name: 'สร้อยเทพ GOD', type: 'accessory', icon: 'god_amulet', desc: 'สร้อยปีกทองโอบอัญมณีสุริยะ', price: 60000, rarity: 5, god: true },
   bead_charm: { id: 'bead_charm', name: 'สร้อยลูกปัดไม้', type: 'accessory', icon: 'ring_c', desc: 'เครื่องรางลูกปัดไม้ธรรมดา', price: 20, rarity: 0 },
   phoenix_feather: { id: 'phoenix_feather', name: 'ขนนกฟีนิกซ์', type: 'accessory', icon: 'gem4', desc: 'ขนนกอมตะที่ยังอุ่นอยู่เสมอ', price: 9000, rarity: 4 },
   eye_of_dawn: { id: 'eye_of_dawn', name: 'ดวงตาอรุณ', type: 'accessory', icon: 'gem5', desc: 'อัญมณีที่มองเห็นทุกสิ่ง หายากที่สุดในโลก', price: 40000, rarity: 5 },
@@ -197,7 +210,7 @@ for (const d of Object.values(ITEMS)) {
   if (!isGearType(d.type)) continue;
   const prof = d.type === 'weapon' ? LINE[d.cls ?? 'sword'] : d.type === 'armor' || d.type === 'helmet' || d.type === 'boots' ? LINE[d.type] : ACC[d.id] ?? LINE.accessory;
   for (const k of ['atk', 'matk', 'def', 'hp', 'mp', 'crit', 'aspd', 'mf'] as const) delete (d as unknown as Record<string, unknown>)[k];
-  for (const [k, v] of Object.entries(prof(d.rarity))) if (v) (d as unknown as Record<string, number>)[k] = v;
+  for (const [k, v] of Object.entries(prof(d.rarity))) if (v) (d as unknown as Record<string, number>)[k] = d.god ? Math.round(v * (k === 'crit' || k === 'aspd' ? GOD_K2 : GOD_K)) : v;   // (⚜ GOD Set: far above SL)
   d.tier = d.rarity + 1;
 }
 

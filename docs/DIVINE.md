@@ -38,6 +38,6 @@ Mob HP 60k·1.15^(t−1); boss = mob × 20 (bs8 / bs12 / bs13 by tier); boss enr
 | ✨ mat_skylight | sky dungeon (more on high tiers) |
 | ❤ mat_godheart | map boss (killer always, helpers ≥5% share 25%), dungeon boss tier 10+ 15% (+1%/tier) |
 | 👑 mat_crown | dungeon boss tier 15+ 20% |
-Recipes: divine set piece = 40 feather + 12 skylight + 300k gold (Legend, random slot) · bless an SL piece = 3 heart +
+Recipes: GOD Set piece = 100 feather + 30 skylight + 1M gold (its own item god_*: SL tier, the SL numbers ×1.5, crit / speed ×1.25; the slot is chosen, weapon = own class; never dropped, never blessed) · bless an SL piece = 3 heart +
 500k gold · 10 crown = title "👑 ผู้สืบทอดบัลลังก์สวรรค์".
-Divine set: 2 pcs ATK +10% HP +10% · 3 pcs ATK +15% HP +15% DEF +10% (full for everyone) + the DP above.
+GOD Set: 2 pcs ATK +20% HP +20% · 3 pcs ATK +35% HP +35% DEF +25% crit +10% (land sets top out at +15%) + the DP above. Slot: the normal SL frame and glow, a 'GodSet' mark in the generated pixel font.

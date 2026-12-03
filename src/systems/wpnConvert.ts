@@ -15,7 +15,7 @@ export function cvCost(rarity: number): CvCost {
 export const CV_LINES = ['sword', 'archer', 'mage', 'cleric'] as const;
 /** the weapon of class line `cls` with this rarity (each line has one per rarity) */
 export function cvTarget(rarity: number, cls: string): ItemDef | undefined {
-  return Object.values(ITEMS).find(d => d.type === 'weapon' && d.cls === cls && d.rarity === rarity);
+  return Object.values(ITEMS).find(d => d.type === 'weapon' && d.cls === cls && d.rarity === rarity && !d.god);
 }
 type CS = GameState & { diamonds?: number };
 export type CvFail = 'item' | 'weapon' | 'same' | 'none' | 'equipped' | 'diamonds' | 'gold';

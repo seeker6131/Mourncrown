@@ -71,13 +71,15 @@ describe('🌑 divine maps on the server', () => {
 });
 
 describe('⚜ the divine forge (server)', () => {
-  it('a set piece costs feathers, skylight and gold; the piece is Legend and of the divine set', () => {
+  it('a GOD Set piece costs feathers, skylight and gold; it is its own item, SL tier and far above SL', () => {
     useMem(newMem()); const s = hero(100);
     expect((handlers.forge(s, { what: 'set', slot: 'armor' }, ctx(1)) as { refused?: string }).refused).toBe('mats');
-    addItem(s, 'mat_feather', 40); addItem(s, 'mat_skylight', 12); const g0 = s.gold;
+    addItem(s, 'mat_feather', FORGE_SET.mat_feather); addItem(s, 'mat_skylight', FORGE_SET.mat_skylight); s.gold += FORGE_SET.gold; const g0 = s.gold;
     const r = handlers.forge(s, { what: 'set', slot: 'weapon' }, ctx(5000, rnd)) as { ok?: boolean; id: string };
     expect(r.ok).toBe(true); const it = s.inventory.find(i => i.id === r.id)!;
-    expect(it.set).toBe('divine'); expect(ITEMS[r.id].rarity).toBe(4); expect(ITEMS[r.id].type).toBe('weapon'); expect((ITEMS[r.id] as { cls?: string }).cls).toBe('mage');
+    expect(it.set).toBe('divine'); expect(r.id).toBe('god_staff'); expect(ITEMS[r.id].rarity).toBe(5); expect(ITEMS[r.id].type).toBe('weapon'); expect((ITEMS[r.id] as { cls?: string }).cls).toBe('mage');
+    expect(ITEMS.god_staff.matk!).toBe(Math.round(ITEMS.abyss_staff.matk! * 1.5));   // (1.5x the SL staff)
+    expect(ITEMS.god_armor.def!).toBeGreaterThan(ITEMS.celestial_plate.def! * 1.4);
     expect(countItem(s, 'mat_feather')).toBe(0); expect(g0 - s.gold).toBe(FORGE_SET.gold);
     expect((handlers.forge(s, { what: 'set', slot: 'cape' }, ctx(9000)) as { refused?: string }).refused).toBe('slot');
   });

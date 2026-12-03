@@ -7,7 +7,8 @@ import { activeTier, equippedItems } from './stats';
 import { paraView } from './paragon';
 import { countItem, removeItem, addItem } from './inventory';
 import { invSize } from '../core/state';
-import { pickBase, makeGear, GEAR_BASES } from './loot';
+import { makeGear } from './loot';
+import { ITEMS } from '../data/items';
 import { GEAR_SLOTS } from '../data/items';
 import { titlesOf } from '../data/achievements';
 
@@ -17,7 +18,7 @@ export const DP_GOD = 50, DP_STAR = 1, DP_SET2 = 10, DP_SET3 = 25, DP_BLESS = 10
 export const isGodForm = (s: GameState) => activeTier(s) >= 4;
 const rarOfIt = (it: InvItem) => it.rar ?? itemDef(it.id).rarity;
 /** an SL piece the forge may bless */
-export const canBless = (it: InvItem) => rarOfIt(it) >= 5 && !it.dv && ['weapon', 'armor', 'helmet', 'boots', 'accessory'].includes(itemDef(it.id).type);
+export const canBless = (it: InvItem) => rarOfIt(it) >= 5 && !it.dv && !itemDef(it.id).god && ['weapon', 'armor', 'helmet', 'boots', 'accessory'].includes(itemDef(it.id).type);
 /** what one blessed piece gives: 10, +2 per upgrade above +10 (the SL awakening +11…+15) */
 export const blessDp = (it: InvItem) => it.dv && rarOfIt(it) >= 5 ? DP_BLESS + DP_BLESS_UPG * Math.max(0, (it.upg ?? 0) - 10) : 0;
 export interface DpParts { god: number; stars: number; set: number; bless: number; total: number }
@@ -90,20 +91,24 @@ export function skyLoot(t: number, rnd: () => number): Record<string, number> {
 }
 
 // ── the divine forge ─────────────────────────────────────────────────────────────────────────────────────────
-export const FORGE_SET = { mat_feather: 40, mat_skylight: 12, gold: 300_000 };
+export const FORGE_SET = { mat_feather: 100, mat_skylight: 30, gold: 1_000_000 };   // (⚜ a GOD piece is above SL: it costs like one)
 export const FORGE_BLESS = { mat_godheart: 3, gold: 500_000 };
 export const FORGE_CROWN = { mat_crown: 10 };
 export const CROWN_TITLE = 'skycrown';
 
 /** (server) forge one divine set piece of the chosen slot (Legend; a weapon of the hero's own class) */
+/** ⚜ the GOD Set piece of each slot / class line */
+export const GOD_WEAPON: Record<string, string> = { sword: 'god_sword', mage: 'god_staff', archer: 'god_bow', cleric: 'god_hammer' };
+export const GOD_PIECE: Record<string, string> = { armor: 'god_armor', helmet: 'god_helm', boots: 'god_boots', accessory: 'god_amulet' };
 export function forgeSet(s: GameState, slot: string, rnd: () => number): { ok: true; id: string } | { refused: string } {
   if (!(GEAR_SLOTS as readonly string[]).includes(slot)) return { refused: 'slot' };
   if (s.level < SKY_LV) return { refused: 'level' };
   if (countItem(s, 'mat_feather') < FORGE_SET.mat_feather || countItem(s, 'mat_skylight') < FORGE_SET.mat_skylight) return { refused: 'mats' };
   if (s.gold < FORGE_SET.gold) return { refused: 'gold' };
   if (s.inventory.length >= invSize(s)) return { refused: 'full' };
-  const own = slot === 'weapon' ? GEAR_BASES.filter(d => d.rarity === 4 && d.type === 'weapon' && d.cls === s.cls) : [];
-  const b = own.length ? own[Math.floor(rnd() * own.length)] : pickBase(rnd, 4, s.cls, slot);
+  // (⚜ director 3 Dec: GOD Set pieces have their own items and pictures — the class weapon, or the slot's piece)
+  const gid = slot === 'weapon' ? GOD_WEAPON[s.cls] ?? 'god_sword' : GOD_PIECE[slot];
+  const b = ITEMS[gid];
   removeItem(s, 'mat_feather', FORGE_SET.mat_feather); removeItem(s, 'mat_skylight', FORGE_SET.mat_skylight); s.gold -= FORGE_SET.gold;
   addItem(s, b.id, 1, 0, { ...makeGear(rnd, b.id), set: 'divine' });
   return { ok: true, id: b.id };

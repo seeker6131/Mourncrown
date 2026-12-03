@@ -20,7 +20,7 @@ export function baseTier(d: ItemDef): number {
 
 export function isGear(d: ItemDef) { return isGearType(d.type); }
 
-export const GEAR_BASES = Object.values(ITEMS).filter(isGear);
+export const GEAR_BASES = Object.values(ITEMS).filter(d => isGear(d) && !d.god);   // (⚜ GOD Set pieces: forge only)
 
 /** Roll a rarity 0..5 (SL); `mf` = magic find %, `min` = floor. */
 export function rollRarity(rnd: () => number, mf = 0, min = 0, top = 1): number {

@@ -7,7 +7,7 @@ import { derive } from '../src/systems/stats';
 
 describe('🛡 gear slots 3 → 5 (helmet + boots, director 22 Nov)', () => {
   it('every rarity has one helmet and one pair of boots', () => {
-    for (const t of ['helmet', 'boots']) for (let r = 0; r <= 5; r++) expect(Object.values(ITEMS).filter(d => d.type === t && d.rarity === r).length).toBe(1);
+    for (const t of ['helmet', 'boots']) for (let r = 0; r <= 5; r++) expect(Object.values(ITEMS).filter(d => d.type === t && d.rarity === r && !d.god).length).toBe(1);   // (⚜ GOD Set pieces are forge-only extras)
     expect(GEAR_SLOTS).toEqual(['weapon', 'armor', 'helmet', 'boots', 'accessory']);
     expect(isGearType('helmet') && isGearType('boots') && !isGearType('material')).toBe(true);
   });
