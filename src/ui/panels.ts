@@ -298,11 +298,11 @@ export class Panels implements GuildHost {
     for (const [slot, label, sx, sy] of slots) {
       const uid = s.equip[slot];
       const it = uid != null ? s.inventory.find(i => i.uid === uid) : undefined;
-      k.iconSlot(g, sx, sy, 28, it ? RARITY_COLORS[rarOf(it)] : undefined, it?.uid === this.selUid && !!it);
+      k.iconSlot(g, sx, sy, 28, it ? RARITY_COLORS[rarOf(it)] : undefined, it?.uid === this.selUid && !!it, it?.set === 'divine');
       c.add(k.text(sx + 14, sy + 30, label, 6.5, '#b8a078').setOrigin(0.5, 0));
       if (it) {
         c.add(this.ico(sx + 14, sy + 14, `icon_${itemDef(it.id).icon}`, 28));
-        if (it.upg) c.add(k.text(sx + 27, sy + 1, '+' + it.upg, 7, '#9fffb0').setOrigin(1, 0));
+        if (it.upg && !k.glyphs(c, sx + 27, sy + 1, '+' + it.upg, 6, 1)) c.add(k.text(sx + 27, sy + 1, '+' + it.upg, 7, '#9fffb0').setOrigin(1, 0));
         const z = ui.add.zone(sx, sy, 28, 28).setOrigin(0).setInteractive();
         z.on('pointerup', () => { if (this.dbl(it.uid)) { this.toggleWear(it.uid); return; } sfx.click(); this.selUid = it.uid; this.rebuild(); });   // double tap = take off
         c.add(z);
@@ -332,13 +332,13 @@ export class Panels implements GuildHost {
       const cx = gx + (j % cols) * (cs + gap), cy = gy + Math.floor(j / cols) * (cs + gap);
       const it = view[i]?.it;
       const def = it ? itemDef(it.id) : null;
-      k.iconSlot(g, cx, cy, cs, it ? RARITY_COLORS[rarOf(it)] : undefined, !!it && it.uid === this.selUid);
+      k.iconSlot(g, cx, cy, cs, it ? RARITY_COLORS[rarOf(it)] : undefined, !!it && it.uid === this.selUid, it?.set === 'divine');
       if (it && def) {
         c.add(this.ico(cx + cs / 2, cy + cs / 2, `icon_${def.icon}`, cs));
         if (it.qty > 1) c.add(k.text(cx + cs - 2, cy + cs - 1, String(it.qty), 8.5, '#ffffff').setOrigin(1, 1));
-        if (it.upg) c.add(k.text(cx + cs - 2, cy + 1, '+' + it.upg, 8, '#9fffb0').setOrigin(1, 0));
+        if (it.upg && !k.glyphs(c, cx + cs - 2, cy + 1.5, '+' + it.upg, 7, 1)) c.add(k.text(cx + cs - 2, cy + 1, '+' + it.upg, 8, '#9fffb0').setOrigin(1, 0));   // (✦ the generated font, small in the corner)
         if (isEquipped(s, it.uid)) c.add(k.text(cx + 2, cy + 1, 'E', 8, '#ffd84a'));
-        if (it.set && SETS[it.set]) c.add(k.text(cx + cs / 2, cy + cs - 1, it.set === 'divine' ? 'GodSet' : 'SET', 6.5, '#140c04', { backgroundColor: '#' + SETS[it.set].col.toString(16).padStart(6, '0'), padding: { x: 2, y: 0 }, fontStyle: 'bold', strokeThickness: 0 }).setOrigin(0.5, 1));   // (a SET tag in the set's colour — director 27 Nov: easy to see)
+        if (it.set && SETS[it.set] && !k.glyphs(c, cx + cs / 2, cy + cs - 7.5, it.set === 'divine' ? 'GodSet' : 'SET', 6, 0.5)) c.add(k.text(cx + cs / 2, cy + cs - 1, it.set === 'divine' ? 'GodSet' : 'SET', 6.5, '#140c04', { backgroundColor: '#' + SETS[it.set].col.toString(16).padStart(6, '0'), padding: { x: 2, y: 0 }, fontStyle: 'bold', strokeThickness: 0 }).setOrigin(0.5, 1));   // (a SET tag in the set's colour — director 27 Nov: easy to see)
         const z = ui.add.zone(cx, cy, cs, cs).setOrigin(0).setInteractive();
         z.on('pointerup', () => { if (this.dbl(it.uid) && isGearType(def.type)) { this.toggleWear(it.uid); return; } sfx.click(); this.selUid = it.uid; this.rebuild(); });   // double tap = wear / take off
         c.add(z);
@@ -467,7 +467,7 @@ export class Panels implements GuildHost {
     if (!it) { c.add(k.text(x + w / 2, y + h / 2, 'แตะไอเทม\nเพื่อดูรายละเอียด', 9, '#8a7a60', { align: 'center' }).setOrigin(0.5)); return; }
     const def = itemDef(it.id);
     const rr = rarOf(it), rcol = '#' + RARITY_COLORS[rr].toString(16).padStart(6, '0');
-    k.iconSlot(g, x + 6, y + 6, 30, RARITY_COLORS[rr]);
+    k.iconSlot(g, x + 6, y + 6, 30, RARITY_COLORS[rr], false, it.set === 'divine');
     if (rr >= 2) g.fillStyle(RARITY_COLORS[rr], 0.18).fillRoundedRect(x + 7, y + 7, 28, 28, 3);
     c.add(this.ico(x + 21, y + 21, `icon_${def.icon}`, 30));
     c.add(k.text(x + 42, y + 6, def.name + (it.upg ? ` +${it.upg}` : ''), 9.5, rcol, { wordWrap: { width: w - 46 } }));
@@ -888,10 +888,10 @@ export class Panels implements GuildHost {
     if (!s.inventory.some(i => i.uid === this.sendUid)) { this.sendUid = -1; this.sendQty = 1; }
     items.forEach((it, j) => {
       const cx = gx + (j % cols) * (cs + gap), cy = gy + Math.floor(j / cols) * (cs + gap), def = itemDef(it.id), eq = isEquipped(s, it.uid);
-      k.iconSlot(g, cx, cy, cs, RARITY_COLORS[rarOf(it)], it.uid === this.sendUid);
+      k.iconSlot(g, cx, cy, cs, RARITY_COLORS[rarOf(it)], it.uid === this.sendUid, it.set === 'divine');
       c.add(this.ico(cx + cs / 2, cy + cs / 2, `icon_${def.icon}`, cs).setAlpha(eq ? 0.35 : 1));
       if (it.qty > 1) c.add(k.text(cx + cs - 2, cy + cs - 1, String(it.qty), 8, '#ffffff').setOrigin(1, 1));
-      if (it.upg) c.add(k.text(cx + cs - 2, cy + 1, '+' + it.upg, 7.5, '#9fffb0').setOrigin(1, 0));
+      if (it.upg && !k.glyphs(c, cx + cs - 2, cy + 1.5, '+' + it.upg, 7, 1)) c.add(k.text(cx + cs - 2, cy + 1, '+' + it.upg, 7.5, '#9fffb0').setOrigin(1, 0));
       if (eq) c.add(k.text(cx + 2, cy + 1, 'E', 8, '#ffd84a'));
       const z = ui.add.zone(cx, cy, cs, cs).setOrigin(0).setInteractive();
       z.on('pointerup', () => { if (eq) { bus.emit(EV.TOAST, 'ถอดอุปกรณ์ออกก่อนส่ง', '#ff9a6a'); return; } sfx.click(); this.sendUid = it.uid; this.sendQty = it.qty; this.rebuild(); });
@@ -1858,7 +1858,7 @@ export class Panels implements GuildHost {
       }
       sellable.slice(this.mkSellPage * per, this.mkSellPage * per + per).forEach((it, i) => {
         const d = itemDef(it.id), cx = x + 14 + (i % cols) * (cs + 3), cy = top + Math.floor(i / cols) * (cs + 3);
-        k.iconSlot(g, cx, cy, cs, RARITY_COLORS[rarOf(it)], it.uid === this.selUid);
+        k.iconSlot(g, cx, cy, cs, RARITY_COLORS[rarOf(it)], it.uid === this.selUid, it.set === 'divine');
         c.add(this.ico(cx + cs / 2, cy + cs / 2, `icon_${d.icon}`, cs));
         if (it.qty > 1) c.add(k.text(cx + cs - 2, cy + cs - 1, String(it.qty), 7.5, '#ffffff').setOrigin(1, 1));
         const z = ui.add.zone(cx, cy, cs, cs).setOrigin(0).setInteractive();
@@ -2731,7 +2731,7 @@ export class Panels implements GuildHost {
       const cx = x + 14 + (i % cols) * (cs + 4), cy = top + Math.floor(i / cols) * (cs + 4);
       k.iconSlot(g, cx, cy, cs, RARITY_COLORS[def.rarity], it.uid === this.selUid);
       c.add(this.ico(cx + cs / 2, cy + cs / 2, `icon_${def.icon}`, cs));
-      if (it.upg) c.add(k.text(cx + cs - 2, cy + 1, '+' + it.upg, 7.5, '#9fffb0').setOrigin(1, 0));
+      if (it.upg && !k.glyphs(c, cx + cs - 2, cy + 1.5, '+' + it.upg, 7, 1)) c.add(k.text(cx + cs - 2, cy + 1, '+' + it.upg, 7.5, '#9fffb0').setOrigin(1, 0));
       if (isEquipped(s, it.uid)) c.add(k.text(cx + 2, cy + 1, 'E', 7, '#ffd84a'));
       const picking = !mv && this.fusePick && this.selUid !== null, ok = picking && fodderOk(s, it.uid, this.selUid!), chosen = this.fodder.includes(it.uid);
       if (mv && this.selUid !== null && it.uid !== this.selUid) {   // 🔀 where the + can go: green; the chosen target: gold
@@ -2845,7 +2845,7 @@ export class Panels implements GuildHost {
       list.forEach((it, n) => {
         const d = itemDef(it.id), cx = x + 14 + (n % cols) * (cs + 3), cy = top + Math.floor(n / cols) * (cs + 3), on = this.altarSel.has(it.uid);
         k.iconSlot(g, cx, cy, cs, RARITY_COLORS[d.rarity], false); c.add(this.ico(cx + cs / 2, cy + cs / 2, `icon_${d.icon}`, cs));
-        if (it.upg) c.add(k.text(cx + cs - 2, cy + 1, `+${it.upg}`, 7, '#ffd84a').setOrigin(1, 0));
+        if (it.upg && !k.glyphs(c, cx + cs - 2, cy + 1.5, '+' + it.upg, 7, 1)) c.add(k.text(cx + cs - 2, cy + 1, `+${it.upg}`, 7, '#ffd84a').setOrigin(1, 0));
         if (on) { g.lineStyle(2, 0xff7a2a, 1).strokeRect(cx + 1, cy + 1, cs - 2, cs - 2); c.add(k.text(cx + cs / 2, cy + cs / 2, '🔥', 12).setOrigin(0.5)); }
         const z = ui.add.zone(cx, cy, cs, cs).setOrigin(0).setInteractive(); z.on('pointerup', () => { sfx.click(); this.altarOk2 = false; if (on) this.altarSel.delete(it.uid); else this.altarSel.add(it.uid); this.rebuild(); }); c.add(z);
       });

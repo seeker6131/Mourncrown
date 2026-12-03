@@ -366,7 +366,7 @@ export function buildStash(h: GuildHost, c: Phaser.GameObjects.Container) {
     g.fillStyle(0x2a1d12, 0.95).fillRoundedRect(bx, by, 30, 30, 3).lineStyle(1, RARITY_COLORS[rar], 1).strokeRoundedRect(bx, by, 30, 30, 3);
     if (ui.textures.exists(`icon_${d.icon}`)) c.add(h.ico(bx + 15, by + 15, `icon_${d.icon}`, 30));
     if (it.qty > 1) c.add(k.text(bx + 28, by + 20, String(it.qty), 7, '#ffffff').setOrigin(1, 0));
-    if (it.upg) c.add(k.text(bx + 2, by + 1, '+' + it.upg, 6.5, '#ffe07a'));
+    if (it.upg && !k.glyphs(c, bx + 2, by + 1.5, '+' + it.upg, 6, 0)) c.add(k.text(bx + 2, by + 1, '+' + it.upg, 6.5, '#ffe07a'));
     if (it.aff?.length) c.add(k.text(bx + 2, by + 20, '✦' + it.aff.length, 6.5, '#c8a8ff'));
     if (it.set && SETS[it.set]) c.add(k.text(bx + 29, by, '◆', 8, '#' + SETS[it.set].col.toString(16).padStart(6, '0')).setOrigin(1, 0));
     const z = ui.add.zone(bx, by, 30, 30).setOrigin(0).setInteractive(); z.on('pointerup', () => { if (stashLook && h.showItemInfo) { sfx.click(); h.showItemInfo(it); } else cb(); }); c.add(z);

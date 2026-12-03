@@ -3,6 +3,8 @@ import Phaser from 'phaser';
 import { sfx } from '../audio/sfx';
 import { hasSkin, buttonPlate, SKINNED, UI_META, UK } from './skin';
 import { RARITY_COLORS } from '../data/items';
+import { fx2 } from '../world/fx2';
+import { gfx } from '../core/uiOptions';
 
 export const GOLD = 0xd9b45a;
 export const GOLD_D = 0x7a5a24;
@@ -176,14 +178,27 @@ export class UIKit {
     return sparks;
   }
 
-  iconSlot(g: Phaser.GameObjects.Graphics, x: number, y: number, s: number, rarityColor?: number, selected = false) {
+  /** ✦ the generated pixel font (tools/build_glyphs.py, director 3 Dec: "+upgrade numbers and SET are pictures, not code text"):
+   *  `str` (0-9 + S E T G o d e t) `h` px tall at (x, y), `ax` = 0 left / 1 right / 0.5 centre; null when a glyph is missing */
+  glyphs(c: Phaser.GameObjects.Container, x: number, y: number, str: string, h: number, ax = 0): Phaser.GameObjects.Image[] | null {
+    const key = (ch: string) => 'ui_gl_' + (ch === '+' ? 'plus' : /[a-z]/.test(ch) ? 'l' + ch : ch);
+    if (![...str].every(ch => this.scene.textures.exists(key(ch)))) return null;
+    const k = h / 24, gap = -1.5 * k * 3, ims = [...str].map(ch => this.scene.add.image(0, y, key(ch)).setOrigin(0, 0).setScale(k));
+    const w = ims.reduce((a, im) => a + im.displayWidth, 0) + gap * (ims.length - 1);
+    let cx = x - w * ax; for (const im of ims) { im.x = Math.round(cx * 2) / 2; cx += im.displayWidth + gap; c.add(im); }
+    return ims;
+  }
+  /** god = a ⚜ GOD Set piece: its own white-gold frame and a ring of holy fire (one looping sheet — director 3 Dec: burning, light on the phone) */
+  iconSlot(g: Phaser.GameObjects.Graphics, x: number, y: number, s: number, rarityColor?: number, selected = false, god = false) {
     const pc = g.parentContainer;
     const ri0 = rarityColor === undefined ? -1 : RARITY_COLORS.indexOf(rarityColor), sparks = pc && ri0 >= 2 ? this.slotAura(pc, x, y, s, ri0) : [];   // (glow behind the slot)
     if (pc && hasSkin(this.scene)) {
       const ri = rarityColor === undefined ? -1 : RARITY_COLORS.indexOf(rarityColor);
-      const im = this.scene.add.image(x + s / 2, y + s / 2, 'ui_slot' + (ri < 0 ? 0 : Math.min(5, ri + 1)));
+      const fr = ri < 0 ? 0 : god && this.scene.textures.exists('ui_slot7') ? 7 : Math.min(this.scene.textures.exists('ui_slot6') ? 6 : 5, ri + 1);   // (SL: its own red frame; GOD Set: white-gold)
+      const im = this.scene.add.image(x + s / 2, y + s / 2, 'ui_slot' + fr);
       im.setScale((s * 1.18) / im.width);
       pc.add(im); for (const sp of sparks) pc.bringToTop(sp);   // (sparks run over the frame)
+      if (god && !gfx.low) { const f = fx2(this.scene, 'fx_slot_godfire', x + s / 2, y + s / 2 - s * 0.04, 0, (s * 1.5) / 96); if (f) { f.setOrigin(0.5, 0.5).setAlpha(0.85); pc.add(f); } }   // (the flames ring the frame, over its edge — its middle is empty, the item shows through)
       if (selected) { const hl = this.scene.add.graphics().lineStyle(2, GOLD_L, 1).strokeRoundedRect(x - 1, y - 1, s + 2, s + 2, 4); pc.add(hl); }
       return;
     }
