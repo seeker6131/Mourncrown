@@ -13,7 +13,7 @@ import { FPK_MON, fpkMonHp } from '../systems/fpk';
 import { PVP_MON_HP, PVP_MON_ATK } from '../systems/pvp';
 import { TOWER_CUR, towerStage, towerBossFloor, towerWaves, towerHall, towerK } from '../systems/tower';
 import { passiveBonus, formBonus } from '../systems/passives';
-import { fx2, hasFx2, fx2Size } from './fx2';
+import { fx2, hasFx2, fx2Size, softFx } from './fx2';
 import { skinBoom, SKIN_BIG } from './skinFx';
 import { skinShown } from '../systems/skinGacha';
 import { SKIN_BY_ID } from '../data/skins';
@@ -441,7 +441,7 @@ export class Combat {
       if (sp && o.origin) sp.setOrigin(o.origin[0], o.origin[1]);
       if (sp && o.rot !== undefined) sp.setRotation(o.rot).setFlipY(Math.cos(o.rot) < 0);   // (aimed exactly, never upside down)
       if (sp && o.follow) { const h = this.s.hero, dx = x - h.x, dy = y - h.y, upd = () => { if (!sp.active) { this.s.events.off('update', upd); return; } sp.setPosition(h.x + dx, h.y + dy); }; this.s.events.on('update', upd); }
-      return sp;
+      return softFx(this.s, sp ?? null, gfx.low);   // (✨ see-through and glowing, never a solid sticker)
     }
     const own = `fxk_${def.id}_${what}`, has = hasFx2(own), k = has ? own : key, f = def.fire;
     if (!has) {   // (no art of its own yet: only the boom — the old effect is never shown under a skin)

@@ -28,7 +28,7 @@ import { gfx } from '../core/uiOptions';
 import { SKILL_BY_ID } from '../data/skills';
 import { playSkill } from '../audio/skillSfx';
 import { SKILL_PFX, ensurePfx, playPfx } from './pfx';
-import { fx2, hasFx2, preloadSkinFx } from './fx2';
+import { fx2, hasFx2, preloadSkinFx, softFx } from './fx2';
 import { SKILL_AT, SKILL_ULT, SKILL_FX_LIKE, SKILL_ROT } from './skillAt';
 import { SUP_AURA_TIER } from '../systems/supporter';
 import { SupPlate, plateOver } from './supPlate';
@@ -91,10 +91,10 @@ export class OtherPlayers {
     const at = sk.atTarget ? 'target' : SKILL_AT[id] ?? (sk.kind === 'rain' || sk.kind === 'shot' || sk.kind === 'pierce' ? 'target' : sk.kind === 'strike' ? 'front' : sk.kind === 'dash' || sk.kind === 'leap' ? 'land' : 'hero');
     const spot = at === 'hero' ? { x: x0, y: y0 + 4 } : at === 'front' ? { x: x0 + fx * 24, y: y0 - 4 + fy * 14 } : at === 'land' ? { x: x0, y: y0 + 2 } : { x: x0 + fx * 70, y: y0 - 10 + fy * 44 };
     const ult = SKILL_ULT[id];
-    if (ult) this.sc.time.delayedCall(ult[2], () => fx2(this.sc, ult[0], ult[1] === 'land' ? x0 : x0 + fx * 70, ult[1] === 'land' ? y0 + 4 : y0 + fy * 44, y0 + 2, 1.3));
+    if (ult) this.sc.time.delayedCall(ult[2], () => softFx(this.sc, fx2(this.sc, ult[0], ult[1] === 'land' ? x0 : x0 + fx * 70, ult[1] === 'land' ? y0 + 4 : y0 + fy * 44, y0 + 2, 1.3)));
     const own = hasFx2('fx_sk_' + id), rot = own && SKILL_ROT.has(id);   // (its own designed effect once it has one; line effects turned to the aim)
     const sp = fx2(this.sc, 'fx_sk_' + (own ? id : SKILL_FX_LIKE[id] ?? id), spot.x, spot.y, y0 + 2, at === 'hero' ? 1.15 : 1.1);
-    if (sp) { if (rot) sp.setOrigin(0.5, 0.5).setRotation(Math.atan2(fy, fx)).setFlipY(fx < 0); else sp.setFlipX(at === 'front' && fx < -0.2); return; }   // (full strength — director: "only faint")
+    if (sp) { if (rot) sp.setOrigin(0.5, 0.5).setRotation(Math.atan2(fy, fx)).setFlipY(fx < 0); else sp.setFlipX(at === 'front' && fx < -0.2); softFx(this.sc, sp); return; }   // (✨ see-through, as the hero's own)   // (full strength — director: "only faint")
     const uses = SKILL_PFX[id] ?? []; ensurePfx(this.sc, uses.map(u => u.fx));
     let shown = false;
     for (const u of uses) if (playPfx(this.sc, u.fx, u.at === 'front' ? spot.x : x0, u.at === 'front' ? spot.y : y0 + 2, { scale: (u.scale ?? 1) * 1.1, delay: u.delay, flip: fx < -0.2 }) >= 0) shown = true;

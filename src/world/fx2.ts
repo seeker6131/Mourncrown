@@ -51,6 +51,19 @@ export function fx2(scene: Phaser.Scene, key: string, x: number, y: number, dept
   return sp;
 }
 export const hasFx2 = (key: string) => !!sheets[key];
+/** ✨ (director 3 Dec: "effects see-through, not solid — too stiff") a skill effect made soft: the art itself a little
+ *  see-through, a glowing copy on top (light, so the dark outline melts away), and both fade out over the last frames */
+export function softFx(scene: Phaser.Scene, sp: Phaser.GameObjects.Sprite | null, low = false) {
+  if (!sp) return sp;
+  sp.setAlpha(0.72);
+  const glow = low ? null : scene.add.sprite(sp.x, sp.y, sp.texture.key, sp.frame.name).setOrigin(sp.originX, sp.originY).setScale(sp.scaleX, sp.scaleY)
+    .setFlip(sp.flipX, sp.flipY).setRotation(sp.rotation).setDepth(sp.depth + 0.1).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.55);
+  const n = sp.anims.getTotalFrames(), ms = sp.anims.currentAnim ? sp.anims.currentAnim.duration : n * 50;
+  const sync = () => { if (!glow) return; if (!sp.active) { glow.destroy(); scene.events.off('update', sync); return; } glow.setPosition(sp.x, sp.y).setFrame(sp.frame.name).setRotation(sp.rotation).setFlip(sp.flipX, sp.flipY).setAlpha(sp.alpha * 0.76); };
+  if (glow) scene.events.on('update', sync);
+  scene.tweens.add({ targets: sp, alpha: 0, delay: ms * 0.6, duration: ms * 0.4 });
+  return sp;
+}
 /** 📖 an effect's picture + frames for a DOM window (the skin catalogue plays them on a canvas) */
 export const fx2Sheet = (key: string) => { const j = sheets[key], u = Object.entries(PNG).find(([p]) => name(p) === key)?.[1]; return j && u ? { url: u, frames: j.frames.map(f => (f as unknown as { frame: { x: number; y: number; w: number; h: number } }).frame), ms: j.frames.reduce((a, f) => a + (f.duration || 83), 0) / Math.max(1, j.frames.length) } : null; };
 /** an effect's frame size (px) */
