@@ -1005,7 +1005,7 @@ const EN: Record<string, string> = {
   "🏘 อาคารขั้นเทพ Lv6–10 (ตัวละคร Lv100) — ใช้ไม้ หิน อาหาร ทอง + ขนนกเทวา โบนัสโตต่อ (โกดังถึง Lv8)": "\ud83c\udfd8 God building levels Lv6\u201310 (character Lv100): wood, stone, food, gold + angel feathers; bonuses keep growing (warehouse up to Lv8)",
   "🍖 แดนเทพ / บันไดสู่สรวง กินเสบียง 8 ต่อ 5 นาที • ปลุกเทพขั้น 3–5 ใช้หิน 🪨 ด้วย": "\ud83c\udf56 Divine lands / Stairway to Heaven eat 8 supplies per 5 min \u2022 awakening stages 3\u20135 also take stone \ud83e\udea8",
   "⛶ ปุ่มเต็มจอกลับมาบนแถบบนแล้ว": "\u26f6 The full-screen button is back on the top bar",
-  'ดินแดนไร้กฎ': 'Lawless Land', '🩸 ดินแดนไร้กฎ': '🩸 Lawless Land', 'ตีกันได้ทุกคน': 'everyone can fight everyone', 'ตีกันได้ทุกคน • มอนโหด ได้ของมากกว่า': 'Free PK • tough monsters, better loot',
+  'เซิร์ฟไม่ตอบ — ลองกดตีบวกอีกครั้ง': 'No answer from the server — try the upgrade again', 'ดินแดนไร้กฎ': 'Lawless Land', '🩸 ดินแดนไร้กฎ': '🩸 Lawless Land', 'ตีกันได้ทุกคน': 'everyone can fight everyone', 'ตีกันได้ทุกคน • มอนโหด ได้ของมากกว่า': 'Free PK • tough monsters, better loot',
   '🩸 ดินแดนไร้กฎใช้ม้วนกลับบ้านไม่ได้ — เดินไปที่ประตูกลับหมู่บ้าน': '🩸 No return scroll in the Lawless Land — walk to the village gate',
   '💀 ถูกล้มในดินแดนไร้กฎ — ของที่ฟาร์มได้รอบนี้ตกอยู่ที่พื้น': '💀 Felled in the Lawless Land — what you farmed this visit dropped on the ground',
   '🩸 แมพใหม่! Free PK — ดินแดนไร้กฎ: ฆ่าไม่เลี้ยง ตีกันได้ทุกคน • กดปุ่ม 🩸 Free PK ซ้ายบนได้เลย': '🩸 New map! Free PK — the Lawless Land: no mercy, everyone can fight everyone • tap the 🩸 Free PK button (top left)',

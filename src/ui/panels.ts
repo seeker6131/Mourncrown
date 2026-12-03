@@ -600,7 +600,9 @@ export class Panels implements GuildHost {
       ok: ['ตีบวกสำเร็จ!', '#9fffb0'], fail: ['ตีบวกล้มเหลว... (เสียวัตถุดิบ)', '#ff8a8a'], max: ['ระดับสูงสุดแล้ว', '#ffe7a0'],
       no_gold: ['ทองไม่พอ', '#ff8a8a'], no_shard: ['ผลึกมานาไม่พอ (ดรอปจากมอนสเตอร์/ซื้อที่ร้าน)', '#ff8a8a'], no_abyss: ['💠 ผลึกอเวจีไม่พอ (ด่านเทวาล่มสลาย Lv100+ / ร้านเพชร)', '#ff8a8a'], invalid: ['ตีบวกไม่ได้', '#ff8a8a'],
     };
-    let [t, col] = msg[r];
+    // (back-office report 3 Dec: "undefined is not iterable" — an answer lost while the connection dropped came back as
+    //  { refused: 'timeout' }, not a word of this list) any other answer: a plain message, the window stays
+    let [t, col] = msg[typeof r === 'string' ? r : ''] ?? ['เซิร์ฟไม่ตอบ — ลองกดตีบวกอีกครั้ง', '#ff8a8a'];
     // (player report 15 Nov: "it does not show what level it is now — I have to leave and look") the result says the level
     if (r === 'ok' || r === 'fail') { const it = s.inventory.find(i => i.uid === uid); if (it) t = r === 'ok' ? `✨ ตีบวกสำเร็จ! ${itemDef(it.id).name} → +${it.upg}` : `💥 ตีบวกล้มเหลว... ${itemDef(it.id).name} ตอนนี้ +${it.upg} (เสียวัตถุดิบ) • ครั้งหน้าโอกาส ${Math.round(upgradeChanceOf(it) * 100)}%`; else if (r === 'fail') t = '💥 ตีบวกล้มเหลว... ของแตกหายไป'; }
     if (r === 'ok') { sfx.upgradeOk(); bus.emit('td:fx', 'fx_upgrade_ok'); } else if (r === 'fail') { sfx.upgradeFail(); bus.emit('td:fx', 'fx_upgrade_fail'); } else sfx.error();
