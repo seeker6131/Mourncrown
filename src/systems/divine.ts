@@ -5,6 +5,7 @@ import type { GameState, InvItem } from '../core/state';
 import { itemDef, awakeK } from '../data/items';
 import { activeTier, equippedItems } from './stats';
 import { paraView } from './paragon';
+import { weekId } from './weekCount';
 import { countItem, removeItem, removeUid, isEquipped } from './inventory';
 import { makeGear } from './loot';
 import { ITEMS } from '../data/items';
@@ -124,7 +125,13 @@ export const CROWN_TITLE = 'skycrown';
 export const GOD_WEAPON: Record<string, string> = { sword: 'god_sword', mage: 'god_staff', archer: 'god_bow', cleric: 'god_hammer' };
 export const GOD_PIECE: Record<string, string> = { armor: 'god_armor', helmet: 'god_helm', boots: 'god_boots', accessory: 'god_amulet' };
 /** chance of a GOD piece per kill: a plain monster, an elite, the map boss (the one who strikes it down / a helper with 5%+) */
-export const GOD_DROP = { mob: 0.0001, elite: 0.002, bossKill: 0.04, bossHelp: 0.01 };
+export const GOD_DROP = { mob: 0.00005, elite: 0.001, bossKill: 0.02, bossHelp: 0.005 };   // (director 4 Dec: half — ~10 a week server-wide)
+/** (director 4 Dec: "must not inflate") at most this many GOD pieces a character a week (Monday 00:00 Bangkok) */
+export const GOD_WEEK_MAX = 1;
+type GW = GameState & { godWk?: { w: number; n: number } };
+export const godWeekLeft = (s: GameState, now = Date.now()) => { const g = (s as GW).godWk; return GOD_WEEK_MAX - (g && g.w === weekId(now) ? g.n : 0); };
+/** (server) count a GOD piece given this week; false = this week's piece is already taken */
+export function godWeekTake(s: GameState, now = Date.now()) { if (godWeekLeft(s, now) <= 0) return false; const w = weekId(now), g = (s as GW).godWk; (s as GW).godWk = { w, n: (g && g.w === w ? g.n : 0) + 1 }; return true; }
 /** a GOD piece for this hero: one of the five slots at random, the weapon of the hero's own class line */
 export function godPiece(s: GameState, rnd: () => number): string {
   const slot = GEAR_SLOTS[Math.floor(rnd() * GEAR_SLOTS.length) % GEAR_SLOTS.length];

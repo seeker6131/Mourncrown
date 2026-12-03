@@ -25,3 +25,14 @@ describe('🏛 god building levels (Lv6–10)', () => {
     expect(stageFood(510)).toBe(8); expect(stageFood(550)).toBe(8); expect(stageFood(40)).toBe(5);
   });
 });
+
+import { godWeekTake, godWeekLeft, GOD_WEEK_MAX } from '../src/systems/divine';
+import { weekId, weekEnd } from '../src/systems/weekCount';
+describe('⚜ GOD pieces: a weekly cap per character', () => {
+  it('one a week, back next Monday', () => {
+    const s = newGameState(), now = Date.UTC(2026, 11, 4, 5);
+    expect(godWeekLeft(s, now)).toBe(GOD_WEEK_MAX);
+    expect(godWeekTake(s, now)).toBe(true); expect(godWeekTake(s, now + 3600000)).toBe(false);
+    const next = weekEnd(weekId(now)) + 1000; expect(godWeekTake(s, next)).toBe(true);
+  });
+});

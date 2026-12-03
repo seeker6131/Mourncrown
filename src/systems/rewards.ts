@@ -6,7 +6,7 @@ import type { GameState } from '../core/state';
 import { MONSTERS } from '../data/monsters';
 import { itemDef } from '../data/items';
 import { stageOf, scaleStats, WILD, DUNGEON, isDungeon, type StageMon, isRaid, isHeaven, isFpk, fpkTier, LANDS, isDivine, isSky } from '../world/stages';
-import { DIV_EXP_K, GOD_DROP, godPiece, godGear } from './divine';
+import { DIV_EXP_K, GOD_DROP, godWeekTake, godPiece, godGear } from './divine';
 import { FPK_MULT, FPK_EXP_GOLD } from './fpk';
 import { derive, gainExp } from './stats';
 import { wkAdd } from './weekCount';
@@ -87,7 +87,7 @@ export function applyKill(s: GameState, stageN: number, mon: StageMon, boss: boo
     if (give(b.id, 1, { ...makeGear(rnd, b.id, rar), ...(set ? { set } : {}) })) gear.push({ id: b.id, rar, set });
   }
   // ⚜ (director 3 Dec) a GOD Set piece now and then — plain monsters, elites (the map bosses: server/handlers.ts)
-  if (isDivine(stageN) && !animal && rnd() < (elite ? GOD_DROP.elite : GOD_DROP.mob)) { const id = godPiece(s, rnd), g = godGear(rnd, id); if (give(id, 1, g)) gear.push({ id, rar: 5, set: 'divine' }); }
+  if (isDivine(stageN) && !animal && rnd() < (elite ? GOD_DROP.elite : GOD_DROP.mob) && godWeekTake(s)) { const id = godPiece(s, rnd), g = godGear(rnd, id); if (give(id, 1, g)) gear.push({ id, rar: 5, set: 'divine' }); }
   if (boss) s.bossDefeated = (s.bossDefeated ?? 0) + 1;
   let cleared = false;
   if (lastOfStage && !isRaid(stageN)) { const sv = s as unknown as { tdCleared?: number }; cleared = true; sv.tdCleared = Math.max(sv.tdCleared ?? 0, stageN); }
