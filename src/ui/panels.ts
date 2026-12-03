@@ -2675,7 +2675,7 @@ export class Panels implements GuildHost {
       const dx = x + 14 + cols * (cs + 3) + 6;
       this.itemDetail(c, g, dx, top, x + W - 14 - dx, H - 66, 'sell');
       // quick bulk sale of unequipped gear up to a rarity (tap twice to confirm)
-      const junk = s.inventory.filter(it => { const d = itemDef(it.id); return isGearType(d.type) && !isEquipped(s, it.uid) && (it.rar ?? 0) <= this.junkRar; });
+      const junk = s.inventory.filter(it => { const d = itemDef(it.id); return isGearType(d.type) && !isEquipped(s, it.uid) && d.rarity <= this.junkRar; });   // (the same rule as the server's sellJunk: the item's own rarity)
       const jg = junk.reduce((a, it) => a + sellPrice(it) * it.qty, 0);
       if (this.multiSell) {   // the ticked items: whole stacks, never what is worn
         const picked = s.inventory.filter(it => this.multiPick.has(it.uid) && !isEquipped(s, it.uid));
