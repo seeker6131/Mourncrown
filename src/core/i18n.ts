@@ -875,6 +875,8 @@ const EN: Record<string, string> = {
   "🌑 แดนเทพ (Lv95+) เปิดแล้ว! 3 แมพใหม่ ☁ ลานเมฆทอง ⚡ วิหารสายฟ้า ✨ บัลลังก์ดวงดาว — มอนใหม่ 15 แบบ บอสใหม่ทุก 15 นาที (โล่ที่ 50% / คลั่งที่ 25%)": "\ud83c\udf11 The Divine Lands (Lv95+) are open! 3 new maps \u2601 Golden Cloud Court \u26a1 Storm Temple \u2728 Star Throne \u2014 15 new monsters, a new boss every 15 min (shield at 50% / enraged at 25%)",
   "⚜ พลังเทพ: ร่างเทพ +50 • ดาวละ +1 • GOD Set • ปลุกเทพ SL — ในแดนเทพดาเมจคูณตามพลังเทพ (เลขสีทอง) พลังไม่ถึง = ตีแทบไม่เข้า": "\u269c Divine Power: god form +50 \u2022 +1 per star \u2022 the divine set \u2022 blessed SL \u2014 in the Divine Lands your damage is multiplied by it (gold numbers); too little = your hits barely land",
   "☁ ดันเจี้ยนบันไดสู่สรวง 20 ขั้น (เปิดทุก 10 ดาว) วันละ 3 รอบ • ⚜ เตาหลอมเทพ: หลอมGOD Set / ปลุกเทพ SL / แลกฉายา — กดที่ 🗺 เลือกแผนที่ → 🌑 แดนเทพ": "\u2601 Stairway to Heaven dungeon, 20 tiers (one more every 10 stars), 3 runs a day \u2022 \u269c Divine Forge: forge the GOD Set / bless SL / trade for a title \u2014 \ud83d\uddfa Map select \u2192 \ud83c\udf11 Divine Lands",
+  "ชิ้นเซ็ต": "Set piece",
+  "ไอเทมธรรมดา": "Normal item",
   'ดินแดนไร้กฎ': 'Lawless Land', '🩸 ดินแดนไร้กฎ': '🩸 Lawless Land', 'ตีกันได้ทุกคน': 'everyone can fight everyone', 'ตีกันได้ทุกคน • มอนโหด ได้ของมากกว่า': 'Free PK • tough monsters, better loot',
   '🩸 ดินแดนไร้กฎใช้ม้วนกลับบ้านไม่ได้ — เดินไปที่ประตูกลับหมู่บ้าน': '🩸 No return scroll in the Lawless Land — walk to the village gate',
   '💀 ถูกล้มในดินแดนไร้กฎ — ของที่ฟาร์มได้รอบนี้ตกอยู่ที่พื้น': '💀 Felled in the Lawless Land — what you farmed this visit dropped on the ground',

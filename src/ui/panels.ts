@@ -128,6 +128,8 @@ const stageBosses: { at: number; list: { n: number; name: string; left: number }
 const NET_TRY = '⚠ เน็ตหลุด — ยังไม่ได้ส่งถึงเซิร์ฟ ลองกดใหม่อีกครั้ง (ทองและของไม่ถูกหัก)';
 /** (no answer in time: the server may still have done it — look before pressing again) */
 const NET_SLOW = '⚠ เน็ตช้า — รอสักครู่ แล้วเช็คกระเป๋า/ทองก่อนกดใหม่';
+/** (director 3 Dec) gear's kind for the top of its details: a normal item, or a piece of which set */
+const gearKind = (it: InvItem) => { if (!isGear(itemDef(it.id))) return ''; const st = it.set ? SETS[it.set] : undefined; return st ? `◆ ${tr('ชิ้นเซ็ต')}: ${tr(st.name)}` : `○ ${tr('ไอเทมธรรมดา')}`; };
 export class Panels implements GuildHost {
   cur: PanelId | null = null;
   guildTab: GuildTab = 'home'; guildSlot = -1; guildPick: DefenseId | null = null;
@@ -439,7 +441,7 @@ export class Panels implements GuildHost {
   itemInfoText(it: InvItem) {
     const s = S(), def = itemDef(it.id), rr = rarOf(it);
     const CLS_TH: Record<string, string> = { sword: '⚔ สายดาบ', archer: '🏹 สายธนู', mage: '✦ สายเวท', cleric: '✚ สายนักบวช' };
-    const out = [(isGear(def) ? `★ ${RARITY_NAMES[rr]}` : RARITY_NAMES[def.rarity]) + (def.cls ? `  ${CLS_TH[def.cls]}` : isGear(def) ? '  ทุกสาย' : ''), ...statLines(def, it)];
+    const out = [(isGear(def) ? `★ ${RARITY_NAMES[rr]}` : RARITY_NAMES[def.rarity]) + (def.cls ? `  ${CLS_TH[def.cls]}` : isGear(def) ? '  ทุกสาย' : ''), gearKind(it), ...statLines(def, it)];
     if (def.cls && s.cls && s.cls !== 'novice' && def.cls !== s.cls) out.push('⚠ ไม่ตรงสายคุณ: ค่าพลังเหลือ 60%');
     for (const a of it.aff ?? []) if (!(a.k === 'matk' && noMatk())) out.push('✦ ' + affixText(a as never));
     if (it.set) { const st = SETS[it.set]; if (st) out.push(`◆ ${st.name}`, `  2 ชิ้น: ${fxText(st.b2)}`, `  3 ชิ้น: ${fxText(st.b3)}`); }
@@ -472,6 +474,7 @@ export class Panels implements GuildHost {
     const CLS_TH: Record<string, string> = { sword: '⚔ สายดาบ', archer: '🏹 สายธนู', mage: '✦ สายเวท', cleric: '✚ สายนักบวช' };
     const offCls = !!def.cls && !!s.cls && s.cls !== 'novice' && def.cls !== s.cls;
     c.add(k.text(x + 42, y + 24, (isGear(def) ? `★ ${RARITY_NAMES[rr]}` : RARITY_NAMES[def.rarity]) + (def.cls ? `  ${CLS_TH[def.cls]}` : isGear(def) ? '  ทุกสาย' : ''), 7.5, rcol));
+    { const gk = gearKind(it); if (gk) c.add(k.text(x + 42, y + 34, gk, 7.5, it.set && SETS[it.set] ? '#' + SETS[it.set].col.toString(16).padStart(6, '0') : '#b8ad98')); }   // (director 3 Dec: say at the top whether it is a normal item or a set piece, and which set)
     const lines = statLines(def, it);
     let info = lines.join('\n');
     if (offCls) info += '\n⚠ ไม่ตรงสาย: ค่าพลังเหลือ 60%';
@@ -489,7 +492,7 @@ export class Panels implements GuildHost {
     }
     info += (info ? '\n' : '') + def.desc;
     if (mode === 'bag') info += '\n\n' + itemGuide(it).join('\n');   // (📖 what it is for / where it comes from / what the shop pays — director 22 Nov)
-    c.add(k.text(x + 6, y + 42, info, 8, '#e8dcc0', { wordWrap: { width: w - 12 }, lineSpacing: 2 }));
+    c.add(k.text(x + 6, y + (gearKind(it) ? 46 : 42), info, 8, '#e8dcc0', { wordWrap: { width: w - 12 }, lineSpacing: 2 }));
     let by = y + h - 26;
     const bw = w - 12;
     const btn = (label: string, cb: () => void, color?: number, disabled = false) => {
