@@ -253,6 +253,7 @@ const ZONES = {
       <div class="dim" style="margin-top:6px">เปิดแล้ว: เข้าได้ + เตรียมตัว 5 นาที → สู้ 5 นาที → จบสรุปคะแนน ทอง 1,000,000 หารทุกคนเข้าจดหมาย เด้งทุกคนกลับบ้าน แล้วปิดเอง</div></div>
     <h2>🔥 อีเวนต์บูชาเทพ (ผู้เฒ่า)</h2><div class="card">
       <div style="margin-bottom:6px">${al.open && !al.off ? '🟢 <b>เปิดอยู่</b>' : al.off ? '⏹ หยุดโดยแอดมิน' : '⚪ อยู่นอกช่วงเวลาอีเวนต์'} • ${al.start ? tAt(al.start) + ' → ' + tAt(al.end) : ''}</div>
+      <div style="margin-bottom:6px">📊 ของที่ถูกเผา (นับตั้งแต่ 3 ธ.ค. ค่ำ): Rare <b>${num((al.byR||{})[2]||0)}</b> • SR <b>${num((al.byR||{})[3]||0)}</b> • Legend <b>${num((al.byR||{})[4]||0)}</b> • SL <b>${num((al.byR||{})[5]||0)}</b> ชิ้น</div>
       <div style="margin-bottom:6px">แต้มรวมทั้งเซิร์ฟ: <b>${num(al.total || 0)}</b> • EXP ทั้งเซิร์ฟตอนนี้ +${(al.exp && al.exp.until > Date.now()) ? al.exp.pct : 0}% • ขั้น: ${(al.steps || []).map((s2, i) => `${num(s2.at)} ${al.when && al.when[i] ? '✅' : '⬜'}`).join(' · ')}</div>
       <div class="dim" style="margin-bottom:8px">อันดับ: ${(al.top || []).map((r2, i) => `${i + 1}. ${esc(r2.name)} (${num(r2.pts)})`).join(' • ') || '-'}</div>
       <div class="btns">${al.off ? '<button class="btn z" id="alOn">▶ เปิดต่อ</button>' : '<button class="btn red" id="alOff">⏹ หยุดอีเวนต์</button>'}</div></div>

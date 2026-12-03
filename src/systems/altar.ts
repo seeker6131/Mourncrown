@@ -52,9 +52,10 @@ export function altarOffer(s: GameState, uidsIn: unknown, now = Date.now()) {
   if (!uids.length) return { refused: 'none' as AltarFail };
   for (const u of uids) { const f = altarOk(s, u); if (f) return { refused: f }; }
   const pts = uids.reduce((a, u) => a + altarPtsOf(s, u), 0);
+  const by: Record<number, number> = {}; for (const u of uids) { const r = itemDef(s.inventory.find(i => i.uid === u)!.id).rarity; by[r] = (by[r] ?? 0) + 1; }   // (back office only: pieces by rarity)
   s.inventory = s.inventory.filter(i => !uids.includes(i.uid));
   const me = altarMe(s, now); me.pts += pts; me.given += pts;
-  return { ok: true as const, pts, n: uids.length, mine: me.pts, given: me.given };
+  return { ok: true as const, pts, n: uids.length, mine: me.pts, given: me.given, by };
 }
 
 /** the elder's shop: cost in points, a daily limit, a whole-event limit */

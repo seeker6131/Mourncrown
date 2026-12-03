@@ -919,7 +919,8 @@ export default {
         if (path === '/admin/altar') {   // 🔥 the altar event: status, stop / resume (the event's window is in src/systems/altar.ts)
           if (req.method === 'POST') { const b = await req.json().catch(() => ({})) as { off?: boolean }; if (b.off !== undefined) { await kvSet(env, 'altar_off', b.off ? 'on' : 'off'); await flag(env, me.id, 'admin:altar', b.off ? 'stop' : 'resume'); } }
           const c = await altarState(env, true);
-          return json(req, { open: altarOpen(), off: c.off, start: ALTAR_ID, end: ALTAR_END, total: c.total, steps: ALTAR_STEPS, when: c.when, exp: { ...EV_EXP }, ...(await altarTop(env)) });
+          const byR = Object.fromEntries(((await env.DB.prepare('SELECT k, v FROM kv WHERE k LIKE ?').bind(`altar_r:${ALTAR_ID}:%`).all<{ k: string; v: string }>().catch(() => ({ results: [] }))).results ?? []).map(x => [x.k.split(':')[2], Number(x.v) || 0]));
+          return json(req, { byR, open: altarOpen(), off: c.off, start: ALTAR_ID, end: ALTAR_END, total: c.total, steps: ALTAR_STEPS, when: c.when, exp: { ...EV_EXP }, ...(await altarTop(env)) });
         }
         if (path === '/admin/fuse') {   // 🔥 gear fusion: open / close (the button in every game follows within a few minutes)
           if (req.method === 'POST') { const b = await req.json().catch(() => ({})) as { on?: boolean }; if (b.on !== undefined) { await kvSet(env, 'fuse_on', b.on ? 'on' : 'off'); fuseC = null; await flag(env, me.id, 'admin:fuse', b.on ? 'on' : 'off'); } }
@@ -2428,6 +2429,7 @@ export class Player {
       const pts = (r as { pts: number }).pts;
       const row = await this.env.DB.prepare("INSERT INTO kv (k, v, at) VALUES (?1, ?2, ?3) ON CONFLICT(k) DO UPDATE SET v = CAST(CAST(kv.v AS INTEGER) + ?2 AS TEXT), at = ?3 RETURNING v").bind('altar_tot:' + ALTAR_ID, String(pts), now).first<{ v: string }>().catch(() => null);
       await this.env.DB.prepare("INSERT INTO kv (k, v, at) VALUES (?1, ?2, ?3) ON CONFLICT(k) DO UPDATE SET v = CAST(CAST(kv.v AS INTEGER) + ?2 AS TEXT), at = ?3").bind(`altar_p:${ALTAR_ID}:${this.id}`, String(pts), now).run().catch(() => null);
+      for (const [rar, k] of Object.entries((r as { by?: Record<string, number> }).by ?? {})) await this.env.DB.prepare("INSERT INTO kv (k, v, at) VALUES (?1, ?2, ?3) ON CONFLICT(k) DO UPDATE SET v = CAST(CAST(kv.v AS INTEGER) + ?2 AS TEXT), at = ?3").bind(`altar_r:${ALTAR_ID}:${rar}`, String(k), now).run().catch(() => null);   // (📊 back office: pieces by rarity)
       const total = Number(row?.v) || 0;
       for (let i = 0; i < ALTAR_STEPS.length; i++) if (total >= ALTAR_STEPS[i].at) await this.env.DB.prepare('INSERT INTO kv (k, v, at) VALUES (?1, ?2, ?3) ON CONFLICT(k) DO NOTHING').bind(`altar_t:${ALTAR_ID}:${i}`, String(now), now).run().catch(() => null);
       const c = await altarState(this.env, true); Object.assign(r, { total: c.total, when: c.when, exp: { ...EV_EXP } });
