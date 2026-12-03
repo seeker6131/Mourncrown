@@ -1444,6 +1444,8 @@
   "cid": "053c6a41-2b2f-4f35-9356-b397430938e6",
   "walk": "done",
   "attack": "done",
-  "special": "done"
+  "special": "done",
+  "die": "done",
+  "zip": 1
  }
 }
