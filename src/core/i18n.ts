@@ -803,6 +803,8 @@ const EN: Record<string, string> = {
   'บูชาเทพ': 'Altar',
   "🐉 แก้บัค: บอสเร่ร่อนไม่เด้งเลือดเพิ่มกลางไฟต์ตอนมีคนเข้ามาตีเพิ่มแล้ว": "🐉 Fix: a roaming boss no longer jumps back up in HP mid-fight when more players join",
   "🗼 หอคอยเซฟทุกชั้นแล้ว — ตายหรือกลับหมู่บ้าน เข้าใหม่ไปต่อชั้นถัดไปได้เลย ไม่ต้องเริ่มชั้น 1": "🗼 The tower now saves every floor — die or go home, and you continue from the next floor, not floor 1",
+  "📡 แมพเทวามี CH 1-3 แล้ว — กดปุ่ม CH ด้านบนเพื่อย้ายห้อง คนน้อยกว่า มอนไม่ต้องแย่ง แต่ละ CH มีบอสของตัวเอง": "📡 The Fallen Heaven now has CH 1-3 — tap the CH button at the top to switch: fewer players, no fighting over monsters, each CH has its own boss",
+  'ย้ายไป': 'Moved to',
   'ดินแดนไร้กฎ': 'Lawless Land', '🩸 ดินแดนไร้กฎ': '🩸 Lawless Land', 'ตีกันได้ทุกคน': 'everyone can fight everyone', 'ตีกันได้ทุกคน • มอนโหด ได้ของมากกว่า': 'Free PK • tough monsters, better loot',
   '🩸 ดินแดนไร้กฎใช้ม้วนกลับบ้านไม่ได้ — เดินไปที่ประตูกลับหมู่บ้าน': '🩸 No return scroll in the Lawless Land — walk to the village gate',
   '💀 ถูกล้มในดินแดนไร้กฎ — ของที่ฟาร์มได้รอบนี้ตกอยู่ที่พื้น': '💀 Felled in the Lawless Land — what you farmed this visit dropped on the ground',

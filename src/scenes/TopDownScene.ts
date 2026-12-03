@@ -10,7 +10,7 @@ import { skinShown } from '../systems/skinGacha';
 import Phaser from 'phaser';
 import { Combat, MONSTER_PFX, RANGED_REACH, isRangedHero } from '../world/tdCombat';
 import { makeCaveGeo, makeTowerGeo, caveWaveAt, type Cave } from '../world/cave';
-import { STAGES, WILD, PITS, DUNGEON, isDungeon, stageOf, DUNGEON_SECS, DUNGEON_WAVES, RAID, isRaid, raidStage, dungeonLand, dungeonPick, PVP, isPvp, isHeaven, heavenRoomOf, mapName, isWbMap, WBOSS_N, WB_ARENA } from '../world/stages';
+import { STAGES, WILD, PITS, DUNGEON, isDungeon, stageOf, DUNGEON_SECS, DUNGEON_WAVES, RAID, isRaid, raidStage, dungeonLand, dungeonPick, PVP, isPvp, isHeaven, heavenRoomOf, HEAVEN_CH, mapName, isWbMap, WBOSS_N, WB_ARENA } from '../world/stages';
 import { wbFlag } from '../systems/worldBoss';
 import { WarMusic } from '../audio/warMusic';
 import { wbLive, wbShown, refreshWb } from '../ui/worldBossDom';
@@ -300,6 +300,8 @@ const ROCKY = /^(rock_|ore_|pebble_|pp_\w+_(boulder|rockpile|vinerock|skullrock|
 const WB_NEAR = 320;
 /** (Tom / BaNaNa 2 Dec) AUTO walks to loot this close — beyond a ranged hero's reach + the leap-back shot */
 const AUTO_LOOT_R = 460;
+/** 🪽 the Fallen Heaven channel this hero is on (kept between visits) */
+const HV_CH = { n: (() => { try { const v = Number(localStorage.getItem('mc-hvch')); return v >= 1 && v <= HEAVEN_CH ? v : 1; } catch { return 1; } })() };
 export class TopDownScene extends Phaser.Scene {
   hero!: Phaser.GameObjects.Sprite;
   shadow!: Phaser.GameObjects.Image;
@@ -446,7 +448,7 @@ export class TopDownScene extends Phaser.Scene {
     if (this.dungeon || this.raid || this.defense || this.raidMode || this.warSide || this.inside >= 0) return null;
     if (this.wild) return 'w';
     if (isPvp(this.stageN)) return 'm' + PVP + '-' + (brRound()?.id ?? 0);   // (⚔ one room per team round — systems/br.ts)
-    if (isHeaven(this.stageN)) return heavenRoomOf(S().level);   // (🪽 one room per level band — the whole server's heroes of my band)
+    if (isHeaven(this.stageN)) return heavenRoomOf(S().level, HV_CH.n);   // (🪽 one room per level band — the whole server's heroes of my band)
     if (this.stageN) return 'm' + this.stageN;
     if (this.gv) { const g = guildOf(S()) as { id?: string } | null; return g?.id ? ('g-' + String(g.id).toLowerCase().replace(/[^a-z0-9]/g, '')).slice(0, 32) : 'gv'; }
     return 'v';
@@ -576,6 +578,17 @@ export class TopDownScene extends Phaser.Scene {
       };
       document.body.appendChild(b); this.events.once('shutdown', () => b.remove());
     } else document.getElementById('mc-exit')?.remove();
+    if (isHeaven(this.stageN)) {   // 🪽 channels (director 3 Dec): tap = the next channel (its own monsters and boss)
+      const b = document.createElement('button'); b.id = 'mc-ch'; b.textContent = `📡 CH ${HV_CH.n}/${HEAVEN_CH} ▸`;
+      b.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 54px);transform:translateX(-50%);z-index:7;border:1px solid #9ad0ff;border-radius:10px;background:rgba(10,24,40,.85);color:#d8f0ff;font:700 12px system-ui;padding:4px 12px;cursor:pointer';
+      b.onclick = () => {
+        if (!this.sys.isActive() || this.dead || this.portalCool > this.time.now + 9000) return;
+        HV_CH.n = HV_CH.n % HEAVEN_CH + 1; try { localStorage.setItem('mc-hvch', String(HV_CH.n)); } catch { /* private window */ }
+        bus.emit(EV.TOAST, `📡 ${tr('ย้ายไป')} CH ${HV_CH.n}`, '#9ad0ff');
+        b.remove(); this.portalCool = this.time.now + 99999; this.cameras.main.fadeOut(250); this.time.delayedCall(260, () => showWait()); this.time.delayedCall(300, () => this.scene.restart({ stage: this.stageN }));
+      };
+      document.body.appendChild(b); this.events.once('shutdown', () => b.remove());
+    } else document.getElementById('mc-ch')?.remove();
     // return scroll: back to the village from any map
     const recall = () => { if (!this.stageN || this.dead) return; if (isPvp(this.stageN)) { bus.emit(EV.TOAST, '⚔ ในสมรภูมิใช้ม้วนกลับบ้านไม่ได้ — เดินไปที่ประตูทางออก', '#ff8a6a'); return; } if (isFpk(this.stageN)) { bus.emit(EV.TOAST, '🩸 ดินแดนไร้กฎใช้ม้วนกลับบ้านไม่ได้ — เดินไปที่ประตูกลับหมู่บ้าน', '#ff8a6a'); return; } this.portalCool = this.time.now + 99999; fx2(this, 'fx_recall', this.hero.x, this.hero.y + 6, this.hero.y + 1); sfx.cast(); this.time.delayedCall(650, () => this.cameras.main.fadeOut(250)); this.time.delayedCall(910, () => showWait()); this.time.delayedCall(950, () => this.scene.restart({ stage: 0 })); };
     bus.on('td:recall', recall); this.events.once('shutdown', () => bus.off('td:recall', recall));

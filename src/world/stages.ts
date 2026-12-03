@@ -125,7 +125,9 @@ export function mapName(n: number) {
 /** 💪 harder than a normal map of the same level (director 23 Nov: "monsters strong"); its boss far harder */
 export const HEAVEN_MON = { hp: 1.35, atk: 1.25 }, HEAVEN_BOSS = { hp: 3, atk: 1.6 };
 export const heavenBand = (level: number) => Math.max(0, HEAVEN_BANDS.findIndex(([lo, hi]) => level >= lo && level <= hi));
-export const heavenRoomOf = (level: number) => `m${HEAVEN}-b${heavenBand(level) + 1}`;
+/** (director 3 Dec: the end-game band was crowded) channels of the Fallen Heaven: each one its own room — own monsters, own boss */
+export const HEAVEN_CH = 3;
+export const heavenRoomOf = (level: number, ch = 1) => `m${HEAVEN}-b${heavenBand(level) + 1}` + (ch > 1 && ch <= HEAVEN_CH ? `-c${ch}` : '');
 /** the band of a room name ('m500-b3', 'm500-b3-2'), 0-based; the top band for an old plain 'm500' */
 export const bandOfRoom = (room: string) => { const m = /-b(\d)/.exec(room); return m ? Math.max(0, Math.min(HEAVEN_BANDS.length - 1, Number(m[1]) - 1)) : HEAVEN_BANDS.length - 1; };
 /** the monsters' level for these heroes in this band: their middle level, kept inside the band (the top band: Lv110) */
