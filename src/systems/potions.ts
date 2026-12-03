@@ -60,7 +60,7 @@ export function setPot(s: GameState, ch: Partial<PotSet>) { (s as PS).pot = { ..
 const HP_IDS = ['hp_potion_l', 'hp_potion'], MP_IDS = ['mp_potion_l', 'mp_potion'];
 /** the potion this hero would drink now (by the setting's order), or null */
 /** 🧪 the tonics / elixirs that can be drunk by themselves (the settings' buttons) */
-export const AUTO_TONICS = ['tonic_atk', 'tonic_def', 'tonic_exp'];
+export const AUTO_TONICS = ['tonic_atk', 'tonic_def', 'tonic_exp', 'tonic_exp_god'];
 export const AUTO_ELIXIRS = ['elix_iron', 'elix_silver', 'elix_obsidian', 'elix_frost', 'elix_mithril', 'elix_emerald', 'elix_soul', 'elix_magma', 'elix_frosttear', 'elix_god'];
 /** 🧪 the bag piece to drink now by the settings: the chosen tonic / elixir when its slot is empty and one is in the bag (only
  *  ever into an empty slot — never replaces a meal or another buff); null = nothing to drink */

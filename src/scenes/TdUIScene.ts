@@ -62,6 +62,7 @@ import { askName } from '../net/namePrompt';
 import { uiOpt } from '../core/uiOptions';
 import { hideWait } from '../core/wait';
 import { WC, joinFoe } from '../world/warClient';
+import { AC, altarFetch, altarLiveC, altarNext } from '../ui/altarClient';
 import { loadAtlas, unpackAtlas } from '../world/atlas';
 /** the PixelLab item icons have been loaded and swapped in (they stay for the whole session) */
 let ICONS_SWAPPED = false;
@@ -502,6 +503,20 @@ ${tr('ตีกันได้ทุกคน')}`, 7.5, '#ffb0a0', { backgroundC
     this.mpText = k.text(128, 20.5, '', 6, '#d8ecff').setOrigin(0.5, 0);
     const topL = 216, topR = this.VW - 332, midR = this.VW - 152;   // (topR: left of the 9 top-bar buttons)
     this.stageText = k.text((topL + topR) / 2, 8, '', topR - topL < 300 ? 8 : 10, '#ffe7a0', { wordWrap: { width: Math.max(120, topR - topL - 6) }, align: 'center' }).setOrigin(0.5, 0);
+    { // 🔥 the altar event's bar (director 3 Dec: small, at the top, easy to see) — only while the event is on; tap = where to go
+      const cx = (topL + topR) / 2, bw = 220, by = topR - topL < 300 ? 30 : 34, g = this.add.graphics(), t = k.text(cx, by - 0.5, '', 7.5, '#ffffff', { stroke: '#000000', strokeThickness: 2 }).setOrigin(0.5, 0);
+      const z = this.add.zone(cx - bw / 2, by - 1, bw, 14).setOrigin(0).setInteractive(); this.root.add([g, t, z]);
+      z.on('pointerup', () => { sfx.click(); bus.emit(EV.TOAST, '🔥 อีเวนต์บูชาเทพ: เดินไปหาผู้เฒ่าในหมู่บ้าน (หน้าศาลากลาง) — ถวายของ Rare~SL รับแต้มแลก EXP', '#ffd84a'); });
+      const draw = () => {
+        if (!t.active) return; altarFetch();
+        const i = AC.info, on = altarLiveC(); g.clear(); g.setVisible(on); t.setVisible(on); z.setVisible(on); if (!on) return;
+        const last = i?.steps[i.steps.length - 1].at ?? 35000, f = Math.min(1, (i?.total ?? 0) / last), nx = i ? altarNext(i) : null, live = i && i.exp.until > Date.now();
+        g.fillStyle(0x1a0a04, 0.85).fillRoundedRect(cx - bw / 2, by - 1, bw, 13, 4).fillStyle(0xff7a2a, 0.95).fillRoundedRect(cx - bw / 2, by - 1, Math.max(4, bw * f), 13, 4).lineStyle(1, 0xffd84a, 0.9).strokeRoundedRect(cx - bw / 2, by - 1, bw, 13, 4);
+        for (const st of i?.steps ?? []) g.fillStyle(0xffe7a0, 1).fillRect(cx - bw / 2 + bw * st.at / last - 0.5, by - 1, 1, 12);
+        t.setText(`🔥 ${tr('บูชาเทพ')} ${(i?.total ?? 0).toLocaleString()}/${(nx?.at ?? last).toLocaleString()}${live ? ` • EXP+${i!.exp.pct}%` : nx ? ` → EXP+${nx.pct}%` : ''}`);
+      };
+      this.time.addEvent({ delay: 1000, loop: true, callback: draw }); draw();
+    }
     // 🟢 how many are playing now (director: small, at the top) — kept across map changes
     { const t = k.text((topL + topR) / 2, topR - topL < 300 ? 19 : 22, '', 6.5, '#9fffb0').setOrigin(0.5, 0).setAlpha(0.85); this.root.add(t);
       const show = () => t.active && t.setText(onlineNow.n > 0 ? `🟢 ออนไลน์ ${onlineNow.n.toLocaleString()} คน` : '');

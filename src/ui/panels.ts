@@ -8,6 +8,8 @@ import { openSkinChest, skinEventShown } from './skinChest';
 import { openPromoN } from './promoDom';
 import { cvCost, cvTarget, cvCheck, CV_LINES } from '../systems/wpnConvert';
 import { FUSE_NEED, FUSE_GOLD, fuseOk, fuseCheck } from '../systems/gearFuse';
+import { altarOk, altarPtsOf, ALTAR_SHOP } from '../systems/altar';
+import { AC, altarFetch, altarTake, altarLiveC, altarLeft } from './altarClient';
 /** 🔥 is fusion open (the back office switch — server/worker.ts fuseOn); asked at most once a minute while the smithy is open */
 const fuseGate = { on: false, t: 0 };
 import { openWiki } from './wiki';
@@ -111,7 +113,7 @@ import { buildGuild, buildStash, buildTrophy, type GuildTab, type GuildHost } fr
 import type { DefenseId } from '../data/guild';
 import { GEAR_SLOTS, isGearType, SLOT_TH, type EquipSlot } from '../data/items';
 
-type PanelId = 'clsTicket' | 'chars' | 'charsend' | 'wardrobe' | 'bag' | 'stats' | 'quest' | 'menu' | 'shop' | 'smith' | 'dialog' | 'plot' | 'job' | 'forms' | 'uiopt' | 'stages' | 'premium' | 'market' | 'alchemy' | 'login' | 'collection' | 'dungeon' | 'profile' | 'guild' | 'stash' | 'trophy' | 'bounty' | 'mounts' | 'potion' | 'farm' | 'cbt' | 'mail' | 'lootopt' | 'wheel' | 'pick' | 'dwheel' | 'wslot' | 'refer' | 'sup' | 'tower';
+type PanelId = 'altar' | 'clsTicket' | 'chars' | 'charsend' | 'wardrobe' | 'bag' | 'stats' | 'quest' | 'menu' | 'shop' | 'smith' | 'dialog' | 'plot' | 'job' | 'forms' | 'uiopt' | 'stages' | 'premium' | 'market' | 'alchemy' | 'login' | 'collection' | 'dungeon' | 'profile' | 'guild' | 'stash' | 'trophy' | 'bounty' | 'mounts' | 'potion' | 'farm' | 'cbt' | 'mail' | 'lootopt' | 'wheel' | 'pick' | 'dwheel' | 'wslot' | 'refer' | 'sup' | 'tower';
 
 const NPC_INFO: Record<string, { name: string; tex: string }> = {
   elder: { name: 'ผู้เฒ่าอัลดริค', tex: 'npc_elder' },
@@ -221,6 +223,7 @@ export class Panels implements GuildHost {
       case 'dialog': this.buildDialog(c); break;
       case 'shop': this.buildShop(c); break;
       case 'smith': this.buildSmith(c); break;
+      case 'altar': this.buildAltar(c); break;
       case 'uiopt': this.buildUiOpt(c); break;
       case 'stages': this.buildStages(c); break;
       case 'potion': this.buildPotion(c); break;
@@ -2809,6 +2812,88 @@ export class Panels implements GuildHost {
       };
       if (isOnline()) actServer('gearFuse', a).then(done); else done(act('gearFuse', a));
     }, { size: 10, color: 0x6a3a1a, disabled: !!why }));
+  }
+  // ---------------- 🔥 THE ALTAR OF THE GODS (systems/altar.ts; the village elder, 3-day event) ----------------
+  altarTab: 'give' | 'shop' | 'top' = 'give'; altarSel = new Set<number>(); altarOk2 = false; altarSet = 'root'; altarTopL: { name: string; pts: number }[] | null = null; altarTopAt = 0;
+  buildAltar(c: Phaser.GameObjects.Container) {
+    const s = S(), k = this.k, ui = this.ui, i = AC.info, me = i?.me;
+    altarFetch(() => { if (this.cur === 'altar') this.rebuild(); });
+    const W = Math.min(560, ui.VW - 20), H = 334;
+    const { x, y, g } = this.window(c, W, H, '🔥 บูชาเทพ • ผู้เฒ่า');
+    ([['give', '🔥 ถวายของ'], ['shop', '🛒 แลกของ'], ['top', '🏆 อันดับ']] as const).forEach(([tb, nm], j) => c.add(k.button(x + 14 + j * 84, y + 26, 80, 20, nm, () => { sfx.click(); this.altarTab = tb; this.altarOk2 = false; this.rebuild(); }, { size: 8.5, color: this.altarTab === tb ? 0x6a4a10 : 0x2a1d12 })));
+    c.add(k.text(x + W - 16, y + 29, `✨ แต้มของฉัน ${(me?.pts ?? 0).toLocaleString()}`, 10, '#ffd84a').setOrigin(1, 0));
+    // the whole server's bar
+    { const bx = x + 14, by = y + 52, bw = W - 28, last = i?.steps[i.steps.length - 1].at ?? 35000, f = Math.min(1, (i?.total ?? 0) / last);
+      g.fillStyle(0x0b0805, 1).fillRoundedRect(bx, by, bw, 12, 4).fillStyle(0xff7a2a, 1).fillRoundedRect(bx, by, Math.max(4, bw * f), 12, 4);
+      for (const st of i?.steps ?? []) { const mx = bx + bw * st.at / last; g.fillStyle(0xffe7a0, 1).fillRect(mx - 1, by - 2, 2, 16); c.add(k.text(Math.min(mx, bx + bw - 30), by + 14, `${(st.at / 1000).toFixed(0)}k EXP+${st.pct}%`, 6.5, (i?.total ?? 0) >= st.at ? '#9fffb0' : '#c8b898').setOrigin(0.5, 0)); }
+      const ex = i && i.exp.until > Date.now() ? ` • 🎉 ตอนนี้ทั้งเซิร์ฟ EXP +${i.exp.pct}%` : '';
+      c.add(k.text(bx + bw / 2, by + 1, `แต้มรวมทั้งเซิร์ฟ ${(i?.total ?? 0).toLocaleString()}${ex}`, 7.5, '#ffffff', { stroke: '#000000', strokeThickness: 2 }).setOrigin(0.5, 0)); }
+    const top = y + 84, live = altarLiveC();
+    { const talk = (this as unknown as { altarElder?: () => void }).altarElder; if (talk) c.add(k.button(x + 14 + 3 * 84, y + 26, 92, 20, '💬 คุยเรื่องอื่น', () => { sfx.click(); this.close(); talk(); }, { size: 8, color: 0x2a2a3a })); }
+    if (!live) c.add(k.text(x + W / 2, y + H - 22, '⏹ อีเวนต์ปิดแล้ว', 9, '#ff9a6a').setOrigin(0.5));
+    else c.add(k.text(x + W / 2, y + H - 18, `⏳ อีเวนต์เหลือ ${altarLeft()}`, 8, '#c8b898').setOrigin(0.5));
+    if (this.altarTab === 'give') {
+      this.altarSel.forEach(u => { if (altarOk(s, u)) this.altarSel.delete(u); });
+      const cand = s.inventory.filter(it => !altarOk(s, it.uid)).sort((a, b) => itemDef(a.id).rarity - itemDef(b.id).rarity);
+      const cols = 8, cs = 28, per = cols * 6, list = cand.slice(0, per);
+      if (!cand.length) c.add(k.text(x + 14 + cols * (cs + 3) / 2, top + 60, 'ไม่มีของที่ถวายได้\n(Rare ขึ้นไป ไม่ได้ใส่ ไม่ใช่ชิ้นเซ็ต)', 8.5, '#a89878', { align: 'center' }).setOrigin(0.5));
+      list.forEach((it, n) => {
+        const d = itemDef(it.id), cx = x + 14 + (n % cols) * (cs + 3), cy = top + Math.floor(n / cols) * (cs + 3), on = this.altarSel.has(it.uid);
+        k.iconSlot(g, cx, cy, cs, RARITY_COLORS[d.rarity], false); c.add(this.ico(cx + cs / 2, cy + cs / 2, `icon_${d.icon}`, cs));
+        if (it.upg) c.add(k.text(cx + cs - 2, cy + 1, `+${it.upg}`, 7, '#ffd84a').setOrigin(1, 0));
+        if (on) { g.lineStyle(2, 0xff7a2a, 1).strokeRect(cx + 1, cy + 1, cs - 2, cs - 2); c.add(k.text(cx + cs / 2, cy + cs / 2, '🔥', 12).setOrigin(0.5)); }
+        const z = ui.add.zone(cx, cy, cs, cs).setOrigin(0).setInteractive(); z.on('pointerup', () => { sfx.click(); this.altarOk2 = false; if (on) this.altarSel.delete(it.uid); else this.altarSel.add(it.uid); this.rebuild(); }); c.add(z);
+      });
+      const dx = x + 14 + cols * (cs + 3) + 8, dw = x + W - 14 - dx;
+      c.add(k.text(dx, top, 'Rare 1 • SR 5 • Legend 30 • SL 200 แต้ม\nตีบวกแล้ว +10% ต่อ +1', 7.5, '#ffe7a0', { lineSpacing: 2 }));
+      const fill = (r: number) => { sfx.click(); this.altarOk2 = false; for (const it of cand) if (itemDef(it.id).rarity === r) this.altarSel.add(it.uid); this.rebuild(); };
+      c.add(k.button(dx, top + 30, (dw - 8) / 3, 20, 'Rare ทั้งหมด', () => fill(2), { size: 7.5, color: 0x2a3a5a }));
+      c.add(k.button(dx + (dw - 8) / 3 + 4, top + 30, (dw - 8) / 3, 20, 'SR ทั้งหมด', () => fill(3), { size: 7.5, color: 0x4a2a5a }));
+      c.add(k.button(dx + 2 * ((dw - 8) / 3 + 4), top + 30, (dw - 8) / 3, 20, 'ล้าง', () => { this.altarSel.clear(); this.altarOk2 = false; this.rebuild(); }, { size: 7.5 }));
+      const sel = [...this.altarSel], pts = sel.reduce((a, u) => a + altarPtsOf(s, u), 0), big = sel.some(u => itemDef(s.inventory.find(q => q.uid === u)!.id).rarity >= 4);
+      c.add(k.text(dx, top + 58, `เลือก ${sel.length} ชิ้น = ✨ ${pts.toLocaleString()} แต้ม${big ? '\n⚠ มี Legend / SL — ถวายแล้วหายถาวร' : ''}`, 8.5, big ? '#ffb080' : '#e8dcc0', { lineSpacing: 2, wordWrap: { width: dw } }));
+      c.add(k.text(dx, top + 92, 'Legend / SL ต้องแตะเลือกเองทีละชิ้น (กันกดพลาด)', 7, '#a89878', { wordWrap: { width: dw } }));
+      c.add(k.button(dx, top + 116, dw, 28, !sel.length ? 'แตะของทางซ้ายเพื่อเลือก' : this.altarOk2 ? `ยืนยัน! ถวาย ${sel.length} ชิ้น` : `🔥 ถวาย ${sel.length} ชิ้น (+${pts.toLocaleString()} แต้ม)`, () => {
+        if (!sel.length || !live || this.busyAct) return;
+        if (!this.altarOk2) { this.altarOk2 = true; this.rebuild(); return; }
+        this.busyAct = true;
+        void callServer('altarOffer', { uids: sel }).then(r => {
+          this.busyAct = false; this.altarOk2 = false;
+          if (!r || refused(r as never)) { sfx.error(); bus.emit(EV.TOAST, ({ closed: 'อีเวนต์ปิดแล้ว', offline: 'ต่อเน็ตก่อน แล้วลองใหม่', set: 'ชิ้นเซ็ตถวายไม่ได้', equipped: 'ถอดของที่ใส่อยู่ก่อน' } as Record<string, string>)[(r as { refused?: string })?.refused ?? ''] ?? 'ถวายไม่สำเร็จ — ลองใหม่', '#ff8a6a'); altarFetch(undefined, true); this.rebuild(); return; }
+          const o = r as { pts: number; n: number; mine: number; given: number; total?: number };
+          altarTake(o as never); if (AC.info?.me) { AC.info.me.pts = o.mine; AC.info.me.given = o.given; }
+          s.inventory = s.inventory.filter(q => !sel.includes(q.uid)); const a0 = (s as unknown as { altar?: { pts: number; given: number } }).altar; if (a0) { a0.pts = o.mine; a0.given = o.given; }
+          this.altarSel.clear(); sfx.levelUp(); bus.emit(EV.TOAST, `🔥 ถวาย ${o.n} ชิ้น ได้ ✨ ${o.pts.toLocaleString()} แต้ม!`, '#ffd84a'); saveGame(s); bus.emit(EV.STATE_CHANGED); this.rebuild();
+        });
+      }, { size: 9, color: this.altarOk2 ? 0x8a2a1a : 0x7a3a10, disabled: !sel.length || !live }));
+      if (cand.length > per) c.add(k.text(x + 14, top + 6 * (cs + 3) + 2, `แสดง ${per} จาก ${cand.length} ชิ้น — ถวายแล้วจะเห็นที่เหลือ`, 7, '#a89878'));
+    } else if (this.altarTab === 'shop') {
+      ALTAR_SHOP.forEach((e, n) => {
+        const ry = top + n * 34, used = e.day ? me?.buys[e.id] ?? 0 : e.ever ? me?.ever[e.id] ?? 0 : 0, lim = e.day ?? e.ever, full = !!lim && used >= lim;
+        g.fillStyle(0x0a0705, 0.5).fillRoundedRect(x + 12, ry, W - 24, 30, 4);
+        c.add(k.text(x + 20, ry + 3, e.name, 9, '#ffe7a0')); c.add(k.text(x + 20, ry + 17, `${e.desc}${lim ? ` • ${e.day ? 'วันนี้' : 'ทั้งอีเวนต์'} ${used}/${lim}` : ''}`, 7.5, '#c8b898'));
+        if (e.id === 'setbox') { const ids = Object.keys(SETS); c.add(k.button(x + W - 210, ry + 5, 96, 20, SETS[this.altarSet]?.name ?? '', () => { sfx.click(); this.altarSet = ids[(ids.indexOf(this.altarSet) + 1) % ids.length]; this.rebuild(); }, { size: 7, color: 0x3a2a4a })); }
+        c.add(k.button(x + W - 106, ry + 5, 90, 20, full ? 'ครบแล้ว' : `✨ ${e.cost}`, () => {
+          if (this.busyAct || full || !live) return;
+          if ((me?.pts ?? 0) < e.cost) { sfx.error(); bus.emit(EV.TOAST, 'แต้มไม่พอ — ไปถวายของเพิ่ม', '#ff9a6a'); return; }
+          this.busyAct = true;
+          void callServer('altarBuy', { id: e.id, set: this.altarSet }).then(r => {
+            this.busyAct = false;
+            if (!r || refused(r as never)) { sfx.error(); bus.emit(EV.TOAST, ({ bag: 'กระเป๋าเต็ม', pts: 'แต้มไม่พอ', day: 'วันนี้ครบแล้ว', ever: 'ครบแล้ว', closed: 'อีเวนต์ปิดแล้ว', offline: 'ต่อเน็ตก่อน' } as Record<string, string>)[(r as { refused?: string })?.refused ?? ''] ?? 'แลกไม่สำเร็จ', '#ff8a6a'); return; }
+            const o = r as { mine: number; exp?: number; levels?: number; item?: string; set?: string };
+            if (me) { me.pts = o.mine; if (e.day) me.buys[e.id] = (me.buys[e.id] ?? 0) + 1; if (e.ever) me.ever[e.id] = (me.ever[e.id] ?? 0) + 1; }
+            sfx.coin(); bus.emit(EV.TOAST, o.exp ? `📜 ได้ EXP +${o.exp.toLocaleString()}${o.levels ? ` • เลเวลอัป!` : ''}` : `ได้ ${o.item ? itemDef(o.item).name : e.name}${o.set ? ` (${SETS[o.set]?.name})` : ''}`, '#9fffb0');
+            saveGame(s); bus.emit(EV.STATE_CHANGED); this.rebuild();
+          });
+        }, { size: 8.5, color: 0x5a3a10, disabled: full || !live || (me?.pts ?? 0) < e.cost }));
+      });
+    } else {
+      if (Date.now() - this.altarTopAt > 30000) { this.altarTopAt = Date.now(); void callServer('altarTop', {}).then(r => { if (r && !refused(r as never)) { this.altarTopL = (r as { top: { name: string; pts: number }[] }).top; if (this.cur === 'altar') this.rebuild(); } }); }
+      c.add(k.text(x + 20, top, '🏆 ผู้ถวายสูงสุด — Top 10 ได้ฉายา "ผู้ศรัทธา" • อันดับ 1 ได้ออร่า (แจกหลังจบอีเวนต์)', 8, '#ffe7a0', { wordWrap: { width: W - 40 } }));
+      (this.altarTopL ?? []).forEach((r, n) => c.add(k.text(x + 30 + (n >= 5 ? (W - 40) / 2 : 0), top + 24 + (n % 5) * 22, `${['🥇', '🥈', '🥉'][n] ?? `${n + 1}.`} ${r.name} — ✨ ${r.pts.toLocaleString()}`, 9, n < 3 ? '#ffd84a' : '#e8dcc0')));
+      if (!this.altarTopL) c.add(k.text(x + W / 2, top + 60, 'กำลังโหลด...', 9, '#a89878').setOrigin(0.5));
+      c.add(k.text(x + 20, top + 140, `ของฉัน: ถวายไปแล้ว ✨ ${(me?.given ?? 0).toLocaleString()} แต้ม`, 9, '#9fffb0'));
+    }
   }
   smithMode: 'up' | 'move' | 'cv' | 'fuse' = 'up'; mvTo: number | null = null; cvTo: string | null = null;
   /** 🗡 the change-weapon panel: the weapon → the class line → the price, the button */

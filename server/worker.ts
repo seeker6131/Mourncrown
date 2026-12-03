@@ -37,6 +37,8 @@ import { startWar, warTick, warDone, WAR_SECS, foeView, foeHit, foeKill } from '
 import { dayKey } from '../src/systems/daily';
 import { grantCbt } from '../src/systems/cbtGift';
 import { ensureHomeVillage, homeFix } from '../src/systems/settlement';
+import { ALTAR_ID, ALTAR_END, ALTAR_STEPS, altarOpen, altarExp, altarMe, altarOffer, altarBuy } from '../src/systems/altar';
+import { EV_EXP } from '../src/systems/evExp';
 import { addMail, addLootMail, takeMailAll, cleanGift, giftText, mailOf, type Gift } from '../src/systems/mail';
 import { CBT_ACTIVE, cbtGot } from '../src/systems/cbtGift';
 import { GUILD_MAX } from '../src/data/guild';
@@ -138,6 +140,31 @@ async function townInfo(env: Env, fresh = false) {
     setTown(townC.rows, now);
   }
   return townC;
+}
+/** 🔥 the altar event (src/systems/altar.ts): the server's bar, when each step was reached, the back office's stop — cached 20 s
+ *  in this worker; sets the server-wide EXP bonus the rules read (systems/evExp.ts) */
+let altarC: { at: number; off: boolean; total: number; when: (number | undefined)[] } = { at: 0, off: false, total: 0, when: [] };
+async function altarState(env: Env, fresh = false) {
+  const now = Date.now();
+  if (fresh || now - altarC.at > 20000) {
+    try {
+      const rows = (await env.DB.prepare("SELECT k, v FROM kv WHERE k = 'altar_off' OR k = ?1 OR k LIKE ?2").bind('altar_tot:' + ALTAR_ID, 'altar_t:' + ALTAR_ID + ':%').all<{ k: string; v: string }>()).results;
+      const when: (number | undefined)[] = []; let total = 0, off = false;
+      for (const r of rows) { if (r.k === 'altar_off') off = r.v === 'on'; else if (r.k.startsWith('altar_tot:')) total = Number(r.v) || 0; else when[Number(r.k.split(':')[2])] = Number(r.v) || undefined; }
+      altarC = { at: now, off, total, when };
+    } catch { altarC.at = now - 10000; }
+  }
+  const x = altarC.off ? { pct: 0, until: 0 } : altarExp(altarC.when, now); EV_EXP.pct = x.pct; EV_EXP.until = x.until;
+  return altarC;
+}
+const altarLive = (now = Date.now()) => altarOpen(now) && !altarC.off;
+let altarTopC: { at: number; v: { name: string; pts: number }[] } | null = null;
+async function altarTop(env: Env) {
+  if (!altarTopC || Date.now() - altarTopC.at > 30000) {
+    const rows = (await env.DB.prepare("SELECT a.name AS name, CAST(k.v AS INTEGER) AS pts FROM kv k LEFT JOIN accounts a ON a.id = substr(k.k, ?2) WHERE k.k LIKE ?1 ORDER BY CAST(k.v AS INTEGER) DESC LIMIT 10").bind(`altar_p:${ALTAR_ID}:%`, `altar_p:${ALTAR_ID}:`.length + 1).all<{ name: string | null; pts: number }>().catch(() => ({ results: [] as { name: string | null; pts: number }[] }))).results;
+    altarTopC = { at: Date.now(), v: rows.map(r => ({ name: r.name || 'ผู้เล่น', pts: r.pts })) };
+  }
+  return { top: altarTopC.v };
 }
 let wallC: { at: number; v: { name: string; tier: number }[] } | null = null;   // (👑 the supporters' wall, cached in this worker)
 async function kvSet(env: Env, k: string, v: string) { await env.DB.prepare('INSERT INTO kv (k, v, at) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, at = excluded.at').bind(k, v, Date.now()).run(); }
@@ -881,6 +908,11 @@ export default {
           return json(req, { n, max: 12, def: BOT_ROOM_MAX, now: per.reduce((a, q) => a + q.k, 0), rooms: per });
         }
         // 🎁 the skin chest event (src/systems/skinGacha.ts): start now for N days (default 7) / stop
+        if (path === '/admin/altar') {   // 🔥 the altar event: status, stop / resume (the event's window is in src/systems/altar.ts)
+          if (req.method === 'POST') { const b = await req.json().catch(() => ({})) as { off?: boolean }; if (b.off !== undefined) { await kvSet(env, 'altar_off', b.off ? 'on' : 'off'); await flag(env, me.id, 'admin:altar', b.off ? 'stop' : 'resume'); } }
+          const c = await altarState(env, true);
+          return json(req, { open: altarOpen(), off: c.off, start: ALTAR_ID, end: ALTAR_END, total: c.total, steps: ALTAR_STEPS, when: c.when, exp: { ...EV_EXP }, ...(await altarTop(env)) });
+        }
         if (path === '/admin/fuse') {   // 🔥 gear fusion: open / close (the button in every game follows within a few minutes)
           if (req.method === 'POST') { const b = await req.json().catch(() => ({})) as { on?: boolean }; if (b.on !== undefined) { await kvSet(env, 'fuse_on', b.on ? 'on' : 'off'); fuseC = null; await flag(env, me.id, 'admin:fuse', b.on ? 'on' : 'off'); } }
           return json(req, { on: await fuseOn(env) });
@@ -2360,6 +2392,35 @@ export class Player {
     return { r: { ok: true, ...res }, own: this.diff(b) };
   }
   /** 📣 open post-event boxes (systems/promoBox.ts): the server rolls; gear goes to the mailbox; an SL / a set is told to everyone */
+  /** 🔥 the altar event as this hero sees it (and the box of the bar's last step, once, to those who offered) */
+  private async altarInfo(): Promise<{ r: unknown; own: St }> {
+    const st = this.st as unknown as GameState, now = Date.now(), c = await altarState(this.env), b = this.snap();
+    const live = altarLive(now), me = altarOpen(now) || (st as { altar?: { ev: number } }).altar?.ev === ALTAR_ID ? altarMe(st, now) : null;
+    if (me && c.when[2] && me.given > 0 && !me.box) {   // (the last step reached: a gift box in the mail)
+      me.box = true; addLootMail(st, { from: '🔥 ผู้เฒ่า', title: 'ของขวัญบูชาเทพ — เซิร์ฟถึงเป้าสุดท้าย!', text: 'ขอบคุณที่ร่วมถวายของ ทั้งเซิร์ฟได้ EXP +30% และนี่คือของขวัญจากเทพ' }, [{ id: 'tonic_exp_god', qty: 2 }, { id: 'elix_god', qty: 1 }, { id: 'mana_shard', qty: 20 }], now);
+      this.dirty = true; await this.later();
+    }
+    return { r: { live, end: ALTAR_END, off: c.off, total: c.total, steps: ALTAR_STEPS, when: c.when, exp: { ...EV_EXP }, me: me ? { pts: me.pts, given: me.given, buys: me.buys, ever: me.ever } : null }, own: this.diff(b) };
+  }
+  /** 🔥 offer pieces / buy at the elder's shop (systems/altar.ts) — the bar and the board live in D1 kv */
+  private async altarDo(op: 'offer' | 'buy', a: Record<string, unknown>): Promise<{ r: unknown; own: St }> {
+    const st = this.st as unknown as GameState, now = Date.now(); await altarState(this.env);
+    if (!altarLive(now)) return { r: { refused: 'closed' }, own: {} };
+    const b = this.snap(), eb = this.eSnap();
+    const r = op === 'offer' ? altarOffer(st, a.uids, now) : altarBuy(st, String(a.id ?? ''), a.set, Math.random, now);
+    if ('refused' in r) return { r, own: {} };
+    if (op === 'offer') {
+      const pts = (r as { pts: number }).pts;
+      const row = await this.env.DB.prepare("INSERT INTO kv (k, v, at) VALUES (?1, ?2, ?3) ON CONFLICT(k) DO UPDATE SET v = CAST(CAST(kv.v AS INTEGER) + ?2 AS TEXT), at = ?3 RETURNING v").bind('altar_tot:' + ALTAR_ID, String(pts), now).first<{ v: string }>().catch(() => null);
+      await this.env.DB.prepare("INSERT INTO kv (k, v, at) VALUES (?1, ?2, ?3) ON CONFLICT(k) DO UPDATE SET v = CAST(CAST(kv.v AS INTEGER) + ?2 AS TEXT), at = ?3").bind(`altar_p:${ALTAR_ID}:${this.id}`, String(pts), now).run().catch(() => null);
+      const total = Number(row?.v) || 0;
+      for (let i = 0; i < ALTAR_STEPS.length; i++) if (total >= ALTAR_STEPS[i].at) await this.env.DB.prepare('INSERT INTO kv (k, v, at) VALUES (?1, ?2, ?3) ON CONFLICT(k) DO NOTHING').bind(`altar_t:${ALTAR_ID}:${i}`, String(now), now).run().catch(() => null);
+      const c = await altarState(this.env, true); Object.assign(r, { total: c.total, when: c.when, exp: { ...EV_EXP } });
+      if ((r as { n: number }).n >= 1 && pts >= 200) await flag(this.env, this.id, 'altar:big', `${pts} pts`);
+    }
+    this.eAdd(op === 'offer' ? 'altarOffer' : 'altarBuy', eb); this.dirty = true; await this.later();
+    return { r, own: this.diff(b) };
+  }
   private async promoOpen(a: Record<string, unknown>): Promise<{ r: unknown; own: St }> {
     const st = this.st as unknown as GameState, n = Math.max(1, Math.min(PROMO_MAX, Math.floor(Number(a.n) || 1)));
     if (countItem(st, PROMO) < n) return { r: { refused: 'box' }, own: {} };
@@ -2892,6 +2953,7 @@ export class Player {
     const gid = (this.st as { guildId?: string }).guildId;
     if (this.goalSend.length && gid) { const g = this.goalSend; this.goalSend = []; try { await this.gstub(gid).fetch(new Request('https://g/goal', { method: 'POST', body: JSON.stringify({ pid: this.id, ups: g }) })); } catch { /* next time */ } }
     await townInfo(this.env);   // (the broken central buildings: the rules read them)
+    await altarState(this.env);   // (🔥 the altar event's EXP bonus: the rules read it)
     await passSeason(this.env);   // (🎟 the season pass's season: the rules read it)
     await skinEvent(this.env);   // (🎁 the skin chest event)
     const eb = this.eSnap();
@@ -2906,6 +2968,10 @@ export class Player {
       : m.name === 'promoOpen' ? await this.promoOpen((m.args ?? {}) as Record<string, unknown>)
       : m.name === 'promoInfo' ? { r: { on: await promoOn(this.env) }, own: {} }
       : m.name === 'fuseInfo' ? { r: { on: await fuseOn(this.env) }, own: {} }
+      : m.name === 'altarInfo' ? await this.altarInfo()
+      : m.name === 'altarOffer' ? await this.altarDo('offer', (m.args ?? {}) as Record<string, unknown>)
+      : m.name === 'altarBuy' ? await this.altarDo('buy', (m.args ?? {}) as Record<string, unknown>)
+      : m.name === 'altarTop' ? { r: await altarTop(this.env), own: {} }
       : m.name === 'gearFuse' && !(await fuseOn(this.env)) ? { r: { refused: 'closed' }, own: {} }
       : m.name === 'townDonate' ? await this.townDonate((m.args ?? {}) as Record<string, unknown>)
       : m.name === 'townInfo' ? { r: await this.townView(), own: {} }

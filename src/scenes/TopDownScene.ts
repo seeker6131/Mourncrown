@@ -61,6 +61,7 @@ import { WingView, liftSprite } from '../world/wingView';
 import { AuraView } from '../world/auraView';
 import { TOWER, isTower, TOWER_CUR, TOWER_TOP, TOWER_SECS, towerLandIdx, towerBossFloor, towerCount, towerWaves } from '../systems/tower';
 import { activeFAura } from '../systems/fashionAura';
+import { altarLiveC } from '../ui/altarClient';
 import { potOf, pickPotion, POT_CD, autoOf, potCount, buffWant } from '../systems/potions';
 import { abNote, abDied, abClear, abTake } from '../systems/autoBack';
 import { farmGoal, farmLeft, farmDone, farmAmt, FARM_KEYS, FARM_NAMES, type FarmGoal } from '../systems/farm';
@@ -2839,11 +2840,15 @@ export class TopDownScene extends Phaser.Scene {
     for (const n of this.village?.npcs ?? []) {
       if (n.hidden) continue;
       const d = Math.hypot(n.sp.x - h.x, n.sp.y - h.y); if (d > 48) continue;
-      if (n.key === 'np1') offer(d, '💬 ผู้เฒ่า', () => {
+      if (n.key === 'np1') {
+        const talk = () => {
         const s = S();
         if (nextForm(s) !== null) ui.panels.open('job');
         else ui.panels.openDialog('elder', s.tier === 0 ? `เจ้าเลเวล ${s.level} แล้ว ถึงเลเวล 10 กลับมาหาข้า จะได้เลือกสายอาชีพ — ดาบ ธนู เวท หรือแทงค์` : `เจ้าแกร่งขึ้นมากแล้ว ร่างต่อไปจะปลดล็อกที่เลเวล ${[0, 10, 40, 80][Math.min(3, s.tier + 1)]}`);
-      });
+        };
+        if (altarLiveC()) offer(d, '🔥 บูชาเทพ (ผู้เฒ่า)', () => { (ui.panels as unknown as { altarElder?: () => void }).altarElder = talk; ui.panels.open('altar'); });   // (🔥 the 3-day event: the elder's altar first)
+        else offer(d, '💬 ผู้เฒ่า', talk);
+      }
       else if (n.key === 'np2') offer(d, '💬 ร้านค้า', () => ui.panels.open('shop'));
       else if (n.key === 'np3') offer(d, '💬 ช่างตีเหล็ก', () => ui.panels.open('smith'));
       else if (n.key === 'np7') offer(d, '📜 กระดานค่าหัว', () => ui.panels.open('bounty'));

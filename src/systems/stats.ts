@@ -1,4 +1,5 @@
 import { townBroken } from './town';
+import { evExpNow } from './evExp';
 import { passiveBonus, formBonus, fpLevels } from './passives';
 import { TROPHY_BONUS } from '../data/guild';
 import { setBonus } from '../data/sets';
@@ -85,6 +86,7 @@ export function derive(s: GameState, paraK = 1): Derived {
   const sf = setBonus(equippedItems(s).map(i => i.set));   // gear set bonuses
   g.exp += sf.exp ?? 0; g.crit += sf.crit ?? 0; g.aspd += sf.aspd ?? 0; g.mf += sf.mf ?? 0;
   if (((s as GameState & { vipUntil?: number }).vipUntil ?? 0) > Date.now()) g.exp += 50;   // VIP: EXP x1.5
+  g.exp += evExpNow();   // (🔥 the altar event: the whole server's EXP bonus)
   const cb = CLASSES[s.cls ?? 'novice'].bonus, tf = Math.max(0, activeTier(s));
   g.crit += (cb.crit ?? 0) * tf; g.aspd += (cb.aspd ?? 0) * tf;
   const sb = (s as GameState & { skillBuff?: { atk?: number; def?: number; aspd?: number; until: number } }).skillBuff;
