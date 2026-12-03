@@ -36,7 +36,7 @@ export function altarOk(s: GameState, uid: number): AltarFail | null {
 }
 export const altarPtsOf = (s: GameState, uid: number) => { const it = s.inventory.find(i => i.uid === uid)!; return Math.round(ALTAR_PTS[itemDef(it.id).rarity] * (1 + 0.1 * (it.upg ?? 0))); };
 
-export interface AltarMe { ev: number; pts: number; given: number; day: string; buys: Record<string, number>; ever: Record<string, number>; box?: boolean }
+export interface AltarMe { ev: number; pts: number; given: number; day: string; buys: Record<string, number>; ever: Record<string, number>; box?: boolean; /** the Top 10 title checked (once, after the event) */ tt?: boolean }
 /** this hero's event state (a new event: a fresh one) */
 export function altarMe(s: GameState, now = Date.now()): AltarMe {
   const v = s as GameState & { altar?: AltarMe }, day = dayKey(now);
@@ -67,6 +67,8 @@ export const ALTAR_SHOP: { id: string; name: string; cost: number; day?: number;
   { id: 'god', name: '⚗ ยาสุดยอดมงกุฎกลวง', cost: 40, day: 2, desc: 'ทุกค่าพลัง +40%' },
 ];
 export const SCROLL_PCT = 12;
+/** 🏆 the Top 10 offerers' title (given by the server once the event is over) */
+export const ALTAR_TITLE = 'altar1', ALTAR_TOP_N = 10;
 /** (server) buy one thing from the elder's shop */
 export function altarBuy(s: GameState, id: string, setIn: unknown, rnd: () => number, now = Date.now()) {
   const e = ALTAR_SHOP.find(x => x.id === id); if (!e) return { refused: 'item' };

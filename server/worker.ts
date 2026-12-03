@@ -37,7 +37,8 @@ import { startWar, warTick, warDone, WAR_SECS, foeView, foeHit, foeKill } from '
 import { dayKey } from '../src/systems/daily';
 import { grantCbt } from '../src/systems/cbtGift';
 import { ensureHomeVillage, homeFix } from '../src/systems/settlement';
-import { ALTAR_ID, ALTAR_END, ALTAR_STEPS, altarOpen, altarExp, altarMe, altarOffer, altarBuy } from '../src/systems/altar';
+import { ALTAR_ID, ALTAR_END, ALTAR_STEPS, altarOpen, altarExp, altarMe, altarOffer, altarBuy, ALTAR_START, ALTAR_TITLE, ALTAR_TOP_N } from '../src/systems/altar';
+import { titlesOf } from '../src/data/achievements';
 import { EV_EXP } from '../src/systems/evExp';
 import { addMail, addLootMail, takeMailAll, cleanGift, giftText, mailOf, type Gift } from '../src/systems/mail';
 import { CBT_ACTIVE, cbtGot } from '../src/systems/cbtGift';
@@ -2392,6 +2393,19 @@ export class Player {
     if (me && c.when[2] && me.given > 0 && !me.box) {   // (the last step reached: a gift box in the mail)
       me.box = true; addLootMail(st, { from: '🔥 ผู้เฒ่า', title: 'ของขวัญบูชาเทพ — เซิร์ฟถึงเป้าสุดท้าย!', text: 'ขอบคุณที่ร่วมถวายของ ทั้งเซิร์ฟได้ EXP +30% และนี่คือของขวัญจากเทพ' }, [{ id: 'tonic_exp_god', qty: 2 }, { id: 'elix_god', qty: 1 }, { id: 'mana_shard', qty: 20 }], now);
       this.dirty = true; await this.later();
+    }
+    // 🏆 (director 3 Dec) the event is over: the Top 10 offerers get the title "ผู้ศรัทธา" — checked once, by the board in D1
+    if (me && me.given > 0 && !me.tt && now >= ALTAR_START && (now >= ALTAR_END || c.off)) {
+      const mine = await this.env.DB.prepare('SELECT CAST(v AS INTEGER) AS v FROM kv WHERE k = ?').bind(`altar_p:${ALTAR_ID}:${this.id}`).first<{ v: number }>().catch(() => null);
+      const above = mine ? await this.env.DB.prepare("SELECT COUNT(*) AS n FROM kv WHERE k LIKE ? AND CAST(v AS INTEGER) > ?").bind(`altar_p:${ALTAR_ID}:%`, mine.v).first<{ n: number }>().catch(() => null) : null;
+      if (mine && above) {
+        me.tt = true;
+        if (above.n < ALTAR_TOP_N) {
+          const ts = titlesOf(st); if (!ts.includes(ALTAR_TITLE)) ts.push(ALTAR_TITLE);
+          addMail(st, { from: '🔥 ผู้เฒ่า', title: 'ฉายา ผู้ศรัทธา', text: `ขอบคุณที่ถวายของ คุณติด Top ${above.n + 1} ของบูชาเทพ ได้ฉายา "🔥 ผู้ศรัทธา" (ใส่ได้ที่หน้าฉายา)`, gold: 0 }, now);
+        }
+        this.dirty = true; await this.later();
+      }
     }
     return { r: { live, end: ALTAR_END, off: c.off, total: c.total, steps: ALTAR_STEPS, when: c.when, exp: { ...EV_EXP }, me: me ? { pts: me.pts, given: me.given, buys: me.buys, ever: me.ever } : null }, own: this.diff(b) };
   }

@@ -2,15 +2,16 @@
 // too so the numbers on screen match the server's.
 import { callServer, refused } from '../net/client';
 import { EV_EXP } from '../systems/evExp';
-import { altarOpen, ALTAR_END } from '../systems/altar';
+import { altarOpen, ALTAR_END, ALTAR_START } from '../systems/altar';
 
 export interface AltarInfo { live: boolean; end: number; off: boolean; total: number; steps: { at: number; pct: number; hrs: number }[]; when: (number | null)[]; exp: { pct: number; until: number }; me: { pts: number; given: number; buys: Record<string, number>; ever: Record<string, number> } | null }
-export const AC = { info: null as AltarInfo | null, at: 0, busy: false };
+export const AC = { info: null as AltarInfo | null, at: 0, busy: false, post: false };
 /** the event is on (by the clock, until the server says otherwise) */
 export const altarLiveC = (now = Date.now()) => altarOpen(now) && !(AC.info && (AC.info.off || !AC.info.live));
 export function altarFetch(then?: () => void, force = false) {
   if (AC.busy || (!force && Date.now() - AC.at < 25000)) return;
-  if (!altarOpen() && !AC.info) return;
+  if (Date.now() < ALTAR_START || Date.now() > ALTAR_END + 14 * 864e5) return;
+  if (!altarOpen()) { if (AC.post) return; AC.post = true; }   // (after the event: asked once a visit — the server gives the Top 10 title then)
   AC.busy = true;
   void callServer('altarInfo', {}).then(r => {
     AC.busy = false; AC.at = Date.now(); if (!r || refused(r as never)) return;
