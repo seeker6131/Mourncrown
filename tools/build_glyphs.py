@@ -9,11 +9,13 @@ H = 24          # px tall at 3x (the UI draws at 1/3): every glyph the same heig
 SMALL = set()   # (letters: tools/build_caps.py)
 for f in sorted(os.listdir(SRC)):
     if not (f.startswith('gl_') and f.endswith('.png')): continue
-    n = f[3:-4]; im = Image.open(os.path.join(SRC, f)).convert('RGBA')
+    n = f[3:-4]
+    if n in ('G', 'O', 'D', 'S', 'E', 'T'): continue   # (the letters: tools/build_caps.py)
+    im = Image.open(os.path.join(SRC, f)).convert('RGBA')
     a = im.getchannel('A').point(lambda v: 255 if v > 40 else 0); bb = a.getbbox()
     if not bb: continue
     g = im.crop(bb); h = round(H * (1)); w = max(1, round(g.width * h / g.height))
     g = g.resize((w, h), Image.NEAREST)
     c = Image.new('RGBA', (w, H), (0, 0, 0, 0)); c.alpha_composite(g, (0, H - h))   # (on a common baseline)
-    key = {'plus': 'plus'}.get(n, n if not n.isalpha() or n.isupper() else 'l' + n)   # (lowercase files: gl_lo… so the names never clash on any disk)
+    key = n if len(n) > 1 or not n.isalpha() or n.isupper() else 'l' + n   # (lowercase files: gl_lo… so the names never clash on any disk)
     c.save(os.path.join(OUT, f'gl_{key}.webp'), lossless=True); print(key, c.size)

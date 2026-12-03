@@ -338,7 +338,8 @@ export class Panels implements GuildHost {
         if (it.qty > 1) c.add(k.text(cx + cs - 2, cy + cs - 1, String(it.qty), 8.5, '#ffffff').setOrigin(1, 1));
         if (it.upg && !k.glyphs(c, cx + cs - 2, cy + 1.5, '+' + it.upg, 7, 1)) c.add(k.text(cx + cs - 2, cy + 1, '+' + it.upg, 8, '#9fffb0').setOrigin(1, 0));   // (✦ the generated font, small in the corner)
         if (isEquipped(s, it.uid)) c.add(k.text(cx + 2, cy + 1, 'E', 8, '#ffd84a'));
-        if (it.set && SETS[it.set] && !k.glyphs(c, cx + cs / 2, cy + cs - 7.5, it.set === 'divine' ? 'GODSET' : 'SET', 6, 0.5)) c.add(k.text(cx + cs / 2, cy + cs - 1, it.set === 'divine' ? 'GODSET' : 'SET', 6.5, '#140c04', { backgroundColor: '#' + SETS[it.set].col.toString(16).padStart(6, '0'), padding: { x: 2, y: 0 }, fontStyle: 'bold', strokeThickness: 0 }).setOrigin(0.5, 1));   // (a SET tag in the set's colour — director 27 Nov: easy to see)
+        if (it.dv && !k.glyphs(c, cx + 2, cy + cs - (it.set ? 17 : 9), '*' + Math.min(5, Math.floor(it.dv)), 7, 0)) c.add(k.text(cx + 2, cy + cs - (it.set ? 8 : 1), '✦' + it.dv, 7.5, '#ffe680').setOrigin(0, 1));   // (✦ the divine awakening's stage)
+        if (it.set && SETS[it.set] && !k.glyphs(c, cx + cs / 2, cy + cs - 9, it.set === 'divine' ? 'GODSET' : 'SET', 8, 0.5)) c.add(k.text(cx + cs / 2, cy + cs - 1, it.set === 'divine' ? 'GODSET' : 'SET', 6.5, '#140c04', { backgroundColor: '#' + SETS[it.set].col.toString(16).padStart(6, '0'), padding: { x: 2, y: 0 }, fontStyle: 'bold', strokeThickness: 0 }).setOrigin(0.5, 1));   // (a SET tag in the set's colour — director 27 Nov: easy to see)
         const z = ui.add.zone(cx, cy, cs, cs).setOrigin(0).setInteractive();
         z.on('pointerup', () => { if (this.dbl(it.uid) && isGearType(def.type)) { this.toggleWear(it.uid); return; } sfx.click(); this.selUid = it.uid; this.rebuild(); });   // double tap = wear / take off
         c.add(z);
