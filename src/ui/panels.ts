@@ -2222,7 +2222,7 @@ export class Panels implements GuildHost {
     g.fillStyle(0x0a0705, 0.6).fillRoundedRect(x + 14, y + 32, W * 0.6 - 18, H - 80, 4).fillRoundedRect(x + W * 0.6 + 4, y + 32, W * 0.4 - 18, H - 80, 4);
     c.add(k.text(x + 24, y + 40, [
       `ชั้นสูงสุดสัปดาห์นี้: ${ti.best} / ${TOWER_TOP}`,
-      `เข้าแล้วเริ่มที่ชั้น ${ti.start} (เช็คพอยต์ทุก 10 ชั้น)`,
+      `เข้าแล้วเริ่มที่ชั้น ${ti.start} (เซฟทุกชั้น)`,
       `ชั้น ${f}: ${towerWaves(f).length + 1} ด่าน • มอน ${towerCount(f)} ตัว${towerBossFloor(f) ? ` • 👑 ${st.land.boss.name}` : ''} • Lv${st.level}`,
       `เวลาชั้นละ ${TOWER_SECS / 60} นาที • ชั้นบอสทุก 10 ชั้น`,
       '⚔ มอนในหอคอยไม่ให้ EXP — ปีนเพื่อรางวัลชั้นและอันดับ',

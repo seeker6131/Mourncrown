@@ -40,7 +40,8 @@ export function towerOf(s: GameState, now = Date.now()): TowerSt {
   return p.tw;
 }
 /** the checkpoint: the floor a climb from the village starts at */
-export const towerStart = (best: number) => Math.min(TOWER_TOP, Math.floor(best / 10) * 10 + 1);
+// (director 3 Dec: every floor is saved — Theok lost 9 floors to the 10-floor checkpoint)
+export const towerStart = (best: number) => Math.min(TOWER_TOP, best + 1);
 /** may the hero enter floor f now? (the checkpoint or below, or the next floor right after a clear) */
 export function towerMay(s: GameState, f: number, now = Date.now()): boolean {
   if (!Number.isInteger(f) || f < 1 || f > TOWER_TOP) return false;
