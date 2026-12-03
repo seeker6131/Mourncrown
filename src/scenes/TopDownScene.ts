@@ -61,7 +61,7 @@ import { WingView, liftSprite } from '../world/wingView';
 import { AuraView } from '../world/auraView';
 import { TOWER, isTower, TOWER_CUR, TOWER_TOP, TOWER_SECS, towerLandIdx, towerBossFloor, towerCount, towerWaves } from '../systems/tower';
 import { activeFAura } from '../systems/fashionAura';
-import { potOf, pickPotion, POT_CD, autoOf, potCount } from '../systems/potions';
+import { potOf, pickPotion, POT_CD, autoOf, potCount, buffWant } from '../systems/potions';
 import { abNote, abDied, abClear, abTake } from '../systems/autoBack';
 import { farmGoal, farmLeft, farmDone, farmAmt, FARM_KEYS, FARM_NAMES, type FarmGoal } from '../systems/farm';
 import { accountName } from '../net/cloud';
@@ -2222,8 +2222,14 @@ export class TopDownScene extends Phaser.Scene {
     return true;
   }
   /** the settings' automatic drinking (battle maps, guild battles) — with or without AUTO fighting */
+  buffT = 0;
   potionStep() {
-    const s = S(), p = potOf(s); if (!p.auto || this.dead) return;
+    const s = S(), p = potOf(s);
+    if (!this.dead && this.time.now > this.buffT && (p.bBuff || p.bElix)) {   // 🧪 (Hizeds 3 Dec) the chosen tonic / elixir when its buff ran out
+      this.buffT = this.time.now + 3000; const it = buffWant(s);
+      if (it) { const r = act('useItem', { uid: it.uid }) as { buff?: string; full?: boolean } | null; if (r?.buff && !r.full) { bus.emit(EV.TOAST, `🧪 ${tr('ดื่มอัตโนมัติ')}: ${itemDef(it.id).name}`, '#9fffb0'); bus.emit(EV.STATE_CHANGED); } }
+    }
+    if (!p.auto || this.dead) return;
     const d = derive(s);
     if (s.hp < d.maxHp * p.hp / 100) this.usePotion('hp', false);
     if (p.mpAuto && (s.mp ?? 0) < d.maxMp * p.mp / 100) this.usePotion('mp', false);

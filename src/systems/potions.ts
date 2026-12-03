@@ -41,8 +41,12 @@ export interface PotSet {
   aBag: 'fight' | 'stop' | 'home';
   /** ▶ after a death on a monster map: walk back and farm one map lower, the same map, or stay home (systems/autoBack.ts) */
   aRes: 'down' | 'same' | 'off';
+  /** 🧪 (Hizeds 3 Dec: "a box to tick — use buff potions by itself") the tonic drunk by itself when the buff slot is empty ('' = off) */
+  bBuff: string;
+  /** ⚗ the elixir drunk by itself when the elixir slot is empty ('' = off) */
+  bElix: string;
 }
-export const POT_DEFAULT: PotSet = { auto: true, hp: 35, mpAuto: false, mp: 20, big: true, vipAuto: true, aRange: 0, aPick: 'near', aBoss: 'all', aElite: 'all', aKs: false, aSk: [true, true, true, true], aSkWhen: 'always', aMp: 0, aLoot: true, aNoPot: 'fight', aBag: 'fight', aRes: 'down' };
+export const POT_DEFAULT: PotSet = { auto: true, hp: 35, mpAuto: false, mp: 20, big: true, vipAuto: true, aRange: 0, aPick: 'near', aBoss: 'all', aElite: 'all', aKs: false, aSk: [true, true, true, true], aSkWhen: 'always', aMp: 0, bBuff: '', bElix: '', aLoot: true, aNoPot: 'fight', aBag: 'fight', aRes: 'down' };
 export const RANGE_STEPS = [0, 150, 300, 500], MP_KEEP = [0, 20, 40, 60];
 /** the AUTO settings in force: the player's own for a VIP, the plain defaults for everyone else (director) */
 export const autoOf = (s: GameState, vip: boolean): PotSet => (vip ? potOf(s) : { ...potOf(s), ...Object.fromEntries(Object.entries(POT_DEFAULT).filter(([k]) => k.startsWith('a') && k !== 'auto')) } as PotSet);
@@ -55,6 +59,17 @@ export function setPot(s: GameState, ch: Partial<PotSet>) { (s as PS).pot = { ..
 
 const HP_IDS = ['hp_potion_l', 'hp_potion'], MP_IDS = ['mp_potion_l', 'mp_potion'];
 /** the potion this hero would drink now (by the setting's order), or null */
+/** 🧪 the tonics / elixirs that can be drunk by themselves (the settings' buttons) */
+export const AUTO_TONICS = ['tonic_atk', 'tonic_def', 'tonic_exp'];
+export const AUTO_ELIXIRS = ['elix_iron', 'elix_silver', 'elix_obsidian', 'elix_frost', 'elix_mithril', 'elix_emerald', 'elix_soul', 'elix_magma', 'elix_frosttear', 'elix_god'];
+/** 🧪 the bag piece to drink now by the settings: the chosen tonic / elixir when its slot is empty and one is in the bag (only
+ *  ever into an empty slot — never replaces a meal or another buff); null = nothing to drink */
+export function buffWant(s: GameState, now = Date.now()) {
+  const p = potOf(s), b = s as GameState & { buff?: { until: number } | null; elixir?: { until: number } | null };
+  if (p.bBuff && AUTO_TONICS.includes(p.bBuff) && !(b.buff && b.buff.until > now)) { const it = s.inventory.find(i => i.id === p.bBuff); if (it) return it; }
+  if (p.bElix && AUTO_ELIXIRS.includes(p.bElix) && !(b.elixir && b.elixir.until > now)) { const it = s.inventory.find(i => i.id === p.bElix); if (it) return it; }
+  return null;
+}
 export function pickPotion(s: GameState, kind: 'hp' | 'mp') {
   const ids = (kind === 'mp' ? MP_IDS : HP_IDS), ord = potOf(s).big ? ids : [...ids].reverse();   // (the "big first" setting: both kinds)
   for (const id of ord) { const it = s.inventory.find(i => i.id === id); if (it) return it; }

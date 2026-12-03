@@ -99,7 +99,7 @@ import { cosOwned, cosOn, activeFox, stormAuraLeft, activeHorseSkin, rideSpeed, 
 import { SKIN_TINT } from '../world/mount';
 import { DIAMOND_PACKS, VIP_CARDS, VIP_PERKS, DIAMOND_SHOP, FX_COLOR, diamonds, vipLeftMs, vipGiftReady } from '../systems/premium';
 import { stageFood, supplyMinutes } from '../systems/supplies';
-import { potOf, setPot, potCount, HP_STEPS, MP_STEPS, RANGE_STEPS, MP_KEEP, type PotSet } from '../systems/potions';
+import { potOf, setPot, potCount, HP_STEPS, MP_STEPS, RANGE_STEPS, MP_KEEP, AUTO_TONICS, AUTO_ELIXIRS, type PotSet } from '../systems/potions';
 import { farmGoal, setFarmGoal, farmDone, farmAmt, FARM_KEYS, FARM_NAMES, FARM_STEPS } from '../systems/farm';
 import { energyLeft, BED_REGEN, GATHER_REGEN } from '../systems/economy';
 import { homeOf } from '../systems/guild';
@@ -133,7 +133,7 @@ export class Panels implements GuildHost {
   selUid: number | null = null;
   plot = 0;
   shopTab: 'buy' | 'sell' = 'buy';
-  potTab: 'pot' | 'auto' = 'pot';
+  potTab: 'pot' | 'buff' | 'auto' = 'pot';
   shopPage = 0;
   junkRar = 0; junkConfirm = false;
   multiSell = false; multiPick = new Set<number>(); multiConfirm = false;   // (player feedback: tick several items, sell them at once)
@@ -1908,11 +1908,11 @@ export class Panels implements GuildHost {
   // ---------------- POTION SETTINGS (the ⚙ beside the potion buttons) ----------------
   buildPotion(c: Phaser.GameObjects.Container) {
     const s = S(), k = this.k, p = potOf(s);
-    const W = Math.min(460, this.ui.VW - 20), H = this.potTab === 'auto' ? 356 : 336, vip = vipActive(s);
-    const { x, y, g } = this.window(c, W, H, this.potTab === 'auto' ? '⚔ ตั้งค่าออโต้' : '⚗ ตั้งค่าการใช้ยา');
+    const W = Math.min(460, this.ui.VW - 20), H = this.potTab === 'auto' ? 356 : this.potTab === 'buff' ? 300 : 336, vip = vipActive(s);
+    const { x, y, g } = this.window(c, W, H, this.potTab === 'auto' ? '⚔ ตั้งค่าออโต้' : this.potTab === 'buff' ? '🧪 ยาบัฟอัตโนมัติ' : '⚗ ตั้งค่าการใช้ยา');
     const set = (ch: Partial<PotSet>) => { sfx.click(); setPot(s, ch); saveGame(s); this.rebuild(); };
     const lx = x + 16, bx = x + 176, bw = (W - 176 - 16 - 3 * 4) / 4;
-    ([['pot', '⚗ ยา'], ['auto', '⚔ ออโต้']] as const).forEach(([t, nm], j) => c.add(k.button(x + 14 + j * 94, y + 28, 90, 20, nm, () => { sfx.click(); this.potTab = t; this.rebuild(); }, { size: 9, color: this.potTab === t ? 0x6a4a10 : 0x2a1d12 })));
+    ([['pot', '⚗ ยา'], ['buff', '🧪 ยาบัฟ'], ['auto', '⚔ ออโต้']] as const).forEach(([t, nm], j) => c.add(k.button(x + 14 + j * 94, y + 28, 90, 20, nm, () => { sfx.click(); this.potTab = t; this.rebuild(); }, { size: 9, color: this.potTab === t ? 0x6a4a10 : 0x2a1d12 })));
     const row = (i: number, label: string, opts: [string, boolean, () => void][], dim = false) => {
       const ry = y + 58 + i * 30;
       g.fillStyle(0x0a0705, 0.45).fillRoundedRect(x + 10, ry - 3, W - 20, 26, 4);
@@ -1920,6 +1920,21 @@ export class Panels implements GuildHost {
       const w = opts.length === 2 ? bw * 2 + 4 : bw;
       opts.forEach(([t, on, cb], j) => c.add(k.button(bx + j * (w + 4), ry, w, 20, t, cb, { size: 8.5, color: on ? 0x1f5a2a : 0x3a3a3a, disabled: dim })));
     };
+    if (this.potTab === 'buff') {   // 🧪 (Hizeds 3 Dec) a tonic and an elixir drunk by themselves when their buff runs out
+      const grid = (y0: number, title: string, ids: string[], cur: string, key: 'bBuff' | 'bElix') => {
+        c.add(k.text(lx, y0, title, 9, '#ffe7a0'));
+        const all = ['', ...ids], cols = 4, bw2 = (W - 32 - (cols - 1) * 4) / cols;
+        all.forEach((id, j) => {
+          const n = id ? countItem(s, id) : 0, bxx = x + 16 + (j % cols) * (bw2 + 4), byy = y0 + 16 + Math.floor(j / cols) * 24;
+          c.add(k.button(bxx, byy, bw2, 20, id ? `${itemDef(id).name} x${n}` : '❌ ปิด', () => set({ [key]: id } as Partial<PotSet>), { size: 7, color: cur === id ? 0x1f5a2a : n ? 0x3a3a3a : 0x241c16 }));
+        });
+        return y0 + 16 + Math.ceil(all.length / cols) * 24;
+      };
+      const y1 = grid(y + 56, '🧪 ยาบัฟ (ช่องยา / อาหาร)', AUTO_TONICS, p.bBuff, 'bBuff');
+      grid(y1 + 8, '⚗ ยาแปรธาตุ (ช่องยาเทพ)', AUTO_ELIXIRS, p.bElix, 'bElix');
+      c.add(k.text(x + W / 2, y + H - 46, 'บัฟในช่องหมดเมื่อไหร่ ดื่มให้เองทันที • เฉพาะตอนอยู่ในแมพ • ใช้ยาที่มีในกระเป๋าเท่านั้น (ไม่ซื้อให้)\n⚠ ไม่ทับบัฟ / อาหารที่ยังไม่หมด • ยาเทพแพง หมดเร็ว — เลือกให้ดี', 7.5, '#c8b898', { align: 'center', wordWrap: { width: W - 24 } }).setOrigin(0.5, 0));
+      return;
+    }
     if (this.potTab === 'auto') {   // ⚔ MMO-style AUTO (player feedback 14 Nov) — VIP only (director)
       type O = [string, boolean, () => void];
       const rowA = (i: number, label: string, opts: O[]) => {
