@@ -6,7 +6,8 @@
 //   footer — the chosen map: its monsters, food per 5 minutes, and one big button to go (a second tap on a card goes too)
 import { tr } from '../core/i18n';
 import { hvPick } from '../world/heavenCh';
-import { STAGES, LANDS, WILD, PVP, HEAVEN, HEAVEN_REQ, ARENA, FPK } from '../world/stages';
+import { STAGES, LANDS, WILD, PVP, HEAVEN, HEAVEN_REQ, ARENA, FPK, DIV_REQ_LV } from '../world/stages';
+import { divMapPick } from './divineDom';
 import { stageFood, supplyMinutes } from '../systems/supplies';
 import { brRound, brNext } from '../systems/br';
 import { PVP_HOURS, PVP_REQ, PVP_GATE } from '../systems/pvp';
@@ -29,6 +30,8 @@ export interface MapSelectOpts {
   load: (keys: string[], done: () => void) => void;
   dungeon: () => { used: number; max: number };
   go: (n: number) => void;
+  /** ☁ into the sky dungeon at this tier */
+  goSky?: (t: number) => void;
   openDungeon: () => void;
   /** 🗼 the tower window (director 28 Nov: "I don't see the button" — it was only in the old map list) */
   openTower?: () => void;
@@ -83,6 +86,7 @@ export function openMapSelect(o: MapSelectOpts) {
         ${PVP_GATE.closed ? '' : tile('pvp', '⚔', 'สมรภูมิ PvP', `${tr('Lv')}${PVP_REQ}+ • ${pvpSub}`, lobby ? 'linear-gradient(135deg,#b02a2a,#5a1414)' : 'linear-gradient(135deg,#5a2a3a,#2a141c)', s.level >= PVP_REQ || all)}
         ${FPK_GATE.closed ? '' : tile('fpk', '🩸', 'ดินแดนไร้กฎ', tr('ตีกันได้ทุกคน • โหมดทดสอบดาเมจ ไม่มีรางวัล'), 'linear-gradient(135deg,#a01e1e,#3a0a0a)')}
         ${tile('heaven', '🪽', 'สวรรค์ที่ล่มสลาย', `${tr('Lv')}${HEAVEN_REQ}+ • ${tr('มอนโหด • บอสทุก 10 นาที')} • 🎁`, 'linear-gradient(135deg,#5a3aa0,#241a4a)', s.level >= HEAVEN_REQ || all)}
+        ${tile('divine', '🌑', 'แดนเทพ', `Lv${DIV_REQ_LV}+ • ${tr('พลังเทพ • บอสทุก 15 นาที')} • 🪶❤`, 'linear-gradient(135deg,#8a6a1a,#3a2a08)', s.level >= DIV_REQ_LV || all)}
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:6px;padding:6px 14px 2px">${tabs}</div>
       <div style="display:grid;grid-template-columns:${cols};gap:${xs ? 5 : 8}px;padding:${xs ? '4px 14px' : '8px 14px'}">${cards}</div>
@@ -98,7 +102,7 @@ export function openMapSelect(o: MapSelectOpts) {
     p.querySelector<HTMLButtonElement>('.x')!.onclick = closeMapSelect;
     p.querySelectorAll<HTMLButtonElement>('button[data-t]').forEach(b => b.onclick = () => {
       const t = b.dataset.t; closeMapSelect();
-      if (t === 'wild') o.go(WILD); else if (t === 'fpk') o.go(FPK); else if (t === 'pvp') o.go(PVP); else if (t === 'arena') o.go(ARENA); else if (t === 'heaven') hvPick(s.level, () => o.go(HEAVEN)); else if (t === 'tower') o.openTower?.(); else o.openDungeon();
+      if (t === 'wild') o.go(WILD); else if (t === 'fpk') o.go(FPK); else if (t === 'pvp') o.go(PVP); else if (t === 'arena') o.go(ARENA); else if (t === 'heaven') hvPick(s.level, () => o.go(HEAVEN)); else if (t === 'divine') divMapPick(s, o.go, all, o.goSky); else if (t === 'tower') o.openTower?.(); else o.openDungeon();
     });
     p.querySelectorAll<HTMLButtonElement>('button[data-land]').forEach(b => b.onclick = () => { land = Number(b.dataset.land); lastLand = land; sel = land === Math.floor((best - 1) / 10) ? best : land * 10 + 1; loadLand(); draw(); });
     p.querySelectorAll<HTMLButtonElement>('button[data-n]').forEach(b => b.onclick = () => { const n = Number(b.dataset.n); if (n === sel && can(n)) { closeMapSelect(); o.go(n); return; } sel = n; draw(); });   // (a second tap goes)

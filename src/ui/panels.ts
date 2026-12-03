@@ -28,6 +28,7 @@ import { ensureFox, FOX_KEY, SNAKE_KEY } from '../world/petFox';
 import { openPara } from './paraDom';
 import { itemGuide } from '../systems/itemGuide';
 import { paraView } from '../systems/paragon';
+import { divinePower } from '../systems/divine';
 import { hasSkin, panelFrame, skillIconKey } from './skin';
 // Modal panels: Bag/Equipment, Stats/Skills, Quests, Menu, NPC dialog, Shop, Blacksmith.
 import Phaser from 'phaser';
@@ -81,7 +82,7 @@ import { showWait } from '../core/wait';
 import { askName } from '../net/namePrompt';
 import { canBrew, activeElixir, brewMax } from '../systems/alchemy';
 import { LOGIN_REWARDS, loginInfo } from '../systems/progress';
-import { SETS, LAND_SET, fxText, setBonus } from '../data/sets';
+import { DROP_SETS, SETS, LAND_SET, fxText, setBonus } from '../data/sets';
 import { vipActive, vipLeftMs as vipLeft2 } from '../systems/premium';
 import { CBT_ACTIVE, CBT_VIP_DAYS, CBT_TITLE, CBT_PACK, cbtGot, cbtReady } from '../systems/cbtGift';
 import { mailOf, mailWaiting, hasGift, mailLive, giftText } from '../systems/mail';
@@ -671,7 +672,8 @@ export class Panels implements GuildHost {
     c.add(k.text(lx + 8, ly + 6, `${s.name} • ${formName(s.cls, activeTier(s))} (ร่าง ${activeTier(s) + 1})   Lv ${s.level}   ${s.level >= MAX_LEVEL ? `⭐ ${paraView(s).lv}` : `EXP ${s.exp}/${expToNext(s.level)}`}`, 9, '#ffe7a0'));
     g.fillStyle(0x2a1d12, 1).fillRoundedRect(lx + 6, ly + 22, 238, 34, 4);
     g.lineStyle(1, GOLD, 1).strokeRoundedRect(lx + 6, ly + 22, 238, 34, 4);
-    c.add(k.text(lx + 125, ly + 27, `พลังรบ  ${d.power.toLocaleString()}`, 15, '#ffd84a').setOrigin(0.5, 0));
+    { const dp = s.level >= 90 ? divinePower(s) : 0;   // (🌑 divine power: shown from Lv90 — it works only in the divine lands and the sky dungeon)
+      c.add(k.text(lx + 125, ly + 27, dp ? `พลังรบ ${d.power.toLocaleString()}  •  ⚜ พลังเทพ ${dp}` : `พลังรบ  ${d.power.toLocaleString()}`, dp ? 12 : 15, '#ffd84a').setOrigin(0.5, 0)); }
     const rows: [string, string][] = [
       ['HP', String(d.maxHp)], ['MP', String(d.maxMp)], ['ATK', String(d.atk)], ...(noMatk() ? [] : [['MATK', String(d.matk)] as [string, string]]), ['DEF', String(d.def)],
       ['คริติคอล', (d.crit * 100).toFixed(1) + '%' + (d.critCap ? ' ' + tr('ตัน') : '') + ' (' + tr('คริแรง') + ' x' + d.critMul.toFixed(2) + ')'], ['ความเร็วโจมตี', (1000 / d.attackInterval).toFixed(2) + '/วิ' + (d.aspdCap ? ' ' + tr('ตัน') + (d.hitMul > 1.001 ? ' (' + tr('ตีแรง') + ' +' + Math.round((d.hitMul - 1) * 100) + '%)' : '') : '')],
@@ -2872,7 +2874,7 @@ export class Panels implements GuildHost {
         const ry = top + n * 34, used = e.day ? me?.buys[e.id] ?? 0 : e.ever ? me?.ever[e.id] ?? 0 : 0, lim = e.day ?? e.ever, full = !!lim && used >= lim;
         g.fillStyle(0x0a0705, 0.5).fillRoundedRect(x + 12, ry, W - 24, 30, 4);
         c.add(k.text(x + 20, ry + 3, e.name, 9, '#ffe7a0')); c.add(k.text(x + 20, ry + 17, `${e.desc}${lim ? ` • ${e.day ? 'วันนี้' : 'ทั้งอีเวนต์'} ${used}/${lim}` : ''}`, 7.5, '#c8b898'));
-        if (e.id === 'setbox') { const ids = Object.keys(SETS); c.add(k.button(x + W - 210, ry + 5, 96, 20, SETS[this.altarSet]?.name ?? '', () => { sfx.click(); this.altarSet = ids[(ids.indexOf(this.altarSet) + 1) % ids.length]; this.rebuild(); }, { size: 7, color: 0x3a2a4a })); }
+        if (e.id === 'setbox') { const ids = [...DROP_SETS]; c.add(k.button(x + W - 210, ry + 5, 96, 20, SETS[this.altarSet]?.name ?? '', () => { sfx.click(); this.altarSet = ids[(ids.indexOf(this.altarSet) + 1) % ids.length]; this.rebuild(); }, { size: 7, color: 0x3a2a4a })); }
         c.add(k.button(x + W - 106, ry + 5, 90, 20, full ? 'ครบแล้ว' : `✨ ${e.cost}`, () => {
           if (this.busyAct || full || !live) return;
           if ((me?.pts ?? 0) < e.cost) { sfx.error(); bus.emit(EV.TOAST, 'แต้มไม่พอ — ไปถวายของเพิ่ม', '#ff9a6a'); return; }

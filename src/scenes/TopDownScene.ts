@@ -10,7 +10,8 @@ import { skinShown } from '../systems/skinGacha';
 import Phaser from 'phaser';
 import { Combat, MONSTER_PFX, RANGED_REACH, isRangedHero } from '../world/tdCombat';
 import { makeCaveGeo, makeTowerGeo, caveWaveAt, type Cave } from '../world/cave';
-import { STAGES, WILD, PITS, DUNGEON, isDungeon, stageOf, DUNGEON_SECS, DUNGEON_WAVES, RAID, isRaid, raidStage, dungeonLand, dungeonPick, PVP, isPvp, isHeaven, heavenRoomOf, HEAVEN_CH, mapName, isWbMap, WBOSS_N, WB_ARENA } from '../world/stages';
+import { STAGES, WILD, PITS, DUNGEON, isDungeon, stageOf, DUNGEON_SECS, DUNGEON_WAVES, RAID, isRaid, raidStage, dungeonLand, dungeonPick, PVP, isPvp, isHeaven, heavenRoomOf, HEAVEN_CH, mapName, isWbMap, WBOSS_N, WB_ARENA, isDivine, divIdx, divRoomOf, DIV_REQ_LV, SKY, isSky, SKY_CUR } from '../world/stages';
+import { divinePower, divMapOf, divK, skyReq, SKY_WAVES, SKY_SECS } from '../systems/divine';
 import { wbFlag } from '../systems/worldBoss';
 import { WarMusic } from '../audio/warMusic';
 import { wbLive, wbShown, refreshWb } from '../ui/worldBossDom';
@@ -160,6 +161,9 @@ import tl6Wang from '../assets/td/tl6_wang.png';
 import tl7Wang from '../assets/td/tl7_wang.png';
 import tl8Wang from '../assets/td/tl8_wang.png';
 import tl9Wang from '../assets/td/tl9_wang.png';
+import tl10Wang from '../assets/td/tl10_wang.png';
+import tl11Wang from '../assets/td/tl11_wang.png';
+import tl12Wang from '../assets/td/tl12_wang.png';
 import ft3Wang from '../assets/td/ft3_wang.png';
 
 // hero forms (PixelLab characters listed in chars.json)
@@ -280,7 +284,7 @@ export function queueTd(sc: Phaser.Scene, o: { gv: boolean; room?: boolean; stag
   if (o.stageN === ARENA) for (const [p, u] of Object.entries(DUEL_PNG)) { const k = 'duel_' + p.split('/').pop()!.replace('.webp', ''); if (!sc.textures.exists(k)) sc.load.image(k, u); }   // (⚔ the Golden Temple)
   if (!o.gv && !o.room && !o.stageN) for (const [p, u] of Object.entries(PLZ_PNG)) { const k = 'plz_' + p.split('/').pop()!.replace('.webp', ''); if (!sc.textures.exists(k)) sc.load.image(k, u); }   // (👑 the plazas)
   if (o.gv || o.room) for (const [p, u] of Object.entries(ROOM_PNG)) if (!sc.textures.exists(baseName(p))) sc.load.image(baseName(p), u);
-  const tiles: [string, string][] = [['td_tl1', tl1Wang], ['td_tl2', tl2Wang], ['td_tl3', tl3Wang], ['td_ft2', ft2Wang], ['td_ft3', ft3Wang], ['td_tl5', tl5Wang], ['td_tl6', tl6Wang], ['td_tl7', tl7Wang], ['td_tl8', tl8Wang], ['td_tl9', tl9Wang]];
+  const tiles: [string, string][] = [['td_tl1', tl1Wang], ['td_tl2', tl2Wang], ['td_tl3', tl3Wang], ['td_ft2', ft2Wang], ['td_ft3', ft3Wang], ['td_tl5', tl5Wang], ['td_tl6', tl6Wang], ['td_tl7', tl7Wang], ['td_tl8', tl8Wang], ['td_tl9', tl9Wang], ['td_tl10', tl10Wang], ['td_tl11', tl11Wang], ['td_tl12', tl12Wang]];
   for (const [k, u] of tiles) if (!sc.textures.exists(k)) sc.load.image(k, u);
   // only the characters this scene shows: hero forms always; villagers + animals in the village;
   // the land's monsters, its boss (boss stages) and the wild game in a stage
@@ -446,8 +450,10 @@ export class TopDownScene extends Phaser.Scene {
   roomId(): string | null {
     if (this.dungeon || this.raid || this.defense || this.raidMode || this.warSide || this.inside >= 0) return null;
     if (this.wild) return 'w';
+    if (isSky(this.stageN)) return null;   // (☁ the sky dungeon: one's own run)
     if (isPvp(this.stageN)) return 'm' + PVP + '-' + (brRound()?.id ?? 0);   // (⚔ one room per team round — systems/br.ts)
-    if (isHeaven(this.stageN)) return heavenRoomOf(S().level, HV_CH.n);   // (🪽 one room per level band — the whole server's heroes of my band)
+    if (isHeaven(this.stageN)) return heavenRoomOf(S().level, HV_CH.n);
+    if (isDivine(this.stageN)) return divRoomOf(this.stageN, HV_CH.n);   // (🌑 channels too)   // (🪽 one room per level band — the whole server's heroes of my band)
     if (this.stageN) return 'm' + this.stageN;
     if (this.gv) { const g = guildOf(S()) as { id?: string } | null; return g?.id ? ('g-' + String(g.id).toLowerCase().replace(/[^a-z0-9]/g, '')).slice(0, 32) : 'gv'; }
     return 'v';
@@ -490,8 +496,9 @@ export class TopDownScene extends Phaser.Scene {
   init(data: { stage?: number; /** 🗼 the tower floor */ floor?: number; room?: number; guild?: boolean; inside?: number; at?: number; raid?: boolean; war?: 'home' | 'enemy'; pos?: { x: number; y: number }; farm?: boolean }) {
     this.resumePos = data?.pos && data.pos.x >= 0 ? data.pos : null; this.resumeFarm = !!data?.farm;
     this.stageN = data?.stage ?? 0; this.roomPick = data?.room;
-    if (isTower(this.stageN)) TOWER_CUR.f = Math.max(1, Math.min(TOWER_TOP, Math.floor(data?.floor ?? TOWER_CUR.f)));   // (🗼 the floor shown — before anything reads the stage)
- MW = isHeaven(this.stageN) ? 3072 : isFpk(this.stageN) ? 1920 : this.wild || isPvp(this.stageN) ? 2560 : this.stageN ? 2048 : 1600; MH = isHeaven(this.stageN) ? 2048 : isFpk(this.stageN) ? 1344 : this.wild || isPvp(this.stageN) ? 1792 : this.stageN ? 1408 : 1280;   // (⚔ the team battlefield is big: chests take finding)
+    if (isTower(this.stageN)) TOWER_CUR.f = Math.max(1, Math.min(TOWER_TOP, Math.floor(data?.floor ?? TOWER_CUR.f)));
+    if (isSky(this.stageN)) SKY_CUR.t = Math.max(1, Math.min(20, Math.floor(data?.floor ?? SKY_CUR.t)));   // (☁ the sky tier)   // (🗼 the floor shown — before anything reads the stage)
+ MW = isHeaven(this.stageN) || isDivine(this.stageN) ? 3072 : isFpk(this.stageN) ? 1920 : this.wild || isPvp(this.stageN) ? 2560 : this.stageN ? 2048 : 1600; MH = isHeaven(this.stageN) || isDivine(this.stageN) ? 2048 : isFpk(this.stageN) ? 1344 : this.wild || isPvp(this.stageN) ? 1792 : this.stageN ? 1408 : 1280;   // (⚔ the team battlefield is big: chests take finding)
     const st0 = runtime.state;
     // (players 17 Nov: guild members always landed in the guild village — on start, after a recall, a death, a map's "village"
     //  gate. Now the home village is home for everyone; the guild village only when asked for: its gate, the guild menu, a war)
@@ -506,13 +513,16 @@ export class TopDownScene extends Phaser.Scene {
     else if (!this.stageN && this.inside >= 100) { MW = RW; MH = RH; }
     if (this.dungeon) { MW = 1536; MH = 1024; }
     if (isWbMap(this.stageN)) { MW = 1600; MH = 1120; }
+    if (isSky(this.stageN)) { MW = 3072; MH = 768; }   // (☁ one long lane to the right)
     if (isArena(this.stageN)) { MW = 1280; MH = 896; }   // (⚔ the Golden Temple: one roundabout, everyone close)   // (🌋 the world boss's arena: small — walk in and there it is)
     if (this.townRaid) { MW = RAID_W; MH = RAID_H; }
-    this.cave = undefined;
+    this.cave = undefined; this.divSegs = [];
     if (this.wild) this.makeWild(); else if (this.dungeon) this.makeCave(this.tower ? towerLandIdx(TOWER_CUR.f) * 10 + 2 : (this.stageN - DUNGEON) * 10 + 2);
     else if (this.townRaid) { this.makeTrails(7); this.clearings = [...RAID_BLD.map(b => ({ x: b.x, y: b.y - 30, r: 150 })), { x: 768, y: 540, r: 300 }, { x: 768, y: 720, r: 220 }]; }   // (the five buildings stand in open ground)
     else if (isWbMap(this.stageN)) this.makeArena();
     else if (isArena(this.stageN)) { this.trailMain = () => MH / 2; this.trailOff = (x, y) => Math.abs(duelRing(x, y) - 1) * 100; this.clearings = []; this.ponds = []; }
+    else if (isDivine(this.stageN)) this.makeDivine(this.stageN);
+    else if (isSky(this.stageN)) this.makeSky();
     else if (this.stageN) this.makeTrails(this.stageN);
   }
 
@@ -566,7 +576,7 @@ export class TopDownScene extends Phaser.Scene {
       this.culler!.add(o as Phaser.GameObjects.Image);
     } });
     // 🏳 (players 28 Nov: "there is no button to get out") a way out of the tower / the dungeon from anywhere in it
-    if ((this.dungeon && this.inside < 0) || isArena(this.stageN)) {
+    if ((this.dungeon && this.inside < 0) || isArena(this.stageN) || isSky(this.stageN)) {
       document.getElementById('mc-exit')?.remove();
       const b = document.createElement('button'); b.id = 'mc-exit'; b.textContent = `🏳 ${tr(isArena(this.stageN) ? 'ออกจากวิหาร' : this.tower ? 'ออกจากหอคอย' : 'ออกจากดันเจี้ยน')}`;
       b.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 54px);transform:translateX(-50%);z-index:7;border:1px solid #c8a04a;border-radius:10px;background:rgba(40,24,10,.85);color:#ffe7a0;font:700 12px system-ui;padding:4px 12px;cursor:pointer';
@@ -577,7 +587,7 @@ export class TopDownScene extends Phaser.Scene {
       };
       document.body.appendChild(b); this.events.once('shutdown', () => b.remove());
     } else document.getElementById('mc-exit')?.remove();
-    if (isHeaven(this.stageN)) {   // 🪽 channels (director 3 Dec): tap = the chooser (heroes in each); hidden while a window is open
+    if (isHeaven(this.stageN) || isDivine(this.stageN)) {   // 🪽 channels (director 3 Dec): tap = the chooser (heroes in each); hidden while a window is open
       const b = document.createElement('button'); b.id = 'mc-ch'; let cnt = '';
       const label = () => { b.textContent = `📡 CH ${HV_CH.n}/${HEAVEN_CH}${cnt} ▾`; }; label();
       b.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 54px);transform:translateX(-50%);z-index:7;border:1px solid #9ad0ff;border-radius:10px;background:rgba(10,24,40,.85);color:#d8f0ff;font:700 12px system-ui;padding:4px 12px;cursor:pointer';
@@ -588,12 +598,12 @@ export class TopDownScene extends Phaser.Scene {
           if (ch === was || !this.sys.isActive()) return;
           bus.emit(EV.TOAST, `📡 ${tr('ย้ายไป')} CH ${ch}`, '#9ad0ff');
           b.remove(); this.portalCool = this.time.now + 99999; this.cameras.main.fadeOut(250); this.time.delayedCall(260, () => showWait()); this.time.delayedCall(300, () => this.scene.restart({ stage: this.stageN }));
-        });
+        }, this.stageN);
       };
       document.body.appendChild(b); this.events.once('shutdown', () => { b.remove(); document.getElementById('mc-hvpick')?.remove(); });
       const ui = this.scene.get('TdUI') as unknown as { panels?: { isOpen: boolean } } | null;
       this.time.addEvent({ delay: 250, loop: true, callback: () => { b.style.display = ui?.panels?.isOpen ? 'none' : ''; } });
-      const count = () => void hvCounts(S().level).then(n => { if (n) { cnt = ` • 👥${n[HV_CH.n - 1] ?? 0}`; label(); } });
+      const count = () => void hvCounts(S().level, this.stageN).then(n => { if (n) { cnt = ` • 👥${n[HV_CH.n - 1] ?? 0}`; label(); } });
       count(); this.time.addEvent({ delay: 30000, loop: true, callback: count });
     } else document.getElementById('mc-ch')?.remove();
     // return scroll: back to the village from any map
@@ -753,7 +763,7 @@ export class TopDownScene extends Phaser.Scene {
       this.input.on('pointerup', end); this.input.on('pointerupoutside', end); }
 
     this.addOverlay();
-    ambience(this, this.inside >= 0 ? 'room' : this.stageN && !this.wild ? this.st.land.ground : this.wild ? 'forest' : this.winter ? 'snow' : 'village');   // (❄ the winter village: snow falling)
+    ambience(this, this.inside >= 0 ? 'room' : this.stageN && !this.wild ? (this.st.land.ground.startsWith('div') ? 'heaven' : this.st.land.ground as 'forest') : this.wild ? 'forest' : this.winter ? 'snow' : 'village');   // (❄ the winter village: snow falling)
     // UI lives on its own unzoomed camera
     const ui = [this.vignette, this.label, this.joyG = this.add.graphics(), this.arrowG = this.add.graphics().setDepth(100003),
       ...(this.arrowTs = [0, 1, 2].map(() => this.add.text(0, 0, '', { fontFamily: 'sans-serif', fontSize: Math.round(this.scale.height / 46) + 'px', color: '#fff4c8', stroke: '#0b0f0c', strokeThickness: 3 }).setOrigin(0.5).setDepth(100003)))];
@@ -913,7 +923,7 @@ export class TopDownScene extends Phaser.Scene {
         if (off > 70 && this.ponds.some(c => Math.hypot(x - c.x, (y - c.y) * 1.3) < c.r)) t = 'w';
         else if (g0 === 'lava' && off > 80 && Math.abs(Math.sin(x / 130 + n) * Math.cos(y / 110 + n)) > 0.9) t = 'w';     // lava pools between the trails
         else if (g0 === 'dung' && off > 60 && (Math.abs(((x + n * 37) % 260) - 130) < 14 || Math.abs((y % 220) - 110) < 12)) t = 'w'; // sewer channels
-        else if (clr && (clr.boss || g0 === 'dung')) t = 'c';
+        else if (clr && (clr.boss || g0 === 'dung' || g0.startsWith('div'))) t = 'c';   // (🌑 divine plazas: clean round marble)
         else if (off < this.roadHalf(x, y) || this.plaza(x, y)) t = 'd';
         V[j * VW + i] = t; continue;
       }
@@ -961,7 +971,7 @@ export class TopDownScene extends Phaser.Scene {
     const tl1 = src('td_ft3'), tl2 = src('td_ft2'), tl3 = src('td_ft3');
     const land = this.stageN && !this.wild ? this.st.land.ground : 'forest';
     // other lands: 32px PixelLab sets — haunt TL5 (forest floor / leaf trail), snow TL6 (snow / ice path), lava TL7 (basalt / lava pools), dungeon TL8 (flagstones / water channel)
-    const LAND: Record<string, { k: string; up: Ter[] } | undefined> = { heaven: { k: 'td_tl9', up: ['d', 'c'] }, haunt: { k: 'td_tl5', up: ['d', 'c'] }, snow: { k: 'td_tl6', up: ['g', 'w'] }, lava: { k: 'td_tl7', up: ['w'] }, dung: { k: 'td_tl8', up: ['g', 'd', 'c'] } };
+    const LAND: Record<string, { k: string; up: Ter[] } | undefined> = { heaven: { k: 'td_tl9', up: ['d', 'c'] }, div1: { k: 'td_tl10', up: ['d', 'c'] }, div2: { k: 'td_tl11', up: ['d', 'c'] }, div3: { k: 'td_tl12', up: ['d', 'c'] }, haunt: { k: 'td_tl5', up: ['d', 'c'] }, snow: { k: 'td_tl6', up: ['g', 'w'] }, lava: { k: 'td_tl7', up: ['w'] }, dung: { k: 'td_tl8', up: ['g', 'd', 'c'] } };
     const LS = LAND[land];
     if (LS) {
       const img = src(LS.k), T2 = 32;
@@ -1141,7 +1151,7 @@ export class TopDownScene extends Phaser.Scene {
   trailMain = (x: number) => x;
   trailOff = (_x: number, _y: number) => 1e9;
   /** director: roads wider, their width wandering and their edges ragged like a trodden path (half width, px) */
-  roadHalf(x: number, y: number) { return 34 + (fbm(x / 90, y / 90) - 0.5) * 44 + (fbm(x / 17 + 3, y / 17 + 7) - 0.5) * 14; }
+  roadHalf(x: number, y: number) { if (this.divSegs.length) return 44; return 34 + (fbm(x / 90, y / 90) - 0.5) * 44 + (fbm(x / 17 + 3, y / 17 + 7) - 0.5) * 14; }
   /** an open patch of trodden ground in the middle of a clearing, uneven in shape */
   plaza(x: number, y: number) {
     for (const c of this.clearings) { const k = Math.hypot(x - c.x, (y - c.y) * 1.25) / c.r; if (k < 0.66 + (fbm(x / 34 + 5, y / 34 + 1) - 0.5) * 0.5) return true; }
@@ -1214,6 +1224,124 @@ export class TopDownScene extends Phaser.Scene {
     for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + 0.3, x = H.x + Math.cos(a) * H.rx * 0.82, y = H.y + Math.sin(a) * H.ry * 0.8; if (!inside(x, y, -4)) continue;
       const k = i % 2 && has('pp_dung_pillar') ? 'pp_dung_pillar' : 'pp_dung_brazier'; if (!has(k)) continue; this.obj(k, x, y, 0.4, 5);
       if (k === 'pp_dung_brazier') { const l = this.add.image(x, y - 22, 'td_glow').setTint(0xff7a3a).setBlendMode(Phaser.BlendModes.ADD).setDepth(99990).setScale(1.2); this.tweens.add({ targets: l, alpha: { from: 0.7, to: 1 }, duration: 300, yoyo: true, repeat: -1 }); this.lamps.push(l); } }
+  }
+  // ---------- 🌑 the divine lands (maps 510 / 520 / 530 — director 3 Dec: plazas, not cluttered, beautiful) ----------
+  /** marble avenues (straight segments) between round marble plazas over a floor of clouds */
+  divSegs: [number, number, number, number][] = [];
+  makeDivine(n: number) {
+    const W = MW, H = MH, cy = H / 2, i = divIdx(n);
+    type P = { x: number; y: number; r: number; boss?: boolean };
+    // three plans: 510 a cross of five plazas · 520 a temple axis of three halls with two side courts · 530 a throne ringed by six plazas
+    const P: P[] = i === 0 ? [{ x: W * 0.5, y: cy, r: 300 }, { x: W * 0.27, y: H * 0.24, r: 170 }, { x: W * 0.27, y: H * 0.76, r: 170 }, { x: W * 0.73, y: H * 0.24, r: 170 }, { x: W * 0.73, y: H * 0.76, r: 170 }, { x: W * 0.88, y: cy, r: 200, boss: true }]
+      : i === 1 ? [{ x: W * 0.3, y: cy, r: 230 }, { x: W * 0.56, y: cy, r: 270 }, { x: W * 0.84, y: cy, r: 230, boss: true }, { x: W * 0.56, y: H * 0.17, r: 170 }, { x: W * 0.56, y: H * 0.83, r: 170 }, { x: W * 0.3, y: H * 0.2, r: 130 }, { x: W * 0.3, y: H * 0.8, r: 130 }]
+      : [{ x: W * 0.58, y: cy, r: 290, boss: true }, ...Array.from({ length: 6 }, (_, k) => { const a = k / 6 * Math.PI * 2 + Math.PI / 6; return { x: W * 0.58 + Math.cos(a) * 640, y: cy + Math.sin(a) * 560, r: 150 }; })];
+    const segs: [number, number, number, number][] = [[0, cy, P[0].x, cy]];   // the way in from the gate
+    if (i === 0) { for (let k = 1; k <= 4; k++) segs.push([P[0].x, P[0].y, P[k].x, P[k].y]); segs.push([P[0].x, cy, P[5].x, cy], [P[1].x, P[1].y, P[2].x, P[2].y], [P[3].x, P[3].y, P[4].x, P[4].y]); }
+    else if (i === 1) segs.push([P[0].x, cy, P[2].x, cy], [P[1].x, P[3].y, P[1].x, P[4].y], [P[0].x, P[5].y, P[0].x, P[6].y], [P[5].x, P[5].y, P[3].x, P[3].y], [P[6].x, P[6].y, P[4].x, P[4].y]);
+    else for (let k = 1; k <= 6; k++) { const q = P[k], nx = P[k % 6 + 1]; segs.push([P[0].x, P[0].y, q.x, q.y], [q.x, q.y, nx.x, nx.y]); }
+    this.divSegs = segs.map(([a, b, c, d]) => [Math.max(0, Math.min(W, a)), Math.max(0, Math.min(H, b)), Math.max(0, Math.min(W, c)), Math.max(0, Math.min(H, d))] as [number, number, number, number]);
+    const dSeg = (x: number, y: number, [ax, ay, bx, by]: [number, number, number, number]) => { const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L)); return Math.hypot(x - ax - t * dx, y - ay - t * dy); };
+    this.trailMain = () => cy;
+    this.trailOff = (x, y) => this.divSegs.reduce((m, sg) => Math.min(m, dSeg(x, y, sg)), 1e9);
+    this.clearings = P.map(p => ({ x: Math.round(p.x), y: Math.round(p.y), r: p.r, boss: p.boss }));
+    this.ponds = [];
+  }
+  /** the dressing: columns along the avenues, statues and braziers round each plaza, a fountain / a tree of light / a harp in
+   *  the middle, arches where an avenue enters the boss's plaza, clouds and crystals on the cloud floor — nothing on the paths */
+  divDress(rnd: () => number, free: (x: number, y: number, r: number) => boolean) {
+    const has = (k: string) => !!OM[k], C = this.clearings, inPlaza = (x: number, y: number, m = 0) => C.some(c => Math.hypot(x - c.x, (y - c.y) * 1.2) < c.r + m);
+    const glow = (x: number, y: number, col: number, sc = 0.9) => { const l = this.add.image(x, y, 'td_glow').setTint(col).setBlendMode(Phaser.BlendModes.ADD).setDepth(99990).setScale(sc); this.tweens.add({ targets: l, alpha: { from: 0.6, to: 1 }, duration: 900 + rnd() * 500, yoyo: true, repeat: -1 }); this.lamps.push(l); };
+    const put = (k: string, x: number, y: number, fw = 0.5, fd = 6, sc = 1) => { if (!has(k) || !free(x, y, 14 * sc)) return null; const im = this.obj(k, x, y, fw, fd, true, sc);
+      if (im && (k === 'pp_div_brazier' || k === 'pp_div_crystal')) glow(x, y - (OM[k].foot - OM[k].top) * 0.7 * sc, k === 'pp_div_brazier' ? 0xffd27a : 0x9ad8ff, k === 'pp_div_brazier' ? 1 : 0.7);
+      if (im && k === 'pp_div_pillar') glow(x, y - (OM[k].foot - OM[k].top) * 0.95 * sc, 0xffe6a0, 0.45);
+      return im; };
+    // columns on both sides of every avenue (outside the plazas), every 170 px
+    for (const [ax, ay, bx, by] of this.divSegs) {
+      const L = Math.hypot(bx - ax, by - ay); if (L < 60) continue; const ux = (bx - ax) / L, uy = (by - ay) / L, nx = -uy, ny = ux;
+      for (let d = 120; d < L - 40; d += 170) for (const sd of [-1, 1]) {
+        const off = isSky(this.stageN) ? 104 : 66, x = ax + ux * d + nx * sd * off, y = ay + uy * d + ny * sd * off;
+        if (x < 160 || inPlaza(x, y, 40) || this.trailOff(x, y) < 56) continue;
+        put('pp_div_pillar', x, y, 0.4, 4, 0.85);
+      }
+    }
+    // each plaza: a ring of statues and braziers on its rim (gaps where avenues come in), its centrepiece
+    C.forEach((c, k) => {
+      const N = Math.max(6, Math.round(c.r / 34));
+      for (let j = 0; j < N; j++) {
+        const a = j / N * Math.PI * 2, x = c.x + Math.cos(a) * (c.r + 26), y = c.y + Math.sin(a) * (c.r + 26) / 1.2;
+        if (this.trailOff(x, y) < 70) continue;   // (an avenue comes in here)
+        put(j % 2 ? 'pp_div_brazier' : (c.boss || c.r >= 250) && j % 4 === 0 ? 'pp_div_statue' : 'pp_div_crystal', x, y, 0.4, 5);
+      }
+      const mid = c.boss ? null : k === 0 || c.r >= 250 ? 'pp_div_fountain' : k % 3 === 1 ? 'pp_div_tree' : k % 3 === 2 ? 'pp_div_harp' : 'pp_div_statue';
+      if (mid) { const im = put(mid, c.x, c.y + 10, 0.55, 8); if (im && mid !== 'pp_div_statue') glow(c.x, c.y - 20, mid === 'pp_div_tree' ? 0xfff0a0 : 0xbfe8ff, 1.3); }
+      if (c.boss) for (const [ax, ay, bx, by] of this.divSegs) {   // a grand arch where each avenue enters the boss's plaza
+        for (const [px, py, qx, qy] of [[ax, ay, bx, by], [bx, by, ax, ay]]) { if (Math.hypot(px - c.x, py - c.y) > 8) continue;
+          const L = Math.hypot(qx - px, qy - py) || 1, x = px + (qx - px) / L * (c.r + 40), y = py + (qy - py) / L * (c.r + 40) / 1.2;
+          if (has('pp_div_arch')) { const m = OM.pp_div_arch; this.add.image(Math.round(x), Math.round(y), this.okey('pp_div_arch')).setOrigin(0.5, m.foot / m.h).setDepth(y).setScale(0.9); glow(x, y - 70, 0xfff0a0, 1.1); } }
+      }
+    });
+    // the gate of heaven behind the way home
+    if (has('pp_div_gate')) { const gy = this.trailMain(24), m = OM.pp_div_gate; this.add.image(40, Math.round(gy - 40), this.okey('pp_div_gate')).setOrigin(0.5, m.foot / m.h).setDepth(gy - 40).setScale(0.8).setAlpha(0.95); glow(40, gy - 70, 0xfff4c0, 1.4); }
+    // the cloud floor: soft cloud banks drifting a little, a few crystals — never on an avenue or a plaza
+    const area = (MW * MH) / (1280 * 800), clouds = ['pp_div_cloud1', 'pp_div_cloud2'].filter(has);
+    for (let n = 0, k = 0; clouds.length && k < 900 && n < 9 * area; k++) {
+      const x = 40 + rnd() * (MW - 80), y = 60 + rnd() * (MH - 80);
+      if (this.trailOff(x, y) < 150 || inPlaza(x, y, 90)) continue;
+      const key = clouds[Math.floor(rnd() * clouds.length)], m = OM[key], im = this.add.image(Math.round(x), Math.round(y), this.okey(key)).setOrigin(0.5, m.foot / m.h).setDepth(y).setScale(0.8 + rnd() * 0.5).setAlpha(0.85);
+      this.tweens.add({ targets: im, x: im.x + (rnd() < 0.5 ? -1 : 1) * (16 + rnd() * 20), duration: 6000 + rnd() * 5000, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' }); n++;
+    }
+    for (let n = 0, k = 0; k < 600 && n < 6 * area; k++) {
+      const x = 40 + rnd() * (MW - 80), y = 60 + rnd() * (MH - 80);
+      if (this.trailOff(x, y) < 110 || inPlaza(x, y, 70)) continue;
+      if (put(rnd() < 0.6 ? 'pp_div_crystal' : 'pp_div_tree', x, y, 0.4, 4, 0.9)) n++;
+    }
+  }
+  // ---------- ☁ the sky dungeon "บันไดสู่สรวง" (systems/divine.ts): one straight marble lane over the clouds, to the right ----------
+  makeSky() {
+    const W = MW, H = MH, cy = H / 2;
+    this.divSegs = [[0, cy, W, cy]];
+    this.trailMain = () => cy; this.trailOff = (x, y) => Math.abs(y - cy);
+    this.clearings = [{ x: W * 0.3, y: cy, r: 110 }, { x: W * 0.55, y: cy, r: 110 }, { x: W - 300, y: cy, r: 210, boss: true }];
+    this.ponds = [];
+  }
+  /** the lane's sides are the sky: nobody walks off it */
+  skyWalls() { const cy = MH / 2, B = this.clearings.find(c => c.boss)!;
+    for (let y = CELL / 2; y < MH; y += CELL) for (let x = CELL / 2; x < MW; x += CELL) if (Math.abs(y - cy) > 120 && Math.hypot(x - B.x, (y - B.y) * 1.2) > B.r + 6) this.block(x, y); }
+  skyDone = false;
+  startSky() {
+    const t = SKY_CUR.t, cy = MH / 2; this.skyDone = false; this.dDone = false; this.dEnd = this.time.now + SKY_SECS * 1000;
+    this.skyWalls();
+    const ahead = () => { for (let i = 0; i < 40; i++) { const x = Math.min(MW - 520, this.hero.x + 260 + Math.random() * 360), y = cy + (Math.random() - 0.5) * 180; if (this.canStand(x, y)) return { x, y }; } return { x: Math.min(MW - 520, this.hero.x + 300), y: cy }; };
+    const B = this.clearings.find(c => c.boss)!;
+    this.combat.startSky(t, ahead, () => ({ x: B.x + 40, y: B.y }), w => {
+      this.dWave = w; bus.emit(EV.TOAST, w > SKY_WAVES ? `👑 ${this.st.land.boss.name}! (${tr('คลั่งใน 3 นาที')})` : `☁ ${tr('คลื่นที่')} ${w}/${SKY_WAVES} ➜`, w > SKY_WAVES ? '#ff8a6a' : '#c8f0ff');
+      if (w > SKY_WAVES) { sfx.bossRoar(); this.cameras.main.shake(500, 0.01); }
+    }, () => this.clearSky());
+    const dv = divinePower(S()), req = skyReq(t);
+    bus.emit(EV.TOAST, `☁ ${tr('บันไดสู่สรวง ขั้น')} ${t} • ⚜ ${dv}/${req} ×${divK(dv, req).toFixed(2)} • ${tr('วิ่งไปทางขวา!')}`, dv >= req ? '#ffe680' : '#ff8a6a');
+    this.time.addEvent({ delay: 1000, loop: true, callback: () => { if (!this.dDone && !this.dead && this.dEnd && this.time.now > this.dEnd) { this.dEnd = 0; this.dDone = true; bus.emit(EV.TOAST, '⏱ หมดเวลา! ดันเจี้ยนล้มเหลว', '#ff6a5a'); this.time.delayedCall(1500, () => { showWait(); this.scene.restart({ stage: 0 }); }); } } });
+  }
+  clearSky(tries = 0) {
+    if ((this.dDone && !tries) || this.dead) return; this.dDone = true;
+    void actServer('skyClear', {}).then(r => {
+      if (refused(r)) {
+        const why = (r as { refused: string }).refused;
+        if (['timeout', 'offline'].includes(why) && tries < 8 && this.sys.isActive()) { this.time.delayedCall(2500, () => { if (this.sys.isActive()) this.clearSky(tries + 1); }); return; }
+        probeNote('dng', JSON.stringify({ ...(r as object), n: this.stageN })); bus.emit(EV.TOAST, `⚠ ${tr('เซิร์ฟไม่รับผล')} (${why})`, '#ff8a6a'); return;
+      }
+      const q = r as unknown as { t: number; first: boolean; gold: number; loot: Record<string, number>; mailed: boolean; left: number };
+      sfx.chest(); this.levelUpFx(); this.combat.vfx.star(this.hero.x, this.hero.y - 30, 0xffd84a, 2.4);
+      const items = Object.entries(q.loot).map(([id, n]) => `${tr(itemDef(id).name)} ×${n}`).join(' • ');
+      bus.emit(EV.TOAST, `☁ ${tr('ผ่านขั้น')} ${q.t}${q.first ? ' 🆕' : ''}! 💰${q.gold.toLocaleString()} • ${items}${q.mailed ? ' 📬' : ''} • ${tr('เหลือวันนี้')} ${q.left}`, '#ffe680');
+      for (const [id, n] of Object.entries(q.loot)) bus.emit('loot:popup', { id, rar: itemDef(id).rarity, qty: n });
+      saveGame(S()); bus.emit(EV.STATE_CHANGED);
+      this.time.delayedCall(5000, () => { if (!this.sys.isActive() || !isSky(this.stageN)) return; this.cameras.main.fadeOut(250); this.time.delayedCall(260, () => { showWait(); this.scene.restart({ stage: 0 }); }); });
+    });
+  }
+  /** ☁ into the sky dungeon at tier t (the server checks the tier and the day's runs) */
+  enterSky(t: number) {
+    const s = S(); if (s.outfit === 'gather') s.outfit = 'hunt';
+    saveGame(s); this.portalCool = this.time.now + 99999; this.cameras.main.fadeOut(250); this.time.delayedCall(260, () => showWait()); this.time.delayedCall(300, () => this.scene.restart({ stage: SKY, floor: t }));
   }
   makeTrails(n: number) {
     const W = MW, H = MH;
@@ -1619,9 +1747,10 @@ export class TopDownScene extends Phaser.Scene {
       const o = this.obj(rnd() < 0.7 ? pick('rock', 8) : pick('ore', 7), x, y, 0.6, 4); o?.setTint(g === 'lava' ? 0xd09080 : g === 'heaven' ? 0xb0a8d8 : 0x9aa8b8);
       void o;
     }
-    this.placeLandProps(isPvp(this.stageN) || isFpk(this.stageN) ? 'war' : g, rnd, free, (x, y) => this.trailOff(x, y), inClear);
-    if (g !== 'dung') this.roadEdges(rnd, g === 'snow' ? 0xc8dcff : g === 'lava' ? 0x9a7060 : g === 'haunt' || g === 'heaven' ? 0xa898c8 : 0xffffff);
-    for (let k = 0; k < 220 * area; k++) {
+    if (g.startsWith('div')) this.divDress(rnd, free);   // (🌑 its own calm, planned dressing — no scattered rocks or tufts)
+    else this.placeLandProps(isPvp(this.stageN) || isFpk(this.stageN) ? 'war' : g, rnd, free, (x, y) => this.trailOff(x, y), inClear);
+    if (g !== 'dung' && !g.startsWith('div')) this.roadEdges(rnd, g === 'snow' ? 0xc8dcff : g === 'lava' ? 0x9a7060 : g === 'haunt' || g === 'heaven' ? 0xa898c8 : 0xffffff);
+    for (let k = 0; k < (g.startsWith('div') ? 0 : 220) * area; k++) {
       const x = 20 + rnd() * (MW - 40), y = 30 + rnd() * (MH - 40);
       if (!free(x, y, 8)) continue;
       const r = rnd(), im = this.add.image(Math.round(x), Math.round(y), 'o_' + (r < 0.5 ? pick('rock', 8) : r < 0.75 && g !== 'heaven' ? pick('tuft', 2) : pick('pebble', 6))).setOrigin(0.5, 0.85).setDepth(y);
@@ -1631,7 +1760,7 @@ export class TopDownScene extends Phaser.Scene {
     const gy = this.trailMain(24);
     this.gateSpots = [];   // (player report 14 Nov: a dungeon has no corner gates — the last map's spots put heroes inside its walls)
     if (isWbMap(this.stageN)) this.wbArena(rnd, pick, free);
-    this.addPortal(46, gy, 0, 'กลับหมู่บ้าน'); if (!this.dungeon && !this.townRaid && !isWbMap(this.stageN)) this.cornerGates();
+    this.addPortal(46, gy, 0, 'กลับหมู่บ้าน'); if (!this.dungeon && !this.townRaid && !isWbMap(this.stageN) && !isSky(this.stageN)) this.cornerGates();
     { const ax = this.dungeon ? 130 : 56; this.arrive(ax, this.trailMain(ax)); }   // (player report 23 Nov: the dungeon started ON its way-out door — one step left and the day's run was gone)
     // monsters appear anywhere walkable, away from the gate and out of the hero's sight
     const spot = () => {
@@ -1665,6 +1794,7 @@ export class TopDownScene extends Phaser.Scene {
       }
       return { x: MW * 0.5, y: this.trailMain(MW * 0.5) };
     };
+    if (isSky(this.stageN)) { this.portals[this.portals.length - 1].label.setText('ออกจากดันเจี้ยน'); this.startSky(); void spot; return; }
     if (this.dungeon) { this.portals[this.portals.length - 1].label.setText(this.tower ? 'ออกจากหอคอย' : 'ออกจากดันเจี้ยน'); this.startDungeon(spot); return; }
     if (this.townRaid) {   // ⚔ the village raid: the room brings the monsters; the five central buildings stand here
       this.rv = new RaidView(this as never, raidAtLocal() ?? 0); this.combat.stage = raidStage(S().level);
@@ -1729,6 +1859,13 @@ export class TopDownScene extends Phaser.Scene {
   /** going out costs supplies (food); stages 1-2 are free */
   enterStage(n: number, room?: number) {
     const s = S();
+    if (isDivine(n)) {   // 🌑 the divine lands: Lv95+ (the server checks too); its divine power decides how hard it hits there
+      if (s.level < DIV_REQ_LV) { sfx.error(); bus.emit(EV.TOAST, `🔒 ${tr('แดนเทพ')} Lv${DIV_REQ_LV}+`, '#ff8a6a'); return; }
+      if (s.outfit === 'gather') s.outfit = 'hunt';
+      const dp = divinePower(s), req = divMapOf(n)!.req;
+      bus.emit(EV.TOAST, dp >= req ? `🌑 ${tr('พลังเทพ')} ${dp} • ${tr('ดาเมจ')} ×${divK(dp, req).toFixed(2)}` : `⚠ ${tr('พลังเทพ')} ${dp}/${req} — ${tr('ตีแทบไม่เข้า และโดนแรงขึ้น')}`, dp >= req ? '#ffe680' : '#ff8a6a');
+      saveGame(s); this.portalCool = this.time.now + 99999; this.cameras.main.fadeOut(250); this.time.delayedCall(260, () => showWait()); this.time.delayedCall(300, () => this.scene.restart({ stage: n })); return;
+    }
     if (isHeaven(n)) {   // 🪽 Fallen Heaven: anyone may come, any level (its monsters stay Lv110 — a warning, not a lock)
       if (s.outfit === 'gather') s.outfit = 'hunt';
       if (s.level < 100) bus.emit(EV.TOAST, '⚠ ดินแดนเทวาล่มสลาย: มอน Lv110 — แข็งแกร่งพอค่อยลุยลึก ระวังตัวด้วย!', '#ffb08a');
@@ -1807,7 +1944,7 @@ export class TopDownScene extends Phaser.Scene {
   stageSelect(pick?: number) {   // 🗺 the new map window (ui/mapSelectDom.ts — director 22 Nov: beautiful, modern, easy to pick and read)
     const u = this.ui; this.portalCool = this.time.now + 600; if (!u) return;
     const faces = new Map<string, string>(), tex = u.textures;
-    openMapSelect({ s: S(), dungeon: () => act('dungeonInfo', {}) as { used: number; max: number }, go: n => this.enterStage(n), openDungeon: () => u.panels.open('dungeon'), openTower: () => u.panels.open('tower'), pick,
+    openMapSelect({ s: S(), dungeon: () => act('dungeonInfo', {}) as { used: number; max: number }, go: n => this.enterStage(n), goSky: t => this.enterSky(t), openDungeon: () => u.panels.open('dungeon'), openTower: () => u.panels.open('tower'), pick,
       load: (keys, done) => loadIdle(u, keys, done),
       face: key => { if (faces.has(key)) return faces.get(key)!; const k = `c_${key}_idle`; if (!tex.exists(k)) return ''; try { const d = tex.getBase64(k, 0) as string; faces.set(key, d); return d; } catch { return ''; } } });
   }
@@ -2138,6 +2275,8 @@ export class TopDownScene extends Phaser.Scene {
     if (isPvp(this.stageN)) return this.bv ? this.bv.title(Date.now()) : `⚔ สมรภูมิทีม • มอน Lv${this.st.level}`;
     if (isArena(this.stageN)) return '👑 วิหารทองคำ • อีเวนต์ PvP';
     if (isFpk(this.stageN)) return `🩸 ${FPK_LAND.name}${FPK_NO_PAY.on ? ` • 🧪 ${tr('สำหรับเทสดาเมจ ไม่มีรางวัลใดๆ')}` : ''} • Lv${this.st.level}${this.time.now - this.fpkIn < FPK_SHIELD_MS ? ` • 🛡 ${tr('โล่')} ${Math.ceil((FPK_SHIELD_MS - (this.time.now - this.fpkIn)) / 1000)}s` : ''}`;   // (was the village's name)
+    if (isSky(this.stageN)) { const left = Math.max(0, Math.ceil((this.dEnd - this.time.now) / 1000)); return this.dDone ? `☁ ${tr('บันไดสู่สรวง ขั้น')} ${SKY_CUR.t} • ✔` : `☁ ${tr('บันไดสู่สรวง ขั้น')} ${SKY_CUR.t} • ${Math.min(this.dWave, SKY_WAVES)}/${SKY_WAVES}${this.dWave > SKY_WAVES ? ' 👑' : ''} • ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; }
+    if (isDivine(this.stageN)) { const dv = this.combat.divNow(); return `🌑 ${tr(this.st.land.name)} CH ${HV_CH.n} • ${tr('มอน')} Lv${this.st.level}${dv ? ` • ⚜ ${dv.dp}/${dv.req} ×${dv.k.toFixed(2)}` : ''}`; }   // (🌑 the divine power against the map's, and what it does)
     const st = this.stageN ? STAGES[this.stageN - 1] : null; if (st) return `แผนที่ ${st.n} ${st.land.name} (มอน Lv${st.level})`;
     if (this.raid) return this.raid.title();
     if (this.defense && !this.defense.over) return this.defense.title();
@@ -3740,7 +3879,7 @@ export class TopDownScene extends Phaser.Scene {
     if (time - this.hudT > 250) {
       this.hudT = time; const s0 = S(), d0 = derive(s0);
       if (time - this.regenT > 2000 && !this.dead) { this.regenT = time; s0.hp = Math.min(d0.maxHp, s0.hp + Math.ceil(d0.maxHp * (this.wild ? 0.03 : this.stageN || this.raid || this.defense ? 0.01 : 0.05 * (1 + (s0.buildings.find(b => b.type === 'home')?.level ?? 0) * 0.5)))); s0.mp = Math.min(d0.maxMp, (s0.mp ?? 0) + Math.ceil(d0.maxMp * (this.stageN ? 0.04 : 0.1))); }
-      const st = this.stageN && !this.wild && !this.dungeon ? STAGES[this.stageN - 1] : null;
+      const st = this.stageN && !this.wild && !this.dungeon ? STAGES[this.stageN - 1] ?? (isDivine(this.stageN) ? this.st : null) : null;
       this.label.setText(`${st ? `ด่าน ${st.n} ${st.land.name} (Lv${st.level})` : 'หมู่บ้าน'} • Lv${s0.level} • HP ${Math.round(s0.hp)}/${d0.maxHp} • ${s0.gold}G • ร่าง ${this.F.name}`);
     }
     if (!this.dead) {   // the shadow breathes with the steps while walking (a foot lifts = a touch smaller), still when standing

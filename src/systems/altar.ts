@@ -4,7 +4,7 @@
 // The server decides everything (server/worker.ts altar*): the points, the bar (D1 kv), the shop.
 import type { GameState } from '../core/state';
 import { itemDef, isGearType, GEAR_SLOTS } from '../data/items';
-import { SETS } from '../data/sets';
+import { SETS, DROP_SETS } from '../data/sets';
 import { isEquipped, addItem } from './inventory';
 import { pickBase, makeGear } from './loot';
 import { gainExp, expToNext } from './stats';
@@ -81,7 +81,7 @@ export function altarBuy(s: GameState, id: string, setIn: unknown, rnd: () => nu
   let got: Record<string, unknown> = {};
   if (id === 'scroll') { const exp = Math.round(expToNext(s.level) * SCROLL_PCT / 100), lv = gainExp(s, exp); got = { exp, levels: lv }; }
   else if (id === 'setbox') {
-    const set = String(setIn ?? ''); if (!SETS[set]) return { refused: 'set' };
+    const set = String(setIn ?? ''); if (!SETS[set] || !DROP_SETS.includes(set)) return { refused: 'set' };
     const slot = GEAR_SLOTS[Math.floor(rnd() * GEAR_SLOTS.length)], b = pickBase(rnd, 4, s.cls, slot);
     if (!addItem(s, b.id, 1, 0, { ...makeGear(rnd, b.id, 4), set })) return { refused: 'bag' };
     got = { item: b.id, set, uid: s.inventory[s.inventory.length - 1].uid };

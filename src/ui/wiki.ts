@@ -181,7 +181,7 @@ function build(): Entry[] {
   out.push({ cat: 'box', id: 'b_wheel', name: 'กงล้อนำโชค / ตู้สุ่ม', sub: 'แถบบน', emoji: '🎡', rows: [['กงล้อทอง', 'หมุนด้วยทอง ลุ้นอุปกรณ์และหีบเลือกอุปกรณ์'], ['ตู้สุ่ม', 'ปีก / พาหนะ ด้วยทอง'], ['กงล้อเพชร', 'ลุ้นของหายาก ทุกครั้งได้ดาว ⭐ สะสมแลกของ']] });
   // sets
   for (const z of Object.values(SETS)) { const land = LANDS.find(l => l.id === z.land);
-    out.push({ cat: 'set', id: 'set_' + z.id, name: z.name, sub: land?.name ?? '', col: hex(z.col), emoji: '🛡', rows: [['ได้จาก', `ดรอปในดินแดน ${land?.name ?? z.land}`], ['ใส่ 2 ชิ้น', fxText(z.b2)], ['ใส่ 3 ชิ้น', fxText(z.b3)], ['เคล็ดลับ', 'ระดับไม่สำคัญ นับชิ้นของเซ็ตเดียวกัน']] }); }
+    out.push({ cat: 'set', id: 'set_' + z.id, name: z.name, sub: land?.name ?? (z.id === 'divine' ? 'แดนเทพ' : ''), col: hex(z.col), emoji: '🛡', rows: [['ได้จาก', z.id === 'divine' ? 'หลอมที่ ⚜ เตาหลอมเทพ (ขนนกเทวา + ผลึกแสงสวรรค์) • ร่างเทพได้พลังเทพเพิ่ม' : `ดรอปในดินแดน ${land?.name ?? z.land}`], ['ใส่ 2 ชิ้น', fxText(z.b2)], ['ใส่ 3 ชิ้น', fxText(z.b3)], ['เคล็ดลับ', 'ระดับไม่สำคัญ นับชิ้นของเซ็ตเดียวกัน']] }); }
   // wings
   for (const w of WINGS) out.push({ cat: 'wing', id: 'w_' + w.id, name: w.name, sub: TIER_NAME[w.tier], col: hex(w.col), sheet: wingSheet(w.id), emoji: '🪽',
     rows: [['คุณสมบัติ', `ตัวลอย ปีกกระพือ คนอื่นเห็น • วิ่งเร็วขึ้น ${Math.round((wingSpeed(w) - 1) * 100)}%`],

@@ -185,6 +185,11 @@ export const ITEMS: Record<string, ItemDef> = {
   promo_box: { id: 'promo_box', name: 'กล่องอีเวนต์โพสต์', type: 'consumable', icon: 'promo_box', desc: 'ได้จากอีเวนต์โพสต์ชวนเพื่อน (โพสต์ละ 10 กล่อง) • เปิดลุ้นเซ็ต Legend ครบชุด 8% / อุปกรณ์ SL 3% / ทอง / ของรางวัล • ซื้อขาย/แลกเปลี่ยนไม่ได้', price: 0, rarity: 5, stack: true, promo: true, bound: true },
   secret_box: { id: 'secret_box', name: 'กล่องลับเทวา', type: 'consumable', icon: 'secret_box', desc: 'กล่องปริศนา ดรอปจากมอนทุกแผนที่ (เทวาล่มสลายบ่อยสุด) หรือซื้อ 💎10 • เปิดลุ้นปีก SL / Limited หรือของรางวัล • เก็บไว้เปิดพร้อมกันหลายใบได้ • ขายในตลาดได้', price: 1500, rarity: 4, stack: true, sbox: true },
   abyss_shard: { id: 'abyss_shard', name: 'ผลึกอเวจี', type: 'material', icon: 'abyss', desc: 'ใช้ปลุกพลังอุปกรณ์ SL เกิน +10 (ต้อง Lv100) • ได้จากด่านเทวาล่มสลาย (Lv100+) และร้านเพชร', price: 600, rarity: 4, stack: true },
+  // 🌑 divine materials (director 3 Dec — systems/divine.ts): crafted at the divine forge, never sold for much
+  mat_feather: { id: 'mat_feather', name: 'ขนนกเทวา', type: 'material', icon: 'mat_feather', desc: 'ดรอปจากมอนแดนเทพ 3 แมพ • ใช้หลอมชิ้นเซ็ตเทพบรรพกาล', price: 200, rarity: 3, stack: true },
+  mat_skylight: { id: 'mat_skylight', name: 'ผลึกแสงสวรรค์', type: 'material', icon: 'mat_skylight', desc: 'ได้จากดันเจี้ยนบันไดสู่สรวง • ใช้หลอมชิ้นเซ็ตเทพบรรพกาล', price: 300, rarity: 4, stack: true },
+  mat_godheart: { id: 'mat_godheart', name: 'หัวใจเทพร่วงหล่น', type: 'material', icon: 'mat_godheart', desc: 'ดรอปจากบอสแดนเทพ / บอสดันเจี้ยนขั้น 10+ • ใช้ปลุกเทพให้อุปกรณ์ SL', price: 1000, rarity: 5, stack: true },
+  mat_crown: { id: 'mat_crown', name: 'เศษมงกุฎสรวง', type: 'material', icon: 'mat_crown', desc: 'ดรอปจากบอสดันเจี้ยนขั้น 15+ • ครบ 10 ชิ้นแลกฉายาที่เตาหลอมเทพ', price: 1000, rarity: 5, stack: true },
   mana_shard: { id: 'mana_shard', name: 'ผลึกมานา', type: 'material', icon: 'shard', desc: 'ใช้ในการตีบวกอุปกรณ์', price: 40, rarity: 1, stack: true },
 };
 // apply the rarity stat tables to every piece of gear (stats written in the item list above are replaced)

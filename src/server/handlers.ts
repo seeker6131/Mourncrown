@@ -11,7 +11,9 @@ import { useClassTicket } from '../systems/classTicket';
 import { upgMove } from '../systems/upgMove';
 import { wpnConvert } from '../systems/wpnConvert';
 import { gearFuse } from '../systems/gearFuse';
-import { PVP, isPvp, PVP_LAND, dungeonHpK, HEAVEN, isHeaven, HEAVEN_LAND, heavenStage, HEAVEN_REQ, HEAVEN_MON, FPK, isFpk, FPK_LAND, fpkTier } from '../world/stages';
+import { PVP, isPvp, PVP_LAND, dungeonHpK, HEAVEN, isHeaven, HEAVEN_LAND, heavenStage, HEAVEN_REQ, HEAVEN_MON, FPK, isFpk, FPK_LAND, fpkTier, isDivine, divIdx, DIV_LANDS, DIV_REQ_LV, SKY, isSky, SKY_CUR, skyLand } from '../world/stages';
+import { paraView } from '../systems/paragon';
+import { divMob, divK, divinePower, divMapOf, HEART_HELP_SHARE, HEART_HELP_CHANCE, forgeSet, forgeBless, forgeCrown, skyOf, skyMaxTier, skyMob, skyBoss, skyReq, skyLoot, skyGold, SKY_LV, SKY_RUNS, SKY_NEED, SKY_MIN_MS, SKY_SECS } from '../systems/divine';
 import { FPK_MON, FPK_BOSS_LOOT, FPK_NO_PAY, FPK_GATE } from '../systems/fpk';
 import { PVP_REQ, PVP_FEE, PVP_GOLD, PVP_MON_HP, PVP_GATE, clearWarBag, warBag } from '../systems/pvp';
 import { brRound } from '../systems/br';
@@ -108,7 +110,7 @@ const cleanWreck = (w?: Wreck): Wreck | undefined => {
  *  in before each action (useMem); handlers run synchronously, so this is safe even with many players in one process */
 /** 👑 bounty lords' monster numbers start here (the game's own count never gets this far) */
 export const BOUNTY_SID = 1_000_000_000;
-export function newMem() { return { /** monsters paid that this memory never saw (UNKNOWN_OK of them are fine: a map holds at most ~120) */ unk: 0, /** the first monster number registered since this memory began (older ones were spawned before a restart) */ sidLow: 0, /** forgotten monsters already paid (each counts once) */ forgot: new Map<number, number>(), /** the last kills' answers (a resend after a lost answer gets the same one back — shown, never paid twice) */ paidR: new Map<number, unknown>(), raid: null as null | { rival: Rival; start: number; hp: number }, drops: new Map<number, Drop>(), did: 1, /** 🗼 the tower floor being climbed */ tower: null as null | { f: number; start: number; kills: number; /** the floor's monsters seen dying (counted even when a kill's pay is refused) */ sids?: Set<number> }, dungeon: null as null | { li: number; start: number; kills: number; /** the dungeon monsters seen dying (counted even when a kill's pay is refused) */ sids?: Set<number> }, spawns: new Map<number, { key: string; elite: boolean; boss: boolean; bounty?: number; /** rolled by this server (not copied from the room) */ srv?: boolean }>(), sid: 1, dmg: 0, dmgT: 0, /** 🛡 (B1) when this hero first fought back as a defender */ foeT: 0, map: 0, /** when the game last said which map it entered (0 = not since this memory began) */ mapAt: 0, supAt: 0, nodes: new Map<number, { hits: number; until: number }>(), rate: new Map<string, number[]>(), /** 👥 party friends near (from the map room) and when it was said */ pnear: 0, pnearT: 0, /** 🪽 the heaven room's level of the monster being paid (set only by the room's pay) */ roomLv: 0 }; }
+export function newMem() { return { /** monsters paid that this memory never saw (UNKNOWN_OK of them are fine: a map holds at most ~120) */ unk: 0, /** the first monster number registered since this memory began (older ones were spawned before a restart) */ sidLow: 0, /** forgotten monsters already paid (each counts once) */ forgot: new Map<number, number>(), /** the last kills' answers (a resend after a lost answer gets the same one back — shown, never paid twice) */ paidR: new Map<number, unknown>(), raid: null as null | { rival: Rival; start: number; hp: number }, drops: new Map<number, Drop>(), did: 1, /** 🗼 the tower floor being climbed */ sky: null as null | { t: number; start: number; sids: Set<number>; boss: boolean }, tower: null as null | { f: number; start: number; kills: number; /** the floor's monsters seen dying (counted even when a kill's pay is refused) */ sids?: Set<number> }, dungeon: null as null | { li: number; start: number; kills: number; /** the dungeon monsters seen dying (counted even when a kill's pay is refused) */ sids?: Set<number> }, spawns: new Map<number, { key: string; elite: boolean; boss: boolean; bounty?: number; /** rolled by this server (not copied from the room) */ srv?: boolean }>(), sid: 1, dmg: 0, dmgT: 0, /** 🛡 (B1) when this hero first fought back as a defender */ foeT: 0, map: 0, /** when the game last said which map it entered (0 = not since this memory began) */ mapAt: 0, supAt: 0, nodes: new Map<number, { hits: number; until: number }>(), rate: new Map<string, number[]>(), /** 👥 party friends near (from the map room) and when it was said */ pnear: 0, pnearT: 0, /** 🪽 the heaven room's level of the monster being paid (set only by the room's pay) */ roomLv: 0 }; }
 export type Mem = ReturnType<typeof newMem>;
 let mem: Mem = newMem();
 export function useMem(m: Mem) { mem = m; }
@@ -140,7 +142,8 @@ export const handlers = {
   enterMap(s: GameState, a: { n: number; f?: number }, c: Ctx) {
     mem.spawns.clear(); mem.drops.clear(); mem.mapAt = c.now;
     { const t = s as { dng?: { run?: unknown } }; if (t.dng) delete t.dng.run; }   // (left the dungeon: its run is over)
-    if (!isTower(a.n)) { const tw = (s as { tw?: { run?: unknown } }).tw; if (tw) delete tw.run; mem.tower = null; }   // (🗼 left the tower: the floor's run is over)
+    if (!isTower(a.n)) { const tw = (s as { tw?: { run?: unknown } }).tw; if (tw) delete tw.run; mem.tower = null; }
+    if (!isSky(a.n)) { mem.sky = null; const sk = (s as { sky?: { run?: unknown } }).sky; if (sk) delete sk.run; }   // (☁ left the sky dungeon: its run is over)   // (🗼 left the tower: the floor's run is over)
     if (mem.map === FPK && a.n !== FPK) clearWarBag(s);   // (🩸 left Free PK alive — or fell to a monster: what was farmed there is safe now)
     if (a.n === 0) { mem.map = 0; heroFed(s); return { ok: true }; }   // home: the hero has eaten
     if (mem.map === PVP && a.n !== PVP) clearWarBag(s);   // (left the battlefield alive: what was farmed there is safe now)
@@ -160,6 +163,15 @@ export const handlers = {
     if (isFpk(a.n)) { if (mem.map !== FPK) clearWarBag(s); mem.map = FPK; mem.supAt = c.now; mem.dmg = dpsOf(s) * 5; mem.dmgT = c.now; return { ok: true }; }   // 🩸 Free PK (systems/fpk.ts): anyone, any level, any time, free
     if (isArena(a.n)) { mem.map = a.n; return { ok: true }; }   // ⚔ the Golden Temple free-for-all: anyone, any level, any time (no monsters: the room keeps the score)
     if (isWbMap(a.n)) { mem.map = a.n; mem.dmg = dpsOf(s) * 5; mem.dmgT = c.now; return { ok: true }; }   // 🌋 the world boss's arena: anyone, any level (the room runs the boss; it is open only during the event)
+    if (isSky(a.n)) {   // ☁ the sky dungeon (systems/divine.ts): Lv90+, a tier the stars have opened, 3 runs a day
+      const t = Math.floor(Number((a as { t?: number }).t) || 0), sk = skyOf(s, c.now);
+      if (s.level < SKY_LV && !c.admin) return no('level');
+      if (t < 1 || t > skyMaxTier(paraView(s).lv)) return no('tier');
+      if (sk.used >= SKY_RUNS && !c.admin) return no('runs');
+      sk.used++; sk.run = { t, at: c.now }; mem.map = SKY; mem.sky = { t, start: c.now, sids: new Set(), boss: false }; mem.dmg = dpsOf(s) * 5; mem.dmgT = c.now;
+      return { ok: true, t, left: SKY_RUNS - sk.used };
+    }
+    if (isDivine(a.n)) { if (s.level < DIV_REQ_LV && !c.admin) return no('level'); mem.map = a.n; mem.supAt = c.now; mem.dmg = dpsOf(s) * 5; mem.dmgT = c.now; return { ok: true }; }   // 🌑 the divine lands (Lv95+, the room runs the monsters)
     if (isHeaven(a.n) && s.level < HEAVEN_REQ && !c.admin) return no('level');   // (🔒 Lv30+ — director 23 Nov)
     if (isHeaven(a.n)) { mem.map = HEAVEN; mem.supAt = c.now; mem.dmg = dpsOf(s) * 5; mem.dmgT = c.now; return { ok: true }; }   // 🪽 Fallen Heaven: any level (the room runs its monsters)   // ⚔ the village raid (the room runs it; anyone may come)
     if (isTower(a.n)) {   // 🗼 the tower (systems/tower.ts): the checkpoint or below, or the next floor right after a clear — any number of times
@@ -182,7 +194,7 @@ export const handlers = {
   },
   /** time on a monster map eats supplies (server clock; a long pause counts as at most 2 minutes) */
   supplyTick(s: GameState, _a: object, c: Ctx) {
-    const n = mem.map; if (!n || n === WILD || isDungeon(n) || (!STAGES[n - 1] && !isHeaven(n))) return { ate: 0, hungry: false, food: s.res.food };
+    const n = mem.map; if (!n || n === WILD || isDungeon(n) || (!STAGES[n - 1] && !isHeaven(n) && !isDivine(n))) return { ate: 0, hungry: false, food: s.res.food };
     const ms = Math.min(120_000, c.now - (mem.supAt || c.now)); mem.supAt = c.now;
     return { ...eatSupplies(s, n, ms, c.now), food: s.res.food };
   },
@@ -222,12 +234,12 @@ export const handlers = {
   /** (map room) a roaming boss died: gold / EXP by your share of the damage; items only for the one who struck it down —
    *  Rare and up (Super Rare sometimes, Legend / SL rarely; never Common / Uncommon). Rates are never shown in the game. */
   wbKill(s: GameState, a: { sid: number; key: string; kind: MonsterKind; lv: number; share: number; killer: boolean }, c: Ctx) {
-    const n = mem.map; if (!n || n === WILD || isDungeon(n) || (!STAGES[n - 1] && !isHeaven(n) && !isFpk(n))) return no('map');
-    const L = isHeaven(n) ? (HEAVEN_LAND.boss.key === a.key && HEAVEN_LAND.boss.kind === a.kind ? HEAVEN_LAND : null) : LANDS.find(l => l.boss.key === a.key && l.boss.kind === a.kind), base = MONSTERS[a.kind]; if (!L || !base) return no('kind');   // (🪽 Fallen Heaven: its own boss every 10 minutes)
+    const n = mem.map; if (!n || n === WILD || isDungeon(n) || (!STAGES[n - 1] && !isHeaven(n) && !isFpk(n) && !isDivine(n))) return no('map');
+    const L = isDivine(n) ? (DIV_LANDS[divIdx(n)].boss!.key === a.key && DIV_LANDS[divIdx(n)].boss!.kind === a.kind ? DIV_LANDS[divIdx(n)] : null) : isHeaven(n) ? (HEAVEN_LAND.boss.key === a.key && HEAVEN_LAND.boss.kind === a.kind ? HEAVEN_LAND : null) : LANDS.find(l => l.boss.key === a.key && l.boss.kind === a.kind), base = MONSTERS[a.kind]; if (!L || !base) return no('kind');   // (🪽 Fallen Heaven: its own boss every 10 minutes)
     if (!rateOk('wb', 3, c.now)) return no('rate');
-    const lv = Math.max(1, Math.min(100, Math.round(Number(a.lv) || 1))), share = Math.max(0, Math.min(1, Number(a.share) || 0)), st = scaleStats(base, lv, true), dps = dpsOf(s);
+    const lv = Math.max(1, Math.min(isDivine(n) ? 140 : 100, Math.round(Number(a.lv) || 1))), share = Math.max(0, Math.min(1, Number(a.share) || 0)), st = scaleStats(base, lv, true), dps = dpsOf(s) * (isDivine(n) ? divK(divinePower(s), divMapOf(n)!.req) : isSky(n) ? divK(divinePower(s), skyReq(SKY_CUR.t)) : 1);   // (🌑 divine power multiplies the damage there — the same K the game and the room use)
     mem.dmg = Math.min(dps * 20 * 8, mem.dmg + (c.now - mem.dmgT) / 1000 * dps * 8); mem.dmgT = c.now;
-    const part = isFpk(n) ? 0 : st.hp * WB.hp * share * 0.5;   // (lenient: the room already capped every hit — 🩸 Free PK's boss is a fixed Lv90 whatever the heroes' level: the room's cap alone)
+    const part = isFpk(n) || isDivine(n) ? 0 : st.hp * WB.hp * share * 0.5;   // (🌑 divine boss: the room capped every hit by the hero's divine power)   // (lenient: the room already capped every hit — 🩸 Free PK's boss is a fixed Lv90 whatever the heroes' level: the room's cap alone)
     if (!c.admin && mem.dmg < part) return no('dps');
     mem.dmg = Math.max(0, mem.dmg - part);
     if (FPK_NO_PAY.on && isFpk(n)) return { sboxWant: 0, daily: [], skillPt: 0, elite: false, gold: 0, exp: 0, levels: 0, wood: 0, stone: 0, food: 0, mats: [] as { id: string; qty: number }[], gear: [] as { id: string; rar: number }[], cleared: false, drops: [] as { did: number; id: string; qty: number; rar: number; set?: string }[], restExp: 0, wb: { killer: !!a.killer, share }, mount: null as ReturnType<typeof rollMountDrop> };   // (🧪 Free PK: damage tests only — systems/fpk.ts FPK_NO_PAY)
@@ -239,7 +251,7 @@ export const handlers = {
     //  players there never got one) a hero far above the boss gets little from it: less gold, plain gear, rarely a mount
     // (and a hero who already had today's share of roaming bosses: the same small pay — never shown in the game)
     const wd = s as GameState & { wbDay?: { day: string; n: number } }, today = dayKey(c.now); if (wd.wbDay?.day !== today) wd.wbDay = { day: today, n: 0 }; wd.wbDay.n++;
-    const low = !isHeaven(n) && (s.level - lv >= WB_OVER || wd.wbDay.n > WB_DAY);
+    const low = !isHeaven(n) && !isDivine(n) && (s.level - lv >= WB_OVER || wd.wbDay.n > WB_DAY);
     const gold = Math.round((est.gold[0] + est.gold[1]) / 2 * 10 * share * (vip ? 1.3 : 1) * (low ? WB_LOW.gold : 1)), exp = Math.min(Math.round(est.exp * 8 * d.expBonus * share), Math.round(expToNext(s.level) * WB_EXP_CAP));
     s.gold += gold; const levels = gainExp(s, exp); if (isFpk(n) && gold) warBag(s).gold += gold;   // (🩸 Free PK: at stake like any gold farmed there)
     const drops: { did: number; id: string; qty: number; rar: number; set?: string }[] = [], gear: { id: string; rar: number }[] = [];
@@ -259,8 +271,11 @@ export const handlers = {
     }
     // 💠 the Fallen Heaven's boss: an abyss crystal for a Lv100+ hero (always the one who strikes it down; helpers sometimes)
     if (isHeaven(n) && s.level >= ABYSS_LV && (a.killer || (share >= 0.05 && c.rnd() < ABYSS_BOSS_HELP))) { const did = mem.did++; mem.drops.set(did, { id: 'abyss_shard', qty: 1, until: c.now + 120000 }); drops.push({ did, id: 'abyss_shard', qty: 1, rar: itemDef('abyss_shard').rarity }); }
+    // ❤ a divine boss: a god heart for the one who strikes it down, a quarter chance for a helper with 5%+ (systems/divine.ts)
+    if (isDivine(n) && (a.killer || (share >= HEART_HELP_SHARE && c.rnd() < HEART_HELP_CHANCE))) { const did = mem.did++; mem.drops.set(did, { id: 'mat_godheart', qty: 1, until: c.now + 120000 }); drops.push({ did, id: 'mat_godheart', qty: 1, rar: itemDef('mat_godheart').rarity }); }
+    if (isDivine(n) && share >= 0.02) { const q = 2 + Math.floor(share * 10), did = mem.did++; mem.drops.set(did, { id: 'mat_feather', qty: q, until: c.now + 120000 }); drops.push({ did, id: 'mat_feather', qty: q, rar: itemDef('mat_feather').rarity }); }
     // 🎁 Secret Boxes from the Fallen Heaven's boss: the one who strikes it down a few, helpers maybe one (systems/secretBox.ts)
-    const sboxWant = isHeaven(n) ? (a.killer ? SBOX_BOSS_KILLER : share >= 0.05 && c.rnd() < SBOX_BOSS_HELP ? 1 : 0) : (a.killer && !low && c.rnd() < (isFpk(n) ? FPK_BOSS_LOOT.sbox : 0.25) ? 1 : 0);   // (other maps' roaming bosses: now and then one)   // (the daily allowance decides: Player.sboxGrant)
+    const sboxWant = isHeaven(n) || isDivine(n) ? (a.killer ? SBOX_BOSS_KILLER : share >= 0.05 && c.rnd() < SBOX_BOSS_HELP ? 1 : 0) : (a.killer && !low && c.rnd() < (isFpk(n) ? FPK_BOSS_LOOT.sbox : 0.25) ? 1 : 0);   // (other maps' roaming bosses: now and then one)   // (the daily allowance decides: Player.sboxGrant)
     // 🐎 a mount now and then (director 16 Nov: a fair rate) — the one who strikes it down, helpers by their share
     const mount = rollMountDrop(s, c.rnd, isFpk(n) ? FPK_BOSS_LOOT.mount : WB_MOUNT, (a.killer ? 1 : helper ? WB_HELP_MOUNT : share) * (low ? WB_LOW.mount : 1));
     pstats(s).kills++;
@@ -278,12 +293,12 @@ export const handlers = {
   kill(s: GameState, a: { sid: number; kind: MonsterKind; key: string; name: string; size: number; boss: boolean; share?: number; n?: number; c?: number }, c: Ctx) {
     // the server's memory of this player (map, spawned monsters) is lost whenever its object sleeps or the server restarts:
     // the game names the map it is on — taken when the hero's level may be there (a farming map or the Deepwild; never a dungeon)
-    if (!mem.map && a.n && (a.n === WILD || isHeaven(a.n) || isFpk(a.n) || (STAGES[a.n - 1] && s.level >= STAGES[a.n - 1].req))) { mem.map = a.n; mem.dmg = dpsOf(s) * 20; mem.dmgT = c.now; }   // (a fresh memory: 20 s of the hero's damage — the kill in progress when it was lost is paid)
+    if (!mem.map && a.n && (a.n === WILD || isHeaven(a.n) || isFpk(a.n) || (isDivine(a.n) && s.level >= DIV_REQ_LV) || (STAGES[a.n - 1] && s.level >= STAGES[a.n - 1].req))) { mem.map = a.n; mem.dmg = dpsOf(s) * 20; mem.dmgT = c.now; }   // (a fresh memory: 20 s of the hero's damage — the kill in progress when it was lost is paid)
     // (30 Nov) …and the tower / a dungeon the save says is being run right now (its floor / run then counts on trust at the clear)
     if (!mem.map && a.n && ((isTower(a.n) && (() => { const r = towerOf(s, c.now).run; return !!r && c.now - r.at < (TOWER_SECS + 30) * 1000; })()) || (isDungeon(a.n) && (() => { const r = (s as { dng?: { run?: { li: number; at: number } } }).dng?.run; return !!r && r.li === a.n - DUNGEON && c.now - r.at < (DUNGEON_SECS + 30) * 1000; })()))) { mem.map = a.n; mem.dmg = dpsOf(s) * 5; mem.dmgT = c.now; }
     // (director 2 Dec: "no 'server refused' for normal play — 100%") the game is on another map than the server remembers (an
     //  entry whose answer was lost, a restart): the map the game names is taken when the hero may be there (the damage budget still caps the pay)
-    if (a.n && mem.map !== a.n && !isDungeon(a.n) && !isTower(a.n) && !isPvp(a.n) && (a.n === WILD || isHeaven(a.n) || isFpk(a.n) || (STAGES[a.n - 1] && s.level >= STAGES[a.n - 1].req))) { if (!mem.map) { mem.dmg = dpsOf(s) * 20; mem.dmgT = c.now; } mem.map = a.n; }
+    if (a.n && mem.map !== a.n && !isDungeon(a.n) && !isTower(a.n) && !isPvp(a.n) && (a.n === WILD || isHeaven(a.n) || isFpk(a.n) || (isDivine(a.n) && s.level >= DIV_REQ_LV) || (STAGES[a.n - 1] && s.level >= STAGES[a.n - 1].req))) { if (!mem.map) { mem.dmg = dpsOf(s) * 20; mem.dmgT = c.now; } mem.map = a.n; }
     const n = mem.map, base = MONSTERS[a.kind]; if (!n || !base) return no('map');
     // a monster spawned before this memory began (forgotten in a restart) counts as a plain one, once — never golden or a
     // boss; numbers from after the restart must have been registered (an invented / replayed kill is refused)
@@ -298,7 +313,7 @@ export const handlers = {
     const paidAt = !mem.spawns.has(a.sid) ? mem.forgot.get(a.sid) : undefined;
     if (paidAt !== undefined && c.now - paidAt < 60000) { const r0 = mem.paidR.get(a.sid); return r0 ? Object.assign({}, r0 as object, { again: true }) as never : no('paid'); }
     // (a number near the newest the server saw: spawns made while the connection was down never reached it — 20 Nov logs)
-    const old = !mem.spawns.has(a.sid) && !a.boss && !isDungeon(n) && !isTower(n) && a.sid > 0 && a.sid < BOUNTY_SID && (mem.unk < UNKNOWN_OK || !mem.sidLow || a.sid < mem.sidLow || a.sid < mem.sid + 200);   // (director 2 Dec: no refusal in normal play — the server's list is lost on every deploy: the first UNKNOWN_OK numbers it never saw are paid as plain ones, once; then only numbers near its own)
+    const old = !mem.spawns.has(a.sid) && !a.boss && !isDungeon(n) && !isTower(n) && !isSky(n) && a.sid > 0 && a.sid < BOUNTY_SID && (mem.unk < UNKNOWN_OK || !mem.sidLow || a.sid < mem.sidLow || a.sid < mem.sid + 200);   // (director 2 Dec: no refusal in normal play — the server's list is lost on every deploy: the first UNKNOWN_OK numbers it never saw are paid as plain ones, once; then only numbers near its own)
     // the bounty lord registered before a restart: the save remembers it (player report 14 Nov: killed it, got nothing)
     const bs = (s as { bountySid?: { slot: number; sid: number; key: string } }).bountySid;
     const savedBounty = !mem.spawns.has(a.sid) && bs && bs.sid === a.sid && bs.key === a.key && !a.boss && Math.floor(c.now / BOUNTY_SLOT) - bs.slot <= 1 && (s as { bounty?: { slot: number } }).bounty?.slot !== bs.slot
@@ -308,7 +323,7 @@ export const handlers = {
     if (old && !mem.spawns.has(a.sid)) mem.unk++;
     // (registered as another monster) — a plain one left over from before a reload (its number reused by a monster that
     //  never reached the server: 28 Nov, 69 of 300 kills refused) is taken as a plain one of the kind named (checked below)
-    if (sp.key !== a.key || sp.boss !== a.boss) { if (a.boss || sp.boss || sp.bounty !== undefined || isDungeon(n) || isTower(n)) return no('spawnkey'); sp = { key: a.key, elite: false, boss: false }; }
+    if (sp.key !== a.key || sp.boss !== a.boss) { if (a.boss || sp.boss || sp.bounty !== undefined || isDungeon(n) || isTower(n) || isSky(n)) return no('spawnkey'); sp = { key: a.key, elite: false, boss: false }; }
     if (n === WILD) { if (!base.animal) return no('kind'); }
     else if (isTower(n)) {   // 🗼 the floor's own monsters (a boss only on a boss floor); the floor counts its kills
       const tf = mem.tower?.f ?? towerOf(s, c.now).run?.f; if (!tf) return no('map');
@@ -319,6 +334,12 @@ export const handlers = {
     else if (isDungeon(n)) { const L = LANDS[n - DUNGEON]; if (base.animal || ![...L.mobs, L.boss].some(m => m.kind === a.kind && m.key === a.key && (m === L.boss) === a.boss)) return no('kind'); mem.dungeon?.sids?.add(a.sid); }   // (the wave counts even when this kill's pay is refused below: area skills drop a whole wave at once)
     else if (isRaid(n)) { if (base.animal || !RAID_LAND.mobs.some(m => m.kind === a.kind && m.key === a.key) || a.boss) return no('kind'); }
     else if (isHeaven(n)) { if (base.animal || ![...HEAVEN_LAND.mobs, HEAVEN_LAND.boss].some(m => m.kind === a.kind && m.key === a.key && (m === HEAVEN_LAND.boss) === a.boss)) return no('kind'); }
+    else if (isSky(n)) {   // ☁ the tier's own monsters and boss; the run counts them
+      if (!mem.sky) return no('map'); SKY_CUR.t = mem.sky.t; const L = skyLand(mem.sky.t);
+      if (base.animal || ![...L.mobs, L.boss].some(m => m.kind === a.kind && m.key === a.key && (m === L.boss) === a.boss)) return no('kind');
+      mem.sky.sids.add(a.sid); if (a.boss) mem.sky.boss = true;
+    }
+    else if (isDivine(n)) { const L = DIV_LANDS[divIdx(n)]; if (base.animal || a.boss || !L.mobs.some(m => m.kind === a.kind && m.key === a.key)) return no('kind'); }   // 🌑 (its boss is paid through wbKill)
     else if (isFpk(n)) { if (base.animal || a.boss || !FPK_LAND.mobs.some(m => m.kind === a.kind && m.key === a.key)) return no('kind'); }   // 🩸 Free PK: its own monsters, no boss
     else if (isPvp(n)) {
       if (base.animal || !PVP_LAND.mobs.some(m => m.kind === a.kind && m.key === a.key) || a.boss) return no('kind');
@@ -328,7 +349,7 @@ export const handlers = {
     }
     else { const L = STAGES[n - 1].land; if (base.animal || ![...L.mobs, ...(STAGES[n - 1].boss ? [L.boss] : [])].some(m => m.kind === a.kind && m.key === a.key && (m === L.boss) === a.boss)) return no('kind'); }
     if (!rateOk('kill', 25, c.now)) return no('rate');   // area skills can drop a whole pack at once (pay only: the tower floor / dungeon count above already has it)
-    const st = isHeaven(n) && mem.roomLv ? heavenStage(mem.roomLv) : stageOf(n, s.level), hp = (isHeaven(n) ? HEAVEN_MON.hp : 1) * scaleStats(base, st.level, a.boss).hp * (sp.elite ? 5 : sp.bounty !== undefined ? BOUNTY_HP : 1) * (isPvp(n) ? PVP_MON_HP : isFpk(n) ? FPK_MON.hp : 1) * (isDungeon(n) && !a.boss ? dungeonHpK(st.level) : 1), dps = dpsOf(s);
+    const st = isHeaven(n) && mem.roomLv ? heavenStage(mem.roomLv) : stageOf(n, s.level), hp = isSky(n) ? (a.boss ? skyBoss(SKY_CUR.t) : skyMob(SKY_CUR.t)).hp : isDivine(n) ? divMob(n, sp.elite)!.hp : (isHeaven(n) ? HEAVEN_MON.hp : 1) * scaleStats(base, st.level, a.boss).hp * (sp.elite ? 5 : sp.bounty !== undefined ? BOUNTY_HP : 1) * (isPvp(n) ? PVP_MON_HP : isFpk(n) ? FPK_MON.hp : 1) * (isDungeon(n) && !a.boss ? dungeonHpK(st.level) : 1), dps = dpsOf(s);
     mem.dmg = Math.min(dps * 20 * 8, mem.dmg + (c.now - mem.dmgT) / 1000 * dps * 8); mem.dmgT = c.now;
     const part = hp * Math.max(0.5, Math.min(1, Number(a.share) || 1));   // (18 Nov audit: the game names its share — it was a way to pay a whole kill for 3% of the damage; the room's shared kills are paid by the room)
     if (!c.admin && mem.dmg < part) return no('dps');
@@ -343,7 +364,7 @@ export const handlers = {
     // 🗼 (director 28 Nov: "the tower is for racing up the boards — not a place to farm levels") its monsters give no EXP, no
     //  gold, no drops; the tower pays with its floor rewards and the weekly board
     const r = isTower(n) ? (() => { const g = 0; return { elite: false, gold: g, exp: 0, levels: 0, wood: 0, stone: 0, food: 0, mats: [] as { id: string; qty: number }[], gear: [] as { id: string; rar: number; set?: string }[], cleared: false } as ReturnType<typeof applyKill>; })()
-      : applyKill(s, n, { key: a.key, kind: a.kind, name: a.name, size: a.size }, a.boss || bounty, a.boss && !isDungeon(n) && !isTower(n), c.rnd, sp.elite, give, isHeaven(n) || isTower(n) ? st.level : 0);   // (🗼 the tower pays at the floor's level)   // (🪽 heaven: paid at the room's level)
+      : applyKill(s, n, { key: a.key, kind: a.kind, name: a.name, size: a.size }, a.boss || bounty, a.boss && !isDungeon(n) && !isTower(n), c.rnd, sp.elite, give, isHeaven(n) || isTower(n) || isDivine(n) || isSky(n) ? st.level : 0);   // (🗼 the tower pays at the floor's level)   // (🪽 heaven: paid at the room's level)
     // the first time you beat a map's boss: +1 skill point (once per map)
     if (a.boss && n !== WILD && !isDungeon(n) && !isTower(n)) { const bf = ((s as { bossFirst?: number[] }).bossFirst ??= []); if (!bf.includes(n)) { bf.push(n); bonusSkillPt(s); (r as { skillPt?: number }).skillPt = 1; } }
     if (bounty) {
@@ -370,7 +391,8 @@ export const handlers = {
     if (!base.animal && r.exp > 0 && mem.pnear > 0 && !isFpk(n) && c.now - mem.pnearT < PNEAR_MS) { partyExp = Math.round(r.exp * partyExpBonus(mem.pnear) / 100); r.levels += gainExp(s, partyExp); }
     goalProgress(s, base.animal ? 'animal' : 'kill', 1, c.now);
     if (!base.animal) passAdd(s, PASS_SEASON, 'kill', c.now);   // (🎟 season pass points)
-    if (isHeaven(n) && s.level >= ABYSS_LV && c.rnd() < ABYSS_KILL) give('abyss_shard', 1);   // (💠 Fallen Heaven, Lv100+)
+    if (isHeaven(n) && s.level >= ABYSS_LV && c.rnd() < ABYSS_KILL) give('abyss_shard', 1);
+    if (isDivine(n) && !base.animal && c.rnd() < divMapOf(n)!.feather * (sp.elite ? 5 : 1)) { give('mat_feather', 1); r.mats.push({ id: 'mat_feather', qty: 1 }); }   // 🪶 (systems/divine.ts)   // (💠 Fallen Heaven, Lv100+)
     if (!base.animal && !isPvp(n) && !isTower(n) && c.rnd() < (isHeaven(n) ? SBOX_DROP_HEAVEN : SBOX_DROP) * payOf(n, !!a.boss)) (r as { sboxWant?: number }).sboxWant = 1;   // (🎁 a Secret Box now and then on any monster map — the server's daily total decides: Player.sboxGrant)
     if (!base.animal) questKill(s, a.kind);   // (23 Nov audit: the elder's "kill N" quests were never counted — nothing called this)
     // ☀ daily tasks count HERE, on the server (23 Nov audit: they were only counted on the device, so they never finished)
@@ -682,6 +704,12 @@ export const handlers = {
     for (const p of r.prizes) if (p.mount && !p.stars) { news.push({ t: c.now, name: s.name || 'ผู้เล่น', item: 'mount_' + p.mount, rar: 5 }); if (news.length > 50) news.shift(); }
     return r;
   },
+  /** ⚜ the divine forge (systems/divine.ts): a divine set piece / bless an SL piece / the crown title — the server's roll */
+  forge(s: GameState, a: { what?: string; slot?: string; uid?: number }, c: Ctx) {
+    if (!rateOk('forge', 2, c.now)) return no('rate');
+    const r = a.what === 'set' ? forgeSet(s, String(a.slot ?? ''), c.rnd) : a.what === 'bless' ? forgeBless(s, Math.floor(Number(a.uid) || 0)) : a.what === 'crown' ? forgeCrown(s) : { refused: 'what' };
+    return 'refused' in r ? no(r.refused) : r;
+  },
   starTrade(s: GameState, a: { what: 'dragon' | 'cloud' }, c: Ctx) { if (!DWHEEL_OPEN && !c.admin) return no('closed'); const r = starTrade(s, a.what === 'cloud' ? 'cloud' : 'dragon'); return r === true ? { ok: true } : no(r); },
   /** 🎡 open a selector chest: the chosen gear of its rarity (systems/wheel.ts) */
   openPick(s: GameState, a: { uid: number; id: string }, c: Ctx) { const r = openPick(s, Number(a.uid), String(a.id), c.rnd); return typeof r === 'string' ? no(r) : r; },
@@ -741,6 +769,24 @@ export const handlers = {
   /** 🗼 the tower this month: best floor, where a climb starts, when the month ends */
   towerInfo: (s: GameState, _a: object, c: Ctx) => { const t = towerOf(s, c.now); return { best: t.best, start: towerStart(t.best), next: t.next && c.now - t.next.at < 10 * 60000 ? t.next.f : 0, ends: towerMonthEnd(c.now) }; },
   /** 🗼 a floor cleared: every monster of it died, in a believable time — the first clear this month pays (systems/tower.ts) */
+  /** ☁ a sky tier cleared: the server saw its monsters and boss die, in a fair time → skylight (and hearts / crowns high up) */
+  skyClear(s: GameState, _a: object, c: Ctx) {
+    const sk = skyOf(s, c.now), lc = (sk as { lc?: { at: number; r: object } }).lc;
+    if (!mem.sky && lc && c.now - lc.at < 120000) return Object.assign({}, lc.r, { again: true }) as never;   // (a lost answer: asked again, paid once)
+    const d = mem.sky; if (!d || !isSky(mem.map)) return no('map');
+    const ms = c.now - d.start;
+    if (!d.boss) return no('boss');
+    if (d.sids.size < SKY_NEED - 1) return Object.assign(no('kills'), { got: d.sids.size, need: SKY_NEED });   // (one short is let through: an area skill's last kill may race the clear)
+    if (!c.admin && ms < SKY_MIN_MS) return no('fast');
+    if (ms > (SKY_SECS + 30) * 1000) return no('time');
+    const t = d.t, first = t > sk.best; mem.sky = null; delete sk.run; if (first) sk.best = t;
+    const loot = skyLoot(t, c.rnd), gold = skyGold(t), toMail: MailLoot[] = [];
+    s.gold += gold;
+    for (const [id, q] of Object.entries(loot)) if (!addItem(s, id, q)) toMail.push({ id, qty: q, rar: itemDef(id).rarity });
+    const mailed = toMail.length > 0 && !!addLootMail(s, { from: '☁ บันไดสู่สรวง', title: `รางวัลขั้น ${t}`, text: 'กระเป๋าเต็ม — รางวัลมาอยู่ที่นี่' }, toMail, c.now);
+    const r = { ok: true, t, first, gold, loot, mailed, best: sk.best, left: Math.max(0, SKY_RUNS - sk.used) };
+    (sk as { lc?: { at: number; r: object } }).lc = { at: c.now, r }; return r;
+  },
   towerClear(s: GameState, _a: object, c: Ctx) {
     const t = towerOf(s, c.now), run = t.run;
     // (the server's memory is lost when it restarts mid-floor: the floor kept on the character still counts, its kills on trust)

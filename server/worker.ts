@@ -54,7 +54,8 @@ import { WING_BY_ID } from '../src/data/wings';
 import { xmasGift } from '../src/systems/xmas';
 import { towerMonth } from '../src/systems/tower';
 import { MOUNTS } from '../src/data/mounts';
-import { isRaid, isHeaven, heavenStage, isWbMap, isArena, HEAVEN, HEAVEN_BANDS, HEAVEN_CH } from '../src/world/stages';
+import { isRaid, isHeaven, heavenStage, isWbMap, isArena, HEAVEN, HEAVEN_BANDS, HEAVEN_CH, isDivine, divStage } from '../src/world/stages';
+import { divinePower, divMapOf, divK } from '../src/systems/divine';
 import { arenaEnds, arenaFightAt, arenaPhase, arenaRows, arenaResult, ARENA_RESPAWN_MS, ARENA_SHIELD_MS, type ArenaScore, type ArenaSession } from '../src/systems/arena';
 import { WB_EV_FIRST, WB_DAYS, WB_HP, WB_MIN, WB_BANDS, wbBand, wbOpen, milesCrossed, giveWb, rankReward, fmtDmg, type WbEv } from '../src/systems/worldBoss';
 import { TOWN_BLDS, TOWN_NAME, setTown, repairNeed, repairPoints, repairProgress, isRepaired, type TownRow, type TownBld } from '../src/systems/town';
@@ -504,9 +505,10 @@ export default {
       if (path === '/promo/mine') return json(req, { on: await promoOn(env), rows: (await env.DB.prepare("SELECT pid, plat, at, status, posts FROM promo_posts WHERE id = ? ORDER BY at DESC LIMIT 10").bind(me.id).all()).results });
       if (path === '/tower') return json(req, await towerTop(env));   // 🗼 this month's tower board (src/systems/tower.ts)   // 🏆 the weekly boards (src/systems/weekly.ts)
       if (path === '/hvch') {   // 🪽 (director 3 Dec) how many heroes stand in each Fallen Heaven channel of this level band
-        const b = Math.max(1, Math.min(HEAVEN_BANDS.length, Math.floor(Number(url.searchParams.get('b')) || 1))), hit = hvChC.get(b);
+        const dm = Number(url.searchParams.get('m')) || 0, dv = isDivine(dm);   // (🌑 or a divine map's channels: m510 / m510-c2 / m510-c3)
+        const b = dv ? dm : Math.max(1, Math.min(HEAVEN_BANDS.length, Math.floor(Number(url.searchParams.get('b')) || 1))), hit = hvChC.get(b);
         if (hit && Date.now() - hit.at < 15000) return json(req, { n: hit.n });
-        const n = await Promise.all(Array.from({ length: HEAVEN_CH }, (_, i) => { const room = `m${HEAVEN}-b${b}` + (i ? `-c${i + 1}` : ''); return env.ROOM.get(env.ROOM.idFromName(room)).fetch(new Request('https://r/n')).then(r => r.json() as Promise<{ n: number }>).then(o => Number(o.n) || 0).catch(() => 0); }));
+        const n = await Promise.all(Array.from({ length: HEAVEN_CH }, (_, i) => { const room = (dv ? `m${dm}` : `m${HEAVEN}-b${b}`) + (i ? `-c${i + 1}` : ''); return env.ROOM.get(env.ROOM.idFromName(room)).fetch(new Request('https://r/n')).then(r => r.json() as Promise<{ n: number }>).then(o => Number(o.n) || 0).catch(() => 0); }));
         hvChC.set(b, { at: Date.now(), n }); return json(req, { n });
       }
       if (path === '/wboss') return json(req, await (await env.ROOM.get(env.ROOM.idFromName('m600')).fetch(new Request('https://r/wbview?id=' + me.id))).json());
@@ -1194,7 +1196,7 @@ const DPS_K = 3;
 const roomCap = (room: string) => room === 'chat-world' ? 5000 : room.startsWith('m300') ? 50 : room.startsWith('m500') ? 200 : room.startsWith('m600') ? 300 : room.startsWith('chat') ? 60 : room.startsWith('w') ? 100 : room.startsWith('m') ? 30 : 50;
 // Positions are relayed as they come (the sender is rate-limited), chat is filtered. Uses the hibernation WebSocket
 // API so an idle room costs nothing. Monsters are still each player's own (step 3 moves combat here).
-interface Who { /** 🩸 Free PK: told who holds the throne; the last skill that struck a hero */ fkSeen?: boolean; psT?: number; /** 🏃 where the room trusts the hero to be, when, its store of distance, the last long jump, odd steps, held until, corrections (src/server/moveCheck.ts) */ tx?: number; ty?: number; tT?: number; bk?: number; jT?: number; sk?: number[]; hold?: number; fixN?: number; fixT0?: number; /** ⚔ real damage a second (Player /lv) and the hits held back by the cap in this minute */ dps?: number; wbud?: number; wbudT?: number; hitN?: number; clip?: number; clipT?: number; clipFlagT?: number; /** 🏃 speed watch: the last spot / when, the distance and time walked in this window, windows too fast in a row, last flag */ sx?: number; sy?: number; sT?: number; sD?: number; sMs?: number; sBad?: number; sFlagT?: number; id: string; room: string; name: string; lv?: number; lvT?: number; /** 👑 supporter tier (from the Player, every 10 min) */ sup?: number; supT?: number; /** 🎟 the season plate worn (5) */ pl?: number; /** 🛡 what the hero really owns (Player /lv) */ own?: Looks | null; p?: Record<string, unknown>; n: number; win: number; chatT: number; join: number; bud: number; budT: number;
+interface Who { /** 🌑 divine power (Player /lv) */ dp?: number; /** 🩸 Free PK: told who holds the throne; the last skill that struck a hero */ fkSeen?: boolean; psT?: number; /** 🏃 where the room trusts the hero to be, when, its store of distance, the last long jump, odd steps, held until, corrections (src/server/moveCheck.ts) */ tx?: number; ty?: number; tT?: number; bk?: number; jT?: number; sk?: number[]; hold?: number; fixN?: number; fixT0?: number; /** ⚔ real damage a second (Player /lv) and the hits held back by the cap in this minute */ dps?: number; wbud?: number; wbudT?: number; hitN?: number; clip?: number; clipT?: number; clipFlagT?: number; /** 🏃 speed watch: the last spot / when, the distance and time walked in this window, windows too fast in a row, last flag */ sx?: number; sy?: number; sT?: number; sD?: number; sMs?: number; sBad?: number; sFlagT?: number; id: string; room: string; name: string; lv?: number; lvT?: number; /** 👑 supporter tier (from the Player, every 10 min) */ sup?: number; supT?: number; /** 🎟 the season plate worn (5) */ pl?: number; /** 🛡 what the hero really owns (Player /lv) */ own?: Looks | null; p?: Record<string, unknown>; n: number; win: number; chatT: number; join: number; bud: number; budT: number;
   /** ⚔ PvP: the hero's fighting numbers (from its Player), server-side HP, last hit sent, fallen at */ pv?: { pw: number; atk: number; matk: number; def: number; hp: number; crit: number; iv: number; cls: string; lv: number; t: number }; php?: number; phT?: number; paT?: number; dead?: number; /** 📦 the chest this game was shown / hinted about */ pcs?: number; pch?: number; /** ⚔ the round this game was sent the teams of */ brSeen?: number }
 const RUDE = ['fuck', 'shit', 'bitch', 'dick', 'เหี้ย', 'ควย', 'สัส', 'เย็ด', 'ระยำ', 'ชาติหมา', 'หี', 'แตด'];
 const cleanChat = (t: string) => { let o = t.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 90); for (const w of RUDE) o = o.split(w).join('*'.repeat(w.length)); return o; };
@@ -1214,8 +1216,8 @@ export class Room {
   constructor(private state: DOState, private env: Env) { autoPong(state); }
   private all(skip?: WebSocket) { return this.state.getWebSockets().filter(w => w !== skip).map(w => ({ w, a: (w as WSX).deserializeAttachment() as Who })).filter(x => x.a); }
   private async lvOf(ws: WebSocket, me: Who, now: number) {
-    if (!me.lv || !me.dps || now - (me.lvT ?? 0) > 60000) {   // the level (and real damage) from the player's character on the server (not what the game says), once a minute
-      try { const r = (await (await this.env.PLAYER.get(this.env.PLAYER.idFromName(me.id)).fetch(new Request('https://p/lv?id=' + me.id))).json()) as { lv: number; dps?: number }; me.lv = r.lv; me.dps = Number(r.dps) || 0; } catch { me.lv = me.lv ?? 1; }
+    if (!me.lv || !me.dps || now - (me.lvT ?? 0) > (isDivine(mapOfRoom(me.room)) ? 15000 : 60000)) {   // (🌑 divine maps: every 15 s — the god form changes the divine power)   // the level (and real damage) from the player's character on the server (not what the game says), once a minute
+      try { const r = (await (await this.env.PLAYER.get(this.env.PLAYER.idFromName(me.id)).fetch(new Request('https://p/lv?id=' + me.id))).json()) as { lv: number; dps?: number; dp?: number }; me.lv = r.lv; me.dps = Number(r.dps) || 0; me.dp = Number(r.dp) || 0; } catch { me.lv = me.lv ?? 1; }
       me.lvT = now; (ws as WSX).serializeAttachment(me);
     }
     return Math.max(1, Math.min(999, me.lv ?? 1));
@@ -1225,7 +1227,7 @@ export class Room {
   //  boss never toughened and no hit was held back)
   private async supOf(ws: WebSocket, me: Who, now: number) {
     if (me.supT === undefined || now - me.supT > 120000) {
-      try { const r = (await (await this.env.PLAYER.get(this.env.PLAYER.idFromName(me.id)).fetch(new Request('https://p/lv?id=' + me.id))).json()) as { lv: number; dps?: number; sup?: number; pl?: number; own?: Looks | null }; me.sup = Math.max(0, Math.min(7, Number(r.sup) || 0)); me.pl = r.pl === 5 ? 5 : 0; me.own = r.own ?? null; me.lv = r.lv; me.dps = Number(r.dps) || 0; me.lvT = now; } catch { me.sup = me.sup ?? 0; }
+      try { const r = (await (await this.env.PLAYER.get(this.env.PLAYER.idFromName(me.id)).fetch(new Request('https://p/lv?id=' + me.id))).json()) as { lv: number; dps?: number; dp?: number; sup?: number; pl?: number; own?: Looks | null }; me.dp = Number(r.dp) || 0; me.sup = Math.max(0, Math.min(7, Number(r.sup) || 0)); me.pl = r.pl === 5 ? 5 : 0; me.own = r.own ?? null; me.lv = r.lv; me.dps = Number(r.dps) || 0; me.lvT = now; } catch { me.sup = me.sup ?? 0; }
       me.supT = now; (ws as WSX).serializeAttachment(me);
     }
     return me.sup ?? 0;
@@ -1240,7 +1242,7 @@ export class Room {
     if (!best || best === this.used) return;
     this.used = best; const g = this.grids.get(best)!.g;
     if (this.sim) this.sim.grid = g; else {
-      this.sim = new MapSim(room, g); this.sim.regular = (!SOLO_MONSTERS || isHeaven(this.sim.n)) && !isRaid(this.sim.n);   // (🪽 Fallen Heaven: the room runs every monster — everyone fights the same ones)
+      this.sim = new MapSim(room, g); this.sim.regular = (!SOLO_MONSTERS || isHeaven(this.sim.n) || isDivine(this.sim.n)) && !isRaid(this.sim.n);   // (🌑 divine maps too)   // (🪽 Fallen Heaven: the room runs every monster — everyone fights the same ones)
       if (isRaid(this.sim.n)) this.refreshPlan();
       if (isWbMap(this.sim.n)) this.state.waitUntil?.(this.wbLoad().then(() => this.wbSync(Date.now())).catch(() => undefined));   // (🌋)
       if (this.wbKeep > Date.now() - WB.life) this.sim.wbAt = this.wbKeep;   // (the room slept: the boss keeps its time)
@@ -1287,7 +1289,7 @@ export class Room {
     for (const w of socks) { try { w.send(ms); } catch { /* closing */ } }
     for (const f of ev.fx) { const t = JSON.stringify({ t: 'mfx', ...f }); for (const w of socks) { try { w.send(t); } catch { /* closing */ } } }
     for (const a of ev.atk) { const t = JSON.stringify({ t: 'matk', sid: a.sid, k: a.k }); for (const w of this.state.getWebSockets(a.to)) { try { w.send(t); } catch { /* closing */ } } }
-    for (const b of ev.wb) { const t = JSON.stringify({ t: 'wb', ...b }); for (const w of socks) { try { w.send(t); } catch { /* closing */ } } if (b.k !== 'warn') this.announce(b.k, b.name); }   // a roaming boss came / left
+    for (const b of ev.wb) { const t = JSON.stringify({ t: 'wb', ...b }); for (const w of socks) { try { w.send(t); } catch { /* closing */ } } if (b.k === 'spawn' || b.k === 'leave') this.announce(b.k, b.name); }   // a roaming boss came / left
     // nothing to move (the common monsters are on the players' devices): stop ticking, wake a minute before the next boss
     let q = this.sim.quietUntil(now);
     const b = this.sim.boss();   // a roaming boss nobody is near: it stands still; wake when someone comes close (a position / a hit) or when it is due to leave
@@ -1630,7 +1632,7 @@ export class Room {
     const others = this.state.getWebSockets().filter(w => w !== server).map(w => (w as WSX).deserializeAttachment() as Who).filter(o => o && o.id !== id && o.p);
     // srv: the room runs this map's monsters (the game sends the map's walls and only shows them)
     const bn = botRoomOk(u.searchParams.get('room') ?? '') ? await botsPerRoom(this.env) : 0;   // (🤖 + the server's clock: every game shows them alike)
-    server.send(JSON.stringify({ t: 'hi', bots: bn, bt: Date.now(), you: id, name, host: '', srv: 1, solo: SOLO_MONSTERS && !isRaid(mapOfRoom(u.searchParams.get('room') ?? '')) && !isHeaven(mapOfRoom(u.searchParams.get('room') ?? '')) ? 1 : 0, players: others.map(o => ({ id: o.id, name: o.name, ...o.p })) }));
+    server.send(JSON.stringify({ t: 'hi', bots: bn, bt: Date.now(), you: id, name, host: '', srv: 1, solo: SOLO_MONSTERS && !isRaid(mapOfRoom(u.searchParams.get('room') ?? '')) && !isHeaven(mapOfRoom(u.searchParams.get('room') ?? '')) && !isDivine(mapOfRoom(u.searchParams.get('room') ?? '')) ? 1 : 0, players: others.map(o => ({ id: o.id, name: o.name, ...o.p })) }));
     if (this.sim) { const ms = JSON.stringify({ t: 'ms', a: this.sim.rows(Date.now()) }); try { server.send(ms); } catch { /* closing */ } this.start(); }
     return new Response(null, { status: 101, webSocket: client } as ResponseInit);
   }
@@ -1994,10 +1996,11 @@ export class Room {
     } else if (m.t === 'dmg' && this.sim) {   // I hit a monster: the room takes the HP off (no more than this hero could deal)
       const sid = Number(m.sid), r = this.sim.mons.get(sid); if (!r || !r.alive) return;
       if (this.sim.raid && !this.sim.raid.done && this.sim.raid.fallen.has(me.id)) return;   // (⚔ fell in this raid: out until it ends)
-      const lv = await this.lvOf(ws, me, now), cap = Math.max((lv * 30 + 100) * 10, (me.dps ?? 0) * DPS_K);   // damage per second, generous (by level — or the hero's own gear: 2 Dec, an SL hero really dealing ~88k/s had 30-40% of the hits shown on screen never taken off the monster)
+      const lv = await this.lvOf(ws, me, now), dvm = divMapOf(mapOfRoom(room)), dvk = dvm ? divK(me.dp ?? 0, dvm.req) : 1;   // (🌑 divine maps: the hero's divine power multiplies the damage — systems/divine.ts; read after the level fetch)
+      const cap = Math.max((lv * 30 + 100) * 10, (me.dps ?? 0) * DPS_K) * dvk;   // damage per second, generous (by level — or the hero's own gear: 2 Dec, an SL hero really dealing ~88k/s had 30-40% of the hits shown on screen never taken off the monster)
       me.bud = Math.min(cap * 4, me.bud + (now - me.budT) / 1000 * cap); me.budT = now;
       // ⚔ a roaming boss is one target: there the hits are also held to the hero's own gear (area skills on packs are not)
-      const wcap = me.dps ? Math.max(600, me.dps * DPS_K) : Infinity;
+      const wcap = me.dps ? Math.max(600, me.dps * DPS_K) * dvk : Infinity;
       if (r.wb && wcap < Infinity) { me.wbud = Math.min(wcap * 4, (me.wbud ?? wcap * 2) + (now - (me.wbudT ?? now)) / 1000 * wcap); me.wbudT = now; }
       const pool = r.wb && wcap < Infinity ? Math.min(me.bud, me.wbud ?? 0) : me.bud;
       const want = Math.round(Number(m.n) || 0), n = Math.max(0, Math.min(want, pool));
@@ -2008,10 +2011,14 @@ export class Room {
       me.bud -= n; if (r.wb && me.wbud !== undefined) me.wbud -= n; (ws as WSX).serializeAttachment(me);
       if (r.wbg) { await this.wbHit(me, n, r.sid, now, lv); return; }   // 🌋 the world boss: its own totals (the room keeps them across days)
       // (director 3 Dec: a roaming boss no longer grows when more heroes join the fight — its HP jumped back up mid-fight)
-      r.hp -= n; r.dmg[me.id] = (r.dmg[me.id] ?? 0) + n; this.sim.hit(sid, me.id, now, this.players());
-      if (!this.timer) this.start();
       const all = this.state.getWebSockets();
       const send = (o: unknown) => { const t = JSON.stringify(o); for (const w of all) { try { w.send(t); } catch { /* closing */ } } };
+      if (r.wb && dvm) {   // 🌑 the divine boss: its shield takes the hits first; 50% = a shield, 25% = enraged
+        const d = this.sim.divHit(r, n, now); r.dmg[me.id] = (r.dmg[me.id] ?? 0) + n;
+        if (d.phase) send({ t: 'wb', k: d.phase, sid, key: r.mob.key, name: r.mob.name, x: Math.round(r.x), y: Math.round(r.y), sh: r.sh ?? 0 });
+      } else { r.hp -= n; r.dmg[me.id] = (r.dmg[me.id] ?? 0) + n; }
+      this.sim.hit(sid, me.id, now, this.players());
+      if (!this.timer) this.start();
       send({ t: 'mhp', sid, hp: Math.max(0, Math.round(r.hp)), by: me.id });
       if (r.hp <= 0) {   // dead: everyone's share of the damage (each one's reward is their own)
         const sh: Record<string, number> = {};
@@ -2022,7 +2029,7 @@ export class Room {
         // the server pays: each player with a fair share gets their own reward in their own game on the server
         const n = mapOfRoom(room), need = r.boss ? 0.03 : 0.1;
         if (n) {
-          const pays = Object.entries(sh).filter(([, v]) => v >= need).map(([pid, v]) => ({ pid, p: { n, sid, key: r.mob.key, kind: r.mob.kind, boss: r.boss, elite: r.elite, share: v, ...(r.wb ? { wb: true, lv: r.lv, killer: pid === me.id } : isHeaven(n) && r.lv ? { lv: r.lv } : {}) } }));   // (🪽 heaven: the room's level for this monster)
+          const pays = Object.entries(sh).filter(([, v]) => v >= need).map(([pid, v]) => ({ pid, p: { n, sid, key: r.mob.key, kind: r.mob.kind, boss: r.boss, elite: r.elite, share: v, ...(r.wb ? { wb: true, lv: r.lv, killer: pid === me.id } : (isHeaven(n) || isDivine(n)) && r.lv ? { lv: r.lv } : {}) } }));   // (🪽 heaven: the room's level for this monster)
           if (r.wb) await Promise.allSettled(pays.map(({ pid, p }) => this.payNow(pid, p)));   // (a roaming boss: at once — the killer's item)
           else for (const { pid, p } of pays) this.queuePay(pid, p);
         }
@@ -2829,7 +2836,7 @@ export class Player {
       const n = Math.max(0, Math.min(3, Math.floor(Number((JSON.parse(await req.text()) as { n?: number }).n) || 0)));
       this.mem.pnear = n; this.mem.pnearT = Date.now(); this.send({ t: 'pnear', n, until: Date.now() + PNEAR_MS }); return new Response('{}');
     }
-    if (u.pathname === '/lv') return new Response(JSON.stringify({ dps: this.st ? heroDps(this.st as unknown as GameState) : 0, own: this.st ? ownLooks(this.st as unknown as GameState) : null, lv: Number(this.st?.level) || 1, sup: this.st && !(this.st as { supHide?: boolean }).supHide ? supTier(this.st as unknown as GameState) : 0, pl: (this.st as { plateOn?: string } | null)?.plateOn === 's1' ? 5 : 0 }));   // (🎟 pl: the season plate worn)   // (rooms ask: the damage cap uses the server's level)
+    if (u.pathname === '/lv') return new Response(JSON.stringify({ dp: this.st ? divinePower(this.st as unknown as GameState) : 0, dps: this.st ? heroDps(this.st as unknown as GameState) : 0, own: this.st ? ownLooks(this.st as unknown as GameState) : null, lv: Number(this.st?.level) || 1, sup: this.st && !(this.st as { supHide?: boolean }).supHide ? supTier(this.st as unknown as GameState) : 0, pl: (this.st as { plateOn?: string } | null)?.plateOn === 's1' ? 5 : 0 }));   // (🎟 pl: the season plate worn)   // (rooms ask: the damage cap uses the server's level)
     if (u.pathname === '/merge') {   // the game's save: only the harmless fields are taken (the first save of a new account seeds it)
       const body = JSON.parse(await req.text()) as { data?: St };
       if (!body.data || typeof body.data !== 'object' || typeof body.data.version !== 'number') return new Response(JSON.stringify({ error: 'data' }), { status: 400 });
@@ -2922,7 +2929,7 @@ export class Player {
     if (p.wb) {
       // (23 Nov: one account struck down roaming bosses on maps 20 and 6 in the same minute — two devices / a game in two map
       //  rooms) a boss pays only on the map this hero's game last entered; a room for another map is refused and flagged
-      const here = this.mem.map, same = here === p.n || (isHeaven(here) && isHeaven(p.n));
+      const here = this.mem.map, same = here === p.n || (isHeaven(here) && isHeaven(p.n)) || (isDivine(here) && isDivine(p.n));
       if (this.mem.mapAt && !same) { const now = Date.now(); if (now - ((this as { twoT?: number }).twoT ?? 0) > 600000) { (this as { twoT?: number }).twoT = now; await flag(this.env, this.id, 'twoMaps', `boss on map ${p.n} while in map ${here}`); } if (!(Number(p.share) >= 0.02)) { this.send({ t: 'pay', sid: p.sid, r: { refused: 'quiet' }, own: {} }); return; } }   // (only noted: a hero who really fought it — 2%+ of its damage, the room counts it — is paid; the server's map was stale)
       // (24 Nov) …and only after being on that map WB_STAY ms: jumping in from another map as it falls pays nothing
       if (this.mem.mapAt && Date.now() - this.mem.mapAt < WB_STAY && !(Number(p.share) >= 0.05)) { this.send({ t: 'pay', sid: p.sid, r: { refused: 'quiet' }, own: {} }); return; }   // (jumped in as it fell, barely hit: no pay, no message)
@@ -2930,7 +2937,7 @@ export class Player {
       const eb = this.eSnap(), out = this.run('wbKill', { sid: p.sid, key: p.key, kind: p.kind, lv: p.lv, share: p.share, killer: !!p.killer });
       this.eAdd('wbKill', eb); await this.sboxGrant(out); this.send({ t: 'pay', sid: p.sid, ...out }); return;
     }
-    const st = p.n === WILD ? null : isHeaven(p.n) ? heavenStage() : STAGES[p.n - 1], L = st?.land, mob = L ? [...L.mobs, L.boss].find(m => m.key === p.key) : null;
+    const st = p.n === WILD ? null : isHeaven(p.n) ? heavenStage() : isDivine(p.n) ? divStage(p.n) : STAGES[p.n - 1], L = st?.land, mob = L ? [...L.mobs, L.boss].find(m => m.key === p.key) : null;
     // (24 Nov: kxkxkx had 137 of 143 kills refused 'kind') a room's late pay for the map the hero has just LEFT used to make
     //  that old map "where the hero is" — every kill on the real map was then refused until the next map change. Now the old
     //  map is used for this one pay only; only a hero whose memory was lost (no map entered since) is placed by the room.

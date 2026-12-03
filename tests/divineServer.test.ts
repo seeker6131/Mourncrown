@@ -1,0 +1,125 @@
+// 🌑 the divine content through the real server rules: entry, the room's monsters and boss, kill pay against the damage
+// budget × divine power, feathers / hearts, the forge, the sky dungeon's runs and clear
+import { describe, it, expect } from 'vitest';
+import { startNewGame } from '../src/core/save';
+import { handlers, useMem, newMem } from '../src/server/handlers';
+import { MapSim, type Grid, type SimPlayer } from '../src/server/mapSim';
+import { DIV_LANDS, SKY, skyLand, SKY_CUR } from '../src/world/stages';
+import { divBoss, divMob, DIV_BOSS_EVERY, SKY_NEED, SKY_RUNS, SKY_MIN_MS, FORGE_SET, FORGE_BLESS, CROWN_TITLE, divinePower } from '../src/systems/divine';
+import { addItem, countItem } from '../src/systems/inventory';
+import { ITEMS } from '../src/data/items';
+import { titlesOf } from '../src/data/achievements';
+
+let seed = 11; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+const grid = (): Grid => { const c = 8, w = 384, h = 256; return { w, h, c, bits: new Uint8Array(Math.ceil(w * h / 8)), clear: [{ x: 600, y: 600, r: 90 }], gate: { x: 46, y: 1000 } }; };
+const ctx = (t: number, r = () => 0.5) => ({ now: t, rnd: r });
+const hero = (lv = 100, stars = 0) => { const s = startNewGame(); s.level = lv; s.cls = 'mage'; s.tier = 4; s.useTier = 4; (s as unknown as { para: unknown }).para = { lv: stars, exp: 0, pts: { atk: 0, hp: 0, def: 0, crit: 0 } }; s.gold = 5_000_000; return s; };
+
+describe('🌑 divine maps on the server', () => {
+  it('Lv95+ only; its own monsters only; pays EXP ×4 and sometimes a feather', () => {
+    useMem(newMem()); const s = hero(94);
+    expect(handlers.enterMap(s, { n: 510 }, ctx(1))).toEqual({ refused: 'level' });
+    s.level = 100; expect(handlers.enterMap(s, { n: 510 }, ctx(1))).toEqual({ ok: true });
+    const L = DIV_LANDS[0], m = L.mobs[0], wrong = DIV_LANDS[1].mobs[0];
+    const a = handlers.spawn(s, { key: wrong.key, boss: false }, ctx(2)) as { sid: number };
+    expect((handlers.kill(s, { sid: a.sid, kind: wrong.kind, key: wrong.key, name: '', size: 48, boss: false, share: 1, n: 510 }, ctx(9000)) as { refused?: string }).refused).toBe('kind');
+    let feathers = 0, exp = 0;
+    for (let i = 0; i < 40; i++) {
+      const sp = handlers.spawn(s, { key: m.key, boss: false }, ctx(10000 + i * 20000)) as { sid: number };
+      const r = handlers.kill(s, { sid: sp.sid, kind: m.kind, key: m.key, name: m.name, size: m.size, boss: false, share: 1, n: 510 }, ctx(20000 + i * 20000, rnd)) as { refused?: string; exp?: number; drops?: { id: string }[] };
+      expect(r.refused).toBeUndefined(); exp += r.exp ?? 0; feathers += (r.drops ?? []).filter(d => d.id === 'mat_feather').length;
+    }
+    expect(exp).toBeGreaterThan(0); void feathers;
+    const sp = handlers.spawn(s, { key: m.key, boss: false }, ctx(900000)) as { sid: number };
+    const r = handlers.kill(s, { sid: sp.sid, kind: m.kind, key: m.key, name: m.name, size: m.size, boss: false, share: 1, n: 510 }, ctx(920000, () => 0.01)) as { drops: { id: string }[] };
+    expect(r.drops.some(d => d.id === 'mat_feather')).toBe(true);   // (a roll under 4%: a feather)
+  });
+  it('the damage budget follows divine power: far below the map, a kill is refused for too little damage', () => {
+    useMem(newMem()); const s = hero(100, 0); s.useTier = 0;   // (no god form, no stars: divine power 0 on a 200 map)
+    expect(divinePower(s)).toBe(0);
+    handlers.enterMap(s, { n: 530 }, ctx(1)); const m = DIV_LANDS[2].mobs[0];
+    const sp = handlers.spawn(s, { key: m.key, boss: false }, ctx(2)) as { sid: number };
+    expect((handlers.kill(s, { sid: sp.sid, kind: m.kind, key: m.key, name: m.name, size: m.size, boss: false, share: 1, n: 530 }, ctx(3000)) as { refused?: string }).refused).toBe('dps');
+  });
+  it('the boss: a god heart for the one who strikes it down, feathers by share; never paid by a game', () => {
+    useMem(newMem()); const s = hero(100, 100); handlers.enterMap(s, { n: 520 }, ctx(1));
+    const B = DIV_LANDS[1].boss!;
+    const r = handlers.wbKill(s, { sid: 5, key: B.key, kind: B.kind, lv: 125, share: 0.6, killer: true }, ctx(60000)) as { refused?: string; drops: { id: string; qty: number }[] };
+    expect(r.refused).toBeUndefined();
+    expect(r.drops.some(d => d.id === 'mat_godheart')).toBe(true); expect(r.drops.find(d => d.id === 'mat_feather')?.qty).toBe(8);
+    const s2 = hero(100, 100); useMem(newMem()); handlers.enterMap(s2, { n: 520 }, ctx(1));
+    const r2 = handlers.wbKill(s2, { sid: 6, key: B.key, kind: B.kind, lv: 125, share: 0.01, killer: false }, ctx(60000, () => 0)) as { drops: { id: string }[] };
+    expect(r2.drops.some(d => d.id === 'mat_godheart')).toBe(false);   // (under 5%: no heart, no feathers)
+  });
+  it('the room: divine monsters at fixed HP, the boss every 15 minutes with HP fixed at spawn, shield at 50%, rage at 25%, blast if unbroken', () => {
+    const sim = new MapSim('m510', grid(), rnd); sim.regular = true;
+    const p: SimPlayer[] = [{ id: 'A', x: 900, y: 900, hp: 100, lv: 100 }, { id: 'B', x: 950, y: 900, hp: 100, lv: 100 }];
+    const t0 = 3 * DIV_BOSS_EVERY + 500; sim.run(t0, p); expect(sim.wbAt).toBe(4 * DIV_BOSS_EVERY);
+    for (let t = t0; t < t0 + 20000; t += 200) sim.run(t, p);
+    const mons = [...sim.mons.values()].filter(m => !m.wb);
+    expect(mons.length).toBeGreaterThan(5);
+    for (const m of mons) expect(m.max).toBe(divMob(510, m.elite)!.hp);
+    for (let t = 4 * DIV_BOSS_EVERY - 500; t < 4 * DIV_BOSS_EVERY + 1000; t += 200) sim.run(t, p);
+    const b = sim.boss()!; expect(b.mob.key).toBe(DIV_LANDS[0].boss!.key); expect(b.max).toBe(divBoss(510, 2)!.hp);
+    const now = 4 * DIV_BOSS_EVERY + 2000;
+    const h1 = sim.divHit(b, Math.ceil(b.max * 0.55), now); expect(h1.phase).toBe('shield'); expect(b.hp).toBe(b.max * 0.5); expect(b.sh).toBe(Math.round(b.max * 0.1));
+    const h2 = sim.divHit(b, 100, now + 10); expect(h2.hp).toBe(0); expect(b.hp).toBe(b.max * 0.5);   // (the shield takes it)
+    const ev = sim.run(now + 16000, p); expect(ev.wb.some(e => e.k === 'blast')).toBe(true); expect(ev.atk.filter(a => a.k === 'blast').length).toBe(2);
+    const h3 = sim.divHit(b, Math.ceil(b.max * 0.3), now + 17000); expect(h3.phase).toBe('rage'); expect(b.rage).toBe(true);
+    expect(b.max).toBe(divBoss(510, 2)!.hp);   // (never grows mid-fight)
+  });
+});
+
+describe('⚜ the divine forge (server)', () => {
+  it('a set piece costs feathers, skylight and gold; the piece is Legend and of the divine set', () => {
+    useMem(newMem()); const s = hero(100);
+    expect((handlers.forge(s, { what: 'set', slot: 'armor' }, ctx(1)) as { refused?: string }).refused).toBe('mats');
+    addItem(s, 'mat_feather', 40); addItem(s, 'mat_skylight', 12); const g0 = s.gold;
+    const r = handlers.forge(s, { what: 'set', slot: 'weapon' }, ctx(5000, rnd)) as { ok?: boolean; id: string };
+    expect(r.ok).toBe(true); const it = s.inventory.find(i => i.id === r.id)!;
+    expect(it.set).toBe('divine'); expect(ITEMS[r.id].rarity).toBe(4); expect(ITEMS[r.id].type).toBe('weapon'); expect((ITEMS[r.id] as { cls?: string }).cls).toBe('mage');
+    expect(countItem(s, 'mat_feather')).toBe(0); expect(g0 - s.gold).toBe(FORGE_SET.gold);
+    expect((handlers.forge(s, { what: 'set', slot: 'cape' }, ctx(9000)) as { refused?: string }).refused).toBe('slot');
+  });
+  it('bless only SL, once; 10 crown shards → the title once', () => {
+    useMem(newMem()); const s = hero(100);
+    const sl = Object.values(ITEMS).find(d => d.type === 'armor' && d.rarity === 5)!, lg = Object.values(ITEMS).find(d => d.type === 'armor' && d.rarity === 4)!;
+    addItem(s, sl.id, 1, 12); addItem(s, lg.id, 1); addItem(s, 'mat_godheart', 6);
+    const a = s.inventory.find(i => i.id === sl.id)!, b = s.inventory.find(i => i.id === lg.id)!;
+    expect((handlers.forge(s, { what: 'bless', uid: b.uid }, ctx(1)) as { refused?: string }).refused).toBe('sl');
+    expect((handlers.forge(s, { what: 'bless', uid: a.uid }, ctx(2000)) as { ok?: boolean }).ok).toBe(true); expect(a.dv).toBe(1);
+    expect((handlers.forge(s, { what: 'bless', uid: a.uid }, ctx(4000)) as { refused?: string }).refused).toBe('sl');
+    expect(countItem(s, 'mat_godheart')).toBe(6 - FORGE_BLESS.mat_godheart);
+    s.equip.armor = a.uid; expect(divinePower(s)).toBe(50 + 14);   // (god form 50 + blessed +12 → 10 + 2·2)
+    expect((handlers.forge(s, { what: 'crown' }, ctx(6000)) as { refused?: string }).refused).toBe('mats');
+    addItem(s, 'mat_crown', 10); expect((handlers.forge(s, { what: 'crown' }, ctx(8000)) as { ok?: boolean }).ok).toBe(true);
+    expect(titlesOf(s)).toContain(CROWN_TITLE); expect((handlers.forge(s, { what: 'crown' }, ctx(10000)) as { refused?: string }).refused).toBe('owned');
+  });
+});
+
+describe('☁ the sky dungeon (server)', () => {
+  const run = (s: ReturnType<typeof hero>, t: number, at: number, kills = SKY_NEED, ms = 90000) => {
+    expect(handlers.enterMap(s, { n: SKY, t } as never, ctx(at))).toMatchObject({ ok: true, t });
+    const L = skyLand(t); SKY_CUR.t = t;
+    for (let i = 0; i < kills; i++) {
+      const boss = i === SKY_NEED - 1, m = boss ? L.boss! : L.mobs[i % L.mobs.length];
+      const sp = handlers.spawn(s, { key: m.key, boss }, ctx(at + 10 + i)) as { sid: number };
+      handlers.kill(s, { sid: sp.sid, kind: m.kind, key: m.key, name: m.name, size: m.size, boss, share: 1, n: SKY }, { ...ctx(at + 20 + i * Math.floor(ms / kills)), admin: true });
+    }
+    return handlers.skyClear(s, {}, ctx(at + ms, rnd)) as { refused?: string; ok?: boolean; loot: Record<string, number>; gold: number; left: number };
+  };
+  it('tiers open by stars, 3 runs a day, a clear needs the waves + boss in a fair time', () => {
+    useMem(newMem()); const s = hero(100, 35);
+    expect(handlers.enterMap(s, { n: SKY, t: 5 } as never, ctx(1))).toEqual({ refused: 'tier' });   // (35 stars → tier 4 max)
+    const r = run(s, 4, 1000); expect(r.ok).toBe(true); expect(r.loot.mat_skylight).toBe(4); expect(r.left).toBe(SKY_RUNS - 1);
+    const fast = run(s, 4, 200000, SKY_NEED, SKY_MIN_MS - 5000); expect(fast.refused).toBe('fast');
+    expect(handlers.enterMap(s, { n: SKY, t: 1 } as never, ctx(400000))).toMatchObject({ ok: true });
+    expect(handlers.enterMap(s, { n: SKY, t: 1 } as never, ctx(500000))).toEqual({ refused: 'runs' });
+  });
+  it('a clear without its boss / its kills is refused; another map in between ends the run', () => {
+    useMem(newMem()); const s = hero(100, 200);
+    expect(run(s, 1, 1000, SKY_NEED - 1).refused).toBe('boss');
+    handlers.enterMap(s, { n: SKY, t: 2 } as never, ctx(300000)); handlers.enterMap(s, { n: 510 }, ctx(301000));
+    expect((handlers.skyClear(s, {}, ctx(400000)) as { refused?: string }).refused).toBe('map');
+  });
+});

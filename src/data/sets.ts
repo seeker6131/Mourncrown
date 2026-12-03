@@ -8,7 +8,11 @@ export const SETS: Record<string, GearSet> = {
   glass: { id: 'glass', name: 'เซ็ตแก้วดำ', land: 'lava', b2: { atk: 10 }, b3: { atk: 15, aspd: 10 }, col: 0xff8a5a },
   frost: { id: 'frost', name: 'เซ็ตเหมันต์', land: 'snow', b2: { def: 15 }, b3: { def: 25, hp: 15 }, col: 0x9ad8ff },
   crown: { id: 'crown', name: 'เซ็ตมงกุฎกลวง', land: 'dung', b2: { atk: 8, def: 8 }, b3: { atk: 12, def: 12, hp: 12, exp: 10 }, col: 0xffd84a },
+  // ⚜ (director 3 Dec) crafted at the divine forge: full for everyone, plus divine power (systems/divine.ts — ×2 in god form)
+  divine: { id: 'divine', name: 'เซ็ตเทพบรรพกาล', land: 'divine', b2: { atk: 10, hp: 10 }, b3: { atk: 15, hp: 15, def: 10 }, col: 0xfff0a0 },
 };
+/** the sets anything may hand out (boxes, the altar, events) — the divine set only from the divine forge */
+export const DROP_SETS = Object.keys(SETS).filter(k => k !== 'divine');
 export const LAND_SET: Record<string, string> = { forest: 'root', haunt: 'soul', lava: 'glass', snow: 'frost', dung: 'crown' };
 const FX_TH: Record<keyof SetFx, string> = { atk: 'ATK/MATK', def: 'DEF', hp: 'HP', crit: 'คริ', aspd: 'ตีเร็ว', exp: 'EXP', mf: 'โชค' };
 export const fxText = (f: SetFx) => (Object.entries(f) as [keyof SetFx, number][]).map(([k, v]) => `${FX_TH[k]} +${v}%`).join(' ');

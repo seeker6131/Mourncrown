@@ -6,7 +6,7 @@
 import type { GameState } from '../core/state';
 import { addItem } from './inventory';
 import { GEAR_SLOTS } from '../data/items';
-import { SETS } from '../data/sets';
+import { DROP_SETS } from '../data/sets';
 import { pickBase, makeGear } from './loot';
 import { addLootMail, type MailLoot } from './mail';
 
@@ -43,7 +43,7 @@ export interface PromoResult { n: number; sl: { id: string }[]; sets: { set: str
 /** (server) open n boxes already taken out of the bag */
 export function promoGive(s: GameState, n: number, rnd: () => number, now = Date.now()): PromoResult {
   const res: PromoResult = { n, sl: [], sets: [], items: [], gold: 0, mailed: false }, cls = (s as { cls?: string }).cls, loot: MailLoot[] = [], sum = new Map<string, number>();
-  const setIds = Object.keys(SETS);
+  const setIds = [...DROP_SETS];
   for (let i = 0; i < n; i++) {
     const x = promoRoll(rnd);
     if (x.k === 'sl') { const b = pickBase(rnd, 5, cls), g = makeGear(rnd, b.id); loot.push({ id: b.id, qty: 1, rar: g.rar, aff: g.aff }); res.sl.push({ id: b.id }); continue; }

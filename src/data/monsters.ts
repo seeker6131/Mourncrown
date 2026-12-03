@@ -2,7 +2,12 @@ export type MonsterKind = 'slime' | 'shroom' | 'wolf' | 'goblin' | 'wisp' | 'tre
   | 'rat' | 'skeleton' | 'skarcher' | 'ghost' | 'spider' | 'imp' | 'golem' | 'salamander' | 'icewolf' | 'yeti'
   | 'stag' | 'dragon' | 'frostgiant' | 'skking' | 'jailer'
   | 'seraphknight' | 'lightwraith' | 'stonelion' | 'seraph'   // (Fallen Heaven, director 22 Nov)
-  | 'mourncrown';   // (🌋 the world boss, director 26 Nov — systems/worldBoss.ts)
+  | 'mourncrown'   // (🌋 the world boss, director 26 Nov — systems/worldBoss.ts)
+  // 🌑 the divine lands + the sky dungeon (director 3 Dec — systems/divine.ts sets their real numbers)
+  | 'skyguard' | 'fallenarcher' | 'wingedlion' | 'cherub' | 'pegasus' | 'archangel'
+  | 'cloudgolem' | 'valkyrie' | 'garuda' | 'thundernaga' | 'stormram' | 'thundergod'
+  | 'starknight' | 'nebula' | 'starstag' | 'ophanim' | 'cometdog' | 'starking'
+  | 'skytitan' | 'garudaking' | 'yaksha';
 
 export interface Drop { id: string; chance: number; min?: number; max?: number }
 
@@ -104,5 +109,28 @@ Object.assign(MONSTERS, {
   skking: R('skking', 'ราชาโครงกระดูก', 90, { boss: true, hp: 520000, speed: 36, attackRange: 56, bodyRadius: 26, exp: 150000, gold: [20000, 30000] }),
   seraph: R('seraph', 'เทวาผู้ร่วงหล่น', 120, { boss: true, hp: 900000, speed: 34, attackRange: 64, bodyRadius: 30, exp: 260000, gold: [35000, 50000] }),
   // 🌋 the world boss: its HP is the event's (2,000,000,000), its hits a share of the hero's max HP (worldBoss.ts WB_HIT)
+  // 🌑 divine lands (Lv115 / 125 / 135) and the sky dungeon's bosses — HP / ATK / pay come from systems/divine.ts (these
+  //  base numbers are only the fallback a game shows before the room's list arrives)
+  skyguard: R('skyguard', 'ทหารเทวา', 115, { speed: 46, bodyRadius: 11, attackRange: 32 }),
+  fallenarcher: R('fallenarcher', 'เทวดาธนูตกสวรรค์', 115, { speed: 44, bodyRadius: 10, ranged: true, attackRange: 115, attackCooldown: 1700 }),
+  wingedlion: R('wingedlion', 'สิงห์ปีกทอง', 116, { speed: 58, bodyRadius: 16, attackRange: 36 }),
+  cherub: R('cherub', 'เทวดาน้อยถือคัมภีร์', 114, { speed: 50, bodyRadius: 8, ranged: true, attackRange: 105, attackCooldown: 1500 }),
+  pegasus: R('pegasus', 'เพกาซัสทองคำ', 117, { speed: 64, bodyRadius: 16, attackRange: 38 }),
+  archangel: R('archangel', 'อัครเทวดาหกปีก', 120, { boss: true, hp: 5000000, speed: 38, attackRange: 70, bodyRadius: 32, exp: 400000, gold: [60000, 90000] }),
+  cloudgolem: R('cloudgolem', 'โกเลมเมฆสายฟ้า', 126, { speed: 34, bodyRadius: 17, attackRange: 40, attackCooldown: 1700 }),
+  valkyrie: R('valkyrie', 'วาลคิรีสายฟ้า', 125, { speed: 50, bodyRadius: 11, ranged: true, attackRange: 120, attackCooldown: 1600 }),
+  garuda: R('garuda', 'ครุฑนักรบ', 125, { speed: 56, bodyRadius: 12, attackRange: 34, attackCooldown: 1100 }),
+  thundernaga: R('thundernaga', 'นาคสายฟ้า', 127, { speed: 42, bodyRadius: 16, ranged: true, attackRange: 110, attackCooldown: 1800 }),
+  stormram: R('stormram', 'แกะวิญญาณพายุ', 124, { speed: 66, bodyRadius: 12, attackRange: 34 }),
+  thundergod: R('thundergod', 'เทพอสนี', 130, { boss: true, hp: 9000000, speed: 38, attackRange: 74, bodyRadius: 32, exp: 700000, gold: [90000, 130000] }),
+  starknight: R('starknight', 'อัศวินดวงดาว', 135, { speed: 46, bodyRadius: 11, attackRange: 34 }),
+  nebula: R('nebula', 'ภูตเนบิวลา', 135, { speed: 48, bodyRadius: 10, ranged: true, attackRange: 115, attackCooldown: 1600 }),
+  starstag: R('starstag', 'กวางกลุ่มดาว', 136, { speed: 60, bodyRadius: 16, attackRange: 38 }),
+  ophanim: R('ophanim', 'โอฟานิมวงล้อดวงตา', 137, { speed: 40, bodyRadius: 12, ranged: true, attackRange: 125, attackCooldown: 1900 }),
+  cometdog: R('cometdog', 'สุนัขดาวหาง', 134, { speed: 74, bodyRadius: 11, attackRange: 32, attackCooldown: 1100 }),
+  starking: R('starking', 'ราชันย์ดวงดาว', 140, { boss: true, hp: 18000000, speed: 36, attackRange: 80, bodyRadius: 34, exp: 1200000, gold: [130000, 180000] }),
+  skytitan: R('skytitan', 'ไททันแห่งสรวง', 120, { boss: true, hp: 1200000, speed: 34, attackRange: 76, bodyRadius: 34, exp: 0, gold: [0, 0], attackCooldown: 1500 }),
+  garudaking: R('garudaking', 'พญาครุฑทองคำ', 120, { boss: true, hp: 1200000, speed: 44, attackRange: 70, bodyRadius: 32, exp: 0, gold: [0, 0], attackCooldown: 1300 }),
+  yaksha: R('yaksha', 'ยักษ์ทวารบาล', 120, { boss: true, hp: 1200000, speed: 32, attackRange: 78, bodyRadius: 34, exp: 0, gold: [0, 0], attackCooldown: 1600 }),
   mourncrown: R('mourncrown', 'ราชันย์มงกุฎไว้ทุกข์', 100, { boss: true, hp: 2000000000, speed: 46, attackRange: 84, bodyRadius: 40, exp: 0, gold: [0, 0], attackCooldown: 1500 }),
 });

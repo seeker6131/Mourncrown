@@ -5,7 +5,7 @@ import { expBase } from '../systems/stats';
 export const MON_DENSITY = 3;
 
 export interface StageMon { key: string; kind: MonsterKind; name: string; size: number }
-export interface Land { id: string; name: string; ground: 'forest' | 'haunt' | 'lava' | 'snow' | 'dung' | 'heaven'; mobs: StageMon[]; boss: StageMon }
+export interface Land { id: string; name: string; ground: 'forest' | 'haunt' | 'lava' | 'snow' | 'dung' | 'heaven' | 'div1' | 'div2' | 'div3'; mobs: StageMon[]; boss: StageMon }
 /** a farming map: monsters respawn forever; `req` = hero level needed to enter (unlock by level, not by clearing) */
 export interface Stage { n: number; land: Land; level: number; req: number; count: number; boss: boolean; minRar: number; mf: number }
 
@@ -94,6 +94,37 @@ export const heavenStage = (lv = HEAVEN_LV): Stage => ({ n: HEAVEN, land: HEAVEN
 export const HEAVEN_BANDS: [number, number][] = [[30, 45], [46, 60], [61, 75], [76, 90], [91, 999]];   // (director 23 Nov: Lv30+, five bands)
 /** 🔒 the level to enter (director 23 Nov) */
 export const HEAVEN_REQ = 30;
+/** 🌑 the divine lands (director 3 Dec — systems/divine.ts has the numbers): three maps above heaven, by divine power. Run by
+ *  the server's room like the Fallen Heaven (everyone fights the same monsters), channels CH 1-3, Lv95+ may enter any —
+ *  a hero whose divine power is short of the map's barely scratches its monsters */
+export const DIV_MAPS = [510, 520, 530];
+export const isDivine = (n: number) => n === 510 || n === 520 || n === 530;
+/** 0 / 1 / 2 for maps 510 / 520 / 530 */
+export const divIdx = (n: number) => Math.max(0, Math.min(2, Math.round((n - 510) / 10)));
+export const DIV_REQ_LV = 95;
+export const DIV_LANDS: Land[] = [
+  { id: 'div1', name: 'ลานเมฆทอง', ground: 'div1', boss: M('bs9', 'archangel', 'อัครเทวดาหกปีก', 128),
+    mobs: [M('mo22', 'skyguard', 'ทหารเทวา'), M('mo23', 'fallenarcher', 'เทวดาธนูตกสวรรค์'), M('mo25', 'wingedlion', 'สิงห์ปีกทอง', 64), M('mo26', 'cherub', 'เทวดาน้อยถือคัมภีร์', 32), M('mo27', 'pegasus', 'เพกาซัสทองคำ', 64)] },
+  { id: 'div2', name: 'วิหารสายฟ้า', ground: 'div2', boss: M('bs10', 'thundergod', 'เทพอสนี', 128),
+    mobs: [M('mo24', 'cloudgolem', 'โกเลมเมฆสายฟ้า', 64), M('mo28', 'valkyrie', 'วาลคิรีสายฟ้า'), M('mo29', 'garuda', 'ครุฑนักรบ'), M('mo30', 'thundernaga', 'นาคสายฟ้า', 64), M('mo31', 'stormram', 'แกะวิญญาณพายุ')] },
+  { id: 'div3', name: 'บัลลังก์ดวงดาว', ground: 'div3', boss: M('bs11', 'starking', 'ราชันย์ดวงดาว', 128),
+    mobs: [M('mo32', 'starknight', 'อัศวินดวงดาว'), M('mo33', 'nebula', 'ภูตเนบิวลา'), M('mo34', 'starstag', 'กวางกลุ่มดาว', 64), M('mo35', 'ophanim', 'โอฟานิมวงล้อดวงตา'), M('mo36', 'cometdog', 'สุนัขดาวหาง')] },
+];
+export const DIV_LV = [115, 125, 135];
+export const divStage = (n: number): Stage => { const i = divIdx(n); return { n: DIV_MAPS[i], land: DIV_LANDS[i], level: DIV_LV[i], req: DIV_REQ_LV, count: 70, boss: false, minRar: 2, mf: 150 + 10 * i }; };   // (SL stays rare: the Fallen Heaven's odds, a touch more — the feathers are the prize)
+/** a map's room for a channel ('m510', 'm510-c2') */
+export const divRoomOf = (n: number, ch = 1) => `m${n}` + (ch > 1 && ch <= 3 ? `-c${ch}` : '');
+/** ☁ the sky dungeon "บันไดสู่สรวง" (systems/divine.ts SKY_*): one straight lane to the right over the clouds; 20 tiers */
+export const SKY = 550;
+export const isSky = (n: number) => n === SKY;
+export const SKY_CUR = { t: 1 };
+export const SKY_BOSSES = [M('bs8', 'skytitan', 'ไททันแห่งสรวง', 128), M('bs12', 'garudaking', 'พญาครุฑทองคำ', 128), M('bs13', 'yaksha', 'ยักษ์ทวารบาล', 128)];
+/** a tier's land: its ground and monsters from the divine map of its band (7 / 7 / 6 tiers), 3 kinds turning each tier; the boss turns too */
+export function skyLand(t: number): Land {
+  const tt = Math.max(1, Math.min(20, Math.floor(t) || 1)), band = tt <= 7 ? 0 : tt <= 14 ? 1 : 2, L = DIV_LANDS[band], P = L.mobs, k = tt % P.length;
+  return { id: 'sky', name: 'บันไดสู่สรวง', ground: L.ground, boss: SKY_BOSSES[tt % 3], mobs: [P[k], P[(k + 1) % P.length], P[(k + 3) % P.length]] };
+}
+export const skyStage = (t: number): Stage => ({ n: SKY, land: skyLand(t), level: Math.min(140, 108 + Math.max(1, Math.min(20, t)) * 2), req: 90, count: 0, boss: true, minRar: 2, mf: 100 + t * 3 });
 /** 🌋 the world boss's arena (director 26 Nov — systems/worldBoss.ts): one small map, the boss only (no other monsters),
  *  every hero of any level fights the same boss in one room */
 export const WBOSS_N = 600;
@@ -120,7 +151,7 @@ export const fpkTier = (level: number) => Math.max(1, Math.min(50, Math.round((M
 export const fpkStage = (level: number): Stage => { const t = STAGES[fpkTier(level) - 1]; return { n: FPK, land: FPK_LAND, level: Math.max(1, Math.min(100, level)), req: 1, count: 90, boss: false, minRar: t.minRar, mf: t.n * 3 }; };   // (the map's own magic find, without a boss map's +60)
 /** a map as players read it (25 Nov: world chat said "map 500" for the Fallen Heaven) — the special maps by name, the rest "แผนที่ n" */
 export function mapName(n: number) {
-  return n === HEAVEN ? HEAVEN_LAND.name : n === WILD ? 'ป่าดงดิบ' : n === 400 ? 'สนามรบ' : n === WBOSS_N ? '🌋 บอสโลก' : n === ARENA ? '⚔ วิหารทองคำ' : n === FPK ? '🩸 ดินแดนไร้กฎ' : n === TOWER ? `🗼 หอคอยชั้น ${TOWER_CUR.f}` : n === 300 ? 'ป้องกันหมู่บ้าน' : `แผนที่ ${n}`;
+  return isDivine(n) ? '🌑 ' + DIV_LANDS[divIdx(n)].name : isSky(n) ? `☁ บันไดสู่สรวง ขั้น ${SKY_CUR.t}` : n === HEAVEN ? HEAVEN_LAND.name : n === WILD ? 'ป่าดงดิบ' : n === 400 ? 'สนามรบ' : n === WBOSS_N ? '🌋 บอสโลก' : n === ARENA ? '⚔ วิหารทองคำ' : n === FPK ? '🩸 ดินแดนไร้กฎ' : n === TOWER ? `🗼 หอคอยชั้น ${TOWER_CUR.f}` : n === 300 ? 'ป้องกันหมู่บ้าน' : `แผนที่ ${n}`;
 }
 /** 💪 harder than a normal map of the same level (director 23 Nov: "monsters strong"); its boss far harder */
 export const HEAVEN_MON = { hp: 1.35, atk: 1.25 }, HEAVEN_BOSS = { hp: 3, atk: 1.6 };
@@ -158,7 +189,7 @@ export function towerLand(f: number): Land {
 /** the monsters' level on a floor (1 → Lv4, 50 → Lv57, 100 → Lv110) */
 export const towerLevel = (f: number) => Math.round(3 + f * 1.07);
 export const towerStage = (f: number): Stage => ({ n: TOWER, land: towerLand(f), level: towerLevel(f), req: 1, count: 0, boss: towerBossFloor(f), minRar: f >= 60 ? 2 : f >= 30 ? 1 : 0, mf: 20 + f });
-export const stageOf = (n: number, level: number): Stage => n === WILD ? wildStage(level) : isTower(n) ? towerStage(TOWER_CUR.f) : isDungeon(n) ? dungeonStage(n - DUNGEON, level) : isRaid(n) ? raidStage(level) : isPvp(n) ? pvpStage(level) : isWbMap(n) ? wbossStage(level) : isArena(n) ? arenaStage(level) : isFpk(n) ? fpkStage(level) : isHeaven(n) ? heavenStage(heavenLevel(heavenBand(level), [level])) : STAGES[n - 1];
+export const stageOf = (n: number, level: number): Stage => isDivine(n) ? divStage(n) : isSky(n) ? skyStage(SKY_CUR.t) : n === WILD ? wildStage(level) : isTower(n) ? towerStage(TOWER_CUR.f) : isDungeon(n) ? dungeonStage(n - DUNGEON, level) : isRaid(n) ? raidStage(level) : isPvp(n) ? pvpStage(level) : isWbMap(n) ? wbossStage(level) : isArena(n) ? arenaStage(level) : isFpk(n) ? fpkStage(level) : isHeaven(n) ? heavenStage(heavenLevel(heavenBand(level), [level])) : STAGES[n - 1];
 /** mine pits of the Deepwild: each pit has its own ore, rare gem and the level needed to dig there */
 export const PITS = [
   { ore: 'ore_iron', gem: 'gem_emerald', req: 1, name: 'เหมืองเหล็ก' },

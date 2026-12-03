@@ -12,7 +12,7 @@ export const STAT_DESC: Record<StatKey, string> = {
   luk: 'โอกาสคริติคอล และดรอปไอเทม',
 };
 
-export interface InvItem { /** ⚒ failed upgrades at this + (each one makes the next try easier; reset on success) */ fl?: number; uid: number; id: string; qty: number; upg: number; rar?: number; aff?: { k: string; v: number }[]; set?: string }
+export interface InvItem { /** ⚒ failed upgrades at this + (each one makes the next try easier; reset on success) */ fl?: number; uid: number; id: string; qty: number; upg: number; rar?: number; aff?: { k: string; v: number }[]; set?: string; /** ⚜ blessed with god hearts at the divine forge (SL only): divine power, systems/divine.ts */ dv?: number }
 
 export interface QuestProgress { id: string; progress: number; status: 'active' | 'ready' | 'done' }
 

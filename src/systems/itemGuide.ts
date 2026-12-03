@@ -28,6 +28,10 @@ export function itemSources(d: ItemDef): string[] {
   if (d.id === 'wolf_pelt') out.push('ล่าสัตว์ในป่าดงดิบ');
   if (['slime_gel', 'wolf_pelt', 'spore_cap', 'wisp_essence'].includes(d.id)) out.push('มอนทุกแมพ (บางครั้ง)');
   if (d.id === 'abyss_shard') out.push('ด่านเทวาล่มสลาย (Lv100+) / ร้านเพชร 💎');
+  if (d.id === 'mat_feather') out.push('มอนแดนเทพ: ลานเมฆทอง / วิหารสายฟ้า / บัลลังก์ดวงดาว');
+  if (d.id === 'mat_skylight') out.push('ดันเจี้ยนบันไดสู่สรวง (ขั้นสูงได้เยอะ)');
+  if (d.id === 'mat_godheart') out.push('บอสแดนเทพ / บอสดันเจี้ยนบันไดสู่สรวงขั้น 10+');
+  if (d.id === 'mat_crown') out.push('บอสดันเจี้ยนบันไดสู่สรวงขั้น 15+');
   if (d.id === 'dng_ticket') out.push('🎄 กล่องสกินคริสต์มาส');
   if (d.id === 'tonic_exp_god') out.push('🔥 อีเวนต์บูชาเทพ (แลกแต้มที่ผู้เฒ่า)');
   if (d.id === 'promo_box') out.push('📣 อีเวนต์โพสต์ชวนเพื่อน (แอดมินส่งให้ โพสต์ละ 10 กล่อง)');
@@ -55,6 +59,9 @@ export function itemUses(d: ItemDef): string[] {
   if (qs.length) out.push(`ใช้ส่งเควสต์ ${list(qs, 2)}`);
   if (d.id === 'mana_shard') out.push('ใช้ตีบวกอุปกรณ์ที่ ⚒ โรงหลอม');
   if (d.id === 'abyss_shard') out.push('ใช้ปลุกพลังอุปกรณ์ SL เกิน +10 ที่ ⚒ โรงหลอม (Lv100)');
+  if (d.id === 'mat_feather' || d.id === 'mat_skylight') out.push('หลอมชิ้นเซ็ตเทพบรรพกาล ที่ ⚜ เตาหลอมเทพ');
+  if (d.id === 'mat_godheart') out.push('ปลุกเทพอุปกรณ์ SL (พลังเทพ +) ที่ ⚜ เตาหลอมเทพ');
+  if (d.id === 'mat_crown') out.push('ครบ 10 ชิ้น แลกฉายา ที่ ⚜ เตาหลอมเทพ');
   if (d.id === 'ancient_core') out.push('ใช้อัปเกรดอาคารขั้นสูง (หมู่บ้าน / กิลด์)');
   if (d.type === 'consumable') {
     if (d.pick !== undefined) out.push('กด "เปิดหีบ" ในกระเป๋า แล้วเลือก 1 ชิ้น');

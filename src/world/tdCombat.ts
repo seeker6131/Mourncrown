@@ -7,7 +7,8 @@ import { WB_BOSS, WB_HIT, WB_SPECIAL_MS, WB_CHARGE_WIND } from '../systems/world
 import { MOUNTS } from '../data/mounts';
 import { dailyToasts } from '../systems/daily';
 import { raidAtk, raidFlag } from '../systems/townRaid';
-import { isPvp, mobFor, stageOf, dungeonHpK, isHeaven, HEAVEN_MON, HEAVEN_BOSS, isFpk } from './stages';
+import { isPvp, mobFor, stageOf, dungeonHpK, isHeaven, HEAVEN_MON, HEAVEN_BOSS, isFpk, isDivine, isSky, SKY_CUR, skyStage } from './stages';
+import { divinePower, divMapOf, divK, takeK, skyReq, divMob, divBoss, SHIELD_BLAST, SKY_WAVES, SKY_WAVE_MOBS, SKY_ENRAGE_MS, SKY_ENRAGE_K, skyMob, skyBoss } from '../systems/divine';
 import { FPK_MON, fpkMonHp } from '../systems/fpk';
 import { PVP_MON_HP, PVP_MON_ATK } from '../systems/pvp';
 import { TOWER_CUR, towerStage, towerBossFloor, towerWaves, towerHall, towerK } from '../systems/tower';
@@ -52,7 +53,7 @@ import { isGearType } from '../data/items';
 const isBossy = (m: { boss: boolean; elite?: boolean; wb?: unknown; wbg?: unknown }) => !!(m.boss || m.elite || m.wb || m.wbg);
 const mdef = (m: { def: number }, d: Derived) => m.def * (1 - d.pierce);
 const bossK = (m: { boss: boolean; elite?: boolean; wb?: unknown; wbg?: unknown }, d: Derived) => isBossy(m) ? 1 + d.bossDmg : 1;
-export interface Mon {
+export interface Mon { /** 🌑 a divine boss's shield is up until then */ shUntil?: number;
   sp: Phaser.GameObjects.Sprite; m: StageMon; hp: number; max: number; atk: number; def: number; exp: number; gold: [number, number];
   x: number; y: number; hx: number; hy: number; dir: number; last: number; alive: boolean; bar: Phaser.GameObjects.Graphics; boss: boolean; hitT: number; atkT: number; spT?: number; animal?: boolean; /** 🌋 the world boss */ wbg?: boolean; /** rooted / stunned until (a 4th skill) */ ccT?: number; /** 🏃 its own pace (27 Nov): 0.7 slow · 0.85 normal · 1.05 a charger (flashes red as it comes) — plain monsters only */ spd?: number; flashT?: number; wanderT?: number; fleeT?: number; sid: number; elite: boolean; /** (shared map) the other player it is after */ tgt?: string; /** (mirror) where the host has it */ nx?: number; ny?: number; mvF?: number; atF?: number; goneT?: number; bounty?: boolean; /** (online) this game's own monster, not the room's: the bounty lord */ local?: boolean; /** a roaming boss (run by the room) */ wb?: boolean; chT?: number; chargeT?: number; px?: number; py?: number; leapT?: number; leapUntil?: number; packed?: boolean; stepT?: number; stepN?: number;
 }
@@ -98,6 +99,9 @@ const DMG = {
   physCrit: { col: '#ffcf3a', stroke: '#5a1a00', size: 16 },
   magic: { col: '#8fe8ff', stroke: '#06203a', size: 10 },
   magicCrit: { col: '#ff7aff', stroke: '#2a0640', size: 16 },
+  /** 🌑 divine content: gold numbers — the divine power at work (systems/divine.ts) */
+  divine: { col: '#ffe680', stroke: '#5a3a00', size: 12 },
+  divineCrit: { col: '#fff4b0', stroke: '#7a3a00', size: 18 },
 };
 
 const AURA = [0.32, 0.42, 0.55, 0.75, 0.95, 1.25];
@@ -241,7 +245,7 @@ export class Combat {
   }
 
   /** Daily dungeon: waves of the land's monsters, then its boss. They fight back (challenge mode) and never respawn. */
-  dungeon: { wave: number; left: number; onWave: (w: number) => void; onClear: () => void; /** (cave) the scene starts each wave as the hero walks on */ onWaveDone?: () => void; /** 🗼 the tower floor (one wave) */ tower?: number } | null = null;
+  dungeon: { wave: number; left: number; onWave: (w: number) => void; onClear: () => void; /** (cave) the scene starts each wave as the hero walks on */ onWaveDone?: () => void; /** 🗼 the tower floor (one wave) */ tower?: number; /** ☁ the sky dungeon's tier */ sky?: number; /** ☁ when its boss came */ skyBossT?: number } | null = null;
   startDungeon(li: number, level: number, pick: () => { x: number; y: number }, onWave: (w: number) => void, onClear: () => void, onWaveDone?: () => void) {
     this.stage = dungeonStage(li, level); this.pickSpot = pick; this.bossSpot = null;
     this.dungeon = { wave: 0, left: 0, onWave, onClear, onWaveDone }; if (!onWaveDone) this.nextWave();   // (cave: the first wave waits down the tunnel)
@@ -251,8 +255,23 @@ export class Combat {
     TOWER_CUR.f = f; this.stage = towerStage(f); this.pickSpot = pick; this.bossSpot = null;
     this.dungeon = { wave: 0, left: 0, onWave, onClear, onWaveDone: () => undefined, tower: f };
   }
+  /** ☁ the sky dungeon (systems/divine.ts): SKY_WAVES packs ahead along the lane, then the boss alone (enraged after 3 minutes) */
+  startSky(t: number, pick: () => { x: number; y: number }, bossAt: () => { x: number; y: number }, onWave: (w: number) => void, onClear: () => void) {
+    SKY_CUR.t = t; this.stage = skyStage(t); this.pickSpot = pick; this.bossSpot = null; this.skyBossAt = bossAt;
+    this.dungeon = { wave: 0, left: 0, onWave, onClear, sky: t }; this.nextWave();
+  }
+  private skyBossAt: () => { x: number; y: number } = () => ({ x: 0, y: 0 });
   nextWave() {
     const d = this.dungeon!, L = this.stage!.land;
+    if (d.sky) {
+      if (d.wave < SKY_WAVES) { for (let i = 0; i < SKY_WAVE_MOBS; i++) { const p = this.pickSpot!(); this.spawn(L.mobs[(i + d.wave) % L.mobs.length], p.x, p.y, false); } d.left = SKY_WAVE_MOBS; }
+      else {
+        const p = this.skyBossAt(); this.spawn(L.boss!, p.x, p.y, true); d.left = 1; d.skyBossT = this.s.time.now;
+        const m = this.mons[this.mons.length - 1], t0 = d.skyBossT;
+        this.s.time.delayedCall(SKY_ENRAGE_MS, () => { if (!m.alive || this.dungeon?.skyBossT !== t0) return; m.atk = Math.round(m.atk * SKY_ENRAGE_K); m.sp.setTint(0xff9a7a); bus.emit(EV.TOAST, `🔥 ${m.m.name} คลั่ง! โจมตีแรงขึ้น 3 เท่า`, '#ff6a5a'); });
+      }
+      d.wave++; d.onWave(d.wave); return;
+    }
     if (d.tower) {   // 🗼 (director 28 Nov) packs down the floor's tunnel one after another, then the hall: a boss floor's boss + 2 guards, else a big pack
       const W = towerWaves(d.tower);
       if (d.wave < W.length) { const n = W[d.wave]; for (let i = 0; i < n; i++) { const p = this.pickSpot!(); this.spawn(L.mobs[(i + d.wave) % L.mobs.length], p.x, p.y, false); } d.left = n; }
@@ -340,7 +359,8 @@ export class Combat {
     const reg = { sid: reg0.sid, elite: online ? false : reg0.elite };   // online: the server says later whether it is golden   // the server names the spawn and decides golden monsters
     if (reg.elite) st.hp *= 5;
     if (this.dungeon && !boss) st.hp = Math.round(st.hp * dungeonHpK(this.stage!.level));   // (timed waves: less of the gear HP)
-    if (this.dungeon?.tower) { const k = towerK(this.dungeon.tower) * (boss ? 1.15 : 1); st.hp = Math.round(st.hp * k); st.atk = Math.round(st.atk * k); }   // (🗼 the floor's own toughness)
+    if (this.dungeon?.sky) { const q = boss ? skyBoss(this.dungeon.sky) : skyMob(this.dungeon.sky); st.hp = q.hp; st.atk = q.atk; st.def = q.def; }   // (☁ the tier's numbers — the server checks the same)
+    else if (this.dungeon?.tower) { const k = towerK(this.dungeon.tower) * (boss ? 1.15 : 1); st.hp = Math.round(st.hp * k); st.atk = Math.round(st.atk * k); }   // (🗼 the floor's own toughness)
     else if (this.dungeon) { const k = boss ? 1.15 : 1 + DUNGEON_WAVE_K * this.dungeon.wave; st.hp = Math.round(st.hp * k); st.atk = Math.round(st.atk * k); }   // (🕳 each wave down the tunnel is tougher — director 27 Nov)
     if (isPvp(this.stage?.n ?? 0)) { st.hp = Math.round(st.hp * PVP_MON_HP); st.atk = Math.round(st.atk * PVP_MON_ATK); }   // (⚔ battlefield: tough, soft-hitting)
     if (isFpk(this.stage?.n ?? 0)) { { const ek = reg.elite ? 5 : 1; st.hp = fpkMonHp(st.hp / ek, derive(S()), S().cls === 'mage', st.def) * ek; } st.atk = Math.round(st.atk * FPK_MON.atk); }   // (🩸 tough for the hero who fights here — systems/fpk.ts)   // (🩸 Free PK: tougher, harder hits — systems/fpk.ts)
@@ -835,15 +855,24 @@ export class Combat {
       onComplete: () => { if (m.alive) this.vfx.dust(m.x, m.y, 4, 10); } });
     this.s.tweens.add({ targets: m.sp, scaleY: { from: m.sp.scaleY * 0.85, to: m.sp.scaleY }, duration: 340, ease: 'Back.easeOut' });   // a crouch, then the jump
   }
+  /** 🌑 the divine power at work on this map: damage dealt (k) and taken (tk) — null off the divine maps / sky dungeon (read once a second) */
+  private dvAt = -1e9; private dvC: { k: number; tk: number; dp: number; req: number } | null = null;
+  divNow() {
+    const n = this.stage?.n ?? 0, now = this.s.time.now;
+    if (!isDivine(n) && !isSky(n)) return null;
+    if (now - this.dvAt > 1000 || !this.dvC) { this.dvAt = now; const dp = divinePower(S()), req = isSky(n) ? skyReq(SKY_CUR.t) : divMapOf(n)!.req; this.dvC = { k: divK(dp, req), tk: takeK(dp, req), dp, req }; }
+    return this.dvC;
+  }
   hurtMon(m: Mon, dmg: number, crit: boolean, magic = false, fxDone = false) {
     if (this.pvpOnly) return;   // (🩸 director 2 Dec: in "hit people" mode nothing ever touches a monster — no damage, no thorns, no area skill)
     if (!m.alive) return;
+    const dv = this.divNow(); if (dv) dmg = Math.max(1, Math.round(dmg * dv.k));   // (🌑 the one choke point: every hit, skill and auto alike)
     const net = this.live;
     const viaRoom = !!net && !m.local;
     if (viaRoom) { net!.dmg(m.sid, dmg); m.tgt = undefined; } else m.hp -= dmg;   // online the room takes the HP off and says when it dies
     m.hitT = this.s.time.now; this.fightT = m.hitT;
     if (this.s.time.now > this.hitSfxT) { this.hitSfxT = this.s.time.now + 70; sfx.hitBy(atkLine(S().cls, this.s.hero.texture.key.startsWith('c_hg') ? 'hg' : ''), crit); }   // (the hit sound by class line)
-    const st = magic ? (crit ? DMG.magicCrit : DMG.magic) : (crit ? DMG.physCrit : DMG.phys);
+    const st = dv ? (crit ? DMG.divineCrit : DMG.divine) : magic ? (crit ? DMG.magicCrit : DMG.magic) : (crit ? DMG.physCrit : DMG.phys);
     this.dmgText(m.x + (Math.random() - 0.5) * 10, m.y - m.m.size * 0.75, dmg, st, crit, magic);
     if (fxDone) { /* the PixelLab hit effect is the only one (no stacked effects) */ }
     else if (!magic) this.vfx.impact(m.x, m.y - m.m.size * 0.4, crit ? 0xffd040 : 0xfff4dc, crit);
@@ -909,7 +938,7 @@ export class Combat {
   /** show a kill's reward: EXP / gold numbers, loot on the ground, level up, bounty / golden news */
   reward(at: { x: number; y: number; boss: boolean; big?: boolean }, r: ReturnType<typeof act<'kill'>>) {
     const m = at, s = S();
-    if (this.dungeon) { const d = this.dungeon; if (--d.left <= 0) { if (d.tower ? d.wave > towerWaves(d.tower).length : d.wave > DUNGEON_WAVES.length) this.s.time.delayedCall(50, d.onClear); else if (d.onWaveDone) d.onWaveDone(); else this.s.time.delayedCall(1500, () => this.s.sys.isActive() && this.nextWave()); } }
+    if (this.dungeon) { const d = this.dungeon; if (--d.left <= 0) { if (d.sky ? d.wave > SKY_WAVES : d.tower ? d.wave > towerWaves(d.tower).length : d.wave > DUNGEON_WAVES.length) this.s.time.delayedCall(50, d.onClear); else if (d.onWaveDone) d.onWaveDone(); else this.s.time.delayedCall(1500, () => this.s.sys.isActive() && this.nextWave()); } }
     if (refused(r)) { if (r.refused !== 'paid' && r.refused !== 'quiet') this.float(m.x, m.y - 20, `⛔ เซิร์ฟไม่รับ (${r.refused})`, '#ff8a6a', 8); return; }   // ('paid': a resend of a kill already paid — nothing to show)   // (the reason: a player's screenshot tells us which check)
     const bty = (r as { bounty?: { gold: number; name: string; dragon?: boolean } }).bounty;
     if (bty?.dragon) { bus.emit(EV.TOAST, '🐉✦ ลิมิเต็ด! ได้ "มังกรเพลิงนิรันดร์" — สัตว์ขี่ในตำนาน! (เมนู → 🐎 สัตว์ขี่)', '#ff9a3a'); { const pil = fx2(this.s, 'fx_drop_sl', m.x, m.y, m.y + 2, 1.2); this.s.time.delayedCall(3000, () => pil?.destroy()); } this.s.cameras.main.flash(300, 255, 140, 40); }   // (player report 16 Nov: the pillar loops — it stayed on the ground for good, looking like loot nobody could pick up)
@@ -1207,8 +1236,10 @@ export class Combat {
         this.spawn(f.mob, x, y, !!boss, undefined, { sid, elite: !!elite }); m = this.mons[this.mons.length - 1];
         m.animal = !!MONSTERS[f.mob.kind]?.animal; m.sp.setAlpha(0); this.s.tweens.add({ targets: m.sp, alpha: 1, duration: 400 });
         if (isHeaven(this.stage?.n ?? 0) && lv && !wb) { const sc0 = scaleStats(MONSTERS[f.mob.kind], lv, !!boss); m.atk = Math.round(sc0.atk * HEAVEN_MON.atk); m.def = sc0.def; }   // (🪽 the room's level for this band)
+        if (isDivine(this.stage?.n ?? 0)) { const dm = divMob(this.stage!.n, !!elite)!; m.atk = wb ? divBoss(this.stage!.n, 1)!.atk : dm.atk; m.def = dm.def; }   // (🌑 the room's numbers — systems/divine.ts)
         if (isRaid(this.stage?.n ?? 0)) m.atk = raidAtk(lv || S().level, raidFlag.wave);   // (⚔ the raid: every raider hits as hard as a monster of the raid's level — the strongest hero's; the weak fall first)
-        if (wb) { m.wb = true; m.wbg = key === WB_BOSS.key; m.atk = Math.round(scaleStats(MONSTERS[f.mob.kind], lv || this.stage?.level || 1, true).atk * WB.atk * (isHeaven(this.stage?.n ?? 0) ? HEAVEN_BOSS.atk : 1)); fx2(this.s, 'fx_boss_spawn', x, y, y + 1, 1.4); }
+        if (wb && isDivine(this.stage?.n ?? 0)) { m.wb = true; fx2(this.s, 'fx_boss_spawn', x, y, y + 1, 1.4); }
+        else if (wb) { m.wb = true; m.wbg = key === WB_BOSS.key; m.atk = Math.round(scaleStats(MONSTERS[f.mob.kind], lv || this.stage?.level || 1, true).atk * WB.atk * (isHeaven(this.stage?.n ?? 0) ? HEAVEN_BOSS.atk : 1)); fx2(this.s, 'fx_boss_spawn', x, y, y + 1, 1.4); }
       }
       if (!m.alive) continue;
       m.nx = x; m.ny = y; m.dir = d; m.mvF = mv; m.atF = at; m.max = max; if (hp !== undefined) m.hp = hp;
@@ -1233,7 +1264,11 @@ export class Combat {
     else if (e.t === 'wb') {   // a roaming boss: a minute's warning, its arrival, its leaving
       if (e.k === 'warn') { bus.emit(EV.TOAST, '⚠ ลางร้าย... ฟ้าเริ่มมืด บอสเร่ร่อนกำลังจะมาที่แผนที่นี้ในอีก 1 นาที!', '#ff9a7a'); sfx.bossRoar(); this.s.cameras.main.flash(400, 60, 0, 20); }
       else if (e.k === 'spawn') { this.charReady(e.key); bus.emit(EV.TOAST, `👹 บอสเร่ร่อน "${e.name}" ปรากฏตัวแล้ว! รุมตีได้ — ทอง/EXP แบ่งตามดาเมจ ทุกคนที่ช่วยตีได้ลุ้นไอเท็ม`, '#ff6a5a'); sfx.bossRoar(); this.wbAt = { x: e.x, y: e.y, name: e.name, sid: e.sid }; }
-      else { bus.emit(EV.TOAST, `💨 ${e.name} หายไปแล้ว...`, '#c8b89a'); this.wbAt = null; }
+      else if (e.k === 'shield') { bus.emit(EV.TOAST, `🛡 ${e.name} สร้างโล่ศักดิ์สิทธิ์! ทำลายให้ได้ใน 15 วินาที ไม่งั้นระเบิดใส่ทุกคน`, '#ffe680'); sfx.bossRoar(); const m = find(e.sid); if (m) { m.shUntil = this.s.time.now + 15000; m.sp.setTint(0xfff0a0); } }
+      else if (e.k === 'broken') { bus.emit(EV.TOAST, `✨ โล่ของ ${e.name} แตกแล้ว!`, '#9aff9a'); const m = find(e.sid); if (m) { m.shUntil = 0; m.sp.clearTint(); } }
+      else if (e.k === 'blast') { bus.emit(EV.TOAST, `💥 โล่ของ ${e.name} ระเบิด!`, '#ff6a5a'); this.s.cameras.main.flash(300, 255, 240, 160); const m = find(e.sid); if (m) { m.shUntil = 0; m.sp.clearTint(); } }
+      else if (e.k === 'rage') { bus.emit(EV.TOAST, `🔥 ${e.name} คลั่ง! โจมตีเร็วขึ้น`, '#ff8a5a'); sfx.bossRoar(); }
+      else if (e.k === 'leave') { bus.emit(EV.TOAST, `💨 ${e.name} หายไปแล้ว...`, '#c8b89a'); this.wbAt = null; }
     }
     else if (e.t === 'mhp') {
       const m = find(e.sid); if (!m || !m.alive) return;
@@ -1249,7 +1284,9 @@ export class Combat {
       if (e.k === 'stun') { m.dir = dirOf(h.x - m.x, h.y - m.y); if (hasAnim(m.m.key, 'attack')) playAnim(m.sp, m.m.key, 'attack', m.dir, false); this.s.stunHero(700, m.x, m.y); return; }
       const land = () => {
         if (!m.alive || this.s.dead) return;
-        const mult = e.k === 'special' ? 2.2 : e.k === 'charge' ? 1.3 : 1, crit = e.k === 'hit' || e.k === 'shot' ? 0.05 : 0;
+        if (e.k === 'blast') { const dmg = Math.round(d.maxHp * SHIELD_BLAST); this.takeHit(m, dmg); sfx.hurt(); this.s.cameras.main.shake(300, 0.012); this.float(h.x, h.y - 40, `-${dmg}`, '#ff4a3a', 15); if (s.hp <= 0) this.s.heroDie(); return; }   // (🌑 the divine boss's shield was not broken in time)
+        const tk = this.divNow()?.tk ?? 1;   // (🌑 below the map's divine power: up to ×2 damage taken)
+        const mult = (e.k === 'special' ? 2.2 : e.k === 'charge' ? 1.3 : 1) * tk, crit = e.k === 'hit' || e.k === 'shot' ? 0.05 : 0;
         // 🌋 the world boss hits a share of the hero's max HP (director: potions and mana run out, heroes fall, go farm more)
         const r = m.wbg ? (e.k !== 'special' && Math.random() < d.evade * 0.5 ? { dmg: 0, crit: false, miss: true } : { dmg: Math.round(d.maxHp * (WB_HIT[e.k as keyof typeof WB_HIT] ?? 0.13) * (0.9 + Math.random() * 0.2)), crit: false, miss: false })
           : calcDamage(m.atk * mult, d.def, 1, crit, Math.random, e.k === 'special' ? 0 : d.evade);

@@ -1351,12 +1351,99 @@
   "zip": 1
  },
  "mo26": {
-  "cid": "00ddf6f9-4059-4150-bf55-7d370ba73ce3"
+  "cid": "00ddf6f9-4059-4150-bf55-7d370ba73ce3",
+  "walk": "done",
+  "attack": "done",
+  "zip": 1
  },
  "mo27": {
-  "cid": "e677be51-5a97-4e9e-804b-c56375b4674e"
+  "cid": "e677be51-5a97-4e9e-804b-c56375b4674e",
+  "walk": "done",
+  "attack": "done",
+  "zip": 1
  },
  "mo28": {
-  "cid": "19d6b8b6-a2f4-4316-8aeb-c2b15cb1c040"
+  "cid": "19d6b8b6-a2f4-4316-8aeb-c2b15cb1c040",
+  "walk": "done",
+  "attack": "done",
+  "zip": 1
+ },
+ "mo29": {
+  "cid": "5778dae1-68aa-4f04-ac1f-bd5b1cbbd2c1",
+  "walk": "done",
+  "attack": "done",
+  "zip": 1
+ },
+ "mo30": {
+  "cid": "2b7dd643-ceed-4661-af99-5e6d2b2f3ada",
+  "walk": "done",
+  "attack": "done",
+  "zip": 1
+ },
+ "mo31": {
+  "cid": "3e55c716-882b-4097-b0c0-67fa66a6052f",
+  "walk": "done",
+  "attack": "done",
+  "zip": 1
+ },
+ "mo32": {
+  "cid": "51db6eb0-5a7a-43bd-beb9-d8a6e5c8aca8",
+  "walk": "done",
+  "attack": "done",
+  "zip": 1
+ },
+ "mo33": {
+  "cid": "e7106ab3-6659-4bd8-b482-f832d550d5bb",
+  "walk": "done",
+  "attack": "done",
+  "zip": 1
+ },
+ "mo34": {
+  "cid": "41574246-586d-4e16-81b6-a4a058ee2bed",
+  "walk": "done",
+  "attack": "done",
+  "zip": 1
+ },
+ "mo35": {
+  "cid": "973daa2d-b309-4070-904f-32cdce611a20",
+  "walk": "done",
+  "attack": "done",
+  "zip": 1
+ },
+ "mo36": {
+  "cid": "11c604ff-b037-4c8f-8daf-bdde6f608a68",
+  "walk": "done",
+  "attack": "done",
+  "zip": 1
+ },
+ "bs10": {
+  "cid": "e29c78d4-9905-4f7d-b699-83cef6350c04",
+  "walk": "done",
+  "attack": "done",
+  "special": "done",
+  "die": "done",
+  "zip": 1
+ },
+ "bs11": {
+  "cid": "58e968bf-40c6-451c-8705-38c81c253e95",
+  "walk": "done",
+  "attack": "done",
+  "special": "done",
+  "die": "done",
+  "zip": 1
+ },
+ "bs12": {
+  "cid": "54fa90b3-76bc-44e3-9aea-7112be0bee5c",
+  "walk": "done",
+  "attack": "done",
+  "special": "done",
+  "die": "done",
+  "zip": 1
+ },
+ "bs13": {
+  "cid": "053c6a41-2b2f-4f35-9356-b397430938e6",
+  "walk": "done",
+  "attack": "done",
+  "special": "done"
  }
 }
