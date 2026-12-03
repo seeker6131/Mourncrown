@@ -971,7 +971,7 @@ const EN: Record<string, string> = {
   "วิธีเป็นเทพ ทีละขั้น": "The god path, step by step",
   "⚡ ยินดีด้วย! ถึงเลเวล 100 แล้ว": "\u26a1 Congratulations! You reached level 100",
   "จากนี้ EXP จะกลายเป็น ⭐ ดาว (สูงสุด 300)": "From now on EXP becomes \u2b50 stars (max 300)",
-  "ตัวเลขทั้งหมดในร่างเทพโต ×10 — เหมือนจุติใหม่": "Every number in god form grows \u00d710, like being reborn",
+  "ในแดนเทพ ตัวเลขร่างเทพโต ×10 — เหมือนจุติใหม่": "In the divine lands every god-form number grows \u00d710, like being reborn",
   "ไปที่ 🏛 วิหารเทพ ทางเหนือ-ตะวันตกของหมู่บ้าน": "Go to the \ud83c\udfdb God Temple in the north-west of the village",
   "ใส่ดาวใน 3 สาย: ⚔ โจมตี / 🛡 อึด / 🌾 ฟาร์ม (ไม่มีผลใน PvP)": "Put stars in 3 branches: \u2694 Attack / \ud83d\udee1 Survival / \ud83c\udf3e Farming (no effect in PvP)",
   "ใช้ขนนกเทวา + ทอง + เผาชิ้นแรร์เดียวกัน": "Costs angel feathers + gold + burning pieces of the same rarity",
