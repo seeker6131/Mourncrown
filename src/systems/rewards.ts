@@ -44,12 +44,19 @@ const between = (rnd: () => number, a: number, b: number) => a + Math.floor(rnd(
 /** elite = a golden monster (5x HP): 5x gold, 3x EXP, a sure gear drop one rarity higher, 15% chance it is a set piece */
 /** give = where loot goes (default: straight into the bag; the server drops it on the ground instead) */
 export type Give = (id: string, qty: number, gear?: { rar?: number; aff?: { k: string; v: number }[]; set?: string }) => boolean;
+/** 💰 how often an ordinary monster drops gold (director 4 Dec: 0.6 → 0.75) */
+export const GOLD_CHANCE = 0.75;
+/** 🌑 extra gold in the divine lands / sky stairs (director 4 Dec: the awakening costs millions) */
+export const DIV_GOLD_K = 1.5;
 export function applyKill(s: GameState, stageN: number, mon: StageMon, boss: boolean, lastOfStage: boolean, rnd: () => number = Math.random, elite = false, give: Give = (id, q, g) => addItem(s, id, q, 0, g), lvOver = 0): KillResult {
   const st0 = stageOf(stageN, s.level), st = lvOver ? { ...st0, level: lvOver } : st0, base = MONSTERS[mon.kind], sc = scaleStats(base, st.level, boss), d = derive(s);   // (lvOver: 🪽 the heaven room's level)
   const animal = !!base.animal;
   const vip = ((s as GameState & { vipUntil?: number }).vipUntil ?? 0) > Date.now(), pay = animal ? 1 : payOf(stageN, boss);
   const eg = !animal && !boss && isFpk(stageN) ? FPK_EXP_GOLD : !animal && !boss && (isDivine(stageN) || isSky(stageN)) ? DIV_EXP_K : pay;   // (🌑 divine maps: each kill is long — systems/divine.ts)   // (🩸 Free PK: more EXP and gold than the Fallen Heaven)
-  const gold = animal || (!boss && !elite && rnd() >= 0.4) ? 0 : Math.round(between(rnd, sc.gold[0], sc.gold[1]) * (vip ? 1.3 : 1) * (d.goldBonus ?? 1) * (elite ? 5 : 1) * eg), exp = Math.round(sc.exp * d.expBonus * (base.animal ? 0.5 : 1) * (elite ? 3 : 1) * eg);
+  // (💰 director 4 Dec "gold burns too fast — the new systems cost a lot": ordinary monsters drop gold 75% of the time (was 60%),
+  //  and the divine lands / sky stairs pay ×1.5 more gold on top — where the awakening's gold is earned)
+  const gk = !animal && !boss && (isDivine(stageN) || isSky(stageN)) ? DIV_GOLD_K : 1;
+  const gold = animal || (!boss && !elite && rnd() >= GOLD_CHANCE) ? 0 : Math.round(between(rnd, sc.gold[0], sc.gold[1]) * (vip ? 1.3 : 1) * (d.goldBonus ?? 1) * (elite ? 5 : 1) * eg * gk), exp = Math.round(sc.exp * d.expBonus * (base.animal ? 0.5 : 1) * (elite ? 3 : 1) * eg);
   s.gold += gold;
   (s as GameState & { tdKills?: number }).tdKills = ((s as GameState & { tdKills?: number }).tdKills ?? 0) + 1;
   wkAdd(s, 'kills', 1);   // (🏆 the weekly board)

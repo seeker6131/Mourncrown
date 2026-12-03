@@ -34,7 +34,7 @@ export function itemSources(d: ItemDef): string[] {
   if (d.id === 'mat_crown') out.push('บอสดันเจี้ยนบันไดสู่สรวงขั้น 15+');
   if (d.id === 'dng_ticket') out.push('🎄 กล่องสกินคริสต์มาส');
   if (d.id === 'tonic_exp_god') out.push('🔥 อีเวนต์บูชาเทพ (แลกแต้มที่ผู้เฒ่า)');
-  if (d.id === 'hp_potion_g' || d.id === 'mp_potion_g') out.push('✦ อัปจากยาเก่าในกระเป๋า (ยาใหญ่ 3 หรือยาเล็ก 8 + 1,500 ทอง)');
+  if (d.id === 'hp_potion_g' || d.id === 'mp_potion_g') out.push('✦ อัปจากยาเก่าในกระเป๋า (ยาใหญ่ 3 / ยาเล็ก 8 / ผสมกันได้ + ทองส่วนที่เหลือของราคาร้าน)');
   if (d.id === 'promo_box') out.push('📣 อีเวนต์โพสต์ชวนเพื่อน (แอดมินส่งให้ โพสต์ละ 10 กล่อง)');
   if (d.id === 'secret_box') out.push('มอนทุกแผนที่ (เทวาล่มสลายบ่อยสุด) / บอส / ซื้อ 💎10 (เมนู → 🎁 กล่องลับเทวา) / ตลาดกลาง');
   if (d.id.startsWith('ore_')) out.push('ขุดเหมืองในป่าดงดิบ 🌿');

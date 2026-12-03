@@ -189,8 +189,8 @@ export const ITEMS: Record<string, ItemDef> = {
   mp_potion_l: { id: 'mp_potion_l', name: 'ยามานาใหญ่', type: 'consumable', icon: 'potion_mp_l', desc: 'ฟื้นฟู MP 150 + 25% ของ MP สูงสุด', price: 120, rarity: 1, mana: 150, manaPct: 25, stack: true },   // (player Prx 2 Dec: the mages' mana shield empties MP — a big one like the big HP potion)
   // ✦ (director 4 Dec: "divine potions for the divine lands — old potions from the small forms can be turned into them, not
   //  expensive") a big share of max HP / MP — made from old potions at the potion shelf (systems/potions.ts GOD_POT)
-  hp_potion_g: { id: 'hp_potion_g', name: 'ยาฟื้นพลังเทพ', type: 'consumable', icon: 'potion_hp_l', desc: 'ฟื้นฟู HP 45% ของ HP สูงสุด • ยาสำหรับแดนเทพ (ทำจากยาเก่า)', price: 200, rarity: 3, heal: 0, healPct: 45, stack: true },
-  mp_potion_g: { id: 'mp_potion_g', name: 'ยามานาเทพ', type: 'consumable', icon: 'potion_mp_l', desc: 'ฟื้นฟู MP 60% ของ MP สูงสุด • ยาสำหรับแดนเทพ (ทำจากยาเก่า)', price: 200, rarity: 3, mana: 0, manaPct: 60, stack: true },
+  hp_potion_g: { id: 'hp_potion_g', name: 'ยาฟื้นพลังเทพ', type: 'consumable', icon: 'potion_hp_l', desc: 'ฟื้นฟู HP 45% ของ HP สูงสุด • ยาสำหรับแดนเทพ (ร้านค้า หรืออัปจากยาเก่า)', price: 2000, rarity: 3, heal: 0, healPct: 45, stack: true },
+  mp_potion_g: { id: 'mp_potion_g', name: 'ยามานาเทพ', type: 'consumable', icon: 'potion_mp_l', desc: 'ฟื้นฟู MP 60% ของ MP สูงสุด • ยาสำหรับแดนเทพ (ร้านค้า หรืออัปจากยาเก่า)', price: 2000, rarity: 3, mana: 0, manaPct: 60, stack: true },
   // Materials
   slime_gel: { id: 'slime_gel', name: 'เจลสไลม์', type: 'material', icon: 'gel', desc: 'เจลเหนียวหนืด ขายได้', price: 8, rarity: 0, stack: true },
   spore_cap: { id: 'spore_cap', name: 'หมวกเห็ดสปอร์', type: 'material', icon: 'spore', desc: 'วัตถุดิบเควสต์และยา', price: 12, rarity: 0, stack: true },
@@ -236,7 +236,7 @@ export function itemDef(id: string): ItemDef {
 }
 
 /** the NPC shop sells supplies, not gear (gear comes from drops, the forge and the player market) */
-export const SHOP_STOCK = ['hp_potion', 'hp_potion_l', 'mp_potion', 'mp_potion_l', 'scroll_return', 'ration', 'tonic_atk', 'tonic_def', 'tonic_exp', 'tonic_stamina', 'mana_shard'];
+export const SHOP_STOCK = ['hp_potion', 'hp_potion_l', 'mp_potion', 'mp_potion_l', 'hp_potion_g', 'mp_potion_g', 'scroll_return', 'ration', 'tonic_atk', 'tonic_def', 'tonic_exp', 'tonic_stamina', 'mana_shard'];
 /** mana crystals the shop sells per day */
 export const SHOP_SHARD_DAILY = 5;
 

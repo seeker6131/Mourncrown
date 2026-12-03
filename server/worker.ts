@@ -2,6 +2,7 @@
 import { packK, budAfter } from '../src/server/hitCap';
 import { comeback } from '../src/systems/comeback';
 import { weekId, weekEnd, wkPay, wkExpire, WK_BOARDS, type WkBoard } from '../src/systems/weekly';
+import { AT_BOARDS, AT_SHOW, AT_ADMIN, atBuild, atSnap, atRows, atMine, type AtLists, type AtSnap, type AtBoard } from '../src/systems/allTime';
 import { fashionScore, fashionShow, honourGuard, type FParts } from '../src/systems/fashion';
 import { podiumLook, type PLook } from '../src/systems/podium';
 import { skinOn, setSkinEv, skinEvOn, SG_EVENT_DAYS, SKIN_EV_FIRST, SKIN_EV_XMAS, XMAS_END, type SkinEv } from '../src/systems/skinGacha';
@@ -211,6 +212,34 @@ async function wkBoards(env: Env) {
     (out.last as Record<string, unknown>)[b.k] = (await wkTop(env, w - 1, b.k, 3)).map(r => ({ name: r.name ?? '?', v: r.v }));
   }
   wkBoardC = { at: now, w, out }; return out;
+}
+// 🏛 the all-time boards (src/systems/allTime.ts): every real player's save at most a minute old (a save reaches the database
+// within 30 s), worked out here and kept a minute; an hourly snapshot of the top 200 in kv 'atS:<hour>' gives the 24-hour growth
+let atC: { at: number; L: AtLists; old: AtSnap | null } | null = null;
+async function atLists(env: Env) {
+  const now = Date.now();
+  if (atC && now - atC.at < 60000) return atC;
+  const admins = (env.ADMINS ?? '').split(',').filter(Boolean), notAdmin = admins.length ? `AND a.id NOT IN (${admins.map((_, i) => `?${i + 1}`).join(',')})` : '';
+  // (only saves that can reach a board: the rest of the server's 1,500+ saves are never read)
+  const maybe = "(CAST(json_extract(s.data,'$.level') AS INTEGER) >= 30 OR json_extract(s.data,'$.alts') IS NOT NULL OR CAST(json_extract(s.data,'$.gold') AS INTEGER) >= 50000 OR json_extract(s.data,'$.twTop') > 0 OR CAST(json_extract(s.data,'$.tw.best') AS INTEGER) >= 10)";
+  const rows = (await env.DB.prepare(`SELECT s.id, a.name AS name, s.data FROM saves s JOIN accounts a ON a.id = s.id WHERE ${WK_REAL} ${notAdmin} AND ${maybe}`).bind(...admins).all<{ id: string; name: string | null; data: string }>()).results;
+  const saves: { id: string; name: string | null; s: GameState }[] = [];
+  for (const r of rows) { try { saves.push({ id: r.id, name: r.name, s: JSON.parse(r.data) as GameState }); } catch { /* a broken save: not on the boards */ } }
+  const L = atBuild(saves), hour = Math.floor(now / 3600000), hk = 'atS:' + hour;
+  try {
+    if (!(await env.DB.prepare('SELECT 1 AS x FROM kv WHERE k = ?').bind(hk).first())) {
+      await kvSet(env, hk, JSON.stringify(atSnap(L)));
+      await env.DB.prepare("DELETE FROM kv WHERE k LIKE 'atS:%' AND at < ?").bind(now - 50 * 3600000).run();
+    }
+  } catch { /* the snapshot waits for the next minute */ }
+  let old: AtSnap | null = null;
+  try { const o = await env.DB.prepare("SELECT v FROM kv WHERE k LIKE 'atS:%' AND at <= ? AND at >= ? ORDER BY at DESC LIMIT 1").bind(now - 24 * 3600000, now - 48 * 3600000).first<{ v: string }>(); if (o?.v) old = JSON.parse(o.v) as AtSnap; } catch { old = null; }
+  atC = { at: now, L, old }; return atC;
+}
+async function atView(env: Env, meId: string) {
+  const c = await atLists(env), boards: Record<string, unknown> = {}, mine: Record<string, unknown> = {};
+  for (const b of AT_BOARDS) { boards[b.k] = atRows(c.L, b.k, c.old, AT_SHOW).map(({ key: _k, ...r }) => r); mine[b.k] = atMine(c.L, b.k, meId); }
+  return { at: c.at, has24: !!c.old, boards, mine };
 }
 let fashionC: { at: number; out: unknown } | null = null;
 /** 👑 the fashion thrones (src/systems/fashion.ts): the 3 richest wardrobes among real players, with their looks, rarest pet and
@@ -487,6 +516,21 @@ export default {
 
       // 🌋 the world boss board (the event window: HP, the top 100, my place)
       if (path === '/weekly') return json(req, await wkBoards(env));
+      if (path === '/alltime') return json(req, await atView(env, me.id));   // 🏛 the all-time boards: top 20 + my place
+      // 🚩 "this one grew too fast" from the all-time boards → the back office's reports (never mutes or bans anyone by itself)
+      if (path === '/atReport' && req.method === 'POST') {
+        const b = await req.json().catch(() => ({})) as { board?: string; rank?: number };
+        const c = await atLists(env), k = String(b.board ?? '') as AtBoard, i = Math.floor(Number(b.rank)) - 1;
+        const e = AT_BOARDS.some(q => q.k === k) && i >= 0 && i < AT_SHOW ? c.L[k][i] : undefined;
+        if (!e || e.id === me.id) return json(req, { error: 'target' }, 400);
+        const now = Date.now(), day = now - 86400000;
+        const mine = await env.DB.prepare("SELECT COUNT(*) AS n, SUM(target = ?) AS same FROM reports WHERE by_id = ? AND at > ? AND room = 'alltime'").bind(e.id, me.id, day).first<{ n: number; same: number }>();
+        if ((mine?.same ?? 0) > 0) return json(req, { ok: true, again: true });
+        if ((mine?.n ?? 0) >= 10) return json(req, { error: 'limit' }, 429);
+        const prev = c.old?.[k]?.[e.key];
+        await env.DB.prepare('INSERT INTO reports (at, by_id, target, room, text) VALUES (?, ?, ?, ?, ?)').bind(now, me.id, e.id, 'alltime', `🏛 ${k} #${i + 1} ${e.name}: ${e.v}${prev !== undefined ? ` (24 ชม.ก่อน ${prev})` : ''}`.slice(0, 120)).run();
+        return json(req, { ok: true });
+      }
       if (path === '/fashion') return json(req, await fashionTop(env));
       if (path === '/arena') { const a = await arenaOf(env), now = Date.now(); return json(req, { phase: arenaPhase(a, now), ...(a && arenaPhase(a, now) !== 'closed' ? { start: a.start, fightAt: arenaFightAt(a), ends: arenaEnds(a), pot: a.pot ?? 0 } : {}) }); }   // ⚔ the Golden Temple event: open or not   // 👑 the fashion thrones (src/systems/fashion.ts)
       // 📣 the post event: a player sends the screenshot of a post (Facebook / TikTok / YouTube) → the admins' queue; their own list
@@ -607,6 +651,13 @@ export default {
       }
       // (admin) the latest reports: who, about whom, what was said
       // 👑 the back office (public/admin.html): everything about the game, for the admin accounts only (server/cf.json admins)
+      // 🏛 (admin) the all-time boards, top 100 each, the 🔺 ones first, with the account id to look them up
+      if (path === '/admin/alltime' && isAdminId(env, me.id)) {
+        const c = await atLists(env), out: Record<string, unknown> = {};
+        for (const b of AT_BOARDS) out[b.k] = atRows(c.L, b.k, c.old, AT_ADMIN).map((r, i) => ({ rank: i + 1, id: r.key.split('#')[0], name: r.name, lv: r.lv, v: r.v, up: r.up, hot: r.hot })).sort((x, y) => (y.hot ?? 0) - (x.hot ?? 0) || x.rank - y.rank);
+        const rep = (await env.DB.prepare("SELECT target, COUNT(DISTINCT by_id) AS n FROM reports WHERE room = 'alltime' AND at > ? GROUP BY target").bind(Date.now() - 7 * 86400000).all<{ target: string; n: number }>()).results;
+        return json(req, { at: c.at, has24: !!c.old, boards: out, reports: Object.fromEntries(rep.map(r => [r.target, r.n])) });
+      }
       if (path.startsWith('/admin/') && path === '/admin/arena' && isAdminId(env, me.id)) {   // ⚔ the Golden Temple event: open now / stop now / status
         if (req.method === 'POST') { const b = await req.json() as { action?: string; pot?: number }; const v = b.action === 'open' ? { start: Date.now(), pot: Math.max(0, Math.min(100_000_000, Math.floor(Number(b.pot) || 0))) } : null; await kvSet(env, 'arena', v ? JSON.stringify(v) : ''); arenaC = { at: Date.now(), v }; await flag(env, me.id, 'admin:arena', b.action === 'open' ? 'open' : 'stop');
           if (v) {   // (director 29 Nov: "a big notice to everyone that the event is on") world chat at once + the in-game banner for its 10 minutes

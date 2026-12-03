@@ -135,6 +135,7 @@ describe('☁ the sky dungeon (server)', () => {
     const r = run(s, 4, 1000); expect(r.ok).toBe(true); expect(r.loot.mat_skylight).toBe(4); expect(r.left).toBe(SKY_RUNS - 1);
     const fast = run(s, 4, 200000, SKY_NEED, SKY_MIN_MS - 5000); expect(fast.refused).toBe('fast');
     expect(handlers.enterMap(s, { n: SKY, t: 1 } as never, ctx(400000))).toMatchObject({ ok: true });
+    handlers.enterMap(s, { n: 0 }, ctx(450000));   // (went home: the same tier again is a new run)
     expect(handlers.enterMap(s, { n: SKY, t: 1 } as never, ctx(500000))).toEqual({ refused: 'runs' });
   });
   it('a clear without its boss / its kills is refused; another map in between ends the run', () => {
@@ -143,21 +144,49 @@ describe('☁ the sky dungeon (server)', () => {
     handlers.enterMap(s, { n: SKY, t: 2 } as never, ctx(300000)); handlers.enterMap(s, { n: 510 }, ctx(301000));
     expect((handlers.skyClear(s, {}, ctx(400000)) as { refused?: string }).refused).toBe('map');
   });
+  it('🐞 Tom 4 Dec: a reconnect mid-run goes on (no 2nd run, kills kept); lost server memory still pays the run', () => {
+    useMem(newMem()); const s = hero(100, 200), L = skyLand(1); SKY_CUR.t = 1;
+    expect(handlers.enterMap(s, { n: SKY, t: 1 } as never, ctx(1000))).toMatchObject({ ok: true, left: SKY_RUNS - 1 });
+    for (let i = 0; i < 10; i++) { const m = L.mobs[i % L.mobs.length], sp = handlers.spawn(s, { key: m.key, boss: false }, ctx(1010 + i)) as { sid: number }; handlers.kill(s, { sid: sp.sid, kind: m.kind, key: m.key, name: m.name, size: m.size, boss: false, share: 1, n: SKY }, { ...ctx(2000 + i * 3000), admin: true }); }
+    expect(handlers.enterMap(s, { n: SKY, t: 1 } as never, ctx(40000))).toMatchObject({ ok: true, left: SKY_RUNS - 1, again: true });   // (the reconnect)
+    for (let i = 10; i < SKY_NEED; i++) { const boss = i === SKY_NEED - 1, m = boss ? L.boss! : L.mobs[i % L.mobs.length], sp = handlers.spawn(s, { key: m.key, boss }, ctx(40010 + i)) as { sid: number }; handlers.kill(s, { sid: sp.sid, kind: m.kind, key: m.key, name: m.name, size: m.size, boss, share: 1, n: SKY }, { ...ctx(41000 + i * 2000), admin: true }); }
+    expect((handlers.skyClear(s, {}, ctx(90000, rnd)) as { ok?: boolean }).ok).toBe(true);
+    // (the server restarted mid-run: a new memory, the run kept on the character)
+    expect(handlers.enterMap(s, { n: SKY, t: 1 } as never, ctx(200000))).toMatchObject({ ok: true }); useMem(newMem());
+    expect((handlers.skyClear(s, {}, ctx(200000 + SKY_MIN_MS - 1000, rnd)) as { refused?: string }).refused).toBe('fast');
+    expect((handlers.skyClear(s, {}, ctx(290000, rnd)) as { ok?: boolean }).ok).toBe(true);
+    expect((handlers.skyClear(s, {}, ctx(291000, rnd)) as { again?: boolean }).again).toBe(true);   // (paid once)
+  });
 });
 
-import { GOD_POT, pickPotion, setPotGodFirst } from '../src/systems/potions';
+import { pickPotion, setPotGodFirst, potPlan } from '../src/systems/potions';
+import { itemDef, SHOP_STOCK } from '../src/data/items';
 describe('✦ divine potions (director 4 Dec)', () => {
-  it('old potions + a little gold make one; checked by the server; first in the divine lands, last elsewhere', () => {
-    useMem(newMem()); const s = hero(100); s.gold = 10_000;
+  it('old potions (mixed too) + gold make one; never cheaper than the shop; first in the divine lands, last elsewhere', () => {
+    useMem(newMem()); const s = hero(100); s.gold = 100_000;
+    const P = itemDef('hp_potion_g').price, big = itemDef('hp_potion_l').price, small = itemDef('hp_potion').price;
     expect(handlers.potUpgrade(s, { id: 'hp_potion_g', src: 'hp_potion_l' })).toEqual({ refused: 'pots' });
     addItem(s, 'hp_potion_l', 7); addItem(s, 'mp_potion', 8);
     expect(handlers.potUpgrade(s, { id: 'hp_potion_g', src: 'hp_potion_l', n: 2 })).toMatchObject({ ok: true, n: 2 });
-    expect(countItem(s, 'hp_potion_g')).toBe(2); expect(countItem(s, 'hp_potion_l')).toBe(1); expect(s.gold).toBe(10_000 - 2 * GOD_POT.hp_potion_g.gold);
+    expect(countItem(s, 'hp_potion_g')).toBe(2); expect(countItem(s, 'hp_potion_l')).toBe(1);
+    expect(s.gold).toBe(100_000 - 2 * (P - 3 * big));   // (the gold = the shop price minus what the old potions cost)
     expect(handlers.potUpgrade(s, { id: 'mp_potion_g', src: 'mp_potion' })).toMatchObject({ ok: true });
     expect(handlers.potUpgrade(s, { id: 'hp_potion_g', src: 'mp_potion' })).toEqual({ refused: 'bad' });   // (an MP potion never makes an HP one)
+    // (mixed: 1 big + 6 small = 8 + 18 units)
+    s.inventory = s.inventory.filter(i => i.id !== 'hp_potion'); addItem(s, 'hp_potion', 6); expect(potPlan(s, 'hp_potion_g', 'hp_potion')).toEqual({ big: 1, small: 6, gold: P - big - 6 * small });
+    expect(handlers.potUpgrade(s, { id: 'hp_potion_g', src: 'hp_potion' })).toMatchObject({ ok: true }); expect(countItem(s, 'hp_potion_l')).toBe(0); expect(countItem(s, 'hp_potion')).toBe(0);
     addItem(s, 'hp_potion_l', 3); s.gold = 0; expect(handlers.potUpgrade(s, { id: 'hp_potion_g', src: 'hp_potion_l' })).toEqual({ refused: 'gold' });
     addItem(s, 'hp_potion', 3);
     setPotGodFirst(true); expect(pickPotion(s, 'hp')?.id).toBe('hp_potion_g');
     setPotGodFirst(false); expect(pickPotion(s, 'hp')?.id).not.toBe('hp_potion_g');
+  });
+  it('buying old potions to upgrade is never cheaper than the shop (director)', () => {
+    for (const [g, b, sm] of [['hp_potion_g', 'hp_potion_l', 'hp_potion'], ['mp_potion_g', 'mp_potion_l', 'mp_potion']]) {
+      expect(SHOP_STOCK).toContain(g);
+      for (const [nb, ns] of [[3, 0], [0, 8], [2, 3], [1, 6]]) {
+        const s = hero(100); addItem(s, b, nb); addItem(s, sm, ns);
+        const p = potPlan(s, g, nb ? b : sm)!; expect(p.gold + p.big * itemDef(b).price + p.small * itemDef(sm).price).toBeGreaterThanOrEqual(itemDef(g).price);
+      }
+    }
   });
 });

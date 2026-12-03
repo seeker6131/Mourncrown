@@ -2,6 +2,7 @@
 // Settings are the player's own preference (not valuable); drinking still goes through act('useItem') on the server.
 import type { GameState } from '../core/state';
 import { addItem, removeItem } from './inventory';
+import { itemDef } from '../data/items';
 
 export interface PotSet {
   /** drink by itself when low (works with or without AUTO fighting) */
@@ -63,21 +64,39 @@ const HP_IDS = ['hp_potion_l', 'hp_potion', 'hp_potion_g'], MP_IDS = ['mp_potion
 let godFirst = false;
 export const setPotGodFirst = (on: boolean) => { godFirst = on; };
 const GOD_POTS = new Set(['hp_potion_g', 'mp_potion_g']);
-/** ✦ (director 4 Dec) a divine potion from old ones: either kind of the old potion (big or small) + a little gold */
-export const GOD_POT: Record<string, { from: Record<string, number>; gold: number }> = {
-  hp_potion_g: { from: { hp_potion_l: 3, hp_potion: 8 }, gold: 1500 },
-  mp_potion_g: { from: { mp_potion_l: 3, mp_potion: 8 }, gold: 1500 },
+/** ✦ (director 4 Dec) a divine potion from old ones: big and small may be mixed (a big one counts 8, a small one 3, 24 make a
+ *  divine potion = 3 big or 8 small). The gold asked is the shop price minus what the old potions cost in the shop, so buying
+ *  cheap potions to upgrade is never cheaper than the shop (director: "don't let them buy the small ones to upgrade") — only
+ *  old potions already in the bag (drops, the young hero's leftovers) save gold. */
+export const GOD_POT: Record<string, { big: string; small: string }> = {
+  hp_potion_g: { big: 'hp_potion_l', small: 'hp_potion' },
+  mp_potion_g: { big: 'mp_potion_l', small: 'mp_potion' },
 };
-/** (server) make `n` divine potions `id` from the old potion `src` */
+export const GOD_UNIT_BIG = 8, GOD_UNIT_SMALL = 3, GOD_UNITS = 24;
+/** what one upgrade takes (the kind tapped first), or null when the old potions are too few */
+export function potPlan(s: GameState, id: string, src: string): { big: number; small: number; gold: number } | null {
+  const r = GOD_POT[id]; if (!r || (src !== r.big && src !== r.small)) return null;
+  const cnt = (x: string) => s.inventory.filter(i => i.id === x).reduce((a, i) => a + (i.qty ?? 1), 0), hb = cnt(r.big), hs = cnt(r.small);
+  const opts: { big: number; small: number }[] = [];
+  for (let b = 0; b <= Math.min(hb, GOD_UNITS / GOD_UNIT_BIG); b++) { const sm = Math.max(0, Math.ceil((GOD_UNITS - b * GOD_UNIT_BIG) / GOD_UNIT_SMALL)); if (sm <= hs) opts.push({ big: b, small: sm }); }
+  if (!opts.length) return null;
+  const o = src === r.big ? opts[opts.length - 1] : opts[0];   // (as many of the tapped kind as it can)
+  const worth = o.big * itemDef(r.big).price + o.small * itemDef(r.small).price;
+  return { ...o, gold: Math.max(0, itemDef(id).price - worth) };
+}
+/** (server) make `n` divine potions `id`, starting from the old potion `src` */
 export function potUpgrade(s: GameState, id: string, src: string, n = 1): { ok: true; n: number } | { refused: string } {
-  const r = GOD_POT[id], need = r?.from[src], k = Math.max(1, Math.min(99, Math.floor(Number(n) || 1)));
-  if (!r || !need) return { refused: 'bad' };
-  const have = s.inventory.filter(i => i.id === src).reduce((a, i) => a + (i.qty ?? 1), 0);
-  if (have < need * k) return { refused: 'pots' };
-  if (s.gold < r.gold * k) return { refused: 'gold' };
-  if (!addItem(s, id, k)) return { refused: 'bag' };
-  removeItem(s, src, need * k); s.gold -= r.gold * k;
-  return { ok: true, n: k };
+  const r = GOD_POT[id], k = Math.max(1, Math.min(99, Math.floor(Number(n) || 1)));
+  if (!r || (src !== r.big && src !== r.small)) return { refused: 'bad' };
+  let made = 0;
+  for (let i = 0; i < k; i++) {
+    const p = potPlan(s, id, src);
+    if (!p) { if (made) break; return { refused: 'pots' }; }
+    if (s.gold < p.gold) { if (made) break; return { refused: 'gold' }; }
+    if (!addItem(s, id, 1)) { if (made) break; return { refused: 'bag' }; }
+    if (p.big) removeItem(s, r.big, p.big); if (p.small) removeItem(s, r.small, p.small); s.gold -= p.gold; made++;
+  }
+  return { ok: true, n: made };
 }
 /** the potion this hero would drink now (by the setting's order), or null */
 /** 🧪 the tonics / elixirs that can be drunk by themselves (the settings' buttons) */

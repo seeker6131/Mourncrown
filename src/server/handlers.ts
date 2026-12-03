@@ -92,7 +92,7 @@ export interface Ctx { now: number; rnd: () => number; admin?: boolean }
  *  them; the time checks still hold, and the shortfall goes back with the answer (the game reports it: probes 'dng' with taken: 1). */
 export const clearFloor = (need: number) => Math.ceil(need / 2);
 /** potions a VIP can buy away from the shop */
-const VIP_POTIONS = ['hp_potion', 'hp_potion_l', 'mp_potion', 'mp_potion_l'];
+const VIP_POTIONS = ['hp_potion', 'hp_potion_l', 'mp_potion', 'mp_potion_l', 'hp_potion_g', 'mp_potion_g'];
 export type Refused = { refused: string };
 const no = (why: string): Refused => ({ refused: why });
 
@@ -111,7 +111,7 @@ const cleanWreck = (w?: Wreck): Wreck | undefined => {
  *  in before each action (useMem); handlers run synchronously, so this is safe even with many players in one process */
 /** 👑 bounty lords' monster numbers start here (the game's own count never gets this far) */
 export const BOUNTY_SID = 1_000_000_000;
-export function newMem() { return { /** monsters paid that this memory never saw (UNKNOWN_OK of them are fine: a map holds at most ~120) */ unk: 0, /** the first monster number registered since this memory began (older ones were spawned before a restart) */ sidLow: 0, /** forgotten monsters already paid (each counts once) */ forgot: new Map<number, number>(), /** the last kills' answers (a resend after a lost answer gets the same one back — shown, never paid twice) */ paidR: new Map<number, unknown>(), raid: null as null | { rival: Rival; start: number; hp: number }, drops: new Map<number, Drop>(), did: 1, /** 🗼 the tower floor being climbed */ sky: null as null | { t: number; start: number; sids: Set<number>; boss: boolean }, tower: null as null | { f: number; start: number; kills: number; /** the floor's monsters seen dying (counted even when a kill's pay is refused) */ sids?: Set<number> }, dungeon: null as null | { li: number; start: number; kills: number; /** the dungeon monsters seen dying (counted even when a kill's pay is refused) */ sids?: Set<number> }, spawns: new Map<number, { key: string; elite: boolean; boss: boolean; bounty?: number; /** rolled by this server (not copied from the room) */ srv?: boolean }>(), sid: 1, dmg: 0, dmgT: 0, /** 🛡 (B1) when this hero first fought back as a defender */ foeT: 0, map: 0, /** when the game last said which map it entered (0 = not since this memory began) */ mapAt: 0, supAt: 0, nodes: new Map<number, { hits: number; until: number }>(), rate: new Map<string, number[]>(), /** 👥 party friends near (from the map room) and when it was said */ pnear: 0, pnearT: 0, /** 🪽 the heaven room's level of the monster being paid (set only by the room's pay) */ roomLv: 0 }; }
+export function newMem() { return { /** monsters paid that this memory never saw (UNKNOWN_OK of them are fine: a map holds at most ~120) */ unk: 0, /** the first monster number registered since this memory began (older ones were spawned before a restart) */ sidLow: 0, /** forgotten monsters already paid (each counts once) */ forgot: new Map<number, number>(), /** the last kills' answers (a resend after a lost answer gets the same one back — shown, never paid twice) */ paidR: new Map<number, unknown>(), raid: null as null | { rival: Rival; start: number; hp: number }, drops: new Map<number, Drop>(), did: 1, /** 🗼 the tower floor being climbed */ sky: null as null | { t: number; start: number; sids: Set<number>; boss: boolean; /** rebuilt after the server's memory was lost mid-run: its kills are taken on trust */ trust?: boolean }, tower: null as null | { f: number; start: number; kills: number; /** the floor's monsters seen dying (counted even when a kill's pay is refused) */ sids?: Set<number> }, dungeon: null as null | { li: number; start: number; kills: number; /** the dungeon monsters seen dying (counted even when a kill's pay is refused) */ sids?: Set<number> }, spawns: new Map<number, { key: string; elite: boolean; boss: boolean; bounty?: number; /** rolled by this server (not copied from the room) */ srv?: boolean }>(), sid: 1, dmg: 0, dmgT: 0, /** 🛡 (B1) when this hero first fought back as a defender */ foeT: 0, map: 0, /** when the game last said which map it entered (0 = not since this memory began) */ mapAt: 0, supAt: 0, nodes: new Map<number, { hits: number; until: number }>(), rate: new Map<string, number[]>(), /** 👥 party friends near (from the map room) and when it was said */ pnear: 0, pnearT: 0, /** 🪽 the heaven room's level of the monster being paid (set only by the room's pay) */ roomLv: 0 }; }
 export type Mem = ReturnType<typeof newMem>;
 let mem: Mem = newMem();
 export function useMem(m: Mem) { mem = m; }
@@ -168,6 +168,13 @@ export const handlers = {
       const t = Math.floor(Number((a as { t?: number }).t) || 0), sk = skyOf(s, c.now);
       if (s.level < SKY_LV && !c.admin) return no('level');
       if (t < 1 || t > skyMaxTier(paraView(s).lv)) return no('tier');
+      // (🐞 Tom 4 Dec: a reconnect sends this again mid-run — it used a 2nd run and forgot the kills: the run goes on instead)
+      const run0 = (sk as { run?: { t: number; at: number } }).run;
+      if (run0 && run0.t === t && c.now - run0.at < (SKY_SECS + 30) * 1000) {
+        if (!(mem.sky && mem.sky.t === t)) mem.sky = { t, start: run0.at, sids: new Set(), boss: false, trust: true };
+        mem.map = SKY; mem.dmg = Math.max(mem.dmg, dpsOf(s) * 5); mem.dmgT = c.now;
+        return { ok: true, t, left: SKY_RUNS - sk.used, again: true };
+      }
       if (sk.used >= SKY_RUNS && !c.admin) return no('runs');
       sk.used++; sk.run = { t, at: c.now }; mem.map = SKY; mem.sky = { t, start: c.now, sids: new Set(), boss: false }; mem.dmg = dpsOf(s) * 5; mem.dmgT = c.now;
       return { ok: true, t, left: SKY_RUNS - sk.used };
@@ -780,10 +787,14 @@ export const handlers = {
   skyClear(s: GameState, _a: object, c: Ctx) {
     const sk = skyOf(s, c.now), lc = (sk as { lc?: { at: number; r: object } }).lc;
     if (!mem.sky && lc && c.now - lc.at < 120000) return Object.assign({}, lc.r, { again: true }) as never;   // (a lost answer: asked again, paid once)
-    const d = mem.sky; if (!d || !isSky(mem.map)) return no('map');
+    // (🐞 Tom 4 Dec "server doesn't take the map" after the boss: the server's memory was lost mid-run — the run kept on the
+    //  character still counts, its kills on trust, as the tower does)
+    const run = (sk as { run?: { t: number; at: number } }).run;
+    const d = mem.sky && isSky(mem.map) ? mem.sky : run && c.now - run.at < (SKY_SECS + 30) * 1000 ? { t: run.t, start: run.at, sids: new Set<number>(), boss: false, trust: true } : null;
+    if (!d) return no('map');
     const ms = c.now - d.start;
-    if (!d.boss) return no('boss');
-    if (d.sids.size < SKY_NEED - 1) return Object.assign(no('kills'), { got: d.sids.size, need: SKY_NEED });   // (one short is let through: an area skill's last kill may race the clear)
+    if (!d.boss && !d.trust) return no('boss');
+    if (!d.trust && d.sids.size < SKY_NEED - 1) return Object.assign(no('kills'), { got: d.sids.size, need: SKY_NEED });   // (one short is let through: an area skill's last kill may race the clear)
     if (!c.admin && ms < SKY_MIN_MS) return no('fast');
     if (ms > (SKY_SECS + 30) * 1000) return no('time');
     const t = d.t, first = t > sk.best; mem.sky = null; delete sk.run; if (first) sk.best = t;
@@ -825,6 +836,7 @@ export const handlers = {
     let title = '';
     if (first && TOWER_TITLES[f]) { const ts = titlesOf(s); if (!ts.includes(TOWER_TITLES[f])) { ts.push(TOWER_TITLES[f]); title = TOWER_TITLES[f]; } }
     if (first) t.best = f;
+    { const q = s as { twTop?: number }; if (f > (q.twTop ?? 0)) q.twTop = f; }   // (🏛 the all-time board: the highest floor ever, never reset — systems/allTime.ts)
     wkMax(s, 'tower', f, c.now);   // (🏆 the weekly tower board: the highest floor cleared this week)
     if (f < TOWER_TOP) t.next = { f: f + 1, at: c.now };
     const out = { f, first, gold, shards, boxes, gear, title, best: t.best, next: f < TOWER_TOP ? f + 1 : 0, mailed, ...(short > 1 ? { short } : {}) };

@@ -1,4 +1,5 @@
 import { openWeekly } from '../ui/weeklyDom';
+import { openAllTime } from '../ui/allTimeDom';
 import { gN } from '../core/godScale';
 import { brRound, brNext } from '../systems/br';
 import { SKIN_BY_ID } from '../data/skins';
@@ -984,7 +985,7 @@ ${tr('ตีกันได้ทุกคน')}`, 7.5, '#ffb0a0', { backgroundC
       { title: '⚔ ต่อสู้', items: [{ key: 'tower', label: 'หอคอย', go: () => P.open('tower') }, { key: 'dungeon', label: 'ดันเจี้ยน', go: () => P.open('dungeon') }, { key: 'quest', label: 'ค่าหัว', go: () => P.open('bounty') }] },
       { title: '💰 ของ', items: [{ key: 'market', label: 'ตลาด', go: () => P.open('market') }, { key: 'wheel', label: 'กงล้อ', go: () => P.open(P.lastWheel) }, { key: 'slot', label: 'ตู้สุ่ม', go: () => P.open('wslot') }, { key: 'outfit', label: 'ชุด', go: () => P.open('wardrobe') }, { key: 'mount', label: 'สัตว์ขี่', go: () => P.open('mounts') }] },
       { title: '✨ เทพ', items: [{ key: 'tree', label: 'ต้นไม้ดาว', go: () => openPara(), show: () => god }, { key: 'forge', label: 'เตาหลอม', go: () => openForge(S(), () => undefined), show: () => god }] },
-      { title: '👥 สังคม', items: [{ key: 'chars', label: 'ตัวละคร', go: () => P.open('chars'), fb: 'ui_hb_chars' }, { key: 'party', label: 'ปาร์ตี้', go: () => this.partyOpen?.(), fb: 'ui_hb_party' }, { key: 'guild', label: 'กิลด์', go: () => P.openGuild('home'), fb: 'ui_hud7' }, { key: 'pass', label: 'พาส', go: () => { void openPass(); }, show: () => PASS_FLAGS.open, fb: 'ui_hb_pass' }, { key: 'weekly', label: 'อันดับ', go: () => { void openWeekly(); }, fb: 'ui_hb_pass' }] },
+      { title: '👥 สังคม', items: [{ key: 'chars', label: 'ตัวละคร', go: () => P.open('chars'), fb: 'ui_hb_chars' }, { key: 'party', label: 'ปาร์ตี้', go: () => this.partyOpen?.(), fb: 'ui_hb_party' }, { key: 'guild', label: 'กิลด์', go: () => P.openGuild('home'), fb: 'ui_hud7' }, { key: 'pass', label: 'พาส', go: () => { void openPass(); }, show: () => PASS_FLAGS.open, fb: 'ui_hb_pass' }, { key: 'weekly', label: 'อันดับ', go: () => { void openWeekly(); }, fb: 'ui_hb_pass' }, { key: 'alltime', label: 'ทำเนียบ', go: () => { void openAllTime(); }, fb: 'ui_mi_weekly' }] },
       { title: '⚙ ระบบ', items: [{ key: 'wiki', label: 'Wiki', go: () => openWiki(), fb: 'ui_wiki' }, { key: 'full', label: 'เต็มจอ', go: () => this.toggleFullscreen(), fb: 'ui_fs' }, { key: 'gear', label: 'อื่นๆ', go: () => P.open('menu'), fb: 'ui_hud3' }] },
     ];
   }

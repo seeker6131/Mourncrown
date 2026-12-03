@@ -23,6 +23,13 @@ async function req(path: string, init: RequestInit = {}, a = acc()) {
   const r = await fetch(SERVER + path, { ...init, headers: { 'content-type': 'application/json', ...(a ? { 'x-mc-token': a.token } : {}), ...(init.headers ?? {}) } });
   return { status: r.status, body: await r.json().catch(() => ({})) as Record<string, unknown> };
 }
+/** 🏛 the all-time boards (top 20 + my place, at most a minute old) — null when offline / not signed in */
+export async function allTimeBoard(): Promise<Record<string, unknown> | null> { if (!ok() || !acc()) return null; try { const r = await req('/alltime'); return r.status === 200 ? r.body : null; } catch { return null; } }
+/** 🚩 "grew too fast" on an all-time board → the back office only */
+export async function atReport(board: string, rank: number): Promise<'ok' | 'again' | 'limit' | 'fail'> {
+  if (!ok() || !acc()) return 'fail';
+  try { const r = await req('/atReport', { method: 'POST', body: JSON.stringify({ board, rank }) }); return r.status === 429 ? 'limit' : r.status !== 200 ? 'fail' : r.body.again ? 'again' : 'ok'; } catch { return 'fail'; }
+}
 /** 🏆 the weekly boards (top 10 of each + last week's winners) — null when offline / not signed in */
 export async function weeklyBoard(): Promise<Record<string, unknown> | null> { if (!ok() || !acc()) return null; try { const r = await req('/weekly'); return r.status === 200 ? r.body : null; } catch { return null; } }
 /** 👑 the fashion thrones' top 3 + honour guard (server/worker.ts fashionTop) — null when offline / not signed in */

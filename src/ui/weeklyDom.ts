@@ -1,6 +1,7 @@
 // 🏆 The weekly boards' window (director 27 Nov): three boards — monsters hunted, levels gained, team battles won — this
 // week's top 10, my own number, the time left, what the top 3 get, and last week's winners. Menu → 🏆 อันดับประจำสัปดาห์.
 import { weeklyBoard } from '../net/cloud';
+import { openAllTime } from './allTimeDom';
 import { runtime } from '../core/events';
 import { WK_BOARDS, WK_TITLE_DAYS, wkGift, weekId, weekEnd, wkValue, type WkBoard } from '../systems/weekly';
 import { itemDef } from '../data/items';
@@ -28,6 +29,8 @@ function css() {
 #mc-wk .hd{display:flex;align-items:center;gap:8px}
 #mc-wk .ttl{font:900 15px system-ui;color:#ffe08a}
 #mc-wk .cd{font:800 10.5px system-ui;color:#ffd8a0;background:rgba(0,0,0,.4);border:1px solid #8a6a2a;border-radius:999px;padding:3px 9px;white-space:nowrap}
+#mc-wk .at{border:1px solid #c8a24a;background:#3a2a10;color:#ffe08a;font:800 10.5px system-ui;border-radius:999px;padding:4px 9px;cursor:pointer;margin-left:auto;white-space:nowrap}
+#mc-wk .at+.x{margin-left:0}
 #mc-wk .x{border:0;background:#4a3a20;color:#fff;font:700 14px system-ui;width:28px;height:28px;border-radius:10px;cursor:pointer;margin-left:auto}
 #mc-wk .tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
 #mc-wk .tb{border:0;border-radius:9px;padding:6px 3px;font:800 11px system-ui;background:#3a2c14;color:#e0d0b0;cursor:pointer}
@@ -64,7 +67,7 @@ export async function openWeekly(pre?: View) {   // (pre: given data — the AI'
     el.classList.toggle('pod-on', pod);
     const gift = (r: number) => { const g = wkGift(r); return `💰${(g.gold ?? 0).toLocaleString()} ${(g.items ?? []).map(i => `${esc(tr(itemDef(i.id)?.name ?? i.id))} x${i.qty}`).join(' ')}`; };
     (el.querySelector('.box') as HTMLElement).innerHTML = `
-      <div class="hd"><span class="ttl">🏆 ${tr('อันดับประจำสัปดาห์')}</span><span class="cd">⏳ ${tr('ปิดอันดับใน')} ${left}</span><button class="x">✕</button></div>
+      <div class="hd"><span class="ttl">🏆 ${tr('อันดับประจำสัปดาห์')}</span><span class="cd">⏳ ${tr('ปิดอันดับใน')} ${left}</span><button class="at">🏛 ${tr('ทำเนียบตลอดกาล')}</button><button class="x">✕</button></div>
       <div class="tabs">${WK_BOARDS.map(q => `<button class="tb${q.k === tab ? ' on' : ''}" data-k="${q.k}">${esc(tr(q.name))}</button>`).join('')}</div>
       <div class="me">${tr('ของฉันสัปดาห์นี้')}: <b>${mine.toLocaleString()}</b> ${esc(tr(b.unit))}</div>
       ${pod ? `<div class="pod">${rows.slice(0, 3).map((r, i) => { const [x, y] = POD_SPOT[i]; return `<div class="pl p${i + 1}" style="left:${((x + POD_W / 2) / POD_W * 100).toFixed(1)}%;top:${((y + 4 - POD_TOP) / (POD_BOT - POD_TOP) * 100).toFixed(1)}%"><b>${['🥇', '🥈', '🥉'][i]} ${esc(r.name)}</b>Lv${esc(r.lv ?? '?')} · ${Number(r.v).toLocaleString()}</div>`; }).join('')}</div>` : ''}
@@ -74,6 +77,7 @@ export async function openWeekly(pre?: View) {   // (pre: given data — the AI'
         <div class="dim">${tr('นับใหม่ทุกวันจันทร์ 00:00 • นับจากเซิร์ฟเท่านั้น')}</div></div>
       ${last.length ? `<div class="rw"><div>👑 ${tr('ผู้ชนะสัปดาห์ที่แล้ว')}</div><div>${last.map((r, i) => `${['🥇', '🥈', '🥉'][i]} ${esc(r.name)} (${Number(r.v).toLocaleString()})`).join(' • ')}</div></div>` : ''}`;
     (el.querySelector('.x') as HTMLElement).onclick = () => { sfx.click(); close(); };
+    (el.querySelector('.at') as HTMLElement).onclick = () => { sfx.click(); close(); void openAllTime(); };
     el.querySelectorAll<HTMLElement>('.tb').forEach(t => t.onclick = () => { sfx.click(); tab = t.dataset.k as WkBoard; draw(); });
     const pe = el.querySelector('.pod') as HTMLElement | null;
     if (pe) showPodium(pe, rows.slice(0, 3).map(r => r.look ?? null)); else stopPodium();
