@@ -85,8 +85,8 @@ const ACC: Record<string, Prof> = {
 
 /** ⚜ (director 3 Dec: "GOD must be truly godly, clearly above SL") a GOD Set piece = the SL numbers ×GOD_K (crit / attack speed ×GOD_K2) */
 export const GOD_K = 1.5, GOD_K2 = 1.25;
-/** ✦ a piece's divine awakening (systems/divine.ts AWAKE_*): +6% of its numbers per stage, 5 stages, on top of the upgrades */
-export const awakeK = (dv?: number) => 1 + 0.06 * Math.max(0, Math.min(5, Math.floor(dv ?? 0)));
+/** ✦ a piece's divine awakening (systems/divine.ts AWAKE_*): +10% of its numbers per stage, 5 stages, on top of the upgrades */
+export const awakeK = (dv?: number) => 1 + 0.10 * Math.max(0, Math.min(5, Math.floor(dv ?? 0)));
 export const ITEMS: Record<string, ItemDef> = {
   // Weapons
   wood_sword: { id: 'wood_sword', cls: 'sword', name: 'ดาบไม้ฝึกหัด', type: 'weapon', icon: 'sword0', desc: 'ดาบไม้สำหรับนักผจญภัยมือใหม่', price: 20, rarity: 0, atk: 4, look: 0 },

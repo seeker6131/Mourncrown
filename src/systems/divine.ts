@@ -5,7 +5,7 @@ import type { GameState, InvItem } from '../core/state';
 import { itemDef, awakeK } from '../data/items';
 import { activeTier, equippedItems } from './stats';
 import { paraView } from './paragon';
-import { countItem, removeItem } from './inventory';
+import { countItem, removeItem, removeUid, isEquipped } from './inventory';
 import { makeGear } from './loot';
 import { ITEMS } from '../data/items';
 import { GEAR_SLOTS } from '../data/items';
@@ -19,9 +19,9 @@ export const DP_LV0 = 90, dpOfLevel = (lv: number) => lv >= DP_LV0 ? 30 + 2 * (M
 export const isGodForm = (s: GameState) => activeTier(s) >= 4;
 const rarOfIt = (it: InvItem) => it.rar ?? itemDef(it.id).rarity;
 // ── ✦ the divine awakening (director 3 Dec): the old SL / Legend pieces (set or not) stay worn at Lv100; the only way to make
-//  them stronger is to awaken them — unlocked at Lv100, 5 stages, +6% of the piece's numbers each (on top of its upgrades),
+//  them stronger is to awaken them — unlocked at Lv100, 5 stages, +10% of the piece's numbers each (on top of its upgrades),
 //  paid with the divine maps' feathers and gold that climbs fast (a high level earns a lot of gold: here it goes)
-export const AWAKE_LV = 100, AWAKE_MAX = 5, AWAKE_PCT = 6;
+export const AWAKE_LV = 100, AWAKE_MAX = 5, AWAKE_PCT = 10;   // (director 3 Dec: "it must be worth the SL it burns" — full = +50%, a GOD piece's ×1.5)
 export const AWAKE_COST: { mat_feather: number; mat_skylight: number; mat_godheart: number; gold: number }[] = [
   { mat_feather: 20, mat_skylight: 0, mat_godheart: 0, gold: 500_000 },
   { mat_feather: 40, mat_skylight: 0, mat_godheart: 0, gold: 1_000_000 },
@@ -29,6 +29,15 @@ export const AWAKE_COST: { mat_feather: number; mat_skylight: number; mat_godhea
   { mat_feather: 80, mat_skylight: 10, mat_godheart: 1, gold: 3_000_000 },
   { mat_feather: 100, mat_skylight: 20, mat_godheart: 2, gold: 5_000_000 },
 ];
+/** (director 3 Dec: "drops must have a sink — SL must never flood the market") each stage also burns pieces of the same
+ *  rarity and slot: 1 / 1 / 2 / 2 / 3 (9 for a full awakening). Never a worn, awakened, set or GOD piece. */
+export const AWAKE_FODDER = [1, 1, 2, 2, 3];
+/** the pieces a stage would burn (the lowest upgrades first) — what the server takes, and the window shows */
+export function fodderFor(s: GameState, it: InvItem): InvItem[] {
+  const d = itemDef(it.id), r = rarOfIt(it);
+  return s.inventory.filter(i => i.uid !== it.uid && !isEquipped(s, i.uid) && !i.dv && !i.set && !itemDef(i.id).god && itemDef(i.id).type === d.type && rarOfIt(i) === r)
+    .sort((a, b) => a.upg - b.upg).slice(0, AWAKE_FODDER[awakeOf(it)] ?? 0);
+}
 /** the stage of a piece (0 = not awakened) */
 export const awakeOf = (it: InvItem) => Math.max(0, Math.min(AWAKE_MAX, Math.floor(it.dv ?? 0)));
 /** what awakening multiplies the piece's numbers by */
@@ -123,7 +132,7 @@ export function godPiece(s: GameState, rnd: () => number): string {
 /** the gear a GOD piece is handed out with */
 export const godGear = (rnd: () => number, id: string) => ({ ...makeGear(rnd, ITEMS[id].id), set: 'divine' });
 
-/** (server) awaken one Legend / SL piece one stage further (Lv100+) */
+/** (server) awaken one Legend / SL piece one stage further (Lv100+): feathers, gold and the pieces it burns */
 export function forgeBless(s: GameState, uid: number): { ok: true; dv: number } | { refused: string } {
   const it = s.inventory.find(i => i.uid === uid); if (!it) return { refused: 'item' };
   if (s.level < AWAKE_LV) return { refused: 'level' };
@@ -131,6 +140,8 @@ export function forgeBless(s: GameState, uid: number): { ok: true; dv: number } 
   const c = AWAKE_COST[awakeOf(it)];
   if (countItem(s, 'mat_feather') < c.mat_feather || countItem(s, 'mat_skylight') < c.mat_skylight || countItem(s, 'mat_godheart') < c.mat_godheart) return { refused: 'mats' };
   if (s.gold < c.gold) return { refused: 'gold' };
+  const fod = fodderFor(s, it); if (fod.length < AWAKE_FODDER[awakeOf(it)]) return { refused: 'fodder' };
+  for (const f of fod) removeUid(s, f.uid);
   for (const k of ['mat_feather', 'mat_skylight', 'mat_godheart'] as const) if (c[k]) removeItem(s, k, c[k]);
   s.gold -= c.gold; it.dv = awakeOf(it) + 1;
   return { ok: true, dv: it.dv };

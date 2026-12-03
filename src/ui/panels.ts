@@ -129,7 +129,7 @@ const NET_TRY = '⚠ เน็ตหลุด — ยังไม่ได้ส
 /** (no answer in time: the server may still have done it — look before pressing again) */
 const NET_SLOW = '⚠ เน็ตช้า — รอสักครู่ แล้วเช็คกระเป๋า/ทองก่อนกดใหม่';
 /** (director 3 Dec) gear's kind for the top of its details: a normal item, or a piece of which set */
-const gearKind = (it: InvItem) => { if (!isGear(itemDef(it.id))) return ''; const st = it.set ? SETS[it.set] : undefined; const aw = Math.min(5, Math.floor(it.dv ?? 0)); return (st ? `◆ ${tr('ชิ้นเซ็ต')}: ${tr(st.name)}` : `○ ${tr('ไอเทมธรรมดา')}`) + (aw ? `  ✦ ${tr('ปลุกเทพ')} ${aw}/5 (+${aw * 6}%)` : ''); };
+const gearKind = (it: InvItem) => { if (!isGear(itemDef(it.id))) return ''; const st = it.set ? SETS[it.set] : undefined; const aw = Math.min(5, Math.floor(it.dv ?? 0)); return (st ? `◆ ${tr('ชิ้นเซ็ต')}: ${tr(st.name)}` : `○ ${tr('ไอเทมธรรมดา')}`) + (aw ? `  ✦ ${tr('ปลุกเทพ')} ${aw}/5 (+${aw * 10}%)` : ''); };
 export class Panels implements GuildHost {
   cur: PanelId | null = null;
   guildTab: GuildTab = 'home'; guildSlot = -1; guildPick: DefenseId | null = null;

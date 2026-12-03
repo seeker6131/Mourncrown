@@ -6,7 +6,7 @@ import type { GameState } from '../core/state';
 import { DIV_LANDS, DIV_MAPS, DIV_LV, DIV_REQ_LV, DIV_GOOD_LV } from '../world/stages';
 import { paraView } from '../systems/paragon';
 import { skyOf, skyMaxTier, skyReq, SKY_RUNS, SKY_TIERS, SKY_LV } from '../systems/divine';
-import { divineParts, divK, takeK, DIV_MAP, canBless, FORGE_CROWN, CROWN_TITLE, AWAKE_COST, AWAKE_LV, AWAKE_MAX, AWAKE_PCT, awakeOf, blessDp } from '../systems/divine';
+import { divineParts, divK, takeK, DIV_MAP, canBless, FORGE_CROWN, CROWN_TITLE, AWAKE_COST, AWAKE_FODDER, fodderFor, AWAKE_LV, AWAKE_MAX, AWAKE_PCT, awakeOf, blessDp } from '../systems/divine';
 import { countItem } from '../systems/inventory';
 import { itemDef } from '../data/items';
 import { titlesOf, SPECIAL_TITLES } from '../data/achievements';
@@ -80,26 +80,26 @@ export function openForge(s: GameState, done: () => void) {
     const cand = s.inventory.filter(canBless).sort((x, y) => awakeOf(y) - awakeOf(x) || (y.rar ?? itemDef(y.id).rarity) - (x.rar ?? itemDef(x.id).rarity) || y.upg - x.upg), lvOk = s.level >= AWAKE_LV;
     b.innerHTML = `<div style="font-size:15px;text-align:center;color:#ffe07a">⚜ ${tr('เตาหลอมเทพ')}</div><div style="text-align:center;margin:4px 0 8px">${dpLine(s)}</div>`
       + `<div style="border:1px solid #6a5a2a;border-radius:10px;padding:7px 9px;margin:6px 0"><b>✦ ${tr('ปลุกพลังเทพ')}</b> <span style="font-size:11px;opacity:.8">(L / SL • Lv${AWAKE_LV}+)</span><br>`
-      + `<span style="font-size:11px;opacity:.85">${tr('ขั้นละ')} +${AWAKE_PCT}% ${tr('ค่าพลังชิ้นนั้น')} (${tr('ซ้อนกับตีบวก')}) • ${tr('สูงสุด')} ${AWAKE_MAX} ${tr('ขั้น')} • 🪶 ${has('mat_feather')} ✨ ${has('mat_skylight')} ❤ ${has('mat_godheart')}</span>`
+      + `<span style="font-size:11px;opacity:.85">${tr('ขั้นละ')} +${AWAKE_PCT}% ${tr('ค่าพลังชิ้นนั้น')} (${tr('ซ้อนกับตีบวก')}) • 🔥 ${tr('เผาชิ้นช่องเดียวกัน ความแรร์เดียวกัน')} ${AWAKE_FODDER.join('/')} (${tr('ไม่เผาชิ้นเซ็ต/ที่ใส่อยู่')}) • ${tr('สูงสุด')} ${AWAKE_MAX} ${tr('ขั้น')} • 🪶 ${has('mat_feather')} ✨ ${has('mat_skylight')} ❤ ${has('mat_godheart')}</span>`
       + (lvOk ? '' : `<div style="color:#ff8a6a;font-size:11.5px;margin-top:3px">🔒 ${tr('ปลดล็อคที่')} Lv${AWAKE_LV}</div>`)
       + `<div data-sl style="display:flex;flex-direction:column;gap:4px;margin-top:5px"></div></div>`
       + `<div style="border:1px solid #6a5a2a;border-radius:10px;padding:7px 9px;margin:6px 0"><b>👑 ${tr('ฉายา')} ${SPECIAL_TITLES[CROWN_TITLE]}</b><br><span style="font-size:11.5px">👑 ${need('mat_crown', FORGE_CROWN.mat_crown)}</span> <button data-crown style="margin-left:6px;padding:3px 10px;border-radius:8px;border:1px solid #ffe07a;background:#4a3a10;color:#fff4d0;font:700 11px system-ui">${titlesOf(s).includes(CROWN_TITLE) ? '✅' : tr('แลก')}</button></div>`
       + `<button data-x style="display:block;margin:6px auto 0;padding:5px 18px;border-radius:9px;border:1px solid #8a7a4a;background:#2a2210;color:#ffe9b0;font:700 12px system-ui">${tr('ปิด')}</button>`;
     const run = (args: Record<string, unknown>, ok: string) => void actServer('forge', args).then(r => {
-      if (refused(r)) { sfx.error(); bus.emit(EV.TOAST, ({ mats: tr('วัตถุดิบไม่พอ'), gold: tr('ทองไม่พอ'), owned: tr('มีอยู่แล้ว'), level: `Lv${AWAKE_LV}+` } as Record<string, string>)[r.refused] ?? tr('ไม่สำเร็จ'), '#ff8a8a'); return; }
+      if (refused(r)) { sfx.error(); bus.emit(EV.TOAST, ({ mats: tr('วัตถุดิบไม่พอ'), gold: tr('ทองไม่พอ'), owned: tr('มีอยู่แล้ว'), fodder: tr('ชิ้นที่ใช้เผาไม่พอ'), level: `Lv${AWAKE_LV}+` } as Record<string, string>)[r.refused] ?? tr('ไม่สำเร็จ'), '#ff8a8a'); return; }
       sfx.levelUp(); bus.emit(EV.TOAST, ok, '#ffe680'); bus.emit(EV.STATE_CHANGED); done(); draw();
     });
     const slb = b.querySelector('[data-sl]')!;
     if (!cand.length) slb.innerHTML = `<span style="font-size:11px;opacity:.7">${tr('ไม่มีอุปกรณ์ L/SL ที่ปลุกได้')}</span>`;
     for (const it of cand.slice(0, 12)) {
-      const a = awakeOf(it), c = AWAKE_COST[a], dp = blessDp({ ...it, dv: a + 1 }) - blessDp(it), sl = (it.rar ?? itemDef(it.id).rarity) >= 5;
+      const a = awakeOf(it), c = AWAKE_COST[a], fn = AWAKE_FODDER[a], fh = fodderFor(s, it).length, dp = blessDp({ ...it, dv: a + 1 }) - blessDp(it), sl = (it.rar ?? itemDef(it.id).rarity) >= 5;
       const row = document.createElement('div');
       row.style.cssText = `padding:5px 8px;border-radius:8px;border:1px solid ${sl ? '#ff6a7a' : '#ffb040'};background:${sl ? '#3a1418' : '#3a2810'};font-size:11px`;
       row.innerHTML = `<b style="font-size:11.5px">${sl ? 'SL' : 'L'} ${tr(itemDef(it.id).name)} +${it.upg}</b> <span style="color:#ffe680">✦${a} → ✦${a + 1}</span> <span style="opacity:.85">(+${(a + 1) * AWAKE_PCT}% • ⚜ +${dp})</span><br>`
-        + `🪶 ${need('mat_feather', c.mat_feather)}${c.mat_skylight ? ` • ✨ ${need('mat_skylight', c.mat_skylight)}` : ''}${c.mat_godheart ? ` • ❤ ${need('mat_godheart', c.mat_godheart)}` : ''} • ${g(c.gold)} `;
+        + `🪶 ${need('mat_feather', c.mat_feather)}${c.mat_skylight ? ` • ✨ ${need('mat_skylight', c.mat_skylight)}` : ''}${c.mat_godheart ? ` • ❤ ${need('mat_godheart', c.mat_godheart)}` : ''} • ${g(c.gold)} • 🔥 ${sl ? 'SL' : 'L'} <span style="color:${fh >= fn ? '#9aff9a' : '#ff8a6a'}">${fh}/${fn}</span> `;
       const bt = document.createElement('button'); bt.textContent = tr('ปลุก'); bt.disabled = !lvOk;
       bt.style.cssText = 'margin-left:4px;padding:2px 10px;border-radius:7px;border:1px solid #ffe07a;background:#4a3a10;color:#fff4d0;font:700 11px system-ui;cursor:pointer';
-      bt.onclick = () => { if (confirm(`${tr('ปลุกพลังเทพ')} ${tr(itemDef(it.id).name)} ✦${a + 1}?`)) run({ what: 'bless', uid: it.uid }, `✦ ${tr('ปลุกพลังเทพสำเร็จ!')} ✦${a + 1}`); };
+      bt.onclick = () => { if (confirm(`${tr('ปลุกพลังเทพ')} ${tr(itemDef(it.id).name)} ✦${a + 1}?\n🔥 ${tr('เผา')} ${fodderFor(s, it).map(f => tr(itemDef(f.id).name) + ' +' + f.upg).join(', ')}`)) run({ what: 'bless', uid: it.uid }, `✦ ${tr('ปลุกพลังเทพสำเร็จ!')} ✦${a + 1}`); };
       row.appendChild(bt); slb.appendChild(row);
     }
     (b.querySelector('[data-crown]') as HTMLButtonElement).onclick = () => run({ what: 'crown' }, `👑 ${SPECIAL_TITLES[CROWN_TITLE]}`);
