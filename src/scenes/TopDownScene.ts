@@ -567,7 +567,7 @@ export class TopDownScene extends Phaser.Scene {
     { const s0 = S(), d0 = derive(s0); if (s0.hp <= 0) s0.hp = d0.maxHp; }
     this.titleTx = this.add.text(0, 0, '', { fontFamily: 'sans-serif', fontSize: '7px', color: '#ffd84a', stroke: '#1a1208', strokeThickness: 3, resolution: 6 }).setOrigin(0.5).setDepth(99995);
     // register the map with the server BEFORE anything spawns (entering clears the server's spawn list)
-    if (refused(act('enterMap', { n: this.stageN, ...(this.tower ? { f: TOWER_CUR.f } : {}) }))) { bus.emit(EV.TOAST, 'เซิร์ฟปฏิเสธการเข้าแผนที่', '#ff8a6a'); this.time.delayedCall(50, () => this.scene.restart({ stage: 0 })); }
+    if (refused(act('enterMap', { n: this.stageN, ...(this.tower ? { f: TOWER_CUR.f } : {}), ...(isSky(this.stageN) ? { t: SKY_CUR.t } : {}) }))) { bus.emit(EV.TOAST, 'เซิร์ฟปฏิเสธการเข้าแผนที่', '#ff8a6a'); this.time.delayedCall(50, () => this.scene.restart({ stage: 0 })); }
     ensurePfx(this, pfxFor(currentSkills(S())));   // skill effects for the current form (loaded in the background)
     if (this.stageN && !this.wild) ensurePfx(this, MONSTER_PFX(this.st.land.id));   // monsters / boss attacking the hero
     this.placeProps();

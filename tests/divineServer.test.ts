@@ -70,6 +70,22 @@ describe('🌑 divine maps on the server', () => {
   });
 });
 
+describe('💾 the boss across a server restart (Tom / ผัดไข่เค็ม 4 Dec: its HP jumped back to full on an update)', () => {
+  it('a new room puts the kept boss back with the HP it had, once, and only before it leaves', () => {
+    const sim = new MapSim('m510', grid(), rnd); sim.regular = true;
+    const p: SimPlayer[] = [{ id: 'A', x: 900, y: 900, hp: 100, lv: 100 }];
+    for (let t = 4 * DIV_BOSS_EVERY - 500; t < 4 * DIV_BOSS_EVERY + 1000; t += 200) sim.run(t, p);
+    const b = sim.boss()!; sim.divHit(b, Math.ceil(b.max * 0.4), 4 * DIV_BOSS_EVERY + 1200);
+    const snap = sim.bossSnap()!; expect(snap.hp).toBe(b.hp); expect(snap.hp).toBeLessThan(snap.max);
+    const fresh = new MapSim('m510', grid(), rnd); fresh.regular = true;   // (the update restarted the room)
+    expect(fresh.bossRestore(snap, 4 * DIV_BOSS_EVERY + 5000)).toBe(true);
+    const back = fresh.boss()!; expect(back.hp).toBe(snap.hp); expect(back.max).toBe(snap.max); expect(!!back.shDone).toBe(!!b.shDone);
+    expect(fresh.bossRestore(snap, 4 * DIV_BOSS_EVERY + 5000)).toBe(false);   // (never two)
+    const late = new MapSim('m510', grid(), rnd); expect(late.bossRestore(snap, snap.until + 1)).toBe(false);   // (it would have left)
+    const other = new MapSim('m520', grid(), rnd); expect(other.bossRestore(snap, 4 * DIV_BOSS_EVERY + 5000)).toBe(false);   // (another map's boss)
+  });
+});
+
 describe('⚜ the divine forge (server)', () => {
   it('GOD Set: no forge any more; its pieces are its own items, SL tier, far above SL, bound', () => {
     useMem(newMem()); const s = hero(100);

@@ -19,7 +19,7 @@ import { handlers, useMem, newMem, type Mem } from '../src/server/handlers';
 import { moveCheck } from '../src/server/moveCheck';
 import { STAGES, WILD, stageOf, scaleStats } from '../src/world/stages';
 import { MONSTERS, type MonsterKind } from '../src/data/monsters';
-import { MapSim, mapOfRoom, gridOk, WB, type Grid, type SimPlayer } from '../src/server/mapSim';
+import { MapSim, mapOfRoom, gridOk, WB, type Grid, type SimPlayer, type BossSnap } from '../src/server/mapSim';
 import { itemDef, ITEMS, maxUpgrade, GEAR_SLOTS } from '../src/data/items';
 import { isGear, makeGearFor, pickBase } from '../src/systems/loot';
 import { cvTarget } from '../src/systems/wpnConvert';
@@ -1247,6 +1247,7 @@ export class Room {
       if (isRaid(this.sim.n)) this.refreshPlan();
       if (isWbMap(this.sim.n)) this.state.waitUntil?.(this.wbLoad().then(() => this.wbSync(Date.now())).catch(() => undefined));   // (🌋)
       if (this.wbKeep > Date.now() - WB.life) this.sim.wbAt = this.wbKeep;   // (the room slept: the boss keeps its time)
+      if (this.bossKeep) this.sim.bossRestore(this.bossKeep, Date.now());   // (💾 an update restarted the room: the boss comes back with the HP it had)
       this.start();
     }
   }
@@ -1261,6 +1262,8 @@ export class Room {
   }
   /** the next roaming boss time, kept in storage so a room that slept still brings the boss on time */
   wbKeep = 0;
+  /** 💾 the roaming boss being fought, kept in storage (undefined = not read yet) — written at most every 3 s */
+  bossKeep: BossSnap | null | undefined = undefined; bossKeepT = 0; bossKeepJ = '';
   /** monster rewards waiting to be sent, per player: sent PAY_SOON_MS after a kill — the kills of an area skill that fall
    *  together still go in one call (the request quota), and the EXP / gold show at once (it was every 3 s) */
   payQ = new Map<string, unknown[]>(); payT = 0; paySoon: ReturnType<typeof setTimeout> | null = null;
@@ -1286,6 +1289,8 @@ export class Room {
     if (isRaid(this.sim.n)) this.raidBeat(now);
     if (isWbMap(this.sim.n)) this.wbBeat(now);
     if (this.sim.wbAt !== this.wbKeep) { this.wbKeep = this.sim.wbAt; this.store.put('wbAt', this.wbKeep).catch(() => undefined); }
+    if (now - this.bossKeepT > 3000) { this.bossKeepT = now; const b = this.sim.bossSnap(), j = b ? JSON.stringify(b) : '';
+      if (j !== this.bossKeepJ) { this.bossKeepJ = j; this.bossKeep = b; this.store.put('wbBoss', b ?? null).catch(() => undefined); } }
     const ms = JSON.stringify({ t: 'ms', a: this.sim.rows(now) });
     for (const w of socks) { try { w.send(ms); } catch { /* closing */ } }
     for (const f of ev.fx) { const t = JSON.stringify({ t: 'mfx', ...f }); for (const w of socks) { try { w.send(t); } catch { /* closing */ } } }
@@ -1436,6 +1441,7 @@ export class Room {
     if (await this.store.get('wbroom').catch(() => null)) await this.wbAlarm();   // (🌋 the world boss's room: the event's end)
     if (!this.state.getWebSockets().length) return;
     if (!this.wbKeep) this.wbKeep = Number(await this.store.get('wbAt').catch(() => 0)) || 0;
+    if (this.bossKeep === undefined) this.bossKeep = (await this.store.get('wbBoss').catch(() => null)) as BossSnap | null ?? null;
     if (this.sim) { if (this.sim.wbAt !== this.wbKeep && this.wbKeep) this.sim.wbAt = this.wbKeep; this.start(); return; }
     const ask = JSON.stringify({ t: 'grid?' }); for (const w of this.state.getWebSockets()) { try { w.send(ask); } catch { /* closing */ } }
   }
@@ -1985,6 +1991,7 @@ export class Room {
       const hk = (hs >>> 0).toString(36); for (const v of this.grids.values()) v.ids.delete(me.id);
       const e = this.grids.get(hk) ?? { g, ids: new Set<string>() }; e.ids.add(me.id); this.grids.set(hk, e);
       if (!this.sim && !this.wbKeep) this.wbKeep = Number(await this.store.get('wbAt').catch(() => 0)) || 0;
+      if (!this.sim && this.bossKeep === undefined) this.bossKeep = (await this.store.get('wbBoss').catch(() => null)) as BossSnap | null ?? null;
       this.choose(room);
     } else if ((m.t === 'tcreate' || m.t === 'tjoin' || m.t === 'tleave') && isPvp(mapOfRoom(room))) {
       await this.brGet(room); this.brTeamMsg(me, m, now);

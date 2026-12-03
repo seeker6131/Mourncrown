@@ -17,6 +17,8 @@ import type { TownBld } from '../systems/town';
 /** the map's walls (1 bit a cell, row by row), meadows, gate and boss meadow — sent by the players' games */
 export interface Grid { w: number; h: number; c: number; bits: Uint8Array; /** cells under a tree crown: walkable, but no monster appears there */ hide?: Uint8Array; clear: { x: number; y: number; r: number; boss?: boolean }[]; gate: { x: number; y: number } }
 export interface SimPlayer { id: string; x: number; y: number; hp: number; lv: number }
+/** 💾 the roaming boss as kept in the room's storage (bossSnap / bossRestore) */
+export interface BossSnap { key: string; hp: number; max: number; until: number; x: number; y: number; lv: number; sh: number; shDone: boolean; rage: boolean; dmg: Record<string, number> }
 export interface SMon { /** 🌋 the world boss (systems/worldBoss.ts): its HP is the event's; it runs to a new spot now and then */ wbg?: boolean; runTo?: { x: number; y: number }; qT?: number;
   /** ⚔ (roaming boss) each hitter's damage a second, from their gear — it toughens to who fights it */ hd?: Record<string, number>;
   sid: number; mob: StageMon; boss: boolean; elite: boolean; animal: boolean; hp: number; max: number; dmg: Record<string, number>; alive: boolean;
@@ -508,6 +510,25 @@ export class MapSim {
     if (this.wild || !this.stage) return Infinity;
     if (!this.wbAt) return 0;   // (the next boss is set on the next tick with a player here)
     const wake = this.wbAt - 61000; return now < wake ? wake : 0;
+  }
+  // ---------------------------------------------------------------- 💾 the roaming boss across a server restart
+  /** (Tom / ผัดไข่เค็ม 4 Dec: "the boss's HP jumps back to full when the game updates") the boss being fought, as kept in
+   *  the room's storage: an update restarts the room, and the boss comes back with the HP it had (Fallen Heaven + divine maps) */
+  bossSnap(): BossSnap | null {
+    if (!(isDivine(this.n) || isHeaven(this.n))) return null;
+    const m = [...this.mons.values()].find(q => q.wb && q.alive && !q.wbg); if (!m) return null;
+    return { key: m.mob.key, hp: Math.round(m.hp), max: m.max, until: m.until ?? 0, x: Math.round(m.x), y: Math.round(m.y), lv: m.lv ?? 0, sh: m.sh ?? 0, shDone: !!m.shDone, rage: !!m.rage, dmg: m.dmg };
+  }
+  /** put a kept boss back (only if none is here, it has not left yet, and it is this map's boss) */
+  bossRestore(b: BossSnap | null | undefined, now: number) {
+    if (!b || !b.hp || b.hp <= 0 || (b.until && b.until < now) || [...this.mons.values()].some(q => q.wb)) return false;
+    const mob = isDivine(this.n) ? DIV_LANDS[divIdx(this.n)].boss : isHeaven(this.n) ? HEAVEN_LAND.boss : null;
+    if (!mob || mob.key !== b.key) return false;
+    const m: SMon = { sid: this.sid++, mob, boss: true, elite: false, animal: false, hp: Math.min(b.hp, b.max), max: b.max, dmg: b.dmg ?? {}, alive: true, x: b.x, y: b.y, hx: b.x, hy: b.y, dir: 0, mv: false,
+      atT: -1e9, last: -1e9, hitT: 0, wanderT: 0, idle: false, fleeT: 0, spT: -1e9, chT: -1e9, chargeEnd: 0, cvx: 0, cvy: 0, join: now, stuck: 0, wb: true, lv: b.lv || undefined, until: b.until || now + WB.life };
+    if (b.shDone) m.shDone = true; if (b.rage) m.rage = true;
+    this.mons.set(m.sid, m); this.wbAt = this.wbAt || now;
+    return true;
   }
   // ---------------------------------------------------------------- 🌑 the divine maps' boss (systems/divine.ts)
   private nextDiv(t: number) { return Math.ceil((t + 1) / DIV_BOSS_EVERY) * DIV_BOSS_EVERY; }
