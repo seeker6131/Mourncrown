@@ -177,11 +177,11 @@ export class UIKit {
   }
 
   /** ✦ the generated pixel font (tools/build_glyphs.py, director 3 Dec: "+upgrade numbers and SET are pictures, not code text"):
-   *  `str` (0-9 + S E T G o d e t) `h` px tall at (x, y), `ax` = 0 left / 1 right / 0.5 centre; null when a glyph is missing */
+   *  `str` (0-9 + and the caps G O D S E T) `h` px tall at (x, y), `ax` = 0 left / 1 right / 0.5 centre; null when a glyph is missing */
   glyphs(c: Phaser.GameObjects.Container, x: number, y: number, str: string, h: number, ax = 0): Phaser.GameObjects.Image[] | null {
     const key = (ch: string) => 'ui_gl_' + (ch === '+' ? 'plus' : /[a-z]/.test(ch) ? 'l' + ch : ch);
     if (![...str].every(ch => this.scene.textures.exists(key(ch)))) return null;
-    const k = h / 24, gap = -1.5 * k * 3, ims = [...str].map(ch => this.scene.add.image(0, y, key(ch)).setOrigin(0, 0).setScale(k));
+    const k = h / 24, gap = (/^[A-Z]+$/.test(str) ? -1 : -1.5) * k * 3, ims = [...str].map(ch => this.scene.add.image(0, y, key(ch)).setOrigin(0, 0).setScale(k));
     const w = ims.reduce((a, im) => a + im.displayWidth, 0) + gap * (ims.length - 1);
     let cx = x - w * ax; for (const im of ims) { im.x = Math.round(cx * 2) / 2; cx += im.displayWidth + gap; c.add(im); }
     return ims;
