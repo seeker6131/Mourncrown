@@ -40,6 +40,7 @@ import { energyLeft, huntLeft, resCap } from '../systems/economy';
 import { type Vein } from '../systems/alchemy';
 import { itemDef, RARITY_NAMES } from '../data/items';
 import { tr } from '../core/i18n';
+import { setGodMap } from '../core/godScale';
 import { S } from '../core/events';
 import { saveGame, loadGame, startNewGame } from '../core/save';
 import { runtime } from '../core/events';
@@ -499,6 +500,7 @@ export class TopDownScene extends Phaser.Scene {
   init(data: { stage?: number; /** 🗼 the tower floor */ floor?: number; room?: number; guild?: boolean; inside?: number; at?: number; raid?: boolean; war?: 'home' | 'enemy'; pos?: { x: number; y: number }; farm?: boolean }) {
     this.resumePos = data?.pos && data.pos.x >= 0 ? data.pos : null; this.resumeFarm = !!data?.farm;
     this.stageN = data?.stage ?? 0; this.roomPick = data?.room;
+    setGodMap(isDivine(this.stageN) || isSky(this.stageN));   // (✦ ×10 numbers: the divine lands only)
     if (isTower(this.stageN)) TOWER_CUR.f = Math.max(1, Math.min(TOWER_TOP, Math.floor(data?.floor ?? TOWER_CUR.f)));
     if (isSky(this.stageN)) SKY_CUR.t = Math.max(1, Math.min(20, Math.floor(data?.floor ?? SKY_CUR.t)));   // (☁ the sky tier)   // (🗼 the floor shown — before anything reads the stage)
  MW = isHeaven(this.stageN) || isDivine(this.stageN) ? 3072 : isFpk(this.stageN) ? 1920 : this.wild || isPvp(this.stageN) ? 2560 : this.stageN ? 2048 : 1600; MH = isHeaven(this.stageN) || isDivine(this.stageN) ? 2048 : isFpk(this.stageN) ? 1344 : this.wild || isPvp(this.stageN) ? 1792 : this.stageN ? 1408 : 1280;   // (⚔ the team battlefield is big: chests take finding)
