@@ -45,10 +45,10 @@ describe('🌑 divine power', () => {
 });
 
 describe('🌑 maps & dungeon numbers', () => {
-  it('three maps, each tougher; boss HP fixed by heroes (capped at 8)', () => {
+  it('three maps, each tougher; boss HP one fixed number per map (never by the heroes)', () => {
     const hp = DIV_MAP.map(m => divMob(m.n)!.hp); expect(hp[0] < hp[1] && hp[1] < hp[2]).toBe(true);
     expect(divMob(510, true)!.hp).toBe(480_000);
-    expect(divBoss(510, 20)!.hp).toBe(divBoss(510, 8)!.hp); expect(divBoss(510, 1)!.hp).toBeLessThan(divBoss(510, 5)!.hp);
+    expect(divBoss(510, 20)!.hp).toBe(divBoss(510, 1)!.hp); expect(divBoss(510)!.hp).toBeLessThan(divBoss(520)!.hp);
     expect(divMob(999)).toBeNull();
   });
   it('every divine monster and boss is a real monster kind', () => {

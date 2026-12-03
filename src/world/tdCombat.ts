@@ -205,6 +205,12 @@ export class Combat {
     fox.errand(g.x, g.y, () => { if (!g.im.active) return undefined; sc.tweens.killTweensOf(g.im); g.aura.setVisible(false); g.beam?.setVisible(false); return g.im; },
       () => { if (!g.im.active) return; g.aura.setVisible(true); g.beam?.setVisible(true); this.pickLoot(g); }, () => { if (g.im.active) home(); });
   }
+  /** a late drop (the hero left that map): taken from the server straight into the bag, told in a line */
+  pickAway(d: { did: number; id: string; qty: number; rar: number; set?: string }) {
+    const dis = lootDis(S()), args = dis === undefined ? { did: d.did } : lootDisSet(S()) ? { did: d.did, dis, dset: true } : { did: d.did, dis };
+    const done = (r: ReturnType<typeof act<'pickup'>>) => { if (refused(r)) { if (r.refused === 'bag') bus.emit(EV.TOAST, `กระเป๋าเต็ม! ✕ ${itemDef(d.id).name}`, '#ff8a6a'); return; } bus.emit(EV.TOAST, `🎒 +${itemDef(r.id).name}${r.qty > 1 ? ' x' + r.qty : ''}`, '#' + RARITY_COLORS[r.rar].toString(16).padStart(6, '0')); bus.emit(EV.STATE_CHANGED); };
+    if (isOnline()) actServer('pickup', args).then(done); else done(act('pickup', args));
+  }
   pickLoot(g: Loot) {
     const dis = lootDis(S()), args = dis === undefined ? { did: g.did } : lootDisSet(S()) ? { did: g.did, dis, dset: true } : { did: g.did, dis };   // (👑 VIP auto-dismantle)
     if (isOnline()) { actServer('pickup', args).then(r => this.picked(g, r)); return; }   // the loot is the server's
@@ -952,9 +958,14 @@ export class Combat {
   /** where monsters died recently (the server's payment comes a moment later) */
   deadAt = new Map<number, { x: number; y: number; boss: boolean; big?: boolean }>();
   /** the server paid this player for monster sid (shared map) */
-  onPay(sid: number, r: ReturnType<typeof act<'kill'>>) { const at = this.deadAt.get(sid) ?? { x: this.s.hero.x, y: this.s.hero.y, boss: false }; this.deadAt.delete(sid); this.reward(at, r); }
+  onPay(sid: number, r: ReturnType<typeof act<'kill'>>) { const at = this.deadAt.get(sid) ?? { x: this.s.hero.x, y: this.s.hero.y, boss: false, away: true }; this.deadAt.delete(sid); this.reward(at, r); }
   /** show a kill's reward: EXP / gold numbers, loot on the ground, level up, bounty / golden news */
-  reward(at: { x: number; y: number; boss: boolean; big?: boolean }, r: ReturnType<typeof act<'kill'>>) {
+  reward(at: { x: number; y: number; boss: boolean; big?: boolean; away?: boolean }, r: ReturnType<typeof act<'kill'>>) {
+    // (director 4 Dec: "why do items drop in the village?") the server's answer came after the hero left that map (home /
+    // another map): the loot goes straight into the bag instead of landing here at the old spot, where nobody can pick it up
+    const old = (this.s as unknown as { combat?: unknown }).combat !== this;
+    if ((at.away || old) && !refused(r) && r.drops?.length) { const dr = r.drops; r = { ...r, drops: [] }; for (const d of dr) this.pickAway(d); }
+    if (old) return;   // (an old map's fight: nothing more to show on this map)
     const m = at, s = S();
     if (this.dungeon) { const d = this.dungeon; if (--d.left <= 0) { if (d.sky ? d.wave > SKY_WAVES : d.tower ? d.wave > towerWaves(d.tower).length : d.wave > DUNGEON_WAVES.length) this.s.time.delayedCall(50, d.onClear); else if (d.onWaveDone) d.onWaveDone(); else this.s.time.delayedCall(1500, () => this.s.sys.isActive() && this.nextWave()); } }
     if (refused(r)) { if (r.refused !== 'paid' && r.refused !== 'quiet') this.float(m.x, m.y - 20, `⛔ เซิร์ฟไม่รับ (${r.refused})`, '#ff8a6a', 8); return; }   // ('paid': a resend of a kill already paid — nothing to show)   // (the reason: a player's screenshot tells us which check)

@@ -41,15 +41,15 @@ describe('🌑 divine maps on the server', () => {
     const sp = handlers.spawn(s, { key: m.key, boss: false }, ctx(2)) as { sid: number };
     expect((handlers.kill(s, { sid: sp.sid, kind: m.kind, key: m.key, name: m.name, size: m.size, boss: false, share: 1, n: 530 }, ctx(3000)) as { refused?: string }).refused).toBe('dps');
   });
-  it('the boss: a god heart for the one who strikes it down, feathers by share; never paid by a game', () => {
+  it('the boss pays by the share of the damage (never by the last hit): heart, feathers; never paid by a game', () => {
     useMem(newMem()); const s = hero(100, 100); handlers.enterMap(s, { n: 520 }, ctx(1));
     const B = DIV_LANDS[1].boss!;
-    const r = handlers.wbKill(s, { sid: 5, key: B.key, kind: B.kind, lv: 125, share: 0.6, killer: true }, ctx(60000)) as { refused?: string; drops: { id: string; qty: number }[] };
+    const r = handlers.wbKill(s, { sid: 5, key: B.key, kind: B.kind, lv: 125, share: 0.7, killer: false }, ctx(60000)) as { refused?: string; drops: { id: string; qty: number }[] };
     expect(r.refused).toBeUndefined();
-    expect(r.drops.some(d => d.id === 'mat_godheart')).toBe(true); expect(r.drops.find(d => d.id === 'mat_feather')?.qty).toBe(8);
+    expect(r.drops.some(d => d.id === 'mat_godheart')).toBe(true); expect(r.drops.find(d => d.id === 'mat_feather')?.qty).toBe(9);
     const s2 = hero(100, 100); useMem(newMem()); handlers.enterMap(s2, { n: 520 }, ctx(1));
-    const r2 = handlers.wbKill(s2, { sid: 6, key: B.key, kind: B.kind, lv: 125, share: 0.01, killer: false }, ctx(60000, () => 0)) as { drops: { id: string }[] };
-    expect(r2.drops.some(d => d.id === 'mat_godheart')).toBe(false);   // (under 5%: no heart, no feathers)
+    const r2 = handlers.wbKill(s2, { sid: 6, key: B.key, kind: B.kind, lv: 125, share: 0.01, killer: true }, ctx(60000, () => 0)) as { drops: { id: string }[] };
+    expect(r2.drops.some(d => d.id === 'mat_godheart')).toBe(false);   // (a tiny share: nothing, even with the last hit)
   });
   it('the room: divine monsters at fixed HP, the boss every 15 minutes with HP fixed at spawn, shield at 50%, rage at 25%, blast if unbroken', () => {
     const sim = new MapSim('m510', grid(), rnd); sim.regular = true;
@@ -93,7 +93,7 @@ describe('⚜ the divine forge (server)', () => {
     expect(ITEMS.god_staff.matk!).toBe(Math.round(ITEMS.abyss_staff.matk! * 1.5));
     expect(ITEMS.god_armor.def!).toBeGreaterThan(ITEMS.celestial_plate.def! * 1.4);
     for (const id of ['god_sword', 'god_staff', 'god_bow', 'god_hammer', 'god_armor', 'god_helm', 'god_boots', 'god_amulet']) { expect(ITEMS[id].rarity).toBe(5); expect(ITEMS[id].bound).toBeFalsy(); }
-    expect(GOD_DROP.mob).toBeLessThan(GOD_DROP.elite); expect(GOD_DROP.elite).toBeLessThan(GOD_DROP.bossKill);
+    expect(GOD_DROP.mob).toBeLessThan(GOD_DROP.elite); expect(GOD_DROP.elite).toBeLessThan(GOD_DROP.boss);
   });
   it('awaken L/SL at Lv100+, 5 stages, each costlier; the crown title once', () => {
     useMem(newMem()); const s = hero(99); s.gold = 20_000_000;

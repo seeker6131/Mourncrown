@@ -86,17 +86,22 @@ export function divMob(n: number, elite = false) {
 }
 /** EXP and gold of a divine-map kill against a normal map of the same level (each kill takes ~5× longer) */
 export const DIV_EXP_K = 4;
-/** the map boss: HP fixed when it appears (never grows mid-fight) — about 150 s of heroes at the requirement: 3 + 0.7 per hero in the room (≤ 8) */
+/** the map boss: ONE fixed HP for each map (director 4 Dec: "the boss's HP must not jump with the heroes — fixed; the rewards
+ *  follow the damage") — 150 s of heroes at the requirement × DIV_BOSS_K (= what 2 heroes got before) */
 export const DIV_BOSS_EVERY = 15 * 60_000, DIV_SHIELD_AT = 0.5, DIV_ENRAGE_AT = 0.25, DIV_SHIELD_SECS = 15, DIV_SHIELD_FRAC = 0.1;
-export function divBoss(n: number, heroes: number) {
+export const DIV_BOSS_K = 4.4;
+export function divBoss(n: number, _heroes = 1) {   // (_heroes: no longer counts — kept for the old callers)
   const m = divMapOf(n); if (!m) return null;
-  const h = Math.max(1, Math.min(8, Math.floor(heroes) || 1));
-  return { hp: Math.round(REF_DPS * divK(m.req, m.req) * 150 * (3 + 0.7 * h)), atk: Math.round(m.atk * 1.5), lv: m.lv };
+  return { hp: Math.round(REF_DPS * divK(m.req, m.req) * 150 * DIV_BOSS_K), atk: Math.round(m.atk * 1.5), lv: m.lv };
 }
 /** the shield blast if the shield is not broken in time: 60% of a hero's max HP (no heal) */
 export const SHIELD_BLAST = 0.6;
 /** a share of the boss (damage done / its HP) that still earns a heart chance */
 export const HEART_HELP_SHARE = 0.05, HEART_HELP_CHANCE = 0.25;
+/** (director 4 Dec: "rewards and rates follow the damage") a divine boss pays by each hero's share of its HP, never by the last
+ *  hit: ❤ heart chance = share × DIV_HEART_K (≤ 100%) · ⚜ GOD chance = GOD_DROP.boss × share · 🎁 boxes = 3 × share (the rest a
+ *  chance) — a hero who did the whole boss alone gets what the one who struck it down got before */
+export const DIV_PAY_MIN = 0.03, DIV_HEART_K = 1.5;
 
 // ── the sky dungeon ──────────────────────────────────────────────────────────────────────────────────────────
 export const SKY_TIERS = 20, SKY_RUNS = 3, SKY_LV = 90, SKY_ENRAGE_MS = 180_000, SKY_ENRAGE_K = 3, SKY_WAVES = 3, SKY_WAVE_MOBS = 6;
@@ -126,7 +131,7 @@ export const CROWN_TITLE = 'skycrown';
 export const GOD_WEAPON: Record<string, string> = { sword: 'god_sword', mage: 'god_staff', archer: 'god_bow', cleric: 'god_hammer' };
 export const GOD_PIECE: Record<string, string> = { armor: 'god_armor', helmet: 'god_helm', boots: 'god_boots', accessory: 'god_amulet' };
 /** chance of a GOD piece per kill: a plain monster, an elite, the map boss (the one who strikes it down / a helper with 5%+) */
-export const GOD_DROP = { mob: 0.00005, elite: 0.001, bossKill: 0.02, bossHelp: 0.005 };   // (director 4 Dec: half — ~10 a week server-wide)
+export const GOD_DROP = { mob: 0.00005, elite: 0.001, boss: 0.025 };   // (boss: × the hero's share of the damage — 4 Dec)   // (director 4 Dec: half — ~10 a week server-wide)
 /** (director 4 Dec: "must not inflate") at most this many GOD pieces a character a week (Monday 00:00 Bangkok) */
 export const GOD_WEEK_MAX = 1;
 type GW = GameState & { godWk?: { w: number; n: number } };

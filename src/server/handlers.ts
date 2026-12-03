@@ -14,7 +14,7 @@ import { wpnConvert } from '../systems/wpnConvert';
 import { gearFuse } from '../systems/gearFuse';
 import { PVP, isPvp, PVP_LAND, dungeonHpK, HEAVEN, isHeaven, HEAVEN_LAND, heavenStage, HEAVEN_REQ, HEAVEN_MON, FPK, isFpk, FPK_LAND, fpkTier, isDivine, divIdx, DIV_LANDS, DIV_REQ_LV, SKY, isSky, SKY_CUR, skyLand } from '../world/stages';
 import { paraView } from '../systems/paragon';
-import { divMob, divK, divinePower, divMapOf, HEART_HELP_SHARE, HEART_HELP_CHANCE, GOD_DROP, godWeekTake, godPiece, godGear, forgeBless, forgeCrown, skyOf, skyMaxTier, skyMob, skyBoss, skyReq, skyLoot, skyGold, SKY_LV, SKY_RUNS, SKY_NEED, SKY_MIN_MS, SKY_SECS } from '../systems/divine';
+import { divMob, divK, divinePower, divMapOf, DIV_PAY_MIN, DIV_HEART_K, GOD_DROP, godWeekTake, godPiece, godGear, forgeBless, forgeCrown, skyOf, skyMaxTier, skyMob, skyBoss, skyReq, skyLoot, skyGold, SKY_LV, SKY_RUNS, SKY_NEED, SKY_MIN_MS, SKY_SECS } from '../systems/divine';
 import { FPK_MON, FPK_BOSS_LOOT, FPK_NO_PAY, FPK_GATE } from '../systems/fpk';
 import { PVP_REQ, PVP_FEE, PVP_GOLD, PVP_MON_HP, PVP_GATE, clearWarBag, warBag } from '../systems/pvp';
 import { brRound } from '../systems/br';
@@ -264,8 +264,9 @@ export const handlers = {
     s.gold += gold; const levels = gainExp(s, exp); if (isFpk(n) && gold) warBag(s).gold += gold;   // (🩸 Free PK: at stake like any gold farmed there)
     const drops: { did: number; id: string; qty: number; rar: number; set?: string }[] = [], gear: { id: string; rar: number }[] = [];
     // (director 23 Nov: "everyone may hit it") not only the one who strikes it down: every hero who did 5%+ rolls an item
-    const helper = !a.killer && share >= WB_HELP;
-    if ((a.killer || helper) && (!low || c.rnd() < WB_LOW.item)) for (let k = 0, cnt = a.killer && !low && c.rnd() < 0.35 ? 2 : 1; k < cnt; k++) {
+    const dvb = isDivine(n), killer = !!a.killer && !dvb;   // (🌑 a divine boss: the last hit counts for nothing — everything by the share, director 4 Dec)
+    const helper = !killer && share >= WB_HELP;
+    if ((killer || helper) && (!low || c.rnd() < WB_LOW.item)) for (let k = 0, cnt = killer && !low && c.rnd() < 0.35 ? 2 : 1; k < cnt; k++) {
       const r = c.rnd(), fp = isFpk(n), rar = low ? 2 : r < (fp ? FPK_BOSS_LOOT.sl : 0.01) ? 5 : r < (fp ? FPK_BOSS_LOOT.l : 0.06) ? 4 : r < 0.3 ? 3 : 2, slot = GEAR_SLOTS[Math.floor(c.rnd() * GEAR_SLOTS.length)];   // (🩸 Free PK's boss: better odds)
       const b = pickBase(c.rnd, rar, s.cls, slot), g = makeGear(c.rnd, b.id), did = mem.did++;
       mem.drops.set(did, { id: b.id, qty: 1, gear: g, until: c.now + 120000 }); drops.push({ did, id: b.id, qty: 1, rar: g.rar ?? b.rarity }); gear.push({ id: b.id, rar: g.rar ?? b.rarity });
@@ -280,14 +281,14 @@ export const handlers = {
     // 💠 the Fallen Heaven's boss: an abyss crystal for a Lv100+ hero (always the one who strikes it down; helpers sometimes)
     if (isHeaven(n) && s.level >= ABYSS_LV && (a.killer || (share >= 0.05 && c.rnd() < ABYSS_BOSS_HELP))) { const did = mem.did++; mem.drops.set(did, { id: 'abyss_shard', qty: 1, until: c.now + 120000 }); drops.push({ did, id: 'abyss_shard', qty: 1, rar: itemDef('abyss_shard').rarity }); }
     // ❤ a divine boss: a god heart for the one who strikes it down, a quarter chance for a helper with 5%+ (systems/divine.ts)
-    if (isDivine(n) && (a.killer || (share >= HEART_HELP_SHARE && c.rnd() < HEART_HELP_CHANCE))) { const did = mem.did++; mem.drops.set(did, { id: 'mat_godheart', qty: 1, until: c.now + 120000 }); drops.push({ did, id: 'mat_godheart', qty: 1, rar: itemDef('mat_godheart').rarity }); }
+    if (dvb && share >= DIV_PAY_MIN && c.rnd() < share * DIV_HEART_K) { const did = mem.did++; mem.drops.set(did, { id: 'mat_godheart', qty: 1, until: c.now + 120000 }); drops.push({ did, id: 'mat_godheart', qty: 1, rar: itemDef('mat_godheart').rarity }); }
     // ⚜ a GOD Set piece: now and then for the one who strikes the divine boss down, rarely for a helper with 5%+ (systems/divine.ts GOD_DROP)
-    if (isDivine(n) && c.rnd() < (a.killer ? GOD_DROP.bossKill : share >= HEART_HELP_SHARE ? GOD_DROP.bossHelp : 0) && godWeekTake(s, c.now)) { const id = godPiece(s, c.rnd), g = godGear(c.rnd, id), did = mem.did++; mem.drops.set(did, { id, qty: 1, gear: g, until: c.now + 120000 }); drops.push({ did, id, qty: 1, rar: 5, set: 'divine' }); gear.push({ id, rar: 5 }); }
+    if (dvb && share >= DIV_PAY_MIN && c.rnd() < GOD_DROP.boss * share && godWeekTake(s, c.now)) { const id = godPiece(s, c.rnd), g = godGear(c.rnd, id), did = mem.did++; mem.drops.set(did, { id, qty: 1, gear: g, until: c.now + 120000 }); drops.push({ did, id, qty: 1, rar: 5, set: 'divine' }); gear.push({ id, rar: 5 }); }
     if (isDivine(n) && share >= 0.02) { const q = 2 + Math.floor(share * 10), did = mem.did++; mem.drops.set(did, { id: 'mat_feather', qty: q, until: c.now + 120000 }); drops.push({ did, id: 'mat_feather', qty: q, rar: itemDef('mat_feather').rarity }); }
     // 🎁 Secret Boxes from the Fallen Heaven's boss: the one who strikes it down a few, helpers maybe one (systems/secretBox.ts)
-    const sboxWant = isHeaven(n) || isDivine(n) ? (a.killer ? SBOX_BOSS_KILLER : share >= 0.05 && c.rnd() < SBOX_BOSS_HELP ? 1 : 0) : (a.killer && !low && c.rnd() < (isFpk(n) ? FPK_BOSS_LOOT.sbox : 0.25) ? 1 : 0);   // (other maps' roaming bosses: now and then one)   // (the daily allowance decides: Player.sboxGrant)
+    const sboxWant = dvb ? (share >= DIV_PAY_MIN ? Math.floor(SBOX_BOSS_KILLER * share) + (c.rnd() < SBOX_BOSS_KILLER * share % 1 ? 1 : 0) : 0) : isHeaven(n) ? (a.killer ? SBOX_BOSS_KILLER : share >= 0.05 && c.rnd() < SBOX_BOSS_HELP ? 1 : 0) : (a.killer && !low && c.rnd() < (isFpk(n) ? FPK_BOSS_LOOT.sbox : 0.25) ? 1 : 0);   // (other maps' roaming bosses: now and then one)   // (the daily allowance decides: Player.sboxGrant)
     // 🐎 a mount now and then (director 16 Nov: a fair rate) — the one who strikes it down, helpers by their share
-    const mount = rollMountDrop(s, c.rnd, isFpk(n) ? FPK_BOSS_LOOT.mount : WB_MOUNT, (a.killer ? 1 : helper ? WB_HELP_MOUNT : share) * (low ? WB_LOW.mount : 1));
+    const mount = rollMountDrop(s, c.rnd, isFpk(n) ? FPK_BOSS_LOOT.mount : WB_MOUNT, (killer ? 1 : dvb ? share : helper ? WB_HELP_MOUNT : share) * (low ? WB_LOW.mount : 1));
     pstats(s).kills++;
     // the first roaming boss you help beat on each map: +1 skill point (took over from the land bosses)
     let skillPt = 0; { const bf = ((s as { bossFirst?: number[] }).bossFirst ??= []); if (!bf.includes(n)) { bf.push(n); bonusSkillPt(s); skillPt = 1; } }

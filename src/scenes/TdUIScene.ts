@@ -100,6 +100,8 @@ export interface TdHost extends Phaser.Scene {
   usePotion(kind: 'hp' | 'mp', manual: boolean): boolean; potT: number; mpT: number;
 }
 
+/** ⭐ the glory stars last seen (a new one = a line in the corner; kept while the HUD restarts between maps) */
+let starSeen = -1;
 /** the online counter's last answer (kept while the HUD restarts between maps) */
 const onlineNow = { n: 0, at: 0 };
 /** (🔗) a guest was asked to link Google this time the game opened */
@@ -845,9 +847,12 @@ ${tr('ตีกันได้ทุกคน')}`, 7.5, '#ffb0a0', { backgroundC
     bar(52, 10, 152, 9, s.hp / d.maxHp, 0xb8332c, 0xe0645a);
     bar(52, 21, 152, 6, (s.mp ?? 0) / d.maxMp, 0x2a6ac8, 0x6aa8f0);
     const pv = s.level >= MAX_LEVEL ? paraView(s) : null, pn = paraExp();   // (⭐ Lv100: the bar fills glory stars)
-    if (pv) bar(52, 30, 152, 5, pv.lv >= PARA_MAX ? 1 : pv.exp / pn, 0xb88a1a, 0xffd84a); else bar(52, 30, 152, 5, need > 0 ? s.exp / need : 1, 0x6a4ab8, 0x9a7ae0);
+    // (director 4 Dec: "the dark star bar is confusing — the EXP bar should be the measure: full = 1 star") the same EXP bar as
+    // below Lv100, with the numbers; full → the next ⭐ (a line in the corner when it comes)
+    bar(52, 30, 152, 5, pv ? (pv.lv >= PARA_MAX ? 1 : pv.exp / pn) : need > 0 ? s.exp / need : 1, 0x6a4ab8, 0x9a7ae0);
+    if (pv) { if (starSeen >= 0 && pv.lv > starSeen) bus.emit(EV.TOAST, `⭐ ${tr('ได้ดาวเทพใหม่!')} (${pv.lv}) — ${tr('ใส่ดาวที่ 🌳 ต้นไม้ดาว')}`, '#ffd84a'); starSeen = pv.lv; }
     this.hpText.setText(`HP ${gN(s.hp).toLocaleString('en-US')}/${gN(d.maxHp).toLocaleString('en-US')}`);   // (✦ god form ×10)
-    this.expText.setText(pv ? (pv.lv >= PARA_MAX ? `⭐ ${pv.lv} MAX` : `⭐ ${Math.floor(pv.exp / pn * 100)}%${pv.free ? ` • +${pv.free}` : ''}`) : `EXP ${Math.floor(s.exp)}/${need}`);
+    this.expText.setText(pv ? (pv.lv >= PARA_MAX ? `⭐ ${pv.lv} MAX` : `EXP ${Math.floor(pv.exp).toLocaleString('en-US')}/${pn.toLocaleString('en-US')} → ⭐${pv.lv + 1}`) : `EXP ${Math.floor(s.exp)}/${need}`);
     this.mpText.setText(`MP ${Math.round(s.mp ?? 0)}/${d.maxMp}`);
     this.lvText.setText(`Lv${s.level}${pv?.lv ? ` ⭐${pv.lv}` : ''}${vipActive(s) ? ' 👑' : ''}`).setColor(vipActive(s) ? '#ffd84a' : '#ffe7a0');
     [s.gold, s.res.wood, s.res.stone, s.res.food, diamonds(s)].forEach((v, i) => this.resTexts[i]?.setText(v >= 10000 ? Math.floor(v / 1000) + 'k' : String(v)));
