@@ -141,14 +141,14 @@ export const ITEMS: Record<string, ItemDef> = {
   dragonscale: { id: 'dragonscale', name: 'เกราะเกล็ดมังกร', type: 'armor', icon: 'armor4', desc: 'เกราะเกล็ดมังกรทองคำ ทนทานไฟ', price: 9000, rarity: 4, look: 3 },
   celestial_plate: { id: 'celestial_plate', name: 'เกราะเทพสวรรค์', type: 'armor', icon: 'armor5', desc: 'เกราะของเทพผู้พิทักษ์ ไม่มีสิ่งใดทะลุได้', price: 40000, rarity: 5, look: 3 },
   // ⚜ GOD Set pieces (director 3 Dec: their own pictures) — dropped only in the divine maps, rarely (systems/divine.ts GOD_DROP)
-  god_sword: { id: 'god_sword', cls: 'sword', name: 'ดาบเทพ GOD', type: 'weapon', icon: 'god_sword', desc: 'ดาบทองขาวแห่งสรวงสวรรค์ ร่วงจากแดนเทพ', price: 60000, rarity: 5, look: 3, god: true, bound: true },
-  god_staff: { id: 'god_staff', cls: 'mage', name: 'คทาเทพ GOD', type: 'weapon', icon: 'god_staff', desc: 'คทาที่มีดวงอาทิตย์ลอยอยู่ที่ปลาย', price: 60000, rarity: 5, look: 4, god: true, bound: true },
-  god_bow: { id: 'god_bow', cls: 'archer', name: 'ธนูเทพ GOD', type: 'weapon', icon: 'god_bow', desc: 'ธนูปีกทอง สายธนูเป็นแสงสวรรค์', price: 60000, rarity: 5, look: 0, god: true, bound: true },
-  god_hammer: { id: 'god_hammer', cls: 'cleric', name: 'ค้อนเทพ GOD', type: 'weapon', icon: 'god_hammer', desc: 'ค้อนทองขาวฝังอัญมณีสุริยะ', price: 60000, rarity: 5, look: 0, god: true, bound: true },
-  god_armor: { id: 'god_armor', name: 'เกราะเทพ GOD', type: 'armor', icon: 'god_armor', desc: 'เกราะทองขาว ตราอาทิตย์กลางอก', price: 60000, rarity: 5, look: 3, god: true, bound: true },
-  god_helm: { id: 'god_helm', name: 'หมวกเทพ GOD', type: 'helmet', icon: 'god_helm', desc: 'หมวกปีกทองมีรัศมีเหนือศีรษะ', price: 60000, rarity: 5, god: true, bound: true },
-  god_boots: { id: 'god_boots', name: 'รองเท้าเทพ GOD', type: 'boots', icon: 'god_boots', desc: 'รองเท้าปีกทอง ก้าวเบาดั่งเมฆ', price: 60000, rarity: 5, god: true, bound: true },
-  god_amulet: { id: 'god_amulet', name: 'สร้อยเทพ GOD', type: 'accessory', icon: 'god_amulet', desc: 'สร้อยปีกทองโอบอัญมณีสุริยะ', price: 60000, rarity: 5, god: true, bound: true },
+  god_sword: { id: 'god_sword', cls: 'sword', name: 'ดาบเทพ GOD', type: 'weapon', icon: 'god_sword', desc: 'ดาบทองขาวแห่งสรวงสวรรค์ ร่วงจากแดนเทพ', price: 60000, rarity: 5, look: 3, god: true },
+  god_staff: { id: 'god_staff', cls: 'mage', name: 'คทาเทพ GOD', type: 'weapon', icon: 'god_staff', desc: 'คทาที่มีดวงอาทิตย์ลอยอยู่ที่ปลาย', price: 60000, rarity: 5, look: 4, god: true },
+  god_bow: { id: 'god_bow', cls: 'archer', name: 'ธนูเทพ GOD', type: 'weapon', icon: 'god_bow', desc: 'ธนูปีกทอง สายธนูเป็นแสงสวรรค์', price: 60000, rarity: 5, look: 0, god: true },
+  god_hammer: { id: 'god_hammer', cls: 'cleric', name: 'ค้อนเทพ GOD', type: 'weapon', icon: 'god_hammer', desc: 'ค้อนทองขาวฝังอัญมณีสุริยะ', price: 60000, rarity: 5, look: 0, god: true },
+  god_armor: { id: 'god_armor', name: 'เกราะเทพ GOD', type: 'armor', icon: 'god_armor', desc: 'เกราะทองขาว ตราอาทิตย์กลางอก', price: 60000, rarity: 5, look: 3, god: true },
+  god_helm: { id: 'god_helm', name: 'หมวกเทพ GOD', type: 'helmet', icon: 'god_helm', desc: 'หมวกปีกทองมีรัศมีเหนือศีรษะ', price: 60000, rarity: 5, god: true },
+  god_boots: { id: 'god_boots', name: 'รองเท้าเทพ GOD', type: 'boots', icon: 'god_boots', desc: 'รองเท้าปีกทอง ก้าวเบาดั่งเมฆ', price: 60000, rarity: 5, god: true },
+  god_amulet: { id: 'god_amulet', name: 'สร้อยเทพ GOD', type: 'accessory', icon: 'god_amulet', desc: 'สร้อยปีกทองโอบอัญมณีสุริยะ', price: 60000, rarity: 5, god: true },
   bead_charm: { id: 'bead_charm', name: 'สร้อยลูกปัดไม้', type: 'accessory', icon: 'ring_c', desc: 'เครื่องรางลูกปัดไม้ธรรมดา', price: 20, rarity: 0 },
   phoenix_feather: { id: 'phoenix_feather', name: 'ขนนกฟีนิกซ์', type: 'accessory', icon: 'gem4', desc: 'ขนนกอมตะที่ยังอุ่นอยู่เสมอ', price: 9000, rarity: 4 },
   eye_of_dawn: { id: 'eye_of_dawn', name: 'ดวงตาอรุณ', type: 'accessory', icon: 'gem5', desc: 'อัญมณีที่มองเห็นทุกสิ่ง หายากที่สุดในโลก', price: 40000, rarity: 5 },
@@ -189,8 +189,8 @@ export const ITEMS: Record<string, ItemDef> = {
   mp_potion_l: { id: 'mp_potion_l', name: 'ยามานาใหญ่', type: 'consumable', icon: 'potion_mp_l', desc: 'ฟื้นฟู MP 150 + 25% ของ MP สูงสุด', price: 120, rarity: 1, mana: 150, manaPct: 25, stack: true },   // (player Prx 2 Dec: the mages' mana shield empties MP — a big one like the big HP potion)
   // ✦ (director 4 Dec: "divine potions for the divine lands — old potions from the small forms can be turned into them, not
   //  expensive") a big share of max HP / MP — made from old potions at the potion shelf (systems/potions.ts GOD_POT)
-  hp_potion_g: { id: 'hp_potion_g', name: 'ยาฟื้นพลังเทพ', type: 'consumable', icon: 'potion_hp_l', desc: 'ฟื้นฟู HP 45% ของ HP สูงสุด • ยาสำหรับแดนเทพ (ร้านค้า หรืออัปจากยาเก่า)', price: 2000, rarity: 3, heal: 0, healPct: 45, stack: true },
-  mp_potion_g: { id: 'mp_potion_g', name: 'ยามานาเทพ', type: 'consumable', icon: 'potion_mp_l', desc: 'ฟื้นฟู MP 60% ของ MP สูงสุด • ยาสำหรับแดนเทพ (ร้านค้า หรืออัปจากยาเก่า)', price: 2000, rarity: 3, mana: 0, manaPct: 60, stack: true },
+  hp_potion_g: { id: 'hp_potion_g', name: 'ยาฟื้นพลังเทพ', type: 'consumable', icon: 'potion_hp_g', desc: 'ฟื้นฟู HP 45% ของ HP สูงสุด • ยาสำหรับแดนเทพ (ร้านค้า หรืออัปจากยาเก่า)', price: 2000, rarity: 3, heal: 0, healPct: 45, stack: true },
+  mp_potion_g: { id: 'mp_potion_g', name: 'ยามานาเทพ', type: 'consumable', icon: 'potion_mp_g', desc: 'ฟื้นฟู MP 60% ของ MP สูงสุด • ยาสำหรับแดนเทพ (ร้านค้า หรืออัปจากยาเก่า)', price: 2000, rarity: 3, mana: 0, manaPct: 60, stack: true },
   // Materials
   slime_gel: { id: 'slime_gel', name: 'เจลสไลม์', type: 'material', icon: 'gel', desc: 'เจลเหนียวหนืด ขายได้', price: 8, rarity: 0, stack: true },
   spore_cap: { id: 'spore_cap', name: 'หมวกเห็ดสปอร์', type: 'material', icon: 'spore', desc: 'วัตถุดิบเควสต์และยา', price: 12, rarity: 0, stack: true },

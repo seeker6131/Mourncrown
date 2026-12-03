@@ -57,7 +57,7 @@ import { xmasGift } from '../src/systems/xmas';
 import { towerMonth } from '../src/systems/tower';
 import { MOUNTS } from '../src/data/mounts';
 import { isRaid, isHeaven, heavenStage, isWbMap, isArena, HEAVEN, HEAVEN_BANDS, HEAVEN_CH, isDivine, divStage } from '../src/world/stages';
-import { divinePower, divMapOf, divK } from '../src/systems/divine';
+import { divinePower, divMapOf, divK, GOD_WEAPON, GOD_PIECE } from '../src/systems/divine';
 import { arenaEnds, arenaFightAt, arenaPhase, arenaRows, arenaResult, ARENA_RESPAWN_MS, ARENA_SHIELD_MS, type ArenaScore, type ArenaSession } from '../src/systems/arena';
 import { WB_EV_FIRST, WB_DAYS, WB_HP, WB_MIN, WB_BANDS, wbBand, wbOpen, milesCrossed, giveWb, rankReward, fmtDmg, type WbEv } from '../src/systems/worldBoss';
 import { TOWN_BLDS, TOWN_NAME, setTown, repairNeed, repairPoints, repairProgress, isRepaired, type TownRow, type TownBld } from '../src/systems/town';
@@ -2783,13 +2783,15 @@ export class Player {
       const rar = Math.max(2, Math.min(5, Math.floor(Number(g.rar) || 4))), slots = [...new Set((g.slots ?? []).filter(x => (GEAR_SLOTS as string[]).includes(x)))];
       if (!slots.length) return new Response(JSON.stringify({ error: 'slots' }), { status: 400 });
       const cls = ['sword', 'archer', 'mage', 'cleric'].includes(String(g.cls)) ? String(g.cls) : String((this.st as { cls?: string }).cls ?? 'sword');
+      const god = g.set === 'divine';   // (⚜ director 4 Dec: the GOD Set from the back office — the real GOD pieces, the hero's class weapon)
       const loot = slots.map(slot => {
-        const base = slot === 'weapon' ? cvTarget(rar, cls) : pickBase(Math.random, rar, undefined, slot);
+        const base = god ? itemDef(slot === 'weapon' ? GOD_WEAPON[cls] : GOD_PIECE[slot]) : slot === 'weapon' ? cvTarget(rar, cls) : pickBase(Math.random, rar, undefined, slot);
         if (!base) return null;
         const upg = Math.max(0, Math.min(maxUpgrade(base.rarity, 100), Math.floor(Number(g.upg) || 0)));
         return { ...makeGearFor(base.id, !!g.max), qty: 1, set: g.set, ...(upg ? { upg } : {}) };
       }).filter(Boolean);
       const b = this.snap();
+      if (!loot.length) return new Response(JSON.stringify({ error: 'item' }), { status: 400 });
       const m = addLootMail(this.st as unknown as GameState, { from: 'แอดมิน', title: `🛡 ${SETS[g.set].name} จากแอดมิน`, text: String(g.note ?? '').slice(0, 300) || 'ของขวัญจากแอดมิน' }, loot as never);
       if (!m) return new Response(JSON.stringify({ error: 'mail' }), { status: 400 });
       this.dirty = true; await this.persist();

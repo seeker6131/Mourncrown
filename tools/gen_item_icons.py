@@ -84,6 +84,9 @@ ICONS = {
  'pick_rare': 'a small wooden treasure chest with blue steel bands and a glowing blue sword emblem on the lid',
  'pick_sr': 'an ornate treasure chest with purple velvet panels, gold trim and a glowing violet sword emblem on the lid',
  'pick_legend': 'a grand golden treasure chest with orange glowing gems, ornate gold trim and a radiant sword emblem on the lid',
+ # ✦ (director 4 Dec) the divine potions — gold and white, so they read apart from the old red / blue ones
+ 'potion_hp_g': 'a radiant ornate crystal flask of glowing crimson red healing potion with a golden winged stopper, gold filigree and a tiny white halo glow',
+ 'potion_mp_g': 'a radiant ornate crystal flask of glowing sapphire blue mana potion with a golden winged stopper, gold filigree and a tiny white halo glow',
  'elix_god': 'a radiant ornate crystal elixir bottle with a golden crown stopper and swirling rainbow light', 'essence': 'a floating pale blue spirit wisp essence', 'shard': 'a glowing purple mana crystal shard',
 }
 def run(k):

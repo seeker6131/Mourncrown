@@ -68,7 +68,7 @@ Used ONLY in divine content (maps 510 / 520 / 530 and the sky dungeon 550). PvP 
 
 ## ⚜ GOD Set — dropped, never crafted
 - 8 items: one weapon per class line (god_sword / god_staff / god_bow / god_hammer) + armor, helmet, boots, amulet. Set id `divine`.
-- Numbers: the SL ones ×1.5. Bound: cannot be traded.
+- Numbers: the SL ones ×1.5. Tradeable / market (director 4 Dec — was bound). The weekly drop limit still holds.
 - Drop chance per kill (`GOD_DROP`, halved 4 Dec): monster 0.005% · elite 0.1% · map boss: striker 2%, helper with 5%+ 0.5%.
 - At most **1 piece a character a week** (Monday 00:00 Bangkok) — `GOD_WEEK_MAX`, counted on the server (`godWeekTake`).
 - Which piece: one of the five slots at random; the weapon is the hero's own class line (`godPiece`).
@@ -82,4 +82,6 @@ Used ONLY in divine content (maps 510 / 520 / 530 and the sky dungeon 550). PvP 
 ## ✦ Divine potions (4 Dec) — `src/systems/potions.ts`
 - `hp_potion_g` ยาฟื้นพลังเทพ: 45% of max HP · `mp_potion_g` ยามานาเทพ: 60% of max MP.
 - Made from old potions (bag → the potion → ✦ button, server-checked `potUpgrade`): 3 big or 8 small of the same kind + 1,500 gold each (`GOD_POT`). Never sold in the shop.
-- AUTO / the potion button drink them first in the divine lands and the sky stairs (`setPotGodFirst`), last anywhere else.
+- By the FORM (director 4 Dec): the god form drinks them first (old ones only when none are left); other forms never (`potGodForm`).
+- Also sold in the village shop: 2,000 gold, 20 a day each. Upgrade gold = shop price − the old potions' shop price (big + small may mix), so buying old ones to upgrade is never cheaper.
+- Icons `potion_hp_g` / `potion_mp_g` (PixelLab). The potion button shows the potion it drinks next and its count.

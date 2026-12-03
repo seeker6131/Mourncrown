@@ -3,6 +3,7 @@
 import type { GameState } from '../core/state';
 import { addItem, removeItem } from './inventory';
 import { itemDef } from '../data/items';
+import { activeTier } from './stats';
 
 export interface PotSet {
   /** drink by itself when low (works with or without AUTO fighting) */
@@ -61,8 +62,10 @@ export function setPot(s: GameState, ch: Partial<PotSet>) { (s as PS).pot = { ..
 
 const HP_IDS = ['hp_potion_l', 'hp_potion', 'hp_potion_g'], MP_IDS = ['mp_potion_l', 'mp_potion', 'mp_potion_g'];
 /** ✦ the divine potions first in the divine lands / sky stairs (anywhere else: only when nothing else is left) */
-let godFirst = false;
-export const setPotGodFirst = (on: boolean) => { godFirst = on; };
+/** (kept for the callers: the choice is by the form now — director 4 Dec "normal form normal potions, god form divine potions") */
+export const setPotGodFirst = (_on: boolean) => undefined;
+/** ✦ the god form drinks the divine potions (the old ones only when none are left); any other form never touches them */
+export const potGodForm = (s: GameState) => activeTier(s) >= 4;
 const GOD_POTS = new Set(['hp_potion_g', 'mp_potion_g']);
 /** ✦ (director 4 Dec) a divine potion from old ones: big and small may be mixed (a big one counts 8, a small one 3, 24 make a
  *  divine potion = 3 big or 8 small). The gold asked is the shop price minus what the old potions cost in the shop, so buying
@@ -112,9 +115,11 @@ export function buffWant(s: GameState, now = Date.now()) {
 }
 export function pickPotion(s: GameState, kind: 'hp' | 'mp') {
   const ids0 = (kind === 'mp' ? MP_IDS : HP_IDS).filter(i => !GOD_POTS.has(i)), god = kind === 'mp' ? 'mp_potion_g' : 'hp_potion_g';
-  const ord = [...(godFirst ? [god] : []), ...(potOf(s).big ? ids0 : [...ids0].reverse()), ...(godFirst ? [] : [god])];   // (the "big first" setting: both kinds; ✦ divine first in the divine lands)
+  const ord = [...(potGodForm(s) ? [god] : []), ...(potOf(s).big ? ids0 : [...ids0].reverse())];   // (the "big first" setting: both kinds; ✦ the god form: divine first — other forms never)
   for (const id of ord) { const it = s.inventory.find(i => i.id === id); if (it) return it; }
   return null;
 }
 /** how many potions of a kind the bag holds */
-export const potCount = (s: GameState, kind: 'hp' | 'mp') => s.inventory.filter(i => (kind === 'mp' ? MP_IDS : HP_IDS).includes(i.id)).reduce((a, i) => a + (i.qty ?? 1), 0);
+export const potCount = (s: GameState, kind: 'hp' | 'mp') => s.inventory.filter(i => (kind === 'mp' ? MP_IDS : HP_IDS).filter(x => potGodForm(s) || !GOD_POTS.has(x)).includes(i.id)).reduce((a, i) => a + (i.qty ?? 1), 0);
+/** how many of one potion the bag holds */
+export const potN = (s: GameState, id: string) => s.inventory.filter(i => i.id === id).reduce((a, i) => a + (i.qty ?? 1), 0);

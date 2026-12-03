@@ -44,7 +44,7 @@ import { SKILL_BY_ID, skillInfo } from '../data/skills';
 import { tdQuest, rewardText } from '../systems/tdQuests';
 import { itemDef } from '../data/items';
 import { saveGame } from '../core/save';
-import { potCount, POT_CD } from '../systems/potions';
+import { potCount, POT_CD, pickPotion, potN } from '../systems/potions';
 import { openReport } from '../net/report';
 import { openChat } from '../ui/chatDom';
 import { chatHub, WORLD_LV } from '../net/chatHub';
@@ -134,7 +134,7 @@ export class TdUIScene extends Phaser.Scene {
     return b;
   }
   drawChat() { if (!this.chatText) return; const live = this.chatLines.filter(l => this.time.now - l.t < 15000); this.chatText.setText(live.map(l => l.line).join('\n')).setAlpha(live.length ? 1 : 0); }
-  potBtns: { kind: 'hp' | 'mp'; c: Phaser.GameObjects.Container; n: Phaser.GameObjects.Text; cd: Phaser.GameObjects.Graphics; r: number }[] = [];
+  potBtns: { kind: 'hp' | 'mp'; c: Phaser.GameObjects.Container; n: Phaser.GameObjects.Text; cd: Phaser.GameObjects.Graphics; r: number; ic?: Phaser.GameObjects.Image; bg?: Phaser.GameObjects.Arc; key?: string }[] = [];
   skillBtns: { id: string; icon: Phaser.GameObjects.Image; glow: Phaser.GameObjects.Arc; cd: Phaser.GameObjects.Graphics; cdText: Phaser.GameObjects.Text; mp: Phaser.GameObjects.Text; c: Phaser.GameObjects.Container; x: number; y: number; r: number }[] = [];
   skillSet = '';
 
@@ -239,7 +239,7 @@ export class TdUIScene extends Phaser.Scene {
       z.on('pointerdown', () => { c.setScale(0.9); this.td.usePotion(kind, true); });
       z.on('pointerup', () => c.setScale(1)); z.on('pointerout', () => c.setScale(1));
       c.add([bg, ic, cd, n, z]); this.root.add(c);
-      this.potBtns.push({ kind, c, n, cd, r: R });
+      this.potBtns.push({ kind, c, n, cd, r: R, ic: ic instanceof Phaser.GameObjects.Image ? ic : undefined, bg, key });
     });
     // settings
     const gc = this.add.container(ax - 140 * u, ay - 4 * u);
@@ -266,9 +266,14 @@ export class TdUIScene extends Phaser.Scene {
     for (const b of this.potBtns) {
       if (!b.r) continue;
       const left = (b.kind === 'hp' ? this.td.potT : this.td.mpT) - this.td.time.now, n = potCount(s, b.kind);
-      b.n.setText(n > 99 ? '99+' : String(n)).setColor(n ? '#ffffff' : '#ff8a6a');
-      b.cd.clear(); if (left > 0) b.cd.fillStyle(0x000000, 0.6).slice(0, 0, b.r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left / POT_CD, false).fillPath();
-      b.c.setAlpha(n ? 1 : 0.55);
+      { // ✦ the button shows the potion it drinks next (the divine one in the god form) and how many of THAT kind are left
+        const it = pickPotion(s, b.kind), key = it ? 'icon_' + itemDef(it.id).icon : b.kind === 'hp' ? 'icon_potion_hp' : 'icon_potion_mp', god = !!it && it.id.endsWith('_g');
+        if (b.ic && b.key !== key && this.textures.exists(key)) { b.key = key; b.ic.setTexture(key).setScale((b.r * 1.7) / Math.max(b.ic.width, b.ic.height)); b.bg?.setStrokeStyle(god ? 3 : 2, god ? 0xffd84a : b.kind === 'hp' ? 0xc83a3a : 0x3a6ac8, 1); }
+        if (it) { const m = potN(s, it.id); b.n.setText(m > 99 ? '99+' : String(m)).setColor(god ? '#ffe680' : '#ffffff'); }
+        else b.n.setText('0').setColor('#ff8a6a');
+        b.cd.clear(); if (left > 0) b.cd.fillStyle(0x000000, 0.6).slice(0, 0, b.r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left / POT_CD, false).fillPath();
+        b.c.setAlpha(n ? 1 : 0.55);
+      }
     }
     if (currentSkills(s).join(',') !== this.skillSet) this.buildSkills();
     if (this.atkBtn) {   // ⚔ the attack button: rebuilt when the weapon / class changes; glows and dips while swinging

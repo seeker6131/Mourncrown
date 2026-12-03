@@ -30,7 +30,7 @@ describe('no inflation', () => {
     for (let i = 0; i < 1300 * 24; i++) applyKill(s, 25, STAGES[24].land.mobs[0], false, false, Math.random, false, () => true);
     const perDay = s.gold - g0;
     console.log('monster gold per 24 h auto (Lv50, map 25):', perDay);
-    expect(perDay).toBeLessThan(250000);
+    expect(perDay).toBeLessThan(320000);   // (director 4 Dec: gold drops 60% → 75% of kills — the new systems cost a lot)
   });
   it('selling a day of loot to NPCs does not flood gold either', async () => {
     const { sellPrice } = await import('../src/systems/inventory');

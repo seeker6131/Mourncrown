@@ -87,12 +87,12 @@ describe('💾 the boss across a server restart (Tom / ผัดไข่เค�
 });
 
 describe('⚜ the divine forge (server)', () => {
-  it('GOD Set: no forge any more; its pieces are its own items, SL tier, far above SL, bound', () => {
+  it('GOD Set: no forge any more; its pieces are its own items, SL tier, far above SL, tradeable (director 4 Dec)', () => {
     useMem(newMem()); const s = hero(100);
     expect((handlers.forge(s, { what: 'set', slot: 'armor' }, ctx(1)) as { refused?: string }).refused).toBe('what');
     expect(ITEMS.god_staff.matk!).toBe(Math.round(ITEMS.abyss_staff.matk! * 1.5));
     expect(ITEMS.god_armor.def!).toBeGreaterThan(ITEMS.celestial_plate.def! * 1.4);
-    for (const id of ['god_sword', 'god_staff', 'god_bow', 'god_hammer', 'god_armor', 'god_helm', 'god_boots', 'god_amulet']) { expect(ITEMS[id].rarity).toBe(5); expect(ITEMS[id].bound).toBe(true); }
+    for (const id of ['god_sword', 'god_staff', 'god_bow', 'god_hammer', 'god_armor', 'god_helm', 'god_boots', 'god_amulet']) { expect(ITEMS[id].rarity).toBe(5); expect(ITEMS[id].bound).toBeFalsy(); }
     expect(GOD_DROP.mob).toBeLessThan(GOD_DROP.elite); expect(GOD_DROP.elite).toBeLessThan(GOD_DROP.bossKill);
   });
   it('awaken L/SL at Lv100+, 5 stages, each costlier; the crown title once', () => {
@@ -159,7 +159,7 @@ describe('☁ the sky dungeon (server)', () => {
   });
 });
 
-import { pickPotion, setPotGodFirst, potPlan } from '../src/systems/potions';
+import { pickPotion, potPlan } from '../src/systems/potions';
 import { itemDef, SHOP_STOCK } from '../src/data/items';
 describe('✦ divine potions (director 4 Dec)', () => {
   it('old potions (mixed too) + gold make one; never cheaper than the shop; first in the divine lands, last elsewhere', () => {
@@ -177,8 +177,9 @@ describe('✦ divine potions (director 4 Dec)', () => {
     expect(handlers.potUpgrade(s, { id: 'hp_potion_g', src: 'hp_potion' })).toMatchObject({ ok: true }); expect(countItem(s, 'hp_potion_l')).toBe(0); expect(countItem(s, 'hp_potion')).toBe(0);
     addItem(s, 'hp_potion_l', 3); s.gold = 0; expect(handlers.potUpgrade(s, { id: 'hp_potion_g', src: 'hp_potion_l' })).toEqual({ refused: 'gold' });
     addItem(s, 'hp_potion', 3);
-    setPotGodFirst(true); expect(pickPotion(s, 'hp')?.id).toBe('hp_potion_g');
-    setPotGodFirst(false); expect(pickPotion(s, 'hp')?.id).not.toBe('hp_potion_g');
+    expect(pickPotion(s, 'hp')?.id).toBe('hp_potion_g');   // (the god form: divine first)
+    s.useTier = 2; expect(pickPotion(s, 'hp')?.id).not.toBe('hp_potion_g');   // (any other form: never)
+    s.inventory = s.inventory.filter(i => !/^hp_potion(_l)?$/.test(i.id)); expect(pickPotion(s, 'hp')).toBeNull();
   });
   it('buying old potions to upgrade is never cheaper than the shop (director)', () => {
     for (const [g, b, sm] of [['hp_potion_g', 'hp_potion_l', 'hp_potion'], ['mp_potion_g', 'mp_potion_l', 'mp_potion']]) {

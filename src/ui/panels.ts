@@ -104,7 +104,7 @@ import { cosOwned, cosOn, activeFox, stormAuraLeft, activeHorseSkin, rideSpeed, 
 import { SKIN_TINT } from '../world/mount';
 import { DIAMOND_PACKS, VIP_CARDS, VIP_PERKS, DIAMOND_SHOP, FX_COLOR, diamonds, vipLeftMs, vipGiftReady } from '../systems/premium';
 import { stageFood, supplyMinutes } from '../systems/supplies';
-import { potOf, setPot, potCount, HP_STEPS, MP_STEPS, RANGE_STEPS, MP_KEEP, AUTO_TONICS, AUTO_ELIXIRS, GOD_POT, potPlan, type PotSet } from '../systems/potions';
+import { potOf, setPot, potCount, HP_STEPS, MP_STEPS, RANGE_STEPS, MP_KEEP, AUTO_TONICS, AUTO_ELIXIRS, GOD_POT, potPlan, potGodForm, potN, type PotSet } from '../systems/potions';
 import { farmGoal, setFarmGoal, farmDone, farmAmt, FARM_KEYS, FARM_NAMES, FARM_STEPS } from '../systems/farm';
 import { energyLeft, BED_REGEN, GATHER_REGEN } from '../systems/economy';
 import { homeOf } from '../systems/guild';
@@ -1933,7 +1933,7 @@ export class Panels implements GuildHost {
   // ---------------- POTION SETTINGS (the ⚙ beside the potion buttons) ----------------
   buildPotion(c: Phaser.GameObjects.Container) {
     const s = S(), k = this.k, p = potOf(s);
-    const W = Math.min(460, this.ui.VW - 20), H = this.potTab === 'auto' ? 356 : this.potTab === 'buff' ? 300 : 336, vip = vipActive(s);
+    const W = Math.min(460, this.ui.VW - 20), H = this.potTab === 'auto' ? 356 : this.potTab === 'buff' ? 300 : 372, vip = vipActive(s);
     const { x, y, g } = this.window(c, W, H, this.potTab === 'auto' ? '⚔ ตั้งค่าออโต้' : this.potTab === 'buff' ? '🧪 ยาบัฟอัตโนมัติ' : '⚗ ตั้งค่าการใช้ยา');
     const set = (ch: Partial<PotSet>) => { sfx.click(); setPot(s, ch); saveGame(s); this.rebuild(); };
     const lx = x + 16, bx = x + 176, bw = (W - 176 - 16 - 3 * 4) / 4;
@@ -2006,7 +2006,15 @@ export class Panels implements GuildHost {
         sfx.coin(); bus.emit(EV.TOAST, `ซื้อ ${itemDef(id).name} x${q} แล้ว (-${cost}💰)`, '#9fffb0'); saveGame(s); bus.emit(EV.STATE_CHANGED); this.rebuild();
       }, { size: 8, color: 0x2a4a5a, disabled: !vip || s.gold < cost }));
     });
-    c.add(k.text(x + W / 2, y + H - 44, `มียา ❤ ${potCount(s, 'hp')}  •  💧 ${potCount(s, 'mp')}  •  💰 ${s.gold.toLocaleString()}`, 8, '#ffd8a0').setOrigin(0.5, 0));
+    { // ✦ (director 4 Dec "how do I know which potion it uses?") what each form drinks, with how many are in the bag
+      const god = potGodForm(s), py = y + 280;
+      g.fillStyle(0x1a1410, 0.7).fillRoundedRect(x + 10, py - 3, W - 20, 40, 5);
+      g.lineStyle(1.5, god ? 0x5a4a30 : 0x9fd89f, 1).strokeRoundedRect(x + 12, py - 1, W - 24, 17, 4);
+      g.lineStyle(1.5, god ? 0xffd84a : 0x5a4a30, 1).strokeRoundedRect(x + 12, py + 18, W - 24, 17, 4);
+      c.add(k.text(x + 18, py + 2, `${god ? '' : '▶ '}${tr('ร่างปกติ ใช้ยาปกติ')}:  ❤ ${tr('ใหญ่')} ${potN(s, 'hp_potion_l')} • ${tr('เล็ก')} ${potN(s, 'hp_potion')}   💧 ${tr('ใหญ่')} ${potN(s, 'mp_potion_l')} • ${tr('เล็ก')} ${potN(s, 'mp_potion')}`, 8, god ? '#a09070' : '#c8ffc8'));
+      c.add(k.text(x + 18, py + 21, `${god ? '▶ ' : ''}${tr('✦ ร่างเทพ ใช้ยาเทพก่อน')}:  ❤ ${potN(s, 'hp_potion_g')}   💧 ${potN(s, 'mp_potion_g')}   ${tr('(หมดแล้วใช้ยาปกติ • ซื้อที่ร้านค้า หรืออัปจากยาเก่า)')}`, 8, god ? '#ffe680' : '#a09070'));
+    }
+    c.add(k.text(x + W / 2, y + H - 44, `💰 ${s.gold.toLocaleString()}`, 8, '#ffd8a0').setOrigin(0.5, 0));
     c.add(k.text(x + W / 2, y + H - 30, 'ใช้ได้ทั้งตอนเปิดและปิด AUTO • กดปุ่มยาข้างสกิลเพื่อดื่มเองได้ทุกเมื่อ', 7.5, '#c8b898').setOrigin(0.5, 0));
   }
 
