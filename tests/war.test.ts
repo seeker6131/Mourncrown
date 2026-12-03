@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { startNewGame } from '../src/core/save';
 import { createGuild, guildOf, rivals, houseBuild, meOf, type GuildState } from '../src/systems/guild';
-import { startWar, warTick, warHit, warKill, warEnd, warDone, pctLeft, WAR_SECS } from '../src/systems/war';
+import { startWar, warTick, warHit, warKill, warEnd, warDone, pctLeft, WAR_SECS, WAR_HERO_RATE, WAR_GOD_K } from '../src/systems/war';
 import { GUILD_UNLOCK_LV } from '../src/data/guild';
 import { NPC_BUILDINGS } from '../src/data/buildings';
 
@@ -13,6 +13,12 @@ function guild() {
 }
 
 describe('guild war (mixed: the system fights, heroes help)', () => {
+  it('one hero, however strong, breaks at most 3% of a structure a second (3 s burst); the god form ×1.2', () => {
+    const { s, g } = guild(); startWar(s, rivals(s, T0)[0].id, T0); const t = g.war!.theirs.blds.find(q => q.kind === 'hall')!, hp0 = t.hp;
+    warHit(s, t.id, 1e9, T0 + 1); expect(hp0 - t.hp).toBeCloseTo(t.max * WAR_HERO_RATE * 3, 3);
+    const h1 = t.hp; warHit(s, t.id, 1e9, T0 + 1001); expect(h1 - t.hp).toBeCloseTo(t.max * WAR_HERO_RATE, 3);
+    s.tier = 4; s.useTier = 4; const h2 = t.hp; warHit(s, t.id, 1e9, T0 + 2001); expect(h2 - t.hp).toBeCloseTo(t.max * WAR_HERO_RATE * WAR_GOD_K, 3);
+  });
   it('the system fights both ways: both villages lose buildings over time, nobody touches anything', () => {
     const { s, g } = guild(); const rv = rivals(s, T0)[0];
     const r = startWar(s, rv.id, T0); expect('war' in r).toBe(true);

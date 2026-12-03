@@ -4,6 +4,7 @@
 // (or a village falls) the side with more of its village left standing wins.
 // The server owns the numbers (this file); the two battle views (world/raid.ts, world/defense.ts) only show them.
 import type { GameState } from '../core/state';
+import { activeTier } from './stats';
 import {
   guildOf, meOf, hallLv, barracksLv, isRuin, bldHp, defensePower, guardsTotal, canRaid, rivalStructs, raidResult, raidOutcome, seasonAdd, guildLog,
   type Rival, type Wreck,
@@ -105,12 +106,20 @@ export function warTick(s: GameState, now = Date.now()): War | null {
   return w;
 }
 
+/** a hero's share of a structure's HP a second in a guild war, and the god form's edge (director 3 Dec, "as recommended") */
+export const WAR_HERO_RATE = 0.03, WAR_GOD_K = 1.2;
 /** a hero's hit on an enemy building (the server checks how hard the hero can hit before calling this) */
 export function warHit(s: GameState, id: string, dmg: number, now = Date.now()): R | { hp: number } {
   const w = warTick(s, now); if (!w || w.over) return no('war');
   const t = w.theirs.blds.find(b => b.id === id); if (!t) return no('target');
   if (t.hp <= 0) return { hp: 0 };
-  t.hp = Math.max(0, t.hp - Math.max(0, dmg)); w.hero.dmg += dmg;
+  // (director 3 Dec: guild war is won by the whole guild — one god-form hero must never flatten a village alone) every hero
+  //  breaks at most WAR_HERO_RATE of a structure's HP a second (a 3 s burst), however strong; the god form a little more
+  const hb = ((s as GameState & { warBud?: { f: number; t: number } }).warBud ??= { f: WAR_HERO_RATE * 3, t: now });
+  const rate = WAR_HERO_RATE * (activeTier(s) >= 4 ? WAR_GOD_K : 1);
+  hb.f = Math.min(rate * 3, hb.f + Math.max(0, now - hb.t) / 1000 * rate); hb.t = now;
+  dmg = Math.min(Math.max(0, dmg), hb.f * t.max); hb.f = Math.max(0, hb.f - dmg / t.max);
+  t.hp = Math.max(0, t.hp - dmg); w.hero.dmg += dmg;
   if (t.hp <= 0) w.feed.unshift({ t: now, us: true, text: `🗡 ${meOf(s)!.name} ทำลาย ${t.name} ด้วยมือตัวเอง!` });
   if (pctLeft(w.theirs) <= 0) settle(s, now);
   return { hp: t.hp };
