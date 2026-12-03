@@ -5,6 +5,7 @@
 //   cards  — the land's ten maps: number, a monster, its level; ★ recommended, 👹 a roaming boss now, ✓ boss beaten, 🔒 level
 //   footer — the chosen map: its monsters, food per 5 minutes, and one big button to go (a second tap on a card goes too)
 import { tr } from '../core/i18n';
+import { hvPick } from '../world/heavenCh';
 import { STAGES, LANDS, WILD, PVP, HEAVEN, HEAVEN_REQ, ARENA, FPK } from '../world/stages';
 import { stageFood, supplyMinutes } from '../systems/supplies';
 import { brRound, brNext } from '../systems/br';
@@ -97,7 +98,7 @@ export function openMapSelect(o: MapSelectOpts) {
     p.querySelector<HTMLButtonElement>('.x')!.onclick = closeMapSelect;
     p.querySelectorAll<HTMLButtonElement>('button[data-t]').forEach(b => b.onclick = () => {
       const t = b.dataset.t; closeMapSelect();
-      if (t === 'wild') o.go(WILD); else if (t === 'fpk') o.go(FPK); else if (t === 'pvp') o.go(PVP); else if (t === 'arena') o.go(ARENA); else if (t === 'heaven') o.go(HEAVEN); else if (t === 'tower') o.openTower?.(); else o.openDungeon();
+      if (t === 'wild') o.go(WILD); else if (t === 'fpk') o.go(FPK); else if (t === 'pvp') o.go(PVP); else if (t === 'arena') o.go(ARENA); else if (t === 'heaven') hvPick(s.level, () => o.go(HEAVEN)); else if (t === 'tower') o.openTower?.(); else o.openDungeon();
     });
     p.querySelectorAll<HTMLButtonElement>('button[data-land]').forEach(b => b.onclick = () => { land = Number(b.dataset.land); lastLand = land; sel = land === Math.floor((best - 1) / 10) ? best : land * 10 + 1; loadLand(); draw(); });
     p.querySelectorAll<HTMLButtonElement>('button[data-n]').forEach(b => b.onclick = () => { const n = Number(b.dataset.n); if (n === sel && can(n)) { closeMapSelect(); o.go(n); return; } sel = n; draw(); });   // (a second tap goes)

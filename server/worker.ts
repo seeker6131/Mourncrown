@@ -54,7 +54,7 @@ import { WING_BY_ID } from '../src/data/wings';
 import { xmasGift } from '../src/systems/xmas';
 import { towerMonth } from '../src/systems/tower';
 import { MOUNTS } from '../src/data/mounts';
-import { isRaid, isHeaven, heavenStage, isWbMap, isArena } from '../src/world/stages';
+import { isRaid, isHeaven, heavenStage, isWbMap, isArena, HEAVEN, HEAVEN_BANDS, HEAVEN_CH } from '../src/world/stages';
 import { arenaEnds, arenaFightAt, arenaPhase, arenaRows, arenaResult, ARENA_RESPAWN_MS, ARENA_SHIELD_MS, type ArenaScore, type ArenaSession } from '../src/systems/arena';
 import { WB_EV_FIRST, WB_DAYS, WB_HP, WB_MIN, WB_BANDS, wbBand, wbOpen, milesCrossed, giveWb, rankReward, fmtDmg, type WbEv } from '../src/systems/worldBoss';
 import { TOWN_BLDS, TOWN_NAME, setTown, repairNeed, repairPoints, repairProgress, isRepaired, type TownRow, type TownBld } from '../src/systems/town';
@@ -159,6 +159,7 @@ async function altarState(env: Env, fresh = false) {
   return altarC;
 }
 const altarLive = (now = Date.now()) => altarOpen(now) && !altarC.off;
+const hvChC = new Map<number, { at: number; n: number[] }>();   // (🪽 the channels' head counts, cached in this worker)
 let altarTopC: { at: number; v: { name: string; pts: number }[] } | null = null;
 async function altarTop(env: Env) {
   if (!altarTopC || Date.now() - altarTopC.at > 30000) {
@@ -502,6 +503,12 @@ export default {
       }
       if (path === '/promo/mine') return json(req, { on: await promoOn(env), rows: (await env.DB.prepare("SELECT pid, plat, at, status, posts FROM promo_posts WHERE id = ? ORDER BY at DESC LIMIT 10").bind(me.id).all()).results });
       if (path === '/tower') return json(req, await towerTop(env));   // 🗼 this month's tower board (src/systems/tower.ts)   // 🏆 the weekly boards (src/systems/weekly.ts)
+      if (path === '/hvch') {   // 🪽 (director 3 Dec) how many heroes stand in each Fallen Heaven channel of this level band
+        const b = Math.max(1, Math.min(HEAVEN_BANDS.length, Math.floor(Number(url.searchParams.get('b')) || 1))), hit = hvChC.get(b);
+        if (hit && Date.now() - hit.at < 15000) return json(req, { n: hit.n });
+        const n = await Promise.all(Array.from({ length: HEAVEN_CH }, (_, i) => { const room = `m${HEAVEN}-b${b}` + (i ? `-c${i + 1}` : ''); return env.ROOM.get(env.ROOM.idFromName(room)).fetch(new Request('https://r/n')).then(r => r.json() as Promise<{ n: number }>).then(o => Number(o.n) || 0).catch(() => 0); }));
+        hvChC.set(b, { at: Date.now(), n }); return json(req, { n });
+      }
       if (path === '/wboss') return json(req, await (await env.ROOM.get(env.ROOM.idFromName('m600')).fetch(new Request('https://r/wbview?id=' + me.id))).json());
       if (path === '/me') return json(req, { id: me.id, google: !!me.google_sub, name: me.name, admin: (env.ADMINS ?? '').split(',').includes(me.id) });
 
@@ -1543,6 +1550,7 @@ export class Room {
   }
   async fetch(req: Request) {
     const u = new URL(req.url), id = u.searchParams.get('id') ?? '', name = (u.searchParams.get('name') || 'ผู้กล้า#' + id.slice(0, 4)).slice(0, 16);
+    if (u.pathname === '/n') return new Response(JSON.stringify({ n: new Set(this.state.getWebSockets().map(w => ((w as WSX).deserializeAttachment() as Who | null)?.id).filter(Boolean)).size }));   // 🪽 (worker /hvch) heroes here now
     if (u.pathname === '/wbview') return new Response(JSON.stringify(await this.wbView(id)));   // 🌋 the world boss board (worker /wboss)
     if (u.pathname === '/party') return new Response(JSON.stringify(await this.partyOp(await req.json() as Record<string, unknown>)));   // 👥 (a Player) invite / answer / leave / kick / say / info
     if (u.pathname === '/pgroups') {   // 👥 (a map room) which of these heroes are in a party, with whom — and where they are now

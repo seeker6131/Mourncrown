@@ -34,6 +34,7 @@ export async function sendProbes(list: unknown[]): Promise<boolean> { if (!ok() 
 /** 🗼 this month's tower board (top 10 + my floor) — null when offline / not signed in */
 export async function towerBoard(): Promise<{ top: { name: string; lv: number; cls: string; v: number }[]; m: string } | null> { if (!ok() || !acc()) return null; try { const r = await req('/tower'); return r.status === 200 ? r.body as never : null; } catch { return null; } }
 /** 🌋 the world boss board (HP, top 100, my place) — null when offline / not signed in */
+export async function hvChCount(b: number): Promise<number[] | null> { if (!ok() || !acc()) return null; try { const r = await req('/hvch?b=' + b); return r.status === 200 ? (r.body as { n?: number[] }).n ?? null : null; } catch { return null; } }
 export async function wbBoard(): Promise<Record<string, unknown> | null> { if (!ok() || !acc()) return null; try { const r = await req('/wboss'); return r.status === 200 ? r.body : null; } catch { return null; } }
 /** 💳 top-up: the director's bank QR with the pack's price written in (or why not: closed / noqr / login / net) */
 export async function payQr(pack: string): Promise<{ qr: string; thb: number; dia: number; days?: number; first: boolean } | { error: string }> {

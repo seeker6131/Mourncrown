@@ -59,6 +59,7 @@ import { activeWing } from '../systems/wings';
 import { wingSpeed, WING_LIFT } from '../data/wings';
 import { WingView, liftSprite } from '../world/wingView';
 import { AuraView } from '../world/auraView';
+import { HV_CH, hvPick, hvCounts } from '../world/heavenCh';
 import { TOWER, isTower, TOWER_CUR, TOWER_TOP, TOWER_SECS, towerLandIdx, towerBossFloor, towerCount, towerWaves } from '../systems/tower';
 import { activeFAura } from '../systems/fashionAura';
 import { altarLiveC } from '../ui/altarClient';
@@ -300,8 +301,6 @@ const ROCKY = /^(rock_|ore_|pebble_|pp_\w+_(boulder|rockpile|vinerock|skullrock|
 const WB_NEAR = 320;
 /** (Tom / BaNaNa 2 Dec) AUTO walks to loot this close — beyond a ranged hero's reach + the leap-back shot */
 const AUTO_LOOT_R = 460;
-/** 🪽 the Fallen Heaven channel this hero is on (kept between visits) */
-const HV_CH = { n: (() => { try { const v = Number(localStorage.getItem('mc-hvch')); return v >= 1 && v <= HEAVEN_CH ? v : 1; } catch { return 1; } })() };
 export class TopDownScene extends Phaser.Scene {
   hero!: Phaser.GameObjects.Sprite;
   shadow!: Phaser.GameObjects.Image;
@@ -578,16 +577,24 @@ export class TopDownScene extends Phaser.Scene {
       };
       document.body.appendChild(b); this.events.once('shutdown', () => b.remove());
     } else document.getElementById('mc-exit')?.remove();
-    if (isHeaven(this.stageN)) {   // 🪽 channels (director 3 Dec): tap = the next channel (its own monsters and boss)
-      const b = document.createElement('button'); b.id = 'mc-ch'; b.textContent = `📡 CH ${HV_CH.n}/${HEAVEN_CH} ▸`;
+    if (isHeaven(this.stageN)) {   // 🪽 channels (director 3 Dec): tap = the chooser (heroes in each); hidden while a window is open
+      const b = document.createElement('button'); b.id = 'mc-ch'; let cnt = '';
+      const label = () => { b.textContent = `📡 CH ${HV_CH.n}/${HEAVEN_CH}${cnt} ▾`; }; label();
       b.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 54px);transform:translateX(-50%);z-index:7;border:1px solid #9ad0ff;border-radius:10px;background:rgba(10,24,40,.85);color:#d8f0ff;font:700 12px system-ui;padding:4px 12px;cursor:pointer';
       b.onclick = () => {
         if (!this.sys.isActive() || this.dead || this.portalCool > this.time.now + 9000) return;
-        HV_CH.n = HV_CH.n % HEAVEN_CH + 1; try { localStorage.setItem('mc-hvch', String(HV_CH.n)); } catch { /* private window */ }
-        bus.emit(EV.TOAST, `📡 ${tr('ย้ายไป')} CH ${HV_CH.n}`, '#9ad0ff');
-        b.remove(); this.portalCool = this.time.now + 99999; this.cameras.main.fadeOut(250); this.time.delayedCall(260, () => showWait()); this.time.delayedCall(300, () => this.scene.restart({ stage: this.stageN }));
+        const was = HV_CH.n;
+        hvPick(S().level, ch => {
+          if (ch === was || !this.sys.isActive()) return;
+          bus.emit(EV.TOAST, `📡 ${tr('ย้ายไป')} CH ${ch}`, '#9ad0ff');
+          b.remove(); this.portalCool = this.time.now + 99999; this.cameras.main.fadeOut(250); this.time.delayedCall(260, () => showWait()); this.time.delayedCall(300, () => this.scene.restart({ stage: this.stageN }));
+        });
       };
-      document.body.appendChild(b); this.events.once('shutdown', () => b.remove());
+      document.body.appendChild(b); this.events.once('shutdown', () => { b.remove(); document.getElementById('mc-hvpick')?.remove(); });
+      const ui = this.scene.get('TdUI') as unknown as { panels?: { isOpen: boolean } } | null;
+      this.time.addEvent({ delay: 250, loop: true, callback: () => { b.style.display = ui?.panels?.isOpen ? 'none' : ''; } });
+      const count = () => void hvCounts(S().level).then(n => { if (n) { cnt = ` • 👥${n[HV_CH.n - 1] ?? 0}`; label(); } });
+      count(); this.time.addEvent({ delay: 30000, loop: true, callback: count });
     } else document.getElementById('mc-ch')?.remove();
     // return scroll: back to the village from any map
     const recall = () => { if (!this.stageN || this.dead) return; if (isPvp(this.stageN)) { bus.emit(EV.TOAST, '⚔ ในสมรภูมิใช้ม้วนกลับบ้านไม่ได้ — เดินไปที่ประตูทางออก', '#ff8a6a'); return; } if (isFpk(this.stageN)) { bus.emit(EV.TOAST, '🩸 ดินแดนไร้กฎใช้ม้วนกลับบ้านไม่ได้ — เดินไปที่ประตูกลับหมู่บ้าน', '#ff8a6a'); return; } this.portalCool = this.time.now + 99999; fx2(this, 'fx_recall', this.hero.x, this.hero.y + 6, this.hero.y + 1); sfx.cast(); this.time.delayedCall(650, () => this.cameras.main.fadeOut(250)); this.time.delayedCall(910, () => showWait()); this.time.delayedCall(950, () => this.scene.restart({ stage: 0 })); };

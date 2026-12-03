@@ -810,6 +810,8 @@ const EN: Record<string, string> = {
   "ฉายา ผู้ศรัทธา": "Title: The Devoted",
   "ขอบคุณที่ถวายของ คุณติด Top": "Thank you for your offerings — you placed Top",
   "ของบูชาเทพ ได้ฉายา \"🔥 ผู้ศรัทธา\" (ใส่ได้ที่หน้าฉายา)": "of the Altar event and earned the title \"🔥 The Devoted\" (equip it in Titles)",
+  "เลือก CH": "Choose CH",
+  "แต่ละ CH มีมอนและบอสของตัวเอง": "Each CH has its own monsters and boss",
   'ดินแดนไร้กฎ': 'Lawless Land', '🩸 ดินแดนไร้กฎ': '🩸 Lawless Land', 'ตีกันได้ทุกคน': 'everyone can fight everyone', 'ตีกันได้ทุกคน • มอนโหด ได้ของมากกว่า': 'Free PK • tough monsters, better loot',
   '🩸 ดินแดนไร้กฎใช้ม้วนกลับบ้านไม่ได้ — เดินไปที่ประตูกลับหมู่บ้าน': '🩸 No return scroll in the Lawless Land — walk to the village gate',
   '💀 ถูกล้มในดินแดนไร้กฎ — ของที่ฟาร์มได้รอบนี้ตกอยู่ที่พื้น': '💀 Felled in the Lawless Land — what you farmed this visit dropped on the ground',
