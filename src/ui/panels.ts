@@ -18,7 +18,7 @@ import { tdQuest, rewardText } from '../systems/tdQuests';
 import { sortItems, sortLabel, cycleSort } from './itemSort';
 import { classPassives, passiveLv, passiveCost, passiveText, PASSIVE_MAX, resetCost, pointsSpent, classFormPassives, fpLv, fpCost, fpUnlocked, FORM_PASSIVE_GOLD, splitPassives, clearOwnPassives } from '../systems/passives';
 import { REF_ON, REF_NEW_DIA, REF_INVITER_DIA, REF_WING_AT, refLink } from '../systems/refer';
-import { PVP, isPvp, HEAVEN, isFpk } from '../world/stages';
+import { PVP, isPvp, HEAVEN, isFpk, mapName } from '../world/stages';
 import { PVP_HOURS, PVP_GATE } from '../systems/pvp';
 import { brRound, brNext } from '../systems/br';
 import { WINGS, WING_BY_ID, wingSpeed, TIER_NAME, TIER_COL } from '../data/wings';
@@ -790,11 +790,11 @@ export class Panels implements GuildHost {
     if (ui.textures.exists(pk)) { const im = ui.add.image(x + 70, y + 100, pk, 0); im.setScale(96 / Math.max(im.width, im.height)); c.add(im); }
     else loadIdle(ui, [b.mob.key], () => { if (this.cur === 'bounty') this.rebuild(); });
     c.add(k.text(x + 130, y + 42, `👑 ${b.name}`, 13, '#ffb04a'));
-    c.add(k.text(x + 130, y + 66, `📍 แผนที่ ${b.n} ${st.land.name} (มอน Lv${st.level})`, 9.5, '#e8dcc0'));
+    c.add(k.text(x + 130, y + 66, `📍 ${mapName(b.n)} (มอน Lv${st.level})`, 9.5, '#e8dcc0'));
     c.add(k.text(x + 130, y + 84, b.killed ? '✅ คุณปราบไปแล้วในรอบนี้ — รอค่าหัวรอบถัดไป' : `⏱ เร่ร่อนอยู่อีก ${mm}:${String(ss).padStart(2, '0')} นาที`, 9.5, b.killed ? '#9fffb0' : '#ffe7a0'));
     c.add(k.text(x + 130, y + 104, `ค่าหัว: 💰${b.gold.toLocaleString()} + แก่นโบราณ 1 + ของดรอประดับบอส (Rare ขึ้นไป + ชิ้นส่วนเซ็ต)`, 8, '#9ad8ff', { wordWrap: { width: W - 160 } }));
     c.add(k.text(x + 130, y + 140, 'ตัวใหญ่ เลือดเยอะ ตีแรง — ชวนเพื่อนไปด้วยได้ • ค่าหัวใหม่ทุก 20 นาที', 7.5, '#a89878', { wordWrap: { width: W - 160 } }));
-    c.add(k.button(x + W / 2 - 90, y + H - 50, 180, 26, b.killed ? 'รอรอบถัดไป' : `⚔ ไปแผนที่ ${b.n}`, () => { this.close(); bus.emit('td:goStage', b.n); }, { size: 10, color: 0x7a3a10, disabled: b.killed || s.level < st.req }));
+    c.add(k.button(x + W / 2 - 90, y + H - 50, 180, 26, b.killed ? 'รอรอบถัดไป' : `⚔ ไป ${mapName(b.n)}`, () => { this.close(); bus.emit('td:goStage', b.n); }, { size: 10, color: 0x7a3a10, disabled: b.killed || s.level < st.req }));
   }
   /** mounts: the horse for gold, the limited fire dragon from playing; choose what you ride */
   buildMounts(c: Phaser.GameObjects.Container) {
@@ -2060,7 +2060,7 @@ export class Panels implements GuildHost {
     });
     // the land's name over the cards
     c.add(k.text(x + W / 2, y + 54, `${L.name}`, 11, HI[li], { fontStyle: 'bold' }).setOrigin(0.5, 0));
-    c.add(k.text(x + W / 2, y + 69, `มอน Lv${STAGES[li * 10].level}-${STAGES[li * 10 + 9].level}  •  แผนที่ ${li * 10 + 1}-${li * 10 + 10}`, 7.5, '#c8b898').setOrigin(0.5, 0));
+    c.add(k.text(x + W / 2, y + 69, `มอน Lv${STAGES[li * 10].level}-${STAGES[li * 10 + 9].level}  •  I – X`, 7.5, '#c8b898').setOrigin(0.5, 0));
 
     // the carousel
     const cy = y + 140, slots = W >= 520 ? 2 : 1, gap = 8;
@@ -2123,9 +2123,9 @@ export class Panels implements GuildHost {
       const im = ui.add.image(x + 30 + i * 26, by + 24, key, 0).setOrigin(0.5, 1); im.setScale(Math.min(24 / im.height, 1)); c.add(im);
     });
     const sb = wb.get(sel.n);
-    const info = `แผนที่ ${sel.n}${sb ? `  👹 ${sb.name} อยู่ตอนนี้! (อีก ~${Math.max(1, Math.ceil(sb.left / 60000))} นาที)` : ''}  •  มอน Lv${sel.level}  •  ${food ? `เสบียง 🍖${food}/5 นาที` : 'เสบียงฟรี'}`;
+    const info = `${mapName(sel.n)}${sb ? `  👹 ${sb.name} อยู่ตอนนี้! (อีก ~${Math.max(1, Math.ceil(sb.left / 60000))} นาที)` : ''}  •  มอน Lv${sel.level}  •  ${food ? `เสบียง 🍖${food}/5 นาที` : 'เสบียงฟรี'}`;
     c.add(k.text(x + 30 + Math.min(5, L.mobs.length) * 26, by + 5, info, 8.5, open ? (!food || supplyMinutes(s, sel.n) >= 10 ? '#ffe7a0' : '#ff8a6a') : '#8a7a60'));
-    c.add(k.button(x + W - 12 - 118, by - 2, 114, 26, open ? `▶ เข้าแผนที่ ${sel.n}` : `🔒 ต้อง Lv${sel.req}`, () => go(sel.n), { size: 10, color: sb ? 0x7a2a14 : 0x1f4a2a, disabled: !open }));
+    c.add(k.button(x + W - 12 - 118, by - 2, 114, 26, open ? '▶ เข้าแผนที่' : `🔒 ต้อง Lv${sel.req}`, () => go(sel.n), { size: 10, color: sb ? 0x7a2a14 : 0x1f4a2a, disabled: !open }));
     // where the roaming bosses are now: in the free space of the top row (between the dungeon button and the land pills),
     // clear of the cards — tap one to jump to that map (they come at random — nobody knows ahead)
     const now = [...wb.values()].filter(b => b.n <= STAGES.length).sort((a, b2) => a.n - b2.n), mx0 = x + 218, mx1 = px0 - 6, mw = mx1 - mx0;
@@ -2133,7 +2133,7 @@ export class Panels implements GuildHost {
     const fit = Math.max(1, Math.min(now.length, Math.floor((mw + 4) / 64)));
     now.slice(0, fit).forEach((b, i, arr) => {
       const bw = Math.min(84, (mw - (arr.length - 1) * 4) / arr.length), bx0 = mx0 + (mw - (arr.length * (bw + 4) - 4)) / 2;
-      c.add(k.button(bx0 + i * (bw + 4), ty + 1, bw, 18, `👹 แผนที่ ${b.n}`, () => step(b.n - this.stSel), { size: 7.5, color: 0x7a2a14 }));
+      c.add(k.button(bx0 + i * (bw + 4), ty + 1, bw, 18, `👹 ${mapName(b.n)}`, () => step(b.n - this.stSel), { size: 7.5, color: 0x7a2a14 }));
     });
   }
 

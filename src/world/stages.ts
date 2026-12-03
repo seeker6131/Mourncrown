@@ -150,9 +150,11 @@ export const FPK_LAND: Land = { id: 'war', name: 'ดินแดนไร้ก
 /** the farming map a hero of this level would hunt on (loot tier, set, magic find follow it) */
 export const fpkTier = (level: number) => Math.max(1, Math.min(50, Math.round((Math.max(1, level) - 1) / 2.05) + 1));
 export const fpkStage = (level: number): Stage => { const t = STAGES[fpkTier(level) - 1]; return { n: FPK, land: FPK_LAND, level: Math.max(1, Math.min(100, level)), req: 1, count: 90, boss: false, minRar: t.minRar, mf: t.n * 3 }; };   // (the map's own magic find, without a boss map's +60)
-/** a map as players read it (25 Nov: world chat said "map 500" for the Fallen Heaven) — the special maps by name, the rest "แผนที่ n" */
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+/** a map as players read it (25 Nov: world chat said "map 500" for the Fallen Heaven; director 3 Dec: "a map name is never a
+ *  number") — the special maps by name, a farming map by its land + I–X ("ป่าหมอก IV"), never "แผนที่ 500" */
 export function mapName(n: number) {
-  return isDivine(n) ? '🌑 ' + DIV_LANDS[divIdx(n)].name : isSky(n) ? `☁ บันไดสู่สรวง ขั้น ${SKY_CUR.t}` : n === HEAVEN ? HEAVEN_LAND.name : n === WILD ? 'ป่าดงดิบ' : n === 400 ? 'สนามรบ' : n === WBOSS_N ? '🌋 บอสโลก' : n === ARENA ? '⚔ วิหารทองคำ' : n === FPK ? '🩸 ดินแดนไร้กฎ' : n === TOWER ? `🗼 หอคอยชั้น ${TOWER_CUR.f}` : n === 300 ? 'ป้องกันหมู่บ้าน' : `แผนที่ ${n}`;
+  return isDivine(n) ? '🌑 ' + DIV_LANDS[divIdx(n)].name : isSky(n) ? `☁ บันไดสู่สรวง ขั้น ${SKY_CUR.t}` : n === HEAVEN ? HEAVEN_LAND.name : n === WILD ? 'ป่าดงดิบ' : n === 400 ? 'สนามรบ' : n === WBOSS_N ? '🌋 บอสโลก' : n === ARENA ? '⚔ วิหารทองคำ' : n === FPK ? '🩸 ดินแดนไร้กฎ' : n === TOWER ? `🗼 หอคอยชั้น ${TOWER_CUR.f}` : n === 300 ? 'ป้องกันหมู่บ้าน' : n >= 1 && n <= STAGES.length ? `${STAGES[n - 1].land.name} ${ROMAN[(n - 1) % 10]}` : 'ดินแดนลึกลับ';
 }
 /** 💪 harder than a normal map of the same level (director 23 Nov: "monsters strong"); its boss far harder */
 export const HEAVEN_MON = { hp: 1.35, atk: 1.25 }, HEAVEN_BOSS = { hp: 3, atk: 1.6 };

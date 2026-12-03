@@ -7,7 +7,7 @@ import { play } from '../net/play';
 import { OFF_LV, OFF_HOURS, offMapFor, offMapSafe, type OffTrip } from '../systems/offFarm';
 import { invSize } from '../core/state';
 import { energyLeft, huntLeft, energy, TONIC_DAY } from '../systems/economy';
-import { STAGES } from '../world/stages';
+import { STAGES, mapName } from '../world/stages';
 import { vipActive } from '../systems/premium';
 import { supplyPerHour } from '../systems/supplies';
 import { itemDef, RARITY_COLORS } from '../data/items';
@@ -69,7 +69,7 @@ export function openOffFarm(_here = 0) {
   const go = w.querySelector('.go') as HTMLButtonElement, e = w.querySelector('.e') as HTMLElement, sel = w.querySelector('.map') as HTMLSelectElement | null;
   const pickOf = () => Number(sel?.value) || 0;
   const showPick = () => { const note = w.querySelector('.mapnote') as HTMLElement | null; if (!note) return; const p = pickOf(), want = offMapFor(s, p || 999), safe = offMapSafe(s, p);
-    note.textContent = safe < want ? `ตอนนี้จะฟาร์มที่แผนที่ ${safe} (แผนที่ ${want} ยังสู้ไม่ไหว)` : `ตอนนี้จะฟาร์มที่แผนที่ ${safe}`; };
+    note.textContent = safe < want ? `ตอนนี้จะฟาร์มที่ ${mapName(safe)} (${mapName(want)} ยังสู้ไม่ไหว)` : `ตอนนี้จะฟาร์มที่ ${mapName(safe)}`; };
   if (sel) { sel.onchange = showPick; showPick(); }
   go.onclick = async () => {
     go.disabled = true; e.textContent = 'กำลังเปิด...';
@@ -98,7 +98,7 @@ function claimBox() {
   const o = offOf(); if (!o?.end || document.getElementById('mc-offclaim') || document.getElementById('mc-offres')) return;
   const mins = Math.max(0, Math.floor((o.end - (o.at ?? o.end)) / 60000)), h = Math.floor(mins / 60);
   const w = box('mc-offclaim', `<b style="font-size:17px;color:#c8c0ff">🌙 ฟาร์มออฟไลน์หยุดทำงานแล้ว</b>
-    <span style="font-size:13px">ฮีโร่ฟาร์มให้ระหว่างที่คุณไม่อยู่ ${h ? h + ' ชม. ' : ''}${mins % 60} นาที${o.n ? ` ที่แผนที่ ${o.n}` : ''}</span>
+    <span style="font-size:13px">ฮีโร่ฟาร์มให้ระหว่างที่คุณไม่อยู่ ${h ? h + ' ชม. ' : ''}${mins % 60} นาที${o.n ? ` ที่ ${mapName(o.n)}` : ''}</span>
     ${btn('get', '🎁 กดรับรางวัล', '#3a2a7a')}<span class="e" style="min-height:14px;font-size:13px;color:#ff8a6a"></span>`, 320);
   const get = w.querySelector('.get') as HTMLButtonElement, e = w.querySelector('.e') as HTMLElement;
   get.onclick = async () => {
@@ -124,7 +124,7 @@ export function offResult(r: OffRes) {
     return `<span class="it" data-n="${esc(d.name)}" title="${esc(d.name)}" style="position:relative;display:inline-grid;place-items:center;width:34px;height:34px;margin:0 4px 4px 0;background:#120e18;border:2px solid ${c};border-radius:6px;cursor:pointer">${u ? `<img src="${u}" style="width:26px;height:26px;image-rendering:pixelated">` : `<span style="font-size:10px;color:${c}">${esc(d.name.slice(0, 3))}</span>`}${i.qty > 1 ? `<b style="position:absolute;right:1px;bottom:-1px;font-size:10px;color:#fff;text-shadow:0 0 2px #000,0 0 2px #000">${i.qty > 999 ? '999+' : i.qty}</b>` : ''}</span>`; }).join('') + (l.length > 48 ? ` <span style="color:#c8b898;font-size:12px">+${l.length - 48}</span>` : '');
   const items = tiles(r.items), mailed = tiles(r.mailItems ?? []), mailedN = (r.mailItems ?? []).reduce((a, i) => a + i.qty, 0);
   const w = box('mc-offres', `<b style="font-size:17px;color:#c8c0ff">🎁 รางวัลฟาร์มออฟไลน์</b>
-    <span style="font-size:13px;color:#c8b898">แผนที่ ${r.n}${r.want ? ` (ลดจาก ${r.want} — ยังสู้ไม่ไหว)` : ''} • ${h ? h + ' ชม. ' : ''}${mm} นาที • ล่ามอน ${num(r.kills)} ตัว${r.vip ? ' • 👑 VIP' : ''}</span>
+    <span style="font-size:13px;color:#c8b898">${mapName(r.n)}${r.want ? ` (ลดจาก ${mapName(r.want)} — ยังสู้ไม่ไหว)` : ''} • ${h ? h + ' ชม. ' : ''}${mm} นาที • ล่ามอน ${num(r.kills)} ตัว${r.vip ? ' • 👑 VIP' : ''}</span>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:14px">
       <span>✨ EXP <b>+${num(r.exp)}</b></span><span>💰 ทอง <b>+${num(r.gold + r.soldGold)}</b></span>
       ${r.levels ? `<span style="color:#ffd84a">⬆ เลเวลขึ้น <b>${r.levels}</b></span>` : ''}

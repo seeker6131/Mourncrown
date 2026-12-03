@@ -2,6 +2,7 @@
 // through the game's own socket (net/play.ts → 'net:party' …); actions go through play.send (the Player object adds this
 // hero's real name and level). Offline there are no parties.
 import { bus, EV } from '../core/events';
+import { mapName } from '../world/stages';
 import { play } from './play';
 import type { PView } from '../systems/party';
 import { isBotId, botById } from '../systems/bots';
@@ -67,7 +68,7 @@ export function roomLabel(r: string) {
   if (!r) return '—';
   if (r === 'v') return 'หมู่บ้าน'; if (r === 'w' || r.startsWith('w-')) return 'ป่าดงดิบ'; if (r === 'gv' || r.startsWith('g-')) return 'หมู่บ้านกิลด์';
   const m = /^m(\d+)(?:-(\d+))?/.exec(r); if (!m) return '—';
-  const n = Number(m[1]); return n === 500 ? 'สวรรค์ที่ล่มสลาย' : n === 400 ? 'สนามรบ' : n === 300 ? 'ป้องกันหมู่บ้าน' : `แผนที่ ${n}`;
+  return mapName(Number(m[1]));
 }
 /** a monster map a friend is on that I could go to (the map number), else 0 */
 export function roomStage(r: string) { const m = /^m(\d+)/.exec(r ?? ''); const n = m ? Number(m[1]) : 0; return n > 0 && n !== 400 && n !== 300 ? n : 0; }

@@ -1913,7 +1913,7 @@ export class TopDownScene extends Phaser.Scene {
       saveGame(s); this.portalCool = this.time.now + 99999; this.cameras.main.fadeOut(250); this.time.delayedCall(260, () => showWait()); this.time.delayedCall(300, () => this.scene.restart({ stage: WILD, room })); return;
     }
     const st = STAGES[n - 1], sv = s as unknown as { tdUnlockAll?: boolean };
-    if (s.level < st.req && !sv.tdUnlockAll) { bus.emit(EV.TOAST, `ต้องเลเวล ${st.req} ถึงจะเข้าแผนที่ ${n} ได้`, '#ff8a6a'); return; }
+    if (s.level < st.req && !sv.tdUnlockAll) { bus.emit(EV.TOAST, `ต้องเลเวล ${st.req} ถึงจะเข้า ${mapName(n)} ได้`, '#ff8a6a'); return; }
     if (s.outfit === 'gather') { s.outfit = 'hunt'; bus.emit(EV.TOAST, 'สวมชุดนักรบแล้ว (แผนที่มอน)', '#ffd8a0'); }
     bus.emit(EV.TOAST, 'แผนที่มอน: ได้ EXP ทอง ไอเทม • ทรัพยากรอยู่ที่ 🌿 ป่าดงดิบ', '#c8e8ff');
     // supplies: eaten while on the map (not paid at the gate) — say how long the larder lasts
@@ -2217,7 +2217,7 @@ export class TopDownScene extends Phaser.Scene {
   /** what the minimap shows */
   mapInfo() {
     if (!this.hero || !this.sys.isActive()) return null;
-    const exits = this.portals.map(p => ({ x: p.x, y: p.y, label: p.to === 0 ? 'หมู่บ้าน' : p.to === 'select' ? 'แผนที่มอน' : p.to === WILD ? 'ป่าดงดิบ' : p.to === 'starter' ? 'หมู่บ้านเริ่มต้น' : p.to === 'guild' ? 'หมู่บ้านกิลด์' : p.to === 'out' ? 'ทางออก' : `แผนที่ ${p.to}` }));
+    const exits = this.portals.map(p => ({ x: p.x, y: p.y, label: p.to === 0 ? 'หมู่บ้าน' : p.to === 'select' ? 'แผนที่มอน' : p.to === WILD ? 'ป่าดงดิบ' : p.to === 'starter' ? 'หมู่บ้านเริ่มต้น' : p.to === 'guild' ? 'หมู่บ้านกิลด์' : p.to === 'out' ? 'ทางออก' : mapName(Number(p.to)) }));
     const marks = this.wild ? this.pits.map(p => ({ x: p.x, y: p.y, label: `⛏ ${PITS[p.i].name} Lv${PITS[p.i].req}`, col: S().level >= PITS[p.i].req ? '#ffe8a0' : '#a89878' })) : [];
     { const wb = this.stageN && activePet(S()) ? this.combat.wbAt : null, m = wb ? this.combat.mons.find(q => q.sid === wb.sid && q.alive) : undefined; if (wb) marks.push({ x: m?.x ?? wb.x, y: m?.y ?? wb.y, label: `⚡ ${wb.name}`, col: '#fff27a' }); }   // (⛈ storm cloud: the roaming boss on the minimap)
     const dots: { x: number; y: number; kind: 'mon' | 'boss' | 'animal' | 'player' | 'friend' }[] = [];
@@ -2277,7 +2277,7 @@ export class TopDownScene extends Phaser.Scene {
     if (isFpk(this.stageN)) return `🩸 ${FPK_LAND.name}${FPK_NO_PAY.on ? ` • 🧪 ${tr('สำหรับเทสดาเมจ ไม่มีรางวัลใดๆ')}` : ''} • Lv${this.st.level}${this.time.now - this.fpkIn < FPK_SHIELD_MS ? ` • 🛡 ${tr('โล่')} ${Math.ceil((FPK_SHIELD_MS - (this.time.now - this.fpkIn)) / 1000)}s` : ''}`;   // (was the village's name)
     if (isSky(this.stageN)) { const left = Math.max(0, Math.ceil((this.dEnd - this.time.now) / 1000)); return this.dDone ? `☁ ${tr('บันไดสู่สรวง ขั้น')} ${SKY_CUR.t} • ✔` : `☁ ${tr('บันไดสู่สรวง ขั้น')} ${SKY_CUR.t} • ${Math.min(this.dWave, SKY_WAVES)}/${SKY_WAVES}${this.dWave > SKY_WAVES ? ' 👑' : ''} • ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; }
     if (isDivine(this.stageN)) { const dv = this.combat.divNow(); return `🌑 ${tr(this.st.land.name)} CH ${HV_CH.n} • ${tr('มอน')} Lv${this.st.level}${dv ? ` • ⚜ ${dv.dp}/${dv.req} ×${dv.k.toFixed(2)}` : ''}`; }   // (🌑 the divine power against the map's, and what it does)
-    const st = this.stageN ? STAGES[this.stageN - 1] : null; if (st) return `แผนที่ ${st.n} ${st.land.name} (มอน Lv${st.level})`;
+    const st = this.stageN ? STAGES[this.stageN - 1] : null; if (st) return `${mapName(st.n)} (มอน Lv${st.level})`;
     if (this.raid) return this.raid.title();
     if (this.defense && !this.defense.over) return this.defense.title();
     const g = guildOf(S()); if (this.inside >= 0 && !this.gv) return `🏠 ${this.mainRoom?.name ?? ''} • หมู่บ้านเอลเดอร์โกรฟ`;
@@ -2702,8 +2702,8 @@ export class TopDownScene extends Phaser.Scene {
       const st = roomStage(m.room), busy = this.dungeon || this.raid || this.defense || this.townRaid || this.warSide || isPvp(this.stageN);
       if (st && st <= STAGES.length && st !== this.stageN && !busy) {
         const all = !!(s as unknown as { tdUnlockAll?: boolean }).tdUnlockAll;
-        if (!all && s.level < STAGES[st - 1].req) { setFollow(''); bus.emit(EV.TOAST, `👣 ${m.name} ไปแผนที่ ${st} — เลเวลยังไม่ถึง (ต้อง Lv${STAGES[st - 1].req}) เลิกเดินตาม`, '#ff8a6a'); return null; }
-        bus.emit(EV.TOAST, `👣 ตาม ${m.name} ไปแผนที่ ${st}`, '#9fffb0'); this.enterStage(st); return null;
+        if (!all && s.level < STAGES[st - 1].req) { setFollow(''); bus.emit(EV.TOAST, `👣 ${m.name} ไป ${mapName(st)} — เลเวลยังไม่ถึง (ต้อง Lv${STAGES[st - 1].req}) เลิกเดินตาม`, '#ff8a6a'); return null; }
+        bus.emit(EV.TOAST, `👣 ตาม ${m.name} ไป ${mapName(st)}`, '#9fffb0'); this.enterStage(st); return null;
       }
       if (time > this.followNoteT) { this.followNoteT = time + 30000; bus.emit(EV.TOAST, `👣 ${m.name} อยู่ที่ ${roomLabel(m.room)} — รอเพื่อนกลับมาแผนที่มอน`, '#ffd8a0'); }
       return null;
@@ -3062,7 +3062,7 @@ export class TopDownScene extends Phaser.Scene {
     const best = STAGES.filter(st => st.req <= s.level).pop()?.n ?? 1;
     if (spec) {
       if (spec.village) { bus.emit(EV.TOAST, `🧭 ${spec.village}`, '#c8e8ff'); if (!this.stageN && !this.gv) return; this.navHome(); return; }
-      const n = spec.wild ? WILD : spec.map ?? best, why = spec.wild ?? (n === best ? `ไปแผนที่ ${n} (เหมาะกับเลเวลคุณ) — กด AUTO เพื่อสู้เอง` : `ไปแผนที่ ${n}`);
+      const n = spec.wild ? WILD : spec.map ?? best, why = spec.wild ?? (n === best ? `ไป ${mapName(n)} (เหมาะกับเลเวลคุณ) — กด AUTO เพื่อสู้เอง` : `ไป ${mapName(n)}`);
       bus.emit(EV.TOAST, `🧭 ${why}`, '#c8e8ff');
       if (this.stageN === n) { if (!spec.wild && !s.auto) this.toggleAuto(); return; }
       navAuto.on = !spec.wild; this.navTo(n); return;
@@ -3075,15 +3075,15 @@ export class TopDownScene extends Phaser.Scene {
     const village = (why: string) => { bus.emit(EV.TOAST, `🧭 ${why}`, '#c8e8ff'); if (!this.stageN && !this.gv) return; this.navHome(); };
     switch (q.metric) {
       case 'animals': case 'ore': go(WILD, q.metric === 'ore' ? 'ไปป่าดงดิบ — ขุดแร่ที่เหมือง (กด AUTO ในชุดชาวบ้านได้)' : 'ไปป่าดงดิบ — ล่ากวาง / หมูป่า'); break;
-      case 'map': { const n = Math.min(q.need, best); go(n, n < q.need ? `ไปแผนที่ ${n} (แผนที่ ${q.need} ต้องเลเวลสูงกว่านี้)` : `ไปแผนที่ ${n}`); break; }
+      case 'map': { const n = Math.min(q.need, best); go(n, n < q.need ? `ไป ${mapName(n)} (${mapName(q.need)} ต้องเลเวลสูงกว่านี้)` : `ไป ${mapName(n)}`); break; }
       case 'dungeons': go(DUNGEON + dungeonPick(s.level), 'ไปดันเจี้ยนรายวัน — ล้มทุกคลื่นในเวลา'); break;
       case 'wbLand': { const L = q.land ?? 1, lo = (L - 1) * 10 + 1, n = Math.min(L * 10, best);
-        if (best < lo) { bus.emit(EV.TOAST, `🧭 บอสนี้อยู่แผนที่ ${lo}–${L * 10} — ต้องเลเวล ${STAGES[lo - 1].req} ก่อน`, '#ffb08a'); break; }
-        go(n, `ไปแผนที่ ${n} — รอบอสเร่ร่อนโผล่ (เมฆพายุช่วยนำทางไปหาบอสได้)`); break; }
+        if (best < lo) { bus.emit(EV.TOAST, `🧭 บอสนี้อยู่ ${STAGES[lo - 1].land.name} — ต้องเลเวล ${STAGES[lo - 1].req} ก่อน`, '#ffb08a'); break; }
+        go(n, `ไป ${mapName(n)} — รอบอสเร่ร่อนโผล่ (เมฆพายุช่วยนำทางไปหาบอสได้)`); break; }
       case 'home': village('กลับหมู่บ้าน — แตะที่ดินบ้านของคุณเพื่อสร้าง / อัปเกรด'); break;
       case 'tier': village('กลับหมู่บ้าน — คุยกับผู้เฒ่าเพื่อเปลี่ยนร่าง'); break;
       case 'brews': village('กลับหมู่บ้าน — เข้าครัวแล้วกดปรุงยา'); break;
-      default: go(best, `ไปแผนที่ ${best} (เหมาะกับเลเวลคุณ) — กด AUTO เพื่อสู้เอง`);
+      default: go(best, `ไป ${mapName(best)} (เหมาะกับเลเวลคุณ) — กด AUTO เพื่อสู้เอง`);
     }
   }
   // ---------------------------------------------------------------- ⚔ PvP battlefield (systems/pvp.ts; the room decides every hit)
@@ -3853,7 +3853,7 @@ export class TopDownScene extends Phaser.Scene {
     if (time > this.bountyT) {   // a new wandering lord: announce it once (server-wide in the online game)
       this.bountyT = time + 30000;
       const b = act('bountyInfo', {});
-      if (b.slot !== BOUNTY_SEEN && !b.killed && S().level >= STAGES[b.n - 1].req) { BOUNTY_SEEN = b.slot; bus.emit(EV.TOAST, `📢 ค่าหัว! 👑 ${b.name} ปรากฏที่แผนที่ ${b.n} — ดูที่กระดานค่าหัว`, '#ffb04a'); }
+      if (b.slot !== BOUNTY_SEEN && !b.killed && S().level >= STAGES[b.n - 1].req) { BOUNTY_SEEN = b.slot; bus.emit(EV.TOAST, `📢 ค่าหัว! 👑 ${b.name} ปรากฏที่ ${mapName(b.n)} — ดูที่กระดานค่าหัว`, '#ffb04a'); }
     }
     if (this.wild && time > this.onlineT) { this.onlineT = time + 30000; const r = act('wildRooms', { bots: testBots.n }); this.room = r.room; this.online = r.players; }
     else this.village?.update(time, dt);

@@ -3,7 +3,7 @@ import { gN } from '../core/godScale';
 import { brRound, brNext } from '../systems/br';
 import { SKIN_BY_ID } from '../data/skins';
 import { claimMainQuest } from '../ui/questClaim';
-import { PVP, STAGES, ARENA, isArena, isFpk, FPK } from '../world/stages';
+import { PVP, STAGES, ARENA, isArena, isFpk, FPK, mapName } from '../world/stages';
 import { fpkFlag, FPK_GATE } from '../systems/fpk';
 import { PVP_REQ, PVP_GATE } from '../systems/pvp';
 import { energyLeft, GATHER_FULL, GATHER_TAIL } from '../systems/economy';
@@ -655,7 +655,7 @@ ${tr('ตีกันได้ทุกคน')}`, 7.5, '#ffb0a0', { backgroundC
       const show = () => { if (!dot.active) return; const n = bossesNow().length; dot.setVisible(n > 0); dn.setVisible(n > 0).setText(String(n)); glow.setVisible(n > 0); };
       const onRb = (m: { k: string; n: number; name: string }) => {
         show();
-        if (m.k === 'spawn' && m.n >= 1 && m.n <= STAGES.length) { sfx.bossRoar(); bus.emit(EV.TOAST, `👹 บอสเร่ร่อน "${m.name}" โผล่ที่แผนที่ ${m.n}! — กด 👹 ทางซ้ายเพื่อดู`, '#ff9a6a'); }
+        if (m.k === 'spawn' && m.n >= 1 && m.n <= STAGES.length) { sfx.bossRoar(); bus.emit(EV.TOAST, `👹 บอสเร่ร่อน "${m.name}" โผล่ที่ ${mapName(m.n)}! — กด 👹 ทางซ้ายเพื่อดู`, '#ff9a6a'); }
       };
       bus.on('rb:note', onRb); bus.on('rb:list', show); this.events.once('shutdown', () => { bus.off('rb:note', onRb); bus.off('rb:list', show); });
       this.time.addEvent({ delay: 5000, loop: true, callback: show }); show(); }
