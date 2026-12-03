@@ -37,3 +37,37 @@ export function openTemple(o: { gate: () => void; tablet: () => void }) {
     if (k === 'forge') openForge(S(), () => undefined); else if (k === 'tree') openPara(); else if (k === 'gate') o.gate(); else o.tablet();
   });
 }
+
+/** 📜 the tablet: how the god path works, 3 short pages (also shown once when a hero first reaches Lv100) */
+const PAGES: [string, string][] = [
+  ['⚡ ยินดีด้วย! ถึงเลเวล 100 แล้ว', 'จากนี้ EXP จะกลายเป็น ⭐ ดาว (สูงสุด 300)\nตัวเลขทั้งหมดในร่างเทพโต ×10 — เหมือนจุติใหม่\nไปที่ 🏛 วิหารเทพ ทางเหนือ-ตะวันตกของหมู่บ้าน'],
+  ['🌳 ต้นไม้ดาว + ⚜ ปลุกเทพ', 'ใส่ดาวใน 3 สาย: ⚔ โจมตี / 🛡 อึด / 🌾 ฟาร์ม (ไม่มีผลใน PvP)\nปลุกพลังเทพชิ้น L / SL ได้ 5 ขั้น ขั้นละ +10%\nใช้ขนนกเทวา + ทอง + เผาชิ้นแรร์เดียวกัน'],
+  ['🌑 แดนเทพ', 'ฟาร์มในแดนเทพ: ขนนกเทวา, GOD Set (หายากมาก ฟาร์มได้ที่นี่เท่านั้น)\nSL และเซ็ตเดิมดรอปดีกว่าที่อื่น\nบันไดสู่สรวง 20 ขั้น — ยิ่งมีดาว ยิ่งขึ้นได้สูง'],
+];
+export function openTablet() {
+  document.getElementById('mc-tablet')?.remove();
+  const p = document.createElement('div'); p.id = 'mc-tablet';
+  p.style.cssText = 'position:fixed;inset:0;z-index:32;display:grid;place-items:center;background:rgba(6,4,10,.72);font-family:system-ui,sans-serif;color:#f3e6c4';
+  document.body.append(p);
+  let i = 0;
+  const draw = () => {
+    const [t, b] = PAGES[i];
+    p.innerHTML = `<div style="width:min(440px,94vw);max-height:92vh;overflow-y:auto;background:#140f1c;border:2px solid #d9b45a;border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.6);padding:14px 16px">
+      <div style="font-size:11px;letter-spacing:2px;color:#ffd84a">📜 ${tr('ศิลาจารึก')} ${i + 1}/${PAGES.length}</div>
+      <div style="font-size:17px;font-weight:800;color:#fff3c8;margin:4px 0 8px">${tr(t)}</div>
+      ${b.split('\n').map(l => `<div style="font-size:13px;line-height:1.5">• ${tr(l)}</div>`).join('')}
+      <div style="display:flex;justify-content:space-between;margin-top:12px;gap:8px">
+        <button class="pv" ${i ? '' : 'disabled'} style="border:0;border-radius:8px;padding:7px 14px;background:${i ? '#3a3048' : '#222'};color:#fff;cursor:pointer">◀</button>
+        <button class="nx" style="border:0;border-radius:8px;padding:7px 18px;background:#2f6a3a;color:#fff;font-weight:700;cursor:pointer">${i < PAGES.length - 1 ? '▶' : tr('เข้าใจแล้ว')}</button></div></div>`;
+    p.querySelector<HTMLButtonElement>('.pv')!.onclick = () => { if (i) { i--; draw(); } };
+    p.querySelector<HTMLButtonElement>('.nx')!.onclick = () => { if (i < PAGES.length - 1) { i++; draw(); } else p.remove(); };
+  };
+  draw();
+}
+/** once per hero (per device) when Lv100 is first seen */
+export function godIntroCheck(name: string) {
+  if (S().level < TEMPLE_LV) return;
+  const key = 'mc-godintro-' + name;
+  try { if (localStorage.getItem(key)) return; localStorage.setItem(key, '1'); } catch { /* (private mode: show it anyway) */ }
+  openTablet();
+}

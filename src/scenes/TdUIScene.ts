@@ -87,6 +87,7 @@ const WB_STRIP_KEY = 'mcWbStripOff';
 /** 📣 the world boss call-to-arms hidden by its × (30 min, this device) */
 const wbStripOff = () => { try { return Date.now() < (Number(localStorage.getItem(WB_STRIP_KEY)) || 0); } catch { return false; } };
 import type { UIScene } from '../ui/panels';
+import { godIntroCheck } from '../ui/templeDom';
 import { MenuDrop, type DropRow } from '../ui/menuDrop';
 import { openPara } from '../ui/paraDom';
 import { openForge } from '../ui/divineDom';
@@ -718,6 +719,7 @@ ${tr('ตีกันได้ทุกคน')}`, 7.5, '#ffb0a0', { backgroundC
     const pvpItem: [string, string, () => void] = PVP_GATE.closed ? [mi('pvp', this.textures.exists('icon_sword3') ? 'icon_sword3' : 'ui_fs'), 'Event PvP', () => this.arenaTap()] : [mi('pvp', this.textures.exists('icon_sword3') ? 'icon_sword3' : 'ui_fs'), 'PvP', () => this.pvpTap()];
     this.drop = new MenuDrop(this, () => this.dropRows(), () => ({ x: this.VW - 4, y: 44 }), k);
     this.events.once('shutdown', () => this.drop?.close());
+    this.time.addEvent({ delay: 4000, loop: true, callback: () => { if (!this.panels.isOpen) godIntroCheck(S().name ?? ''); } });   // (📜 once per hero at Lv100: the god path in 3 pages)
     const menu: [string, string, () => void][] = [[mi('map', 'ui_hud5'), 'แผนที่', () => this.mapTap()], pvpItem, ['ui_mail', 'จดหมาย', () => this.panels.open('mail')], [mi('bag', 'ui_hud0'), 'กระเป๋า', () => this.panels.open('bag')], [mi('char', 'ui_hud1'), 'ตัวละคร', () => this.panels.open('stats')], [mi('shop', 'ui_shop'), 'ร้านค้า', () => this.panels.open('premium')], ...(S().level >= 100 ? [[mi('tree', 'ui_hud3'), 'ต้นไม้ดาว', () => { this.drop?.close(); openPara(); }] as [string, string, () => void]] : []), [mi('menu', 'ui_hud3'), 'เมนู', () => { if (!this.drop?.open) this.panels.close(); this.drop?.toggle(); }]];
     menu.forEach(([ic, label, cb], i) => {
       const x = this.VW - 22 - (menu.length - 1 - i) * 36, y = 20;

@@ -76,7 +76,7 @@ import { openMonument } from '../ui/monumentDom';
 import { openMapSelect } from '../ui/mapSelectDom';
 import monumentPng from '../assets/td/monument.png';
 import templePng from '../assets/td/temple_god.png';
-import { openTemple, TEMPLE_LV } from '../ui/templeDom';
+import { openTemple, openTablet, godIntroCheck, TEMPLE_LV } from '../ui/templeDom';
 /** a normal swing's animation (9 frames at 18 a second) — the old pace of every hero's swings */
 const SWING_MS = 500;
 /** 🗿 the supporters' monument on the west side of the plaza (supporter tier 4: names carved on it) */
@@ -3031,7 +3031,7 @@ export class TopDownScene extends Phaser.Scene {
       offer(d + 20, k === 'empty' ? '🔨 สร้างบ้าน' : i === HOME_PLOT ? '🏠 บ้านของฉัน' : '🏛 อาคาร', () => ui.panels.openPlot(i));
     });
     { const d = Math.hypot(MONUMENT.x - h.x, (MONUMENT.y + 14 - h.y) * 1.4); if (d < 50) offer(d, '🗿 ดูชื่อบนอนุสาวรีย์', () => openMonument()); }
-    if (this.textures.exists('temple_god')) { const d = Math.hypot(TEMPLE.x - h.x, (TEMPLE.y + 14 - h.y) * 1.4); if (d < 60) offer(d, S().level >= TEMPLE_LV ? '🏛 เข้าวิหารเทพ' : '🏛 วิหารเทพ (Lv100)', () => openTemple({ gate: () => this.stageSelect(), tablet: () => bus.emit('god:tablet') })); }
+    if (this.textures.exists('temple_god')) { const d = Math.hypot(TEMPLE.x - h.x, (TEMPLE.y + 14 - h.y) * 1.4); if (d < 60) offer(d, S().level >= TEMPLE_LV ? '🏛 เข้าวิหารเทพ' : '🏛 วิหารเทพ (Lv100)', () => openTemple({ gate: () => this.stageSelect(), tablet: () => openTablet() })); }
     const b = best as { d: number; label: string; cb: () => void } | null;
     ui.setAction(b?.label ?? null, b?.cb);
   }
