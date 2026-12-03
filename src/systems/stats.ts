@@ -9,7 +9,7 @@ import { itemDef, upgradeMult, OFF_CLASS_MULT, awakeK } from '../data/items';
 import { rarMult } from './loot';
 import { CLASSES, FORM_LEVEL, classSkills, type ClassId } from '../data/classes';
 import { GEAR_SLOTS } from '../data/items';
-import { paraBonus, paraGain } from './paragon';
+import { paraBonus, paraGain, treeBonus } from './paragon';
 import { wkAdd } from './weekCount';
 
 export interface Derived {
@@ -22,6 +22,7 @@ export interface Derived {
   leech: number; // 0..1 of damage dealt healed
   mf: number; // magic find %
   expBonus: number; // multiplier
+  goldBonus: number; // multiplier (🌳 the star tree's farm branch)
   power: number; // combat power score
   /** 🌟 form passives (systems/passives.ts): crit damage multiplier, share of a monster's DEF ignored, extra damage on
    *  bosses / golden monsters (fraction) */
@@ -94,17 +95,19 @@ export function derive(s: GameState, paraK = 1): Derived {
   g.aspd += sbOn?.aspd ?? 0;
   const ab = starve * (buff && buff.stat === 'atk' ? 1 + buff.pct / 100 : 1) * (1 + (sbOn?.atk ?? 0) / 100) * (1 + (el?.atk ?? 0) / 100) * (1 + (sf.atk ?? 0) / 100) * (1 + tro.atk / 100), hb = buff?.stat === 'hp' ? 1 + buff.pct / 100 : 1;
   const pa = paraBonus(s, paraK);   // (⭐ glory stars after Lv100)
+  const tb = treeBonus(s, paraK);   // (🌳 the star tree's other nodes — never in PvP)
+  g.aspd += tb.aspd; g.leech += tb.leech; g.move += tb.move; g.mf += tb.mf; g.exp += tb.exp + tb.exp2;
   const pb = passiveBonus(s);   // (⭐ class passives — systems/passives.ts)
   g.crit += pb.crit; g.aspd += pb.aspd; g.leech += pb.leech;
-  const atk = Math.round((8 + L * 2.5 + g.atk) * ab * (1 + (cb.atk ?? 0) * tf / 100) * (1 + pa.atk / 100) * (1 + pb.atk / 100));
-  const matk = Math.round((6 + L * 2.5 + g.matk) * ab * (1 + (cb.matk ?? 0) * tf / 100) * (1 + pa.atk / 100) * (1 + pb.matk / 100));
+  const atk = Math.round((8 + L * 2.5 + g.atk) * ab * (1 + (cb.atk ?? 0) * tf / 100) * (1 + pa.atk / 100) * (1 + tb.atk2 / 100) * (1 + pb.atk / 100));
+  const matk = Math.round((6 + L * 2.5 + g.matk) * ab * (1 + (cb.matk ?? 0) * tf / 100) * (1 + pa.atk / 100) * (1 + tb.atk2 / 100) * (1 + pb.matk / 100));
   const def = Math.round((L * 1 + g.def) * hb * (1 + ((cb.def ?? 0) * tf + (sbOn?.def ?? 0) + tow * 3 + (buff?.stat === 'def' ? buff.pct : 0) + (el?.def ?? 0) + (sf.def ?? 0) + tro.def + pa.def + pb.def) / 100));
   const maxHp = Math.round((140 + L * 22 + g.hp) * hb * (1 + (el?.hp ?? 0) / 100) * (1 + (sf.hp ?? 0) / 100) * (1 + ((cb.hp ?? 0) * tf + tow * 2 + tro.hp + pa.hp + pb.hp) / 100));
   const fb = formBonus(s), rawCrit = 0.05 + (g.crit + pa.crit) / 100;
   const crit = Math.min(0.75, rawCrit);
   // (KXZ's idea, director 29 Nov "nobody is form 5 yet — it is wasted": for EVERYONE now) crit past the 75% cap turns into
   //  crit damage, point for point; เพชฌฆาต / จุดตาย add their own crit damage on top
-  const critMul = 1.8 + fb.critDmg / 100 + Math.max(0, rawCrit - 0.75);
+  const critMul = 1.8 + (fb.critDmg + tb.critDmg) / 100 + Math.max(0, rawCrit - 0.75);
   // (🌟 เลือดเดือด: below half HP the hero hits harder — shown in the stats too)
   const low = fb.lowAtk > 0 && (s.hp ?? maxHp) > 0 && (s.hp ?? maxHp) < maxHp * 0.5 ? 1 + fb.lowAtk / 100 : 1;
   const rawInt = 700 / (1 + g.aspd / 100), attackInterval = Math.max(300, Math.round(rawInt));
@@ -113,12 +116,13 @@ export function derive(s: GameState, paraK = 1): Derived {
   const hitMul = rawInt < 300 ? 300 / rawInt : 1;
   return {
     maxHp, maxMp: Math.round((60 + L * 5 + g.mp) * (1 + pb.mp / 100)), atk: Math.round(atk * low), matk: Math.round(matk * low), def, crit,
-    evade: 0.03 + (pb.evade + fb.evade) / 100,
-    critMul, pierce: Math.min(0.6, fb.pierce / 100), bossDmg: fb.bossDmg / 100, hitMul, critCap: rawCrit >= 0.75, aspdCap: rawInt <= 300,
+    evade: 0.03 + (pb.evade + fb.evade + tb.evade) / 100,
+    critMul, pierce: Math.min(0.6, fb.pierce / 100), bossDmg: (fb.bossDmg + tb.boss) / 100, hitMul, critCap: rawCrit >= 0.75, aspdCap: rawInt <= 300,
     attackInterval,
     moveSpeed: Math.min(140, 92 * (1 + g.move / 100)),
     leech: Math.min(0.3, g.leech / 100),
     mf: g.mf,
+    goldBonus: 1 + (tb.gold + tb.gold2) / 100,
     expBonus: (1 + g.exp / 100) * (starve < 1 ? 0.7 : 1),
     // (🌟 the form passives count in the power: each of their levels +0.25%, 40 levels = +10%)
     power: Math.round((atk * 2 + matk * 1.5 + def * 3 + maxHp / 5 + crit * 400 + (1000 / attackInterval) * 40) * (1 + fpLevels(s) / 400)),

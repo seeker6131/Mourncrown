@@ -24,7 +24,7 @@ export class TitleScene extends Phaser.Scene {
   busy = false;
   constructor() { super('Title'); }
 
-  artLeft = 0; artMid = 0;
+  artLeft = 0; artMid = 0; artSc = 1; artY = 0;
   create() {
     // turning the phone (portrait -> landscape) changes the screen size: lay the title out again
     // (not once the game is starting: going full screen resizes too, and a restart would cancel the start)
@@ -38,11 +38,11 @@ export class TitleScene extends Phaser.Scene {
       // (director 27 Nov) the pixel cover fills the screen (nearest-neighbour, never blurred), centred on the four heroes; a
       // wide screen crops a little sky / ground (more off the top, the heroes' feet stay), a narrow one the forest at the sides
       const bg = this.add.image(0, 0, 'ai_cover').setOrigin(0, 0);
+      this.textures.get('ai_cover').setFilter(Phaser.Textures.FilterMode.LINEAR);   // (3 Dec: a painted cover — smooth when it is scaled, never jagged)
       const sc = Math.max(VW / bg.width, 360 / bg.height); bg.setScale(sc);
-      bg.x = Math.round(VW / 2 - bg.width * sc / 2); bg.y = Math.round((360 - bg.height * sc) * 0.3);
-      this.artLeft = bg.x; this.artMid = VW / 2;
-      // ✨ (director 27 Nov: "a little movement") light only — the picture itself stays still and sharp: the crown's glow
-      //  breathes, the halos shimmer, the mage's orb blinks, lightning now and then in the storm, embers rise
+      bg.x = Math.round(VW / 2 - bg.width * sc / 2); bg.y = Math.round((360 - bg.height * sc) * 0.25);
+      this.artLeft = bg.x; this.artMid = VW / 2; this.artSc = sc; this.artY = bg.y;
+      // ✨ light only — the picture stays still: the crown's glow breathes, the mage's orb blinks, lightning, embers
       const P = (ax: number, ay: number) => ({ x: bg.x + ax * sc, y: bg.y + ay * sc });
       const glow = (ax: number, ay: number, w: number, h: number, tint: number, a0: number, a1: number, ms: number, delay = 0) => {
         const q = P(ax, ay), im = this.add.image(q.x, q.y, 'fx_glow').setTint(tint).setBlendMode(Phaser.BlendModes.ADD).setAlpha(a0);
@@ -50,15 +50,13 @@ export class TitleScene extends Phaser.Scene {
         this.tweens.add({ targets: im, alpha: a1, duration: ms, yoyo: true, repeat: -1, ease: 'Sine.easeInOut', delay });
         return im;
       };
-      glow(343, 50, 150, 110, 0x5aff9a, 0.18, 0.5, 1800);   // the crown's curse
-      const ring = glow(343, 70, 260, 150, 0xb05aff, 0.08, 0.22, 2600, 400);   // the storm's eye
-      this.tweens.add({ targets: ring, angle: 360, duration: 24000, repeat: -1 });
-      [[192, 203], [291, 226], [430, 213], [545, 209]].forEach(([x, y], i) => glow(x, y, 46, 16, 0xffd86a, 0.12, 0.55, 1100, i * 280));   // halos
-      glow(441, 238, 30, 30, 0xbfe8ff, 0.2, 0.8, 700, 150);   // the mage's orb
+      glow(640, 80, 260, 130, 0xb05aff, 0.12, 0.4, 1800);   // the crown's curse
+      glow(640, 360, 460, 200, 0xffd86a, 0.05, 0.18, 2600, 400);   // the golden citadel
+      glow(813, 418, 40, 40, 0xbfe8ff, 0.2, 0.8, 700, 150);   // the mage's orb
       const flash = this.add.rectangle(VW / 2, 180, VW, 360, 0xd8c0ff, 0).setBlendMode(Phaser.BlendModes.ADD);
       const bolt = () => {   // lightning somewhere in the sky, a double flicker, then quiet for a few seconds
         if (!this.sys.isActive()) return;
-        const q = P(80 + Math.random() * 528, 30 + Math.random() * 90), b = this.add.image(q.x, q.y, 'fx_glow').setTint(0xe8d0ff).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
+        const q = P(Math.random() * 1280, 20 + Math.random() * 130), b = this.add.image(q.x, q.y, 'fx_glow').setTint(0xe8d0ff).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
         b.setScale(70 * sc / Math.max(1, b.width), 90 * sc / Math.max(1, b.height));
         this.tweens.chain({ targets: b, tweens: [{ alpha: 0.9, duration: 60 }, { alpha: 0.1, duration: 80 }, { alpha: 0.7, duration: 50 }, { alpha: 0, duration: 380 }], onComplete: () => b.destroy() });
         this.tweens.chain({ targets: flash, tweens: [{ alpha: 0.07, duration: 60 }, { alpha: 0, duration: 80 }, { alpha: 0.05, duration: 50 }, { alpha: 0, duration: 380 }] });
@@ -72,7 +70,6 @@ export class TitleScene extends Phaser.Scene {
         this.time.delayedCall(Math.random() * 4000, fly);
       }
       const sh = this.add.graphics();
-      sh.fillStyle(0x0b0906, 0.35).fillRect(0, 76, VW, 92);   // (a soft band behind the logo: it reads on the castle)
       sh.fillGradientStyle(0x0b0906, 0x0b0906, 0x0b0906, 0x0b0906, 0, 0, 0.85, 0.85).fillRect(0, 230, VW, 130);
     } else this.add.graphics().fillGradientStyle(0x1a1438, 0x1a1438, 0x1b2420, 0x1b2420, 1).fillRect(0, 0, VW, 360);
     // motes
@@ -82,16 +79,17 @@ export class TitleScene extends Phaser.Scene {
     }
     // logo: drawn by the game (sharp on any screen, never baked into the picture)
     const art = this.textures.exists('ai_cover');
-    const title = k.text(VW / 2, art ? 100 : 68, 'MOURNCROWN', art ? 34 : 38, '#ffe7a0', { fontFamily: 'Georgia, serif', fontStyle: 'bold', strokeThickness: 7, stroke: '#2a1408' }).setOrigin(0.5);
-    title.setShadow(0, 3, '#000000', 6, true, true);
+    const title = k.text(VW / 2, art ? -100 : 68, 'MOURNCROWN', art ? 34 : 38, '#ffe7a0', { fontFamily: 'Georgia, serif', fontStyle: 'bold', strokeThickness: 7, stroke: '#2a1408' }).setOrigin(0.5);
+    title.setShadow(0, 3, '#000000', 6, true, true); if (art) title.setVisible(false);   // (the CHAPTER 2 cover has the logo in it)
     const cx = art ? Math.max(90, this.artMid) : VW / 2;
-    const sub = k.text(cx, art ? 156 : 104, lang() === 'en' ? 'Lift the curse • defend the last village' : 'ป่าต้องสาป • ชำระคำสาป ปกป้องหมู่บ้านสุดท้าย', 12, '#f3e6c4').setOrigin(0.5);
+    const logoY = art ? this.artY + 270 * this.artSc : 0;   // (under the painted logo)
+    const sub = k.text(cx, art ? logoY + 34 : 104, lang() === 'en' ? 'Lift the curse • defend the last village' : 'ป่าต้องสาป • ชำระคำสาป ปกป้องหมู่บ้านสุดท้าย', 12, '#f3e6c4').setOrigin(0.5);
     sub.setShadow(0, 2, '#000000', 4, true, true);
     { // ✨ OPEN BETA (director 22 Nov: the cover says it) — a gold badge under the logo with a soft pulsing glow
-      const by = art ? 133 : 128, bw = 132, bh = 22, g = this.add.graphics();
+      const by = art ? logoY + 14 : 128, bw = 200, bh = 22, g = this.add.graphics();
       const glow = this.add.image(cx, by, 'fx_glow').setTint(0xffc84a).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.55); glow.setScale(bw * 1.6 / Math.max(1, glow.width), bh * 3 / Math.max(1, glow.height));
       g.fillStyle(0x1a0f06, 0.88).fillRoundedRect(cx - bw / 2, by - bh / 2, bw, bh, 6).lineStyle(1.5, 0xffd84a, 1).strokeRoundedRect(cx - bw / 2, by - bh / 2, bw, bh, 6).lineStyle(1, 0x8a5a1a, 1).strokeRoundedRect(cx - bw / 2 + 3, by - bh / 2 + 3, bw - 6, bh - 6, 4);
-      const bt = k.text(cx, by, 'OPEN BETA', 13, '#ffe7a0', { fontFamily: 'Georgia, serif', fontStyle: 'bold', stroke: '#3a1a04', strokeThickness: 4 }).setOrigin(0.5);
+      const bt = k.text(cx, by, 'CHAPTER 2  •  OPEN BETA', 12, '#ffe7a0', { fontFamily: 'Georgia, serif', fontStyle: 'bold', stroke: '#3a1a04', strokeThickness: 4 }).setOrigin(0.5);
       bt.setShadow(0, 0, '#ffb030', 8, true, true);
       this.tweens.add({ targets: glow, alpha: { from: 0.3, to: 0.75 }, duration: 1300, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
       this.tweens.add({ targets: bt, scale: { from: 1, to: 1.05 }, duration: 1300, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });

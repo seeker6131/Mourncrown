@@ -49,7 +49,7 @@ export function applyKill(s: GameState, stageN: number, mon: StageMon, boss: boo
   const animal = !!base.animal;
   const vip = ((s as GameState & { vipUntil?: number }).vipUntil ?? 0) > Date.now(), pay = animal ? 1 : payOf(stageN, boss);
   const eg = !animal && !boss && isFpk(stageN) ? FPK_EXP_GOLD : !animal && !boss && (isDivine(stageN) || isSky(stageN)) ? DIV_EXP_K : pay;   // (🌑 divine maps: each kill is long — systems/divine.ts)   // (🩸 Free PK: more EXP and gold than the Fallen Heaven)
-  const gold = animal || (!boss && !elite && rnd() >= 0.4) ? 0 : Math.round(between(rnd, sc.gold[0], sc.gold[1]) * (vip ? 1.3 : 1) * (elite ? 5 : 1) * eg), exp = Math.round(sc.exp * d.expBonus * (base.animal ? 0.5 : 1) * (elite ? 3 : 1) * eg);
+  const gold = animal || (!boss && !elite && rnd() >= 0.4) ? 0 : Math.round(between(rnd, sc.gold[0], sc.gold[1]) * (vip ? 1.3 : 1) * (d.goldBonus ?? 1) * (elite ? 5 : 1) * eg), exp = Math.round(sc.exp * d.expBonus * (base.animal ? 0.5 : 1) * (elite ? 3 : 1) * eg);
   s.gold += gold;
   (s as GameState & { tdKills?: number }).tdKills = ((s as GameState & { tdKills?: number }).tdKills ?? 0) + 1;
   wkAdd(s, 'kills', 1);   // (🏆 the weekly board)

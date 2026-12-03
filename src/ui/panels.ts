@@ -699,7 +699,7 @@ export class Panels implements GuildHost {
         if (isOnline()) actServer('resetPoints', {}).then(done); else done(act('resetPoints', {}));
       }, { size: 8, color: spent ? 0x3a2a5a : 0x2a1d12, disabled: !spent })); }
     { const pv = paraView(s), on = s.level >= MAX_LEVEL;   // ⭐ glory stars (src/ui/paraDom.ts)
-      c.add(k.button(lx + 8, ly + 190, 234, 22, on ? `⭐ ดาวเกียรติยศ ${pv.lv}${pv.free ? `  •  แต้มว่าง ${pv.free}` : ''}` : '⭐ ดาวเกียรติยศ (ปลดล็อก Lv100)', () => { this.close(); openPara(); }, { size: 9, color: on && pv.free ? 0x6a4a10 : 0x2a1d12 })); }
+      c.add(k.button(lx + 8, ly + 190, 234, 22, on ? `🌳 ต้นไม้ดาวเทพ ⭐${pv.lv}${pv.free ? `  •  ดาวว่าง ${pv.free}` : ''}` : '🌳 ต้นไม้ดาวเทพ (ปลดล็อก Lv100)', () => { this.close(); openPara(); }, { size: 9, color: on && pv.free ? 0x6a4a10 : 0x2a1d12 })); }
     c.add(k.text(lx + 8, ly + H - 70, 'พลังมาจาก เลเวล (ปลดล็อกอุปกรณ์ขั้นสูง + แต้มสกิล) และอุปกรณ์ (ยิ่งแรร์ ขาว→เขียว→ฟ้า→ม่วง→ส้ม ยิ่งแรง)' + (s.buff && s.buff.until > Date.now() ? `\n🍲 บัฟอาหาร +${s.buff.pct}% เหลือ ${Math.ceil((s.buff.until - Date.now()) / 60000)} นาที` : ''), 7.5, '#d8ccb0', { wordWrap: { width: 232 } }));
     const rx = lx + 260, rw = x + W - 14 - rx;
     g.fillStyle(0x0a0705, 0.6).fillRoundedRect(rx, ly, rw, H - 44, 4);

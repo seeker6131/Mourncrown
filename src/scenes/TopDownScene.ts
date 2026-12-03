@@ -75,10 +75,13 @@ import { botRoomOk } from '../systems/bots';
 import { openMonument } from '../ui/monumentDom';
 import { openMapSelect } from '../ui/mapSelectDom';
 import monumentPng from '../assets/td/monument.png';
+import templePng from '../assets/td/temple_god.png';
+import { openTemple, TEMPLE_LV } from '../ui/templeDom';
 /** a normal swing's animation (9 frames at 18 a second) — the old pace of every hero's swings */
 const SWING_MS = 500;
 /** 🗿 the supporters' monument on the west side of the plaza (supporter tier 4: names carved on it) */
-const MONUMENT = { x: 712, y: 622 };   // (❄ 28 Nov: on the island plaza, west of the podium)
+const MONUMENT = { x: 712, y: 622 };
+const TEMPLE = { x: 410, y: 262 };   // (🏛 3 Dec: the god temple, north-west of the village — ui/templeDom.ts)   // (❄ 28 Nov: on the island plaza, west of the podium)
 /** the market stalls along the main street and the island's well */
 const VSTALLS: [number, number][] = [[290, 640], [470, 640], [1130, 640], [1330, 640]];
 const VWELL = { x: 892, y: 624 };
@@ -280,7 +283,7 @@ export function queueTd(sc: Phaser.Scene, o: { gv: boolean; room?: boolean; stag
   loadAtlas(sc, 'obj');   // every map object in one page (tools/pack_atlas.py)
   loadPlates(sc);   // 👑 the four supporter plates
   preloadFx2(sc, o.stageN || o.gv ? 'first' : 'village');   // guild village: raids / defence fight at once if (o.mount) preloadMounts(sc);
-  if (!o.gv && !o.room && !o.stageN && !sc.textures.exists('monument')) sc.load.image('monument', monumentPng);   // (🗿 the village only)
+  if (!o.gv && !o.room && !o.stageN && !sc.textures.exists('monument')) { sc.load.image('monument', monumentPng); sc.load.image('temple_god', templePng); }   // (🗿 🏛 the village only)
   if (o.stageN === ARENA) for (const [p, u] of Object.entries(DUEL_PNG)) { const k = 'duel_' + p.split('/').pop()!.replace('.webp', ''); if (!sc.textures.exists(k)) sc.load.image(k, u); }   // (⚔ the Golden Temple)
   if (!o.gv && !o.room && !o.stageN) for (const [p, u] of Object.entries(PLZ_PNG)) { const k = 'plz_' + p.split('/').pop()!.replace('.webp', ''); if (!sc.textures.exists(k)) sc.load.image(k, u); }   // (👑 the plazas)
   if (o.gv || o.room) for (const [p, u] of Object.entries(ROOM_PNG)) if (!sc.textures.exists(baseName(p))) sc.load.image(baseName(p), u);
@@ -2073,6 +2076,7 @@ export class TopDownScene extends Phaser.Scene {
       // keep the trees away from the building
       for (let j = -(m.foot - m.top) - 60; j <= 40; j += 4) for (let i = -(m.x1 - m.x0) * 0.75; i <= (m.x1 - m.x0) * 0.75; i += 4) if (!this.isBlocked(x + i, y + j)) this.reserved.add(Math.round((x + i) / 4) + ',' + Math.round((y + j) / 4));
     }
+    for (let j = -150; j <= 30; j += 4) for (let i = -90; i <= 90; i += 4) this.reserved.add(Math.round((TEMPLE.x + i) / 4) + ',' + Math.round((TEMPLE.y + j) / 4));   // (🏛 the temple's ground)
     for (const P of PLOTS) for (let j = -200; j <= 150; j += 4) for (let i = -96; i <= 96; i += 4) this.reserved.add(Math.round((P.x + i) / 4) + ',' + Math.round((P.y + j) / 4));
     // 🌋 the south plaza and its road stay clear (trees, crates, rocks); lantern posts line the road, braziers flank the plaza
     for (let j = -GATE_PLAZA.ry - 70; j <= GATE_PLAZA.ry + 40; j += 4) for (let i = -GATE_PLAZA.rx - 60; i <= GATE_PLAZA.rx + 60; i += 4) this.reserved.add(Math.round((GATE_PLAZA.x + i) / 4) + ',' + Math.round((GATE_PLAZA.y + j) / 4));
@@ -2089,6 +2093,14 @@ export class TopDownScene extends Phaser.Scene {
     // market stalls and village clutter around the plaza
     VSTALLS.forEach(([x, y], i) => this.obj(`stall_${i % 5}`, x, y, 0.8, 10));
     for (const [k, x, y] of [['well_0', VWELL.x, VWELL.y], ['sign_0', NORTH_X + 46, 150]] as [string, number, number][]) this.obj(k, x, y, 0.7, 4);
+    if (this.textures.exists('temple_god')) {   // 🏛 the god temple (Lv100: forge, star tree, divine gate, tablet)
+      const m = this.add.image(TEMPLE.x, TEMPLE.y, 'temple_god').setOrigin(0.5, 1).setScale(0.9).setDepth(TEMPLE.y);
+      for (let dy = -Math.round(m.displayHeight * 0.55); dy <= -4; dy++) for (let dx = -Math.round(m.displayWidth * 0.42); dx <= Math.round(m.displayWidth * 0.42); dx++) this.block(TEMPLE.x + dx, TEMPLE.y + dy);
+      this.contact(TEMPLE.x, TEMPLE.y - 1, m.displayWidth * 0.85, 8, 0.4);
+      const g = this.add.image(TEMPLE.x, TEMPLE.y - m.displayHeight * 0.55, 'td_glow').setTint(0xffe08a).setBlendMode(Phaser.BlendModes.ADD).setDepth(TEMPLE.y + 1).setScale(1.6).setAlpha(0.35);
+      this.tweens.add({ targets: g, alpha: 0.6, duration: 1600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      this.add.text(TEMPLE.x, TEMPLE.y - m.displayHeight - 4, tr('🏛 วิหารเทพ (Lv100)'), { fontFamily: 'sans-serif', fontSize: '8px', color: '#ffe9a0', stroke: '#1a1008', strokeThickness: 3, resolution: 3 }).setOrigin(0.5, 1).setDepth(99995);
+    }
     if (this.textures.exists('monument')) {   // 🗿 the supporters' monument (its names: walk up to it)
       const m = this.add.image(MONUMENT.x, MONUMENT.y, 'monument').setOrigin(0.5, 1).setScale(0.7).setDepth(MONUMENT.y);
       for (let dy = -14; dy <= 2; dy++) for (let dx = -28; dx <= 28; dx++) this.block(MONUMENT.x + dx, MONUMENT.y + dy);
@@ -3019,6 +3031,7 @@ export class TopDownScene extends Phaser.Scene {
       offer(d + 20, k === 'empty' ? '🔨 สร้างบ้าน' : i === HOME_PLOT ? '🏠 บ้านของฉัน' : '🏛 อาคาร', () => ui.panels.openPlot(i));
     });
     { const d = Math.hypot(MONUMENT.x - h.x, (MONUMENT.y + 14 - h.y) * 1.4); if (d < 50) offer(d, '🗿 ดูชื่อบนอนุสาวรีย์', () => openMonument()); }
+    if (this.textures.exists('temple_god')) { const d = Math.hypot(TEMPLE.x - h.x, (TEMPLE.y + 14 - h.y) * 1.4); if (d < 60) offer(d, S().level >= TEMPLE_LV ? '🏛 เข้าวิหารเทพ' : '🏛 วิหารเทพ (Lv100)', () => openTemple({ gate: () => this.stageSelect(), tablet: () => bus.emit('god:tablet') })); }
     const b = best as { d: number; label: string; cb: () => void } | null;
     ui.setAction(b?.label ?? null, b?.cb);
   }

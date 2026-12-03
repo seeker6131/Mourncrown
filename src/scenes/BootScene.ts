@@ -3,7 +3,7 @@ import { hasResume } from '../core/resume';
 import { buildIcons, buildVfx } from '../art/iconArt';
 import { PixelCanvas } from '../art/pixel';
 import { preloadUi, applyUi } from '../ui/skin';
-import cover from '../assets/title/cover_ob.webp';   // (director 27 Nov: the PixelLab cover — 4 form-5 heroes, the cursed castle; the logo is drawn by the title screen)
+import cover from '../assets/title/cover_ch2.webp';   // (director 3 Dec: the CHAPTER 2 cover — the logo is in the picture; the title screen adds CHAPTER 2 • OPEN BETA)
 
 // Loads only what the game needs up front: the UI skin and the title art. Characters, buildings and the map load
 // inside TopDownScene; item icons are drawn here as a fallback and replaced by PixelLab icons in TdUIScene.

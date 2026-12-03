@@ -24,7 +24,7 @@ import { startWar, warTick, warHit, warKill, warEnd, warDone } from '../systems/
 import { buyMount, selectMount, grantMount, hasMount } from '../systems/mounts';
 import { setCosmetic, setFox, setSnake, type CosKind } from '../systems/cosmetics';
 import { foxHunt } from '../systems/foxPet';
-import { paraSpend, paraReset, type ParaKey } from '../systems/paragon';
+import { paraSpend, paraReset, treeSpend, treeReset, type ParaKey } from '../systems/paragon';
 import { offStart, offSettle, offCancel } from '../systems/offFarm';
 import { SBOX_DROP, SBOX_DROP_HEAVEN, SBOX_BOSS_KILLER, SBOX_BOSS_HELP } from '../systems/secretBox';
 import { ABYSS_LV, ABYSS_KILL, ABYSS_BOSS_HELP } from '../systems/abyss';
@@ -570,6 +570,8 @@ export const handlers = {
   offStop: (s: GameState, _a: { back?: number }, c: Ctx) => offSettle(s, c.now, c.rnd) ?? { refused: 'off' },
   offCancel: (s: GameState, _a: Record<string, never>) => offCancel(s),
   paraReset: (s: GameState, _a: Record<string, never>) => paraReset(s),
+  treeSpend: (s: GameState, a: { id: string; n?: number }) => treeSpend(s, a.id, a.n),   // (🌳 the star tree)
+  treeReset: (s: GameState, _a: Record<string, never>) => treeReset(s),
   /** skills cast (the main quest counts them): the game sends them every few seconds — kills paid by the map room carry none (23 Nov audit) */
   casts(s: GameState, a: { n: number }, c: Ctx) { if (!rateOk('casts', 1, c.now)) return no('rate'); const n = Math.max(0, Math.min(20, Math.floor(Number(a.n) || 0))); const sv = s as GameState & { tdCasts?: number }; sv.tdCasts = (sv.tdCasts ?? 0) + n; return { ok: true }; },   // (🦊 the server knows the map)
   // 👥 characters on the account (systems/chars.ts) — online the server's own checks (unique names, the shown name) run first
