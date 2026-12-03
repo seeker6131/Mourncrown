@@ -6,7 +6,7 @@ import type { GameState } from '../core/state';
 import { MONSTERS } from '../data/monsters';
 import { itemDef } from '../data/items';
 import { stageOf, scaleStats, WILD, DUNGEON, isDungeon, type StageMon, isRaid, isHeaven, isFpk, fpkTier, LANDS, isDivine, isSky } from '../world/stages';
-import { DIV_EXP_K } from './divine';
+import { DIV_EXP_K, GOD_DROP, godPiece, godGear } from './divine';
 import { FPK_MULT, FPK_EXP_GOLD } from './fpk';
 import { derive, gainExp } from './stats';
 import { wkAdd } from './weekCount';
@@ -76,7 +76,7 @@ export function applyKill(s: GameState, stageN: number, mon: StageMon, boss: boo
   // gear: rarity floor and magic find grow with the stage
   const gear: KillResult['gear'] = [];
   const n = animal ? 0 : boss ? 3 : elite ? (rnd() < pay * DROP_K ? 1 : 0) : rnd() < (0.04 + effN * 0.0006) * pay * DROP_K ? 1 : 0;
-  const setId = setBlocked(s, Date.now()) ? undefined : LAND_SET[isFpk(stageN) ? LANDS[Math.floor((effN - 1) / 10)].id : st.land.id];   // (🩸 Free PK: the set of your level's land)   // (🍀 resting after a lucky set: no set pieces — never told)
+  const lsets = Object.values(LAND_SET), setId = setBlocked(s, Date.now()) ? undefined : isDivine(stageN) ? lsets[Math.floor(rnd() * lsets.length) % lsets.length] : LAND_SET[isFpk(stageN) ? LANDS[Math.floor((effN - 1) / 10)].id : st.land.id];   // (🌑 divine maps: any of the old land sets)   // (🩸 Free PK: the set of your level's land)   // (🍀 resting after a lucky set: no set pieces — never told)
   for (let i = 0; i < n; i++) {
     const set = (boss && i === 0) || (elite && rnd() < 0.2) ? setId : undefined;   // (decided first: a set piece rolls Legend / SL more often)
     let rar = Math.min(5, rollRarity(rnd, st.mf + d.mf, boss ? Math.max(st.minRar, 2) : elite ? st.minRar + 1 : st.minRar, set && boss ? SET_TOP : 1));   // (director 27 Nov: golden monsters' set pieces keep the plain odds — on the last maps they start at Super Rare)
@@ -86,6 +86,8 @@ export function applyKill(s: GameState, stageN: number, mon: StageMon, boss: boo
     const b = pickBase(rnd, rar, s.cls);
     if (give(b.id, 1, { ...makeGear(rnd, b.id, rar), ...(set ? { set } : {}) })) gear.push({ id: b.id, rar, set });
   }
+  // ⚜ (director 3 Dec) a GOD Set piece now and then — plain monsters, elites (the map bosses: server/handlers.ts)
+  if (isDivine(stageN) && !animal && rnd() < (elite ? GOD_DROP.elite : GOD_DROP.mob)) { const id = godPiece(s, rnd), g = godGear(rnd, id); if (give(id, 1, g)) gear.push({ id, rar: 5, set: 'divine' }); }
   if (boss) s.bossDefeated = (s.bossDefeated ?? 0) + 1;
   let cleared = false;
   if (lastOfStage && !isRaid(stageN)) { const sv = s as unknown as { tdCleared?: number }; cleared = true; sv.tdCleared = Math.max(sv.tdCleared ?? 0, stageN); }

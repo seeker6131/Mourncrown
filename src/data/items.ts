@@ -85,6 +85,8 @@ const ACC: Record<string, Prof> = {
 
 /** ⚜ (director 3 Dec: "GOD must be truly godly, clearly above SL") a GOD Set piece = the SL numbers ×GOD_K (crit / attack speed ×GOD_K2) */
 export const GOD_K = 1.5, GOD_K2 = 1.25;
+/** ✦ a piece's divine awakening (systems/divine.ts AWAKE_*): +6% of its numbers per stage, 5 stages, on top of the upgrades */
+export const awakeK = (dv?: number) => 1 + 0.06 * Math.max(0, Math.min(5, Math.floor(dv ?? 0)));
 export const ITEMS: Record<string, ItemDef> = {
   // Weapons
   wood_sword: { id: 'wood_sword', cls: 'sword', name: 'ดาบไม้ฝึกหัด', type: 'weapon', icon: 'sword0', desc: 'ดาบไม้สำหรับนักผจญภัยมือใหม่', price: 20, rarity: 0, atk: 4, look: 0 },
@@ -138,15 +140,15 @@ export const ITEMS: Record<string, ItemDef> = {
   worldbreaker: { id: 'worldbreaker', cls: 'cleric', name: 'ค้อนพสุธาแหลก', type: 'weapon', icon: 'hammer5', desc: 'ค้อนในตำนานที่ทุบแผ่นดินให้แยก', price: 40000, rarity: 5, look: 0 },
   dragonscale: { id: 'dragonscale', name: 'เกราะเกล็ดมังกร', type: 'armor', icon: 'armor4', desc: 'เกราะเกล็ดมังกรทองคำ ทนทานไฟ', price: 9000, rarity: 4, look: 3 },
   celestial_plate: { id: 'celestial_plate', name: 'เกราะเทพสวรรค์', type: 'armor', icon: 'armor5', desc: 'เกราะของเทพผู้พิทักษ์ ไม่มีสิ่งใดทะลุได้', price: 40000, rarity: 5, look: 3 },
-  // ⚜ GOD Set pieces (director 3 Dec: their own pictures) — made only at the divine forge (systems/divine.ts forgeSet), never dropped
-  god_sword: { id: 'god_sword', cls: 'sword', name: 'ดาบเทพ GOD', type: 'weapon', icon: 'god_sword', desc: 'ดาบทองขาวแห่งสรวงสวรรค์ หลอมจากขนนกเทวา', price: 60000, rarity: 5, look: 3, god: true },
-  god_staff: { id: 'god_staff', cls: 'mage', name: 'คทาเทพ GOD', type: 'weapon', icon: 'god_staff', desc: 'คทาที่มีดวงอาทิตย์ลอยอยู่ที่ปลาย', price: 60000, rarity: 5, look: 4, god: true },
-  god_bow: { id: 'god_bow', cls: 'archer', name: 'ธนูเทพ GOD', type: 'weapon', icon: 'god_bow', desc: 'ธนูปีกทอง สายธนูเป็นแสงสวรรค์', price: 60000, rarity: 5, look: 0, god: true },
-  god_hammer: { id: 'god_hammer', cls: 'cleric', name: 'ค้อนเทพ GOD', type: 'weapon', icon: 'god_hammer', desc: 'ค้อนทองขาวฝังอัญมณีสุริยะ', price: 60000, rarity: 5, look: 0, god: true },
-  god_armor: { id: 'god_armor', name: 'เกราะเทพ GOD', type: 'armor', icon: 'god_armor', desc: 'เกราะทองขาว ตราอาทิตย์กลางอก', price: 60000, rarity: 5, look: 3, god: true },
-  god_helm: { id: 'god_helm', name: 'หมวกเทพ GOD', type: 'helmet', icon: 'god_helm', desc: 'หมวกปีกทองมีรัศมีเหนือศีรษะ', price: 60000, rarity: 5, god: true },
-  god_boots: { id: 'god_boots', name: 'รองเท้าเทพ GOD', type: 'boots', icon: 'god_boots', desc: 'รองเท้าปีกทอง ก้าวเบาดั่งเมฆ', price: 60000, rarity: 5, god: true },
-  god_amulet: { id: 'god_amulet', name: 'สร้อยเทพ GOD', type: 'accessory', icon: 'god_amulet', desc: 'สร้อยปีกทองโอบอัญมณีสุริยะ', price: 60000, rarity: 5, god: true },
+  // ⚜ GOD Set pieces (director 3 Dec: their own pictures) — dropped only in the divine maps, rarely (systems/divine.ts GOD_DROP)
+  god_sword: { id: 'god_sword', cls: 'sword', name: 'ดาบเทพ GOD', type: 'weapon', icon: 'god_sword', desc: 'ดาบทองขาวแห่งสรวงสวรรค์ ร่วงจากแดนเทพ', price: 60000, rarity: 5, look: 3, god: true, bound: true },
+  god_staff: { id: 'god_staff', cls: 'mage', name: 'คทาเทพ GOD', type: 'weapon', icon: 'god_staff', desc: 'คทาที่มีดวงอาทิตย์ลอยอยู่ที่ปลาย', price: 60000, rarity: 5, look: 4, god: true, bound: true },
+  god_bow: { id: 'god_bow', cls: 'archer', name: 'ธนูเทพ GOD', type: 'weapon', icon: 'god_bow', desc: 'ธนูปีกทอง สายธนูเป็นแสงสวรรค์', price: 60000, rarity: 5, look: 0, god: true, bound: true },
+  god_hammer: { id: 'god_hammer', cls: 'cleric', name: 'ค้อนเทพ GOD', type: 'weapon', icon: 'god_hammer', desc: 'ค้อนทองขาวฝังอัญมณีสุริยะ', price: 60000, rarity: 5, look: 0, god: true, bound: true },
+  god_armor: { id: 'god_armor', name: 'เกราะเทพ GOD', type: 'armor', icon: 'god_armor', desc: 'เกราะทองขาว ตราอาทิตย์กลางอก', price: 60000, rarity: 5, look: 3, god: true, bound: true },
+  god_helm: { id: 'god_helm', name: 'หมวกเทพ GOD', type: 'helmet', icon: 'god_helm', desc: 'หมวกปีกทองมีรัศมีเหนือศีรษะ', price: 60000, rarity: 5, god: true, bound: true },
+  god_boots: { id: 'god_boots', name: 'รองเท้าเทพ GOD', type: 'boots', icon: 'god_boots', desc: 'รองเท้าปีกทอง ก้าวเบาดั่งเมฆ', price: 60000, rarity: 5, god: true, bound: true },
+  god_amulet: { id: 'god_amulet', name: 'สร้อยเทพ GOD', type: 'accessory', icon: 'god_amulet', desc: 'สร้อยปีกทองโอบอัญมณีสุริยะ', price: 60000, rarity: 5, god: true, bound: true },
   bead_charm: { id: 'bead_charm', name: 'สร้อยลูกปัดไม้', type: 'accessory', icon: 'ring_c', desc: 'เครื่องรางลูกปัดไม้ธรรมดา', price: 20, rarity: 0 },
   phoenix_feather: { id: 'phoenix_feather', name: 'ขนนกฟีนิกซ์', type: 'accessory', icon: 'gem4', desc: 'ขนนกอมตะที่ยังอุ่นอยู่เสมอ', price: 9000, rarity: 4 },
   eye_of_dawn: { id: 'eye_of_dawn', name: 'ดวงตาอรุณ', type: 'accessory', icon: 'gem5', desc: 'อัญมณีที่มองเห็นทุกสิ่ง หายากที่สุดในโลก', price: 40000, rarity: 5 },
@@ -199,9 +201,9 @@ export const ITEMS: Record<string, ItemDef> = {
   secret_box: { id: 'secret_box', name: 'กล่องลับเทวา', type: 'consumable', icon: 'secret_box', desc: 'กล่องปริศนา ดรอปจากมอนทุกแผนที่ (เทวาล่มสลายบ่อยสุด) หรือซื้อ 💎10 • เปิดลุ้นปีก SL / Limited หรือของรางวัล • เก็บไว้เปิดพร้อมกันหลายใบได้ • ขายในตลาดได้', price: 1500, rarity: 4, stack: true, sbox: true },
   abyss_shard: { id: 'abyss_shard', name: 'ผลึกอเวจี', type: 'material', icon: 'abyss', desc: 'ใช้ปลุกพลังอุปกรณ์ SL เกิน +10 (ต้อง Lv100) • ได้จากด่านเทวาล่มสลาย (Lv100+) และร้านเพชร', price: 600, rarity: 4, stack: true },
   // 🌑 divine materials (director 3 Dec — systems/divine.ts): crafted at the divine forge, never sold for much
-  mat_feather: { id: 'mat_feather', name: 'ขนนกเทวา', type: 'material', icon: 'mat_feather', desc: 'ดรอปจากมอนแดนเทพ 3 แมพ • ใช้หลอมชิ้น GOD Set', price: 200, rarity: 3, stack: true },
-  mat_skylight: { id: 'mat_skylight', name: 'ผลึกแสงสวรรค์', type: 'material', icon: 'mat_skylight', desc: 'ได้จากดันเจี้ยนบันไดสู่สรวง • ใช้หลอมชิ้น GOD Set', price: 300, rarity: 4, stack: true },
-  mat_godheart: { id: 'mat_godheart', name: 'หัวใจเทพร่วงหล่น', type: 'material', icon: 'mat_godheart', desc: 'ดรอปจากบอสแดนเทพ / บอสดันเจี้ยนขั้น 10+ • ใช้ปลุกเทพให้อุปกรณ์ SL', price: 1000, rarity: 5, stack: true },
+  mat_feather: { id: 'mat_feather', name: 'ขนนกเทวา', type: 'material', icon: 'mat_feather', desc: 'เศษปีกจากมอนแดนเทพ 3 แมพ • ใช้ปลุกพลังเทพอุปกรณ์ L/SL', price: 200, rarity: 3, stack: true },
+  mat_skylight: { id: 'mat_skylight', name: 'ผลึกแสงสวรรค์', type: 'material', icon: 'mat_skylight', desc: 'ได้จากดันเจี้ยนบันไดสู่สรวง • ใช้ปลุกพลังเทพขั้น 3–5', price: 300, rarity: 4, stack: true },
+  mat_godheart: { id: 'mat_godheart', name: 'หัวใจเทพร่วงหล่น', type: 'material', icon: 'mat_godheart', desc: 'ดรอปจากบอสแดนเทพ / บอสดันเจี้ยนขั้น 10+ • ใช้ปลุกพลังเทพขั้น 4–5', price: 1000, rarity: 5, stack: true },
   mat_crown: { id: 'mat_crown', name: 'เศษมงกุฎสรวง', type: 'material', icon: 'mat_crown', desc: 'ดรอปจากบอสดันเจี้ยนขั้น 15+ • ครบ 10 ชิ้นแลกฉายาที่เตาหลอมเทพ', price: 1000, rarity: 5, stack: true },
   mana_shard: { id: 'mana_shard', name: 'ผลึกมานา', type: 'material', icon: 'shard', desc: 'ใช้ในการตีบวกอุปกรณ์', price: 40, rarity: 1, stack: true },
 };

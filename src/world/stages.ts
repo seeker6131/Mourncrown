@@ -101,7 +101,8 @@ export const DIV_MAPS = [510, 520, 530];
 export const isDivine = (n: number) => n === 510 || n === 520 || n === 530;
 /** 0 / 1 / 2 for maps 510 / 520 / 530 */
 export const divIdx = (n: number) => Math.max(0, Math.min(2, Math.round((n - 510) / 10)));
-export const DIV_REQ_LV = 95;
+/** (director 3 Dec: "not a locked map — every level may enter and has a drop chance; Lv90+ fights well") */
+export const DIV_REQ_LV = 1, DIV_GOOD_LV = 90;
 export const DIV_LANDS: Land[] = [
   { id: 'div1', name: 'ลานเมฆทอง', ground: 'div1', boss: M('bs9', 'archangel', 'อัครเทวดาหกปีก', 128),
     mobs: [M('mo22', 'skyguard', 'ทหารเทวา'), M('mo23', 'fallenarcher', 'เทวดาธนูตกสวรรค์'), M('mo25', 'wingedlion', 'สิงห์ปีกทอง', 64), M('mo26', 'cherub', 'เทวดาน้อยถือคัมภีร์', 32), M('mo27', 'pegasus', 'เพกาซัสทองคำ', 64)] },
@@ -111,7 +112,7 @@ export const DIV_LANDS: Land[] = [
     mobs: [M('mo32', 'starknight', 'อัศวินดวงดาว'), M('mo33', 'nebula', 'ภูตเนบิวลา'), M('mo34', 'starstag', 'กวางกลุ่มดาว', 64), M('mo35', 'ophanim', 'โอฟานิมวงล้อดวงตา'), M('mo36', 'cometdog', 'สุนัขดาวหาง')] },
 ];
 export const DIV_LV = [115, 125, 135];
-export const divStage = (n: number): Stage => { const i = divIdx(n); return { n: DIV_MAPS[i], land: DIV_LANDS[i], level: DIV_LV[i], req: DIV_REQ_LV, count: 70, boss: false, minRar: 2, mf: 150 + 10 * i }; };   // (SL stays rare: the Fallen Heaven's odds, a touch more — the feathers are the prize)
+export const divStage = (n: number): Stage => { const i = divIdx(n); return { n: DIV_MAPS[i], land: DIV_LANDS[i], level: DIV_LV[i], req: DIV_REQ_LV, count: 70, boss: false, minRar: 2, mf: 230 + 20 * i }; };   // (director 3 Dec: the old SL / SL set pieces drop by their rarity, but better here than anywhere)
 /** a map's room for a channel ('m510', 'm510-c2') */
 export const divRoomOf = (n: number, ch = 1) => `m${n}` + (ch > 1 && ch <= 3 ? `-c${ch}` : '');
 /** ☁ the sky dungeon "บันไดสู่สรวง" (systems/divine.ts SKY_*): one straight lane to the right over the clouds; 20 tiers */

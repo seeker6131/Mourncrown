@@ -6,7 +6,7 @@
 //   footer — the chosen map: its monsters, food per 5 minutes, and one big button to go (a second tap on a card goes too)
 import { tr } from '../core/i18n';
 import { hvPick } from '../world/heavenCh';
-import { STAGES, LANDS, WILD, PVP, HEAVEN, HEAVEN_REQ, ARENA, FPK, DIV_REQ_LV } from '../world/stages';
+import { STAGES, LANDS, WILD, PVP, HEAVEN, HEAVEN_REQ, ARENA, FPK, DIV_REQ_LV, DIV_GOOD_LV } from '../world/stages';
 import { divMapPick } from './divineDom';
 import { stageFood, supplyMinutes } from '../systems/supplies';
 import { brRound, brNext } from '../systems/br';
@@ -86,7 +86,7 @@ export function openMapSelect(o: MapSelectOpts) {
         ${PVP_GATE.closed ? '' : tile('pvp', '⚔', 'สมรภูมิ PvP', `${tr('Lv')}${PVP_REQ}+ • ${pvpSub}`, lobby ? 'linear-gradient(135deg,#b02a2a,#5a1414)' : 'linear-gradient(135deg,#5a2a3a,#2a141c)', s.level >= PVP_REQ || all)}
         ${FPK_GATE.closed ? '' : tile('fpk', '🩸', 'ดินแดนไร้กฎ', tr('ตีกันได้ทุกคน • โหมดทดสอบดาเมจ ไม่มีรางวัล'), 'linear-gradient(135deg,#a01e1e,#3a0a0a)')}
         ${tile('heaven', '🪽', 'สวรรค์ที่ล่มสลาย', `${tr('Lv')}${HEAVEN_REQ}+ • ${tr('มอนโหด • บอสทุก 10 นาที')} • 🎁`, 'linear-gradient(135deg,#5a3aa0,#241a4a)', s.level >= HEAVEN_REQ || all)}
-        ${tile('divine', '🌑', 'แดนเทพ', `Lv${DIV_REQ_LV}+ • ${tr('พลังเทพ • บอสทุก 15 นาที')} • 🪶❤`, 'linear-gradient(135deg,#8a6a1a,#3a2a08)', s.level >= DIV_REQ_LV || all)}
+        ${tile('divine', '🌑', 'แดนเทพ', `${tr('แนะนำ')} Lv${DIV_GOOD_LV}+ • ${tr('พลังเทพ • บอสทุก 15 นาที')} • 🪶❤⚜`, 'linear-gradient(135deg,#8a6a1a,#3a2a08)', s.level >= DIV_REQ_LV || all)}
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:6px;padding:6px 14px 2px">${tabs}</div>
       <div style="display:grid;grid-template-columns:${cols};gap:${xs ? 5 : 8}px;padding:${xs ? '4px 14px' : '8px 14px'}">${cards}</div>

@@ -54,7 +54,7 @@ import { formKeyOf, loadIdle, setIdle, headH } from '../world/chars';
 import { ensureDaily, DAILY_NAMES, dayKey, dailyToasts } from '../systems/daily';
 import { derive, expToNext, MAX_LEVEL } from '../systems/stats';
 import { rarOf, rarMult, affixText, isGear, GEAR_BASES } from '../systems/loot';
-import { SHOP_SHARD_DAILY, itemDef, RARITY_COLORS, RARITY_NAMES, SHOP_STOCK, upgradeCost, upgradeChance, upgradeChanceOf, upgradeMult, MAX_UPGRADE, maxUpgrade, type ItemDef } from '../data/items';
+import { SHOP_SHARD_DAILY, itemDef, RARITY_COLORS, RARITY_NAMES, SHOP_STOCK, upgradeCost, upgradeChance, upgradeChanceOf, upgradeMult, awakeK, MAX_UPGRADE, maxUpgrade, type ItemDef } from '../data/items';
 import { clampVitals, isEquipped, sellPrice, countItem } from '../systems/inventory';
 import { QUESTS, QUEST_BY_ID } from '../data/quests';
 import { activeQuest, nextAvailable, refreshCollect, questExp } from '../systems/quests';
@@ -129,7 +129,7 @@ const NET_TRY = '⚠ เน็ตหลุด — ยังไม่ได้ส
 /** (no answer in time: the server may still have done it — look before pressing again) */
 const NET_SLOW = '⚠ เน็ตช้า — รอสักครู่ แล้วเช็คกระเป๋า/ทองก่อนกดใหม่';
 /** (director 3 Dec) gear's kind for the top of its details: a normal item, or a piece of which set */
-const gearKind = (it: InvItem) => { if (!isGear(itemDef(it.id))) return ''; const st = it.set ? SETS[it.set] : undefined; return st ? `◆ ${tr('ชิ้นเซ็ต')}: ${tr(st.name)}` : `○ ${tr('ไอเทมธรรมดา')}`; };
+const gearKind = (it: InvItem) => { if (!isGear(itemDef(it.id))) return ''; const st = it.set ? SETS[it.set] : undefined; const aw = Math.min(5, Math.floor(it.dv ?? 0)); return (st ? `◆ ${tr('ชิ้นเซ็ต')}: ${tr(st.name)}` : `○ ${tr('ไอเทมธรรมดา')}`) + (aw ? `  ✦ ${tr('ปลุกเทพ')} ${aw}/5 (+${aw * 6}%)` : ''); };
 export class Panels implements GuildHost {
   cur: PanelId | null = null;
   guildTab: GuildTab = 'home'; guildSlot = -1; guildPick: DefenseId | null = null;
@@ -2978,7 +2978,7 @@ export class Panels implements GuildHost {
 /** (director 29 Nov: "take MATK off — it does nothing") only the mage line uses MATK: other heroes don't see it on items or in their stats */
 const noMatk = () => S().cls !== 'mage';
 function statLines(def: ItemDef, it?: InvItem): string[] {
-  const m = it ? upgradeMult(it.upg) * rarMult(it) : 1;
+  const m = it ? upgradeMult(it.upg) * rarMult(it) * awakeK(it.dv) : 1;   // (✦ the divine awakening, as the stats count it)
   const out: string[] = [];
   if (def.atk) out.push(`ATK +${Math.round(def.atk * m)}`);
   if (def.matk && !noMatk()) out.push(`MATK +${Math.round(def.matk * m)}`);

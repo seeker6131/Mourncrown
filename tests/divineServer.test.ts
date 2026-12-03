@@ -5,7 +5,7 @@ import { startNewGame } from '../src/core/save';
 import { handlers, useMem, newMem } from '../src/server/handlers';
 import { MapSim, type Grid, type SimPlayer } from '../src/server/mapSim';
 import { DIV_LANDS, SKY, skyLand, SKY_CUR } from '../src/world/stages';
-import { divBoss, divMob, DIV_BOSS_EVERY, SKY_NEED, SKY_RUNS, SKY_MIN_MS, FORGE_SET, FORGE_BLESS, CROWN_TITLE, divinePower } from '../src/systems/divine';
+import { divBoss, divMob, DIV_BOSS_EVERY, SKY_NEED, SKY_RUNS, SKY_MIN_MS, AWAKE_COST, GOD_DROP, CROWN_TITLE, divinePower } from '../src/systems/divine';
 import { addItem, countItem } from '../src/systems/inventory';
 import { ITEMS } from '../src/data/items';
 import { titlesOf } from '../src/data/achievements';
@@ -16,9 +16,9 @@ const ctx = (t: number, r = () => 0.5) => ({ now: t, rnd: r });
 const hero = (lv = 100, stars = 0) => { const s = startNewGame(); s.level = lv; s.cls = 'mage'; s.tier = 4; s.useTier = 4; (s as unknown as { para: unknown }).para = { lv: stars, exp: 0, pts: { atk: 0, hp: 0, def: 0, crit: 0 } }; s.gold = 5_000_000; return s; };
 
 describe('🌑 divine maps on the server', () => {
-  it('Lv95+ only; its own monsters only; pays EXP ×4 and sometimes a feather', () => {
-    useMem(newMem()); const s = hero(94);
-    expect(handlers.enterMap(s, { n: 510 }, ctx(1))).toEqual({ refused: 'level' });
+  it('every level may enter; its own monsters only; pays EXP ×4 and sometimes a feather', () => {
+    useMem(newMem()); const s = hero(40);
+    expect(handlers.enterMap(s, { n: 510 }, ctx(1))).toEqual({ ok: true });
     s.level = 100; expect(handlers.enterMap(s, { n: 510 }, ctx(1))).toEqual({ ok: true });
     const L = DIV_LANDS[0], m = L.mobs[0], wrong = DIV_LANDS[1].mobs[0];
     const a = handlers.spawn(s, { key: wrong.key, boss: false }, ctx(2)) as { sid: number };
@@ -35,8 +35,8 @@ describe('🌑 divine maps on the server', () => {
     expect(r.drops.some(d => d.id === 'mat_feather')).toBe(true);   // (a roll under 4%: a feather)
   });
   it('the damage budget follows divine power: far below the map, a kill is refused for too little damage', () => {
-    useMem(newMem()); const s = hero(100, 0); s.useTier = 0;   // (no god form, no stars: divine power 0 on a 200 map)
-    expect(divinePower(s)).toBe(0);
+    useMem(newMem()); const s = hero(100, 0); s.useTier = 0;   // (no god form, no stars: only the level's 50 on a 200 map)
+    expect(divinePower(s)).toBe(50);
     handlers.enterMap(s, { n: 530 }, ctx(1)); const m = DIV_LANDS[2].mobs[0];
     const sp = handlers.spawn(s, { key: m.key, boss: false }, ctx(2)) as { sid: number };
     expect((handlers.kill(s, { sid: sp.sid, kind: m.kind, key: m.key, name: m.name, size: m.size, boss: false, share: 1, n: 530 }, ctx(3000)) as { refused?: string }).refused).toBe('dps');
@@ -71,31 +71,30 @@ describe('🌑 divine maps on the server', () => {
 });
 
 describe('⚜ the divine forge (server)', () => {
-  it('a GOD Set piece costs feathers, skylight and gold; it is its own item, SL tier and far above SL', () => {
+  it('GOD Set: no forge any more; its pieces are its own items, SL tier, far above SL, bound', () => {
     useMem(newMem()); const s = hero(100);
-    expect((handlers.forge(s, { what: 'set', slot: 'armor' }, ctx(1)) as { refused?: string }).refused).toBe('mats');
-    addItem(s, 'mat_feather', FORGE_SET.mat_feather); addItem(s, 'mat_skylight', FORGE_SET.mat_skylight); s.gold += FORGE_SET.gold; const g0 = s.gold;
-    const r = handlers.forge(s, { what: 'set', slot: 'weapon' }, ctx(5000, rnd)) as { ok?: boolean; id: string };
-    expect(r.ok).toBe(true); const it = s.inventory.find(i => i.id === r.id)!;
-    expect(it.set).toBe('divine'); expect(r.id).toBe('god_staff'); expect(ITEMS[r.id].rarity).toBe(5); expect(ITEMS[r.id].type).toBe('weapon'); expect((ITEMS[r.id] as { cls?: string }).cls).toBe('mage');
-    expect(ITEMS.god_staff.matk!).toBe(Math.round(ITEMS.abyss_staff.matk! * 1.5));   // (1.5x the SL staff)
+    expect((handlers.forge(s, { what: 'set', slot: 'armor' }, ctx(1)) as { refused?: string }).refused).toBe('what');
+    expect(ITEMS.god_staff.matk!).toBe(Math.round(ITEMS.abyss_staff.matk! * 1.5));
     expect(ITEMS.god_armor.def!).toBeGreaterThan(ITEMS.celestial_plate.def! * 1.4);
-    expect(countItem(s, 'mat_feather')).toBe(0); expect(g0 - s.gold).toBe(FORGE_SET.gold);
-    expect((handlers.forge(s, { what: 'set', slot: 'cape' }, ctx(9000)) as { refused?: string }).refused).toBe('slot');
+    for (const id of ['god_sword', 'god_staff', 'god_bow', 'god_hammer', 'god_armor', 'god_helm', 'god_boots', 'god_amulet']) { expect(ITEMS[id].rarity).toBe(5); expect(ITEMS[id].bound).toBe(true); }
+    expect(GOD_DROP.mob).toBeLessThan(GOD_DROP.elite); expect(GOD_DROP.elite).toBeLessThan(GOD_DROP.bossKill);
   });
-  it('bless only SL, once; 10 crown shards → the title once', () => {
-    useMem(newMem()); const s = hero(100);
-    const sl = Object.values(ITEMS).find(d => d.type === 'armor' && d.rarity === 5)!, lg = Object.values(ITEMS).find(d => d.type === 'armor' && d.rarity === 4)!;
-    addItem(s, sl.id, 1, 12); addItem(s, lg.id, 1); addItem(s, 'mat_godheart', 6);
-    const a = s.inventory.find(i => i.id === sl.id)!, b = s.inventory.find(i => i.id === lg.id)!;
-    expect((handlers.forge(s, { what: 'bless', uid: b.uid }, ctx(1)) as { refused?: string }).refused).toBe('sl');
-    expect((handlers.forge(s, { what: 'bless', uid: a.uid }, ctx(2000)) as { ok?: boolean }).ok).toBe(true); expect(a.dv).toBe(1);
-    expect((handlers.forge(s, { what: 'bless', uid: a.uid }, ctx(4000)) as { refused?: string }).refused).toBe('sl');
-    expect(countItem(s, 'mat_godheart')).toBe(6 - FORGE_BLESS.mat_godheart);
-    s.equip.armor = a.uid; expect(divinePower(s)).toBe(50 + 14);   // (god form 50 + blessed +12 → 10 + 2·2)
-    expect((handlers.forge(s, { what: 'crown' }, ctx(6000)) as { refused?: string }).refused).toBe('mats');
-    addItem(s, 'mat_crown', 10); expect((handlers.forge(s, { what: 'crown' }, ctx(8000)) as { ok?: boolean }).ok).toBe(true);
-    expect(titlesOf(s)).toContain(CROWN_TITLE); expect((handlers.forge(s, { what: 'crown' }, ctx(10000)) as { refused?: string }).refused).toBe('owned');
+  it('awaken L/SL at Lv100+, 5 stages, each costlier; the crown title once', () => {
+    useMem(newMem()); const s = hero(99); s.gold = 20_000_000;
+    const sl = Object.values(ITEMS).find(d => d.type === 'armor' && d.rarity === 5 && !d.god)!, ep = Object.values(ITEMS).find(d => d.type === 'armor' && d.rarity === 3)!;
+    addItem(s, sl.id, 1, 12); addItem(s, ep.id, 1); addItem(s, 'mat_feather', 300); addItem(s, 'mat_skylight', 35); addItem(s, 'mat_godheart', 3);
+    const a = s.inventory.find(i => i.id === sl.id)!, b = s.inventory.find(i => i.id === ep.id)!;
+    expect((handlers.forge(s, { what: 'bless', uid: a.uid }, ctx(1)) as { refused?: string }).refused).toBe('level');
+    s.level = 100;
+    expect((handlers.forge(s, { what: 'bless', uid: b.uid }, ctx(2000)) as { refused?: string }).refused).toBe('sl');
+    let t = 4000; const g0 = s.gold;
+    for (let i = 1; i <= 5; i++) { expect((handlers.forge(s, { what: 'bless', uid: a.uid }, ctx(t += 2000)) as { ok?: boolean }).ok).toBe(true); expect(a.dv).toBe(i); }
+    expect((handlers.forge(s, { what: 'bless', uid: a.uid }, ctx(t += 2000)) as { refused?: string }).refused).toBe('sl');
+    expect(g0 - s.gold).toBe(AWAKE_COST.reduce((x, c) => x + c.gold, 0)); expect(countItem(s, 'mat_feather')).toBe(0); expect(countItem(s, 'mat_godheart')).toBe(0);
+    s.equip.armor = a.uid; expect(divinePower(s)).toBe(50 + 50 + 30 + 4);   // (level 50 + god form 50 + 5 stages ×6 + 2·2 for +12)
+    expect((handlers.forge(s, { what: 'crown' }, ctx(t += 2000)) as { refused?: string }).refused).toBe('mats');
+    addItem(s, 'mat_crown', 10); expect((handlers.forge(s, { what: 'crown' }, ctx(t += 2000)) as { ok?: boolean }).ok).toBe(true);
+    expect(titlesOf(s)).toContain(CROWN_TITLE); expect((handlers.forge(s, { what: 'crown' }, ctx(t += 2000)) as { refused?: string }).refused).toBe('owned');
   });
 });
 

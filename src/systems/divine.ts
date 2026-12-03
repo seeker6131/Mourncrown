@@ -2,32 +2,48 @@
 // the three divine maps and the sky dungeon, the monsters' numbers there, their drops, and the divine forge's recipes.
 // Pure rules: the client shows them, the server runs them again (kills, drops, crafting) — nothing here is trusted from a client.
 import type { GameState, InvItem } from '../core/state';
-import { itemDef } from '../data/items';
+import { itemDef, awakeK } from '../data/items';
 import { activeTier, equippedItems } from './stats';
 import { paraView } from './paragon';
-import { countItem, removeItem, addItem } from './inventory';
-import { invSize } from '../core/state';
+import { countItem, removeItem } from './inventory';
 import { makeGear } from './loot';
 import { ITEMS } from '../data/items';
 import { GEAR_SLOTS } from '../data/items';
 import { titlesOf } from '../data/achievements';
 
 // ── divine power ─────────────────────────────────────────────────────────────────────────────────────────────
-export const DP_GOD = 50, DP_STAR = 1, DP_SET2 = 10, DP_SET3 = 25, DP_BLESS = 10, DP_BLESS_UPG = 2;
+export const DP_GOD = 50, DP_STAR = 1, DP_SET2 = 10, DP_SET3 = 25, DP_BLESS_UPG = 2;
+/** (director 3 Dec: "every level may enter, Lv90+ fights well") divine power from the level itself: Lv90 30 … Lv100 50 */
+export const DP_LV0 = 90, dpOfLevel = (lv: number) => lv >= DP_LV0 ? 30 + 2 * (Math.min(100, lv) - DP_LV0) : 0;
 /** the god form = the fifth form (tier 4) worn right now */
 export const isGodForm = (s: GameState) => activeTier(s) >= 4;
 const rarOfIt = (it: InvItem) => it.rar ?? itemDef(it.id).rarity;
-/** an SL piece the forge may bless */
-export const canBless = (it: InvItem) => rarOfIt(it) >= 5 && !it.dv && !itemDef(it.id).god && ['weapon', 'armor', 'helmet', 'boots', 'accessory'].includes(itemDef(it.id).type);
-/** what one blessed piece gives: 10, +2 per upgrade above +10 (the SL awakening +11…+15) */
-export const blessDp = (it: InvItem) => it.dv && rarOfIt(it) >= 5 ? DP_BLESS + DP_BLESS_UPG * Math.max(0, (it.upg ?? 0) - 10) : 0;
-export interface DpParts { god: number; stars: number; set: number; bless: number; total: number }
+// ── ✦ the divine awakening (director 3 Dec): the old SL / Legend pieces (set or not) stay worn at Lv100; the only way to make
+//  them stronger is to awaken them — unlocked at Lv100, 5 stages, +6% of the piece's numbers each (on top of its upgrades),
+//  paid with the divine maps' feathers and gold that climbs fast (a high level earns a lot of gold: here it goes)
+export const AWAKE_LV = 100, AWAKE_MAX = 5, AWAKE_PCT = 6;
+export const AWAKE_COST: { mat_feather: number; mat_skylight: number; mat_godheart: number; gold: number }[] = [
+  { mat_feather: 20, mat_skylight: 0, mat_godheart: 0, gold: 500_000 },
+  { mat_feather: 40, mat_skylight: 0, mat_godheart: 0, gold: 1_000_000 },
+  { mat_feather: 60, mat_skylight: 5, mat_godheart: 0, gold: 2_000_000 },
+  { mat_feather: 80, mat_skylight: 10, mat_godheart: 1, gold: 3_000_000 },
+  { mat_feather: 100, mat_skylight: 20, mat_godheart: 2, gold: 5_000_000 },
+];
+/** the stage of a piece (0 = not awakened) */
+export const awakeOf = (it: InvItem) => Math.max(0, Math.min(AWAKE_MAX, Math.floor(it.dv ?? 0)));
+/** what awakening multiplies the piece's numbers by */
+export const awakeMult = (it: InvItem) => awakeK(it.dv);
+/** a Legend / SL gear piece that can be awakened further (the GOD Set pieces are godly already: never) */
+export const canBless = (it: InvItem) => rarOfIt(it) >= 4 && awakeOf(it) < AWAKE_MAX && !itemDef(it.id).god && ['weapon', 'armor', 'helmet', 'boots', 'accessory'].includes(itemDef(it.id).type);
+/** divine power of one awakened piece: 6 per stage (Legend 4), +2 per upgrade above +10 */
+export const blessDp = (it: InvItem) => { const a = awakeOf(it); return a && rarOfIt(it) >= 4 ? a * (rarOfIt(it) >= 5 ? 6 : 4) + DP_BLESS_UPG * Math.max(0, (it.upg ?? 0) - 10) : 0; };
+export interface DpParts { god: number; lv: number; stars: number; set: number; bless: number; total: number }
 export function divineParts(s: GameState): DpParts {
   const eq = equippedItems(s), god = isGodForm(s);
   const nSet = eq.filter(i => i.set === 'divine').length;
   const set = (nSet >= 3 ? DP_SET3 : nSet >= 2 ? DP_SET2 : 0) * (god ? 2 : 1);
-  const stars = paraView(s).lv * DP_STAR, bless = eq.reduce((a, i) => a + blessDp(i), 0), g = god ? DP_GOD : 0;
-  return { god: g, stars, set, bless, total: g + stars + set + bless };
+  const stars = paraView(s).lv * DP_STAR, bless = eq.reduce((a, i) => a + blessDp(i), 0), g = god ? DP_GOD : 0, lv = dpOfLevel(s.level);
+  return { god: g, lv, stars, set, bless, total: g + lv + stars + set + bless };
 }
 export const divinePower = (s: GameState) => divineParts(s).total;
 
@@ -91,36 +107,33 @@ export function skyLoot(t: number, rnd: () => number): Record<string, number> {
 }
 
 // ── the divine forge ─────────────────────────────────────────────────────────────────────────────────────────
-export const FORGE_SET = { mat_feather: 100, mat_skylight: 30, gold: 1_000_000 };   // (⚜ a GOD piece is above SL: it costs like one)
-export const FORGE_BLESS = { mat_godheart: 3, gold: 500_000 };
 export const FORGE_CROWN = { mat_crown: 10 };
 export const CROWN_TITLE = 'skycrown';
 
-/** (server) forge one divine set piece of the chosen slot (Legend; a weapon of the hero's own class) */
-/** ⚜ the GOD Set piece of each slot / class line */
+// ── ⚜ the GOD Set (director 3 Dec): its own pieces, dropped — rarely — by the divine maps' monsters, elites and bosses
 export const GOD_WEAPON: Record<string, string> = { sword: 'god_sword', mage: 'god_staff', archer: 'god_bow', cleric: 'god_hammer' };
 export const GOD_PIECE: Record<string, string> = { armor: 'god_armor', helmet: 'god_helm', boots: 'god_boots', accessory: 'god_amulet' };
-export function forgeSet(s: GameState, slot: string, rnd: () => number): { ok: true; id: string } | { refused: string } {
-  if (!(GEAR_SLOTS as readonly string[]).includes(slot)) return { refused: 'slot' };
-  if (s.level < SKY_LV) return { refused: 'level' };
-  if (countItem(s, 'mat_feather') < FORGE_SET.mat_feather || countItem(s, 'mat_skylight') < FORGE_SET.mat_skylight) return { refused: 'mats' };
-  if (s.gold < FORGE_SET.gold) return { refused: 'gold' };
-  if (s.inventory.length >= invSize(s)) return { refused: 'full' };
-  // (⚜ director 3 Dec: GOD Set pieces have their own items and pictures — the class weapon, or the slot's piece)
-  const gid = slot === 'weapon' ? GOD_WEAPON[s.cls] ?? 'god_sword' : GOD_PIECE[slot];
-  const b = ITEMS[gid];
-  removeItem(s, 'mat_feather', FORGE_SET.mat_feather); removeItem(s, 'mat_skylight', FORGE_SET.mat_skylight); s.gold -= FORGE_SET.gold;
-  addItem(s, b.id, 1, 0, { ...makeGear(rnd, b.id), set: 'divine' });
-  return { ok: true, id: b.id };
+/** chance of a GOD piece per kill: a plain monster, an elite, the map boss (the one who strikes it down / a helper with 5%+) */
+export const GOD_DROP = { mob: 0.0001, elite: 0.002, bossKill: 0.04, bossHelp: 0.01 };
+/** a GOD piece for this hero: one of the five slots at random, the weapon of the hero's own class line */
+export function godPiece(s: GameState, rnd: () => number): string {
+  const slot = GEAR_SLOTS[Math.floor(rnd() * GEAR_SLOTS.length) % GEAR_SLOTS.length];
+  return slot === 'weapon' ? GOD_WEAPON[s.cls] ?? GOD_WEAPON[(['sword', 'mage', 'archer', 'cleric'] as const)[Math.floor(rnd() * 4) % 4]] : GOD_PIECE[slot];
 }
-/** (server) bless one SL piece with god hearts: it gives divine power for ever (it stays on the piece if traded) */
-export function forgeBless(s: GameState, uid: number): { ok: true } | { refused: string } {
+/** the gear a GOD piece is handed out with */
+export const godGear = (rnd: () => number, id: string) => ({ ...makeGear(rnd, ITEMS[id].id), set: 'divine' });
+
+/** (server) awaken one Legend / SL piece one stage further (Lv100+) */
+export function forgeBless(s: GameState, uid: number): { ok: true; dv: number } | { refused: string } {
   const it = s.inventory.find(i => i.uid === uid); if (!it) return { refused: 'item' };
+  if (s.level < AWAKE_LV) return { refused: 'level' };
   if (!canBless(it)) return { refused: 'sl' };
-  if (countItem(s, 'mat_godheart') < FORGE_BLESS.mat_godheart) return { refused: 'mats' };
-  if (s.gold < FORGE_BLESS.gold) return { refused: 'gold' };
-  removeItem(s, 'mat_godheart', FORGE_BLESS.mat_godheart); s.gold -= FORGE_BLESS.gold; it.dv = 1;
-  return { ok: true };
+  const c = AWAKE_COST[awakeOf(it)];
+  if (countItem(s, 'mat_feather') < c.mat_feather || countItem(s, 'mat_skylight') < c.mat_skylight || countItem(s, 'mat_godheart') < c.mat_godheart) return { refused: 'mats' };
+  if (s.gold < c.gold) return { refused: 'gold' };
+  for (const k of ['mat_feather', 'mat_skylight', 'mat_godheart'] as const) if (c[k]) removeItem(s, k, c[k]);
+  s.gold -= c.gold; it.dv = awakeOf(it) + 1;
+  return { ok: true, dv: it.dv };
 }
 /** (server) 10 crown shards → the title */
 export function forgeCrown(s: GameState): { ok: true } | { refused: string } {

@@ -11,7 +11,7 @@ export function testLevelUp(s: GameState, n = 10) { s.level = Math.min(100, s.le
 
 export function giveTestKit(s: GameState, rarity = 5, rnd: () => number = Math.random) {
   const cls = s.cls === 'novice' ? 'sword' : s.cls;
-  const best = (pred: (d: typeof ITEMS[string]) => boolean) => Object.values(ITEMS).filter(pred).sort((a, b) => b.rarity - a.rarity || b.price - a.price)[0];
+  const best = (pred: (d: typeof ITEMS[string]) => boolean) => Object.values(ITEMS).filter(d => !d.god && pred(d)).sort((a, b) => b.rarity - a.rarity || b.price - a.price)[0];
   const picks = [best(d => d.type === 'weapon' && d.cls === cls), best(d => d.type === 'armor'), best(d => d.type === 'helmet'), best(d => d.type === 'boots'), best(d => d.type === 'accessory')];
   const got: string[] = [];
   for (const d of picks) {

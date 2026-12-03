@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { newGameState, type InvItem } from '../src/core/state';
 import { divinePower, divineParts, divK, takeK, divMob, divBoss, skyMaxTier, skyMob, skyBoss, skyLoot, canBless, blessDp, DIV_MAP } from '../src/systems/divine';
 import { ITEMS } from '../src/data/items';
+import { derive } from '../src/systems/stats';
 import { divStage, skyLand, isDivine, DIV_MAPS } from '../src/world/stages';
 import { MONSTERS } from '../src/data/monsters';
 
@@ -13,10 +14,11 @@ function wear(s: ReturnType<typeof hero>, items: Partial<InvItem>[]) {
 }
 
 describe('🌑 divine power', () => {
-  it('god form 50 + 1 per star', () => {
+  it('level (Lv90 30 … Lv100 50) + god form 50 + 1 per star', () => {
     const s = hero(); (s as any).para = { lv: 120, exp: 0, pts: { atk: 0, hp: 0, def: 0, crit: 0 } };
-    expect(divinePower(s)).toBe(170);
-    s.useTier = 3; expect(divinePower(s)).toBe(120);
+    expect(divinePower(s)).toBe(220);
+    s.useTier = 3; expect(divinePower(s)).toBe(170);
+    s.level = 90; expect(divineParts(s).lv).toBe(30); s.level = 89; expect(divineParts(s).lv).toBe(0);
   });
   it('divine set 2/3 pieces, ×2 in god form; other sets give none', () => {
     const s = hero(); wear(s, [{ set: 'divine' }, { set: 'divine' }, { set: 'crown' }]);
@@ -24,11 +26,16 @@ describe('🌑 divine power', () => {
     s.inventory.find(i => i.uid === 902)!.set = 'divine'; expect(divineParts(s).set).toBe(50);
     s.useTier = 2; expect(divineParts(s).set).toBe(25);
   });
-  it('blessed SL: 10 + 2 per upgrade above +10; only SL may be blessed', () => {
-    const s = hero(); wear(s, [{ rar: 5, dv: 1, upg: 13 }, { rar: 5, upg: 15 }, { rar: 4, dv: 1, upg: 15 }]);
-    expect(divineParts(s).bless).toBe(16);
-    expect(canBless(s.inventory[1])).toBe(true); expect(canBless(s.inventory[0])).toBe(false); expect(canBless(s.inventory[2])).toBe(false);
-    expect(blessDp(s.inventory[2])).toBe(0);
+  it('awakened L/SL: 6 per stage (Legend 4) + 2 per upgrade above +10; 5 stages; GOD and lower never', () => {
+    const s = hero(); wear(s, [{ rar: 5, dv: 2, upg: 13 }, { rar: 5, upg: 15 }, { rar: 4, dv: 1, upg: 15 }, { rar: 3 }, { rar: 5, dv: 5 }]);
+    expect(divineParts(s).bless).toBe(12 + 6 + 4 + 10 + 30);
+    expect(canBless(s.inventory[1])).toBe(true); expect(canBless(s.inventory[0])).toBe(true); expect(canBless(s.inventory[2])).toBe(true);
+    expect(canBless(s.inventory[3])).toBe(false); expect(canBless(s.inventory[4])).toBe(false);
+    expect(canBless({ uid: 1, id: 'god_sword', qty: 1, upg: 0 })).toBe(false);
+  });
+  it('awakening raises the piece\'s numbers 6% a stage on top of its upgrades', () => {
+    const s = hero(); wear(s, [{ rar: 5, upg: 10 }]); const a0 = derive(s).atk + derive(s).matk;
+    s.inventory[0].dv = 5; const a5 = derive(s).atk + derive(s).matk; expect(a5).toBeGreaterThan(a0 * 1.05);
   });
   it('divK: real growth at the requirement, fades far below it', () => {
     expect(divK(200, 200)).toBe(3); expect(divK(300, 120)).toBe(4);

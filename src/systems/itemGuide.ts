@@ -40,7 +40,7 @@ export function itemSources(d: ItemDef): string[] {
   if (d.id.startsWith('gem_')) out.push('ผลึกเรืองแสงในเหมืองป่าดงดิบ (หายาก)');
   if (d.pick !== undefined) out.push('🎡 กงล้อทอง / ตู้สุ่มปีก');
   if (d.tok) out.push('ทำจากปีก / พาหนะของตัวเอง (กระเป๋า → 📜 ทำใบโอน) / เทรด / ตลาดผู้เล่น');
-  if (isGear(d)) out.push(d.god ? 'หลอมที่ ⚜ เตาหลอมเทพ เท่านั้น / ตลาดผู้เล่น' : 'ดรอปจากมอน / บอส / ตู้สุ่ม / ตลาดผู้เล่น');   // (⚜ GOD Set: forge only)
+  if (isGear(d)) out.push(d.god ? 'ฟาร์มในแดนเทพเท่านั้น (มอน / มอนทอง / บอส — ยาก) • เทรด/ขายไม่ได้' : 'ดรอปจากมอน / บอส / ตู้สุ่ม / ตลาดผู้เล่น');   // (⚜ GOD Set: farmed only)
   return out;
 }
 /** 🔧 what it is used for and where */
@@ -59,8 +59,8 @@ export function itemUses(d: ItemDef): string[] {
   if (qs.length) out.push(`ใช้ส่งเควสต์ ${list(qs, 2)}`);
   if (d.id === 'mana_shard') out.push('ใช้ตีบวกอุปกรณ์ที่ ⚒ โรงหลอม');
   if (d.id === 'abyss_shard') out.push('ใช้ปลุกพลังอุปกรณ์ SL เกิน +10 ที่ ⚒ โรงหลอม (Lv100)');
-  if (d.id === 'mat_feather' || d.id === 'mat_skylight') out.push('หลอมชิ้น GOD Set ที่ ⚜ เตาหลอมเทพ');
-  if (d.id === 'mat_godheart') out.push('ปลุกเทพอุปกรณ์ SL (พลังเทพ +) ที่ ⚜ เตาหลอมเทพ');
+  if (d.id === 'mat_feather' || d.id === 'mat_skylight') out.push('ปลุกพลังเทพอุปกรณ์ L/SL (Lv100+) ที่ ⚜ เตาหลอมเทพ');
+  if (d.id === 'mat_godheart') out.push('ปลุกพลังเทพขั้น 4–5 ที่ ⚜ เตาหลอมเทพ');
   if (d.id === 'mat_crown') out.push('ครบ 10 ชิ้น แลกฉายา ที่ ⚜ เตาหลอมเทพ');
   if (d.id === 'ancient_core') out.push('ใช้อัปเกรดอาคารขั้นสูง (หมู่บ้าน / กิลด์)');
   if (d.type === 'consumable') {
