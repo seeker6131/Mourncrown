@@ -59,7 +59,7 @@ export function itemUses(d: ItemDef): string[] {
   if (qs.length) out.push(`ใช้ส่งเควสต์ ${list(qs, 2)}`);
   if (d.id === 'mana_shard') out.push('ใช้ตีบวกอุปกรณ์ที่ ⚒ โรงหลอม');
   if (d.id === 'abyss_shard') out.push('ใช้ปลุกพลังอุปกรณ์ SL เกิน +10 ที่ ⚒ โรงหลอม (Lv100)');
-  if (d.id === 'mat_feather' || d.id === 'mat_skylight') out.push('หลอมชิ้นเซ็ตเทพบรรพกาล ที่ ⚜ เตาหลอมเทพ');
+  if (d.id === 'mat_feather' || d.id === 'mat_skylight') out.push('หลอมชิ้น GOD Set ที่ ⚜ เตาหลอมเทพ');
   if (d.id === 'mat_godheart') out.push('ปลุกเทพอุปกรณ์ SL (พลังเทพ +) ที่ ⚜ เตาหลอมเทพ');
   if (d.id === 'mat_crown') out.push('ครบ 10 ชิ้น แลกฉายา ที่ ⚜ เตาหลอมเทพ');
   if (d.id === 'ancient_core') out.push('ใช้อัปเกรดอาคารขั้นสูง (หมู่บ้าน / กิลด์)');

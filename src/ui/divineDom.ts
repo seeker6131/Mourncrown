@@ -81,7 +81,7 @@ export function openForge(s: GameState, done: () => void) {
     const g = (n: number) => `<span style="color:${s.gold >= n ? '#9aff9a' : '#ff8a6a'}">💰${n.toLocaleString()}</span>`;
     const sl = s.inventory.filter(canBless), blessed = s.inventory.filter(i => i.dv);
     b.innerHTML = `<div style="font-size:15px;text-align:center;color:#ffe07a">⚜ ${tr('เตาหลอมเทพ')}</div><div style="text-align:center;margin:4px 0 8px">${dpLine(s)}</div>`
-      + `<div style="border:1px solid #6a5a2a;border-radius:10px;padding:7px 9px;margin:6px 0"><b>🛡 ${tr('หลอมชิ้นเซ็ตเทพบรรพกาล')}</b> <span style="font-size:11px;opacity:.8">(Legend)</span><br>`
+      + `<div style="border:1px solid #6a5a2a;border-radius:10px;padding:7px 9px;margin:6px 0"><b>🛡 ${tr('หลอมชิ้น GOD Set')}</b> <span style="font-size:11px;opacity:.8">(Legend)</span><br>`
       + `<span style="font-size:11.5px">🪶 ${need('mat_feather', FORGE_SET.mat_feather)} • ✨ ${need('mat_skylight', FORGE_SET.mat_skylight)} • ${g(FORGE_SET.gold)}</span><br>`
       + `<span style="font-size:11px;opacity:.85">${tr('ใส่ 2 ชิ้น')}: ${fxText(SETS.divine.b2)} • ${tr('ใส่ 3 ชิ้น')}: ${fxText(SETS.divine.b3)} • ⚜ +${DP_SET2}/+${DP_SET3} (${tr('ร่างเทพ')} ×2)</span>`
       + `<div data-slots style="display:flex;flex-wrap:wrap;gap:4px;margin-top:5px"></div></div>`
@@ -97,7 +97,7 @@ export function openForge(s: GameState, done: () => void) {
     const slots = b.querySelector('[data-slots]')!;
     for (const sl of GEAR_SLOTS) { const bt = document.createElement('button'); bt.textContent = ({ weapon: '⚔', armor: '🛡', helmet: '⛑', boots: '👢', accessory: '💍' } as Record<string, string>)[sl] + ' ' + tr(SLOT_TH[sl]);
       bt.style.cssText = 'flex:1;min-width:70px;padding:5px 4px;border-radius:8px;border:1px solid #ffe07a;background:#4a3a10;color:#fff4d0;font:700 11px system-ui;cursor:pointer';
-      bt.onclick = () => { if (confirm(tr('หลอมชิ้นเซ็ตเทพบรรพกาล') + ` (${tr(SLOT_TH[sl])})?`)) run({ what: 'set', slot: sl }, `🛡 ${tr('ได้ชิ้นเซ็ตเทพบรรพกาล!')}`); }; slots.appendChild(bt); }
+      bt.onclick = () => { if (confirm(tr('หลอมชิ้น GOD Set') + ` (${tr(SLOT_TH[sl])})?`)) run({ what: 'set', slot: sl }, `🛡 ${tr('ได้ชิ้นGOD Set!')}`); }; slots.appendChild(bt); }
     const slb = b.querySelector('[data-sl]')!;
     if (!sl.length) slb.innerHTML = `<span style="font-size:11px;opacity:.7">${tr('ไม่มีอุปกรณ์ SL ที่ปลุกได้')}</span>`;
     for (const it of sl.slice(0, 12)) { const bt = document.createElement('button'); bt.textContent = `✦ ${tr(itemDef(it.id).name)} +${it.upg} → ⚜ +${DP_BLESS + DP_BLESS_UPG * Math.max(0, it.upg - 10)}`;
