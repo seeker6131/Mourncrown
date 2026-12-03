@@ -1,4 +1,5 @@
 // Mourncrown game server — Cloudflare Worker + D1 + Durable Objects (free plan). Deployed by tools/deploy_server.py.
+import { packK, budAfter } from '../src/server/hitCap';
 import { comeback } from '../src/systems/comeback';
 import { weekId, weekEnd, wkPay, wkExpire, WK_BOARDS, type WkBoard } from '../src/systems/weekly';
 import { fashionScore, fashionShow, honourGuard, type FParts } from '../src/systems/fashion';
@@ -61,7 +62,7 @@ import { WB_EV_FIRST, WB_DAYS, WB_HP, WB_MIN, WB_BANDS, wbBand, wbOpen, milesCro
 import { TOWN_BLDS, TOWN_NAME, setTown, repairNeed, repairPoints, repairProgress, isRepaired, type TownRow, type TownBld } from '../src/systems/town';
 import { RAID_SECS, RAID_MIN_KILLS, RAID_ON, raidChest, nextRaid, type RaidPlan } from '../src/systems/townRaid';
 import { gainExp, derive, extraPts } from '../src/systems/stats';
-import { formBonus } from '../src/systems/passives';
+import { formBonus, passiveBonus } from '../src/systems/passives';
 import { disNet, DIS_NET_SKIP } from '../src/systems/inventory';
 import type { RaidRun } from '../src/server/mapSim';
 import { BOT_ROOM_MAX, botRoomOk, botsIn } from '../src/systems/bots';
@@ -1189,14 +1190,14 @@ function compMail(st: GameState, id: string) {
 }
 function heroDps(s: GameState) { try { const d = derive(s), fb = formBonus(s);
   // (🌟 the form passives: the cap allows what they can add — crit damage, DEF ignored, the boss extra, เลือดเดือด, the echo / chain / blast)
-  const fk = (1 + d.crit * (d.critMul - 1.8) / 1.8) * (1 + d.bossDmg) / (1 - d.pierce * 0.5) * (1 + fb.lowAtk / 100) * (1 + (fb.echo + fb.chain * 0.5 + fb.judge * 1.5) / 100);
+  const fk = (1 + d.crit * (d.critMul - 1.8) / 1.8) * (1 + d.bossDmg) / (1 - d.pierce * 0.5) * (1 + fb.lowAtk / 100) * (1 + (fb.echo + fb.chain * 0.5 + fb.judge * 1.5) / 100) * (1 + (passiveBonus(s).dbl ?? 0) / 100);   // (🏹 ยิงเบิ้ล: a second arrow — 3 Dec, it was missing)
   return Math.round(Math.max(d.atk, d.matk) * (1 + d.crit) * (1000 / d.attackInterval) * 2.5 * fk * d.hitMul); } catch { return 0; } }
 const DPS_K = 3;
 /** ⚔ a roaming boss lasts at least this many seconds of its hitters' damage (director: 1-2 minutes) */
 const roomCap = (room: string) => room === 'chat-world' ? 5000 : room.startsWith('m300') ? 50 : room.startsWith('m500') ? 200 : room.startsWith('m600') ? 300 : room.startsWith('chat') ? 60 : room.startsWith('w') ? 100 : room.startsWith('m') ? 30 : 50;
 // Positions are relayed as they come (the sender is rate-limited), chat is filtered. Uses the hibernation WebSocket
 // API so an idle room costs nothing. Monsters are still each player's own (step 3 moves combat here).
-interface Who { /** 🌑 divine power (Player /lv) */ dp?: number; /** 🩸 Free PK: told who holds the throne; the last skill that struck a hero */ fkSeen?: boolean; psT?: number; /** 🏃 where the room trusts the hero to be, when, its store of distance, the last long jump, odd steps, held until, corrections (src/server/moveCheck.ts) */ tx?: number; ty?: number; tT?: number; bk?: number; jT?: number; sk?: number[]; hold?: number; fixN?: number; fixT0?: number; /** ⚔ real damage a second (Player /lv) and the hits held back by the cap in this minute */ dps?: number; wbud?: number; wbudT?: number; hitN?: number; clip?: number; clipT?: number; clipFlagT?: number; /** 🏃 speed watch: the last spot / when, the distance and time walked in this window, windows too fast in a row, last flag */ sx?: number; sy?: number; sT?: number; sD?: number; sMs?: number; sBad?: number; sFlagT?: number; id: string; room: string; name: string; lv?: number; lvT?: number; /** 👑 supporter tier (from the Player, every 10 min) */ sup?: number; supT?: number; /** 🎟 the season plate worn (5) */ pl?: number; /** 🛡 what the hero really owns (Player /lv) */ own?: Looks | null; p?: Record<string, unknown>; n: number; win: number; chatT: number; join: number; bud: number; budT: number;
+interface Who { /** 🌑 divine power (Player /lv) */ dp?: number; /** ⚔ the monsters hit lately [sid, ms] (src/server/hitCap.ts) */ tg?: [number, number][]; /** 🩸 Free PK: told who holds the throne; the last skill that struck a hero */ fkSeen?: boolean; psT?: number; /** 🏃 where the room trusts the hero to be, when, its store of distance, the last long jump, odd steps, held until, corrections (src/server/moveCheck.ts) */ tx?: number; ty?: number; tT?: number; bk?: number; jT?: number; sk?: number[]; hold?: number; fixN?: number; fixT0?: number; /** ⚔ real damage a second (Player /lv) and the hits held back by the cap in this minute */ dps?: number; wbud?: number; wbudT?: number; hitN?: number; clip?: number; clipT?: number; clipFlagT?: number; /** 🏃 speed watch: the last spot / when, the distance and time walked in this window, windows too fast in a row, last flag */ sx?: number; sy?: number; sT?: number; sD?: number; sMs?: number; sBad?: number; sFlagT?: number; id: string; room: string; name: string; lv?: number; lvT?: number; /** 👑 supporter tier (from the Player, every 10 min) */ sup?: number; supT?: number; /** 🎟 the season plate worn (5) */ pl?: number; /** 🛡 what the hero really owns (Player /lv) */ own?: Looks | null; p?: Record<string, unknown>; n: number; win: number; chatT: number; join: number; bud: number; budT: number;
   /** ⚔ PvP: the hero's fighting numbers (from its Player), server-side HP, last hit sent, fallen at */ pv?: { pw: number; atk: number; matk: number; def: number; hp: number; crit: number; iv: number; cls: string; lv: number; t: number }; php?: number; phT?: number; paT?: number; dead?: number; /** 📦 the chest this game was shown / hinted about */ pcs?: number; pch?: number; /** ⚔ the round this game was sent the teams of */ brSeen?: number }
 const RUDE = ['fuck', 'shit', 'bitch', 'dick', 'เหี้ย', 'ควย', 'สัส', 'เย็ด', 'ระยำ', 'ชาติหมา', 'หี', 'แตด'];
 const cleanChat = (t: string) => { let o = t.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 90); for (const w of RUDE) o = o.split(w).join('*'.repeat(w.length)); return o; };
@@ -1627,7 +1628,7 @@ export class Room {
       return new Response(null, { status: 101, webSocket: client } as ResponseInit);
     }
     this.state.acceptWebSocket(server, [id]);
-    server.serializeAttachment({ id, room: u.searchParams.get('room') ?? '', name, n: 0, win: Date.now(), chatT: 0, join: Date.now(), bud: 0, budT: Date.now() } as Who);
+    server.serializeAttachment({ id, room: u.searchParams.get('room') ?? '', name, n: 0, win: Date.now(), chatT: 0, join: Date.now(), bud: 0, budT: Date.now() - 4000 } as Who);   // (⚔ 3 Dec: a full 4 s store on arrival — a reconnect mid-fight used to drop its first hits)
     if ((u.searchParams.get('room') ?? '').startsWith('chat')) { server.send(JSON.stringify({ t: 'hi', you: id, name, hist: this.hist, ...(u.searchParams.get('room') === 'chat-world' ? { rb: this.bossList() } : {}) })); return new Response(null, { status: 101, webSocket: client } as ResponseInit); }
     const others = this.state.getWebSockets().filter(w => w !== server).map(w => (w as WSX).deserializeAttachment() as Who).filter(o => o && o.id !== id && o.p);
     // srv: the room runs this map's monsters (the game sends the map's walls and only shows them)
@@ -1998,7 +1999,7 @@ export class Room {
       if (this.sim.raid && !this.sim.raid.done && this.sim.raid.fallen.has(me.id)) return;   // (⚔ fell in this raid: out until it ends)
       const lv = await this.lvOf(ws, me, now), dvm = divMapOf(mapOfRoom(room)), dvk = dvm ? divK(me.dp ?? 0, dvm.req) : 1;   // (🌑 divine maps: the hero's divine power multiplies the damage — systems/divine.ts; read after the level fetch)
       const cap = Math.max((lv * 30 + 100) * 10, (me.dps ?? 0) * DPS_K) * dvk;   // damage per second, generous (by level — or the hero's own gear: 2 Dec, an SL hero really dealing ~88k/s had 30-40% of the hits shown on screen never taken off the monster)
-      me.bud = Math.min(cap * 4, me.bud + (now - me.budT) / 1000 * cap); me.budT = now;
+      me.bud = budAfter(me.bud, me.budT, now, cap, packK((me.tg ??= []), sid, now)); me.budT = now;   // (⚔ 3 Dec: an area skill on a pack — the budget grows with the monsters hit, src/server/hitCap.ts)
       // ⚔ a roaming boss is one target: there the hits are also held to the hero's own gear (area skills on packs are not)
       const wcap = me.dps ? Math.max(600, me.dps * DPS_K) * dvk : Infinity;
       if (r.wb && wcap < Infinity) { me.wbud = Math.min(wcap * 4, (me.wbud ?? wcap * 2) + (now - (me.wbudT ?? now)) / 1000 * wcap); me.wbudT = now; }

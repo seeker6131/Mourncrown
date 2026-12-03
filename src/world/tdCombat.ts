@@ -1,5 +1,5 @@
 import type { GameState } from '../core/state';
-import { SKILL_ULT, SKILL_AT } from './skillAt';
+import { SKILL_ULT, SKILL_AT, SKILL_ROT } from './skillAt';
 import { fontText, fontOk } from './dmgFont';
 /** how far above the hero's feet a kill's EXP / gold appears (over the name tag) */
 const GAIN_Y = 66, GAIN_JOIN = 250;
@@ -76,6 +76,8 @@ export interface Host extends Phaser.Scene {
 }
 
 /** 💎 skin effects turned toward the target (streaks, spears, beams) — the rest only face left / right */
+/** how far a melee rush / leap reaches into a foe: as far as an arrow flies (director 3 Dec) */
+export const GAP_REACH = 240;
 const SKIN_ROT = new Set(['s3_charge', 't3_ram', 'a3_pierce', 'a4_spirit', 'a5_sky', 'm4_void', 'm5_galaxy', 'a2_double', 'm2_bolt']);
 /** sprites drawn on a bigger canvas than the rest of their family (the remade dragon) */
 const SPRITE_SCALE: Record<string, number> = { bs3: 0.62 };
@@ -434,7 +436,13 @@ export class Combat {
    *  (power 0 = none: self buffs). Without a skin: the usual effect, unchanged. */
   fxS(key: string, what: string, x: number, y: number, depth: number, scale: number, power = 1, flip = false, o: { rot?: number; follow?: boolean; origin?: [number, number] } = {}) {
     const def = this.skinDef();
-    if (!def) return fx2(this.s, key, x, y, depth, scale)?.setFlipX(flip);
+    if (!def) {
+      const sp = fx2(this.s, key, x, y, depth, scale)?.setFlipX(flip);
+      if (sp && o.origin) sp.setOrigin(o.origin[0], o.origin[1]);
+      if (sp && o.rot !== undefined) sp.setRotation(o.rot).setFlipY(Math.cos(o.rot) < 0);   // (aimed exactly, never upside down)
+      if (sp && o.follow) { const h = this.s.hero, dx = x - h.x, dy = y - h.y, upd = () => { if (!sp.active) { this.s.events.off('update', upd); return; } sp.setPosition(h.x + dx, h.y + dy); }; this.s.events.on('update', upd); }
+      return sp;
+    }
     const own = `fxk_${def.id}_${what}`, has = hasFx2(own), k = has ? own : key, f = def.fire;
     if (!has) {   // (no art of its own yet: only the boom — the old effect is never shown under a skin)
       if (power > 0) { this.s.time.delayedCall(what === 'hit' ? 0 : 110, () => skinBoom(this.s, def, x, y, power, gfx.low)); if (power >= 1 && !gfx.low) this.s.cameras.main.shake(110, 0.0028); }
@@ -537,10 +545,15 @@ export class Combat {
     } else if (designed) {
       const at = sk.atTarget ? 'target' : SK_AT[sk.id] ?? (sk.kind === 'rain' || sk.kind === 'shot' || sk.kind === 'pierce' ? 'target' : sk.kind === 'strike' ? 'front' : sk.kind === 'dash' || sk.kind === 'leap' ? 'land' : 'hero');
       const pw = sk.kind === 'heal' || sk.kind === 'shield' || sk.kind === 'buff' ? 0 : 1;   // (💎 skin: self buffs glow, never explode)
+      const rot = SKILL_ROT.has(sk.id);   // (director 3 Dec "angles exact": line effects turn to the aim — up/down too, not only a left/right flip)
       if (at === 'hero') this.s.time.delayedCall(60, () => this.fxS(sfk, sk.id, h.x, h.y + 4, h.y + 1, 1.1, pw));
-      else if (at === 'front') this.fxS(sfk, sk.id, h.x + fx * 24, h.y - 4 + fy * 14, h.y + 2, 1, pw, fx < -0.2);
+      else if (at === 'front') { if (rot) this.fxS(sfk, sk.id, h.x + fx * 26, h.y - 16 + fy * 18, h.y + 2, 1, pw, false, { follow: true, origin: [0.5, 0.5], rot: aim }); else this.fxS(sfk, sk.id, h.x + fx * 24, h.y - 4 + fy * 14, h.y + 2, 1, pw, fx < -0.2); }
       else if (at === 'land') this.s.time.delayedCall(sk.kind === 'leap' ? 340 : 210, () => this.fxS(sfk, sk.id, h.x, h.y + 2, h.y + 2, 1.1, pw));
-      else this.visTargets(sk.kind === 'rain' ? 240 : 200).slice(0, Math.max(1, sk.count ?? 1)).forEach((m, i) => this.s.time.delayedCall((sk.kind === 'rain' ? 420 : 240) + i * 80, () => { if (m.alive) this.fxS(sfk, sk.id, m.x, m.y - m.m.size * 0.3, m.y + 2, 0.95, i ? 0.6 : pw); }));
+      else this.visTargets(sk.kind === 'rain' ? 240 : 200).slice(0, Math.max(1, sk.count ?? 1)).forEach((m, i) => this.s.time.delayedCall((sk.kind === 'rain' ? 420 : 240) + i * 80, () => {
+        if (!m.alive) return; const ty = m.y - m.m.size * 0.3;
+        if (rot) this.fxS(sfk, sk.id, m.x, ty, m.y + 2, 0.95, i ? 0.6 : pw, false, { origin: [0.5, 0.5], rot: Math.atan2(ty - (h.y - 18), m.x - h.x) });
+        else this.fxS(sfk, sk.id, m.x, ty, m.y + 2, 0.95, i ? 0.6 : pw);
+      }));
     }
     this.float(h.x, h.y - 56, sk.name, '#' + col.toString(16).padStart(6, '0'), 10);
     const times = (n: number, gap: number, f: (i: number) => void) => { for (let i = 0; i < n; i++) this.s.time.delayedCall(i * gap, () => f(i)); };
@@ -569,11 +582,15 @@ export class Combat {
         break;
       }
       case 'dash': {
+        // (director 3 Dec: "a melee hero's rush reaches as far as a shot") straight into the foe up to GAP_REACH, stopping
+        //  just in front of it — never through it, never past a wall; with no foe in reach, the old short rush ahead
         let tx = h.x, ty = h.y;
-        for (let d = 4; d < 110; d += 4) { const nx = h.x + fx * d, ny = h.y + fy * d; if (!this.s.canLand(nx, ny)) break; tx = nx; ty = ny; }
+        const far = near ? Math.hypot(near.x - h.x, near.y - h.y) : 0, len = near && far <= GAP_REACH ? Math.max(24, far - 18) : 110;
+        const ux = near && far <= GAP_REACH ? (near.x - h.x) / Math.max(1, far) : fx, uy = near && far <= GAP_REACH ? (near.y - h.y) / Math.max(1, far) : fy;
+        for (let d = 4; d <= len; d += 4) { const nx = h.x + ux * d, ny = h.y + uy * d; if (!this.s.canLand(nx, ny)) break; tx = nx; ty = ny; }
         const x0 = h.x, y0 = h.y, hitSet = new Set<Mon>();
         for (let k = 0; k < 6; k++) this.s.time.delayedCall(k * 30, () => { const gh = this.s.add.image(h.x, h.y, h.texture.key, h.frame.name).setOrigin(h.originX, h.originY).setTint(col).setAlpha(0.5).setDepth(h.depth - 1); this.s.tweens.add({ targets: gh, alpha: 0, duration: 260, onComplete: () => gh.destroy() }); });
-        this.s.tweens.add({ targets: h, x: tx, y: ty, duration: 200, ease: 'Quad.easeOut', onUpdate: () => {
+        this.s.tweens.add({ targets: h, x: tx, y: ty, duration: 200 + Math.min(120, Math.hypot(tx - h.x, ty - h.y) * 0.5), ease: 'Quad.easeOut', onUpdate: () => {
           for (const m of this.alive()) if (!hitSet.has(m) && Math.hypot(m.x - h.x, m.y - h.y) < 22 + m.m.size * 0.25) { hitSet.add(m); this.hitSk(m, sk, 18); }
         } });
         this.vfx.dust(x0, y0, 10, 40); this.vfx.glow(x0, y0 - 10, col, 1.2, 300);
@@ -582,7 +599,7 @@ export class Combat {
         break;
       }
       case 'leap': {
-        const r = sk.radius ?? 60, tgt = near && Math.hypot(near.x - h.x, near.y - h.y) < 170 ? { x: near.x - fx * 16, y: near.y - fy * 10 } : { x: h.x + fx * 60, y: h.y + fy * 60 };
+        const r = sk.radius ?? 60, tgt = near && Math.hypot(near.x - h.x, near.y - h.y) <= GAP_REACH ? { x: near.x - fx * 16, y: near.y - fy * 10 } : { x: h.x + fx * 60, y: h.y + fy * 60 };
         { const ok = this.s.landing(tgt.x, tgt.y); tgt.x = ok ? ok.x : h.x; tgt.y = ok ? ok.y : h.y; }
         // the knight's finisher: a sword of light falls on the landing spot. Its point meets the ground at y 98 of the
         // 144-px picture, ~350 ms in — so it starts now, pinned at that point, and strikes as the hero lands (director:
