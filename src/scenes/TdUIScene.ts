@@ -87,6 +87,9 @@ const WB_STRIP_KEY = 'mcWbStripOff';
 /** 📣 the world boss call-to-arms hidden by its × (30 min, this device) */
 const wbStripOff = () => { try { return Date.now() < (Number(localStorage.getItem(WB_STRIP_KEY)) || 0); } catch { return false; } };
 import type { UIScene } from '../ui/panels';
+import { MenuDrop, type DropRow } from '../ui/menuDrop';
+import { openPara } from '../ui/paraDom';
+import { openForge } from '../ui/divineDom';
 
 const VH = 400;
 export interface TdHost extends Phaser.Scene {
@@ -636,22 +639,17 @@ ${tr('ตีกันได้ทุกคน')}`, 7.5, '#ffb0a0', { backgroundC
       if (e.id && e.id !== link?.me) this.chatLog = [...this.chatLog, { id: e.id, name: e.name, text: e.text }].slice(-10);   // (for 🚩 reports)
     };
     // 👥 my characters (switch / new / send items) — on the game screen, not hidden in a menu (director)
-    { const pb = this.hudIcon(k.button(8, 140, 34, 20, '👥', () => this.panels.open('chars'), { size: 10, color: 0x2a3a6a }), 'chars'); this.root.add(pb); }
+    // (☰ director 3 Dec: 👥 characters, 🗺 map, 🤝 party, 🎟 pass, 🏅 weekly moved — the map to the top row, the rest into the ☰ dropdown)
     // 🗺 choose a map from anywhere — no walking back to a gate or the village (player feedback 14 Nov)
-    { const mb = this.hudIcon(k.button(8, 164, 34, 20, '🗺', () => {
-        const td = this.td as unknown as { dungeon?: unknown; raid?: unknown; defense?: unknown; townRaid?: boolean; warSide?: unknown; dead?: boolean; stageSelect(): void };
-        if (td.dungeon || td.raid || td.defense || td.townRaid || td.warSide || td.dead) { sfx.error(); bus.emit(EV.TOAST, 'ตอนนี้เลือกแผนที่ไม่ได้ — จบกิจกรรมที่ทำอยู่ก่อน', '#ffb08a'); return; }
-        td.stageSelect();
-      }, { size: 10, color: 0x3a5a2a }), 'map'); this.root.add(mb); }
     // 👹 where the roaming bosses are now (player 28 Nov) — a row opens the map window on that map (ui/bossListDom.ts)
-    this.root.add(k.button(46, 164, 34, 20, '👹', () => {
+    this.root.add(k.button(8, 140, 34, 20, '👹', () => {
       const td = this.td as unknown as { dungeon?: unknown; raid?: unknown; defense?: unknown; townRaid?: boolean; warSide?: unknown; dead?: boolean; stageSelect(n?: number): void };
       const busy = td.dungeon || td.raid || td.defense || td.townRaid || td.warSide || td.dead;
       openBossList(S(), busy ? undefined : n => td.stageSelect(n));
     }, { size: 10, color: 0x6a2414 }));
     { // (player 28 Nov: "hard to tell when a boss comes") a red count on 👹 that blinks while bosses are out; a line when one comes
-      const dot = this.add.circle(78, 164, 6, 0xd03020).setStrokeStyle(1, 0xffffff), dn = k.text(78, 159, '', 7, '#ffffff').setOrigin(0.5, 0);
-      const glow = this.add.rectangle(63, 174, 38, 24).setStrokeStyle(2, 0xff5a3a).setFillStyle(0xff3a1a, 0.18);
+      const dot = this.add.circle(40, 140, 6, 0xd03020).setStrokeStyle(1, 0xffffff), dn = k.text(40, 135, '', 7, '#ffffff').setOrigin(0.5, 0);
+      const glow = this.add.rectangle(25, 150, 38, 24).setStrokeStyle(2, 0xff5a3a).setFillStyle(0xff3a1a, 0.18);
       this.root.add([glow, dot, dn]);
       this.tweens.add({ targets: glow, alpha: { from: 1, to: 0.15 }, duration: 520, yoyo: true, repeat: -1 });
       const show = () => { if (!dot.active) return; const n = bossesNow().length; dot.setVisible(n > 0); dn.setVisible(n > 0).setText(String(n)); glow.setVisible(n > 0); };
@@ -666,11 +664,8 @@ ${tr('ตีกันได้ทุกคน')}`, 7.5, '#ffb0a0', { backgroundC
     // 🤝 the party (net/party.ts): the window, an invite card, and the members under the buttons (where each one is)
     { const link = () => (this.td as unknown as { link?: { online: boolean; me: string; others: Map<string, { name: string; lv: number }> } }).link, myId = () => accountId() || link()?.me || '';
       const open = () => openParty({ me: myId, online: () => !!link()?.online, nearby: () => [...(link()?.others ?? new Map()).entries()].map(([id, o]) => ({ id, name: o.name, lv: o.lv })) });
-      const pb = this.hudIcon(k.button(8, 188, 34, 20, '🤝', open, { size: 10, color: 0x2a5a4a }), 'party'); this.root.add(pb);
-      if (PASS_FLAGS.open) this.root.add(this.hudIcon(k.button(8, 212, 34, 20, '🎟', () => { void openPass(); }, { size: 10, color: 0x6a4a10 }), 'pass'));   // (🎟 the season pass — open to everyone: director 22 Nov)
-      const wy = PASS_FLAGS.open ? 236 : 212;   // (🏅 the weekly boards on the game screen — director 27 Nov)
-      this.root.add(this.hudIcon(k.button(8, wy, 34, 20, '🏅', () => { void openWeekly(); }, { size: 10, color: 0x6a5010 }), 'weekly'));
-      const pt = k.text(8, wy + 24, '', 7, '#8fffa8', { lineSpacing: 2, backgroundColor: 'rgba(0,0,0,0.4)', padding: { x: 4, y: 3 } }).setInteractive({ useHandCursor: true }); this.root.add(pt);
+      this.partyOpen = open;   // (☰ 🤝 party / 🎟 pass / 🏅 weekly: in the dropdown)
+      const pt = k.text(8, 166, '', 7, '#8fffa8', { lineSpacing: 2, backgroundColor: 'rgba(0,0,0,0.4)', padding: { x: 4, y: 3 } }).setInteractive({ useHandCursor: true }); this.root.add(pt);
       pt.on('pointerup', open);
       const draw = () => {
         const p = party.p, me = myId(); if (!p) { pt.setText('').setVisible(false); return; }
@@ -718,7 +713,12 @@ ${tr('ตีกันได้ทุกคน')}`, 7.5, '#ffb0a0', { backgroundC
       g.lineStyle(1, 0x8a6a40).lineBetween(4.5, 8, 9, 8).lineBetween(4.5, 11, 9, 11).lineBetween(4.5, 14, 9, 14).lineBetween(13, 8, 17.5, 8).lineBetween(13, 11, 17.5, 11).lineBetween(13, 14, 17.5, 14);
       g.lineStyle(1.5, 0x3a1a08).lineBetween(11, 4.5, 11, 18.5); g.generateTexture('ui_wiki', 22, 22); g.destroy();
     }
-    const menu: [string, string, () => void][] = [['ui_wiki', 'Wiki', () => { sfx.click(); openWiki(); }], ...(PVP_GATE.closed ? [[this.textures.exists('icon_sword3') ? 'icon_sword3' : 'ui_fs', 'Event PvP', () => this.arenaTap()] as [string, string, () => void]] : [[this.textures.exists('icon_sword3') ? 'icon_sword3' : 'ui_fs', 'PvP', () => this.pvpTap()] as [string, string, () => void]]), ['ui_fs', 'เต็มจอ', () => this.toggleFullscreen()], ['ui_mail', 'จดหมาย', () => this.panels.open('mail')], ['ui_wheel', 'กงล้อ', () => this.panels.open(this.panels.lastWheel)], ['ui_slot_machine', 'ตู้สุ่ม', () => this.panels.open('wslot')], ['ui_shop', 'ร้านค้า', () => this.panels.open('premium')], ['ui_res0', 'ตลาด', () => this.panels.open('market')], ['icon_armor0', 'ชุด', () => this.panels.open('wardrobe')], ['ui_hud0', 'กระเป๋า', () => this.panels.open('bag')], ['ui_hud1', 'ตัวละคร', () => this.panels.open('stats')], ['ui_hud3', 'เมนู', () => this.panels.open('menu')]];
+    // ☰ (director 3 Dec: "the screen is a mess — the most used buttons outside, the rest in one dropdown menu") the top row
+    const mi = (key: string, fb: string) => this.textures.exists('ui_mi_' + key) ? 'ui_mi_' + key : fb;
+    const pvpItem: [string, string, () => void] = PVP_GATE.closed ? [mi('pvp', this.textures.exists('icon_sword3') ? 'icon_sword3' : 'ui_fs'), 'Event PvP', () => this.arenaTap()] : [mi('pvp', this.textures.exists('icon_sword3') ? 'icon_sword3' : 'ui_fs'), 'PvP', () => this.pvpTap()];
+    this.drop = new MenuDrop(this, () => this.dropRows(), () => ({ x: this.VW - 4, y: 44 }), k);
+    this.events.once('shutdown', () => this.drop?.close());
+    const menu: [string, string, () => void][] = [[mi('map', 'ui_hud5'), 'แผนที่', () => this.mapTap()], pvpItem, ['ui_mail', 'จดหมาย', () => this.panels.open('mail')], [mi('bag', 'ui_hud0'), 'กระเป๋า', () => this.panels.open('bag')], [mi('char', 'ui_hud1'), 'ตัวละคร', () => this.panels.open('stats')], [mi('shop', 'ui_shop'), 'ร้านค้า', () => this.panels.open('premium')], [mi('menu', 'ui_hud3'), 'เมนู', () => { if (!this.drop?.open) this.panels.close(); this.drop?.toggle(); }]];
     menu.forEach(([ic, label, cb], i) => {
       const x = this.VW - 22 - (menu.length - 1 - i) * 36, y = 20;
       const sl = this.add.image(x, y, 'ui_slot0'); sl.setScale(30 / sl.width);
@@ -967,6 +967,24 @@ ${tr('ตีกันได้ทุกคน')}`, 7.5, '#ffb0a0', { backgroundC
     (document.getElementById('mc-arena-go') as HTMLButtonElement).onclick = () => { close(); this.arenaTap(); };
     (document.getElementById('mc-arena-x') as HTMLButtonElement).onclick = close;
     setTimeout(close, 25000);
+  }
+  drop?: MenuDrop; partyOpen?: () => void;
+  /** 🗺 the map window — not while a dungeon / raid / war / death is going on */
+  mapTap() {
+    const td = this.td as unknown as { dungeon?: unknown; raid?: unknown; defense?: unknown; townRaid?: boolean; warSide?: unknown; dead?: boolean; stageSelect(): void };
+    if (td.dungeon || td.raid || td.defense || td.townRaid || td.warSide || td.dead) { sfx.error(); bus.emit(EV.TOAST, 'ตอนนี้เลือกแผนที่ไม่ได้ — จบกิจกรรมที่ทำอยู่ก่อน', '#ffb08a'); return; }
+    td.stageSelect();
+  }
+  /** ☰ the dropdown's rows (ui/menuDrop.ts) — what is not on the top row */
+  dropRows(): DropRow[] {
+    const s = S(), god = s.level >= 100, P = this.panels;
+    return [
+      { title: '⚔ ต่อสู้', items: [{ key: 'tower', label: 'หอคอย', go: () => P.open('tower') }, { key: 'dungeon', label: 'ดันเจี้ยน', go: () => P.open('dungeon') }, { key: 'quest', label: 'ค่าหัว', go: () => P.open('bounty') }] },
+      { title: '💰 ของ', items: [{ key: 'market', label: 'ตลาด', go: () => P.open('market') }, { key: 'wheel', label: 'กงล้อ', go: () => P.open(P.lastWheel) }, { key: 'slot', label: 'ตู้สุ่ม', go: () => P.open('wslot') }, { key: 'outfit', label: 'ชุด', go: () => P.open('wardrobe') }, { key: 'mount', label: 'สัตว์ขี่', go: () => P.open('mounts') }] },
+      { title: '✨ เทพ', items: [{ key: 'tree', label: 'ดาวเทพ', go: () => openPara(), show: () => god }, { key: 'forge', label: 'เตาหลอม', go: () => openForge(S(), () => undefined), show: () => god }] },
+      { title: '👥 สังคม', items: [{ key: 'chars', label: 'ตัวละคร', go: () => P.open('chars'), fb: 'ui_hb_chars' }, { key: 'party', label: 'ปาร์ตี้', go: () => this.partyOpen?.(), fb: 'ui_hb_party' }, { key: 'guild', label: 'กิลด์', go: () => P.openGuild('home'), fb: 'ui_hud7' }, { key: 'pass', label: 'พาส', go: () => { void openPass(); }, show: () => PASS_FLAGS.open, fb: 'ui_hb_pass' }, { key: 'weekly', label: 'อันดับ', go: () => { void openWeekly(); }, fb: 'ui_hb_pass' }] },
+      { title: '⚙ ระบบ', items: [{ key: 'wiki', label: 'Wiki', go: () => openWiki(), fb: 'ui_wiki' }, { key: 'full', label: 'เต็มจอ', go: () => this.toggleFullscreen(), fb: 'ui_fs' }, { key: 'gear', label: 'อื่นๆ', go: () => P.open('menu'), fb: 'ui_hud3' }] },
+    ];
   }
   arenaTap() { sfx.click(); (this.td as unknown as { enterStage(n: number): void }).enterStage(ARENA); }
   pvpTap() {

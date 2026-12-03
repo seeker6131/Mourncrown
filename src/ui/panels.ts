@@ -163,6 +163,7 @@ export class Panels implements GuildHost {
   open(id: PanelId) {
     if (this.cur) sfx.page(); else sfx.open();
     this.cur = id;
+    (this.ui as unknown as { drop?: { close(): void } }).drop?.close();   // (one window at a time: a panel never opens under the ☰ dropdown)
     this.selUid = null;
     this.confirmNew = false;
     if (id === 'market') { this.mhItem = {}; this.mhKey = ''; }   // (fresh sales history each time the market opens)
