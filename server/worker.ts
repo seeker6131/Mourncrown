@@ -2145,6 +2145,8 @@ const GUILD_ACTS = new Set(['guildSync', 'guildUpgrade', 'guildCollect', 'guildF
 const GUILD_CAP = GUILD_MAX;   // members of a real guild (the village has GUILD_MAX house plots)
 /** the CBT gift (src/systems/cbtGift.ts): only the server hands it out */
 const CBT = new Set(['cbtClaim']);
+/** the costly, rarely repeated actions saved the moment they are done (not 30 s later): a server update in between cannot undo them */
+const SAVE_NOW = new Set(['forge', 'upgradeItem', 'upgMove', 'gearFuse', 'wpnConvert', 'classTicket', 'mailClaim', 'mailClaimAll', 'buyDiamond', 'fuse', 'dismantle', 'sell']);
 const CLIENT_KEYS = new Set(['pos', 'hp', 'mp', 'auto', 'music', 'sfx', 'mapPos', 'map', 'dayTime', 'playTime', 'introSeen', 'outfit', 'prevOutfit', 'look', 'pot', 'farm', 'aura', 'auraOff', 'tut', 'tutBase', 'useTier', 'uiOpt', 'name', 'lootOpt', 'wingOn', 'supHide', 'supWall']);   // (👑 supporter opt-ins: looks only)
 type St = Record<string, unknown>;
 interface DOStore { setAlarm(t: number): Promise<void>; getAlarm(): Promise<number | null> }
@@ -3112,7 +3114,7 @@ export class Player {
     this.eAdd(m.name, eb);
     if (m.name === 'kill') await this.sboxGrant(out);
     if (m.name === 'dungeonClear') await this.luckyGrant(out);
-    if (Object.keys(out.own).length) { await this.later(); await this.eFlush(); }
+    if (Object.keys(out.own).length) { await this.later(); await this.eFlush(); if (SAVE_NOW.has(m.name)) await this.persist(); }   // (🐞 4 Dec: costly actions are written at once — a restart within 30 s lost nothing else, but could lose these)
     ws.send(JSON.stringify({ t: 'r', q: m.q, ...out }));
     if (m.name === 'kill') await this.killNote((out.r as { refused?: string } | null)?.refused);
   }
