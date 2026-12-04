@@ -29,7 +29,7 @@ import { ensureFox, FOX_KEY, SNAKE_KEY } from '../world/petFox';
 import { openPara } from './paraDom';
 import { itemGuide } from '../systems/itemGuide';
 import { paraView } from '../systems/paragon';
-import { divinePower } from '../systems/divine';
+import { divinePower, pieceDp } from '../systems/divine';
 import { hasSkin, panelFrame, skillIconKey } from './skin';
 // Modal panels: Bag/Equipment, Stats/Skills, Quests, Menu, NPC dialog, Shop, Blacksmith.
 import Phaser from 'phaser';
@@ -485,7 +485,9 @@ export class Panels implements GuildHost {
     const aff = (it.aff ?? []).filter(a => !(a.k === 'matk' && noMatk())).map(a => '✦ ' + affixText(a as never)).join('\n');
     if (aff) info += '\n' + aff;
     if (it.set) { const st = SETS[it.set], worn = GEAR_SLOTS.filter(sl => { const u = s.equip[sl]; return u != null && s.inventory.find(q => q.uid === u)?.set === it.set; }).length;
-      info += `\n◆ ${st.name} (สวม ${worn}/3)\n  2 ชิ้น: ${fxText(st.b2)}\n  3 ชิ้น: ${fxText(st.b3)}`; }
+      info += `\n◆ ${st.name} (สวม ${worn}/5)\n  2 ชิ้น: ${fxText(st.b2)}\n  3 ชิ้น: ${fxText(st.b3)}\n  5 ชิ้น: พลังเทพจากอุปกรณ์ ×1.5 (Lv100+)`; }
+    if (isGear(def)) { const dp = pieceDp(it); if (dp > 0) info += `\n⚜ พลังเทพชิ้นนี้ +${dp} (Lv100+ • แดนเทพ / บันไดสู่สรวง)`; }   // (player KXZ 4 Dec: the piece's divine power was nowhere)
+    if (def.god) info += '\n⚜ GOD ปลุกพลังเทพไม่ได้ (เก่งอยู่แล้ว) • ตีบวกได้ถึง +15 (Lv100) • เกิน +10 ย้าย + ไม่ได้';
     if (isGear(def) && mode === 'bag' && !isEquipped(s, it.uid)) {
       const cur = derive(s).power;
       const slot = def.type as EquipSlot;
@@ -542,7 +544,7 @@ export class Panels implements GuildHost {
         if (isEquipped(s, it.uid)) btn('ถอดออก', () => { act('unequip', { uid: it.uid }); sfx.equip(); saveGame(s); bus.emit(EV.STATE_CHANGED); this.rebuild(); });
         else {
           btn('สวมใส่', () => { act('equip', { uid: it.uid }); sfx.equip(); bus.emit(EV.TOAST, `สวมใส่ ${def.name}`, '#ffe7a0'); saveGame(s); bus.emit(EV.STATE_CHANGED); this.rebuild(); }, 0x1f3a5a);   // the item jumps into its slot at once
-          btn('ย่อยเป็นวัตถุดิบ', () => { if (def.rarity >= 4 && !confirm(tr(`ย่อย ${def.name} (${RARITY_NAMES[def.rarity]})? ย่อยแล้วเอาคืนไม่ได้`))) return; const r = act('dismantle', { uid: it.uid }); if (r) { sfx.upgradeOk(); bus.emit(EV.TOAST, `ได้ผลึกมานา x${r.shards}${r.cores ? ` แก่นโบราณ x${r.cores}` : ''}`, '#c89aff'); this.selUid = null; saveGame(s); bus.emit(EV.STATE_CHANGED); this.rebuild(); } }, 0x4a2a5a);
+          btn('ย่อยเป็นวัตถุดิบ', () => { if ((def.rarity >= 4 || it.upg > 0 || it.dv) && !confirm(`${tr('ย่อย')} ${tr(def.name)} (${RARITY_NAMES[def.rarity]}${it.upg ? ` +${it.upg}` : ''}${it.dv ? ` ✦${it.dv}` : ''})?\n${tr('ย่อยแล้วเอาคืนไม่ได้')}${it.upg || it.dv ? `\n⚠ ${tr('+ และขั้นปลุกพลังเทพจะหายไปด้วย')}` : ''}`)) return; const r = act('dismantle', { uid: it.uid }); if (r) { sfx.upgradeOk(); bus.emit(EV.TOAST, `ได้ผลึกมานา x${r.shards}${r.cores ? ` แก่นโบราณ x${r.cores}` : ''}`, '#c89aff'); this.selUid = null; saveGame(s); bus.emit(EV.STATE_CHANGED); this.rebuild(); } }, 0x4a2a5a);
         }
       }
     } else if (mode === 'sell') {
@@ -558,7 +560,7 @@ export class Panels implements GuildHost {
         btn(`ขายทั้งหมด x${it.qty}  (+${(price * it.qty).toLocaleString()} G)`, () => sell(it.qty), 0x6a4a10, eq);
         if (it.qty > 10) btn(`ขาย 10 ชิ้น  (+${(price * 10).toLocaleString()} G)`, () => sell(10), 0x5a3a10, eq);
         btn(`ขาย 1 ชิ้น  (+${price.toLocaleString()} G)`, () => sell(1), 0x5a3a10, eq);
-      } else btn(`ขาย  (+${price.toLocaleString()} G)`, () => sell(1), 0x6a4a10, eq);
+      } else btn(`ขาย  (+${price.toLocaleString()} G)`, () => { if (isGearType(def.type) && (def.rarity >= 4 || it.upg > 0 || it.dv) && !confirm(`${tr('ขาย')} ${tr(def.name)}${it.upg ? ` +${it.upg}` : ''}${it.dv ? ` ✦${it.dv}` : ''} ${tr('ให้ร้าน')} ${price.toLocaleString()} G?\n${tr('ขายแล้วเอาคืนไม่ได้')}${it.upg || it.dv ? ` • ${tr('+ และขั้นปลุกพลังเทพจะหายไปด้วย')}` : ''}\n${tr('ของดีขายในตลาดผู้เล่นได้ราคากว่า')}`)) return; sell(1); }, 0x6a4a10, eq);
       c.add(k.text(x + 6, by + 4, eq ? '⚠ ใส่อยู่ — ถอดก่อนจึงจะขายได้' : `ราคาขายชิ้นละ ${price.toLocaleString()} G • มี ${it.qty} ชิ้น`, 7.5, eq ? '#ff9a8a' : '#ffe7a0'));
     } else if (mode === 'smith') {
       if (isGearType(def.type)) {
@@ -599,6 +601,12 @@ export class Panels implements GuildHost {
   fodder: number[] = []; fusePick = false; fuseConfirm = false;
   doUpgrade(uid: number) {
     const it = S().inventory.find(i => i.uid === uid), fodder = it && upgradeChance(it.upg) < 1 ? [...this.fodder] : [];
+    if (it && it.upg === MAX_UPGRADE) {   // (director 4 Dec: "a slip to +11 must warn — the + can't be moved after")
+      const d = itemDef(it.id), c = upgradeCost(it.upg, d);
+      if (!confirm(`⚠ ${tr('ตีบวก')} ${tr(d.name)} +10 → +11\n\n${tr('ถ้าสำเร็จ ชิ้นนี้จะย้าย + ไปชิ้นอื่นไม่ได้อีก (ย้ายได้ถึง +10 เท่านั้น)')}\n\n`
+        + `${tr('เสีย')}: 💰 ${c.gold.toLocaleString()} + 💠 ${tr('ผลึกอเวจี')} ${c.abyss}\n${tr('ได้รับ')}: ${tr('ค่าพลังชิ้นนี้')} +4% • ⚜ ${tr('พลังเทพ')} +${d.god ? 40 : 2}\n`
+        + `${tr('ถ้าล้มเหลว')}: ${tr('เสียวัตถุดิบ แต่ + ไม่ลด')}\n\n${tr('ยืนยัน?')}`)) return;
+    }
     const after = (r: ReturnType<typeof act<'upgradeItem'>>) => { if (fodder.length && (r === 'ok' || r === 'fail')) { this.fodder = []; this.fusePick = false; } this.upgradeDone(uid, r); };
     if (isOnline()) { if (this.busyAct) return; this.busyAct = true; actServer('upgradeItem', { uid, fodder }).then(r => { this.busyAct = false; after(r); }); return; }   // the server rolls the dice
     after(act('upgradeItem', { uid, fodder }));
@@ -2834,7 +2842,7 @@ export class Panels implements GuildHost {
     const why = !r ? 'เลือกของก่อน' : this.fzSel.length < need ? `ต้องครบ ${need} ชิ้น` : !this.fzSlot ? 'เลือกช่องของใหม่' : f === 'gold' ? 'ทองไม่พอ' : f ? 'ฟิวชั่นไม่ได้' : !home ? 'ใช้ได้ในหมู่บ้านเท่านั้น' : '';
     c.add(k.button(x + 10, y + h - 34, w - 20, 26, why || `🔥 ฟิวชั่น → ${RARITY_NAMES[r + 1]}`, () => {
       if (why || this.busyAct || !this.fzSlot) return;
-      if (!confirm(tr(`🔥 ใส่ ${RARITY_NAMES[r]} ${need} ชิ้น + 💰 ${FUSE_GOLD[r].toLocaleString()}\nได้ ${RARITY_NAMES[r + 1]} 1 ชิ้น (${SLOT_TH[this.fzSlot]})\nของที่ใส่จะหายถาวร — ยืนยัน?`))) return;
+      if (!confirm(tr(`🔥 ใส่ ${RARITY_NAMES[r]} ${need} ชิ้น + 💰 ${FUSE_GOLD[r].toLocaleString()}\nได้ ${RARITY_NAMES[r + 1]} 1 ชิ้น (${SLOT_TH[this.fzSlot]})\nของที่ใส่จะหายถาวร (รวม + และขั้นปลุกพลังเทพของชิ้นนั้น) — ยืนยัน?`))) return;
       this.busyAct = true; const a = { uids: [...this.fzSel], slot: this.fzSlot };
       const done = (res: unknown) => {
         this.busyAct = false;
@@ -2954,7 +2962,7 @@ export class Panels implements GuildHost {
     const why = !this.cvTo ? 'เลือกอาชีพปลายทาง' : f === 'diamonds' ? 'เพชรไม่พอ' : f === 'gold' ? 'ทองไม่พอ' : f === 'equipped' ? 'ถอดอาวุธก่อน (สวมอยู่)' : f ? 'เปลี่ยนไม่ได้' : !home ? 'ใช้ได้ในหมู่บ้านเท่านั้น' : '';
     c.add(k.button(x + 10, y + h - 34, w - 20, 26, why || `🗡 เปลี่ยนเป็น ${nd!.name}`, () => {
       if (!this.cvTo || !nd || this.busyAct) return;
-      if (!confirm(tr(`🗡 ${da.name} +${a.upg} → ${nd.name} +${a.upg}?\n💎 ${cost.dia} + 💰 ${cost.gold.toLocaleString()}`))) return;
+      if (!confirm(`🗡 ${tr(da.name)} +${a.upg} → ${tr(nd.name)} +${a.upg}?\n\n${tr('เสีย')}: 💎 ${cost.dia} + 💰 ${cost.gold.toLocaleString()}\n${tr('ติดไปครบ')}: + • ${tr('ค่าออฟ')} • ${tr('เซ็ต')} • ${tr('ขั้นปลุกพลังเทพ')}\n\n${tr('ยืนยัน?')}`)) return;
       this.busyAct = true; const to = this.cvTo;
       const done = (r: unknown) => {
         this.busyAct = false;
@@ -2990,7 +2998,8 @@ export class Panels implements GuildHost {
     const why = !a ? 'เลือกของที่มี +' : !b ? 'เลือกชิ้นปลายทาง' : f === 'today' ? 'วันนี้ย้ายแล้ว — พรุ่งนี้ใหม่' : f === 'diamonds' ? 'เพชรไม่พอ' : f === 'gold' ? 'ทองไม่พอ' : f ? 'ย้ายไม่ได้' : !home ? 'ใช้ได้ในหมู่บ้านเท่านั้น' : '';
     c.add(k.button(x + 10, y + h - 34, w - 20, 26, why || `🔀 ย้าย +${a!.upg}`, () => {
       if (!a || !b || this.busyAct) return;
-      if (!confirm(tr(`🔀 +${a.upg}: ${itemDef(a.id).name} → ${itemDef(b.id).name}?\n💎 ${cost!.dia} + 💰 ${cost!.gold.toLocaleString()} — ชิ้นเดิมจะกลับเป็น +0`))) return;
+      if (!confirm(`🔀 +${a.upg}: ${tr(itemDef(a.id).name)} → ${tr(itemDef(b.id).name)}?\n\n${tr('เสีย')}: 💎 ${cost!.dia} + 💰 ${cost!.gold.toLocaleString()} • ${tr('ชิ้นเดิมจะกลับเป็น +0')}\n${tr('ได้รับ')}: ${tr(itemDef(b.id).name)} +${a.upg}\n`
+        + `${a.dv ? `⚠ ${tr('ขั้นปลุกพลังเทพ')} ✦${a.dv} ${tr('ไม่ย้ายไปด้วย — อยู่กับชิ้นเดิม')}\n` : ''}${tr('ย้ายได้วันละ 1 ครั้ง')}\n\n${tr('ยืนยัน?')}`)) return;
       this.busyAct = true;
       const done = (r: unknown) => {
         this.busyAct = false;

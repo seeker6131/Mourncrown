@@ -8,7 +8,7 @@ import { paraView } from '../systems/paragon';
 import { skyOf, skyMaxTier, skyReq, SKY_RUNS, SKY_TIERS, SKY_LV } from '../systems/divine';
 import { divineParts, divK, takeK, DIV_MAP, canBless, FORGE_CROWN, CROWN_TITLE, AWAKE_COST, AWAKE_FODDER, fodderFor, AWAKE_LV, AWAKE_MAX, AWAKE_PCT, awakeOf, blessDp } from '../systems/divine';
 import { countItem } from '../systems/inventory';
-import { itemDef } from '../data/items';
+import { itemDef, SLOT_TH, type EquipSlot } from '../data/items';
 import { titlesOf, SPECIAL_TITLES } from '../data/achievements';
 import { actServer, refused } from '../net/client';
 import { sfx } from '../audio/sfx';
@@ -99,7 +99,13 @@ export function openForge(s: GameState, done: () => void) {
         + `🪶 ${need('mat_feather', c.mat_feather)}${c.mat_skylight ? ` • ✨ ${need('mat_skylight', c.mat_skylight)}` : ''}${c.mat_godheart ? ` • ❤ ${need('mat_godheart', c.mat_godheart)}` : ''} • ${g(c.gold)}${c.stone ? ` • <span style="color:${s.res.stone >= c.stone ? '#9aff9a' : '#ff8a6a'}">🪨 ${s.res.stone.toLocaleString()}/${c.stone.toLocaleString()}</span>` : ''} • 🔥 ${sl ? 'SL' : 'L'} <span style="color:${fh >= fn ? '#9aff9a' : '#ff8a6a'}">${fh}/${fn}</span> `;
       const bt = document.createElement('button'); bt.textContent = tr('ปลุก'); bt.disabled = !lvOk;
       bt.style.cssText = 'margin-left:4px;padding:2px 10px;border-radius:7px;border:1px solid #ffe07a;background:#4a3a10;color:#fff4d0;font:700 11px system-ui;cursor:pointer';
-      bt.onclick = () => { if (confirm(`${tr('ปลุกพลังเทพ')} ${tr(itemDef(it.id).name)} ✦${a + 1}?\n🔥 ${tr('เผา')} ${fodderFor(s, it).map(f => tr(itemDef(f.id).name) + ' +' + f.upg).join(', ')}`)) run({ what: 'bless', uid: it.uid }, `✦ ${tr('ปลุกพลังเทพสำเร็จ!')} ✦${a + 1}`); };
+      bt.onclick = () => { if (confirm(`✦ ${tr('ปลุกพลังเทพ')} ${tr(itemDef(it.id).name)} +${it.upg} ✦${a} → ✦${a + 1}?\n\n`
+        + `${tr('เสีย')}: 🪶 ${tr('ขนนกเทวา')} ${c.mat_feather}${c.mat_skylight ? ` • ✨ ${tr('ผลึกแสงสวรรค์')} ${c.mat_skylight}` : ''}${c.mat_godheart ? ` • ❤ ${tr('หัวใจเทพ')} ${c.mat_godheart}` : ''} • 💰 ${c.gold.toLocaleString()}${c.stone ? ` • 🪨 ${c.stone.toLocaleString()}` : ''}\n`
+        + `🔥 ${tr('เผาถาวร')}: ${fodderFor(s, it).map(f => tr(itemDef(f.id).name) + ' +' + f.upg).join(', ')}\n`
+        + `${tr('ได้รับ')}: ${tr('ค่าพลังชิ้นนี้')} +${AWAKE_PCT}% (${tr('รวม')} +${(a + 1) * AWAKE_PCT}%) • ⚜ ${tr('พลังเทพ')} +${dp}\n`
+        + `⚠ ${tr('ขั้นปลุกพลังเทพติดชิ้นนี้ถาวร — ย้าย + ไปชิ้นอื่น ขั้นปลุกไม่ไปด้วย')}\n\n${tr('ยืนยัน?')}`)) run({ what: 'bless', uid: it.uid }, `✦ ${tr('ปลุกพลังเทพสำเร็จ!')} ✦${a + 1}`); };
+      if (fh < fn) { const h = document.createElement('div'); h.style.cssText = 'font-size:10.5px;color:#ffb0a0;margin-top:2px';   // (player KXZ 4 Dec: "I have SL pieces but it shows 0/1")
+        h.textContent = `🔥 ${tr('ชิ้นที่เผาได้')}: ${sl ? 'SL' : 'Legend'} ${tr('ช่อง')}${tr(SLOT_TH[itemDef(it.id).type as EquipSlot] ?? '')} ${tr('ในกระเป๋า • ไม่ได้ใส่อยู่ • ไม่ใช่ชิ้นเซ็ต • ยังไม่ปลุก • ไม่ใช่ GOD')}`; row.appendChild(h); }
       row.appendChild(bt); slb.appendChild(row);
     }
     (b.querySelector('[data-crown]') as HTMLButtonElement).onclick = () => run({ what: 'crown' }, `👑 ${SPECIAL_TITLES[CROWN_TITLE]}`);
