@@ -3022,10 +3022,11 @@ function statLines(def: ItemDef, it?: InvItem): string[] {
   if (def.matk && !noMatk()) out.push(`MATK +${Math.round(def.matk * m)}`);
   if (def.def) out.push(`DEF +${Math.round(def.def * m)}`);
   if (def.hp) out.push(`HP +${Math.round(def.hp * m)}`);
-  if (def.mp) out.push(`MP +${def.mp}`);
-  if (def.crit) out.push(`คริ +${def.crit}%`);
-  if (def.aspd) out.push(`ความเร็วโจมตี +${def.aspd}%`);
-  if (def.mf) out.push(`🍀 โชค +${def.mf}`);
+  const rk = it ? rarMult(it) : 1, rr = (v: number) => Math.round(v * rk);   // (🌈 SSL ×1.2, as stats.ts counts it)
+  if (def.mp) out.push(`MP +${rr(def.mp)}`);
+  if (def.crit) out.push(`คริ +${rr(def.crit)}%`);
+  if (def.aspd) out.push(`ความเร็วโจมตี +${rr(def.aspd)}%`);
+  if (def.mf) out.push(`🍀 โชค +${rr(def.mf)}`);
   if (def.heal) out.push(`ฟื้น HP ${def.heal}${def.healPct ? ` +${def.healPct}%` : ''}`);
   if (def.mana) out.push(`ฟื้น MP ${def.mana}`);
   if (it && isGear(def) && (it.upg || itemDv(S(), it))) {   // (director 4 Dec: "explain the stats in full")

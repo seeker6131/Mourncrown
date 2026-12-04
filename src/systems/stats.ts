@@ -70,7 +70,8 @@ export function derive(s: GameState, paraK = 1): Derived {
     const off = d.cls && s.cls && s.cls !== 'novice' && d.cls !== s.cls ? OFF_CLASS_MULT : 1;   // wrong class line: wearable, weaker
     const m = upgradeMult(it.upg) * rarMult(it) * off * awakeK(itemDv(s, it));   // (✦ divine awakening — the character's slot, 4 Dec: on top of the upgrades)
     g.atk += (d.atk ?? 0) * m; g.matk += (d.matk ?? 0) * m; g.def += (d.def ?? 0) * m; g.hp += (d.hp ?? 0) * m;
-    g.mp += d.mp ?? 0; g.crit += d.crit ?? 0; g.aspd += d.aspd ?? 0; g.mf += d.mf ?? 0;
+    const rk = rarMult(it), rr = (v?: number) => Math.round((v ?? 0) * rk);   // (🌈 SSL ×1.2 on its own MP / crit / speed / luck too — player report 4 Dec: they read the same as SL; upgrades still don't raise these)
+    g.mp += rr(d.mp); g.crit += rr(d.crit); g.aspd += rr(d.aspd); g.mf += rr(d.mf);
     for (const a of it.aff ?? []) g[a.k] = (g[a.k] ?? 0) + a.v;
   }
   const bl = (t: string) => { const b = s.buildings?.find(q => q.type === t); return b ? (b.done && Date.now() < b.done ? b.level - 1 : b.level) : 0; };

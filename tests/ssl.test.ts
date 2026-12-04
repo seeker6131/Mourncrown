@@ -35,3 +35,17 @@ describe('🌈 SSL', () => {
     const r = upgMove(s, sl.uid, ssl.uid); expect('ok' in r && r.ok).toBe(true); expect(ssl.upg).toBe(9); expect(sl.upg).toBe(0);
   });
 });
+
+describe('🌈 SSL base crit / luck (player report 4 Dec: "same as SL")', () => {
+  it('an SSL piece gives ×1.2 of its own crit and luck, an SL piece its plain numbers', async () => {
+    const { equip } = await import('../src/systems/inventory');
+    const { derive } = await import('../src/systems/stats');
+    const crit = (rar?: number) => {
+      const s = newGameState(); s.inventory = []; addItem(s, 'eye_of_dawn', 1, 0, rar ? { rar } : undefined);
+      const it = s.inventory[s.inventory.length - 1]; it.aff = []; const base = derive(s); equip(s, it.uid); const d = derive(s);
+      return { crit: Math.round((d.crit - base.crit) * 100), mf: d.mf - base.mf };   // (derive gives crit as a fraction)
+    };
+    expect(crit()).toEqual({ crit: 7, mf: 30 });
+    expect(crit(SSL)).toEqual({ crit: 8, mf: 36 });
+  });
+});
