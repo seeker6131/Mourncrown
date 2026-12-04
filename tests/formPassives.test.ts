@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { startNewGame } from '../src/core/save';
 import { handlers } from '../src/server/handlers';
 import { FORM_PASSIVES, FORM_PASSIVE_GOLD, fpCost, fpLv, formBonus, resetCost, resetPoints, pointsSpent, PASSIVE_MAX, PASSIVES, passiveCost } from '../src/systems/passives';
-import { derive, extraPts, gainExp, calcDamage, expToNext } from '../src/systems/stats';
+import { derive, extraPts, gainExp, calcDamage, expToNext, skillCap } from '../src/systems/stats';
 import { classSkills, FORM_LEVEL, type ClassId } from '../src/data/classes';
 import type { GameState } from '../src/core/state';
 
@@ -67,7 +67,7 @@ describe('🌟 skill points: everything full at Lv100, not before', () => {
     expect(s.skillPts).toBe(52 + (s.level - 50) * 2);
   });
   it('Lv100: the points cover form 5 skills + the passives + the form passives (and Lv99 does not)', () => {
-    const need = (cls: ClassId) => classSkills(cls, 4).length * 9 + PASSIVES.filter(p => p.cls === cls).length * Array.from({ length: 10 }, (_, l) => passiveCost(l)).reduce((a, b) => a + b, 0) + 4 * Array.from({ length: 10 }, (_, l) => fpCost(l)).reduce((a, b) => a + b, 0);
+    const need = (cls: ClassId) => classSkills(cls, 4).filter(id => skillCap(id) > 1).length * 9 + PASSIVES.filter(p => p.cls === cls).length * Array.from({ length: 10 }, (_, l) => passiveCost(l)).reduce((a, b) => a + b, 0) + 4 * Array.from({ length: 10 }, (_, l) => fpCost(l)).reduce((a, b) => a + b, 0);
     const bonus = 5 + 6;   // (the first kill of each land's boss + every 4th main quest)
     for (const cls of ['sword', 'archer', 'mage', 'cleric'] as ClassId[]) {
       expect(99 * 2 + 5 + bonus).toBeGreaterThanOrEqual(need(cls));   // Lv100 (+5 there)

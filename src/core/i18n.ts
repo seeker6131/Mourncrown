@@ -787,6 +787,8 @@ const EN: Record<string, string> = {
   'ขั้นติดที่ตัวละครนี้ — เปลี่ยนอุปกรณ์ได้ ขั้นไม่หาย': 'The stage stays on this character — change gear freely, the stage is kept',
   'เผาได้: L / SL ช่องเดียวกัน ในกระเป๋า ไม่ได้ใส่ ไม่ใช่ชิ้นเซ็ต': 'Can burn: L / SL of this slot, in the bag, not worn, not a set piece',
   'ไม่ต้องใส่ของ': 'no gear needed',
+  'แสงอวยพรหมู่': 'Blessing of the Party',
+  'ฟื้นฟู HP ตัวเองและเพื่อนในปาร์ตี้รอบตัว 20% ของ HP สูงสุด (เพื่อนได้ % ของ HP ตัวเอง)': 'Heals you and nearby party members for 20% of max HP (each friend heals by their own max HP)',
   '🚫 ปิดแมพ 🩸 Free PK — ดินแดนไร้กฎ ชั่วคราว': '🚫 The 🩸 Free PK map (Lawless Land) is closed for now',
   'ดินแดนไร้กฎปิดอยู่': 'The Lawless Land is closed',
   'สำหรับเทสดาเมจ ไม่มีรางวัลใดๆ': 'for damage tests, no rewards of any kind',

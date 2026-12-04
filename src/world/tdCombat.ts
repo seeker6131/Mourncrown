@@ -26,6 +26,7 @@ import { monTarget, respawnMs, lowWater, SIGHT, SEEK_SPEED, SEEK_GIVEUP, packN, 
 import { RARITY_COLORS, RARITY_NAMES, itemDef } from '../data/items';
 import { S, bus, EV } from '../core/events';
 import { gN } from '../core/godScale';
+import { PHEAL_MAX } from '../systems/partyHeal';
 import { lootSkip, lootDis, lootDisSet } from '../systems/lootOpt';
 import type { FoxPet } from './petFox';
 import { FOX_REACH } from '../systems/foxPet';
@@ -1051,6 +1052,13 @@ export class Combat {
     if (crit && d.critMul > 1.805) this.tag('crit', 2500, m.x, y - 10, `💥 คริแรง x${d.critMul.toFixed(2)}`, '#ffd040', 10);
     else if (isBossy(m) && d.bossDmg > 0) this.tag('boss', 3000, m.x, y, `🎯 ตีบอส +${Math.round(d.bossDmg * 100)}%`, '#ffb070', 9);
     else if (d.pierce > 0) this.tag('pierce', 4000, m.x, y, `🗡 ทะลวงเกราะ ${Math.round(d.pierce * 100)}%`, '#ffcf8a', 9);
+  }
+  /** ✚ a party friend's แสงอวยพรหมู่ reached me: heal this share of MY max HP (the room checked friend + near) */
+  partyHealed(pct: number, name: string) {
+    const s = S(), h = this.s.hero; if (!h || !(s.hp > 0)) return;
+    const d = derive(s), heal = Math.max(0, Math.min(Math.round(d.maxHp * Math.max(0, Math.min(PHEAL_MAX, pct))), d.maxHp - s.hp));
+    s.hp += heal; fx2(this.s, 'fx_heal', h.x, h.y + 4, h.y + 1, 1); this.vfx.glow(h.x, h.y - 16, 0x9affc0, 1.2, 400);
+    this.float(h.x, h.y - 46, `+${gN(heal)} 💚 ${name}`.trim(), '#7aff8a', 10); bus.emit(EV.STATE_CHANGED);
   }
   float(x: number, y: number, t: string, col: string, size: number) {
     const z = this.s.cameras.main.zoom;

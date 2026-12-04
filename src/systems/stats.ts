@@ -189,9 +189,11 @@ export function skillCd(s: GameState, sk: { cooldown: number }) {
 /** form 5 uses form 4's skills this much harder (the skill panel shows it too) */
 export const FORM5_SK = 1.25;
 export function skillMult(s: GameState, id: string) { return (1 + SKILL_GROWTH * ((s.skillLv?.[id] ?? 1) - 1)) * (activeTier(s) >= 4 ? FORM5_SK : 1); }   // (form 5 uses form 4's skills, 25% harder — director 22 Nov, until its own skills are made)
+/** ✚ the Tank's party heal (systems/partyHeal.ts) stays at Lv 1 — no points go in (everything stays full at Lv100) */
+export const skillCap = (id: string) => id === 't_pheal' ? 1 : SKILL_MAX;
 export function upSkill(s: GameState, id: string): boolean {
   const lv = s.skillLv[id] ?? 1;
-  if (s.skillPts < 1 || lv >= SKILL_MAX) return false;
+  if (s.skillPts < 1 || lv >= skillCap(id)) return false;
   s.skillPts--; s.skillLv[id] = lv + 1;
   return true;
 }

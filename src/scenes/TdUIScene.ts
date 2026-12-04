@@ -202,8 +202,8 @@ export class TdUIScene extends Phaser.Scene {
     if (!this.td.stageN) return;
     this.buildPotions();
     const bs = uiOpt(S()).btn, R9 = this.VH / 9 * bs, ax = this.VW - R9 * 1.3, ay = this.VH - R9 * 1.3;
-    const pos = [[-78, 10], [-64, -50], [-20, -82], [26, -92]].map(([a, b]) => [a * bs * this.VH / 400, b * bs * this.VH / 400]);
-    ids.slice(0, 4).forEach((id, i) => {   // (the 4th for forms 3-5 — director 26 Nov)
+    const pos = [[-78, 10], [-64, -50], [-20, -82], [26, -92], [-70, -108]].map(([a, b]) => [a * bs * this.VH / 400, b * bs * this.VH / 400]);
+    ids.slice(0, 5).forEach((id, i) => {   // (the 4th for forms 3-5 — director 26 Nov; ✚ the 5th: the Tank's party heal)
       const sk = SKILL_BY_ID[id]; if (!sk) return;
       const x = ax + pos[i][0], y = ay + pos[i][1], R = 17 * bs * this.VH / 400;
       const c = this.add.container(x, y);

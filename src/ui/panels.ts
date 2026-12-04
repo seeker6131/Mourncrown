@@ -52,7 +52,7 @@ import { lootOpt, lootState, setLootState, toggleDisSet, dismantleYield, type Lo
 import { disBagList } from '../systems/inventory';
 import { WHEEL_SEGS, WHEEL_PRICE, WHEEL_OPEN, pickChoices, type WheelPrize } from '../systems/wheel';
 import { DWHEEL_SEGS, DWHEEL_PRICE, DWHEEL_PRICE10, DWHEEL_OPEN, DIAMOND_ODDS_SHOWN, STAR_TRADE, dChance } from '../systems/diamondWheel';
-import { SKILL_MAX, currentSkills, nextForm, activeTier, SKILL_GROWTH, skillCd, FORM5_SK } from '../systems/stats';
+import { SKILL_MAX, skillCap, currentSkills, nextForm, activeTier, SKILL_GROWTH, skillCd, FORM5_SK } from '../systems/stats';
 import { formKeyOf, loadIdle, setIdle, headH } from '../world/chars';
 import { ensureDaily, DAILY_NAMES, dayKey, dailyToasts } from '../systems/daily';
 import { derive, expToNext, MAX_LEVEL } from '../systems/stats';
@@ -767,19 +767,19 @@ export class Panels implements GuildHost {
       if (p.id === 'pm_mshield' && lv > 0) { const off = uiOpt(s).msOff;
         c.add(k.button(x + W - 54, sy + 35, 34, 15, off ? tr('ปิด') : tr('เปิด'), () => { sfx.click(); setUiOpt(s, { msOff: !off }); bus.emit(EV.STATE_CHANGED); bus.emit(EV.TOAST, off ? `🔵 ${tr('โล่มานา: เปิด')}` : `⚪ ${tr('โล่มานา: ปิด (ไม่หัก MP)')}`, off ? '#8ac8ff' : '#c8b898'); this.rebuild(); }, { size: 7, color: off ? 0x4a4a4a : 0x2a5a9a })); }
     });
-    if (!pas && !fpTab) currentSkills(s).map(id => SKILL_BY_ID[id]).forEach((sk, i) => {
-      const sy = ly + 30 + i * 62;
+    if (!pas && !fpTab) currentSkills(s).map(id => SKILL_BY_ID[id]).forEach((sk, i, all) => {
+      const sy = ly + 30 + i * (all.length > 4 ? 51 : 62);   // (✚ 5 skills for the Tank: closer rows, all inside the window)
       c.add(ui.add.image(rx + 20, sy + 16, ui.textures.exists('sk_' + sk.id) ? 'sk_' + sk.id : skillIconKey(ui, sk)).setDisplaySize(30, 30));   // (the same picture as the skill button — a player saw different ones)
-      const slv = s.skillLv[sk.id] ?? 1, max = slv >= SKILL_MAX, can = !max && s.skillPts >= 1;
+      const slv = s.skillLv[sk.id] ?? 1, max = slv >= skillCap(sk.id), can = !max && s.skillPts >= 1;
       const pct = (lv: number) => Math.round(sk.power * (1 + SKILL_GROWTH * (lv - 1)) * (activeTier(s) >= 4 ? FORM5_SK : 1) * 100), st = sk.kind === 'heal' ? 'ของ HP สูงสุด (ฟื้นฟู)' : sk.kind === 'shield' ? 'ของ HP สูงสุด (โล่)' : sk.stat === 'matk' ? 'MATK' : 'ATK';   // (heal / shield: a share of max HP, not of ATK — 24 Nov)
-      c.add(k.text(rx + 38, sy, `${sk.name}  Lv ${slv}${max ? ' (MAX)' : `/${SKILL_MAX}`}`, 9, '#9ad8ff'));
+      c.add(k.text(rx + 38, sy, `${sk.name}  Lv ${slv}${max ? ' (MAX)' : `/${skillCap(sk.id)}`}`, 9, '#9ad8ff'));
       const info = k.text(rx + 38, sy + 11, skillInfo(sk), 7, '#ffe7a0', { wordWrap: { width: rw - 90 } }); c.add(info);   // (📖 what the skill does — director 15 Nov)
       const ny = Math.max(sy + 22, info.y + info.height + 1);
       // (buff skills: what the buff gives at this level and the next — they used to show "0% → 0%")
       const bt = (lv: number) => { const b = buffAt(sk, lv); return [b.atk ? `ATK +${b.atk}%` : '', b.def ? `DEF +${b.def}%` : '', b.aspd ? `ตีเร็ว +${b.aspd}%` : ''].filter(Boolean).join(' ') + ` นาน ${b.dur / 1000} วิ`; };
       const isBuff = sk.kind === 'buff';
       c.add(k.text(rx + 38, ny, `ตอนนี้: ${isBuff ? bt(slv) + '  •  ' : sk.power ? pct(slv) + '% ' + st + '  •  ' : ''}MP ${sk.mp}  •  คูลดาวน์ ${Math.round(skillCd(s, sk) / 100) / 10} วิ`, 7, '#d8ccb0', { wordWrap: { width: rw - 90 } }));
-      c.add(k.text(rx + 38, ny + 10, max ? '✔ อัปเต็มแล้ว' : isBuff ? `อัป Lv ${slv + 1}: ${bt(slv + 1)}` : `อัป Lv ${slv + 1}: ${pct(slv)}% → ${pct(slv + 1)}% ${st} (แรงขึ้น +${pct(slv + 1) - pct(slv)}%)`, 7.5, max ? '#ffd84a' : can ? '#9fffb0' : '#8a7a60', { wordWrap: { width: rw - 90 } }));
+      if (skillCap(sk.id) > 1) c.add(k.text(rx + 38, ny + 10, max ? '✔ อัปเต็มแล้ว' : isBuff ? `อัป Lv ${slv + 1}: ${bt(slv + 1)}` : `อัป Lv ${slv + 1}: ${pct(slv)}% → ${pct(slv + 1)}% ${st} (แรงขึ้น +${pct(slv + 1) - pct(slv)}%)`, 7.5, max ? '#ffd84a' : can ? '#9fffb0' : '#8a7a60', { wordWrap: { width: rw - 90 } }));
       c.add(k.button(x + W - 54, sy + 4, 34, 24, max ? 'MAX' : '+', () => {
         if (!can) { sfx.error(); bus.emit(EV.TOAST, max ? 'สกิลนี้อัปเต็มแล้ว' : 'แต้มสกิลไม่พอ — เลเวลอัปเพื่อรับแต้มเพิ่ม', '#ffb080'); return; }
         const before = s.skillPts;

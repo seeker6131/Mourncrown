@@ -113,7 +113,7 @@ import { SKILL_BY_ID } from '../src/data/skills';
 describe('skills are unique per form', () => {
   it('no skill repeats across any form, all exist, swordsman has no ranged skills', () => {
     const all: string[] = [];
-    for (const c of Object.values(CLASSES)) for (const t of c.skills) all.push(...t);
+    for (const c of Object.values(CLASSES)) for (const t of c.skills) all.push(...t.filter(id => id !== 't_pheal'));   // (✚ the Tank's party heal is shared by forms 3-5)
     expect(new Set(all).size).toBe(all.length);
     for (const id of all) expect(SKILL_BY_ID[id]).toBeTruthy();
     for (const id of CLASSES.sword.skills.flat()) expect(['shot', 'pierce', 'nova']).not.toContain(SKILL_BY_ID[id].kind);

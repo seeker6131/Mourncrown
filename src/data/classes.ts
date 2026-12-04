@@ -27,7 +27,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     skills: [[], ['m2_bolt', 'm2_fire', 'm2_heal'], ['m3_chain', 'm3_arcane', 'm3_volley', 'm3_frost'], ['m4_meteor', 'm4_void', 'm4_dread', 'm4_hole'], ['m5_comet', 'm5_galaxy', 'm5_nova', 'm5_freeze']], cloth: { h: 0.76, s: 0.55, v: 0.75 } },
   // id kept as 'cleric' for save compatibility; the class is the Tank line.
   cleric: { id: 'cleric', forms: ['', 'ผู้พิทักษ์', 'อัศวินเหล็กกล้า', 'ป้อมปราการมนุษย์', 'เทพผู้พิทักษ์'], codes: ['V0', 'T2', 'T3', 'T4', 'T5'], desc: 'สายแทงค์ เลือดหนามาก เกราะหนา ฟื้นตัวเองได้', ranged: false, bonus: { atk: 6, hp: 30, def: 20 },
-    skills: [[], ['t2_slam', 't2_wall', 't2_recover'], ['t3_quake', 't3_ram', 't3_bulwark', 't3_chain'], ['t4_titan', 't4_fortress', 't4_lion', 't4_stun'], ['t5_wrath', 't5_sanct', 't5_judge', 't5_pull']], cloth: { h: 0.0, s: 0.05, v: 0.7 } },
+    skills: [[], ['t2_slam', 't2_wall', 't2_recover'], ['t3_quake', 't3_ram', 't3_bulwark', 't3_chain', 't_pheal'], ['t4_titan', 't4_fortress', 't4_lion', 't4_stun', 't_pheal'], ['t5_wrath', 't5_sanct', 't5_judge', 't5_pull', 't_pheal']], cloth: { h: 0.0, s: 0.05, v: 0.7 } },
 };
 
 /** Skills of the current form only (each form has its own set). */

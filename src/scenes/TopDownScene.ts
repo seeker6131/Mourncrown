@@ -71,6 +71,7 @@ import { farmGoal, farmLeft, farmDone, farmAmt, FARM_KEYS, FARM_NAMES, type Farm
 import { accountName } from '../net/cloud';
 import { RoomLink } from '../net/room';
 import { partyRoom, friendShard, party, follow, setFollow, myRoom, roomStage, roomLabel } from '../net/party';
+import { phealPct } from '../systems/partyHeal';
 import { BotCrowd } from '../world/botCrowd';
 import { botRoomOk } from '../systems/bots';
 import { openMonument } from '../ui/monumentDom';
@@ -674,6 +675,7 @@ export class TopDownScene extends Phaser.Scene {
         if (e.t === 'bteams' || e.t === 'bstart' || e.t === 'bend') { this.brEvent(e, link); return; }
         if (e.t === 'ascore' || e.t === 'aend') { this.arenaEvent(e, link.me); return; }
         if (e.t === 'fking') { this.fpkThrone(e, link.me); return; }
+        if (e.t === 'pheal') { if (!this.dead) this.combat?.partyHealed(e.pct, e.name); return; }   // (✚ a party friend's heal reached me)
         if (e.t === 'pkill' && isFpk(this.stageN)) this.fpkFeed(e, link.me);   // (🩸 the kill feed — then as on the battlefield)
         if (e.t === 'php' || e.t === 'pkill' || e.t === 'pdrop' || e.t === 'pgone') { if (e.t === 'pkill' && isArena(this.stageN)) { this.arenaKill(e, link.me); return; } this.pvpEvent(e, link.me); return; }
         if (e.t === 'pchint' || e.t === 'pchest' || e.t === 'pcopen' || e.t === 'pcstop' || e.t === 'pcgone') { this.chestEvent(e, link.me); return; }
@@ -779,7 +781,7 @@ export class TopDownScene extends Phaser.Scene {
     this.events.on('addedtoscene', (o: Phaser.GameObjects.GameObject) => { if (!this.makingUi) uiCam.ignore(o); });
     cam.ignore(ui);
     this.scale.on('resize', () => uiCam.setSize(this.scale.width, this.scale.height));
-    if (this.input.keyboard) { this.keys = this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT') as Record<string, Phaser.Input.Keyboard.Key>; this.input.keyboard.on('keydown-SPACE', () => this.attack()); ['ONE', 'TWO', 'THREE', 'FOUR'].forEach((k, i) => this.input.keyboard!.on('keydown-' + k, () => this.castSkill(i))); this.input.keyboard.on('keydown-Q', () => this.toggleAuto());
+    if (this.input.keyboard) { this.keys = this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT') as Record<string, Phaser.Input.Keyboard.Key>; this.input.keyboard.on('keydown-SPACE', () => this.attack()); ['ONE', 'TWO', 'THREE', 'FOUR', 'FIVE'].forEach((k, i) => this.input.keyboard!.on('keydown-' + k, () => this.castSkill(i))); this.input.keyboard.on('keydown-Q', () => this.toggleAuto());
       // ⌨ PC keys (player Hizeds 29 Nov, director 2 Dec): F1 / F2 = HP / MP potion; Free PK: hold E = hit players, R = AUTO hit players
       this.input.keyboard.addCapture('F1,F2');   // (the browser's own F1 help / F2 never opens over the game)
       this.input.keyboard.on('keydown-F1', () => this.usePotion('hp', true)); this.input.keyboard.on('keydown-F2', () => this.usePotion('mp', true));
@@ -2797,10 +2799,10 @@ export class TopDownScene extends Phaser.Scene {
       // skills: the slots allowed; attacks only when the rule says so and MP stays above the reserve; heal / shield when hurt
       const pack = all.filter(q => !q.animal && Math.hypot(q.x - h.x, q.y - h.y) < 90).length >= 3;
       const atkOk = (ao.aSkWhen === 'always' || (ao.aSkWhen === 'boss' && big(m)) || (ao.aSkWhen === 'pack' && pack)) && (s.mp ?? 0) >= d.maxMp * ao.aMp / 100;
-      if (dist < 230) for (let i = 0; i < 4; i++) {
+      if (dist < 230) for (let i = 0; i < 5; i++) {
         const id = currentSkills(s)[i], sk = id ? SKILL_BY_ID[id] : null;
         if (!sk || ao.aSk[i] === false || (this.skillReady[id] ?? 0) > this.time.now || (s.mp ?? 0) < sk.mp) continue;
-        if (sk.kind === 'heal' && s.hp > d.maxHp * 0.6) continue;
+        if (sk.kind === 'heal' && s.hp > d.maxHp * 0.6 && !(sk.party && party.nearNow() > 0)) continue;   // (✚ the party heal: also whenever party friends are near)
         if (sk.kind === 'shield' && s.hp > d.maxHp * 0.85) continue;
         if (sk.kind !== 'heal' && sk.kind !== 'shield' && !atkOk) continue;
         if (sk.kind !== 'heal' && sk.kind !== 'shield' && sk.kind !== 'buff' && dist > (sk.kind === 'shot' || sk.kind === 'pierce' || sk.kind === 'rain' || sk.atTarget ? 220 : sk.pull ? sk.pull : sk.kind === 'spin' ? 24 + m.m.size * 0.3 : 60)) continue;   // (a spin hits round the hero: wait until the monster is right there — a player saw it wasted)
@@ -2918,6 +2920,7 @@ export class TopDownScene extends Phaser.Scene {
     if (loud || (!this.wild && skinShown(s))) this.link?.hit(this.swing, this.dir, r.id);   // (⚔ the raid: the others see + hear this skill; 💎 a skin's skill: everyone sees its effect)
     sfx.cast(r.stat === 'matk'); playSkill(r);
     this.combat.castSkill(r);
+    if (r.party && !this.warSide && !isPvp(this.stageN) && !isFpk(this.stageN) && !isArena(this.stageN) && !this.townRaid) this.link?.pheal(phealPct(s));   // (✚ the party friends near heal too — the map room checks who)
     { const cd = formBonus(s).cdr; if (cd > 0) this.combat.tag('cdr', 9000, this.hero.x, this.hero.y - 66, `⏳ คูลดาวน์ -${Math.round(cd)}%`, '#9ad8ff', 9); }   // (🌟 วงจรมานา: seen now and then)
     { const ec = formBonus(s).echo;   // 🌟 เวทสะท้อน: an attack skill may go off once more, free (never in a war / battlefield / village raid)
       if (ec > 0 && r.kind !== 'heal' && r.kind !== 'shield' && r.kind !== 'buff' && !this.warSide && !isPvp(this.stageN) && !this.townRaid && Math.random() < ec / 100)

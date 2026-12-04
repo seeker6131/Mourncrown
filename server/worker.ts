@@ -69,6 +69,7 @@ import { disNet, DIS_NET_SKIP } from '../src/systems/inventory';
 import type { RaidRun } from '../src/server/mapSim';
 import { BOT_ROOM_MAX, botRoomOk, botsIn } from '../src/systems/bots';
 import { setPassSeason, passOn, passBuy, passAdd, PASS_SEASON, PASS_FLAGS, type PassSeason } from '../src/systems/seasonPass';
+import { PHEAL_R, PHEAL_MAX, PHEAL_MIN_MS } from '../src/systems/partyHeal';
 import { newBook, invite as pInvite, answer as pAnswer, leave as pLeave, partyOf, sweep as pSweep, view as pView, bookJson, bookFrom, PARTY_NEAR, PNEAR_MS, type PartyBook } from '../src/systems/party';
 // Step 1 (now): accounts (a guest account per device, Google login links it so any device loads the same hero) and the
 // save kept on the server. ⚠️ The save is still WRITTEN by the game on the player's device — the server stores it but does
@@ -1590,6 +1591,8 @@ export class Room {
   // PARTY_NEAR here (alive) and tells that hero's Player (the EXP bonus on its kills) — only when it changed, or again every
   // ~20 s while it lasts. Which heroes are in a party comes from the chat-world room (asked at most every 15 s).
   pT = 0; pg: { t: number; g: Record<string, string[]> } | null = null; pn = new Map<string, { n: number; t: number }>();
+  /** ✚ the last party heal each hero sent (one per PHEAL_MIN_MS) */
+  phealT = new Map<string, number>();
   private partyTick(room: string, now: number) {
     if (now - this.pT < 5000) return; this.pT = now;
     const ps = this.players();
@@ -2031,6 +2034,16 @@ export class Room {
     } else if (m.t === 'hit') {   // swing / skill (for the animation others see)
       const sk = typeof m.s === 'string' && /^[a-z0-9_]{1,16}$/.test(m.s) ? m.s : undefined;   // (⚔ the raid: the skill, for its effect + a softer sound on the others' screens)
       this.others(ws, JSON.stringify({ t: 'hit', id: me.id, k: String(m.k ?? 'attack').slice(0, 12), d: Math.max(0, Math.min(7, Number(m.d) || 0)), ...(sk ? { s: sk } : {}) }));
+    } else if (m.t === 'pheal' && !isPvp(mapOfRoom(room)) && !isFpk(mapOfRoom(room)) && !isArena(mapOfRoom(room))) {   // ✚ (director 4 Dec: the Tank line's party heal) heal my party friends near me
+      const last = this.phealT.get(me.id) ?? 0; if (now - last < PHEAL_MIN_MS) return; this.phealT.set(me.id, now);
+      const pct = Math.max(0, Math.min(PHEAL_MAX, Number(m.pct) || 0)), mp = me.p as { x?: number; y?: number; hp?: number } | undefined; if (!pct || !mp || !(Number(mp.hp) > 0)) return;
+      const mem = this.pg?.g[me.id] ?? []; if (mem.length < 2) return;   // (a party only — never strangers)
+      const msg = JSON.stringify({ t: 'pheal', pct, name: me.name });
+      for (const w of this.state.getWebSockets()) {
+        if (w === ws) continue; const a = (w as WSX).deserializeAttachment() as Who | null, q = a?.p as { x?: number; y?: number; hp?: number } | undefined;
+        if (!a || !q || !mem.includes(a.id) || !(Number(q.hp) > 0) || Math.hypot(Number(q.x) - Number(mp.x), Number(q.y) - Number(mp.y)) > PHEAL_R) continue;
+        try { w.send(msg); } catch { /* closing */ }
+      }
     } else if (m.t === 'grid' && shared) {   // the map's walls from this player's game
       const w = Number(m.w), h = Number(m.h), c = Number(m.c); let bits: Uint8Array;
       try { const bin = atob(String(m.b ?? '')); bits = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bits[i] = bin.charCodeAt(i); } catch { return; }

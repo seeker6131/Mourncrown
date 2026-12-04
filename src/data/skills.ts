@@ -39,6 +39,8 @@ export interface SkillDef {
   back?: number;
   /** drag the monsters within this radius into the blast first (never bosses) */
   pull?: number;
+  /** ✚ (heal) also heals the party friends this near (systems/partyHeal.ts) */
+  party?: number;
 }
 
 /** director 15 Nov: mana potions are plentiful — every skill costs 20% more MP (40% was too much — director) */
@@ -112,6 +114,8 @@ export const SKILL_LIST: SkillDef[] = [
   S({ id: 't3_chain', name: 'โซ่ล่ามศัตรู', icon: 'sk_cyclone', desc: 'เหวี่ยงโซ่ดึงศัตรูรอบตัวเข้ามา 220% ATK', mp: 12, cooldown: 7000, kind: 'nova', stat: 'atk', power: 2.2, radius: 60, range: 120, pull: 140, color: 0xc8c8d8 }),
   S({ id: 't4_stun', name: 'ค้อนสยบฟ้า', icon: 'sk_thunder', desc: 'ทุบค้อนสยบ 320% ATK สตันเป้าหมาย 2 วินาที', mp: 16, cooldown: 7000, kind: 'strike', stat: 'atk', power: 3.2, range: 40, cc: 2000, color: 0xffa040 }),
   S({ id: 't5_pull', name: 'ดึงฟ้าถล่มดิน', icon: 'sk_thunder', desc: 'ดึงศัตรูรอบตัวเข้ามาแล้วทุบ 460% ATK สตัน 1.5 วินาที', mp: 22, cooldown: 8000, kind: 'nova', stat: 'atk', power: 4.6, radius: 80, range: 140, pull: 160, cc: 1500, color: 0xffd060 }),
+  // ✚ (director 4 Dec: "few play the Tank — a party heal") forms 3-5: heals the hero AND the party friends near (the map room sends it)
+  S({ id: 't_pheal', name: 'แสงอวยพรหมู่', icon: 'sk_heal', desc: 'ฟื้นฟู HP ตัวเองและเพื่อนในปาร์ตี้รอบตัว 20% ของ HP สูงสุด (เพื่อนได้ % ของ HP ตัวเอง)', mp: 16, cooldown: 20000, kind: 'heal', stat: 'atk', power: 0.2, range: 0, party: 300, color: 0x9affc0 }),
   S({ id: 't4_lion', name: 'คำรามสิงห์', icon: 'sk_cyclone', desc: 'หมุนค้อนรอบตัว 3 ครั้ง ครั้งละ 150% ATK', mp: 18, cooldown: 6000, kind: 'spin', stat: 'atk', power: 1.5, count: 3, radius: 50, range: 46, color: 0xffa040 }),
 ];
 
