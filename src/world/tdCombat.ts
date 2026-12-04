@@ -50,6 +50,8 @@ import { WB } from '../server/mapSim';
 import type { MonRow, RoomEvent } from '../net/room';
 import { STAGES, WILD, WILD_GAME, LANDS, wildStage, dungeonStage, DUNGEON_WAVES, DUNGEON_MINIONS, DUNGEON_WAVE_K, scaleStats, type Stage, type StageMon, isRaid } from './stages';
 import { isGearType } from '../data/items';
+/** ⚡ ธนูลูกโซ่: the strength of each bounce in a row (systems/passives.ts pa_chain) */
+const CHAIN_K = [0.5, 0.35, 0.25];
 
 /** 🌟 monster DEF after the armour-piercing passives; bosses, golden monsters and roaming bosses take the boss passives extra */
 const isBossy = (m: { boss: boolean; elite?: boolean; wb?: unknown; wbg?: unknown }) => !!(m.boss || m.elite || m.wb || m.wbg);
@@ -792,11 +794,16 @@ export class Combat {
       // 🌟 form passives that fire on a normal hit (never on the battlefield)
       const fb = formBonus(S()), pvp = isPvp(this.stage?.n ?? 0), m3 = hits[0];
       if (!pvp && m3 && ranged && !magic && fb.chain > 0 && Math.random() < fb.chain / 100) this.s.time.delayedCall(200, () => {   // ⚡ ธนูลูกโซ่
-        if (this.s.dead) return;
-        const t = this.alive().filter(q => q !== m3 && Math.hypot(q.x - m3.x, q.y - m3.y) < 120).sort((p, q) => Math.hypot(p.x - m3.x, p.y - m3.y) - Math.hypot(q.x - m3.x, q.y - m3.y))[0]; if (!t) return;
-        this.arrow(m3.x, m3.y - 12, t, pl, 0x7ad8ff);
-        const r = calcDamage(d.atk, mdef(t, d), mult * 0.5 * bossK(t, d), d.crit, Math.random, 0, d.critMul);
-        this.s.time.delayedCall(150, () => { if (!t.alive) return; this.float(t.x, t.y - t.m.size - 10, '⚡ ลูกโซ่!', '#9ae8ff', 10); this.hurtMon(t, r.dmg, r.crit, false); });
+        // (director 4 Dec, players: "bounce to many") the arrow jumps on up to 3 monsters in a row, each weaker: 50% / 35% / 25%
+        const seen = new Set([m3]); let from = m3;
+        const hop = (i: number) => {
+          if (this.s.dead || i >= CHAIN_K.length) return;
+          const t = this.alive().filter(q => !seen.has(q) && Math.hypot(q.x - from.x, q.y - from.y) < 120).sort((p, q) => Math.hypot(p.x - from.x, p.y - from.y) - Math.hypot(q.x - from.x, q.y - from.y))[0]; if (!t) return;
+          seen.add(t); this.arrow(from.x, from.y - 12, t, pl, 0x7ad8ff); from = t;
+          const r = calcDamage(d.atk, mdef(t, d), mult * CHAIN_K[i] * bossK(t, d), d.crit, Math.random, 0, d.critMul);
+          this.s.time.delayedCall(150, () => { if (t.alive) { this.float(t.x, t.y - t.m.size - 10, '⚡ ลูกโซ่!', '#9ae8ff', 10); this.hurtMon(t, r.dmg, r.crit, false); } hop(i + 1); });
+        };
+        hop(0);
       });
       if (!pvp && m3 && fb.judge > 0 && Math.random() < fb.judge / 100) this.s.time.delayedCall(60, () => {   // 🔨 ค้อนพิพากษา
         if (this.s.dead) return;

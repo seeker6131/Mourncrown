@@ -43,7 +43,7 @@ export const FORM_PASSIVES: FormPassiveDef[] = [
   { id: 'ps_exec', cls: 'sword', tier: 4, icon: '💀', name: 'เพชฌฆาต', eff: [['critDmg', 4]], desc: lv => `ติดคริแล้วแรงขึ้นอีก ${r1(lv * 4)}%`, val: lv => `${r1(lv * 4)}%` },
   { id: 'pa_windstep', cls: 'archer', tier: 1, icon: '🪶', name: 'ฝีเท้าลม', eff: [['evade', 1]], desc: lv => `โอกาสหลบการโจมตีของมอนเพิ่ม ${r1(lv)}% — หลบได้ขึ้นคำว่า หลบ! และไม่เสียเลือด`, val: lv => `${r1(lv)}%` },
   { id: 'pa_lock', cls: 'archer', tier: 2, icon: '🎯', name: 'ล็อกเป้า', eff: [['bossDmg', 3]], desc: lv => `ตีบอส บอสเร่ร่อน และมอนทอง แรงขึ้น ${r1(lv * 3)}%`, val: lv => `${r1(lv * 3)}%` },
-  { id: 'pa_chain', cls: 'archer', tier: 3, icon: '⚡', name: 'ธนูลูกโซ่', eff: [['chain', 3]], desc: lv => `ยิงธรรมดา มีโอกาส ${r1(lv * 3)}% ที่ลูกธนูเด้งไปโดนมอนตัวข้างๆ อีก 1 ตัว (แรงครึ่งหนึ่ง)`, val: lv => `${r1(lv * 3)}%` },   // (director 2 Dec: 20% → 30% at Lv10)
+  { id: 'pa_chain', cls: 'archer', tier: 3, icon: '⚡', name: 'ธนูลูกโซ่', eff: [['chain', 3]], desc: lv => `ยิงธรรมดา มีโอกาส ${r1(lv * 3)}% ที่ลูกธนูเด้งต่อไปโดนมอนข้างๆ ได้ถึง 3 ตัว (แรง 50% / 35% / 25%)`, val: lv => `${r1(lv * 3)}%` },   // (director 2 Dec: 20% → 30% at Lv10)
   { id: 'pa_deadly', cls: 'archer', tier: 4, icon: '☠', name: 'จุดตาย', eff: [['critDmg', 4]], desc: lv => `ติดคริแล้วแรงขึ้นอีก ${r1(lv * 4)}%`, val: lv => `${r1(lv * 4)}%` },
   { id: 'pm_flow', cls: 'mage', tier: 1, icon: '⏳', name: 'วงจรมานา', eff: [['cdr', 1.5]], desc: lv => `สกิลกดใช้ทุกอัน คูลดาวน์สั้นลง ${r1(lv * 1.5)}% (กดได้ถี่ขึ้น)`, val: lv => `${r1(lv * 1.5)}%` },
   { id: 'pm_echo', cls: 'mage', tier: 2, icon: '🔁', name: 'เวทสะท้อน', eff: [['echo', 2]], desc: lv => `ใช้สกิลโจมตี มีโอกาส ${r1(lv * 2)}% ที่สกิลออกซ้ำอีกรอบทันที ไม่เสีย MP`, val: lv => `${r1(lv * 2)}%` },
