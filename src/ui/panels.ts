@@ -93,7 +93,7 @@ import { SUP_TIERS, SUP_OPEN, supTier, supPaid, supNext } from '../systems/suppo
 import { ACHS, CODEX, achProgress, titlesOf, titleOf, pstats, achDone, SPECIAL_TITLES } from '../data/achievements';
 import { MARKET_FEE, MAX_LISTINGS, LISTING_HOURS, feeOf, suggestPrice, myListings, sampleListings, priceRange, DAILY_LISTINGS, listedToday } from '../systems/market';
 import { openTopup } from './topupDom';
-import { ctView } from '../systems/classTicket';
+import { ctView, ctFree } from '../systems/classTicket';
 import { moveCheck, moveCost } from '../systems/upgMove';
 import { askCharName } from './charDom';
 import { askQty } from './qtyDom';
@@ -1678,7 +1678,7 @@ export class Panels implements GuildHost {
         else if (it.icon) c.add(this.ico(cx + 22, cy + ch / 2, `icon_${it.icon}`, 34));
         c.add(k.text(cx + 44, cy + 5, it.name, 8.5, '#ffe7a0', { wordWrap: { width: cw - 50 } }));
         c.add(k.text(cx + 44, cy + 24, it.desc, 6.8, '#c8b898', { wordWrap: { width: cw - 120 } }));
-        const label = owned ? (worn ? 'ใช้อยู่' : 'ใช้') : it.soon ? 'เร็วๆ นี้' : `💎 ${it.price}`;
+        const label = owned ? (worn ? 'ใช้อยู่' : 'ใช้') : it.soon ? 'เร็วๆ นี้' : it.id === 'cls_ticket' && ctFree(s) ? '🎁 ฟรี' : `💎 ${it.price}`;   // (a free ticket from the team says so on the card)
         c.add(k.button(cx + cw - 72, cy + ch - 26, 66, 20, label, () => {
           if (it.id === 'cls_ticket') { this.ctSel = null; this.open('clsTicket'); return; }   // (📜 its own window)
           const r = act('buyDiamond', { id: it.id });
