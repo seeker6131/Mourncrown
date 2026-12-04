@@ -3037,8 +3037,12 @@ export class Player {
       if (this.mem.mapAt && !same) { const now = Date.now(); if (now - ((this as { twoT?: number }).twoT ?? 0) > 600000) { (this as { twoT?: number }).twoT = now; await flag(this.env, this.id, 'twoMaps', `boss on map ${p.n} while in map ${here}`); } if (!(Number(p.share) >= 0.02)) { this.send({ t: 'pay', sid: p.sid, r: { refused: 'quiet' }, own: {} }); return; } }   // (only noted: a hero who really fought it — 2%+ of its damage, the room counts it — is paid; the server's map was stale)
       // (24 Nov) …and only after being on that map WB_STAY ms: jumping in from another map as it falls pays nothing
       if (this.mem.mapAt && Date.now() - this.mem.mapAt < WB_STAY && !(Number(p.share) >= 0.05)) { this.send({ t: 'pay', sid: p.sid, r: { refused: 'quiet' }, own: {} }); return; }   // (jumped in as it fell, barely hit: no pay, no message)
-      if (this.mem.map !== p.n) { this.mem.map = p.n; this.mem.dmgT = Date.now() - 10000; }
+      // (🐞 4 Dec: a boss paid after the hero went home left the server thinking he was still on the boss's map — the village-only
+      //  class ticket / weapon change said 'go home first' in the village; the boss's map is used for this pay only)
+      const wbBack = this.mem.mapAt && this.mem.map !== p.n ? this.mem.map : null;
+      if (this.mem.map !== p.n) { this.mem.map = p.n; if (wbBack === null) this.mem.dmgT = Date.now() - 10000; }
       const eb = this.eSnap(), out = this.run('wbKill', { sid: p.sid, key: p.key, kind: p.kind, lv: p.lv, share: p.share, killer: !!p.killer });
+      if (wbBack !== null) this.mem.map = wbBack;
       this.eAdd('wbKill', eb); await this.sboxGrant(out); await this.sslGrant(out); this.send({ t: 'pay', sid: p.sid, ...out }); return;
     }
     const st = p.n === WILD ? null : isHeaven(p.n) ? heavenStage() : isDivine(p.n) ? divStage(p.n) : STAGES[p.n - 1], L = st?.land, mob = L ? [...L.mobs, L.boss].find(m => m.key === p.key) : null;
