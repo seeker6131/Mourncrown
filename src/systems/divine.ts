@@ -48,13 +48,15 @@ export const awakeMult = (it: InvItem) => awakeK(it.dv);
 export const canBless = (it: InvItem) => rarOfIt(it) >= 4 && awakeOf(it) < AWAKE_MAX && !itemDef(it.id).god && ['weapon', 'armor', 'helmet', 'boots', 'accessory'].includes(itemDef(it.id).type);
 /** divine power of one awakened piece: 6 per stage (Legend 4), +2 per upgrade above +10 */
 export const blessDp = (it: InvItem) => { const a = awakeOf(it); return a && rarOfIt(it) >= 4 ? a * (rarOfIt(it) >= 5 ? 6 : 4) + DP_BLESS_UPG * Math.max(0, (it.upg ?? 0) - 10) : 0; };
-export interface DpParts { god: number; lv: number; stars: number; set: number; bless: number; total: number }
+/** ⚜ (director 4 Dec: "GOD upgraded past +10 gives divine power") a GOD Set piece: +2 per upgrade above +10 (+15 = +10; the 5 pieces full = +50) */
+export const godUpDp = (it: InvItem) => itemDef(it.id).god ? DP_BLESS_UPG * Math.max(0, (it.upg ?? 0) - 10) : 0;
+export interface DpParts { god: number; lv: number; stars: number; set: number; bless: number; gup: number; total: number }
 export function divineParts(s: GameState): DpParts {
   const eq = equippedItems(s), god = isGodForm(s);
   const nSet = eq.filter(i => i.set === 'divine').length;
   const set = (nSet >= 3 ? DP_SET3 : nSet >= 2 ? DP_SET2 : 0) * (god ? 2 : 1);
-  const stars = paraView(s).lv * DP_STAR, bless = eq.reduce((a, i) => a + blessDp(i), 0), g = god ? DP_GOD : 0, lv = dpOfLevel(s.level);
-  return { god: g, lv, stars, set, bless, total: g + lv + stars + set + bless };
+  const stars = paraView(s).lv * DP_STAR, bless = eq.reduce((a, i) => a + blessDp(i), 0), gup = eq.reduce((a, i) => a + godUpDp(i), 0), g = god ? DP_GOD : 0, lv = dpOfLevel(s.level);
+  return { god: g, lv, stars, set, bless, gup, total: g + lv + stars + set + bless + gup };
 }
 export const divinePower = (s: GameState) => divineParts(s).total;
 

@@ -11,6 +11,7 @@ crafting, the room's HP); the game only shows it. Update this file whenever a nu
 | each glory star (`paraView(s).lv`) | 1 (`DP_STAR`) |
 | GOD Set (set `divine`) worn: 2 / 3+ pieces | 10 / 25 — ×2 in god form |
 | each worn awakened piece (`blessDp`) | 6 a stage (Legend 4) + 2 per upgrade above +10 |
+| each worn GOD piece (`godUpDp`, director 4 Dec) | 2 per upgrade above +10 (+15 = 10; all 5 = 50) |
 
 Used ONLY in divine content (maps 510 / 520 / 530 and the sky dungeon 550). PvP and the old maps never see it.
 - Damage dealt there — `divK(dp, req)`: `1 + dp/100` when dp ≥ req, else `(1 + dp/100) · max(0.05, (dp/req)²)`.

@@ -14,6 +14,13 @@ function wear(s: ReturnType<typeof hero>, items: Partial<InvItem>[]) {
 }
 
 describe('🌑 divine power', () => {
+  it('⚜ GOD pieces upgraded above +10: +2 divine power a level while worn (+15 on all 5 = +50)', () => {
+    const s = hero(), slots = ['weapon', 'armor', 'helmet', 'boots', 'accessory'] as const, ids = ['god_staff', 'god_armor', 'god_helm', 'god_boots', 'god_amulet'];
+    ids.forEach((id, i) => { const it = { uid: 950 + i, id, qty: 1, upg: 15, rar: 5, set: 'divine' } as InvItem; s.inventory.push(it); s.equip[slots[i]] = it.uid; });
+    expect(divineParts(s).gup).toBe(50); expect(divineParts(s).total).toBe(50 + 50 + 50 + 50);
+    s.inventory.find(i => i.uid === 950)!.upg = 10; expect(divineParts(s).gup).toBe(40);
+    s.equip.armor = undefined as never; expect(divineParts(s).gup).toBe(30);   // (in the bag: nothing)
+  });
   it('level (Lv90 30 … Lv100 50) + god form 50 + 1 per star', () => {
     const s = hero(); (s as any).para = { lv: 120, exp: 0, pts: { atk: 0, hp: 0, def: 0, crit: 0 } };
     expect(divinePower(s)).toBe(220);

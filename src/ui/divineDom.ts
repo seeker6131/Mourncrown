@@ -24,7 +24,7 @@ const box = (id: string, w = 360) => {
   o.onclick = e => { if (e.target === o) o.remove(); };
   o.appendChild(b); document.body.appendChild(o); return { o, b };
 };
-const dpLine = (s: GameState) => { const p = divineParts(s); return `⚜ ${tr('พลังเทพ')} <b style="color:#ffe680">${p.total}</b> <span style="opacity:.75;font-size:11px">(${tr('เลเวล')} ${p.lv} • ${tr('ร่างเทพ')} ${p.god} • ${tr('ดาว')} ${p.stars} • ${tr('เซ็ต')} ${p.set} • ${tr('ปลุกเทพ')} ${p.bless})</span>`; };
+const dpLine = (s: GameState) => { const p = divineParts(s); return `⚜ ${tr('พลังเทพ')} <b style="color:#ffe680">${p.total}</b> <span style="opacity:.75;font-size:11px">(${tr('เลเวล')} ${p.lv} • ${tr('ร่างเทพ')} ${p.god} • ${tr('ดาว')} ${p.stars} • ${tr('เซ็ต')} ${p.set} • ${tr('ปลุกเทพ')} ${p.bless}${p.gup ? ` • ${tr('ตีบวก GOD')} ${p.gup}` : ''})</span>`; };
 
 /** the three divine maps: tap one → the channel chooser → go */
 export function divMapPick(s: GameState, go: (n: number) => void, all = false, goSky?: (t: number) => void) {

@@ -41,7 +41,7 @@ export function itemSources(d: ItemDef): string[] {
   if (d.id.startsWith('gem_')) out.push('ผลึกเรืองแสงในเหมืองป่าดงดิบ (หายาก)');
   if (d.pick !== undefined) out.push('🎡 กงล้อทอง / ตู้สุ่มปีก');
   if (d.tok) out.push('ทำจากปีก / พาหนะของตัวเอง (กระเป๋า → 📜 ทำใบโอน) / เทรด / ตลาดผู้เล่น');
-  if (isGear(d)) out.push(d.god ? 'ฟาร์มในแดนเทพ (มอน / มอนทอง / บอส — ยาก) • เทรด / ตลาดผู้เล่นได้' : 'ดรอปจากมอน / บอส / ตู้สุ่ม / ตลาดผู้เล่น');   // (⚜ GOD Set: farmed only)
+  if (isGear(d)) out.push(d.god ? 'ฟาร์มในแดนเทพ (มอน / มอนทอง / บอส — ยาก) • เทรด / ตลาดผู้เล่นได้ • ตีบวกเกิน +10: พลังเทพ +2 ต่อขั้น' : 'ดรอปจากมอน / บอส / ตู้สุ่ม / ตลาดผู้เล่น');   // (⚜ GOD Set: farmed only)
   return out;
 }
 /** 🔧 what it is used for and where */
