@@ -6,7 +6,7 @@ import { derive } from '../src/systems/stats';
 import { divStage, skyLand, isDivine, DIV_MAPS } from '../src/world/stages';
 import { MONSTERS } from '../src/data/monsters';
 
-const gearOf = (type: string, rar: number) => Object.values(ITEMS).find(d => d.type === type && d.rarity === rar)!.id;
+const gearOf = (type: string, rar: number) => Object.values(ITEMS).find(d => d.type === type && d.rarity === rar && !d.god)!.id;
 function hero() { const s = newGameState(); s.level = 100; s.cls = 'mage'; s.tier = 4; s.useTier = 4; return s; }
 function wear(s: ReturnType<typeof hero>, items: Partial<InvItem>[]) {
   const slots = ['weapon', 'armor', 'helmet', 'boots', 'accessory'] as const;
@@ -14,12 +14,25 @@ function wear(s: ReturnType<typeof hero>, items: Partial<InvItem>[]) {
 }
 
 describe('🌑 divine power', () => {
-  it('⚜ GOD pieces upgraded above +10: +2 divine power a level while worn (+15 on all 5 = +50)', () => {
+  it('⚜ per piece (Lv100+): GOD 160 +20/level to +10 +40/level above; 5 of one set ×1.5', () => {
     const s = hero(), slots = ['weapon', 'armor', 'helmet', 'boots', 'accessory'] as const, ids = ['god_staff', 'god_armor', 'god_helm', 'god_boots', 'god_amulet'];
     ids.forEach((id, i) => { const it = { uid: 950 + i, id, qty: 1, upg: 15, rar: 5, set: 'divine' } as InvItem; s.inventory.push(it); s.equip[slots[i]] = it.uid; });
-    expect(divineParts(s).gup).toBe(50); expect(divineParts(s).total).toBe(50 + 50 + 50 + 50);
-    s.inventory.find(i => i.uid === 950)!.upg = 10; expect(divineParts(s).gup).toBe(40);
-    s.equip.armor = undefined as never; expect(divineParts(s).gup).toBe(30);   // (in the bag: nothing)
+    expect(divineParts(s).gear).toBe(560 * 5); expect(divineParts(s).full).toBe(1400); expect(divineParts(s).total).toBe(50 + 50 + 4200);
+    s.inventory.find(i => i.uid === 950)!.upg = 10; expect(divineParts(s).gear).toBe(560 * 4 + 360);
+    s.inventory.find(i => i.uid === 950)!.upg = 0; expect(divineParts(s).gear).toBe(560 * 4 + 160);
+    s.equip.armor = undefined as never; expect(divineParts(s).gear).toBe(560 * 3 + 160); expect(divineParts(s).full).toBe(0);   // (in the bag: nothing, the set is broken)
+  });
+  it('per piece: SL 10 (+2 above +10, +10 set piece, +6 an awakening stage); Legend only its awakening; mixes add up', () => {
+    const s = hero(); wear(s, [{ rar: 5, upg: 15 }, { rar: 5, upg: 10, set: 'glass' }, { rar: 5, upg: 15, dv: 5, set: 'glass' }, { rar: 4, upg: 10 }, { rar: 4, dv: 1, upg: 15 }]);
+    expect(divineParts(s).gear).toBe(20 + 20 + 60 + 0 + 14); expect(divineParts(s).full).toBe(0);
+  });
+  it('below Lv100 nothing changes: the old GOD set 2/3 pieces', () => {
+    const s = hero(); s.level = 99; wear(s, [{ set: 'divine' }, { set: 'divine' }, { set: 'divine' }]);
+    expect(divineParts(s).gear).toBe(50);
+  });
+  it('pay a kill: full up to ~350 divine power, less above', async () => {
+    const { divPayK } = await import('../src/systems/divine');
+    expect(divPayK(350, 530)).toBe(1); expect(divPayK(4300, 530)).toBeLessThan(0.2); expect(divPayK(4300, 530)).toBeGreaterThan(0.15);
   });
   it('level (Lv90 30 … Lv100 50) + god form 50 + 1 per star', () => {
     const s = hero(); (s as any).para = { lv: 120, exp: 0, pts: { atk: 0, hp: 0, def: 0, crit: 0 } };
@@ -27,15 +40,9 @@ describe('🌑 divine power', () => {
     s.useTier = 3; expect(divinePower(s)).toBe(170);
     s.level = 90; expect(divineParts(s).lv).toBe(30); s.level = 89; expect(divineParts(s).lv).toBe(0);
   });
-  it('divine set 2/3 pieces, ×2 in god form; other sets give none', () => {
-    const s = hero(); wear(s, [{ set: 'divine' }, { set: 'divine' }, { set: 'crown' }]);
-    expect(divineParts(s).set).toBe(20);
-    s.inventory.find(i => i.uid === 902)!.set = 'divine'; expect(divineParts(s).set).toBe(50);
-    s.useTier = 2; expect(divineParts(s).set).toBe(25);
-  });
   it('awakened L/SL: 6 per stage (Legend 4) + 2 per upgrade above +10; 5 stages; GOD and lower never', () => {
     const s = hero(); wear(s, [{ rar: 5, dv: 2, upg: 13 }, { rar: 5, upg: 15 }, { rar: 4, dv: 1, upg: 15 }, { rar: 3 }, { rar: 5, dv: 5 }]);
-    expect(divineParts(s).bless).toBe(12 + 6 + 4 + 10 + 30);
+    expect(divineParts(s).gear).toBe((10 + 6 + 12) + (10 + 10) + (4 + 10) + 0 + (10 + 30));
     expect(canBless(s.inventory[1])).toBe(true); expect(canBless(s.inventory[0])).toBe(true); expect(canBless(s.inventory[2])).toBe(true);
     expect(canBless(s.inventory[3])).toBe(false); expect(canBless(s.inventory[4])).toBe(false);
     expect(canBless({ uid: 1, id: 'god_sword', qty: 1, upg: 0 })).toBe(false);

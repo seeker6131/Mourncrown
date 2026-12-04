@@ -50,14 +50,35 @@ export const canBless = (it: InvItem) => rarOfIt(it) >= 4 && awakeOf(it) < AWAKE
 export const blessDp = (it: InvItem) => { const a = awakeOf(it); return a && rarOfIt(it) >= 4 ? a * (rarOfIt(it) >= 5 ? 6 : 4) + DP_BLESS_UPG * Math.max(0, (it.upg ?? 0) - 10) : 0; };
 /** ⚜ (director 4 Dec: "GOD upgraded past +10 gives divine power") a GOD Set piece: +2 per upgrade above +10 (+15 = +10; the 5 pieces full = +50) */
 export const godUpDp = (it: InvItem) => itemDef(it.id).god ? DP_BLESS_UPG * Math.max(0, (it.upg ?? 0) - 10) : 0;
-export interface DpParts { god: number; lv: number; stars: number; set: number; bless: number; gup: number; total: number }
+/** ⚜ (director 4 Dec: "a real system — any mix of pieces: GOD > SL set awakened > SL awakened > SL set > SL > Legend, all 5
+ *  pieces, GOD +15 full kills in 2-3 s; nobody goes down; nothing below Lv100 changes") divine power PER PIECE worn, Lv100+:
+ *  GOD 160, +20 a level up to +10, +40 a level +11..+15 (+15 = 560) · SL 10, +2 a level above +10, +10 if it is a set piece ·
+ *  awakening 6 a stage (Legend 4; Legend pieces give nothing else) · all 5 pieces of one set: the gear's divine power ×1.5 */
+export const DPP_GOD = 160, DPP_GOD_UP = 20, DPP_GOD_UP2 = 40, DPP_SL = 10, DPP_SL_SET = 10, DPP_FULL = 1.5, DPP_LV = 100;
+export function pieceDp(it: InvItem) {
+  const d = itemDef(it.id), u = it.upg ?? 0;
+  if (d.god) return DPP_GOD + DPP_GOD_UP * Math.min(10, u) + DPP_GOD_UP2 * Math.max(0, u - 10);
+  if (rarOfIt(it) >= 5) return DPP_SL + DP_BLESS_UPG * Math.max(0, u - 10) + (it.set && it.set !== 'divine' ? DPP_SL_SET : 0) + awakeOf(it) * 6;
+  return blessDp(it);   // (Legend: only its awakening, as before)
+}
+/** the 5 gear slots all of one set */
+export const fullSet = (eq: InvItem[]) => eq.length >= GEAR_SLOTS.length && !!eq[0].set && eq.every(i => i.set === eq[0].set);
+export interface DpParts { god: number; lv: number; stars: number; gear: number; full: number; total: number }
 export function divineParts(s: GameState): DpParts {
   const eq = equippedItems(s), god = isGodForm(s);
-  const nSet = eq.filter(i => i.set === 'divine').length;
-  const set = (nSet >= 3 ? DP_SET3 : nSet >= 2 ? DP_SET2 : 0) * (god ? 2 : 1);
-  const stars = paraView(s).lv * DP_STAR, bless = eq.reduce((a, i) => a + blessDp(i), 0), gup = eq.reduce((a, i) => a + godUpDp(i), 0), g = god ? DP_GOD : 0, lv = dpOfLevel(s.level);
-  return { god: g, lv, stars, set, bless, gup, total: g + lv + stars + set + bless + gup };
+  const stars = paraView(s).lv * DP_STAR, g = god ? DP_GOD : 0, lv = dpOfLevel(s.level);
+  let gear: number, full = 0;
+  if (s.level >= DPP_LV) { gear = eq.reduce((a, i) => a + pieceDp(i), 0); if (fullSet(eq)) full = Math.round(gear * (DPP_FULL - 1)); }
+  else {   // (below Lv100: the old rules, untouched — the GOD set 2/3 pieces, awakening, GOD upgrades)
+    const nSet = eq.filter(i => i.set === 'divine').length;
+    gear = (nSet >= 3 ? DP_SET3 : nSet >= 2 ? DP_SET2 : 0) * (god ? 2 : 1) + eq.reduce((a, i) => a + blessDp(i) + godUpDp(i), 0);
+  }
+  return { god: g, lv, stars, gear, full, total: g + lv + stars + gear + full };
 }
+/** (director 4 Dec: "less EXP and feathers, balanced") the faster kills of high divine power pay less a kill on the divine
+ *  maps: divine power up to ~350 pays in full; above it a kill pays (4.5 / damage K)^0.75 — GOD +15 farms ~2.5× its old rate an hour, not ×15 */
+export const PAY_REF_K = 4.5, PAY_POW = 0.75;
+export function divPayK(dp: number, n: number) { const m = divMapOf(n); if (!m) return 1; return Math.min(1, (PAY_REF_K / divK(dp, m.req)) ** PAY_POW); }
 export const divinePower = (s: GameState) => divineParts(s).total;
 
 /** damage dealt in divine content: 1 + dp/100 when the hero meets the requirement; far below it the hits fade to 5% */

@@ -111,7 +111,7 @@ describe('⚜ the divine forge (server)', () => {
     expect((handlers.forge(s, { what: 'bless', uid: a.uid }, ctx(t += 2000)) as { refused?: string }).refused).toBe('sl');
     expect(g0 - s.gold).toBe(AWAKE_COST.reduce((x, c) => x + c.gold, 0)); expect(n0 - s.inventory.filter(i => i.id === sl.id).length).toBe(9);
     expect(s.inventory.some(i => i.set === 'soul')).toBe(true); expect(countItem(s, 'mat_feather')).toBe(0); expect(countItem(s, 'mat_godheart')).toBe(0);
-    s.equip.armor = a.uid; expect(divinePower(s)).toBe(50 + 50 + 30 + 4);   // (level 50 + god form 50 + 5 stages ×6 + 2·2 for +12)
+    s.equip.armor = a.uid; expect(divinePower(s)).toBe(50 + 50 + 10 + 30 + 4);   // (level 50 + god form 50 + SL piece 10 + 5 stages ×6 + 2·2 for +12)
     expect((handlers.forge(s, { what: 'crown' }, ctx(t += 2000)) as { refused?: string }).refused).toBe('mats');
     addItem(s, 'mat_crown', 10); expect((handlers.forge(s, { what: 'crown' }, ctx(t += 2000)) as { ok?: boolean }).ok).toBe(true);
     expect(titlesOf(s)).toContain(CROWN_TITLE); expect((handlers.forge(s, { what: 'crown' }, ctx(t += 2000)) as { refused?: string }).refused).toBe('owned');
