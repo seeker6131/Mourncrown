@@ -48,7 +48,7 @@ export function promoGive(s: GameState, n: number, rnd: () => number, now = Date
     const x = promoRoll(rnd);
     if (x.k === 'sl') { const b = pickBase(rnd, 5, cls), g = makeGear(rnd, b.id); loot.push({ id: b.id, qty: 1, rar: g.rar, aff: g.aff }); res.sl.push({ id: b.id }); continue; }
     if (x.k === 'set') {
-      const set = setIds[Math.floor(rnd() * setIds.length)], slots = [...GEAR_SLOTS].sort(() => rnd() - 0.5).slice(0, 3);
+      const set = setIds[Math.floor(rnd() * setIds.length)], slots = [...GEAR_SLOTS].sort(() => rnd() - 0.5).slice(0, 1);   // (director 4 Dec: never a whole set at once — one piece)
       for (const slot of slots) { const b = pickBase(rnd, 4, cls, slot), g = makeGear(rnd, b.id); loot.push({ id: b.id, qty: 1, rar: g.rar, aff: g.aff, set }); }
       res.sets.push({ set }); continue;
     }

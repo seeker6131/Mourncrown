@@ -1554,7 +1554,7 @@ export class TopDownScene extends Phaser.Scene {
     bus.emit(EV.TOAST, `🎁 ผ่านดันเจี้ยน! 💰${r.gold.toLocaleString()} + ผลึกมานา ${r.shards}`, '#ffd84a');
     for (const g of r.gear) { const dz = (g as { dis?: { shards: number; cores: number } }).dis; if (dz) { bus.emit(EV.TOAST, `⚙ ${idef(g.id).name} → ${idef('mana_shard').name} x${dz.shards}${dz.cores ? ` + ${idef('ancient_core').name} x${dz.cores}` : ''}`, '#b8a8ff'); continue; }   // (👑 dismantled by the VIP setting)
       bus.emit(EV.TOAST, g.set && SETS[g.set] ? `◆ ${SETS[g.set].name}: ${idef(g.id).name}` : `◆ ${idef(g.id).name}`, g.set && SETS[g.set] ? '#' + SETS[g.set].col.toString(16).padStart(6, '0') : '#ffe7a0'); bus.emit('loot:popup', { id: g.id, rar: g.rar, set: g.set }); }
-    { const lk = (r as { lucky?: { set: string; rar: number } }).lucky; if (lk && SETS[lk.set]) { sfx.levelUp(); this.cameras.main.flash(500, 255, 230, 140); bus.emit(EV.TOAST, `🍀 โชคดีมาก! ได้ ${SETS[lk.set].name} ครบชุด 3 ชิ้น (${lk.rar >= 5 ? 'SL' : lk.rar >= 4 ? 'Legend' : 'Super Rare'}) — รับที่ 📬 จดหมาย`, '#9fffb0'); } }   // (🍀 the lucky set of the 3 days)
+    { const lk = (r as { lucky?: { set: string; rar: number } }).lucky; if (lk && SETS[lk.set]) { sfx.levelUp(); this.cameras.main.flash(500, 255, 230, 140); bus.emit(EV.TOAST, `🍀 โชคดีมาก! ได้ชิ้น ${SETS[lk.set].name} (${lk.rar >= 5 ? 'SL' : lk.rar >= 4 ? 'Legend' : 'Super Rare'}) — รับที่ 📬 จดหมาย`, '#9fffb0'); } }   // (🍀 the lucky set of the 3 days)
     { const pp = this.landing(this.hero.x + 40, this.hero.y) ?? { x: this.hero.x, y: this.hero.y }; this.addPortal(pp.x, pp.y, 0, 'กลับหมู่บ้าน'); } saveGame(S()); bus.emit(EV.STATE_CHANGED);
     this.dungeonAgain();
   }

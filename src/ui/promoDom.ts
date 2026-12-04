@@ -54,7 +54,7 @@ const CSS = `
 #mc-promo .go{background:linear-gradient(180deg,#ff8a3a,#b03a1a);font-size:15px}
 #mc-promo .e{min-height:15px;font-size:12px;color:#ff8a6a;text-align:center}
 #mc-promo .win{padding:8px;border-radius:10px;background:linear-gradient(135deg,rgba(255,215,90,.2),rgba(255,74,90,.2));border:2px solid #ff4a5a;font-size:16px;font-weight:900;color:#ff6a7a;text-align:center}`;
-const NAME: Record<string, string> = { sl: 'อุปกรณ์ระดับ SL (ตรงอาชีพ)', set: 'เซ็ต Legend ครบชุด 3 ชิ้น', gold: 'ทอง 20,000-50,000' };
+const NAME: Record<string, string> = { sl: 'อุปกรณ์ระดับ SL (ตรงอาชีพ)', set: 'ชิ้นเซ็ต Legend 1 ชิ้น', gold: 'ทอง 20,000-50,000' };
 const COL: Record<string, string> = { sl: '#ff4a5a', set: '#ffa53a' };
 const icon = (id: string) => { const u = iconUrl(itemDef(id).icon ?? ''); return u ? `<img class="ic" src="${u}">` : ''; };
 const ICON_OF: Record<string, string> = { sl: 'sword5', set: 'armor4', gold: '' };
@@ -160,7 +160,7 @@ export function openPromo(start?: 'send' | 'open' | 'rate') {
 
 function result(r: PromoResult) {
   const big = [...r.sl.map(x => `<div class="win">${icon(x.id)}${tr('อุปกรณ์ SL')}: ${itemDef(x.id).name}</div>`),
-    ...r.sets.map(x => `<div class="win" style="border-color:#ffa53a;color:#ffb85a">🛡 ${tr('เซ็ต Legend ครบชุด')}: ${SETS[x.set]?.name ?? x.set}</div>`)].join('');
+    ...r.sets.map(x => `<div class="win" style="border-color:#ffa53a;color:#ffb85a">🛡 ${tr('ชิ้นเซ็ต Legend')}: ${SETS[x.set]?.name ?? x.set}</div>`)].join('');
   const items = r.items.map(i => `<span style="display:inline-block;margin:2px 8px">${icon(i.id)}${itemDef(i.id).name} x${i.qty}</span>`).join('');
   const w = shell(`<div class="hd">${icon(PROMO)}<b>🎁 ${tr('เปิด')} ${r.n} ${tr('กล่อง')}</b></div>${big}
     <div style="text-align:center">${items}${r.gold ? `<span style="display:inline-block;margin:2px 8px;color:#ffd84a">💰 ${r.gold.toLocaleString()} ${tr('ทอง')}</span>` : ''}</div>

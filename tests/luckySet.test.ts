@@ -5,12 +5,12 @@ import { luckyPieces, luckyRar, luckyReady, luckySlot, luckyRestEnd, setBlocked,
 import { itemDef } from '../src/data/items';
 
 describe('🍀 the lucky set of the 3 days', () => {
-  it('a full set: 3 pieces of one set, 3 different gear slots, the rolled rarity', () => {
+  it('one set piece (never a whole set at once), the rolled rarity', () => {
     let i = 0; const rnd = () => ((i++ * 0.37) % 1);
     for (const rar of [3, 4, 5]) {
       const p = luckyPieces(rnd, rar, 'sword', 'glass');
-      expect(p).toHaveLength(3);
-      expect(new Set(p.map(q => itemDef(q.id).type)).size).toBe(3);
+      expect(p).toHaveLength(1)   // (director 4 Dec: never a whole set at once);
+      expect(new Set(p.map(q => itemDef(q.id).type)).size).toBe(1);
       expect(p.every(q => q.set === 'glass' && itemDef(q.id).rarity === rar && q.rar === rar)).toBe(true);
     }
   });

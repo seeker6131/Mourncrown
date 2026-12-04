@@ -23,7 +23,7 @@ it('📣 SL and a full Legend set go to the mailbox (with the set name); a full 
   expect(res.sl.length).toBeGreaterThan(0); expect(res.sets.length).toBeGreaterThan(0);
   const loot = mailOf(s).flatMap(m => m.loot ?? []);
   expect(loot.filter(l => l.rar === 5 && !l.set).length).toBe(res.sl.length);
-  const setLoot = loot.filter(l => l.set); expect(setLoot.length).toBe(res.sets.length * 3);
+  const setLoot = loot.filter(l => l.set); expect(setLoot.length).toBe(res.sets.length);   // (director 4 Dec: one set piece, never a whole set)
   expect(setLoot.every(l => itemDef(l.id).rarity === 4)).toBe(true);
   expect(loot.some(l => !itemDef(l.id).type.match(/weapon|armor|helmet|boots|accessory/))).toBe(true);   // (small prizes that did not fit: in the letter too)
 });

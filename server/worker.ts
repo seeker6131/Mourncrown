@@ -2437,11 +2437,11 @@ export class Player {
     const row = await this.env.DB.prepare("INSERT INTO kv (k, v, at) VALUES (?1, ?2, ?3) ON CONFLICT(k) DO NOTHING RETURNING v").bind('lucky_set:' + luckySlot(now), this.id, now).first<{ v: string }>().catch(() => null);
     if (!row) return;   // (someone has it already this time)
     const rar = luckyRar(Math.random), loot = luckyPieces(Math.random, rar, (st as { cls?: string }).cls, set);
-    if (!addLootMail(st, { from: '🍀 โชคดีจากดันเจี้ยน', title: `${SETS[set].name} ครบชุด 3 ชิ้น!`, text: 'โชคดีมาก! คุณได้เซ็ตครบชุดจากดันเจี้ยน — รับของได้เลย' }, loot, now)) return;
+    if (!addLootMail(st, { from: '🍀 โชคดีจากดันเจี้ยน', title: `${SETS[set].name} 1 ชิ้น!`, text: 'โชคดีมาก! คุณได้ชิ้นเซ็ตจากดันเจี้ยน — รับของได้เลย' }, loot, now)) return;
     st.luckyAt = now; (st as { luckyUntil?: number }).luckyUntil = luckyRestEnd(now, Math.random); r.lucky = { set, rar }; out.own.mail = st.mail as never; this.dirty = true;
-    await flag(this.env, this.id, 'lucky:' + rar, `${set} x3 (slot ${luckySlot(now)})`);
+    await flag(this.env, this.id, 'lucky:' + rar, `${set} x1 (slot ${luckySlot(now)})`);
     const name = String((st as { name?: string }).name ?? 'ผู้เล่น'), tier = rar >= 5 ? 'SL' : rar >= 4 ? 'Legend' : 'Super Rare';
-    this.state.waitUntil?.(this.env.ROOM.get(this.env.ROOM.idFromName('chat-world')).fetch(new Request('https://r/say', { method: 'POST', body: JSON.stringify({ text: `🍀 ${name} โชคดี! ได้ ${SETS[set].name} ระดับ ${tier} ครบชุด 3 ชิ้นจากดันเจี้ยน` }) })).catch(() => undefined));
+    this.state.waitUntil?.(this.env.ROOM.get(this.env.ROOM.idFromName('chat-world')).fetch(new Request('https://r/say', { method: 'POST', body: JSON.stringify({ text: `🍀 ${name} โชคดี! ได้ชิ้น ${SETS[set].name} ระดับ ${tier} จากดันเจี้ยน` }) })).catch(() => undefined));
     await this.later();
   }
   private async sboxGrant(out: { r: unknown; own: St }) {
