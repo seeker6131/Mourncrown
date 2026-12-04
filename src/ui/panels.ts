@@ -448,7 +448,7 @@ export class Panels implements GuildHost {
     const CLS_TH: Record<string, string> = { sword: '⚔ สายดาบ', archer: '🏹 สายธนู', mage: '✦ สายเวท', cleric: '✚ สายนักบวช' };
     const out = [(isGear(def) ? `★ ${RARITY_NAMES[rr]}` : RARITY_NAMES[def.rarity]) + (def.cls ? `  ${CLS_TH[def.cls]}` : isGear(def) ? '  ทุกสาย' : ''), gearKind(it), ...statLines(def, it)];
     if (def.cls && s.cls && s.cls !== 'novice' && def.cls !== s.cls) out.push('⚠ ไม่ตรงสายคุณ: ค่าพลังเหลือ 60%');
-    for (const a of it.aff ?? []) if (!(a.k === 'matk' && noMatk())) out.push('✦ ' + affixText(a as never));
+    for (const a of it.aff ?? []) out.push('✦ ' + affixText(affShown(a) as never));
     if (it.set) { const st = SETS[it.set]; if (st) out.push(`◆ ${st.name}`, `  2 ชิ้น: ${fxText(st.b2)}`, `  3 ชิ้น: ${fxText(st.b3)}`); }
     out.push(def.desc);
     return out.filter(Boolean).join('\n');
@@ -483,7 +483,7 @@ export class Panels implements GuildHost {
     const lines = statLines(def, it);
     let info = lines.join('\n');
     if (offCls) info += '\n⚠ ไม่ตรงสาย: ค่าพลังเหลือ 60%';
-    const aff = (it.aff ?? []).filter(a => !(a.k === 'matk' && noMatk())).map(a => '✦ ' + affixText(a as never)).join('\n');
+    const aff = (it.aff ?? []).map(a => '✦ ' + affixText(affShown(a) as never)).join('\n');
     if (aff) info += '\n' + aff;
     if (it.set) { const st = SETS[it.set], worn = GEAR_SLOTS.filter(sl => { const u = s.equip[sl]; return u != null && s.inventory.find(q => q.uid === u)?.set === it.set; }).length;
       info += `\n◆ ${st.name} (สวม ${worn}/5)\n  2 ชิ้น: ${fxText(st.b2)}\n  3 ชิ้น: ${fxText(st.b3)}\n  5 ชิ้น: พลังเทพจากอุปกรณ์ ×1.5 (Lv100+)`; }
@@ -3015,6 +3015,8 @@ export class Panels implements GuildHost {
 
 /** (director 29 Nov: "take MATK off — it does nothing") only the mage line uses MATK: other heroes don't see it on items or in their stats */
 const noMatk = () => S().cls !== 'mage';
+/** (director 5 Dec, option ข) a rolled MATK line counts as ATK for every class but the mage — shown that way too (stats.ts derive) */
+const affShown = (a: { k: string; v: number }) => a.k === 'matk' && noMatk() ? { ...a, k: 'atk' } : a;
 function statLines(def: ItemDef, it?: InvItem): string[] {
   const m = (it ? upgradeMult(it.upg) * rarMult(it) * awakeK(itemDv(S(), it)) : 1) * godK();   // (✦ the divine awakening, as the stats count it; ×10 in the god form)
   const out: string[] = [];

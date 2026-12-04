@@ -72,7 +72,7 @@ export function derive(s: GameState, paraK = 1): Derived {
     g.atk += (d.atk ?? 0) * m; g.matk += (d.matk ?? 0) * m; g.def += (d.def ?? 0) * m; g.hp += (d.hp ?? 0) * m;
     const rk = rarMult(it), rr = (v?: number) => Math.round((v ?? 0) * rk);   // (🌈 SSL ×1.2 on its own MP / crit / speed / luck too — player report 4 Dec: they read the same as SL; upgrades still don't raise these)
     g.mp += rr(d.mp); g.crit += rr(d.crit); g.aspd += rr(d.aspd); g.mf += rr(d.mf);
-    for (const a of it.aff ?? []) g[a.k] = (g[a.k] ?? 0) + a.v;
+    for (const a of it.aff ?? []) { const k = a.k === 'matk' && s.cls !== 'mage' ? 'atk' : a.k; g[k] = (g[k] ?? 0) + a.v; }   // (director 5 Dec, option ข: a rolled MATK line is ATK for every class but the mage — it was hidden and wasted a slot)
   }
   const bl = (t: string) => { const b = s.buildings?.find(q => q.type === t); return b ? (b.done && Date.now() < b.done ? b.level - 1 : b.level) : 0; };
   // trophies displayed in the player's house: small permanent bonuses by rarity (docs/GUILD_WAR.md 5)

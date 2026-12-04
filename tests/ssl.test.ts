@@ -49,3 +49,17 @@ describe('🌈 SSL base crit / luck (player report 4 Dec: "same as SL")', () => 
     expect(crit(SSL)).toEqual({ crit: 8, mf: 36 });
   });
 });
+
+describe('MATK line on gear (director 5 Dec, option ข)', () => {
+  it('counts as ATK for a non-mage, stays MATK for a mage', async () => {
+    const { equip } = await import('../src/systems/inventory');
+    const { derive } = await import('../src/systems/stats');
+    const gain = (cls: string) => {
+      const s = newGameState(); s.inventory = []; (s as { cls: string }).cls = cls; addItem(s, 'eye_of_dawn', 1, 0);
+      const it = s.inventory[s.inventory.length - 1]; it.aff = [{ k: 'matk', v: 100 }] as never; const b = derive(s); equip(s, it.uid); const d = derive(s);
+      return { atk: d.atk - b.atk, matk: d.matk - b.matk, atk0: (() => { it.aff = []; return derive(s).atk - b.atk; })() };
+    };
+    const w = gain('sword'); expect(w.atk).toBeGreaterThan(w.atk0);   // the line adds to ATK
+    const m = gain('mage'); expect(m.atk).toBe(m.atk0);               // a mage keeps it as MATK
+  });
+});
