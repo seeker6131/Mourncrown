@@ -16,7 +16,7 @@ export const CHAR_KEYS = [
   'cls', 'tier', 'look', 'useTier', 'outfit', 'prevOutfit', 'skillLv', 'skillPts', 'buff', 'elixir',
   'bossDefeated', 'bossFirst', 'tdq', 'tdKills', 'tdCasts', 'tdMaxMap', 'tut', 'tutBase', 'tutPaid', 'slPity',
   'dng', 'bounty', 'energy', 'heroHungry', 'auto', 'farm', 'pot', 'daily', 'kills', 'playTime', 'spX', 'pUnl',
-  'passive', 'clsT', 'umv',   // (🐞 30 Nov: the passive levels were the account's — passives.ts splitPassives; 📜 the class ticket — classTicket.ts)
+  'passive', 'clsT', 'umv', 'dvs',   // (🐞 30 Nov: the passive levels were the account's — passives.ts splitPassives; 📜 the class ticket — classTicket.ts)
 ] as const;
 export const FREE_SLOTS = 2, MAX_SLOTS = 4, SLOT_PRICE = 300;   // (💎 a slot past the free ones)
 
@@ -41,7 +41,7 @@ export function switchChar(s: GameState, slot: number): { ok: true } | { refused
   const next = p.alts?.[String(slot)]; if (!next) return { refused: 'slot' };
   splitPassives(s);
   const cur = take(p); for (const k of CHAR_KEYS) delete p[k];
-  Object.assign(p, next); p.passive ??= {}; p.clsT ??= null;   /* (empty, not missing: a missing field never reaches the game, which kept the other character's) */ p.alts = { ...(p.alts ?? {}), [String(me)]: cur }; delete p.alts[String(slot)];
+  Object.assign(p, next); p.passive ??= {}; p.clsT ??= null; p.dvs ??= {};   /* (empty, not missing: a missing field never reaches the game, which kept the other character's) */ p.alts = { ...(p.alts ?? {}), [String(me)]: cur }; delete p.alts[String(slot)];
   p.slot = slot;
   return { ok: true };
 }

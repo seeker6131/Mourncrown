@@ -115,7 +115,7 @@ export function upPassive(s: GameState, id: string): boolean {
  *  change of 23 Nov), then gold by level (a gold sink, never diamonds) */
 export const RESET_GOLD_PER_LV = 300;
 /** (director 29 Nov: "one free reset for everyone after the update" — the form passives came) */
-export const FREE_RESET_V = 2;
+export const FREE_RESET_V = 3;   // (director 4 Dec: one more free reset for everyone)
 export const resetCost = (s: GameState) => { const r = s as PS & { spReset?: number; spFreeV?: number }; return (r.spReset ?? 0) > 0 && (r.spFreeV ?? 0) >= FREE_RESET_V ? s.level * RESET_GOLD_PER_LV : 0; };
 /** the class a passive id belongs to (a class passive or a form passive) */
 export const passiveCls = (id: string): string | undefined => PASSIVE_BY_ID[id]?.cls ?? FORM_PASSIVE_BY_ID[id]?.cls;

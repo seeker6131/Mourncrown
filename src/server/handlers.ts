@@ -14,7 +14,7 @@ import { wpnConvert } from '../systems/wpnConvert';
 import { gearFuse } from '../systems/gearFuse';
 import { PVP, isPvp, PVP_LAND, dungeonHpK, HEAVEN, isHeaven, HEAVEN_LAND, heavenStage, HEAVEN_REQ, HEAVEN_MON, FPK, isFpk, FPK_LAND, fpkTier, isDivine, divIdx, DIV_LANDS, DIV_REQ_LV, SKY, isSky, SKY_CUR, skyLand } from '../world/stages';
 import { paraView } from '../systems/paragon';
-import { divMob, divK, divinePower, divMapOf, divPayK, DIV_PAY_MIN, DIV_HEART_K, GOD_DROP, GOD_OFF, godWeekTake, godPiece, godGear, forgeBless, forgeCrown, skyOf, skyMaxTier, skyMob, skyBoss, skyReq, skyLoot, skyGold, SKY_LV, SKY_RUNS, SKY_NEED, SKY_MIN_MS, SKY_SECS } from '../systems/divine';
+import { divMob, divK, divinePower, divMapOf, divPayK, DIV_PAY_MIN, DIV_HEART_K, GOD_DROP, GOD_OFF, godWeekTake, godPiece, godGear, forgeSlot, forgeCrown, skyOf, skyMaxTier, skyMob, skyBoss, skyReq, skyLoot, skyGold, SKY_LV, SKY_RUNS, SKY_NEED, SKY_MIN_MS, SKY_SECS } from '../systems/divine';
 import { FPK_MON, FPK_BOSS_LOOT, FPK_NO_PAY, FPK_GATE } from '../systems/fpk';
 import { PVP_REQ, PVP_FEE, PVP_GOLD, PVP_MON_HP, PVP_GATE, clearWarBag, warBag } from '../systems/pvp';
 import { brRound } from '../systems/br';
@@ -720,7 +720,7 @@ export const handlers = {
   /** ⚜ the divine forge (systems/divine.ts): awaken a Legend / SL piece one stage / the crown title */
   forge(s: GameState, a: { what?: string; slot?: string; uid?: number }, c: Ctx) {
     if (!rateOk('forge', 2, c.now)) return no('rate');
-    const r = a.what === 'bless' ? forgeBless(s, Math.floor(Number(a.uid) || 0)) : a.what === 'crown' ? forgeCrown(s) : { refused: 'what' };
+    const r = a.what === 'slot' ? forgeSlot(s, String(a.slot ?? '')) : a.what === 'crown' ? forgeCrown(s) : { refused: 'what' };
     return 'refused' in r ? no(r.refused) : r;
   },
   starTrade(s: GameState, a: { what: 'dragon' | 'cloud' }, c: Ctx) { if (!DWHEEL_OPEN && !c.admin) return no('closed'); const r = starTrade(s, a.what === 'cloud' ? 'cloud' : 'dragon'); return r === true ? { ok: true } : no(r); },

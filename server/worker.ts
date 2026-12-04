@@ -57,7 +57,8 @@ import { xmasGift } from '../src/systems/xmas';
 import { towerMonth } from '../src/systems/tower';
 import { MOUNTS } from '../src/data/mounts';
 import { isRaid, isHeaven, heavenStage, isWbMap, isArena, HEAVEN, HEAVEN_BANDS, HEAVEN_CH, isDivine, divStage } from '../src/world/stages';
-import { divinePower, divMapOf, divK, GOD_WEAPON, GOD_PIECE, pullGod } from '../src/systems/divine';
+import { divinePower, divMapOf, divK, GOD_WEAPON, GOD_PIECE, pullGodPay, dvToSlots } from '../src/systems/divine';
+import { grantComp, COMP_V } from '../src/systems/compGift';
 import { arenaEnds, arenaFightAt, arenaPhase, arenaRows, arenaResult, ARENA_RESPAWN_MS, ARENA_SHIELD_MS, type ArenaScore, type ArenaSession } from '../src/systems/arena';
 import { WB_EV_FIRST, WB_DAYS, WB_HP, WB_MIN, WB_BANDS, wbBand, wbOpen, milesCrossed, giveWb, rankReward, fmtDmg, type WbEv } from '../src/systems/worldBoss';
 import { TOWN_BLDS, TOWN_NAME, setTown, repairNeed, repairPoints, repairProgress, isRepaired, type TownRow, type TownBld } from '../src/systems/town';
@@ -2144,9 +2145,12 @@ export class Player {
     if (row) { this.st = JSON.parse(row.data); this.rev = row.rev; this.at = row.at; }
     // ⚜ (director 4 Dec: GOD pulled back from everyone but the admin) — every load, so a piece can never come back in
     if (this.st && !(this.env.ADMINS ?? '').split(',').includes(id)) {
-      const gone = pullGod(this.st as unknown as GameState);
-      if (gone.length) { this.dirty = true; try { await flag(this.env, id, 'godPull', gone.join(', ')); } catch { /* the note only */ } }
+      const { gone, gold } = pullGodPay(this.st as unknown as GameState);
+      if (gone.length) { this.dirty = true; try { await flag(this.env, id, 'godPull', `${gone.join(', ')} → ${gold.toLocaleString()} gold`); } catch { /* the note only */ } }
+      if (grantComp(this.st as unknown as GameState)) this.dirty = true;
     }
+    // ✦ (4 Dec) the old per-item awakenings → the character's slots (once: no piece keeps a stage after it)
+    if (this.st) { const n = dvToSlots(this.st as unknown as GameState); if (n) { this.dirty = true; try { await flag(this.env, id, 'dvSlots', `refunded ${n} stages`); } catch { /* the note only */ } } }
     this.loaded = true;
   }
   private async persist() {
@@ -2869,7 +2873,7 @@ export class Player {
     }
     if (u.pathname === '/wipe') {   // (the back office, 18 Nov: a cheater's account) the hero starts over: Lv1, nothing — the name stays
       const name = (this.st as { name?: string } | null)?.name ?? 'Aren';
-      const fresh = newGameState() as unknown as St & { name?: string }; fresh.name = name;
+      const fresh = newGameState() as unknown as St & { name?: string; compV?: number }; fresh.name = name; fresh.compV = COMP_V;
       this.st = fresh; this.mem = newMem(); this.dirty = true; await this.persist();
       for (const w of this.state.getWebSockets()) { try { w.close(1012, 'wiped'); } catch { /* gone */ } }   // (the game reconnects and takes the server's copy)
       return new Response('{}');
@@ -2909,6 +2913,7 @@ export class Player {
       if (!this.st) {   // a new account's first save: a fresh character (a save edited before going online brings nothing)
         this.st = startNewGame() as unknown as St; ensureHomeVillage(this.st as unknown as GameState);
         for (const k of CLIENT_KEYS) if (k in body.data) this.st[k] = body.data[k];
+        (this.st as { compV?: number }).compV = COMP_V;   // (🎁 the 4 Dec gift is for the heroes who were there, not new accounts)
       }
       else {
         const was = this.st.name;

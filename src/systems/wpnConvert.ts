@@ -17,7 +17,10 @@ export const CV_LINES = ['sword', 'archer', 'mage', 'cleric'] as const;
 export function cvTarget(rarity: number, cls: string): ItemDef | undefined {
   return Object.values(ITEMS).find(d => d.type === 'weapon' && d.cls === cls && d.rarity === rarity && !d.god);
 }
-type CS = GameState & { diamonds?: number };
+type CS = GameState & { diamonds?: number; freeCv?: number };
+/** (director 4 Dec: one free weapon change for everyone — systems/compGift.ts) the price this hero pays now */
+export const cvFree = (s: GameState) => ((s as CS).freeCv ?? 0) > 0;
+export const cvCostOf = (s: GameState, rarity: number): CvCost => cvFree(s) ? { dia: 0, gold: 0 } : cvCost(rarity);
 export type CvFail = 'item' | 'weapon' | 'same' | 'none' | 'equipped' | 'diamonds' | 'gold';
 export function cvCheck(s: GameState, uid: number, to: string): CvFail | null {
   const it = s.inventory.find(i => i.uid === uid); if (!it) return 'item';
@@ -25,7 +28,7 @@ export function cvCheck(s: GameState, uid: number, to: string): CvFail | null {
   if (!(CV_LINES as readonly string[]).includes(to) || d.cls === to) return 'same';
   if (!cvTarget(d.rarity, to)) return 'none';
   if (isEquipped(s, uid) && to !== s.cls) return 'equipped';   // (worn: only into the hero's own class — or take it off first)
-  const c = cvCost(d.rarity);
+  const c = cvCostOf(s, d.rarity);
   if (((s as CS).diamonds ?? 0) < c.dia) return 'diamonds';
   if (s.gold < c.gold) return 'gold';
   return null;
@@ -33,11 +36,11 @@ export function cvCheck(s: GameState, uid: number, to: string): CvFail | null {
 /** (server) change the weapon; the same uid keeps its +, rolls, set, place */
 export function wpnConvert(s: GameState, uid: number, to: string) {
   const f = cvCheck(s, uid, String(to)); if (f) return { refused: f };
-  const it = s.inventory.find(i => i.uid === uid)!, d = itemDef(it.id), nd = cvTarget(d.rarity, to)!, cost = cvCost(d.rarity);
+  const it = s.inventory.find(i => i.uid === uid)!, d = itemDef(it.id), nd = cvTarget(d.rarity, to)!, cost = cvCostOf(s, d.rarity), free = cvFree(s);
   const from = it.id;
   it.id = nd.id;
   if (it.aff) { const toMage = to === 'mage', wasMage = d.cls === 'mage'; if (toMage !== wasMage) it.aff = it.aff.map(a => (toMage && a.k === 'atk' ? { ...a, k: 'matk' } : !toMage && a.k === 'matk' ? { ...a, k: 'atk' } : a)); }
-  (s as CS).diamonds = ((s as CS).diamonds ?? 0) - cost.dia; s.gold -= cost.gold;
+  (s as CS).diamonds = ((s as CS).diamonds ?? 0) - cost.dia; s.gold -= cost.gold; if (free) (s as CS).freeCv = Math.max(0, ((s as CS).freeCv ?? 1) - 1);
   clampVitals(s);
   return { ok: true as const, from, to: nd.id, cost };
 }

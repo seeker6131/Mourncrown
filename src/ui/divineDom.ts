@@ -6,7 +6,11 @@ import type { GameState } from '../core/state';
 import { DIV_LANDS, DIV_MAPS, DIV_LV, DIV_REQ_LV, DIV_GOOD_LV } from '../world/stages';
 import { paraView } from '../systems/paragon';
 import { skyOf, skyMaxTier, skyReq, SKY_RUNS, SKY_TIERS, SKY_LV } from '../systems/divine';
-import { divineParts, divK, takeK, DIV_MAP, canBless, FORGE_CROWN, CROWN_TITLE, AWAKE_COST, AWAKE_FODDER, fodderFor, AWAKE_LV, AWAKE_MAX, AWAKE_PCT, awakeOf, blessDp } from '../systems/divine';
+import { divineParts, divK, takeK, DIV_MAP, FORGE_CROWN, CROWN_TITLE, AWAKE_COST, AWAKE_FODDER, slotFodder, AWAKE_LV, AWAKE_MAX, AWAKE_PCT, pieceDp } from '../systems/divine';
+import { slotStage, dvAffects } from '../systems/dvSlots';
+import { iconUrl } from '../core/gameRef';
+import { GEAR_SLOTS } from '../data/items';
+import dslotUrl from '../assets/ui/dslot.webp?url';
 import { countItem } from '../systems/inventory';
 import { itemDef, SLOT_TH, type EquipSlot } from '../data/items';
 import { titlesOf, SPECIAL_TITLES } from '../data/achievements';
@@ -77,10 +81,10 @@ export function openForge(s: GameState, done: () => void) {
   const draw = () => {
     const has = (id: string) => countItem(s, id), need = (id: string, n: number) => `<span style="color:${has(id) >= n ? '#9aff9a' : '#ff8a6a'}">${has(id)}/${n}</span>`;
     const g = (n: number) => `<span style="color:${s.gold >= n ? '#9aff9a' : '#ff8a6a'}">💰${n.toLocaleString()}</span>`;
-    const cand = s.inventory.filter(canBless).sort((x, y) => awakeOf(y) - awakeOf(x) || (y.rar ?? itemDef(y.id).rarity) - (x.rar ?? itemDef(x.id).rarity) || y.upg - x.upg), lvOk = s.level >= AWAKE_LV;
+    const lvOk = s.level >= AWAKE_LV;
     b.innerHTML = `<div style="font-size:15px;text-align:center;color:#ffe07a">⚜ ${tr('เตาหลอมเทพ')}</div><div style="text-align:center;margin:4px 0 8px">${dpLine(s)}</div>`
-      + `<div style="border:1px solid #6a5a2a;border-radius:10px;padding:7px 9px;margin:6px 0"><b>✦ ${tr('ปลุกพลังเทพ')}</b> <span style="font-size:11px;opacity:.8">(L / SL • Lv${AWAKE_LV}+)</span><br>`
-      + `<span style="font-size:11px;opacity:.85">${tr('ขั้นละ')} +${AWAKE_PCT}% ${tr('ค่าพลังชิ้นนั้น')} (${tr('ซ้อนกับตีบวก')}) • 🔥 ${tr('เผาชิ้นช่องเดียวกัน ความแรร์เดียวกัน')} ${AWAKE_FODDER.join('/')} (${tr('ไม่เผาชิ้นเซ็ต/ที่ใส่อยู่')}) • ${tr('สูงสุด')} ${AWAKE_MAX} ${tr('ขั้น')} • 🪶 ${has('mat_feather')} ✨ ${has('mat_skylight')} ❤ ${has('mat_godheart')}</span>`
+      + `<div style="border:1px solid #6a5a2a;border-radius:10px;padding:7px 9px;margin:6px 0"><b>✦ ${tr('ทำขั้นช่องตัวละคร')}</b> <span style="font-size:11px;opacity:.8">(Lv${AWAKE_LV}+)</span><br>`
+      + `<span style="font-size:11px;opacity:.85">${tr('ขั้นติดที่ตัวละคร เปลี่ยนอุปกรณ์ไม่เสียขั้น')} • ${tr('ของ L / SL ที่ใส่ช่องนั้น')} +${AWAKE_PCT}% ${tr('ต่อขั้น')} • 🔥 ${tr('เผา L / SL ช่องเดียวกัน')} ${AWAKE_FODDER.join('/')}</span>`
       + (lvOk ? '' : `<div style="color:#ff8a6a;font-size:11.5px;margin-top:3px">🔒 ${tr('ปลดล็อคที่')} Lv${AWAKE_LV}</div>`)
       + `<div data-sl style="display:flex;flex-direction:column;gap:4px;margin-top:5px"></div></div>`
       + `<div style="border:1px solid #6a5a2a;border-radius:10px;padding:7px 9px;margin:6px 0"><b>👑 ${tr('ฉายา')} ${SPECIAL_TITLES[CROWN_TITLE]}</b><br><span style="font-size:11.5px">👑 ${need('mat_crown', FORGE_CROWN.mat_crown)}</span> <button data-crown style="margin-left:6px;padding:3px 10px;border-radius:8px;border:1px solid #ffe07a;background:#4a3a10;color:#fff4d0;font:700 11px system-ui">${titlesOf(s).includes(CROWN_TITLE) ? '✅' : tr('แลก')}</button></div>`
@@ -89,24 +93,34 @@ export function openForge(s: GameState, done: () => void) {
       if (refused(r)) { sfx.error(); bus.emit(EV.TOAST, ({ mats: tr('วัตถุดิบไม่พอ'), gold: tr('ทองไม่พอ'), stone: tr('หินไม่พอ — เก็บในป่าดงดิบ / เหมืองหิน'), owned: tr('มีอยู่แล้ว'), fodder: tr('ชิ้นที่ใช้เผาไม่พอ'), level: `Lv${AWAKE_LV}+` } as Record<string, string>)[r.refused] ?? tr('ไม่สำเร็จ'), '#ff8a8a'); return; }
       sfx.levelUp(); bus.emit(EV.TOAST, ok, '#ffe680'); bus.emit(EV.STATE_CHANGED); done(); draw();
     });
-    const slb = b.querySelector('[data-sl]')!;
-    if (!cand.length) slb.innerHTML = `<span style="font-size:11px;opacity:.7">${tr('ไม่มีอุปกรณ์ L/SL ที่ปลุกได้')}</span>`;
-    for (const it of cand.slice(0, 12)) {
-      const a = awakeOf(it), c = AWAKE_COST[a], fn = AWAKE_FODDER[a], fh = fodderFor(s, it).length, dp = blessDp({ ...it, dv: a + 1 }) - blessDp(it), sl = (it.rar ?? itemDef(it.id).rarity) >= 5;
-      const row = document.createElement('div');
-      row.style.cssText = `padding:5px 8px;border-radius:8px;border:1px solid ${sl ? '#ff6a7a' : '#ffb040'};background:${sl ? '#3a1418' : '#3a2810'};font-size:11px`;
-      row.innerHTML = `<b style="font-size:11.5px">${sl ? 'SL' : 'L'} ${tr(itemDef(it.id).name)} +${it.upg}</b> <span style="color:#ffe680">✦${a} → ✦${a + 1}</span> <span style="opacity:.85">(+${(a + 1) * AWAKE_PCT}% • ⚜ +${dp})</span><br>`
-        + `🪶 ${need('mat_feather', c.mat_feather)}${c.mat_skylight ? ` • ✨ ${need('mat_skylight', c.mat_skylight)}` : ''}${c.mat_godheart ? ` • ❤ ${need('mat_godheart', c.mat_godheart)}` : ''} • ${g(c.gold)}${c.stone ? ` • <span style="color:${s.res.stone >= c.stone ? '#9aff9a' : '#ff8a6a'}">🪨 ${s.res.stone.toLocaleString()}/${c.stone.toLocaleString()}</span>` : ''} • 🔥 ${sl ? 'SL' : 'L'} <span style="color:${fh >= fn ? '#9aff9a' : '#ff8a6a'}">${fh}/${fn}</span> `;
-      const bt = document.createElement('button'); bt.textContent = tr('ปลุก'); bt.disabled = !lvOk;
-      bt.style.cssText = 'margin-left:4px;padding:2px 10px;border-radius:7px;border:1px solid #ffe07a;background:#4a3a10;color:#fff4d0;font:700 11px system-ui;cursor:pointer';
-      bt.onclick = () => { if (confirm(`✦ ${tr('ปลุกพลังเทพ')} ${tr(itemDef(it.id).name)} +${it.upg} ✦${a} → ✦${a + 1}?\n\n`
-        + `${tr('เสีย')}: 🪶 ${tr('ขนนกเทวา')} ${c.mat_feather}${c.mat_skylight ? ` • ✨ ${tr('ผลึกแสงสวรรค์')} ${c.mat_skylight}` : ''}${c.mat_godheart ? ` • ❤ ${tr('หัวใจเทพ')} ${c.mat_godheart}` : ''} • 💰 ${c.gold.toLocaleString()}${c.stone ? ` • 🪨 ${c.stone.toLocaleString()}` : ''}\n`
-        + `🔥 ${tr('เผาถาวร')}: ${fodderFor(s, it).map(f => tr(itemDef(f.id).name) + ' +' + f.upg).join(', ')}\n`
-        + `${tr('ได้รับ')}: ${tr('ค่าพลังชิ้นนี้')} +${AWAKE_PCT}% (${tr('รวม')} +${(a + 1) * AWAKE_PCT}%) • ⚜ ${tr('พลังเทพ')} +${dp}\n`
-        + `⚠ ${tr('ขั้นปลุกพลังเทพติดชิ้นนี้ถาวร — ย้าย + ไปชิ้นอื่น ขั้นปลุกไม่ไปด้วย')}\n\n${tr('ยืนยัน?')}`)) run({ what: 'bless', uid: it.uid }, `✦ ${tr('ปลุกพลังเทพสำเร็จ!')} ✦${a + 1}`); };
-      if (fh < fn) { const h = document.createElement('div'); h.style.cssText = 'font-size:10.5px;color:#ffb0a0;margin-top:2px';   // (player KXZ 4 Dec: "I have SL pieces but it shows 0/1")
-        h.textContent = `🔥 ${tr('ชิ้นที่เผาได้')}: ${sl ? 'SL' : 'Legend'} ${tr('ช่อง')}${tr(SLOT_TH[itemDef(it.id).type as EquipSlot] ?? '')} ${tr('ในกระเป๋า • ไม่ได้ใส่อยู่ • ไม่ใช่ชิ้นเซ็ต • ยังไม่ปลุก • ไม่ใช่ GOD')}`; row.appendChild(h); }
-      row.appendChild(bt); slb.appendChild(row);
+    const slb = b.querySelector('[data-sl]')! as HTMLElement;
+    slb.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:6px;margin-top:6px';
+    for (const k of GEAR_SLOTS) {
+      const a = slotStage(s, k), uid = s.equip[k], it = uid != null ? s.inventory.find(i => i.uid === uid) : undefined, full = a >= AWAKE_MAX;
+      const c = AWAKE_COST[Math.min(a, AWAKE_MAX - 1)], fn = AWAKE_FODDER[Math.min(a, AWAKE_MAX - 1)], fod = slotFodder(s, k), fh = fod.length;
+      const dp = it && dvAffects(it) ? pieceDp(it, a + 1) - pieceDp(it, a) : 6;
+      const ic = it ? iconUrl(itemDef(it.id).icon ?? '') : '', stars = '✦'.repeat(a) + '<span style="opacity:.25">' + '✦'.repeat(AWAKE_MAX - a) + '</span>';
+      const card = document.createElement('div');
+      card.style.cssText = `padding:6px 6px 7px;border-radius:10px;border:1px solid ${full ? '#ffe680' : '#6a5a2a'};background:${full ? 'rgba(80,64,16,.85)' : 'rgba(30,22,8,.85)'};font-size:10.5px;text-align:center`;
+      card.innerHTML = `<div style="position:relative;width:64px;height:64px;margin:0 auto">`
+        + (ic ? `<img src="${ic}" style="position:absolute;left:14px;top:14px;width:36px;height:36px;image-rendering:pixelated;${it && !dvAffects(it) ? 'filter:grayscale(1);opacity:.5' : ''}">` : `<span style="position:absolute;left:0;right:0;top:22px;opacity:.5">${tr(SLOT_TH[k])}</span>`)
+        + `<img src="${dslotUrl}" style="position:absolute;inset:0;width:64px;height:64px;image-rendering:pixelated;${a ? `filter:drop-shadow(0 0 ${2 + a * 2}px #ffe680)` : 'filter:saturate(.4) brightness(.8)'}"></div>`
+        + `<b style="font-size:11.5px">${tr(SLOT_TH[k])}</b><div style="color:#ffe680;font-size:12px;letter-spacing:1px">${stars}</div>`
+        + `<div style="opacity:.85">+${a * AWAKE_PCT}%${it && !dvAffects(it) ? ` <span style="color:#ff9a7a">(${tr('ใส่ L / SL ถึงได้ผล')})</span>` : ''}</div>`
+        + (full ? `<div style="color:#9aff9a;margin-top:3px">✔ ${tr('เต็มแล้ว')}</div>`
+          : `<div style="margin-top:3px;line-height:1.45">🪶 ${need('mat_feather', c.mat_feather)}${c.mat_skylight ? ` ✨ ${need('mat_skylight', c.mat_skylight)}` : ''}${c.mat_godheart ? ` ❤ ${need('mat_godheart', c.mat_godheart)}` : ''}<br>${g(c.gold)}${c.stone ? ` <span style="color:${s.res.stone >= c.stone ? '#9aff9a' : '#ff8a6a'}">🪨${c.stone.toLocaleString()}</span>` : ''}<br>🔥 <span style="color:${fh >= fn ? '#9aff9a' : '#ff8a6a'}">${fh}/${fn}</span> L/SL</div>`);
+      if (!full) {
+        const bt = document.createElement('button'); bt.textContent = `✦${a} → ✦${a + 1}`; bt.disabled = !lvOk;
+        bt.style.cssText = 'margin-top:4px;padding:3px 10px;border-radius:7px;border:1px solid #ffe07a;background:#4a3a10;color:#fff4d0;font:700 11px system-ui;cursor:pointer';
+        bt.onclick = () => { if (confirm(`✦ ${tr('ทำขั้นช่อง')} ${tr(SLOT_TH[k])} ✦${a} → ✦${a + 1}?\n\n`
+          + `${tr('เสีย')}: 🪶 ${tr('ขนนกเทวา')} ${c.mat_feather}${c.mat_skylight ? ` • ✨ ${tr('ผลึกแสงสวรรค์')} ${c.mat_skylight}` : ''}${c.mat_godheart ? ` • ❤ ${tr('หัวใจเทพ')} ${c.mat_godheart}` : ''} • 💰 ${c.gold.toLocaleString()}${c.stone ? ` • 🪨 ${c.stone.toLocaleString()}` : ''}\n`
+          + `🔥 ${tr('เผาถาวร')}: ${fod.map(f => tr(itemDef(f.id).name) + ' +' + f.upg).join(', ') || '-'}\n`
+          + `${tr('ได้รับ')}: ${tr('ของ L / SL ที่ใส่ช่องนี้')} +${AWAKE_PCT}% (${tr('รวม')} +${(a + 1) * AWAKE_PCT}%) • ⚜ ${tr('พลังเทพ')} +${dp}\n`
+          + `✔ ${tr('ขั้นติดที่ตัวละครนี้ — เปลี่ยนอุปกรณ์ได้ ขั้นไม่หาย')}\n\n${tr('ยืนยัน?')}`)) run({ what: 'slot', slot: k }, `✦ ${tr(SLOT_TH[k])} ✦${a + 1}`); };
+        card.appendChild(bt);
+        if (fh < fn) { const h = document.createElement('div'); h.style.cssText = 'font-size:10px;color:#ffb0a0;margin-top:2px'; h.textContent = `🔥 ${tr('เผาได้: L / SL ช่องเดียวกัน ในกระเป๋า ไม่ได้ใส่ ไม่ใช่ชิ้นเซ็ต')}`; card.appendChild(h); }
+      }
+      slb.appendChild(card);
     }
     (b.querySelector('[data-crown]') as HTMLButtonElement).onclick = () => run({ what: 'crown' }, `👑 ${SPECIAL_TITLES[CROWN_TITLE]}`);
     (b.querySelector('[data-x]') as HTMLButtonElement).onclick = () => o.remove();

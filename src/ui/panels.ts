@@ -1,4 +1,5 @@
 import { openWeekly } from './weeklyDom';
+import { itemDv } from '../systems/dvSlots';
 import { probeNote } from '../net/probe';
 import { TOWER_TOP, TOWER_SECS, towerStage, towerBossFloor, towerCount, towerWaves } from '../systems/tower';
 import { towerBoard } from '../net/cloud';
@@ -7,7 +8,7 @@ import { openSkinGacha } from './skinDom';
 import { openSkinTest } from './skinTest';
 import { openSkinChest, skinEventShown } from './skinChest';
 import { openPromoN } from './promoDom';
-import { cvCost, cvTarget, cvCheck, CV_LINES } from '../systems/wpnConvert';
+import { cvCostOf, cvTarget, cvCheck, CV_LINES } from '../systems/wpnConvert';
 import { FUSE_NEED, FUSE_GOLD, fuseOk, fuseCheck } from '../systems/gearFuse';
 import { altarOk, altarPtsOf, ALTAR_SHOP } from '../systems/altar';
 import { AC, altarFetch, altarTake, altarLiveC, altarLeft } from './altarClient';
@@ -131,7 +132,7 @@ const NET_TRY = '⚠ เน็ตหลุด — ยังไม่ได้ส
 /** (no answer in time: the server may still have done it — look before pressing again) */
 const NET_SLOW = '⚠ เน็ตช้า — รอสักครู่ แล้วเช็คกระเป๋า/ทองก่อนกดใหม่';
 /** (director 3 Dec) gear's kind for the top of its details: a normal item, or a piece of which set */
-const gearKind = (it: InvItem) => { if (!isGear(itemDef(it.id))) return ''; const st = it.set ? SETS[it.set] : undefined; const aw = Math.min(5, Math.floor(it.dv ?? 0)); return (st ? `◆ ${tr('ชิ้นเซ็ต')}: ${tr(st.name)}` : `○ ${tr('ไอเทมธรรมดา')}`) + (aw ? `  ✦ ${tr('ปลุกเทพ')} ${aw}/5 (+${aw * 10}%)` : ''); };
+const gearKind = (it: InvItem) => { if (!isGear(itemDef(it.id))) return ''; const st = it.set ? SETS[it.set] : undefined; const aw = itemDv(S(), it); return (st ? `◆ ${tr('ชิ้นเซ็ต')}: ${tr(st.name)}` : `○ ${tr('ไอเทมธรรมดา')}`) + (aw ? `  ✦ ${tr('ขั้นช่องตัวละคร')} ${aw}/5 (+${aw * 10}%)` : ''); };
 export class Panels implements GuildHost {
   cur: PanelId | null = null;
   guildTab: GuildTab = 'home'; guildSlot = -1; guildPick: DefenseId | null = null;
@@ -341,7 +342,7 @@ export class Panels implements GuildHost {
         if (it.qty > 1) c.add(k.text(cx + cs - 2, cy + cs - 1, String(it.qty), 8.5, '#ffffff').setOrigin(1, 1));
         if (it.upg && !k.glyphs(c, cx + cs - 2, cy + 1.5, '+' + it.upg, 7, 1)) c.add(k.text(cx + cs - 2, cy + 1, '+' + it.upg, 8, '#9fffb0').setOrigin(1, 0));   // (✦ the generated font, small in the corner)
         if (isEquipped(s, it.uid)) c.add(k.text(cx + 2, cy + 1, 'E', 8, '#ffd84a'));
-        if (it.dv && !k.glyphs(c, cx + 2, cy + cs - (it.set ? 17 : 9), '*' + Math.min(5, Math.floor(it.dv)), 7, 0)) c.add(k.text(cx + 2, cy + cs - (it.set ? 8 : 1), '✦' + it.dv, 7.5, '#ffe680').setOrigin(0, 1));   // (✦ the divine awakening's stage)
+        { const dv = itemDv(s, it); if (dv && !k.glyphs(c, cx + 2, cy + cs - (it.set ? 17 : 9), '*' + dv, 7, 0)) c.add(k.text(cx + 2, cy + cs - (it.set ? 8 : 1), '✦' + dv, 7.5, '#ffe680').setOrigin(0, 1)); }   // (✦ the divine awakening's stage)
         if (it.set && SETS[it.set] && !k.glyphs(c, cx + cs / 2, cy + cs - 9, it.set === 'divine' ? 'GODSET' : 'SET', 8, 0.5)) c.add(k.text(cx + cs / 2, cy + cs - 1, it.set === 'divine' ? 'GODSET' : 'SET', 6.5, '#140c04', { backgroundColor: '#' + SETS[it.set].col.toString(16).padStart(6, '0'), padding: { x: 2, y: 0 }, fontStyle: 'bold', strokeThickness: 0 }).setOrigin(0.5, 1));   // (a SET tag in the set's colour — director 27 Nov: easy to see)
         const z = ui.add.zone(cx, cy, cs, cs).setOrigin(0).setInteractive();
         z.on('pointerup', () => { if (this.dbl(it.uid) && isGearType(def.type)) { this.toggleWear(it.uid); return; } sfx.click(); this.selUid = it.uid; this.rebuild(); });   // double tap = wear / take off
@@ -486,7 +487,7 @@ export class Panels implements GuildHost {
     if (aff) info += '\n' + aff;
     if (it.set) { const st = SETS[it.set], worn = GEAR_SLOTS.filter(sl => { const u = s.equip[sl]; return u != null && s.inventory.find(q => q.uid === u)?.set === it.set; }).length;
       info += `\n◆ ${st.name} (สวม ${worn}/5)\n  2 ชิ้น: ${fxText(st.b2)}\n  3 ชิ้น: ${fxText(st.b3)}\n  5 ชิ้น: พลังเทพจากอุปกรณ์ ×1.5 (Lv100+)`; }
-    if (isGear(def)) { const dp = pieceDp(it); if (dp > 0) info += `\n⚜ พลังเทพชิ้นนี้ +${dp} (Lv100+ • แดนเทพ / บันไดสู่สรวง)`; }   // (player KXZ 4 Dec: the piece's divine power was nowhere)
+    if (isGear(def)) { const dp = pieceDp(it, itemDv(S(), it)); if (dp > 0) info += `\n⚜ พลังเทพชิ้นนี้ +${dp} (Lv100+ • แดนเทพ / บันไดสู่สรวง)`; }   // (player KXZ 4 Dec: the piece's divine power was nowhere)
     if (def.god) info += '\n⚜ GOD ปลุกพลังเทพไม่ได้ (เก่งอยู่แล้ว) • ตีบวกได้ถึง +15 (Lv100) • ย้าย + ได้ถึง +15';
     if (isGear(def) && mode === 'bag' && !isEquipped(s, it.uid)) {
       const cur = derive(s).power;
@@ -1729,9 +1730,9 @@ export class Panels implements GuildHost {
     const why = v.why === 'week' ? `ใช้ใบถัดไปได้อีก ${Math.max(1, Math.ceil((v.nextAt - now) / 864e5))} วัน` : v.why === 'novice' ? 'ต้องเลือกอาชีพแรกก่อน (Lv10)' : !to ? 'เลือกอาชีพก่อน' : !home ? 'ใช้ได้ในหมู่บ้านเท่านั้น' : '';   // (the week first: no need to pick a class to learn it is locked)
     const by = y + H - 38;
     if (v.why === 'diamonds' && !why) { c.add(k.button(x + W / 2 - 120, by, 240, 26, `💎 เพชรไม่พอ (ต้องการ ${v.price}) — เติมเพชร`, () => { this.premTab = 'topup'; this.open('premium'); }, { size: 9, color: 0x1f4a5a })); return; }
-    c.add(k.button(x + W / 2 - 130, by, 260, 26, why || `📜 เปลี่ยนเป็น ${formName(to!, tier)} • 💎 ${v.price}`, () => {
+    c.add(k.button(x + W / 2 - 130, by, 260, 26, why || `📜 เปลี่ยนเป็น ${formName(to!, tier)} • ${v.price ? '💎 ' + v.price : '🎁 ฟรี'}`, () => {
       if (this.ctBusy || !to) return;
-      if (!confirm(tr(`เปลี่ยนอาชีพเป็น ${formName(to, tier)}? ใช้เพชร ${v.price} • แต้มสกิลคืนทั้งหมด`))) return;
+      if (!confirm(tr(`เปลี่ยนอาชีพเป็น ${formName(to, tier)}? ${v.price ? 'ใช้เพชร ' + v.price : 'ฟรี (ของขวัญจากทีมงาน)'} • แต้มสกิลคืนทั้งหมด`))) return;
       this.ctBusy = true;
       const done = (r: unknown) => {
         this.ctBusy = false;
@@ -2954,8 +2955,8 @@ export class Panels implements GuildHost {
     c.add(k.text(x + w / 2, y + 74, '➜', 14, '#d9b45a').setOrigin(0.5));
     if (nd) c.add(this.ico(x + w - 32, y + 81, `icon_${nd.icon}`, 26));
     c.add(k.fit(k.text(x + w / 2, y + 88, nd ? `${nd.name} +${a.upg}` : 'เลือกอาชีพปลายทาง', 8, nd ? col : '#a89878').setOrigin(0.5, 0), w - 90));
-    const cost = cvCost(da.rarity);
-    c.add(k.text(x + 10, y + 112, `ราคา: 💎 ${cost.dia} + 💰 ${cost.gold.toLocaleString()}`, 8.5, '#8fe8ff'));
+    const cost = cvCostOf(s, da.rarity);
+    c.add(k.text(x + 10, y + 112, cost.dia || cost.gold ? `ราคา: 💎 ${cost.dia} + 💰 ${cost.gold.toLocaleString()}` : '🎁 ฟรี 1 ครั้ง (ของขวัญจากทีมงาน)', 8.5, '#8fe8ff'));
     c.add(k.text(x + 10, y + 130, '+ / ออฟ / เซ็ต ติดไปครบ · ซื้อขายต่อได้\nใช้ได้ในหมู่บ้าน · ที่สวมอยู่เปลี่ยนได้เฉพาะเป็นอาชีพตัวเอง', 7.5, '#a89878', { lineSpacing: 3, wordWrap: { width: w - 20 } }));
     const f = this.cvTo ? cvCheck(s, a.uid, this.cvTo) : null;
     const td = (this.ui as unknown as { td?: { stageN?: number; dungeon?: unknown } }).td, home = !!td && !td.stageN && !td.dungeon;
@@ -2999,7 +3000,7 @@ export class Panels implements GuildHost {
     c.add(k.button(x + 10, y + h - 34, w - 20, 26, why || `🔀 ย้าย +${a!.upg}`, () => {
       if (!a || !b || this.busyAct) return;
       if (!confirm(`🔀 +${a.upg}: ${tr(itemDef(a.id).name)} → ${tr(itemDef(b.id).name)}?\n\n${tr('เสีย')}: 💎 ${cost!.dia} + 💰 ${cost!.gold.toLocaleString()} • ${tr('ชิ้นเดิมจะกลับเป็น +0')}\n${tr('ได้รับ')}: ${tr(itemDef(b.id).name)} +${a.upg}\n`
-        + `${a.dv ? `⚠ ${tr('ขั้นปลุกพลังเทพ')} ✦${a.dv} ${tr('ไม่ย้ายไปด้วย — อยู่กับชิ้นเดิม')}\n` : ''}${tr('ย้ายได้วันละ 1 ครั้ง')}\n\n${tr('ยืนยัน?')}`)) return;
+        + `${tr('ย้ายได้วันละ 1 ครั้ง')}\n\n${tr('ยืนยัน?')}`)) return;
       this.busyAct = true;
       const done = (r: unknown) => {
         this.busyAct = false;
@@ -3015,7 +3016,7 @@ export class Panels implements GuildHost {
 /** (director 29 Nov: "take MATK off — it does nothing") only the mage line uses MATK: other heroes don't see it on items or in their stats */
 const noMatk = () => S().cls !== 'mage';
 function statLines(def: ItemDef, it?: InvItem): string[] {
-  const m = (it ? upgradeMult(it.upg) * rarMult(it) * awakeK(it.dv) : 1) * godK();   // (✦ the divine awakening, as the stats count it; ×10 in the god form)
+  const m = (it ? upgradeMult(it.upg) * rarMult(it) * awakeK(itemDv(S(), it)) : 1) * godK();   // (✦ the divine awakening, as the stats count it; ×10 in the god form)
   const out: string[] = [];
   if (def.atk) out.push(`ATK +${Math.round(def.atk * m)}`);
   if (def.matk && !noMatk()) out.push(`MATK +${Math.round(def.matk * m)}`);
@@ -3027,8 +3028,8 @@ function statLines(def: ItemDef, it?: InvItem): string[] {
   if (def.mf) out.push(`🍀 โชค +${def.mf}`);
   if (def.heal) out.push(`ฟื้น HP ${def.heal}${def.healPct ? ` +${def.healPct}%` : ''}`);
   if (def.mana) out.push(`ฟื้น MP ${def.mana}`);
-  if (it && isGear(def) && (it.upg || it.dv)) {   // (director 4 Dec: "explain the stats in full")
-    out.push(`📈 ${tr('ตีบวก')} +${it.upg}: ATK/MATK/DEF/HP ×${upgradeMult(it.upg).toFixed(2)}${it.dv ? ` • ✦ ${tr('ปลุกเทพ')} ${Math.min(5, Math.floor(it.dv))}/5: ×${awakeK(it.dv).toFixed(1)}` : ''}`);
+  if (it && isGear(def) && (it.upg || itemDv(S(), it))) {   // (director 4 Dec: "explain the stats in full")
+    out.push(`📈 ${tr('ตีบวก')} +${it.upg}: ATK/MATK/DEF/HP ×${upgradeMult(it.upg).toFixed(2)}${itemDv(S(), it) ? ` • ✦ ${tr('ขั้นช่องตัวละคร')} ${itemDv(S(), it)}/5: ×${awakeK(itemDv(S(), it)).toFixed(1)}` : ''}`);
     out.push(tr('(คริ / ตีเร็ว / โชค / MP ไม่เพิ่มตามตีบวกและปลุกเทพ)'));
   }
   return out;

@@ -1,4 +1,5 @@
 import { townBroken } from './town';
+import { itemDv } from './dvSlots';
 import { evExpNow } from './evExp';
 import { passiveBonus, formBonus, fpLevels } from './passives';
 import { TROPHY_BONUS } from '../data/guild';
@@ -67,7 +68,7 @@ export function derive(s: GameState, paraK = 1): Derived {
   for (const it of equippedItems(s)) {
     const d = itemDef(it.id);
     const off = d.cls && s.cls && s.cls !== 'novice' && d.cls !== s.cls ? OFF_CLASS_MULT : 1;   // wrong class line: wearable, weaker
-    const m = upgradeMult(it.upg) * rarMult(it) * off * awakeK(it.dv);   // (✦ divine awakening: on top of the upgrades)
+    const m = upgradeMult(it.upg) * rarMult(it) * off * awakeK(itemDv(s, it));   // (✦ divine awakening — the character's slot, 4 Dec: on top of the upgrades)
     g.atk += (d.atk ?? 0) * m; g.matk += (d.matk ?? 0) * m; g.def += (d.def ?? 0) * m; g.hp += (d.hp ?? 0) * m;
     g.mp += d.mp ?? 0; g.crit += d.crit ?? 0; g.aspd += d.aspd ?? 0; g.mf += d.mf ?? 0;
     for (const a of it.aff ?? []) g[a.k] = (g[a.k] ?? 0) + a.v;

@@ -13,14 +13,16 @@ export const CT_PRICE = 300, CT_WEEK = 7 * 864e5;
 export type ClassLine = 'sword' | 'archer' | 'mage' | 'cleric';
 export const CT_LINES: ClassLine[] = ['sword', 'archer', 'mage', 'cleric'];
 export interface ClsT { at: number; from: ClassLine; to: ClassLine }
-type CS = GameState & { diamonds?: number; pUnl?: string[]; clsT?: ClsT | null };
+type CS = GameState & { diamonds?: number; pUnl?: string[]; clsT?: ClsT | null; freeCt?: number };
+/** (director 4 Dec: one free class change for everyone — systems/compGift.ts) a free ticket skips the diamonds and the week wait */
+export const ctFree = (s: GameState) => ((s as CS).freeCt ?? 0) > 0;
 
 export interface CtView { price: number; can: boolean; why?: string; nextAt: number }
 /** what the window shows: can a ticket be used now, and when the next one */
 export function ctView(s: GameState, now = Date.now()): CtView {
   const p = s as CS, t = p.clsT, nextAt = t ? t.at + CT_WEEK : 0;
-  const why = (s.tier ?? 0) < 1 || !CT_LINES.includes(s.cls as ClassLine) ? 'novice' : nextAt > now ? 'week' : (p.diamonds ?? 0) < CT_PRICE ? 'diamonds' : undefined;
-  return { price: CT_PRICE, can: !why, why, nextAt };
+  const free = ctFree(s), why = (s.tier ?? 0) < 1 || !CT_LINES.includes(s.cls as ClassLine) ? 'novice' : free ? undefined : nextAt > now ? 'week' : (p.diamonds ?? 0) < CT_PRICE ? 'diamonds' : undefined;
+  return { price: free ? 0 : CT_PRICE, can: !why, why, nextAt: free ? 0 : nextAt };
 }
 
 /** (server) use a ticket: `to` = the new class line */
@@ -37,7 +39,7 @@ export function useClassTicket(s: GameState, to: string, now = Date.now()) {
   const unl = (p.pUnl ??= []);
   for (const id of [...unl]) { const f = FORM_PASSIVE_BY_ID[id]; if (f?.cls !== from) continue; const nw = FORM_PASSIVES.find(q => q.cls === to && q.tier === f.tier); if (nw && !unl.includes(nw.id)) unl.push(nw.id); }
   s.cls = to as ClassLine;
-  p.diamonds = (p.diamonds ?? 0) - CT_PRICE;
+  if (v.price === 0) p.freeCt = Math.max(0, (p.freeCt ?? 1) - 1); else p.diamonds = (p.diamonds ?? 0) - CT_PRICE;
   p.clsT = { at: now, from, to: to as ClassLine };
   const d = derive(s); s.hp = Math.min(s.hp, d.maxHp) || d.maxHp; s.mp = Math.min(s.mp, d.maxMp);
   return { ok: true as const, refund: spent };

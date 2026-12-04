@@ -23,7 +23,7 @@ describe('🌑 divine power', () => {
     s.equip.armor = undefined as never; expect(divineParts(s).gear).toBe(560 * 3 + 160); expect(divineParts(s).full).toBe(0);   // (in the bag: nothing, the set is broken)
   });
   it('per piece: SL 10 (+2 above +10, +10 set piece, +6 an awakening stage); Legend only its awakening; mixes add up', () => {
-    const s = hero(); wear(s, [{ rar: 5, upg: 15 }, { rar: 5, upg: 10, set: 'glass' }, { rar: 5, upg: 15, dv: 5, set: 'glass' }, { rar: 4, upg: 10 }, { rar: 4, dv: 1, upg: 15 }]);
+    const s = hero(); wear(s, [{ rar: 5, upg: 15 }, { rar: 5, upg: 10, set: 'glass' }, { rar: 5, upg: 15, set: 'glass' }, { rar: 4, upg: 10 }, { rar: 4, upg: 15 }]); (s as any).dvs = { helmet: 5, accessory: 1 };
     expect(divineParts(s).gear).toBe(20 + 20 + 60 + 0 + 14); expect(divineParts(s).full).toBe(0);
   });
   it('below Lv100 nothing changes: the old GOD set 2/3 pieces', () => {
@@ -40,16 +40,16 @@ describe('🌑 divine power', () => {
     s.useTier = 3; expect(divinePower(s)).toBe(170);
     s.level = 90; expect(divineParts(s).lv).toBe(30); s.level = 89; expect(divineParts(s).lv).toBe(0);
   });
-  it('awakened L/SL: 6 per stage (Legend 4) + 2 per upgrade above +10; 5 stages; GOD and lower never', () => {
-    const s = hero(); wear(s, [{ rar: 5, dv: 2, upg: 13 }, { rar: 5, upg: 15 }, { rar: 4, dv: 1, upg: 15 }, { rar: 3 }, { rar: 5, dv: 5 }]);
+  it('awakened slots (on the character): the L/SL piece worn there gets 6 per stage (Legend 4) + 2 per upgrade above +10; 5 stages; GOD and lower never', () => {
+    const s = hero(); wear(s, [{ rar: 5, upg: 13 }, { rar: 5, upg: 15 }, { rar: 4, upg: 15 }, { rar: 3 }, { rar: 5 }]); (s as any).dvs = { weapon: 2, helmet: 1, boots: 3, accessory: 5 };
     expect(divineParts(s).gear).toBe((10 + 6 + 12) + (10 + 10) + (4 + 10) + 0 + (10 + 30));
     expect(canBless(s.inventory[1])).toBe(true); expect(canBless(s.inventory[0])).toBe(true); expect(canBless(s.inventory[2])).toBe(true);
-    expect(canBless(s.inventory[3])).toBe(false); expect(canBless(s.inventory[4])).toBe(false);
+    expect(canBless(s.inventory[3])).toBe(false); s.equip.accessory = undefined as never; expect(divineParts(s).gear).toBe((10 + 6 + 12) + (10 + 10) + (4 + 10));   // (the stage stays on the slot, not the piece)
     expect(canBless({ uid: 1, id: 'god_sword', qty: 1, upg: 0 })).toBe(false);
   });
   it('awakening raises the piece\'s numbers 6% a stage on top of its upgrades', () => {
     const s = hero(); wear(s, [{ rar: 5, upg: 10 }]); const a0 = derive(s).atk + derive(s).matk;
-    s.inventory[0].dv = 5; const a5 = derive(s).atk + derive(s).matk; expect(a5).toBeGreaterThan(a0 * 1.05);
+    (s as any).dvs = { weapon: 5 }; const a5 = derive(s).atk + derive(s).matk; expect(a5).toBeGreaterThan(a0 * 1.05);
   });
   it('divK: real growth at the requirement, fades far below it', () => {
     expect(divK(200, 200)).toBe(3); expect(divK(300, 120)).toBe(4);

@@ -5,7 +5,10 @@ import { startNewGame } from '../src/core/save';
 import { handlers, useMem, newMem } from '../src/server/handlers';
 import { MapSim, type Grid, type SimPlayer } from '../src/server/mapSim';
 import { DIV_LANDS, SKY, skyLand, SKY_CUR } from '../src/world/stages';
-import { divBoss, divMob, DIV_BOSS_EVERY, SKY_NEED, SKY_RUNS, SKY_MIN_MS, AWAKE_COST, GOD_DROP, GOD_OFF, pullGod, CROWN_TITLE, divinePower } from '../src/systems/divine';
+import { divBoss, divMob, DIV_BOSS_EVERY, SKY_NEED, SKY_RUNS, SKY_MIN_MS, AWAKE_COST, GOD_DROP, GOD_OFF, pullGod, pullGodPay, godRefund, GOD_PULL_BASE, dvToSlots, awakeSpent, CROWN_TITLE, divinePower } from '../src/systems/divine';
+import { slotStage } from '../src/systems/dvSlots';
+import { grantComp } from '../src/systems/compGift';
+import { vipLeftMs } from '../src/systems/premium';
 import { addItem, countItem } from '../src/systems/inventory';
 import { ITEMS } from '../src/data/items';
 import { titlesOf } from '../src/data/achievements';
@@ -110,26 +113,61 @@ describe('⚜ the divine forge (server)', () => {
     expect(s.mail[0].gift.items).toEqual([{ id: 'ore_iron', qty: 1 }]);
     expect(pullGod(s as never)).toEqual([]);
   });
-  it('awaken L/SL at Lv100+, 5 stages, each costlier; the crown title once', () => {
+  it('awaken a character slot at Lv100+, 5 stages, burns L/SL of that slot; the crown title once', () => {
     useMem(newMem()); const s = hero(99); s.gold = 20_000_000;
-    const sl = Object.values(ITEMS).find(d => d.type === 'armor' && d.rarity === 5 && !d.god)!, ep = Object.values(ITEMS).find(d => d.type === 'armor' && d.rarity === 3)!;
-    addItem(s, sl.id, 1, 12); addItem(s, ep.id, 1); addItem(s, 'mat_feather', 300); addItem(s, 'mat_skylight', 35); addItem(s, 'mat_godheart', 3);
-    const a = s.inventory.find(i => i.id === sl.id)!, b = s.inventory.find(i => i.id === ep.id)!;
-    expect((handlers.forge(s, { what: 'bless', uid: a.uid }, ctx(1)) as { refused?: string }).refused).toBe('level');
-    s.level = 100;
-    expect((handlers.forge(s, { what: 'bless', uid: b.uid }, ctx(2000)) as { refused?: string }).refused).toBe('sl');
+    const sl = Object.values(ITEMS).find(d => d.type === 'armor' && d.rarity === 5 && !d.god)!;
+    addItem(s, sl.id, 1, 12); addItem(s, 'mat_feather', 300); addItem(s, 'mat_skylight', 35); addItem(s, 'mat_godheart', 3);
+    const a = s.inventory.find(i => i.id === sl.id)!; s.equip.armor = a.uid;
+    const slot = (k: string, t: number) => handlers.forge(s, { what: 'slot', slot: k }, ctx(t)) as { ok?: boolean; refused?: string };
+    expect(slot('armor', 1).refused).toBe('level');
+    s.level = 100; expect(slot('cape', 2000).refused).toBe('slot');
     let t = 4000; const g0 = s.gold;
-    expect((handlers.forge(s, { what: 'bless', uid: a.uid }, ctx(t += 2000)) as { refused?: string }).refused).toBe('fodder');   // (no SL armour to burn)
+    expect(slot('armor', t += 2000).refused).toBe('fodder');   // (the worn piece is never burnt)
     for (let i = 0; i < 9; i++) addItem(s, sl.id, 1, i % 3); addItem(s, sl.id, 1, 0, { set: 'soul' });   // (9 to burn; the set piece is never burnt)
     const n0 = s.inventory.filter(i => i.id === sl.id).length;
-    for (let i = 1; i <= 5; i++) { s.res.stone = AWAKE_COST[i - 1].stone; expect((handlers.forge(s, { what: 'bless', uid: a.uid }, ctx(t += 2000)) as { ok?: boolean }).ok).toBe(true); expect(a.dv).toBe(i); }
-    expect((handlers.forge(s, { what: 'bless', uid: a.uid }, ctx(t += 2000)) as { refused?: string }).refused).toBe('sl');
+    for (let i = 1; i <= 5; i++) { s.res.stone = AWAKE_COST[i - 1].stone; expect(slot('armor', t += 2000).ok).toBe(true); expect(slotStage(s, 'armor')).toBe(i); }
+    expect(slot('armor', t += 2000).refused).toBe('max'); expect(a.dv).toBeUndefined();
     expect(g0 - s.gold).toBe(AWAKE_COST.reduce((x, c) => x + c.gold, 0)); expect(n0 - s.inventory.filter(i => i.id === sl.id).length).toBe(9);
     expect(s.inventory.some(i => i.set === 'soul')).toBe(true); expect(countItem(s, 'mat_feather')).toBe(0); expect(countItem(s, 'mat_godheart')).toBe(0);
-    s.equip.armor = a.uid; expect(divinePower(s)).toBe(50 + 50 + 10 + 30 + 4);   // (level 50 + god form 50 + SL piece 10 + 5 stages ×6 + 2·2 for +12)
+    expect(divinePower(s)).toBe(50 + 50 + 10 + 30 + 4);   // (level 50 + god form 50 + SL piece 10 + 5 stages ×6 + 2·2 for +12)
+    s.equip.armor = null as never; expect(divinePower(s)).toBe(100);   // (nothing worn there: the stage waits on the slot)
+    s.equip.armor = a.uid;
     expect((handlers.forge(s, { what: 'crown' }, ctx(t += 2000)) as { refused?: string }).refused).toBe('mats');
     addItem(s, 'mat_crown', 10); expect((handlers.forge(s, { what: 'crown' }, ctx(t += 2000)) as { ok?: boolean }).ok).toBe(true);
     expect(titlesOf(s)).toContain(CROWN_TITLE); expect((handlers.forge(s, { what: 'crown' }, ctx(t += 2000)) as { refused?: string }).refused).toBe('owned');
+  });
+});
+
+describe('⚜ 4 Dec: GOD pulled back, awakenings move to the slots, the gift', () => {
+  it('GOD pieces are taken back for gold: 1M + what the upgrades cost on average', () => {
+    const s = hero(100) as unknown as Record<string, any>; s.mail = [];
+    s.inventory.push({ uid: 9001, id: 'god_armor', qty: 1, upg: 6, rar: 5 }, { uid: 9003, id: 'god_helm', qty: 1, upg: 0, rar: 5 }); s.equip.armor = 9001;
+    const g = pullGodPay(s as never, 1000);
+    expect(g.gone.length).toBe(2); expect(g.gold).toBe(godRefund('god_armor', 6) + GOD_PULL_BASE);
+    expect(godRefund('god_armor', 6)).toBeGreaterThan(GOD_PULL_BASE); expect(s.mail.length).toBe(1);
+    expect(pullGodPay(s as never, 2000).gold).toBe(0); expect(s.mail.length).toBe(1);
+  });
+  it('old item awakenings: the best per slot stays on the character, the rest is paid back, alts too', () => {
+    const s = hero(100) as unknown as Record<string, any>; s.mail = [];
+    const sl = (t: string) => Object.values(ITEMS).find(d => d.type === t && d.rarity === 5 && !d.god)!.id;
+    s.inventory.push({ uid: 1, id: sl('armor'), qty: 1, upg: 0, dv: 3 }, { uid: 2, id: sl('armor'), qty: 1, upg: 0, dv: 2 }, { uid: 3, id: sl('weapon'), qty: 1, upg: 0, dv: 1 });
+    s.alts = { 2: { inventory: [{ uid: 1, id: sl('boots'), qty: 1, upg: 0, dv: 4 }], equip: {} } };
+    s.home = { rest: 0, sleptAt: 0, stash: [{ uid: 7, id: sl('helmet'), qty: 1, upg: 0, dv: 1 }], trophies: [] };
+    const n = dvToSlots(s as never, 1000);
+    expect(slotStage(s as never, 'armor')).toBe(3); expect(slotStage(s as never, 'weapon')).toBe(1); expect(s.alts[2].dvs.boots).toBe(4);
+    expect(n).toBe(2 + 1);   // (the second armour 2 stages + the chest helmet 1)
+    expect(JSON.stringify(s)).not.toContain('"dv":');
+    const gold = s.mail.reduce((x: number, m: any) => x + (m.gold ?? 0), 0);
+    expect(gold).toBe(awakeSpent(2).gold + awakeSpent(1).gold);
+    expect(dvToSlots(s as never, 2000)).toBe(0);
+  });
+  it('the gift: VIP +1 day for every account (adds onto what is left), free ticket / line change from Lv10, once', () => {
+    const s = hero(100) as unknown as Record<string, any>; s.mail = []; s.vipUntil = 1000 + 3 * 86400000; s.vipTier = 2;
+    expect(grantComp(s as never, 1000)).toBe(true); expect(vipLeftMs(s as never, 1000)).toBe(4 * 86400000); expect(s.vipTier).toBe(2);
+    expect(s.freeCt).toBe(1); expect(s.freeCv).toBe(1);
+    expect(grantComp(s as never, 2000)).toBe(false); expect(s.freeCt).toBe(1);
+    const low = hero(3) as unknown as Record<string, any>; low.mail = [];
+    expect(grantComp(low as never, 1000)).toBe(true); expect(vipLeftMs(low as never, 1000)).toBe(86400000); expect(low.freeCt).toBeUndefined();
   });
 });
 
