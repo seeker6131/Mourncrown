@@ -6,7 +6,7 @@ import type { GameState } from '../core/state';
 import { DIV_LANDS, DIV_MAPS, DIV_LV, DIV_REQ_LV, DIV_GOOD_LV } from '../world/stages';
 import { paraView } from '../systems/paragon';
 import { skyOf, skyMaxTier, skyReq, SKY_RUNS, SKY_TIERS, SKY_LV } from '../systems/divine';
-import { divineParts, divK, takeK, DIV_MAP, FORGE_CROWN, CROWN_TITLE, AWAKE_COST, AWAKE_FODDER, slotFodder, AWAKE_LV, AWAKE_MAX, AWAKE_PCT, pieceDp } from '../systems/divine';
+import { divineParts, divK, takeK, DIV_MAP, FORGE_CROWN, CROWN_TITLE, AWAKE_COST, AWAKE_FODDER, slotFodder, AWAKE_LV, AWAKE_MAX, AWAKE_PCT, pieceDp, DP_SLOT } from '../systems/divine';
 import { slotStage, dvAffects } from '../systems/dvSlots';
 import { iconUrl } from '../core/gameRef';
 import { GEAR_SLOTS } from '../data/items';
@@ -84,7 +84,7 @@ export function openForge(s: GameState, done: () => void) {
     const lvOk = s.level >= AWAKE_LV;
     b.innerHTML = `<div style="font-size:15px;text-align:center;color:#ffe07a">⚜ ${tr('เตาหลอมเทพ')}</div><div style="text-align:center;margin:4px 0 8px">${dpLine(s)}</div>`
       + `<div style="border:1px solid #6a5a2a;border-radius:10px;padding:7px 9px;margin:6px 0"><b>✦ ${tr('ทำขั้นช่องตัวละคร')}</b> <span style="font-size:11px;opacity:.8">(Lv${AWAKE_LV}+)</span><br>`
-      + `<span style="font-size:11px;opacity:.85">${tr('ขั้นติดที่ตัวละคร เปลี่ยนอุปกรณ์ไม่เสียขั้น')} • ${tr('ของ L / SL ที่ใส่ช่องนั้น')} +${AWAKE_PCT}% ${tr('ต่อขั้น')} • 🔥 ${tr('เผา L / SL ช่องเดียวกัน')} ${AWAKE_FODDER.join('/')}</span>`
+      + `<span style="font-size:11px;opacity:.85">${tr('ขั้นติดที่ตัวละคร เปลี่ยนอุปกรณ์ไม่เสียขั้น')} • ${tr('ของ L / SL ที่ใส่ช่องนั้น')} +${AWAKE_PCT}% ${tr('ต่อขั้น')} • ⚜ ${tr('พลังเทพ')} +${DP_SLOT} ${tr('ต่อขั้น')} (${tr('ไม่ต้องใส่ของ')}) • 🔥 ${tr('เผา L / SL ช่องเดียวกัน')} ${AWAKE_FODDER.join('/')}</span>`
       + (lvOk ? '' : `<div style="color:#ff8a6a;font-size:11.5px;margin-top:3px">🔒 ${tr('ปลดล็อคที่')} Lv${AWAKE_LV}</div>`)
       + `<div data-sl style="display:flex;flex-direction:column;gap:4px;margin-top:5px"></div></div>`
       + `<div style="border:1px solid #6a5a2a;border-radius:10px;padding:7px 9px;margin:6px 0"><b>👑 ${tr('ฉายา')} ${SPECIAL_TITLES[CROWN_TITLE]}</b><br><span style="font-size:11.5px">👑 ${need('mat_crown', FORGE_CROWN.mat_crown)}</span> <button data-crown style="margin-left:6px;padding:3px 10px;border-radius:8px;border:1px solid #ffe07a;background:#4a3a10;color:#fff4d0;font:700 11px system-ui">${titlesOf(s).includes(CROWN_TITLE) ? '✅' : tr('แลก')}</button></div>`
@@ -98,7 +98,7 @@ export function openForge(s: GameState, done: () => void) {
     for (const k of GEAR_SLOTS) {
       const a = slotStage(s, k), uid = s.equip[k], it = uid != null ? s.inventory.find(i => i.uid === uid) : undefined, full = a >= AWAKE_MAX;
       const c = AWAKE_COST[Math.min(a, AWAKE_MAX - 1)], fn = AWAKE_FODDER[Math.min(a, AWAKE_MAX - 1)], fod = slotFodder(s, k), fh = fod.length;
-      const dp = it && dvAffects(it) ? pieceDp(it, a + 1) - pieceDp(it, a) : 6;
+      const dp = DP_SLOT + (it && dvAffects(it) && a === 0 ? pieceDp(it, 1) - pieceDp(it, 0) : 0);   // (option A: 6 a stage from the slot itself)
       const ic = it ? iconUrl(itemDef(it.id).icon ?? '') : '', stars = '✦'.repeat(a) + '<span style="opacity:.25">' + '✦'.repeat(AWAKE_MAX - a) + '</span>';
       const card = document.createElement('div');
       card.style.cssText = `padding:6px 6px 7px;border-radius:10px;border:1px solid ${full ? '#ffe680' : '#6a5a2a'};background:${full ? 'rgba(80,64,16,.85)' : 'rgba(30,22,8,.85)'};font-size:10.5px;text-align:center`;
@@ -106,7 +106,7 @@ export function openForge(s: GameState, done: () => void) {
         + (ic ? `<img src="${ic}" style="position:absolute;left:14px;top:14px;width:36px;height:36px;image-rendering:pixelated;${it && !dvAffects(it) ? 'filter:grayscale(1);opacity:.5' : ''}">` : `<span style="position:absolute;left:0;right:0;top:22px;opacity:.5">${tr(SLOT_TH[k])}</span>`)
         + `<img src="${dslotUrl}" style="position:absolute;inset:0;width:64px;height:64px;image-rendering:pixelated;${a ? `filter:drop-shadow(0 0 ${2 + a * 2}px #ffe680)` : 'filter:saturate(.4) brightness(.8)'}"></div>`
         + `<b style="font-size:11.5px">${tr(SLOT_TH[k])}</b><div style="color:#ffe680;font-size:12px;letter-spacing:1px">${stars}</div>`
-        + `<div style="opacity:.85">+${a * AWAKE_PCT}%${it && !dvAffects(it) ? ` <span style="color:#ff9a7a">(${tr('ใส่ L / SL ถึงได้ผล')})</span>` : ''}</div>`
+        + `<div style="color:#ffd88a">⚜ +${a * DP_SLOT}</div><div style="opacity:.85">+${a * AWAKE_PCT}%${it && !dvAffects(it) ? ` <span style="color:#ff9a7a">(${tr('ใส่ L / SL ถึงได้ผล')})</span>` : ''}</div>`
         + (full ? `<div style="color:#9aff9a;margin-top:3px">✔ ${tr('เต็มแล้ว')}</div>`
           : `<div style="margin-top:3px;line-height:1.45">🪶 ${need('mat_feather', c.mat_feather)}${c.mat_skylight ? ` ✨ ${need('mat_skylight', c.mat_skylight)}` : ''}${c.mat_godheart ? ` ❤ ${need('mat_godheart', c.mat_godheart)}` : ''}<br>${g(c.gold)}${c.stone ? ` <span style="color:${s.res.stone >= c.stone ? '#9aff9a' : '#ff8a6a'}">🪨${c.stone.toLocaleString()}</span>` : ''}<br>🔥 <span style="color:${fh >= fn ? '#9aff9a' : '#ff8a6a'}">${fh}/${fn}</span> L/SL</div>`);
       if (!full) {

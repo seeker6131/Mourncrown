@@ -130,7 +130,7 @@ describe('⚜ the divine forge (server)', () => {
     expect(g0 - s.gold).toBe(AWAKE_COST.reduce((x, c) => x + c.gold, 0)); expect(n0 - s.inventory.filter(i => i.id === sl.id).length).toBe(9);
     expect(s.inventory.some(i => i.set === 'soul')).toBe(true); expect(countItem(s, 'mat_feather')).toBe(0); expect(countItem(s, 'mat_godheart')).toBe(0);
     expect(divinePower(s)).toBe(50 + 50 + 10 + 30 + 4);   // (level 50 + god form 50 + SL piece 10 + 5 stages ×6 + 2·2 for +12)
-    s.equip.armor = null as never; expect(divinePower(s)).toBe(100);   // (nothing worn there: the stage waits on the slot)
+    s.equip.armor = null as never; expect(divinePower(s)).toBe(130);   // (option A: nothing worn there, the slot still gives 5 × 6)
     s.equip.armor = a.uid;
     expect((handlers.forge(s, { what: 'crown' }, ctx(t += 2000)) as { refused?: string }).refused).toBe('mats');
     addItem(s, 'mat_crown', 10); expect((handlers.forge(s, { what: 'crown' }, ctx(t += 2000)) as { ok?: boolean }).ok).toBe(true);
@@ -147,18 +147,19 @@ describe('⚜ 4 Dec: GOD pulled back, awakenings move to the slots, the gift', (
     expect(godRefund('god_armor', 6)).toBeGreaterThan(GOD_PULL_BASE); expect(s.mail.length).toBe(1);
     expect(pullGodPay(s as never, 2000).gold).toBe(0); expect(s.mail.length).toBe(1);
   });
-  it('old item awakenings: the best per slot stays on the character, the rest is paid back, alts too', () => {
+  it('old item awakenings: all reset to 0 and paid back (every character + the chest); the slots start at 0', () => {
     const s = hero(100) as unknown as Record<string, any>; s.mail = [];
     const sl = (t: string) => Object.values(ITEMS).find(d => d.type === t && d.rarity === 5 && !d.god)!.id;
     s.inventory.push({ uid: 1, id: sl('armor'), qty: 1, upg: 0, dv: 3 }, { uid: 2, id: sl('armor'), qty: 1, upg: 0, dv: 2 }, { uid: 3, id: sl('weapon'), qty: 1, upg: 0, dv: 1 });
     s.alts = { 2: { inventory: [{ uid: 1, id: sl('boots'), qty: 1, upg: 0, dv: 4 }], equip: {} } };
     s.home = { rest: 0, sleptAt: 0, stash: [{ uid: 7, id: sl('helmet'), qty: 1, upg: 0, dv: 1 }], trophies: [] };
     const n = dvToSlots(s as never, 1000);
-    expect(slotStage(s as never, 'armor')).toBe(3); expect(slotStage(s as never, 'weapon')).toBe(1); expect(s.alts[2].dvs.boots).toBe(4);
-    expect(n).toBe(2 + 1);   // (the second armour 2 stages + the chest helmet 1)
+    expect(slotStage(s as never, 'armor')).toBe(0); expect(slotStage(s as never, 'weapon')).toBe(0); expect(s.alts[2].dvs).toBeUndefined();
+    expect(n).toBe(3 + 2 + 1 + 4 + 1);
     expect(JSON.stringify(s)).not.toContain('"dv":');
     const gold = s.mail.reduce((x: number, m: any) => x + (m.gold ?? 0), 0);
-    expect(gold).toBe(awakeSpent(2).gold + awakeSpent(1).gold);
+    expect(gold).toBe([3, 2, 1, 4, 1].reduce((x, d) => x + awakeSpent(d).gold, 0)); expect(s.mail.length).toBe(2);   // (12.5M: a letter holds 10M at most)
+    expect(s.mail.every((m: any) => (m.gold ?? 0) <= 10_000_000)).toBe(true);
     expect(dvToSlots(s as never, 2000)).toBe(0);
   });
   it('the gift: VIP +1 day for every account (adds onto what is left), free ticket / line change from Lv10, once', () => {

@@ -62,9 +62,13 @@ export const DPP_GOD = 160, DPP_GOD_UP = 20, DPP_GOD_UP2 = 40, DPP_SL = 10, DPP_
 export function pieceDp(it: InvItem, dv = 0) {
   const d = itemDef(it.id), u = it.upg ?? 0;
   if (d.god) return DPP_GOD + DPP_GOD_UP * Math.min(10, u) + DPP_GOD_UP2 * Math.max(0, u - 10);
-  if (rarOfIt(it) >= 5) return DPP_SL + DP_BLESS_UPG * Math.max(0, u - 10) + (it.set && it.set !== 'divine' ? DPP_SL_SET : 0) + dv * 6;
-  return blessDp(it, dv);   // (Legend: only its awakening, as before)
+  if (rarOfIt(it) >= 5) return DPP_SL + DP_BLESS_UPG * Math.max(0, u - 10) + (it.set && it.set !== 'divine' ? DPP_SL_SET : 0);
+  return dv > 0 && rarOfIt(it) >= 4 ? DP_BLESS_UPG * Math.max(0, u - 10) : 0;   // (Legend: only its +11..15 while its slot is awakened, as before)
 }
+/** ✦ (director 4 Dec, option "A": "the character itself has worth") every awakened slot stage gives 6 divine power on its own,
+ *  whatever is worn there — even nothing; the +10% stats still need an L / SL piece in that slot */
+export const DP_SLOT = 6;
+export const slotDp = (s: GameState) => GEAR_SLOTS.reduce((a, k) => a + slotStage(s, k) * DP_SLOT, 0);
 /** the 5 gear slots all of one set */
 export const fullSet = (eq: InvItem[]) => eq.length >= GEAR_SLOTS.length && !!eq[0].set && eq.every(i => i.set === eq[0].set);
 export interface DpParts { god: number; lv: number; stars: number; gear: number; full: number; total: number }
@@ -72,7 +76,7 @@ export function divineParts(s: GameState): DpParts {
   const eq = equippedItems(s), god = isGodForm(s);
   const stars = paraView(s).lv * DP_STAR, g = god ? DP_GOD : 0, lv = dpOfLevel(s.level);
   let gear: number, full = 0;
-  if (s.level >= DPP_LV) { gear = eq.reduce((a, i) => a + pieceDp(i, itemDv(s, i)), 0); if (fullSet(eq)) full = Math.round(gear * (DPP_FULL - 1)); }
+  if (s.level >= DPP_LV) { gear = eq.reduce((a, i) => a + pieceDp(i, itemDv(s, i)), 0) + slotDp(s); if (fullSet(eq)) full = Math.round(gear * (DPP_FULL - 1)); }
   else {   // (below Lv100: the old rules, untouched — the GOD set 2/3 pieces, awakening, GOD upgrades)
     const nSet = eq.filter(i => i.set === 'divine').length;
     gear = (nSet >= 3 ? DP_SET3 : nSet >= 2 ? DP_SET2 : 0) * (god ? 2 : 1) + eq.reduce((a, i) => a + blessDp(i, itemDv(s, i)) + godUpDp(i), 0);
@@ -177,11 +181,23 @@ export function godRefund(id: string, upg: number) {
   if (d) for (let i = 0; i < upg; i++) g += upgradeCost(i, d).gold / Math.max(0.1, upgradeChance(i));
   return Math.round(g);
 }
+/** (a letter holds at most 10M gold / stone and 999 of an item — mail.ts cleanGift) a big refund goes in as many letters as it needs */
+const CAP = 10_000_000, QCAP = 999;
+function mailBig(s: GameState, m: { title: string; text: string; from: string; gold?: number; stone?: number; items?: { id: string; qty: number }[] }, now: number) {
+  let gold = m.gold ?? 0, stone = m.stone ?? 0; const items = (m.items ?? []).map(i => ({ ...i }));
+  const parts: { gold: number; stone: number; items: { id: string; qty: number }[] }[] = [];
+  while (gold > 0 || stone > 0 || items.some(i => i.qty > 0)) {
+    const g = Math.min(CAP, gold), st = Math.min(CAP, stone), it = items.filter(i => i.qty > 0).map(i => ({ id: i.id, qty: Math.min(QCAP, i.qty) }));
+    gold -= g; stone -= st; for (const i of items) i.qty -= Math.min(QCAP, Math.max(0, i.qty));
+    parts.push({ gold: g, stone: st, items: it });
+  }
+  parts.forEach((p, i) => addMail(s, { title: parts.length > 1 ? `${m.title} (${i + 1}/${parts.length})` : m.title, text: m.text, from: m.from, gold: p.gold, ...(p.stone ? { stone: p.stone } : {}), ...(p.items.length ? { items: p.items } : {}) } as never, now + i));
+}
 /** pull GOD back and send the gold for it in a letter (the server, on load) */
 export function pullGodPay(s: GameState, now = Date.now()): { gone: string[]; gold: number } {
   const gone = pullGod(s); if (!gone.length) return { gone, gold: 0 };
   const gold = gone.reduce((a, g) => { const [id, u] = g.split('+'); return a + godRefund(id, Number(u) || 0); }, 0);
-  addMail(s, { title: 'ชดเชย GOD Set', text: `ดึง GOD Set คืน: ${gone.map(g => g.replace('god_', 'GOD ')).join(', ')} — ชดเชยทองตามชิ้นและค่าตีบวก`, gold, from: 'ทีมงาน' } as never, now);
+  mailBig(s, { title: 'ชดเชย GOD Set', text: `ดึง GOD Set คืน: ${gone.map(g => g.replace('god_', 'GOD ')).join(', ')} — ชดเชยทองตามชิ้นและค่าตีบวก`, gold, from: 'ทีมงาน' }, now);
   return { gone, gold };
 }
 export function pullGod(s: GameState): string[] {
@@ -239,23 +255,15 @@ export function awakeSpent(n: number) {
   for (let i = 0; i < Math.min(n, AWAKE_COST.length); i++) for (const k of Object.keys(o) as (keyof typeof o)[]) o[k] += AWAKE_COST[i][k];
   return o;
 }
-/** (4 Dec, once per save — the server runs it on load) the old per-item awakenings become the character's slots: each
- *  character's slot gets the highest stage among its pieces of that slot; every other awakened piece (and any in the house
- *  chest) is paid back — its feathers, crystals, hearts, gold and stone — in one letter. Returns the stages refunded. */
+/** (4 Dec, once per save — the server runs it on load; director, as told in the game: "stages reset to 0, paid back")
+ *  every old per-item awakening (every character + the house chest) is removed and paid back — its feathers, crystals,
+ *  hearts, gold and stone — in one letter; the character slots start at 0. Returns the stages refunded. */
 export function dvToSlots(s: GameState, now = Date.now()): number {
   const back = { mat_feather: 0, mat_skylight: 0, mat_godheart: 0, gold: 0, stone: 0 }; let n = 0;
   const pay = (dv: number) => { const c = awakeSpent(dv); for (const k of Object.keys(back) as (keyof typeof back)[]) back[k] += c[k]; n += dv; };
-  const one = (b: Bag) => {
-    const inv = (b.inventory ?? []) as InvItem[], dvs = { ...((b.dvs ?? {}) as Record<string, number>) };
-    for (const k of GEAR_SLOTS) {
-      const aw = inv.filter(i => (i.dv ?? 0) > 0 && itemDef(i.id).type === k).sort((x, y) => (y.dv ?? 0) - (x.dv ?? 0));
-      if (!aw.length) continue;
-      const top = awakeOf(aw[0]);
-      if (top > (dvs[k] ?? 0)) { if (dvs[k]) pay(dvs[k]); dvs[k] = top; } else pay(top);
-      for (const i of aw.slice(1)) pay(awakeOf(i));
-    }
-    for (const i of inv) delete i.dv;
-    b.dvs = dvs;
+  const one = (b: Bag) => {   // (director 4 Dec, told in the game: "every stage back to 0, paid back instead")
+    for (const i of (b.inventory ?? []) as InvItem[]) if ((i.dv ?? 0) > 0) pay(awakeOf(i));
+    for (const i of (b.inventory ?? []) as InvItem[]) delete i.dv;
   };
   if (!JSON.stringify(s).includes('"dv":')) return 0;
   one(s as unknown as Bag);
@@ -264,7 +272,7 @@ export function dvToSlots(s: GameState, now = Date.now()): number {
   for (const i of stash) if ((i.dv ?? 0) > 0) { pay(awakeOf(i)); delete i.dv; }
   if (n) {
     const items = (['mat_feather', 'mat_skylight', 'mat_godheart'] as const).filter(k => back[k] > 0).map(k => ({ id: k, qty: back[k] }));
-    addMail(s, { title: 'คืนวัตถุดิบปลุกเทพ', text: 'การทำขั้นย้ายไปอยู่ที่ช่องตัวละครแล้ว — ชิ้นที่ขั้นสูงสุดของแต่ละช่องกลายเป็นขั้นของช่อง ชิ้นอื่นที่เคยปลุกไว้ได้วัตถุดิบคืนตามนี้ (ไม่รวมชิ้นที่เผาไป)', gold: back.gold, stone: back.stone, items, from: 'ระบบ' } as never, now);
+    mailBig(s, { title: 'คืนวัตถุดิบปลุกเทพ', text: 'ระบบทำขั้นย้ายไปอยู่ที่ช่องตัวละคร และรีเซ็ตเป็น 0 ทุกคน — ทอง หิน และวัตถุดิบที่ใช้ทำขั้นไป คืนให้ตามนี้ (ไม่รวมชิ้นที่เผาไป)', gold: back.gold, stone: back.stone, items, from: 'ระบบ' }, now);
   }
   return n;
 }
