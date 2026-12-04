@@ -43,6 +43,7 @@ ICONS = {
  'shop_vip1': 'a royal crown badge of polished silver and sky blue gems with a soft sky blue glow',
  'shop_vip2': 'a royal crown badge of gold and violet amethyst gems with a violet glow',
  'shop_vip3': 'a grand royal golden crown badge with red rubies and a radiant golden glow and sparkles',
+ 'shop_vip4': 'a majestic royal crown of white platinum and gold with one large brilliant diamond, crimson velvet cap and a radiant white starlight glow',
  'shop_bag': 'a big brown leather adventurer backpack bulging with extra pockets and brass buckles',
  'shop_build': 'a golden builder hammer crossed over a glowing blue hourglass',
  'shop_ticket': 'a golden dungeon entry ticket with a torn edge and a small red skull seal',

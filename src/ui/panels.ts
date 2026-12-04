@@ -1640,10 +1640,10 @@ export class Panels implements GuildHost {
       c.add(k.text(x + 24, top + 8, on ? `👑 VIP เหลือ ${Math.floor(left / 86400000)} วัน ${Math.floor(left / 3600000) % 24} ชม.` : '👑 สิทธิ์ VIP', 10, '#ffd84a'));
       c.add(k.text(x + 24, top + 28, VIP_PERKS.map(p => '✔ ' + p).join('\n'), 7.8, '#f3e6c4', { lineSpacing: 3, wordWrap: { width: 220 } }));
       // (director 22 Nov: the free daily VIP gift button is gone)
-      const cx0 = x + 262, cw = (W - 276 - 12) / 3;
+      const cx0 = x + 262, cw = (W - 276 - 6 * (VIP_CARDS.length - 1)) / VIP_CARDS.length;   // (4 cards since the 30-day one — director 4 Dec)
       VIP_CARDS.forEach((v, i) => {
         const cx = cx0 + i * (cw + 6), per = (v.thb / v.days).toFixed(1);
-        g.fillStyle(0x2a1d12, 0.95).fillRoundedRect(cx, top, cw, 150, 6).lineStyle(2, [0xc0a060, 0xffd84a, 0xff8a3a][i], 1).strokeRoundedRect(cx, top, cw, 150, 6);
+        g.fillStyle(0x2a1d12, 0.95).fillRoundedRect(cx, top, cw, 150, 6).lineStyle(2, [0xc0a060, 0xffd84a, 0xff8a3a, 0xf0f4ff][i] ?? 0xffd84a, 1).strokeRoundedRect(cx, top, cw, 150, 6);
         c.add(k.text(cx + cw / 2, top + 10, `VIP ${v.days} วัน`, 12, '#ffd84a').setOrigin(0.5, 0));
         c.add(this.ico(cx + cw / 2, top + 54, `icon_shop_vip${i + 1}`, 38));
         c.add(k.text(cx + cw / 2, top + 78, `฿${v.thb}`, 16, '#ffffff', { fontStyle: 'bold' }).setOrigin(0.5, 0));

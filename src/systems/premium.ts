@@ -17,6 +17,7 @@ export const VIP_CARDS = [
   { id: 'vip3', days: 3, thb: 39 },
   { id: 'vip7', days: 7, thb: 79 },
   { id: 'vip15', days: 15, thb: 149 },
+  { id: 'vip30', days: 30, thb: 279 },   // (director 4 Dec)
 ];
 export const VIP_PERKS = [
   'EXP x1.5 จากทุกอย่าง',
@@ -60,7 +61,7 @@ export function grantVip(s: GameState, days: number, now = Date.now()) {
 export const vipTier = (s: GameState, now = Date.now()) => vipActive(s, now) ? (s as PS).vipTier ?? 1 : 0;
 /** VIP walks a little faster on foot — slower than the horse (x1.3) and the dragon (x1.5) */
 export const VIP_WALK = 1.15;
-/** aura colours by VIP card: 3 days = sky blue, 7 days = violet, 15 days = gold */
+/** aura colours by VIP card: 3 days = sky blue, 7 days = violet, 15 and 30 days = gold */
 export const VIP_AURA: Record<number, { name: string; col: number; tints: number[] }> = {
   1: { name: 'ฟ้าคราม', col: 0x5ad8ff, tints: [0xe0faff, 0x5ad8ff, 0x1a8aff] },
   2: { name: 'ม่วงทมิฬ', col: 0xb05aff, tints: [0xf0c8ff, 0xb05aff, 0x6a1aff] },
