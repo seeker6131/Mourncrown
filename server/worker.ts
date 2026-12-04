@@ -22,7 +22,7 @@ import { STAGES, WILD, stageOf, scaleStats } from '../src/world/stages';
 import { MONSTERS, type MonsterKind } from '../src/data/monsters';
 import { MapSim, mapOfRoom, gridOk, WB, type Grid, type SimPlayer, type BossSnap } from '../src/server/mapSim';
 import { itemDef, ITEMS, maxUpgrade, GEAR_SLOTS } from '../src/data/items';
-import { isGear, makeGearFor, pickBase } from '../src/systems/loot';
+import { isGear, makeGearFor, pickBase, makeGear, SSL } from '../src/systems/loot';
 import { cvTarget } from '../src/systems/wpnConvert';
 import { luckyReady, luckySlot, luckyRar, luckyPieces, luckyRestEnd } from '../src/systems/luckySet';
 import { SETS } from '../src/data/sets';
@@ -57,7 +57,9 @@ import { xmasGift } from '../src/systems/xmas';
 import { towerMonth } from '../src/systems/tower';
 import { MOUNTS } from '../src/data/mounts';
 import { isRaid, isHeaven, heavenStage, isWbMap, isArena, HEAVEN, HEAVEN_BANDS, HEAVEN_CH, isDivine, divStage } from '../src/world/stages';
-import { divinePower, divMapOf, divK, GOD_WEAPON, GOD_PIECE, pullGodPay, dvToSlots } from '../src/systems/divine';
+import { divinePower, divMapOf, divK, GOD_WEAPON, GOD_PIECE, pullGodPay, dvToSlots, SSL_SERVER_WEEK, SSL_SET, sslAllowed, sslWeekLeft, sslTake } from '../src/systems/divine';
+import { LAND_SET } from '../src/data/sets';
+import { setBlocked } from '../src/systems/luckySet';
 import { grantComp, COMP_V } from '../src/systems/compGift';
 import { arenaEnds, arenaFightAt, arenaPhase, arenaRows, arenaResult, ARENA_RESPAWN_MS, ARENA_SHIELD_MS, type ArenaScore, type ArenaSession } from '../src/systems/arena';
 import { WB_EV_FIRST, WB_DAYS, WB_HP, WB_MIN, WB_BANDS, wbBand, wbOpen, milesCrossed, giveWb, rankReward, fmtDmg, type WbEv } from '../src/systems/worldBoss';
@@ -2444,6 +2446,23 @@ export class Player {
     this.state.waitUntil?.(this.env.ROOM.get(this.env.ROOM.idFromName('chat-world')).fetch(new Request('https://r/say', { method: 'POST', body: JSON.stringify({ text: `🍀 ${name} โชคดี! ได้ชิ้น ${SETS[set].name} ระดับ ${tier} จากดันเจี้ยน` }) })).catch(() => undefined));
     await this.later();
   }
+  /** 🌈 SSL (systems/divine.ts): a divine boss drew one — D1 hands out one of the whole server's few this week (spread over
+   *  the week: sslAllowed); the piece goes to the mailbox (a full bag never loses it); everyone hears it in world chat */
+  private async sslGrant(out: { r: unknown; own: St }) {
+    const r = out.r as { sslTry?: number; ssl?: { id: string; set?: string } } | null, n = Number(r?.sslTry) || 0; if (r) delete r.sslTry;
+    const st = this.st as unknown as GameState | null, now = Date.now(); if (!r || !n || !st || sslWeekLeft(st, now) <= 0) return;
+    const k = 'ssl_week:' + weekId(now), cap = Math.min(SSL_SERVER_WEEK, sslAllowed(now));
+    const row = await this.env.DB.prepare("INSERT INTO kv (k, v, at) VALUES (?1, '1', ?2) ON CONFLICT(k) DO UPDATE SET v = CAST(kv.v AS INTEGER) + 1, at = ?2 WHERE CAST(kv.v AS INTEGER) + 1 <= ?3 RETURNING v").bind(k, now, cap).first<{ v: string }>().catch(() => null);
+    if (!row || Number(row.v) > cap) return;   // (the week's pieces so far are all out)
+    const lsets = Object.values(LAND_SET), set = !setBlocked(st, now) && Math.random() < SSL_SET ? lsets[Math.floor(Math.random() * lsets.length) % lsets.length] : undefined;
+    const slot = GEAR_SLOTS[Math.floor(Math.random() * GEAR_SLOTS.length) % GEAR_SLOTS.length], b = pickBase(Math.random, 5, st.cls, slot), g = makeGear(Math.random, b.id, SSL);
+    if (!addLootMail(st, { from: '🌈 แดนเทพ', title: `SSL! ${b.name}`, text: 'ของระดับ SSL — หายากที่สุดในเกม ทั้งเซิร์ฟออกเพียงไม่กี่ชิ้นต่อสัปดาห์' }, [{ id: b.id, qty: 1, rar: g.rar, aff: g.aff, ...(set ? { set } : {}) }], now)) return;
+    sslTake(st, now); r.ssl = { id: b.id, ...(set ? { set } : {}) }; out.own.mail = (st as { mail?: unknown }).mail as never; this.dirty = true;
+    await flag(this.env, this.id, 'ssl', `${b.id}${set ? ' set ' + set : ''} map ${n} (week ${row.v}/${cap})`);
+    const name = String((st as { name?: string }).name ?? 'ผู้เล่น');
+    this.state.waitUntil?.(this.env.ROOM.get(this.env.ROOM.idFromName('chat-world')).fetch(new Request('https://r/say', { method: 'POST', body: JSON.stringify({ text: `🌈 ${name} ได้ของระดับ SSL — ${b.name}${set ? ' (' + SETS[set].name + ')' : ''}! หายากที่สุดในเกม` }) })).catch(() => undefined));
+    await this.later();
+  }
   private async sboxGrant(out: { r: unknown; own: St }) {
     const r = out.r as { sboxWant?: number; sbox?: number } | null, want = Math.max(0, Math.min(5, Math.floor(r?.sboxWant ?? 0))); if (!r || !want || !this.st) return;
     delete r.sboxWant;
@@ -3019,7 +3038,7 @@ export class Player {
       if (this.mem.mapAt && Date.now() - this.mem.mapAt < WB_STAY && !(Number(p.share) >= 0.05)) { this.send({ t: 'pay', sid: p.sid, r: { refused: 'quiet' }, own: {} }); return; }   // (jumped in as it fell, barely hit: no pay, no message)
       if (this.mem.map !== p.n) { this.mem.map = p.n; this.mem.dmgT = Date.now() - 10000; }
       const eb = this.eSnap(), out = this.run('wbKill', { sid: p.sid, key: p.key, kind: p.kind, lv: p.lv, share: p.share, killer: !!p.killer });
-      this.eAdd('wbKill', eb); await this.sboxGrant(out); this.send({ t: 'pay', sid: p.sid, ...out }); return;
+      this.eAdd('wbKill', eb); await this.sboxGrant(out); await this.sslGrant(out); this.send({ t: 'pay', sid: p.sid, ...out }); return;
     }
     const st = p.n === WILD ? null : isHeaven(p.n) ? heavenStage() : isDivine(p.n) ? divStage(p.n) : STAGES[p.n - 1], L = st?.land, mob = L ? [...L.mobs, L.boss].find(m => m.key === p.key) : null;
     // (24 Nov: kxkxkx had 137 of 143 kills refused 'kind') a room's late pay for the map the hero has just LEFT used to make

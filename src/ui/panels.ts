@@ -2795,7 +2795,7 @@ export class Panels implements GuildHost {
         }
         if (mv) {   // 🔀 first the piece whose + moves, then where it goes
           if (this.selUid === null || it.uid === this.selUid || (!it.upg && this.mvTo === null && !s.inventory.find(q => q.uid === this.selUid)?.upg)) { this.selUid = it.uid; this.mvTo = null; }
-          else { const f = moveCheck(s, this.selUid, it.uid); if (f && !['today', 'diamonds', 'gold'].includes(f)) { if (it.upg) { this.selUid = it.uid; this.mvTo = null; } else bus.emit(EV.TOAST, ({ rarity: 'ต้องเป็นระดับเดียวกัน', slot: 'ต้องเป็นช่องเดียวกัน (อาวุธ→อาวุธ, หมวก→หมวก)', lower: 'ชิ้นปลายทางต้อง + ต่ำกว่า', max: 'ย้ายได้ถึง +10 เท่านั้น', none: 'ชิ้นนี้ยังไม่มี +' } as Record<string, string>)[f] ?? 'ย้ายไปชิ้นนี้ไม่ได้', '#ff9a6a'); } else this.mvTo = it.uid; }
+          else { const f = moveCheck(s, this.selUid, it.uid); if (f && !['today', 'diamonds', 'gold'].includes(f)) { if (it.upg) { this.selUid = it.uid; this.mvTo = null; } else bus.emit(EV.TOAST, ({ rarity: 'ต้องเป็นระดับเดียวกัน', slot: 'ต้องเป็นช่องเดียวกัน (อาวุธ→อาวุธ, หมวก→หมวก)', lower: 'ชิ้นปลายทางต้อง + ต่ำกว่า', max: 'ย้ายได้ถึง +10 เท่านั้น', none: 'ชิ้นนี้ยังไม่มี +', down: 'ย้าย + จาก SSL ลง SL ไม่ได้' } as Record<string, string>)[f] ?? 'ย้ายไปชิ้นนี้ไม่ได้', '#ff9a6a'); } else this.mvTo = it.uid; }
           this.rebuild(); return;
         }
         if (picking) {   // 🔥 choosing what to sacrifice

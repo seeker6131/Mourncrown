@@ -7,6 +7,10 @@ import type { GameState } from '../core/state';
 import { itemDef, isGearType, maxUpgrade } from '../data/items';
 import { dayKey } from './daily';
 import { clampVitals } from './inventory';
+import { isSsl } from './loot';
+import type { InvItem } from '../core/state';
+/** 🌈 the + a move lands with: SL → SSL always one less (director's plan), otherwise the same */
+export const sslLand = (a: InvItem, b: InvItem) => !isSsl(a) && isSsl(b) ? Math.max(0, a.upg - 1) : a.upg;
 
 export interface MoveCost { dia: number; gold: number }
 /** [Legend or below, SL] for +1~5 / +6~8 / +9~10 */
@@ -22,7 +26,7 @@ type MS = GameState & { diamonds?: number; umv?: string };
 /** already moved today (this character) */
 export const movedToday = (s: GameState, now = Date.now()) => (s as MS).umv === dayKey(now);
 
-export type MoveFail = 'item' | 'same' | 'rarity' | 'slot' | 'none' | 'lower' | 'max' | 'today' | 'diamonds' | 'gold';
+export type MoveFail = 'down' | 'item' | 'same' | 'rarity' | 'slot' | 'none' | 'lower' | 'max' | 'today' | 'diamonds' | 'gold';
 /** can the + of `from` go to `to` (null = yes) */
 export function moveCheck(s: GameState, from: number, to: number, now = Date.now()): MoveFail | null {
   const a = s.inventory.find(i => i.uid === from), b = s.inventory.find(i => i.uid === to);
@@ -32,9 +36,10 @@ export function moveCheck(s: GameState, from: number, to: number, now = Date.now
   if (!isGearType(da.type) || !isGearType(db.type)) return 'item';
   if (da.type !== db.type) return 'slot';
   if (da.rarity !== db.rarity) return 'rarity';
+  if (isSsl(a) && !isSsl(b)) return 'down';   // (🌈 an SSL's + never goes down to an SL — HANDOFF plan)
   if (!a.upg) return 'none';
   if (a.upg > maxUpgrade(db.rarity, s.level)) return 'max';   // (director 4 Dec: "moving goes to +15" — past +10 only SL / GOD at Lv100, as the upgrades)
-  if ((b.upg ?? 0) >= a.upg) return 'lower';
+  if ((b.upg ?? 0) >= sslLand(a, b)) return 'lower';
   if (movedToday(s, now)) return 'today';
   const c = moveCost(a.upg, da.rarity);
   if (((s as MS).diamonds ?? 0) < c.dia) return 'diamonds';
@@ -46,7 +51,7 @@ export function upgMove(s: GameState, from: number, to: number, now = Date.now()
   const f = moveCheck(s, from, to, now); if (f) return { refused: f };
   const a = s.inventory.find(i => i.uid === from)!, b = s.inventory.find(i => i.uid === to)!, upg = a.upg, c = moveCost(upg, itemDef(a.id).rarity);
   (s as MS).diamonds = ((s as MS).diamonds ?? 0) - c.dia; s.gold -= c.gold;
-  b.upg = upg; b.fl = 0; a.upg = 0; a.fl = 0;
+  b.upg = sslLand(a, b); b.fl = 0; a.upg = 0; a.fl = 0;
   (s as MS).umv = dayKey(now);
   clampVitals(s);
   return { ok: true, upg, cost: c };

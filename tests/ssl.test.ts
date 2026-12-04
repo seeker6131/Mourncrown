@@ -1,0 +1,37 @@
+import { describe, it, expect } from 'vitest';
+import { newGameState } from '../src/core/state';
+import { addItem } from '../src/systems/inventory';
+import { makeGear, SSL, SSL_K, rarOf, rarMult, isSsl, GEAR_BASES } from '../src/systems/loot';
+import { pieceDp, DPP_SSL, DPP_SSL_SET, sslWant, sslTake, sslWeekLeft, sslAllowed, slotFodder, SSL_SERVER_WEEK } from '../src/systems/divine';
+import { moveCheck, upgMove } from '../src/systems/upgMove';
+
+const slBase = GEAR_BASES.find(d => d.rarity === 5 && d.type === 'armor')!;
+describe('🌈 SSL', () => {
+  it('an SL base made SSL: rarity 6, ×1.2 stats, stronger rolls, more divine power', () => {
+    let i = 0; const rnd = () => ((i++ * 0.618) % 1);
+    const g = makeGear(rnd, slBase.id, SSL); expect(g.rar).toBe(SSL);
+    i = 0; const sl = makeGear(rnd, slBase.id, 5); expect(sl.rar).toBe(5);
+    expect(g.aff!.reduce((a, x) => a + x.v, 0)).toBeGreaterThan(sl.aff!.reduce((a, x) => a + x.v, 0));
+    const it = { uid: 1, qty: 1, upg: 0, ...g };
+    expect(isSsl(it)).toBe(true); expect(rarOf(it)).toBe(SSL); expect(rarMult(it)).toBe(SSL_K);
+    expect(pieceDp(it, 0)).toBe(DPP_SSL); expect(pieceDp({ ...it, set: 'glass' }, 0)).toBe(DPP_SSL + DPP_SSL_SET);
+    // a non-SL base never becomes SSL
+    const leg = GEAR_BASES.find(d => d.rarity === 4)!; expect(makeGear(rnd, leg.id, SSL).rar).toBe(4);
+  });
+  it('one a character a week; the whole server at most 3, spread over the week', () => {
+    const s = newGameState(), now = Date.UTC(2026, 11, 7, 3);   // (a Monday in Bangkok)
+    expect(sslWant(s, 530, 1, () => 0, now)).toBe(true); expect(sslWant(s, 100, 1, () => 0, now)).toBe(false);
+    expect(sslWant(s, 530, 1, () => 0.99, now)).toBe(false);
+    sslTake(s, now); expect(sslWeekLeft(s, now)).toBe(0); expect(sslWant(s, 530, 1, () => 0, now)).toBe(false);
+    expect(sslWeekLeft(s, now + 7 * 864e5)).toBe(1);
+    expect(sslAllowed(now)).toBe(1); expect(sslAllowed(now + 3 * 864e5)).toBe(2); expect(sslAllowed(now + 6 * 864e5)).toBe(SSL_SERVER_WEEK);
+  });
+  it('never burnt as fodder; its + never moves down to SL; SL → SSL loses one', () => {
+    const s = newGameState(); s.level = 120; (s as { diamonds?: number }).diamonds = 9999; s.gold = 1e7;
+    addItem(s, slBase.id, 1, 0, { rar: SSL }); const ssl = s.inventory[s.inventory.length - 1];
+    expect(slotFodder(s, 'armor').some(i => i.uid === ssl.uid)).toBe(false);
+    addItem(s, slBase.id, 1, 10); const sl = s.inventory[s.inventory.length - 1];
+    ssl.upg = 8; expect(moveCheck(s, ssl.uid, sl.uid)).toBe('down'); ssl.upg = 0;
+    const r = upgMove(s, sl.uid, ssl.uid); expect('ok' in r && r.ok).toBe(true); expect(ssl.upg).toBe(9); expect(sl.upg).toBe(0);
+  });
+});

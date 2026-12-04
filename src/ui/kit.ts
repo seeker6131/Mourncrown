@@ -11,6 +11,8 @@ export const DARK = 0x120d0a;
 export const DARK2 = 0x1f1712;
 export const FONT = '"Sarabun","Noto Sans Thai","Leelawadee UI","Tahoma",sans-serif';
 
+/** 🌈 the SSL rainbow */
+const SSL_RB = [0xff5a5a, 0xffd84a, 0x7aff9a, 0x5ac8ff, 0xc77dff, 0xff5a8a];
 export class UIKit {
   constructor(public scene: Phaser.Scene, public res: () => number) {}
 
@@ -149,12 +151,14 @@ export class UIKit {
       q2.fillStyle = g2; q2.beginPath(); q2.moveTo(8, 0); q2.lineTo(9.5, 6.5); q2.lineTo(16, 8); q2.lineTo(9.5, 9.5); q2.lineTo(8, 16); q2.lineTo(6.5, 9.5); q2.lineTo(0, 8); q2.lineTo(6.5, 6.5); q2.closePath(); q2.fill();
       sc.textures.addCanvas('ui_spark', c2);
     }
-    const cx = x + s / 2, cy = y + s / 2, col = RARITY_COLORS[ri], big = [0, 0, 1.6, 1.75, 1.9, 2.1][ri];
+    const cx = x + s / 2, cy = y + s / 2, col = RARITY_COLORS[ri], big = [0, 0, 1.6, 1.75, 1.9, 2.1, 2.3][ri];
     const glow = sc.add.image(cx, cy, 'ui_aura').setTint(col).setBlendMode(Phaser.BlendModes.ADD).setDisplaySize(s * big, s * big).setAlpha(ri >= 4 ? 0.85 : 0.7);
     pc.add(glow);
     const tws: Phaser.Tweens.Tween[] = [];
     if (ri >= 3) tws.push(sc.tweens.add({ targets: glow, alpha: { from: 0.35, to: ri >= 5 ? 0.95 : 0.8 }, scale: { from: glow.scale * 0.92, to: glow.scale * 1.08 }, duration: ri >= 5 ? 650 : 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' }));
-    if (ri >= 5) {   // SL: the light shifts between red and gold
+    if (ri >= 6) {   // 🌈 SSL (director-approved frame): the light runs round the rainbow
+      tws.push(sc.tweens.addCounter({ from: 0, to: SSL_RB.length, duration: 2400, repeat: -1, onUpdate: t => { const v = (t.getValue() ?? 0) % SSL_RB.length, i = Math.floor(v), a = Phaser.Display.Color.ValueToColor(SSL_RB[i]), b = Phaser.Display.Color.ValueToColor(SSL_RB[(i + 1) % SSL_RB.length]), c = Phaser.Display.Color.Interpolate.ColorWithColor(a, b, 100, (v - i) * 100), col2 = Phaser.Display.Color.GetColor(c.r, c.g, c.b); glow.setTint(col2); drawEdge(col2); } }));
+    } else if (ri >= 5) {   // SL: the light shifts between red and gold
       const a = Phaser.Display.Color.ValueToColor(0xff4a5a), b = Phaser.Display.Color.ValueToColor(0xffd84a);
       tws.push(sc.tweens.addCounter({ from: 0, to: 100, duration: 1200, yoyo: true, repeat: -1, onUpdate: t => { const c = Phaser.Display.Color.Interpolate.ColorWithColor(a, b, 100, t.getValue() ?? 0), v = Phaser.Display.Color.GetColor(c.r, c.g, c.b); glow.setTint(v); drawEdge(v); } }));
     }
@@ -163,7 +167,7 @@ export class UIKit {
     drawEdge(col); pc.add(edge);
     if (ri >= 3) tws.push(sc.tweens.add({ targets: edge, alpha: { from: 0.65, to: 1 }, duration: ri >= 5 ? 650 : 900, yoyo: true, repeat: -1 }));
     const sparks: Phaser.GameObjects.Image[] = [edge as unknown as Phaser.GameObjects.Image];
-    for (let k = 0; k < (ri >= 5 ? 2 : ri >= 4 ? 1 : 0); k++) {   // a spark running round the frame
+    for (let k = 0; k < (ri >= 6 ? 3 : ri >= 5 ? 2 : ri >= 4 ? 1 : 0); k++) {   // a spark running round the frame
       const sp = sc.add.image(x, y, 'ui_spark').setTint(ri >= 5 ? 0xfff0b0 : 0xffe0a0).setBlendMode(Phaser.BlendModes.ADD).setDisplaySize(s * 0.32, s * 0.32);
       pc.add(sp); sparks.push(sp);
       tws.push(sc.tweens.addCounter({ from: 0, to: 4, duration: ri >= 5 ? 1600 : 2200, repeat: -1, delay: k * 800, onUpdate: t => {
@@ -196,11 +200,24 @@ export class UIKit {
       const im = this.scene.add.image(x + s / 2, y + s / 2, 'ui_slot' + fr);
       im.setScale((s * 1.18) / im.width);
       pc.add(im); for (const sp of sparks) pc.bringToTop(sp);   // (sparks run over the frame)
+      if (ri >= 6) this.sslMark(pc, x, y, s);
       if (selected) { const hl = this.scene.add.graphics().lineStyle(2, GOLD_L, 1).strokeRoundedRect(x - 1, y - 1, s + 2, s + 2, 4); pc.add(hl); }
       return;
     }
     g.fillStyle(0x0a0705, 0.95).fillRoundedRect(x, y, s, s, 3);
     g.fillStyle(0xffffff, 0.04).fillRect(x + 2, y + 2, s - 4, s / 2 - 2);
     g.lineStyle(selected ? 2 : 1, selected ? GOLD_L : rarityColor ?? GOLD_D, 1).strokeRoundedRect(x, y, s, s, 3);
+    if (pc && ri0 >= 6) this.sslMark(pc, x, y, s);
+  }
+  /** 🌈 SSL: a thick rainbow frame turning round the slot (director-approved look; no text on the icon) */
+  private sslMark(pc: Phaser.GameObjects.Container, x: number, y: number, s: number) {
+    const sc = this.scene, fr = sc.add.graphics(), t0 = sc.time.now;
+    const draw = () => { if (!fr.active) return; const off = Math.floor((sc.time.now - t0) / 140); fr.clear();
+      const segs = 24, per = (s + 2) * 4 / segs;
+      for (let i = 0; i < segs; i++) { const c = SSL_RB[(i + off) % SSL_RB.length], d = i * per, p = (q: number) => { const L = s + 2, v = ((q % (L * 4)) + L * 4) % (L * 4), side = Math.floor(v / L), f = v - side * L; return side === 0 ? [x - 1 + f, y - 1] : side === 1 ? [x + s + 1, y - 1 + f] : side === 2 ? [x + s + 1 - f, y + s + 1] : [x - 1, y + s + 1 - f]; };
+        const [ax, ay] = p(d), [bx, by] = p(d + per); fr.lineStyle(3, c, 1).lineBetween(ax, ay, bx, by); }
+      fr.lineStyle(1, 0xffffff, 0.7).strokeRoundedRect(x + 1, y + 1, s - 2, s - 2, 3); };
+    draw(); const ev = sc.time.addEvent({ delay: 140, loop: true, callback: draw }); fr.once('destroy', () => ev.remove());
+    pc.add(fr);   // (director 4 Dec: no "SSL" text on the icon — it covered the + / SET; the rainbow frame says it)
   }
 }

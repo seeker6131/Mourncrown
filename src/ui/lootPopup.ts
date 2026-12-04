@@ -22,9 +22,9 @@ export class LootPopup {
     const ui = this.ui, k = ui.kit, def = itemDef(p.id), col = RARITY_COLORS[p.rar], r = p.rar;
     const c = ui.add.container(0, 0).setDepth(9000); const objs: Phaser.GameObjects.GameObject[] = [];
     const add = <T extends Phaser.GameObjects.GameObject>(o: T) => { c.add(o); objs.push(o); return o; };
-    const W = [0, 0, 190, 250, 290, 330][r], H = [0, 0, 52, 70, 86, 110][r];
+    const W = [0, 0, 190, 250, 290, 330, 360][r], H = [0, 0, 52, 70, 86, 110, 124][r];
     const cx = r === 2 ? ui.VW - W / 2 - 12 : ui.VW / 2, cy = r === 2 ? 128 : ui.VH * 0.38;
-    const life = [0, 0, 1900, 2500, 3200, 4200][r];
+    const life = [0, 0, 1900, 2500, 3200, 4200, 6000][r];
     if (r >= 4) sfx.levelUp(); else sfx.upgradeOk();
     if (r >= 5) {   // SL: dim the screen + a white flash
       const dim = add(ui.add.rectangle(0, 0, ui.VW, ui.VH, 0x000000, 0).setOrigin(0));
@@ -35,7 +35,7 @@ export class LootPopup {
     if (r >= 4) {   // turning light rays behind the card
       const rays = add(ui.add.graphics({ x: cx, y: cy }));
       const n = r >= 5 ? 18 : 12, R = r >= 5 ? 260 : 170;
-      for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, w = 0.09; rays.fillStyle(i % 2 ? col : 0xfff4c8, r >= 5 ? 0.28 : 0.2).fillTriangle(0, 0, Math.cos(a - w) * R, Math.sin(a - w) * R, Math.cos(a + w) * R, Math.sin(a + w) * R); }
+      for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, w = 0.09; rays.fillStyle(r >= 6 ? SSL_RAINBOW[i % SSL_RAINBOW.length] : i % 2 ? col : 0xfff4c8, r >= 5 ? 0.28 : 0.2).fillTriangle(0, 0, Math.cos(a - w) * R, Math.sin(a - w) * R, Math.cos(a + w) * R, Math.sin(a + w) * R); }
       ui.tweens.add({ targets: rays, angle: 360, duration: r >= 5 ? 9000 : 14000, repeat: -1 });
       if (r >= 5) { const rays2 = add(ui.add.graphics({ x: cx, y: cy })); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; rays2.fillStyle(0xff4a5a, 0.18).fillTriangle(0, 0, Math.cos(a - 0.05) * 300, Math.sin(a - 0.05) * 300, Math.cos(a + 0.05) * 300, Math.sin(a + 0.05) * 300); } ui.tweens.add({ targets: rays2, angle: -360, duration: 7000, repeat: -1 }); }
     }
@@ -49,7 +49,7 @@ export class LootPopup {
     const ik = `icon_${def.icon}`;
     if (ui.textures.exists(ik)) { const im = add(ui.add.image(cx - W / 2 + H / 2, cy, ik)); im.setScale((H * 0.62) / Math.max(im.width, im.height)); }
     const tx = cx - W / 2 + H + 4;
-    const head = r >= 5 ? 'SL!! ไอเทมระดับตำนานสูงสุด' : r >= 4 ? '★ LEGEND ★' : r >= 3 ? 'Super Rare!' : 'Rare';
+    const head = r >= 6 ? 'SSL!!! หายากที่สุดในเกม' : r >= 5 ? 'SL!! ไอเทมระดับตำนานสูงสุด' : r >= 4 ? '★ LEGEND ★' : r >= 3 ? 'Super Rare!' : 'Rare';
     add(k.text(tx, cy - H / 2 + 6, head, r >= 5 ? 12 : r >= 4 ? 11 : 9, hex(col), { fontStyle: 'bold', stroke: '#000000', strokeThickness: 3 }));
     add(k.text(tx, cy - H / 2 + (r >= 4 ? 26 : 22), def.name, r >= 4 ? 12 : 10, '#ffffff', { stroke: '#000000', strokeThickness: 3, wordWrap: { width: W - H - 12 } }));
     add(k.text(tx, cy + H / 2 - (p.set ? 26 : 16), `[${RARITY_NAMES[r]}]`, 8, hex(col)));
@@ -72,6 +72,9 @@ export class LootPopup {
 }
 
 /** Server-wide news ticker across the top (SL drops) */
+/** 🌈 the SSL rainbow (the frame in ui/kit.ts, the popup's rays) */
+export const SSL_RAINBOW = [0xff5a5a, 0xffd84a, 0x7aff9a, 0x5ac8ff, 0xc77dff, 0xff5a8a];
+
 export class NewsTicker {
   since = Date.now(); busy = false; queue: string[] = [];
   constructor(private ui: Host) {}

@@ -966,6 +966,7 @@ export class Combat {
     // another map): the loot goes straight into the bag instead of landing here at the old spot, where nobody can pick it up
     const old = (this.s as unknown as { combat?: unknown }).combat !== this;
     if ((at.away || old) && !refused(r) && r.drops?.length) { const dr = r.drops; r = { ...r, drops: [] }; for (const d of dr) this.pickAway(d); }
+    { const ss = (r as { ssl?: { id: string; set?: string } }).ssl; if (ss) bus.emit('loot:popup', { id: ss.id, rar: 6, qty: 1, set: ss.set }); }   // (🌈 SSL: the big popup — the piece is in the mailbox)
     if (old) return;   // (an old map's fight: nothing more to show on this map)
     const m = at, s = S();
     if (this.dungeon) { const d = this.dungeon; if (--d.left <= 0) { if (d.sky ? d.wave > SKY_WAVES : d.tower ? d.wave > towerWaves(d.tower).length : d.wave > DUNGEON_WAVES.length) this.s.time.delayedCall(50, d.onClear); else if (d.onWaveDone) d.onWaveDone(); else this.s.time.delayedCall(1500, () => this.s.sys.isActive() && this.nextWave()); } }

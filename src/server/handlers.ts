@@ -14,7 +14,7 @@ import { wpnConvert } from '../systems/wpnConvert';
 import { gearFuse } from '../systems/gearFuse';
 import { PVP, isPvp, PVP_LAND, dungeonHpK, HEAVEN, isHeaven, HEAVEN_LAND, heavenStage, HEAVEN_REQ, HEAVEN_MON, FPK, isFpk, FPK_LAND, fpkTier, isDivine, divIdx, DIV_LANDS, DIV_REQ_LV, SKY, isSky, SKY_CUR, skyLand } from '../world/stages';
 import { paraView } from '../systems/paragon';
-import { divMob, divK, OLD_DIV, divinePower, divMapOf, divPayK, DIV_PAY_MIN, DIV_HEART_K, GOD_DROP, GOD_OFF, godWeekTake, godPiece, godGear, forgeSlot, forgeCrown, skyOf, skyMaxTier, skyMob, skyBoss, skyReq, skyLoot, skyGold, SKY_LV, SKY_RUNS, SKY_NEED, SKY_MIN_MS, SKY_SECS } from '../systems/divine';
+import { divMob, divK, OLD_DIV, divinePower, divMapOf, divPayK, DIV_PAY_MIN, DIV_HEART_K, GOD_DROP, GOD_OFF, sslWant, godWeekTake, godPiece, godGear, forgeSlot, forgeCrown, skyOf, skyMaxTier, skyMob, skyBoss, skyReq, skyLoot, skyGold, SKY_LV, SKY_RUNS, SKY_NEED, SKY_MIN_MS, SKY_SECS } from '../systems/divine';
 import { FPK_MON, FPK_BOSS_LOOT, FPK_NO_PAY, FPK_GATE } from '../systems/fpk';
 import { PVP_REQ, PVP_FEE, PVP_GOLD, PVP_MON_HP, PVP_GATE, clearWarBag, warBag } from '../systems/pvp';
 import { brRound } from '../systems/br';
@@ -284,6 +284,8 @@ export const handlers = {
     if (dvb && share >= DIV_PAY_MIN && c.rnd() < share * DIV_HEART_K) { const did = mem.did++; mem.drops.set(did, { id: 'mat_godheart', qty: 1, until: c.now + 120000 }); drops.push({ did, id: 'mat_godheart', qty: 1, rar: itemDef('mat_godheart').rarity }); }
     // ⚜ a GOD Set piece: now and then for the one who strikes the divine boss down, rarely for a helper with 5%+ (systems/divine.ts GOD_DROP)
     if (!GOD_OFF && dvb && share >= DIV_PAY_MIN && c.rnd() < GOD_DROP.boss * share && godWeekTake(s, c.now)) { const id = godPiece(s, c.rnd), g = godGear(c.rnd, id), did = mem.did++; mem.drops.set(did, { id, qty: 1, gear: g, until: c.now + 120000 }); drops.push({ did, id, qty: 1, rar: 5, set: 'divine' }); gear.push({ id, rar: 5 }); }
+    // 🌈 SSL: a small chance for a hero with a real share — D1 then hands out one of the week's few (server/worker.ts sslGrant)
+    const sslTry = dvb && share >= DIV_PAY_MIN && sslWant(s, n, share, c.rnd, c.now) ? n : 0;
     if (isDivine(n) && share >= 0.02) { const q = 2 + Math.floor(share * 10), did = mem.did++; mem.drops.set(did, { id: 'mat_feather', qty: q, until: c.now + 120000 }); drops.push({ did, id: 'mat_feather', qty: q, rar: itemDef('mat_feather').rarity }); }
     // 🎁 Secret Boxes from the Fallen Heaven's boss: the one who strikes it down a few, helpers maybe one (systems/secretBox.ts)
     const sboxWant = dvb ? (share >= DIV_PAY_MIN ? Math.floor(SBOX_BOSS_KILLER * share) + (c.rnd() < SBOX_BOSS_KILLER * share % 1 ? 1 : 0) : 0) : isHeaven(n) ? (a.killer ? SBOX_BOSS_KILLER : share >= 0.05 && c.rnd() < SBOX_BOSS_HELP ? 1 : 0) : (a.killer && !low && c.rnd() < (isFpk(n) ? FPK_BOSS_LOOT.sbox : 0.25) ? 1 : 0);   // (other maps' roaming bosses: now and then one)   // (the daily allowance decides: Player.sboxGrant)
@@ -294,7 +296,7 @@ export const handlers = {
     let skillPt = 0; { const bf = ((s as { bossFirst?: number[] }).bossFirst ??= []); if (!bf.includes(n)) { bf.push(n); bonusSkillPt(s); skillPt = 1; } }
     passAdd(s, PASS_SEASON, 'wb', c.now);   // (🎟)
     const daily = [...dailyProgress(s, 'kill', 1, c.now), ...dailyProgress(s, 'boss', 1, c.now)];
-    return { sboxWant, daily, skillPt, elite: false, gold, exp, levels, wood: 0, stone: 0, food: 0, mats: [] as { id: string; qty: number }[], gear, cleared: false, drops, restExp: 0, wb: { killer: !!a.killer, share }, mount };
+    return { sboxWant, sslTry, daily, skillPt, elite: false, gold, exp, levels, wood: 0, stone: 0, food: 0, mats: [] as { id: string; qty: number }[], gear, cleared: false, drops, restExp: 0, wb: { killer: !!a.killer, share }, mount };
   },
   /** a monster / animal died — the server checks it can live on this map and that the hero could deal that much damage */
   /** (shared map) a monster the room's host spawned: known here too, so its kill can be paid */

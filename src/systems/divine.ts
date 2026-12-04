@@ -41,7 +41,7 @@ export const AWAKE_FODDER = [1, 1, 2, 2, 3];
 /** (4 Dec: the awakening moved to the character's slots) the pieces a slot's next stage burns: Legend or SL pieces of that
  *  slot — the cheaper first (Legend, then the lowest upgrade). Never a worn, set, GOD or old-awakened piece. */
 export function slotFodder(s: GameState, k: EquipSlot): InvItem[] {
-  return s.inventory.filter(i => !isEquipped(s, i.uid) && !i.dv && !i.set && !itemDef(i.id).god && itemDef(i.id).type === k && rarOfIt(i) >= 4)
+  return s.inventory.filter(i => !isEquipped(s, i.uid) && !i.dv && !i.set && !itemDef(i.id).god && itemDef(i.id).type === k && rarOfIt(i) >= 4 && rarOfIt(i) < 6)   // (🌈 an SSL is never burnt)
     .sort((a, b) => rarOfIt(a) - rarOfIt(b) || a.upg - b.upg).slice(0, AWAKE_FODDER[slotStage(s, k)] ?? 0);
 }
 /** the stage of a piece (0 = not awakened) */
@@ -58,10 +58,13 @@ export const godUpDp = (it: InvItem) => itemDef(it.id).god ? DP_BLESS_UPG * Math
  *  pieces, GOD +15 full kills in 2-3 s; nobody goes down; nothing below Lv100 changes") divine power PER PIECE worn, Lv100+:
  *  GOD 160, +20 a level up to +10, +40 a level +11..+15 (+15 = 560) · SL 10, +2 a level above +10, +10 if it is a set piece ·
  *  awakening 6 a stage (Legend 4; Legend pieces give nothing else) · all 5 pieces of one set: the gear's divine power ×1.5 */
+/** 🌈 SSL (director 4 Dec): a piece 15, a set piece +15 more */
+export const DPP_SSL = 15, DPP_SSL_SET = 15;
 export const DPP_GOD = 160, DPP_GOD_UP = 20, DPP_GOD_UP2 = 40, DPP_SL = 10, DPP_SL_SET = 10, DPP_FULL = 1.5, DPP_LV = 100;
 export function pieceDp(it: InvItem, dv = 0) {
   const d = itemDef(it.id), u = it.upg ?? 0;
   if (d.god) return DPP_GOD + DPP_GOD_UP * Math.min(10, u) + DPP_GOD_UP2 * Math.max(0, u - 10);
+  if (rarOfIt(it) >= 6) return DPP_SSL + DP_BLESS_UPG * Math.max(0, u - 10) + (it.set && it.set !== 'divine' ? DPP_SSL_SET : 0);   // (🌈 SSL)
   if (rarOfIt(it) >= 5) return DPP_SL + DP_BLESS_UPG * Math.max(0, u - 10) + (it.set && it.set !== 'divine' ? DPP_SL_SET : 0);
   return dv > 0 && rarOfIt(it) >= 4 ? DP_BLESS_UPG * Math.max(0, u - 10) : 0;   // (Legend: only its +11..15 while its slot is awakened, as before)
 }
@@ -303,3 +306,19 @@ export function skyOf(s: GameState, now: number): SkyRec {
 }
 /** (server) a cleared tier's gold */
 export const skyGold = (t: number) => 20_000 + Math.max(1, Math.min(SKY_TIERS, t)) * 5_000;
+
+// ── 🌈 SSL (director 4 Dec: "the rarest thing in the game — 2-3 pieces a week for the WHOLE server") ─────────────────────
+// only from the divine maps' bosses, for a hero with a real share of the fight (DIV_PAY_MIN+): a small chance by the map ×
+// the share; then the Player object asks D1 for one of the week's pieces (server/worker.ts sslGrant) — at most
+// SSL_SERVER_WEEK for the whole server a week, spread over the week (sslAllowed), and one a character a week.
+// The odds are never shown to players.
+export const SSL_DROP: Record<number, number> = { 510: 0.0015, 520: 0.0025, 530: 0.0035 };
+export const SSL_SERVER_WEEK = 3, SSL_WEEK_MAX = 1, SSL_SET = 0.25;
+/** pieces the whole server may have had so far this week (Monday 00:00 Bangkok): 1 from Monday, 2 from Thursday, 3 from Saturday */
+export const sslAllowed = (now = Date.now()) => { const d = (new Date(now + 7 * 3600_000).getUTCDay() + 6) % 7; return d >= 5 ? 3 : d >= 3 ? 2 : 1; };
+type SS = GameState & { sslWk?: { w: number; n: number } };
+export const sslWeekLeft = (s: GameState, now = Date.now()) => { const g = (s as SS).sslWk; return SSL_WEEK_MAX - (g && g.w === weekId(now) ? g.n : 0); };
+/** (server) a divine boss fell with this hero's share: may an SSL come (D1 decides after — sslGrant)? */
+export const sslWant = (s: GameState, n: number, share: number, rnd: () => number, now = Date.now()) => !!SSL_DROP[n] && sslWeekLeft(s, now) > 0 && rnd() < SSL_DROP[n] * Math.max(0, Math.min(1, share));
+/** (server) count this character's SSL for the week */
+export function sslTake(s: GameState, now = Date.now()) { const w = weekId(now), g = (s as SS).sslWk; (s as SS).sslWk = { w, n: (g && g.w === w ? g.n : 0) + 1 }; }
