@@ -30,9 +30,11 @@ describe('🌑 divine power', () => {
     const s = hero(); s.level = 99; wear(s, [{ set: 'divine' }, { set: 'divine' }, { set: 'divine' }]);
     expect(divineParts(s).gear).toBe(50);
   });
-  it('pay a kill: full up to ~350 divine power, less above', async () => {
-    const { divPayK } = await import('../src/systems/divine');
-    expect(divPayK(350, 530)).toBe(1); expect(divPayK(4300, 530)).toBeLessThan(0.2); expect(divPayK(4300, 530)).toBeGreaterThan(0.15);
+  it('pay a kill: the kills got faster (/25), so per HOUR the pay is what it was with /100 — full up to ~350, less above', async () => {
+    const { divPayK, divSpeedK, OLD_DIV } = await import('../src/systems/divine');
+    const oldPay = (dp: number) => Math.min(1, (4.5 / divK(dp, 200, OLD_DIV)) ** 0.75);
+    for (const dp of [0, 100, 150, 200, 350, 550, 4300]) expect(divPayK(dp, 530) * divK(dp, 200)).toBeCloseTo(oldPay(dp) * divK(dp, 200, OLD_DIV));
+    expect(divSpeedK(200, 530)).toBeCloseTo(3 / 9); expect(divSpeedK(0, 530)).toBe(1); expect(divSpeedK(300, 1)).toBe(1);
   });
   it('level (Lv90 30 … Lv100 50) + god form 50 + 1 per star', () => {
     const s = hero(); (s as any).para = { lv: 120, exp: 0, pts: { atk: 0, hp: 0, def: 0, crit: 0 } };
@@ -52,8 +54,8 @@ describe('🌑 divine power', () => {
     (s as any).dvs = { weapon: 5 }; const a5 = derive(s).atk + derive(s).matk; expect(a5).toBeGreaterThan(a0 * 1.05);
   });
   it('divK: real growth at the requirement, fades far below it', () => {
-    expect(divK(200, 200)).toBe(3); expect(divK(300, 120)).toBe(4);
-    expect(divK(60, 120)).toBeCloseTo(1.6 * 0.25); expect(divK(0, 200)).toBeCloseTo(0.05);
+    expect(divK(200, 200)).toBe(9); expect(divK(300, 120)).toBe(13); expect(divK(550, 200)).toBe(23);   // (4 Dec: /25 — the best SL ✦5 ≈ the old GOD +7 ×24.5)
+    expect(divK(60, 120)).toBeCloseTo(3.4 * 0.25); expect(divK(0, 200)).toBeCloseTo(0.05); expect(divK(200, 200, 100)).toBe(3);
     expect(takeK(0, 200)).toBe(2); expect(takeK(100, 200)).toBe(1.5); expect(takeK(250, 200)).toBe(1);
   });
 });

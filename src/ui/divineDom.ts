@@ -5,7 +5,7 @@ import { tr } from '../core/i18n';
 import type { GameState } from '../core/state';
 import { DIV_LANDS, DIV_MAPS, DIV_LV, DIV_REQ_LV, DIV_GOOD_LV } from '../world/stages';
 import { paraView } from '../systems/paragon';
-import { skyOf, skyMaxTier, skyReq, SKY_RUNS, SKY_TIERS, SKY_LV } from '../systems/divine';
+import { skyOf, skyMaxTier, skyReq, OLD_DIV, SKY_RUNS, SKY_TIERS, SKY_LV } from '../systems/divine';
 import { divineParts, divK, takeK, DIV_MAP, FORGE_CROWN, CROWN_TITLE, AWAKE_COST, AWAKE_FODDER, slotFodder, AWAKE_LV, AWAKE_MAX, AWAKE_PCT, pieceDp, DP_SLOT } from '../systems/divine';
 import { slotStage, dvAffects } from '../systems/dvSlots';
 import { iconUrl } from '../core/gameRef';
@@ -63,7 +63,7 @@ export function skyPick(s: GameState, go: (t: number) => void) {
     + `<div style="font-size:11px;opacity:.8;text-align:center;margin-bottom:6px">${tr('วิ่งไปทางขวา 3 คลื่น แล้วบอส • 5 นาที • บอสคลั่งใน 3 นาที')}</div><div data-g style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px"></div>`;
   const g = b.querySelector('[data-g]')!;
   for (let t = 1; t <= SKY_TIERS; t++) {
-    const ok = t <= max && left > 0 && s.level >= SKY_LV, req = skyReq(t), k = divK(dp, req), q = document.createElement('button');
+    const ok = t <= max && left > 0 && s.level >= SKY_LV, req = skyReq(t), k = divK(dp, req, OLD_DIV), q = document.createElement('button');
     q.disabled = !ok;
     q.style.cssText = `padding:5px 2px;border-radius:9px;border:1px solid ${t <= sk.best ? '#9aff9a' : ok ? '#bfe8ff' : '#3a3a4a'};background:${ok ? 'rgba(30,60,100,.9)' : '#1a1a22'};color:${ok ? '#e8f6ff' : '#6a6a7a'};font:700 11px system-ui;cursor:pointer;line-height:1.25`;
     q.innerHTML = `${t <= max ? '' : '🔒'}${tr('ขั้น')} ${t}<br><span style="font:500 10px system-ui;color:${dp >= req ? '#9aff9a' : '#ffb08a'}">⚜${req} ×${k.toFixed(1)}</span>${t >= 15 ? '<br>👑' : t >= 10 ? '<br>❤' : ''}`;

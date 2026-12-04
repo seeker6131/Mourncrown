@@ -8,7 +8,7 @@ import { MOUNTS } from '../data/mounts';
 import { dailyToasts } from '../systems/daily';
 import { raidAtk, raidFlag } from '../systems/townRaid';
 import { isPvp, mobFor, stageOf, dungeonHpK, isHeaven, HEAVEN_MON, HEAVEN_BOSS, isFpk, isDivine, isSky, SKY_CUR, skyStage } from './stages';
-import { divinePower, divMapOf, divK, takeK, skyReq, divMob, divBoss, SHIELD_BLAST, SKY_WAVES, SKY_WAVE_MOBS, SKY_ENRAGE_MS, SKY_ENRAGE_K, skyMob, skyBoss } from '../systems/divine';
+import { divinePower, divMapOf, divK, takeK, OLD_DIV, DIV_DIV, skyReq, divMob, divBoss, SHIELD_BLAST, SKY_WAVES, SKY_WAVE_MOBS, SKY_ENRAGE_MS, SKY_ENRAGE_K, skyMob, skyBoss } from '../systems/divine';
 import { FPK_MON, fpkMonHp } from '../systems/fpk';
 import { PVP_MON_HP, PVP_MON_ATK } from '../systems/pvp';
 import { TOWER_CUR, towerStage, towerBossFloor, towerWaves, towerHall, towerK } from '../systems/tower';
@@ -884,7 +884,7 @@ export class Combat {
   divNow() {
     const n = this.stage?.n ?? 0, now = this.s.time.now;
     if (!isDivine(n) && !isSky(n)) return null;
-    if (now - this.dvAt > 1000 || !this.dvC) { this.dvAt = now; const dp = divinePower(S()), req = isSky(n) ? skyReq(SKY_CUR.t) : divMapOf(n)!.req; this.dvC = { k: divK(dp, req), tk: takeK(dp, req), dp, req }; }
+    if (now - this.dvAt > 1000 || !this.dvC) { this.dvAt = now; const dp = divinePower(S()), req = isSky(n) ? skyReq(SKY_CUR.t) : divMapOf(n)!.req; this.dvC = { k: divK(dp, req, isSky(n) ? OLD_DIV : DIV_DIV), tk: takeK(dp, req), dp, req }; }
     return this.dvC;
   }
   hurtMon(m: Mon, dmg: number, crit: boolean, magic = false, fxDone = false) {

@@ -86,12 +86,18 @@ export function divineParts(s: GameState): DpParts {
 /** (director 4 Dec: "less EXP and feathers, balanced") the faster kills of high divine power pay less a kill on the divine
  *  maps: divine power up to ~350 pays in full; above it a kill pays (4.5 / damage K)^0.75 — GOD +15 farms ~2.5× its old rate an hour, not ×15 */
 export const PAY_REF_K = 4.5, PAY_POW = 0.75;
-export function divPayK(dp: number, n: number) { const m = divMapOf(n); if (!m) return 1; return Math.min(1, (PAY_REF_K / divK(dp, m.req)) ** PAY_POW); }
+/** (director 4 Dec: "damage as grand as the GOD days" — divK ×~3.5, see DIV_DIV) the kills come that much faster, so each one
+ *  pays that much less: per HOUR a hero earns what he did before the change (old K / new K, ≤ 1) */
+export function divSpeedK(dp: number, n: number) { const m = divMapOf(n); if (!m) return 1; return Math.min(1, divK(dp, m.req, OLD_DIV) / divK(dp, m.req)); }
+export function divPayK(dp: number, n: number) { const m = divMapOf(n); if (!m) return 1; return Math.min(1, (PAY_REF_K / divK(dp, m.req, OLD_DIV)) ** PAY_POW) * divSpeedK(dp, n); }
 export const divinePower = (s: GameState) => divineParts(s).total;
 
-/** damage dealt in divine content: 1 + dp/100 when the hero meets the requirement; far below it the hits fade to 5% */
-export function divK(dp: number, req: number) {
-  const base = 1 + Math.max(0, dp) / 100;
+/** damage dealt in divine content: 1 + dp/DIV_DIV when the hero meets the requirement; far below it the hits fade to 5%
+ *  (director 4 Dec, after the GOD pull-back: "keep the damage grand like the GOD days" — /100 → /25: the best SL hero ✦5 hits
+ *  ×23 ≈ the old GOD +7 ×24.5; the sky stairs and the bosses' HP keep the old /100 — OLD_DIV) */
+export const DIV_DIV = 25, OLD_DIV = 100;
+export function divK(dp: number, req: number, div = DIV_DIV) {
+  const base = 1 + Math.max(0, dp) / div;
   if (dp >= req || req <= 0) return base;
   return base * Math.max(0.05, (Math.max(0, dp) / req) ** 2);
 }
@@ -123,7 +129,7 @@ export const DIV_BOSS_EVERY = 15 * 60_000, DIV_SHIELD_AT = 0.5, DIV_ENRAGE_AT = 
 export const DIV_BOSS_K = 4.4;
 export function divBoss(n: number, _heroes = 1) {   // (_heroes: no longer counts — kept for the old callers)
   const m = divMapOf(n); if (!m) return null;
-  return { hp: Math.round(REF_DPS * divK(m.req, m.req) * 150 * DIV_BOSS_K), atk: Math.round(m.atk * 1.5), lv: m.lv };
+  return { hp: Math.round(REF_DPS * divK(m.req, m.req, OLD_DIV) * 150 * DIV_BOSS_K), atk: Math.round(m.atk * 1.5), lv: m.lv };
 }
 /** the shield blast if the shield is not broken in time: 60% of a hero's max HP (no heal) */
 export const SHIELD_BLAST = 0.6;

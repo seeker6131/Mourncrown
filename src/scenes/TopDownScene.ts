@@ -11,7 +11,7 @@ import Phaser from 'phaser';
 import { Combat, MONSTER_PFX, RANGED_REACH, isRangedHero } from '../world/tdCombat';
 import { makeCaveGeo, makeTowerGeo, caveWaveAt, type Cave } from '../world/cave';
 import { STAGES, WILD, PITS, DUNGEON, isDungeon, stageOf, DUNGEON_SECS, DUNGEON_WAVES, RAID, isRaid, raidStage, dungeonLand, dungeonPick, PVP, isPvp, isHeaven, heavenRoomOf, HEAVEN_CH, mapName, isWbMap, WBOSS_N, WB_ARENA, isDivine, divIdx, divRoomOf, DIV_REQ_LV, SKY, isSky, SKY_CUR } from '../world/stages';
-import { divinePower, divMapOf, divK, skyReq, SKY_WAVES, SKY_SECS } from '../systems/divine';
+import { divinePower, divMapOf, divK, OLD_DIV, skyReq, SKY_WAVES, SKY_SECS } from '../systems/divine';
 import { wbFlag } from '../systems/worldBoss';
 import { WarMusic } from '../audio/warMusic';
 import { wbLive, wbShown, refreshWb } from '../ui/worldBossDom';
@@ -1323,7 +1323,7 @@ export class TopDownScene extends Phaser.Scene {
       if (w > SKY_WAVES) { sfx.bossRoar(); this.cameras.main.shake(500, 0.01); }
     }, () => this.clearSky());
     const dv = divinePower(S()), req = skyReq(t);
-    bus.emit(EV.TOAST, `☁ ${tr('บันไดสู่สรวง ขั้น')} ${t} • ⚜ ${dv}/${req} ×${divK(dv, req).toFixed(2)} • ${tr('วิ่งไปทางขวา!')}`, dv >= req ? '#ffe680' : '#ff8a6a');
+    bus.emit(EV.TOAST, `☁ ${tr('บันไดสู่สรวง ขั้น')} ${t} • ⚜ ${dv}/${req} ×${divK(dv, req, OLD_DIV).toFixed(2)} • ${tr('วิ่งไปทางขวา!')}`, dv >= req ? '#ffe680' : '#ff8a6a');
     this.time.addEvent({ delay: 1000, loop: true, callback: () => { if (!this.dDone && !this.dead && this.dEnd && this.time.now > this.dEnd) { this.dEnd = 0; this.dDone = true; bus.emit(EV.TOAST, '⏱ หมดเวลา! ดันเจี้ยนล้มเหลว', '#ff6a5a'); this.time.delayedCall(1500, () => { showWait(); this.scene.restart({ stage: 0 }); }); } } });
   }
   clearSky(tries = 0) {

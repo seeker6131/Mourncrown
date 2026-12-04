@@ -14,7 +14,7 @@ import { wpnConvert } from '../systems/wpnConvert';
 import { gearFuse } from '../systems/gearFuse';
 import { PVP, isPvp, PVP_LAND, dungeonHpK, HEAVEN, isHeaven, HEAVEN_LAND, heavenStage, HEAVEN_REQ, HEAVEN_MON, FPK, isFpk, FPK_LAND, fpkTier, isDivine, divIdx, DIV_LANDS, DIV_REQ_LV, SKY, isSky, SKY_CUR, skyLand } from '../world/stages';
 import { paraView } from '../systems/paragon';
-import { divMob, divK, divinePower, divMapOf, divPayK, DIV_PAY_MIN, DIV_HEART_K, GOD_DROP, GOD_OFF, godWeekTake, godPiece, godGear, forgeSlot, forgeCrown, skyOf, skyMaxTier, skyMob, skyBoss, skyReq, skyLoot, skyGold, SKY_LV, SKY_RUNS, SKY_NEED, SKY_MIN_MS, SKY_SECS } from '../systems/divine';
+import { divMob, divK, OLD_DIV, divinePower, divMapOf, divPayK, DIV_PAY_MIN, DIV_HEART_K, GOD_DROP, GOD_OFF, godWeekTake, godPiece, godGear, forgeSlot, forgeCrown, skyOf, skyMaxTier, skyMob, skyBoss, skyReq, skyLoot, skyGold, SKY_LV, SKY_RUNS, SKY_NEED, SKY_MIN_MS, SKY_SECS } from '../systems/divine';
 import { FPK_MON, FPK_BOSS_LOOT, FPK_NO_PAY, FPK_GATE } from '../systems/fpk';
 import { PVP_REQ, PVP_FEE, PVP_GOLD, PVP_MON_HP, PVP_GATE, clearWarBag, warBag } from '../systems/pvp';
 import { brRound } from '../systems/br';
@@ -245,7 +245,7 @@ export const handlers = {
     const n = mem.map; if (!n || n === WILD || isDungeon(n) || (!STAGES[n - 1] && !isHeaven(n) && !isFpk(n) && !isDivine(n))) return no('map');
     const L = isDivine(n) ? (DIV_LANDS[divIdx(n)].boss!.key === a.key && DIV_LANDS[divIdx(n)].boss!.kind === a.kind ? DIV_LANDS[divIdx(n)] : null) : isHeaven(n) ? (HEAVEN_LAND.boss.key === a.key && HEAVEN_LAND.boss.kind === a.kind ? HEAVEN_LAND : null) : LANDS.find(l => l.boss.key === a.key && l.boss.kind === a.kind), base = MONSTERS[a.kind]; if (!L || !base) return no('kind');   // (🪽 Fallen Heaven: its own boss every 10 minutes)
     if (!rateOk('wb', 3, c.now)) return no('rate');
-    const lv = Math.max(1, Math.min(isDivine(n) ? 140 : 100, Math.round(Number(a.lv) || 1))), share = Math.max(0, Math.min(1, Number(a.share) || 0)), st = scaleStats(base, lv, true), dps = dpsOf(s) * (isDivine(n) ? divK(divinePower(s), divMapOf(n)!.req) : isSky(n) ? divK(divinePower(s), skyReq(SKY_CUR.t)) : 1);   // (🌑 divine power multiplies the damage there — the same K the game and the room use)
+    const lv = Math.max(1, Math.min(isDivine(n) ? 140 : 100, Math.round(Number(a.lv) || 1))), share = Math.max(0, Math.min(1, Number(a.share) || 0)), st = scaleStats(base, lv, true), dps = dpsOf(s) * (isDivine(n) ? divK(divinePower(s), divMapOf(n)!.req) : isSky(n) ? divK(divinePower(s), skyReq(SKY_CUR.t), OLD_DIV) : 1);   // (🌑 divine power multiplies the damage there — the same K the game and the room use)
     mem.dmg = Math.min(dps * 20 * 8, mem.dmg + (c.now - mem.dmgT) / 1000 * dps * 8); mem.dmgT = c.now;
     const part = isFpk(n) || isDivine(n) ? 0 : st.hp * WB.hp * share * 0.5;   // (🌑 divine boss: the room capped every hit by the hero's divine power)   // (lenient: the room already capped every hit — 🩸 Free PK's boss is a fixed Lv90 whatever the heroes' level: the room's cap alone)
     if (!c.admin && mem.dmg < part) return no('dps');
@@ -360,7 +360,7 @@ export const handlers = {
     }
     else { const L = STAGES[n - 1].land; if (base.animal || ![...L.mobs, ...(STAGES[n - 1].boss ? [L.boss] : [])].some(m => m.kind === a.kind && m.key === a.key && (m === L.boss) === a.boss)) return no('kind'); }
     if (!rateOk('kill', 25, c.now)) return no('rate');   // area skills can drop a whole pack at once (pay only: the tower floor / dungeon count above already has it)
-    const st = isHeaven(n) && mem.roomLv ? heavenStage(mem.roomLv) : stageOf(n, s.level), hp = isSky(n) ? (a.boss ? skyBoss(SKY_CUR.t) : skyMob(SKY_CUR.t)).hp : isDivine(n) ? divMob(n, sp.elite)!.hp : (isHeaven(n) ? HEAVEN_MON.hp : 1) * scaleStats(base, st.level, a.boss).hp * (sp.elite ? 5 : sp.bounty !== undefined ? BOUNTY_HP : 1) * (isPvp(n) ? PVP_MON_HP : isFpk(n) ? FPK_MON.hp : 1) * (isDungeon(n) && !a.boss ? dungeonHpK(st.level) : 1), dps = dpsOf(s) * (isDivine(n) ? divK(divinePower(s), divMapOf(n)!.req) : isSky(n) ? divK(divinePower(s), skyReq(SKY_CUR.t)) : 1);   // (⚜ 4 Dec: divine power multiplies the damage there — the budget too)
+    const st = isHeaven(n) && mem.roomLv ? heavenStage(mem.roomLv) : stageOf(n, s.level), hp = isSky(n) ? (a.boss ? skyBoss(SKY_CUR.t) : skyMob(SKY_CUR.t)).hp : isDivine(n) ? divMob(n, sp.elite)!.hp : (isHeaven(n) ? HEAVEN_MON.hp : 1) * scaleStats(base, st.level, a.boss).hp * (sp.elite ? 5 : sp.bounty !== undefined ? BOUNTY_HP : 1) * (isPvp(n) ? PVP_MON_HP : isFpk(n) ? FPK_MON.hp : 1) * (isDungeon(n) && !a.boss ? dungeonHpK(st.level) : 1), dps = dpsOf(s) * (isDivine(n) ? divK(divinePower(s), divMapOf(n)!.req) : isSky(n) ? divK(divinePower(s), skyReq(SKY_CUR.t), OLD_DIV) : 1);   // (⚜ 4 Dec: divine power multiplies the damage there — the budget too)
     mem.dmg = Math.min(dps * 20 * 8, mem.dmg + (c.now - mem.dmgT) / 1000 * dps * 8); mem.dmgT = c.now;
     const part = hp * Math.max(0.5, Math.min(1, Number(a.share) || 1));   // (18 Nov audit: the game names its share — it was a way to pay a whole kill for 3% of the damage; the room's shared kills are paid by the room)
     if (!c.admin && mem.dmg < part) return no('dps');
