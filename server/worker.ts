@@ -1087,8 +1087,8 @@ export default {
           await flag(env, id, 'admin:grantpet', `${(out.got ?? []).join(', ') || 'มีอยู่แล้ว'} (pets: ${(out.pets ?? []).join('/') || '-'}) — by ${me.id}`);
           return json(req, { ok: true, got: out.got ?? [], pets: out.pets ?? [] });
         }
-        if (path === '/admin/give' && req.method === 'POST') {   // send gold / wood / stone / food / items to a player (bug compensation) — no diamonds (real money only)
-          const b = await req.json().catch(() => ({})) as { id?: string; exp?: number; gold?: number; wood?: number; stone?: number; food?: number; items?: { id: string; qty: number }[]; note?: string };
+        if (path === '/admin/give' && req.method === 'POST') {   // send gold / wood / stone / food / items / 💎 diamonds (director 4 Dec, ≤ DIA_GIFT_MAX a letter) to a player — into the mailbox, logged in flags
+          const b = await req.json().catch(() => ({})) as { id?: string; diamonds?: number; exp?: number; gold?: number; wood?: number; stone?: number; food?: number; items?: { id: string; qty: number }[]; note?: string };
           const id = String(b.id ?? ''); if (!id || !(await one('SELECT 1 AS x FROM saves WHERE id = ?', id))) return json(req, { error: 'target' }, 400);
           const r = await env.PLAYER.get(env.PLAYER.idFromName(id)).fetch(new Request('https://p/gift?id=' + id, { method: 'POST', body: JSON.stringify(b) }));
           const out = await r.json() as { ok?: boolean; text?: string; error?: string };
@@ -1116,7 +1116,7 @@ export default {
           if (req.method === 'POST') {
             const b = await req.json().catch(() => ({})) as Gift & { title?: string; text?: string; days?: number };
             const title = String(b.title ?? '').trim().slice(0, 40); if (!title) return json(req, { error: 'title' }, 400);
-            const days = Math.max(0, Math.min(90, Number(b.days) || 0)), gift = cleanGift(b);
+            const days = Math.max(0, Math.min(90, Number(b.days) || 0)), gift = cleanGift(b); delete gift.diamonds;   // (💎 never to everyone at once — one player at a time from the gift form)
             await DB.prepare('INSERT INTO mail_all (at, title, text, gift, until, by_id) VALUES (?, ?, ?, ?, ?, ?)').bind(now, title, String(b.text ?? '').slice(0, 300), JSON.stringify(gift), days ? now + days * 86400000 : 0, me.id).run();
             return json(req, { ok: true, text: `${title}${giftText(gift) ? ' — ' + giftText(gift) : ''}` });
           }
@@ -2812,7 +2812,7 @@ export class Player {
     }
     if (u.pathname === '/gift') {   // (the back office) the admin sends resources / items — written at once, the game is told
       if (!this.st) return new Response(JSON.stringify({ error: 'nosave' }), { status: 400 });
-      const g = JSON.parse(await req.text()) as { exp?: number; gold?: number; wood?: number; stone?: number; food?: number; items?: { id: string; qty: number }[]; note?: string };
+      const g = JSON.parse(await req.text()) as { diamonds?: number; exp?: number; gold?: number; wood?: number; stone?: number; food?: number; items?: { id: string; qty: number }[]; note?: string };
       const gift = cleanGift(g as Gift), got = giftText(gift); if (!got) return new Response(JSON.stringify({ error: 'empty' }), { status: 400 });
       const b = this.snap();
       addMail(this.st as unknown as GameState, { from: 'แอดมิน', title: String(g.note || '').trim() ? '🎁 ของจากแอดมิน' : '🎁 ของขวัญจากแอดมิน', text: String(g.note ?? '').slice(0, 300), ...gift });   // (into the mailbox: the player claims it)

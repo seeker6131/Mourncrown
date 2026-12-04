@@ -8,15 +8,19 @@ import { invSize } from '../core/state';
 import { gainExp } from './stats';
 import { FAURA_BY_ID, grantFAura } from './fashionAura';
 import { grantCbt, cbtGot, CBT_VIP_DAYS, CBT_TITLE, CBT_PACK } from './cbtGift';
+import { grantDiamonds } from './premium';
 
-export interface Gift { /** ⭐ EXP (24 Nov: compensation for a lost offline trip) */ exp?: number; gold?: number; wood?: number; stone?: number; food?: number; items?: { id: string; qty: number }[]; /** 💫 a fashion aura for good (systems/fashionAura.ts) */ faura?: string }
+/** 💎 (director 4 Dec) the most diamonds one back-office letter may hold (a typo never turns into a fortune) */
+export const DIA_GIFT_MAX = 100_000;
+
+export interface Gift { /** ⭐ EXP (24 Nov: compensation for a lost offline trip) */ exp?: number; /** 💎 (director 4 Dec) diamonds from the back office — one player only, never the letter to everyone */ diamonds?: number; gold?: number; wood?: number; stone?: number; food?: number; items?: { id: string; qty: number }[]; /** 💫 a fashion aura for good (systems/fashionAura.ts) */ faura?: string }
 /** 🌙 (24 Nov) items the game itself puts in a letter (an offline trip's loot that did not fit): gear keeps its rolls */
 export interface MailLoot { id: string; qty: number; rar?: number; aff?: { k: string; v: number }[]; set?: string; /** ⚒ upgrade level (admin gear gift) */ upg?: number }
 export interface Mail extends Gift { /** (server-made only, never from the back office) */ loot?: MailLoot[]; id: string; at: number; from: string; title: string; text: string; until?: number; claimed?: number; read?: boolean; /** 'cbt' = the CBT testers' gift (VIP 7 days + title + pack) */ kind?: 'cbt' }
 type MS = GameState & { mail?: Mail[]; mailAll?: number };
 export const MAIL_MAX = 60;
 export const mailOf = (s: GameState) => ((s as MS).mail ??= []);
-export const hasGift = (m: Mail) => !!(m.kind || m.loot?.length || m.exp || m.gold || m.wood || m.stone || m.food || m.items?.length || m.faura);
+export const hasGift = (m: Mail) => !!(m.kind || m.loot?.length || m.exp || m.diamonds || m.gold || m.wood || m.stone || m.food || m.items?.length || m.faura);
 export const mailLive = (m: Mail, now = Date.now()) => !m.until || now < m.until;
 /** letters waiting: gifts not yet claimed (and still in date) + unread letters */
 export const mailWaiting = (s: GameState, now = Date.now()) => mailOf(s).filter(m => mailLive(m, now) && ((hasGift(m) && !m.claimed) || !m.read)).length;
@@ -25,6 +29,7 @@ export function giftText(g: Gift & { kind?: string }) {
   const out: string[] = [];
   if (g.kind === 'cbt') return `👑 VIP ${CBT_VIP_DAYS} วัน • 🏷 ฉายา「${CBT_TITLE.title}」• 💰 ${CBT_PACK.gold.toLocaleString()} • ยาฟื้นพลังใหญ่ x${CBT_PACK.potL} • ม้วนกลับหมู่บ้าน x${CBT_PACK.scroll}`;
   if (g.faura) out.push(`💫 ออร่า「${FAURA_BY_ID[g.faura]?.name ?? g.faura}」(ถาวร)`);
+  if (g.diamonds) out.push(`💎 ${g.diamonds.toLocaleString()}`);
   if (g.exp) out.push(`⭐ EXP ${g.exp.toLocaleString()}`);
   if (g.gold) out.push(`💰 ${g.gold.toLocaleString()}`);
   if (g.wood) out.push(`🪵 ${g.wood.toLocaleString()}`);
@@ -38,7 +43,8 @@ export function giftText(g: Gift & { kind?: string }) {
 export function cleanGift(g: Gift): Gift {
   const n = (v: unknown) => Math.max(0, Math.min(10_000_000, Math.floor(Number(v) || 0)));
   const items = (g.items ?? []).filter(i => ITEMS[String(i.id)]).slice(0, 20).map(i => ({ id: String(i.id), qty: Math.max(1, Math.min(999, Math.floor(Number(i.qty) || 1))) }));
-  return { ...(n(g.exp) ? { exp: n(g.exp) } : {}), gold: n(g.gold), wood: n(g.wood), stone: n(g.stone), food: n(g.food), ...(items.length ? { items } : {}) };
+  const dia = Math.max(0, Math.min(DIA_GIFT_MAX, Math.floor(Number(g.diamonds) || 0)));
+  return { ...(dia ? { diamonds: dia } : {}), ...(n(g.exp) ? { exp: n(g.exp) } : {}), gold: n(g.gold), wood: n(g.wood), stone: n(g.stone), food: n(g.food), ...(items.length ? { items } : {}) };
 }
 /** (server) drop a letter in the mailbox; the oldest finished letters make room */
 export function addMail(s: GameState, m: Omit<Mail, 'id' | 'at'> & { id?: string; at?: number }, now = Date.now()) {
@@ -87,6 +93,7 @@ export function claimMail(s: GameState, id: string, now = Date.now()): 'missing'
   const items = m.items ?? [], need = items.reduce((n, it) => n + (ITEMS[it.id]?.stack ? (s.inventory.some(i => i.id === it.id) ? 0 : 1) : it.qty), 0);
   if (s.inventory.length + need > invSize(s)) return 'bag';
   if (m.exp) gainExp(s, m.exp);
+  if (m.diamonds) grantDiamonds(s, m.diamonds);
   if (m.faura) grantFAura(s, m.faura);
   s.gold += m.gold ?? 0; s.res.wood += m.wood ?? 0; s.res.stone += m.stone ?? 0; s.res.food += m.food ?? 0;
   for (const it of items) { if (ITEMS[it.id]?.stack) addItem(s, it.id, it.qty); else for (let i = 0; i < it.qty; i++) addItem(s, it.id, 1); }
@@ -107,6 +114,7 @@ export function takeMailAll(s: GameState, rows: { id: number; at: number; title:
     ms.mailAll = r.id;
     if (r.until && now >= r.until) continue;
     let g: Gift = {}; try { g = JSON.parse(r.gift || '{}'); } catch { /* bad row */ }
+    delete g.diamonds;   // (💎 never in a letter to everyone)
     if (addMail(s, { id: 'all' + r.id, at: r.at, from: 'ทีมงาน Mourncrown', title: r.title, text: r.text, until: r.until || undefined, ...g }, now)) n++;
   }
   return n;

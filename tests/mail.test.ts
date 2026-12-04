@@ -64,3 +64,19 @@ describe('⭐ EXP in a letter (24 Nov: compensation for a lost offline trip)', (
     expect(claimMail(s, m.id)).toBe('claimed');
   });
 });
+
+describe('💎 diamonds from the back office (director 4 Dec)', () => {
+  it('a letter to one player gives diamonds (capped); a letter to everyone never does', async () => {
+    const { diamonds } = await import('../src/systems/premium');
+    const { DIA_GIFT_MAX } = await import('../src/systems/mail');
+    const s = startNewGame('t', 'sword');
+    const m = addMail(s, { from: 'แอดมิน', title: 'x', text: '', diamonds: 500 } as never)!;
+    expect(claimMail(s, m.id)).toEqual({ got: '💎 500' }); expect(diamonds(s)).toBe(500);
+    const big = addMail(s, { from: 'แอดมิน', title: 'y', text: '', diamonds: 9e9 } as never)!;
+    expect(big.diamonds).toBe(DIA_GIFT_MAX);
+    const before = diamonds(s);
+    takeMailAll(s, [{ id: 999999, at: 1, title: 'all', text: '', gift: JSON.stringify({ diamonds: 1000, gold: 5 }), until: 0 }]);
+    const all = mailOf(s).find(q => q.id === 'all999999')!; expect(all.diamonds).toBeUndefined(); claimMail(s, all.id);
+    expect(diamonds(s)).toBe(before);
+  });
+});
