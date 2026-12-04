@@ -5,7 +5,7 @@ import { startNewGame } from '../src/core/save';
 import { handlers, useMem, newMem } from '../src/server/handlers';
 import { MapSim, type Grid, type SimPlayer } from '../src/server/mapSim';
 import { DIV_LANDS, SKY, skyLand, SKY_CUR } from '../src/world/stages';
-import { divBoss, divMob, DIV_BOSS_EVERY, SKY_NEED, SKY_RUNS, SKY_MIN_MS, AWAKE_COST, GOD_DROP, CROWN_TITLE, divinePower } from '../src/systems/divine';
+import { divBoss, divMob, DIV_BOSS_EVERY, SKY_NEED, SKY_RUNS, SKY_MIN_MS, AWAKE_COST, GOD_DROP, GOD_OFF, pullGod, CROWN_TITLE, divinePower } from '../src/systems/divine';
 import { addItem, countItem } from '../src/systems/inventory';
 import { ITEMS } from '../src/data/items';
 import { titlesOf } from '../src/data/achievements';
@@ -94,6 +94,21 @@ describe('⚜ the divine forge (server)', () => {
     expect(ITEMS.god_armor.def!).toBeGreaterThan(ITEMS.celestial_plate.def! * 1.4);
     for (const id of ['god_sword', 'god_staff', 'god_bow', 'god_hammer', 'god_armor', 'god_helm', 'god_boots', 'god_amulet']) { expect(ITEMS[id].rarity).toBe(5); expect(ITEMS[id].bound).toBeFalsy(); }
     expect(GOD_DROP.mob).toBeLessThan(GOD_DROP.elite); expect(GOD_DROP.elite).toBeLessThan(GOD_DROP.boss);
+  });
+  it('GOD pulled back (director 4 Dec): drops off; every piece leaves bag, worn slot, other characters, house chest, letters', () => {
+    expect(GOD_OFF).toBe(true);
+    const s = hero(100) as unknown as Record<string, any>;
+    s.inventory.push({ uid: 9001, id: 'god_armor', qty: 1, upg: 6, rar: 5 }, { uid: 9002, id: 'ore_iron', qty: 3, upg: 0 });
+    s.equip.armor = 9001;
+    s.alts = { 2: { inventory: [{ uid: 1, id: 'god_amulet', qty: 1, upg: 7 }], equip: { accessory: 1, weapon: null } } };
+    s.home = { rest: 0, sleptAt: 0, stash: [{ uid: 5, id: 'god_bow', qty: 1 }], trophies: [] };
+    s.mail = [{ id: 1, gift: { items: [{ id: 'god_helm', qty: 1 }, { id: 'ore_iron', qty: 1 }] } }];
+    const gone = pullGod(s as never);
+    expect(gone.sort()).toEqual(['god_amulet+7', 'god_armor+6', 'god_bow+0', 'god_helm+0']);
+    expect(s.equip.armor).toBeNull(); expect(s.alts[2].equip.accessory).toBeNull();
+    expect(s.inventory.some((i: { id: string }) => i.id === 'ore_iron')).toBe(true);
+    expect(s.mail[0].gift.items).toEqual([{ id: 'ore_iron', qty: 1 }]);
+    expect(pullGod(s as never)).toEqual([]);
   });
   it('awaken L/SL at Lv100+, 5 stages, each costlier; the crown title once', () => {
     useMem(newMem()); const s = hero(99); s.gold = 20_000_000;

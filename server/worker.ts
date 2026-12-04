@@ -57,7 +57,7 @@ import { xmasGift } from '../src/systems/xmas';
 import { towerMonth } from '../src/systems/tower';
 import { MOUNTS } from '../src/data/mounts';
 import { isRaid, isHeaven, heavenStage, isWbMap, isArena, HEAVEN, HEAVEN_BANDS, HEAVEN_CH, isDivine, divStage } from '../src/world/stages';
-import { divinePower, divMapOf, divK, GOD_WEAPON, GOD_PIECE } from '../src/systems/divine';
+import { divinePower, divMapOf, divK, GOD_WEAPON, GOD_PIECE, pullGod } from '../src/systems/divine';
 import { arenaEnds, arenaFightAt, arenaPhase, arenaRows, arenaResult, ARENA_RESPAWN_MS, ARENA_SHIELD_MS, type ArenaScore, type ArenaSession } from '../src/systems/arena';
 import { WB_EV_FIRST, WB_DAYS, WB_HP, WB_MIN, WB_BANDS, wbBand, wbOpen, milesCrossed, giveWb, rankReward, fmtDmg, type WbEv } from '../src/systems/worldBoss';
 import { TOWN_BLDS, TOWN_NAME, setTown, repairNeed, repairPoints, repairProgress, isRepaired, type TownRow, type TownBld } from '../src/systems/town';
@@ -2142,6 +2142,11 @@ export class Player {
     if (this.loaded) return; this.id = id; this.loadT = Date.now();
     const row = await this.env.DB.prepare('SELECT rev, at, data FROM saves WHERE id = ?').bind(id).first<{ rev: number; at: number; data: string }>();
     if (row) { this.st = JSON.parse(row.data); this.rev = row.rev; this.at = row.at; }
+    // ⚜ (director 4 Dec: GOD pulled back from everyone but the admin) — every load, so a piece can never come back in
+    if (this.st && !(this.env.ADMINS ?? '').split(',').includes(id)) {
+      const gone = pullGod(this.st as unknown as GameState);
+      if (gone.length) { this.dirty = true; try { await flag(this.env, id, 'godPull', gone.join(', ')); } catch { /* the note only */ } }
+    }
     this.loaded = true;
   }
   private async persist() {

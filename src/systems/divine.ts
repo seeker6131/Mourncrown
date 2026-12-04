@@ -157,6 +157,35 @@ export const GOD_PIECE: Record<string, string> = { armor: 'god_armor', helmet: '
 export const GOD_DROP = { mob: 0.00005, elite: 0.001, boss: 0.025 };   // (boss: × the hero's share of the damage — 4 Dec)   // (director 4 Dec: half — ~10 a week server-wide)
 /** (director 4 Dec: "must not inflate") at most this many GOD pieces a character a week (Monday 00:00 Bangkok) */
 export const GOD_WEEK_MAX = 1;
+/** (director 4 Dec evening, Discord drama: "pull GOD back, nobody but me has GOD; GOD comes back as plain non-set items")
+ *  no GOD piece drops anywhere until the new non-set GOD is made */
+export const GOD_OFF = true;
+export const GOD_IDS = new Set([...Object.values(GOD_WEAPON), ...Object.values(GOD_PIECE)]);
+type Bag = Record<string, unknown>;
+/** (director 4 Dec) take every GOD piece off this account wherever it sits — bag, worn, the other characters (alts), the
+ *  house chest, letters — and unequip what was worn; returns what went ("god_armor+6"), for the back office (the director
+ *  pays the gold back by hand) */
+export function pullGod(s: GameState): string[] {
+  const out: string[] = [];
+  const walk = (v: unknown): void => {
+    if (Array.isArray(v)) {
+      for (let i = v.length - 1; i >= 0; i--) {
+        const o = v[i] as { id?: unknown; upg?: number } | null;
+        if (o && typeof o === 'object' && typeof o.id === 'string' && GOD_IDS.has(o.id)) { out.push(`${o.id}+${o.upg ?? 0}`); v.splice(i, 1); }
+        else walk(o);
+      }
+    } else if (v && typeof v === 'object') for (const k of Object.keys(v)) walk((v as Bag)[k]);
+  };
+  walk(s);
+  if (out.length) {
+    const fix = (b: Bag | undefined) => {
+      const eq = b?.equip as Record<string, number | null> | undefined, inv = b?.inventory as { uid: number }[] | undefined;
+      if (eq && Array.isArray(inv)) for (const k of Object.keys(eq)) if (eq[k] != null && !inv.some(i => i.uid === eq[k])) eq[k] = null;
+    };
+    fix(s as unknown as Bag); for (const a of Object.values(((s as unknown as Bag).alts ?? {}) as Record<string, Bag>)) fix(a);
+  }
+  return out;
+}
 type GW = GameState & { godWk?: { w: number; n: number } };
 export const godWeekLeft = (s: GameState, now = Date.now()) => { const g = (s as GW).godWk; return GOD_WEEK_MAX - (g && g.w === weekId(now) ? g.n : 0); };
 /** (server) count a GOD piece given this week; false = this week's piece is already taken */
