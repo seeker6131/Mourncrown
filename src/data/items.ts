@@ -265,5 +265,7 @@ export function upgradeCost(n: number, def: ItemDef): { gold: number; shards: nu
   if (n >= MAX_UPGRADE) return { gold: Math.round((def.price * 0.4 + 40) * Math.pow(UPG_GROW, MAX_UPGRADE) * (1 + (n - MAX_UPGRADE) * 0.25)), shards: 0, abyss: n - MAX_UPGRADE + 1 };
   return { gold: Math.round((def.price * 0.4 + 40) * Math.pow(UPG_GROW, n)), shards: 1 + Math.floor(n / 2) + Math.floor(n / 6) * 2, abyss: 0 };
 }
-/** Upgrade multiplier applied to main stat of the item (+12% a step to +10, then +4% a step: awakening can't run away) */
-export function upgradeMult(n: number): number { return 1 + Math.min(n, MAX_UPGRADE) * 0.12 + Math.max(0, n - MAX_UPGRADE) * 0.04; }
+/** Upgrade multiplier applied to main stat of the item (+12% a step to +10, then +10% a step — director + Hizeds 4 Dec: "4% past +10 is
+ *  too little, make it like an awakening stage"; +15 = ×2.70) */
+export const UPG_PAST10 = 0.10;
+export function upgradeMult(n: number): number { return 1 + Math.min(n, MAX_UPGRADE) * 0.12 + Math.max(0, n - MAX_UPGRADE) * UPG_PAST10; }
