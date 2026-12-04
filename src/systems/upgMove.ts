@@ -1,10 +1,10 @@
 // ⚒ Moving the + (director 30 Nov, players llSJllSJ / BaNaNa: "a better-rolled piece dropped — move my +10 to it, don't make me
 // upgrade again"). The + of one piece goes to another of the SAME rarity and the SAME slot (a weapon may go to another class
-// line's weapon: sword → bow); the old piece goes back to +0. Up to +10 (the awakening +11…+15 of SL never moves). Once a day a
+// line's weapon: sword → bow); the old piece goes back to +0. Up to +15 (director 4 Dec; past +10: SL / GOD at Lv100). The divine awakening ✦ never moves. Once a day a
 // character, in the village. Paid with diamonds + a little gold; SL costs about double (an SL piece sells for real money —
 // director). The server alone decides (server/handlers.ts upgMove).
 import type { GameState } from '../core/state';
-import { itemDef, isGearType, MAX_UPGRADE } from '../data/items';
+import { itemDef, isGearType, maxUpgrade } from '../data/items';
 import { dayKey } from './daily';
 import { clampVitals } from './inventory';
 
@@ -33,7 +33,7 @@ export function moveCheck(s: GameState, from: number, to: number, now = Date.now
   if (da.type !== db.type) return 'slot';
   if (da.rarity !== db.rarity) return 'rarity';
   if (!a.upg) return 'none';
-  if (a.upg > MAX_UPGRADE) return 'max';
+  if (a.upg > maxUpgrade(db.rarity, s.level)) return 'max';   // (director 4 Dec: "moving goes to +15" — past +10 only SL / GOD at Lv100, as the upgrades)
   if ((b.upg ?? 0) >= a.upg) return 'lower';
   if (movedToday(s, now)) return 'today';
   const c = moveCost(a.upg, da.rarity);

@@ -487,7 +487,7 @@ export class Panels implements GuildHost {
     if (it.set) { const st = SETS[it.set], worn = GEAR_SLOTS.filter(sl => { const u = s.equip[sl]; return u != null && s.inventory.find(q => q.uid === u)?.set === it.set; }).length;
       info += `\n◆ ${st.name} (สวม ${worn}/5)\n  2 ชิ้น: ${fxText(st.b2)}\n  3 ชิ้น: ${fxText(st.b3)}\n  5 ชิ้น: พลังเทพจากอุปกรณ์ ×1.5 (Lv100+)`; }
     if (isGear(def)) { const dp = pieceDp(it); if (dp > 0) info += `\n⚜ พลังเทพชิ้นนี้ +${dp} (Lv100+ • แดนเทพ / บันไดสู่สรวง)`; }   // (player KXZ 4 Dec: the piece's divine power was nowhere)
-    if (def.god) info += '\n⚜ GOD ปลุกพลังเทพไม่ได้ (เก่งอยู่แล้ว) • ตีบวกได้ถึง +15 (Lv100) • เกิน +10 ย้าย + ไม่ได้';
+    if (def.god) info += '\n⚜ GOD ปลุกพลังเทพไม่ได้ (เก่งอยู่แล้ว) • ตีบวกได้ถึง +15 (Lv100) • ย้าย + ได้ถึง +15';
     if (isGear(def) && mode === 'bag' && !isEquipped(s, it.uid)) {
       const cur = derive(s).power;
       const slot = def.type as EquipSlot;
@@ -601,9 +601,9 @@ export class Panels implements GuildHost {
   fodder: number[] = []; fusePick = false; fuseConfirm = false;
   doUpgrade(uid: number) {
     const it = S().inventory.find(i => i.uid === uid), fodder = it && upgradeChance(it.upg) < 1 ? [...this.fodder] : [];
-    if (it && it.upg === MAX_UPGRADE) {   // (director 4 Dec: "a slip to +11 must warn — the + can't be moved after")
+    if (it && it.upg >= MAX_UPGRADE) {   // (director 4 Dec: every step past +10 says what it costs and gives)
       const d = itemDef(it.id), c = upgradeCost(it.upg, d);
-      if (!confirm(`⚠ ${tr('ตีบวก')} ${tr(d.name)} +10 → +11\n\n${tr('ถ้าสำเร็จ ชิ้นนี้จะย้าย + ไปชิ้นอื่นไม่ได้อีก (ย้ายได้ถึง +10 เท่านั้น)')}\n\n`
+      if (!confirm(`💠 ${tr('ตีบวก')} ${tr(d.name)} +${it.upg} → +${it.upg + 1}\n\n${tr('ย้าย + ไปชิ้น SL / GOD ช่องเดียวกันได้ถึง +15 (Lv100)')}\n\n`
         + `${tr('เสีย')}: 💰 ${c.gold.toLocaleString()} + 💠 ${tr('ผลึกอเวจี')} ${c.abyss}\n${tr('ได้รับ')}: ${tr('ค่าพลังชิ้นนี้')} +4% • ⚜ ${tr('พลังเทพ')} +${d.god ? 40 : 2}\n`
         + `${tr('ถ้าล้มเหลว')}: ${tr('เสียวัตถุดิบ แต่ + ไม่ลด')}\n\n${tr('ยืนยัน?')}`)) return;
     }
@@ -2993,7 +2993,7 @@ export class Panels implements GuildHost {
     box(x + 30 + (w - 40) / 2, b, 'ย้ายไปชิ้นนี้', b && a ? a.upg : null);
     const f = a && b ? moveCheck(s, a.uid, b.uid) : null, cost = a ? moveCost(Math.max(1, a.upg), itemDef(a.id).rarity) : null;
     c.add(k.text(x + 10, y + 112, cost ? `ราคา: 💎 ${cost.dia} + 💰 ${cost.gold.toLocaleString()}` : 'แตะของที่มี + ก่อน แล้วแตะชิ้นที่จะย้ายไป (กรอบเขียว)', 8.5, cost ? '#8fe8ff' : '#c8b898', { wordWrap: { width: w - 20 } }));
-    c.add(k.text(x + 10, y + 132, 'ระดับเดียวกัน · ช่องเดียวกัน · อาวุธข้ามสายได้\nถึง +10 · วันละ 1 ครั้ง · ในหมู่บ้าน', 7.5, '#a89878', { lineSpacing: 3 }));
+    c.add(k.text(x + 10, y + 132, 'ระดับเดียวกัน · ช่องเดียวกัน · อาวุธข้ามสายได้\nถึง +15 (เกิน +10: SL / GOD, Lv100) · วันละ 1 ครั้ง · ในหมู่บ้าน', 7.5, '#a89878', { lineSpacing: 3 }));
     const td = (this.ui as unknown as { td?: { stageN?: number; dungeon?: unknown } }).td, home = !!td && !td.stageN && !td.dungeon;
     const why = !a ? 'เลือกของที่มี +' : !b ? 'เลือกชิ้นปลายทาง' : f === 'today' ? 'วันนี้ย้ายแล้ว — พรุ่งนี้ใหม่' : f === 'diamonds' ? 'เพชรไม่พอ' : f === 'gold' ? 'ทองไม่พอ' : f ? 'ย้ายไม่ได้' : !home ? 'ใช้ได้ในหมู่บ้านเท่านั้น' : '';
     c.add(k.button(x + 10, y + h - 34, w - 20, 26, why || `🔀 ย้าย +${a!.upg}`, () => {
@@ -3027,6 +3027,10 @@ function statLines(def: ItemDef, it?: InvItem): string[] {
   if (def.mf) out.push(`🍀 โชค +${def.mf}`);
   if (def.heal) out.push(`ฟื้น HP ${def.heal}${def.healPct ? ` +${def.healPct}%` : ''}`);
   if (def.mana) out.push(`ฟื้น MP ${def.mana}`);
+  if (it && isGear(def) && (it.upg || it.dv)) {   // (director 4 Dec: "explain the stats in full")
+    out.push(`📈 ${tr('ตีบวก')} +${it.upg}: ATK/MATK/DEF/HP ×${upgradeMult(it.upg).toFixed(2)}${it.dv ? ` • ✦ ${tr('ปลุกเทพ')} ${Math.min(5, Math.floor(it.dv))}/5: ×${awakeK(it.dv).toFixed(1)}` : ''}`);
+    out.push(tr('(คริ / ตีเร็ว / โชค / MP ไม่เพิ่มตามตีบวกและปลุกเทพ)'));
+  }
   return out;
 }
 

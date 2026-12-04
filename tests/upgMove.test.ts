@@ -35,3 +35,11 @@ it('⚒ the server: only in the village', async () => {
   handlers.enterMap(s, { n: 5 }, c); expect(handlers.upgMove(s, { from: a, to: b }, c)).toEqual({ refused: 'away' });
   handlers.enterMap(s, { n: 0 }, c); expect('ok' in handlers.upgMove(s, { from: a, to: b }, c)).toBe(true);
 });
+it('⚒ (director 4 Dec) the + moves up to +15 at Lv100 between SL / GOD pieces of the same slot; the awakening stays', () => {
+  const s = hero(); s.level = 100; const a = add(s, 'oblivion_blade', 13), b = add(s, 'tempest_bow');
+  s.inventory.find(i => i.uid === a)!.dv = 3;
+  const r = upgMove(s, a, b, T0) as { ok: true; upg: number };
+  expect(r).toMatchObject({ ok: true, upg: 13 });
+  expect(s.inventory.find(i => i.uid === b)!.upg).toBe(13); expect(s.inventory.find(i => i.uid === b)!.dv).toBeUndefined();
+  expect(s.inventory.find(i => i.uid === a)!.dv).toBe(3);
+});
