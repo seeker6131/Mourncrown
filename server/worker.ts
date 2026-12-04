@@ -57,7 +57,7 @@ import { xmasGift } from '../src/systems/xmas';
 import { towerMonth } from '../src/systems/tower';
 import { MOUNTS } from '../src/data/mounts';
 import { isRaid, isHeaven, heavenStage, isWbMap, isArena, HEAVEN, HEAVEN_BANDS, HEAVEN_CH, isDivine, divStage } from '../src/world/stages';
-import { divinePower, divMapOf, divK, GOD_WEAPON, GOD_PIECE, pullGodPay, dvToSlots, SSL_SERVER_WEEK, SSL_SET, sslAllowed, sslWeekLeft, sslTake } from '../src/systems/divine';
+import { divinePower, divMapOf, divK, GOD_WEAPON, GOD_PIECE, pullGodPay, pullGod, dvToSlots, SSL_SERVER_WEEK, SSL_SET, sslAllowed, sslWeekLeft, sslTake } from '../src/systems/divine';
 import { LAND_SET } from '../src/data/sets';
 import { setBlocked } from '../src/systems/luckySet';
 import { grantComp, COMP_V } from '../src/systems/compGift';
@@ -228,7 +228,8 @@ async function atLists(env: Env) {
   const maybe = "(CAST(json_extract(s.data,'$.level') AS INTEGER) >= 30 OR json_extract(s.data,'$.alts') IS NOT NULL OR CAST(json_extract(s.data,'$.gold') AS INTEGER) >= 50000 OR json_extract(s.data,'$.twTop') > 0 OR CAST(json_extract(s.data,'$.tw.best') AS INTEGER) >= 10)";
   const rows = (await env.DB.prepare(`SELECT s.id, a.name AS name, s.data FROM saves s JOIN accounts a ON a.id = s.id WHERE ${WK_REAL} ${notAdmin} AND ${maybe}`).bind(...admins).all<{ id: string; name: string | null; data: string }>()).results;
   const saves: { id: string; name: string | null; s: GameState }[] = [];
-  for (const r of rows) { try { saves.push({ id: r.id, name: r.name, s: JSON.parse(r.data) as GameState }); } catch { /* a broken save: not on the boards */ } }
+  // (a save not loaded since GOD was taken back still holds it: read it as it will be — the parsed copy is thrown away after)
+  for (const r of rows) { try { const s = JSON.parse(r.data) as GameState; if (r.data.includes('"god_')) pullGod(s); saves.push({ id: r.id, name: r.name, s }); } catch { /* a broken save: not on the boards */ } }
   const L = atBuild(saves), hour = Math.floor(now / 3600000), hk = 'atS:' + hour;
   try {
     if (!(await env.DB.prepare('SELECT 1 AS x FROM kv WHERE k = ?').bind(hk).first())) {
