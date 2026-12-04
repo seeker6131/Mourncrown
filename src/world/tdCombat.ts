@@ -17,7 +17,7 @@ import { fx2, hasFx2, fx2Size, softFx } from './fx2';
 import { skinBoom, SKIN_BIG } from './skinFx';
 import { skinShown } from '../systems/skinGacha';
 import { SKIN_BY_ID } from '../data/skins';
-import { gfx } from '../core/uiOptions';
+import { gfx, uiOpt } from '../core/uiOptions';
 // Monsters, combat, loot and stage flow for the top-down world.
 import { pxShadow } from './pxShadow';
 import Phaser from 'phaser';
@@ -421,7 +421,7 @@ export class Combat {
     if (m && isFpk(this.stage?.n ?? 0)) dmg = Math.max(dmg, Math.round(derive(s).maxHp * (m.boss || m.wb ? FPK_MON.bossChip : FPK_MON.chip)));   // (🩸 Free PK: even the best armour feels every hit)
     const fb = formBonus(s), now = this.s.time.now, h = this.s.hero; this.fightT = now;
     let left = this.absorb(dmg);
-    if (fb.manaShield > 0 && left > 0) { const pay = Math.min(Math.round(left * fb.manaShield / 100), Math.floor(s.mp)); if (pay > 0) { s.mp -= pay; left -= pay; this.float(h.x - 12, h.y - 46, `🔵 โล่มานา -${gN(pay)}`, '#8ac8ff', 9); } }
+    if (fb.manaShield > 0 && left > 0 && !uiOpt(s).msOff) { const pay = Math.min(Math.round(left * fb.manaShield / 100), Math.floor(s.mp)); if (pay > 0) { s.mp -= pay; left -= pay; this.float(h.x - 12, h.y - 46, `🔵 โล่มานา -${gN(pay)}`, '#8ac8ff', 9); } }
     if (fb.thorns > 0 && m && m.alive && !isPvp(this.stage?.n ?? 0)) {
       const back = Math.max(1, Math.round(dmg * fb.thorns / 100));
       if (now > this.thornT) { this.thornT = now + 1200; this.float(m.x, m.y - m.m.size - 14, `🌵 สะท้อน ${gN(back)}`, '#ffd27a', 10); }

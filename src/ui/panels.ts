@@ -754,6 +754,9 @@ export class Panels implements GuildHost {
         if (!can) { sfx.error(); bus.emit(EV.TOAST, !reached ? `${tr('ต้องเปลี่ยนเป็นร่าง')} ${p.tier + 1} ${tr('ก่อน')}` : max ? tr('อัปเต็มแล้ว') : `${tr('แต้มสกิลไม่พอ')} (${tr('ต้องใช้')} ${cost} ${tr('แต้ม')})`, '#ffb080'); return; }
         this.passAct('upPassive', p.id, () => { sfx.levelUp(); bus.emit(EV.STATE_CHANGED); bus.emit(EV.TOAST, `🌟 ${p.name} Lv ${lv + 1}! ${p.desc(lv + 1)}`, '#ffd84a'); this.rebuild(); });
       }, { size: max ? 8 : 12, disabled: !can, color: 0x6a4a10 }));
+      // 🔵 (players 4 Dec: "a switch for โล่มานา — it eats the mana") on / off, kept in the save (uiOpt)
+      if (p.id === 'pm_mshield' && lv > 0) { const off = uiOpt(s).msOff;
+        c.add(k.button(x + W - 54, sy + 35, 34, 15, off ? tr('ปิด') : tr('เปิด'), () => { sfx.click(); setUiOpt(s, { msOff: !off }); bus.emit(EV.STATE_CHANGED); bus.emit(EV.TOAST, off ? `🔵 ${tr('โล่มานา: เปิด')}` : `⚪ ${tr('โล่มานา: ปิด (ไม่หัก MP)')}`, off ? '#8ac8ff' : '#c8b898'); this.rebuild(); }, { size: 7, color: off ? 0x4a4a4a : 0x2a5a9a })); }
     });
     if (!pas && !fpTab) currentSkills(s).map(id => SKILL_BY_ID[id]).forEach((sk, i) => {
       const sy = ly + 30 + i * 62;
