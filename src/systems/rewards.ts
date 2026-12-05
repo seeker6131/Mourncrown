@@ -37,7 +37,7 @@ export const payOf = (stageN: number, boss: boolean) => !boss && stageN >= 1 && 
  *  drops this share as often as before (bosses keep their sure drops). Never shown in the game. */
 export const DROP_K = 0.85;
 /** guaranteed SL after this many gear drops without one */
-export const SL_PITY = 15000;
+export const SL_PITY = 7500;   // (director 5 Dec: halved with SL_K ×2)
 const between = (rnd: () => number, a: number, b: number) => a + Math.floor(rnd() * (b - a + 1));
 
 /** Apply the rewards for killing `mon` in stage `stageN`. `lastOfStage` = it was the last monster alive. */

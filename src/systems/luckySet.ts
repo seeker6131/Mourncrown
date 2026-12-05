@@ -26,7 +26,7 @@ export const LUCKY_TRY = 0.02;
 export const luckySlot = (now: number) => Math.floor((now + 7 * 3600000) / LUCKY_SLOT_MS);
 export const luckyReady = (s: GameState, now: number) => !setBlocked(s, now);
 /** the rarity: mostly Super Rare, sometimes Legend, rarely SL */
-export const luckyRar = (rnd: () => number) => { const r = rnd(); return r < 0.05 ? 5 : r < 0.35 ? 4 : 3; };
+export const luckyRar = (rnd: () => number) => { const r = rnd(); return r < 0.10 ? 5 : r < 0.40 ? 4 : 3; };   // (SL ×2 — director 5 Dec)
 /** three pieces of set `set`, each a different gear slot (weapons lean to the hero's class) */
 export function luckyPieces(rnd: () => number, rar: number, cls: string | undefined, set: string): MailLoot[] {
   const slots = [...GEAR_SLOTS].sort(() => rnd() - 0.5).slice(0, LUCKY_PIECES);

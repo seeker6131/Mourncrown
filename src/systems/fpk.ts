@@ -37,7 +37,7 @@ export const FPK_BOSS = { lv: 90, hp: 12, atk: 1.6 };
 /** its loot (director 2 Dec: "Free PK must be better — set pieces must drop"): the one who strikes it down a set piece now and then
  *  (`setKill`; its own land's set, Super Rare and up), helpers with 5%+ of the damage `setHelp`; every gear roll SL `sl` /
  *  Legend `l` (a roaming boss elsewhere: 1% / 6%); mounts and the Secret Box twice as likely. Never shown in the game. */
-export const FPK_BOSS_LOOT = { sl: 0.02, l: 0.12, setKill: 0.25, setHelp: 0.08,   // (director 2 Dec: "not 100% — just better odds than elsewhere")
+export const FPK_BOSS_LOOT = { sl: 0.04, l: 0.12, setKill: 0.25, setHelp: 0.08,   // (director 2 Dec: "not 100% — just better odds than elsewhere")
   mount: { L: 0.06, SL: 0.01 }, sbox: 0.5 };
 /** set while the map is on screen (world/others.ts: every skill effect + sound at full strength) */
 export const fpkFlag = { on: false };

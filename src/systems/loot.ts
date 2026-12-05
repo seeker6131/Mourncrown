@@ -22,12 +22,14 @@ export function isGear(d: ItemDef) { return isGearType(d.type); }
 
 export const GEAR_BASES = Object.values(ITEMS).filter(d => isGear(d) && !d.god);   // (⚜ GOD Set pieces: only their own divine-map drop — systems/divine.ts GOD_DROP)
 
+/** (director 5 Dec, never shown: "SL is too hard to find now") SL odds ×2 — plain and set pieces */
+export const SL_K = 2;
 /** Roll a rarity 0..5 (SL); `mf` = magic find %, `min` = floor. */
 export function rollRarity(rnd: () => number, mf = 0, min = 0, top = 1): number {
   const boost = 1 + mf / 100;
   // director: rare gear must be hard, but never hopeless. Per gear drop on the last maps (floor Rare): Super Rare ~7%,
   // Legend ~1 in 150, SL ~1 in 12,000 (~5-6 days of 24 h auto). A pity counter (rewards.ts) guarantees SL at 15,000.
-  const w = [100, 12 * boost, 1.5 * boost ** 1.3, 0.08 * boost ** 1.6, 0.0055 * boost ** 1.9 * top, 0.00005 * boost ** 2.2 * top];   // (top: Legend / SL weighted up — set pieces)
+  const w = [100, 12 * boost, 1.5 * boost ** 1.3, 0.08 * boost ** 1.6, 0.0055 * boost ** 1.9 * top, 0.00005 * boost ** 2.2 * top * SL_K];   // (top: Legend / SL weighted up — set pieces)
   for (let i = 0; i < min; i++) w[i] = 0;
   const tot = w.reduce((a, b) => a + b, 0);
   let r = rnd() * tot;

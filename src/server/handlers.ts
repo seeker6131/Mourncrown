@@ -267,7 +267,7 @@ export const handlers = {
     const dvb = isDivine(n), killer = !!a.killer && !dvb;   // (🌑 a divine boss: the last hit counts for nothing — everything by the share, director 4 Dec)
     const helper = !killer && share >= WB_HELP;
     if ((killer || helper) && (!low || c.rnd() < WB_LOW.item)) for (let k = 0, cnt = killer && !low && c.rnd() < 0.35 ? 2 : 1; k < cnt; k++) {
-      const r = c.rnd(), fp = isFpk(n), rar = low ? 2 : r < (fp ? FPK_BOSS_LOOT.sl : 0.01) ? 5 : r < (fp ? FPK_BOSS_LOOT.l : 0.06) ? 4 : r < 0.3 ? 3 : 2, slot = GEAR_SLOTS[Math.floor(c.rnd() * GEAR_SLOTS.length)];   // (🩸 Free PK's boss: better odds)
+      const r = c.rnd(), fp = isFpk(n), rar = low ? 2 : r < (fp ? FPK_BOSS_LOOT.sl : 0.02) ? 5 : r < (fp ? FPK_BOSS_LOOT.l : 0.06) ? 4 : r < 0.3 ? 3 : 2, slot = GEAR_SLOTS[Math.floor(c.rnd() * GEAR_SLOTS.length)];   // (🩸 Free PK's boss: better odds)
       const b = pickBase(c.rnd, rar, s.cls, slot), g = makeGear(c.rnd, b.id), did = mem.did++;
       mem.drops.set(did, { id: b.id, qty: 1, gear: g, until: c.now + 120000 }); drops.push({ did, id: b.id, qty: 1, rar: g.rar ?? b.rarity }); gear.push({ id: b.id, rar: g.rar ?? b.rarity });
     }
