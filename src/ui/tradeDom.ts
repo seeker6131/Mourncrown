@@ -65,16 +65,18 @@ bus.on('net:tinv', (m: { id: string; name: string; lv: number; until: number }) 
 });
 
 // ---- the window
-let cur: { id: string; name: string; v: View | null; draft: Map<number, number>; gold: number; timer: number; busy: boolean } | null = null;
+// (🐞 player 5 Dec "gold can't be traded, items jump off the table": the 2.5 s redraw wiped the gold being typed and an
+//  answer from before a change put the old offer back — `edit` counts the hero's own changes, an older answer never overwrites them)
+let cur: { id: string; name: string; v: View | null; draft: Map<number, number>; gold: number; timer: number; busy: boolean; edit: number; pend: Promise<void> | null; gdT: number } | null = null;
 bus.on('net:tupd', (m: { id: string; no?: number; cancel?: number; done?: number }) => {
   if (!cur || cur.id !== m.id) return;
   if (m.no) { bus.emit(EV.TOAST, `${cur.name} ${tr('ปฏิเสธการเทรด')}`, '#ffd8a0'); close(); return; }
   void refresh();
 });
-function close() { if (cur) clearInterval(cur.timer); cur = null; document.getElementById('mc-trade')?.remove(); }
+function close() { if (cur) { clearInterval(cur.timer); clearTimeout(cur.gdT); } cur = null; document.getElementById('mc-trade')?.remove(); }
 function open(id: string, name: string) {
   close();
-  cur = { id, name, v: null, draft: new Map(), gold: 0, timer: 0, busy: false };
+  cur = { id, name, v: null, draft: new Map(), gold: 0, timer: 0, busy: false, edit: 0, pend: null, gdT: 0 };
   const w = document.createElement('div'); w.id = 'mc-trade';
   w.style.cssText = 'position:fixed;inset:0;z-index:34;display:grid;place-items:center;background:rgba(6,4,10,.75);font-family:system-ui,sans-serif';
   document.body.append(w);
@@ -83,13 +85,14 @@ function open(id: string, name: string) {
 }
 async function refresh() {
   if (!cur || cur.busy) return;
-  const id = cur.id, r = await call('tradeGet', { id });
+  const id = cur.id, e0 = cur.edit, r = await call('tradeGet', { id });
   if (!cur || cur.id !== id) return;
   if (r.refused) { if (r.refused !== 'timeout') { bus.emit(EV.TOAST, why(r.refused), '#ff9a6a'); close(); } return; }
   const v = r as View; cur.v = v;
   if (v.state === 'done') { sfx.levelUp(); bus.emit(EV.TOAST, `🤝 ${tr('เทรดกับ')} ${v.them.name} ${tr('สำเร็จ!')}`, '#9fffb0'); close(); return; }
   if (v.state === 'cancel') { bus.emit(EV.TOAST, `🤝 ${tr('การเทรดถูกยกเลิก')}`, '#ffd8a0'); close(); return; }
-  if (!v.me.lock) { cur.draft = new Map(v.me.offer.items.map(t => [t.uid, t.qty])); cur.gold = v.me.offer.gold; }
+  if (!v.me.lock && cur.edit === e0 && !cur.busy) { cur.draft = new Map(v.me.offer.items.map(t => [t.uid, t.qty])); cur.gold = v.me.offer.gold; }   // (only an answer newer than the hero's last change)
+  if (document.activeElement?.classList.contains('gd')) return;   // (typing gold: don't redraw under the finger)
   draw();
 }
 const nameOf = (t: { id: string; upg: number; rar?: number; qty: number }) => { const d = itemDef(t.id), c = '#' + (RARITY_COLORS[t.rar ?? d.rarity] ?? 0xffffff).toString(16).padStart(6, '0');
@@ -129,26 +132,47 @@ function draw() {
       <button class="cx" style="${BTN};background:#5a2a2a">${tr('ยกเลิก')}</button></div>
     <div style="font-size:11px;opacity:.6">${tr('ล็อกแล้ว ของจะถูกพักไว้ที่เซิร์ฟ • ทั้งสองฝ่ายยืนยัน = แลกทันที • ตรวจของอีกฝ่ายให้ดีก่อนยืนยัน')}</div></div>`;
   const gd = w.querySelector<HTMLInputElement>('.gd');
-  if (gd) gd.onchange = () => { cur!.gold = Math.max(0, Math.floor(Number(gd.value) || 0)); void push(); };
+  if (gd) {
+    const take = () => { if (!cur) return; cur.gold = Math.max(0, Math.floor(Number(gd.value) || 0)); cur.edit++; };
+    gd.oninput = () => { take(); if (!cur) return; clearTimeout(cur.gdT); cur.gdT = window.setTimeout(() => void push(), 800); };
+    gd.onchange = () => { take(); if (cur) clearTimeout(cur.gdT); void push(); };
+  }
   w.querySelectorAll<HTMLButtonElement>('button[data-add]').forEach(b => b.onclick = () => {
     const uid = Number(b.dataset.add), it = s.inventory.find(i => i.uid === uid); if (!it || !cur) return;
     if (cur.draft.size >= TRADE_SLOTS) { bus.emit(EV.TOAST, why('slots'), '#ff9a6a'); return; }
     let q = 1; if (it.qty > 1) { const a = Number(window.prompt(`${tr('จำนวน')} (1-${it.qty})`, String(it.qty))); if (!a) return; q = Math.max(1, Math.min(it.qty, Math.floor(a))); }
-    cur.draft.set(uid, q); void push();
+    cur.draft.set(uid, q); cur.edit++; void push();
   });
-  w.querySelectorAll<HTMLButtonElement>('button[data-rm]').forEach(b => b.onclick = () => { cur?.draft.delete(Number(b.dataset.rm)); void push(); });
+  w.querySelectorAll<HTMLButtonElement>('button[data-rm]').forEach(b => b.onclick = () => { if (!cur) return; cur.draft.delete(Number(b.dataset.rm)); cur.edit++; void push(); });
   w.querySelector<HTMLButtonElement>('.lk')?.addEventListener('click', () => void step('tradeLock'));
   w.querySelector<HTMLButtonElement>('.okb')?.addEventListener('click', () => void step('tradeOk'));
   w.querySelector<HTMLButtonElement>('.cx')!.onclick = () => void cancel();
 }
-async function push() {
-  if (!cur) return; draw(); cur.busy = true;
+/** send the table as the hero has it now (one at a time: a change made meanwhile goes in the next send) */
+async function send(): Promise<boolean> {
+  if (!cur) return false;
+  while (cur?.pend) await cur.pend;
+  if (!cur) return false;
+  let ok = true, fin = () => {};
+  cur.pend = new Promise<void>(res => { fin = res; }); cur.busy = true;
   const r = await call('tradeSet', { id: cur.id, items: [...cur.draft.entries()].map(([uid, qty]) => ({ uid, qty })), gold: cur.gold });
-  if (!cur) return; cur.busy = false;
-  if (r.refused) { sfx.error(); bus.emit(EV.TOAST, why(r.refused), '#ff9a6a'); }
+  if (cur) { cur.busy = false; cur.pend = null; }
+  fin();
+  if (r.refused) { ok = false; sfx.error(); bus.emit(EV.TOAST, why(r.refused), '#ff9a6a'); }
+  return ok;
+}
+async function push() {
+  if (!cur) return; if (!document.activeElement?.classList.contains('gd')) draw();
+  await send();
   await refresh();
 }
 async function step(name: 'tradeLock' | 'tradeOk') {
+  if (!cur) return;
+  if (name === 'tradeLock') {   // (the gold typed and the items on the table reach the server first — then the lock)
+    const gd = document.querySelector<HTMLInputElement>('#mc-trade .gd'); if (gd) { cur.gold = Math.max(0, Math.floor(Number(gd.value) || 0)); clearTimeout(cur.gdT); }
+    if (!(await send()) || !cur) { await refresh(); return; }
+  }
+  while (cur?.pend) await cur.pend;
   if (!cur || cur.busy) return; cur.busy = true;
   const r = await call(name, { id: cur.id });
   if (!cur) return; cur.busy = false;
