@@ -1,0 +1,547 @@
+{
+ "frames": [
+  {
+   "filename": "fxk-sk-a-sl2-a4-wind 0.png",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 125,
+    "h": 137
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 125,
+    "h": 137
+   },
+   "sourceSize": {
+    "w": 125,
+    "h": 137
+   },
+   "pivot": {
+    "x": 0.48,
+    "y": 0.7883211678832117
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-a-sl2-a4-wind 1.png",
+   "frame": {
+    "x": 125,
+    "y": 0,
+    "w": 125,
+    "h": 137
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 125,
+    "h": 137
+   },
+   "sourceSize": {
+    "w": 125,
+    "h": 137
+   },
+   "pivot": {
+    "x": 0.48,
+    "y": 0.7883211678832117
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-a-sl2-a4-wind 2.png",
+   "frame": {
+    "x": 250,
+    "y": 0,
+    "w": 125,
+    "h": 137
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 125,
+    "h": 137
+   },
+   "sourceSize": {
+    "w": 125,
+    "h": 137
+   },
+   "pivot": {
+    "x": 0.48,
+    "y": 0.7883211678832117
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-a-sl2-a4-wind 3.png",
+   "frame": {
+    "x": 375,
+    "y": 0,
+    "w": 125,
+    "h": 137
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 125,
+    "h": 137
+   },
+   "sourceSize": {
+    "w": 125,
+    "h": 137
+   },
+   "pivot": {
+    "x": 0.48,
+    "y": 0.7883211678832117
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-a-sl2-a4-wind 4.png",
+   "frame": {
+    "x": 500,
+    "y": 0,
+    "w": 125,
+    "h": 137
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 125,
+    "h": 137
+   },
+   "sourceSize": {
+    "w": 125,
+    "h": 137
+   },
+   "pivot": {
+    "x": 0.48,
+    "y": 0.7883211678832117
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-a-sl2-a4-wind 5.png",
+   "frame": {
+    "x": 0,
+    "y": 137,
+    "w": 125,
+    "h": 137
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 125,
+    "h": 137
+   },
+   "sourceSize": {
+    "w": 125,
+    "h": 137
+   },
+   "pivot": {
+    "x": 0.48,
+    "y": 0.7883211678832117
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-a-sl2-a4-wind 6.png",
+   "frame": {
+    "x": 125,
+    "y": 137,
+    "w": 125,
+    "h": 137
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 125,
+    "h": 137
+   },
+   "sourceSize": {
+    "w": 125,
+    "h": 137
+   },
+   "pivot": {
+    "x": 0.48,
+    "y": 0.7883211678832117
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-a-sl2-a4-wind 7.png",
+   "frame": {
+    "x": 250,
+    "y": 137,
+    "w": 125,
+    "h": 137
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 125,
+    "h": 137
+   },
+   "sourceSize": {
+    "w": 125,
+    "h": 137
+   },
+   "pivot": {
+    "x": 0.48,
+    "y": 0.7883211678832117
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-a-sl2-a4-wind 8.png",
+   "frame": {
+    "x": 375,
+    "y": 137,
+    "w": 125,
+    "h": 137
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 125,
+    "h": 137
+   },
+   "sourceSize": {
+    "w": 125,
+    "h": 137
+   },
+   "pivot": {
+    "x": 0.48,
+    "y": 0.7883211678832117
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-a-sl2-a4-wind 9.png",
+   "frame": {
+    "x": 500,
+    "y": 137,
+    "w": 125,
+    "h": 137
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 125,
+    "h": 137
+   },
+   "sourceSize": {
+    "w": 125,
+    "h": 137
+   },
+   "pivot": {
+    "x": 0.48,
+    "y": 0.7883211678832117
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-a-sl2-a4-wind 10.png",
+   "frame": {
+    "x": 0,
+    "y": 274,
+    "w": 125,
+    "h": 137
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 125,
+    "h": 137
+   },
+   "sourceSize": {
+    "w": 125,
+    "h": 137
+   },
+   "pivot": {
+    "x": 0.48,
+    "y": 0.7883211678832117
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-a-sl2-a4-wind 11.png",
+   "frame": {
+    "x": 125,
+    "y": 274,
+    "w": 125,
+    "h": 137
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 125,
+    "h": 137
+   },
+   "sourceSize": {
+    "w": 125,
+    "h": 137
+   },
+   "pivot": {
+    "x": 0.48,
+    "y": 0.7883211678832117
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-a-sl2-a4-wind 12.png",
+   "frame": {
+    "x": 250,
+    "y": 274,
+    "w": 125,
+    "h": 137
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 125,
+    "h": 137
+   },
+   "sourceSize": {
+    "w": 125,
+    "h": 137
+   },
+   "pivot": {
+    "x": 0.48,
+    "y": 0.7883211678832117
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-a-sl2-a4-wind 13.png",
+   "frame": {
+    "x": 375,
+    "y": 274,
+    "w": 125,
+    "h": 137
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 125,
+    "h": 137
+   },
+   "sourceSize": {
+    "w": 125,
+    "h": 137
+   },
+   "pivot": {
+    "x": 0.48,
+    "y": 0.7883211678832117
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-a-sl2-a4-wind 14.png",
+   "frame": {
+    "x": 500,
+    "y": 274,
+    "w": 125,
+    "h": 137
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 125,
+    "h": 137
+   },
+   "sourceSize": {
+    "w": 125,
+    "h": 137
+   },
+   "pivot": {
+    "x": 0.48,
+    "y": 0.7883211678832117
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-a-sl2-a4-wind 15.png",
+   "frame": {
+    "x": 0,
+    "y": 411,
+    "w": 125,
+    "h": 137
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 125,
+    "h": 137
+   },
+   "sourceSize": {
+    "w": 125,
+    "h": 137
+   },
+   "pivot": {
+    "x": 0.48,
+    "y": 0.7883211678832117
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-a-sl2-a4-wind 16.png",
+   "frame": {
+    "x": 125,
+    "y": 411,
+    "w": 125,
+    "h": 137
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 125,
+    "h": 137
+   },
+   "sourceSize": {
+    "w": 125,
+    "h": 137
+   },
+   "pivot": {
+    "x": 0.48,
+    "y": 0.7883211678832117
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-a-sl2-a4-wind 17.png",
+   "frame": {
+    "x": 250,
+    "y": 411,
+    "w": 125,
+    "h": 137
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 125,
+    "h": 137
+   },
+   "sourceSize": {
+    "w": 125,
+    "h": 137
+   },
+   "pivot": {
+    "x": 0.48,
+    "y": 0.7883211678832117
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-a-sl2-a4-wind 18.png",
+   "frame": {
+    "x": 375,
+    "y": 411,
+    "w": 125,
+    "h": 137
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 125,
+    "h": 137
+   },
+   "sourceSize": {
+    "w": 125,
+    "h": 137
+   },
+   "pivot": {
+    "x": 0.48,
+    "y": 0.7883211678832117
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-a-sl2-a4-wind 19.png",
+   "frame": {
+    "x": 500,
+    "y": 411,
+    "w": 125,
+    "h": 137
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 125,
+    "h": 137
+   },
+   "sourceSize": {
+    "w": 125,
+    "h": 137
+   },
+   "pivot": {
+    "x": 0.48,
+    "y": 0.7883211678832117
+   },
+   "duration": 50
+  }
+ ],
+ "meta": {
+  "app": "PixelLab VFX Creator",
+  "image": "fxk-sk-a-sl2-a4-wind.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 625,
+   "h": 548
+  },
+  "scale": "1",
+  "anchor": {
+   "kind": "origin",
+   "x": 60,
+   "y": 108
+  },
+  "frameTags": [
+   {
+    "name": "fxk-sk-a-sl2-a4-wind",
+    "from": 0,
+    "to": 19,
+    "direction": "forward"
+   }
+  ]
+ }
+}

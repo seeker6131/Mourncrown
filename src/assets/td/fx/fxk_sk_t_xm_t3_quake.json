@@ -1,0 +1,651 @@
+{
+ "frames": [
+  {
+   "filename": "fxk-sk-t-xm-t3-quake 0.png",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 321,
+    "h": 220
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 321,
+    "h": 220
+   },
+   "sourceSize": {
+    "w": 321,
+    "h": 220
+   },
+   "pivot": {
+    "x": 0.5327102803738317,
+    "y": 0.44545454545454544
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-t-xm-t3-quake 1.png",
+   "frame": {
+    "x": 321,
+    "y": 0,
+    "w": 321,
+    "h": 220
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 321,
+    "h": 220
+   },
+   "sourceSize": {
+    "w": 321,
+    "h": 220
+   },
+   "pivot": {
+    "x": 0.5327102803738317,
+    "y": 0.44545454545454544
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-t-xm-t3-quake 2.png",
+   "frame": {
+    "x": 642,
+    "y": 0,
+    "w": 321,
+    "h": 220
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 321,
+    "h": 220
+   },
+   "sourceSize": {
+    "w": 321,
+    "h": 220
+   },
+   "pivot": {
+    "x": 0.5327102803738317,
+    "y": 0.44545454545454544
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-t-xm-t3-quake 3.png",
+   "frame": {
+    "x": 963,
+    "y": 0,
+    "w": 321,
+    "h": 220
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 321,
+    "h": 220
+   },
+   "sourceSize": {
+    "w": 321,
+    "h": 220
+   },
+   "pivot": {
+    "x": 0.5327102803738317,
+    "y": 0.44545454545454544
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-t-xm-t3-quake 4.png",
+   "frame": {
+    "x": 1284,
+    "y": 0,
+    "w": 321,
+    "h": 220
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 321,
+    "h": 220
+   },
+   "sourceSize": {
+    "w": 321,
+    "h": 220
+   },
+   "pivot": {
+    "x": 0.5327102803738317,
+    "y": 0.44545454545454544
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-t-xm-t3-quake 5.png",
+   "frame": {
+    "x": 0,
+    "y": 220,
+    "w": 321,
+    "h": 220
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 321,
+    "h": 220
+   },
+   "sourceSize": {
+    "w": 321,
+    "h": 220
+   },
+   "pivot": {
+    "x": 0.5327102803738317,
+    "y": 0.44545454545454544
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-t-xm-t3-quake 6.png",
+   "frame": {
+    "x": 321,
+    "y": 220,
+    "w": 321,
+    "h": 220
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 321,
+    "h": 220
+   },
+   "sourceSize": {
+    "w": 321,
+    "h": 220
+   },
+   "pivot": {
+    "x": 0.5327102803738317,
+    "y": 0.44545454545454544
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-t-xm-t3-quake 7.png",
+   "frame": {
+    "x": 642,
+    "y": 220,
+    "w": 321,
+    "h": 220
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 321,
+    "h": 220
+   },
+   "sourceSize": {
+    "w": 321,
+    "h": 220
+   },
+   "pivot": {
+    "x": 0.5327102803738317,
+    "y": 0.44545454545454544
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-t-xm-t3-quake 8.png",
+   "frame": {
+    "x": 963,
+    "y": 220,
+    "w": 321,
+    "h": 220
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 321,
+    "h": 220
+   },
+   "sourceSize": {
+    "w": 321,
+    "h": 220
+   },
+   "pivot": {
+    "x": 0.5327102803738317,
+    "y": 0.44545454545454544
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-t-xm-t3-quake 9.png",
+   "frame": {
+    "x": 1284,
+    "y": 220,
+    "w": 321,
+    "h": 220
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 321,
+    "h": 220
+   },
+   "sourceSize": {
+    "w": 321,
+    "h": 220
+   },
+   "pivot": {
+    "x": 0.5327102803738317,
+    "y": 0.44545454545454544
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-t-xm-t3-quake 10.png",
+   "frame": {
+    "x": 0,
+    "y": 440,
+    "w": 321,
+    "h": 220
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 321,
+    "h": 220
+   },
+   "sourceSize": {
+    "w": 321,
+    "h": 220
+   },
+   "pivot": {
+    "x": 0.5327102803738317,
+    "y": 0.44545454545454544
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-t-xm-t3-quake 11.png",
+   "frame": {
+    "x": 321,
+    "y": 440,
+    "w": 321,
+    "h": 220
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 321,
+    "h": 220
+   },
+   "sourceSize": {
+    "w": 321,
+    "h": 220
+   },
+   "pivot": {
+    "x": 0.5327102803738317,
+    "y": 0.44545454545454544
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-t-xm-t3-quake 12.png",
+   "frame": {
+    "x": 642,
+    "y": 440,
+    "w": 321,
+    "h": 220
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 321,
+    "h": 220
+   },
+   "sourceSize": {
+    "w": 321,
+    "h": 220
+   },
+   "pivot": {
+    "x": 0.5327102803738317,
+    "y": 0.44545454545454544
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-t-xm-t3-quake 13.png",
+   "frame": {
+    "x": 963,
+    "y": 440,
+    "w": 321,
+    "h": 220
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 321,
+    "h": 220
+   },
+   "sourceSize": {
+    "w": 321,
+    "h": 220
+   },
+   "pivot": {
+    "x": 0.5327102803738317,
+    "y": 0.44545454545454544
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-t-xm-t3-quake 14.png",
+   "frame": {
+    "x": 1284,
+    "y": 440,
+    "w": 321,
+    "h": 220
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 321,
+    "h": 220
+   },
+   "sourceSize": {
+    "w": 321,
+    "h": 220
+   },
+   "pivot": {
+    "x": 0.5327102803738317,
+    "y": 0.44545454545454544
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-t-xm-t3-quake 15.png",
+   "frame": {
+    "x": 0,
+    "y": 660,
+    "w": 321,
+    "h": 220
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 321,
+    "h": 220
+   },
+   "sourceSize": {
+    "w": 321,
+    "h": 220
+   },
+   "pivot": {
+    "x": 0.5327102803738317,
+    "y": 0.44545454545454544
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-t-xm-t3-quake 16.png",
+   "frame": {
+    "x": 321,
+    "y": 660,
+    "w": 321,
+    "h": 220
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 321,
+    "h": 220
+   },
+   "sourceSize": {
+    "w": 321,
+    "h": 220
+   },
+   "pivot": {
+    "x": 0.5327102803738317,
+    "y": 0.44545454545454544
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-t-xm-t3-quake 17.png",
+   "frame": {
+    "x": 642,
+    "y": 660,
+    "w": 321,
+    "h": 220
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 321,
+    "h": 220
+   },
+   "sourceSize": {
+    "w": 321,
+    "h": 220
+   },
+   "pivot": {
+    "x": 0.5327102803738317,
+    "y": 0.44545454545454544
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-t-xm-t3-quake 18.png",
+   "frame": {
+    "x": 963,
+    "y": 660,
+    "w": 321,
+    "h": 220
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 321,
+    "h": 220
+   },
+   "sourceSize": {
+    "w": 321,
+    "h": 220
+   },
+   "pivot": {
+    "x": 0.5327102803738317,
+    "y": 0.44545454545454544
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-t-xm-t3-quake 19.png",
+   "frame": {
+    "x": 1284,
+    "y": 660,
+    "w": 321,
+    "h": 220
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 321,
+    "h": 220
+   },
+   "sourceSize": {
+    "w": 321,
+    "h": 220
+   },
+   "pivot": {
+    "x": 0.5327102803738317,
+    "y": 0.44545454545454544
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-t-xm-t3-quake 20.png",
+   "frame": {
+    "x": 0,
+    "y": 880,
+    "w": 321,
+    "h": 220
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 321,
+    "h": 220
+   },
+   "sourceSize": {
+    "w": 321,
+    "h": 220
+   },
+   "pivot": {
+    "x": 0.5327102803738317,
+    "y": 0.44545454545454544
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-t-xm-t3-quake 21.png",
+   "frame": {
+    "x": 321,
+    "y": 880,
+    "w": 321,
+    "h": 220
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 321,
+    "h": 220
+   },
+   "sourceSize": {
+    "w": 321,
+    "h": 220
+   },
+   "pivot": {
+    "x": 0.5327102803738317,
+    "y": 0.44545454545454544
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-t-xm-t3-quake 22.png",
+   "frame": {
+    "x": 642,
+    "y": 880,
+    "w": 321,
+    "h": 220
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 321,
+    "h": 220
+   },
+   "sourceSize": {
+    "w": 321,
+    "h": 220
+   },
+   "pivot": {
+    "x": 0.5327102803738317,
+    "y": 0.44545454545454544
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-t-xm-t3-quake 23.png",
+   "frame": {
+    "x": 963,
+    "y": 880,
+    "w": 321,
+    "h": 220
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 321,
+    "h": 220
+   },
+   "sourceSize": {
+    "w": 321,
+    "h": 220
+   },
+   "pivot": {
+    "x": 0.5327102803738317,
+    "y": 0.44545454545454544
+   },
+   "duration": 42
+  }
+ ],
+ "meta": {
+  "app": "PixelLab VFX Creator",
+  "image": "fxk-sk-t-xm-t3-quake.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 1605,
+   "h": 1100
+  },
+  "scale": "1",
+  "anchor": {
+   "kind": "origin",
+   "x": 171,
+   "y": 98
+  },
+  "frameTags": [
+   {
+    "name": "fxk-sk-t-xm-t3-quake",
+    "from": 0,
+    "to": 23,
+    "direction": "forward"
+   }
+  ]
+ }
+}
