@@ -802,6 +802,7 @@ const EN: Record<string, string> = {
   '✦ ปลุกเทพย้ายไปอยู่ที่ช่องตัวละคร 5 ช่อง — เปลี่ยนของแล้วขั้นไม่หาย • ขั้นเดิมรีเซ็ต วัตถุดิบและทองที่ใช้คืนทางจดหมาย': '✦ Divine awakening now lives on your 5 character slots — swapping gear keeps the stage • old stages were reset, the gold and materials used are refunded by mail',
   '🌈 ใหม่! ระดับ SSL — ของที่หายากที่สุดในเกม ได้จากบอสแดนเทพเท่านั้น กรอบรุ้ง ประกาศทั้งเซิร์ฟเมื่อมีคนได้': '🌈 New! SSL tier — the rarest gear in the game, only from divine-land bosses. Rainbow frame, announced to the whole server',
   '✚ นักบวช (ร่าง 3–5): สกิลใหม่ แสงอวยพรหมู่ ฮีลตัวเองและเพื่อนปาร์ตี้ที่อยู่ใกล้ — ปุ่มที่ 5 (คีย์ 5)': '✚ Cleric (forms 3–5): new skill Blessing of the Party heals you and nearby party members — 5th button (key 5)',
+  'ผ่านเร็วมาก! รอเซิร์ฟตรวจผล': 'Very fast clear! The server checks it in',
   '🚫 ปิดแมพ 🩸 Free PK — ดินแดนไร้กฎ ชั่วคราว': '🚫 The 🩸 Free PK map (Lawless Land) is closed for now',
   'ดินแดนไร้กฎปิดอยู่': 'The Lawless Land is closed',
   'สำหรับเทสดาเมจ ไม่มีรางวัลใดๆ': 'for damage tests, no rewards of any kind',

@@ -2454,7 +2454,7 @@ export class Player {
   private async sslGrant(out: { r: unknown; own: St }) {
     const r = out.r as { sslTry?: number; ssl?: { id: string; set?: string } } | null, n = Number(r?.sslTry) || 0; if (r) delete r.sslTry;
     const st = this.st as unknown as GameState | null, now = Date.now(); if (!r || !n || !st || sslWeekLeft(st, now) <= 0) return;
-    const k = 'ssl_week:' + weekId(now), cap = Math.min(SSL_SERVER_WEEK, sslAllowed(now));
+    const k = 'ssl_week:' + weekId(now), cap = Math.min(SSL_SERVER_WEEK, sslAllowed(now));   // (5-7 a week since 5 Dec — divine.ts sslWeekCap)
     const row = await this.env.DB.prepare("INSERT INTO kv (k, v, at) VALUES (?1, '1', ?2) ON CONFLICT(k) DO UPDATE SET v = CAST(kv.v AS INTEGER) + 1, at = ?2 WHERE CAST(kv.v AS INTEGER) + 1 <= ?3 RETURNING v").bind(k, now, cap).first<{ v: string }>().catch(() => null);
     if (!row || Number(row.v) > cap) return;   // (the week's pieces so far are all out)
     const lsets = Object.values(LAND_SET), set = !setBlocked(st, now) && Math.random() < SSL_SET ? lsets[Math.floor(Math.random() * lsets.length) % lsets.length] : undefined;

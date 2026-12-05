@@ -312,10 +312,13 @@ export const skyGold = (t: number) => 20_000 + Math.max(1, Math.min(SKY_TIERS, t
 // the share; then the Player object asks D1 for one of the week's pieces (server/worker.ts sslGrant) — at most
 // SSL_SERVER_WEEK for the whole server a week, spread over the week (sslAllowed), and one a character a week.
 // The odds are never shown to players.
-export const SSL_DROP: Record<number, number> = { 510: 0.0015, 520: 0.0025, 530: 0.0035 };
-export const SSL_SERVER_WEEK = 3, SSL_WEEK_MAX = 1, SSL_SET = 0.25;
-/** pieces the whole server may have had so far this week (Monday 00:00 Bangkok): 1 from Monday, 2 from Thursday, 3 from Saturday */
-export const sslAllowed = (now = Date.now()) => { const d = (new Date(now + 7 * 3600_000).getUTCDay() + 6) % 7; return d >= 5 ? 3 : d >= 3 ? 2 : 1; };
+// (director 5 Dec, never announced: 5-7 pieces a week for the whole server, plain and set pieces mixed half and half)
+export const SSL_DROP: Record<number, number> = { 510: 0.0025, 520: 0.004, 530: 0.0055 };
+export const SSL_SERVER_WEEK = 7, SSL_WEEK_MIN = 5, SSL_WEEK_MAX = 1, SSL_SET = 0.5;
+/** this week's server total: 5, 6 or 7, fixed for the week (from the week's number) */
+export const sslWeekCap = (now = Date.now()) => SSL_WEEK_MIN + (weekId(now) * 7919) % (SSL_SERVER_WEEK - SSL_WEEK_MIN + 1);
+/** pieces the whole server may have had so far this week (Monday 00:00 Bangkok): the week's total spread evenly over the 7 days */
+export const sslAllowed = (now = Date.now()) => { const d = (new Date(now + 7 * 3600_000).getUTCDay() + 6) % 7; return Math.ceil(sslWeekCap(now) * (d + 1) / 7); };
 type SS = GameState & { sslWk?: { w: number; n: number } };
 export const sslWeekLeft = (s: GameState, now = Date.now()) => { const g = (s as SS).sslWk; return SSL_WEEK_MAX - (g && g.w === weekId(now) ? g.n : 0); };
 /** (server) a divine boss fell with this hero's share: may an SSL come (D1 decides after — sslGrant)? */

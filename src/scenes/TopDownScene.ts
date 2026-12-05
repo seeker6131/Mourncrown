@@ -1334,6 +1334,8 @@ export class TopDownScene extends Phaser.Scene {
       if (refused(r)) {
         const why = (r as { refused: string }).refused;
         if (['timeout', 'offline'].includes(why) && tries < 8 && this.sys.isActive()) { this.time.delayedCall(2500, () => { if (this.sys.isActive()) this.clearSky(tries + 1); }); return; }
+        // (🐞 Methee 5 Dec: cleared faster than the server's minimum — wait it out and ask again, the run is kept)
+        if (why === 'fast' && tries < 8 && this.sys.isActive()) { const w = Math.max(500, Number((r as { wait?: number }).wait) || 3000) + 600; bus.emit(EV.TOAST, `☁ ${tr('ผ่านเร็วมาก! รอเซิร์ฟตรวจผล')} ${Math.ceil(w / 1000)} ${tr('วิ')}`, '#c8f0ff'); this.time.delayedCall(w, () => { if (this.sys.isActive()) this.clearSky(tries + 1); }); return; }
         probeNote('dng', JSON.stringify({ ...(r as object), n: this.stageN })); bus.emit(EV.TOAST, `⚠ ${tr('เซิร์ฟไม่รับผล')} (${why})`, '#ff8a6a'); return;
       }
       const q = r as unknown as { t: number; first: boolean; gold: number; loot: Record<string, number>; mailed: boolean; left: number };

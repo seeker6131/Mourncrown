@@ -332,7 +332,10 @@ export const handlers = {
     const savedBounty = !mem.spawns.has(a.sid) && bs && bs.sid === a.sid && bs.key === a.key && !a.boss && Math.floor(c.now / BOUNTY_SLOT) - bs.slot <= 1 && (s as { bounty?: { slot: number } }).bounty?.slot !== bs.slot
       ? { key: a.key, elite: false, boss: false, bounty: bs.slot } : undefined;
     let sp = mem.spawns.get(a.sid) ?? savedBounty ?? (old ? { key: a.key, elite: false, boss: false } as { key: string; elite: boolean; boss: boolean; bounty?: number } : undefined);
-    if (!sp) return no('spawn');
+    if (!sp) {   // (🐞 Methee 5 Dec: a strong hero kills before the spawn reaches the server — the sky run still counts the kill, its pay refused)
+      if (isSky(n) && mem.sky) { const L = skyLand(mem.sky.t); if (!base.animal && [...L.mobs, L.boss].some(m => m.kind === a.kind && m.key === a.key && (m === L.boss) === a.boss)) { mem.sky.sids.add(a.sid); if (a.boss) mem.sky.boss = true; } }
+      return no('spawn');
+    }
     if (old && !mem.spawns.has(a.sid)) mem.unk++;
     // (registered as another monster) — a plain one left over from before a reload (its number reused by a monster that
     //  never reached the server: 28 Nov, 69 of 300 kills refused) is taken as a plain one of the kind named (checked below)
@@ -797,8 +800,8 @@ export const handlers = {
     if (!d) return no('map');
     const ms = c.now - d.start;
     if (!d.boss && !d.trust) return no('boss');
-    if (!d.trust && d.sids.size < SKY_NEED - 1) return Object.assign(no('kills'), { got: d.sids.size, need: SKY_NEED });   // (one short is let through: an area skill's last kill may race the clear)
-    if (!c.admin && ms < SKY_MIN_MS) return no('fast');
+    if (!d.trust && d.sids.size < SKY_NEED - 3) return Object.assign(no('kills'), { got: d.sids.size, need: SKY_NEED });   // (3 short are let through: area skills' last kills may race the clear — Methee 5 Dec)
+    if (!c.admin && ms < SKY_MIN_MS) return Object.assign(no('fast'), { wait: SKY_MIN_MS - ms });   // (the game waits and asks again — the run is kept: Methee 5 Dec lost 3 runs to this)
     if (ms > (SKY_SECS + 30) * 1000) return no('time');
     const t = d.t, first = t > sk.best; mem.sky = null; delete sk.run; if (first) sk.best = t;
     const loot = skyLoot(t, c.rnd), gold = skyGold(t), toMail: MailLoot[] = [];

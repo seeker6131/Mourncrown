@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { newGameState } from '../src/core/state';
 import { addItem } from '../src/systems/inventory';
 import { makeGear, SSL, SSL_K, rarOf, rarMult, isSsl, GEAR_BASES } from '../src/systems/loot';
-import { pieceDp, DPP_SSL, DPP_SSL_SET, sslWant, sslTake, sslWeekLeft, sslAllowed, slotFodder, SSL_SERVER_WEEK } from '../src/systems/divine';
+import { pieceDp, DPP_SSL, DPP_SSL_SET, sslWant, sslTake, sslWeekLeft, sslAllowed, sslWeekCap, slotFodder, SSL_SERVER_WEEK, SSL_WEEK_MIN } from '../src/systems/divine';
 import { moveCheck, upgMove } from '../src/systems/upgMove';
 
 const slBase = GEAR_BASES.find(d => d.rarity === 5 && d.type === 'armor')!;
@@ -18,13 +18,16 @@ describe('🌈 SSL', () => {
     // a non-SL base never becomes SSL
     const leg = GEAR_BASES.find(d => d.rarity === 4)!; expect(makeGear(rnd, leg.id, SSL).rar).toBe(4);
   });
-  it('one a character a week; the whole server at most 3, spread over the week', () => {
+  it('one a character a week; the whole server 5-7 a week, spread over the week', () => {
     const s = newGameState(), now = Date.UTC(2026, 11, 7, 3);   // (a Monday in Bangkok)
     expect(sslWant(s, 530, 1, () => 0, now)).toBe(true); expect(sslWant(s, 100, 1, () => 0, now)).toBe(false);
     expect(sslWant(s, 530, 1, () => 0.99, now)).toBe(false);
     sslTake(s, now); expect(sslWeekLeft(s, now)).toBe(0); expect(sslWant(s, 530, 1, () => 0, now)).toBe(false);
     expect(sslWeekLeft(s, now + 7 * 864e5)).toBe(1);
-    expect(sslAllowed(now)).toBe(1); expect(sslAllowed(now + 3 * 864e5)).toBe(2); expect(sslAllowed(now + 6 * 864e5)).toBe(SSL_SERVER_WEEK);
+    const cap = sslWeekCap(now); expect(cap).toBeGreaterThanOrEqual(SSL_WEEK_MIN); expect(cap).toBeLessThanOrEqual(SSL_SERVER_WEEK);
+    expect(sslAllowed(now)).toBe(1); expect(sslAllowed(now + 6 * 864e5)).toBe(cap);
+    for (let d = 1; d < 7; d++) expect(sslAllowed(now + d * 864e5)).toBeGreaterThanOrEqual(sslAllowed(now + (d - 1) * 864e5));
+    const caps = new Set([0, 1, 2, 3, 4, 5].map(w => sslWeekCap(now + w * 7 * 864e5))); expect([...caps].every(c => c >= 5 && c <= 7)).toBe(true); expect(caps.size).toBeGreaterThan(1);
   });
   it('never burnt as fodder; its + never moves down to SL; SL → SSL loses one', () => {
     const s = newGameState(); s.level = 120; (s as { diamonds?: number }).diamonds = 9999; s.gold = 1e7;
