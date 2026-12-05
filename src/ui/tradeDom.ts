@@ -67,7 +67,7 @@ bus.on('net:tinv', (m: { id: string; name: string; lv: number; until: number }) 
 // ---- the window
 // (🐞 player 5 Dec "gold can't be traded, items jump off the table": the 2.5 s redraw wiped the gold being typed and an
 //  answer from before a change put the old offer back — `edit` counts the hero's own changes, an older answer never overwrites them)
-let cur: { id: string; name: string; v: View | null; draft: Map<number, number>; gold: number; timer: number; busy: boolean; edit: number; pend: Promise<void> | null; gdT: number } | null = null;
+let cur: { id: string; name: string; v: View | null; draft: Map<number, number>; gold: number; timer: number; busy: boolean; edit: number; sent: number; pend: Promise<void> | null; gdT: number } | null = null;
 bus.on('net:tupd', (m: { id: string; no?: number; cancel?: number; done?: number }) => {
   if (!cur || cur.id !== m.id) return;
   if (m.no) { bus.emit(EV.TOAST, `${cur.name} ${tr('ปฏิเสธการเทรด')}`, '#ffd8a0'); close(); return; }
@@ -76,7 +76,7 @@ bus.on('net:tupd', (m: { id: string; no?: number; cancel?: number; done?: number
 function close() { if (cur) { clearInterval(cur.timer); clearTimeout(cur.gdT); } cur = null; document.getElementById('mc-trade')?.remove(); }
 function open(id: string, name: string) {
   close();
-  cur = { id, name, v: null, draft: new Map(), gold: 0, timer: 0, busy: false, edit: 0, pend: null, gdT: 0 };
+  cur = { id, name, v: null, draft: new Map(), gold: 0, timer: 0, busy: false, edit: 0, sent: 0, pend: null, gdT: 0 };
   const w = document.createElement('div'); w.id = 'mc-trade';
   w.style.cssText = 'position:fixed;inset:0;z-index:34;display:grid;place-items:center;background:rgba(6,4,10,.75);font-family:system-ui,sans-serif';
   document.body.append(w);
@@ -91,7 +91,8 @@ async function refresh() {
   const v = r as View; cur.v = v;
   if (v.state === 'done') { sfx.levelUp(); bus.emit(EV.TOAST, `🤝 ${tr('เทรดกับ')} ${v.them.name} ${tr('สำเร็จ!')}`, '#9fffb0'); close(); return; }
   if (v.state === 'cancel') { bus.emit(EV.TOAST, `🤝 ${tr('การเทรดถูกยกเลิก')}`, '#ffd8a0'); close(); return; }
-  if (!v.me.lock && cur.edit === e0 && !cur.busy) { cur.draft = new Map(v.me.offer.items.map(t => [t.uid, t.qty])); cur.gold = v.me.offer.gold; }   // (only an answer newer than the hero's last change)
+  if (!v.me.lock && cur.edit === e0 && cur.sent === cur.edit && !cur.busy) {   // (🐞 6 Dec "typing 0 does nothing, 1M became 1": a change not sent yet is never overwritten either)
+    cur.draft = new Map(v.me.offer.items.map(t => [t.uid, t.qty])); cur.gold = v.me.offer.gold; }   // (only an answer newer than the hero's last change)
   if (document.activeElement?.classList.contains('gd')) return;   // (typing gold: don't redraw under the finger)
   draw();
 }
@@ -123,7 +124,7 @@ function draw() {
     <div style="display:flex;align-items:center;gap:8px"><b style="flex:1;font-size:17px;color:#ffd84a">🤝 ${tr('เทรดกับ')} <span data-notr>${esc(v.them.name)}</span></b><span style="font-size:12px;opacity:.7">⏱ ${left} ${tr('นาที')}</span></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">${box(tr('ของคุณ'), { ...me, offer: myOffer }, true)}${box(v.them.name, v.them, false)}</div>
     ${me.lock ? '' : `<div style="display:grid;gap:6px">
-      <div style="display:flex;gap:6px;align-items:center">💰 <input class="gd" type="number" min="0" step="1" value="${cur.gold}" style="flex:1;min-width:0;padding:7px;border-radius:7px;border:1px solid #6a5a7a;background:#120c18;color:#fff;font-size:15px"><span style="font-size:12px;opacity:.7">${tr('มี')} ${s.gold.toLocaleString()}</span></div>
+      <div style="display:flex;gap:6px;align-items:center">💰 <input class="gd" type="number" inputmode="numeric" min="0" step="1" placeholder="0" value="${cur.gold || ''}" style="flex:1;min-width:0;padding:7px;border-radius:7px;border:1px solid #6a5a7a;background:#120c18;color:#fff;font-size:15px"><span style="font-size:12px;opacity:.7">${tr('มี')} ${s.gold.toLocaleString()}</span></div>
       <div style="font-size:12px;color:#c8b898">${tr('แตะของในกระเป๋าเพื่อใส่ลงโต๊ะ')} (${cur.draft.size}/${TRADE_SLOTS})</div>
       <div style="display:flex;flex-wrap:wrap;gap:4px;max-height:28vh;overflow:auto">${bag.map(i => `<button data-add="${i.uid}" style="${BTN};padding:5px 8px;font-size:12px;font-weight:600;background:#2a2036">${nameOf(i)}</button>`).join('') || `<span style="opacity:.5;font-size:12px">${tr('ไม่มีของที่เทรดได้')}</span>`}</div></div>`}
     <div style="font-size:12px;color:#ffb070">${tr('ค่าธรรมเนียมของคุณ')}: 💰${fee.toLocaleString()} (${Math.round(TRADE_FEE_PCT * 100)}% ${tr('ของทองที่ให้')} + ${TRADE_FEE_ITEM} ${tr('ต่อชิ้น')}) • ${tr('ยกเลิกได้คืน')}</div>
@@ -154,7 +155,7 @@ async function send(): Promise<boolean> {
   while (cur?.pend) await cur.pend;
   if (!cur) return false;
   let ok = true, fin = () => {};
-  cur.pend = new Promise<void>(res => { fin = res; }); cur.busy = true;
+  cur.pend = new Promise<void>(res => { fin = res; }); cur.busy = true; cur.sent = cur.edit;
   const r = await call('tradeSet', { id: cur.id, items: [...cur.draft.entries()].map(([uid, qty]) => ({ uid, qty })), gold: cur.gold });
   if (cur) { cur.busy = false; cur.pend = null; }
   fin();
