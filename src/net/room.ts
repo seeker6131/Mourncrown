@@ -4,6 +4,7 @@
 import type { RaidState, RaidEnd } from '../world/townRaidView';
 import { Track } from './interp';
 import { SERVER, accountToken } from './cloud';
+import { GAME_ID } from './gameId';
 import { watchSocket, onNetBack, noteDrop, noteBack, nextWait, spread } from './netWatch';
 
 export interface Pos { x: number; y: number; d: number; f: string; mv: number; hp: number; a: number; r: string; lv: number; /** ⛈ cloud pet out, gold name, black horse skin (systems/cosmetics.ts) */ pe?: number; /** 🦊 the season fox out */ fo?: number; nc?: number; sk?: number; /** ⚔ weapon circle: 1 = +5, 2 = +10 */ wu?: number; /** 🪽 wings out (data/wings.ts id) */ wg?: string; /** 💫 the fashion aura worn (systems/fashionAura.ts id) */ au?: string; /** 🐍 the gift snake out */ sn?: number; /** 👑 supporter tier (the room adds it from the server's character; never sent by a game) */ sp?: number }
@@ -32,7 +33,7 @@ export class RoomLink {
   private open() {
     const t = accountToken(); if (!t || this.closed || typeof WebSocket === 'undefined') return;
     clearTimeout(this.reT);
-    const ws = new WebSocket(SERVER.replace(/^http/, 'ws') + '/room/' + this.room + '?t=' + encodeURIComponent(t)); this.ws = ws;
+    const ws = new WebSocket(SERVER.replace(/^http/, 'ws') + '/room/' + this.room + '?t=' + encodeURIComponent(t) + '&g=' + GAME_ID); this.ws = ws;
     let upAt = 0;
     ws.onopen = () => { this.wait = 500; this.last = ''; upAt = Date.now(); if (this.downAt) { noteBack(Date.now() - this.downAt); this.downAt = 0; } };
     watchSocket(ws, () => { if (this.ws !== ws || this.closed) return; this.ws = null; this.downAt = Date.now(); this.wait = 500; this.open(); });   // (📶 net/netWatch.ts: silent for 40 s = dead — a new one now)

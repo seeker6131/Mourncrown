@@ -473,7 +473,7 @@ export default {
         if (!a) return new Response('auth', { status: 401 });
         { const o = await oldSite(req, env, a); if (o) return o; }   // (🏰 the old site: sent to mourncrown.com)
         const g = await gate(env, a.id); if (!g.ok) return refuseWs(g);
-        const u = new URL(req.url); u.pathname = '/ws'; u.search = ''; u.searchParams.set('id', a.id);
+        const u = new URL(req.url); u.pathname = '/ws'; u.search = ''; u.searchParams.set('id', a.id); u.searchParams.set('g', gameIdOf(url));
         return env.PLAYER.get(env.PLAYER.idFromName(a.id)).fetch(new Request(u.toString(), req));
       }
       // a map room (Durable Object): see the other players in this map and talk (WebSocket; the token rides in the URL
@@ -485,7 +485,7 @@ export default {
         const a = await byToken(env, t);
         if (!a) return new Response('auth', { status: 401 });
         const g = await gate(env, a.id); if (!g.ok) return refuseWs(g);
-        const u = new URL(req.url); u.search = ''; u.searchParams.set('id', a.id); u.searchParams.set('name', a.name ?? ''); u.searchParams.set('room', room);
+        const u = new URL(req.url); u.search = ''; u.searchParams.set('id', a.id); u.searchParams.set('name', a.name ?? ''); u.searchParams.set('room', room); u.searchParams.set('g', gameIdOf(url));
         return env.ROOM.get(env.ROOM.idFromName(room)).fetch(new Request(u.toString(), req));
       }
       // 🟢 how many are playing now (the small counter at the top of the screen)
@@ -1212,6 +1212,8 @@ const SOLO_MONSTERS = true;
 /** 🏃 the map room's walking rule: px a second, a store for skills / late spots, a long jump allowed now and then, the flag */
 const WB_STAY = 10000;   // 👹 on the boss's map at least this long before its fall pays
 const MOVE_FLAG_N = 15;   // (the rule itself: src/server/moveCheck.ts)
+/** 📱 (6 Dec: one hero, two devices, a roaming boss each in two channels) the game's own id, made once per page (net/gameId.ts) */
+const gameIdOf = (u: URL) => { const g = u.searchParams.get('g') ?? ''; return /^[a-z0-9]{6,16}$/.test(g) ? g : ''; };
 const GHOST_MS = 75000;   // (👻 Room.ghosts: a live game pings every 15 s; a background tab may only every 60 s)
 /** ⚔ the hero's real damage a second from its gear (basic swings with crits, x2.5 for skills) — the room's hits are held to
  *  DPS_K times this (23 Nov: the cap went by level only, so a damage hack with weak gear got 5x through on roaming bosses) */
@@ -1254,7 +1256,7 @@ const DPS_K = 3;
 const roomCap = (room: string) => room === 'chat-world' ? 5000 : room.startsWith('m300') ? 50 : room.startsWith('m500') ? 200 : room.startsWith('m600') ? 300 : room.startsWith('chat') ? 60 : room.startsWith('w') ? 100 : room.startsWith('m') ? 30 : 50;
 // Positions are relayed as they come (the sender is rate-limited), chat is filtered. Uses the hibernation WebSocket
 // API so an idle room costs nothing. Monsters are still each player's own (step 3 moves combat here).
-interface Who { /** 🌑 divine power (Player /lv) */ dp?: number; /** ⚔ the monsters hit lately [sid, ms] (src/server/hitCap.ts) */ tg?: [number, number][]; /** 🩸 Free PK: told who holds the throne; the last skill that struck a hero */ fkSeen?: boolean; psT?: number; /** 🏃 where the room trusts the hero to be, when, its store of distance, the last long jump, odd steps, held until, corrections (src/server/moveCheck.ts) */ tx?: number; ty?: number; tT?: number; bk?: number; jT?: number; sk?: number[]; hold?: number; fixN?: number; fixT0?: number; /** ⚔ real damage a second (Player /lv) and the hits held back by the cap in this minute */ dps?: number; wbud?: number; wbudT?: number; hitN?: number; clip?: number; clipT?: number; clipFlagT?: number; /** 🏃 speed watch: the last spot / when, the distance and time walked in this window, windows too fast in a row, last flag */ sx?: number; sy?: number; sT?: number; sD?: number; sMs?: number; sBad?: number; sFlagT?: number; id: string; room: string; name: string; lv?: number; lvT?: number; /** 👑 supporter tier (from the Player, every 10 min) */ sup?: number; supT?: number; /** 🎟 the season plate worn (5) */ pl?: number; /** 🛡 what the hero really owns (Player /lv) */ own?: Looks | null; p?: Record<string, unknown>; n: number; win: number; chatT: number; join: number; bud: number; budT: number;
+interface Who { /** 📱 the game (page) this socket belongs to */ g?: string; /** 🌑 divine power (Player /lv) */ dp?: number; /** ⚔ the monsters hit lately [sid, ms] (src/server/hitCap.ts) */ tg?: [number, number][]; /** 🩸 Free PK: told who holds the throne; the last skill that struck a hero */ fkSeen?: boolean; psT?: number; /** 🏃 where the room trusts the hero to be, when, its store of distance, the last long jump, odd steps, held until, corrections (src/server/moveCheck.ts) */ tx?: number; ty?: number; tT?: number; bk?: number; jT?: number; sk?: number[]; hold?: number; fixN?: number; fixT0?: number; /** ⚔ real damage a second (Player /lv) and the hits held back by the cap in this minute */ dps?: number; wbud?: number; wbudT?: number; hitN?: number; clip?: number; clipT?: number; clipFlagT?: number; /** 🏃 speed watch: the last spot / when, the distance and time walked in this window, windows too fast in a row, last flag */ sx?: number; sy?: number; sT?: number; sD?: number; sMs?: number; sBad?: number; sFlagT?: number; id: string; room: string; name: string; lv?: number; lvT?: number; /** 👑 supporter tier (from the Player, every 10 min) */ sup?: number; supT?: number; /** 🎟 the season plate worn (5) */ pl?: number; /** 🛡 what the hero really owns (Player /lv) */ own?: Looks | null; p?: Record<string, unknown>; n: number; win: number; chatT: number; join: number; bud: number; budT: number;
   /** ⚔ PvP: the hero's fighting numbers (from its Player), server-side HP, last hit sent, fallen at */ pv?: { pw: number; atk: number; matk: number; def: number; hp: number; crit: number; iv: number; cls: string; lv: number; t: number }; php?: number; phT?: number; paT?: number; dead?: number; /** 📦 the chest this game was shown / hinted about */ pcs?: number; pch?: number; /** ⚔ the round this game was sent the teams of */ brSeen?: number }
 const RUDE = ['fuck', 'shit', 'bitch', 'dick', 'เหี้ย', 'ควย', 'สัส', 'เย็ด', 'ระยำ', 'ชาติหมา', 'หี', 'แตด'];
 const cleanChat = (t: string) => { let o = t.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 90); for (const w of RUDE) o = o.split(w).join('*'.repeat(w.length)); return o; };
@@ -1341,7 +1343,9 @@ export class Room {
   /** monster rewards waiting to be sent, per player: sent PAY_SOON_MS after a kill — the kills of an area skill that fall
    *  together still go in one call (the request quota), and the EXP / gold show at once (it was every 3 s) */
   payQ = new Map<string, unknown[]>(); payT = 0; paySoon: ReturnType<typeof setTimeout> | null = null;
-  private payNow(pid: string, p: unknown) { return this.env.PLAYER.get(this.env.PLAYER.idFromName(pid)).fetch(new Request('https://p/pay?id=' + pid, { method: 'POST', body: JSON.stringify(p) })); }
+  /** 📱 the game this player hits from in this room ('' = not here any more / an old game) */
+  private gOf(pid: string) { const w = this.state.getWebSockets(pid)[0]; return w ? ((w as WSX).deserializeAttachment() as Who | null)?.g ?? '' : ''; }
+  private payNow(pid: string, p: unknown) { return this.env.PLAYER.get(this.env.PLAYER.idFromName(pid)).fetch(new Request('https://p/pay?id=' + pid + '&g=' + this.gOf(pid), { method: 'POST', body: JSON.stringify(p) })); }
   /** the pay for one kill, for one player: out within PAY_SOON_MS (a player, 2 Dec: on the Fallen Heaven the EXP / gold came up to
    *  3 s after the monster fell), at once when 10 are waiting */
   queuePay(pid: string, p: unknown) {
@@ -1353,7 +1357,7 @@ export class Room {
     if (this.paySoon) { clearTimeout(this.paySoon); this.paySoon = null; }
     this.payT = Date.now(); if (!this.payQ.size) return;
     const all = [...this.payQ]; this.payQ.clear();
-    const go = Promise.allSettled(all.map(([pid, list]) => this.env.PLAYER.get(this.env.PLAYER.idFromName(pid)).fetch(new Request('https://p/payb?id=' + pid, { method: 'POST', body: JSON.stringify({ list }) }))));
+    const go = Promise.allSettled(all.map(([pid, list]) => this.env.PLAYER.get(this.env.PLAYER.idFromName(pid)).fetch(new Request('https://p/payb?id=' + pid + '&g=' + this.gOf(pid), { method: 'POST', body: JSON.stringify({ list }) }))));
     this.state.waitUntil?.(go);
   }
   private beat() {
@@ -1710,7 +1714,7 @@ export class Room {
       return new Response(null, { status: 101, webSocket: client } as ResponseInit);
     }
     this.state.acceptWebSocket(server, [id]);
-    server.serializeAttachment({ id, room: u.searchParams.get('room') ?? '', name, n: 0, win: Date.now(), chatT: 0, join: Date.now(), bud: 0, budT: Date.now() - 4000 } as Who);   // (⚔ 3 Dec: a full 4 s store on arrival — a reconnect mid-fight used to drop its first hits)
+    server.serializeAttachment({ id, g: u.searchParams.get('g') ?? '', room: u.searchParams.get('room') ?? '', name, n: 0, win: Date.now(), chatT: 0, join: Date.now(), bud: 0, budT: Date.now() - 4000 } as Who);   // (⚔ 3 Dec: a full 4 s store on arrival — a reconnect mid-fight used to drop its first hits)
     if ((u.searchParams.get('room') ?? '').startsWith('chat')) { server.send(JSON.stringify({ t: 'hi', you: id, name, hist: this.hist, ...(u.searchParams.get('room') === 'chat-world' ? { rb: this.bossList() } : {}) })); return new Response(null, { status: 101, webSocket: client } as ResponseInit); }
     this.heard.set(server, Date.now()); this.ghostT = 0; await this.ghosts(Date.now());   // (👻 a newcomer is never shown a frozen hero)
     const others = this.state.getWebSockets().filter(w => w !== server).map(w => (w as WSX).deserializeAttachment() as Who).filter(o => o && o.id !== id && o.p);
@@ -2763,7 +2767,7 @@ export class Player {
     if (u.pathname === '/ws') {
       for (const old of this.state.getWebSockets()) { try { old.close(4000, 'again'); } catch { /* gone */ } }   // one game per player
       const pair = new WebSocketPair(), client = pair[0], server = pair[1] as WSX;
-      this.state.acceptWebSocket(server, [id]); server.serializeAttachment({ id });
+      this.state.acceptWebSocket(server, [id]); server.serializeAttachment({ id, g: u.searchParams.get('g') ?? '' });
       // the director's account plays like everyone (director 22 Nov): once, a fresh hero with 💎10,000 💰10,000 (src/systems/adminKit.ts)
       if (this.st && (this.env.ADMINS ?? '').split(',').includes(id)) { const eb = this.eSnap(), n = adminPlain(this.st as unknown as GameState); if (n) { this.st = n as unknown as typeof this.st; this.eAdd('adminPlain', eb); await this.later(); } }
       if (this.st && (this.env.ADMINS ?? '').split(',').includes(id) && adminTestGifts(this.st as unknown as GameState)) await this.later();   // (🎄🚀 the director's test pieces: the rocket + the Christmas skins — players get nothing)
@@ -2985,6 +2989,17 @@ export class Player {
       return new Response(JSON.stringify({ rev: this.rev, at: this.at }));
     }
     if ((u.pathname === '/pay' || u.pathname === '/payb' || u.pathname === '/raidpay') && this.st) await passSeason(this.env);   // (🎟)
+    // 📱 (6 Dec, player report: "one hero split in two, a roaming boss each in two channels") a second device opens the hero and
+    //  the first is told to stop (net/devices.ts) — but its map room stayed open, and the room pays by account: two channels,
+    //  two bosses, one hero paid twice. A room's pay now comes with the game it was earned from; only the game holding the
+    //  hero now is paid (an old game sends none: paid as before; no game connected at all: paid — a network blip)
+    if ((u.pathname === '/pay' || u.pathname === '/payb') && this.st) {
+      const g = u.searchParams.get('g') ?? '', live = this.state.getWebSockets().map(w => ((w as WSX).deserializeAttachment() as { g?: string } | null)?.g ?? '').filter(Boolean);
+      if (g && live.length && !live.includes(g)) {
+        const now = Date.now(); if (now - ((this as { twoG?: number }).twoG ?? 0) > 600000) { (this as { twoG?: number }).twoG = now; await flag(this.env, this.id, 'twoGames', `paid from a game stopped by another device • ${u.pathname}`); }
+        return new Response('{}');
+      }
+    }
     if (u.pathname === '/pay' && this.st) {   // the map room: a monster died and this player did a fair share
       await this.payOne(JSON.parse(await req.text())); await this.later();
       return new Response('{}');

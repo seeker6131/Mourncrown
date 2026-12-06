@@ -2,6 +2,7 @@
 // Ground is painted per pixel from distance fields (grass, dirt road, cobble plaza, river, pond); props are code-drawn
 // placeholders until the PixelLab/ChatGPT art arrives. The hero is the PixelLab villager (8 directions).
 // Open with ?td in the URL.
+import { play } from '../net/play';
 import { formBonus } from '../systems/passives';
 import { probeNote } from '../net/probe';
 import { SkinFx, skinFxAt } from '../world/skinFx';
@@ -661,7 +662,9 @@ export class TopDownScene extends Phaser.Scene {
     // the map room: other real players in this map (not in the private dungeon, a building, raids or the war)
     this.bots?.destroy(); this.bots = undefined;
     this.peers?.destroy(); this.link?.close(); this.link = undefined; this.peers = undefined;
-    { const rid = this.roomId(); if (!rid) partyRoom(this.dungeon ? 'dng' : ''); if (rid) {
+    { const offK = () => { this.peers?.destroy(); this.link?.close(); this.link = undefined; this.peers = undefined; };   // (📱 another device took the hero: this one leaves the map room — net/devices.ts)
+      bus.on('net:kicked', offK); this.events.once('shutdown', () => bus.off('net:kicked', offK)); }
+    { const rid = play.kicked ? '' : this.roomId(); if (!rid) partyRoom(this.dungeon ? 'dng' : ''); if (rid) {
       const shared = rid === 'w' || rid.startsWith('m');   // monster maps and the Deepwild: one set of monsters for the room
       const link = new RoomLink(rid, e => {
         // the room runs the map's monsters: this game sends the map's walls and shows what the room says

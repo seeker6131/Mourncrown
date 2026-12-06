@@ -2,6 +2,7 @@
 // what changed in the valuable fields (level, gold, items, resources...), which replaces this device's copy.
 // Online: actions with dice (a kill's loot, gathering, upgrades, crafting) are decided ONLY there.
 import { SERVER, accountToken, freezeCloud } from './cloud';
+import { GAME_ID } from './gameId';
 import { watchSocket, onNetBack, noteDrop, noteBack, nextWait, spread } from './netWatch';
 import { runtime, bus, EV } from '../core/events';
 import { setTownView, type TownView } from './townView';
@@ -22,7 +23,7 @@ class PlayLink {
   private open() {
     const t = accountToken(); if (!t || typeof WebSocket === 'undefined') { setTimeout(() => this.open(), 5000); return; }
     clearTimeout(this.reT);
-    const ws = new WebSocket(SERVER.replace(/^http/, 'ws') + '/play?t=' + encodeURIComponent(t)); this.ws = ws; this.last = ws;
+    const ws = new WebSocket(SERVER.replace(/^http/, 'ws') + '/play?t=' + encodeURIComponent(t) + '&g=' + GAME_ID); this.ws = ws; this.last = ws;
     let upAt = 0; ws.addEventListener('open', () => { upAt = Date.now(); });
     // 📶 (net/netWatch.ts) a socket that hears nothing for 40 s is dead (a phone that changed networks): drop it, open a new one now
     watchSocket(ws, () => { if (this.ws !== ws) return; this.ws = null; this.ready = false; this.downAt = Date.now(); for (const f of this.wait.values()) f({ r: { refused: 'offline' }, own: {} }); this.wait.clear(); this.delay = 500; this.open(); });
