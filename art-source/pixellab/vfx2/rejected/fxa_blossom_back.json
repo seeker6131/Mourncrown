@@ -1,0 +1,651 @@
+{
+ "frames": [
+  {
+   "filename": "fxa-blossom-back 0.png",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 71,
+    "h": 70
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 71,
+    "h": 70
+   },
+   "sourceSize": {
+    "w": 71,
+    "h": 70
+   },
+   "pivot": {
+    "x": 0.4788732394366197,
+    "y": 0.6428571428571429
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fxa-blossom-back 1.png",
+   "frame": {
+    "x": 71,
+    "y": 0,
+    "w": 71,
+    "h": 70
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 71,
+    "h": 70
+   },
+   "sourceSize": {
+    "w": 71,
+    "h": 70
+   },
+   "pivot": {
+    "x": 0.4788732394366197,
+    "y": 0.6428571428571429
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fxa-blossom-back 2.png",
+   "frame": {
+    "x": 142,
+    "y": 0,
+    "w": 71,
+    "h": 70
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 71,
+    "h": 70
+   },
+   "sourceSize": {
+    "w": 71,
+    "h": 70
+   },
+   "pivot": {
+    "x": 0.4788732394366197,
+    "y": 0.6428571428571429
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fxa-blossom-back 3.png",
+   "frame": {
+    "x": 213,
+    "y": 0,
+    "w": 71,
+    "h": 70
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 71,
+    "h": 70
+   },
+   "sourceSize": {
+    "w": 71,
+    "h": 70
+   },
+   "pivot": {
+    "x": 0.4788732394366197,
+    "y": 0.6428571428571429
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fxa-blossom-back 4.png",
+   "frame": {
+    "x": 284,
+    "y": 0,
+    "w": 71,
+    "h": 70
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 71,
+    "h": 70
+   },
+   "sourceSize": {
+    "w": 71,
+    "h": 70
+   },
+   "pivot": {
+    "x": 0.4788732394366197,
+    "y": 0.6428571428571429
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fxa-blossom-back 5.png",
+   "frame": {
+    "x": 0,
+    "y": 70,
+    "w": 71,
+    "h": 70
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 71,
+    "h": 70
+   },
+   "sourceSize": {
+    "w": 71,
+    "h": 70
+   },
+   "pivot": {
+    "x": 0.4788732394366197,
+    "y": 0.6428571428571429
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fxa-blossom-back 6.png",
+   "frame": {
+    "x": 71,
+    "y": 70,
+    "w": 71,
+    "h": 70
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 71,
+    "h": 70
+   },
+   "sourceSize": {
+    "w": 71,
+    "h": 70
+   },
+   "pivot": {
+    "x": 0.4788732394366197,
+    "y": 0.6428571428571429
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fxa-blossom-back 7.png",
+   "frame": {
+    "x": 142,
+    "y": 70,
+    "w": 71,
+    "h": 70
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 71,
+    "h": 70
+   },
+   "sourceSize": {
+    "w": 71,
+    "h": 70
+   },
+   "pivot": {
+    "x": 0.4788732394366197,
+    "y": 0.6428571428571429
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fxa-blossom-back 8.png",
+   "frame": {
+    "x": 213,
+    "y": 70,
+    "w": 71,
+    "h": 70
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 71,
+    "h": 70
+   },
+   "sourceSize": {
+    "w": 71,
+    "h": 70
+   },
+   "pivot": {
+    "x": 0.4788732394366197,
+    "y": 0.6428571428571429
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fxa-blossom-back 9.png",
+   "frame": {
+    "x": 284,
+    "y": 70,
+    "w": 71,
+    "h": 70
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 71,
+    "h": 70
+   },
+   "sourceSize": {
+    "w": 71,
+    "h": 70
+   },
+   "pivot": {
+    "x": 0.4788732394366197,
+    "y": 0.6428571428571429
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fxa-blossom-back 10.png",
+   "frame": {
+    "x": 0,
+    "y": 140,
+    "w": 71,
+    "h": 70
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 71,
+    "h": 70
+   },
+   "sourceSize": {
+    "w": 71,
+    "h": 70
+   },
+   "pivot": {
+    "x": 0.4788732394366197,
+    "y": 0.6428571428571429
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fxa-blossom-back 11.png",
+   "frame": {
+    "x": 71,
+    "y": 140,
+    "w": 71,
+    "h": 70
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 71,
+    "h": 70
+   },
+   "sourceSize": {
+    "w": 71,
+    "h": 70
+   },
+   "pivot": {
+    "x": 0.4788732394366197,
+    "y": 0.6428571428571429
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fxa-blossom-back 12.png",
+   "frame": {
+    "x": 142,
+    "y": 140,
+    "w": 71,
+    "h": 70
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 71,
+    "h": 70
+   },
+   "sourceSize": {
+    "w": 71,
+    "h": 70
+   },
+   "pivot": {
+    "x": 0.4788732394366197,
+    "y": 0.6428571428571429
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fxa-blossom-back 13.png",
+   "frame": {
+    "x": 213,
+    "y": 140,
+    "w": 71,
+    "h": 70
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 71,
+    "h": 70
+   },
+   "sourceSize": {
+    "w": 71,
+    "h": 70
+   },
+   "pivot": {
+    "x": 0.4788732394366197,
+    "y": 0.6428571428571429
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fxa-blossom-back 14.png",
+   "frame": {
+    "x": 284,
+    "y": 140,
+    "w": 71,
+    "h": 70
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 71,
+    "h": 70
+   },
+   "sourceSize": {
+    "w": 71,
+    "h": 70
+   },
+   "pivot": {
+    "x": 0.4788732394366197,
+    "y": 0.6428571428571429
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fxa-blossom-back 15.png",
+   "frame": {
+    "x": 0,
+    "y": 210,
+    "w": 71,
+    "h": 70
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 71,
+    "h": 70
+   },
+   "sourceSize": {
+    "w": 71,
+    "h": 70
+   },
+   "pivot": {
+    "x": 0.4788732394366197,
+    "y": 0.6428571428571429
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fxa-blossom-back 16.png",
+   "frame": {
+    "x": 71,
+    "y": 210,
+    "w": 71,
+    "h": 70
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 71,
+    "h": 70
+   },
+   "sourceSize": {
+    "w": 71,
+    "h": 70
+   },
+   "pivot": {
+    "x": 0.4788732394366197,
+    "y": 0.6428571428571429
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fxa-blossom-back 17.png",
+   "frame": {
+    "x": 142,
+    "y": 210,
+    "w": 71,
+    "h": 70
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 71,
+    "h": 70
+   },
+   "sourceSize": {
+    "w": 71,
+    "h": 70
+   },
+   "pivot": {
+    "x": 0.4788732394366197,
+    "y": 0.6428571428571429
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fxa-blossom-back 18.png",
+   "frame": {
+    "x": 213,
+    "y": 210,
+    "w": 71,
+    "h": 70
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 71,
+    "h": 70
+   },
+   "sourceSize": {
+    "w": 71,
+    "h": 70
+   },
+   "pivot": {
+    "x": 0.4788732394366197,
+    "y": 0.6428571428571429
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fxa-blossom-back 19.png",
+   "frame": {
+    "x": 284,
+    "y": 210,
+    "w": 71,
+    "h": 70
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 71,
+    "h": 70
+   },
+   "sourceSize": {
+    "w": 71,
+    "h": 70
+   },
+   "pivot": {
+    "x": 0.4788732394366197,
+    "y": 0.6428571428571429
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fxa-blossom-back 20.png",
+   "frame": {
+    "x": 0,
+    "y": 280,
+    "w": 71,
+    "h": 70
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 71,
+    "h": 70
+   },
+   "sourceSize": {
+    "w": 71,
+    "h": 70
+   },
+   "pivot": {
+    "x": 0.4788732394366197,
+    "y": 0.6428571428571429
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fxa-blossom-back 21.png",
+   "frame": {
+    "x": 71,
+    "y": 280,
+    "w": 71,
+    "h": 70
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 71,
+    "h": 70
+   },
+   "sourceSize": {
+    "w": 71,
+    "h": 70
+   },
+   "pivot": {
+    "x": 0.4788732394366197,
+    "y": 0.6428571428571429
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fxa-blossom-back 22.png",
+   "frame": {
+    "x": 142,
+    "y": 280,
+    "w": 71,
+    "h": 70
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 71,
+    "h": 70
+   },
+   "sourceSize": {
+    "w": 71,
+    "h": 70
+   },
+   "pivot": {
+    "x": 0.4788732394366197,
+    "y": 0.6428571428571429
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fxa-blossom-back 23.png",
+   "frame": {
+    "x": 213,
+    "y": 280,
+    "w": 71,
+    "h": 70
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 71,
+    "h": 70
+   },
+   "sourceSize": {
+    "w": 71,
+    "h": 70
+   },
+   "pivot": {
+    "x": 0.4788732394366197,
+    "y": 0.6428571428571429
+   },
+   "duration": 63
+  }
+ ],
+ "meta": {
+  "app": "PixelLab VFX Creator",
+  "image": "fxa-blossom-back.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 355,
+   "h": 350
+  },
+  "scale": "1",
+  "anchor": {
+   "kind": "origin",
+   "x": 34,
+   "y": 45
+  },
+  "frameTags": [
+   {
+    "name": "fxa-blossom-back",
+    "from": 0,
+    "to": 23,
+    "direction": "forward"
+   }
+  ]
+ }
+}

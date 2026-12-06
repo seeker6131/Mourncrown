@@ -1,0 +1,547 @@
+{
+ "frames": [
+  {
+   "filename": "fxk-sk-s-lt2-s5-wings 0.png",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 263,
+    "h": 207
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 263,
+    "h": 207
+   },
+   "sourceSize": {
+    "w": 263,
+    "h": 207
+   },
+   "pivot": {
+    "x": 0.5057034220532319,
+    "y": 0.6666666666666666
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-s-lt2-s5-wings 1.png",
+   "frame": {
+    "x": 263,
+    "y": 0,
+    "w": 263,
+    "h": 207
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 263,
+    "h": 207
+   },
+   "sourceSize": {
+    "w": 263,
+    "h": 207
+   },
+   "pivot": {
+    "x": 0.5057034220532319,
+    "y": 0.6666666666666666
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-s-lt2-s5-wings 2.png",
+   "frame": {
+    "x": 526,
+    "y": 0,
+    "w": 263,
+    "h": 207
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 263,
+    "h": 207
+   },
+   "sourceSize": {
+    "w": 263,
+    "h": 207
+   },
+   "pivot": {
+    "x": 0.5057034220532319,
+    "y": 0.6666666666666666
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-s-lt2-s5-wings 3.png",
+   "frame": {
+    "x": 789,
+    "y": 0,
+    "w": 263,
+    "h": 207
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 263,
+    "h": 207
+   },
+   "sourceSize": {
+    "w": 263,
+    "h": 207
+   },
+   "pivot": {
+    "x": 0.5057034220532319,
+    "y": 0.6666666666666666
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-s-lt2-s5-wings 4.png",
+   "frame": {
+    "x": 1052,
+    "y": 0,
+    "w": 263,
+    "h": 207
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 263,
+    "h": 207
+   },
+   "sourceSize": {
+    "w": 263,
+    "h": 207
+   },
+   "pivot": {
+    "x": 0.5057034220532319,
+    "y": 0.6666666666666666
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-s-lt2-s5-wings 5.png",
+   "frame": {
+    "x": 0,
+    "y": 207,
+    "w": 263,
+    "h": 207
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 263,
+    "h": 207
+   },
+   "sourceSize": {
+    "w": 263,
+    "h": 207
+   },
+   "pivot": {
+    "x": 0.5057034220532319,
+    "y": 0.6666666666666666
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-s-lt2-s5-wings 6.png",
+   "frame": {
+    "x": 263,
+    "y": 207,
+    "w": 263,
+    "h": 207
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 263,
+    "h": 207
+   },
+   "sourceSize": {
+    "w": 263,
+    "h": 207
+   },
+   "pivot": {
+    "x": 0.5057034220532319,
+    "y": 0.6666666666666666
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-s-lt2-s5-wings 7.png",
+   "frame": {
+    "x": 526,
+    "y": 207,
+    "w": 263,
+    "h": 207
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 263,
+    "h": 207
+   },
+   "sourceSize": {
+    "w": 263,
+    "h": 207
+   },
+   "pivot": {
+    "x": 0.5057034220532319,
+    "y": 0.6666666666666666
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-s-lt2-s5-wings 8.png",
+   "frame": {
+    "x": 789,
+    "y": 207,
+    "w": 263,
+    "h": 207
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 263,
+    "h": 207
+   },
+   "sourceSize": {
+    "w": 263,
+    "h": 207
+   },
+   "pivot": {
+    "x": 0.5057034220532319,
+    "y": 0.6666666666666666
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-s-lt2-s5-wings 9.png",
+   "frame": {
+    "x": 1052,
+    "y": 207,
+    "w": 263,
+    "h": 207
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 263,
+    "h": 207
+   },
+   "sourceSize": {
+    "w": 263,
+    "h": 207
+   },
+   "pivot": {
+    "x": 0.5057034220532319,
+    "y": 0.6666666666666666
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-s-lt2-s5-wings 10.png",
+   "frame": {
+    "x": 0,
+    "y": 414,
+    "w": 263,
+    "h": 207
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 263,
+    "h": 207
+   },
+   "sourceSize": {
+    "w": 263,
+    "h": 207
+   },
+   "pivot": {
+    "x": 0.5057034220532319,
+    "y": 0.6666666666666666
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-s-lt2-s5-wings 11.png",
+   "frame": {
+    "x": 263,
+    "y": 414,
+    "w": 263,
+    "h": 207
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 263,
+    "h": 207
+   },
+   "sourceSize": {
+    "w": 263,
+    "h": 207
+   },
+   "pivot": {
+    "x": 0.5057034220532319,
+    "y": 0.6666666666666666
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-s-lt2-s5-wings 12.png",
+   "frame": {
+    "x": 526,
+    "y": 414,
+    "w": 263,
+    "h": 207
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 263,
+    "h": 207
+   },
+   "sourceSize": {
+    "w": 263,
+    "h": 207
+   },
+   "pivot": {
+    "x": 0.5057034220532319,
+    "y": 0.6666666666666666
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-s-lt2-s5-wings 13.png",
+   "frame": {
+    "x": 789,
+    "y": 414,
+    "w": 263,
+    "h": 207
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 263,
+    "h": 207
+   },
+   "sourceSize": {
+    "w": 263,
+    "h": 207
+   },
+   "pivot": {
+    "x": 0.5057034220532319,
+    "y": 0.6666666666666666
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-s-lt2-s5-wings 14.png",
+   "frame": {
+    "x": 1052,
+    "y": 414,
+    "w": 263,
+    "h": 207
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 263,
+    "h": 207
+   },
+   "sourceSize": {
+    "w": 263,
+    "h": 207
+   },
+   "pivot": {
+    "x": 0.5057034220532319,
+    "y": 0.6666666666666666
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-s-lt2-s5-wings 15.png",
+   "frame": {
+    "x": 0,
+    "y": 621,
+    "w": 263,
+    "h": 207
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 263,
+    "h": 207
+   },
+   "sourceSize": {
+    "w": 263,
+    "h": 207
+   },
+   "pivot": {
+    "x": 0.5057034220532319,
+    "y": 0.6666666666666666
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-s-lt2-s5-wings 16.png",
+   "frame": {
+    "x": 263,
+    "y": 621,
+    "w": 263,
+    "h": 207
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 263,
+    "h": 207
+   },
+   "sourceSize": {
+    "w": 263,
+    "h": 207
+   },
+   "pivot": {
+    "x": 0.5057034220532319,
+    "y": 0.6666666666666666
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-s-lt2-s5-wings 17.png",
+   "frame": {
+    "x": 526,
+    "y": 621,
+    "w": 263,
+    "h": 207
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 263,
+    "h": 207
+   },
+   "sourceSize": {
+    "w": 263,
+    "h": 207
+   },
+   "pivot": {
+    "x": 0.5057034220532319,
+    "y": 0.6666666666666666
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-s-lt2-s5-wings 18.png",
+   "frame": {
+    "x": 789,
+    "y": 621,
+    "w": 263,
+    "h": 207
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 263,
+    "h": 207
+   },
+   "sourceSize": {
+    "w": 263,
+    "h": 207
+   },
+   "pivot": {
+    "x": 0.5057034220532319,
+    "y": 0.6666666666666666
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-s-lt2-s5-wings 19.png",
+   "frame": {
+    "x": 1052,
+    "y": 621,
+    "w": 263,
+    "h": 207
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 263,
+    "h": 207
+   },
+   "sourceSize": {
+    "w": 263,
+    "h": 207
+   },
+   "pivot": {
+    "x": 0.5057034220532319,
+    "y": 0.6666666666666666
+   },
+   "duration": 50
+  }
+ ],
+ "meta": {
+  "app": "PixelLab VFX Creator",
+  "image": "fxk-sk-s-lt2-s5-wings.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 1315,
+   "h": 828
+  },
+  "scale": "1",
+  "anchor": {
+   "kind": "origin",
+   "x": 133,
+   "y": 138
+  },
+  "frameTags": [
+   {
+    "name": "fxk-sk-s-lt2-s5-wings",
+    "from": 0,
+    "to": 19,
+    "direction": "forward"
+   }
+  ]
+ }
+}
