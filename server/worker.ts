@@ -78,7 +78,7 @@ import { newBook, invite as pInvite, answer as pAnswer, leave as pLeave, partyOf
 // not yet decide the rules; step 2 moves src/server/handlers.ts here (docs/ONLINE_RISKS.md).
 interface D1Result<T> { results: T[] }
 interface D1Stmt { bind(...v: unknown[]): D1Stmt; first<T>(): Promise<T | null>; run(): Promise<unknown>; all<T>(): Promise<D1Result<T>> }
-interface DOState { acceptWebSocket(ws: WebSocket, tags?: string[]): void; getWebSockets(tag?: string): WebSocket[]; waitUntil?(p: Promise<unknown>): void; setWebSocketAutoResponse?(pair: unknown): void }
+interface DOState { acceptWebSocket(ws: WebSocket, tags?: string[]): void; getWebSockets(tag?: string): WebSocket[]; waitUntil?(p: Promise<unknown>): void; setWebSocketAutoResponse?(pair: unknown): void; getWebSocketAutoResponseTimestamp?(ws: WebSocket): Date | null }
 declare const WebSocketRequestResponsePair: (new (req: string, res: string) => unknown) | undefined;
 /** 📶 (director 1 Dec: "make the connection solid") the games ping every 15 s; Cloudflare answers "pong" itself — the object is
  *  not woken, nothing billed for time — so a dead link (phone switching Wi-Fi / 4G) is seen and remade in seconds */
@@ -1212,6 +1212,7 @@ const SOLO_MONSTERS = true;
 /** 🏃 the map room's walking rule: px a second, a store for skills / late spots, a long jump allowed now and then, the flag */
 const WB_STAY = 10000;   // 👹 on the boss's map at least this long before its fall pays
 const MOVE_FLAG_N = 15;   // (the rule itself: src/server/moveCheck.ts)
+const GHOST_MS = 75000;   // (👻 Room.ghosts: a live game pings every 15 s; a background tab may only every 60 s)
 /** ⚔ the hero's real damage a second from its gear (basic swings with crits, x2.5 for skills) — the room's hits are held to
  *  DPS_K times this (23 Nov: the cap went by level only, so a damage hack with weak gear got 5x through on roaming bosses) */
 /** 🙏 one-off compensation letters for one player each (key = letter id, given once — remembered in compGot even after the
@@ -1271,6 +1272,23 @@ export class Room {
   /** (chat channels) the last lines, for whoever joins */
   hist: { id: string; name: string; text: string; at: number }[] = [];
   constructor(private state: DOState, private env: Env) { autoPong(state); }
+  // 👻 (director 6 Dec: "a hero seen in 2 maps") a phone that switches Wi-Fi ⇄ 4G, or a game left in the background, leaves its
+  //  socket here looking open: the game itself has long moved on (net/netWatch.ts makes a new one, maybe in another map), but
+  //  this room never heard a goodbye, so the hero stood frozen on its last spot for everyone — and every newcomer was shown it
+  //  too. A live game speaks at least every 15 s (its spot every 3 s, a ping every 15 s that Cloudflare answers for us): a socket
+  //  silent for GHOST_MS is closed and the others are told the hero left.
+  private heard = new Map<WebSocket, number>(); private ghostT = 0;
+  private async ghosts(now: number) {
+    if (now - this.ghostT < 10000 || !this.state.getWebSocketAutoResponseTimestamp) return; this.ghostT = now;   // (no ping times to go by: never guess)
+    for (const w of this.state.getWebSockets()) {
+      const me = (w as WSX).deserializeAttachment() as Who; if (!me || (me.room ?? '').startsWith('chat')) continue;   // (chat channels send no pings — never theirs)
+      const pong = this.state.getWebSocketAutoResponseTimestamp?.(w)?.getTime() ?? 0, last = Math.max(this.heard.get(w) ?? 0, pong);
+      if (!last) { this.heard.set(w, now); continue; }   // (just woken: everyone gets a fresh start)
+      if (now - last < GHOST_MS) continue;
+      this.heard.delete(w); try { w.close(4100, 'silent'); } catch { /* gone */ }
+      await this.webSocketClose(w);   // (the same goodbye as a real one: 'bye' to the others, a new monster host if it was this one)
+    }
+  }
   private all(skip?: WebSocket) { return this.state.getWebSockets().filter(w => w !== skip).map(w => ({ w, a: (w as WSX).deserializeAttachment() as Who })).filter(x => x.a); }
   private async lvOf(ws: WebSocket, me: Who, now: number) {
     if (!me.lv || !me.dps || now - (me.lvT ?? 0) > (isDivine(mapOfRoom(me.room)) ? 15000 : 60000)) {   // (🌑 divine maps: every 15 s — the god form changes the divine power)   // the level (and real damage) from the player's character on the server (not what the game says), once a minute
@@ -1694,6 +1712,7 @@ export class Room {
     this.state.acceptWebSocket(server, [id]);
     server.serializeAttachment({ id, room: u.searchParams.get('room') ?? '', name, n: 0, win: Date.now(), chatT: 0, join: Date.now(), bud: 0, budT: Date.now() - 4000 } as Who);   // (⚔ 3 Dec: a full 4 s store on arrival — a reconnect mid-fight used to drop its first hits)
     if ((u.searchParams.get('room') ?? '').startsWith('chat')) { server.send(JSON.stringify({ t: 'hi', you: id, name, hist: this.hist, ...(u.searchParams.get('room') === 'chat-world' ? { rb: this.bossList() } : {}) })); return new Response(null, { status: 101, webSocket: client } as ResponseInit); }
+    this.heard.set(server, Date.now()); this.ghostT = 0; await this.ghosts(Date.now());   // (👻 a newcomer is never shown a frozen hero)
     const others = this.state.getWebSockets().filter(w => w !== server).map(w => (w as WSX).deserializeAttachment() as Who).filter(o => o && o.id !== id && o.p);
     // srv: the room runs this map's monsters (the game sends the map's walls and only shows them)
     const bn = botRoomOk(u.searchParams.get('room') ?? '') ? await botsPerRoom(this.env) : 0;   // (🤖 + the server's clock: every game shows them alike)
@@ -1987,6 +2006,7 @@ export class Room {
   private send(o: unknown) { const t = JSON.stringify(o); for (const w of this.state.getWebSockets()) { try { w.send(t); } catch { /* closing */ } } }
   private others(ws: WebSocket, msg: string) { for (const w of this.state.getWebSockets()) if (w !== ws) { try { w.send(msg); } catch { /* closing */ } } }
   async webSocketMessage(ws: WebSocket, data: string | ArrayBuffer) {
+    { const t = Date.now(); this.heard.set(ws, t); await this.ghosts(t); }   // (👻 alive — and drop the silent ones)
     if (data === 'ping') { try { ws.send('pong'); } catch { /* closing */ } return; }   // (📶 normally Cloudflare answers this itself — autoPong)
     const me = (ws as WSX).deserializeAttachment() as Who; if (!me || typeof data !== 'string' || data.length > 48000) return;   // (🪽 the Fallen Heaven's walls are a big map: ~33k characters)
     const now = Date.now(); if (now - me.win > 1000) { me.win = now; me.n = 0; }
