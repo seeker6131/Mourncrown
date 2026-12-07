@@ -497,9 +497,15 @@ export class Panels implements GuildHost {
       const cur = derive(s).power;
       const slot = def.type as EquipSlot;
       const old = s.equip[slot];
-      s.equip[slot] = it.uid; const nxt = derive(s).power; s.equip[slot] = old;
+      const d0 = derive(s); s.equip[slot] = it.uid; const d1 = derive(s), nxt = d1.power; s.equip[slot] = old;
       const diff = nxt - cur;
       info += `\n${diff >= 0 ? '▲' : '▼'} พลังรบ ${diff >= 0 ? '+' : ''}${diff}`;
+      {   // ⇄ (player Qoo 5 Dec: "compare the worn piece with the new one") every stat that changes if this one is worn instead
+        const ow = old != null ? s.inventory.find(q => q.uid === old) : undefined;
+        const ST: [keyof typeof d0, string, number, boolean][] = [['atk', 'ATK', 1, false], ['matk', 'MATK', 1, false], ['def', 'DEF', 1, false], ['maxHp', 'HP', 1, false], ['maxMp', 'MP', 1, false], ['crit', 'คริ', 100, false], ['evade', 'หลบ', 100, false], ['attackInterval', 'ความเร็วตี', 1, true], ['moveSpeed', 'ความเร็วเดิน', 1, false], ['leech', 'ดูดเลือด', 100, false], ['mf', 'ดรอป', 1, false]];
+        const parts = ST.flatMap(([key, nm, mul, low]) => { const v = ((d1[key] as number) - (d0[key] as number)) * mul; if (Math.abs(v) < (mul > 1 ? 0.05 : 0.5)) return []; const up = low ? v < 0 : v > 0, n = mul > 1 ? `${Math.abs(v).toFixed(1)}%` : low ? `${Math.round(Math.abs(v))}ms` : Math.round(Math.abs(v)).toLocaleString(); return [`${up ? '▲' : '▼'}${nm} ${low ? (v < 0 ? '-' : '+') : v > 0 ? '+' : '-'}${n}`]; });
+        info += `\n⇄ ${tr('เทียบกับที่ใส่อยู่')}: ${ow ? `${tr(itemDef(ow.id).name)}${ow.upg ? ` +${ow.upg}` : ''}` : tr('ช่องนี้ว่าง')}\n   ${parts.length ? parts.join('  ') : tr('ค่าเท่าเดิม')}`;
+      }
     }
     info += (info ? '\n' : '') + def.desc;
     if (mode === 'bag') info += '\n\n' + itemGuide(it).join('\n');   // (📖 what it is for / where it comes from / what the shop pays — director 22 Nov)
