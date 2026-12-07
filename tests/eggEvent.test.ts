@@ -43,7 +43,7 @@ describe('🥚 the egg event (director 7 Dec)', () => {
     for (let i = 0; i < 5; i++) { expect(eggBuyCheck(s, 'gold', T)).toBeNull(); eggGive(s, 'gold'); eggPay(s, 'gold', T); }
     expect(eggBuyCheck(s, 'gold', T)).toBe('day'); expect(s.gold).toBe(g0 + 150000); expect(me.n).toBe(19500);
     expect(eggBuyCheck(s, 'gold', T + 864e5)).toBeNull();
-    eggGive(s, 'aura'); eggPay(s, 'aura', T); expect((s as { fauraOn?: string }).fauraOn).toBe('egg'); expect(eggBuyCheck(s, 'aura', T)).toBe('ever');
+    eggGive(s, 'aura'); eggPay(s, 'aura', T); expect((s as { fauraOn?: string }).fauraOn).toBe('darkbolt'); expect(eggBuyCheck(s, 'aura', T)).toBe('ever');
     eggPay(s, 'sl', T); eggPay(s, 'sl', T); expect(eggBuyCheck(s, 'sl', T)).toBe('ever');
     me.n = 100; expect(eggBuyCheck(s, 'ssl', T)).toBe('eggs');
   });

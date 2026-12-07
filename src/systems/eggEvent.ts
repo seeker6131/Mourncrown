@@ -80,7 +80,7 @@ export function eggMelt(s: GameState, uidsIn: unknown, now = Date.now()) {
 export const EGG_SHOP: { id: string; name: string; cost: number; day?: number; ever?: number; desc: string }[] = [
   { id: 'ssl', name: '🌈 SSL สุ่มชิ้น', cost: 10000, ever: 1, desc: 'ทั้งเซิร์ฟมีแค่ 2 ชิ้น ใครแลกก่อนได้ก่อน • สุ่มช่อง (อาจได้ชิ้นเซ็ต) ส่งเข้าจดหมาย' },
   { id: 'sl', name: '✦ SL สุ่มชิ้น สุ่มเซ็ต', cost: 5000, ever: 2, desc: 'ชิ้นเซ็ต SL ตามสายอาชีพ สุ่มช่อง สุ่มเซ็ต ส่งเข้าจดหมาย' },
-  { id: 'aura', name: '🥚 ออร่าไข่ปาฏิหาริย์', cost: 3000, ever: 1, desc: 'ออร่าแฟชั่นถาวร (ไม่เพิ่มพลัง)' },
+  { id: 'aura', name: '⚡ ออร่าอัสนีทมิฬ', cost: 3000, ever: 1, desc: 'สายฟ้าดำม่วงช็อตรอบตัว ออร่าแฟชั่นถาวร (ไม่เพิ่มพลัง) • มีแค่ในงานนี้' },
   { id: 'tonic', name: '🧪 ยา EXP +30%', cost: 500, day: 5, desc: 'EXP +30% นาน 1 ชม.' },
   { id: 'gold', name: '💰 ทอง 30,000', cost: 100, day: 5, desc: 'ทองเข้ากระเป๋าทันที' },
 ];
@@ -93,7 +93,7 @@ export function eggBuyCheck(s: GameState, id: string, now = Date.now()): EggBuyF
   if (me.n < e.cost) return 'eggs';
   if (e.day && (me.buys[id] ?? 0) >= e.day) return 'day';
   if (e.ever && (me.ever[id] ?? 0) >= e.ever) return 'ever';
-  if (id === 'aura' && fauraUntil(s, 'egg') === 0) return 'owned';
+  if (id === 'aura' && fauraUntil(s, 'darkbolt') === 0) return 'owned';
   return null;
 }
 /** (server) pay for one thing (after eggBuyCheck — and for 'ssl', after the server's weekly total said yes) */
@@ -104,7 +104,7 @@ export function eggPay(s: GameState, id: string, now = Date.now()) {
 }
 /** (server) the things that need no mail: the aura, tonics, gold — false = no room in the bag (nothing taken) */
 export function eggGive(s: GameState, id: string): Record<string, unknown> | false {
-  if (id === 'aura') { grantFAura(s, 'egg'); (s as GameState & { fauraOn?: string }).fauraOn = 'egg'; return { aura: 'egg' }; }   // (worn at once: the prize shows)
+  if (id === 'aura') { grantFAura(s, 'darkbolt'); (s as GameState & { fauraOn?: string }).fauraOn = 'darkbolt'; return { aura: 'darkbolt' }; }   // (worn at once: the prize shows)
   if (id === 'tonic') return addItem(s, 'tonic_exp_god', 1) ? { item: 'tonic_exp_god', qty: 1 } : false;
   if (id === 'gold') { s.gold += 30000; return { gold: 30000 }; }
   return false;

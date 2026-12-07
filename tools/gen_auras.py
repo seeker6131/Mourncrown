@@ -53,6 +53,13 @@ AURAS = {
     'soft warm golden light, slowly turning, the centre of the ellipse empty and dark, seamless loop, about 2 seconds',
     'two tall separate streams of small floating pastel painted eggs and tiny golden sparkles gently spiralling upward on the left and right of a standing hero, '
     'soft spring glow, open in the middle and open at the top, no solid shapes, seamless loop, about 1.5 seconds'),
+  'darkbolt': (   # ⚡ อัสนีทมิฬ (director 7 Dec: the egg event's aura — "dark, black-purple lightning shocking back and forth")
+    'a flat magic seal lying on the ground under the feet of a standing hero, seen from the front and above so it is a wide flat ellipse: '
+    'a ring of crackling black and deep purple lightning, jagged dark violet arcs jumping and snapping across its rim, wisps of black smoke, '
+    'a few bright magenta sparks, dark and menacing, the centre of the ellipse empty, seamless loop, about 1 second',
+    'dark crackling lightning around a standing hero: jagged bolts of black and deep purple electricity snapping back and forth on the left and right sides '
+    'and arcing over the top, dark violet glow, thin black smoke wisps and small bright magenta sparks, leave the middle clear for the character, '
+    'seamless loop, about 1 second'),
 }
 if __name__ == '__main__':
     only = set(sys.argv[1:]); b0 = P.call('GET', '/balance')['credits']['usd']

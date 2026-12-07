@@ -2890,7 +2890,7 @@ export class Panels implements GuildHost {
             if (o.ssl && EC.info?.sslLeft) EC.info.sslLeft--;
             if (me) { me.n = o.mine; if (e.day) me.buys[e.id] = (me.buys[e.id] ?? 0) + 1; if (e.ever) me.ever[e.id] = (me.ever[e.id] ?? 0) + 1; }
             sfx.levelUp();
-            bus.emit(EV.TOAST, o.ssl ? `🌈 ได้ SSL ${itemDef(o.ssl.id).name}! เปิดที่ 📬 จดหมาย` : o.sl ? `✦ ได้ SL ${itemDef(o.sl.id).name} (${SETS[o.sl.set]?.name ?? ''})! เปิดที่ 📬 จดหมาย` : o.aura ? '🥚 ได้ออร่าไข่ปาฏิหาริย์! ใส่ให้แล้ว (ถอดได้ที่หน้าออร่า)' : o.gold ? `💰 ได้ทอง ${o.gold.toLocaleString()}` : `ได้ ${o.item ? itemDef(o.item).name : e.name}`, '#9fffb0');
+            bus.emit(EV.TOAST, o.ssl ? `🌈 ได้ SSL ${itemDef(o.ssl.id).name}! เปิดที่ 📬 จดหมาย` : o.sl ? `✦ ได้ SL ${itemDef(o.sl.id).name} (${SETS[o.sl.set]?.name ?? ''})! เปิดที่ 📬 จดหมาย` : o.aura ? '⚡ ได้ออร่าอัสนีทมิฬ! ใส่ให้แล้ว (ถอดได้ที่หน้าออร่า)' : o.gold ? `💰 ได้ทอง ${o.gold.toLocaleString()}` : `ได้ ${o.item ? itemDef(o.item).name : e.name}`, '#9fffb0');
             saveGame(s); bus.emit(EV.STATE_CHANGED); this.rebuild();
           });
         }, { size: 8.5, color: ask ? 0x8a2a1a : 0x5a3a10, disabled: full || !live || eggs < e.cost }));
