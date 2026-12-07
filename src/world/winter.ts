@@ -56,7 +56,7 @@ export function snowTex(scene: Phaser.Scene, src: string, dst: string, kind: Sno
 /** which snow a village picture gets (null: none) */
 export function snowKindOf(name: string): SnowKind | null {
   if (/^(oak|pine|dead|bush|pp_vil_appletree|stump|reed)/.test(name)) return 'tree';
-  if (/^(townhall|house|barn|tavern|tower|forge|kitchen|market|warehouse|quarry|lumber|home|stall|well)_/.test(name)) return 'roof';
+  if (/^(townhall|house|barn|tavern|tower|forge|kitchen|market|warehouse|quarry|lumber|home|stall|well|smelter)_/.test(name)) return 'roof';
   if (/^(rock|logs|crate|barrel|hay|cart|fence|sign|ore|lamp|pp_vil_)/.test(name)) return 'low';
   return null;
 }

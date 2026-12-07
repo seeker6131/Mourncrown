@@ -89,6 +89,8 @@ const TEMPLE = { x: 410, y: 262 };   // (🏛 3 Dec: the god temple, north-west 
 /** the market stalls along the main street and the island's well */
 const VSTALLS: [number, number][] = [[290, 640], [470, 640], [1130, 640], [1330, 640]];
 const VWELL = { x: 892, y: 624 };
+/** 🔥 the smelter (director 7 Dec: a permanent building for fusion — across the road from the smithy) — ui/panels.ts 'smelt' */
+const SMELTER = { x: 620, y: 1085 };
 import { TEST_HOOKS } from '../core/testHooks';
 import { winterOn } from '../systems/season';
 import { towerIntro, towerBanner, towerTrack, towerTrackOff, towerClearCard, towerTime, towerFlash } from '../ui/towerFx';
@@ -196,7 +198,7 @@ const HOUSES: [string, number, number][] = [['townhall_1', 400, 470], ['house_1'
 /** organic stone yard under / in front of every building (jagged edge from noise) */
 function yardAt(x: number, y: number) {
   const n = fbm(x / 38, y / 38) - 0.5;
-  for (const P of [...PLOTS, ...HOUSES.map(([, hx, hy]) => ({ x: hx, y: hy }))]) { const d = Math.hypot((x - P.x) / 104, (y - P.y - 8) / 50); if (d + n * 0.9 < 1) return true; }
+  for (const P of [...PLOTS, ...HOUSES.map(([, hx, hy]) => ({ x: hx, y: hy })), SMELTER]) { const d = Math.hypot((x - P.x) / 104, (y - P.y - 8) / 50); if (d + n * 0.9 < 1) return true; }
   return false;
 }
 const PLOT_OF = VILLAGE_PLOT_OF;   // (systems/settlement.ts — the server uses the same)
@@ -692,7 +694,7 @@ export class TopDownScene extends Phaser.Scene {
           scene: this, village, mw: MW, mh: MH, mobs: this.st?.land.mobs.map(m => m.key) ?? [], peers: () => sc.peers,
           get entry() { const g = sc.portals.find(p => p.to === 0) ?? sc.portals.find(p => p.to === 'select'); return village ? { x: NORTH_X, y: 112 } : g ? { x: g.x, y: g.y + 30 } : start; },
           grid() { const g = (sc.grid ??= new PathGrid(MW, MH, (x, y) => sc.isBlocked(x, y))); if (!g.reach) { const e = this.entry; g.flood(e.x, e.y); } return g; },
-          spots: village ? [...PLOTS.slice(0, 9).map(p => ({ x: p.x, y: p.y + 34, door: true })), ...HOUSES.map(([, x, y]) => ({ x, y: y + 32, door: true })),
+          spots: village ? [...PLOTS.slice(0, 9).map(p => ({ x: p.x, y: p.y + 34, door: true })), ...HOUSES.map(([, x, y]) => ({ x, y: y + 32, door: true })), { x: SMELTER.x, y: SMELTER.y + 32, door: true },
             ...VSTALLS.map(([x, y]) => ({ x, y: y + 26 })), { x: MONUMENT.x, y: MONUMENT.y + 30 }, { x: PLAZA.x - 60, y: PLAZA.y + 70 }, { x: PLAZA.x + 60, y: PLAZA.y + 70 }, { x: VWELL.x, y: VWELL.y + 24 }]
             : this.clearings.filter(c => !c.boss).map(c => ({ x: c.x, y: c.y, r: c.r })),   // (maps: the open clearings)
         }, link, rid);
@@ -2087,6 +2089,13 @@ export class TopDownScene extends Phaser.Scene {
       for (let j = -(m.foot - m.top) - 60; j <= 40; j += 4) for (let i = -(m.x1 - m.x0) * 0.75; i <= (m.x1 - m.x0) * 0.75; i += 4) if (!this.isBlocked(x + i, y + j)) this.reserved.add(Math.round((x + i) / 4) + ',' + Math.round((y + j) / 4));
     }
     for (let j = -150; j <= 30; j += 4) for (let i = -90; i <= 90; i += 4) this.reserved.add(Math.round((TEMPLE.x + i) / 4) + ',' + Math.round((TEMPLE.y + j) / 4));   // (🏛 the temple's ground)
+    if (OM.smelter_0) {   // 🔥 the smelter: the building, a furnace glow, its name (the minimap's too)
+      const m = OM.smelter_0, sc = 0.82, im = this.obj('smelter_0', SMELTER.x, SMELTER.y, 0.82, Math.round((m.foot - m.top) * 0.42), true, sc);
+      for (let j = -(m.foot - m.top) - 60; j <= 80; j += 4) for (let i = -(m.x1 - m.x0) * 0.75; i <= (m.x1 - m.x0) * 0.75; i += 4) this.reserved.add(Math.round((SMELTER.x + i) / 4) + ',' + Math.round((SMELTER.y + j) / 4));
+      const l = this.add.image(SMELTER.x, SMELTER.y - 22, 'td_glow').setTint(0xff8a3a).setBlendMode(Phaser.BlendModes.ADD).setDepth(99990).setScale(1.1);
+      this.tweens.add({ targets: l, alpha: { from: 0.45, to: 0.85 }, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      this.add.text(SMELTER.x, SMELTER.y - (im?.displayHeight ?? 120) - 2, tr('🔥 โรงหลอมรวม'), { fontFamily: 'sans-serif', fontSize: '7px', color: '#ffb070', stroke: '#0b0f0c', strokeThickness: 3, resolution: 8 }).setOrigin(0.5, 1).setDepth(99980).setData('mm', tr('🔥 โรงหลอมรวม')).setData('mmAt', [SMELTER.x, SMELTER.y]);
+    }
     for (const P of PLOTS) for (let j = -200; j <= 150; j += 4) for (let i = -96; i <= 96; i += 4) this.reserved.add(Math.round((P.x + i) / 4) + ',' + Math.round((P.y + j) / 4));
     // 🌋 the south plaza and its road stay clear (trees, crates, rocks); lantern posts line the road, braziers flank the plaza
     for (let j = -GATE_PLAZA.ry - 70; j <= GATE_PLAZA.ry + 40; j += 4) for (let i = -GATE_PLAZA.rx - 60; i <= GATE_PLAZA.rx + 60; i += 4) this.reserved.add(Math.round((GATE_PLAZA.x + i) / 4) + ',' + Math.round((GATE_PLAZA.y + j) / 4));
@@ -3036,6 +3045,7 @@ export class TopDownScene extends Phaser.Scene {
       else if (n.key === 'np3') offer(d, '💬 ช่างตีเหล็ก', () => ui.panels.open('smith'));
       else if (n.key === 'np7') offer(d, '📜 กระดานค่าหัว', () => ui.panels.open('bounty'));
     }
+    if (OM.smelter_0) { const d = Math.hypot(SMELTER.x - h.x, (SMELTER.y + 12 - h.y) * 1.4); if (d < 60) offer(d + 10, '🔥 โรงหลอมรวม (หลอม R / SR / L)', () => ui.panels.open('smelt')); }
     PLOTS.forEach((P, i) => {
       const d = Math.hypot(P.x - h.x, (P.y + 12 - h.y) * 1.4); if (d > 60) return;
       const k = this.plotViews[i]?.key, b = buildingAt(S(), i);

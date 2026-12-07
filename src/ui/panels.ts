@@ -9,13 +9,13 @@ import { openSkinTest } from './skinTest';
 import { openSkinChest, skinEventShown } from './skinChest';
 import { openPromoN } from './promoDom';
 import { cvCostOf, cvTarget, cvCheck, CV_LINES } from '../systems/wpnConvert';
-import { FUSE_NEED, FUSE_GOLD, fuseOk, fuseCheck } from '../systems/gearFuse';
+import { FUSE_NEED, FUSE_GOLD, FUSE_MAX, fuseOk, fuseCheck, fuseLuck } from '../systems/gearFuse';
 import { altarOk, altarPtsOf, ALTAR_SHOP } from '../systems/altar';
 import { AC, altarFetch, altarTake, altarLiveC, altarLeft } from './altarClient';
 import { EC, eggFetch, eggLiveC, eggsOf, eggLeft } from './eggClient';
 import { EGG_SHOP, EGG_MELT, eggMeltOk, eggMeltOf } from '../systems/eggEvent';
-/** 🔥 is fusion open (the back office switch — server/worker.ts fuseOn); asked at most once a minute while the smithy is open */
-const fuseGate = { on: false, t: 0 };
+/** 🔥 is fusion open (the back office switch — server/worker.ts fuseOn); asked at most once a minute while the smelter is open */
+export const fuseGate = { on: false, t: 0 };
 import { openWiki } from './wiki';
 import { ptTradable, ptWait, PT_LV } from '../systems/petTrade';
 import { tdQuest, rewardText } from '../systems/tdQuests';
@@ -119,7 +119,7 @@ import { buildGuild, buildStash, buildTrophy, type GuildTab, type GuildHost } fr
 import type { DefenseId } from '../data/guild';
 import { GEAR_SLOTS, isGearType, SLOT_TH, type EquipSlot } from '../data/items';
 
-type PanelId = 'egg' | 'altar' | 'clsTicket' | 'chars' | 'charsend' | 'wardrobe' | 'bag' | 'stats' | 'quest' | 'menu' | 'shop' | 'smith' | 'dialog' | 'plot' | 'job' | 'forms' | 'uiopt' | 'stages' | 'premium' | 'market' | 'alchemy' | 'login' | 'collection' | 'dungeon' | 'profile' | 'guild' | 'stash' | 'trophy' | 'bounty' | 'mounts' | 'potion' | 'farm' | 'cbt' | 'mail' | 'lootopt' | 'wheel' | 'pick' | 'dwheel' | 'wslot' | 'refer' | 'sup' | 'tower';
+type PanelId = 'smelt' | 'egg' | 'altar' | 'clsTicket' | 'chars' | 'charsend' | 'wardrobe' | 'bag' | 'stats' | 'quest' | 'menu' | 'shop' | 'smith' | 'dialog' | 'plot' | 'job' | 'forms' | 'uiopt' | 'stages' | 'premium' | 'market' | 'alchemy' | 'login' | 'collection' | 'dungeon' | 'profile' | 'guild' | 'stash' | 'trophy' | 'bounty' | 'mounts' | 'potion' | 'farm' | 'cbt' | 'mail' | 'lootopt' | 'wheel' | 'pick' | 'dwheel' | 'wslot' | 'refer' | 'sup' | 'tower';
 
 const NPC_INFO: Record<string, { name: string; tex: string }> = {
   elder: { name: 'ผู้เฒ่าอัลดริค', tex: 'npc_elder' },
@@ -232,6 +232,7 @@ export class Panels implements GuildHost {
       case 'dialog': this.buildDialog(c); break;
       case 'shop': this.buildShop(c); break;
       case 'smith': this.buildSmith(c); break;
+      case 'smelt': this.smithMode = 'fuse'; this.buildSmith(c, true); break;
       case 'egg': this.buildEgg(c); break;
       case 'altar': this.buildAltar(c); break;
       case 'uiopt': this.buildUiOpt(c); break;
@@ -2750,19 +2751,21 @@ export class Panels implements GuildHost {
   }
 
   // ---------------- SMITH ----------------
-  buildSmith(c: Phaser.GameObjects.Container) {
+  /** smelt = 🔥 the smelter building (director 7 Dec: fusion moved out of the forge into its own permanent building) */
+  buildSmith(c: Phaser.GameObjects.Container, smelt = false) {
     const s = S(), ui = this.ui, k = this.k;
     const W = Math.min(520, ui.VW - 20), H = 300;
-    const { x, y, g } = this.window(c, W, H, 'โรงตีเหล็กของบรอม');
-    if (this.smithMode === 'fuse' && !fuseGate.on) this.smithMode = 'up';   // (🔥 fusion closed by the back office)
-    if (Date.now() - fuseGate.t > 60000) { fuseGate.t = Date.now(); void callServer('fuseInfo', {}).then(r => { const on = !refused(r as never) && !!(r as { on?: boolean })?.on; if (on !== fuseGate.on) { fuseGate.on = on; if (this.cur === 'smith') this.rebuild(); } }); }
+    const { x, y, g } = this.window(c, W, H, smelt ? '🔥 โรงหลอมรวม' : 'โรงตีเหล็กของบรอม');
+    if (!smelt && this.smithMode === 'fuse') this.smithMode = 'up';
+    if (smelt && Date.now() - fuseGate.t > 60000) { fuseGate.t = Date.now(); void callServer('fuseInfo', {}).then(r => { const on = !refused(r as never) && !!(r as { on?: boolean })?.on; if (on !== fuseGate.on) { fuseGate.on = on; if (this.cur === 'smelt') this.rebuild(); } }); }
     const cv = this.smithMode === 'cv', fz = this.smithMode === 'fuse';
     if (fz) this.fzSel = this.fzSel.filter(u => !fuseOk(s, u));
     const gear = s.inventory.filter(i => isGearType(itemDef(i.id).type) && (!cv || (itemDef(i.id).type === 'weapon' && !!itemDef(i.id).cls)));   // (🗡 change mode: weapons only)
+    if (fz) gear.sort((a, b) => Number(!!fuseOk(s, a.uid)) - Number(!!fuseOk(s, b.uid)) || rarOf(a) - rarOf(b) || Number(!!a.set) - Number(!!b.set));   // (🔥 what can go in first, by rarity)
     const mv = this.smithMode === 'move';
     c.add(k.text(x + 14, y + 30, mv || cv || fz ? `💎 ${((s as unknown as { diamonds?: number }).diamonds ?? 0).toLocaleString()}   ทอง: ${s.gold.toLocaleString()} G` : `ผลึกมานา: ${countItem(s, 'mana_shard')}   ทอง: ${s.gold.toLocaleString()} G`, 9, '#ffe7a0'));
     // ⚒ (director 30 Nov — llSJllSJ / BaNaNa) two modes: upgrade / move the + to another piece (systems/upgMove.ts)
-    ([['up', '⚒ ตีบวก'], ['move', '🔀 ย้าย +'], ['cv', '🗡 เปลี่ยนอาวุธ'], ['fuse', '🔥 ฟิวชั่น']] as const).filter(([m]) => m !== 'fuse' || fuseGate.on).forEach(([m, lb], j) => c.add(k.button(x + 14 + j * 72, y + H - 30, 68, 20, lb, () => { this.smithMode = m; this.fzSel = []; this.fzSlot = null; this.mvTo = null; this.cvTo = null; this.fusePick = false; this.fodder = []; this.rebuild(); }, { size: 8, color: this.smithMode === m ? 0x6a4a10 : 0x2a1d12 })));
+    if (!smelt) ([['up', '⚒ ตีบวก'], ['move', '🔀 ย้าย +'], ['cv', '🗡 เปลี่ยนอาวุธ']] as const).forEach(([m, lb], j) => c.add(k.button(x + 14 + j * 72, y + H - 30, 68, 20, lb, () => { this.smithMode = m; this.fzSel = []; this.fzSlot = null; this.mvTo = null; this.cvTo = null; this.fusePick = false; this.fodder = []; this.rebuild(); }, { size: 8, color: this.smithMode === m ? 0x6a4a10 : 0x2a1d12 })));
     const cols = 6, cs = 32, top = y + 48, per = cols * 6, pages = Math.max(1, Math.ceil(gear.length / per));   // (6 rows: the mode buttons stay clear — more pieces turn the page)
     this.smPage = Math.min(this.smPage, pages - 1);
     if (pages > 1) { const px = x + 14 + cols * (cs + 4) - 4; c.add(k.button(px - 74, y + 26, 22, 16, '◀', () => { this.smPage = (this.smPage + pages - 1) % pages; this.rebuild(); }, { size: 8 })); c.add(k.text(px - 37, y + 34, `${this.smPage + 1}/${pages}`, 8, '#ffe7a0').setOrigin(0.5)); c.add(k.button(px - 22, y + 26, 22, 16, '▶', () => { this.smPage = (this.smPage + 1) % pages; this.rebuild(); }, { size: 8 })); }
@@ -2782,17 +2785,18 @@ export class Panels implements GuildHost {
       }
       if (picking) { if (chosen) g.lineStyle(2.5, 0xff7a3a, 1).strokeRoundedRect(cx - 1, cy - 1, cs + 2, cs + 2, 4); else if (ok) g.lineStyle(1.5, 0x9fffb0, 0.9).strokeRoundedRect(cx - 1, cy - 1, cs + 2, cs + 2, 4); else g.fillStyle(0x000000, 0.55).fillRect(cx, cy, cs, cs); }
       if (chosen) c.add(k.text(cx + cs / 2, cy + cs / 2, '🔥', 14).setOrigin(0.5));
+      if (fz && it.set) c.add(k.text(cx + 2, cy + cs - 10, '⚜', 8, '#9fffb0'));
       if (fz) { if (this.fzSel.includes(it.uid)) { g.lineStyle(2.5, 0xff7a3a, 1).strokeRoundedRect(cx - 1, cy - 1, cs + 2, cs + 2, 4); c.add(k.text(cx + cs / 2, cy + cs / 2, '🔥', 14).setOrigin(0.5)); } else if (fuseOk(s, it.uid)) g.fillStyle(0x000000, 0.55).fillRect(cx, cy, cs, cs); }
       const z = ui.add.zone(cx, cy, cs, cs).setOrigin(0).setInteractive();
       z.on('pointerup', () => {
         sfx.click(); this.fuseConfirm = false;
         if (cv) { this.selUid = it.uid; this.cvTo = null; this.rebuild(); return; }   // 🗡 the weapon to change
         if (fz) {   // 🔥 tap = in / out of the fusion
-          const f = fuseOk(s, it.uid), r = itemDef(it.id).rarity, r0 = this.fzSel.length ? itemDef(s.inventory.find(q => q.uid === this.fzSel[0])?.id ?? it.id).rarity : r;
+          const f = fuseOk(s, it.uid), r = rarOf(it), f0 = this.fzSel.length ? s.inventory.find(q => q.uid === this.fzSel[0]) : undefined, r0 = f0 ? rarOf(f0) : r;
           if (this.fzSel.includes(it.uid)) this.fzSel = this.fzSel.filter(u => u !== it.uid);
-          else if (f) bus.emit(EV.TOAST, f === 'equipped' ? 'ถอดออกก่อน (สวมอยู่)' : f === 'set' ? 'ชุดเซ็ตใส่ฟิวชั่นไม่ได้' : 'ใส่ได้เฉพาะ Rare / Super Rare / Legend', '#ff9a6a');
+          else if (f) bus.emit(EV.TOAST, f === 'equipped' ? 'ถอดออกก่อน (สวมอยู่)' : f === 'blessed' ? 'ชิ้นที่ผนึกหัวใจเทพใส่ไม่ได้' : 'ใส่ได้เฉพาะ Rare / Super Rare / Legend', '#ff9a6a');
           else if (r !== r0) bus.emit(EV.TOAST, 'ต้องเป็นระดับเดียวกันทั้งหมด', '#ff9a6a');
-          else if (this.fzSel.length >= FUSE_NEED[r]) bus.emit(EV.TOAST, `ครบ ${FUSE_NEED[r]} ชิ้นแล้ว`, '#ff9a6a');
+          else if (this.fzSel.length >= FUSE_MAX) bus.emit(EV.TOAST, `ใส่ได้สูงสุด ${FUSE_MAX} ชิ้น`, '#ff9a6a');
           else this.fzSel = [...this.fzSel, it.uid];
           this.rebuild(); return;
         }
@@ -2817,43 +2821,49 @@ export class Panels implements GuildHost {
     if (fz) this.fusePanel(c, g, dx, top - 18, x + W - 14 - dx, H - 48); else if (cv) this.cvPanel(c, g, dx, top - 18, x + W - 14 - dx, H - 48); else if (mv) this.movePanel(c, g, dx, top - 18, x + W - 14 - dx, H - 48); else this.itemDetail(c, g, dx, top - 18, x + W - 14 - dx, H - 48, 'smith');
   }
   fzSel: number[] = []; fzSlot: EquipSlot | null = null; smPage = 0;
-  /** 🔥 the fusion panel (systems/gearFuse.ts): fill with one rarity → pick the slot → fuse */
+  /** 🔥 the fusion panel (systems/gearFuse.ts): fill with one rarity → more pieces = better set luck → pick the slot → fuse */
   fusePanel(c: Phaser.GameObjects.Container, g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number) {
     const s = S(), k = this.k;
     g.fillStyle(0x0a0705, 0.6).fillRoundedRect(x, y, w, h, 6);
-    c.add(k.text(x + w / 2, y + 6, '🔥 ฟิวชั่นอุปกรณ์', 11, '#ffe7a0').setOrigin(0.5, 0));
+    c.add(k.text(x + w / 2, y + 6, '🔥 หลอมรวมอุปกรณ์', 11, '#ffe7a0').setOrigin(0.5, 0));
+    if (!fuseGate.on) { c.add(k.text(x + w / 2, y + h / 2, '🔥 โรงหลอมรวมยังไม่เปิด\nรอประกาศจากทีมงาน', 10, '#ff9a6a', { align: 'center' }).setOrigin(0.5)); return; }   // (the back office switch)
     const hex = (r: number) => '#' + RARITY_COLORS[r].toString(16).padStart(6, '0');
-    c.add(k.text(x + 10, y + 24, 'Rare 20 → Super Rare • SR 10 → Legend • Legend 8 → SL', 7.5, '#c8b898', { wordWrap: { width: w - 20 } }));
-    // fill buttons: the spare pieces of that rarity, those with the lowest + first
-    const bw = (w - 20 - 8) / 3;
+    c.add(k.text(x + 10, y + 24, `ใส่ ${FUSE_NEED[2]}-${FUSE_MAX} ชิ้นระดับเดียวกัน ➜ ขั้นถัดไป 1 ชิ้น • ชิ้นเซ็ตใส่ได้`, 7.5, '#c8b898', { wordWrap: { width: w - 20 } }));
+    // fill buttons: the spare pieces of that rarity — plain ones before set pieces, those with the lowest + first
+    const bw = (w - 20 - 8) / 3, spare = (r: number) => s.inventory.filter(i => rarOf(i) === r && !fuseOk(s, i.uid)).sort((a, b) => Number(!!a.set) - Number(!!b.set) || a.upg - b.upg || (a.aff ?? []).reduce((p, q) => p + q.v, 0) - (b.aff ?? []).reduce((p, q) => p + q.v, 0));
     ([2, 3, 4] as const).forEach((r, j) => {
-      const have = s.inventory.filter(i => itemDef(i.id).rarity === r && !fuseOk(s, i.uid)).length;
-      c.add(k.button(x + 10 + j * (bw + 4), y + 40, bw, 20, `${['Rare', 'SR', 'Legend'][j]} ${have}/${FUSE_NEED[r]}`, () => {
-        sfx.click();
-        const pool = s.inventory.filter(i => itemDef(i.id).rarity === r && !fuseOk(s, i.uid)).sort((a, b) => a.upg - b.upg || (a.aff ?? []).reduce((p, q) => p + q.v, 0) - (b.aff ?? []).reduce((p, q) => p + q.v, 0));
-        this.fzSel = pool.slice(0, FUSE_NEED[r]).map(i => i.uid); this.rebuild();
+      const have = spare(r).length;
+      c.add(k.button(x + 10 + j * (bw + 4), y + 44, bw, 20, `${['Rare', 'SR', 'Legend'][j]} ${have}/${FUSE_NEED[r]}`, () => {
+        sfx.click(); this.fzSel = spare(r).slice(0, FUSE_NEED[r]).map(i => i.uid); this.rebuild();
       }, { size: 8, color: 0x2a1d12 }));
     });
-    const first = this.fzSel.length ? s.inventory.find(i => i.uid === this.fzSel[0]) : undefined, r = first ? itemDef(first.id).rarity : 0, need = r ? FUSE_NEED[r] : 0;
-    g.fillStyle(0x1e1628, 1).fillRoundedRect(x + 10, y + 66, w - 20, 34, 6);
-    c.add(k.text(x + w / 2, y + 83, r ? `🔥 ${RARITY_NAMES[r]} ${this.fzSel.length}/${need}  ➜  ${RARITY_NAMES[r + 1]} 1 ชิ้น` : 'แตะปุ่มด้านบน หรือแตะของทางซ้าย', 8.5, r ? hex(r + 1) : '#a89878').setOrigin(0.5));
+    const first = this.fzSel.length ? s.inventory.find(i => i.uid === this.fzSel[0]) : undefined, r = first ? rarOf(first) : 0, need = r ? FUSE_NEED[r] : 0, n = this.fzSel.length;
+    const sets = this.fzSel.filter(u => s.inventory.find(i => i.uid === u)?.set).length;
+    g.fillStyle(0x1e1628, 1).fillRoundedRect(x + 10, y + 68, w - 20, 26, 6);
+    c.add(k.text(x + w / 2, y + 81, r ? `🔥 ${RARITY_NAMES[r]} ${n} ชิ้น${sets ? ` (เซ็ต ${sets})` : ''}  ➜  ${RARITY_NAMES[r + 1]} 1 ชิ้น` : 'แตะปุ่มด้านบน หรือแตะของทางซ้าย', 8.5, r ? hex(r + 1) : '#a89878').setOrigin(0.5));
+    // ⚜ the set luck (director 7 Dec: "the more you put in, the higher the %") — a bar only, never a number
+    { const by = y + 100, bx = x + 10, bwid = w - 20 - 64, f = r ? fuseLuck(r, n) : 0;
+      c.add(k.text(bx, by, 'โอกาสได้ชิ้นเซ็ต ⚜ (ใส่เกิน 10 ชิ้น ยิ่งเยอะยิ่งสูง)', 7, '#9fffb0'));
+      g.fillStyle(0x0b0805, 1).fillRoundedRect(bx, by + 12, bwid, 9, 3).fillStyle(0x4ade80, 1).fillRoundedRect(bx, by + 12, Math.max(4, bwid * (0.08 + 0.92 * f)), 9, 3);
+      const more = r ? spare(r).filter(i => !this.fzSel.includes(i.uid)) : [];
+      c.add(k.button(bx + bwid + 4, by + 6, 60, 18, '+ เติมเต็ม', () => { sfx.click(); this.fzSel = [...this.fzSel, ...more.slice(0, FUSE_MAX - n).map(i => i.uid)]; this.rebuild(); }, { size: 7, color: 0x1f4a2a, disabled: !r || n >= FUSE_MAX || !more.length })); }
     // the slot of the new piece
     const sw = (w - 20 - 16) / 5;
-    GEAR_SLOTS.forEach((sl, j) => c.add(k.button(x + 10 + j * (sw + 4), y + 106, sw, 20, SLOT_TH[sl], () => { sfx.click(); this.fzSlot = sl; this.rebuild(); }, { size: 7, color: this.fzSlot === sl ? 0x6a4a10 : 0x2a1d12 })));
-    c.add(k.text(x + 10, y + 132, `ราคา: 💰 ${(r ? FUSE_GOLD[r] : 0).toLocaleString()}\nได้ของอาชีพตัวเอง ช่องที่เลือก ออฟสุ่มใหม่ +0\n⚠ ของที่ใส่หายถาวร (รวม + ของชิ้นนั้น) • ชุดเซ็ต / ของที่สวมใส่ไม่ได้`, 7.5, '#a89878', { lineSpacing: 3, wordWrap: { width: w - 20 } }));
+    GEAR_SLOTS.forEach((sl, j) => c.add(k.button(x + 10 + j * (sw + 4), y + 128, sw, 20, SLOT_TH[sl], () => { sfx.click(); this.fzSlot = sl; this.rebuild(); }, { size: 7, color: this.fzSlot === sl ? 0x6a4a10 : 0x2a1d12 })));
+    c.add(k.text(x + 10, y + 154, `ราคา: 💰 ${(r ? FUSE_GOLD[r] : 0).toLocaleString()}\nได้ของอาชีพตัวเอง ช่องที่เลือก ออฟสุ่มใหม่ +0\n⚠ ของที่ใส่หายถาวร (รวม + ของชิ้นนั้น) • ของที่สวมใส่ไม่ได้`, 7.5, '#a89878', { lineSpacing: 3, wordWrap: { width: w - 20 } }));
     const f = this.fzSlot ? fuseCheck(s, this.fzSel, this.fzSlot) : null;
     const td = (this.ui as unknown as { td?: { stageN?: number; dungeon?: unknown } }).td, home = !!td && !td.stageN && !td.dungeon;
-    const why = !r ? 'เลือกของก่อน' : this.fzSel.length < need ? `ต้องครบ ${need} ชิ้น` : !this.fzSlot ? 'เลือกช่องของใหม่' : f === 'gold' ? 'ทองไม่พอ' : f ? 'ฟิวชั่นไม่ได้' : !home ? 'ใช้ได้ในหมู่บ้านเท่านั้น' : '';
-    c.add(k.button(x + 10, y + h - 34, w - 20, 26, why || `🔥 ฟิวชั่น → ${RARITY_NAMES[r + 1]}`, () => {
+    const why = !r ? 'เลือกของก่อน' : n < need ? `ต้องอย่างน้อย ${need} ชิ้น` : !this.fzSlot ? 'เลือกช่องของใหม่' : f === 'gold' ? 'ทองไม่พอ' : f ? 'หลอมไม่ได้' : !home ? 'ใช้ได้ในหมู่บ้านเท่านั้น' : '';
+    c.add(k.button(x + 10, y + h - 34, w - 20, 26, why || `🔥 หลอมรวม → ${RARITY_NAMES[r + 1]}`, () => {
       if (why || this.busyAct || !this.fzSlot) return;
-      if (!confirm(tr(`🔥 ใส่ ${RARITY_NAMES[r]} ${need} ชิ้น + 💰 ${FUSE_GOLD[r].toLocaleString()}\nได้ ${RARITY_NAMES[r + 1]} 1 ชิ้น (${SLOT_TH[this.fzSlot]})\nของที่ใส่จะหายถาวร (รวม + และขั้นปลุกพลังเทพของชิ้นนั้น) — ยืนยัน?`))) return;
+      if (!confirm(tr(`🔥 ใส่ ${RARITY_NAMES[r]} ${n} ชิ้น${sets ? ` (ชิ้นเซ็ต ${sets})` : ''} + 💰 ${FUSE_GOLD[r].toLocaleString()}\nได้ ${RARITY_NAMES[r + 1]} 1 ชิ้น (${SLOT_TH[this.fzSlot]})\nของที่ใส่จะหายถาวร (รวม + และขั้นปลุกพลังเทพของชิ้นนั้น) — ยืนยัน?`))) return;
       this.busyAct = true; const a = { uids: [...this.fzSel], slot: this.fzSlot };
       const done = (res: unknown) => {
         this.busyAct = false;
-        if (refused(res)) { sfx.error(); bus.emit(EV.TOAST, ({ away: 'ใช้ได้ในหมู่บ้านเท่านั้น', gold: 'ทองไม่พอ', equipped: 'ถอดออกก่อน (สวมอยู่)', set: 'ชุดเซ็ตใส่ฟิวชั่นไม่ได้', offline: 'ต่อเน็ตก่อน แล้วลองใหม่', timeout: 'เซิร์ฟเวอร์ไม่ตอบ — ลองใหม่อีกครั้ง' } as Record<string, string>)[(res as { refused: string }).refused] ?? 'ฟิวชั่นไม่ได้', '#ff8a6a'); this.rebuild(); return; }
-        const o = res as { id: string; uid: number };
-        sfx.upgradeOk(); bus.emit(EV.TOAST, `🔥 ฟิวชั่นสำเร็จ! ได้ ${itemDef(o.id).name} [${RARITY_NAMES[r + 1]}]`, hex(r + 1));
-        this.fzSel = []; this.smithMode = 'up'; this.selUid = o.uid; saveGame(s); bus.emit(EV.STATE_CHANGED); this.rebuild();
+        if (refused(res)) { sfx.error(); bus.emit(EV.TOAST, ({ away: 'ใช้ได้ในหมู่บ้านเท่านั้น', gold: 'ทองไม่พอ', equipped: 'ถอดออกก่อน (สวมอยู่)', blessed: 'ชิ้นที่ผนึกหัวใจเทพใส่ไม่ได้', closed: 'โรงหลอมรวมยังไม่เปิด', offline: 'ต่อเน็ตก่อน แล้วลองใหม่', timeout: 'เซิร์ฟเวอร์ไม่ตอบ — ลองใหม่อีกครั้ง' } as Record<string, string>)[(res as { refused: string }).refused] ?? 'หลอมไม่ได้', '#ff8a6a'); this.rebuild(); return; }
+        const o = res as { id: string; uid: number; set?: string };
+        sfx.upgradeOk(); bus.emit(EV.TOAST, `🔥 หลอมสำเร็จ! ได้ ${itemDef(o.id).name} [${RARITY_NAMES[r + 1]}]${o.set ? ` ⚜ ${SETS[o.set]?.name ?? ''}` : ''}`, hex(r + 1));
+        this.fzSel = []; saveGame(s); bus.emit(EV.STATE_CHANGED); this.rebuild();
       };
       if (isOnline()) actServer('gearFuse', a).then(done); else done(act('gearFuse', a));
     }, { size: 10, color: 0x6a3a1a, disabled: !!why }));

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { startNewGame } from '../src/core/save';
 import { handlers, useMem, newMem } from '../src/server/handlers';
 import { addItem } from '../src/systems/inventory';
-import { FUSE_NEED, FUSE_GOLD } from '../src/systems/gearFuse';
+import { FUSE_NEED, FUSE_GOLD, FUSE_MAX, fuseSetChance } from '../src/systems/gearFuse';
 import { GEAR_BASES } from '../src/systems/loot';
 import { itemDef } from '../src/data/items';
 
@@ -11,9 +11,9 @@ const base = (r: number) => GEAR_BASES.find(d => d.rarity === r && d.type === 'a
 const fill = (s: ReturnType<typeof startNewGame>, r: number, n: number, extra: object = {}) => { const out: number[] = []; for (let i = 0; i < n; i++) { addItem(s, base(r).id, 1, 0, { rar: r, aff: [], ...extra }); out.push(s.inventory[s.inventory.length - 1].uid); } return out; };
 const go = (s: ReturnType<typeof startNewGame>, uids: number[], slot = 'weapon') => handlers.gearFuse(s, { uids, slot }, ctx as never) as { refused?: string; id?: string; rar?: number };
 
-describe('🔥 gear fusion (director 2 Dec): 20 Rare → SR, 10 SR → Legend, 8 Legend → SL', () => {
+describe('🔥 gear fusion — the smelter (director 7 Dec): 10 → 1 at every step, set pieces go in, more pieces = more set chance', () => {
   it('each step: the pieces and the gold go, one piece of the next rarity comes, in the slot asked, of the hero\'s class', () => {
-    for (const [r, n] of [[2, 20], [3, 10], [4, 8]]) {
+    for (const [r, n] of [[2, 10], [3, 10], [4, 10]]) {
       useMem(newMem()); const s = startNewGame(); s.cls = 'archer' as never; s.gold = 1e6; s.inventory = []; const uids = fill(s, r, n);
       expect(FUSE_NEED[r]).toBe(n);
       const out = go(s, uids);
@@ -22,15 +22,26 @@ describe('🔥 gear fusion (director 2 Dec): 20 Rare → SR, 10 SR → Legend, 8
       expect(s.inventory.length).toBe(1); expect(s.gold).toBe(1e6 - FUSE_GOLD[r]);
     }
   });
-  it('refused: too few / mixed rarities / a set piece / worn / not enough gold / away from the village — nothing lost', () => {
+  it('refused: too few / too many / mixed rarities / SL / blessed / not enough gold / away from the village — nothing lost', () => {
     useMem(newMem()); const s = startNewGame(); s.gold = 1e6; s.inventory = [];
-    const r = fill(s, 2, 19); expect(go(s, r).refused).toBe('count');
+    const r = fill(s, 2, 9); expect(go(s, r).refused).toBe('count');
     const sr = fill(s, 3, 1); expect(go(s, [...r, ...sr]).refused).toBe('mixed');
-    const set = fill(s, 2, 1, { set: 'x' }); expect(go(s, [...r, ...set]).refused).toBe('set');
+    const sl = fill(s, 5, 10); expect(go(s, sl).refused).toBe('rarity');
+    const bl = fill(s, 2, 1, { dv: 1 }); expect(go(s, [...r, ...bl]).refused).toBe('blessed');
     const one = fill(s, 2, 1); s.gold = 10; expect(go(s, [...r, ...one]).refused).toBe('gold');
     s.gold = 1e6; expect(go(s, [...r, ...one], 'wings').refused).toBe('slot');
     expect(go(s, [...r, r[0]]).refused).toBe('count');   // (the same piece twice counts once)
-    expect(s.inventory.length).toBe(22);
+    expect(s.inventory.length).toBe(9 + 1 + 10 + 1 + 1);
     handlers.enterMap(s, { n: 1 }, ctx as never); expect(go(s, [...r, ...one]).refused).toBe('away');
+    useMem(newMem()); const s3 = startNewGame(); s3.gold = 1e6; s3.inventory = []; (s3 as { bagPlus?: number }).bagPlus = 60;
+    const many = fill(s3, 2, FUSE_MAX + 1); expect(s3.inventory.length).toBe(FUSE_MAX + 1); expect(go(s3, many).refused).toBe('count');
+  });
+  it('set pieces go in; the set chance grows with every piece past 10 (most at FUSE_MAX)', () => {
+    useMem(newMem()); const s = startNewGame(); s.gold = 1e6; s.inventory = [];
+    const out = go(s, fill(s, 4, 10, { set: 'root' })); expect(out.refused).toBeUndefined(); expect(out.rar).toBe(5);
+    for (const r of [2, 3, 4]) { expect(fuseSetChance(r, 10)).toBeLessThan(fuseSetChance(r, 20)); expect(fuseSetChance(r, 20)).toBeLessThan(fuseSetChance(r, FUSE_MAX)); expect(fuseSetChance(r, FUSE_MAX)).toBeLessThan(1); }
+    const lucky = { ...ctx, rnd: () => 0 }; useMem(newMem()); const s2 = startNewGame(); s2.gold = 1e6; s2.inventory = [];
+    const o2 = handlers.gearFuse(s2, { uids: fill(s2, 3, FUSE_MAX), slot: 'armor' }, lucky as never) as { set?: string; uid: number };
+    expect(o2.set).toBeTruthy(); expect(s2.inventory.find(i => i.uid === o2.uid)?.set).toBe(o2.set); expect(s2.inventory.length).toBe(1);
   });
 });
