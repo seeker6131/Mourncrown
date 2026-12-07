@@ -12,9 +12,9 @@ import { trial } from '../src/core/trialFlag';
 let SQL = null; try { SQL = createRequire(import.meta.url)('node:sqlite'); } catch { SQL = null; }
 
 describe('LIMITED skin sale', () => {
-  it('the pack: 199 baht, no diamonds; closed until its start is set', () => {
+  it('the pack: 199 baht, no diamonds; 3 days from its start', () => {
     expect(packOf('skin_dm')).toMatchObject({ id: 'skin_dm', thb: 199, diamonds: 0, days: 0 });
-    const x = skinSaleOf('skin_dm')!; expect(skinSaleOpen(x)).toBe(false);
+    const x = skinSaleOf('skin_dm')!; expect(skinSaleOpen(x, x.start - 1)).toBe(false); expect(skinSaleOpen(x, x.start)).toBe(true); expect(skinSaleOpen(x, x.end)).toBe(false);
     expect(x.end - x.start).toBe(3 * 864e5); expect(SKIN_SALES.length).toBe(1);
   });
   it('grant: once, worn by a sword hero, kept but not worn by another class', () => {

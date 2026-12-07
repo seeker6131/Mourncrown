@@ -7,7 +7,7 @@ import { SKIN_BY_ID } from '../data/skins';
 export interface SkinSale { pack: string; skin: string; thb: number; start: number; end: number }
 /** the window: 3 days from the start (the start is set on the day it goes up) */
 export const SKIN_SALES: SkinSale[] = [
-  { pack: 'skin_dm', skin: 'sk_s_dm', thb: 199, start: Date.UTC(2099, 0, 1), end: Date.UTC(2099, 0, 1) + 3 * 864e5 },   // (not on sale yet: the real start is set on the day the director opens it)
+  { pack: 'skin_dm', skin: 'sk_s_dm', thb: 199, start: Date.UTC(2026, 11, 7, 16, 55), end: Date.UTC(2026, 11, 7, 16, 55) + 3 * 864e5 },   // (director 7 Dec 23:55 Bangkok: "open now" → 10 Dec 23:55)
 ];
 export const skinSaleOf = (pack: string) => SKIN_SALES.find(x => x.pack === pack);
 export const skinSaleOpen = (x: SkinSale, now = Date.now()) => now >= x.start && now < x.end;
