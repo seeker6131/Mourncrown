@@ -46,6 +46,7 @@ import { addMail, addLootMail, takeMailAll, cleanGift, giftText, mailOf, type Gi
 import { CBT_ACTIVE, cbtGot } from '../src/systems/cbtGift';
 import { GUILD_MAX } from '../src/data/guild';
 import { packOf, packDiamonds, qrCheck, qrWithAmount, slipVerdict, OWNER_TAILS, SLIP_PER_HOUR, SLIP_MAX_AGE_MS, type SlipData } from '../src/systems/topup';
+import { skinSaleOf, skinSaleOpen, grantSaleSkin } from '../src/systems/skinShop';
 import { grantDiamonds, grantVip, vipTier } from '../src/systems/premium';
 import { activePet, activeFox, activeNameColor, cosOwned, auraOf } from '../src/systems/cosmetics';
 import { activeSnake, snakeGift } from '../src/systems/cosmetics';
@@ -581,6 +582,11 @@ export default {
         const first = !(await env.DB.prepare("SELECT 1 AS x FROM payments WHERE id = ? AND status = 'ok' AND pack LIKE 'd%' LIMIT 1").bind(me.id).first());   // (the first diamond top-up doubles; a VIP card does not use it up)
         if (path === '/pay/qr') {
           const p = packOf(String(url.searchParams.get('pack') ?? '')); if (!p) return json(req, { error: 'pack' }, 400);
+          { const k = skinSaleOf(p.id); if (k) {   // (😈 a LIMITED skin: only in its window; never twice — server/worker.ts /topup gives it)
+            if (!admin && !skinSaleOpen(k)) return json(req, { error: 'saleOff' }, 400);
+            const sv = await env.DB.prepare('SELECT data FROM saves WHERE id = ?').bind(me.id).first<{ data: string }>().catch(() => null);
+            try { if (sv && (JSON.parse(sv.data) as { skins?: string[] }).skins?.includes(k.skin)) return json(req, { error: 'owned' }, 400); } catch { /* a broken save: the topup checks again */ }
+          } }
           if (p.id === 'pass' && (!PASS_FLAGS.open || !passOn(await passSeason(env), Date.now()))) return json(req, { error: 'season' }, 400);   // (🎟 not open yet / no season: nothing to buy)   // (🎟 no season open: nothing to buy)
           return json(req, { qr: qrWithAmount(qr, p.thb), thb: p.thb, dia: p.days ? 0 : packDiamonds(p, first), days: p.days, first: first && !p.days });
         }
@@ -2872,13 +2878,14 @@ export class Player {
       const eb = this.eSnap(), b = this.snap();
       const card = packOf(String(t.pack)), isPass = t.pack === 'pass';
       if (isPass) { const z = await passSeason(this.env); if (!z || !passBuy(st as unknown as GameState, z)) await flag(this.env, this.id, 'pay:pass', `${t.ref} — no season open / already owned: refund or give by hand`); }   // 🎟 the season pass (real money)
+      else if (skinSaleOf(String(t.pack))) { const got = grantSaleSkin(st as unknown as GameState, String(t.pack)); if (!got) await flag(this.env, this.id, 'pay:skin', `${t.ref} ${t.pack} — already owned: refund by hand`); }   // (😈 systems/skinShop.ts)
       else if (card?.days) grantVip(st as unknown as GameState, card.days); else grantDiamonds(st as unknown as GameState, Math.max(0, Math.floor(Number(t.dia) || 0)));
       st.payRefs = [...(st.payRefs ?? []), String(t.ref)].slice(-50); st.topups = (st.topups ?? 0) + 1; st.topupThb = (st.topupThb ?? 0) + (Number(t.thb) || 0);
       // 👑 supporter tiers (src/systems/supporter.ts): a real payment inside the season counts; a diamond pack gets the tier's bonus
       const sc = t.sup ? supCount(st as unknown as GameState, Math.max(0, Number(t.thb) || 0), card?.days ? 0 : Math.max(0, Math.floor(Number(t.dia) || 0))) : null;
       if (sc?.bonus) grantDiamonds(st as unknown as GameState, sc.bonus);
       this.eAdd('topup', eb); this.dirty = true; await this.persist(); await this.eFlush(true);
-      this.send({ t: 'note', own: this.diff(b), paid: { pass: isPass, days: card?.days ?? 0, dia: card?.days || isPass ? 0 : Math.max(0, Math.floor(Number(t.dia) || 0)), bonus: sc?.bonus ?? 0, thb: Number(t.thb) || 0 }, text: isPass ? '🎟 ซื้อ Season Pass สำเร็จ! เปิดรางวัลแถวพรีเมียมแล้ว — ขอบคุณที่สนับสนุนเกม' : (card?.days ? `👑 ซื้อ VIP ${card.days} วัน สำเร็จ! — ขอบคุณที่สนับสนุนเกม` : `💎 เติมเงินสำเร็จ! ได้รับ ${t.dia.toLocaleString()} เพชร — ขอบคุณที่สนับสนุนเกม`) + (sc?.bonus ? ` • 👑 โบนัสผู้สนับสนุน +${sc.bonus.toLocaleString()} เพชร` : '') + (sc?.got.length ? ` • 👑 ปลดล็อกผู้สนับสนุนขั้น ${sc.after}!` : '') });
+      this.send({ t: 'note', own: this.diff(b), paid: { pass: isPass, skin: skinSaleOf(String(t.pack))?.skin, days: card?.days ?? 0, dia: card?.days || isPass ? 0 : Math.max(0, Math.floor(Number(t.dia) || 0)), bonus: sc?.bonus ?? 0, thb: Number(t.thb) || 0 }, text: isPass ? '🎟 ซื้อ Season Pass สำเร็จ! เปิดรางวัลแถวพรีเมียมแล้ว — ขอบคุณที่สนับสนุนเกม' : (card?.days ? `👑 ซื้อ VIP ${card.days} วัน สำเร็จ! — ขอบคุณที่สนับสนุนเกม` : `💎 เติมเงินสำเร็จ! ได้รับ ${t.dia.toLocaleString()} เพชร — ขอบคุณที่สนับสนุนเกม`) + (sc?.bonus ? ` • 👑 โบนัสผู้สนับสนุน +${sc.bonus.toLocaleString()} เพชร` : '') + (sc?.got.length ? ` • 👑 ปลดล็อกผู้สนับสนุนขั้น ${sc.after}!` : '') });
       return new Response(JSON.stringify({ ok: true }));
     }
     if (u.pathname === '/supset' && req.method === 'POST') {   // (the back office) 👑 a reversed payment: the total set by hand
