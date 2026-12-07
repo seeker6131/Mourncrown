@@ -47,8 +47,10 @@ export const FORM_PASSIVES: FormPassiveDef[] = [
   { id: 'pa_deadly', cls: 'archer', tier: 4, icon: '☠', name: 'จุดตาย', eff: [['critDmg', 4]], desc: lv => `ติดคริแล้วแรงขึ้นอีก ${r1(lv * 4)}%`, val: lv => `${r1(lv * 4)}%` },
   { id: 'pm_flow', cls: 'mage', tier: 1, icon: '⏳', name: 'วงจรมานา', eff: [['cdr', 1.5]], desc: lv => `สกิลกดใช้ทุกอัน คูลดาวน์สั้นลง ${r1(lv * 1.5)}% (กดได้ถี่ขึ้น)`, val: lv => `${r1(lv * 1.5)}%` },
   { id: 'pm_echo', cls: 'mage', tier: 2, icon: '🔁', name: 'เวทสะท้อน', eff: [['echo', 2]], desc: lv => `ใช้สกิลโจมตี มีโอกาส ${r1(lv * 2)}% ที่สกิลออกซ้ำอีกรอบทันที ไม่เสีย MP`, val: lv => `${r1(lv * 2)}%` },
-  { id: 'pm_mshield', cls: 'mage', tier: 3, icon: '🔵', name: 'โล่มานา', eff: [['manaShield', 3]], desc: lv => `โดนตี: ดาเมจ ${r1(lv * 3)}% ไปหักจาก MP แทนเลือด (MP หมดก็หักเลือดตามปกติ)`, val: lv => `${r1(lv * 3)}%` },
-  { id: 'pm_rift', cls: 'mage', tier: 4, icon: '🌀', name: 'ทะลวงมิติ', eff: [['pierce', 2], ['bossDmg', 2]], desc: lv => `ทุกการโจมตีทะลุเกราะมอน ${r1(lv * 2)}% และตีบอส / มอนทองแรงขึ้น ${r1(lv * 2)}%`, val: lv => `${r1(lv * 2)}% / ${r1(lv * 2)}%` },
+  // (director 7 Dec — players: "the mana shield eats the mana, everyone turns it off"; the mage gets the crit damage the sword /
+  //  archer have at this form — the same id, so the levels put in stay)
+  { id: 'pm_mshield', cls: 'mage', tier: 3, icon: '💥', name: 'มนตร์ทำลายล้าง', eff: [['critDmg', 4]], desc: lv => `ติดคริแล้วแรงขึ้นอีก ${r1(lv * 4)}%`, val: lv => `${r1(lv * 4)}%` },
+  { id: 'pm_rift', cls: 'mage', tier: 4, icon: '🌀', name: 'ทะลวงมิติ', eff: [['pierce', 3], ['bossDmg', 3]], desc: lv => `ทุกการโจมตีทะลุเกราะมอน ${r1(lv * 3)}% และตีบอส / มอนทองแรงขึ้น ${r1(lv * 3)}%`, val: lv => `${r1(lv * 3)}% / ${r1(lv * 3)}%` },   // (director 7 Dec: as the archer's ล็อกเป้า — 30% at Lv10)
   { id: 'pt_faith', cls: 'cleric', tier: 1, icon: '✚', name: 'ใจศรัทธา', eff: [['regen', 0.2]], desc: lv => `ระหว่างสู้ ฟื้นเลือด ${r1(lv * 0.2)}% ของเลือดสูงสุด ทุก 1 วินาที`, val: lv => `${r1(lv * 0.2)}%/วิ` },
   { id: 'pt_thorns', cls: 'cleric', tier: 2, icon: '🌵', name: 'สะท้อนบาป', eff: [['thorns', 4]], desc: lv => `โดนมอนตี: สะท้อนดาเมจกลับใส่มอนตัวนั้น ${r1(lv * 4)}% ของดาเมจที่โดน`, val: lv => `${r1(lv * 4)}%` },
   { id: 'pt_guard', cls: 'cleric', tier: 3, icon: '👼', name: 'พรคุ้มภัย', eff: [['guard', 2]], desc: lv => `โดนตีจนเลือดหมด: ไม่ตาย ฟื้นเลือดทันที ${r1(lv * 2)}% (1 ครั้ง ทุก 60 วินาที)`, val: lv => `${r1(lv * 2)}%` },

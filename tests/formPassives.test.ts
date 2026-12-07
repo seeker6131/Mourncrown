@@ -32,8 +32,8 @@ describe('🌟 form passives (one per form 2-5, gold unlock, then skill points)'
     for (let i = 0; i < 12; i++) handlers.upPassive(s, { id: 'pm_rift' });
     expect(fpLv(s, 'pm_rift')).toBe(PASSIVE_MAX);
     expect(s.skillPts).toBe(100 - Array.from({ length: 10 }, (_, l) => fpCost(l)).reduce((a, b) => a + b, 0));
-    expect(formBonus(s).pierce).toBe(20); expect(formBonus(s).bossDmg).toBe(20);
-    const d = derive(s); expect(d.pierce).toBeCloseTo(0.2); expect(d.bossDmg).toBeCloseTo(0.2);
+    expect(formBonus(s).pierce).toBe(30); expect(formBonus(s).bossDmg).toBe(30);   // (director 7 Dec: as the archer)
+    const d = derive(s); expect(d.pierce).toBeCloseTo(0.3); expect(d.bossDmg).toBeCloseTo(0.3);
   });
   it('the numbers really change: crit damage (and crit past 75% turns into crit damage), evasion, ATK below half HP', () => {
     const s = hero('sword', 4); s.skillPts = 999; s.inventory = []; s.equip = {} as GameState['equip'];

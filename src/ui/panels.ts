@@ -449,7 +449,7 @@ export class Panels implements GuildHost {
   /** 🔍 an item's details as text (stats, special lines, set, wrong class) — the market's look-inside (player report 23 Nov) */
   itemInfoText(it: InvItem) {
     const s = S(), def = itemDef(it.id), rr = rarOf(it);
-    const CLS_TH: Record<string, string> = { sword: '⚔ สายดาบ', archer: '🏹 สายธนู', mage: '✦ สายเวท', cleric: '✚ สายนักบวช' };
+    const CLS_TH: Record<string, string> = { sword: '⚔ สายดาบ', archer: '🏹 สายธนู', mage: '✦ สายเวท', cleric: '🔨 สายค้อน' };
     const out = [(isGear(def) ? `★ ${RARITY_NAMES[rr]}` : RARITY_NAMES[def.rarity]) + (def.cls ? `  ${CLS_TH[def.cls]}` : isGear(def) ? '  ทุกสาย' : ''), gearKind(it), ...statLines(def, it)];
     if (def.cls && s.cls && s.cls !== 'novice' && def.cls !== s.cls) out.push('⚠ ไม่ตรงสายคุณ: ค่าพลังเหลือ 60%');
     for (const a of it.aff ?? []) out.push('✦ ' + affixText(affShown(a) as never));
@@ -480,7 +480,7 @@ export class Panels implements GuildHost {
     if (rr >= 2) g.fillStyle(RARITY_COLORS[rr], 0.18).fillRoundedRect(x + 7, y + 7, 28, 28, 3);
     c.add(this.ico(x + 21, y + 21, `icon_${def.icon}`, 30));
     c.add(k.text(x + 42, y + 6, def.name + (it.upg ? ` +${it.upg}` : ''), 9.5, rcol, { wordWrap: { width: w - 46 } }));
-    const CLS_TH: Record<string, string> = { sword: '⚔ สายดาบ', archer: '🏹 สายธนู', mage: '✦ สายเวท', cleric: '✚ สายนักบวช' };
+    const CLS_TH: Record<string, string> = { sword: '⚔ สายดาบ', archer: '🏹 สายธนู', mage: '✦ สายเวท', cleric: '🔨 สายค้อน' };
     const offCls = !!def.cls && !!s.cls && s.cls !== 'novice' && def.cls !== s.cls;
     c.add(k.text(x + 42, y + 24, (isGear(def) ? `★ ${RARITY_NAMES[rr]}` : RARITY_NAMES[def.rarity]) + (def.cls ? `  ${CLS_TH[def.cls]}` : isGear(def) ? '  ทุกสาย' : ''), 7.5, rcol));
     { const gk = gearKind(it); if (gk) c.add(k.text(x + 42, y + 34, gk, 7.5, it.set && SETS[it.set] ? '#' + SETS[it.set].col.toString(16).padStart(6, '0') : '#b8ad98')); }   // (director 3 Dec: say at the top whether it is a normal item or a set piece, and which set)
@@ -773,9 +773,6 @@ export class Panels implements GuildHost {
         if (!can) { sfx.error(); bus.emit(EV.TOAST, !reached ? `${tr('ต้องเปลี่ยนเป็นร่าง')} ${p.tier + 1} ${tr('ก่อน')}` : max ? tr('อัปเต็มแล้ว') : `${tr('แต้มสกิลไม่พอ')} (${tr('ต้องใช้')} ${cost} ${tr('แต้ม')})`, '#ffb080'); return; }
         this.passAct('upPassive', p.id, () => { sfx.levelUp(); bus.emit(EV.STATE_CHANGED); bus.emit(EV.TOAST, `🌟 ${p.name} Lv ${lv + 1}! ${p.desc(lv + 1)}`, '#ffd84a'); this.rebuild(); });
       }, { size: max ? 8 : 12, disabled: !can, color: 0x6a4a10 }));
-      // 🔵 (players 4 Dec: "a switch for โล่มานา — it eats the mana") on / off, kept in the save (uiOpt)
-      if (p.id === 'pm_mshield' && lv > 0) { const off = uiOpt(s).msOff;
-        c.add(k.button(x + W - 54, sy + 35, 34, 15, off ? tr('ปิด') : tr('เปิด'), () => { sfx.click(); setUiOpt(s, { msOff: !off }); bus.emit(EV.STATE_CHANGED); bus.emit(EV.TOAST, off ? `🔵 ${tr('โล่มานา: เปิด')}` : `⚪ ${tr('โล่มานา: ปิด (ไม่หัก MP)')}`, off ? '#8ac8ff' : '#c8b898'); this.rebuild(); }, { size: 7, color: off ? 0x4a4a4a : 0x2a5a9a })); }
     });
     if (!pas && !fpTab) currentSkills(s).map(id => SKILL_BY_ID[id]).forEach((sk, i, all) => {
       const sy = ly + 30 + i * (all.length > 4 ? 51 : 62);   // (✚ 5 skills for the Tank: closer rows, all inside the window)
@@ -2194,7 +2191,7 @@ export class Panels implements GuildHost {
     const title = titleOf(s);
     c.add(k.text(sx + cw / 2, sy + 6, s.name || 'ผู้กล้า', 12, '#ffffff', { fontStyle: 'bold' }).setOrigin(0.5, 0));
     if (title) c.add(k.text(sx + cw / 2, sy + 22, `「${title}」`, 8.5, '#ffd84a').setOrigin(0.5, 0));
-    const cls = s.cls && s.cls !== 'novice' ? ({ sword: '⚔ สายดาบ', archer: '🏹 สายธนู', mage: '✦ สายเวท', cleric: '✚ สายนักบวช' } as Record<string, string>)[s.cls] : 'ชาวบ้าน (ยังไม่เลือกสาย)';
+    const cls = s.cls && s.cls !== 'novice' ? ({ sword: '⚔ สายดาบ', archer: '🏹 สายธนู', mage: '✦ สายเวท', cleric: '🔨 สายค้อน' } as Record<string, string>)[s.cls] : 'ชาวบ้าน (ยังไม่เลือกสาย)';
     c.add(k.text(sx + cw / 2, sy + 122, `${formName(s.cls, t)} • ร่างที่ ${t + 1}` + ((s.tier ?? 0) > t ? ` (ปลดล็อกถึงร่าง ${(s.tier ?? 0) + 1})` : ''), (s.tier ?? 0) > t ? 8.5 : 10, '#ffe7a0').setOrigin(0.5, 0));
     c.add(k.text(sx + cw / 2, sy + 138, cls, 8.5, '#c8b898').setOrigin(0.5, 0));
     c.add(k.text(sx + cw / 2, sy + 156, `Lv ${s.level}`, 16, '#ffffff', { fontStyle: 'bold' }).setOrigin(0.5, 0));
