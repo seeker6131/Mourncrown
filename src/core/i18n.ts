@@ -918,6 +918,8 @@ const EN: Record<string, string> = {
   'ทดลองฟรี — แมพเล็ก มีมอนให้ตี': 'Free trial — a small map with monsters',
   'จ่ายผ่าน QR ธนาคาร แล้วอัปโหลดสลิป — ได้สกินทันที': 'Pay by bank QR, upload the slip — the skin is yours at once',
   'สวมได้เมื่อเล่นสายดาบ': 'Worn when playing the sword class',
+  'สกินนี้ไม่ได้เปิดขายแล้ว (ขายแค่ช่วงเวลาที่กำหนด) — ยังไม่หักเงิน': 'This skin is not on sale (sold only in its window) — nothing was charged',
+  'คุณมีสกินนี้แล้ว — ไม่ต้องซื้อซ้ำ': 'You already own this skin — no need to buy it again',
   '🚫 ปิดแมพ 🩸 Free PK — ดินแดนไร้กฎ ชั่วคราว': '🚫 The 🩸 Free PK map (Lawless Land) is closed for now',
   'ดินแดนไร้กฎปิดอยู่': 'The Lawless Land is closed',
   'สำหรับเทสดาเมจ ไม่มีรางวัลใดๆ': 'for damage tests, no rewards of any kind',
