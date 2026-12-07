@@ -2920,12 +2920,13 @@ export class Panels implements GuildHost {
       });
       const dx = x + 14 + cols * (cs + 3) + 8, dw = x + W - 14 - dx;
       c.add(k.text(dx, top, `Legend ${EGG_MELT[4]} • SL ${EGG_MELT[5]} ไข่\nตีบวกแล้ว +10% ต่อ +1 • ชิ้นเซ็ตหลอมได้`, 7.5, '#ffe7a0', { lineSpacing: 2 }));
-      const half = (dw - 4) / 2;
-      c.add(k.button(dx, top + 30, half, 20, 'Legend (ไม่ใช่เซ็ต)', () => { sfx.click(); this.eggOk2 = false; for (const it of cand) if (rarOf(it) === 4 && !it.set) this.eggSel.add(it.uid); this.rebuild(); }, { size: 7, color: 0x5a3a10 }));
-      c.add(k.button(dx + half + 4, top + 30, half, 20, 'ล้าง', () => { this.eggSel.clear(); this.eggOk2 = false; this.rebuild(); }, { size: 7.5 }));
+      const third = (dw - 8) / 3, fill = (set: boolean) => { sfx.click(); this.eggOk2 = false; for (const it of cand) if (rarOf(it) === 4 && !!it.set === set) this.eggSel.add(it.uid); this.rebuild(); };   // (director 7 Dec: set pieces must melt as easily — Legend sets get their own fill button)
+      c.add(k.button(dx, top + 30, third, 20, '+ L ธรรมดา', () => fill(false), { size: 7, color: 0x5a3a10 }));
+      c.add(k.button(dx + third + 4, top + 30, third, 20, '+ L เซ็ต ⚜', () => fill(true), { size: 7, color: 0x2a5a2a }));
+      c.add(k.button(dx + 2 * (third + 4), top + 30, third, 20, 'ล้าง', () => { this.eggSel.clear(); this.eggOk2 = false; this.rebuild(); }, { size: 7.5 }));
       const sel = [...this.eggSel], tot = sel.reduce((a, u) => a + eggMeltOf(s.inventory.find(q => q.uid === u)!), 0), big = sel.some(u => { const q = s.inventory.find(v => v.uid === u)!; return rarOf(q) >= 5 || !!q.set; });
       c.add(k.text(dx, top + 58, `เลือก ${sel.length} ชิ้น = 🥚 ${tot.toLocaleString()}${big ? '\n⚠ มี SL / ชิ้นเซ็ต — หลอมแล้วหายถาวร' : ''}`, 8.5, big ? '#ffb080' : '#e8dcc0', { lineSpacing: 2, wordWrap: { width: dw } }));
-      c.add(k.text(dx, top + 92, 'SL และชิ้นเซ็ต ต้องแตะเลือกเองทีละชิ้น (กันกดพลาด)', 7, '#a89878', { wordWrap: { width: dw } }));
+      c.add(k.text(dx, top + 92, 'SL ต้องแตะเลือกเองทีละชิ้น (กันกดพลาด)', 7, '#a89878', { wordWrap: { width: dw } }));
       c.add(k.button(dx, top + 116, dw, 28, !sel.length ? 'แตะของทางซ้ายเพื่อเลือก' : this.eggOk2 ? `ยืนยัน! หลอม ${sel.length} ชิ้น` : `🔥 หลอม ${sel.length} ชิ้น (+${tot.toLocaleString()} ไข่)`, () => {
         if (!sel.length || !live || this.busyAct) return;
         if (!this.eggOk2) { this.eggOk2 = true; this.rebuild(); return; }
