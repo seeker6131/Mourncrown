@@ -1,6 +1,7 @@
 // 🏛 The god temple in the start village (director 3 Dec: "a building for the Lv100 systems"). Walk up to it: under Lv100 it
 // says when it opens; at Lv100 a small hall opens with its four corners — ⚜ the divine forge (awakening), 🌳 the star
 // tree, 🌑 the divine gate (the divine lands / the sky stairs) and 📜 the tablet (how the god path works, in plain words).
+import { trial } from '../core/trialFlag';
 import { tr } from '../core/i18n';
 import { S } from '../core/events';
 import { sfx } from '../audio/sfx';
@@ -66,7 +67,7 @@ export function openTablet() {
 }
 /** once per hero (per device) when Lv100 is first seen */
 export function godIntroCheck(name: string) {
-  if (S().level < TEMPLE_LV) return;
+  if (S().level < TEMPLE_LV || trial.on) return;   // (🧪 not for the skin trial's borrowed Lv100 hero)
   const key = 'mc-godintro-' + name;
   try { if (localStorage.getItem(key)) return; localStorage.setItem(key, '1'); } catch { /* (private mode: show it anyway) */ }
   openTablet();
