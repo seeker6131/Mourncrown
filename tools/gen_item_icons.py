@@ -89,7 +89,7 @@ ICONS = {
  'potion_hp_g': 'a radiant ornate crystal flask of glowing crimson red healing potion with a golden winged stopper, gold filigree and a tiny white halo glow',
  'potion_mp_g': 'a radiant ornate crystal flask of glowing sapphire blue mana potion with a golden winged stopper, gold filigree and a tiny white halo glow',
  # 🥚 (director 7 Dec) the egg event's currency, dropped by every monster
- 'ev_egg': 'one big painted festival egg standing upright, pastel sky blue shell with cream zigzag bands, small gold dots and a tiny pink flower, soft highlight',
+ 'ev_egg': 'one glowing golden miracle egg standing upright with cracks of bright white-gold light shining out, tiny gold sparkles around it',
  'elix_god': 'a radiant ornate crystal elixir bottle with a golden crown stopper and swirling rainbow light', 'essence': 'a floating pale blue spirit wisp essence', 'shard': 'a glowing purple mana crystal shard',
 }
 def run(k):

@@ -883,6 +883,7 @@ const EN: Record<string, string> = {
   'เทียบกับที่ใส่อยู่': 'vs. worn',
   'ช่องนี้ว่าง': 'slot empty',
   'ค่าเท่าเดิม': 'no change',
+  'งานไข่ปาฏิหาริย์': 'Miracle Egg event',
   '🚫 ปิดแมพ 🩸 Free PK — ดินแดนไร้กฎ ชั่วคราว': '🚫 The 🩸 Free PK map (Lawless Land) is closed for now',
   'ดินแดนไร้กฎปิดอยู่': 'The Lawless Land is closed',
   'สำหรับเทสดาเมจ ไม่มีรางวัลใดๆ': 'for damage tests, no rewards of any kind',

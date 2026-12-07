@@ -66,6 +66,7 @@ import { hideWait } from '../core/wait';
 import { WC, joinFoe } from '../world/warClient';
 import { AC, altarFetch, altarLiveC, altarNext } from '../ui/altarClient';
 import { eggLiveC, eggsOf, eggLeft } from '../ui/eggClient';
+import eggSignPng from '../assets/event/egg_sign.png';
 import { loadAtlas, unpackAtlas } from '../world/atlas';
 /** the PixelLab item icons have been loaded and swapped in (they stay for the whole session) */
 let ICONS_SWAPPED = false;
@@ -381,6 +382,37 @@ export class TdUIScene extends Phaser.Scene {
   // 🩸 Free PK's button on the game screen (director 1 Dec: "put the Free PK button on the game screen — with an aura"): the
   // game's own crossed-swords icon in a blood-red pulsing glow with rising embers, under the post event's sign (or in its
   // place when that is off); tap = into the Lawless Land. Hidden while there.
+  // 🥚 the egg event's sign (director 7 Dec: "a banner like the altar event's", new PixelLab art): the golden egg in its nest
+  // floating in a warm glow under the left signs; my eggs + the time left under it; tap = the egg window. Only while the event is on.
+  eggBtn?: Phaser.GameObjects.Container;
+  eggBtnInit() {
+    this.eggBtn = undefined;
+    const build = () => {
+      if (!this.sys.isActive() || !this.root?.active || this.eggBtn) return;
+      if (!this.textures.exists('ev_eggsign')) { this.load.image('ev_eggsign', eggSignPng); this.load.once('filecomplete-image-ev_eggsign', build); this.load.start(); return; }
+      ensureDot(this);
+      const k = this.kit, c = this.add.container(80, 122);
+      const glow = this.add.image(0, 0, 'fx_skin_dot').setTint(0xffc24a).setBlendMode(Phaser.BlendModes.ADD).setScale(2.8).setAlpha(0.6);
+      const glow2 = this.add.image(0, 0, 'fx_skin_dot').setTint(0xfff0a0).setBlendMode(Phaser.BlendModes.ADD).setScale(1.8).setAlpha(0.45);
+      const ic = this.add.image(0, -4, 'ev_eggsign'); ic.setScale(46 / ic.height);
+      const sp = this.add.particles(0, 0, 'fx_skin_dot', { x: { min: -18, max: 18 }, y: { min: -6, max: 10 }, speedY: { min: -30, max: -12 }, lifespan: 900, scale: { start: 0.15, end: 0 }, alpha: { start: 1, end: 0 }, tint: [0xffe07a, 0xffffff, 0x9fe8ff, 0xffa0d0], frequency: 110, blendMode: Phaser.BlendModes.ADD });
+      const lb = k.text(0, 22, '', 7.5, '#ffe8a0', { backgroundColor: 'rgba(50,30,6,0.85)', padding: { x: 4, y: 1 }, fontStyle: 'bold', align: 'center' }).setOrigin(0.5, 0);
+      const z = this.add.zone(0, 4, 56, 62).setInteractive({ useHandCursor: true });
+      z.on('pointerup', () => { sfx.click(); this.panels.open('egg'); });
+      c.add([glow, glow2, sp, ic, lb, z]); this.root.add(c); this.eggBtn = c;
+      this.tweens.add({ targets: ic, y: -9, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      this.time.addEvent({ delay: 3200, loop: true, callback: () => { if (ic.active) this.tweens.add({ targets: ic, angle: { from: -5, to: 5 }, duration: 90, yoyo: true, repeat: 3, onComplete: () => ic.setAngle(0) }); } });   // (a little wobble now and then: the egg is about to hatch)
+      this.tweens.add({ targets: [glow, glow2], alpha: { from: 0.25, to: 0.75 }, scale: '+=0.45', duration: 1000, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      const upd = () => {
+        if (!c.active) return;
+        const on = eggLiveC() && !wbFlag.on && !fpkFlag.on; c.setVisible(on); if (!on) return;
+        c.y = 122 + (this.promoBtn?.active ? 70 : 0) + (this.fpkBtn?.active ? 70 : 0);   // (under the post event's sign / Free PK when they show)
+        lb.setText(`🥚 ${tr('งานไข่ปาฏิหาริย์')}\n${tr('ไข่')} ${eggsOf(S()).toLocaleString()} • ${eggLeft()}`);
+      };
+      upd(); this.time.addEvent({ delay: 1000, loop: true, callback: upd });
+    };
+    this.time.delayedCall(400, build);   // (after create: the scene's loader is free then)
+  }
   fpkBtn?: Phaser.GameObjects.Container;
   fpkBtnInit() {
     this.fpkBtn = undefined;
@@ -584,6 +616,7 @@ ${tr('ตีกันได้ทุกคน')}`, 7.5, '#ffb0a0', { backgroundC
     this.wbBtnInit();   // (🌋 the world boss event's button, beside it)
     this.promoBtnInit();   // (📣 the post event's glowing sign)
     this.fpkBtnInit();   // (🩸 Free PK, under it)
+    this.eggBtnInit();   // (🥚 the egg event's sign, under them)
 
     // AUTO toggle (above the attack button)
     {
