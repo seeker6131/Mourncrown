@@ -18,6 +18,13 @@ SIZE = 64   # (a bigger canvas than the 48 px forms: more detail — the game sc
 SLASH2 = ('a short, powerful diagonal slash: he raises the sword a little, cuts down across his body once and stops in a strong guard. '
           'The blade stays perfectly straight and rigid in his hands the whole time. Feet stay planted.')
 SKINS = {   # key: (class action, description)
+    # 😈 (director 7 Dec: a real-money LIMITED sword skin — "dual swords, a black demon form, attack effects twice as grand")
+    'sk_s_dm': (('a fast double slash with two swords: he cuts down across his body with the sword in his right hand, then the sword in his left hand '
+                 'cuts across the other way, and he ends in a low crossed-blades guard. Both blades stay perfectly straight and rigid in his hands the whole time. '
+                 'Feet stay planted.'),
+                'a fearsome black demon swordsman in a demonic form: dark charcoal skin with glowing crimson vein cracks, two large curved black horns, '
+                'burning crimson eyes, jagged black obsidian armour plates on the shoulders, chest and arms with glowing violet runes, '
+                'a tattered black shadow cape, holding two rigid curved black demon swords, one in each hand, each with a glowing crimson edge'),
     # 🎄 (director 30 Nov: "Christmas LIMITED skins for every hero, grand") — a gacha event box until 25 Dec
     'sk_s_xm': (SLASH2, 'a festive Santa Claus paladin knight in gleaming red and white plate armour trimmed with soft white fur and gold holly leaves, '
                         'a red knight helmet shaped like a Santa hat with white fur rim and a white pom-pom, glowing warm golden eyes, a short red cape lined with white fur, '

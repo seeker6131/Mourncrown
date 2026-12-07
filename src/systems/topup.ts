@@ -4,6 +4,7 @@
 // player pays in their bank app and uploads the slip → the server asks Thunder (slip check API) whether the money went to
 // the director's registered account, the amount is right and the slip was not used before → diamonds.
 import { DIAMOND_PACKS, VIP_CARDS } from './premium';
+import { skinSaleOf } from './skinShop';
 
 /** a diamond pack or a VIP card (both bought the same way: QR → slip) */
 export type Pack = { id: string; thb: number; diamonds: number; bonus: number; days: number };
@@ -11,6 +12,7 @@ export type Pack = { id: string; thb: number; diamonds: number; bonus: number; d
 export const PASS_PACK: Pack = { id: 'pass', thb: 199, diamonds: 0, bonus: 0, days: 0 };
 export const packOf = (id: string): Pack | undefined => {
   if (id === 'pass') return PASS_PACK;
+  const k = skinSaleOf(id); if (k) return { id: k.pack, thb: k.thb, diamonds: 0, bonus: 0, days: 0 };   // (😈 a LIMITED skin: no diamonds, the skin — systems/skinShop.ts)
   const d = DIAMOND_PACKS.find(p => p.id === id); if (d) return { ...d, days: 0 };
   const v = VIP_CARDS.find(p => p.id === id); return v ? { id: v.id, thb: v.thb, diamonds: 0, bonus: 0, days: v.days } : undefined;
 };

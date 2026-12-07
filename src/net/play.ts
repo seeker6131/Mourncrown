@@ -5,6 +5,7 @@ import { SERVER, accountToken, freezeCloud } from './cloud';
 import { GAME_ID } from './gameId';
 import { watchSocket, onNetBack, noteDrop, noteBack, nextWait, spread } from './netWatch';
 import { runtime, bus, EV } from '../core/events';
+import { trial, realState } from '../core/trial';
 import { setTownView, type TownView } from './townView';
 import { newGameState } from '../core/state';
 import { saveGame } from '../core/save';
@@ -49,7 +50,7 @@ class PlayLink {
   /** 🧹 the server's character is from a newer wipe (OBT day) than this device's copy: start this copy over too — only the
    *  device's own settings and name stay (the server sends everything else), so no old item lingers on the screen */
   private wiped(own?: Record<string, unknown>) {
-    const s = runtime.state as unknown as Record<string, unknown> | null, at = Number(own?.obtAt) || 0;
+    const s = realState() as unknown as Record<string, unknown> | null, at = Number(own?.obtAt) || 0;   // (🧪 a skin trial: the real hero)
     if (!s || !at || Number(s.obtAt) === at) return;
     const keep: Record<string, unknown> = {}; for (const k of ['name', 'look', 'uiOpt', 'music', 'sfx', 'pot', 'lootOpt', 'introSeen']) if (s[k] !== undefined) keep[k] = s[k];
     for (const k of Object.keys(s)) delete s[k];
@@ -60,7 +61,7 @@ class PlayLink {
   private retry() { try { this.ws?.close(); } catch { /* gone */ } }
   /** the server's values replace this device's copy */
   private apply(own?: Record<string, unknown>) {
-    const s = runtime.state as unknown as Record<string, unknown> | null; if (!s || !own) return;
+    const s = realState() as unknown as Record<string, unknown> | null; if (!s || !own) return;   // (🧪 a skin trial: the server's news is the real hero's)
     let n = 0; for (const [k, v] of Object.entries(own)) { if (v === null && k === 'off') delete s[k]; else s[k] = v; n++; }   // (🌙 'off: null' = the trip is over)
     if (n) bus.emit(EV.STATE_CHANGED);
   }
@@ -75,6 +76,7 @@ class PlayLink {
   poke(t: string) { if (this.online) { try { this.ws!.send(JSON.stringify({ t })); } catch { /* closing */ } } }
   send(name: string, args: unknown): Promise<Out> {
     if (!this.online) return Promise.resolve({ r: { refused: 'offline' }, own: {} });
+    if (trial.on) return Promise.resolve({ r: { refused: 'trial' }, own: {} });   // (🧪 the trial hero is a copy: nothing it does reaches the server)
     const q = this.q++; this.ws!.send(JSON.stringify({ t: 'act', q, name, args }));
     return new Promise(res => { this.wait.set(q, res); setTimeout(() => { if (this.wait.delete(q)) res({ r: { refused: 'timeout' }, own: {} }); }, 8000); });
   }

@@ -5,7 +5,7 @@
 import type { ClassId } from './classes';
 
 export type SkinTier = 'sl' | 'lt';
-export interface SkinDef { id: string; cls: ClassId; tier: SkinTier; name: string; /** fire / spark colours */ fire: number[]; /** smoke colour */ smoke: number; /** glow under the feet */ glow: number; /** 🎄 an event's own skin: in the box only while that event runs (its tier's usual skin steps aside) */ ev?: string }
+export interface SkinDef { id: string; cls: ClassId; tier: SkinTier; name: string; /** fire / spark colours */ fire: number[]; /** smoke colour */ smoke: number; /** glow under the feet */ glow: number; /** 🎄 an event's own skin: in the box only while that event runs (its tier's usual skin steps aside) */ ev?: string; /** 😈 a sold skin's effects are this many times grander (src/world/demonFx.ts) */ grand?: number }
 export const SKINS: SkinDef[] = [   // (take 2, director 24 Nov: SL grand fantasy, Limited demon forms)
   { id: 'sk_s_sl2', cls: 'sword', tier: 'sl', name: 'อัศวินมังกรเพลิง', fire: [0xff6a1a, 0xffc04a, 0xff3a10], smoke: 0x2e2026, glow: 0xff5a1a },
   { id: 'sk_s_lt2', cls: 'sword', tier: 'lt', name: 'จอมมารเงา', fire: [0xff2a2a, 0xff7a3a, 0x9a0a1a], smoke: 0x1e1018, glow: 0xff2a3a },
@@ -20,6 +20,8 @@ export const SKINS: SkinDef[] = [   // (take 2, director 24 Nov: SL grand fantas
   { id: 'sk_a_xm', cls: 'archer', tier: 'lt', ev: 'xmas', name: 'เอลฟ์ธนูคริสต์มาส', fire: [0x5aff7a, 0xffe07a, 0xffffff], smoke: 0x1a2a1e, glow: 0x6aff8a },
   { id: 'sk_m_xm', cls: 'mage', tier: 'lt', ev: 'xmas', name: 'จอมเวทซานต้า', fire: [0xffe07a, 0xffffff, 0x9ad8ff], smoke: 0x22222e, glow: 0xffd84a },
   { id: 'sk_t_xm', cls: 'cleric', tier: 'lt', ev: 'xmas', name: 'ทหารนัทแครกเกอร์', fire: [0xff4a3a, 0x5ae07a, 0xffd84a], smoke: 0x2a1a1a, glow: 0xff6a4a },
+  // 😈 (director 7 Dec) sold for real money, 3 days only (systems/skinShop.ts) — never in the box: ev 'shop' is no box theme
+  { id: 'sk_s_dm', cls: 'sword', tier: 'lt', ev: 'shop', grand: 2, name: 'ปีศาจทมิฬ', fire: [0xff1a3a, 0xb030ff, 0xff6a8a], smoke: 0x0a0410, glow: 0xd01a5a },
 ];
 export const SKIN_BY_ID: Record<string, SkinDef> = Object.fromEntries(SKINS.map(s => [s.id, s]));
 export const skinsOf = (cls: ClassId) => SKINS.filter(s => s.cls === cls);

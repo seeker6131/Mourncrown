@@ -94,9 +94,11 @@ SKIN = {
   'sk_a_xm': ('archer', 'lt', 'made of Christmas magic: vivid emerald green and gold light, jingling golden bells of light, holly leaves, bursting snowflakes and sparkling stars'),
   'sk_m_xm': ('mage', 'lt', 'made of Christmas magic: radiant golden starlight and pure white snow, a big glowing Christmas star bursting, swirling snowflakes and twinkling sparkles'),
   'sk_t_xm': ('cleric', 'lt', 'made of Christmas magic: red, green and gold light, bursting gift-wrap ribbons and bows of light, golden sparkles and a flurry of snowflakes'),
+  'sk_s_dm': ('sword', 'dm', 'made of black demonic shadow fire: crimson red and deep violet flames, swirling black smoke, glowing crimson cracks and violet runes, two crossed dark blades of energy'),   # (😈 the 199-baht LIMITED skin: twice as grand)
 }
 TIER = {'sl': 'grand and glowing, with shards and sparks flying out',
-        'lt': 'EPIC and overwhelming: bigger and more explosive, a double shockwave, a storm of shards and glittering sparks flying out'}
+        'lt': 'EPIC and overwhelming: bigger and more explosive, a double shockwave, a storm of shards and glittering sparks flying out',
+        'dm': 'LEGENDARY and twice as overwhelming: huge, a double shockwave, a demonic rune circle flashing on the ground, a storm of crimson and violet shards, see-through glowing light'}
 
 def jobs(skins):
     out = []

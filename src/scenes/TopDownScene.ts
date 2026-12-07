@@ -7,7 +7,10 @@ import { formBonus } from '../systems/passives';
 import { probeNote } from '../net/probe';
 import { SkinFx, skinFxAt } from '../world/skinFx';
 import { SKIN_BY_ID, SKINS, SKIN_SCALE } from '../data/skins';
-import { skinShown } from '../systems/skinGacha';
+import { skinShown, skinTry } from '../systems/skinGacha';
+import { trial, trialBegin, trialEnd, TRIAL_STAGE } from '../core/trial';
+import { adminForm } from '../systems/adminKit';
+import { trialBanner } from '../ui/skinShopDom';
 import Phaser from 'phaser';
 import { Combat, MONSTER_PFX, RANGED_REACH, isRangedHero } from '../world/tdCombat';
 import { makeCaveGeo, makeTowerGeo, caveWaveAt, type Cave } from '../world/cave';
@@ -34,7 +37,7 @@ import { sfx, atkLine } from '../audio/sfx';
 import { playSkill } from '../audio/skillSfx';
 import { PathGrid } from '../world/pathfind';
 import { ensurePfx, pfxFor } from '../world/pfx';
-import { act, actServer, isOnline, refused, callServer } from '../net/client';
+import { act, actServer, isOnline, refused, callServer, flushSpawns } from '../net/client';
 import { TUT_STEPS, tutStep, tutActive } from '../systems/progress';
 import { titleOf, SPECIAL_TITLES } from '../data/achievements';
 import { energyLeft, huntLeft, resCap } from '../systems/economy';
@@ -457,6 +460,7 @@ export class TopDownScene extends Phaser.Scene {
   /** a map with fighting (monster maps, the Deepwild, dungeons, raids, war): HP bars over heads show only here */
   fightMap() { return !!(this.stageN || this.wild || this.dungeon || this.raid || this.defense || this.raidMode || this.warSide); }
   roomId(): string | null {
+    if (trial.on) return null;   // (🧪 the trial: alone, nobody sees the copy)
     if (this.dungeon || this.raid || this.defense || this.raidMode || this.warSide || this.inside >= 0) return null;
     if (this.wild) return 'w';
     if (isSky(this.stageN)) return null;   // (☁ the sky dungeon: one's own run)
@@ -503,6 +507,8 @@ export class TopDownScene extends Phaser.Scene {
   /** after a reload for an update: put the hero back on the spot, the Deepwild farm back on (core/resume.ts) */
   resumePos: { x: number; y: number } | null = null; resumeFarm = false;
   init(data: { stage?: number; /** 🗼 the tower floor */ floor?: number; room?: number; guild?: boolean; inside?: number; at?: number; raid?: boolean; war?: 'home' | 'enemy'; pos?: { x: number; y: number }; farm?: boolean }) {
+    // 🧪 a skin trial lives on map 1 only: any other way out (a portal, dying, home) puts the real hero back — in the village
+    if (trial.on && (data?.stage !== TRIAL_STAGE || data.inside !== undefined || data.guild || data.raid || data.war || data.floor !== undefined)) { trialEnd(); skinTry(null); trialBanner(false); data = { stage: 0 }; play.resync(); }
     this.resumePos = data?.pos && data.pos.x >= 0 ? data.pos : null; this.resumeFarm = !!data?.farm;
     this.stageN = data?.stage ?? 0; this.roomPick = data?.room;
     setGodMap(isDivine(this.stageN) || isSky(this.stageN));   setPotGodFirst(isDivine(this.stageN) || isSky(this.stageN));   // (✦ divine potions first there)   // (✦ ×10 numbers: the divine lands only)
@@ -653,6 +659,17 @@ export class TopDownScene extends Phaser.Scene {
     this.events.once('shutdown', () => { bus.off('td:war', goWar); bus.off('td:warSwap', swap); });
     const goStage = (n: number) => { if (this.stageN === n) { bus.emit(EV.TOAST, 'คุณอยู่ในแผนที่นี้แล้ว — ตามหาบอส 👑', '#ffb04a'); return; } this.enterStage(n); };
     bus.on('td:goStage', goStage); this.events.once('shutdown', () => bus.off('td:goStage', goStage));
+    // 🧪 the skin trial (ui/skinShopDom.ts): from the village only — a top-form hero of the skin's class, on map 1
+    const onTrial = (id: string) => {
+      const def = SKIN_BY_ID[id]; if (!def || trial.on) return;
+      if (this.stageN || this.dungeon || this.raid || this.gv || this.inside >= 0 || this.townRaid || this.defense || this.raidMode || this.warSide) { sfx.error(); bus.emit(EV.TOAST, tr('🧪 กลับหมู่บ้านก่อน แล้วค่อยกดทดลองสกิน'), '#ffb08a'); return; }
+      flushSpawns();
+      if (!trialBegin(id, c => { adminForm(c, def.cls, 4); c.level = Math.max(c.level, 100); if (c.outfit === 'gather') c.outfit = 'hunt'; const d = derive(c); c.hp = d.maxHp; c.mp = d.maxMp; })) return;
+      skinTry(id); trialBanner(true); sfx.levelUp();
+      this.portalCool = this.time.now + 99999; this.cameras.main.fadeOut(250); this.time.delayedCall(300, () => this.scene.restart({ stage: TRIAL_STAGE }));
+    };
+    const offTrial = () => { if (!trial.on) return; this.portalCool = this.time.now + 99999; this.cameras.main.fadeOut(250); this.time.delayedCall(300, () => this.scene.restart({ stage: 0 })); };
+    bus.on('td:trial', onTrial); bus.on('td:trialEnd', offTrial); this.events.once('shutdown', () => { bus.off('td:trial', onTrial); bus.off('td:trialEnd', offTrial); });
     const onBots = () => {
       if (this.wild) { this.portalCool = this.time.now + 99999; this.scene.restart({ stage: WILD, room: this.room }); return; }
       if (!this.stageN || this.wild) { bus.emit(EV.TOAST, 'บอทใช้ได้ในแผนที่มอนและป่าดงดิบ', '#ffd8a0'); return; }

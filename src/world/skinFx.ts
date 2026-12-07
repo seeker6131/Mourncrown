@@ -4,6 +4,7 @@
 import Phaser from 'phaser';
 import { SKIN_PLATE, type SkinDef } from '../data/skins';
 import { fx2, hasFx2, fx2Size } from './fx2';
+import { DemonAura, demonBurst } from './demonFx';
 
 const DOT = 'fx_skin_dot';   // (its own 32 px soft dot: the game's 'fx_dot' is 3 px in some scenes)
 export function ensureDot(sc: Phaser.Scene) {
@@ -19,7 +20,7 @@ const side = (min: number, max: number) => ({ onEmit: () => (Math.random() < 0.5
 
 export class SkinFx {
   fire: Phaser.GameObjects.Particles.ParticleEmitter; spark: Phaser.GameObjects.Particles.ParticleEmitter; smoke: Phaser.GameObjects.Particles.ParticleEmitter;
-  pool: Phaser.GameObjects.Image; plate: Phaser.GameObjects.Text; t0: number; edge?: Phaser.FX.Glow;
+  pool: Phaser.GameObjects.Image; plate: Phaser.GameObjects.Text; t0: number; edge?: Phaser.FX.Glow; /** 😈 a grand skin's extra aura */ grand?: DemonAura;
   /** 👣 the last footprint: where, which foot */ px = NaN; py = NaN; foot = 1;
   /** (director 24 Nov: "only round the edges of the character") a glowing outline on the sprite itself, small flames and thin
    *  dark smoke just outside the silhouette — the body stays clear. sp = the hero's sprite, h = its height on screen */
@@ -45,6 +46,7 @@ export class SkinFx {
     this.pool = sc.add.image(0, 0, DOT).setTint(def.glow).setBlendMode(P.ADD).setScale(1.1, 0.35).setAlpha(0.6);   // (a soft light under the feet)
     this.plate = sc.add.text(0, 0, SKIN_PLATE[def.tier], { fontFamily: 'sans-serif', fontSize: '6.5px', fontStyle: 'bold', color: lt ? '#ffffff' : '#ffc24a', stroke: '#1a0c04', strokeThickness: 2, resolution: 8 })
       .setOrigin(0.5, 0).setLetterSpacing(1).setData('noTr', true);
+    if (def.grand) this.grand = new DemonAura(sc, def, h, low);
   }
   /** 👣 (director 24 Nov: "when running, burning footprints left behind") a small flame where a foot lands, left / right in turn;
    *  it flickers and dies away in under a second */
@@ -66,11 +68,12 @@ export class SkinFx {
     this.spark.setPosition(x, y).setDepth(depth + 0.4).setVisible(visible);
     this.pool.setPosition(x, y).setDepth(depth - 0.8).setAlpha(0.35 + p * 0.35).setVisible(visible);
     this.plate.setPosition(x, y + 3).setDepth(depth + 0.5).setVisible(visible);
+    this.grand?.update(x, y, depth, visible);
     if (this.edge) this.edge.outerStrength = 2 + p * 2.2;   // (the outline breathes)
     if (this.def.tier === 'lt') this.plate.setColor('#' + Phaser.Display.Color.HSVToRGB(((now / 1600) % 1), 0.55, 1).color.toString(16).padStart(6, '0'));   // (🌈 the Limited plate cycles through the rainbow)
     else this.plate.setAlpha(0.8 + p * 0.2);
   }
-  destroy() { if (this.edge && this.sp?.preFX) this.sp.preFX.remove(this.edge); this.fire.destroy(); this.spark.destroy(); this.smoke.destroy(); this.pool.destroy(); this.plate.destroy(); }
+  destroy() { this.grand?.destroy(); if (this.edge && this.sp?.preFX) this.sp.preFX.remove(this.edge); this.fire.destroy(); this.spark.destroy(); this.smoke.destroy(); this.pool.destroy(); this.plate.destroy(); }
 }
 
 /** 💥 (director 25 Nov: "all new skill effects for whoever wears these skins — grand, shards flying, exploding boom") the burst a
@@ -80,6 +83,7 @@ export function skinBoom(sc: Phaser.Scene, def: SkinDef, x: number, y: number, p
   ensureDot(sc);
   const lt = def.tier === 'lt';   // (director 25 Nov: "LIMITED must be grander" — bigger, a second ring, a pillar of light, more sparks)
   if (lt) power *= 1.35;
+  if (def.grand) demonBurst(sc, def, x, y, power, low);   // (😈 a grand skin: the crossed slash, rune seal, rings, pillar on top)
   const P = Phaser.BlendModes, d = 99960, col = def.fire;
   const flash = sc.add.image(x, y, DOT).setBlendMode(P.ADD).setDepth(d + 1).setScale(0.8 * power).setTint(0xffffff).setAlpha(0.95);
   sc.tweens.add({ targets: flash, scale: 3.2 * power, alpha: 0, duration: 220, ease: 'Quad.easeOut', onComplete: () => flash.destroy() });
@@ -123,6 +127,7 @@ export const SKIN_BIG = new Set(['s4_judgment', 's5_heaven', 't4_titan', 't5_wra
  *  copy behind; false when its picture is not loaded yet. Used for other players' skins (src/world/others.ts) — the hero's own
  *  go through tdCombat.fxS (aim, follow). */
 export function skinFxAt(sc: Phaser.Scene, def: SkinDef, what: string, x: number, y: number, depth: number, o: { flip?: boolean; rot?: number; alpha?: number; glow?: boolean } = {}) {
+  if (def.grand) demonBurst(sc, def, x, y, what === 'hit' ? 0.5 : SKIN_BIG.has(what) ? 1.3 : 1);   // (😈 other players see the grand burst too)
   const k = `fxk_${def.id}_${what}`; if (!hasFx2(k) || !sc.anims.exists('fx2_' + k)) return false;
   const b = fx2Size(k), want = what === 'hit' ? 48 : SKIN_BIG.has(what) ? 150 : 100, s = b ? want / Math.max(b.h, b.w * 0.85) * (def.tier === 'lt' ? 1.12 : 1) : 1;
   const sp = fx2(sc, k, x, y, depth, s); if (!sp) return false;

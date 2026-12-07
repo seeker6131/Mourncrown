@@ -2,6 +2,7 @@ import { newGameState, SAVE_VERSION, type GameState } from './state';
 import { addItem, equip } from '../systems/inventory';
 import { derive } from '../systems/stats';
 import { cloudSaved } from '../net/cloud';
+import { trial } from './trial';
 
 const KEY = 'eldergrove_save_v1';
 
@@ -10,6 +11,7 @@ export function hasSave(): boolean {
 }
 
 export function saveGame(s: GameState): boolean {
+  if (trial.on) return true;   // (🧪 a skin trial plays on a copy: never saved — core/trial.ts)
   try {
     localStorage.setItem(KEY, JSON.stringify(s));
     cloudSaved();   // the server copy follows (net/cloud.ts)
