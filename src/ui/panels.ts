@@ -9,7 +9,7 @@ import { openSkinTest } from './skinTest';
 import { openSkinChest, skinEventShown } from './skinChest';
 import { openPromoN } from './promoDom';
 import { cvCostOf, cvTarget, cvCheck, CV_LINES } from '../systems/wpnConvert';
-import { FUSE_NEED, FUSE_GOLD, FUSE_MAX, fuseOk, fuseCheck, fuseLuck } from '../systems/gearFuse';
+import { FUSE_NEED, FUSE_GOLD, FUSE_MAX, fuseOk, fuseCheck, fuseLuck, fuseSetChance } from '../systems/gearFuse';
 import { altarOk, altarPtsOf, ALTAR_SHOP } from '../systems/altar';
 import { AC, altarFetch, altarTake, altarLiveC, altarLeft } from './altarClient';
 import { EC, eggFetch, eggLiveC, eggsOf, eggLeft } from './eggClient';
@@ -2847,9 +2847,10 @@ export class Panels implements GuildHost {
     const sets = this.fzSel.filter(u => s.inventory.find(i => i.uid === u)?.set).length;
     g.fillStyle(0x1e1628, 1).fillRoundedRect(x + 10, y + 68, w - 20, 26, 6);
     c.add(k.text(x + w / 2, y + 81, r ? `🔥 ${RARITY_NAMES[r]} ${n} ชิ้น${sets ? ` (เซ็ต ${sets})` : ''}  ➜  ${RARITY_NAMES[r + 1]} 1 ชิ้น` : 'แตะปุ่มด้านบน หรือแตะของทางซ้าย', 8.5, r ? hex(r + 1) : '#a89878').setOrigin(0.5));
-    // ⚜ the set luck (director 7 Dec: "the more you put in, the higher the %") — a bar only, never a number
+    // ⚜ the set luck (director 7 Dec: "the more you put in, the higher the %" — then: "show the %")
     { const by = y + 100, bx = x + 10, bwid = w - 20 - 64, f = r ? fuseLuck(r, n) : 0;
       c.add(k.text(bx, by, 'โอกาสได้ชิ้นเซ็ต ⚜ (ใส่เกิน 10 ชิ้น ยิ่งเยอะยิ่งสูง)', 7, '#9fffb0'));
+      if (r) c.add(k.text(bx + bwid / 2, by + 11.5, `${Math.round(fuseSetChance(r, Math.max(n, need)) * 100)}%${n < FUSE_MAX ? ` (${FUSE_MAX} ${tr('ชิ้น')} = ${Math.round(fuseSetChance(r, FUSE_MAX) * 100)}%)` : ''}`, 7, '#ffffff', { stroke: '#000000', strokeThickness: 2 }).setOrigin(0.5, 0));
       g.fillStyle(0x0b0805, 1).fillRoundedRect(bx, by + 12, bwid, 9, 3).fillStyle(0x4ade80, 1).fillRoundedRect(bx, by + 12, Math.max(4, bwid * (0.08 + 0.92 * f)), 9, 3);
       const more = r ? spare(r).filter(i => !this.fzSel.includes(i.uid)) : [];
       c.add(k.button(bx + bwid + 4, by + 6, 60, 18, '+ เติมเต็ม', () => { sfx.click(); this.fzSel = [...this.fzSel, ...more.slice(0, FUSE_MAX - n).map(i => i.uid)]; this.rebuild(); }, { size: 7, color: 0x1f4a2a, disabled: !r || n >= FUSE_MAX || !more.length })); }
