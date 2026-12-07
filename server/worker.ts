@@ -2577,7 +2577,7 @@ export class Player {
       if (!row || Number(row.v) > cap) { await back(ek); return { r: { refused: 'sslOut' }, own: {} }; }   // (the week's SSL for now are all out: the eggs stay, the event's piece goes back)
       const lsets = Object.values(LAND_SET), set = !setBlocked(st, now) && Math.random() < SSL_SET ? lsets[Math.floor(Math.random() * lsets.length) % lsets.length] : undefined;
       const slot = GEAR_SLOTS[Math.floor(Math.random() * GEAR_SLOTS.length) % GEAR_SLOTS.length], pb = pickBase(Math.random, 5, st.cls, slot), g = makeGear(Math.random, pb.id, SSL);
-      if (!addLootMail(st, { from: '🥚 งานไข่', title: `SSL! ${pb.name}`, text: 'แลกด้วยไข่ 10,000 ฟอง — ของระดับ SSL หายากที่สุดในเกม' }, [{ id: pb.id, qty: 1, rar: g.rar, aff: g.aff, ...(set ? { set } : {}) }], now)) return { r: { refused: 'mail' }, own: {} };
+      if (!addLootMail(st, { from: '🥚 งานไข่', title: `SSL! ${pb.name}`, text: 'แลกด้วยไข่ 10,000 ฟอง — ของระดับ SSL หายากที่สุดในเกม' }, [{ id: pb.id, qty: 1, rar: g.rar, aff: g.aff, ...(set ? { set } : {}) }], now)) { await back(ek); await back(k); return { r: { refused: 'mail' }, own: {} }; }   // (a full mailbox: both SSL counts go back — the server's 2 are not lost)
       sslTake(st, now); got = { ssl: { id: pb.id, ...(set ? { set } : {}) } };
       await flag(this.env, this.id, 'ssl', `${pb.id}${set ? ' set ' + set : ''} egg shop (week ${row.v}/${cap})`);
       say(`🌈 ${name} แลกไข่ได้ของระดับ SSL — ${pb.name}${set ? ' (' + SETS[set].name + ')' : ''}!`);

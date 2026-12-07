@@ -13,7 +13,7 @@ import { grantFAura, fauraUntil } from './fashionAura';
 import { dayKey } from './daily';
 
 /** the event's window: 5 days from EGG_START (Bangkok time in the comment); the back office can stop it early (kv 'egg_off') */
-export const EGG_START = Date.UTC(2026, 11, 7, 13, 0), EGG_DAYS = 5, EGG_END = EGG_START + EGG_DAYS * 864e5;   // (7 Dec 20:00 Bangkok → 12 Dec 20:00)
+export const EGG_START = Date.UTC(2026, 11, 7, 15, 0), EGG_DAYS = 5, EGG_END = EGG_START + EGG_DAYS * 864e5;   // (the day it went up: 7 Dec 22:00 Bangkok → 12 Dec 22:00)
 export const EGG_ID = EGG_START;
 /** set by the server from the back office's switch (server/worker.ts eggState) */
 export const EGG_SW = { off: false };
