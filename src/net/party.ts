@@ -4,7 +4,7 @@
 import { bus, EV } from '../core/events';
 import { mapName } from '../world/stages';
 import { play } from './play';
-import type { PView } from '../systems/party';
+import { hamAura, type PView } from '../systems/party';
 import { isBotId, botById } from '../systems/bots';
 
 export const party = {
@@ -12,8 +12,10 @@ export const party = {
   /** an invite waiting for my answer */
   inv: null as { from: string; name: string; lv: number; until: number } | null,
   /** party friends near me right now (the map room counts them) */
-  near: { n: 0, until: 0 },
+  near: { n: 0, until: 0, ham: false } as { n: number; until: number; ham?: boolean },
   nearNow() { return this.near.until > Date.now() ? this.near.n : 0; },
+  /** 🔨 a hammer among the party near me (systems/party.ts hamAura) */
+  hamNow() { return this.near.until > Date.now() && !!this.near.ham; },
   has(id: string) { return !!this.p?.members.some(m => m.id === id); },
 };
 const REFUSE: Record<string, string> = {
@@ -40,7 +42,7 @@ export const partySay = (text: string) => act('partySay', { text: text.slice(0, 
 
 bus.on('net:party', (m: { p: PView | null; joined?: string; gone?: string; kicked?: boolean | number; broke?: number; quiet?: number }) => {
   const had = !!party.p; party.p = m.p ?? null;
-  if (!party.p) party.near = { n: 0, until: 0 };
+  if (!party.p) { party.near = { n: 0, until: 0 }; hamAura.until = 0; }
   if (!m.quiet) {
     if (m.joined) bus.emit(EV.TOAST, `🤝 ${m.joined} เข้าร่วมปาร์ตี้`, '#9fffb0');
     else if (m.gone) bus.emit(EV.TOAST, m.kicked ? `👥 ${m.gone} ถูกเชิญออกจากปาร์ตี้` : `👥 ${m.gone} ออกจากปาร์ตี้`, '#ffd8a0');
@@ -50,7 +52,7 @@ bus.on('net:party', (m: { p: PView | null; joined?: string; gone?: string; kicke
 });
 bus.on('net:pinv', (m: { from: string; name: string; lv: number; until: number }) => { party.inv = { from: m.from, name: String(m.name ?? '?'), lv: Number(m.lv) || 1, until: Date.now() + Math.max(5000, Math.min(60000, m.until - Date.now() || 60000)) }; bus.emit('party:inv'); });
 bus.on('net:pno', (m: { name: string }) => bus.emit(EV.TOAST, `${m.name} ปฏิเสธคำเชิญปาร์ตี้`, '#ffd8a0'));
-bus.on('net:pnear', (m: { n: number; until: number }) => { party.near = { n: Number(m.n) || 0, until: Date.now() + 30000 }; bus.emit('party:changed'); });
+bus.on('net:pnear', (m: { n: number; ham?: boolean; until: number }) => { party.near = { n: Number(m.n) || 0, until: Date.now() + 30000, ham: !!m.ham && Number(m.n) > 0 }; hamAura.until = party.near.ham ? party.near.until : 0; bus.emit('party:changed'); });
 bus.on('net:pchat', (m: { id: string; name: string; text: string; at?: number }) => bus.emit('chat:line', { ch: 'party', id: m.id, name: m.name, text: m.text, at: m.at }));
 /** 👣 following a party friend (players 28 Nov: "a party follow system") — the button in ui/partyDom.ts; TopDownScene.followStep
  *  walks the hero after them and goes to the map they go to */

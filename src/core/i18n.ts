@@ -886,6 +886,7 @@ const EN: Record<string, string> = {
   'งานไข่ปาฏิหาริย์': 'Miracle Egg event',
   '🔨 สายค้อน': '🔨 Hammer line',
   'มนตร์ทำลายล้าง': 'Ruinous Spell',
+  '% ระเบิดแสงรอบตัว โดนมอนทุกตัวรอบๆ แรง 150% ของ ATK และตีบอส / มอนทองแรงขึ้น': '% chance of a holy blast hitting every monster around you for 150% ATK, and damage to bosses / golden monsters +', 'ออร่าค้อน': 'Hammer aura', 'ตีบอส': 'boss damage', 'มีสายค้อนอยู่ใกล้ (รวมตัวค้อนเอง): ทั้งปาร์ตี้ได้': 'A Hammer near (the Hammer too): the whole party gets',
   '🚫 ปิดแมพ 🩸 Free PK — ดินแดนไร้กฎ ชั่วคราว': '🚫 The 🩸 Free PK map (Lawless Land) is closed for now',
   'ดินแดนไร้กฎปิดอยู่': 'The Lawless Land is closed',
   'สำหรับเทสดาเมจ ไม่มีรางวัลใดๆ': 'for damage tests, no rewards of any kind',

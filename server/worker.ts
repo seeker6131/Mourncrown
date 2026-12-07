@@ -73,7 +73,7 @@ import type { RaidRun } from '../src/server/mapSim';
 import { BOT_ROOM_MAX, botRoomOk, botsIn } from '../src/systems/bots';
 import { setPassSeason, passOn, passBuy, passAdd, PASS_SEASON, PASS_FLAGS, type PassSeason } from '../src/systems/seasonPass';
 import { PHEAL_R, PHEAL_MAX, PHEAL_MIN_MS } from '../src/systems/partyHeal';
-import { newBook, invite as pInvite, answer as pAnswer, leave as pLeave, partyOf, sweep as pSweep, view as pView, bookJson, bookFrom, PARTY_NEAR, PNEAR_MS, type PartyBook } from '../src/systems/party';
+import { newBook, invite as pInvite, answer as pAnswer, leave as pLeave, partyOf, sweep as pSweep, view as pView, bookJson, bookFrom, PARTY_NEAR, PNEAR_MS, HAM_BOSS, type PartyBook } from '../src/systems/party';
 // Step 1 (now): accounts (a guest account per device, Google login links it so any device loads the same hero) and the
 // save kept on the server. ⚠️ The save is still WRITTEN by the game on the player's device — the server stores it but does
 // not yet decide the rules; step 2 moves src/server/handlers.ts here (docs/ONLINE_RISKS.md).
@@ -1262,15 +1262,15 @@ function compMail(st: GameState, id: string) {
   return any;
 }
 function heroDps(s: GameState) { try { const d = derive(s), fb = formBonus(s);
-  // (🌟 the form passives: the cap allows what they can add — crit damage, DEF ignored, the boss extra, เลือดเดือด, the echo / chain / blast)
-  const fk = (1 + d.crit * (d.critMul - 1.8) / 1.8) * (1 + d.bossDmg) / (1 - d.pierce * 0.5) * (1 + fb.lowAtk / 100) * (1 + (fb.echo + fb.chain * 0.5 + fb.judge * 1.5) / 100) * (1 + (passiveBonus(s).dbl ?? 0) / 100);   // (🏹 ยิงเบิ้ล: a second arrow — 3 Dec, it was missing)
+  // (🌟 the form passives: the cap allows what they can add — crit damage, DEF ignored, the boss extra (+ the 🔨 hammer's party aura), เลือดเดือด, the echo / chain / blast)
+  const fk = (1 + d.crit * (d.critMul - 1.8) / 1.8) * (1 + d.bossDmg + HAM_BOSS / 100) / (1 - d.pierce * 0.5) * (1 + fb.lowAtk / 100) * (1 + (fb.echo + fb.chain * 0.5 + fb.judge * 1.5) / 100) * (1 + (passiveBonus(s).dbl ?? 0) / 100);   // (🏹 ยิงเบิ้ล: a second arrow — 3 Dec, it was missing)
   return Math.round(Math.max(d.atk, d.matk) * (1 + d.crit) * (1000 / d.attackInterval) * 2.5 * fk * d.hitMul); } catch { return 0; } }
 const DPS_K = 3;
 /** ⚔ a roaming boss lasts at least this many seconds of its hitters' damage (director: 1-2 minutes) */
 const roomCap = (room: string) => room === 'chat-world' ? 5000 : room.startsWith('m300') ? 50 : room.startsWith('m500') ? 200 : room.startsWith('m600') ? 300 : room.startsWith('chat') ? 60 : room.startsWith('w') ? 100 : room.startsWith('m') ? 30 : 50;
 // Positions are relayed as they come (the sender is rate-limited), chat is filtered. Uses the hibernation WebSocket
 // API so an idle room costs nothing. Monsters are still each player's own (step 3 moves combat here).
-interface Who { /** 📱 the game (page) this socket belongs to */ g?: string; /** 🌑 divine power (Player /lv) */ dp?: number; /** ⚔ the monsters hit lately [sid, ms] (src/server/hitCap.ts) */ tg?: [number, number][]; /** 🩸 Free PK: told who holds the throne; the last skill that struck a hero */ fkSeen?: boolean; psT?: number; /** 🏃 where the room trusts the hero to be, when, its store of distance, the last long jump, odd steps, held until, corrections (src/server/moveCheck.ts) */ tx?: number; ty?: number; tT?: number; bk?: number; jT?: number; sk?: number[]; hold?: number; fixN?: number; fixT0?: number; /** ⚔ real damage a second (Player /lv) and the hits held back by the cap in this minute */ dps?: number; wbud?: number; wbudT?: number; hitN?: number; clip?: number; clipT?: number; clipFlagT?: number; /** 🏃 speed watch: the last spot / when, the distance and time walked in this window, windows too fast in a row, last flag */ sx?: number; sy?: number; sT?: number; sD?: number; sMs?: number; sBad?: number; sFlagT?: number; id: string; room: string; name: string; lv?: number; lvT?: number; /** 👑 supporter tier (from the Player, every 10 min) */ sup?: number; supT?: number; /** 🎟 the season plate worn (5) */ pl?: number; /** 🛡 what the hero really owns (Player /lv) */ own?: Looks | null; p?: Record<string, unknown>; n: number; win: number; chatT: number; join: number; bud: number; budT: number;
+interface Who { /** 🔨 the hero's class (Player /lv — the hammer's party aura) */ cls?: string; /** 📱 the game (page) this socket belongs to */ g?: string; /** 🌑 divine power (Player /lv) */ dp?: number; /** ⚔ the monsters hit lately [sid, ms] (src/server/hitCap.ts) */ tg?: [number, number][]; /** 🩸 Free PK: told who holds the throne; the last skill that struck a hero */ fkSeen?: boolean; psT?: number; /** 🏃 where the room trusts the hero to be, when, its store of distance, the last long jump, odd steps, held until, corrections (src/server/moveCheck.ts) */ tx?: number; ty?: number; tT?: number; bk?: number; jT?: number; sk?: number[]; hold?: number; fixN?: number; fixT0?: number; /** ⚔ real damage a second (Player /lv) and the hits held back by the cap in this minute */ dps?: number; wbud?: number; wbudT?: number; hitN?: number; clip?: number; clipT?: number; clipFlagT?: number; /** 🏃 speed watch: the last spot / when, the distance and time walked in this window, windows too fast in a row, last flag */ sx?: number; sy?: number; sT?: number; sD?: number; sMs?: number; sBad?: number; sFlagT?: number; id: string; room: string; name: string; lv?: number; lvT?: number; /** 👑 supporter tier (from the Player, every 10 min) */ sup?: number; supT?: number; /** 🎟 the season plate worn (5) */ pl?: number; /** 🛡 what the hero really owns (Player /lv) */ own?: Looks | null; p?: Record<string, unknown>; n: number; win: number; chatT: number; join: number; bud: number; budT: number;
   /** ⚔ PvP: the hero's fighting numbers (from its Player), server-side HP, last hit sent, fallen at */ pv?: { pw: number; atk: number; matk: number; def: number; hp: number; crit: number; iv: number; cls: string; lv: number; t: number }; php?: number; phT?: number; paT?: number; dead?: number; /** 📦 the chest this game was shown / hinted about */ pcs?: number; pch?: number; /** ⚔ the round this game was sent the teams of */ brSeen?: number }
 const RUDE = ['fuck', 'shit', 'bitch', 'dick', 'เหี้ย', 'ควย', 'สัส', 'เย็ด', 'ระยำ', 'ชาติหมา', 'หี', 'แตด'];
 const cleanChat = (t: string) => { let o = t.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 90); for (const w of RUDE) o = o.split(w).join('*'.repeat(w.length)); return o; };
@@ -1318,7 +1318,7 @@ export class Room {
   //  boss never toughened and no hit was held back)
   private async supOf(ws: WebSocket, me: Who, now: number) {
     if (me.supT === undefined || now - me.supT > 120000) {
-      try { const r = (await (await this.env.PLAYER.get(this.env.PLAYER.idFromName(me.id)).fetch(new Request('https://p/lv?id=' + me.id))).json()) as { lv: number; dps?: number; dp?: number; sup?: number; pl?: number; own?: Looks | null }; me.dp = Number(r.dp) || 0; me.sup = Math.max(0, Math.min(7, Number(r.sup) || 0)); me.pl = r.pl === 5 ? 5 : 0; me.own = r.own ?? null; me.lv = r.lv; me.dps = Number(r.dps) || 0; me.lvT = now; } catch { me.sup = me.sup ?? 0; }
+      try { const r = (await (await this.env.PLAYER.get(this.env.PLAYER.idFromName(me.id)).fetch(new Request('https://p/lv?id=' + me.id))).json()) as { lv: number; dps?: number; dp?: number; sup?: number; pl?: number; own?: Looks | null; cls?: string }; me.dp = Number(r.dp) || 0; me.sup = Math.max(0, Math.min(7, Number(r.sup) || 0)); me.pl = r.pl === 5 ? 5 : 0; me.own = r.own ?? null; me.cls = String(r.cls ?? ''); me.lv = r.lv; me.dps = Number(r.dps) || 0; me.lvT = now; } catch { me.sup = me.sup ?? 0; }
       me.supT = now; (ws as WSX).serializeAttachment(me);
     }
     return me.sup ?? 0;
@@ -1629,12 +1629,12 @@ export class Room {
   // 👥 (a map room) party friends near each other: every 5 s the room counts, for each hero in a party, the friends within
   // PARTY_NEAR here (alive) and tells that hero's Player (the EXP bonus on its kills) — only when it changed, or again every
   // ~20 s while it lasts. Which heroes are in a party comes from the chat-world room (asked at most every 15 s).
-  pT = 0; pg: { t: number; g: Record<string, string[]> } | null = null; pn = new Map<string, { n: number; t: number }>();
+  pT = 0; pg: { t: number; g: Record<string, string[]> } | null = null; pn = new Map<string, { n: number; ham?: boolean; t: number }>();
   /** ✚ the last party heal each hero sent (one per PHEAL_MIN_MS) */
   phealT = new Map<string, number>();
   private partyTick(room: string, now: number) {
     if (now - this.pT < 5000) return; this.pT = now;
-    const ps = this.players();
+    const ps = this.players(), cls = new Map(this.all().map(x => [x.a.id, x.a.cls ?? ''] as [string, string]));
     this.state.waitUntil?.((async () => {
       if (ps.length >= 2 && (!this.pg || now - this.pg.t > 15000)) {
         try { const j = await (await this.env.ROOM.get(this.env.ROOM.idFromName('chat-world')).fetch(new Request('https://r/pgroups', { method: 'POST', body: JSON.stringify({ room, ps: ps.map(p => ({ id: p.id, lv: p.lv })) }) }))).json() as { g: Record<string, string[]> }; this.pg = { t: now, g: j.g ?? {} }; }
@@ -1644,11 +1644,12 @@ export class Room {
       const ids = new Set([...ps.map(p => p.id), ...this.pn.keys()]);
       for (const id of ids) {
         const p = ps.find(q => q.id === id), mem = g[id] ?? [];
-        const n = !p || p.hp <= 0 ? 0 : ps.filter(q => q.id !== id && q.hp > 0 && mem.includes(q.id) && Math.hypot(q.x - p.x, q.y - p.y) <= PARTY_NEAR).length;
+        const near = !p || p.hp <= 0 ? [] : ps.filter(q => q.id !== id && q.hp > 0 && mem.includes(q.id) && Math.hypot(q.x - p.x, q.y - p.y) <= PARTY_NEAR), n = near.length;
+        const ham = n > 0 && [id, ...near.map(q => q.id)].some(k => cls.get(k) === 'cleric');   // (🔨 a hammer among us — the hammer itself too)
         const last = this.pn.get(id);
-        if ((last?.n ?? 0) === n && (n === 0 || now - (last?.t ?? 0) < 20000)) continue;
-        if (n) this.pn.set(id, { n, t: now }); else this.pn.delete(id);
-        await this.env.PLAYER.get(this.env.PLAYER.idFromName(id)).fetch(new Request('https://p/pnear?id=' + id, { method: 'POST', body: JSON.stringify({ n }) })).catch(() => undefined);
+        if ((last?.n ?? 0) === n && (last?.ham ?? false) === ham && (n === 0 || now - (last?.t ?? 0) < 20000)) continue;
+        if (n) this.pn.set(id, { n, ham, t: now }); else this.pn.delete(id);
+        await this.env.PLAYER.get(this.env.PLAYER.idFromName(id)).fetch(new Request('https://p/pnear?id=' + id, { method: 'POST', body: JSON.stringify({ n, ham }) })).catch(() => undefined);
       }
     })());
   }
@@ -3022,10 +3023,10 @@ export class Player {
     }
     if (u.pathname === '/pnote') { this.send(JSON.parse(await req.text())); return new Response('{}'); }   // 👥 (the chat-world room) a party note for the game
     if (u.pathname === '/pnear') {   // 👥 (the map room) this many party friends are near right now
-      const n = Math.max(0, Math.min(3, Math.floor(Number((JSON.parse(await req.text()) as { n?: number }).n) || 0)));
-      this.mem.pnear = n; this.mem.pnearT = Date.now(); this.send({ t: 'pnear', n, until: Date.now() + PNEAR_MS }); return new Response('{}');
+      const j = JSON.parse(await req.text()) as { n?: number; ham?: boolean }, n = Math.max(0, Math.min(3, Math.floor(Number(j.n) || 0))), ham = n > 0 && j.ham === true;
+      this.mem.pnear = n; this.mem.pham = ham; this.mem.pnearT = Date.now(); this.send({ t: 'pnear', n, ham, until: Date.now() + PNEAR_MS }); return new Response('{}');
     }
-    if (u.pathname === '/lv') return new Response(JSON.stringify({ dp: this.st ? divinePower(this.st as unknown as GameState) : 0, dps: this.st ? heroDps(this.st as unknown as GameState) : 0, own: this.st ? ownLooks(this.st as unknown as GameState) : null, lv: Number(this.st?.level) || 1, sup: this.st && !(this.st as { supHide?: boolean }).supHide ? supTier(this.st as unknown as GameState) : 0, pl: (this.st as { plateOn?: string } | null)?.plateOn === 's1' ? 5 : 0 }));   // (🎟 pl: the season plate worn)   // (rooms ask: the damage cap uses the server's level)
+    if (u.pathname === '/lv') return new Response(JSON.stringify({ dp: this.st ? divinePower(this.st as unknown as GameState) : 0, dps: this.st ? heroDps(this.st as unknown as GameState) : 0, own: this.st ? ownLooks(this.st as unknown as GameState) : null, lv: Number(this.st?.level) || 1, sup: this.st && !(this.st as { supHide?: boolean }).supHide ? supTier(this.st as unknown as GameState) : 0, pl: (this.st as { plateOn?: string } | null)?.plateOn === 's1' ? 5 : 0, cls: String(this.st?.cls ?? '') }));   // (🎟 pl: the season plate worn)   // (rooms ask: the damage cap uses the server's level)
     if (u.pathname === '/merge') {   // the game's save: only the harmless fields are taken (the first save of a new account seeds it)
       const body = JSON.parse(await req.text()) as { data?: St };
       if (!body.data || typeof body.data !== 'object' || typeof body.data.version !== 'number') return new Response(JSON.stringify({ error: 'data' }), { status: 400 });

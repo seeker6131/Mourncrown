@@ -94,3 +94,9 @@ export function bookFrom(j: unknown): PartyBook {
 }
 /** the map number of a map room name ('m12', 'm12-2', 'm500'): 0 = not a monster map */
 export const roomMap = (room: string) => { const m = /^m(\d+)/.exec(room ?? ''); return m ? Number(m[1]) : 0; };
+/** 🔨 (director 7 Dec "the hammer: the party gets much stronger, hits bosses harder — so nobody leaves it out") a hammer in
+ *  the party near you (the hammer itself too, with a friend near): DEF, boss damage and EXP up. The room says who is near
+ *  and of which class (from the Player — never what a game says); the game holds it in hamAura for derive() */
+export const HAM_DEF = 15, HAM_BOSS = 10, HAM_EXP = 10;
+export const hamAura = { until: 0 };
+export const hamOn = (now = Date.now()) => hamAura.until > now;

@@ -26,7 +26,7 @@ export const PASSIVES: PassiveDef[] = [
   { id: 'pm_ward', cls: 'mage', icon: '🛡', name: 'เกราะเวท', stat: 'def', per: 1.5, desc: 'พลังป้องกัน' },
   { id: 'pt_iron', cls: 'cleric', icon: '🛡', name: 'ผิวเหล็ก', stat: 'def', per: 2, desc: 'พลังป้องกัน' },
   { id: 'pt_vital', cls: 'cleric', icon: '❤', name: 'พลังชีวิต', stat: 'hp', per: 2.5, desc: 'เลือดสูงสุด' },
-  { id: 'pt_wrath', cls: 'cleric', icon: '🔨', name: 'โทสะ', stat: 'atk', per: 1, desc: 'พลังโจมตี' },
+  { id: 'pt_wrath', cls: 'cleric', icon: '🔨', name: 'โทสะ', stat: 'atk', per: 1.5, desc: 'พลังโจมตี' },
   { id: 'pt_drain', cls: 'cleric', icon: '🩸', name: 'เลือดลม', stat: 'leech', per: 0.5, desc: 'ดูดเลือด' },
 ];
 // 🌟 Form passives (director 29 Nov: "skills for every class line and every form — players must feel stronger for real, see
@@ -54,7 +54,7 @@ export const FORM_PASSIVES: FormPassiveDef[] = [
   { id: 'pt_faith', cls: 'cleric', tier: 1, icon: '✚', name: 'ใจศรัทธา', eff: [['regen', 0.2]], desc: lv => `ระหว่างสู้ ฟื้นเลือด ${r1(lv * 0.2)}% ของเลือดสูงสุด ทุก 1 วินาที`, val: lv => `${r1(lv * 0.2)}%/วิ` },
   { id: 'pt_thorns', cls: 'cleric', tier: 2, icon: '🌵', name: 'สะท้อนบาป', eff: [['thorns', 4]], desc: lv => `โดนมอนตี: สะท้อนดาเมจกลับใส่มอนตัวนั้น ${r1(lv * 4)}% ของดาเมจที่โดน`, val: lv => `${r1(lv * 4)}%` },
   { id: 'pt_guard', cls: 'cleric', tier: 3, icon: '👼', name: 'พรคุ้มภัย', eff: [['guard', 2]], desc: lv => `โดนตีจนเลือดหมด: ไม่ตาย ฟื้นเลือดทันที ${r1(lv * 2)}% (1 ครั้ง ทุก 60 วินาที)`, val: lv => `${r1(lv * 2)}%` },
-  { id: 'pt_judge', cls: 'cleric', tier: 4, icon: '🔨', name: 'ค้อนพิพากษา', eff: [['judge', 1.5]], desc: lv => `ตีธรรมดา มีโอกาส ${r1(lv * 1.5)}% ระเบิดแสงรอบตัว โดนมอนทุกตัวรอบๆ แรง 150% ของ ATK`, val: lv => `${r1(lv * 1.5)}%` },
+  { id: 'pt_judge', cls: 'cleric', tier: 4, icon: '🔨', name: 'ค้อนพิพากษา', eff: [['judge', 1.5], ['bossDmg', 3]], desc: lv => `ตีธรรมดา มีโอกาส ${r1(lv * 1.5)}% ระเบิดแสงรอบตัว โดนมอนทุกตัวรอบๆ แรง 150% ของ ATK และตีบอส / มอนทองแรงขึ้น ${r1(lv * 3)}%`, val: lv => `${r1(lv * 1.5)}% / ${r1(lv * 3)}%` },   // (director 7 Dec: the hammer smashes bosses — the same boss damage as the archer / mage form 5)
 ];
 export const FORM_PASSIVE_BY_ID: Record<string, FormPassiveDef> = Object.fromEntries(FORM_PASSIVES.map(p => [p.id, p]));
 /** the gold that unlocks the passive of form 2 / 3 / 4 / 5 (tier 1-4) */

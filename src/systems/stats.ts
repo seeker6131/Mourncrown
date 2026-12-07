@@ -1,4 +1,5 @@
 import { townBroken } from './town';
+import { hamOn, HAM_DEF, HAM_BOSS, HAM_EXP } from './party';
 import { itemDv } from './dvSlots';
 import { evExpNow } from './evExp';
 import { passiveBonus, formBonus, fpLevels } from './passives';
@@ -100,10 +101,12 @@ export function derive(s: GameState, paraK = 1): Derived {
   const tb = treeBonus(s, paraK);   // (🌳 the star tree's other nodes — never in PvP)
   g.aspd += tb.aspd; g.leech += tb.leech; g.move += tb.move; g.mf += tb.mf; g.exp += tb.exp + tb.exp2;
   const pb = passiveBonus(s);   // (⭐ class passives — systems/passives.ts)
+  const ham = hamOn();   // (🔨 a hammer in the party near — systems/party.ts)
+  if (ham) g.exp += HAM_EXP;
   g.crit += pb.crit; g.aspd += pb.aspd; g.leech += pb.leech;
   const atk = Math.round((8 + L * 2.5 + g.atk) * ab * (1 + (cb.atk ?? 0) * tf / 100) * (1 + pa.atk / 100) * (1 + tb.atk2 / 100) * (1 + pb.atk / 100));
   const matk = Math.round((6 + L * 2.5 + g.matk) * ab * (1 + (cb.matk ?? 0) * tf / 100) * (1 + pa.atk / 100) * (1 + tb.atk2 / 100) * (1 + pb.matk / 100));
-  const def = Math.round((L * 1 + g.def) * hb * (1 + ((cb.def ?? 0) * tf + (sbOn?.def ?? 0) + tow * 3 + (buff?.stat === 'def' ? buff.pct : 0) + (el?.def ?? 0) + (sf.def ?? 0) + tro.def + pa.def + pb.def) / 100));
+  const def = Math.round((L * 1 + g.def) * hb * (1 + ((cb.def ?? 0) * tf + (sbOn?.def ?? 0) + tow * 3 + (buff?.stat === 'def' ? buff.pct : 0) + (el?.def ?? 0) + (sf.def ?? 0) + tro.def + pa.def + pb.def + (ham ? HAM_DEF : 0)) / 100));
   const maxHp = Math.round((140 + L * 22 + g.hp) * hb * (1 + (el?.hp ?? 0) / 100) * (1 + (sf.hp ?? 0) / 100) * (1 + ((cb.hp ?? 0) * tf + tow * 2 + tro.hp + pa.hp + pb.hp) / 100));
   const fb = formBonus(s), rawCrit = 0.05 + (g.crit + pa.crit) / 100;
   const crit = Math.min(0.75, rawCrit);
@@ -119,7 +122,7 @@ export function derive(s: GameState, paraK = 1): Derived {
   return {
     maxHp, maxMp: Math.round((60 + L * 5 + g.mp) * (1 + pb.mp / 100)), atk: Math.round(atk * low), matk: Math.round(matk * low), def, crit,
     evade: 0.03 + (pb.evade + fb.evade + tb.evade) / 100,
-    critMul, pierce: Math.min(0.6, fb.pierce / 100), bossDmg: (fb.bossDmg + tb.boss) / 100, hitMul, critCap: rawCrit >= 0.75, aspdCap: rawInt <= 300,
+    critMul, pierce: Math.min(0.6, fb.pierce / 100), bossDmg: (fb.bossDmg + tb.boss + (ham ? HAM_BOSS : 0)) / 100, hitMul, critCap: rawCrit >= 0.75, aspdCap: rawInt <= 300,
     attackInterval,
     moveSpeed: Math.min(140, 92 * (1 + g.move / 100)),
     leech: Math.min(0.3, g.leech / 100),

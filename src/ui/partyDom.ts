@@ -5,7 +5,7 @@ import { tr } from '../core/i18n';
 import { bus } from '../core/events';
 import { askTrade } from './tradeDom';
 import { party, partyInvite, partyAnswer, partyLeave, partyKick, roomLabel, roomStage, myRoom, follow, setFollow } from '../net/party';
-import { PARTY_MAX, partyExpBonus } from '../systems/party';
+import { PARTY_MAX, partyExpBonus, HAM_DEF, HAM_BOSS, HAM_EXP } from '../systems/party';
 
 const esc = (t: string) => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 const BTN = 'border:0;border-radius:7px;color:#fff;font-size:13px;padding:6px 10px;cursor:pointer';
@@ -35,9 +35,10 @@ export function openParty(o: { me: () => string; nearby: () => Nearby[]; online:
       <div style="overflow-y:auto;padding:0 12px 10px">
         ${pv ? mem : `<div style="padding:8px 0;opacity:.8">${tr('ยังไม่มีปาร์ตี้ — ชวนผู้เล่นในแมพนี้ได้เลย')}</div>`}
         ${pv && near ? `<div style="margin:4px 0 8px;color:#9fffb0">✨ ${tr('เพื่อนอยู่ใกล้')}: ${near} — EXP +${partyExpBonus(near)}%</div>` : ''}
+        ${pv && near && party.hamNow() ? `<div style="margin:-4px 0 8px;color:#ffd08a">🔨 ${tr('ออร่าค้อน')}: DEF +${HAM_DEF}% • ${tr('ตีบอส')} +${HAM_BOSS}% • EXP +${HAM_EXP}%</div>` : ''}
         <div style="margin:10px 0 4px;font-size:13px;color:#d9b45a">${tr('ผู้เล่นในแมพนี้')}</div>
         ${near0 ? `<div style="font-size:13px;opacity:.7">${near0}</div>` : list.map(n => `<div style="display:flex;align-items:center;gap:6px;padding:4px 8px"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><span data-notr>${esc(n.name)}</span> <span style="opacity:.7">Lv${n.lv}</span></span><button data-trade="${n.id}" data-name="${esc(n.name)}" style="${BTN};background:#8a6a10">${tr('เทรด')}</button><button data-inv="${n.id}" ${can ? '' : 'disabled'} style="${BTN};background:${can ? '#2f6a3a' : '#444'}">${tr('เชิญ')}</button></div>`).join('')}
-        <div style="margin-top:10px;padding:8px;border-radius:8px;background:#1a1520;font-size:12px;line-height:1.5;opacity:.85">${tr('อยู่ใกล้กันในแมพเดียวกัน ได้ EXP เพิ่มจากมอนที่ตัวเองฆ่า')}: ${tr('เพื่อน 1 คน +10% • 2 คน +15% • 3 คน +20%')}<br>${tr('ทองและไอเท็มเป็นของคนที่ได้ ไม่มีการแบ่ง')}</div>
+        <div style="margin-top:10px;padding:8px;border-radius:8px;background:#1a1520;font-size:12px;line-height:1.5;opacity:.85">${tr('อยู่ใกล้กันในแมพเดียวกัน ได้ EXP เพิ่มจากมอนที่ตัวเองฆ่า')}: ${tr('เพื่อน 1 คน +10% • 2 คน +15% • 3 คน +20%')}<br>🔨 ${tr('มีสายค้อนอยู่ใกล้ (รวมตัวค้อนเอง): ทั้งปาร์ตี้ได้')} DEF +${HAM_DEF}% • ${tr('ตีบอส')} +${HAM_BOSS}% • EXP +${HAM_EXP}%<br>${tr('ทองและไอเท็มเป็นของคนที่ได้ ไม่มีการแบ่ง')}</div>
         ${pv ? `<button class="leave" style="${BTN};background:#6a2a2a;width:100%;margin-top:10px">${tr('ออกจากปาร์ตี้')}</button>` : ''}
       </div>`;
     p.querySelector<HTMLButtonElement>('.x')!.onclick = closeParty;

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { newBook, invite, answer, leave, partyOf, sweep, view, bookJson, bookFrom, partyExpBonus, nearFriends, PARTY_MAX, PARTY_IDLE_MS, INVITE_MS } from '../src/systems/party';
+import { newBook, invite, answer, leave, partyOf, sweep, view, bookJson, bookFrom, partyExpBonus, nearFriends, PARTY_MAX, PARTY_IDLE_MS, INVITE_MS, hamAura } from '../src/systems/party';
+import { derive } from '../src/systems/stats';
 import { startNewGame } from '../src/core/save';
 import { handlers, useMem, newMem } from '../src/server/handlers';
 import { STAGES } from '../src/world/stages';
@@ -60,5 +61,14 @@ describe('👥 party EXP bonus: friends near (counted by the map room), on your 
     expect(r.partyExp).toBe(Math.round(r.exp * 0.15));
     const late = handlers.kill(s, args(13), { now: 40000, rnd: () => 0.5 }) as { partyExp: number };
     expect(late.partyExp).toBe(0);
+  });
+  it('🔨 a hammer near: +10% more EXP on top (the room says so), and the DEF / boss damage in derive', () => {
+    const mob = STAGES[0].land.mobs[0], args = (sid: number) => ({ sid, kind: mob.kind, key: mob.key, name: mob.name, size: mob.size, boss: false, share: 1, n: 1 });
+    const m = newMem(); useMem(m); const s = startNewGame(); s.level = 5;
+    m.pnear = 1; m.pham = true; m.pnearT = 1000;
+    const r = handlers.kill(s, args(21), { now: 2000, rnd: () => 0.5 }) as { exp: number; partyExp: number };
+    expect(r.partyExp).toBe(Math.round(r.exp * 0.2));
+    const d0 = derive(s); hamAura.until = Date.now() + 30000; const d1 = derive(s); hamAura.until = 0;
+    expect(d1.bossDmg - d0.bossDmg).toBeCloseTo(0.1); expect(d1.def).toBeGreaterThan(d0.def);
   });
 });

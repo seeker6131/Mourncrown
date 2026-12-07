@@ -57,7 +57,7 @@ import { openOffFarm } from '../ui/offFarmDom';
 import '../ui/paidDom';   // (💳 the 'top-up arrived' popup listens for the server)
 import { PASS_FLAGS } from '../systems/seasonPass';
 import { accountId, isAdmin, arenaStatus } from '../net/cloud';
-import { partyExpBonus } from '../systems/party';
+import { partyExpBonus, HAM_DEF, HAM_BOSS, HAM_EXP } from '../systems/party';
 import { play } from '../net/play';
 import { accountToken, SERVER, googleLinked, accountName } from '../net/cloud';
 import { askName } from '../net/namePrompt';
@@ -724,7 +724,7 @@ ${tr('ตีกันได้ทุกคน')}`, 7.5, '#ffb0a0', { backgroundC
       const draw = () => {
         const p = party.p, me = myId(); if (!p) { pt.setText('').setVisible(false); return; }
         const n = party.nearNow(), rows = p.members.filter(m => m.id !== me).map(m => `${m.id === p.leader ? '👑' : '•'} ${m.name} Lv${m.lv} · ${tr(roomLabel(m.room))}`);
-        pt.setData('noTr', true).setText([...rows, n ? `✨ EXP +${partyExpBonus(n)}%` : '', follow.id ? `👣 ${tr('กำลังเดินตาม')} ${follow.name} (${tr('ขยับเพื่อเลิก')})` : ''].filter(Boolean).join('\n') || tr('รอเพื่อนตอบรับ...')).setVisible(true);
+        pt.setData('noTr', true).setText([...rows, n ? `✨ EXP +${partyExpBonus(n) + (party.hamNow() ? HAM_EXP : 0)}%` : '', n && party.hamNow() ? `🔨 ${tr('ออร่าค้อน')} DEF +${HAM_DEF}% ${tr('ตีบอส')} +${HAM_BOSS}%` : '', follow.id ? `👣 ${tr('กำลังเดินตาม')} ${follow.name} (${tr('ขยับเพื่อเลิก')})` : ''].filter(Boolean).join('\n') || tr('รอเพื่อนตอบรับ...')).setVisible(true);
       };
       const onInv = () => inviteCard();
       bus.on('party:changed', draw); bus.on('party:inv', onInv); this.events.once('shutdown', () => { bus.off('party:changed', draw); bus.off('party:inv', onInv); });
