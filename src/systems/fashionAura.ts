@@ -9,6 +9,7 @@ export const FAURAS: FAura[] = [
   { id: 'forest', name: 'ป่าวิญญาณ', desc: 'วงรากไม้เรือง ใบไม้หมุนลอย' },
   { id: 'storm', name: 'อัสนีม่วง', desc: 'วงสายฟ้า ประกายไฟฟ้าแตกปะทุ' },
   { id: 'xmas', name: 'ค่ำคืนคริสต์มาส', desc: 'พวงหรีดฮอลลี่ใต้เท้า หิมะโปรยกับประกายแดงทอง', gift: true },   // 🎄 (director 27 Nov) free for everyone 27 Nov – 5 Dec, by letter
+  { id: 'egg', name: 'ไข่ปาฏิหาริย์', desc: 'วงไข่ระบายสีใต้เท้า ไข่จิ๋วลอยวนขึ้นฟ้า', gift: true },   // 🥚 (director 7 Dec) the egg event's prize, never sold
   { id: 'blossom', name: 'บุปผาราตรี', desc: 'วงดอกไม้ กลีบชมพูปลิวว่อน' },
 ];
 export const FAURA_BY_ID: Record<string, FAura> = Object.fromEntries(FAURAS.map(a => [a.id, a]));

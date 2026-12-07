@@ -12,6 +12,8 @@ import { cvCostOf, cvTarget, cvCheck, CV_LINES } from '../systems/wpnConvert';
 import { FUSE_NEED, FUSE_GOLD, fuseOk, fuseCheck } from '../systems/gearFuse';
 import { altarOk, altarPtsOf, ALTAR_SHOP } from '../systems/altar';
 import { AC, altarFetch, altarTake, altarLiveC, altarLeft } from './altarClient';
+import { EC, eggFetch, eggLiveC, eggsOf, eggLeft } from './eggClient';
+import { EGG_SHOP, EGG_MELT, eggMeltOk, eggMeltOf } from '../systems/eggEvent';
 /** 🔥 is fusion open (the back office switch — server/worker.ts fuseOn); asked at most once a minute while the smithy is open */
 const fuseGate = { on: false, t: 0 };
 import { openWiki } from './wiki';
@@ -117,7 +119,7 @@ import { buildGuild, buildStash, buildTrophy, type GuildTab, type GuildHost } fr
 import type { DefenseId } from '../data/guild';
 import { GEAR_SLOTS, isGearType, SLOT_TH, type EquipSlot } from '../data/items';
 
-type PanelId = 'altar' | 'clsTicket' | 'chars' | 'charsend' | 'wardrobe' | 'bag' | 'stats' | 'quest' | 'menu' | 'shop' | 'smith' | 'dialog' | 'plot' | 'job' | 'forms' | 'uiopt' | 'stages' | 'premium' | 'market' | 'alchemy' | 'login' | 'collection' | 'dungeon' | 'profile' | 'guild' | 'stash' | 'trophy' | 'bounty' | 'mounts' | 'potion' | 'farm' | 'cbt' | 'mail' | 'lootopt' | 'wheel' | 'pick' | 'dwheel' | 'wslot' | 'refer' | 'sup' | 'tower';
+type PanelId = 'egg' | 'altar' | 'clsTicket' | 'chars' | 'charsend' | 'wardrobe' | 'bag' | 'stats' | 'quest' | 'menu' | 'shop' | 'smith' | 'dialog' | 'plot' | 'job' | 'forms' | 'uiopt' | 'stages' | 'premium' | 'market' | 'alchemy' | 'login' | 'collection' | 'dungeon' | 'profile' | 'guild' | 'stash' | 'trophy' | 'bounty' | 'mounts' | 'potion' | 'farm' | 'cbt' | 'mail' | 'lootopt' | 'wheel' | 'pick' | 'dwheel' | 'wslot' | 'refer' | 'sup' | 'tower';
 
 const NPC_INFO: Record<string, { name: string; tex: string }> = {
   elder: { name: 'ผู้เฒ่าอัลดริค', tex: 'npc_elder' },
@@ -230,6 +232,7 @@ export class Panels implements GuildHost {
       case 'dialog': this.buildDialog(c); break;
       case 'shop': this.buildShop(c); break;
       case 'smith': this.buildSmith(c); break;
+      case 'egg': this.buildEgg(c); break;
       case 'altar': this.buildAltar(c); break;
       case 'uiopt': this.buildUiOpt(c); break;
       case 'stages': this.buildStages(c); break;
@@ -2854,6 +2857,78 @@ export class Panels implements GuildHost {
       };
       if (isOnline()) actServer('gearFuse', a).then(done); else done(act('gearFuse', a));
     }, { size: 10, color: 0x6a3a1a, disabled: !!why }));
+  }
+  // ---------------- 🥚 THE EGG EVENT (systems/eggEvent.ts; the village elder, 5 days) ----------------
+  eggTab: 'shop' | 'melt' = 'shop'; eggSel = new Set<number>(); eggOk2 = false; eggBuyOk = '';
+  buildEgg(c: Phaser.GameObjects.Container) {
+    const s = S(), k = this.k, ui = this.ui, me = EC.info?.me, live = eggLiveC(), eggs = eggsOf(s);
+    eggFetch(() => { if (this.cur === 'egg') this.rebuild(); });
+    const W = Math.min(560, ui.VW - 20), H = 334;
+    const { x, y, g } = this.window(c, W, H, '🥚 งานไข่ปาฏิหาริย์ • ผู้เฒ่า');
+    ([['shop', '🛒 แลกของ'], ['melt', '🔥 หลอม L / SL']] as const).forEach(([tb, nm], j) => c.add(k.button(x + 14 + j * 100, y + 26, 96, 20, nm, () => { sfx.click(); this.eggTab = tb; this.eggOk2 = false; this.eggBuyOk = ''; this.rebuild(); }, { size: 8.5, color: this.eggTab === tb ? 0x6a4a10 : 0x2a1d12 })));
+    { const talk = (this as unknown as { altarElder?: () => void }).altarElder; if (talk) c.add(k.button(x + 14 + 2 * 100, y + 26, 92, 20, '💬 คุยเรื่องอื่น', () => { sfx.click(); this.close(); talk(); }, { size: 8, color: 0x2a2a3a })); }
+    c.add(this.ico(x + W - 26, y + 36, 'icon_ev_egg', 22)); c.add(k.text(x + W - 40, y + 29, `ไข่ของฉัน ${eggs.toLocaleString()}`, 10, '#ffe8a0').setOrigin(1, 0));
+    const top = y + 56;
+    c.add(k.text(x + W / 2, y + H - 18, live ? `⏳ งานเหลือ ${eggLeft()} • ไข่ดรอปจากมอนทุกแมพ (บอสได้เยอะกว่า)` : '⏹ งานไข่ปิดแล้ว', 8, live ? '#c8b898' : '#ff9a6a').setOrigin(0.5));
+    const err = (r: unknown, def: string) => { sfx.error(); bus.emit(EV.TOAST, ({ closed: 'งานปิดแล้ว', offline: 'ต่อเน็ตก่อน แล้วลองใหม่', equipped: 'ถอดของที่ใส่อยู่ก่อน', blessed: 'ชิ้นที่ผนึกหัวใจเทพหลอมไม่ได้', rarity: 'หลอมได้แค่ Legend / SL', bag: 'กระเป๋าเต็ม', eggs: 'ไข่ไม่พอ', day: 'วันนี้ครบแล้ว', ever: 'ครบแล้ว', owned: 'มีออร่านี้แล้ว', week: 'ตัวละครนี้ได้ SSL ไปแล้วสัปดาห์นี้ — รอสัปดาห์หน้า', sslOut: 'SSL รอบนี้หมดแล้ว ไข่ไม่หาย ลองใหม่พรุ่งนี้', mail: 'จดหมายเต็ม — ลบจดหมายเก่าก่อน' } as Record<string, string>)[(r as { refused?: string })?.refused ?? ''] ?? def, '#ff8a6a'); };
+    if (this.eggTab === 'shop') {
+      EGG_SHOP.forEach((e, n) => {
+        const ry = top + n * 46, used = e.day ? me?.buys[e.id] ?? 0 : e.ever ? me?.ever[e.id] ?? 0 : 0, lim = e.day ?? e.ever, full = !!lim && used >= lim, ask = this.eggBuyOk === e.id;
+        g.fillStyle(0x0a0705, 0.5).fillRoundedRect(x + 12, ry, W - 24, 42, 4);
+        c.add(k.text(x + 20, ry + 5, e.name, 10, e.id === 'ssl' ? '#ffb0ff' : e.id === 'sl' ? '#ff9cff' : '#ffe7a0'));
+        c.add(k.text(x + 20, ry + 22, `${e.desc}${lim ? ` • ${e.day ? 'วันนี้' : 'ทั้งงาน'} ${used}/${lim}` : ''}`, 7.5, '#c8b898', { wordWrap: { width: W - 150 } }));
+        c.add(k.button(x + W - 118, ry + 9, 102, 24, full ? 'ครบแล้ว' : ask ? 'ยืนยันแลก!' : `🥚 ${e.cost.toLocaleString()}`, () => {
+          if (this.busyAct || full || !live) return;
+          if (eggs < e.cost) { sfx.error(); bus.emit(EV.TOAST, 'ไข่ไม่พอ — ฟาร์มมอน หรือหลอม L / SL', '#ff9a6a'); return; }
+          if (e.cost >= 3000 && !ask) { sfx.click(); this.eggBuyOk = e.id; this.rebuild(); return; }   // (big ones: tap twice)
+          this.busyAct = true; this.eggBuyOk = '';
+          void callServer('eggBuy', { id: e.id }).then(r => {
+            this.busyAct = false;
+            if (!r || refused(r as never)) { err(r, 'แลกไม่สำเร็จ'); this.rebuild(); return; }
+            const o = r as { mine: number; gold?: number; item?: string; aura?: string; sl?: { id: string; set: string }; ssl?: { id: string; set?: string } };
+            if (me) { me.n = o.mine; if (e.day) me.buys[e.id] = (me.buys[e.id] ?? 0) + 1; if (e.ever) me.ever[e.id] = (me.ever[e.id] ?? 0) + 1; }
+            sfx.levelUp();
+            bus.emit(EV.TOAST, o.ssl ? `🌈 ได้ SSL ${itemDef(o.ssl.id).name}! เปิดที่ 📬 จดหมาย` : o.sl ? `✦ ได้ SL ${itemDef(o.sl.id).name} (${SETS[o.sl.set]?.name ?? ''})! เปิดที่ 📬 จดหมาย` : o.aura ? '🥚 ได้ออร่าไข่ปาฏิหาริย์! ใส่ให้แล้ว (ถอดได้ที่หน้าออร่า)' : o.gold ? `💰 ได้ทอง ${o.gold.toLocaleString()}` : `ได้ ${o.item ? itemDef(o.item).name : e.name}`, '#9fffb0');
+            saveGame(s); bus.emit(EV.STATE_CHANGED); this.rebuild();
+          });
+        }, { size: 8.5, color: ask ? 0x8a2a1a : 0x5a3a10, disabled: full || !live || eggs < e.cost }));
+      });
+    } else {
+      this.eggSel.forEach(u => { if (eggMeltOk(s, u)) this.eggSel.delete(u); });
+      const cand = s.inventory.filter(it => !eggMeltOk(s, it.uid)).sort((a, b) => rarOf(a) - rarOf(b));
+      const cols = 8, cs = 28, per = cols * 7, list = cand.slice(0, per);
+      if (!cand.length) c.add(k.text(x + 14 + cols * (cs + 3) / 2, top + 60, 'ไม่มีของที่หลอมได้\n(Legend / SL ที่ไม่ได้ใส่)', 8.5, '#a89878', { align: 'center' }).setOrigin(0.5));
+      list.forEach((it, n) => {
+        const cx = x + 14 + (n % cols) * (cs + 3), cy = top + Math.floor(n / cols) * (cs + 3), on = this.eggSel.has(it.uid);
+        k.iconSlot(g, cx, cy, cs, RARITY_COLORS[rarOf(it)], false); c.add(this.ico(cx + cs / 2, cy + cs / 2, `icon_${itemDef(it.id).icon}`, cs));
+        if (it.upg && !k.glyphs(c, cx + cs - 2, cy + 1.5, '+' + it.upg, 7, 1)) c.add(k.text(cx + cs - 2, cy + 1, `+${it.upg}`, 7, '#ffd84a').setOrigin(1, 0));
+        if (it.set) c.add(k.text(cx + 2, cy + cs - 9, '⚜', 7, '#9fffb0'));
+        if (on) { g.lineStyle(2, 0xffd84a, 1).strokeRect(cx + 1, cy + 1, cs - 2, cs - 2); c.add(k.text(cx + cs / 2, cy + cs / 2, '🥚', 12).setOrigin(0.5)); }
+        const z = ui.add.zone(cx, cy, cs, cs).setOrigin(0).setInteractive(); z.on('pointerup', () => { sfx.click(); this.eggOk2 = false; if (on) this.eggSel.delete(it.uid); else this.eggSel.add(it.uid); this.rebuild(); }); c.add(z);
+      });
+      const dx = x + 14 + cols * (cs + 3) + 8, dw = x + W - 14 - dx;
+      c.add(k.text(dx, top, `Legend ${EGG_MELT[4]} • SL ${EGG_MELT[5]} ไข่\nตีบวกแล้ว +10% ต่อ +1 • ชิ้นเซ็ตหลอมได้`, 7.5, '#ffe7a0', { lineSpacing: 2 }));
+      const half = (dw - 4) / 2;
+      c.add(k.button(dx, top + 30, half, 20, 'Legend (ไม่ใช่เซ็ต)', () => { sfx.click(); this.eggOk2 = false; for (const it of cand) if (rarOf(it) === 4 && !it.set) this.eggSel.add(it.uid); this.rebuild(); }, { size: 7, color: 0x5a3a10 }));
+      c.add(k.button(dx + half + 4, top + 30, half, 20, 'ล้าง', () => { this.eggSel.clear(); this.eggOk2 = false; this.rebuild(); }, { size: 7.5 }));
+      const sel = [...this.eggSel], tot = sel.reduce((a, u) => a + eggMeltOf(s.inventory.find(q => q.uid === u)!), 0), big = sel.some(u => { const q = s.inventory.find(v => v.uid === u)!; return rarOf(q) >= 5 || !!q.set; });
+      c.add(k.text(dx, top + 58, `เลือก ${sel.length} ชิ้น = 🥚 ${tot.toLocaleString()}${big ? '\n⚠ มี SL / ชิ้นเซ็ต — หลอมแล้วหายถาวร' : ''}`, 8.5, big ? '#ffb080' : '#e8dcc0', { lineSpacing: 2, wordWrap: { width: dw } }));
+      c.add(k.text(dx, top + 92, 'SL และชิ้นเซ็ต ต้องแตะเลือกเองทีละชิ้น (กันกดพลาด)', 7, '#a89878', { wordWrap: { width: dw } }));
+      c.add(k.button(dx, top + 116, dw, 28, !sel.length ? 'แตะของทางซ้ายเพื่อเลือก' : this.eggOk2 ? `ยืนยัน! หลอม ${sel.length} ชิ้น` : `🔥 หลอม ${sel.length} ชิ้น (+${tot.toLocaleString()} ไข่)`, () => {
+        if (!sel.length || !live || this.busyAct) return;
+        if (!this.eggOk2) { this.eggOk2 = true; this.rebuild(); return; }
+        this.busyAct = true;
+        void callServer('eggMelt', { uids: sel }).then(r => {
+          this.busyAct = false; this.eggOk2 = false;
+          if (!r || refused(r as never)) { err(r, 'หลอมไม่สำเร็จ — ลองใหม่'); eggFetch(undefined, true); this.rebuild(); return; }
+          const o = r as { eggs: number; n: number; mine: number };
+          if (EC.info?.me) EC.info.me.n = o.mine;
+          s.inventory = s.inventory.filter(q => !sel.includes(q.uid));
+          this.eggSel.clear(); sfx.levelUp(); bus.emit(EV.TOAST, `🔥 หลอม ${o.n} ชิ้น ได้ 🥚 ${o.eggs.toLocaleString()} ไข่!`, '#ffe8a0'); saveGame(s); bus.emit(EV.STATE_CHANGED); this.rebuild();
+        });
+      }, { size: 9, color: this.eggOk2 ? 0x8a2a1a : 0x7a3a10, disabled: !sel.length || !live }));
+      if (cand.length > per) c.add(k.text(x + 14, top + 7 * (cs + 3) + 2, `แสดง ${per} จาก ${cand.length} ชิ้น — หลอมแล้วจะเห็นที่เหลือ`, 7, '#a89878'));
+    }
   }
   // ---------------- 🔥 THE ALTAR OF THE GODS (systems/altar.ts; the village elder, 3-day event) ----------------
   altarTab: 'give' | 'shop' | 'top' = 'give'; altarSel = new Set<number>(); altarOk2 = false; altarSet = 'root'; altarTopL: { name: string; pts: number }[] | null = null; altarTopAt = 0;

@@ -60,6 +60,7 @@ import { isRaid, isHeaven, heavenStage, isWbMap, isArena, HEAVEN, HEAVEN_BANDS, 
 import { divinePower, divMapOf, divK, GOD_WEAPON, GOD_PIECE, pullGodPay, pullGod, dvToSlots, SSL_SERVER_WEEK, SSL_SET, sslAllowed, sslWeekLeft, sslTake } from '../src/systems/divine';
 import { LAND_SET } from '../src/data/sets';
 import { setBlocked } from '../src/systems/luckySet';
+import { EGG_ID, EGG_START, EGG_END, EGG_SW, EGG_SHOP, eggOpen, eggMe, eggMelt, eggBuyCheck, eggPay, eggGive, eggSlPiece } from '../src/systems/eggEvent';
 import { grantComp, COMP_V } from '../src/systems/compGift';
 import { arenaEnds, arenaFightAt, arenaPhase, arenaRows, arenaResult, ARENA_RESPAWN_MS, ARENA_SHIELD_MS, type ArenaScore, type ArenaSession } from '../src/systems/arena';
 import { WB_EV_FIRST, WB_DAYS, WB_HP, WB_MIN, WB_BANDS, wbBand, wbOpen, milesCrossed, giveWb, rankReward, fmtDmg, type WbEv } from '../src/systems/worldBoss';
@@ -176,6 +177,13 @@ async function altarTop(env: Env) {
   return { top: altarTopC.v };
 }
 let wallC: { at: number; v: { name: string; tier: number }[] } | null = null;   // (👑 the supporters' wall, cached in this worker)
+/** 🥚 the egg event's back-office switch (kv 'egg_off'), read at most every 30 s — EGG_SW tells the rules (src/systems/eggEvent.ts) */
+let eggSwT = 0;
+async function eggState(env: Env, fresh = false) {
+  if (!fresh && Date.now() - eggSwT < 30000) return;
+  eggSwT = Date.now();
+  try { const r = await env.DB.prepare("SELECT v FROM kv WHERE k = 'egg_off'").first<{ v: string }>(); EGG_SW.off = r?.v === 'on'; } catch { eggSwT -= 20000; }
+}
 async function kvSet(env: Env, k: string, v: string) { await env.DB.prepare('INSERT INTO kv (k, v, at) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, at = excluded.at').bind(k, v, Date.now()).run(); }
 // 🏆 the weekly boards (src/systems/weekly.ts): read from the saves (the server writes `wk` / `wkPrev`); real players only —
 //  not the admin, not banned, not the AI's test heroes (the same rule as the back office)
@@ -975,6 +983,12 @@ export default {
           return json(req, { n, max: 12, def: BOT_ROOM_MAX, now: per.reduce((a, q) => a + q.k, 0), rooms: per });
         }
         // 🎁 the skin chest event (src/systems/skinGacha.ts): start now for N days (default 7) / stop
+        if (path === '/admin/egg') {   // 🥚 the egg event: status, stop / resume (the window is in src/systems/eggEvent.ts)
+          if (req.method === 'POST') { const b = await req.json().catch(() => ({})) as { off?: boolean }; if (b.off !== undefined) { await kvSet(env, 'egg_off', b.off ? 'on' : 'off'); await flag(env, me.id, 'admin:egg', b.off ? 'stop' : 'resume'); } }
+          await eggState(env, true);
+          const rows = (await env.DB.prepare('SELECT k, v FROM kv WHERE k LIKE ?').bind(`egg_%:${EGG_ID}:%`).all<{ k: string; v: string }>().catch(() => ({ results: [] }))).results ?? [];
+          return json(req, { open: eggOpen(), off: EGG_SW.off, start: EGG_START, end: EGG_END, counts: Object.fromEntries(rows.map(r => [r.k.replace(`:${EGG_ID}`, ''), Number(r.v) || 0])) });
+        }
         if (path === '/admin/altar') {   // 🔥 the altar event: status, stop / resume (the event's window is in src/systems/altar.ts)
           if (req.method === 'POST') { const b = await req.json().catch(() => ({})) as { off?: boolean }; if (b.off !== undefined) { await kvSet(env, 'altar_off', b.off ? 'on' : 'off'); await flag(env, me.id, 'admin:altar', b.off ? 'stop' : 'resume'); } }
           const c = await altarState(env, true);
@@ -2529,6 +2543,48 @@ export class Player {
     return { r: { ok: true, ...res }, own: this.diff(b) };
   }
   /** 📣 open post-event boxes (systems/promoBox.ts): the server rolls; gear goes to the mailbox; an SL / a set is told to everyone */
+  /** 🥚 the egg event as this hero sees it (systems/eggEvent.ts) */
+  private async eggInfo(): Promise<{ r: unknown; own: St }> {
+    await eggState(this.env); const st = this.st as unknown as GameState, now = Date.now(), b = this.snap();
+    const me = eggOpen(now) || (st as { eggEv?: { ev: number } }).eggEv?.ev === EGG_ID ? eggMe(st, now) : null;
+    return { r: { live: eggOpen(now), start: EGG_START, end: EGG_END, me: me ? { n: me.n, got: me.got, melted: me.melted, buys: me.buys, ever: me.ever } : null }, own: this.diff(b) };
+  }
+  /** 🥚 melt Legend / SL pieces into eggs, or buy at the egg shop — the SSL comes out of the server's weekly SSL total
+   *  (the same D1 count as the divine bosses' — sslGrant), the SL / SSL go to the mailbox (a full bag never loses them) */
+  private async eggDo(op: 'melt' | 'buy', a: Record<string, unknown>): Promise<{ r: unknown; own: St }> {
+    await eggState(this.env); const st = this.st as unknown as GameState, now = Date.now();
+    if (!eggOpen(now)) return { r: { refused: 'closed' }, own: {} };
+    const b = this.snap(), eb = this.eSnap(), bump = (k: string, n: number) => this.env.DB.prepare("INSERT INTO kv (k, v, at) VALUES (?1, ?2, ?3) ON CONFLICT(k) DO UPDATE SET v = CAST(CAST(kv.v AS INTEGER) + ?2 AS TEXT), at = ?3").bind(k, String(n), now).run().catch(() => null);
+    if (op === 'melt') {
+      const r = eggMelt(st, a.uids, now); if ('refused' in r) return { r, own: {} };
+      for (const [rar, k] of Object.entries(r.by)) await bump(`egg_melt${rar}:${EGG_ID}:n`, k);
+      if (r.eggs >= 2000) await flag(this.env, this.id, 'egg:melt', `${r.n} pieces → ${r.eggs} eggs`);
+      this.eAdd('eggMelt', eb); this.dirty = true; await this.later();
+      return { r, own: this.diff(b) };
+    }
+    const id = String(a.id ?? ''), f = eggBuyCheck(st, id, now); if (f) return { r: { refused: f }, own: {} };
+    let got: Record<string, unknown>;
+    const name = String((st as { name?: string }).name ?? 'ผู้เล่น'), say = (text: string) => this.state.waitUntil?.(this.env.ROOM.get(this.env.ROOM.idFromName('chat-world')).fetch(new Request('https://r/say', { method: 'POST', body: JSON.stringify({ text }) })));
+    if (id === 'ssl') {
+      if (sslWeekLeft(st, now) <= 0) return { r: { refused: 'week' }, own: {} };   // (one SSL a character a week — the same rule as the drops)
+      const k = 'ssl_week:' + weekId(now), cap = Math.min(SSL_SERVER_WEEK, sslAllowed(now));
+      const row = await this.env.DB.prepare("INSERT INTO kv (k, v, at) VALUES (?1, '1', ?2) ON CONFLICT(k) DO UPDATE SET v = CAST(kv.v AS INTEGER) + 1, at = ?2 WHERE CAST(kv.v AS INTEGER) + 1 <= ?3 RETURNING v").bind(k, now, cap).first<{ v: string }>().catch(() => null);
+      if (!row || Number(row.v) > cap) return { r: { refused: 'sslOut' }, own: {} };   // (the server's SSL for now are all out: the eggs stay)
+      const lsets = Object.values(LAND_SET), set = !setBlocked(st, now) && Math.random() < SSL_SET ? lsets[Math.floor(Math.random() * lsets.length) % lsets.length] : undefined;
+      const slot = GEAR_SLOTS[Math.floor(Math.random() * GEAR_SLOTS.length) % GEAR_SLOTS.length], pb = pickBase(Math.random, 5, st.cls, slot), g = makeGear(Math.random, pb.id, SSL);
+      if (!addLootMail(st, { from: '🥚 งานไข่', title: `SSL! ${pb.name}`, text: 'แลกด้วยไข่ 10,000 ฟอง — ของระดับ SSL หายากที่สุดในเกม' }, [{ id: pb.id, qty: 1, rar: g.rar, aff: g.aff, ...(set ? { set } : {}) }], now)) return { r: { refused: 'mail' }, own: {} };
+      sslTake(st, now); got = { ssl: { id: pb.id, ...(set ? { set } : {}) } };
+      await flag(this.env, this.id, 'ssl', `${pb.id}${set ? ' set ' + set : ''} egg shop (week ${row.v}/${cap})`);
+      say(`🌈 ${name} แลกไข่ได้ของระดับ SSL — ${pb.name}${set ? ' (' + SETS[set].name + ')' : ''}!`);
+    } else if (id === 'sl') {
+      const p = eggSlPiece(st, Math.random);
+      if (!addLootMail(st, { from: '🥚 งานไข่', title: `SL! ${p.base.name}`, text: `แลกด้วยไข่ — ชิ้นเซ็ต ${SETS[p.loot.set]?.name ?? ''}` }, [p.loot], now)) return { r: { refused: 'mail' }, own: {} };
+      got = { sl: { id: p.base.id, set: p.loot.set } };
+    } else { const g = eggGive(st, id); if (!g) return { r: { refused: 'bag' }, own: {} }; got = g; }
+    const mine = eggPay(st, id, now); await bump(`egg_buy_${id}:${EGG_ID}:n`, 1);
+    this.eAdd('eggBuy', eb); this.dirty = true; await this.later();
+    return { r: { ok: true, id, ...got, mine }, own: this.diff(b) };
+  }
   /** 🔥 the altar event as this hero sees it (and the box of the bar's last step, once, to those who offered) */
   private async altarInfo(): Promise<{ r: unknown; own: St }> {
     const st = this.st as unknown as GameState, now = Date.now(), c = await altarState(this.env), b = this.snap();
@@ -3137,6 +3193,9 @@ export class Player {
       : m.name === 'promoOpen' ? await this.promoOpen((m.args ?? {}) as Record<string, unknown>)
       : m.name === 'promoInfo' ? { r: { on: await promoOn(this.env) }, own: {} }
       : m.name === 'fuseInfo' ? { r: { on: await fuseOn(this.env) }, own: {} }
+      : m.name === 'eggInfo' ? await this.eggInfo()
+      : m.name === 'eggMelt' ? await this.eggDo('melt', (m.args ?? {}) as Record<string, unknown>)
+      : m.name === 'eggBuy' ? await this.eggDo('buy', (m.args ?? {}) as Record<string, unknown>)
       : m.name === 'altarInfo' ? await this.altarInfo()
       : m.name === 'altarOffer' ? await this.altarDo('offer', (m.args ?? {}) as Record<string, unknown>)
       : m.name === 'altarBuy' ? await this.altarDo('buy', (m.args ?? {}) as Record<string, unknown>)

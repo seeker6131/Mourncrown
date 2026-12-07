@@ -65,6 +65,7 @@ import { uiOpt } from '../core/uiOptions';
 import { hideWait } from '../core/wait';
 import { WC, joinFoe } from '../world/warClient';
 import { AC, altarFetch, altarLiveC, altarNext } from '../ui/altarClient';
+import { eggLiveC, eggsOf, eggLeft } from '../ui/eggClient';
 import { loadAtlas, unpackAtlas } from '../world/atlas';
 /** the PixelLab item icons have been loaded and swapped in (they stay for the whole session) */
 let ICONS_SWAPPED = false;
@@ -527,6 +528,17 @@ ${tr('ตีกันได้ทุกคน')}`, 7.5, '#ffb0a0', { backgroundC
         g.fillStyle(0x1a0a04, 0.85).fillRoundedRect(cx - bw / 2, by - 1, bw, 13, 4).fillStyle(0xff7a2a, 0.95).fillRoundedRect(cx - bw / 2, by - 1, Math.max(4, bw * f), 13, 4).lineStyle(1, 0xffd84a, 0.9).strokeRoundedRect(cx - bw / 2, by - 1, bw, 13, 4);
         for (const st of i?.steps ?? []) g.fillStyle(0xffe7a0, 1).fillRect(cx - bw / 2 + bw * st.at / last - 0.5, by - 1, 1, 12);
         t.setText(`🔥 ${tr('บูชาเทพ')} ${(i?.total ?? 0).toLocaleString()}/${(nx?.at ?? last).toLocaleString()}${live ? ` • EXP+${i!.exp.pct}%` : nx ? ` → EXP+${nx.pct}%` : ''}`);
+      };
+      this.time.addEvent({ delay: 1000, loop: true, callback: draw }); draw();
+    }
+    { // 🥚 the egg event (director 7 Dec): a small chip at the top while it is on — my eggs; tap = where to go
+      const cx = (topL + topR) / 2, bw = 200, by = topR - topL < 300 ? 30 : 34, g = this.add.graphics(), t = k.text(cx, by - 0.5, '', 7.5, '#ffffff', { stroke: '#000000', strokeThickness: 2 }).setOrigin(0.5, 0);
+      const z = this.add.zone(cx - bw / 2, by - 1, bw, 14).setOrigin(0).setInteractive(); this.root.add([g, t, z]);
+      z.on('pointerup', () => { sfx.click(); bus.emit(EV.TOAST, '🥚 งานไข่: ฟาร์มมอนทุกแมพเก็บไข่ แล้วไปหาผู้เฒ่าในหมู่บ้าน — แลก SSL / SL / ออร่า / ยา EXP / ทอง หรือหลอม L / SL เป็นไข่', '#ffe8a0'); });
+      const draw = () => {
+        if (!t.active) return; const on = eggLiveC() && !altarLiveC(); g.clear(); g.setVisible(on); t.setVisible(on); z.setVisible(on); if (!on) return;
+        g.fillStyle(0x2a1a08, 0.85).fillRoundedRect(cx - bw / 2, by - 1, bw, 13, 4).lineStyle(1, 0xffe8a0, 0.9).strokeRoundedRect(cx - bw / 2, by - 1, bw, 13, 4);
+        t.setText(`🥚 ${tr('งานไข่')} • ${tr('ไข่ของฉัน')} ${eggsOf(S()).toLocaleString()} • ${eggLeft()}`);
       };
       this.time.addEvent({ delay: 1000, loop: true, callback: draw }); draw();
     }

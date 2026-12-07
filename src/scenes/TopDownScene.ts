@@ -66,6 +66,7 @@ import { HV_CH, hvPick, hvCounts } from '../world/heavenCh';
 import { TOWER, isTower, TOWER_CUR, TOWER_TOP, TOWER_SECS, towerLandIdx, towerBossFloor, towerCount, towerWaves } from '../systems/tower';
 import { activeFAura } from '../systems/fashionAura';
 import { altarLiveC } from '../ui/altarClient';
+import { eggLiveC } from '../ui/eggClient';
 import { potOf, pickPotion, POT_CD, autoOf, potCount, buffWant, setPotGodFirst } from '../systems/potions';
 import { abNote, abDied, abClear, abTake } from '../systems/autoBack';
 import { farmGoal, farmLeft, farmDone, farmAmt, FARM_KEYS, FARM_NAMES, type FarmGoal } from '../systems/farm';
@@ -3027,6 +3028,7 @@ export class TopDownScene extends Phaser.Scene {
         if (nextForm(s) !== null) ui.panels.open('job');
         else ui.panels.openDialog('elder', s.tier === 0 ? `เจ้าเลเวล ${s.level} แล้ว ถึงเลเวล 10 กลับมาหาข้า จะได้เลือกสายอาชีพ — ดาบ ธนู เวท หรือแทงค์` : `เจ้าแกร่งขึ้นมากแล้ว ร่างต่อไปจะปลดล็อกที่เลเวล ${[0, 10, 40, 80][Math.min(3, s.tier + 1)]}`);
         };
+        if (eggLiveC()) offer(d, '🥚 งานไข่ปาฏิหาริย์ (แลกของ / หลอม L SL)', () => { (ui.panels as unknown as { altarElder?: () => void }).altarElder = talk; ui.panels.open('egg'); });   // (🥚 the 5-day egg event: systems/eggEvent.ts)
         if (altarLiveC()) offer(d, '🔥 บูชาเทพ (ผู้เฒ่า)', () => { (ui.panels as unknown as { altarElder?: () => void }).altarElder = talk; ui.panels.open('altar'); });   // (🔥 the 3-day event: the elder's altar first)
         else offer(d, '💬 ผู้เฒ่า', talk);
       }

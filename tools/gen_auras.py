@@ -47,6 +47,12 @@ AURAS = {
     'soft warm golden light, slowly turning, deep green red and gold, the centre of the ellipse empty and dark, seamless loop, about 2 seconds',
     'two tall separate columns of softly swirling white snowflakes mixed with tiny twinkling red and gold star lights rising on the left and right of a standing hero, '
     'gentle like a snowy christmas night, wispy, open in the middle and open at the top, no solid shapes, seamless loop, about 1.5 seconds'),
+  'egg': (   # 🥚 ไข่ปาฏิหาริย์ (director 7 Dec: the egg event's aura)
+    'a flat magic seal lying on the ground under the feet of a standing hero, seen from the front and above so it is a wide flat ellipse: '
+    'a ring of small painted festival eggs in pastel pink, sky blue, mint green and butter yellow with tiny white flowers and grass sprigs between them, '
+    'soft warm golden light, slowly turning, the centre of the ellipse empty and dark, seamless loop, about 2 seconds',
+    'two tall separate streams of small floating pastel painted eggs and tiny golden sparkles gently spiralling upward on the left and right of a standing hero, '
+    'soft spring glow, open in the middle and open at the top, no solid shapes, seamless loop, about 1.5 seconds'),
 }
 if __name__ == '__main__':
     only = set(sys.argv[1:]); b0 = P.call('GET', '/balance')['credits']['usd']

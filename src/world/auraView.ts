@@ -10,13 +10,14 @@ import Phaser from 'phaser';
 import { fx2, hasFx2 } from './fx2';
 
 type Mote = 'ember' | 'snow' | 'leaf' | 'spark' | 'petal';
-interface Look { col: number; col2: number; life: number[]; mote: Mote; /** more motes (x) */ rate?: number; /** bigger motes (x) */ size?: number; /** the halo's strength */ halo?: number; /** the back layer flickers like lightning */ flicker?: boolean; /** the back layer drawn bigger (x) */ big?: number }
+interface Look { col: number; col2: number; life: number[]; mote: Mote; /** more motes (x) */ rate?: number; /** bigger motes (x) */ size?: number; /** the halo's strength */ halo?: number; /** 🥚 painted things (eggs): the layers drawn as they are, not as light */ solid?: boolean; /** the back layer flickers like lightning */ flicker?: boolean; /** the back layer drawn bigger (x) */ big?: number }
 const LOOK: Record<string, Look> = {
   phoenix: { col: 0xffc83a, col2: 0xff6a1a, life: [0xffffff, 0xffe27a, 0xffa030, 0xc83a10], mote: 'ember' },
   frost: { col: 0x8fd8ff, col2: 0xdff6ff, life: [0xffffff, 0xd8f4ff, 0x8fd8ff, 0x5a9adf], mote: 'snow' },
   forest: { col: 0x5adf7a, col2: 0xc8ff8a, life: [0xf0ffd0, 0xa8ff7a, 0x4ad86a, 0x1f8a4a], mote: 'leaf' },
   storm: { col: 0xb06aff, col2: 0x7ad8ff, life: [0xffffff, 0xd8b8ff, 0xa06aff, 0x5a3adf], mote: 'spark', flicker: true, halo: 0.3 },
   xmas: { col: 0xffd86a, col2: 0xff5a5a, life: [0xffffff, 0xffffff, 0xff6a6a, 0x5adf7a, 0xffd86a], mote: 'snow', rate: 1.1, halo: 0.3 },   // 🎄 (director 27 Nov) snow with red / green / gold twinkles
+  egg: { col: 0xffe08a, col2: 0x9ad8ff, life: [0xffffff, 0xffc8e0, 0x9ad8ff, 0xb8f0c8, 0xffe08a], mote: 'petal', rate: 1.6, halo: 0.3, solid: true },   // 🥚 (director 7 Dec) pastel bits round the body
   blossom: { col: 0xff8ac8, col2: 0xffd8ec, life: [0xffffff, 0xffd8ec, 0xff9ad0, 0xd85aa0], mote: 'petal', rate: 2.6, size: 1.45, halo: 0.36, big: 1.25 },
 };
 /** little particle pictures, drawn once */
@@ -36,11 +37,11 @@ export class AuraView {
   behind?: Em; front?: Em; glint?: Em; seed = Math.random() * 1000; look?: Look; flick = 1; flickT = 0;
   constructor(public sc: Phaser.Scene, public id: string, public low = false) {
     const L = LOOK[id]; if (!L) return;
-    if (hasFx2(`fxa_${id}_ground`)) this.ground = fx2(sc, `fxa_${id}_ground`, 0, 0, 0)?.setBlendMode(Phaser.BlendModes.ADD) ?? null;
+    if (hasFx2(`fxa_${id}_ground`)) this.ground = fx2(sc, `fxa_${id}_ground`, 0, 0, 0)?.setBlendMode(L.solid ? Phaser.BlendModes.NORMAL : Phaser.BlendModes.ADD) ?? null;
     if (low) return;
     tex(sc);
     this.halo = sc.add.image(0, 0, 'fa_halo').setTint(L.col).setBlendMode(Phaser.BlendModes.ADD);
-    if (hasFx2(`fxa_${id}_back`)) this.back = fx2(sc, `fxa_${id}_back`, 0, 0, 0)?.setBlendMode(Phaser.BlendModes.ADD) ?? null;
+    if (hasFx2(`fxa_${id}_back`)) this.back = fx2(sc, `fxa_${id}_back`, 0, 0, 0)?.setBlendMode(L.solid ? Phaser.BlendModes.NORMAL : Phaser.BlendModes.ADD) ?? null;
     const zone = (w: number, h: number, q: number) => ({ type: 'edge', source: new Phaser.Geom.Ellipse(0, 0, w, h), quantity: q }) as never;
     const base = { blendMode: Phaser.BlendModes.ADD, color: L.life, colorEase: 'quad.out' };
     // the theme's motes: how each one moves
