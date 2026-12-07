@@ -27,7 +27,7 @@ export function openSkinShop(sale: SkinSale) {
     <div style="font:900 12px system-ui;letter-spacing:4px;background:linear-gradient(90deg,#ff3a5a,#b030ff,#ff3a5a);-webkit-background-clip:text;color:transparent">LIMITED • ${tr('ขาย 3 วันเท่านั้น')}</div>
     <b style="font-size:24px;color:#fff;text-shadow:0 0 12px #d01a5a" data-notr>😈 ${tr(def.name)}</b>
     <div class="pic" style="width:192px;height:192px;margin:0 auto;border-radius:50%;background:radial-gradient(circle,rgba(208,26,90,.45),rgba(176,48,255,.15) 55%,transparent 70%);display:grid;place-items:center">
-      <div class="spr" style="width:160px;height:160px;background:url(${walk}) 0 0/auto 160px no-repeat;image-rendering:pixelated;filter:drop-shadow(0 0 8px #ff1a3a)"></div></div>
+      <div class="spr" style="width:160px;height:160px;background:url(${walk}) 0 0/1280px 1280px no-repeat;image-rendering:pixelated;filter:drop-shadow(0 0 8px #ff1a3a)"></div></div>
     <div style="font-size:13.5px;line-height:1.6;color:#e8d0f0">⚔ ${tr('สกินสายดาบ ถือดาบคู่ ร่างปีศาจทมิฬ')}<br>✨ ${tr('เอฟเฟกต์ตี / สกิลทุกท่าใหม่หมด อลังการกว่าสกินอื่น 2 เท่า')}<br>🎨 ${tr('ความสวยอย่างเดียว ไม่เพิ่มพลัง')}</div>
     <div style="font-size:13px;color:#ffb0c8">⏳ ${tr('เหลือเวลาขาย')} <b>${left(sale.end - Date.now())}</b> — ${tr('หมดแล้วไม่กลับมาขายอีก')}</div>
     <button class="try" style="font:800 15px system-ui;padding:11px;border:0;border-radius:10px;background:linear-gradient(180deg,#5a2a8a,#2e1450);color:#fff;box-shadow:0 0 14px rgba(176,48,255,.5)">🧪 ${tr('ทดลองฟรี — แมพเล็ก มีมอนให้ตี')}</button>

@@ -24,28 +24,28 @@ export function ensureDemonTex(sc: Phaser.Scene) {
       k.stroke(); c.refresh();
     }
   }
-  if (!sc.textures.exists(CRES)) {   // 🌙 a sword crescent: bright thin edge, fading tail, see-through
-    const c = sc.textures.createCanvas(CRES, 128, 64); if (c) {
+  if (!sc.textures.exists(CRES)) {   // ⚔ a blade streak (director 7 Dec: "crooked" — no curved arcs: a straight, tapered slash of light)
+    const c = sc.textures.createCanvas(CRES, 128, 24); if (c) {
       const k = c.getContext();
-      for (let i = 0; i < 14; i++) {
-        const t = i / 13; k.strokeStyle = `rgba(255,255,255,${(0.08 + 0.92 * t * t).toFixed(3)})`; k.lineWidth = 1 + (1 - t) * 9;
-        k.beginPath(); k.ellipse(64, 64, 60 - (1 - t) * 6, 54 - (1 - t) * 10, 0, Math.PI * 1.08, Math.PI * 1.92); k.stroke();
+      for (const [h, a] of [[10, 0.18], [6, 0.45], [2.4, 1]] as const) {   // (soft glow → bright core, both ends to a point)
+        k.fillStyle = `rgba(255,255,255,${a})`; k.beginPath(); k.moveTo(2, 12); k.quadraticCurveTo(64, 12 - h, 126, 12); k.quadraticCurveTo(64, 12 + h, 2, 12); k.fill();
       }
-      const g = k.globalCompositeOperation; k.globalCompositeOperation = 'destination-in';   // (the two tips fade out)
-      const m = k.createLinearGradient(0, 0, 128, 0); m.addColorStop(0, 'rgba(0,0,0,0)'); m.addColorStop(0.25, 'rgba(0,0,0,1)'); m.addColorStop(0.75, 'rgba(0,0,0,1)'); m.addColorStop(1, 'rgba(0,0,0,0)');
-      k.fillStyle = m; k.fillRect(0, 0, 128, 64); k.globalCompositeOperation = g; c.refresh();
+      c.refresh();
     }
   }
 }
 
 /** 😈 the body's aura: the rune circle turning under the feet, embers and shadow wisps rising round the body */
 export class DemonAura {
-  rune: Phaser.GameObjects.Image; rune2: Phaser.GameObjects.Image; ember: Phaser.GameObjects.Particles.ParticleEmitter; wisp: Phaser.GameObjects.Particles.ParticleEmitter; t0: number;
+  /** (director 7 Dec: "the circle under the feet looks crooked") the circles turn INSIDE a container that is squashed flat
+   *  afterwards — so they spin lying on the ground, never tilting like a turned oval */
+  flat: Phaser.GameObjects.Container; rune: Phaser.GameObjects.Image; rune2: Phaser.GameObjects.Image; ember: Phaser.GameObjects.Particles.ParticleEmitter; wisp: Phaser.GameObjects.Particles.ParticleEmitter; t0: number;
   constructor(public sc: Phaser.Scene, public def: SkinDef, public h = 40, public low = false) {
     ensureDemonTex(sc); this.t0 = sc.time.now;
     const f = def.fire, lo = low ? 4 : 1;
-    this.rune = sc.add.image(0, 0, RUNE).setTint(f[0]).setBlendMode(P.ADD).setScale(0.42, 0.42 * 0.45).setAlpha(0.55);
-    this.rune2 = sc.add.image(0, 0, RUNE).setTint(f[1] ?? f[0]).setBlendMode(P.ADD).setScale(0.3, 0.3 * 0.45).setAlpha(0.35);
+    this.rune = sc.add.image(0, 0, RUNE).setTint(f[0]).setBlendMode(P.ADD).setScale(0.36).setAlpha(0.4);
+    this.rune2 = sc.add.image(0, 0, RUNE).setTint(f[1] ?? f[0]).setBlendMode(P.ADD).setScale(0.24).setAlpha(0.25);
+    this.flat = sc.add.container(0, 0, [this.rune, this.rune2]).setScale(1, 0.38);
     this.ember = sc.add.particles(0, 0, DOT, {   // 🔥 crimson / violet embers floating up from the circle
       x: { min: -h * 0.5, max: h * 0.5 }, y: { min: -4, max: 4 }, speedY: { min: -40, max: -16 }, speedX: { min: -6, max: 6 },
       lifespan: { min: 700, max: 1300 }, scale: { start: 0.12, end: 0 }, alpha: { start: 1, end: 0 }, tint: f, frequency: 45 * lo, blendMode: P.ADD,
@@ -57,23 +57,23 @@ export class DemonAura {
   }
   update(x: number, y: number, depth: number, visible = true) {
     const t = (this.sc.time.now - this.t0) / 1000, p = (Math.sin(t * 2.4) + 1) / 2;
-    this.rune.setPosition(x, y).setRotation(t * 0.5).setDepth(depth - 0.9).setAlpha(0.35 + p * 0.3).setVisible(visible);
-    this.rune2.setPosition(x, y).setRotation(-t * 0.8).setDepth(depth - 0.85).setAlpha(0.2 + (1 - p) * 0.25).setVisible(visible);
+    this.flat.setPosition(x, y + 1).setDepth(depth - 0.9).setVisible(visible);
+    this.rune.setRotation(t * 0.25).setAlpha(0.28 + p * 0.18); this.rune2.setRotation(-t * 0.4).setAlpha(0.16 + (1 - p) * 0.14);   // (slow, soft: a glow on the ground, not a spinning toy)
     this.ember.setPosition(x, y).setDepth(depth + 0.3).setVisible(visible);
     this.wisp.setPosition(x, y).setDepth(depth - 0.5).setVisible(visible);
   }
-  destroy() { this.rune.destroy(); this.rune2.destroy(); this.ember.destroy(); this.wisp.destroy(); }
+  destroy() { this.flat.destroy(); this.ember.destroy(); this.wisp.destroy(); }
 }
 
 /** ⚔ two crescents crossing in an X where the hit lands (the two swords), crimson then violet, a white-hot core */
 function crossSlash(sc: Phaser.Scene, def: SkinDef, x: number, y: number, size: number, d: number) {
-  const f = def.fire, base = Math.random() * 0.6 - 0.3;
-  [[base + 0.75, f[0], 0], [base - 0.75 + Math.PI, f[1] ?? f[0], 70]].forEach(([rot, col, delay]) => {
+  const f = def.fire;   // (a clean X: two straight streaks at ±40°, the second a beat later — the two swords)
+  ([[0.7, f[0], 0], [-0.7, f[1] ?? f[0], 70]] as const).forEach(([rot, col, delay]) => {
     const s0 = size / 128;
-    const glow = sc.add.image(x, y, CRES).setRotation(rot).setTint(col).setBlendMode(P.ADD).setDepth(d).setScale(s0 * 0.6, s0 * 0.9).setAlpha(0);
-    const core = sc.add.image(x, y, CRES).setRotation(rot).setTint(0xffe8f0).setBlendMode(P.ADD).setDepth(d + 0.1).setScale(s0 * 0.55, s0 * 0.4).setAlpha(0);
-    sc.tweens.add({ targets: glow, delay, alpha: { from: 0.95, to: 0 }, scaleX: s0 * 1.25, scaleY: s0 * 1.1, duration: 300, ease: 'Cubic.easeOut', onComplete: () => glow.destroy() });
-    sc.tweens.add({ targets: core, delay, alpha: { from: 0.9, to: 0 }, scaleX: s0 * 1.1, duration: 200, ease: 'Cubic.easeOut', onComplete: () => core.destroy() });
+    const glow = sc.add.image(x, y, CRES).setRotation(rot).setTint(col).setBlendMode(P.ADD).setDepth(d).setScale(s0 * 0.3, s0 * 1.2).setAlpha(0);
+    const core = sc.add.image(x, y, CRES).setRotation(rot).setTint(0xfff0f6).setBlendMode(P.ADD).setDepth(d + 0.1).setScale(s0 * 0.3, s0 * 0.5).setAlpha(0);
+    sc.tweens.add({ targets: glow, delay, alpha: { from: 0.9, to: 0 }, scaleX: s0 * 1.2, scaleY: s0 * 0.5, duration: 320, ease: 'Cubic.easeOut', onComplete: () => glow.destroy() });
+    sc.tweens.add({ targets: core, delay, alpha: { from: 1, to: 0 }, scaleX: s0 * 1.1, scaleY: s0 * 0.2, duration: 220, ease: 'Cubic.easeOut', onComplete: () => core.destroy() });
   });
 }
 
@@ -91,8 +91,8 @@ export function demonBurst(sc: Phaser.Scene, def: SkinDef, x: number, y: number,
   sc.time.delayedCall(1100, () => embers.destroy());
   if (power < 0.9) return;
   // ⭕ a rune seal flashes on the ground and spins out
-  const seal = sc.add.image(x, y + 6, RUNE).setTint(f[0]).setBlendMode(P.ADD).setDepth(d - 2).setScale(0.2, 0.09).setAlpha(1);
-  sc.tweens.add({ targets: seal, scaleX: 0.95 * power, scaleY: 0.95 * power * 0.45, rotation: 1.4, alpha: 0, duration: 650, ease: 'Cubic.easeOut', onComplete: () => seal.destroy() });
+  const si = sc.add.image(0, 0, RUNE).setTint(f[0]).setBlendMode(P.ADD).setScale(0.2).setAlpha(1), seal = sc.add.container(x, y + 6, [si]).setScale(1, 0.38).setDepth(d - 2);   // (spun flat on the ground, like the aura's)
+  sc.tweens.add({ targets: si, scale: 0.9 * power, rotation: 0.6, alpha: 0, duration: 650, ease: 'Cubic.easeOut', onComplete: () => seal.destroy() });
   // 🌊 two shock rings, crimson then violet
   [[f[0], 0, 64], [f[1] ?? f[0], 140, 84]].forEach(([col, delay, r]) => {
     const gr = sc.add.graphics().setDepth(d - 1).setBlendMode(P.ADD), st = { r: 6 };
@@ -107,5 +107,4 @@ export function demonBurst(sc: Phaser.Scene, def: SkinDef, x: number, y: number,
   }).setDepth(d - 3);
   dark.explode(Math.round(10 * power));
   sc.time.delayedCall(1200, () => dark.destroy());
-  if (power >= 1.2) sc.cameras.main.flash(90, 120, 10, 50, false);   // (a crimson blink on the finishers)
 }

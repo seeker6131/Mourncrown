@@ -94,6 +94,7 @@ import { mailOf, mailWaiting, hasGift, mailLive, giftText } from '../systems/mai
 import { SUP_TIERS, SUP_OPEN, supTier, supPaid, supNext } from '../systems/supporter';
 import { ACHS, CODEX, achProgress, titlesOf, titleOf, pstats, achDone, SPECIAL_TITLES } from '../data/achievements';
 import { MARKET_FEE, MAX_LISTINGS, LISTING_HOURS, feeOf, suggestPrice, myListings, sampleListings, priceRange, DAILY_LISTINGS, listedToday } from '../systems/market';
+import { skinSaleShown, openSkinShop } from './skinShopDom';
 import { openTopup } from './topupDom';
 import { ctView, ctFree } from '../systems/classTicket';
 import { moveCheck, moveCost } from '../systems/upgMove';
@@ -1588,7 +1589,9 @@ export class Panels implements GuildHost {
     const W = Math.min(620, ui.VW - 16), H = 330;
     const { x, y, g } = this.window(c, W, H, '🏪 ร้านค้า');
     const tabs: [typeof this.premTab, string][] = [['vip', '👑 บัตร VIP'], ['shop', '💎 ร้านเพชร'], ['topup', '💳 เติมเพชร'], ['ticket', '🎟 ตั๋วดันเจี้ยน'], ['aura', '💫 ออร่า']];
-    tabs.forEach(([id, label], i) => c.add(k.button(x + 14 + i * 94, y + 30, 90, 22, label, () => { this.premTab = id; this.rebuild(); }, { size: 9, color: this.premTab === id ? 0x6a4a10 : 0x2a1d12 })));
+    const sale = skinSaleShown(isAdmin()), tw = sale ? 82 : 94;   // (😈 a LIMITED skin on sale: its own button opens its page — ui/skinShopDom.ts)
+    tabs.forEach(([id, label], i) => c.add(k.button(x + 14 + i * tw, y + 30, tw - 4, 22, label, () => { this.premTab = id; this.rebuild(); }, { size: sale ? 8.5 : 9, color: this.premTab === id ? 0x6a4a10 : 0x2a1d12 })));
+    if (sale) c.add(k.button(x + 14 + tabs.length * tw, y + 30, tw - 4, 22, '😈 LIMITED', () => { sfx.click(); this.close(); openSkinShop(sale); }, { size: 8.5, color: 0x8a1a3a }));
     c.add(k.text(x + W - 16, y + 34, `💎 ${diamonds(s).toLocaleString()}`, 11, '#8fe8ff').setOrigin(1, 0));
     const top = y + 60;
     if (this.premTab === 'ticket') {   // 🎟 extra daily-dungeon tickets for gold (handlers dungeonTicket)
