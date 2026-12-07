@@ -60,7 +60,7 @@ import { isRaid, isHeaven, heavenStage, isWbMap, isArena, HEAVEN, HEAVEN_BANDS, 
 import { divinePower, divMapOf, divK, GOD_WEAPON, GOD_PIECE, pullGodPay, pullGod, dvToSlots, SSL_SERVER_WEEK, SSL_SET, sslAllowed, sslWeekLeft, sslTake } from '../src/systems/divine';
 import { LAND_SET } from '../src/data/sets';
 import { setBlocked } from '../src/systems/luckySet';
-import { EGG_ID, EGG_START, EGG_END, EGG_SW, EGG_SHOP, eggOpen, eggMe, eggMelt, eggBuyCheck, eggPay, eggGive, eggSlPiece } from '../src/systems/eggEvent';
+import { EGG_ID, EGG_START, EGG_END, EGG_SW, EGG_SHOP, EGG_SSL_MAX, eggOpen, eggMe, eggMelt, eggBuyCheck, eggPay, eggGive, eggSlPiece } from '../src/systems/eggEvent';
 import { grantComp, COMP_V } from '../src/systems/compGift';
 import { arenaEnds, arenaFightAt, arenaPhase, arenaRows, arenaResult, ARENA_RESPAWN_MS, ARENA_SHIELD_MS, type ArenaScore, type ArenaSession } from '../src/systems/arena';
 import { WB_EV_FIRST, WB_DAYS, WB_HP, WB_MIN, WB_BANDS, wbBand, wbOpen, milesCrossed, giveWb, rankReward, fmtDmg, type WbEv } from '../src/systems/worldBoss';
@@ -2547,7 +2547,8 @@ export class Player {
   private async eggInfo(): Promise<{ r: unknown; own: St }> {
     await eggState(this.env); const st = this.st as unknown as GameState, now = Date.now(), b = this.snap();
     const me = eggOpen(now) || (st as { eggEv?: { ev: number } }).eggEv?.ev === EGG_ID ? eggMe(st, now) : null;
-    return { r: { live: eggOpen(now), start: EGG_START, end: EGG_END, me: me ? { n: me.n, got: me.got, melted: me.melted, buys: me.buys, ever: me.ever } : null }, own: this.diff(b) };
+    const sl = await this.env.DB.prepare('SELECT CAST(v AS INTEGER) AS v FROM kv WHERE k = ?').bind(`egg_ssl:${EGG_ID}`).first<{ v: number }>().catch(() => null);
+    return { r: { live: eggOpen(now), start: EGG_START, end: EGG_END, sslLeft: Math.max(0, EGG_SSL_MAX - (sl?.v ?? 0)), me: me ? { n: me.n, got: me.got, melted: me.melted, buys: me.buys, ever: me.ever } : null }, own: this.diff(b) };
   }
   /** 🥚 melt Legend / SL pieces into eggs, or buy at the egg shop — the SSL comes out of the server's weekly SSL total
    *  (the same D1 count as the divine bosses' — sslGrant), the SL / SSL go to the mailbox (a full bag never loses them) */
@@ -2567,9 +2568,12 @@ export class Player {
     const name = String((st as { name?: string }).name ?? 'ผู้เล่น'), say = (text: string) => this.state.waitUntil?.(this.env.ROOM.get(this.env.ROOM.idFromName('chat-world')).fetch(new Request('https://r/say', { method: 'POST', body: JSON.stringify({ text }) })));
     if (id === 'ssl') {
       if (sslWeekLeft(st, now) <= 0) return { r: { refused: 'week' }, own: {} };   // (one SSL a character a week — the same rule as the drops)
-      const k = 'ssl_week:' + weekId(now), cap = Math.min(SSL_SERVER_WEEK, sslAllowed(now));
-      const row = await this.env.DB.prepare("INSERT INTO kv (k, v, at) VALUES (?1, '1', ?2) ON CONFLICT(k) DO UPDATE SET v = CAST(kv.v AS INTEGER) + 1, at = ?2 WHERE CAST(kv.v AS INTEGER) + 1 <= ?3 RETURNING v").bind(k, now, cap).first<{ v: string }>().catch(() => null);
-      if (!row || Number(row.v) > cap) return { r: { refused: 'sslOut' }, own: {} };   // (the server's SSL for now are all out: the eggs stay)
+      const take = (k: string, cap: number) => this.env.DB.prepare("INSERT INTO kv (k, v, at) VALUES (?1, '1', ?2) ON CONFLICT(k) DO UPDATE SET v = CAST(kv.v AS INTEGER) + 1, at = ?2 WHERE CAST(kv.v AS INTEGER) + 1 <= ?3 RETURNING v").bind(k, now, cap).first<{ v: string }>().catch(() => null);
+      const back = (k: string) => this.env.DB.prepare("UPDATE kv SET v = CAST(CAST(v AS INTEGER) - 1 AS TEXT) WHERE k = ?").bind(k).run().catch(() => null);
+      const ek = `egg_ssl:${EGG_ID}`, er = await take(ek, EGG_SSL_MAX);   // (🌈 the event's own 2 for the whole server)
+      if (!er || Number(er.v) > EGG_SSL_MAX) return { r: { refused: 'sslGone' }, own: {} };
+      const k = 'ssl_week:' + weekId(now), cap = Math.min(SSL_SERVER_WEEK, sslAllowed(now)), row = await take(k, cap);
+      if (!row || Number(row.v) > cap) { await back(ek); return { r: { refused: 'sslOut' }, own: {} }; }   // (the week's SSL for now are all out: the eggs stay, the event's piece goes back)
       const lsets = Object.values(LAND_SET), set = !setBlocked(st, now) && Math.random() < SSL_SET ? lsets[Math.floor(Math.random() * lsets.length) % lsets.length] : undefined;
       const slot = GEAR_SLOTS[Math.floor(Math.random() * GEAR_SLOTS.length) % GEAR_SLOTS.length], pb = pickBase(Math.random, 5, st.cls, slot), g = makeGear(Math.random, pb.id, SSL);
       if (!addLootMail(st, { from: '🥚 งานไข่', title: `SSL! ${pb.name}`, text: 'แลกด้วยไข่ 10,000 ฟอง — ของระดับ SSL หายากที่สุดในเกม' }, [{ id: pb.id, qty: 1, rar: g.rar, aff: g.aff, ...(set ? { set } : {}) }], now)) return { r: { refused: 'mail' }, own: {} };

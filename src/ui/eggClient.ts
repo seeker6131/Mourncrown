@@ -4,7 +4,7 @@ import { callServer, refused } from '../net/client';
 import { EGG_START, EGG_END, EGG_ID } from '../systems/eggEvent';
 import type { GameState } from '../core/state';
 
-export interface EggInfo { live: boolean; start: number; end: number; me: { n: number; got: number; melted: number; buys: Record<string, number>; ever: Record<string, number> } | null }
+export interface EggInfo { live: boolean; start: number; end: number; /** 🌈 SSL left in the egg shop for the whole server */ sslLeft?: number; me: { n: number; got: number; melted: number; buys: Record<string, number>; ever: Record<string, number> } | null }
 export const EC = { info: null as EggInfo | null, at: 0, busy: false };
 /** the event is on (by the clock, until the server says otherwise) */
 export const eggLiveC = (now = Date.now()) => now >= EGG_START && now < EGG_END && !(EC.info && !EC.info.live && now - EC.at < 120000);

@@ -20,6 +20,9 @@ export const EGG_SW = { off: false };
 export const eggOpen = (now = Date.now()) => now >= EGG_START && now < EGG_END && !EGG_SW.off;
 
 // ── drops (server only) ─────────────────────────────────────────────────────────────────────────────────────────────
+/** 🌈 SSL from the egg shop for the WHOLE server, the whole event (director 7 Dec: "2 are enough") — first come, first served;
+ *  each one is still counted in the server's weekly SSL total (divine.ts) */
+export const EGG_SSL_MAX = 2;
 /** a common monster: this chance of 1 egg; a golden (elite) one: EGG_ELITE eggs; a map boss: EGG_BOSS */
 export const EGG_KILL = 0.05, EGG_ELITE = 2, EGG_BOSS = 6;
 /** a roaming / divine boss: the one who strikes it down, a helper with a real share */
@@ -75,7 +78,7 @@ export function eggMelt(s: GameState, uidsIn: unknown, now = Date.now()) {
 
 // ── the shop (director 7 Dec: Hizeds' list; gold 5 a day, not 10) ────────────────────────────────────────────────────
 export const EGG_SHOP: { id: string; name: string; cost: number; day?: number; ever?: number; desc: string }[] = [
-  { id: 'ssl', name: '🌈 SSL สุ่มชิ้น', cost: 10000, ever: 1, desc: 'ของระดับ SSL สุ่มช่อง (อาจได้ชิ้นเซ็ต) ส่งเข้าจดหมาย' },
+  { id: 'ssl', name: '🌈 SSL สุ่มชิ้น', cost: 10000, ever: 1, desc: 'ทั้งเซิร์ฟมีแค่ 2 ชิ้น ใครแลกก่อนได้ก่อน • สุ่มช่อง (อาจได้ชิ้นเซ็ต) ส่งเข้าจดหมาย' },
   { id: 'sl', name: '✦ SL สุ่มชิ้น สุ่มเซ็ต', cost: 5000, ever: 2, desc: 'ชิ้นเซ็ต SL ตามสายอาชีพ สุ่มช่อง สุ่มเซ็ต ส่งเข้าจดหมาย' },
   { id: 'aura', name: '🥚 ออร่าไข่ปาฏิหาริย์', cost: 3000, ever: 1, desc: 'ออร่าแฟชั่นถาวร (ไม่เพิ่มพลัง)' },
   { id: 'tonic', name: '🧪 ยา EXP +30%', cost: 500, day: 5, desc: 'EXP +30% นาน 1 ชม.' },
