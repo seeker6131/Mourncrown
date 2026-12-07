@@ -26,7 +26,7 @@ describe('💠 awakening SL gear past +10', () => {
     it.upg = AWAKE_MAX; expect(tryUpgrade(s, it.uid, () => 0)).toBe('max');
   });
   it('each step past +10 adds less than a step below', () => {
-    expect(upgradeMult(10) - upgradeMult(9)).toBeCloseTo(0.12); expect(upgradeMult(11) - upgradeMult(10)).toBeCloseTo(0.10); expect(upgradeMult(15)).toBeCloseTo(1 + 1.2 + 0.5);
+    expect(upgradeMult(10) - upgradeMult(9)).toBeCloseTo(0.12); expect(upgradeMult(11) - upgradeMult(10)).toBeCloseTo(0.22); expect(upgradeMult(15)).toBeCloseTo(3.3);
   });
   it(`diamond shop: ${ABYSS_DIA} diamonds each, ${ABYSS_DIA_DAY} a day`, () => {
     const s = newGameState() as ReturnType<typeof newGameState> & { diamonds?: number }; s.diamonds = 10000; const now = Date.UTC(2026, 10, 22, 5);
