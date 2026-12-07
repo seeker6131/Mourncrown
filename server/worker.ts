@@ -2550,9 +2550,18 @@ export class Player {
     return { r: { ok: true, ...res }, own: this.diff(b) };
   }
   /** 📣 open post-event boxes (systems/promoBox.ts): the server rolls; gear goes to the mailbox; an SL / a set is told to everyone */
+  /** 🥚 (7 Dec bug: a refused buy left the server's egg SSL count one too high) the count = the egg-shop SSL really given (flags
+   *  'ssl' … 'egg shop'); a count above that, untouched for 2 minutes (never a buy in progress), is put back */
+  private async eggSslHeal() {
+    const ek = `egg_ssl:${EGG_ID}`, now = Date.now();
+    const c = await this.env.DB.prepare('SELECT CAST(v AS INTEGER) AS v, at FROM kv WHERE k = ?').bind(ek).first<{ v: number; at: number }>().catch(() => null);
+    if (!c || c.v <= 0 || now - Number(c.at) < 120_000) return;
+    const g = await this.env.DB.prepare("SELECT COUNT(*) AS n FROM flags WHERE what = 'ssl' AND detail LIKE '% egg shop %' AND at >= ?").bind(EGG_START).first<{ n: number }>().catch(() => null);
+    if (g && c.v > g.n) { await this.env.DB.prepare('UPDATE kv SET v = ?, at = ? WHERE k = ? AND at = ?').bind(String(g.n), now, ek, c.at).run().catch(() => null); await flag(this.env, this.id, 'egg:sslHeal', `${c.v} → ${g.n}`); }
+  }
   /** 🥚 the egg event as this hero sees it (systems/eggEvent.ts) */
   private async eggInfo(): Promise<{ r: unknown; own: St }> {
-    await eggState(this.env); const st = this.st as unknown as GameState, now = Date.now(), b = this.snap();
+    await eggState(this.env); await this.eggSslHeal(); const st = this.st as unknown as GameState, now = Date.now(), b = this.snap();
     const me = eggOpen(now) || (st as { eggEv?: { ev: number } }).eggEv?.ev === EGG_ID ? eggMe(st, now) : null;
     const sl = await this.env.DB.prepare('SELECT CAST(v AS INTEGER) AS v FROM kv WHERE k = ?').bind(`egg_ssl:${EGG_ID}`).first<{ v: number }>().catch(() => null);
     const wk = await this.env.DB.prepare('SELECT CAST(v AS INTEGER) AS v FROM kv WHERE k = ?').bind('ssl_week:' + weekId(now)).first<{ v: number }>().catch(() => null);
@@ -2579,10 +2588,13 @@ export class Player {
       if (sslWeekLeft(st, now) <= 0) return { r: { refused: 'week' }, own: {} };   // (one SSL a character a week — the same rule as the drops)
       const take = (k: string, cap: number) => this.env.DB.prepare("INSERT INTO kv (k, v, at) VALUES (?1, '1', ?2) ON CONFLICT(k) DO UPDATE SET v = CAST(kv.v AS INTEGER) + 1, at = ?2 WHERE CAST(kv.v AS INTEGER) + 1 <= ?3 RETURNING v").bind(k, now, cap).first<{ v: string }>().catch(() => null);
       const back = (k: string) => this.env.DB.prepare("UPDATE kv SET v = CAST(CAST(v AS INTEGER) - 1 AS TEXT) WHERE k = ?").bind(k).run().catch(() => null);
-      const ek = `egg_ssl:${EGG_ID}`, er = await take(ek, EGG_SSL_MAX);   // (🌈 the event's own 2 for the whole server)
-      if (!er || Number(er.v) > EGG_SSL_MAX) return { r: { refused: 'sslGone' }, own: {} };
+      const ek = `egg_ssl:${EGG_ID}`; await this.eggSslHeal();
+      const left = await this.env.DB.prepare('SELECT CAST(v AS INTEGER) AS v FROM kv WHERE k = ?').bind(ek).first<{ v: number }>().catch(() => null);
+      if ((left?.v ?? 0) >= EGG_SSL_MAX) return { r: { refused: 'sslGone' }, own: {} };   // (looked at first, taken last: 7 Dec bug — taking it first and giving it back left it stuck)
       const k = 'ssl_week:' + weekId(now), cap = Math.min(SSL_SERVER_WEEK, sslAllowed(now)), row = await take(k, cap);
-      if (!row || Number(row.v) > cap) { await back(ek); return { r: { refused: 'sslOut' }, own: {} }; }   // (the week's SSL for now are all out: the eggs stay, the event's piece goes back)
+      if (!row || Number(row.v) > cap) return { r: { refused: 'sslOut' }, own: {} };   // (the SSL for now are all out: nothing taken, the eggs stay)
+      const er = await take(ek, EGG_SSL_MAX);   // (🌈 the event's own 2 for the whole server)
+      if (!er || Number(er.v) > EGG_SSL_MAX) { await back(k); return { r: { refused: 'sslGone' }, own: {} }; }
       const lsets = Object.values(LAND_SET), set = !setBlocked(st, now) && Math.random() < SSL_SET ? lsets[Math.floor(Math.random() * lsets.length) % lsets.length] : undefined;
       const slot = GEAR_SLOTS[Math.floor(Math.random() * GEAR_SLOTS.length) % GEAR_SLOTS.length], pb = pickBase(Math.random, 5, st.cls, slot), g = makeGear(Math.random, pb.id, SSL);
       if (!addLootMail(st, { from: '🥚 งานไข่', title: `SSL! ${pb.name}`, text: 'แลกด้วยไข่ 10,000 ฟอง — ของระดับ SSL หายากที่สุดในเกม' }, [{ id: pb.id, qty: 1, rar: g.rar, aff: g.aff, ...(set ? { set } : {}) }], now)) { await back(ek); await back(k); return { r: { refused: 'mail' }, own: {} }; }   // (a full mailbox: both SSL counts go back — the server's 2 are not lost)

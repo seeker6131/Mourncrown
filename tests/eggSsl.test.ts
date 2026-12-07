@@ -35,5 +35,13 @@ describe.skipIf(!SQL)('egg shop SSL', () => {
     db.prepare("UPDATE kv SET v = '99' WHERE k LIKE 'ssl_week:%'").run();
     const d = await buy('D'); expect(d.r.refused).toBe('sslOut'); expect(d.st.eggEv.n).toBe(20000);
     expect(Number(db.prepare('SELECT v FROM kv WHERE k = ?').get('egg_ssl:' + EGG_ID).v)).toBe(1);
+    // (7 Dec bug) a refused buy never touches the event's count
+    db.prepare("UPDATE kv SET v = '0', at = ? WHERE k = ?").run(Date.now(), 'egg_ssl:' + EGG_ID);
+    const d2 = await buy('D'); expect(d2.r.refused).toBe('sslOut');
+    expect(Number(db.prepare('SELECT v FROM kv WHERE k = ?').get('egg_ssl:' + EGG_ID).v)).toBe(0);
+    // a count stuck above the SSL really given (2 given: A, B) is put back once it has sat for 2 minutes
+    db.prepare("UPDATE kv SET v = '3', at = ? WHERE k = ?").run(Date.now() - 5 * 60_000, 'egg_ssl:' + EGG_ID);
+    await buy('D');
+    expect(Number(db.prepare('SELECT v FROM kv WHERE k = ?').get('egg_ssl:' + EGG_ID).v)).toBe(2);
   });
 });
