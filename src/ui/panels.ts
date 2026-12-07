@@ -2884,13 +2884,13 @@ export class Panels implements GuildHost {
     c.add(this.ico(x + W - 26, y + 36, 'icon_ev_egg', 22)); c.add(k.text(x + W - 40, y + 29, `ไข่ของฉัน ${eggs.toLocaleString()}`, 10, '#ffe8a0').setOrigin(1, 0));
     const top = y + 56;
     c.add(k.text(x + W / 2, y + H - 18, live ? `⏳ งานเหลือ ${eggLeft()} • ไข่ดรอปจากมอนทุกแมพ (บอสได้เยอะกว่า)` : '⏹ งานไข่ปิดแล้ว', 8, live ? '#c8b898' : '#ff9a6a').setOrigin(0.5));
-    const err = (r: unknown, def: string) => { sfx.error(); bus.emit(EV.TOAST, ({ closed: 'งานปิดแล้ว', offline: 'ต่อเน็ตก่อน แล้วลองใหม่', equipped: 'ถอดของที่ใส่อยู่ก่อน', blessed: 'ชิ้นที่ผนึกหัวใจเทพหลอมไม่ได้', rarity: 'หลอมได้แค่ Legend / SL', bag: 'กระเป๋าเต็ม', eggs: 'ไข่ไม่พอ', day: 'วันนี้ครบแล้ว', ever: 'ครบแล้ว', owned: 'มีออร่านี้แล้ว', week: 'ตัวละครนี้ได้ SSL ไปแล้วสัปดาห์นี้ — รอสัปดาห์หน้า', sslOut: 'SSL รอบนี้หมดแล้ว ไข่ไม่หาย ลองใหม่พรุ่งนี้', sslGone: 'SSL ของงานไข่ถูกแลกครบ 2 ชิ้นแล้ว — ไข่ไม่หาย', mail: 'จดหมายเต็ม — ลบจดหมายเก่าก่อน' } as Record<string, string>)[(r as { refused?: string })?.refused ?? ''] ?? def, '#ff8a6a'); };
+    const err = (r: unknown, def: string) => { sfx.error(); bus.emit(EV.TOAST, ({ closed: 'งานปิดแล้ว', offline: 'ต่อเน็ตก่อน แล้วลองใหม่', equipped: 'ถอดของที่ใส่อยู่ก่อน', blessed: 'ชิ้นที่ผนึกหัวใจเทพหลอมไม่ได้', rarity: 'หลอมได้แค่ Legend / SL', bag: 'กระเป๋าเต็ม', eggs: 'ไข่ไม่พอ', day: 'วันนี้ครบแล้ว', ever: 'ครบแล้ว', owned: 'มีออร่านี้แล้ว', week: 'ตัวละครนี้ได้ SSL ไปแล้วสัปดาห์นี้ (1 ตัวละคร / 1 ชิ้น / สัปดาห์) — ไข่ไม่ถูกหัก • แลกได้อีกทีวันจันทร์หน้า', sslOut: 'SSL ของวันนี้ถูกแจกไปแล้ว (จากบอส / ร้านไข่) — ไข่ไม่ถูกหัก • มาแลกใหม่ได้หลังเที่ยงคืน', sslGone: 'SSL ของงานไข่ถูกแลกครบ 2 ชิ้นแล้ว — ไข่ไม่หาย', mail: 'จดหมายเต็ม — ลบจดหมายเก่าก่อน' } as Record<string, string>)[(r as { refused?: string })?.refused ?? ''] ?? def, '#ff8a6a'); };
     if (this.eggTab === 'shop') {
       EGG_SHOP.forEach((e, n) => {
-        const ry = top + n * 46, used = e.day ? me?.buys[e.id] ?? 0 : e.ever ? me?.ever[e.id] ?? 0 : 0, lim = e.day ?? e.ever, gone = e.id === 'ssl' && EC.info?.sslLeft === 0, full = (!!lim && used >= lim) || gone, ask = this.eggBuyOk === e.id;
+        const ry = top + n * 46, used = e.day ? me?.buys[e.id] ?? 0 : e.ever ? me?.ever[e.id] ?? 0 : 0, lim = e.day ?? e.ever, gone = e.id === 'ssl' && EC.info?.sslLeft === 0, wait = e.id === 'ssl' && !gone ? EC.info?.sslWait : undefined, full = (!!lim && used >= lim) || gone || !!wait, ask = this.eggBuyOk === e.id;
         g.fillStyle(0x0a0705, 0.5).fillRoundedRect(x + 12, ry, W - 24, 42, 4);
         c.add(k.text(x + 20, ry + 5, e.name, 10, e.id === 'ssl' ? '#ffb0ff' : e.id === 'sl' ? '#ff9cff' : '#ffe7a0'));
-        if (e.id === 'ssl' && EC.info?.sslLeft !== undefined) c.add(k.text(x + W - 126, ry + 5, `${tr('เหลือทั้งเซิร์ฟ')} ${EC.info.sslLeft}/2`, 8, EC.info.sslLeft ? '#9fffb0' : '#ff9a6a').setOrigin(1, 0));
+        if (e.id === 'ssl' && EC.info?.sslLeft !== undefined) c.add(k.text(x + W - 126, ry + 5, `${tr('เหลือทั้งเซิร์ฟ')} ${EC.info.sslLeft}/2` + (wait ? ' • ' + tr(wait === 'today' ? '⏳ SSL วันนี้แจกไปแล้ว — แลกได้หลังเที่ยงคืน' : '⏳ ตัวนี้ได้ SSL แล้วสัปดาห์นี้ — แลกได้จันทร์หน้า') : ''), 8, wait ? '#ffb070' : EC.info.sslLeft ? '#9fffb0' : '#ff9a6a').setOrigin(1, 0));
         c.add(k.text(x + 20, ry + 22, `${e.desc}${lim ? ` • ${e.day ? 'วันนี้' : 'ทั้งงาน'} ${used}/${lim}` : ''}`, 7.5, '#c8b898', { wordWrap: { width: W - (e.id === 'aura' ? 210 : 150) } }));
         if (e.id === 'aura') {   // (director 7 Dec: "the prize needs a picture of the effect") your own hero standing in it; tap = wear it 10 s in the world
           const px = x + W - 160, feet = ry + 40, fk = formKeyOf(s.cls, activeTier(s), s.look), tk = `c_${fk}_idle`, av = new AuraView(ui, 'darkbolt'), hero = ui.textures.exists(tk) ? ui.add.sprite(px, feet, tk, 0) : null;
@@ -2902,7 +2902,7 @@ export class Panels implements GuildHost {
           c.add(k.text(px, ry + 41, '👁 แตะลองใส่', 6.5, '#9fe8ff', { stroke: '#000000', strokeThickness: 2 }).setOrigin(0.5, 1));
           const z = ui.add.zone(px - 24, ry - 4, 48, 46).setOrigin(0).setInteractive(); z.on('pointerup', () => { sfx.click(); bus.emit('aura:try', 'darkbolt'); bus.emit(EV.TOAST, '👁 ลองใส่ ออร่าอัสนีทมิฬ 10 วินาที — ดูที่ตัวละครของคุณ', '#ffd84a'); this.close(); }); c.add(z);
         }
-        c.add(k.button(x + W - 118, ry + 9, 102, 24, gone ? 'หมดแล้ว' : full ? 'ครบแล้ว' : ask ? 'ยืนยันแลก!' : `🥚 ${e.cost.toLocaleString()}`, () => {
+        c.add(k.button(x + W - 118, ry + 9, 102, 24, gone ? 'หมดแล้ว' : wait ? 'รอรอบใหม่' : full ? 'ครบแล้ว' : ask ? 'ยืนยันแลก!' : `🥚 ${e.cost.toLocaleString()}`, () => {
           if (this.busyAct || full || !live) return;
           if (eggs < e.cost) { sfx.error(); bus.emit(EV.TOAST, 'ไข่ไม่พอ — ฟาร์มมอน หรือหลอม L / SL', '#ff9a6a'); return; }
           if (e.cost >= 3000 && !ask) { sfx.click(); this.eggBuyOk = e.id; this.rebuild(); return; }   // (big ones: tap twice)

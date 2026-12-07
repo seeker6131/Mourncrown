@@ -8,7 +8,8 @@ import type { GameState } from './state';
 
 /** the map the trial plays on (map 1: weak monsters) */
 export const TRIAL_STAGE = 1;
-export const trial = { on: false, real: null as GameState | null, skin: '' };
+import { trial } from './trialFlag';
+export { trial };
 /** the hero the server's answers belong to: the real one, even during a trial */
 export const realState = (): GameState | null => trial.real ?? runtime.state;
 /** start: `make` turns the copy into the trial hero */

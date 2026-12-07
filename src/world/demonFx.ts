@@ -5,6 +5,7 @@
 import Phaser from 'phaser';
 import type { SkinDef } from '../data/skins';
 import { ensureDot } from './skinFx';
+import { playDemon } from '../audio/skillSfx';
 
 const DOT = 'fx_skin_dot', RUNE = 'fx_dm_rune', CRES = 'fx_dm_cres', P = Phaser.BlendModes;
 
@@ -77,8 +78,8 @@ function crossSlash(sc: Phaser.Scene, def: SkinDef, x: number, y: number, size: 
 }
 
 /** 💥 the grand burst (on top of skinBoom): power 0.5 = a hit, 1+ = a skill. grand = how much grander than other skins */
-export function demonBurst(sc: Phaser.Scene, def: SkinDef, x: number, y: number, power = 1, low = false) {
-  ensureDemonTex(sc);
+export function demonBurst(sc: Phaser.Scene, def: SkinDef, x: number, y: number, power = 1, low = false, vol = 1) {
+  ensureDemonTex(sc); if (vol > 0) playDemon(power, vol);   // (🔊 its own sound: two blades; a demonic growl on skills)
   const f = def.fire, g = def.grand ?? 1, d = 99962;
   crossSlash(sc, def, x, y - 4, (power >= 1 ? 90 : 56) * Math.min(1.6, power) * (low ? 0.8 : 1), d);
   if (low) return;

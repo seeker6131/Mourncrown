@@ -2,7 +2,7 @@ import { newGameState, SAVE_VERSION, type GameState } from './state';
 import { addItem, equip } from '../systems/inventory';
 import { derive } from '../systems/stats';
 import { cloudSaved } from '../net/cloud';
-import { trial } from './trial';
+import { trial } from './trialFlag';
 
 const KEY = 'eldergrove_save_v1';
 

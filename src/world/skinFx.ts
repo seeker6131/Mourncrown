@@ -127,7 +127,7 @@ export const SKIN_BIG = new Set(['s4_judgment', 's5_heaven', 't4_titan', 't5_wra
  *  copy behind; false when its picture is not loaded yet. Used for other players' skins (src/world/others.ts) — the hero's own
  *  go through tdCombat.fxS (aim, follow). */
 export function skinFxAt(sc: Phaser.Scene, def: SkinDef, what: string, x: number, y: number, depth: number, o: { flip?: boolean; rot?: number; alpha?: number; glow?: boolean } = {}) {
-  if (def.grand) demonBurst(sc, def, x, y, what === 'hit' ? 0.5 : SKIN_BIG.has(what) ? 1.3 : 1);   // (😈 other players see the grand burst too)
+  if (def.grand) demonBurst(sc, def, x, y, what === 'hit' ? 0.5 : SKIN_BIG.has(what) ? 1.3 : 1, false, 0.45);   // (😈 other players see the grand burst too)
   const k = `fxk_${def.id}_${what}`; if (!hasFx2(k) || !sc.anims.exists('fx2_' + k)) return false;
   const b = fx2Size(k), want = what === 'hit' ? 48 : SKIN_BIG.has(what) ? 150 : 100, s = b ? want / Math.max(b.h, b.w * 0.85) * (def.tier === 'lt' ? 1.12 : 1) : 1;
   const sp = fx2(sc, k, x, y, depth, s); if (!sp) return false;

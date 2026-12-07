@@ -115,3 +115,19 @@ export function playSkill(sk: SkillDef, vol = 1) {
     case 'shield': sweep(ch, 0, 110, 220, 0.6, 0.14, 'sawtooth'); chord(ch, 0.3, [330, 415, 494], 1.3, 0.07, 'triangle'); boom(ch, 0.05, 0.35, 0.6); break;
   }
 }
+
+/** 😈 the demon skin's own sound (director 7 Dec: "light, colour and sound to match the skin"), on top of the skill's: two blades
+ *  whooshing in turn (dual swords), and on skills a low demonic growl sliding down with a dark dissonant chord and a deep boom.
+ *  power < 0.9 = a normal hit (just the two blades, quiet); vol = softer for other players */
+export function playDemon(power = 1, vol = 1) {
+  const ch0 = chain(); if (!ch0) return;
+  let ch = ch0;
+  if (vol < 1) { const b = ch0.c.createGain(), v = ch0.c.createGain(); b.gain.value = vol; v.gain.value = vol; b.connect(ch0.bus); v.connect(ch0.verb); ch = { c: ch0.c, bus: b, verb: v as unknown as ConvolverNode }; setTimeout(() => { try { b.disconnect(); v.disconnect(); } catch { /* gone */ } }, 4000); }
+  const hit = power < 0.9;
+  whoosh(ch, 0, 0.16, 1200, 4200, hit ? 0.22 : 0.4, 0.25); whoosh(ch, 0.08, 0.16, 1000, 3600, hit ? 0.2 : 0.38, 0.25);
+  if (hit) return;
+  sweep(ch, 0.05, 190, 42, 0.9, 0.13, 'sawtooth', 0.7);
+  chord(ch, 0.12, [98, 139, 207, 294], 1.3, 0.05, 'sawtooth', 0.8);   // (a tritone stack: dark, uneasy)
+  boom(ch, 0.12, 0.8 * Math.min(1.4, power), 1.3);
+  if (power >= 1.2) roar(ch, 0.15, 1.0, 0.35);
+}

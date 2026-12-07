@@ -3,7 +3,7 @@
 // its class (core/trial.ts — a copy: nothing saved, nothing sent); buy = the bank QR → the slip (ui/topupDom.ts).
 import { runtime, bus, EV } from '../core/events';
 import { SKIN_BY_ID } from '../data/skins';
-import { skinSaleNow, ownsSkinId, type SkinSale } from '../systems/skinShop';
+import { skinSaleNow, ownsSkinId, SKIN_SALES, type SkinSale } from '../systems/skinShop';
 import { openTopup } from './topupDom';
 import { trial } from '../core/trial';
 import { sfx } from '../audio/sfx';
@@ -14,7 +14,7 @@ const idles = import.meta.glob('../assets/td/sk_*_idle.webp', { eager: true, que
 const left = (ms: number) => { const h = Math.max(0, Math.floor(ms / 3600000)); return h >= 24 ? `${Math.floor(h / 24)} ${tr('วัน')} ${h % 24} ${tr('ชม.')}` : `${h} ${tr('ชม.')} ${Math.floor(ms / 60000) % 60} ${tr('นาที')}`; };
 
 /** the sale shown now (the admin sees it before it opens, to test) */
-export function skinSaleShown(admin = false): SkinSale | null { return skinSaleNow() ?? (admin ? skinSaleNow(Date.UTC(2026, 11, 9)) : null); }
+export function skinSaleShown(admin = false): SkinSale | null { return skinSaleNow() ?? (admin ? (SKIN_SALES[0] ?? null) : null); }
 
 export function openSkinShop(sale: SkinSale) {
   const s = runtime.state, def = SKIN_BY_ID[sale.skin]; if (!s || !def) return;

@@ -2555,7 +2555,9 @@ export class Player {
     await eggState(this.env); const st = this.st as unknown as GameState, now = Date.now(), b = this.snap();
     const me = eggOpen(now) || (st as { eggEv?: { ev: number } }).eggEv?.ev === EGG_ID ? eggMe(st, now) : null;
     const sl = await this.env.DB.prepare('SELECT CAST(v AS INTEGER) AS v FROM kv WHERE k = ?').bind(`egg_ssl:${EGG_ID}`).first<{ v: number }>().catch(() => null);
-    return { r: { live: eggOpen(now), start: EGG_START, end: EGG_END, sslLeft: Math.max(0, EGG_SSL_MAX - (sl?.v ?? 0)), me: me ? { n: me.n, got: me.got, melted: me.melted, buys: me.buys, ever: me.ever } : null }, own: this.diff(b) };
+    const wk = await this.env.DB.prepare('SELECT CAST(v AS INTEGER) AS v FROM kv WHERE k = ?').bind('ssl_week:' + weekId(now)).first<{ v: number }>().catch(() => null);
+    const sslWait = (wk?.v ?? 0) >= Math.min(SSL_SERVER_WEEK, sslAllowed(now)) ? 'today' : sslWeekLeft(st, now) <= 0 ? 'week' : undefined;   // (director 7 Dec: "say clearly why it cannot be bought" — told before the tap, no numbers)
+    return { r: { live: eggOpen(now), start: EGG_START, end: EGG_END, sslLeft: Math.max(0, EGG_SSL_MAX - (sl?.v ?? 0)), sslWait, me: me ? { n: me.n, got: me.got, melted: me.melted, buys: me.buys, ever: me.ever } : null }, own: this.diff(b) };
   }
   /** 🥚 melt Legend / SL pieces into eggs, or buy at the egg shop — the SSL comes out of the server's weekly SSL total
    *  (the same D1 count as the divine bosses' — sslGrant), the SL / SSL go to the mailbox (a full bag never loses them) */
