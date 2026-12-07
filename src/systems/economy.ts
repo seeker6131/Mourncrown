@@ -5,11 +5,13 @@
 import type { GameState } from '../core/state';
 import { dayKey } from './daily';
 
-export const GATHER_FULL = 600, GATHER_TAIL = 600;      // hits per day (a glowing vein costs 3)
-export const HUNT_FULL = 250, HUNT_TAIL = 250;          // animals per day that give meat / hides
+// (director 7 Dec, players: "the stamina is not enough" — the full part +50%: 600 → 900 hits, 250 → 375 animals, and it
+//  comes back faster: 60 → 90 / 25 → 38 an hour; the warehouse cap still holds the piles)
+export const GATHER_FULL = 900, GATHER_TAIL = 600;      // hits per day (a glowing vein costs 3)
+export const HUNT_FULL = 375, HUNT_TAIL = 250;          // animals per day that give meat / hides
 type ES = GameState & { energy?: { day: string; gather: number; hunt: number; t?: number; tonic?: number } };
 /** ⚡ energy comes back by itself, a little every hour (player feedback 15 Nov: only waiting for midnight was sad) */
-export const GATHER_REGEN = 60, HUNT_REGEN = 25;   // per hour
+export const GATHER_REGEN = 90, HUNT_REGEN = 38;   // per hour
 /** sleeping in your own house bed: this much more back per hour slept (systems/guild.ts wake) */
 export const BED_REGEN = 120;
 /** 🧪 the stamina tonic: energy back, a few a day (a gold sink — not too easy, director) */

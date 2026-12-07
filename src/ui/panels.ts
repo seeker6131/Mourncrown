@@ -109,7 +109,7 @@ import { DIAMOND_PACKS, VIP_CARDS, VIP_PERKS, DIAMOND_SHOP, FX_COLOR, diamonds, 
 import { stageFood, supplyMinutes } from '../systems/supplies';
 import { potOf, setPot, potCount, HP_STEPS, MP_STEPS, RANGE_STEPS, MP_KEEP, AUTO_TONICS, AUTO_ELIXIRS, GOD_POT, potPlan, potGodForm, potN, type PotSet } from '../systems/potions';
 import { farmGoal, setFarmGoal, farmDone, farmAmt, FARM_KEYS, FARM_NAMES, FARM_STEPS } from '../systems/farm';
-import { energyLeft, BED_REGEN, GATHER_REGEN } from '../systems/economy';
+import { energyLeft, BED_REGEN, GATHER_REGEN, GATHER_FULL, GATHER_TAIL } from '../systems/economy';
 import { homeOf } from '../systems/guild';
 import { lang, setLang, tr } from '../core/i18n';
 import { uiOpt, setUiOpt, RANGES, applyGfx, type UiOpt } from '../core/uiOptions';
@@ -543,7 +543,7 @@ export class Panels implements GuildHost {
         if (it.id === 'scroll_return' && isPvp(((this.ui as unknown as { td?: { stageN?: number } }).td?.stageN) ?? 0)) { sfx.error(); bus.emit(EV.TOAST, '⚔ ในสมรภูมิใช้ม้วนกลับบ้านไม่ได้ — เดินไปที่ประตูทางออก', '#ff8a6a'); return; }   // (the war bag must be walked out)
         const r = act('useItem', { uid: it.uid }); if (!r) return;
         if (r.tired) { sfx.error(); bus.emit(EV.TOAST, r.tired === 'day' ? '🧪 ยาฟื้นแรงใช้ได้วันละ 3 ขวด — พรุ่งนี้ใช้ใหม่ได้' : '⚡ แรงยังเต็มอยู่ — เก็บไว้ใช้ตอนเหนื่อย', '#ffd84a'); return; }
-        if (r.stamina !== undefined) { sfx.potion(); bus.emit(EV.TOAST, `⚡ ฟื้นแรงแล้ว! แรงเก็บของ ${r.stamina}/1200`, '#9fffb0'); saveGame(s); bus.emit(EV.STATE_CHANGED); this.rebuild(); return; }
+        if (r.stamina !== undefined) { sfx.potion(); bus.emit(EV.TOAST, `⚡ ฟื้นแรงแล้ว! แรงเก็บของ ${r.stamina}/${GATHER_FULL + GATHER_TAIL}`, '#9fffb0'); saveGame(s); bus.emit(EV.STATE_CHANGED); this.rebuild(); return; }
         { const dg = (r as { dng?: { used: number; max: number } }).dng; if (dg) { sfx.potion(); bus.emit(EV.TOAST, `🎟 ${tr('ดันเจี้ยนวันนี้ได้เพิ่ม 1 รอบ')} (${dg.used}/${dg.max})`, '#9fffb0'); saveGame(s); bus.emit(EV.STATE_CHANGED); this.rebuild(); return; } }
         if (r.full) { sfx.error(); bus.emit(EV.TOAST, `⏳ ${r.buff} สะสมเวลาเต็มแล้ว (สูงสุด ${vipActive(s) ? '3 ชม. • VIP' : '1 ชม. • VIP ได้ 3 ชม.'})`, '#ffd84a'); return; }
         sfx.potion();

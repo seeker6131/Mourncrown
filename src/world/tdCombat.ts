@@ -422,6 +422,7 @@ export class Combat {
   takeHit(m: Mon | null, dmg: number) {
     const s = S(); if (dmg <= 0) return 0;
     if (m && isFpk(this.stage?.n ?? 0)) dmg = Math.max(dmg, Math.round(derive(s).maxHp * (m.boss || m.wb ? FPK_MON.bossChip : FPK_MON.chip)));   // (🩸 Free PK: even the best armour feels every hit)
+    const dr = derive(s).dr; if (dr > 0) dmg = Math.max(1, Math.round(dmg * (1 - dr)));   // (❄ the frost set: hits land softer)
     const fb = formBonus(s), now = this.s.time.now, h = this.s.hero; this.fightT = now;
     let left = this.absorb(dmg);
     if (fb.manaShield > 0 && left > 0 && !uiOpt(s).msOff) { const pay = Math.min(Math.round(left * fb.manaShield / 100), Math.floor(s.mp)); if (pay > 0) { s.mp -= pay; left -= pay; this.float(h.x - 12, h.y - 46, `🔵 โล่มานา -${gN(pay)}`, '#8ac8ff', 9); } }

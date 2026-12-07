@@ -72,3 +72,14 @@ describe('👥 party EXP bonus: friends near (counted by the map room), on your 
     expect(d1.bossDmg - d0.bossDmg).toBeCloseTo(0.1); expect(d1.def).toBeGreaterThan(d0.def);
   });
 });
+
+import { pvpDamage } from '../src/systems/pvp';
+import { setBonus, fxText } from '../src/data/sets';
+describe('❄ the frost set: damage taken −5% / −10% (monsters and PvP)', () => {
+  it('2 pieces 5%, 3 pieces 10%; PvP hits land softer', () => {
+    expect(setBonus(['frost', 'frost']).dr).toBe(5); expect(setBonus(['frost', 'frost', 'frost']).dr).toBe(10);
+    expect(fxText({ dr: 10 })).toBe('ลดดาเมจที่โดน 10%');
+    const a = { pw: 1000, cls: 'sword' }, b = { pw: 1000, hp: 10000, cls: 'mage' }, o = { skill: false, dist: 50, crit: false };
+    expect(pvpDamage(a, { ...b, dr: 0.1 }, o)).toBe(Math.round(pvpDamage(a, b, o) * 0.9));
+  });
+});
