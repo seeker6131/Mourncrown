@@ -53,13 +53,13 @@ AURAS = {
     'soft warm golden light, slowly turning, the centre of the ellipse empty and dark, seamless loop, about 2 seconds',
     'two tall separate streams of small floating pastel painted eggs and tiny golden sparkles gently spiralling upward on the left and right of a standing hero, '
     'soft spring glow, open in the middle and open at the top, no solid shapes, seamless loop, about 1.5 seconds'),
-  'darkbolt': (   # ⚡ อัสนีทมิฬ (director 7 Dec: the egg event's aura — "dark, black-purple lightning shocking back and forth")
-    'a flat magic seal lying on the ground under the feet of a standing hero, seen from the front and above so it is a wide flat ellipse: '
-    'a ring of crackling black and deep purple lightning, jagged dark violet arcs jumping and snapping across its rim, wisps of black smoke, '
-    'a few bright magenta sparks, dark and menacing, the centre of the ellipse empty, seamless loop, about 1 second',
-    'dark crackling lightning around a standing hero: jagged bolts of black and deep purple electricity snapping back and forth on the left and right sides '
-    'and arcing over the top, dark violet glow, thin black smoke wisps and small bright magenta sparks, leave the middle clear for the character, '
-    'seamless loop, about 1 second'),
+  'darkbolt': (   # ⚡ อัสนีทมิฬ (director 7 Dec: the egg event's aura — black-purple lightning; try 2 "ugly — make it AAA, with yellow lightning mixed in": PRO artist)
+    'PRO a flat magic seal lying on the ground under the feet of a standing hero, seen from the front and above so it is a wide flat ellipse: '
+    'a sharp glowing ring of dark violet energy with thin branching electric arcs racing around it, bright golden yellow lightning forks and deep purple '
+    'lightning forks crackling across the rim, small white-hot sparks, crisp clean high quality pixel art, the centre of the ellipse empty, seamless loop, about 1 second',
+    'PRO a storm aura around a standing hero: thin sharp branching lightning bolts, some bright golden yellow and some deep violet purple with black edges, '
+    'striking and flickering up both sides of the hero and arcing over the head, white-hot cores, faint dark purple haze, a few glowing sparks, '
+    'crisp clean detailed high quality pixel art like a premium game effect, leave the middle clear for the character, seamless loop, about 1 second'),
 }
 if __name__ == '__main__':
     only = set(sys.argv[1:]); b0 = P.call('GET', '/balance')['credits']['usd']

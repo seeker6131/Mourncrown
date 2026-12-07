@@ -859,6 +859,8 @@ const EN: Record<string, string> = {
   "อัสนีทมิฬ": "Dark Thunder",
   "วงสายฟ้าดำม่วงใต้เท้า สายฟ้าช็อตไปมารอบตัว": "A ring of black-purple lightning underfoot, bolts snapping all round you",
   "⚡ ได้ออร่าอัสนีทมิฬ! ใส่ให้แล้ว (ถอดได้ที่หน้าออร่า)": "⚡ Got the Dark Thunder aura! It is on (take it off on the aura page)",
+  '👁 แตะลองใส่': '👁 tap to try',
+  '👁 ลองใส่ ออร่าอัสนีทมิฬ 10 วินาที — ดูที่ตัวละครของคุณ': '👁 Trying on Dark Thunder aura for 10 s — look at your hero',
   '🚫 ปิดแมพ 🩸 Free PK — ดินแดนไร้กฎ ชั่วคราว': '🚫 The 🩸 Free PK map (Lawless Land) is closed for now',
   'ดินแดนไร้กฎปิดอยู่': 'The Lawless Land is closed',
   'สำหรับเทสดาเมจ ไม่มีรางวัลใดๆ': 'for damage tests, no rewards of any kind',

@@ -5,7 +5,7 @@
    "frame": {
     "x": 0,
     "y": 0,
-    "w": 80,
+    "w": 96,
     "h": 112
    },
    "rotated": false,
@@ -13,25 +13,25 @@
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 80,
+    "w": 96,
     "h": 112
    },
    "sourceSize": {
-    "w": 80,
+    "w": 96,
     "h": 112
    },
    "pivot": {
     "x": 0.5,
-    "y": 0.5357142857142857
+    "y": 0.7857142857142857
    },
-   "duration": 83
+   "duration": 63
   },
   {
    "filename": "fxa-darkbolt-back 1.png",
    "frame": {
-    "x": 80,
+    "x": 96,
     "y": 0,
-    "w": 80,
+    "w": 96,
     "h": 112
    },
    "rotated": false,
@@ -39,25 +39,25 @@
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 80,
+    "w": 96,
     "h": 112
    },
    "sourceSize": {
-    "w": 80,
+    "w": 96,
     "h": 112
    },
    "pivot": {
     "x": 0.5,
-    "y": 0.5357142857142857
+    "y": 0.7857142857142857
    },
-   "duration": 83
+   "duration": 63
   },
   {
    "filename": "fxa-darkbolt-back 2.png",
    "frame": {
-    "x": 160,
+    "x": 192,
     "y": 0,
-    "w": 80,
+    "w": 96,
     "h": 112
    },
    "rotated": false,
@@ -65,25 +65,25 @@
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 80,
+    "w": 96,
     "h": 112
    },
    "sourceSize": {
-    "w": 80,
+    "w": 96,
     "h": 112
    },
    "pivot": {
     "x": 0.5,
-    "y": 0.5357142857142857
+    "y": 0.7857142857142857
    },
-   "duration": 83
+   "duration": 63
   },
   {
    "filename": "fxa-darkbolt-back 3.png",
    "frame": {
-    "x": 240,
+    "x": 288,
     "y": 0,
-    "w": 80,
+    "w": 96,
     "h": 112
    },
    "rotated": false,
@@ -91,25 +91,25 @@
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 80,
+    "w": 96,
     "h": 112
    },
    "sourceSize": {
-    "w": 80,
+    "w": 96,
     "h": 112
    },
    "pivot": {
     "x": 0.5,
-    "y": 0.5357142857142857
+    "y": 0.7857142857142857
    },
-   "duration": 83
+   "duration": 63
   },
   {
    "filename": "fxa-darkbolt-back 4.png",
    "frame": {
     "x": 0,
     "y": 112,
-    "w": 80,
+    "w": 96,
     "h": 112
    },
    "rotated": false,
@@ -117,25 +117,25 @@
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 80,
+    "w": 96,
     "h": 112
    },
    "sourceSize": {
-    "w": 80,
+    "w": 96,
     "h": 112
    },
    "pivot": {
     "x": 0.5,
-    "y": 0.5357142857142857
+    "y": 0.7857142857142857
    },
-   "duration": 83
+   "duration": 63
   },
   {
    "filename": "fxa-darkbolt-back 5.png",
    "frame": {
-    "x": 80,
+    "x": 96,
     "y": 112,
-    "w": 80,
+    "w": 96,
     "h": 112
    },
    "rotated": false,
@@ -143,25 +143,25 @@
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 80,
+    "w": 96,
     "h": 112
    },
    "sourceSize": {
-    "w": 80,
+    "w": 96,
     "h": 112
    },
    "pivot": {
     "x": 0.5,
-    "y": 0.5357142857142857
+    "y": 0.7857142857142857
    },
-   "duration": 83
+   "duration": 63
   },
   {
    "filename": "fxa-darkbolt-back 6.png",
    "frame": {
-    "x": 160,
+    "x": 192,
     "y": 112,
-    "w": 80,
+    "w": 96,
     "h": 112
    },
    "rotated": false,
@@ -169,25 +169,25 @@
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 80,
+    "w": 96,
     "h": 112
    },
    "sourceSize": {
-    "w": 80,
+    "w": 96,
     "h": 112
    },
    "pivot": {
     "x": 0.5,
-    "y": 0.5357142857142857
+    "y": 0.7857142857142857
    },
-   "duration": 83
+   "duration": 63
   },
   {
    "filename": "fxa-darkbolt-back 7.png",
    "frame": {
-    "x": 240,
+    "x": 288,
     "y": 112,
-    "w": 80,
+    "w": 96,
     "h": 112
    },
    "rotated": false,
@@ -195,25 +195,25 @@
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 80,
+    "w": 96,
     "h": 112
    },
    "sourceSize": {
-    "w": 80,
+    "w": 96,
     "h": 112
    },
    "pivot": {
     "x": 0.5,
-    "y": 0.5357142857142857
+    "y": 0.7857142857142857
    },
-   "duration": 83
+   "duration": 63
   },
   {
    "filename": "fxa-darkbolt-back 8.png",
    "frame": {
     "x": 0,
     "y": 224,
-    "w": 80,
+    "w": 96,
     "h": 112
    },
    "rotated": false,
@@ -221,25 +221,25 @@
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 80,
+    "w": 96,
     "h": 112
    },
    "sourceSize": {
-    "w": 80,
+    "w": 96,
     "h": 112
    },
    "pivot": {
     "x": 0.5,
-    "y": 0.5357142857142857
+    "y": 0.7857142857142857
    },
-   "duration": 83
+   "duration": 63
   },
   {
    "filename": "fxa-darkbolt-back 9.png",
    "frame": {
-    "x": 80,
+    "x": 96,
     "y": 224,
-    "w": 80,
+    "w": 96,
     "h": 112
    },
    "rotated": false,
@@ -247,25 +247,25 @@
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 80,
+    "w": 96,
     "h": 112
    },
    "sourceSize": {
-    "w": 80,
+    "w": 96,
     "h": 112
    },
    "pivot": {
     "x": 0.5,
-    "y": 0.5357142857142857
+    "y": 0.7857142857142857
    },
-   "duration": 83
+   "duration": 63
   },
   {
    "filename": "fxa-darkbolt-back 10.png",
    "frame": {
-    "x": 160,
+    "x": 192,
     "y": 224,
-    "w": 80,
+    "w": 96,
     "h": 112
    },
    "rotated": false,
@@ -273,25 +273,25 @@
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 80,
+    "w": 96,
     "h": 112
    },
    "sourceSize": {
-    "w": 80,
+    "w": 96,
     "h": 112
    },
    "pivot": {
     "x": 0.5,
-    "y": 0.5357142857142857
+    "y": 0.7857142857142857
    },
-   "duration": 83
+   "duration": 63
   },
   {
    "filename": "fxa-darkbolt-back 11.png",
    "frame": {
-    "x": 240,
+    "x": 288,
     "y": 224,
-    "w": 80,
+    "w": 96,
     "h": 112
    },
    "rotated": false,
@@ -299,18 +299,122 @@
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 80,
+    "w": 96,
     "h": 112
    },
    "sourceSize": {
-    "w": 80,
+    "w": 96,
     "h": 112
    },
    "pivot": {
     "x": 0.5,
-    "y": 0.5357142857142857
+    "y": 0.7857142857142857
    },
-   "duration": 83
+   "duration": 63
+  },
+  {
+   "filename": "fxa-darkbolt-back 12.png",
+   "frame": {
+    "x": 0,
+    "y": 336,
+    "w": 96,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7857142857142857
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fxa-darkbolt-back 13.png",
+   "frame": {
+    "x": 96,
+    "y": 336,
+    "w": 96,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7857142857142857
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fxa-darkbolt-back 14.png",
+   "frame": {
+    "x": 192,
+    "y": 336,
+    "w": 96,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7857142857142857
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fxa-darkbolt-back 15.png",
+   "frame": {
+    "x": 288,
+    "y": 336,
+    "w": 96,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7857142857142857
+   },
+   "duration": 63
   }
  ],
  "meta": {
@@ -318,20 +422,20 @@
   "image": "fxa-darkbolt-back.png",
   "format": "RGBA8888",
   "size": {
-   "w": 320,
-   "h": 336
+   "w": 384,
+   "h": 448
   },
   "scale": "1",
   "anchor": {
    "kind": "origin",
-   "x": 40,
-   "y": 60
+   "x": 48,
+   "y": 88
   },
   "frameTags": [
    {
     "name": "fxa-darkbolt-back",
     "from": 0,
-    "to": 11,
+    "to": 15,
     "direction": "forward"
    }
   ]

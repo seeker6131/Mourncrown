@@ -2877,7 +2877,17 @@ export class Panels implements GuildHost {
         g.fillStyle(0x0a0705, 0.5).fillRoundedRect(x + 12, ry, W - 24, 42, 4);
         c.add(k.text(x + 20, ry + 5, e.name, 10, e.id === 'ssl' ? '#ffb0ff' : e.id === 'sl' ? '#ff9cff' : '#ffe7a0'));
         if (e.id === 'ssl' && EC.info?.sslLeft !== undefined) c.add(k.text(x + W - 126, ry + 5, `${tr('เหลือทั้งเซิร์ฟ')} ${EC.info.sslLeft}/2`, 8, EC.info.sslLeft ? '#9fffb0' : '#ff9a6a').setOrigin(1, 0));
-        c.add(k.text(x + 20, ry + 22, `${e.desc}${lim ? ` • ${e.day ? 'วันนี้' : 'ทั้งงาน'} ${used}/${lim}` : ''}`, 7.5, '#c8b898', { wordWrap: { width: W - 150 } }));
+        c.add(k.text(x + 20, ry + 22, `${e.desc}${lim ? ` • ${e.day ? 'วันนี้' : 'ทั้งงาน'} ${used}/${lim}` : ''}`, 7.5, '#c8b898', { wordWrap: { width: W - (e.id === 'aura' ? 210 : 150) } }));
+        if (e.id === 'aura') {   // (director 7 Dec: "the prize needs a picture of the effect") your own hero standing in it; tap = wear it 10 s in the world
+          const px = x + W - 160, feet = ry + 40, fk = formKeyOf(s.cls, activeTier(s), s.look), tk = `c_${fk}_idle`, av = new AuraView(ui, 'darkbolt'), hero = ui.textures.exists(tk) ? ui.add.sprite(px, feet, tk, 0) : null;
+          if (hero) setIdle(hero, fk, 0);
+          const body = hero ? headH(ui, fk) : 34, ly = av.layers();
+          c.add(ly.under); if (hero) c.add(hero); c.add(ly.over);
+          const tick = ui.time.addEvent({ loop: true, delay: 16, callback: () => av.update(px, feet, body, 0, true, ui.time.now) });
+          av.update(px, feet, body, 0, true, ui.time.now); c.once('destroy', () => { tick.remove(); av.destroy(); });
+          c.add(k.text(px, ry + 41, '👁 แตะลองใส่', 6.5, '#9fe8ff', { stroke: '#000000', strokeThickness: 2 }).setOrigin(0.5, 1));
+          const z = ui.add.zone(px - 24, ry - 4, 48, 46).setOrigin(0).setInteractive(); z.on('pointerup', () => { sfx.click(); bus.emit('aura:try', 'darkbolt'); bus.emit(EV.TOAST, '👁 ลองใส่ ออร่าอัสนีทมิฬ 10 วินาที — ดูที่ตัวละครของคุณ', '#ffd84a'); this.close(); }); c.add(z);
+        }
         c.add(k.button(x + W - 118, ry + 9, 102, 24, gone ? 'หมดแล้ว' : full ? 'ครบแล้ว' : ask ? 'ยืนยันแลก!' : `🥚 ${e.cost.toLocaleString()}`, () => {
           if (this.busyAct || full || !live) return;
           if (eggs < e.cost) { sfx.error(); bus.emit(EV.TOAST, 'ไข่ไม่พอ — ฟาร์มมอน หรือหลอม L / SL', '#ff9a6a'); return; }
