@@ -3,7 +3,14 @@
 // the players should hear about (the AI writing an update adds it here).
 import { tr } from './i18n';
 
-export const NEWS: { id: number; date: string; items: string[] }[] = [
+export const NEWS: { id: number; date: string; items: string[]; /** not shown after this time (a promo) */ until?: number }[] = [
+  { id: 71, date: '8 ธ.ค.', until: Date.UTC(2026, 11, 12, 17, 0), items: [   // (director 8 Dec: shown from today until 12.12 ends)
+    '🛍 โปร 12.12 — วันที่ 12 ธ.ค. วันเดียวเท่านั้น (00:00–23:59)',
+    '💎 เติมเพชรทุกแพ็ก รับโบนัสเพชร +12%',
+    '👑 เติมเพชร หรือ บัตร VIP รับ VIP ฟรีเพิ่ม 1 วัน',
+    '🏮 เติมรวมครบ ฿299 ในวันนั้น รับฟรี ปีกโคมลอย 12.12 (Limited) — ปีกกว้างพิเศษ มีธนบัตรปลิวตลอดเวลา!',
+    '⏰ นับตามเวลาในสลิปโอน',
+  ] },
   { id: 70, date: '8 ธ.ค.', items: [
     '⚒ ตีบวก +11 ถึง +15 แรงขึ้น! ทุกขั้นเพิ่มพลัง 10% ของตอน +10 (เดิมราว 4%) — +15 จาก ×2.70 เป็น ×3.30 • ของที่ตีไว้แล้วได้ผลทันที',
     '😈 ใหม่! สกิน LIMITED ปีศาจทมิฬ (สายดาบ) ถือดาบคู่ เอฟเฟกต์ใหม่ทุกท่า — ขาย 3 วันเท่านั้น (ถึง 10 ธ.ค. 23:55) ทดลองใส่ฟรีได้ที่ ร้านค้า → 😈 LIMITED',
@@ -383,7 +390,8 @@ export function showNews(playTimeSec: number) {
   const latest = NEWS[0].id, fresh = !localStorage.getItem(KEY) && playTimeSec < 300;
   try { localStorage.setItem(KEY, String(latest)); } catch { /* private mode */ }
   if (fresh || seen >= latest) return;   // (a new player: nothing to catch up on)
-  const list = NEWS.filter(n => n.id > seen).slice(0, 3);
+  const list = NEWS.filter(n => n.id > seen && !(n.until && Date.now() >= n.until)).slice(0, 3);
+  if (!list.length) return;   // (only an ended promo was new)
   const box = document.createElement('div'); box.id = 'mc-news';
   box.style.cssText = 'position:fixed;inset:0;z-index:35;display:grid;place-items:center;background:rgba(6,4,10,.6);font-family:system-ui,sans-serif';
   box.innerHTML = `<div style="width:min(440px,92vw);max-height:80vh;overflow:auto;padding:16px 18px;background:#1c1520;border:2px solid #d9b45a;border-radius:12px;box-shadow:0 10px 40px rgba(0,0,0,.6);color:#f3e6c4">
