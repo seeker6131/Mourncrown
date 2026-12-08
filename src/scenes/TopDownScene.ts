@@ -172,7 +172,7 @@ import tl5Wang from '../assets/td/tl5_wang.png';
 import tl6Wang from '../assets/td/tl6_wang.png';
 import tl7Wang from '../assets/td/tl7_wang.png';
 import tl8Wang from '../assets/td/tl8_wang.png';
-import tl9Wang from '../assets/td/tl9_wang.png';
+import tl9Wang from '../assets/td/tl9b_wang.png';   // (🪽 director 8 Dec: the remade heaven ground)
 import tl10Wang from '../assets/td/tl10_wang.png';
 import tl11Wang from '../assets/td/tl11_wang.png';
 import tl12Wang from '../assets/td/tl12_wang.png';
@@ -763,6 +763,7 @@ export class TopDownScene extends Phaser.Scene {
 
     const cam = this.cameras.main;
     cam.postFX?.clear(); this.dayFx = null;
+    if (isHeaven(this.stageN) && !gfx.low && OM.hv_gate) cam.postFX?.addBloom(0xffffff, 1, 1, 1, 0.55, 4);   // (🪽 the holy light blooms — director 8 Dec "AAA"; off on low graphics)
     cam.setBounds(0, 0, MW, MH).setBackgroundColor(this.inside >= 0 ? '#0b0d0c' : '#1b2420').startFollow(this.hero, true, 0.18, 0.18).setRoundPixels(true);
     // the screen's own zoom × the player's (director: some find the hero too small): pinch, mouse wheel or the settings
     // slider; kept in quarter steps so the pixel art stays crisp, never so far out that the map's edge shows
@@ -1671,11 +1672,11 @@ export class TopDownScene extends Phaser.Scene {
       if (land === 'heaven') im.setTint(0xc4c4f0);   // (🪽 same: the marble came out pinkish — cooled to pale violet-white)
       if (LIGHT.has(k)) { const l = this.add.image(x, y - (OM[k].foot - OM[k].top) * 0.7, 'td_glow').setTint(k.includes('haunt') ? 0x8affc8 : k.includes('heaven') ? 0xb89aff : 0xffa04a).setBlendMode(Phaser.BlendModes.ADD).setDepth(99990).setScale(0.8); this.lamps.push(l); }
     };
-    for (let n = 0, k = 0; k < 400 && n < (land === 'dung' ? 26 : 34) * area; k++) {   // big
+    for (let n = 0, k = 0; k < 400 && n < (land === 'dung' ? 26 : land === 'heaven' && OM.hv_gate ? 14 : 34) * area; k++) {   // big (🪽 heaven: fewer — its landmarks lead)
       const x = 20 + rnd() * (MW - 40), y = 60 + rnd() * (MH - 70); if (!big.length || pathOff(x, y) < 96 || keepOut(x, y) || !free(x, y, 40)) continue;
       put(pre + big[Math.floor(rnd() * big.length)], x, y, 0.3, 12); n++;
     }
-    for (let n = 0, k = 0; k < 900 && n < (land === 'wild' ? 24 : 42) * area; k++) {   // along the paths (calmer: fewer, director)
+    for (let n = 0, k = 0; k < 900 && n < (land === 'wild' ? 24 : land === 'heaven' && OM.hv_gate ? 26 : 42) * area; k++) {   // along the paths (calmer: fewer, director)
       const x = 20 + rnd() * (MW - 40), y = 40 + rnd() * (MH - 50), o = pathOff(x, y); if (!mid.length || o < 60 || o > 170 || keepOut(x, y) || !free(x, y, 18)) continue;
       put(pre + mid[Math.floor(rnd() * mid.length)], x, y, 0.6, 5); n++;
     }
@@ -1684,6 +1685,58 @@ export class TopDownScene extends Phaser.Scene {
       const kk = pre + small[Math.floor(rnd() * small.length)], m = OM[kk];
       const si = this.add.image(Math.round(x), Math.round(y), 'o_' + kk).setOrigin(0.5, m.foot / m.h).setDepth(y); if (land === 'snow') si.setTint(0xa8c8ff); n++;
     }
+  }
+  /** 🪽 Fallen Heaven take 2 (director 8 Dec: "make it look like an AAA game"): one big landmark in each sixth of the map
+   *  (a fallen colossus, the gate of heaven, a light-fall, grand stairs, a broken throne, a fountain), floating islands that
+   *  bob in the air, holy braziers and torn banners along the roads — with their own light, pulsing glows and mist */
+  heavenSet(rnd: () => number, free: (x: number, y: number, r: number) => boolean, inClear: (x: number, y: number) => boolean) {
+    const has = (k: string) => !!OM[k], ADD = Phaser.BlendModes.ADD;
+    const glow = (x: number, y: number, col: number, sc: number, pulse = 0.25) => {
+      const l = this.add.image(x, y, 'td_glow').setTint(col).setBlendMode(ADD).setDepth(99990).setScale(sc).setAlpha(0.85); this.lamps.push(l);
+      if (!gfx.low) this.tweens.add({ targets: l, alpha: 0.85 - pulse, scale: sc * (1 + pulse * 0.4), duration: 1400 + rnd() * 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      return l;
+    };
+    const LIGHT: Record<string, [number, number, number]> = {   // key: glow colour, size, height (0..1 of the picture)
+      hv_gate: [0xb89aff, 3.2, 0.45], hv_lightfall: [0xffe08a, 3.6, 0.35], hv_fountain: [0x9ad8ff, 2.4, 0.3], hv_throne: [0xffd27a, 2, 0.5],
+      hv_colossus: [0xe8d8ff, 1.6, 0.4], hv_stairs: [0xffe8b0, 1.6, 0.5], hv_brazier: [0xc8a0ff, 1.1, 0.85],
+    };
+    const put = (k: string, x: number, y: number, fw: number, fd: number, sc = 1) => {
+      const im = this.obj(k, x, y, fw, fd, true, sc); if (!im) return null;
+      const L = LIGHT[k], m = OM[k]; if (L) glow(x, y - (m.foot - m.top) * sc * L[2], L[0], L[1] * sc);
+      return im;
+    };
+    const road = (x: number, y: number) => this.trailOff(x, y);
+    // ① the landmarks: one per sixth of the map, away from the roads and the monster clearings
+    const big = ['hv_gate', 'hv_colossus', 'hv_lightfall', 'hv_stairs', 'hv_throne', 'hv_fountain'].filter(has).sort(() => rnd() - 0.5);
+    const spots: [number, number][] = [];
+    const tryPut = (x0: number, y0: number, w: number, h: number, tries: number, rd: number, fr: number) => {
+      for (let t = 0; t < tries; t++) {
+        const x = x0 + rnd() * w, y = y0 + rnd() * h;
+        if (road(x, y) < rd || inClear(x, y) || !free(x, y, fr) || Math.hypot(x - 46, y - this.trailMain(46)) < 260 || spots.some(([a, b]) => Math.hypot(a - x, b - y) < 420)) continue;
+        spots.push([x, y]); put(big.pop()!, x, y, 0.55, 14, 1.4); return true;   // (bigger than life: they are the landmarks)
+      }
+      return false;
+    };
+    for (let c = 0; c < 6 && big.length; c++) {   // (one per sixth; a cell too full of roads / packs gives its landmark to the open map)
+      const cx = (c % 3) * MW / 3, cy = Math.floor(c / 3) * MH / 2;
+      tryPut(cx + 110, cy + 170, MW / 3 - 220, MH / 2 - 200, 250, 110, 64);
+    }
+    for (let k = 0; k < 6 && big.length; k++) tryPut(120, 180, MW - 240, MH - 240, 400, 100, 56);
+    // ② floating islands: drawn in the air, bobbing, a soft shadow far below (nothing to bump into)
+    if (has('hv_island')) for (let n = 0, t = 0; n < 4 && t < 200; t++) {
+      const x = 200 + rnd() * (MW - 400), y = 200 + rnd() * (MH - 300); if (road(x, y) < 120 || !free(x, y, 80) || spots.some(([a, b]) => Math.hypot(a - x, b - y) < 300)) continue;
+      const m = OM.hv_island, sc = 0.8 + rnd() * 0.35, lift = 70 + rnd() * 40;
+      const sh = this.add.ellipse(x, y, (m.x1 - m.x0) * sc * 0.8, 22 * sc, 0x000010, 0.22).setDepth(2);
+      const im = this.add.image(x, y - lift, this.okey('hv_island')).setOrigin(0.5, m.foot / m.h).setDepth(y + lift).setScale(sc);
+      if (!gfx.low) { this.tweens.add({ targets: im, y: y - lift - 8, duration: 2600 + rnd() * 1200, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' }); this.tweens.add({ targets: sh, scaleX: 0.9, alpha: 0.16, duration: 2600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' }); }
+      n++;
+    }
+    // ③ along the roads: holy braziers and torn banners, a few fallen bells off the road
+    const along = (k: string, count: number, lo: number, hi: number, fw: number, fd: number, sc = 1) => { if (!has(k)) return;
+      for (let n = 0, t = 0; n < count && t < 900; t++) { const x = 60 + rnd() * (MW - 120), y = 80 + rnd() * (MH - 120), o = road(x, y); if (o < lo || o > hi || inClear(x, y) || !free(x, y, 22)) continue; put(k, x, y, fw, fd, sc); n++; } };
+    along('hv_brazier', 18, 52, 84, 0.5, 4); along('hv_banner', 12, 60, 110, 0.3, 3); along('hv_bell', 3, 130, 400, 0.6, 8, 1.3);
+    // ④ low mist rolling over the ground (above the floor, under everything standing)
+    if (!gfx.low && this.textures.exists('td_puff')) this.add.particles(0, 0, 'td_puff', { x: { min: 0, max: MW }, y: { min: 0, max: MH }, lifespan: 9000, speedX: { min: 4, max: 12 }, speedY: { min: -2, max: 2 }, scale: { start: 2.6, end: 4 }, alpha: { values: [0, 0.16, 0] }, tint: [0xc8b8ff, 0xe8e0ff], frequency: 160, quantity: 1 }).setDepth(3);
   }
   placeWild(rnd: () => number, pick: (k: string, n: number) => string, free: (x: number, y: number, r: number) => boolean) {
     const has = (k: string) => !!OM[k];
@@ -1773,7 +1826,7 @@ export class TopDownScene extends Phaser.Scene {
       return true;
     });
     void pick;
-    if (g === 'dung' || g === 'lava' || g === 'heaven') for (let k = 0; k < (g === 'heaven' ? 36 : 260) * area; k++) {   // boulders and ore instead of a forest (🪽 heaven: scattered marble rocks)
+    if (g === 'dung' || g === 'lava' || g === 'heaven') for (let k = 0; k < (g === 'heaven' ? (OM.hv_gate ? 10 : 36) : 260) * area; k++) {   // boulders and ore instead of a forest (🪽 heaven: scattered marble rocks)
       const x = 10 + rnd() * (MW - 20), y = 40 + rnd() * (MH - 50);
       if (this.trailOff(x, y) < 62 || inClear(x, y) || !free(x, y, 12)) continue;
       const o = this.obj(rnd() < 0.7 ? pick('rock', 8) : pick('ore', 7), x, y, 0.6, 4); o?.setTint(g === 'lava' ? 0xd09080 : g === 'heaven' ? 0xb0a8d8 : 0x9aa8b8);
@@ -1781,8 +1834,9 @@ export class TopDownScene extends Phaser.Scene {
     }
     if (g.startsWith('div')) this.divDress(rnd, free);   // (🌑 its own calm, planned dressing — no scattered rocks or tufts)
     else this.placeLandProps(isPvp(this.stageN) || isFpk(this.stageN) ? 'war' : g, rnd, free, (x, y) => this.trailOff(x, y), inClear);
+    if (g === 'heaven' && OM.hv_gate) this.heavenSet(rnd, free, inClear);   // (🪽 director 8 Dec: "AAA" — landmarks, light, mist)
     if (g !== 'dung' && !g.startsWith('div')) this.roadEdges(rnd, g === 'snow' ? 0xc8dcff : g === 'lava' ? 0x9a7060 : g === 'haunt' || g === 'heaven' ? 0xa898c8 : 0xffffff);
-    for (let k = 0; k < (g.startsWith('div') ? 0 : 220) * area; k++) {
+    for (let k = 0; k < (g.startsWith('div') ? 0 : g === 'heaven' && OM.hv_gate ? 70 : 220) * area; k++) {   // (🪽 fewer loose stones: the landmarks carry the look)
       const x = 20 + rnd() * (MW - 40), y = 30 + rnd() * (MH - 40);
       if (!free(x, y, 8)) continue;
       const r = rnd(), im = this.add.image(Math.round(x), Math.round(y), 'o_' + (r < 0.5 ? pick('rock', 8) : r < 0.75 && g !== 'heaven' ? pick('tuft', 2) : pick('pebble', 6))).setOrigin(0.5, 0.85).setDepth(y);
