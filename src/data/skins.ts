@@ -22,6 +22,10 @@ export const SKINS: SkinDef[] = [   // (take 2, director 24 Nov: SL grand fantas
   { id: 'sk_t_xm', cls: 'cleric', tier: 'lt', ev: 'xmas', name: 'ทหารนัทแครกเกอร์', fire: [0xff4a3a, 0x5ae07a, 0xffd84a], smoke: 0x2a1a1a, glow: 0xff6a4a },
   // 😈 (director 7 Dec) sold for real money, 3 days only (systems/skinShop.ts) — never in the box: ev 'shop' is no box theme
   { id: 'sk_s_dm', cls: 'sword', tier: 'lt', ev: 'shop', grand: 2, name: 'ปีศาจทมิฬ', fire: [0xff1a3a, 0xb030ff, 0xff6a8a], smoke: 0x0a0410, glow: 0xd01a5a },
+  // 😈 (director 8 Dec: "the other classes the same as the sword, new effects too") — one family: same colours, each its own hit mark (world/demonFx.ts)
+  { id: 'sk_a_dm', cls: 'archer', tier: 'lt', ev: 'shop', grand: 2, name: 'พรานปีศาจทมิฬ', fire: [0xff1a3a, 0xb030ff, 0xff6a8a], smoke: 0x0a0410, glow: 0xd01a5a },
+  { id: 'sk_m_dm', cls: 'mage', tier: 'lt', ev: 'shop', grand: 2, name: 'จอมเวทปีศาจทมิฬ', fire: [0xff1a3a, 0xb030ff, 0xff6a8a], smoke: 0x0a0410, glow: 0xd01a5a },
+  { id: 'sk_t_dm', cls: 'cleric', tier: 'lt', ev: 'shop', grand: 2, name: 'ขุนพลปีศาจทมิฬ', fire: [0xff1a3a, 0xb030ff, 0xff6a8a], smoke: 0x0a0410, glow: 0xd01a5a },
 ];
 export const SKIN_BY_ID: Record<string, SkinDef> = Object.fromEntries(SKINS.map(s => [s.id, s]));
 export const skinsOf = (cls: ClassId) => SKINS.filter(s => s.cls === cls);

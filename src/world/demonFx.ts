@@ -1,13 +1,13 @@
 // 😈 The GRAND look of a premium skin (director 7 Dec: "the demon skin — attack effects twice as grand, see-through like an AAA
 // game / ROV, light and colour to match the skin"). Added on top of the usual skin look (skinFx.ts) when the skin has `grand`:
-// a slow rune circle under the feet, embers and shadow wisps round the body, and on every hit a crossed double slash (two
-// swords); on skills a rune seal on the ground, two shock rings, a pillar and a burst — all ADD-blended (see-through light).
+// a slow rune circle under the feet, embers and shadow wisps round the body, and on every hit its class's mark — sword: a crossed double slash, bow: falling light arrows, staff: a demon eye, hammer: ground cracks;
+// on skills a rune seal on the ground, two shock rings, a pillar and a burst — all ADD-blended (see-through light).
 import Phaser from 'phaser';
 import type { SkinDef } from '../data/skins';
 import { ensureDot } from './skinFx';
 import { playDemon } from '../audio/skillSfx';
 
-const DOT = 'fx_skin_dot', RUNE = 'fx_dm_rune', CRES = 'fx_dm_cres', P = Phaser.BlendModes;
+const DOT = 'fx_skin_dot', RUNE = 'fx_dm_rune', CRES = 'fx_dm_cres', EYE = 'fx_dm_eye', P = Phaser.BlendModes;
 
 /** the two pictures drawn once by the game (soft edges: they glow, never a solid sticker) */
 export function ensureDemonTex(sc: Phaser.Scene) {
@@ -30,6 +30,16 @@ export function ensureDemonTex(sc: Phaser.Scene) {
       for (const [h, a] of [[10, 0.18], [6, 0.45], [2.4, 1]] as const) {   // (soft glow → bright core, both ends to a point)
         k.fillStyle = `rgba(255,255,255,${a})`; k.beginPath(); k.moveTo(2, 12); k.quadraticCurveTo(64, 12 - h, 126, 12); k.quadraticCurveTo(64, 12 + h, 2, 12); k.fill();
       }
+      c.refresh();
+    }
+  }
+  if (!sc.textures.exists(EYE)) {   // 👁 (the mage's demon eye) an almond eye with a slit pupil — white: tinted in the game
+    const c = sc.textures.createCanvas(EYE, 96, 48); if (c) {
+      const k = c.getContext(); k.translate(48, 24); k.shadowColor = '#fff'; k.shadowBlur = 5;
+      k.fillStyle = 'rgba(255,255,255,0.35)'; k.beginPath(); k.moveTo(-44, 0); k.quadraticCurveTo(0, -30, 44, 0); k.quadraticCurveTo(0, 30, -44, 0); k.fill();
+      k.strokeStyle = '#fff'; k.lineWidth = 2.5; k.stroke();
+      k.fillStyle = 'rgba(255,255,255,0.8)'; k.beginPath(); k.arc(0, 0, 12, 0, Math.PI * 2); k.fill();
+      k.globalCompositeOperation = 'destination-out'; k.beginPath(); k.ellipse(0, 0, 2.5, 10, 0, 0, Math.PI * 2); k.fill();
       c.refresh();
     }
   }
@@ -77,11 +87,56 @@ function crossSlash(sc: Phaser.Scene, def: SkinDef, x: number, y: number, size: 
   });
 }
 
+/** 🏹 (the archer) three crimson light arrows dropping from above onto the hit, one after another */
+function soulArrows(sc: Phaser.Scene, def: SkinDef, x: number, y: number, size: number, d: number) {
+  const f = def.fire, s0 = size / 128;
+  [[-size * 0.22, 0], [size * 0.2, 60], [0, 120]].forEach(([dx, delay], i) => {
+    const col = f[i % f.length], fall = size * 0.9;
+    const a = sc.add.image(x + dx + fall * 0.25, y - fall, CRES).setRotation(Math.PI / 2 - 0.25).setTint(col).setBlendMode(P.ADD).setDepth(d).setScale(s0 * 0.9, s0 * 0.9).setAlpha(0);
+    sc.tweens.add({ targets: a, delay, x: x + dx, y, alpha: { from: 1, to: 0.9 }, duration: 130, ease: 'Quad.easeIn', onComplete: () => {
+      sc.tweens.add({ targets: a, alpha: 0, scaleX: s0 * 0.3, duration: 200, onComplete: () => a.destroy() });
+      const fl = sc.add.image(x + dx, y + 2, DOT).setTint(0xffffff).setBlendMode(P.ADD).setDepth(d + 0.1).setScale(0.15).setAlpha(1);
+      sc.tweens.add({ targets: fl, scale: 0.6 * s0 * 2, alpha: 0, duration: 260, onComplete: () => fl.destroy() });
+    } });
+  });
+}
+
+/** 👁 (the mage) a demon eye opens over the hit and stares, then shuts into a violet flash */
+function demonEye(sc: Phaser.Scene, def: SkinDef, x: number, y: number, size: number, d: number) {
+  const f = def.fire, s0 = size / 96;
+  const e = sc.add.image(x, y - size * 0.25, EYE).setTint(f[0]).setBlendMode(P.ADD).setDepth(d).setScale(s0, 0.05).setAlpha(1);
+  const iris = sc.add.image(x, y - size * 0.25, DOT).setTint(f[1] ?? f[0]).setBlendMode(P.ADD).setDepth(d + 0.1).setScale(0.05);
+  sc.tweens.add({ targets: e, scaleY: s0, duration: 120, ease: 'Back.easeOut', yoyo: true, hold: 160, onComplete: () => e.destroy() });
+  sc.tweens.add({ targets: iris, scale: 0.35 * s0, alpha: { from: 1, to: 0 }, delay: 260, duration: 260, ease: 'Cubic.easeOut', onComplete: () => iris.destroy() });
+}
+
+/** 💀 (the hammer) the ground cracks open round the blow: jagged glowing cracks and a dust ring */
+function quake(sc: Phaser.Scene, def: SkinDef, x: number, y: number, size: number, d: number) {
+  const f = def.fire, gr = sc.add.graphics().setDepth(d - 2).setBlendMode(P.ADD), n = 7, lines: [number, number][][] = [];
+  for (let i = 0; i < n; i++) {   // (each crack: 4 jagged steps outwards, flattened like the ground)
+    let a = i / n * Math.PI * 2 + Math.random() * 0.4, px = 0, py = 0; const pts: [number, number][] = [[0, 0]];
+    for (let j = 0; j < 4; j++) { a += (Math.random() - 0.5) * 0.7; const st = size * (0.12 + Math.random() * 0.1); px += Math.cos(a) * st; py += Math.sin(a) * st * 0.42; pts.push([px, py]); }
+    lines.push(pts);
+  }
+  const st = { p: 0 };
+  sc.tweens.add({ targets: st, p: 1, duration: 520, ease: 'Cubic.easeOut', onUpdate: () => {
+    gr.clear(); const grow = Math.min(1, st.p * 3), fade = 1 - st.p;
+    for (const pts of lines) {
+      const m = Math.max(1, Math.round(grow * (pts.length - 1)));
+      gr.lineStyle(4 * fade + 1, f[0], 0.5 * fade); gr.beginPath(); gr.moveTo(x + pts[0][0], y + 4 + pts[0][1]); for (let j = 1; j <= m; j++) gr.lineTo(x + pts[j][0], y + 4 + pts[j][1]); gr.strokePath();
+      gr.lineStyle(1.5, 0xfff0e0, fade); gr.beginPath(); gr.moveTo(x + pts[0][0], y + 4 + pts[0][1]); for (let j = 1; j <= m; j++) gr.lineTo(x + pts[j][0], y + 4 + pts[j][1]); gr.strokePath();
+    }
+  }, onComplete: () => gr.destroy() });
+  const dust = sc.add.particles(x, y + 4, DOT, { speed: { min: 30, max: size }, angle: { min: 0, max: 360 }, lifespan: 500, scaleX: { start: 0.3, end: 0.9 }, scaleY: { start: 0.15, end: 0.4 }, alpha: { start: 0.5, end: 0 }, tint: def.smoke, emitting: false }).setDepth(d - 3);
+  dust.explode(8); sc.time.delayedCall(600, () => dust.destroy());
+}
+
 /** 💥 the grand burst (on top of skinBoom): power 0.5 = a hit, 1+ = a skill. grand = how much grander than other skins */
 export function demonBurst(sc: Phaser.Scene, def: SkinDef, x: number, y: number, power = 1, low = false, vol = 1) {
   ensureDemonTex(sc); if (vol > 0) playDemon(power, vol);   // (🔊 its own sound: two blades; a demonic growl on skills)
   const f = def.fire, g = def.grand ?? 1, d = 99962;
-  crossSlash(sc, def, x, y - 4, (power >= 1 ? 90 : 56) * Math.min(1.6, power) * (low ? 0.8 : 1), d);
+  const sz = (power >= 1 ? 90 : 56) * Math.min(1.6, power) * (low ? 0.8 : 1);   // (director 8 Dec: each class its own new look — same demon family colours)
+  if (def.cls === 'archer') soulArrows(sc, def, x, y, sz, d); else if (def.cls === 'mage') demonEye(sc, def, x, y, sz, d); else if (def.cls === 'cleric') quake(sc, def, x, y, sz, d); else crossSlash(sc, def, x, y - 4, sz, d);
   if (low) return;
   const embers = sc.add.particles(x, y, DOT, {   // 🔥 crimson / violet embers bursting out, then floating up
     speed: { min: 40, max: 170 * power }, angle: { min: 0, max: 360 }, gravityY: -60, lifespan: { min: 500, max: 1000 },

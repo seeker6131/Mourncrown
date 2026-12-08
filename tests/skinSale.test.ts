@@ -15,7 +15,15 @@ describe('LIMITED skin sale', () => {
   it('the pack: 199 baht, no diamonds; 3 days from its start', () => {
     expect(packOf('skin_dm')).toMatchObject({ id: 'skin_dm', thb: 199, diamonds: 0, days: 0 });
     const x = skinSaleOf('skin_dm')!; expect(skinSaleOpen(x, x.start - 1)).toBe(false); expect(skinSaleOpen(x, x.start)).toBe(true); expect(skinSaleOpen(x, x.end)).toBe(false);
-    expect(x.end - x.start).toBe(3 * 864e5); expect(SKIN_SALES.length).toBe(1);
+    expect(SKIN_SALES.length).toBe(4); expect(x.end).toBe(Date.UTC(2026, 11, 12, 16, 55));   // (director 8 Dec: 4 classes, more days — to 12 Dec 23:55 Bangkok)
+  });
+  it('😈 the 3 new classes: 199 baht each, worn by their own class, each bought once', () => {
+    for (const [pack, skin, cls] of [['skin_dm_a', 'sk_a_dm', 'archer'], ['skin_dm_m', 'sk_m_dm', 'mage'], ['skin_dm_t', 'sk_t_dm', 'cleric']] as const) {
+      expect(packOf(pack)).toMatchObject({ id: pack, thb: 199, diamonds: 0, days: 0 });
+      const s = startNewGame(); s.cls = cls;
+      expect(grantSaleSkin(s, pack)).toBe(skin); expect(s.skinOn[cls]).toBe(skin); expect(grantSaleSkin(s, pack)).toBe(false);
+      expect(grantSaleSkin(s, 'skin_dm')).toBe('sk_s_dm'); expect(s.skinOn[cls]).toBe(skin);   // (another class's skin: kept, the worn one stays)
+    }
   });
   it('grant: once, worn by a sword hero, kept but not worn by another class', () => {
     const s = startNewGame(); s.cls = 'sword';
