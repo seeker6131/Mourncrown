@@ -45,7 +45,7 @@ import { EV_EXP } from '../src/systems/evExp';
 import { addMail, addLootMail, takeMailAll, cleanGift, giftText, mailOf, type Gift } from '../src/systems/mail';
 import { CBT_ACTIVE, cbtGot } from '../src/systems/cbtGift';
 import { GUILD_MAX } from '../src/data/guild';
-import { packOf, packDiamonds, qrCheck, qrWithAmount, slipVerdict, OWNER_TAILS, SLIP_PER_HOUR, SLIP_MAX_AGE_MS, type SlipData } from '../src/systems/topup';
+import { packOf, packDiamonds, promoVip, qrCheck, qrWithAmount, slipVerdict, OWNER_TAILS, SLIP_PER_HOUR, SLIP_MAX_AGE_MS, type SlipData } from '../src/systems/topup';
 import { skinSaleOf, skinSaleOpen, grantSaleSkin } from '../src/systems/skinShop';
 import { grantDiamonds, grantVip, vipTier } from '../src/systems/premium';
 import { activePet, activeFox, activeNameColor, cosOwned, auraOf } from '../src/systems/cosmetics';
@@ -287,10 +287,10 @@ async function wkPayout(env: Env) {
   }
 }
 /** a paid slip → the player's diamonds (the Player object skips a ref it already has) → the record says 'ok' */
-async function payCredit(env: Env, id: string, ref: string, dia: number, thb: number, pack: string) {
+async function payCredit(env: Env, id: string, ref: string, dia: number, thb: number, pack: string, at = Date.now()) {   // (at = when it was paid: the 🛍 12.12 VIP day)
   try {
     let zn: SupSeason | null = null; try { const v = await kvGet(env, 'sup_season'); zn = v ? JSON.parse(v) : null; } catch { zn = null; }   // (👑 supporter tiers count only inside the season the admin set)
-    const r = await env.PLAYER.get(env.PLAYER.idFromName(id)).fetch(new Request('https://p/topup?id=' + id, { method: 'POST', body: JSON.stringify({ ref, dia, thb, pack, sup: supSeasonOn(zn, Date.now()) ? 1 : 0 }) }));
+    const r = await env.PLAYER.get(env.PLAYER.idFromName(id)).fetch(new Request('https://p/topup?id=' + id, { method: 'POST', body: JSON.stringify({ ref, dia, thb, pack, at, sup: supSeasonOn(zn, Date.now()) ? 1 : 0 }) }));
     if (!(await r.json() as { ok?: boolean }).ok) throw new Error('credit');
     await env.DB.prepare("UPDATE payments SET status = 'ok' WHERE ref = ?").bind(ref).run(); return true;
   } catch { await flag(env, id, 'pay:credit', `${ref} ${pack} ${dia}💎 — not given yet (back office → 💳 → ส่งเพชรอีกครั้ง)`); return false; }
@@ -639,7 +639,7 @@ export default {
         const dia = p.days ? 0 : packDiamonds(p, first, paidAt);
         const ins = await env.DB.prepare("INSERT OR IGNORE INTO payments (ref, id, pack, thb, dia, at, status) VALUES (?, ?, ?, ?, ?, ?, 'paid')").bind(v.ref, me.id, p.id, v.thb, dia, now).run() as { meta?: { changes?: number } };
         if (!ins.meta?.changes) return json(req, { error: 'dup' }, 400);   // (our own record: the same slip twice, even if Thunder missed it)
-        const out = await payCredit(env, me.id, v.ref, dia, v.thb, p.id);
+        const out = await payCredit(env, me.id, v.ref, dia, v.thb, p.id, paidAt);
         return out ? json(req, { ok: true, dia, days: p.days, first: first && !p.days }) : json(req, { error: 'credit' }, 500);
       }
 
@@ -887,19 +887,19 @@ export default {
         // 💳 a slip waiting for review (refused only for the receiver account): the admin checked the bank — pay it, or reject it
         if (path === '/admin/payreview' && req.method === 'POST') {
           const b = await req.json().catch(() => ({})) as { ref?: string; ok?: boolean };
-          const r = await one<{ ref: string; id: string; pack: string; thb: number; dia: number }>("SELECT ref, id, pack, thb, dia FROM payments WHERE ref = ? AND status = 'review'", String(b.ref ?? ''));
+          const r = await one<{ ref: string; id: string; pack: string; thb: number; dia: number; at: number }>("SELECT ref, id, pack, thb, dia, at FROM payments WHERE ref = ? AND status = 'review'", String(b.ref ?? ''));
           if (!r) return json(req, { error: 'ref' }, 400);
           const u = await DB.prepare(`UPDATE payments SET status = ? WHERE ref = ? AND status = 'review'`).bind(b.ok ? 'paid' : 'rejected', r.ref).run() as { meta?: { changes?: number } };
           if (!u.meta?.changes) return json(req, { error: 'ref' }, 400);
           await flag(env, me.id, b.ok ? 'admin:payok' : 'admin:payno', `${r.id} ${r.pack} ฿${r.thb} ${r.ref}`);
           if (!b.ok) return json(req, { ok: true });
-          return (await payCredit(env, r.id, r.ref, r.dia, r.thb, r.pack)) ? json(req, { ok: true }) : json(req, { error: 'credit' }, 500);
+          return (await payCredit(env, r.id, r.ref, r.dia, r.thb, r.pack, Number(r.at) || now)) ? json(req, { ok: true }) : json(req, { error: 'credit' }, 500);
         }
         if (path === '/admin/paycredit' && req.method === 'POST') {   // a checked slip whose diamonds did not arrive: send them again
           const b = await req.json().catch(() => ({})) as { ref?: string };
-          const r = await one<{ ref: string; id: string; pack: string; thb: number; dia: number }>("SELECT ref, id, pack, thb, dia FROM payments WHERE ref = ? AND status = 'paid'", String(b.ref ?? ''));
+          const r = await one<{ ref: string; id: string; pack: string; thb: number; dia: number; at: number }>("SELECT ref, id, pack, thb, dia, at FROM payments WHERE ref = ? AND status = 'paid'", String(b.ref ?? ''));
           if (!r) return json(req, { error: 'ref' }, 400);
-          return (await payCredit(env, r.id, r.ref, r.dia, r.thb, r.pack)) ? json(req, { ok: true }) : json(req, { error: 'credit' }, 500);
+          return (await payCredit(env, r.id, r.ref, r.dia, r.thb, r.pack, Number(r.at) || now)) ? json(req, { ok: true }) : json(req, { error: 'credit' }, 500);
         }
         // 🧹 OBT day (src/systems/obtWipe.ts): maintenance on/off (kicks everyone online), a dry-run count, the wipe (backup
         // tables first, then every save made fresh + what is ticked to keep), and a way back from a backup
@@ -2887,7 +2887,7 @@ export class Player {
     }
     if (u.pathname === '/topup' && req.method === 'POST') {   // (the worker, after Thunder said the slip is good) diamonds — once per slip
       if (!this.st) return new Response(JSON.stringify({ error: 'nosave' }), { status: 400 });
-      const t = JSON.parse(await req.text()) as { ref: string; dia: number; thb: number; pack: string; sup?: number };
+      const t = JSON.parse(await req.text()) as { ref: string; dia: number; thb: number; pack: string; sup?: number; at?: number };
       const st = this.st as St & { payRefs?: string[]; topups?: number; topupThb?: number };
       if ((st.payRefs ?? []).includes(t.ref)) return new Response(JSON.stringify({ ok: true, again: true }));
       const eb = this.eSnap(), b = this.snap();
@@ -2895,12 +2895,13 @@ export class Player {
       if (isPass) { const z = await passSeason(this.env); if (!z || !passBuy(st as unknown as GameState, z)) await flag(this.env, this.id, 'pay:pass', `${t.ref} — no season open / already owned: refund or give by hand`); }   // 🎟 the season pass (real money)
       else if (skinSaleOf(String(t.pack))) { const got = grantSaleSkin(st as unknown as GameState, String(t.pack)); if (!got) await flag(this.env, this.id, 'pay:skin', `${t.ref} ${t.pack} — already owned: refund by hand`); }   // (😈 systems/skinShop.ts)
       else if (card?.days) grantVip(st as unknown as GameState, card.days); else grantDiamonds(st as unknown as GameState, Math.max(0, Math.floor(Number(t.dia) || 0)));
+      const pv = promoVip(card, Number(t.at) || Date.now()); if (pv) grantVip(st as unknown as GameState, pv);   // (🛍 12.12: VIP +1 day — systems/topup.ts)
       st.payRefs = [...(st.payRefs ?? []), String(t.ref)].slice(-50); st.topups = (st.topups ?? 0) + 1; st.topupThb = (st.topupThb ?? 0) + (Number(t.thb) || 0);
       // 👑 supporter tiers (src/systems/supporter.ts): a real payment inside the season counts; a diamond pack gets the tier's bonus
       const sc = t.sup ? supCount(st as unknown as GameState, Math.max(0, Number(t.thb) || 0), card?.days ? 0 : Math.max(0, Math.floor(Number(t.dia) || 0))) : null;
       if (sc?.bonus) grantDiamonds(st as unknown as GameState, sc.bonus);
       this.eAdd('topup', eb); this.dirty = true; await this.persist(); await this.eFlush(true);
-      this.send({ t: 'note', own: this.diff(b), paid: { pass: isPass, skin: skinSaleOf(String(t.pack))?.skin, days: card?.days ?? 0, dia: card?.days || isPass ? 0 : Math.max(0, Math.floor(Number(t.dia) || 0)), bonus: sc?.bonus ?? 0, thb: Number(t.thb) || 0 }, text: isPass ? '🎟 ซื้อ Season Pass สำเร็จ! เปิดรางวัลแถวพรีเมียมแล้ว — ขอบคุณที่สนับสนุนเกม' : (card?.days ? `👑 ซื้อ VIP ${card.days} วัน สำเร็จ! — ขอบคุณที่สนับสนุนเกม` : `💎 เติมเงินสำเร็จ! ได้รับ ${t.dia.toLocaleString()} เพชร — ขอบคุณที่สนับสนุนเกม`) + (sc?.bonus ? ` • 👑 โบนัสผู้สนับสนุน +${sc.bonus.toLocaleString()} เพชร` : '') + (sc?.got.length ? ` • 👑 ปลดล็อกผู้สนับสนุนขั้น ${sc.after}!` : '') });
+      this.send({ t: 'note', own: this.diff(b), paid: { pass: isPass, skin: skinSaleOf(String(t.pack))?.skin, days: (card?.days ?? 0) + pv, dia: card?.days || isPass ? 0 : Math.max(0, Math.floor(Number(t.dia) || 0)), bonus: sc?.bonus ?? 0, thb: Number(t.thb) || 0 }, text: isPass ? '🎟 ซื้อ Season Pass สำเร็จ! เปิดรางวัลแถวพรีเมียมแล้ว — ขอบคุณที่สนับสนุนเกม' : (card?.days ? `👑 ซื้อ VIP ${card.days} วัน สำเร็จ! — ขอบคุณที่สนับสนุนเกม` : `💎 เติมเงินสำเร็จ! ได้รับ ${t.dia.toLocaleString()} เพชร — ขอบคุณที่สนับสนุนเกม`) + (sc?.bonus ? ` • 👑 โบนัสผู้สนับสนุน +${sc.bonus.toLocaleString()} เพชร` : '') + (sc?.got.length ? ` • 👑 ปลดล็อกผู้สนับสนุนขั้น ${sc.after}!` : '') });
       return new Response(JSON.stringify({ ok: true }));
     }
     if (u.pathname === '/supset' && req.method === 'POST') {   // (the back office) 👑 a reversed payment: the total set by hand

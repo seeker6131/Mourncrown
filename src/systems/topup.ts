@@ -20,6 +20,9 @@ export const packOf = (id: string): Pack | undefined => {
 export const PROMO_START = Date.UTC(2026, 11, 11, 17, 0), PROMO_END = PROMO_START + 864e5, PROMO_PCT = 12;
 export const promoOn = (at = Date.now()) => at >= PROMO_START && at < PROMO_END;
 export const promoBonus = (p: Pack, at = Date.now()) => promoOn(at) && p.diamonds > 0 && !p.days ? Math.round(p.diamonds * PROMO_PCT / 100) : 0;
+/** 🛍 12.12 also gives VIP +1 day with every diamond pack or VIP card paid on the day (not the pass, not a skin) */
+export const PROMO_VIP_DAYS = 1;
+export const promoVip = (p: Pack | undefined, at = Date.now()) => p && promoOn(at) && (p.diamonds > 0 || p.days > 0) ? PROMO_VIP_DAYS : 0;
 /** diamonds for a pack: the pack + its bonus, the base doubled on the account's very first top-up ("เติมครั้งแรก x2"), and the
  *  12.12 bonus when it was PAID on the day (`at` = the slip's time) */
 export const packDiamonds = (p: Pack, first: boolean, at = Date.now()) => p.diamonds + p.bonus + (first ? p.diamonds : 0) + promoBonus(p, at);
