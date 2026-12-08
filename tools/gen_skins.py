@@ -25,6 +25,17 @@ SKINS = {   # key: (class action, description)
                 'a fearsome black demon swordsman in a demonic form: dark charcoal skin with glowing crimson vein cracks, two large curved black horns, '
                 'burning crimson eyes, jagged black obsidian armour plates on the shoulders, chest and arms with glowing violet runes, '
                 'a tattered black shadow cape, holding two rigid curved black demon swords, one in each hand, each with a glowing crimson edge'),
+    # 😈 (director 8 Dec: "the other classes, the same as the sword — new effects too") the demon set: same skin, horns, crimson veins,
+    # violet runes and obsidian armour as sk_s_dm so the four look like one family (not like the box's lava / goat-horn / skull demons)
+    'sk_a_dm': (F.SHOOT, 'a fearsome black demon archer in the same demonic form: dark charcoal skin with glowing crimson vein cracks, two swept-back black horns, '
+                         'burning crimson eyes, sleek jagged black obsidian armour with glowing violet runes, a tattered black shadow cape, '
+                         'holding a large rigid black demon longbow with a glowing crimson string and crimson blade edges on both limbs'),
+    'sk_m_dm': (F.CAST2, 'a fearsome black demon sorcerer in the same demonic form: dark charcoal skin with glowing crimson vein cracks, a crown of black horns, '
+                         'burning crimson eyes, a long tattered black robe with glowing violet runes and black obsidian shoulder plates, '
+                         'holding a tall rigid black staff topped with a glowing crimson demon eye held in black claws'),
+    'sk_t_dm': (F.SMASH, 'a huge fearsome black demon warlord in the same demonic form: dark charcoal skin with glowing crimson vein cracks, two large curved black horns, '
+                         'burning crimson eyes, heavy jagged black obsidian plate armour with glowing violet runes, a tattered black shadow cape, '
+                         'holding a rigid giant black war hammer whose head is a black horned demon skull with glowing crimson eyes'),
     # 🎄 (director 30 Nov: "Christmas LIMITED skins for every hero, grand") — a gacha event box until 25 Dec
     'sk_s_xm': (SLASH2, 'a festive Santa Claus paladin knight in gleaming red and white plate armour trimmed with soft white fur and gold holly leaves, '
                         'a red knight helmet shaped like a Santa hat with white fur rim and a white pom-pom, glowing warm golden eyes, a short red cape lined with white fur, '
