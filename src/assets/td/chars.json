@@ -4569,5 +4569,52 @@
 "foot": 88
 }
 }
+},
+"sk_a_dm": {
+"dirs": [
+"south",
+"south-east",
+"east",
+"north-east",
+"north",
+"north-west",
+"west",
+"south-west"
+],
+"idleFs": 96,
+"idleFoot": 96,
+"anims": {
+"attack": {
+"fs": 72,
+"n": 8,
+"dirs": [
+"south",
+"south-east",
+"east",
+"north-east",
+"north",
+"north-west",
+"west",
+"south-west"
+],
+"foot": 71,
+"hit": 1
+},
+"walk": {
+"fs": 70,
+"n": 8,
+"dirs": [
+"south",
+"south-east",
+"east",
+"north-east",
+"north",
+"north-west",
+"west",
+"south-west"
+],
+"foot": 68
+}
+}
 }
 }
