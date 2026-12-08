@@ -25,6 +25,7 @@ def one(job):
     for i, b in enumerate(imgs): open(f'{OUT}/{k}_{i}.png', 'wb').write(base64.b64decode(b.split(',')[-1]))
     return k, len(imgs)
 if __name__ == '__main__':
-    jobs = [tuple(a.split(':')) for a in sys.argv[1:]]
+    args = [l.strip() for l in open(sys.argv[2]) if l.strip()] if sys.argv[1] == '-f' else sys.argv[1:]
+    jobs = [tuple(a.split(':')) for a in args]
     with cf.ThreadPoolExecutor(3) as ex:
         for r in ex.map(one, jobs): print(*r, flush=True)
