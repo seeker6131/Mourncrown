@@ -22,6 +22,15 @@ export const promoOn = (at = Date.now()) => at >= PROMO_START && at < PROMO_END;
 export const promoBonus = (p: Pack, at = Date.now()) => promoOn(at) && p.diamonds > 0 && !p.days ? Math.round(p.diamonds * PROMO_PCT / 100) : 0;
 /** 🛍 12.12 also gives VIP +1 day with every diamond pack or VIP card paid on the day (not the pass, not a skin) */
 export const PROMO_VIP_DAYS = 1;
+/** 🏮 12.12 wing (director 8 Dec): ฿299 or more paid in total on the day (any real payment, by the slip's time) → the Limited
+ *  lantern wing, once. The day's total is kept on the save (server only). true = given now */
+export const PROMO_WING = 'x_lantern', PROMO_WING_THB = 299;
+export function promoWing(st: { promo1212Thb?: number; wings?: string[] }, thb: number, at = Date.now()): boolean {
+  if (!promoOn(at) || !(thb > 0)) return false;
+  st.promo1212Thb = (st.promo1212Thb ?? 0) + thb;
+  if (st.promo1212Thb < PROMO_WING_THB || (st.wings ?? []).includes(PROMO_WING)) return false;
+  (st.wings ??= []).push(PROMO_WING); return true;
+}
 export const promoVip = (p: Pack | undefined, at = Date.now()) => p && promoOn(at) && (p.diamonds > 0 || p.days > 0) ? PROMO_VIP_DAYS : 0;
 /** diamonds for a pack: the pack + its bonus, the base doubled on the account's very first top-up ("เติมครั้งแรก x2"), and the
  *  12.12 bonus when it was PAID on the day (`at` = the slip's time) */

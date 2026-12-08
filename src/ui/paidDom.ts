@@ -6,7 +6,7 @@ import { sfx } from '../audio/sfx';
 import { tr } from '../core/i18n';
 import { SKIN_BY_ID } from '../data/skins';
 
-type Paid = { pass?: boolean; skin?: string; days?: number; dia?: number; bonus?: number };
+type Paid = { pass?: boolean; wing?: boolean; skin?: string; days?: number; dia?: number; bonus?: number };
 const num = (v: number) => Math.round(v).toLocaleString('th-TH');
 export function paidPopup(p: Paid) {
   document.getElementById('mc-paid')?.remove();
@@ -14,6 +14,7 @@ export function paidPopup(p: Paid) {
   const lines: string[] = [];
   if (p.skin) lines.push(`😈 ${tr('สกิน')} ${tr(SKIN_BY_ID[p.skin]?.name ?? '')} ${tr('เข้าแล้ว — สวมได้ที่ กระเป๋า → 💎 สกิน (สายดาบ)')}`);
   if (p.pass) lines.push(`🎟 ${tr('Season Pass เปิดแล้ว — รับรางวัลแถวพรีเมียมได้เลย')}`);
+  if (p.wing) lines.push(`🏮 ${tr('ปีกโคมลอย 12.12 (Limited) เข้าแล้ว — ใส่ได้ที่ กระเป๋า → ผู้ติดตาม')}`);   // (🛍 ฿299+ on 12 Dec)
   if (p.days) lines.push(`👑 VIP ${p.days} ${tr('วัน เข้าแล้ว')}${s?.vipUntil ? ` <span style="color:#c8b898;font-size:12px">(${tr('ใช้ได้ถึง')} ${new Date(s.vipUntil).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' })})</span>` : ''}`);
   if (p.dia) lines.push(`💎 ${num(p.dia)} ${tr('เพชร เข้าแล้ว')}`);
   if (p.bonus) lines.push(`👑 ${tr('โบนัสผู้สนับสนุน')} +💎 ${num(p.bonus)}`);

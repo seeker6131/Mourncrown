@@ -1,7 +1,7 @@
 // 🛍 (director 8 Dec) the 12.12 promotion: diamond packs paid on 12 Dec (Bangkok) get +12% of the pack's diamonds — not VIP,
 // not the pass or a skin; by the time it was PAID
 import { it, expect } from 'vitest';
-import { packOf, packDiamonds, promoOn, promoVip, PROMO_START, PROMO_END } from '../src/systems/topup';
+import { packOf, packDiamonds, promoOn, promoVip, promoWing, PROMO_WING, PROMO_START, PROMO_END } from '../src/systems/topup';
 import { DIAMOND_PACKS, VIP_CARDS } from '../src/systems/premium';
 
 it('12.12: +12% on diamond packs, only on 12 Dec Bangkok', () => {
@@ -19,4 +19,14 @@ it('12.12: +12% on diamond packs, only on 12 Dec Bangkok', () => {
   expect(promoVip(p, PROMO_START)).toBe(1); expect(promoVip(packOf(VIP_CARDS[0].id), PROMO_START)).toBe(1);
   expect(promoVip(packOf('pass'), PROMO_START)).toBe(0); expect(promoVip(packOf('skin_dm'), PROMO_START)).toBe(0);
   expect(promoVip(p, PROMO_END)).toBe(0); expect(promoVip(undefined, PROMO_START)).toBe(0);
+});
+
+it('12.12 wing: ฿299+ in the day (summed), once, only on the day', () => {
+  const st: { promo1212Thb?: number; wings?: string[] } = {};
+  expect(promoWing(st, 149, PROMO_START)).toBe(false); expect(promoWing(st, 149, PROMO_START + 1000)).toBe(false);   // (298)
+  expect(promoWing(st, 29, PROMO_START + 2000)).toBe(true); expect(st.wings).toEqual([PROMO_WING]);
+  expect(promoWing(st, 599, PROMO_START + 3000)).toBe(false); expect(st.wings).toEqual([PROMO_WING]);   // (never twice)
+  expect(promoWing({}, 299, PROMO_START)).toBe(true);
+  const late: { promo1212Thb?: number; wings?: string[] } = {};
+  expect(promoWing(late, 1190, PROMO_END)).toBe(false); expect(promoWing(late, 1190, PROMO_START - 1)).toBe(false); expect(late.wings).toBeUndefined();
 });
