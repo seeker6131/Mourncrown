@@ -9,6 +9,26 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SETS = {   # key: (lower, upper, transition)
     'tl10': ('soft fluffy white and pale gold sunlit clouds, heavenly cloud floor', 'polished white marble floor tiles with thin gold inlay lines, holy temple road', 'golden marble edge fading into clouds'),
     'tl11': ('dark grey-blue storm clouds with faint flashes of lightning', 'cracked white marble floor with glowing blue lightning runes', 'silver marble edge with crackling blue sparks'),
+    # 🎨 (director 8 Dec: "make the heaven / god maps prettier — finer ground and grass, light and atmosphere") take 2 of each: richer ground
+    'tl9b': ('dark violet celestial meadow, soft short blue-white glowing grass blades, tiny glowing white and pale gold star flowers, scattered stardust, rich detailed texture',
+             'ancient cracked white marble road tiles with worn gold inlay, faint violet light glowing in the cracks, rich detailed texture',
+             'crumbling marble edge overgrown with glowing blue-white grass'),
+    'tl10b': ('soft fluffy white and pale gold sunlit clouds with short golden grass tufts and tiny white flowers growing on them, warm light, rich detailed texture',
+              'polished white marble floor tiles with ornate gold inlay patterns and small gold sun emblems, rich detailed texture',
+              'gold-trimmed marble edge with golden grass and cloud wisps'),
+    'tl11b': ('dark grey-blue storm clouds with silver-blue grass tufts and faint glowing blue flowers, rich detailed texture',
+              'cracked white marble floor with glowing blue lightning runes and silver inlay, rich detailed texture',
+              'silver marble edge with silver-blue grass and crackling sparks'),
+    'tl12b': ('deep dark blue starry night void with tiny twinkling stars, faint violet nebula and small floating glowing crystal shards, rich detailed texture',
+              'path of pale gold crystal tiles with engraved constellation lines glowing with starlight, rich detailed texture',
+              'glowing gold crystal edge with drifting stardust'),
+    # (take 3: tl10b repeated its flowers in a visible grid; tl11b came out white — low-contrast, dark storm)
+    'tl10c': ('soft white and pale gold cloud floor with gentle warm shading and subtle low-contrast variation, a few tiny gold sparkles, no repeating pattern',
+              'polished warm white marble floor tiles with thin gold inlay lines and soft worn edges',
+              'gold-trimmed marble edge fading into soft clouds'),
+    'tl11c': ('dark stormy navy and slate blue cloud floor, swirling darker grey-blue cloud texture, low contrast, very dark, faint blue glints',
+              'cracked dark grey marble floor tiles with thin glowing blue lightning rune lines',
+              'dark silver marble edge with small blue sparks'),
     'tl12': ('deep dark blue starry night sky void with tiny twinkling stars and faint violet nebula', 'path of pale gold crystal tiles glowing with starlight', 'glowing gold edge with drifting stardust'),
 }
 KEY = (sys.argv[1:] or ['tl10'])[0]

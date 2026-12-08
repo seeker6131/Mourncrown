@@ -793,7 +793,7 @@ export class TopDownScene extends Phaser.Scene {
       this.input.on('pointerup', end); this.input.on('pointerupoutside', end); }
 
     this.addOverlay();
-    ambience(this, this.inside >= 0 ? 'room' : this.stageN && !this.wild ? (this.st.land.ground.startsWith('div') ? 'heaven' : this.st.land.ground as 'forest') : this.wild ? 'forest' : this.winter ? 'snow' : 'village');   // (❄ the winter village: snow falling)
+    ambience(this, this.inside >= 0 ? 'room' : this.stageN && !this.wild ? this.st.land.ground as 'forest' : this.wild ? 'forest' : this.winter ? 'snow' : 'village');   // (❄ the winter village: snow falling)
     // UI lives on its own unzoomed camera
     const ui = [this.vignette, this.label, this.joyG = this.add.graphics(), this.arrowG = this.add.graphics().setDepth(100003),
       ...(this.arrowTs = [0, 1, 2].map(() => this.add.text(0, 0, '', { fontFamily: 'sans-serif', fontSize: Math.round(this.scale.height / 46) + 'px', color: '#fff4c8', stroke: '#0b0f0c', strokeThickness: 3 }).setOrigin(0.5).setDepth(100003)))];
