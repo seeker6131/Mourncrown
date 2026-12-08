@@ -9,14 +9,14 @@ const piece = (s: ReturnType<typeof startNewGame>, r: number, extra: object = {}
 afterEach(() => { EGG_SW.off = false; });
 
 describe('🥚 the egg event (director 7 Dec)', () => {
-  it('monsters drop eggs only during the event, at most EGG_DAY_CAP a day (a new day starts again)', () => {
+  it('monsters drop eggs only during the event, no daily limit (director 8 Dec)', () => {
     const s = startNewGame();
     expect(eggDrop(s, 5, EGG_START - 1000)).toBe(0);
     expect(eggDrop(s, 5, T)).toBe(5);
-    expect(eggDrop(s, EGG_DAY_CAP, T)).toBe(EGG_DAY_CAP - 5);
-    expect(eggDrop(s, 3, T)).toBe(0);
+    expect(eggDrop(s, 10000, T)).toBe(10000); expect(EGG_DAY_CAP).toBeGreaterThanOrEqual(1e9);
+    expect(eggDrop(s, 3, T)).toBe(3);
     expect(eggDrop(s, 3, T + 864e5)).toBe(3);
-    expect(eggMe(s, T + 864e5).n).toBe(EGG_DAY_CAP + 3);
+    expect(eggMe(s, T + 864e5).n).toBe(10011);
     expect(eggDrop(s, 3, EGG_END)).toBe(0);
     EGG_SW.off = true; expect(eggDrop(s, 3, T + 864e5)).toBe(0);
   });

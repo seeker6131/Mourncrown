@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { crc16, tlv, qrCheck, qrWithAmount, slipVerdict, packOf, packDiamonds, type SlipReceiver } from '../src/systems/topup';
+import { crc16, tlv, qrCheck, qrWithAmount, slipVerdict, packOf, packDiamonds, PROMO_END, type SlipReceiver } from '../src/systems/topup';
 
 const make = (body: string) => body + '6304' + crc16(body + '6304');
 // a static PromptPay QR to a bank account (made-up number)
@@ -19,7 +19,7 @@ describe('top-up', () => {
     expect(new Map(tlv(qrWithAmount(q, 149))!).get('54')).toBe('149.00');   // (again on a dynamic one: replaced, not added)
   });
   it('first top-up doubles the base', () => {
-    const p = packOf('d300')!; expect(packDiamonds(p, false)).toBe(330); expect(packDiamonds(p, true)).toBe(630);
+    const p = packOf('d300')!; expect(packDiamonds(p, false, PROMO_END)).toBe(330); expect(packDiamonds(p, true, PROMO_END)).toBe(630);   // (outside the 12.12 promo)
     expect(packOf('nope')).toBeUndefined();
   });
   it('judges the slip', () => {

@@ -17,12 +17,12 @@ export const packOf = (id: string): Pack | undefined => {
   const v = VIP_CARDS.find(p => p.id === id); return v ? { id: v.id, thb: v.thb, diamonds: 0, bonus: 0, days: v.days } : undefined;
 };
 /** 🛍 the 12.12 promotion (director 8 Dec): diamond packs paid on 12 Dec (Bangkok, all day) get +12% of the pack's diamonds */
-export const PROMO_START = Date.UTC(2026, 11, 11, 17, 0), PROMO_END = PROMO_START + 864e5, PROMO_PCT = 12;
+export const PROMO_START = Date.UTC(2026, 11, 7, 17, 0), PROMO_END = Date.UTC(2026, 11, 12, 17, 0), PROMO_PCT = 12;   // (director 8 Dec: from today, 8 Dec 00:00, to the end of 12 Dec — Bangkok)
 export const promoOn = (at = Date.now()) => at >= PROMO_START && at < PROMO_END;
 export const promoBonus = (p: Pack, at = Date.now()) => promoOn(at) && p.diamonds > 0 && !p.days ? Math.round(p.diamonds * PROMO_PCT / 100) : 0;
 /** 🛍 12.12 also gives VIP +1 day with every diamond pack or VIP card paid on the day (not the pass, not a skin) */
 export const PROMO_VIP_DAYS = 1;
-/** 🏮 12.12 wing (director 8 Dec): ฿299 or more paid in total on the day (any real payment, by the slip's time) → the Limited
+/** 🏮 12.12 wing (director 8 Dec): ฿299 or more paid in total during the promo (8–12 Dec) (any real payment, by the slip's time) → the Limited
  *  lantern wing, once. The day's total is kept on the save (server only). true = given now */
 /** when a slip was paid: a slip time without a time zone is Bangkok time (else a 12.12 payment late at night would read as the 13th) */
 export function slipTime(date: unknown, now = Date.now()): number {

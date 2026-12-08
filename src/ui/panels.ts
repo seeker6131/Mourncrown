@@ -1677,7 +1677,7 @@ export class Panels implements GuildHost {
         c.add(k.text(cx + cw / 2, top + 100, `฿${p.thb.toLocaleString()}`, 13, '#ffffff').setOrigin(0.5, 0));
         c.add(k.button(cx + 6, top + 138, cw - 12, 22, 'เติม', () => { void openTopup(p.id, (t, col) => bus.emit(EV.TOAST, t, col ?? '#ffd84a'), () => { if (this.cur === 'premium') this.rebuild(); }); }, { size: 9, color: 0x1f4a5a }));
       });
-      if (promoOn()) c.add(k.text(x + 14, top + 236, `🛍 ${tr('โปร 12.12 — เติมเพชรวันนี้ได้โบนัส')} +${PROMO_PCT}% + 👑 VIP 1 ${tr('วัน')}`, 10, '#ffd84a', { fontStyle: 'bold' }));
+      if (promoOn()) c.add(k.text(x + 14, top + 236, `🛍 ${tr('โปร 12.12 ถึง 12 ธ.ค. — เติมเพชรได้โบนัส')} +${PROMO_PCT}% + 👑 VIP 1 ${tr('วัน')}`, 10, '#ffd84a', { fontStyle: 'bold' }));
       c.add(k.text(x + 14, top + 184, 'เพชรได้จากการเติมเงินจริงเท่านั้น • เติมครั้งแรก (ครั้งเดียวต่อไอดี) ได้เพชรหลัก x2 • ใช้ซื้อของในร้านเพชร (ความสะดวก / ความสวย)', 8, '#c8b898', { wordWrap: { width: W - 28 } }));
       c.add(k.text(x + 14, top + 214, 'กดเติม → สแกน QR ด้วยแอปธนาคาร (ยอดขึ้นเอง) → อัปโหลดสลิป → ระบบตรวจและส่งเพชรให้อัตโนมัติ', 8, '#9fe8ff', { wordWrap: { width: W - 28 } }));
     } else {

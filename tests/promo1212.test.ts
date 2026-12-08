@@ -4,9 +4,9 @@ import { it, expect } from 'vitest';
 import { packOf, packDiamonds, promoOn, promoVip, promoWing, slipTime, PROMO_WING, PROMO_START, PROMO_END } from '../src/systems/topup';
 import { DIAMOND_PACKS, VIP_CARDS } from '../src/systems/premium';
 
-it('12.12: +12% on diamond packs, only on 12 Dec Bangkok', () => {
-  expect(new Date(PROMO_START + 7 * 3600e3).toISOString()).toBe('2026-12-12T00:00:00.000Z');
-  expect(PROMO_END - PROMO_START).toBe(864e5);
+it('12.12: +12% on diamond packs, 8–12 Dec Bangkok', () => {
+  expect(new Date(PROMO_START + 7 * 3600e3).toISOString()).toBe('2026-12-08T00:00:00.000Z');
+  expect(PROMO_END - PROMO_START).toBe(5 * 864e5); expect(PROMO_END).toBe(Date.UTC(2026, 11, 12, 17, 0));
   const p = packOf(DIAMOND_PACKS[DIAMOND_PACKS.length - 1].id)!, base = packDiamonds(p, false, PROMO_START - 1);
   expect(packDiamonds(p, false, PROMO_START)).toBe(base + Math.round(p.diamonds * 0.12));
   expect(packDiamonds(p, true, PROMO_START + 1000)).toBe(base + p.diamonds + Math.round(p.diamonds * 0.12));

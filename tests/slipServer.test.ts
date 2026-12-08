@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import { createHash } from 'node:crypto';
 import W, { Player } from '../server/worker';
 import { startNewGame } from '../src/core/save';
+import { packOf, packDiamonds } from '../src/systems/topup';
 let SQL = null; try { SQL = createRequire(import.meta.url)('node:sqlite'); } catch { SQL = null; }
 let db, env, players, thunder, realFetch;
 const conv = a => a.map(x => typeof x === 'boolean' ? +x : x ?? null);
@@ -67,7 +68,7 @@ describe.skipIf(!SQL)('slips on the server', () => {
     const r = await call('/admin/payhand', tok('ADM'), { id: 'P1', pack: 'vip7', note: '19:31' }); expect(r.b.ok).toBe(true);
     expect(save('P1').vipUntil).toBeGreaterThan(Date.now() + 6 * 86400000);
     expect(db.prepare("SELECT status FROM payments WHERE id = 'P1'").get().status).toBe('ok');
-    const d = await call('/admin/payhand', tok('ADM'), { id: 'P1', pack: 'd300' }); expect(d.b.dia).toBe(630);   // (the first diamond pack doubles)
-    expect(save('P1').diamonds).toBe(630);
+    const d = await call('/admin/payhand', tok('ADM'), { id: 'P1', pack: 'd300' }); const want = packDiamonds(packOf('d300')!, true); expect(d.b.dia).toBe(want); expect(want).toBeGreaterThanOrEqual(630);   // (the first diamond pack doubles; + the 12.12 bonus while it runs)
+    expect(save('P1').diamonds).toBe(want);
   });
 });

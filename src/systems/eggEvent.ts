@@ -28,7 +28,7 @@ export const EGG_KILL = 0.05, EGG_ELITE = 2, EGG_BOSS = 6;
 /** a roaming / divine boss: the one who strikes it down, a helper with a real share */
 export const EGG_WB_KILLER = 40, EGG_WB_HELP = 12;
 /** eggs from monsters a day, at most (bots and all-day farmers alike) — melting has no such cap */
-export const EGG_DAY_CAP = 4000;
+export const EGG_DAY_CAP = 1e9;   // (director 8 Dec: "no limit — whoever farms more gets more"; was 4000)
 
 export interface EggMe { ev: number; n: number; got: number; melted: number; day: string; dayDrop: number; buys: Record<string, number>; ever: Record<string, number> }
 /** this hero's event state (a new event: a fresh one) */

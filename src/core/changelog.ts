@@ -4,11 +4,11 @@
 import { tr } from './i18n';
 
 export const NEWS: { id: number; date: string; items: string[]; /** not shown after this time (a promo) */ until?: number }[] = [
-  { id: 71, date: '8 ธ.ค.', until: Date.UTC(2026, 11, 12, 17, 0), items: [   // (director 8 Dec: shown from today until 12.12 ends)
-    '🛍 โปร 12.12 — วันที่ 12 ธ.ค. วันเดียวเท่านั้น (00:00–23:59)',
+  { id: 72, date: '8 ธ.ค.', until: Date.UTC(2026, 11, 12, 17, 0), items: [   // (director 8 Dec: the promo runs from today to the end of 12 Dec; replaces id 71 'the 12th only')
+    '🛍 โปร 12.12 เริ่มแล้ววันนี้! ถึง 12 ธ.ค. 23:59 น.',
     '💎 เติมเพชรทุกแพ็ก รับโบนัสเพชร +12%',
     '👑 เติมเพชร หรือ บัตร VIP รับ VIP ฟรีเพิ่ม 1 วัน',
-    '🏮 เติมรวมครบ ฿299 ในวันนั้น รับฟรี ปีกโคมลอย 12.12 (Limited) — ปีกกว้างพิเศษ มีธนบัตรปลิวตลอดเวลา!',
+    '🏮 เติมรวมครบ ฿299 ช่วงโปร รับฟรี ปีกโคมลอย 12.12 (Limited) — ปีกกว้างพิเศษ มีธนบัตรปลิวตลอดเวลา!',
     '⏰ นับตามเวลาในสลิปโอน',
   ] },
   { id: 70, date: '8 ธ.ค.', items: [
