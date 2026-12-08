@@ -4475,5 +4475,99 @@
 "foot": 73
 }
 }
+},
+"sk_m_dm": {
+"dirs": [
+"south",
+"south-east",
+"east",
+"north-east",
+"north",
+"north-west",
+"west",
+"south-west"
+],
+"idleFs": 64,
+"idleFoot": 63,
+"anims": {
+"attack": {
+"fs": 98,
+"n": 8,
+"dirs": [
+"south",
+"south-east",
+"east",
+"north-east",
+"north",
+"north-west",
+"west",
+"south-west"
+],
+"foot": 96,
+"hit": 3
+},
+"walk": {
+"fs": 68,
+"n": 8,
+"dirs": [
+"south",
+"south-east",
+"east",
+"north-east",
+"north",
+"north-west",
+"west",
+"south-west"
+],
+"foot": 66
+}
+}
+},
+"sk_t_dm": {
+"dirs": [
+"south",
+"south-east",
+"east",
+"north-east",
+"north",
+"north-west",
+"west",
+"south-west"
+],
+"idleFs": 96,
+"idleFoot": 94,
+"anims": {
+"attack": {
+"fs": 90,
+"n": 8,
+"dirs": [
+"south",
+"south-east",
+"east",
+"north-east",
+"north",
+"north-west",
+"west",
+"south-west"
+],
+"foot": 78,
+"hit": 3
+},
+"walk": {
+"fs": 90,
+"n": 8,
+"dirs": [
+"south",
+"south-east",
+"east",
+"north-east",
+"north",
+"north-west",
+"west",
+"south-west"
+],
+"foot": 88
+}
+}
 }
 }
