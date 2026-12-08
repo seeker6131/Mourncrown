@@ -95,6 +95,7 @@ import { SUP_TIERS, SUP_OPEN, supTier, supPaid, supNext } from '../systems/suppo
 import { ACHS, CODEX, achProgress, titlesOf, titleOf, pstats, achDone, SPECIAL_TITLES } from '../data/achievements';
 import { MARKET_FEE, MAX_LISTINGS, LISTING_HOURS, feeOf, suggestPrice, myListings, sampleListings, priceRange, DAILY_LISTINGS, listedToday } from '../systems/market';
 import { skinSaleShown, openSkinShop } from './skinShopDom';
+import { promoBonus, promoOn, PROMO_PCT } from '../systems/topup';
 import { openTopup } from './topupDom';
 import { ctView, ctFree } from '../systems/classTicket';
 import { moveCheck, moveCost } from '../systems/upgMove';
@@ -1671,9 +1672,11 @@ export class Panels implements GuildHost {
         c.add(this.ico(cx + cw / 2, top + 28, `icon_shop_dia${Math.min(5, i + 1)}`, 40));
         c.add(k.text(cx + cw / 2, top + 50, p.diamonds.toLocaleString(), 15, '#8fe8ff', { fontStyle: 'bold' }).setOrigin(0.5, 0));
         if (p.bonus) c.add(k.text(cx + cw / 2, top + 72, `+${p.bonus} โบนัส`, 8, '#9fffb0').setOrigin(0.5, 0));
+        { const pb = promoBonus({ ...p, days: 0 }); if (pb) c.add(k.text(cx + cw / 2, top + 84, `🛍 12.12 +${pb}`, 8.5, '#ffd84a', { fontStyle: 'bold' }).setOrigin(0.5, 0)); }   // (director 8 Dec: +12% on 12 Dec)
         c.add(k.text(cx + cw / 2, top + 100, `฿${p.thb.toLocaleString()}`, 13, '#ffffff').setOrigin(0.5, 0));
         c.add(k.button(cx + 6, top + 138, cw - 12, 22, 'เติม', () => { void openTopup(p.id, (t, col) => bus.emit(EV.TOAST, t, col ?? '#ffd84a'), () => { if (this.cur === 'premium') this.rebuild(); }); }, { size: 9, color: 0x1f4a5a }));
       });
+      if (promoOn()) c.add(k.text(x + 14, top + 236, `🛍 ${tr('โปร 12.12 — เติมเพชรวันนี้ได้โบนัส')} +${PROMO_PCT}%`, 10, '#ffd84a', { fontStyle: 'bold' }));
       c.add(k.text(x + 14, top + 184, 'เพชรได้จากการเติมเงินจริงเท่านั้น • เติมครั้งแรก (ครั้งเดียวต่อไอดี) ได้เพชรหลัก x2 • ใช้ซื้อของในร้านเพชร (ความสะดวก / ความสวย)', 8, '#c8b898', { wordWrap: { width: W - 28 } }));
       c.add(k.text(x + 14, top + 214, 'กดเติม → สแกน QR ด้วยแอปธนาคาร (ยอดขึ้นเอง) → อัปโหลดสลิป → ระบบตรวจและส่งเพชรให้อัตโนมัติ', 8, '#9fe8ff', { wordWrap: { width: W - 28 } }));
     } else {

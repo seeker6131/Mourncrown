@@ -1,0 +1,18 @@
+// 🛍 (director 8 Dec) the 12.12 promotion: diamond packs paid on 12 Dec (Bangkok) get +12% of the pack's diamonds — not VIP,
+// not the pass or a skin; by the time it was PAID
+import { it, expect } from 'vitest';
+import { packOf, packDiamonds, promoOn, PROMO_START, PROMO_END } from '../src/systems/topup';
+import { DIAMOND_PACKS, VIP_CARDS } from '../src/systems/premium';
+
+it('12.12: +12% on diamond packs, only on 12 Dec Bangkok', () => {
+  expect(new Date(PROMO_START + 7 * 3600e3).toISOString()).toBe('2026-12-12T00:00:00.000Z');
+  expect(PROMO_END - PROMO_START).toBe(864e5);
+  const p = packOf(DIAMOND_PACKS[DIAMOND_PACKS.length - 1].id)!, base = packDiamonds(p, false, PROMO_START - 1);
+  expect(packDiamonds(p, false, PROMO_START)).toBe(base + Math.round(p.diamonds * 0.12));
+  expect(packDiamonds(p, true, PROMO_START + 1000)).toBe(base + p.diamonds + Math.round(p.diamonds * 0.12));
+  expect(packDiamonds(p, false, PROMO_END)).toBe(base);
+  expect(packDiamonds(packOf(VIP_CARDS[0].id)!, false, PROMO_START)).toBe(0);
+  expect(packDiamonds(packOf('pass')!, false, PROMO_START)).toBe(0);
+  expect(packDiamonds(packOf('skin_dm')!, false, PROMO_START)).toBe(0);
+  expect(promoOn(PROMO_START - 1)).toBe(false); expect(promoOn(PROMO_START)).toBe(true);
+});

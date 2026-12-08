@@ -16,8 +16,13 @@ export const packOf = (id: string): Pack | undefined => {
   const d = DIAMOND_PACKS.find(p => p.id === id); if (d) return { ...d, days: 0 };
   const v = VIP_CARDS.find(p => p.id === id); return v ? { id: v.id, thb: v.thb, diamonds: 0, bonus: 0, days: v.days } : undefined;
 };
-/** diamonds for a pack: the pack + its bonus, and the base doubled on the account's very first top-up ("เติมครั้งแรก x2") */
-export const packDiamonds = (p: Pack, first: boolean) => p.diamonds + p.bonus + (first ? p.diamonds : 0);
+/** 🛍 the 12.12 promotion (director 8 Dec): diamond packs paid on 12 Dec (Bangkok, all day) get +12% of the pack's diamonds */
+export const PROMO_START = Date.UTC(2026, 11, 11, 17, 0), PROMO_END = PROMO_START + 864e5, PROMO_PCT = 12;
+export const promoOn = (at = Date.now()) => at >= PROMO_START && at < PROMO_END;
+export const promoBonus = (p: Pack, at = Date.now()) => promoOn(at) && p.diamonds > 0 && !p.days ? Math.round(p.diamonds * PROMO_PCT / 100) : 0;
+/** diamonds for a pack: the pack + its bonus, the base doubled on the account's very first top-up ("เติมครั้งแรก x2"), and the
+ *  12.12 bonus when it was PAID on the day (`at` = the slip's time) */
+export const packDiamonds = (p: Pack, first: boolean, at = Date.now()) => p.diamonds + p.bonus + (first ? p.diamonds : 0) + promoBonus(p, at);
 /** slips checked per account per hour (each check spends the Thunder quota) */
 export const SLIP_PER_HOUR = 5;
 /** a slip older than this is refused (an old transfer to the same account cannot be turned into diamonds) */

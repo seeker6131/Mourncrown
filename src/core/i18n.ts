@@ -923,6 +923,7 @@ const EN: Record<string, string> = {
   'คุณมีสกินนี้แล้ว — ไม่ต้องซื้อซ้ำ': 'You already own this skin — no need to buy it again',
   '⚒ ตีบวก +11 ถึง +15 แรงขึ้น! ทุกขั้นเพิ่มพลัง 10% ของตอน +10 (เดิมราว 4%) — +15 จาก ×2.70 เป็น ×3.30 • ของที่ตีไว้แล้วได้ผลทันที': '⚒ +11 to +15 is stronger! Each step adds 10% of the +10 power (was about 4%) — +15 goes from ×2.70 to ×3.30 • gear already upgraded gets it at once',
   '😈 ใหม่! สกิน LIMITED ปีศาจทมิฬ (สายดาบ) ถือดาบคู่ เอฟเฟกต์ใหม่ทุกท่า — ขาย 3 วันเท่านั้น (ถึง 10 ธ.ค. 23:55) ทดลองใส่ฟรีได้ที่ ร้านค้า → 😈 LIMITED': '😈 New! LIMITED skin Shadow Demon (sword): dual blades, all-new effects — on sale 3 days only (until 10 Dec 23:55) • try it free in Shop → 😈 LIMITED',
+  'โปร 12.12 — เติมเพชรวันนี้ได้โบนัส': '12.12 promo — top up diamonds today for a bonus',
   '🚫 ปิดแมพ 🩸 Free PK — ดินแดนไร้กฎ ชั่วคราว': '🚫 The 🩸 Free PK map (Lawless Land) is closed for now',
   'ดินแดนไร้กฎปิดอยู่': 'The Lawless Land is closed',
   'สำหรับเทสดาเมจ ไม่มีรางวัลใดๆ': 'for damage tests, no rewards of any kind',

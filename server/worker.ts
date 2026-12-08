@@ -629,13 +629,14 @@ export default {
         if (!v.ok && v.why === 'account' && d && !d.isDuplicate) {
           const ref = String(d.rawSlip?.transRef ?? ''), amt = Number(d.rawSlip?.amount?.amount ?? d.amountInSlip), at = Date.parse(String(d.rawSlip?.date ?? ''));
           if (ref && ref !== 'dup' && Math.abs(amt - p.thb) < 0.005 && !(Number.isFinite(at) && now - at > SLIP_MAX_AGE_MS)) {
-            const ins = await env.DB.prepare("INSERT OR IGNORE INTO payments (ref, id, pack, thb, dia, at, status) VALUES (?, ?, ?, ?, ?, ?, 'review')").bind(ref, me.id, p.id, amt, p.days ? 0 : packDiamonds(p, first), now).run() as { meta?: { changes?: number } };
+            const ins = await env.DB.prepare("INSERT OR IGNORE INTO payments (ref, id, pack, thb, dia, at, status) VALUES (?, ?, ?, ?, ?, ?, 'review')").bind(ref, me.id, p.id, amt, p.days ? 0 : packDiamonds(p, first, Number.isFinite(at) && at <= now ? at : now), now).run() as { meta?: { changes?: number } };
             if (ins.meta?.changes) { await flag(env, me.id, 'pay:review', `${p.id} ฿${amt} ${rcv}`); return json(req, { error: 'review' }, 400); }
           }
         }
         if (why === 'service') await flag(env, me.id, 'pay:service', code);
         if (!v.ok) return json(req, { error: v.why }, 400);
-        const dia = p.days ? 0 : packDiamonds(p, first);
+        const paidAt = (() => { const t = Date.parse(String(d?.rawSlip?.date ?? '')); return Number.isFinite(t) && t <= now ? t : now; })();   // (🛍 12.12: the bonus goes by when it was PAID — a slip sent after midnight still counts)
+        const dia = p.days ? 0 : packDiamonds(p, first, paidAt);
         const ins = await env.DB.prepare("INSERT OR IGNORE INTO payments (ref, id, pack, thb, dia, at, status) VALUES (?, ?, ?, ?, ?, ?, 'paid')").bind(v.ref, me.id, p.id, v.thb, dia, now).run() as { meta?: { changes?: number } };
         if (!ins.meta?.changes) return json(req, { error: 'dup' }, 400);   // (our own record: the same slip twice, even if Thunder missed it)
         const out = await payCredit(env, me.id, v.ref, dia, v.thb, p.id);
