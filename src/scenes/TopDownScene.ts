@@ -763,7 +763,7 @@ export class TopDownScene extends Phaser.Scene {
 
     const cam = this.cameras.main;
     cam.postFX?.clear(); this.dayFx = null;
-    if (isHeaven(this.stageN) && !gfx.low && OM.hv_gate) cam.postFX?.addBloom(0xffffff, 1, 1, 1, 0.55, 4);   // (🪽 the holy light blooms — director 8 Dec "AAA"; off on low graphics)
+    // (🪽 8 Dec: a bloom here dimmed the whole screen ~20% — players: "brighter" — removed; the glows are per object)
     cam.setBounds(0, 0, MW, MH).setBackgroundColor(this.inside >= 0 ? '#0b0d0c' : '#1b2420').startFollow(this.hero, true, 0.18, 0.18).setRoundPixels(true);
     // the screen's own zoom × the player's (director: some find the hero too small): pinch, mouse wheel or the settings
     // slider; kept in quarter steps so the pixel art stays crisp, never so far out that the map's edge shows
@@ -1669,7 +1669,7 @@ export class TopDownScene extends Phaser.Scene {
     const put = (k: string, x: number, y: number, fw: number, fd: number) => {
       const im = this.obj(k, x, y, fw, fd, true); if (!im) return;
       if (land === 'snow') im.setTint(0xa8c8ff);   // the colour reference warms whites to pink: cool the snow back down
-      if (land === 'heaven') im.setTint(0xc4c4f0);   // (🪽 same: the marble came out pinkish — cooled to pale violet-white)
+      if (land === 'heaven') im.setTint(OM.hv_gate ? 0xe8e4ff : 0xc4c4f0);   // (players 8 Dec: "brighter")   // (🪽 same: the marble came out pinkish — cooled to pale violet-white)
       if (LIGHT.has(k)) { const l = this.add.image(x, y - (OM[k].foot - OM[k].top) * 0.7, 'td_glow').setTint(k.includes('haunt') ? 0x8affc8 : k.includes('heaven') ? 0xb89aff : 0xffa04a).setBlendMode(Phaser.BlendModes.ADD).setDepth(99990).setScale(0.8); this.lamps.push(l); }
     };
     for (let n = 0, k = 0; k < 400 && n < (land === 'dung' ? 26 : land === 'heaven' && OM.hv_gate ? 14 : 34) * area; k++) {   // big (🪽 heaven: fewer — its landmarks lead)
@@ -1832,7 +1832,7 @@ export class TopDownScene extends Phaser.Scene {
     if (g === 'dung' || g === 'lava' || g === 'heaven') for (let k = 0; k < (g === 'heaven' ? (OM.hv_gate ? 10 : 36) : 260) * area; k++) {   // boulders and ore instead of a forest (🪽 heaven: scattered marble rocks)
       const x = 10 + rnd() * (MW - 20), y = 40 + rnd() * (MH - 50);
       if (this.trailOff(x, y) < 62 || inClear(x, y) || !free(x, y, 12)) continue;
-      const o = this.obj(rnd() < 0.7 ? pick('rock', 8) : pick('ore', 7), x, y, 0.6, 4); o?.setTint(g === 'lava' ? 0xd09080 : g === 'heaven' ? 0xb0a8d8 : 0x9aa8b8);
+      const o = this.obj(rnd() < 0.7 ? pick('rock', 8) : pick('ore', 7), x, y, 0.6, 4); o?.setTint(g === 'lava' ? 0xd09080 : g === 'heaven' ? 0xd8d0f4 : 0x9aa8b8);
       void o;
     }
     if (g.startsWith('div')) this.divDress(rnd, free);   // (🌑 its own calm, planned dressing — no scattered rocks or tufts)
@@ -1843,7 +1843,7 @@ export class TopDownScene extends Phaser.Scene {
       const x = 20 + rnd() * (MW - 40), y = 30 + rnd() * (MH - 40);
       if (!free(x, y, 8)) continue;
       const r = rnd(), im = this.add.image(Math.round(x), Math.round(y), 'o_' + (r < 0.5 ? pick('rock', 8) : r < 0.75 && g !== 'heaven' ? pick('tuft', 2) : pick('pebble', 6))).setOrigin(0.5, 0.85).setDepth(y);
-      if (g === 'heaven') im.setTint(0xb8b0e0);   // (🪽 no green tufts in the fallen heaven; stones in its violet)
+      if (g === 'heaven') im.setTint(0xd8d0f4);   // (🪽 no green tufts in the fallen heaven; stones in its violet)
     }
     if (this.cave) this.caveFinish(rnd);
     const gy = this.trailMain(24);
