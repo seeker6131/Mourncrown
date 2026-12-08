@@ -1,7 +1,7 @@
 // 🛍 (director 8 Dec) the 12.12 promotion: diamond packs paid on 12 Dec (Bangkok) get +12% of the pack's diamonds — not VIP,
 // not the pass or a skin; by the time it was PAID
 import { it, expect } from 'vitest';
-import { packOf, packDiamonds, promoOn, promoVip, promoWing, PROMO_WING, PROMO_START, PROMO_END } from '../src/systems/topup';
+import { packOf, packDiamonds, promoOn, promoVip, promoWing, slipTime, PROMO_WING, PROMO_START, PROMO_END } from '../src/systems/topup';
 import { DIAMOND_PACKS, VIP_CARDS } from '../src/systems/premium';
 
 it('12.12: +12% on diamond packs, only on 12 Dec Bangkok', () => {
@@ -29,4 +29,12 @@ it('12.12 wing: ฿299+ in the day (summed), once, only on the day', () => {
   expect(promoWing({}, 299, PROMO_START)).toBe(true);
   const late: { promo1212Thb?: number; wings?: string[] } = {};
   expect(promoWing(late, 1190, PROMO_END)).toBe(false); expect(promoWing(late, 1190, PROMO_START - 1)).toBe(false); expect(late.wings).toBeUndefined();
+});
+
+it('slip time: a time without a zone is Bangkok time', () => {
+  const now = Date.UTC(2026, 11, 13, 0, 0);
+  expect(slipTime('2026-12-12T23:30:00', now)).toBe(Date.UTC(2026, 11, 12, 16, 30)); expect(promoOn(slipTime('2026-12-12T23:30:00', now))).toBe(true);
+  expect(slipTime('2026-12-12T23:30:00+07:00', now)).toBe(Date.UTC(2026, 11, 12, 16, 30));
+  expect(slipTime('2026-12-12T16:30:00Z', now)).toBe(Date.UTC(2026, 11, 12, 16, 30));
+  expect(slipTime('', now)).toBe(now); expect(slipTime('junk', now)).toBe(now); expect(slipTime('2027-01-01T00:00:00Z', now)).toBe(now);   // (none / bad / in the future: the time it came in)
 });

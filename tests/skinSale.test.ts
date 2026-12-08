@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import { Player } from '../server/worker';
 import { startNewGame, saveGame } from '../src/core/save';
-import { packOf } from '../src/systems/topup';
+import { packOf, PROMO_START } from '../src/systems/topup';
 import { grantSaleSkin, skinSaleOf, skinSaleOpen, SKIN_SALES } from '../src/systems/skinShop';
 import { trial } from '../src/core/trialFlag';
 let SQL = null; try { SQL = createRequire(import.meta.url)('node:sqlite'); } catch { SQL = null; }
@@ -45,5 +45,24 @@ describe('LIMITED skin sale', () => {
     expect(await pay('r2')).toEqual({ ok: true });            // (a second payment: kept once, the admin refunds)
     expect(pl.st.skins.filter(x => x === 'sk_s_dm').length).toBe(1);
     expect(db.prepare("SELECT COUNT(*) n FROM flags WHERE what = 'pay:skin'").get().n).toBe(1);
+  });
+  it.skipIf(!SQL)('🏮 12.12: ฿299 paid in total on the day → the lantern wing once, with the popup line', async () => {
+    const db = new SQL.DatabaseSync(':memory:');
+    for (const q of fs.readFileSync('server/schema.sql', 'utf8').replace(/--[^\n]*/g, '').split(';')) { try { if (q.trim()) db.exec(q); } catch { /* old step */ } }
+    const conv = a => a.map(x => typeof x === 'boolean' ? +x : x ?? null);
+    const D1 = { prepare: sql => { const st = { args: [], bind(...a) { st.args = conv(a); return st; }, async first() { return db.prepare(sql).get(...st.args) ?? null; }, async run() { const r = db.prepare(sql).run(...st.args); return { meta: { changes: Number(r.changes) } }; }, async all() { return { results: db.prepare(sql).all(...st.args) }; } }; return st; }, async batch(l) { return Promise.all(l.map(s => s.run())); } };
+    const s = startNewGame(); s.cls = 'sword'; s.level = 30; s.name = 'P'; s.diamonds = 5;
+    db.prepare('INSERT INTO saves (id, rev, at, size, data) VALUES (?, 1, ?, 1, ?)').run('P', Date.now(), JSON.stringify(s));
+    const env = { DB: D1, ROOM: { idFromName: () => 1, get: () => ({ fetch: async () => new Response('{}') }) }, PLAYER: { idFromName: x => x, get: () => ({ fetch: async () => new Response('{}') }) }, GUILD: { idFromName: x => x, get: () => ({ fetch: async () => new Response('{}') }) }, ADMINS: '' };
+    const pl = new Player({ storage: { async getAlarm() { return null; }, async setAlarm() {}, async get() { return null; }, async put() {}, async delete() {} }, getWebSockets: () => [], acceptWebSocket() {}, waitUntil() {} }, env);
+    const sent = []; pl.send = m => sent.push(m);
+    const pay = async (ref, pack, thb, at) => (await pl.fetch(new Request('https://p/topup?id=P', { method: 'POST', body: JSON.stringify({ ref, dia: 300, thb, pack, at }) }))).json();
+    expect(await pay('w0', 'd680', 299, PROMO_START - 1)).toEqual({ ok: true }); expect(pl.st.wings ?? []).not.toContain('x_lantern');   // (the day before: nothing)
+    expect(await pay('w1', 'd300', 149, PROMO_START + 1000)).toEqual({ ok: true }); expect(pl.st.wings ?? []).not.toContain('x_lantern');
+    expect(await pay('w2', 'vip15', 149, PROMO_START + 2000)).toEqual({ ok: true }); expect(pl.st.wings ?? []).not.toContain('x_lantern');   // (298)
+    expect(await pay('w3', 'd60', 29, PROMO_START + 3000)).toEqual({ ok: true }); expect(pl.st.wings.filter(w => w === 'x_lantern').length).toBe(1);
+    expect(sent.at(-1).paid.wing).toBe(true); expect(sent.at(-1).text).toContain('ปีกโคมลอย');
+    expect(await pay('w4', 'd680', 299, PROMO_START + 4000)).toEqual({ ok: true }); expect(pl.st.wings.filter(w => w === 'x_lantern').length).toBe(1); expect(sent.at(-1).paid.wing).toBeUndefined();
+    expect(await pay('w3', 'd60', 29, PROMO_START + 5000)).toMatchObject({ again: true });
   });
 });

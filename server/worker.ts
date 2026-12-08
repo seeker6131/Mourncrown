@@ -45,7 +45,7 @@ import { EV_EXP } from '../src/systems/evExp';
 import { addMail, addLootMail, takeMailAll, cleanGift, giftText, mailOf, type Gift } from '../src/systems/mail';
 import { CBT_ACTIVE, cbtGot } from '../src/systems/cbtGift';
 import { GUILD_MAX } from '../src/data/guild';
-import { packOf, packDiamonds, promoVip, promoWing, qrCheck, qrWithAmount, slipVerdict, OWNER_TAILS, SLIP_PER_HOUR, SLIP_MAX_AGE_MS, type SlipData } from '../src/systems/topup';
+import { packOf, packDiamonds, promoVip, promoWing, slipTime, qrCheck, qrWithAmount, slipVerdict, OWNER_TAILS, SLIP_PER_HOUR, SLIP_MAX_AGE_MS, type SlipData } from '../src/systems/topup';
 import { skinSaleOf, skinSaleOpen, grantSaleSkin } from '../src/systems/skinShop';
 import { grantDiamonds, grantVip, vipTier } from '../src/systems/premium';
 import { activePet, activeFox, activeNameColor, cosOwned, auraOf } from '../src/systems/cosmetics';
@@ -629,13 +629,13 @@ export default {
         if (!v.ok && v.why === 'account' && d && !d.isDuplicate) {
           const ref = String(d.rawSlip?.transRef ?? ''), amt = Number(d.rawSlip?.amount?.amount ?? d.amountInSlip), at = Date.parse(String(d.rawSlip?.date ?? ''));
           if (ref && ref !== 'dup' && Math.abs(amt - p.thb) < 0.005 && !(Number.isFinite(at) && now - at > SLIP_MAX_AGE_MS)) {
-            const ins = await env.DB.prepare("INSERT OR IGNORE INTO payments (ref, id, pack, thb, dia, at, status) VALUES (?, ?, ?, ?, ?, ?, 'review')").bind(ref, me.id, p.id, amt, p.days ? 0 : packDiamonds(p, first, Number.isFinite(at) && at <= now ? at : now), now).run() as { meta?: { changes?: number } };
+            const ins = await env.DB.prepare("INSERT OR IGNORE INTO payments (ref, id, pack, thb, dia, at, status) VALUES (?, ?, ?, ?, ?, ?, 'review')").bind(ref, me.id, p.id, amt, p.days ? 0 : packDiamonds(p, first, slipTime(d.rawSlip?.date, now)), now).run() as { meta?: { changes?: number } };
             if (ins.meta?.changes) { await flag(env, me.id, 'pay:review', `${p.id} ฿${amt} ${rcv}`); return json(req, { error: 'review' }, 400); }
           }
         }
         if (why === 'service') await flag(env, me.id, 'pay:service', code);
         if (!v.ok) return json(req, { error: v.why }, 400);
-        const paidAt = (() => { const t = Date.parse(String(d?.rawSlip?.date ?? '')); return Number.isFinite(t) && t <= now ? t : now; })();   // (🛍 12.12: the bonus goes by when it was PAID — a slip sent after midnight still counts)
+        const paidAt = slipTime(d?.rawSlip?.date, now);   // (🛍 12.12: the bonus goes by when it was PAID — a slip sent after midnight still counts)
         const dia = p.days ? 0 : packDiamonds(p, first, paidAt);
         const ins = await env.DB.prepare("INSERT OR IGNORE INTO payments (ref, id, pack, thb, dia, at, status) VALUES (?, ?, ?, ?, ?, ?, 'paid')").bind(v.ref, me.id, p.id, v.thb, dia, now).run() as { meta?: { changes?: number } };
         if (!ins.meta?.changes) return json(req, { error: 'dup' }, 400);   // (our own record: the same slip twice, even if Thunder missed it)
@@ -2902,7 +2902,7 @@ export class Player {
       const sc = t.sup ? supCount(st as unknown as GameState, Math.max(0, Number(t.thb) || 0), card?.days ? 0 : Math.max(0, Math.floor(Number(t.dia) || 0))) : null;
       if (sc?.bonus) grantDiamonds(st as unknown as GameState, sc.bonus);
       this.eAdd('topup', eb); this.dirty = true; await this.persist(); await this.eFlush(true);
-      this.send({ t: 'note', own: this.diff(b), paid: { pass: isPass, wing: pw || undefined, skin: skinSaleOf(String(t.pack))?.skin, days: (card?.days ?? 0) + pv, dia: card?.days || isPass ? 0 : Math.max(0, Math.floor(Number(t.dia) || 0)), bonus: sc?.bonus ?? 0, thb: Number(t.thb) || 0 }, text: isPass ? '🎟 ซื้อ Season Pass สำเร็จ! เปิดรางวัลแถวพรีเมียมแล้ว — ขอบคุณที่สนับสนุนเกม' : (card?.days ? `👑 ซื้อ VIP ${card.days} วัน สำเร็จ! — ขอบคุณที่สนับสนุนเกม` : `💎 เติมเงินสำเร็จ! ได้รับ ${t.dia.toLocaleString()} เพชร — ขอบคุณที่สนับสนุนเกม`) + (sc?.bonus ? ` • 👑 โบนัสผู้สนับสนุน +${sc.bonus.toLocaleString()} เพชร` : '') + (sc?.got.length ? ` • 👑 ปลดล็อกผู้สนับสนุนขั้น ${sc.after}!` : '') + (pw ? ' • 🏮 ได้รับปีกโคมลอย 12.12 (Limited)! ใส่ได้ที่ กระเป๋า → ผู้ติดตาม' : '') });
+      this.send({ t: 'note', own: this.diff(b), paid: { pass: isPass, wing: pw || undefined, skin: skinSaleOf(String(t.pack))?.skin, days: (card?.days ?? 0) + pv, dia: card?.days || isPass ? 0 : Math.max(0, Math.floor(Number(t.dia) || 0)), bonus: sc?.bonus ?? 0, thb: Number(t.thb) || 0 }, text: (isPass ? '🎟 ซื้อ Season Pass สำเร็จ! เปิดรางวัลแถวพรีเมียมแล้ว — ขอบคุณที่สนับสนุนเกม' : (card?.days ? `👑 ซื้อ VIP ${card.days} วัน สำเร็จ! — ขอบคุณที่สนับสนุนเกม` : `💎 เติมเงินสำเร็จ! ได้รับ ${t.dia.toLocaleString()} เพชร — ขอบคุณที่สนับสนุนเกม`) + (sc?.bonus ? ` • 👑 โบนัสผู้สนับสนุน +${sc.bonus.toLocaleString()} เพชร` : '') + (sc?.got.length ? ` • 👑 ปลดล็อกผู้สนับสนุนขั้น ${sc.after}!` : '')) + (pw ? ' • 🏮 ได้รับปีกโคมลอย 12.12 (Limited)! ใส่ได้ที่ กระเป๋า → ผู้ติดตาม' : '') });
       return new Response(JSON.stringify({ ok: true }));
     }
     if (u.pathname === '/supset' && req.method === 'POST') {   // (the back office) 👑 a reversed payment: the total set by hand

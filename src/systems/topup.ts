@@ -24,6 +24,11 @@ export const promoBonus = (p: Pack, at = Date.now()) => promoOn(at) && p.diamond
 export const PROMO_VIP_DAYS = 1;
 /** 🏮 12.12 wing (director 8 Dec): ฿299 or more paid in total on the day (any real payment, by the slip's time) → the Limited
  *  lantern wing, once. The day's total is kept on the save (server only). true = given now */
+/** when a slip was paid: a slip time without a time zone is Bangkok time (else a 12.12 payment late at night would read as the 13th) */
+export function slipTime(date: unknown, now = Date.now()): number {
+  const s = String(date ?? '').trim(), t = Date.parse(/(Z|[+-]\d\d:?\d\d)$/i.test(s) || !/T|\d:\d/.test(s) ? s : s + '+07:00');
+  return Number.isFinite(t) && t <= now ? t : now;
+}
 export const PROMO_WING = 'x_lantern', PROMO_WING_THB = 299;
 export function promoWing(st: { promo1212Thb?: number; wings?: string[] }, thb: number, at = Date.now()): boolean {
   if (!promoOn(at) || !(thb > 0)) return false;
