@@ -29,7 +29,7 @@ SKINS = {   # key: (class action, description)
     # violet runes and obsidian armour as sk_s_dm so the four look like one family (not like the box's lava / goat-horn / skull demons)
     'sk_a_dm': (F.SHOOT, 'a fearsome black demon archer in the same demonic form: dark charcoal skin with glowing crimson vein cracks, two swept-back black horns, '
                          'burning crimson eyes, sleek jagged black obsidian armour with glowing violet runes, a tattered black shadow cape, '
-                         'holding a large rigid black demon longbow with a glowing crimson string and crimson blade edges on both limbs'),
+                         'holding one large plain black recurve longbow in the left hand, a simple thin dark string, no arrows, no quiver, nothing crossing the body'),   # (take 2: the glowing string / arrows came out as red lines across the body)
     'sk_m_dm': (F.CAST2, 'a fearsome black demon sorcerer in the same demonic form: dark charcoal skin with glowing crimson vein cracks, a crown of black horns, '
                          'burning crimson eyes, a long tattered black robe with glowing violet runes and black obsidian shoulder plates, '
                          'holding a tall rigid black staff topped with a glowing crimson demon eye held in black claws'),
