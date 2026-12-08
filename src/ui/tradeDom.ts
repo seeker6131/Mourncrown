@@ -19,6 +19,8 @@ const WHY: Record<string, string> = {
   gold: 'ทองไม่พอ (รวมค่าธรรมเนียม)', lock: 'ต้องล็อกทั้งสองฝ่ายก่อน', bag: 'กระเป๋าไม่พอรับของ — เคลียร์ช่องว่างก่อน', fight: 'เทรดไม่ได้ระหว่างต่อสู้ / PvP / ดันเจี้ยน',
   timeout: 'เชื่อมต่อช้า ลองใหม่', nostate: 'ลองใหม่อีกครั้ง',
 };
+/** the most gold this hero can put on the table with these items (the fee comes on top: 5% of the gold + 20 an item) */
+const goldMax = (s: { gold: number }, items: Offer['items']) => { const pct = (tradeFee({ items, gold: 1e6 }) - tradeFee({ items, gold: 0 })) / 1e6; let g = Math.max(0, Math.floor((s.gold - tradeFee({ items, gold: 0 })) / (1 + pct))); while (g > 0 && g + tradeFee({ items, gold: g }) > s.gold) g--; return g; };
 const why = (r: string) => tr(WHY[r] ?? 'ทำไม่ได้ตอนนี้');
 interface Side { offer: Offer; lock: boolean; ok: boolean; name?: string }
 interface View { id: string; state: string; until: number; me: Side; them: Side & { name: string }; note?: string }
@@ -124,7 +126,7 @@ function draw() {
     <div style="display:flex;align-items:center;gap:8px"><b style="flex:1;font-size:17px;color:#ffd84a">🤝 ${tr('เทรดกับ')} <span data-notr>${esc(v.them.name)}</span></b><span style="font-size:12px;opacity:.7">⏱ ${left} ${tr('นาที')}</span></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">${box(tr('ของคุณ'), { ...me, offer: myOffer }, true)}${box(v.them.name, v.them, false)}</div>
     ${me.lock ? '' : `<div style="display:grid;gap:6px">
-      <div style="display:flex;gap:6px;align-items:center">💰 <input class="gd" type="number" inputmode="numeric" min="0" step="1" placeholder="0" value="${cur.gold || ''}" style="flex:1;min-width:0;padding:7px;border-radius:7px;border:1px solid #6a5a7a;background:#120c18;color:#fff;font-size:15px"><span style="font-size:12px;opacity:.7">${tr('มี')} ${s.gold.toLocaleString()}</span></div>
+      <div style="display:flex;gap:6px;align-items:center">💰 <input class="gd" type="number" inputmode="numeric" min="0" step="1" placeholder="0" value="${cur.gold || ''}" style="flex:1;min-width:0;padding:7px;border-radius:7px;border:1px solid #6a5a7a;background:#120c18;color:#fff;font-size:15px"><button class="gmax" style="${BTN};padding:5px 8px;font-size:12px;background:#5a4a10">${tr('สูงสุด')}</button><span style="font-size:12px;opacity:.7">${tr('มี')} ${s.gold.toLocaleString()}</span></div>
       <div style="font-size:12px;color:#c8b898">${tr('แตะของในกระเป๋าเพื่อใส่ลงโต๊ะ')} (${cur.draft.size}/${TRADE_SLOTS})</div>
       <div style="display:flex;flex-wrap:wrap;gap:4px;max-height:28vh;overflow:auto">${bag.map(i => `<button data-add="${i.uid}" style="${BTN};padding:5px 8px;font-size:12px;font-weight:600;background:#2a2036">${nameOf(i)}</button>`).join('') || `<span style="opacity:.5;font-size:12px">${tr('ไม่มีของที่เทรดได้')}</span>`}</div></div>`}
     <div style="font-size:12px;color:#ffb070">${tr('ค่าธรรมเนียมของคุณ')}: 💰${fee.toLocaleString()} (${Math.round(TRADE_FEE_PCT * 100)}% ${tr('ของทองที่ให้')} + ${TRADE_FEE_ITEM} ${tr('ต่อชิ้น')}) • ${tr('ยกเลิกได้คืน')}</div>
@@ -137,6 +139,8 @@ function draw() {
     const take = () => { if (!cur) return; cur.gold = Math.max(0, Math.floor(Number(gd.value) || 0)); cur.edit++; };
     gd.oninput = () => { take(); if (!cur) return; clearTimeout(cur.gdT); cur.gdT = window.setTimeout(() => void push(), 800); };
     gd.onchange = () => { take(); if (cur) clearTimeout(cur.gdT); void push(); };
+    w.querySelector<HTMLButtonElement>('.gmax')!.onclick = () => {   // (player 8 Dec "gold in a trade never goes past 100": the most this hero can give with the fee)
+      if (!cur) return; gd.value = String(goldMax(s, myOffer.items)); take(); clearTimeout(cur.gdT); void push(); };
   }
   w.querySelectorAll<HTMLButtonElement>('button[data-add]').forEach(b => b.onclick = () => {
     const uid = Number(b.dataset.add), it = s.inventory.find(i => i.uid === uid); if (!it || !cur) return;
@@ -159,7 +163,12 @@ async function send(): Promise<boolean> {
   const r = await call('tradeSet', { id: cur.id, items: [...cur.draft.entries()].map(([uid, qty]) => ({ uid, qty })), gold: cur.gold });
   if (cur) { cur.busy = false; cur.pend = null; }
   fin();
-  if (r.refused) { ok = false; sfx.error(); bus.emit(EV.TOAST, why(r.refused), '#ff9a6a'); }
+  if (r.refused) {
+    ok = false; sfx.error();
+    const s = runtime.state, items = [...cur?.draft.entries() ?? []].map(([uid, qty]) => { const it = s?.inventory.find(i => i.uid === uid); return { uid, id: it?.id ?? '', qty, upg: 0 }; });
+    bus.emit(EV.TOAST, r.refused === 'gold' && s ? `${why('gold')} — ${tr('ใส่ได้สูงสุด')} 💰${goldMax(s, items).toLocaleString()}` : why(r.refused), '#ff9a6a');
+    if (r.refused === 'gold' && cur) cur.sent = -1;   // (the amount typed stays in the box — never silently put back to the last one that worked)
+  }
   return ok;
 }
 async function push() {
