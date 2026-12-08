@@ -36,12 +36,12 @@ function showSale(sale: SkinSale, list: SkinSale[]) {
   const s = runtime.state, def = SKIN_BY_ID[sale.skin]; if (!s || !def) return;
   const cl = CLS[def.cls] ?? CLS.sword!;
   const tabs = list.length > 1 ? `<div style="display:flex;gap:4px;justify-content:center">${list.map(x => { const d = SKIN_BY_ID[x.skin]; if (!d) return ''; const on = x === sale;
-    return `<button class="tab" data-p="${x.pack}" style="flex:1;min-width:0;font:800 13px system-ui;padding:7px 2px;border-radius:9px;border:1.5px solid ${on ? '#ff3a6a' : '#4a2040'};background:${on ? 'linear-gradient(180deg,#8a1a4a,#4a0a2a)' : '#1a0a16'};color:${on ? '#fff' : '#c8a8d8'};white-space:nowrap">${CLS[d.cls]?.ic ?? ''} ${tr(CLS[d.cls]?.nm ?? '')}</button>`; }).join('')}</div>` : '';
+    return `<button class="tab" data-p="${x.pack}" style="flex:1;min-width:0;font:800 12px system-ui;padding:7px 1px;border-radius:9px;overflow:hidden;text-overflow:ellipsis;border:1.5px solid ${on ? '#ff3a6a' : '#4a2040'};background:${on ? 'linear-gradient(180deg,#8a1a4a,#4a0a2a)' : '#1a0a16'};color:${on ? '#fff' : '#c8a8d8'};white-space:nowrap">${CLS[d.cls]?.ic ?? ''} ${tr(CLS[d.cls]?.nm ?? '')}</button>`; }).join('')}</div>` : '';
   document.getElementById('mc-skshop')?.remove();
   const owned = ownsSkinId(trial.real ?? s, sale.skin), walk = urls[`../assets/td/${def.id}_walk.webp`] ?? idles[`../assets/td/${def.id}_idle.webp`];
   const w = document.createElement('div'); w.id = 'mc-skshop';
   w.style.cssText = 'position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,rgba(120,10,50,.55),rgba(4,2,8,.92) 70%);font-family:system-ui,sans-serif;overflow:auto;padding:10px 0';
-  w.innerHTML = `<div style="position:relative;width:min(400px,94vw);padding:16px;background:linear-gradient(180deg,#1a0812,#0c0610);border:2px solid #d01a5a;border-radius:14px;box-shadow:0 0 50px rgba(208,26,90,.55),inset 0 0 30px rgba(176,48,255,.18);color:#f6e6ff;display:grid;gap:10px;text-align:center">
+  w.innerHTML = `<div style="position:relative;box-sizing:border-box;width:min(400px,94vw);padding:16px;background:linear-gradient(180deg,#1a0812,#0c0610);border:2px solid #d01a5a;border-radius:14px;box-shadow:0 0 50px rgba(208,26,90,.55),inset 0 0 30px rgba(176,48,255,.18);color:#f6e6ff;display:grid;gap:10px;text-align:center">
     <button class="x" aria-label="close" style="position:absolute;top:6px;right:10px;background:none;border:0;color:#c8a8d8;font-size:22px;cursor:pointer">✕</button>
     <div style="font:900 12px system-ui;letter-spacing:4px;background:linear-gradient(90deg,#ff3a5a,#b030ff,#ff3a5a);-webkit-background-clip:text;color:transparent">LIMITED • ${tr('ขายช่วงเวลาจำกัด')}</div>
     ${tabs}

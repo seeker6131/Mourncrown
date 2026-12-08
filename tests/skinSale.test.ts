@@ -54,6 +54,23 @@ describe('LIMITED skin sale', () => {
     expect(pl.st.skins.filter(x => x === 'sk_s_dm').length).toBe(1);
     expect(db.prepare("SELECT COUNT(*) n FROM flags WHERE what = 'pay:skin'").get().n).toBe(1);
   });
+  it.skipIf(!SQL)('😈 the server: the mage pack gives the mage demon skin, worn; the sword skin is untouched', async () => {
+    const db = new SQL.DatabaseSync(':memory:');
+    for (const q of fs.readFileSync('server/schema.sql', 'utf8').replace(/--[^\n]*/g, '').split(';')) { try { if (q.trim()) db.exec(q); } catch { /* old step */ } }
+    const conv = a => a.map(x => typeof x === 'boolean' ? +x : x ?? null);
+    const D1 = { prepare: sql => { const st = { args: [], bind(...a) { st.args = conv(a); return st; }, async first() { return db.prepare(sql).get(...st.args) ?? null; }, async run() { const r = db.prepare(sql).run(...st.args); return { meta: { changes: Number(r.changes) } }; }, async all() { return { results: db.prepare(sql).all(...st.args) }; } }; return st; }, async batch(l) { return Promise.all(l.map(s => s.run())); } };
+    const s = startNewGame(); s.cls = 'mage'; s.level = 30; s.name = 'P'; s.diamonds = 5;
+    db.prepare('INSERT INTO saves (id, rev, at, size, data) VALUES (?, 1, ?, 1, ?)').run('P', Date.now(), JSON.stringify(s));
+    const env = { DB: D1, ROOM: { idFromName: () => 1, get: () => ({ fetch: async () => new Response('{}') }) }, PLAYER: { idFromName: x => x, get: () => ({ fetch: async () => new Response('{}') }) }, GUILD: { idFromName: x => x, get: () => ({ fetch: async () => new Response('{}') }) }, ADMINS: '' };
+    const pl = new Player({ storage: { async getAlarm() { return null; }, async setAlarm() {}, async get() { return null; }, async put() {}, async delete() {} }, getWebSockets: () => [], acceptWebSocket() {}, waitUntil() {} }, env);
+    const pay = async ref => (await pl.fetch(new Request('https://p/topup?id=P', { method: 'POST', body: JSON.stringify({ ref, dia: 0, thb: 199, pack: 'skin_dm_m' }) }))).json();
+    expect(await pay('r1')).toEqual({ ok: true });
+    expect(pl.st.skins).toEqual(['sk_m_dm']); expect(pl.st.skinOn.mage).toBe('sk_m_dm'); expect(pl.st.diamonds).toBe(5);
+    expect(await pay('r1')).toMatchObject({ again: true });   // (the same slip: nothing again)
+    expect(await pay('r2')).toEqual({ ok: true });            // (a second payment: kept once, the admin refunds)
+    expect(pl.st.skins.filter(x => x === 'sk_m_dm').length).toBe(1);
+    expect(db.prepare("SELECT COUNT(*) n FROM flags WHERE what = 'pay:skin'").get().n).toBe(1);
+  });
   it.skipIf(!SQL)('🏮 12.12: ฿299 paid in total on the day → the lantern wing once, with the popup line', async () => {
     const db = new SQL.DatabaseSync(':memory:');
     for (const q of fs.readFileSync('server/schema.sql', 'utf8').replace(/--[^\n]*/g, '').split(';')) { try { if (q.trim()) db.exec(q); } catch { /* old step */ } }
