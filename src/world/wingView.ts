@@ -11,6 +11,7 @@ const URL = import.meta.glob('../assets/td/wings/*.webp', { eager: true, query: 
 import META_ from '../assets/td/wings/wings.json';
 interface Meta { cw: number; ch: number; w: number; frames: number; dirs: string[]; a: Record<string, { front: boolean; mid: [number, number][] }> }
 const META = META_ as unknown as Record<string, Meta>;
+const NOTES = URL['../assets/td/wings/notes.webp'], NOTE_K = 0.75;   // (a banknote picture 14 px → ~10 px on a hero)
 const url = (id: string) => Object.entries(URL).find(([p]) => p.endsWith(`/${id}.webp`))?.[1];
 /** game direction (0 = south … clockwise to 7 = south-west) → sheet row, mirrored? */
 const ROW: [string, boolean][] = [['s', false], ['se', false], ['e', false], ['ne', false], ['n', false], ['ne', true], ['e', true], ['se', true]];
@@ -26,7 +27,6 @@ function px(sc: Phaser.Scene) {
   const mk = (k: string, w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) => { if (sc.textures.exists(k)) return; const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d')!); sc.textures.addCanvas(k, cv); };
   mk('wpx_dot', 2, 2, c => { c.fillStyle = '#fff'; c.fillRect(0, 0, 2, 2); });
   mk('wpx_star', 5, 5, c => { c.fillStyle = '#fff'; c.fillRect(2, 0, 1, 5); c.fillRect(0, 2, 5, 1); c.globalAlpha = 0.6; c.fillRect(1, 1, 3, 3); });
-  mk('wpx_note', 7, 4, c => { c.fillStyle = '#fff'; c.fillRect(0, 0, 7, 4); c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(0, 0, 7, 1); c.fillRect(0, 3, 7, 1); c.fillRect(3, 1, 1, 2); c.fillStyle = 'rgba(255,255,255,.9)'; c.fillRect(1, 1, 1, 2); });   // (a banknote: tinted per note)
   mk('wpx_feather', 3, 6, c => { c.fillStyle = '#fff'; c.fillRect(1, 0, 1, 6); c.fillRect(0, 1, 3, 3); c.globalAlpha = 0.5; c.fillRect(0, 4, 3, 1); });
 }
 
@@ -66,17 +66,19 @@ export class WingView {
     } else if (d.fx === 'cash') {   // 🛍 12.12 lanterns: a warm glow, gold sparks, banknote scraps flying off the wing tips and fluttering down to the ground
       this.halo = sc.add.image(0, 0, 'td_glow').setTint(d.col).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.4).setScale(1.3, 0.8);
       this.em = sc.add.particles(0, 0, 'wpx_star', { speedY: { min: -22, max: -8 }, speedX: { min: -14, max: 14 }, lifespan: 1100, alpha: { start: 1, end: 0 }, scale: { start: 0.8, end: 0.2 }, tint: [d.col2, 0xffffff, 0xff6a3a], frequency: 120, blendMode: Phaser.BlendModes.ADD, emitZone: { type: 'random', source: new Phaser.Geom.Rectangle(-40, -16, 80, 22) } as never });
-      this.cash = sc.add.particles(0, 0, 'wpx_note', { lifespan: 2800, emitting: false, tint: [0xd8c8a0, 0xa888e0, 0xe87070, 0x70a0e8, 0x80d080] });   // (world space: the notes stay where they land)
+      const notes = () => { if (this.dead) return;   // (🖼 PixelLab banknotes, director 8 Dec: "generate it, so it looks real" — red, violet, green)
+      this.cash = sc.add.particles(0, 0, 'wpx_notes', { lifespan: 2800, emitting: false, frame: [0, 1, 2] });   // (world space: the notes stay where they land)
       this.cash.addParticleProcessor({ active: true, update: (p: Phaser.GameObjects.Particles.Particle, delta: number) => {
         const q = p as Phaser.GameObjects.Particles.Particle & { __g: number; __ph: number; __l?: boolean }, age = p.life - p.lifeCurrent, step = delta / 1000;
         if (!q.__l && p.y < q.__g) {   // (fluttering: a slow fall, swaying, flipping over and back)
           p.velocityY = Math.min(26, p.velocityY + 45 * step); p.velocityX *= 0.985; p.x += Math.sin(age / 170 + q.__ph) * 0.35;
-          p.scaleX = Math.cos(age / 120 + q.__ph); p.scaleY = 1; p.angle = Math.sin(age / 260 + q.__ph) * 40; p.alpha = Math.min(1, age / 120);
+          p.scaleX = Math.cos(age / 120 + q.__ph) * NOTE_K; p.scaleY = NOTE_K; p.angle = Math.sin(age / 260 + q.__ph) * 40; p.alpha = Math.min(1, age / 120);
         } else {   // (on the ground: lies flat, then fades)
           if (!q.__l) { q.__l = true; p.y = q.__g; p.angle = Math.round(p.angle / 30) * 30; }
-          p.velocityX = p.velocityY = 0; p.scaleX = 1; p.scaleY = 0.55; p.alpha = Math.min(1, p.lifeCurrent / 700);
+          p.velocityX = p.velocityY = 0; p.scaleX = NOTE_K; p.scaleY = NOTE_K * 0.6; p.alpha = Math.min(1, p.lifeCurrent / 700);
         }
-      } } as never);
+      } } as never); };
+      if (sc.textures.exists('wpx_notes')) notes(); else { sc.load.spritesheet('wpx_notes', NOTES, { frameWidth: 16, frameHeight: 16 }); sc.load.once('filecomplete-spritesheet-wpx_notes', notes); if (!sc.load.isLoading()) sc.load.start(); }
     } else if (d.fx === 'fallen') {   // black and white feathers drifting down, a pale halo over the head
       this.halo = sc.add.image(0, 0, 'td_glow').setTint(0xfff8e0).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.3).setScale(0.5, 0.25);
       this.em = sc.add.particles(0, 0, 'wpx_feather', { speedY: { min: 6, max: 14 }, speedX: { min: -10, max: 10 }, rotate: { min: -40, max: 40 }, lifespan: 1800, alpha: { start: 0.95, end: 0 }, tint: 0xffffff, frequency: 300, emitZone: { type: 'random', source: new Phaser.Geom.Rectangle(-22, -18, 18, 20) } as never });
