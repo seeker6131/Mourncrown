@@ -7,6 +7,7 @@ import pixellab_api as P
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'art-source', 'pixellab', 'wings'); os.makedirs(OUT, exist_ok=True)
 SEED = 4127
+SIZE = {'x_lantern': (128, 64)}   # (director 8 Dec: the 12.12 wing wider and bolder than every other wing)
 SEEDS = {'l_hawk': 5203, 'l_bat': 5203, 's_dragon': 5203, 'x_garuda': 5203}   # (retries after a whole animal came out)   # (keep: the approved sample's seed is reused for the other directions)
 TAIL = (', a pair of wings only, no person, no body, no head, an empty gap in the middle between the two wings where a back would be, '
         'symmetrical, both wings spread wide and slightly raised, seen from behind and slightly above like a classic 2D top-down RPG, '
@@ -31,6 +32,8 @@ WINGS = {   # tier: L = Legend (no aura) · S = SL (thin aura, code) · X = Limi
     # (second try, director 23 Nov: "still ordinary — make them like nobody else's") Thai mythology, not seen in other games
     's_naga': 'two wings made of golden Thai naga serpent scales, each wing shaped like a rearing naga with ornate flame-like Thai kanok pattern edges, emerald and gold, small red gems',
     'x_garuda': 'a left wing and a right wing standing far apart with empty space between them, no bird, majestic Thai Garuda style wings of crimson and gold, each long feather ending in an ornate flame-shaped Thai kanok curl, tiny gold temple ornaments and green gems along the wing bones',
+    # 🏮 12.12 promo (director 8 Dec: Limited, something new — lanterns and fireworks)
+    'x_lantern': 'a very wide wing span, much wider than tall, a left wing and a right wing stretched far out to each side with empty space between them, each long wing made of many small glowing paper sky lanterns in red, orange and gold strung along thin dark bamboo wing bones like feathers, warm light glowing through the paper, tiny golden firework sparkles at the wing tips',
     'x_fallen': 'large fallen angel wings, the left wing pure white feathers and the right wing pure black feathers, a thin golden edge on both',
 }
 # the other views (W, SW, NW = mirrored E, SE, NE). Colours come from the approved front picture (color_image).
@@ -53,7 +56,7 @@ def one(job):
     if os.path.exists(out): return k, v, 'skip'
     try:
         extra = {} if v == 's' else {'color_image': ci(k)}
-        P.map_object(WINGS[k] + VIEW[v], 80, 64, out, 'low top-down', seed=SEEDS.get(k, SEED), **extra); return k, v, 'ok'
+        P.map_object(WINGS[k] + VIEW[v], *SIZE.get(k, (80, 64)), out, 'low top-down', seed=SEEDS.get(k, SEED), **extra); return k, v, 'ok'
     except Exception as e: return k, v, f'err {e}'
 if __name__ == '__main__':
     ks = [a for a in sys.argv[1:] if a in WINGS] or list(WINGS); vs = [a for a in sys.argv[1:] if a in VIEW] or list(VIEW)
