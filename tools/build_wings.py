@@ -10,6 +10,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, 'art-source', 'pixellab', 'wings')
 OUT = os.path.join(ROOT, 'src', 'assets', 'td', 'wings'); os.makedirs(OUT, exist_ok=True)
 IDS = ['legend', 'l_hawk', 'l_fairy', 'l_bat', 'l_leaf', 'sl', 's_ice', 's_dragon', 's_moon', 's_gold', 'ltd', 'x_cosmos', 'x_fallen', 'x_time', 's_naga', 'x_garuda', 'x_lantern']
+KEEP_MID = {'x_lantern'}   # (director 8 Dec: "as in the picture" — the lanterns hanging in the middle stay)
 DIRS = ['s', 'se', 'e', 'ne', 'n']
 ANG = [0, 14, 28, 14]
 
@@ -48,11 +49,12 @@ def flap(w, a):
 def dark(im, f):
     return Image.merge('RGBA', (*ImageEnhance.Brightness(im.convert('RGB')).enhance(f).split(), im.getchannel('A')))
 
-def view(f, mid, d):
+def view(f, mid, d, keep=False):
     """a flap pose -> the picture for direction d; returns the picture, where the back's middle is in it, in front of the body?"""
     W, H = f.size; mx, my = mid; L = f.crop((0, 0, mx, H)); R = f.crop((mx, 0, W, H))
     sq = lambda im, k: im.resize((max(1, int(im.width * k)), H), Image.NEAREST)
     if d == 's': return f, mid, False
+    if d == 'n' and keep: return dark(f, 0.85), mid, True   # (the lanterns in the middle hang over the back)
     if d == 'n':
         g = dark(f, 0.85); a = g.getchannel('A'); bw = (f.getbbox()[2] - f.getbbox()[0]) * 0.5
         ImageDraw.Draw(a).polygon([(mx - bw * 0.18, my - H * 0.1), (mx + bw * 0.18, my - H * 0.1), (mx + bw * 0.55, H), (mx - bw * 0.55, H)], fill=0); g.putalpha(a)
@@ -74,11 +76,12 @@ def build():
     for wid in IDS:
         p = os.path.join(SRC, f'{wid}_s.png')
         if not os.path.exists(p): print('missing', wid); continue
-        base = cut_middle(Image.open(p).convert('RGBA'))
+        im = Image.open(p).convert('RGBA')
+        base = clean(im.crop(im.getbbox())) if wid in KEEP_MID else cut_middle(im)
         cells = []
         for d in DIRS:
             for a in ANG:
-                f, mid = flap(base, a); v, m, front = view(f, mid, d)
+                f, mid = flap(base, a); v, m, front = view(f, mid, d, wid in KEEP_MID)
                 bb = v.getbbox(); v = v.crop(bb); m = (m[0] - bb[0], m[1] - bb[1]); cells.append((v, m, front))
         cw = max(c[0].width for c in cells) + 2; ch = max(c[0].height for c in cells) + 2
         sheet = Image.new('RGBA', (cw * len(ANG), ch * len(DIRS))); anch = {}
