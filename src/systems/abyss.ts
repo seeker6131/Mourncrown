@@ -13,7 +13,7 @@ export const ABYSS_KILL = 0.012;
 /** a helper of the heaven boss (by share of the damage) */
 export const ABYSS_BOSS_HELP = 0.35;
 /** the diamond shop: price and how many a day */
-export const ABYSS_DIA = 40, ABYSS_DIA_DAY = 5;
+export const ABYSS_DIA = 40, ABYSS_DIA_DAY = 20;   // (director 8 Dec: 5 → 20 a day — +11..+15 was stuck: Hizeds)
 
 type AS = GameState & { abyssBuy?: { day: string; n: number } };
 /** bought today from the diamond shop */
