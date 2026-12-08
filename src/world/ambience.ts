@@ -58,7 +58,7 @@ export function ambience(scene: Phaser.Scene, land: Land) {
  *  shafts from the top, a soft coloured vignette, cloud shadows drifting over the ground; the storm land flashes now and
  *  then, the star land twinkles. All see-through (ADD / low alpha) and fixed to the screen; low graphics skips it all. */
 const SKY = {
-  heaven: { ray: 0xd8c8ff, vig: 0x1a0a3a, va: 0.5, shade: true },
+  heaven: { ray: 0xd8c8ff, vig: 0x1a0a3a, va: 0.18, shade: false },   // (director 8 Dec: "too dark — can players see themselves / skills?" → a light edge, no cloud shadows)
   div1: { ray: 0xffe8a0, vig: 0x5a3a0a, va: 0.28, shade: true },
   div2: { ray: 0xa8d0ff, vig: 0x0a1a3a, va: 0.45, shade: true },
   div3: { ray: 0xc8b0ff, vig: 0x05041a, va: 0.55, shade: false },

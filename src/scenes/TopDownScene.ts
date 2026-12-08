@@ -1735,6 +1735,9 @@ export class TopDownScene extends Phaser.Scene {
     const along = (k: string, count: number, lo: number, hi: number, fw: number, fd: number, sc = 1) => { if (!has(k)) return;
       for (let n = 0, t = 0; n < count && t < 900; t++) { const x = 60 + rnd() * (MW - 120), y = 80 + rnd() * (MH - 120), o = road(x, y); if (o < lo || o > hi || inClear(x, y) || !free(x, y, 22)) continue; put(k, x, y, fw, fd, sc); n++; } };
     along('hv_brazier', 18, 52, 84, 0.5, 4); along('hv_banner', 12, 60, 110, 0.3, 3); along('hv_bell', 3, 130, 400, 0.6, 8, 1.3);
+    // ⑤ (director 8 Dec: "dark — will players see themselves?") a soft light round your own hero, always on
+    { const hl = this.add.image(0, 0, 'td_glow').setTint(0xfff4e0).setBlendMode(ADD).setAlpha(0.35).setScale(3.2).setDepth(4);
+      const f = () => { if (this.hero) hl.setPosition(this.hero.x, this.hero.y - 8); }; this.events.on('update', f); this.events.once('shutdown', () => this.events.off('update', f)); }
     // ④ low mist rolling over the ground (above the floor, under everything standing)
     if (!gfx.low && this.textures.exists('td_puff')) this.add.particles(0, 0, 'td_puff', { x: { min: 0, max: MW }, y: { min: 0, max: MH }, lifespan: 9000, speedX: { min: 4, max: 12 }, speedY: { min: -2, max: 2 }, scale: { start: 2.6, end: 4 }, alpha: { values: [0, 0.16, 0] }, tint: [0xc8b8ff, 0xe8e0ff], frequency: 160, quantity: 1 }).setDepth(3);
   }
