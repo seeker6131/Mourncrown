@@ -62,7 +62,8 @@ export function applyKill(s: GameState, stageN: number, mon: StageMon, boss: boo
   (s as GameState & { tdKills?: number }).tdKills = ((s as GameState & { tdKills?: number }).tdKills ?? 0) + 1;
   wkAdd(s, 'kills', 1);   // (🏆 the weekly board)
   const got = isRaid(stageN) ? Math.round(exp * RAID_EXP_MULT) : exp, levels = gainExp(s, got);   // (⚔ the raid: a quarter of the EXP)
-  const effN = isDungeon(stageN) ? (stageN - DUNGEON) * 10 + 5 : stageN === WILD ? 1 : isRaid(stageN) ? Math.max(1, Math.min(50, Math.round(s.level / 2.05))) : isHeaven(stageN) || isDivine(stageN) || isSky(stageN) ? Math.max(1, Math.min(50, Math.round(st.level / 2.05))) : isFpk(stageN) ? fpkTier(s.level) : stageN;   // (🩸 Free PK: loot like the map of your level)   // (🪽 Fallen Heaven: loot like the last map)   // (the raid: like a map of your level)   // map tier for drop rates
+  const effN = isDungeon(stageN) ? Math.max(1, Math.min(50, Math.round(s.level / 2.05))) :   // (🕳 9 Dec: the dungeon's loot follows the hero's level, like the raid — was the land's middle map)
+     stageN === WILD ? 1 : isRaid(stageN) ? Math.max(1, Math.min(50, Math.round(s.level / 2.05))) : isHeaven(stageN) || isDivine(stageN) || isSky(stageN) ? Math.max(1, Math.min(50, Math.round(st.level / 2.05))) : isFpk(stageN) ? fpkTier(s.level) : stageN;   // (🩸 Free PK: loot like the map of your level)   // (🪽 Fallen Heaven: loot like the last map)   // (the raid: like a map of your level)   // map tier for drop rates
   const k = stageN === WILD ? 1 + s.level / 25 : 1 + effN / 12;
   // monsters ≠ resources: wood / stone / meat come only from the Deepwild (animals + gathering); monsters give EXP, gold and items
   const wood = 0, stone = 0;

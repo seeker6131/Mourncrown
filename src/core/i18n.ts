@@ -1050,6 +1050,7 @@ const EN: Record<string, string> = {
   "💠 โรงหลอม: SL ธรรมดา ครบ 6 ชิ้น ➜ SL ชิ้นเซ็ต 100%! (ตามที่ผู้เล่นเสนอ ขอบคุณครับ)": "💠 Smelter: 6 plain SL pieces ➜ an SL set piece, 100%! (a player idea, thank you)",
   "⚜ ชิ้นเซ็ต": "⚜ set piece",
   "🔥 โรงหลอมรวม (หลอม R / SR / L / SL)": "🔥 Smelter (fuse R / SR / L / SL)",
+  "🕳 ปรับรางวัลในดันเจี้ยนรายวันขึ้นแล้ว — อิงตามเลเวลของผู้เล่น": "🕳 Daily dungeon rewards are up — they now follow your level",
   '🚫 ปิดแมพ 🩸 Free PK — ดินแดนไร้กฎ ชั่วคราว': '🚫 The 🩸 Free PK map (Lawless Land) is closed for now',
   'ดินแดนไร้กฎปิดอยู่': 'The Lawless Land is closed',
   'สำหรับเทสดาเมจ ไม่มีรางวัลใดๆ': 'for damage tests, no rewards of any kind',

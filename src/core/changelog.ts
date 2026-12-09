@@ -4,6 +4,9 @@
 import { tr } from './i18n';
 
 export const NEWS: { id: number; date: string; items: string[]; /** not shown after this time (a promo) */ until?: number }[] = [
+  { id: 77, date: '9 ธ.ค.', items: [   // (director 9 Dec: "popup: the dungeon rewards are up, by level — that is all")
+    "🕳 ปรับรางวัลในดันเจี้ยนรายวันขึ้นแล้ว — อิงตามเลเวลของผู้เล่น",
+  ] },
   { id: 76, date: '9 ธ.ค.', items: [   // (director 9 Dec: "the rest — deploy with a popup": the weekend event, SL → SL set, the invite)
     "🎉 ใหม่! กิจกรรมสุดสัปดาห์ — ทุกเสาร์–อาทิตย์ ทั้งเซิร์ฟ เปลี่ยนธีมทุกสัปดาห์",
     "⭐ สุดสัปดาห์นี้ (12–13 ธ.ค.): EXP +50% • สัปดาห์ถัดไป: 💰 ทองจากมอน +50% • แล้วต่อด้วย 🔥 โรงหลอมลดราคา 50%",

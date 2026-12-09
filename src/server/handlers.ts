@@ -132,6 +132,10 @@ function dungeonRuns(s: GameState, now: number) {
 }
 
 /** one roaming boss pays at most this share of the hero's level bar (no carrying new accounts up) */
+/** 🕳 (director 9 Dec, player report: "the daily dungeon drops are poor") the dungeon chest's lowest rarity by the hero's level
+ *  (secret, never shown): under Lv30 Super Rare · Lv30-59 SR, often Legend · Lv60+ Legend, rarely SL; the clear gold ×5 */
+export const dngFloor = (lv: number, rnd: () => number) => lv >= 60 ? (rnd() < 0.01 ? 5 : 4) : lv >= 30 ? (rnd() < 0.35 ? 4 : 3) : 3;
+export const DNG_GOLD_K = 5;
 export const WB_EXP_CAP = 0.3;
 /** a hero this many levels above a roaming boss is 'far above' it: what it pays then (never shown in the game) */
 export const WB_OVER = 15, WB_DAY = 15, WB_HELP = 0.05, WB_HELP_MOUNT = 0.5, WB_LOW = { gold: 0.3, item: 0.4, mount: 0.15 };
@@ -756,6 +760,7 @@ export const handlers = {
   /** ✦ old potions → divine potions (systems/potions.ts potUpgrade) */
   potUpgrade: (s: GameState, a: { id: string; src: string; n?: number }) => potUpgrade(s, String(a?.id ?? ''), String(a?.src ?? ''), Number(a?.n) || 1),
   dungeonClear(s: GameState, _a: object, c: Ctx) {
+    // (🕳 the chest's floor by level: see dngFloor)
     // (the server's memory is lost when it restarts mid-run: the run kept on the character still counts, its waves taken on trust)
     const run = (s as { dng?: { run?: { li: number; at: number } } }).dng?.run;
     const d = mem.dungeon && isDungeon(mem.map) ? mem.dungeon : run && c.now - run.at < (DUNGEON_SECS + 30) * 1000 ? { li: run.li, start: run.at, kills: DUNGEON_NEED, sids: undefined } : null;
@@ -769,13 +774,13 @@ export const handlers = {
     const short = Math.max(0, DUNGEON_NEED - got);
     mem.dungeon = null; if (run) delete (s as { dng?: { run?: unknown } }).dng!.run; pstats(s).dungeons++;
     const st = stageOf(DUNGEON + d.li, s.level), set = setBlocked(s, c.now) ? undefined : LAND_SET[LANDS[d.li].id], gear: { id: string; rar: number; set?: string; dis?: { shards: number; cores: number } }[] = [];
-    for (let i = 0; i < (c.rnd() < 0.5 ? 2 : 1); i++) {   // set pieces: Rare or better (director 28 Nov: a little easier — never shown)
-      const rar = Math.max(2, Math.min(5, rollSetRarity(c.rnd, st.mf, 2))), b = pickBase(c.rnd, rar, s.cls);
+    for (let i = 0; i < 2; i++) {   // set pieces (director 9 Dec, player report "the dungeon drops are poor": always 2, the floor by the hero's level — never shown)
+      const rar = Math.max(dngFloor(s.level, c.rnd), Math.min(5, rollSetRarity(c.rnd, st.mf, 2))), b = pickBase(c.rnd, rar, s.cls);
       const y = autoDis(s, itemDef(b.id).rarity, rar, !!set, c.now);   // (👑 VIP auto-dismantle holds for the chest too)
       if (y && addItem(s, 'mana_shard', y.shards)) { if (y.cores) addItem(s, 'ancient_core', y.cores); gear.push({ id: b.id, rar, set, dis: y }); continue; }
       if (addItem(s, b.id, 1, 0, { ...makeGear(c.rnd, b.id, rar), ...(set ? { set } : {}) })) { gear.push({ id: b.id, rar, set }); if (rar >= 5) news.push({ t: c.now, name: s.name || 'ผู้เล่น', item: b.id, rar }); }
     }
-    const gold = Math.round(200 + st.level * 40), shards = 3 + Math.floor(c.rnd() * 3);
+    const gold = Math.round((200 + st.level * 40) * DNG_GOLD_K), shards = 3 + Math.floor(c.rnd() * 3);
     s.gold += gold; addItem(s, 'mana_shard', shards); passAdd(s, PASS_SEASON, 'dungeon', c.now);
     const luckyWant = set && luckyReady(s, c.now) && c.rnd() < LUCKY_TRY ? set : undefined;   // (🍀 the lucky set of the 3 days — the Player object asks D1 who is first: server/worker.ts luckyGrant)
     return { gold, shards, gear, ...(luckyWant ? { luckyWant } : {}), ...(short > 1 ? { short } : {}) };
