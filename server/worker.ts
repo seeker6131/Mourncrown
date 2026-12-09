@@ -9,6 +9,7 @@ import { skinOn, setSkinEv, skinEvOn, SG_EVENT_DAYS, SKIN_EV_FIRST, SKIN_EV_XMAS
 import { SBOX, SBOX_MAX, SBOX_PRICE, sboxMilestones, sboxGive, sboxCapNow } from '../src/systems/secretBox';
 import { PROMO, PROMO_MAX, PROMO_PER_POST, PROMO_WAIT_MAX, PROMO_DAY_MAX, promoGive } from '../src/systems/promoBox';
 const NEW_VIP_MS = 86400000;   // 👑 (director 9 Dec) a new player's free VIP
+const NEW_VIP_FROM = Date.UTC(2026, 11, 8, 17, 0);   // (9 Dec 00:00 Bangkok: the accounts made from then on)
 import { REF_ON, REF_STEPS, stepBit, refStep, refStepText, REF_WING, REF_MAX, REF_DAYS, REF_AGE, REF_KILLS, refCode } from '../src/systems/refer';
 import { loseWarBag, warBag, PVP_SHIELD_MS, pvpDamage } from '../src/systems/pvp';
 import { CHEST_LIFE, CHEST_OPEN_MS, CHEST_REACH, CHEST_SIGHT } from '../src/systems/pvpChest';
@@ -2871,6 +2872,13 @@ export class Player {
       // the director's account plays like everyone (director 22 Nov): once, a fresh hero with 💎10,000 💰10,000 (src/systems/adminKit.ts)
       if (this.st && (this.env.ADMINS ?? '').split(',').includes(id)) { const eb = this.eSnap(), n = adminPlain(this.st as unknown as GameState); if (n) { this.st = n as unknown as typeof this.st; this.eAdd('adminPlain', eb); await this.later(); } }
       if (this.st && (this.env.ADMINS ?? '').split(',').includes(id) && adminTestGifts(this.st as unknown as GameState)) await this.later();   // (🎄🚀 the director's test pieces: the rocket + the Christmas skins — players get nothing)
+      // 👑 (director 9 Dec: "VIP 1 day for the new players who signed up today") the accounts made on 9 Dec before the new-player VIP
+      //  went live never had it: once, on their next game (only a hero that never had any VIP)
+      if (this.st && !(this.st as { vipUntil?: number }).vipUntil && !(this.st as { vipNew?: number }).vipNew) {
+        const acc = await this.env.DB.prepare('SELECT created FROM accounts WHERE id = ?').bind(id).first<{ created: number }>().catch(() => null);
+        if (acc && acc.created >= NEW_VIP_FROM) { const v = this.st as { vipUntil?: number; vipTier?: number; vipNew?: number }; v.vipUntil = Date.now() + NEW_VIP_MS; v.vipTier = 1; v.vipNew = 1; await this.later();
+          this.state.waitUntil?.(flag(this.env, id, 'newVip', 'VIP 1 day (signed up 9 Dec, before it went live)').catch(() => undefined)); }
+      }
       if (this.st && wkExpire(this.st as unknown as GameState, Date.now())) await this.later();   // 🏆 a 7-day weekly title ran out
       this.state.waitUntil?.(wkPayout(this.env).catch(() => undefined));   // 🏆 last week's top 3 paid (once — the first game to connect in a new week does it)
       if (this.st && comeback(this.st as unknown as GameState, Number((this.st as { lastOn?: number }).lastOn ?? this.at) || 0, Date.now())) await this.later();   // 💌 back after 3+ days: a gift letter (src/systems/comeback.ts)
@@ -3079,7 +3087,7 @@ export class Player {
         this.st = startNewGame() as unknown as St; ensureHomeVillage(this.st as unknown as GameState);
         for (const k of CLIENT_KEYS) if (k in body.data) this.st[k] = body.data[k];
         (this.st as { compV?: number }).compV = COMP_V;   // (🎁 the 4 Dec gift is for the heroes who were there, not new accounts)
-        { const v = this.st as { vipUntil?: number; vipTier?: number }; v.vipUntil = Date.now() + NEW_VIP_MS; v.vipTier = 1; newVip = true; }   // 👑 (director 9 Dec) every new player: VIP 1 day
+        { const v = this.st as { vipUntil?: number; vipTier?: number }; v.vipUntil = Date.now() + NEW_VIP_MS; v.vipTier = 1; (v as { vipNew?: number }).vipNew = 1; newVip = true; }   // 👑 (director 9 Dec) every new player: VIP 1 day
       }
       else {
         const was = this.st.name;
