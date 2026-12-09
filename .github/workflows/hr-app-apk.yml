@@ -1,0 +1,53 @@
+name: Build HR Smart APK
+
+on:
+  push:
+    paths: ['hr-app/**', '.github/workflows/hr-app-apk.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: hr-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: hr-app/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Build web + sync Capacitor
+        run: |
+          npm ci
+          npm run build
+          npx cap sync android
+      - name: Build APK
+        working-directory: hr-app/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk ../HR-Smart.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HR-Smart-apk
+          path: hr-app/HR-Smart.apk
+      - name: Publish release (ดาวน์โหลดจากมือถือได้)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: hr-smart-v1.0.${{ github.run_number }}
+          name: HR Smart 1.0.${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          prerelease: true
+          files: hr-app/HR-Smart.apk
+          body: |
+            ดาวน์โหลด **HR-Smart.apk** ด้านล่าง แล้วเปิดไฟล์บนมือถือ Android เพื่อติดตั้ง
+            (ต้องอนุญาต "ติดตั้งแอปที่ไม่รู้จัก" สำหรับเบราว์เซอร์/ไฟล์)

@@ -1,0 +1,6 @@
+{
+  "appId": "com.hrsmart.app",
+  "appName": "HR Smart",
+  "webDir": "www",
+  "android": { "allowMixedContent": false }
+}

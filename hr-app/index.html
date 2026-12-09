@@ -4,501 +4,202 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f1115">
-<title>HR Smart – สายรัดอก Bluetooth</title>
+<title>HR Smart</title>
 <link rel="manifest" href="manifest.webmanifest">
 <style>
-  :root {
-    --bg:#0f1115; --card:#181b22; --line:#2a2f3a; --fg:#e8eaf0; --mute:#8a90a0;
-    --z1:#7a8699; --z2:#3b82f6; --z3:#22c55e; --z4:#f59e0b; --z5:#ef4444; --accent:#ef4444;
-  }
+  :root { --bg:#0f1115; --card:#181b22; --line:#2a2f3a; --fg:#e8eaf0; --mute:#8a90a0;
+          --z1:#7a8699; --z2:#3b82f6; --z3:#22c55e; --z4:#f59e0b; --z5:#ef4444; --accent:#ef4444; --ok:#22c55e; --warn:#f59e0b; }
   * { box-sizing:border-box; }
-  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI","Noto Sans Thai",sans-serif;
-         background:var(--bg); color:var(--fg); }
-  main { max-width:720px; margin:0 auto; padding:16px 16px 40px; }
-  header { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px; }
-  h1 { font-size:18px; margin:0; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI","Noto Sans Thai",sans-serif; background:var(--bg); color:var(--fg);
+         padding-bottom:calc(64px + env(safe-area-inset-bottom)); }
+  main { max-width:720px; margin:0 auto; padding:calc(12px + env(safe-area-inset-top)) 14px 24px; }
+  header { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  h1 { font-size:18px; margin:0; } h2 { font-size:16px; margin:0 0 8px; }
   .status { font-size:13px; color:var(--mute); }
-  .dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:#555; margin-right:6px; }
-  .dot.on { background:#22c55e; }
-  button { font:inherit; border:1px solid var(--line); background:var(--card); color:var(--fg);
-           padding:10px 14px; border-radius:10px; cursor:pointer; }
+  .dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:#555; margin-right:6px; } .dot.on { background:var(--ok); }
+  button { font:inherit; border:1px solid var(--line); background:var(--card); color:var(--fg); padding:10px 14px; border-radius:10px; cursor:pointer; }
   button.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
-  button:disabled { opacity:.45; cursor:default; }
-  .row { display:flex; gap:8px; flex-wrap:wrap; }
+  button:disabled { opacity:.4; cursor:default; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; margin-top:12px; }
-  .hero { text-align:center; padding:22px 14px; }
-  .bpm { font-size:96px; font-weight:700; line-height:1; font-variant-numeric:tabular-nums; }
-  .bpm small { font-size:22px; color:var(--mute); font-weight:500; }
-  .heart { display:inline-block; color:var(--accent); font-size:28px; }
-  .heart.beat { animation:beat .3s ease-out; }
+  .hero { text-align:center; padding:18px 14px; }
+  .bpm { font-size:88px; font-weight:700; line-height:1; font-variant-numeric:tabular-nums; } .bpm small { font-size:20px; color:var(--mute); font-weight:500; }
+  .heart { color:var(--accent); font-size:26px; display:inline-block; } .heart.beat { animation:beat .3s ease-out; }
   @keyframes beat { 0%{transform:scale(1.35)} 100%{transform:scale(1)} }
-  .zone-name { margin-top:8px; font-size:16px; font-weight:600; }
-  .zonebar { display:flex; height:10px; border-radius:6px; overflow:hidden; margin-top:12px; }
-  .zonebar div { flex:1; opacity:.35; }
-  .zonebar div.active { opacity:1; }
+  .zone-name { margin-top:6px; font-size:16px; font-weight:600; }
+  .zonebar { display:flex; height:10px; border-radius:6px; overflow:hidden; margin-top:10px; } .zonebar div { flex:1; opacity:.3; } .zonebar div.active { opacity:1; }
   .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
-  .stat { background:#12151b; border:1px solid var(--line); border-radius:10px; padding:10px; }
-  .stat .k { font-size:12px; color:var(--mute); }
-  .stat .v { font-size:22px; font-weight:600; font-variant-numeric:tabular-nums; margin-top:2px; }
-  canvas { width:100%; height:180px; display:block; }
-  .insight { font-size:14px; line-height:1.55; }
-  .insight b { color:#fff; }
+  .stat { background:#12151b; border:1px solid var(--line); border-radius:10px; padding:9px; }
+  .stat .k { font-size:12px; color:var(--mute); } .stat .v { font-size:21px; font-weight:600; font-variant-numeric:tabular-nums; margin-top:2px; }
+  .stat .q { font-size:11px; color:var(--mute); margin-top:2px; }
+  canvas { width:100%; height:180px; display:block; } canvas.tall { height:240px; }
+  .insight { font-size:14px; line-height:1.6; } .insight b { color:#fff; }
+  .muted { color:var(--mute); font-size:13px; line-height:1.55; }
   label { font-size:13px; color:var(--mute); display:flex; flex-direction:column; gap:4px; }
-  input, select { font:inherit; background:#12151b; color:var(--fg); border:1px solid var(--line);
-                  border-radius:8px; padding:8px; }
+  input, select { min-width:0; width:100%; font:inherit; background:#12151b; color:var(--fg); border:1px solid var(--line); border-radius:8px; padding:8px; }
   .settings { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; }
-  .chk { flex-direction:row; align-items:center; gap:8px; color:var(--fg); }
+  .chk input { width:auto; } .chk { flex-direction:row; align-items:center; gap:8px; color:var(--fg); }
   .warn { background:#3a1a1a; border-color:#6b2a2a; font-size:14px; }
-  .alert { position:fixed; left:50%; top:16px; transform:translateX(-50%); background:var(--z5); color:#fff;
-           padding:10px 16px; border-radius:10px; font-weight:600; display:none; z-index:10; }
+  .alert { position:fixed; left:50%; top:calc(12px + env(safe-area-inset-top)); transform:translateX(-50%); background:var(--z5); color:#fff; padding:10px 16px; border-radius:10px; font-weight:600; display:none; z-index:10; }
   .zt { display:flex; align-items:center; gap:8px; font-size:13px; margin:4px 0; }
-  .zt .bar { flex:1; height:8px; background:#12151b; border-radius:4px; overflow:hidden; }
-  .zt .bar i { display:block; height:100%; }
-  .zt span:first-child { width:28px; } .zt span:last-child { width:56px; text-align:right; color:var(--mute); }
-  @media (max-width:480px){ .bpm{font-size:80px} .grid{grid-template-columns:repeat(2,1fr)} }
+  .zt .bar { flex:1; height:8px; background:#12151b; border-radius:4px; overflow:hidden; } .zt .bar i { display:block; height:100%; }
+  .zt span:first-child { width:64px; } .zt span:last-child { width:56px; text-align:right; color:var(--mute); }
+  .big { font-size:34px; font-weight:700; font-variant-numeric:tabular-nums; }
+  .pill { display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; border:1px solid var(--line); }
+  .pill.ok { border-color:var(--ok); color:var(--ok); } .pill.warn { border-color:var(--warn); color:var(--warn); } .pill.bad { border-color:var(--z5); color:var(--z5); }
+  table { width:100%; border-collapse:collapse; font-size:13px; } td, th { padding:6px 4px; border-bottom:1px solid var(--line); text-align:left; } th { color:var(--mute); font-weight:500; }
+  nav { position:fixed; bottom:0; left:0; right:0; display:flex; background:#12151b; border-top:1px solid var(--line); padding-bottom:env(safe-area-inset-bottom); z-index:5; }
+  nav button { flex:1; border:0; border-radius:0; background:none; padding:10px 2px; font-size:12px; color:var(--mute); }
+  nav button.on { color:#fff; font-weight:600; box-shadow:inset 0 2px 0 var(--accent); }
+  .tab { display:none; } .tab.on { display:block; }
+  .steps li { margin:4px 0; }
+  @media (max-width:480px){ .bpm{font-size:76px} .grid{grid-template-columns:repeat(2,1fr)} }
 </style>
 </head>
 <body>
 <div class="alert" id="alert"></div>
 <main>
   <header>
-    <div>
-      <h1>❤️ HR Smart</h1>
-      <div class="status"><span class="dot" id="dot"></span><span id="status">ยังไม่เชื่อมต่อ</span></div>
-    </div>
-    <div class="row">
-      <button class="primary" id="btnConnect">เชื่อมต่อสายรัด</button>
-      <button id="btnDemo" title="จำลองข้อมูลโดยไม่ต้องมีสายรัด">โหมดทดลอง</button>
-    </div>
+    <div><h1>❤️ HR Smart</h1><div class="status"><span class="dot" id="dot"></span><span id="status">ยังไม่เชื่อมต่อ</span></div></div>
+    <div class="row"><button class="primary" id="btnConnect">เชื่อมต่อ</button><button id="btnDemo">ทดลอง</button></div>
   </header>
+  <div class="card warn" id="noBle" style="display:none">อุปกรณ์/เบราว์เซอร์นี้ไม่รองรับ Bluetooth LE — ใช้แอป Android (APK) หรือ Chrome บน Android/PC</div>
+  <div class="card warn" id="noRr" style="display:none">สายรัดไม่ได้ส่งค่า RR interval — ใช้ได้เฉพาะชีพจร; การหา AeT/AnT และ HRV จะใช้ไม่ได้</div>
 
-  <div class="card warn" id="noBle" style="display:none">
-    เบราว์เซอร์นี้ไม่รองรับ Web Bluetooth — ใช้ <b>Chrome / Edge บน Android, Windows, macOS</b>
-    หรือแอป <b>Bluefy</b> บน iPhone/iPad (Safari ไม่รองรับ) และต้องเปิดผ่าน https หรือ localhost
-  </div>
-
-  <section class="card hero">
-    <div><span class="heart" id="heart">♥</span></div>
-    <div class="bpm"><span id="bpm">--</span> <small>bpm</small></div>
-    <div class="zone-name" id="zoneName">—</div>
-    <div class="zonebar" id="zonebar">
-      <div style="background:var(--z1)"></div><div style="background:var(--z2)"></div>
-      <div style="background:var(--z3)"></div><div style="background:var(--z4)"></div>
-      <div style="background:var(--z5)"></div>
+  <!-- ===== แท็บ: สด ===== -->
+  <section class="tab on" id="tab-live">
+    <div class="card hero">
+      <span class="heart" id="heart">♥</span>
+      <div class="bpm"><span id="bpm">--</span> <small>bpm</small></div>
+      <div class="zone-name" id="zoneName">—</div>
+      <div class="zonebar" id="zonebar"><div style="background:var(--z1)"></div><div style="background:var(--z2)"></div><div style="background:var(--z3)"></div><div style="background:var(--z4)"></div><div style="background:var(--z5)"></div></div>
+      <div class="muted" id="zoneBasis" style="margin-top:6px"></div>
     </div>
-  </section>
-
-  <section class="card">
-    <div class="row" style="justify-content:space-between;align-items:center">
-      <div class="row">
-        <button id="btnStart" disabled>▶ เริ่มบันทึก</button>
-        <button id="btnStop" disabled>■ หยุด</button>
-        <button id="btnCsv" disabled>⬇ CSV</button>
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <div class="row"><button id="btnStart" disabled>▶ เริ่ม</button><button id="btnStop" disabled>■ หยุด</button><button id="btnCsv" disabled>⬇ CSV</button></div>
+        <div class="big" style="font-size:24px" id="timer">00:00:00</div>
       </div>
-      <div style="font-size:26px;font-weight:600;font-variant-numeric:tabular-nums" id="timer">00:00:00</div>
+      <div class="grid" style="margin-top:12px">
+        <div class="stat"><div class="k">DFA-a1 (สด)</div><div class="v" id="sA1">--</div><div class="q" id="qA1">ต้องการ RR 2 นาที</div></div>
+        <div class="stat"><div class="k">สถานะเทียบเกณฑ์</div><div class="v" id="sState" style="font-size:16px">--</div><div class="q" id="qState"></div></div>
+        <div class="stat"><div class="k">HRV RMSSD 1 นาที</div><div class="v" id="sHrv">--</div><div class="q">ms</div></div>
+        <div class="stat"><div class="k">เฉลี่ย / สูงสุด</div><div class="v" id="sAvg">--</div></div>
+        <div class="stat"><div class="k">แคลอรี่ (kcal)</div><div class="v" id="sKcal">--</div><div class="q" id="qKcal">ประมาณ ±15–20%</div></div>
+        <div class="stat"><div class="k">Training load (TRIMP)</div><div class="v" id="sTrimp">--</div></div>
+        <div class="stat"><div class="k">คุณภาพสัญญาณ</div><div class="v" id="sQual" style="font-size:16px">--</div><div class="q" id="qQual"></div></div>
+        <div class="stat"><div class="k">แบตเตอรี่สายรัด</div><div class="v" id="sBatt">--</div></div>
+        <div class="stat"><div class="k">สัมผัสผิว</div><div class="v" id="sContact" style="font-size:16px">--</div></div>
+      </div>
     </div>
-    <div class="grid" style="margin-top:12px">
-      <div class="stat"><div class="k">เฉลี่ย</div><div class="v" id="sAvg">--</div></div>
-      <div class="stat"><div class="k">สูงสุด</div><div class="v" id="sMax">--</div></div>
-      <div class="stat"><div class="k">ต่ำสุด</div><div class="v" id="sMin">--</div></div>
-      <div class="stat"><div class="k">แคลอรี่ (kcal)</div><div class="v" id="sKcal">--</div></div>
-      <div class="stat"><div class="k">HRV RMSSD (ms)</div><div class="v" id="sHrv">--</div></div>
-      <div class="stat"><div class="k">% ของ HR สูงสุด</div><div class="v" id="sPct">--</div></div>
-      <div class="stat"><div class="k">Training load (TRIMP)</div><div class="v" id="sTrimp">--</div></div>
-      <div class="stat"><div class="k">แบตเตอรี่สายรัด</div><div class="v" id="sBatt">--</div></div>
-      <div class="stat"><div class="k">สัมผัสผิว</div><div class="v" id="sContact">--</div></div>
+    <div class="card"><div class="muted">ชีพจร 5 นาทีล่าสุด (เส้นประ = AeT / AnT ของคุณ)</div><canvas id="chart"></canvas></div>
+    <div class="card"><div class="muted" style="margin-bottom:6px">เวลาในแต่ละโซน (ครั้งนี้)</div><div id="zoneTimes" class="muted">กด ▶ เริ่ม เพื่อบันทึก</div></div>
+    <div class="card insight" id="insight">💡 เชื่อมต่อสายรัดแล้วระบบจะวิเคราะห์ให้อัตโนมัติ</div>
+  </section>
+
+  <!-- ===== แท็บ: ทดสอบ AeT / AnT ===== -->
+  <section class="tab" id="tab-test">
+    <div class="card">
+      <h2>🧪 ทดสอบหา Aerobic / Anaerobic Threshold</h2>
+      <div class="muted">ใช้วิธี <b>DFA-a1</b> จาก RR interval: a1 = 0.75 ≈ VT1 (AeT), a1 = 0.50 ≈ VT2 (AnT)
+        — งานวิจัยเทียบกับการวัดแก๊สในแล็บพบค่าเฉลี่ยต่างกันเพียง 1–3 bpm (Rogers et al. 2021; Schaffarczyk 2022)
+        แต่รายบุคคลอาจคลาด ±5–10 bpm โดยเฉพาะ AnT — ใช้แท็บ “เทียบแล็บ” ยืนยันได้</div>
+      <ol class="steps muted">
+        <li>ทำบนจักรยาน/ลู่วิ่งที่คุมความหนักได้ — ปั่นหรือวิ่งแบบสม่ำเสมอ (DFA-a1 ไม่แม่นในกีฬาที่หยุด ๆ เดิน ๆ)</li>
+        <li>วอร์มอัพเบา ๆ 10 นาที (แอปจะนับให้)</li>
+        <li>จากนั้น <b>เพิ่มความหนักทีละน้อยทุก 2 นาที</b> (จักรยาน +10–15 W, วิ่ง +0.5 km/h) แอปจะพูดเตือน</li>
+        <li>ทำต่อจนแอปบอกว่าผ่าน AnT แล้ว (a1 &lt; 0.5 ต่อเนื่อง 1 นาที) — ไม่ต้องทำจนหมดแรง</li>
+        <li>รัดสายให้แน่น ทำขั้วให้ชื้น — ค่า artifact ต้อง ≤ 3% ไม่เช่นนั้นจุดนั้นจะถูกตัดทิ้ง</li>
+      </ol>
+      <div class="row"><button class="primary" id="btnTest" disabled>เริ่มทดสอบ</button><button id="btnTestStop" disabled>จบและวิเคราะห์</button><button id="btnRr" disabled>⬇ RR (Kubios)</button></div>
     </div>
-  </section>
-
-  <section class="card">
-    <div class="k" style="font-size:13px;color:var(--mute);margin-bottom:6px">กราฟชีพจร (5 นาทีล่าสุด)</div>
-    <canvas id="chart"></canvas>
-  </section>
-
-  <section class="card">
-    <div style="font-size:13px;color:var(--mute);margin-bottom:6px">เวลาในแต่ละโซน</div>
-    <div id="zoneTimes"></div>
-  </section>
-
-  <section class="card insight" id="insight">
-    💡 เชื่อมต่อสายรัดแล้วระบบจะวิเคราะห์ให้อัตโนมัติ
-  </section>
-
-  <section class="card">
-    <div style="font-size:13px;color:var(--mute);margin-bottom:10px">ข้อมูลส่วนตัว (ใช้คำนวณโซนและแคลอรี่ — เก็บไว้ในเครื่องเท่านั้น)</div>
-    <div class="settings">
-      <label>อายุ (ปี)<input type="number" id="age" min="10" max="100" value="30"></label>
-      <label>น้ำหนัก (กก.)<input type="number" id="weight" min="30" max="200" value="65"></label>
-      <label>เพศ<select id="sex"><option value="m">ชาย</option><option value="f">หญิง</option></select></label>
-      <label>HR พัก (bpm)<input type="number" id="restHr" min="30" max="110" value="60"></label>
-      <label>HR สูงสุด (เว้นว่าง = คำนวณจากอายุ)<input type="number" id="maxHr" min="120" max="230" placeholder="อัตโนมัติ"></label>
-      <label>เตือนเมื่อเกิน (bpm)<input type="number" id="alertHr" min="80" max="230" placeholder="ไม่เตือน"></label>
-      <label class="chk"><input type="checkbox" id="voice" checked> พูดบอกเมื่อเปลี่ยนโซน</label>
-      <label class="chk"><input type="checkbox" id="wake" checked> กันหน้าจอดับ</label>
+    <div class="card">
+      <div class="row" style="justify-content:space-between"><div><div class="muted">ช่วง</div><div class="big" id="tStage">--</div></div>
+        <div style="text-align:right"><div class="muted">เวลา</div><div class="big" id="tTime">00:00</div></div></div>
+      <div class="grid" style="margin-top:10px">
+        <div class="stat"><div class="k">HR</div><div class="v" id="tHr">--</div></div>
+        <div class="stat"><div class="k">DFA-a1</div><div class="v" id="tA1">--</div></div>
+        <div class="stat"><div class="k">Artifact</div><div class="v" id="tArt">--</div></div>
+      </div>
+      <div class="muted" style="margin-top:10px">DFA-a1 เทียบ HR (เส้นแดง = เส้นถดถอย, เส้นประ = 0.75 / 0.50)</div>
+      <canvas id="a1chart" class="tall"></canvas>
     </div>
+    <div class="card insight" id="testResult">ยังไม่มีผลการทดสอบ</div>
+  </section>
+
+  <!-- ===== แท็บ: HRV เช้า ===== -->
+  <section class="tab" id="tab-hrv">
+    <div class="card">
+      <h2>🌅 HRV ตอนเช้า — วันนี้ควรซ้อมหนักหรือเบา?</h2>
+      <div class="muted">วิธีที่งานวิจัยพบว่าพัฒนาได้เร็วกว่าการซ้อมตามแผนตายตัว (HRV-guided training: Kiviniemi 2007, Javaloyes 2019):
+        วัดทุกเช้าหลังตื่นนอน ก่อนดื่มกาแฟ <b>นอนหงายนิ่ง ๆ หายใจปกติ</b> — ใช้เวลา 3 นาที (พักให้คงที่ 1 นาที + วัด 2 นาที)
+        แอปจะเทียบ ln(RMSSD) กับค่าปกติของคุณเอง (ต้องวัดอย่างน้อย 5 วันเพื่อสร้าง baseline)</div>
+      <div class="row" style="margin-top:10px"><button class="primary" id="btnHrv" disabled>เริ่มวัด 3 นาที</button><span class="big" id="hrvTime"></span></div>
+    </div>
+    <div class="card insight" id="hrvResult">—</div>
+    <div class="card"><div class="muted">แนวโน้ม ln(RMSSD) — จุด = รายวัน, เส้น = ค่าเฉลี่ย 7 วัน, แถบ = ช่วงปกติ</div><canvas id="hrvchart"></canvas></div>
+  </section>
+
+  <!-- ===== แท็บ: เทียบแล็บ / ประวัติ ===== -->
+  <section class="tab" id="tab-lab">
+    <div class="card">
+      <h2>🔬 ค่าของคุณ</h2>
+      <table id="profileTable"></table>
+    </div>
+    <div class="card">
+      <h2>🏥 เทียบกับผลแล็บ</h2>
+      <div class="muted">ถ้าเคยตรวจ CPET (วัดแก๊ส) หรือ Lactate test ใส่ค่าที่นี่ แอปจะเทียบกับผลจากสายรัด และให้เลือกใช้ค่าแล็บกำหนดโซนได้</div>
+      <div class="settings" style="margin-top:10px">
+        <label>HR ที่ VT1 / LT1 (แล็บ)<input type="number" id="labVt1"></label>
+        <label>HR ที่ VT2 / LT2 (แล็บ)<input type="number" id="labVt2"></label>
+        <label>VO2max (แล็บ, ml/kg/min)<input type="number" id="labVo2" step="0.1"></label>
+        <label>HR สูงสุด (แล็บ)<input type="number" id="labHrMax"></label>
+        <label class="chk"><input type="checkbox" id="useLab"> ใช้ค่าแล็บกำหนดโซน</label>
+      </div>
+      <div id="labCompare" style="margin-top:10px"></div>
+    </div>
+    <div class="card">
+      <h2>📊 สัดส่วนความหนัก 7 วัน (Polarized 80/20)</h2>
+      <div id="polar" class="muted">ยังไม่มีข้อมูล (ต้องบันทึกการซ้อมรวม ≥ 10 นาที)</div>
+    </div>
+    <div class="card"><h2>🗂 ประวัติการซ้อม</h2><table id="histTable"></table></div>
+  </section>
+
+  <!-- ===== แท็บ: ตั้งค่า ===== -->
+  <section class="tab" id="tab-set">
+    <div class="card">
+      <h2>⚙️ ข้อมูลส่วนตัว</h2>
+      <div class="muted" style="margin-bottom:10px">เก็บในเครื่องเท่านั้น ใช้คำนวณแคลอรี่ / TRIMP / โซน (ถ้ายังไม่มีผลทดสอบ)</div>
+      <div class="settings">
+        <label>อายุ (ปี)<input type="number" id="age" value="30"></label>
+        <label>น้ำหนัก (กก.)<input type="number" id="weight" value="65"></label>
+        <label>เพศ<select id="sex"><option value="m">ชาย</option><option value="f">หญิง</option></select></label>
+        <label>HR พัก (เว้นว่าง = ใช้จาก HRV เช้า)<input type="number" id="restHr" placeholder="อัตโนมัติ"></label>
+        <label>HR สูงสุดที่เคยวัดได้ (เว้นว่าง = สูตรตามอายุ)<input type="number" id="maxHr" placeholder="อัตโนมัติ"></label>
+        <label>เตือนเมื่อเกิน (bpm)<input type="number" id="alertHr" placeholder="ไม่เตือน"></label>
+        <label class="chk"><input type="checkbox" id="voice" checked> พูดเมื่อเปลี่ยนโซน</label>
+        <label class="chk"><input type="checkbox" id="voiceTest" checked> พูดระหว่างทดสอบ</label>
+      </div>
+    </div>
+    <div class="card muted">
+      <b>ความแม่นยำของแต่ละค่า</b><br>
+      • ชีพจร / RR: วัดจากคลื่นไฟฟ้าหัวใจของสายรัดโดยตรง — แม่นระดับ ECG<br>
+      • AeT/AnT (DFA-a1): ตามงานวิจัย ค่าเฉลี่ยต่างจากแล็บ 1–3 bpm, รายบุคคล ±5–10 bpm<br>
+      • HRV RMSSD: มาตรฐาน Task Force 1996 + แก้ artifact<br>
+      • HR สูงสุดจากสูตรอายุ: คลาดได้ ±10 bpm — ควรใส่ค่าที่วัดได้จริง<br>
+      • VO2max (สูตร Uth): ประมาณ ±10% · แคลอรี่ (Keytel): ±15–20% (แม่นขึ้นถ้ามี VO2max แล็บ)<br>
+      แอปนี้ไม่ใช่เครื่องมือแพทย์
+    </div>
+    <div class="card row"><button id="btnExport">⬇ สำรองข้อมูลทั้งหมด (JSON)</button><button id="btnReset">ลบข้อมูลทั้งหมด</button></div>
   </section>
 </main>
-
-<script>
-// ===== Bluetooth GATT UUIDs (มาตรฐาน Bluetooth SIG — Suunto Smart Sensor ใช้ตัวนี้) =====
-const HR_SERVICE = 'heart_rate';                 // 0x180D
-const HR_MEASUREMENT = 'heart_rate_measurement'; // 0x2A37
-const BATTERY_SERVICE = 'battery_service';       // 0x180F
-const BATTERY_LEVEL = 'battery_level';           // 0x2A19
-
-const $ = id => document.getElementById(id);
-const ZONES = [
-  { name:'โซน 1 · วอร์มอัพ / ฟื้นตัว', short:'Z1', color:'var(--z1)', lo:.50 },
-  { name:'โซน 2 · เผาผลาญไขมัน',       short:'Z2', color:'var(--z2)', lo:.60 },
-  { name:'โซน 3 · แอโรบิก',            short:'Z3', color:'var(--z3)', lo:.70 },
-  { name:'โซน 4 · ทนทาน (Threshold)',   short:'Z4', color:'var(--z4)', lo:.80 },
-  { name:'โซน 5 · สูงสุด',              short:'Z5', color:'var(--z5)', lo:.90 },
-];
-
-let device = null, wakeLock = null, demoTimer = null, manualDisconnect = false;
-let live = [];          // {t, hr} สำหรับกราฟ
-let rrBuf = [];         // {t, rr(ms)} สำหรับ HRV
-let session = null;     // ข้อมูลการบันทึก
-let lastZone = -1, lastHr = null, lastAlert = 0;
-
-// ---------- Settings ----------
-const SETTINGS = ['age','weight','sex','restHr','maxHr','alertHr','voice','wake'];
-function loadSettings() {
-  const s = JSON.parse(localStorage.getItem('hrSettings') || '{}');
-  SETTINGS.forEach(k => { if (s[k] === undefined) return;
-    const el = $(k); el.type === 'checkbox' ? el.checked = s[k] : el.value = s[k]; });
-}
-function saveSettings() {
-  const s = {}; SETTINGS.forEach(k => { const el = $(k); s[k] = el.type === 'checkbox' ? el.checked : el.value; });
-  localStorage.setItem('hrSettings', JSON.stringify(s));
-}
-SETTINGS.forEach(k => $(k).addEventListener('change', () => { saveSettings(); lastZone = -1; }));
-loadSettings();
-
-const num = (id, d) => { const v = parseFloat($(id).value); return isNaN(v) ? d : v; };
-const maxHr = () => num('maxHr', Math.round(208 - 0.7 * num('age', 30))); // สูตร Tanaka
-function zoneOf(hr) {
-  const p = hr / maxHr(); let z = -1;
-  ZONES.forEach((Z, i) => { if (p >= Z.lo) z = i; });
-  return z;
-}
-
-// ---------- แปลงข้อมูลจากสายรัด (Heart Rate Measurement 0x2A37) ----------
-function parseHeartRate(dv) {
-  const flags = dv.getUint8(0);
-  let i = 1;
-  const is16 = flags & 0x01;
-  const hr = is16 ? dv.getUint16(i, true) : dv.getUint8(i); i += is16 ? 2 : 1;
-  const contactSupported = (flags & 0x04) !== 0;
-  const contact = contactSupported ? (flags & 0x02) !== 0 : null;
-  let energy = null;
-  if (flags & 0x08) { energy = dv.getUint16(i, true); i += 2; }
-  const rr = [];
-  if (flags & 0x10) {
-    for (; i + 1 < dv.byteLength; i += 2) rr.push(dv.getUint16(i, true) / 1024 * 1000); // หน่วย 1/1024 วิ → ms
-  }
-  return { hr, contact, energy, rr };
-}
-
-// ---------- เชื่อมต่อ Bluetooth ----------
-async function connect() {
-  if (!navigator.bluetooth) { $('noBle').style.display = 'block'; return; }
-  try {
-    stopDemo();
-    setStatus('กำลังค้นหา… (ใส่สายรัดให้แนบอก แล้วเลือก Suunto)');
-    device = await navigator.bluetooth.requestDevice({
-      filters: [{ services: [HR_SERVICE] }],
-      optionalServices: [BATTERY_SERVICE],
-    });
-    device.addEventListener('gattserverdisconnected', onDisconnected);
-    manualDisconnect = false;
-    await openGatt();
-  } catch (e) {
-    setStatus(e.name === 'NotFoundError' ? 'ยกเลิกการเลือกอุปกรณ์' : 'เชื่อมต่อไม่สำเร็จ: ' + e.message);
-  }
-}
-async function openGatt() {
-  setStatus('กำลังเชื่อมต่อ ' + (device.name || 'สายรัด') + '…');
-  const server = await device.gatt.connect();
-  const svc = await server.getPrimaryService(HR_SERVICE);
-  const ch = await svc.getCharacteristic(HR_MEASUREMENT);
-  ch.addEventListener('characteristicvaluechanged', e => onData(parseHeartRate(e.target.value)));
-  await ch.startNotifications();
-  try {
-    const b = await (await server.getPrimaryService(BATTERY_SERVICE)).getCharacteristic(BATTERY_LEVEL);
-    const show = v => $('sBatt').textContent = v.getUint8(0) + '%';
-    show(await b.readValue());
-    try { b.addEventListener('characteristicvaluechanged', e => show(e.target.value)); await b.startNotifications(); } catch {}
-  } catch { $('sBatt').textContent = 'n/a'; }
-  setStatus('เชื่อมต่อแล้ว: ' + (device.name || 'สายรัด'), true);
-  $('btnConnect').textContent = 'ตัดการเชื่อมต่อ';
-  enableSession();
-  requestWake();
-}
-async function onDisconnected() {
-  setStatus('หลุดการเชื่อมต่อ', false);
-  $('btnConnect').textContent = 'เชื่อมต่อสายรัด';
-  if (manualDisconnect || !device) return;
-  // เชื่อมต่อใหม่อัตโนมัติ (สายรัดอาจหลุดชั่วคราว)
-  for (let n = 1; n <= 5; n++) {
-    setStatus(`กำลังเชื่อมต่อใหม่ (ครั้งที่ ${n})…`);
-    await new Promise(r => setTimeout(r, 1500 * n));
-    try { await openGatt(); return; } catch {}
-  }
-  setStatus('เชื่อมต่อใหม่ไม่สำเร็จ — กดเชื่อมต่ออีกครั้ง');
-}
-function disconnect() {
-  manualDisconnect = true;
-  if (device?.gatt.connected) device.gatt.disconnect();
-  device = null;
-}
-
-// ---------- โหมดทดลอง (ไม่ต้องมีสายรัด) ----------
-function startDemo() {
-  if (demoTimer) { stopDemo(); return; }
-  disconnect();
-  let t = 0, hr = 70;
-  demoTimer = setInterval(() => {
-    t++;
-    const target = 75 + 85 * Math.max(0, Math.sin(t / 60)) + 10 * Math.sin(t / 7);
-    hr += (target - hr) * 0.15 + (Math.random() - .5) * 2;
-    const base = 60000 / hr;
-    const rr = [base + (Math.random() - .5) * 60];
-    onData({ hr: Math.round(hr), contact: true, energy: null, rr });
-  }, 1000);
-  $('btnDemo').textContent = 'ปิดโหมดทดลอง';
-  $('sBatt').textContent = 'demo';
-  setStatus('โหมดทดลอง (ข้อมูลจำลอง)', true);
-  enableSession();
-}
-function stopDemo() {
-  if (!demoTimer) return;
-  clearInterval(demoTimer); demoTimer = null;
-  $('btnDemo').textContent = 'โหมดทดลอง';
-  setStatus('ยังไม่เชื่อมต่อ', false);
-}
-
-// ---------- รับข้อมูลทุกครั้งที่สายรัดส่งมา (~1 ครั้ง/วินาที) ----------
-function onData({ hr, contact, rr }) {
-  const now = Date.now();
-  if (contact === false || hr === 0) {
-    $('sContact').textContent = '⚠ ไม่แนบ';
-    $('zoneName').textContent = 'สายรัดไม่สัมผัสผิว — ทำให้ขั้วไฟฟ้าชื้นแล้วรัดให้แน่น';
-    return;
-  }
-  $('sContact').textContent = contact === null ? '—' : '✓ ดี';
-  lastHr = hr;
-  $('bpm').textContent = hr;
-  const h = $('heart'); h.classList.remove('beat'); void h.offsetWidth; h.classList.add('beat');
-
-  // RR → กรองค่าผิดปกติ (ต่างจากค่าก่อนหน้า > 20%) แล้วเก็บไว้คำนวณ HRV
-  rr.forEach(v => {
-    const prev = rrBuf.length ? rrBuf[rrBuf.length - 1].rr : null;
-    if (v > 250 && v < 2500 && (!prev || Math.abs(v - prev) / prev < 0.2)) rrBuf.push({ t: now, rr: v });
-  });
-  rrBuf = rrBuf.filter(x => now - x.t < 60000);
-
-  live.push({ t: now, hr });
-  live = live.filter(x => now - x.t < 300000);
-
-  const z = zoneOf(hr);
-  updateZoneUi(z, hr);
-  checkAlert(hr, now);
-
-  const rmssd = calcRmssd();
-  $('sHrv').textContent = rmssd ? rmssd.toFixed(0) : '--';
-  $('sPct').textContent = Math.round(hr / maxHr() * 100) + '%';
-
-  if (session?.running) recordSample(now, hr, z, rr, rmssd);
-  drawChart();
-  updateInsight(hr, z, rmssd);
-}
-
-function calcRmssd() {
-  if (rrBuf.length < 10) return null;
-  let s = 0;
-  for (let i = 1; i < rrBuf.length; i++) s += (rrBuf[i].rr - rrBuf[i - 1].rr) ** 2;
-  return Math.sqrt(s / (rrBuf.length - 1));
-}
-
-function updateZoneUi(z, hr) {
-  [...$('zonebar').children].forEach((d, i) => d.classList.toggle('active', i === z));
-  $('zoneName').textContent = z < 0 ? 'ต่ำกว่าโซน 1 · พัก' : ZONES[z].name;
-  $('zoneName').style.color = z < 0 ? 'var(--mute)' : ZONES[z].color;
-  if (z !== lastZone) {
-    if (lastZone !== -1 || z >= 0) speak(z < 0 ? `พัก ${hr}` : `โซน ${z + 1}, ${hr}`);
-    lastZone = z;
-  }
-}
-
-function checkAlert(hr, now) {
-  const lim = parseFloat($('alertHr').value);
-  const el = $('alert');
-  if (!isNaN(lim) && hr > lim) {
-    el.textContent = `⚠ ชีพจร ${hr} เกิน ${lim} bpm — ลดความหนัก`;
-    el.style.display = 'block';
-    if (now - lastAlert > 30000) { lastAlert = now; speak('ชีพจรสูงเกินไป ลดความหนักลง'); navigator.vibrate?.([200, 100, 200]); }
-  } else el.style.display = 'none';
-}
-
-function speak(text) {
-  if (!$('voice').checked || !('speechSynthesis' in window)) return;
-  const u = new SpeechSynthesisUtterance(text); u.lang = 'th-TH'; u.rate = 1.05;
-  speechSynthesis.cancel(); speechSynthesis.speak(u);
-}
-
-// ---------- บันทึก session ----------
-function enableSession() { $('btnStart').disabled = false; }
-function startSession() {
-  session = { running: true, start: Date.now(), last: Date.now(), samples: [], kcal: 0, trimp: 0,
-              zoneSec: [0, 0, 0, 0, 0, 0], sum: 0, n: 0, max: 0, min: 999 };
-  $('btnStart').disabled = true; $('btnStop').disabled = false; $('btnCsv').disabled = true;
-  speak('เริ่มบันทึก');
-}
-function recordSample(now, hr, z, rr, rmssd) {
-  const s = session, dt = Math.min(5, (now - s.last) / 1000); s.last = now;
-  s.samples.push({ t: now, hr, zone: z + 1, rr: rr.map(v => v.toFixed(0)).join(' '), rmssd: rmssd ? rmssd.toFixed(1) : '' });
-  s.sum += hr; s.n++; s.max = Math.max(s.max, hr); s.min = Math.min(s.min, hr);
-  s.zoneSec[z + 1] += dt;
-  // แคลอรี่: สูตร Keytel et al. 2005 (kJ/นาที → kcal)
-  const age = num('age', 30), w = num('weight', 65);
-  const kjMin = $('sex').value === 'f'
-    ? (-20.4022 + 0.4472 * hr - 0.1263 * w + 0.074 * age)
-    : (-55.0969 + 0.6309 * hr + 0.1988 * w + 0.2017 * age);
-  s.kcal += Math.max(0, kjMin / 4.184) * dt / 60;
-  // TRIMP (Banister)
-  const rest = num('restHr', 60), hrr = Math.max(0, Math.min(1, (hr - rest) / (maxHr() - rest)));
-  const k = $('sex').value === 'f' ? 1.67 : 1.92;
-  s.trimp += (dt / 60) * hrr * 0.64 * Math.exp(k * hrr);
-  updateSessionUi();
-}
-function stopSession() {
-  if (!session) return;
-  session.running = false; session.end = Date.now();
-  $('btnStart').disabled = false; $('btnStop').disabled = true; $('btnCsv').disabled = !session.samples.length;
-  // วัดการฟื้นตัวของหัวใจ 60 วินาทีหลังหยุด
-  const peak = lastHr;
-  if (peak) {
-    $('insight').innerHTML = '⏱ กำลังวัด <b>Heart Rate Recovery</b> — ยืนพัก 60 วินาที…';
-    setTimeout(() => {
-      if (lastHr == null) return;
-      const drop = peak - lastHr;
-      const msg = drop >= 25 ? 'ดีมาก — หัวใจฟื้นตัวเร็ว' : drop >= 12 ? 'ปกติ' : 'ค่อนข้างช้า — ควรพักผ่อนให้เพียงพอ';
-      session.hrr = drop;
-      $('insight').innerHTML = `❤️ Heart Rate Recovery 1 นาที: <b>${drop} bpm</b> (${peak} → ${lastHr}) · ${msg}`;
-      speak(`ชีพจรลดลง ${drop} ครั้ง ใน 1 นาที`);
-    }, 60000);
-  }
-  speak('หยุดบันทึก');
-}
-function updateSessionUi() {
-  const s = session;
-  $('sAvg').textContent = Math.round(s.sum / s.n);
-  $('sMax').textContent = s.max; $('sMin').textContent = s.min;
-  $('sKcal').textContent = Math.round(s.kcal);
-  $('sTrimp').textContent = s.trimp.toFixed(0);
-  const total = s.zoneSec.reduce((a, b) => a + b, 0) || 1;
-  $('zoneTimes').innerHTML = s.zoneSec.map((sec, i) => {
-    const c = i === 0 ? '#444' : ZONES[i - 1].color;
-    return `<div class="zt"><span>${i === 0 ? 'พัก' : 'Z' + i}</span><div class="bar"><i style="width:${sec / total * 100}%;background:${c}"></i></div><span>${fmt(sec)}</span></div>`;
-  }).join('');
-}
-function fmt(sec) { sec = Math.round(sec); const h = sec / 3600 | 0, m = (sec % 3600) / 60 | 0, s = sec % 60;
-  return (h ? h + ':' : '') + String(m).padStart(h ? 2 : 1, '0') + ':' + String(s).padStart(2, '0'); }
-setInterval(() => {
-  if (!session) return;
-  const sec = ((session.running ? Date.now() : session.end) - session.start) / 1000 | 0;
-  $('timer').textContent = [sec / 3600 | 0, (sec % 3600) / 60 | 0, sec % 60].map(v => String(v).padStart(2, '0')).join(':');
-}, 500);
-
-function exportCsv() {
-  const rows = [['time', 'hr_bpm', 'zone', 'rr_ms', 'rmssd_ms']]
-    .concat(session.samples.map(x => [new Date(x.t).toISOString(), x.hr, x.zone, x.rr, x.rmssd]));
-  const blob = new Blob([rows.map(r => r.join(',')).join('\n')], { type: 'text/csv' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = 'hr-' + new Date(session.start).toISOString().slice(0, 16).replace(/[:T]/g, '-') + '.csv';
-  a.click();
-}
-
-// ---------- วิเคราะห์อัจฉริยะ ----------
-let lastInsight = 0;
-function updateInsight(hr, z, rmssd) {
-  const now = Date.now();
-  if (now - lastInsight < 3000 || (session && !session.running && session.end && now - session.end < 61000)) return;
-  lastInsight = now;
-  const tips = [];
-  const recent = live.filter(x => now - x.t < 30000).map(x => x.hr);
-  const trend = recent.length > 5 ? recent[recent.length - 1] - recent[0] : 0;
-  if (trend > 8) tips.push(`📈 ชีพจรกำลัง<b>ขึ้น</b> (+${trend} ใน 30 วินาที)`);
-  else if (trend < -8) tips.push(`📉 ชีพจรกำลัง<b>ลง</b> (${trend} ใน 30 วินาที)`);
-  else if (recent.length > 5) tips.push('➖ ชีพจรคงที่');
-
-  const advice = [
-    'เบามาก — เหมาะกับการพักหรือวอร์มอัพ',
-    'วอร์มอัพ/ฟื้นตัว — หายใจสบาย คุยได้ปกติ',
-    'โซนเผาผลาญไขมัน — ทำได้นาน เหมาะสร้างพื้นฐานความทนทาน',
-    'แอโรบิก — พัฒนาระบบหัวใจและปอด',
-    'ใกล้ขีดจำกัด — ทำเป็นช่วง ๆ ไม่ควรนานเกินไป',
-    'หนักสุด — ทำได้แค่ช่วงสั้น ๆ ระวังความปลอดภัย',
-  ];
-  tips.push('🎯 ' + advice[z + 1]);
-
-  if (rmssd) {
-    const r = rmssd >= 50 ? 'สูง — ร่างกายผ่อนคลาย/ฟื้นตัวดี' : rmssd >= 20 ? 'ปานกลาง' : 'ต่ำ — ร่างกายกำลังเครียดหรือออกแรงหนัก';
-    tips.push(`🧘 HRV ${rmssd.toFixed(0)} ms: ${r}`);
-  } else tips.push('🧘 HRV: กำลังรวบรวมข้อมูล RR interval…');
-
-  if (session?.running && session.n > 60) {
-    const tot = session.zoneSec.reduce((a, b) => a + b, 0);
-    const hard = (session.zoneSec[4] + session.zoneSec[5]) / tot;
-    if (hard > 0.5) tips.push('⚠ อยู่ในโซน 4–5 เกินครึ่งของเวลา — อย่าลืมพักระหว่างช่วง');
-  }
-  $('insight').innerHTML = tips.join('<br>');
-}
-
-// ---------- กราฟ ----------
-function drawChart() {
-  const c = $('chart'), dpr = devicePixelRatio || 1;
-  const W = c.clientWidth, H = c.clientHeight;
-  if (c.width !== W * dpr) { c.width = W * dpr; c.height = H * dpr; }
-  const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
-  const mx = maxHr(), lo = Math.round(mx * 0.35), hi = mx + 5;
-  const y = v => H - 4 - (v - lo) / (hi - lo) * (H - 8);
-  // แถบโซน
-  ZONES.forEach((Z, i) => {
-    const top = i === 4 ? hi : mx * ZONES[i + 1].lo;
-    g.fillStyle = getComputedStyle(document.body).getPropertyValue(Z.color.slice(4, -1));
-    g.globalAlpha = 0.1; g.fillRect(0, y(top), W, y(mx * Z.lo) - y(top));
-  });
-  g.globalAlpha = 1;
-  if (live.length < 2) return;
-  const now = Date.now(), x = t => W - (now - t) / 300000 * W;
-  g.strokeStyle = '#ef4444'; g.lineWidth = 2; g.lineJoin = 'round'; g.beginPath();
-  live.forEach((p, i) => i ? g.lineTo(x(p.t), y(p.hr)) : g.moveTo(x(p.t), y(p.hr)));
-  g.stroke();
-  g.fillStyle = '#8a90a0'; g.font = '11px system-ui';
-  [lo + 10, Math.round((lo + hi) / 2), mx].forEach(v => g.fillText(v, 4, y(v) - 2));
-}
-addEventListener('resize', drawChart);
-
-// ---------- กันหน้าจอดับ ----------
-async function requestWake() {
-  if (!$('wake').checked || !('wakeLock' in navigator)) return;
-  try { wakeLock = await navigator.wakeLock.request('screen'); } catch {}
-}
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && (device || demoTimer)) requestWake(); });
-
-function setStatus(t, on) { $('status').textContent = t; if (on !== undefined) $('dot').classList.toggle('on', on); }
-
-$('btnConnect').onclick = () => device ? (disconnect(), setStatus('ตัดการเชื่อมต่อแล้ว', false)) : connect();
-$('btnDemo').onclick = startDemo;
-$('btnStart').onclick = startSession;
-$('btnStop').onclick = stopSession;
-$('btnCsv').onclick = exportCsv;
-if (!navigator.bluetooth) $('noBle').style.display = 'block';
-drawChart();
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-</script>
+<nav>
+  <button class="on" data-tab="live">❤️<br>สด</button>
+  <button data-tab="test">🧪<br>AeT/AnT</button>
+  <button data-tab="hrv">🌅<br>HRV เช้า</button>
+  <button data-tab="lab">🔬<br>เทียบแล็บ</button>
+  <button data-tab="set">⚙️<br>ตั้งค่า</button>
+</nav>
+<script src="app.js"></script>
 </body>
 </html>
