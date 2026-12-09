@@ -1049,6 +1049,7 @@ const EN: Record<string, string> = {
   "โอกาสได้ชิ้นเซ็ต ⚜ (SL: ต้องใส่ครบ 6 ชิ้น = ได้เซ็ต 100%)": "Set piece chance ⚜ (SL: exactly 6 pieces = a set piece, 100%)",
   "💠 โรงหลอม: SL ธรรมดา ครบ 6 ชิ้น ➜ SL ชิ้นเซ็ต 100%! (ตามที่ผู้เล่นเสนอ ขอบคุณครับ)": "💠 Smelter: 6 plain SL pieces ➜ an SL set piece, 100%! (a player idea, thank you)",
   "⚜ ชิ้นเซ็ต": "⚜ set piece",
+  "🔥 โรงหลอมรวม (หลอม R / SR / L / SL)": "🔥 Smelter (fuse R / SR / L / SL)",
   '🚫 ปิดแมพ 🩸 Free PK — ดินแดนไร้กฎ ชั่วคราว': '🚫 The 🩸 Free PK map (Lawless Land) is closed for now',
   'ดินแดนไร้กฎปิดอยู่': 'The Lawless Land is closed',
   'สำหรับเทสดาเมจ ไม่มีรางวัลใดๆ': 'for damage tests, no rewards of any kind',

@@ -3123,7 +3123,7 @@ export class TopDownScene extends Phaser.Scene {
       else if (n.key === 'np3') offer(d, '💬 ช่างตีเหล็ก', () => ui.panels.open('smith'));
       else if (n.key === 'np7') offer(d, '📜 กระดานค่าหัว', () => ui.panels.open('bounty'));
     }
-    if (OM.smelter_0) { const d = Math.hypot(SMELTER.x - h.x, (SMELTER.y + 12 - h.y) * 1.4); if (d < 60) offer(d + 10, '🔥 โรงหลอมรวม (หลอม R / SR / L)', () => ui.panels.open('smelt')); }
+    if (OM.smelter_0) { const d = Math.hypot(SMELTER.x - h.x, (SMELTER.y + 12 - h.y) * 1.4); if (d < 60) offer(d + 10, '🔥 โรงหลอมรวม (หลอม R / SR / L / SL)', () => ui.panels.open('smelt')); }
     PLOTS.forEach((P, i) => {
       const d = Math.hypot(P.x - h.x, (P.y + 12 - h.y) * 1.4); if (d > 60) return;
       const k = this.plotViews[i]?.key, b = buildingAt(S(), i);
