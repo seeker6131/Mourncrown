@@ -174,10 +174,11 @@ export class Combat {
       const aura = sc.add.image(x, y, 'td_glow').setTint(col).setBlendMode(Phaser.BlendModes.ADD).setDepth(ty - 1).setScale(AURA[d.rar]);
       sc.tweens.add({ targets: aura, alpha: { from: 0.55, to: 1 }, scale: { from: AURA[d.rar] * 0.85, to: AURA[d.rar] * 1.15 }, duration: 600 - d.rar * 40, yoyo: true, repeat: -1 });
       let beam: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite | undefined;
-      const pillar = d.rar >= 3 ? fx2(sc, d.rar >= 5 ? 'fx_drop_sl' : d.rar >= 4 ? 'fx_drop_legend' : 'fx_drop_epic', x, y + 2, ty - 1, 0.55 + d.rar * 0.06) : null;
+      const quiet = uiOpt(S()).quiet && d.rar >= 4;   // (✨ the player's "quiet rare drops" switch: a soft small beam only)
+      const pillar = d.rar >= 3 && !quiet ? fx2(sc, d.rar >= 5 ? 'fx_drop_sl' : d.rar >= 4 ? 'fx_drop_legend' : 'fx_drop_epic', x, y + 2, ty - 1, 0.55 + d.rar * 0.06) : null;
       if (pillar) beam = pillar;   // PixelLab light pillar (looping) for Super Rare and better
       else if (d.rar >= 3) {   // a pillar of light for Super Rare and better
-        beam = sc.add.image(x, y, 'td_glow').setTint(col).setBlendMode(Phaser.BlendModes.ADD).setOrigin(0.5, 0.92).setDepth(ty - 1).setDisplaySize(6 + d.rar * 3, 40 + d.rar * 18).setAlpha(0.7);
+        beam = sc.add.image(x, y, 'td_glow').setTint(col).setBlendMode(Phaser.BlendModes.ADD).setOrigin(0.5, 0.92).setDepth(ty - 1).setDisplaySize(6 + d.rar * 3, (40 + d.rar * 18) * (quiet ? 0.5 : 1)).setAlpha(quiet ? 0.45 : 0.7);
         sc.tweens.add({ targets: beam, alpha: { from: 0.35, to: 0.85 }, duration: 500, yoyo: true, repeat: -1 });
       }
       const im = sc.add.image(x, y - 8, key).setDepth(ty + 1); im.setScale(13 / Math.max(im.width, im.height, 1));
@@ -984,7 +985,7 @@ export class Combat {
     { const md = (r as { mount?: { mount: string; tier: string; stars?: number } }).mount;   // 🐎 a mount from a golden monster / the roaming boss
       if (md) { const nm = MOUNTS[md.mount as keyof typeof MOUNTS]?.name ?? md.mount;
         bus.emit(EV.TOAST, md.stars ? `🐎 ได้ ${nm} อีกตัว (มีแล้ว → ⭐ ${md.stars})` : `🐎✦ ได้สัตว์ขี่ ${md.tier === 'SL' ? 'SL' : 'Legend'}! "${nm}" (เมนู → 🐎 สัตว์ขี่)`, md.tier === 'SL' ? '#ff9cff' : '#ffb04a');
-        if (!md.stars) { const pil = fx2(this.s, md.tier === 'SL' ? 'fx_drop_sl' : 'fx_drop_legend', m.x, m.y, m.y + 2, 1.1); this.s.time.delayedCall(3000, () => pil?.destroy()); this.s.cameras.main.flash(250, 255, 200, 80); } } }
+        if (!md.stars && !uiOpt(S()).quiet) { const pil = fx2(this.s, md.tier === 'SL' ? 'fx_drop_sl' : 'fx_drop_legend', m.x, m.y, m.y + 2, 1.1); this.s.time.delayedCall(3000, () => pil?.destroy()); this.s.cameras.main.flash(250, 255, 200, 80); } } }
     if (bty) { bus.emit(EV.TOAST, `👑 ปราบ ${bty.name}! ได้ค่าหัว 💰${bty.gold} + แก่นโบราณ`, '#ffb04a'); fx2(this.s, 'fx_raid_victory', m.x, m.y - 30, 99995, 1.3); }
     if ((r as { skillPt?: number }).skillPt) bus.emit(EV.TOAST, '✨ ปราบบอสแผนที่นี้ครั้งแรก — ได้แต้มสกิล +1!', '#9fffb0');
     for (const t of dailyToasts((r as { daily?: unknown }).daily)) bus.emit(EV.TOAST, t, '#9fffb0');   // (☀ counted by the server)

@@ -115,6 +115,7 @@ import { energyLeft, BED_REGEN, GATHER_REGEN, GATHER_FULL, GATHER_TAIL } from '.
 import { homeOf } from '../systems/guild';
 import { lang, setLang, tr } from '../core/i18n';
 import { uiOpt, setUiOpt, RANGES, applyGfx, type UiOpt } from '../core/uiOptions';
+import { enterSaver, installApp } from './powerSave';
 import { sfx, audioState, setVolume } from '../audio/sfx';
 import { testBots, BOT_STEPS } from '../core/testBots';
 import { buildGuild, buildStash, buildTrophy, type GuildTab, type GuildHost } from './guildPanels';
@@ -2582,7 +2583,7 @@ export class Panels implements GuildHost {
   }
   buildUiOpt(c: Phaser.GameObjects.Container) {
     const s = S(), ui = this.ui, k = this.k, o = uiOpt(s);
-    const W = 340, H = 332;
+    const W = 340, H = 390;
     const { x, y } = this.window(c, W, H, 'ตั้งค่าเสียง & UI');
     const apply = () => { saveGame(s); bus.emit(EV.STATE_CHANGED); (ui as unknown as { applyUiOpt?: () => void }).applyUiOpt?.(); };
     const pct = (v: number) => Math.round(v * 100) + '%';
@@ -2611,8 +2612,14 @@ export class Panels implements GuildHost {
     c.add(k.button(x + 18, yy, 130, 22, `🎞 FPS: ${o.fps === 30 ? '30 (ประหยัดเครื่อง)' : '60'}`, () => { setUiOpt(s, { fps: o.fps === 30 ? 60 : 30 }); gfxNow(); apply(); }, { size: 8.5 }));
     c.add(k.button(x + 156, yy, 166, 22, `🖼 กราฟิก: ${o.low ? 'ต่ำ (ลื่นขึ้น)' : 'สูง'}`, () => { setUiOpt(s, { low: !o.low }); gfxNow(); apply(); bus.emit(EV.TOAST, 'เปลี่ยนกราฟิกแล้ว — บางส่วนมีผลเมื่อเปลี่ยนแผนที่', '#c8e8ff'); }, { size: 8.5 }));
     yy += 30;
+    // (players 9 Dec) quiet rare drops · a power-save screen to leave the game running · install as an app
+    c.add(k.button(x + 18, yy, 130, 22, `✨ ของหายาก: ${o.quiet ? 'แสงเบา' : 'แสงเต็ม'}`, () => { setUiOpt(s, { quiet: !o.quiet }); apply(); }, { size: 8.5 }));
+    c.add(k.button(x + 156, yy, 166, 22, '🌙 พักหน้าจอ (ประหยัดเครื่อง)', () => { this.close(); enterSaver(ui.game); }, { size: 8.5, color: 0x2a2a5a }));
+    yy += 30;
+    c.add(k.button(x + 18, yy, 304, 22, '📲 ติดตั้งเป็นแอป (หน้าต่างของตัวเอง)', () => { void installApp().then(r => bus.emit(EV.TOAST, r === 'done' ? 'เปิดเป็นแอปอยู่แล้ว' : r === 'prompt' ? 'กด "ติดตั้ง" ที่หน้าต่างที่ขึ้นมา' : 'คอม: Chrome/Edge เมนู ⋮ → ติดตั้ง Mourncrown • iPhone: ปุ่มแชร์ → เพิ่มลงหน้าจอโฮม', '#ffe7a0')); }, { size: 8.5, color: 0x1f3a5a }));
+    yy += 30;
     c.add(k.button(x + 18, yy, 130, 22, `ชื่อบนหัวชาวบ้าน: ${o.names ? 'แสดง' : 'ซ่อน'}`, () => { setUiOpt(s, { names: !o.names }); apply(); }, { size: 8.5 }));
-    c.add(k.button(x + 156, yy, 80, 22, 'ค่าเริ่มต้น', () => { setUiOpt(s, { scale: 0.9, btn: 1, alpha: 1, names: true, vol: 0.8, zoom: 1, fps: 60, low: false }); applyGfx(ui.game, uiOpt(s)); setVolume(0.8); bus.emit('td:zoom', 1, false); s.sfx = true; audioState.sfx = true; apply(); }, { size: 8.5, color: 0x5a3a1a }));
+    c.add(k.button(x + 156, yy, 80, 22, 'ค่าเริ่มต้น', () => { setUiOpt(s, { scale: 0.9, btn: 1, alpha: 1, names: true, vol: 0.8, zoom: 1, fps: 60, low: false, quiet: false }); applyGfx(ui.game, uiOpt(s)); setVolume(0.8); bus.emit('td:zoom', 1, false); s.sfx = true; audioState.sfx = true; apply(); }, { size: 8.5, color: 0x5a3a1a }));
     c.add(k.button(x + W - 96, yy, 80, 22, '◀ กลับเมนู', () => this.open('menu'), { size: 8.5 }));
   }
 

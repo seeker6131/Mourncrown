@@ -102,6 +102,7 @@ window.addEventListener('orientationchange', () => setTimeout(resize, 300));
   document.addEventListener('focusout', () => { setTimeout(() => { const k = kb(); if (k && !typing(document.activeElement)) k.enabled = true; }, 0); }); }
 if (TEST_HOOKS) { (window as unknown as { __game: Phaser.Game }).__game = game; installDebug(game); }   // tests only (localhost) — never on the public site
 
+import './ui/powerSave';   // (📲 listens for the browser's install offer from the first moment)
 // keep the built pictures / code on the phone between visits (public/sw.js): later starts skip the downloads
 if (import.meta.env.PROD && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost'))
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
