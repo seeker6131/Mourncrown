@@ -68,6 +68,8 @@ import { WC, joinFoe } from '../world/warClient';
 import { AC, altarFetch, altarLiveC, altarNext } from '../ui/altarClient';
 import { eggLiveC, eggsOf, eggLeft } from '../ui/eggClient';
 import eggSignPng from '../assets/event/egg_sign.png';
+import inviteGiftPng from '../assets/invite/gift.png';
+import { invitePics } from '../ui/invitePics';
 import { loadAtlas, unpackAtlas } from '../world/atlas';
 /** the PixelLab item icons have been loaded and swapped in (they stay for the whole session) */
 let ICONS_SWAPPED = false;
@@ -414,6 +416,36 @@ export class TdUIScene extends Phaser.Scene {
     };
     this.time.delayedCall(400, build);   // (after create: the scene's loader is free then)
   }
+  // 🤝 the invite-a-friend sign (director 9 Dec: "the game is dying — invite event"): the PixelLab gift box with a teal star,
+  //  glowing, under the other left signs; tap = the invite window (fairy / wing / skins to earn)
+  inviteBtn?: Phaser.GameObjects.Container;
+  inviteBtnInit() {
+    this.inviteBtn = undefined;
+    const build = () => {
+      if (!this.sys.isActive() || !this.root?.active || this.inviteBtn || !REF_ON) return;
+      if (!this.textures.exists('inv_gift')) {   // (the window's pictures come with it: loaded once here, never while the window opens)
+        this.load.image('inv_gift', inviteGiftPng); for (const [k2, u2] of invitePics()) if (!this.textures.exists(k2)) this.load.image(k2, u2);
+        this.load.once('complete', build); this.load.start(); return; }
+      ensureDot(this);
+      const k = this.kit, c = this.add.container(80, 122);
+      const glow = this.add.image(0, 0, 'fx_skin_dot').setTint(0x5ae8d0).setBlendMode(Phaser.BlendModes.ADD).setScale(2.6).setAlpha(0.55);
+      const ic = this.add.image(0, -4, 'inv_gift'); ic.setScale(40 / ic.height);
+      const sp = this.add.particles(0, 0, 'fx_skin_dot', { x: { min: -16, max: 16 }, y: { min: -6, max: 8 }, speedY: { min: -26, max: -10 }, lifespan: 900, scale: { start: 0.14, end: 0 }, alpha: { start: 1, end: 0 }, tint: [0x8af0e0, 0xfff2b0, 0xffffff], frequency: 130, blendMode: Phaser.BlendModes.ADD });
+      const lb = k.text(0, 20, `🤝 ${tr('ชวนเพื่อน')}\n${tr('ได้นางฟ้า + สกิน')}`, 7.5, '#c8fff0', { backgroundColor: 'rgba(6,40,40,0.85)', padding: { x: 4, y: 1 }, fontStyle: 'bold', align: 'center' }).setOrigin(0.5, 0);
+      const z = this.add.zone(0, 4, 56, 62).setInteractive({ useHandCursor: true });
+      z.on('pointerup', () => { sfx.click(); this.panels.open('refer'); });
+      c.add([glow, sp, ic, lb, z]); this.root.add(c); this.inviteBtn = c;
+      this.tweens.add({ targets: ic, y: -9, duration: 1000, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      this.tweens.add({ targets: glow, alpha: { from: 0.25, to: 0.7 }, scale: '+=0.4', duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      const upd = () => {
+        if (!c.active) return;
+        const on = !wbFlag.on && !fpkFlag.on; c.setVisible(on); if (!on) return;
+        c.y = 122 + (this.promoBtn?.active ? 70 : 0) + (this.fpkBtn?.active ? 70 : 0) + (this.eggBtn?.active && this.eggBtn.visible ? 70 : 0);   // (under the other signs)
+      };
+      upd(); this.time.addEvent({ delay: 1000, loop: true, callback: upd });
+    };
+    this.time.delayedCall(500, build);
+  }
   fpkBtn?: Phaser.GameObjects.Container;
   fpkBtnInit() {
     this.fpkBtn = undefined;
@@ -618,6 +650,7 @@ ${tr('ตีกันได้ทุกคน')}`, 7.5, '#ffb0a0', { backgroundC
     this.promoBtnInit();   // (📣 the post event's glowing sign)
     this.fpkBtnInit();   // (🩸 Free PK, under it)
     this.eggBtnInit();   // (🥚 the egg event's sign, under them)
+    this.inviteBtnInit();   // (🤝 the invite sign, under them all)
 
     // AUTO toggle (above the attack button)
     {

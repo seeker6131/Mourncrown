@@ -24,7 +24,7 @@ import { DEV_TOOLS, WILD_ROOM_CAP, MAP_ROOM_CAP } from './config';
 import { fillRooms, pickRoom } from '../systems/rooms';
 import { startWar, warTick, warHit, warKill, warEnd, warDone } from '../systems/war';
 import { buyMount, selectMount, grantMount, hasMount } from '../systems/mounts';
-import { setCosmetic, setFox, setSnake, type CosKind } from '../systems/cosmetics';
+import { setCosmetic, setFox, setSnake, setFairy, type CosKind } from '../systems/cosmetics';
 import { foxHunt } from '../systems/foxPet';
 import { paraSpend, paraReset, treeSpend, treeReset, type ParaKey } from '../systems/paragon';
 import { offStart, offSettle, offCancel } from '../systems/offFarm';
@@ -581,6 +581,7 @@ export const handlers = {
   cosmetic: (s: GameState, a: { k: CosKind; on: boolean }) => setCosmetic(s, a.k, !!a.on),
   fox: (s: GameState, a: { on: boolean }) => setFox(s, !!a.on),
   snake: (s: GameState, a: { on: boolean }) => setSnake(s, !!a.on),
+  fairy: (s: GameState, a: { on: boolean }) => setFairy(s, !!a.on),
   foxHunt: (s: GameState, _a: Record<string, never>, c: Ctx) => foxHunt(s, mem.map, c.now),
   paraSpend: (s: GameState, a: { k: ParaKey; n?: number }) => paraSpend(s, a.k, a.n),   // (⭐ glory stars)
   offStart: (s: GameState, a: { n: number; tonic?: boolean }, c: Ctx) => offStart(s, a.n, c.now, a.tonic !== false),   // (🌙 offline farming)

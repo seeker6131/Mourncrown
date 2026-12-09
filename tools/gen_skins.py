@@ -36,6 +36,18 @@ SKINS = {   # key: (class action, description)
     'sk_t_dm': (F.SMASH, 'a huge fearsome black demon warlord in the same demonic form: dark charcoal skin with glowing crimson vein cracks, two large curved black horns, '
                          'burning crimson eyes, heavy jagged black obsidian plate armour with glowing violet runes, a tattered black shadow cape, '
                          'holding a rigid giant black war hammer whose head is a black horned demon skull with glowing crimson eyes'),
+    # 🤝 (director 9 Dec: the invite-a-friend reward skin, one per class) "Starbond guardians": white-gold armour, teal starlight,
+    # a gold star emblem — bright and friendly, the opposite of the black demon set
+    'sk_s_fr': (SLASH2, 'a radiant young starbond paladin in gleaming white and gold plate armour with glowing teal star emblems on the chest and shoulders, '
+                        'a short flowing teal cape with tiny gold stars, a winged gold circlet, bright friendly teal eyes, '
+                        'holding a broad straight rigid white-gold longsword with a glowing teal edge'),
+    'sk_a_fr': (F.SHOOT, 'a radiant young starbond ranger in light white and gold leather armour with glowing teal star emblems, '
+                         'a short flowing teal hooded cape with tiny gold stars, a winged gold circlet, bright friendly teal eyes, '
+                         'holding one large plain white-gold recurve longbow in the left hand, a simple thin string, no arrows, no quiver, nothing crossing the body'),
+    'sk_m_fr': (F.CAST2, 'a radiant young starbond mage in a long white and gold robe with glowing teal star patterns, a short teal mantle with tiny gold stars, '
+                         'a winged gold circlet, bright friendly teal eyes, holding a tall rigid white-gold staff topped with a floating glowing teal star'),
+    'sk_t_fr': (F.SMASH, 'a big radiant starbond guardian in heavy white and gold plate armour with glowing teal star emblems, a short teal cape with tiny gold stars, '
+                         'a winged gold helmet, bright friendly teal eyes, holding a rigid giant white-gold war hammer whose head bears a glowing teal star'),
     # 🎄 (director 30 Nov: "Christmas LIMITED skins for every hero, grand") — a gacha event box until 25 Dec
     'sk_s_xm': (SLASH2, 'a festive Santa Claus paladin knight in gleaming red and white plate armour trimmed with soft white fur and gold holly leaves, '
                         'a red knight helmet shaped like a Santa hat with white fur rim and a white pom-pom, glowing warm golden eyes, a short red cape lined with white fur, '

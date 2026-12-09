@@ -4,7 +4,7 @@
 // the boss is not moved, the owner only learns where it is sooner — director 2026-11-14).
 import type { GameState } from '../core/state';
 
-type CS = GameState & { foxOff?: boolean; snakeOff?: boolean; pets?: string[]; skins?: string[]; nameColors?: string[]; petOn?: string; nameColor?: string; horseSkin?: string; auraLtd?: number };
+type CS = GameState & { foxOff?: boolean; snakeOff?: boolean; fairyOff?: boolean; pets?: string[]; skins?: string[]; nameColors?: string[]; petOn?: string; nameColor?: string; horseSkin?: string; auraLtd?: number };
 export type CosKind = 'pet' | 'name' | 'horse';
 /** walking speed with the storm cloud out */
 export const CLOUD_SPEED = 1.05;
@@ -18,6 +18,14 @@ export const STORM_AURA = 4;
 const own = (l: string[] | undefined, id: string) => (l ?? []).includes(id);
 /** the pet floating with the hero ('cloud' or null) */
 export const activePet = (s: GameState): string | null => { const p = s as CS; return own(p.pets, 'cloud') && p.petOn !== 'none' ? 'cloud' : null; };
+/** 🧚 the invite-a-friend fairy (director 9 Dec): flies at the hero's shoulder — looks only; goes with anything (it flies) */
+export const activeFairy = (s: GameState) => own((s as CS).pets, 'fairy') && !(s as CS).fairyOff;
+/** (server) take the fairy out / put it away (only an owned one) */
+export function setFairy(s: GameState, on: boolean): { ok: true } | { refused: string } {
+  const p = s as CS; if (!own(p.pets, 'fairy')) return { refused: 'owned' };
+  if (on) delete p.fairyOff; else p.fairyOff = true;
+  return { ok: true };
+}
 /** 🦊 the season fox walking behind the hero (looks only; goes with wings / a mount / the cloud) */
 export const activeFox = (s: GameState) => own((s as CS).pets, 'fox') && !(s as CS).foxOff;
 /** (server) take the fox out / put it away (only an owned one) */

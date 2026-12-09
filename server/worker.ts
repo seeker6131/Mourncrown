@@ -8,7 +8,7 @@ import { podiumLook, type PLook } from '../src/systems/podium';
 import { skinOn, setSkinEv, skinEvOn, SG_EVENT_DAYS, SKIN_EV_FIRST, SKIN_EV_XMAS, XMAS_END, type SkinEv } from '../src/systems/skinGacha';
 import { SBOX, SBOX_MAX, SBOX_PRICE, sboxMilestones, sboxGive, sboxCapNow } from '../src/systems/secretBox';
 import { PROMO, PROMO_MAX, PROMO_PER_POST, PROMO_WAIT_MAX, PROMO_DAY_MAX, promoGive } from '../src/systems/promoBox';
-import { REF_ON, REF_NEW_DIA, REF_INVITER_DIA, REF_WING_AT, REF_WING, REF_MAX, REF_DAYS, REF_AGE, REF_KILLS, refCode } from '../src/systems/refer';
+import { REF_ON, REF_NEW_DIA, REF_INVITER_DIA, REF_WING, REF_MAX, REF_DAYS, REF_AGE, REF_KILLS, refCode, refMilestone } from '../src/systems/refer';
 import { loseWarBag, warBag, PVP_SHIELD_MS, pvpDamage } from '../src/systems/pvp';
 import { CHEST_LIFE, CHEST_OPEN_MS, CHEST_REACH, CHEST_SIGHT } from '../src/systems/pvpChest';
 import { brRoundById, brZone, brResult, brPay, brRoll, BR_CHESTS, BR_DC_MS, BR_MIN_TEAMS, BR_TEAM_MAX, BR_ZONE_DMG, type BrPrize } from '../src/systems/br';
@@ -49,7 +49,7 @@ import { packOf, packDiamonds, promoVip, promoWing, slipTime, qrCheck, qrWithAmo
 import { skinSaleOf, skinSaleOpen, grantSaleSkin } from '../src/systems/skinShop';
 import { grantDiamonds, grantVip, vipTier } from '../src/systems/premium';
 import { activePet, activeFox, activeNameColor, cosOwned, auraOf } from '../src/systems/cosmetics';
-import { activeSnake, snakeGift } from '../src/systems/cosmetics';
+import { activeSnake, activeFairy, snakeGift } from '../src/systems/cosmetics';
 import { charList, createChar, switchChar } from '../src/systems/chars';
 import { supCount, supSeasonOn, supSet, supTier, type SupSeason } from '../src/systems/supporter';
 import { KEEP_OPTS, ALWAYS_KEEP, wipeSave, wipeSummary } from '../src/systems/obtWipe';
@@ -117,10 +117,10 @@ async function wbossEvent(env: Env) {
   return wbEvC.z;
 }
 /** 🛡 what a hero really owns / wears, for the map rooms (a hacked game can't show others wings, mounts, auras... it hasn't got) */
-type Looks = { /** 💎 the gacha skin worn (src/systems/skinGacha.ts) */ sko?: string; w: string[]; m: string[]; pe: number; fo: number; sn: number; nc: number; sk: number; wu: number; a: number; au: string };
+type Looks = { /** 💎 the gacha skin worn (src/systems/skinGacha.ts) */ sko?: string; w: string[]; m: string[]; pe: number; fo: number; sn: number; fy: number; nc: number; sk: number; wu: number; a: number; au: string };
 function ownLooks(s: GameState): Looks {
   const p = s as GameState & { wings?: string[]; mounts?: string[] }, wpn = s.equip?.weapon != null ? s.inventory.find(i => i.uid === s.equip.weapon)?.upg ?? 0 : 0;
-  return { w: p.wings ?? [], m: p.mounts ?? [], pe: activePet(s) ? 1 : 0, fo: activeFox(s) ? 1 : 0, sn: activeSnake(s) ? 1 : 0, nc: activeNameColor(s) ? 1 : 0, sk: cosOwned(s, 'horse') ? 1 : 0, wu: wpn >= 10 ? 2 : wpn >= 5 ? 1 : 0, a: auraOf(s, vipTier(s)), au: activeFAura(s) ?? '', sko: skinOn(s) ?? '' };
+  return { w: p.wings ?? [], m: p.mounts ?? [], pe: activePet(s) ? 1 : 0, fo: activeFox(s) ? 1 : 0, sn: activeSnake(s) ? 1 : 0, fy: activeFairy(s) ? 1 : 0, nc: activeNameColor(s) ? 1 : 0, sk: cosOwned(s, 'horse') ? 1 : 0, wu: wpn >= 10 ? 2 : wpn >= 5 ? 1 : 0, a: auraOf(s, vipTier(s)), au: activeFAura(s) ?? '', sko: skinOn(s) ?? '' };
 }
 /** 🤖 how many of the village's own heroes may live in one room (src/systems/bots.ts) — D1 kv 'bots' ('0' = none), kept a minute */
 let botsC: { at: number; n: number } | null = null;
@@ -2044,14 +2044,14 @@ export class Room {
     if (shared && !this.sim && m.t !== 'grid' && now - (this.askT.get(me.id) ?? 0) > 3000) { this.askT.set(me.id, now); try { ws.send(JSON.stringify({ t: 'grid?' })); } catch { /* closing */ } }
     if (m.t === 'p') {   // where I am / what I look like
       const num = (v: unknown, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.round(Number(v) || 0)));
-      const p = { x: num(m.x, 0, 4000), y: num(m.y, 0, 4000), d: num(m.d, 0, 7), f: String(m.f ?? 'hero').slice(0, 8), mv: m.mv ? 1 : 0, hp: num(m.hp, 0, 100), a: num(m.a, 0, 4), r: String(m.r ?? '').slice(0, 8), lv: num(m.lv, 1, 999), pe: m.pe ? 1 : 0, fo: m.fo ? 1 : 0, nc: m.nc ? 1 : 0, sk: m.sk ? 1 : 0, wu: num(m.wu, 0, 2), wg: String(m.wg ?? '').replace(/[^a-z_]/g, '').slice(0, 12), au: String(m.au ?? '').replace(/[^a-z]/g, '').slice(0, 12), sn: m.sn ? 1 : 0, ...(m.ts !== undefined ? { ts: num(m.ts, 0, 4e9) } : {}) };   // (ts: the sender's clock, for smooth movement)
+      const p = { x: num(m.x, 0, 4000), y: num(m.y, 0, 4000), d: num(m.d, 0, 7), f: String(m.f ?? 'hero').slice(0, 8), mv: m.mv ? 1 : 0, hp: num(m.hp, 0, 100), a: num(m.a, 0, 4), r: String(m.r ?? '').slice(0, 8), lv: num(m.lv, 1, 999), pe: m.pe ? 1 : 0, fo: m.fo ? 1 : 0, nc: m.nc ? 1 : 0, sk: m.sk ? 1 : 0, wu: num(m.wu, 0, 2), wg: String(m.wg ?? '').replace(/[^a-z_]/g, '').slice(0, 12), au: String(m.au ?? '').replace(/[^a-z]/g, '').slice(0, 12), sn: m.sn ? 1 : 0, fy: m.fy ? 1 : 0, ...(m.ts !== undefined ? { ts: num(m.ts, 0, 4e9) } : {}) };   // (ts: the sender's clock, for smooth movement)
       if (me.supT === undefined) await this.supOf(ws, me, now);   // (🛡 know what the hero owns before passing its looks on)
       if (p.au && me.own && p.au !== me.own.au && now - (me.supT ?? 0) > 10000) { me.supT = undefined; await this.supOf(ws, me, now); }   // (💫 an aura just bought: check again now, not in 2 minutes)
       if (isPvp(mapOfRoom(room))) p.au = '';   // (💫 no fashion auras on the battlefield)
       { const o = me.own; if (o) {   // 🛡 only what the hero really has (the game may show less — never more)
         if (p.f.startsWith('sk_') && p.f !== o.sko) p.f = 'hero';   // (💎 a gacha skin only when the hero really wears it)
         if (p.wg && !o.w.includes(p.wg)) p.wg = ''; if (p.au && p.au !== o.au) p.au = ''; if (p.r && !o.m.includes(p.r)) p.r = '';
-        if (!o.pe) p.pe = 0; if (!o.fo) p.fo = 0; if (!o.sn) p.sn = 0; if (!o.nc) p.nc = 0; if (!o.sk) p.sk = 0; p.wu = Math.min(p.wu, o.wu); if (p.a && p.a !== o.a) p.a = 0;
+        if (!o.pe) p.pe = 0; if (!o.fo) p.fo = 0; if (!o.sn) p.sn = 0; if (!o.fy) p.fy = 0; if (!o.nc) p.nc = 0; if (!o.sk) p.sk = 0; p.wu = Math.min(p.wu, o.wu); if (p.a && p.a !== o.a) p.a = 0;
       } }
       // 🏃 (24 Nov: speed hacks — lnwza ran at 270-360 px/s) the map room's walking rule, src/server/moveCheck.ts: a normal
       //  player is never pulled back (a single odd step — lag, respawn, warp — is accepted); only a hero who keeps going faster
@@ -3036,11 +3036,13 @@ export class Player {
       return new Response('{}');
     }
     if (u.pathname === '/refpay' && this.st) {   // 🤝 a friend I invited reached Lv30: diamonds (and the Limited wing at REF_WING_AT friends)
-      const j = JSON.parse(await req.text()) as { name: string; n: number }, st = this.st as unknown as GameState & { diamonds?: number; wings?: string[] }, b = this.snap();
+      const j = JSON.parse(await req.text()) as { name: string; n: number }, st = this.st as unknown as GameState & { diamonds?: number; wings?: string[]; pets?: string[]; skins?: string[] }, b = this.snap();
       st.diamonds = (st.diamonds ?? 0) + REF_INVITER_DIA;
-      const wing = j.n >= REF_WING_AT && !(st.wings ?? []).includes(REF_WING); if (wing) (st.wings ??= []).push(REF_WING);
+      const got = refMilestone(st as Parameters<typeof refMilestone>[0], Math.floor(Number(j.n) || 0));   // (🧚 1 · 🪽 3 · ✨ 5 friends — director 9 Dec)
+      const extra = [got.includes('fairy') ? ' + 🧚 นางฟ้าดวงดาว!' : '', got.includes('wing') ? ' + 🪽 ปีกพายุอสนี (Limited)!' : '', got.some(g => g.startsWith('sk_')) ? ' + ✨ สกินผู้พิทักษ์ดวงดาว (ทุกอาชีพ)!' : ''].join('');
       this.dirty = true; await this.persist();
-      this.send({ t: 'note', own: this.diff(b), text: `🤝 เพื่อน ${String(j.name).slice(0, 16)} ถึง Lv30! ได้ 💎${REF_INVITER_DIA}${wing ? ' + 🪽 ปีกพายุอสนี (Limited)!' : ''}` });
+      await flag(this.env, this.id, 'refer', `friend #${j.n} at Lv30: +${REF_INVITER_DIA} diamonds${got.length ? ' + ' + got.join(',') : ''}`);
+      this.send({ t: 'note', own: this.diff(b), text: `🤝 เพื่อน ${String(j.name).slice(0, 16)} ถึง Lv30! ได้ 💎${REF_INVITER_DIA}${extra}` });
       return new Response('{}');
     }
     if (u.pathname === '/pnote') { this.send(JSON.parse(await req.text())); return new Response('{}'); }   // 👥 (the chat-world room) a party note for the game

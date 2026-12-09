@@ -21,14 +21,15 @@ import { ptTradable, ptWait, PT_LV } from '../systems/petTrade';
 import { tdQuest, rewardText } from '../systems/tdQuests';
 import { sortItems, sortLabel, cycleSort } from './itemSort';
 import { classPassives, passiveLv, passiveCost, passiveText, PASSIVE_MAX, resetCost, pointsSpent, classFormPassives, fpLv, fpCost, fpUnlocked, FORM_PASSIVE_GOLD, splitPassives, clearOwnPassives } from '../systems/passives';
-import { REF_ON, REF_NEW_DIA, REF_INVITER_DIA, REF_WING_AT, refLink } from '../systems/refer';
+import { REF_ON, REF_NEW_DIA, REF_INVITER_DIA, REF_FAIRY_AT, REF_WING_AT, REF_SKIN_AT, refLink } from '../systems/refer';
+import { invitePics } from './invitePics';
 import { PVP, isPvp, HEAVEN, isFpk, mapName } from '../world/stages';
 import { PVP_HOURS, PVP_GATE } from '../systems/pvp';
 import { brRound, brNext } from '../systems/br';
 import { WINGS, WING_BY_ID, wingSpeed, TIER_NAME, TIER_COL } from '../data/wings';
 import { activeWing, ownsWing, setWing, wingsOf, WSLOT_OPEN, WSLOT_LTD, WSLOT_PRICE, WSLOT_PRICE10, SLOT_SHARD, SLOT_SHARDS, SLOT_ELIXIR, SLOT_MOUNTS, SLOT_FILL, GOOD_IDS, type WPrize, type MPrize } from '../systems/wings';
 import { ensureAllWings } from '../world/wingView';
-import { ensureFox, FOX_KEY, SNAKE_KEY } from '../world/petFox';
+import { ensureFox, FOX_KEY, SNAKE_KEY, FAIRY_KEY } from '../world/petFox';
 import { openPara } from './paraDom';
 import { itemGuide } from '../systems/itemGuide';
 import { paraView } from '../systems/paragon';
@@ -393,6 +394,12 @@ export class Panels implements GuildHost {
         if (!ui.textures.exists(SNAKE_KEY)) ensureFox(ui, () => { if (this.cur === 'bag') this.rebuild(); }, 'snake');
         list.push({ id: 'snake', name: '🐍 งูน้อยนาคราช', desc: `เลื้อยตามหลังตัวละคร ผู้เล่นคนอื่นเห็น\n🎒 ช่วยแบกของ: กระเป๋า +${SNAKE_BAG} ช่องตอนพาออกมา\nใส่คู่กับปีก / พาหนะ / เมฆพายุได้ (จิ้งจอกจะถูกเก็บ)\n🎁 ของขวัญเปิดเซิร์ฟ OBT`, tex: SNAKE_KEY, frame: 0, emoji: '🐍', on: activeSnake(s),
           use: () => act('snake', { on: true }), off: () => act('snake', { on: false }) });
+      }
+      // 🧚 the invite fairy: flies at the shoulder (goes with anything)
+      if (((s as { pets?: string[] }).pets ?? []).includes('fairy')) {
+        if (!ui.textures.exists(FAIRY_KEY)) ensureFox(ui, () => { if (this.cur === 'bag') this.rebuild(); }, 'fairy');
+        list.push({ id: 'fairy', name: '🧚 นางฟ้าดวงดาว', desc: 'บินตามตัวละคร โปรยแสงดาว ผู้เล่นคนอื่นเห็น\n🤝 รางวัลชวนเพื่อน', tex: FAIRY_KEY, frame: 0, emoji: '🧚', on: !(s as { fairyOff?: boolean }).fairyOff,
+          use: () => act('fairy', { on: true }), off: () => act('fairy', { on: false }) });
       }
       // 🪽 wings (the slot machine): float, flap, walk faster
       const owned = WINGS.filter(w => ownsWing(s, w.id));
@@ -1571,7 +1578,7 @@ export class Panels implements GuildHost {
     });
     b('🖥 ปรับ UI & เสียง (แถบเลื่อน)', () => this.open('uiopt'), 0x2a4a5a);
     b(lang() === 'en' ? '🌐 ภาษาไทย' : '🌐 Language: English', () => { saveGame(s); setLang(lang() === 'en' ? 'th' : 'en'); location.reload(); }, 0x2a4a5a);
-    if (REF_ON) b('🤝 เชิญเพื่อน รับเพชร + ปีก Limited', () => this.open('refer'), 0x1f5a2a);
+    if (REF_ON) b('🤝 ชวนเพื่อน รับนางฟ้า + ปีก + สกิน', () => this.open('refer'), 0x1f5a2a);
     if (isAdmin()) b('👑 เปลี่ยนอาชีพ / ร่าง (เทสสกิล)', () => this.open('forms'), 0x5a4a10);
     if (isAdmin()) b('🧪 ห้องเทสสกิน (ท่าทาง + เอฟเฟกต์)', () => { this.close(); openSkinTest(); }, 0x2a6a3a);   // (the director's account only — to test skills and moves)
     // sign out (Google accounts only — a guest who signs out could never come back to that hero)
@@ -2385,32 +2392,56 @@ export class Panels implements GuildHost {
   // ---------------- 🤝 invite a friend (src/systems/refer.ts; the server pays every reward) ----------------
   refData: { code: string; friends: { lv10: number; lv30: number; name: string | null }[]; used: boolean; canUse: boolean } | null = null; refAsk = 0;
   buildRefer(c: Phaser.GameObjects.Container) {
-    const ui = this.ui, k = this.k, W = Math.min(560, ui.VW - 16), H = 300, { x, y, g } = this.window(c, W, H, '🤝 เชิญเพื่อน');
+    // 🤝 (director 9 Dec: "invite event — diamonds, a fairy, a skin; generated art only") the emblem, the link, the three
+    //  rewards as pictures with a progress bar, the friends, and the code box for a new player
+    const ui = this.ui, k = this.k, W = Math.min(600, ui.VW - 12), H = 344, { x, y, g } = this.window(c, W, H, '🤝 ชวนเพื่อน รับของฟรี');
     if (!isOnline()) { c.add(k.text(x + W / 2, y + H / 2, 'ต้องออนไลน์', 10, '#ff9a8a').setOrigin(0.5)); return; }
+    const s = S(), cls = (['sword', 'archer', 'mage', 'cleric'].includes(s.cls) ? s.cls : 'sword') as string;
+    const miss = invitePics().filter(([key]) => !ui.textures.exists(key));
+    if (miss.length) { for (const [key, url] of miss) ui.load.image(key, url); ui.load.once('complete', () => { if (this.cur === 'refer') this.rebuild(); }); if (!ui.load.isLoading()) ui.load.start(); }
     if (!this.refData || Date.now() - this.refAsk > 15000) { this.refAsk = Date.now(); callServer('refInfo', {}).then(r => { if (r && !refused(r)) { this.refData = r as typeof this.refData; if (this.cur === 'refer') this.rebuild(); } }); }
     const d = this.refData; if (!d) { c.add(k.text(x + W / 2, y + H / 2, 'กำลังโหลด...', 10, '#ffe7a0').setOrigin(0.5)); return; }
-    const L = x + 16, done = d.friends.filter(f => f.lv30).length;
-    g.fillStyle(0x0a0705, 0.6).fillRoundedRect(L - 6, y + 30, W - 20, 72, 6);
-    const link = refLink(d.code);
-    c.add(k.text(L, y + 36, 'ลิงก์ชวนเพื่อนของฉัน (เพื่อนกดลิงก์แล้วเริ่มเล่น = นับให้อัตโนมัติ)', 8, '#c8b898', { wordWrap: { width: 230 } }));
-    c.add(k.text(L, y + 58, link.replace('https://', ''), 7, '#ffd84a', { wordWrap: { width: 236 } }));
-    c.add(k.button(L, y + 74, 116, 22, '📋 คัดลอกลิงก์', () => { try { void navigator.clipboard?.writeText(link); } catch { /* ignore */ } sfx.click(); bus.emit(EV.TOAST, 'คัดลอกลิงก์แล้ว — ส่งให้เพื่อนได้เลย', '#9fffb0'); }, { size: 8.5, color: 0x2a4a5a }));
-    c.add(k.button(L + 120, y + 74, 116, 22, '📤 แชร์', () => { sfx.click(); const nv = navigator as Navigator & { share?: (d: { title: string; text: string; url: string }) => Promise<void> }; if (nv.share) void nv.share({ title: 'Mourncrown', text: tr('มาเล่น Mourncrown ด้วยกัน! กดลิงก์นี้รับเพชรฟรี'), url: link }).catch(() => undefined); else { try { void navigator.clipboard?.writeText(link); } catch { /* ignore */ } bus.emit(EV.TOAST, 'คัดลอกลิงก์แล้ว — ส่งให้เพื่อนได้เลย', '#9fffb0'); } }, { size: 8.5, color: 0x1f4a5a }));
-    c.add(k.text(L + 250, y + 36, `🎁 เพื่อนใส่รหัสคุณ แล้วเล่นถึง Lv10 → เพื่อนได้ 💎${REF_NEW_DIA}\n🎁 เพื่อนถึง Lv30 → คุณได้ 💎${REF_INVITER_DIA} ต่อคน\n🪽 เพื่อนถึง Lv30 ครบ ${REF_WING_AT} คน → ปีกพายุอสนี (Limited)\n⚠ นับเฉพาะเพื่อนจริง: คนละเครือข่ายเน็ต • บัญชีเล่นมาแล้ว 2 วัน • ล่ามอน 1,000 ตัว`, 8, '#e8dcc0', { lineSpacing: 3, wordWrap: { width: W - 270 } }));
-    c.add(k.text(L, y + 108, `เพื่อนที่เชิญ (${d.friends.length}) • ถึง Lv30 แล้ว ${done}/${REF_WING_AT} 🪽`, 9, '#ffe7a0'));
-    d.friends.slice(0, 8).forEach((f, i) => c.add(k.text(L + (i % 2) * (W / 2 - 10), y + 126 + Math.floor(i / 2) * 15, `${f.name ?? '(ยังไม่ตั้งชื่อ)'} — ${f.lv30 ? '✅ Lv30' : f.lv10 ? '⏳ Lv10+' : '⏳ ยังไม่ถึง Lv10'}`, 8, f.lv30 ? '#9fffb0' : '#c8b898')));
-    if (!d.friends.length) c.add(k.text(L, y + 126, 'ยังไม่มีเพื่อนใส่รหัส — ส่งรหัสให้เพื่อนใหม่ใส่ตอนเริ่มเล่น', 8, '#8a7a60'));
-    // a new player: type a friend's code (first days, before Lv10)
-    const by = y + H - 46;
-    if (d.used) c.add(k.text(L, by + 6, '✔ คุณใส่รหัสเพื่อนแล้ว', 9, '#9fffb0'));
-    else if (d.canUse) c.add(k.button(L, by, 220, 26, '✍ ใส่รหัส (ถ้าไม่ได้มาจากลิงก์)', () => {
+    const L = x + 14, done = d.friends.filter(f => f.lv30).length, link = refLink(d.code);
+    // the emblem + the link
+    const pics2: Phaser.GameObjects.Image[] = [];   // (drawn over the window's graphics: raised to the top at the end)
+    if (ui.textures.exists('inv_emblem')) { const im = this.ico(L + 34, y + 66, 'inv_emblem', 100); c.add(im); pics2.push(im); }
+    c.add(k.text(L + 76, y + 30, 'ส่งลิงก์ให้เพื่อน — เพื่อนกดลิงก์แล้วเริ่มเล่น = นับให้อัตโนมัติ', 8.5, '#ffe7a0', { fontStyle: 'bold' }));
+    g.fillStyle(0x0a0705, 0.7).fillRoundedRect(L + 74, y + 46, W - 104, 18, 4);
+    c.add(k.text(L + 80, y + 49, link.replace('https://', ''), 8.5, '#ffd84a'));
+    c.add(k.button(L + 74, y + 70, 120, 24, '📋 คัดลอกลิงก์', () => { try { void navigator.clipboard?.writeText(link); } catch { /* ignore */ } sfx.click(); bus.emit(EV.TOAST, 'คัดลอกลิงก์แล้ว — ส่งให้เพื่อนได้เลย', '#9fffb0'); }, { size: 9, color: 0x1f5a4a }));
+    c.add(k.button(L + 200, y + 70, 120, 24, '📤 แชร์', () => { sfx.click(); const nv = navigator as Navigator & { share?: (d: { title: string; text: string; url: string }) => Promise<void> }; if (nv.share) void nv.share({ title: 'Mourncrown', text: tr('มาเล่น Mourncrown ด้วยกัน! กดลิงก์นี้แล้วเริ่มเล่น ถึง Lv10 รับเพชรฟรี'), url: link }).catch(() => undefined); else { try { void navigator.clipboard?.writeText(link); } catch { /* ignore */ } bus.emit(EV.TOAST, 'คัดลอกลิงก์แล้ว — ส่งให้เพื่อนได้เลย', '#9fffb0'); } }, { size: 9, color: 0x1f3a5a }));
+    c.add(k.text(L + 328, y + 72, `🎁 เพื่อนถึง Lv10 → เพื่อนได้ 💎${REF_NEW_DIA}\n🎁 เพื่อนถึง Lv30 → คุณได้ 💎${REF_INVITER_DIA} ต่อคน`, 7.5, '#c8fff0', { lineSpacing: 2 }));
+    // the three rewards
+    const cw = (W - 28 - 16) / 3, cy = y + 104, ch = 120;
+    const cards: [number, string, string, string][] = [[REF_FAIRY_AT, 'inv_fairy', '🧚 นางฟ้าดวงดาว', 'สัตว์เลี้ยงบินตามตัว'], [REF_WING_AT, 'inv_wing', '🪽 ปีกพายุอสนี', 'ปีก Limited วิ่งเร็วขึ้น'], [REF_SKIN_AT, 'inv_skin_' + cls, '✨ สกินผู้พิทักษ์ดวงดาว', 'ได้ครบทุกอาชีพ']];
+    cards.forEach(([need, key, name, line], i) => {
+      const cx = L + i * (cw + 8), got = done >= need;
+      g.fillStyle(got ? 0x123a32 : 0x1a1410, 0.95).fillRoundedRect(cx, cy, cw, ch, 6).lineStyle(1.5, got ? 0x5ae8d0 : 0x6a5a3a, 1).strokeRoundedRect(cx, cy, cw, ch, 6);
+      if (ui.textures.exists(key)) { const im = this.ico(cx + cw / 2, cy + 46, key, 76); c.add(im); pics2.push(im); }
+      c.add(k.text(cx + cw / 2, cy + 6, `เพื่อน ${need} คน`, 8, got ? '#9fffb0' : '#ffd84a', { fontStyle: 'bold' }).setOrigin(0.5, 0));
+      c.add(k.text(cx + cw / 2, cy + 74, name, 8.5, '#f3e6c4', { fontStyle: 'bold' }).setOrigin(0.5, 0));
+      c.add(k.text(cx + cw / 2, cy + 88, line, 7, '#c8b898').setOrigin(0.5, 0));
+      const bw = cw - 20, f = Math.min(1, done / need);
+      g.fillStyle(0x000000, 0.6).fillRoundedRect(cx + 10, cy + ch - 16, bw, 8, 3).fillStyle(got ? 0x5ae8d0 : 0xffc83a, 1).fillRoundedRect(cx + 10, cy + ch - 16, Math.max(2, bw * f), 8, 3);
+      c.add(k.text(cx + cw - 10, cy + ch - 30, got ? '✅ ได้แล้ว' : `${Math.min(done, need)}/${need}`, 7.5, got ? '#9fffb0' : '#ffe7a0').setOrigin(1, 0));
+    });
+    // my friends
+    const fy = cy + ch + 8;
+    c.add(k.text(L, fy, `เพื่อนที่ชวน ${d.friends.length} คน • ถึง Lv30 แล้ว ${done} คน (นับเฉพาะคนเล่นจริง)`, 8.5, '#ffe7a0'));
+    d.friends.slice(0, 6).forEach((f, i) => c.add(k.text(L + (i % 3) * ((W - 28) / 3), fy + 16 + Math.floor(i / 3) * 14, `${f.name ?? '(ยังไม่ตั้งชื่อ)'} ${f.lv30 ? '✅' : f.lv10 ? '⏳ Lv10+' : '⏳'}`, 7.5, f.lv30 ? '#9fffb0' : '#c8b898')));
+    if (!d.friends.length) c.add(k.text(L, fy + 16, 'ยังไม่มีเพื่อน — กดแชร์ลิงก์ด้านบน', 8, '#8a7a60'));
+    // a new player: a friend's code (first days, before Lv10)
+    const by = y + H - 30;
+    if (d.used) c.add(k.text(L, by + 6, '✔ คุณเข้าเกมด้วยลิงก์เพื่อนแล้ว', 8.5, '#9fffb0'));
+    else if (d.canUse) c.add(k.button(L, by, 220, 24, '✍ ใส่รหัสเพื่อน (ถ้าไม่ได้มาจากลิงก์)', () => {
       const code = (window.prompt(tr('ใส่รหัสเชิญของเพื่อน (8 ตัว)')) ?? '').trim(); if (!code) return;
       callServer('refUse', { code }).then(r => {
-        if (refused(r)) { sfx.error(); bus.emit(EV.TOAST, ({ code: 'รหัสไม่ถูกต้อง', used: 'ใส่รหัสไปแล้ว', late: 'ใส่รหัสได้เฉพาะผู้เล่นใหม่ (3 วันแรก ก่อน Lv10)', same: 'ใช้รหัสของบัญชีในเครื่อง/เครือข่ายเดียวกันไม่ได้' } as Record<string, string>)[(r as { refused: string }).refused] ?? 'ใช้รหัสไม่ได้', '#ff8a6a'); return; }
+        if (refused(r)) { sfx.error(); bus.emit(EV.TOAST, ({ code: 'รหัสไม่ถูกต้อง', used: 'ใส่รหัสไปแล้ว', late: 'ใส่รหัสได้เฉพาะผู้เล่นใหม่ (3 วันแรก ก่อน Lv10)', same: 'เครือข่ายเดียวกับคนชวน — นับไม่ได้', closed: 'ปิดอยู่' } as Record<string, string>)[r.refused] ?? 'ใส่รหัสไม่สำเร็จ', '#ff8a6a'); return; }
         sfx.levelUp(); bus.emit(EV.TOAST, `🤝 ใส่รหัสของ ${(r as { name?: string }).name ?? 'เพื่อน'} แล้ว! เล่นถึง Lv10 รับ 💎${REF_NEW_DIA}`, '#9fffb0'); this.refAsk = 0; this.rebuild();
       });
-    }, { size: 9, color: 0x1f5a2a }));
-    else c.add(k.text(L, by + 6, 'ใส่รหัสเพื่อนได้เฉพาะผู้เล่นใหม่ (3 วันแรก ก่อน Lv10)', 8, '#8a7a60'));
+    }, { size: 8.5, color: 0x1f5a2a }));
+    c.add(k.text(x + W - 14, by + 6, `รหัสของฉัน: ${d.code}`, 8.5, '#c8b898').setOrigin(1, 0));
+    for (const im of pics2) c.bringToTop(im);
   }
   // 👑 supporter tiers (src/systems/supporter.ts): what you paid in the season, the next tier, every tier's looks, the opt-ins
   buildSup(c: Phaser.GameObjects.Container) {
