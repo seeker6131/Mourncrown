@@ -9,7 +9,7 @@ import { EGG_START, EGG_ID } from '../src/systems/eggEvent';
 let SQL = null; try { SQL = createRequire(import.meta.url)('node:sqlite'); } catch { SQL = null; }
 afterEach(() => { vi.useRealTimers(); });
 describe.skipIf(!SQL)('egg shop SSL', () => {
-  it('two heroes get one each, the third is told they are gone (eggs kept); a full week puts the event\'s piece back', async () => {
+  it('two heroes get one each, the third is told they are gone (eggs kept); a full week of boss drops does not block it', async () => {
     vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(EGG_START + 2 * 864e5);
     const db = new SQL.DatabaseSync(':memory:');
     for (const q of fs.readFileSync('server/schema.sql', 'utf8').replace(/--[^\n]*/g, '').split(';')) { try { if (q.trim()) db.exec(q); } catch { /* old step */ } }
@@ -30,18 +30,15 @@ describe.skipIf(!SQL)('egg shop SSL', () => {
     expect(c.r.refused).toBe('sslGone'); expect(c.st.eggEv.n).toBe(20000);
     expect(a.st.eggEv.n).toBe(10000); expect(a.st.mail.some(m => m.loot?.[0]?.rar === 6)).toBe(true);
     expect(Number(db.prepare('SELECT v FROM kv WHERE k = ?').get('egg_ssl:' + EGG_ID).v)).toBe(2);
-    // the week is full: the event's piece goes back
+    // (9 Dec) a full week of boss drops no longer blocks the event's own piece, and the week's count is left alone
     db.prepare("UPDATE kv SET v = '1' WHERE k = ?").run('egg_ssl:' + EGG_ID);
     db.prepare("UPDATE kv SET v = '99' WHERE k LIKE 'ssl_week:%'").run();
-    const d = await buy('D'); expect(d.r.refused).toBe('sslOut'); expect(d.st.eggEv.n).toBe(20000);
-    expect(Number(db.prepare('SELECT v FROM kv WHERE k = ?').get('egg_ssl:' + EGG_ID).v)).toBe(1);
-    // (7 Dec bug) a refused buy never touches the event's count
-    db.prepare("UPDATE kv SET v = '0', at = ? WHERE k = ?").run(Date.now(), 'egg_ssl:' + EGG_ID);
-    const d2 = await buy('D'); expect(d2.r.refused).toBe('sslOut');
-    expect(Number(db.prepare('SELECT v FROM kv WHERE k = ?').get('egg_ssl:' + EGG_ID).v)).toBe(0);
-    // a count stuck above the SSL really given (2 given: A, B) is put back once it has sat for 2 minutes
-    db.prepare("UPDATE kv SET v = '3', at = ? WHERE k = ?").run(Date.now() - 5 * 60_000, 'egg_ssl:' + EGG_ID);
-    await buy('D');
+    const d = await buy('D'); expect(d.r.refused).toBeUndefined(); expect(d.st.eggEv.n).toBe(10000);
     expect(Number(db.prepare('SELECT v FROM kv WHERE k = ?').get('egg_ssl:' + EGG_ID).v)).toBe(2);
+    expect((db.prepare("SELECT v FROM kv WHERE k LIKE 'ssl_week:%'").all() as { v: string }[]).every(r => r.v === '99')).toBe(true);
+    // a count stuck above the SSL really given (3 given: A, B, D) is put back once it has sat for 2 minutes
+    db.prepare("UPDATE kv SET v = '5', at = ? WHERE k = ?").run(Date.now() - 5 * 60_000, 'egg_ssl:' + EGG_ID);
+    await buy('D');
+    expect(Number(db.prepare('SELECT v FROM kv WHERE k = ?').get('egg_ssl:' + EGG_ID).v)).toBe(3);
   });
 });

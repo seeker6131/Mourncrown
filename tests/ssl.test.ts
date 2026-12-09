@@ -25,9 +25,9 @@ describe('🌈 SSL', () => {
     sslTake(s, now); expect(sslWeekLeft(s, now)).toBe(0); expect(sslWant(s, 530, 1, () => 0, now)).toBe(false);
     expect(sslWeekLeft(s, now + 7 * 864e5)).toBe(1);
     const cap = sslWeekCap(now); expect(cap).toBeGreaterThanOrEqual(SSL_WEEK_MIN); expect(cap).toBeLessThanOrEqual(SSL_SERVER_WEEK);
-    expect(sslAllowed(now)).toBe(1); expect(sslAllowed(now + 6 * 864e5)).toBe(cap);
+    expect(sslAllowed(now)).toBe(6); expect(sslAllowed(now + 4 * 864e5)).toBe(cap); expect(sslAllowed(now + 6 * 864e5)).toBe(cap);
     for (let d = 1; d < 7; d++) expect(sslAllowed(now + d * 864e5)).toBeGreaterThanOrEqual(sslAllowed(now + (d - 1) * 864e5));
-    const caps = new Set([0, 1, 2, 3, 4, 5].map(w => sslWeekCap(now + w * 7 * 864e5))); expect([...caps].every(c => c >= 5 && c <= 7)).toBe(true); expect(caps.size).toBeGreaterThan(1);
+    const caps = new Set([0, 1, 2, 3, 4, 5].map(w => sslWeekCap(now + w * 7 * 864e5))); expect([...caps].every(c => c === 12)).toBe(true);
   });
   it('never burnt as fodder; its + never moves down to SL; SL → SSL loses one', () => {
     const s = newGameState(); s.level = 120; (s as { diamonds?: number }).diamonds = 9999; s.gold = 1e7;

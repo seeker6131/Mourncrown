@@ -313,12 +313,15 @@ export const skyGold = (t: number) => 20_000 + Math.max(1, Math.min(SKY_TIERS, t
 // SSL_SERVER_WEEK for the whole server a week, spread over the week (sslAllowed), and one a character a week.
 // The odds are never shown to players.
 // (director 5 Dec, never announced: 5-7 pieces a week for the whole server, plain and set pieces mixed half and half)
-export const SSL_DROP: Record<number, number> = { 510: 0.0025, 520: 0.004, 530: 0.0055 };
-export const SSL_SERVER_WEEK = 7, SSL_WEEK_MIN = 5, SSL_WEEK_MAX = 1, SSL_SET = 0.5;
-/** this week's server total: 5, 6 or 7, fixed for the week (from the week's number) */
+// (director 9 Dec, never announced: "better SSL drops, even during events" — the odds ×2, the week's pieces open sooner,
+//  the egg shop's SSL out of this count: server/worker.ts eggDo)
+export const SSL_DROP: Record<number, number> = { 510: 0.005, 520: 0.008, 530: 0.011 };
+export const SSL_SERVER_WEEK = 12, SSL_WEEK_MIN = 12,   // (director 9 Dec: 12 a week for the whole server, never announced)
+  SSL_WEEK_MAX = 1, SSL_SET = 0.5;
+/** this week's server total (12 since 9 Dec) */
 export const sslWeekCap = (now = Date.now()) => SSL_WEEK_MIN + (weekId(now) * 7919) % (SSL_SERVER_WEEK - SSL_WEEK_MIN + 1);
-/** pieces the whole server may have had so far this week (Monday 00:00 Bangkok): the week's total spread evenly over the 7 days */
-export const sslAllowed = (now = Date.now()) => { const d = (new Date(now + 7 * 3600_000).getUTCDay() + 6) % 7; return Math.ceil(sslWeekCap(now) * (d + 1) / 7); };
+/** pieces the whole server may have had so far this week (Monday 00:00 Bangkok): three days' worth at once, then a day's worth a day */
+export const sslAllowed = (now = Date.now()) => { const d = (new Date(now + 7 * 3600_000).getUTCDay() + 6) % 7; return Math.min(sslWeekCap(now), Math.ceil(sslWeekCap(now) * (d + 3) / 7)); };   // (9 Dec: 3 days' worth on Monday, the rest by Friday)
 type SS = GameState & { sslWk?: { w: number; n: number } };
 export const sslWeekLeft = (s: GameState, now = Date.now()) => { const g = (s as SS).sslWk; return SSL_WEEK_MAX - (g && g.w === weekId(now) ? g.n : 0); };
 /** (server) a divine boss fell with this hero's share: may an SSL come (D1 decides after — sslGrant)? */
