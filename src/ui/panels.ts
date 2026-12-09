@@ -2413,7 +2413,7 @@ export class Panels implements GuildHost {
     c.add(k.text(L + 328, y + 72, `🎁 เพื่อนถึง Lv10 → เพื่อนได้ 💎${REF_NEW_DIA}\n🎁 เพื่อนถึง Lv30 → คุณได้ 💎${REF_INVITER_DIA} ต่อคน`, 7.5, '#c8fff0', { lineSpacing: 2 }));
     // the three rewards
     const cw = (W - 28 - 16) / 3, cy = y + 104, ch = 120;
-    const cards: [number, string, string, string][] = [[REF_FAIRY_AT, 'inv_fairy', '🧚 นางฟ้าดวงดาว', 'สัตว์เลี้ยงบินตามตัว'], [REF_WING_AT, 'inv_wing', '🪽 ปีกพายุอสนี', 'ปีก Limited วิ่งเร็วขึ้น'], [REF_SKIN_AT, 'inv_skin_' + cls, '✨ สกินผู้พิทักษ์ดวงดาว', 'ได้ครบทุกอาชีพ']];
+    const cards: [number, string, string, string][] = [[REF_FAIRY_AT, 'inv_fairy', '🧚 นางฟ้าดวงดาว', 'สัตว์เลี้ยงบินตามตัว'], [REF_WING_AT, 'inv_wing', '🪽 ปีกดาราสหาย', 'ปีก Limited วิ่งเร็วขึ้น'], [REF_SKIN_AT, 'inv_skin_' + cls, '✨ สกินผู้พิทักษ์ดวงดาว', 'ได้ครบทุกอาชีพ']];
     cards.forEach(([need, key, name, line], i) => {
       const cx = L + i * (cw + 8), got = done >= need;
       g.fillStyle(got ? 0x123a32 : 0x1a1410, 0.95).fillRoundedRect(cx, cy, cw, ch, 6).lineStyle(1.5, got ? 0x5ae8d0 : 0x6a5a3a, 1).strokeRoundedRect(cx, cy, cw, ch, 6);

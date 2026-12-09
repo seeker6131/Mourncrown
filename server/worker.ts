@@ -3032,14 +3032,14 @@ export class Player {
     if (u.pathname === '/grantwing' && this.st) {   // (the back office) a wing given by hand — the invite reward for a checked case
       const j = JSON.parse(await req.text()) as { wing: string }, st = this.st as unknown as GameState & { wings?: string[] }, b = this.snap();
       if (!(st.wings ?? []).includes(j.wing)) (st.wings ??= []).push(j.wing);
-      this.dirty = true; await this.persist(); this.send({ t: 'note', own: this.diff(b), text: '🪽 ได้รับปีกพายุอสนี (Limited) — รางวัลชวนเพื่อนครบ! ใส่ได้ที่ กระเป๋า → ⛈ ผู้ติดตาม' });
+      this.dirty = true; await this.persist(); this.send({ t: 'note', own: this.diff(b), text: '🪽 ได้รับปีกดาราสหาย (Limited) — รางวัลชวนเพื่อนครบ! ใส่ได้ที่ กระเป๋า → ⛈ ผู้ติดตาม' });
       return new Response('{}');
     }
     if (u.pathname === '/refpay' && this.st) {   // 🤝 a friend I invited reached Lv30: diamonds (and the Limited wing at REF_WING_AT friends)
       const j = JSON.parse(await req.text()) as { name: string; n: number }, st = this.st as unknown as GameState & { diamonds?: number; wings?: string[]; pets?: string[]; skins?: string[] }, b = this.snap();
       st.diamonds = (st.diamonds ?? 0) + REF_INVITER_DIA;
       const got = refMilestone(st as Parameters<typeof refMilestone>[0], Math.floor(Number(j.n) || 0));   // (🧚 1 · 🪽 3 · ✨ 5 friends — director 9 Dec)
-      const extra = [got.includes('fairy') ? ' + 🧚 นางฟ้าดวงดาว!' : '', got.includes('wing') ? ' + 🪽 ปีกพายุอสนี (Limited)!' : '', got.some(g => g.startsWith('sk_')) ? ' + ✨ สกินผู้พิทักษ์ดวงดาว (ทุกอาชีพ)!' : ''].join('');
+      const extra = [got.includes('fairy') ? ' + 🧚 นางฟ้าดวงดาว!' : '', got.includes('wing') ? ' + 🪽 ปีกดาราสหาย (Limited)!' : '', got.some(g => g.startsWith('sk_')) ? ' + ✨ สกินผู้พิทักษ์ดวงดาว (ทุกอาชีพ)!' : ''].join('');
       this.dirty = true; await this.persist();
       await flag(this.env, this.id, 'refer', `friend #${j.n} at Lv30: +${REF_INVITER_DIA} diamonds${got.length ? ' + ' + got.join(',') : ''}`);
       this.send({ t: 'note', own: this.diff(b), text: `🤝 เพื่อน ${String(j.name).slice(0, 16)} ถึง Lv30! ได้ 💎${REF_INVITER_DIA}${extra}` });

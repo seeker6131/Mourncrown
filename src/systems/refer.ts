@@ -11,7 +11,7 @@ export const REF_FAIRY_AT = 1;
 export const REF_WING_AT = 3;         // friends at Lv30 for the Limited wing
 export const REF_SKIN_AT = 5;
 export const REF_SKINS = ['sk_s_fr', 'sk_a_fr', 'sk_m_fr', 'sk_t_fr'];
-export const REF_WING = 'ltd';        // ปีกพายุอสนี (Limited)
+export const REF_WING = 'x_star';     // ปีกดาราสหาย (Limited, invite only — director 9 Dec: the storm wing was a repeat)
 export const REF_MAX = 20;
 export const REF_DAYS = 3;
 /** the code a player shares: the start of the account id */

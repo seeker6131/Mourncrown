@@ -222,7 +222,7 @@ for (const d of Object.values(ITEMS)) {
 
 // 📜 transfer deeds (director 26 Nov: "let players trade wings and mounts — Legend / SL from the slot machine; never Limited"):
 // a wing / mount turned into a bag item can go through the trade window and the market; using it gives it to its owner
-export const TOK_WINGS = WINGS.filter(w => (w.tier === 'L' || w.tier === 'SL') && !w.box && !w.season).map(w => w.id);
+export const TOK_WINGS = WINGS.filter(w => (w.tier === 'L' || w.tier === 'SL') && !w.box && !w.season && !w.invite).map(w => w.id);
 export const TOK_MOUNTS: MountId[] = ['wolf', 'bear', 'stag', 'panther'];
 for (const id of TOK_WINGS) { const w = WINGS.find(q => q.id === id)!;
   ITEMS['tok_w_' + id] = { id: 'tok_w_' + id, name: `📜 ใบโอน ${w.name}`, type: 'consumable', icon: 'deed', desc: `ใบโอนปีก ${w.name} [${w.tier === 'SL' ? 'SL' : 'Legend'}] — ใช้เพื่อรับปีก • เทรด / ขายในตลาดได้`, price: w.tier === 'SL' ? 40000 : 20000, rarity: w.tier === 'SL' ? 5 : 4, tok: { k: 'w', id } }; }
