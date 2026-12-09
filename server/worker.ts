@@ -778,7 +778,7 @@ export default {
             reports: await all('SELECT r.at, r.room, r.text, b.name AS by_name FROM reports r LEFT JOIN accounts b ON b.id = r.by_id WHERE r.target = ? AND r.at >= ? ORDER BY r.at DESC LIMIT 50', id, await wipeAt(env)),
             market: await all('SELECT id, item, price, status, until, at FROM market WHERE seller = ? AND at >= ? ORDER BY at DESC LIMIT 30', id, await wipeAt(env)),
             off: await all('SELECT at, start, how, res FROM off_log WHERE id = ? ORDER BY at DESC LIMIT 20', id).catch(() => []),
-            refs: await all('SELECT r.invitee, r.at, r.lv10, r.lv30, a.name FROM referrals r LEFT JOIN accounts a ON a.id = r.invitee WHERE r.inviter = ? ORDER BY r.at', id) });
+            refs: await all("SELECT r.invitee, r.at, r.lv10, r.lv30, a.name, CAST(json_extract(s.data, '$.level') AS INTEGER) AS lv FROM referrals r LEFT JOIN accounts a ON a.id = r.invitee LEFT JOIN saves s ON s.id = r.invitee WHERE r.inviter = ? ORDER BY r.at", id) });
         }
         if (path === '/admin/guilds') return json(req, { rows: await all('SELECT g.id, g.name, g.members, g.hall, g.score, g.week, g.shield, g.at, a.name AS leader_name FROM guilds g LEFT JOIN accounts a ON a.id = g.leader ORDER BY g.score DESC, g.members DESC LIMIT 200') });
         if (path === '/admin/market') return json(req, { rows: await all("SELECT id, seller_name, item, type, rar, price, until, status, buyer, at FROM market WHERE at >= ? ORDER BY at DESC LIMIT 200", await wipeAt(env)) });   // (OBT only)
