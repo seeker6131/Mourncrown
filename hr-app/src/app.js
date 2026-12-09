@@ -10,18 +10,16 @@ const today = () => new Date().toLocaleDateString('sv'); // YYYY-MM-DD ตาม
 
 // ================= ข้อมูลที่เก็บถาวร =================
 const KEY = 'hrSmart.v2';
-const store = Object.assign({ settings: {}, thresholds: null, lab: {}, hrv: [], sessions: [] }, JSON.parse(localStorage.getItem(KEY) || '{}'));
+const store = Object.assign({ settings: {}, thresholds: null, hrv: [], sessions: [] }, JSON.parse(localStorage.getItem(KEY) || '{}'));
 // โหมดทดลองไม่บันทึกอะไรลงเครื่อง เพื่อไม่ให้ข้อมูลจำลองปนกับข้อมูลจริง
 const persist = () => { if (!demoTimer) localStorage.setItem(KEY, JSON.stringify(store)); };
-const reloadStore = () => { const d = JSON.parse(localStorage.getItem(KEY) || '{}'); Object.keys(store).forEach(k => delete store[k]); Object.assign(store, { settings: {}, thresholds: null, lab: {}, hrv: [], sessions: [] }, d); };
+const reloadStore = () => { const d = JSON.parse(localStorage.getItem(KEY) || '{}'); Object.keys(store).forEach(k => delete store[k]); Object.assign(store, { settings: {}, thresholds: null, hrv: [], sessions: [] }, d); };
 
 const SET_FIELDS = ['age', 'weight', 'sex', 'restHr', 'maxHr', 'alertHr', 'voice', 'voiceTest'];
-const LAB_FIELDS = { labVt1: 'vt1', labVt2: 'vt2', labVo2: 'vo2', labHrMax: 'hrMax', useLab: 'use' };
 function bindInputs() {
   const val = el => el.type === 'checkbox' ? el.checked : el.value === '' ? '' : (el.type === 'number' ? +el.value : el.value);
   const put = (el, v) => { if (v === undefined) return; el.type === 'checkbox' ? el.checked = v : el.value = v; };
   SET_FIELDS.forEach(k => { put($(k), store.settings[k]); $(k).addEventListener('change', () => { store.settings[k] = val($(k)); persist(); refreshAll(); }); });
-  Object.entries(LAB_FIELDS).forEach(([id, k]) => { put($(id), store.lab[k]); $(id).addEventListener('change', () => { store.lab[k] = val($(id)); persist(); refreshAll(); }); });
 }
 
 // ================= ค่าส่วนตัวที่ใช้คำนวณ =================
@@ -31,8 +29,10 @@ const P = {
   age: () => num(S().age) ?? 30,
   weight: () => num(S().weight) ?? 65,
   sex: () => S().sex || 'm',
-  hrMax: () => num(S().maxHr) ?? num(store.lab.hrMax) ?? Math.round(208 - 0.7 * P.age()),
-  hrMaxSrc: () => num(S().maxHr) ? 'ที่ใส่เอง' : num(store.lab.hrMax) ? 'แล็บ' : 'สูตร Tanaka (±10)',
+  // HR สูงสุด: ค่าที่ใส่เอง > ค่าสูงสุดที่สายรัดเคยวัดได้จริง (ถ้าเกินสูตร) > สูตร Tanaka
+  seenMax: () => Math.max(0, ...store.sessions.map(s => s.max)),
+  hrMax: () => num(S().maxHr) ?? Math.max(Math.round(208 - 0.7 * P.age()), P.seenMax()),
+  hrMaxSrc: () => num(S().maxHr) ? 'ที่ใส่เอง' : P.seenMax() > Math.round(208 - 0.7 * P.age()) ? 'สูงสุดที่วัดได้จริง' : 'สูตร Tanaka (±10) — ใส่ค่าจริงในตั้งค่าจะแม่นกว่า',
   hrRest() {
     if (num(S().restHr)) return { v: S().restHr, src: 'ที่ใส่เอง' };
     const h = store.hrv.slice(-7);
@@ -40,13 +40,10 @@ const P = {
     return { v: 60, src: 'ค่าเริ่มต้น (ยังไม่ได้วัด)' };
   },
   thr() {
-    const L = store.lab;
-    if (L.use && num(L.vt1) && num(L.vt2)) return { aet: L.vt1, ant: L.vt2, src: 'ผลแล็บ' };
     if (store.thresholds) return { ...store.thresholds, src: `ทดสอบ DFA-a1 (${store.thresholds.date})` };
     return null;
   },
   vo2() {
-    if (num(store.lab.vo2)) return { v: store.lab.vo2, src: 'แล็บ' };
     const r = P.hrRest(); if (r.src.startsWith('ค่าเริ่ม')) return null;
     return { v: A.vo2maxUth(P.hrMax(), r.v), src: 'ประมาณ (Uth ±10%)' };
   },
@@ -233,11 +230,10 @@ function recordSample(now, hr, z, rr) {
   s.samples.push([new Date(now).toISOString(), hr, z + 1, rr.map(v => v.toFixed(0)).join(' '), lastA1 && lastA1.artifactPct <= A.MAX_ARTIFACT ? lastA1.a1.toFixed(3) : '']);
   s.sum += hr; s.n++; s.max = Math.max(s.max, hr);
   s.zoneSec[z + 1] += dt; s.band[P.band(hr)] += dt;
-  s.kcal += A.kcalPerMin(hr, { age: P.age(), weight: P.weight(), sex: P.sex(), vo2max: num(store.lab.vo2) }) * dt / 60;
+  s.kcal += A.kcalPerMin(hr, { age: P.age(), weight: P.weight(), sex: P.sex() }) * dt / 60;
   s.trimp += A.trimp(hr, dt, { rest: P.hrRest().v, max: P.hrMax(), sex: P.sex() });
   $('sAvg').textContent = `${Math.round(s.sum / s.n)} / ${s.max}`;
   $('sKcal').textContent = Math.round(s.kcal);
-  $('qKcal').textContent = num(store.lab.vo2) ? 'ใช้ VO2max แล็บ ±~10%' : 'ประมาณ ±15–20%';
   $('sTrimp').textContent = s.trimp.toFixed(0);
   const tot = s.zoneSec.reduce((a, b) => a + b, 0) || 1;
   $('zoneTimes').innerHTML = s.zoneSec.map((sec, i) =>
@@ -442,7 +438,7 @@ function drawHrvChart() {
   g.fillStyle = '#e8eaf0'; ln.forEach((v, i) => { g.beginPath(); g.arc(x(i), y(v), 3, 0, 7); g.fill(); });
 }
 
-// ================= แท็บเทียบแล็บ / ประวัติ =================
+// ================= แท็บพัฒนาการ / ประวัติ =================
 function renderLab() {
   const t = P.thr(), r = P.hrRest(), v = P.vo2(), dt = store.thresholds;
   const rows = [
@@ -457,18 +453,22 @@ function renderLab() {
   const hist = store.thrHistory || [];
   if (hist.length > 1) $('profileTable').innerHTML += `<tr><td colspan=3 class="muted">ผลทดสอบย้อนหลัง: ${hist.slice(-5).map(h => `${h.date}: ${h.aet}/${h.ant}`).join(' · ')}</td></tr>`;
 
-  // เทียบแล็บ
-  const L = store.lab, out = [];
-  const cmp = (name, lab, app) => {
-    const d = app - lab, a = Math.abs(d);
-    out.push(`<tr><td>${name}</td><td>${lab}</td><td>${app}</td><td><span class="pill ${a <= 5 ? 'ok' : a <= 10 ? 'warn' : 'bad'}">${d > 0 ? '+' : ''}${d}</span></td></tr>`);
-  };
-  if (dt && num(L.vt1)) cmp('AeT / VT1', L.vt1, dt.aet);
-  if (dt && num(L.vt2)) cmp('AnT / VT2', L.vt2, dt.ant);
-  if (num(L.vo2) && v && v.src !== 'แล็บ') cmp('VO2max', L.vo2, +v.v.toFixed(1));
-  $('labCompare').innerHTML = out.length ? `<table><tr><th>ค่า</th><th>แล็บ</th><th>แอป</th><th>ต่าง</th></tr>${out.join('')}</table>
-    <div class="muted" style="margin-top:6px">ต่าง ≤ 5 bpm = สอดคล้องดี (อยู่ในความแปรปรวนของการวัดในแล็บเอง) · 5–10 = พอใช้ · &gt;10 = ควรใช้ค่าแล็บ</div>`
-    : '<div class="muted">ใส่ค่าแล็บและทำการทดสอบในแอป เพื่อดูการเปรียบเทียบ</div>';
+  // พัฒนาการจากการทดสอบซ้ำ
+  const th = store.thrHistory || [];
+  if (th.length) {
+    const f = th[0], l = th[th.length - 1], sign = d => (d > 0 ? '+' : '') + d;
+    let html = `<table><tr><th>วันที่</th><th>AeT</th><th>AnT</th><th>ความเชื่อมั่น</th></tr>${th.slice(-10).reverse().map(h => `<tr><td>${h.date}</td><td>${h.aet}</td><td>${h.ant}</td><td>${h.confidence}</td></tr>`).join('')}</table>`;
+    if (th.length > 1) {
+      html += `<p>เทียบครั้งแรก: AeT <b>${sign(l.aet - f.aet)}</b> bpm, AnT <b>${sign(l.ant - f.ant)}</b> bpm</p>`;
+      const prev = th[th.length - 2], gap = (new Date(l.date) - new Date(prev.date)) / 864e5;
+      if (gap <= 14) {
+        const d = Math.max(Math.abs(l.aet - prev.aet), Math.abs(l.ant - prev.ant));
+        html += `<p><span class="pill ${d <= 5 ? 'ok' : d <= 10 ? 'warn' : 'bad'}">ทดสอบซ้ำต่างกัน ${d} bpm</span> ${d <= 5 ? 'ผลสม่ำเสมอ เชื่อถือได้' : 'ผลยังไม่นิ่ง — ตรวจการรัดสาย/โปรโตคอลให้เหมือนเดิม แล้วทดสอบอีกครั้ง'}</p>`;
+      } else if (Math.abs(l.ant - f.ant) <= 2) html += '<p class="muted">ยังไม่เห็นการเปลี่ยนแปลงชัดเจน (การเปลี่ยน ≤ 2–3 bpm อยู่ในความคลาดเคลื่อนของการวัด)</p>';
+    }
+    $('progress').innerHTML = html;
+  } else $('progress').innerHTML = '<div class="muted">ยังไม่มีผลทดสอบ — ไปที่แท็บ AeT/AnT</div>';
+  drawProgChart(th);
 
   // Polarized 7 วัน
   const wk = store.sessions.filter(s => Date.now() - new Date(s.date) < 7 * 864e5);
@@ -480,6 +480,22 @@ function renderLab() {
   $('histTable').innerHTML = store.sessions.length ? '<tr><th>วันที่</th><th>เวลา</th><th>เฉลี่ย/สูงสุด</th><th>TRIMP</th><th>HRR</th></tr>' +
     store.sessions.slice(-20).reverse().map(s => `<tr><td>${s.date.slice(5, 10)}</td><td>${fmtT(s.dur)}</td><td>${s.avg}/${s.max}</td><td>${s.trimp}</td><td>${s.hrr ?? '—'}</td></tr>`).join('')
     : '<tr><td class="muted">ยังไม่มีการบันทึก</td></tr>';
+}
+
+function drawProgChart(th) {
+  const c = $('progchart');
+  c.style.display = th.length < 2 ? 'none' : '';
+  if (th.length < 2 || !c.offsetParent) return;
+  const { g, W, H } = prep(c);
+  const vals = th.flatMap(h => [h.aet, h.ant]), lo = Math.min(...vals) - 8, hi = Math.max(...vals) + 8;
+  const x = i => 30 + i / (th.length - 1) * (W - 40), y = v => H - 14 - (v - lo) / (hi - lo) * (H - 24);
+  g.fillStyle = '#8a90a0'; [lo + 8, hi - 8].forEach(v => g.fillText(Math.round(v), 0, y(v) + 4));
+  [['aet', '--z2'], ['ant', '--z5']].forEach(([k, col]) => {
+    g.strokeStyle = g.fillStyle = cssVar(`var(${col})`); g.lineWidth = 2; g.beginPath();
+    th.forEach((h, i) => i ? g.lineTo(x(i), y(h[k])) : g.moveTo(x(i), y(h[k]))); g.stroke();
+    th.forEach((h, i) => { g.beginPath(); g.arc(x(i), y(h[k]), 3, 0, 7); g.fill(); });
+    g.fillText(k === 'aet' ? 'AeT' : 'AnT', x(th.length - 1) - 24, y(th[th.length - 1][k]) - 6);
+  });
 }
 
 function refreshAll() { renderLab(); drawLiveChart(); drawHrvChart(); if (lastHr) updateZoneUi(zoneOf(lastHr), lastHr); }

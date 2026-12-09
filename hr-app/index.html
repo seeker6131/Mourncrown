@@ -103,7 +103,7 @@
       <h2>🧪 ทดสอบหา Aerobic / Anaerobic Threshold</h2>
       <div class="muted">ใช้วิธี <b>DFA-a1</b> จาก RR interval: a1 = 0.75 ≈ VT1 (AeT), a1 = 0.50 ≈ VT2 (AnT)
         — งานวิจัยเทียบกับการวัดแก๊สในแล็บพบค่าเฉลี่ยต่างกันเพียง 1–3 bpm (Rogers et al. 2021; Schaffarczyk 2022)
-        แต่รายบุคคลอาจคลาด ±5–10 bpm โดยเฉพาะ AnT — ใช้แท็บ “เทียบแล็บ” ยืนยันได้</div>
+        แต่รายบุคคลอาจคลาด ±5–10 bpm โดยเฉพาะ AnT — ทดสอบซ้ำเพื่อยืนยัน</div>
       <ol class="steps muted">
         <li>ทำบนจักรยาน/ลู่วิ่งที่คุมความหนักได้ — ปั่นหรือวิ่งแบบสม่ำเสมอ (DFA-a1 ไม่แม่นในกีฬาที่หยุด ๆ เดิน ๆ)</li>
         <li>วอร์มอัพเบา ๆ 10 นาที (แอปจะนับให้)</li>
@@ -140,23 +140,18 @@
     <div class="card"><div class="muted">แนวโน้ม ln(RMSSD) — จุด = รายวัน, เส้น = ค่าเฉลี่ย 7 วัน, แถบ = ช่วงปกติ</div><canvas id="hrvchart"></canvas></div>
   </section>
 
-  <!-- ===== แท็บ: เทียบแล็บ / ประวัติ ===== -->
+  <!-- ===== แท็บ: พัฒนาการ / ประวัติ ===== -->
   <section class="tab" id="tab-lab">
     <div class="card">
       <h2>🔬 ค่าของคุณ</h2>
       <table id="profileTable"></table>
     </div>
     <div class="card">
-      <h2>🏥 เทียบกับผลแล็บ</h2>
-      <div class="muted">ถ้าเคยตรวจ CPET (วัดแก๊ส) หรือ Lactate test ใส่ค่าที่นี่ แอปจะเทียบกับผลจากสายรัด และให้เลือกใช้ค่าแล็บกำหนดโซนได้</div>
-      <div class="settings" style="margin-top:10px">
-        <label>HR ที่ VT1 / LT1 (แล็บ)<input type="number" id="labVt1"></label>
-        <label>HR ที่ VT2 / LT2 (แล็บ)<input type="number" id="labVt2"></label>
-        <label>VO2max (แล็บ, ml/kg/min)<input type="number" id="labVo2" step="0.1"></label>
-        <label>HR สูงสุด (แล็บ)<input type="number" id="labHrMax"></label>
-        <label class="chk"><input type="checkbox" id="useLab"> ใช้ค่าแล็บกำหนดโซน</label>
-      </div>
-      <div id="labCompare" style="margin-top:10px"></div>
+      <h2>📈 พัฒนาการ AeT / AnT</h2>
+      <div class="muted">ทดสอบซ้ำทุก 4–6 สัปดาห์ ในสภาพเดียวกัน (อุปกรณ์เดิม, เวลาเดิม, พักผ่อนเพียงพอ) — AeT/AnT ที่สูงขึ้น = ฟิตขึ้น
+        · การทดสอบ 2 ครั้งห่างกันไม่เกิน 14 วัน ใช้ตรวจความสม่ำเสมอของผลได้ (ควรต่างกัน ≤ 5 bpm)</div>
+      <canvas id="progchart" style="margin-top:8px"></canvas>
+      <div id="progress" style="margin-top:8px"></div>
     </div>
     <div class="card">
       <h2>📊 สัดส่วนความหนัก 7 วัน (Polarized 80/20)</h2>
@@ -187,7 +182,7 @@
       • AeT/AnT (DFA-a1): ตามงานวิจัย ค่าเฉลี่ยต่างจากแล็บ 1–3 bpm, รายบุคคล ±5–10 bpm<br>
       • HRV RMSSD: มาตรฐาน Task Force 1996 + แก้ artifact<br>
       • HR สูงสุดจากสูตรอายุ: คลาดได้ ±10 bpm — ควรใส่ค่าที่วัดได้จริง<br>
-      • VO2max (สูตร Uth): ประมาณ ±10% · แคลอรี่ (Keytel): ±15–20% (แม่นขึ้นถ้ามี VO2max แล็บ)<br>
+      • VO2max (สูตร Uth): ประมาณ ±10% · แคลอรี่ (Keytel): ±15–20% <br>
       แอปนี้ไม่ใช่เครื่องมือแพทย์
     </div>
     <div class="card row"><button id="btnExport">⬇ สำรองข้อมูลทั้งหมด (JSON)</button><button id="btnReset">ลบข้อมูลทั้งหมด</button></div>
@@ -197,7 +192,7 @@
   <button class="on" data-tab="live">❤️<br>สด</button>
   <button data-tab="test">🧪<br>AeT/AnT</button>
   <button data-tab="hrv">🌅<br>HRV เช้า</button>
-  <button data-tab="lab">🔬<br>เทียบแล็บ</button>
+  <button data-tab="lab">📈<br>พัฒนาการ</button>
   <button data-tab="set">⚙️<br>ตั้งค่า</button>
 </nav>
 <script src="app.js"></script>
