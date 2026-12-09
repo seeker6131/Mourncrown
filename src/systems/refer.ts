@@ -4,14 +4,15 @@
 // inviter = refused (no alt-account farming); at most REF_MAX paid friends per inviter.
 /** (director 26 Nov: "take it out — free diamonds everywhere") off: no button, no new codes, no more rewards (the ones paid stay) */
 export const REF_ON = true;   // (director 9 Dec: "the game is dying — do the invite event now": back on, with looks to earn)
-export const REF_NEW_DIA = 30;        // the new friend, at Lv10
-export const REF_INVITER_DIA = 50;    // the inviter, each friend at Lv30
-/** 🧚 (9 Dec) the invite rewards by friends who really reached Lv30: the fairy pet, the Limited wing, the Starbond skins (every class) */
-export const REF_FAIRY_AT = 1;
-export const REF_WING_AT = 3;         // friends at Lv30 for the Limited wing
-export const REF_SKIN_AT = 5;
+/** 🤝 (director 9 Dec, second plan: "Lv35 then — 15 wings, 25 skin, 35 100 diamonds, the inviter AND the invited") each invited
+ *  friend pays both of them at three of the FRIEND's levels. Looks come once per account; the diamonds come for every friend.
+ *  (the fairy, already made for the first plan, rides with the wings — the director can take it out) */
+export const REF_STEPS = [{ lv: 15, give: 'wing' }, { lv: 25, give: 'skin' }, { lv: 35, give: 'dia' }] as const;
+export const REF_STEP_DIA = 100;
 export const REF_SKINS = ['sk_s_fr', 'sk_a_fr', 'sk_m_fr', 'sk_t_fr'];
-export const REF_WING = 'x_star';     // ปีกดาราสหาย (Limited, invite only — director 9 Dec: the storm wing was a repeat)
+export const REF_WING = 'x_star';     // ปีกดาราสหาย (Limited, invite only — director 9 Dec picked the white-teal / gold feathered take)
+/** the steps already paid are bits 2 / 4 / 8 of referrals.lv10 (the invited) and referrals.lv30 (the inviter) — the old 1 = the old plan */
+export const stepBit = (i: number) => 2 << i;
 export const REF_MAX = 20;
 export const REF_DAYS = 3;
 /** the code a player shares: the start of the account id */
@@ -27,14 +28,24 @@ export function catchRefLink() {
 /** the inviter's Lv30 reward needs a real player: an account this old and this many monster kills (player report 15 Nov: alts) */
 export const REF_AGE = 2 * 86400000, REF_KILLS = 1000;
 
-/** (server) what the n-th real friend unlocks — the looks given now (never twice) */
-export function refMilestone(s: { pets?: string[]; wings?: string[]; skins?: string[]; skinOn?: Partial<Record<string, string>>; cls?: string }, n: number): string[] {
-  const got: string[] = [];
-  if (n >= REF_FAIRY_AT && !(s.pets ?? []).includes('fairy')) { (s.pets ??= []).push('fairy'); got.push('fairy'); }
-  if (n >= REF_WING_AT && !(s.wings ?? []).includes(REF_WING)) { (s.wings ??= []).push(REF_WING); got.push('wing'); }
-  if (n >= REF_SKIN_AT) for (const id of REF_SKINS) if (!(s.skins ?? []).includes(id)) {
+/** (server) give one step's reward to one hero; returns what was given (looks never twice) */
+export function refStep(s: { diamonds?: number; pets?: string[]; wings?: string[]; skins?: string[]; skinOn?: Partial<Record<string, string>>; cls?: string }, i: number): string[] {
+  const got: string[] = [], st = REF_STEPS[i]; if (!st) return got;
+  if (st.give === 'wing') {
+    if (!(s.wings ?? []).includes(REF_WING)) { (s.wings ??= []).push(REF_WING); got.push('wing'); }
+    if (!(s.pets ?? []).includes('fairy')) { (s.pets ??= []).push('fairy'); got.push('fairy'); }
+  }
+  if (st.give === 'skin') for (const id of REF_SKINS) if (!(s.skins ?? []).includes(id)) {
     (s.skins ??= []).push(id); got.push(id);
     if (s.cls && id === REF_SKINS[['sword', 'archer', 'mage', 'cleric'].indexOf(s.cls)]) (s.skinOn ??= {})[s.cls] = id;   // (worn at once: the hero's own class)
   }
+  if (st.give === 'dia') { s.diamonds = (s.diamonds ?? 0) + REF_STEP_DIA; got.push('dia'); }
   return got;
+}
+/** the note a hero gets for a step */
+export function refStepText(i: number, got: string[]): string {
+  const p: string[] = [];
+  if (got.includes('wing')) p.push('🪽 ปีกดาราสหาย (Limited)'); if (got.includes('fairy')) p.push('🧚 นางฟ้าดวงดาว');
+  if (got.some(g => g.startsWith('sk_'))) p.push('✨ สกินผู้พิทักษ์ดวงดาว (ทุกอาชีพ)'); if (got.includes('dia')) p.push(`💎${REF_STEP_DIA}`);
+  return p.join(' + ') || (REF_STEPS[i]?.give === 'wing' ? '🪽 (มีปีกนี้แล้ว)' : '✨ (มีสกินนี้แล้ว)');
 }

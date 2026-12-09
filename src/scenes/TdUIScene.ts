@@ -10,7 +10,7 @@ import { PVP_REQ, PVP_GATE } from '../systems/pvp';
 import { energyLeft, GATHER_FULL, GATHER_TAIL } from '../systems/economy';
 // HUD + menus for the top-down game. Runs on top of TopDownScene and reuses the shared Panels
 // (bag, character, shop, blacksmith, building plots, class choice, menu).
-import { REF_KEY, REF_NEW_DIA, REF_ON } from '../systems/refer';
+import { REF_KEY, REF_ON } from '../systems/refer';
 import { MOUNTS } from '../data/mounts';
 import { WING_BY_ID } from '../data/wings';
 import { openLinkGoogle } from '../net/linkGoogle';
@@ -69,6 +69,7 @@ import { AC, altarFetch, altarLiveC, altarNext } from '../ui/altarClient';
 import { eggLiveC, eggsOf, eggLeft } from '../ui/eggClient';
 import eggSignPng from '../assets/event/egg_sign.png';
 import inviteGiftPng from '../assets/invite/gift.png';
+import inviteBannerPng from '../assets/invite/banner.png?url';   // 🤝 (director 9 Dec: a nice banner button — PixelLab)
 import { invitePics } from '../ui/invitePics';
 import { loadAtlas, unpackAtlas } from '../world/atlas';
 /** the PixelLab item icons have been loaded and swapped in (they stay for the whole session) */
@@ -394,7 +395,7 @@ export class TdUIScene extends Phaser.Scene {
       if (!this.sys.isActive() || !this.root?.active || this.eggBtn) return;
       if (!this.textures.exists('ev_eggsign')) { this.load.image('ev_eggsign', eggSignPng); this.load.once('filecomplete-image-ev_eggsign', build); this.load.start(); return; }
       ensureDot(this);
-      const k = this.kit, c = this.add.container(80, 122);
+      const k = this.kit, c = this.add.container(72, 122);
       const glow = this.add.image(0, 0, 'fx_skin_dot').setTint(0xffc24a).setBlendMode(Phaser.BlendModes.ADD).setScale(2.8).setAlpha(0.6);
       const glow2 = this.add.image(0, 0, 'fx_skin_dot').setTint(0xfff0a0).setBlendMode(Phaser.BlendModes.ADD).setScale(1.8).setAlpha(0.45);
       const ic = this.add.image(0, -4, 'ev_eggsign'); ic.setScale(46 / ic.height);
@@ -423,19 +424,20 @@ export class TdUIScene extends Phaser.Scene {
     this.inviteBtn = undefined;
     const build = () => {
       if (!this.sys.isActive() || !this.root?.active || this.inviteBtn || !REF_ON) return;
-      if (!this.textures.exists('inv_gift')) {   // (the window's pictures come with it: loaded once here, never while the window opens)
-        this.load.image('inv_gift', inviteGiftPng); for (const [k2, u2] of invitePics()) if (!this.textures.exists(k2)) this.load.image(k2, u2);
+      if (!this.textures.exists('inv_gift') || !this.textures.exists('inv_banner')) {   // (the window's pictures come with it: loaded once here, never while the window opens)
+        this.load.image('inv_gift', inviteGiftPng); this.load.image('inv_banner', inviteBannerPng); for (const [k2, u2] of invitePics()) if (!this.textures.exists(k2)) this.load.image(k2, u2);
         this.load.once('complete', build); this.load.start(); return; }
       ensureDot(this);
       const k = this.kit, c = this.add.container(80, 122);
-      const glow = this.add.image(0, 0, 'fx_skin_dot').setTint(0x5ae8d0).setBlendMode(Phaser.BlendModes.ADD).setScale(2.6).setAlpha(0.55);
-      const ic = this.add.image(0, -4, 'inv_gift'); ic.setScale(40 / ic.height);
-      const sp = this.add.particles(0, 0, 'fx_skin_dot', { x: { min: -16, max: 16 }, y: { min: -6, max: 8 }, speedY: { min: -26, max: -10 }, lifespan: 900, scale: { start: 0.14, end: 0 }, alpha: { start: 1, end: 0 }, tint: [0x8af0e0, 0xfff2b0, 0xffffff], frequency: 130, blendMode: Phaser.BlendModes.ADD });
-      const lb = k.text(0, 20, `🤝 ${tr('ชวนเพื่อน')}\n${tr('ได้นางฟ้า + สกิน')}`, 7.5, '#c8fff0', { backgroundColor: 'rgba(6,40,40,0.85)', padding: { x: 4, y: 1 }, fontStyle: 'bold', align: 'center' }).setOrigin(0.5, 0);
-      const z = this.add.zone(0, 4, 56, 62).setInteractive({ useHandCursor: true });
+      const glow = this.add.image(0, 0, 'fx_skin_dot').setTint(0x5ae8d0).setBlendMode(Phaser.BlendModes.ADD).setScale(3.4, 1.8).setAlpha(0.55);
+      const bn = this.add.image(0, 0, 'inv_banner'); bn.setScale(124 / bn.width);
+      const ic = this.add.image(-38, -2, 'inv_gift'); ic.setScale(26 / ic.height);
+      const sp = this.add.particles(0, 0, 'fx_skin_dot', { x: { min: -54, max: 54 }, y: { min: -10, max: 10 }, speedY: { min: -22, max: -8 }, lifespan: 900, scale: { start: 0.12, end: 0 }, alpha: { start: 1, end: 0 }, tint: [0x8af0e0, 0xfff2b0, 0xffffff], frequency: 140, blendMode: 'ADD' });
+      const lb = k.text(8, -1, `🤝 ${tr('ชวนเพื่อน')}\n${tr('ปีก + สกิน + 💎')}`, 7.5, '#fff2c0', { fontStyle: 'bold', align: 'center', stroke: '#06282a', strokeThickness: 2 }).setOrigin(0.5);
+      const z = this.add.zone(0, 0, 124, 50).setInteractive({ useHandCursor: true });
       z.on('pointerup', () => { sfx.click(); this.panels.open('refer'); });
-      c.add([glow, sp, ic, lb, z]); this.root.add(c); this.inviteBtn = c;
-      this.tweens.add({ targets: ic, y: -9, duration: 1000, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      c.add([glow, bn, sp, ic, lb, z]); this.root.add(c); this.inviteBtn = c;
+      this.tweens.add({ targets: ic, y: -6, duration: 1000, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
       this.tweens.add({ targets: glow, alpha: { from: 0.25, to: 0.7 }, scale: '+=0.4', duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
       const upd = () => {
         if (!c.active) return;
@@ -857,7 +859,7 @@ ${tr('ตีกันได้ทุกคน')}`, 7.5, '#ffb0a0', { backgroundC
         const why = refused(r) ? (r as { refused: string }).refused : '';
         if (why === 'nostate') return;   // (no hero yet: try next time)
         try { localStorage.removeItem(REF_KEY); } catch { /* ignore */ }
-        if (!why) bus.emit(EV.TOAST, `🤝 เข้าเกมด้วยลิงก์ของ ${(r as { name?: string }).name || 'เพื่อน'}! เล่นถึง Lv10 รับ 💎${REF_NEW_DIA}`, '#9fffb0');
+        if (!why) bus.emit(EV.TOAST, `🤝 เข้าเกมด้วยลิงก์ของ ${(r as { name?: string }).name || 'เพื่อน'}! ถึง Lv15 รับปีก Limited ฟรี`, '#9fffb0');
       });
     });   // the game is on screen: drop the 'please wait' overlay
     if (this.reopen) { const r = this.reopen; this.reopen = null; this.panels.open(r as 'uiopt'); }

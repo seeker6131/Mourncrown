@@ -1,19 +1,23 @@
-import { describe, it, expect } from 'vitest';
-import { refMilestone, REF_SKINS, REF_WING } from '../src/systems/refer';
+import { describe, expect, test } from 'vitest';
+import { refStep, refStepText, REF_SKINS, REF_WING, REF_STEP_DIA, REF_STEPS, stepBit } from '../src/systems/refer';
 
-describe('🤝 invite rewards (director 9 Dec): 1 friend fairy · 3 wing · 5 every Starbond skin', () => {
-  it('gives each look once, at the right count, and wears the own class skin', () => {
-    const s: Parameters<typeof refMilestone>[0] = { cls: 'mage' };
-    expect(refMilestone(s, 0)).toEqual([]);
-    expect(refMilestone(s, 1)).toEqual(['fairy']); expect(refMilestone(s, 1)).toEqual([]);
-    expect(refMilestone(s, 2)).toEqual([]);
-    expect(refMilestone(s, 3)).toEqual(['wing']); expect(s.wings).toEqual([REF_WING]);
-    expect(refMilestone(s, 5)).toEqual(REF_SKINS); expect(s.skinOn?.mage).toBe('sk_m_fr');
-    expect(refMilestone(s, 9)).toEqual([]);
-    expect(s.pets).toEqual(['fairy']); expect(s.skins).toEqual(REF_SKINS);
+// 🤝 (director 9 Dec) the friend's Lv15 / 25 / 35 pay both players: wings (+ fairy), the Starbond skins, diamonds
+describe('🤝 invite steps', () => {
+  test('the levels and the order', () => {
+    expect(REF_STEPS.map(s => s.lv)).toEqual([15, 25, 35]);
+    expect([0, 1, 2].map(stepBit)).toEqual([2, 4, 8]);   // (bit 1 = the old plan's payments: never mixed up)
   });
-  it('a late counter (the 6th friend paid first) still gives everything owed, once', () => {
-    const s: Parameters<typeof refMilestone>[0] = { cls: 'sword', pets: ['fox'], wings: [REF_WING] };
-    expect(refMilestone(s, 6)).toEqual(['fairy', ...REF_SKINS]); expect(s.pets).toEqual(['fox', 'fairy']);
+  test('looks come once, diamonds every time', () => {
+    const s: Parameters<typeof refStep>[0] = { cls: 'mage', diamonds: 5 };
+    expect(refStep(s, 0)).toEqual(['wing', 'fairy']); expect(s.wings).toEqual([REF_WING]); expect(s.pets).toEqual(['fairy']);
+    expect(refStep(s, 0)).toEqual([]);
+    expect(refStep(s, 1)).toEqual(REF_SKINS); expect(s.skinOn?.mage).toBe('sk_m_fr');
+    expect(refStep(s, 1)).toEqual([]);
+    expect(refStep(s, 2)).toEqual(['dia']); expect(refStep(s, 2)).toEqual(['dia']); expect(s.diamonds).toBe(5 + 2 * REF_STEP_DIA);
+    expect(refStep(s, 7)).toEqual([]);
+  });
+  test('the note names what came', () => {
+    expect(refStepText(0, ['wing', 'fairy'])).toContain('ปีกดาราสหาย');
+    expect(refStepText(2, ['dia'])).toContain(String(REF_STEP_DIA));
   });
 });

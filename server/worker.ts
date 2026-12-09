@@ -8,7 +8,8 @@ import { podiumLook, type PLook } from '../src/systems/podium';
 import { skinOn, setSkinEv, skinEvOn, SG_EVENT_DAYS, SKIN_EV_FIRST, SKIN_EV_XMAS, XMAS_END, type SkinEv } from '../src/systems/skinGacha';
 import { SBOX, SBOX_MAX, SBOX_PRICE, sboxMilestones, sboxGive, sboxCapNow } from '../src/systems/secretBox';
 import { PROMO, PROMO_MAX, PROMO_PER_POST, PROMO_WAIT_MAX, PROMO_DAY_MAX, promoGive } from '../src/systems/promoBox';
-import { REF_ON, REF_NEW_DIA, REF_INVITER_DIA, REF_WING, REF_MAX, REF_DAYS, REF_AGE, REF_KILLS, refCode, refMilestone } from '../src/systems/refer';
+const NEW_VIP_MS = 86400000;   // 👑 (director 9 Dec) a new player's free VIP
+import { REF_ON, REF_STEPS, stepBit, refStep, refStepText, REF_WING, REF_MAX, REF_DAYS, REF_AGE, REF_KILLS, refCode } from '../src/systems/refer';
 import { loseWarBag, warBag, PVP_SHIELD_MS, pvpDamage } from '../src/systems/pvp';
 import { CHEST_LIFE, CHEST_OPEN_MS, CHEST_REACH, CHEST_SIGHT } from '../src/systems/pvpChest';
 import { brRoundById, brZone, brResult, brPay, brRoll, BR_CHESTS, BR_DC_MS, BR_MIN_TEAMS, BR_TEAM_MAX, BR_ZONE_DMG, type BrPrize } from '../src/systems/br';
@@ -2340,29 +2341,42 @@ export class Player {
       await this.refCheck();
       return { r: { ok: true, name: f.name ?? '' }, own: {} };
     }
-    const mine = await DB.prepare('SELECT r.lv10, r.lv30, a.name FROM referrals r LEFT JOIN accounts a ON a.id = r.invitee WHERE r.inviter = ? ORDER BY r.at DESC LIMIT 50').bind(this.id).all<{ lv10: number; lv30: number; name: string | null }>();
+    const mine = await DB.prepare("SELECT r.lv10, r.lv30, a.name, CAST(json_extract(s.data, '$.level') AS INTEGER) AS lv FROM referrals r LEFT JOIN accounts a ON a.id = r.invitee LEFT JOIN saves s ON s.id = r.invitee WHERE r.inviter = ? ORDER BY r.at DESC LIMIT 50").bind(this.id).all<{ lv10: number; lv30: number; name: string | null; lv: number | null }>();
     const used = await DB.prepare('SELECT inviter FROM referrals WHERE invitee = ?').bind(this.id).first<{ inviter: string }>();
     const me = await DB.prepare('SELECT created FROM accounts WHERE id = ?').bind(this.id).first<{ created: number }>();
     return { r: { code: refCode(this.id), friends: mine.results ?? [], used: !!used, canUse: !used && !!me && Date.now() - me.created < REF_DAYS * 86400000 && st.level < 10 }, own: {} };
   }
-  /** (every couple of minutes) pay what this player's referral has earned */
+  /** (every couple of minutes) pay what this player's referral has earned — 🤝 (director 9 Dec) at the friend's Lv15 / 25 / 35
+   *  both the friend and the inviter get the step's reward (bits in referrals.lv10 = the friend paid, lv30 = the inviter paid) */
   private async refCheck() {
-    const st = this.st as unknown as GameState | null; if (!REF_ON || !st || st.level < 10) return;   // (🤝 switched off: no more rewards)
+    const st = this.st as unknown as GameState | null; if (!REF_ON || !st || st.level < REF_STEPS[0].lv) return;   // (🤝 switched off: no more rewards)
     const DB = this.env.DB, r = await DB.prepare('SELECT inviter, lv10, lv30 FROM referrals WHERE invitee = ?').bind(this.id).first<{ inviter: string; lv10: number; lv30: number }>(); if (!r) return;
-    if (!r.lv10) {
-      const b = this.snap(); (st as { diamonds?: number }).diamonds = ((st as { diamonds?: number }).diamonds ?? 0) + REF_NEW_DIA;
-      await DB.prepare('UPDATE referrals SET lv10 = 1 WHERE invitee = ?').bind(this.id).run();
-      this.dirty = true; await this.persist(); this.send({ t: 'note', own: this.diff(b), text: `🤝 ถึง Lv10 แล้ว! ได้ 💎${REF_NEW_DIA} จากการเข้าเกมด้วยรหัสเพื่อน` });
-    }
-    if (!r.lv30 && st.level >= 30) {
-      // the inviter is paid only for a real player: an account at least REF_AGE old with REF_KILLS monster kills counted by the
-      // server (alts carried to Lv30 by a high-level friend in half an hour do not pass)
-      const acc = await DB.prepare('SELECT created FROM accounts WHERE id = ?').bind(this.id).first<{ created: number }>();
-      const kills = (await DB.prepare("SELECT COALESCE(SUM(n), 0) AS n FROM econ WHERE id = ? AND src = 'kill'").bind(this.id).first<{ n: number }>())?.n ?? 0;
-      if (!acc || Date.now() - acc.created < REF_AGE || kills < REF_KILLS) return;
-      await DB.prepare('UPDATE referrals SET lv30 = 1 WHERE invitee = ?').bind(this.id).run();
-      const n = (await DB.prepare('SELECT COUNT(*) AS n FROM referrals WHERE inviter = ? AND lv30 = 1').bind(r.inviter).first<{ n: number }>())?.n ?? 0;
-      if (n <= REF_MAX) try { await this.env.PLAYER.get(this.env.PLAYER.idFromName(r.inviter)).fetch(new Request('https://p/refpay?id=' + r.inviter, { method: 'POST', body: JSON.stringify({ name: st.name ?? '', n }) })); } catch { /* next time */ }
+    const due = REF_STEPS.map((x, i) => i).filter(i => st.level >= REF_STEPS[i].lv && (!(r.lv10 & stepBit(i)) || !(r.lv30 & stepBit(i)))); if (!due.length) return;
+    // a real player only: REF_KILLS monster kills counted by the server; the diamonds step also an account REF_AGE old
+    // (alts carried up by a high-level friend in half an hour do not pass)
+    const acc = await DB.prepare('SELECT created FROM accounts WHERE id = ?').bind(this.id).first<{ created: number }>();
+    const kills = (await DB.prepare("SELECT COALESCE(SUM(n), 0) AS n FROM econ WHERE id = ? AND src = 'kill'").bind(this.id).first<{ n: number }>())?.n ?? 0;
+    if (!acc || kills < REF_KILLS) return;
+    for (const i of due) {
+      if (REF_STEPS[i].give === 'dia' && Date.now() - acc.created < REF_AGE) continue;
+      if (!(r.lv10 & stepBit(i))) {   // the friend (this hero)
+        const b = this.snap(), got = refStep(st as unknown as Parameters<typeof refStep>[0], i);
+        r.lv10 |= stepBit(i); await DB.prepare('UPDATE referrals SET lv10 = ? WHERE invitee = ?').bind(r.lv10, this.id).run();
+        this.dirty = true; await this.persist();
+        await flag(this.env, this.id, 'refer', `invited, step Lv${REF_STEPS[i].lv}: ${got.join(',') || 'owned'}`);
+        this.send({ t: 'note', own: this.diff(b), text: `🤝 ถึง Lv${REF_STEPS[i].lv} (เข้าเกมด้วยลิงก์เพื่อน) ได้ ${refStepText(i, got)}` });
+      }
+      if (!(r.lv30 & stepBit(i))) {   // the inviter (another hero's object; at most REF_MAX friends pay diamonds)
+        if (REF_STEPS[i].give === 'dia') {
+          const n = (await DB.prepare('SELECT COUNT(*) AS n FROM referrals WHERE inviter = ? AND (lv30 & ?) > 0').bind(r.inviter, stepBit(i)).first<{ n: number }>())?.n ?? 0;
+          if (n >= REF_MAX) continue;
+        }
+        try {
+          const res = await this.env.PLAYER.get(this.env.PLAYER.idFromName(r.inviter)).fetch(new Request('https://p/refpay?id=' + r.inviter, { method: 'POST', body: JSON.stringify({ name: st.name ?? '', step: i }) }));
+          if (!res.ok) continue;
+          r.lv30 |= stepBit(i); await DB.prepare('UPDATE referrals SET lv30 = ? WHERE invitee = ?').bind(r.lv30, this.id).run();
+        } catch { /* next time */ }
+      }
     }
   }
   private async townDonate(a: Record<string, unknown>): Promise<{ r: unknown; own: St }> {
@@ -3035,14 +3049,14 @@ export class Player {
       this.dirty = true; await this.persist(); this.send({ t: 'note', own: this.diff(b), text: '🪽 ได้รับปีกดาราสหาย (Limited) — รางวัลชวนเพื่อนครบ! ใส่ได้ที่ กระเป๋า → ⛈ ผู้ติดตาม' });
       return new Response('{}');
     }
-    if (u.pathname === '/refpay' && this.st) {   // 🤝 a friend I invited reached Lv30: diamonds (and the Limited wing at REF_WING_AT friends)
-      const j = JSON.parse(await req.text()) as { name: string; n: number }, st = this.st as unknown as GameState & { diamonds?: number; wings?: string[]; pets?: string[]; skins?: string[] }, b = this.snap();
-      st.diamonds = (st.diamonds ?? 0) + REF_INVITER_DIA;
-      const got = refMilestone(st as Parameters<typeof refMilestone>[0], Math.floor(Number(j.n) || 0));   // (🧚 1 · 🪽 3 · ✨ 5 friends — director 9 Dec)
-      const extra = [got.includes('fairy') ? ' + 🧚 นางฟ้าดวงดาว!' : '', got.includes('wing') ? ' + 🪽 ปีกดาราสหาย (Limited)!' : '', got.some(g => g.startsWith('sk_')) ? ' + ✨ สกินผู้พิทักษ์ดวงดาว (ทุกอาชีพ)!' : ''].join('');
+    if (u.pathname === '/refpay') {   // 🤝 a friend I invited reached a step (Lv15 / 25 / 35): the same reward as the friend
+      if (!this.st) return new Response('{}', { status: 503 });   // (the hero did not load: the friend's object tries again later)
+      const j = JSON.parse(await req.text()) as { name: string; step: number }, i = Math.floor(Number(j.step)), b = this.snap();
+      if (!REF_STEPS[i]) return new Response('{}', { status: 400 });
+      const got = refStep(this.st as unknown as Parameters<typeof refStep>[0], i);
       this.dirty = true; await this.persist();
-      await flag(this.env, this.id, 'refer', `friend #${j.n} at Lv30: +${REF_INVITER_DIA} diamonds${got.length ? ' + ' + got.join(',') : ''}`);
-      this.send({ t: 'note', own: this.diff(b), text: `🤝 เพื่อน ${String(j.name).slice(0, 16)} ถึง Lv30! ได้ 💎${REF_INVITER_DIA}${extra}` });
+      await flag(this.env, this.id, 'refer', `inviter, friend step Lv${REF_STEPS[i].lv}: ${got.join(',') || 'owned'}`);
+      this.send({ t: 'note', own: this.diff(b), text: `🤝 เพื่อน ${String(j.name).slice(0, 16)} ถึง Lv${REF_STEPS[i].lv}! ได้ ${refStepText(i, got)}` });
       return new Response('{}');
     }
     if (u.pathname === '/pnote') { this.send(JSON.parse(await req.text())); return new Response('{}'); }   // 👥 (the chat-world room) a party note for the game
@@ -3054,10 +3068,12 @@ export class Player {
     if (u.pathname === '/merge') {   // the game's save: only the harmless fields are taken (the first save of a new account seeds it)
       const body = JSON.parse(await req.text()) as { data?: St };
       if (!body.data || typeof body.data !== 'object' || typeof body.data.version !== 'number') return new Response(JSON.stringify({ error: 'data' }), { status: 400 });
+      let newVip = false;
       if (!this.st) {   // a new account's first save: a fresh character (a save edited before going online brings nothing)
         this.st = startNewGame() as unknown as St; ensureHomeVillage(this.st as unknown as GameState);
         for (const k of CLIENT_KEYS) if (k in body.data) this.st[k] = body.data[k];
         (this.st as { compV?: number }).compV = COMP_V;   // (🎁 the 4 Dec gift is for the heroes who were there, not new accounts)
+        { const v = this.st as { vipUntil?: number; vipTier?: number }; v.vipUntil = Date.now() + NEW_VIP_MS; v.vipTier = 1; newVip = true; }   // 👑 (director 9 Dec) every new player: VIP 1 day
       }
       else {
         const was = this.st.name;
@@ -3071,6 +3087,7 @@ export class Player {
       const cbtNew = this.cbtLetter();   // (a game that only saves — idle, or its socket never came back — gets the CBT letter too)
       this.dirty = true; await this.persist();
       if (cbtNew) this.send({ t: 'note', own: { mail: (this.st as { mail?: unknown }).mail }, text: '📬 ของขวัญ CBT (VIP 7 วัน) รออยู่ในกล่องจดหมาย — กดซองจดหมายด้านบน' });
+      if (newVip) this.send({ t: 'note', own: { vipUntil: (this.st as { vipUntil?: number }).vipUntil, vipTier: 1 }, text: '👑 ยินดีต้อนรับ! ผู้เล่นใหม่ได้ VIP ฟรี 1 วัน — EXP x1.5 เดินเร็ว กระเป๋า +20 ช่อง' });
       return new Response(JSON.stringify({ rev: this.rev, at: this.at }));
     }
     if ((u.pathname === '/pay' || u.pathname === '/payb' || u.pathname === '/raidpay') && this.st) await passSeason(this.env);   // (🎟)

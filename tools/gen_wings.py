@@ -8,7 +8,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'art-source', 'pixellab', 'wings'); os.makedirs(OUT, exist_ok=True)
 SEED = 4127
 SIZE = {'x_lantern': (128, 64)}   # (director 8 Dec: the 12.12 wing wider and bolder than every other wing)
-SEEDS = {'x_star': 7741, 'l_hawk': 5203, 'l_bat': 5203, 's_dragon': 5203, 'x_garuda': 5203}   # (retries after a whole animal came out)   # (keep: the approved sample's seed is reused for the other directions)
+SEEDS = {'l_hawk': 5203, 'l_bat': 5203, 's_dragon': 5203, 'x_garuda': 5203}   # (retries after a whole animal came out)   # (keep: the approved sample's seed is reused for the other directions)
 TAIL = (', a pair of wings only, no person, no body, no head, an empty gap in the middle between the two wings where a back would be, '
         'symmetrical, both wings spread wide and slightly raised, seen from behind and slightly above like a classic 2D top-down RPG, '
         'not isometric, no ground, no background, pixel art, soft shading, readable at small size')
@@ -35,7 +35,7 @@ WINGS = {   # tier: L = Legend (no aura) · S = SL (thin aura, code) · X = Limi
     # 🏮 12.12 promo (director 8 Dec: Limited, something new — lanterns and fireworks)
     'x_lantern': 'a very wide wing span, much wider than tall, a left wing and a right wing stretched far out to each side with empty space between them, each long wing made of many small glowing paper sky lanterns in red, orange and gold strung along thin dark bamboo wing bones like feathers, warm light glowing through the paper, tiny golden firework sparkles at the wing tips',
     # 🤝 invite reward (director 9 Dec: "the wing repeats — a new one"): Starbond family, constellations, not like x_cosmos (filled night sky) or s_moon
-    'x_star': 'see-through constellation wings with NO feathers: each wing is only a star chart, many small glowing teal and white stars joined by thin straight gold lines into the outline of a wing, dark empty gaps between the lines, one big glowing gold four-pointed star at the top of each wing',
+    'x_star': 'two wings drawn as glowing star constellations: thin bright gold lines connect many small glowing teal and white stars into the outlines of long feathers, soft translucent teal light inside each feather shape, a bigger gold star at each wing tip',   # (director 9 Dec picked this first take: white-teal feathers, gold inner feathers)
     'x_fallen': 'large fallen angel wings, the left wing pure white feathers and the right wing pure black feathers, a thin golden edge on both',
 }
 # the other views (W, SW, NW = mirrored E, SE, NE). Colours come from the approved front picture (color_image).
