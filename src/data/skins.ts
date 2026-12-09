@@ -26,6 +26,11 @@ export const SKINS: SkinDef[] = [   // (take 2, director 24 Nov: SL grand fantas
   { id: 'sk_a_dm', cls: 'archer', tier: 'lt', ev: 'shop', grand: 2, name: 'พรานปีศาจทมิฬ', fire: [0xff1a3a, 0xb030ff, 0xff6a8a], smoke: 0x0a0410, glow: 0xd01a5a },
   { id: 'sk_m_dm', cls: 'mage', tier: 'lt', ev: 'shop', grand: 2, name: 'จอมเวทปีศาจทมิฬ', fire: [0xff1a3a, 0xb030ff, 0xff6a8a], smoke: 0x0a0410, glow: 0xd01a5a },
   { id: 'sk_t_dm', cls: 'cleric', tier: 'lt', ev: 'shop', grand: 2, name: 'ขุนพลปีศาจทมิฬ', fire: [0xff1a3a, 0xb030ff, 0xff6a8a], smoke: 0x0a0410, glow: 0xd01a5a },
+  // 🤝 (director 9 Dec) the invite-a-friend reward, every class at 5 real friends (systems/refer.ts) — never in a box or a shop
+  { id: 'sk_s_fr', cls: 'sword', tier: 'lt', ev: 'invite', name: 'ผู้พิทักษ์ดวงดาว', fire: [0x5ae8d0, 0xfff2b0, 0xffffff], smoke: 0x0a2a2a, glow: 0x5ae8d0 },
+  { id: 'sk_a_fr', cls: 'archer', tier: 'lt', ev: 'invite', name: 'พรานดวงดาว', fire: [0x5ae8d0, 0xfff2b0, 0xffffff], smoke: 0x0a2a2a, glow: 0x5ae8d0 },
+  { id: 'sk_m_fr', cls: 'mage', tier: 'lt', ev: 'invite', name: 'จอมเวทดวงดาว', fire: [0x5ae8d0, 0xfff2b0, 0xffffff], smoke: 0x0a2a2a, glow: 0x5ae8d0 },
+  { id: 'sk_t_fr', cls: 'cleric', tier: 'lt', ev: 'invite', name: 'ขุนพลดวงดาว', fire: [0x5ae8d0, 0xfff2b0, 0xffffff], smoke: 0x0a2a2a, glow: 0x5ae8d0 },
 ];
 export const SKIN_BY_ID: Record<string, SkinDef> = Object.fromEntries(SKINS.map(s => [s.id, s]));
 export const skinsOf = (cls: ClassId) => SKINS.filter(s => s.cls === cls);

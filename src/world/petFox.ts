@@ -8,7 +8,7 @@ import snakeUrl from '../assets/td/pet_snake.webp?url';
 import fairyUrl from '../assets/td/pet_fairy.webp?url';
 /** 🐍 the ground pets that use this walker: the season fox, the OBT gift snake (the same sheet layout) */
 export type GroundPet = 'fox' | 'snake' | 'fairy';   // (🧚 the fairy uses the same walker, flying a little above the ground)
-const SHEET: Record<GroundPet, { key: string; url: string; scale: number; fps: number }> = { fox: { key: 'pet_fox', url: foxUrl, scale: 0.5, fps: 14 }, snake: { key: 'pet_snake', url: snakeUrl, scale: 0.46, fps: 11 }, fairy: { key: 'pet_fairy', url: fairyUrl, scale: 0.42, fps: 12 } };
+const SHEET: Record<GroundPet, { key: string; url: string; scale: number; fps: number }> = { fox: { key: 'pet_fox', url: foxUrl, scale: 0.5, fps: 14 }, snake: { key: 'pet_snake', url: snakeUrl, scale: 0.46, fps: 11 }, fairy: { key: 'pet_fairy', url: fairyUrl, scale: 0.56, fps: 12 } };
 
 export const FOX_KEY = 'pet_fox';
 const FS = 64;
@@ -92,7 +92,7 @@ export class FoxPet {
     this.sh.setPosition(x, y + 1).setDepth(y - 1).setVisible(visible);
     if (!this.sp) return;
     if (this.kind === 'fairy') {   // 🧚 flies: above its shadow, bobbing, wings always beating (the 'walk' is its hover loop)
-      const fy = y - 20 + Math.round(Math.sin(now / 320) * 3);
+      const fy = y - 16 + Math.round(Math.sin(now / 320) * 3);
       this.sh.setScale(0.6).setAlpha(0.6);
       this.sp.setPosition(x, fy).setDepth(y + 30).setVisible(visible);
       const k = `fairy_w${this.d}`; if (this.sp.anims.currentAnim?.key !== k || !this.sp.anims.isPlaying) this.sp.play(k, true);
