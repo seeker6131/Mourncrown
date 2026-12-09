@@ -62,6 +62,7 @@ import { play } from '../net/play';
 import { accountToken, SERVER, googleLinked, accountName } from '../net/cloud';
 import { askName } from '../net/namePrompt';
 import { uiOpt } from '../core/uiOptions';
+import { enterSaver } from '../ui/powerSave';
 import { hideWait } from '../core/wait';
 import { WC, joinFoe } from '../world/warClient';
 import { AC, altarFetch, altarLiveC, altarNext } from '../ui/altarClient';
@@ -648,6 +649,12 @@ ${tr('ตีกันได้ทุกคน')}`, 7.5, '#ffb0a0', { backgroundC
         ob.add([...(glow ? [glow] : []), og, ot, oz]); this.root.add(ob);
         const offT = () => { const o = (S() as { off?: { end?: number } }).off; ot.setText(o?.end ? '🎁 รับรางวัล' : o ? '🌙 เปิดอยู่' : '🌙 ออฟไลน์'); };   // (24 Nov: was set once — stayed 'on' after claiming)
         offT(); bus.on(EV.STATE_CHANGED, offT); this.events.once('shutdown', () => bus.off(EV.STATE_CHANGED, offT)); }
+      // 💤 power-save screen on the game screen (director 9 Dec: free and VIP alike) — left of the offline button
+      { const sb = this.add.container(x - 66, y - 31), sg = this.add.graphics(), st2 = k.text(0, 0, '💤 พักจอ', 8, '#d8e0ff').setOrigin(0.5);
+        sg.fillStyle(0x1a2040, 0.92).fillRoundedRect(-28, -13, 56, 26, 7).lineStyle(1.5, 0x7a8ad8, 1).strokeRoundedRect(-28, -13, 56, 26, 7);
+        const sz = this.add.zone(0, 0, 56, 26).setInteractive();
+        sz.on('pointerup', () => { sfx.click(); saveGame(S()); enterSaver(this.game); });
+        sb.add([sg, st2, sz]); this.root.add(sb); }
       // guild war: switch between watching / fighting in our village and the enemy's (shown only while a war is on)
       this.warBtn = this.add.container(x - 28, y - 34); this.warBg = this.add.graphics(); this.warTx = k.text(0, 0, '', 8.5, '#ffffff').setOrigin(0.5);
       const wz = this.add.zone(0, 0, 110, 26).setInteractive(); wz.on('pointerup', () => { sfx.click(); bus.emit('td:warSwap'); });

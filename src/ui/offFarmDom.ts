@@ -56,7 +56,7 @@ export function openOffFarm(_here = 0) {
         <option value="0">⬆ สูงสุดที่ปลดล็อค (อัตโนมัติ)</option>${Array.from({ length: top }, (_, i) => top - i).map(m => `<option value="${m}">${m} • ${esc(STAGES[m - 1].land.name)}</option>`).join('')}</select><br>
       <span class="mapnote" style="color:#c8e8ff"></span><br>
       🛡 ถ้าฮีโร่สู้แผนที่ที่เลือกไม่ไหว ระบบลดแผนที่ให้เอง<br>
-      ⏱ นับสูงสุด <b>${hours} ชั่วโมง</b>${vip ? ' 👑 VIP' : ` (👑 VIP ${OFF_HOURS.vip} ชม. + ล่าได้มากกว่า)`}<br>
+      ⏱ ${vip ? '<b>👑 VIP ไม่จำกัดเวลา</b>' : `นับสูงสุด <b>${hours} ชั่วโมง</b> (👑 VIP ไม่จำกัดเวลา)`}<br>
       ${food > 0 ? `🍖 ใช้เสบียงราว <b>${num(food)}</b>/ชม. (มี ${num(s.res.food)})${vip ? ' — 👑 ไม่พอ ระบบซื้อให้ด้วยทอง' : ' — ไม่พอ = ได้น้อยลง'}` : '🍖 ไม่ต้องใช้เสบียง'}<br>
       ⚡ แรงเก็บของ ${num(energyLeft(s))} • แรงล่า ${num(huntLeft(s))}<br>
       🎒 กระเป๋าว่าง <b${free < 10 ? ' style="color:#ffb080"' : ''}>${free} ช่อง</b>${free < 10 ? ' — เต็มแล้วของที่เกินจะขายเป็นทอง (เคลียร์กระเป๋าก่อนออก)' : ''}

@@ -17,6 +17,14 @@ describe('🌙 offline farming (server rules)', () => {
     const r = offSettle(s, now + 20 * 3600000, rnd)!; expect(r.mins).toBe(OFF_HOURS.free * 60); expect(r.kills).toBeGreaterThan(0); expect(r.exp).toBeGreaterThan(0);
     expect(offSettle(s, now + 21 * 3600000, rnd)).toBeNull();
   });
+  it('(9 Dec) full rate: free 4 hours, VIP a whole day counted; a huge overflow of plain gear is broken down, never sold', () => {
+    const now = 1e12, f = hero(60); offStart(f, 20, now); const a = offSettle(f, now + 24 * 3600000, rnd)!;
+    expect(a.mins).toBe(4 * 60); expect(a.kills).toBe(4 * 60 * 15);
+    const v = hero(60) as ReturnType<typeof hero> & { vipUntil?: number }; v.vipUntil = now + 3 * 864e5; offStart(v, 20, now);
+    const b = offSettle(v, now + 24 * 3600000, rnd)!; expect(b.mins).toBe(24 * 60); expect(b.kills).toBe(24 * 60 * 15);
+    const letters = (v as unknown as { mail?: { loot?: { id: string }[] }[] }).mail ?? [];
+    expect(letters.reduce((n, m) => n + (m.loot?.length ?? 0), 0)).toBeLessThan(400);
+  });
   it('a map the hero may not enter becomes the highest open one', () => {
     const s = hero(15); const r = offStart(s, 50, 0) as { n: number }; expect(r.n).toBeLessThan(50); expect(r.n).toBeGreaterThan(0);
   });
@@ -33,10 +41,10 @@ describe('🌙 offline farming: VIP food, tiredness, stamina tonics (director 23
     expect(q.bought).toBe(0); expect(q.hungry).toBe(true);
   });
   it('a long trip tires the hero; tonics in the bag are drunk (daily limit) when allowed', () => {
-    const now = 1e12, a = hero(90); energy(a, now).gather = 1100; energy(a, now).hunt = 480; addItem(a, 'tonic_stamina', 5);
+    const now = 1e12, a = hero(90) as ReturnType<typeof hero> & { vipUntil?: number }; a.vipUntil = now + 864e5; energy(a, now).gather = 1100; energy(a, now).hunt = 480; addItem(a, 'tonic_stamina', 5);
     offStart(a, 40, now, true); const r = offSettle(a, now + 8 * 3600000, rnd)!;
     expect(r.tonics).toBeGreaterThan(0); expect(r.tonics).toBeLessThanOrEqual(TONIC_DAY);
-    const b = hero(90); energy(b, now).gather = 1100; energy(b, now).hunt = 480; addItem(b, 'tonic_stamina', 5);
+    const b = hero(90) as ReturnType<typeof hero> & { vipUntil?: number }; b.vipUntil = now + 864e5; energy(b, now).gather = 1100; energy(b, now).hunt = 480; addItem(b, 'tonic_stamina', 5);
     offStart(b, 40, now, false); const q = offSettle(b, now + 8 * 3600000, rnd)!;
     expect(q.tonics).toBe(0); expect(q.tired).toBe(true); expect(q.wood + q.stone).toBeLessThan(r.wood + r.stone);
   });

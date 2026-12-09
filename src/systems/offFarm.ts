@@ -20,9 +20,9 @@ import { lootOpt, disMatch, dismantleYield, lootSkip } from './lootOpt';
 
 export const OFF_LV = 15;
 /** monsters a minute while away (playing by hand is several times more) */
-export const OFF_KPM = { free: 2, vip: 3.5 };
+export const OFF_KPM = { free: 15, vip: 15 };   // (director 9 Dec: "full" — about the server's average real play a minute; secret)
 /** the longest one trip counts */
-export const OFF_HOURS = { free: 8, vip: 12 };
+export const OFF_HOURS = { free: 4, vip: 168 };   // (director 9 Dec: free 4 hours at full rate; VIP unlimited — a week is only the safety stop)
 /** 🪵🪨🍖 what the hero gathers on the way, a minute (grows with the level; VIP x1.75) — far less than gathering by hand */
 export const OFF_RES = { wood: 1.2, stone: 1, food: 0.8 };
 /** ⚡ (director 23 Nov) tiredness counts on a trip too: wood / stone cost gather energy, meat hunt energy (units per point) */
@@ -30,7 +30,7 @@ export const OFF_GATHER_PER = 2, OFF_MEAT_PER = 3;
 /** 👑 VIP: food that runs short on a trip is bought from the shop with gold (the ration's price) */
 export const OFF_FOOD_PRICE = itemDef('ration').price / (itemDef('ration').food ?? 20);
 /** at most this many kills worked out in one go (server time) */
-export const OFF_MAX_KILLS = 3000;
+export const OFF_MAX_KILLS = 160000;   // (a week at the full rate ≈ 1 s of server time)
 
 /** armed = switched on, waiting for the player to leave; at = counting since (left the game); end = came back (to claim) */
 export type OffTrip = { armed?: boolean; at?: number; n?: number; tonic?: boolean; end?: number; /** the map picked (0 = the highest open) */ pick?: number; /** the map it would have been, when lowered for safety */ want?: number };
@@ -111,7 +111,7 @@ export function offSettle(s: GameState, now: number, rnd: () => number = Math.ra
     if (buy > 0) { s.gold -= cost; s.res.food += buy; res.bought = buy; res.boughtGold = cost; }
   }
   const eat = Math.min(s.res.food, Math.ceil(need));
-  s.res.food -= eat; res.food = eat; const part = need > 0 ? Math.max(0.25, eat / need) : 1; res.hungry = part < 1;
+  s.res.food -= eat; res.food = eat; const part = need > 0 ? Math.min(1, Math.max(0.25, eat / need)) : 1; res.hungry = part < 1;   // (rounding the food up never counts as more than the trip)
   const kills = Math.min(OFF_MAX_KILLS, Math.floor(mins * (vip ? OFF_KPM.vip : OFF_KPM.free) * part));
   const got: { id: string; qty: number; gear?: { rar?: number; aff?: { k: string; v: number }[]; set?: string } }[] = [];
   const give = (id: string, qty: number, gear?: { rar?: number; aff?: { k: string; v: number }[]; set?: string }) => { got.push({ id, qty, gear }); return true; };
@@ -165,6 +165,15 @@ export function offSettle(s: GameState, now: number, rnd: () => number = Math.ra
   for (const g of got) {
     if (addItem(s, g.id, g.qty, 0, g.gear)) note(sum, g);
     else { note(gone, g); const l = loot.find(q => !g.gear && !q.rar && q.id === g.id); if (l) l.qty += g.qty; else loot.push({ id: g.id, qty: g.qty, ...(g.gear ?? {}) }); }
+  }
+  // (9 Dec: long full-rate trips) a bag-full overflow of thousands of plain gear would swell the save: past 300 letters' worth,
+  //  gear below Super Rare that did not fit is broken down into shards / cores (never sold; set pieces kept)
+  if (loot.filter(l => itemDef(l.id) && isGear(itemDef(l.id))).length > 300) {
+    let shards = 0, cores = 0, n = 0;
+    for (let i = loot.length - 1; i >= 0; i--) { const l = loot[i], d = itemDef(l.id), rar = l.rar ?? d.rarity;
+      if (!isGear(d) || rar >= 3 || l.set) continue; const y = dismantleYield(d.rarity); shards += y.shards * l.qty; cores += y.cores * l.qty; n += l.qty; loot.splice(i, 1); }
+    if (shards) loot.push({ id: 'mana_shard', qty: shards }); if (cores) loot.push({ id: 'ancient_core', qty: cores }); if (n) res.dis = (res.dis ?? 0) + n;
+    gone.clear(); for (const l of loot) note(gone, { id: l.id, qty: l.qty, ...(isGear(itemDef(l.id)) ? { gear: { rar: l.rar ?? itemDef(l.id).rarity } } : {}) });   // (the letter's list as it now is)
   }
   if (gone.size) {   // 📬 (director 24 Nov) never sold: into a letter, claimed bit by bit as the bag has room
     res.mailItems = [...gone.values()].sort((a, b) => b.rar - a.rar || b.qty - a.qty);
