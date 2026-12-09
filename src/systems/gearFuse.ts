@@ -17,9 +17,9 @@ import { weekEvFuseK } from './weekEv';
 export const fuseGold = (r: number, now = Date.now()) => Math.round((FUSE_GOLD[r] ?? 0) * weekEvFuseK(now));
 
 /** pieces needed at least, by the rarity put in (Rare / Super Rare / Legend) */
-export const FUSE_NEED: Record<number, number> = { 2: 10, 3: 10, 4: 10, 5: 3 };
+export const FUSE_NEED: Record<number, number> = { 2: 10, 3: 10, 4: 10, 5: 6 };
 /** 💠 (director 9 Dec, player hyaii: "SL → SL set") SL pieces that are not set pieces: 3–6 of them become ONE SL set piece
- *  (or, short of luck, a fresh SL piece) — the rarity stays SL, SSL is never made here */
+ *  (director 9 Dec, later: "100% — exactly 6, fewer does not work") exactly 6 plain SL → one SL set piece, always — the rarity stays SL, SSL is never made here */
 export const FUSE_SL = 5;
 /** at most this many pieces in one fusion (the extra ones only raise the set chance) */
 export const FUSE_MAX = 30;
@@ -30,10 +30,10 @@ export const fuseOut = (r: number) => r === FUSE_SL ? FUSE_SL : r + 1;
 /** gold for one fusion, by the rarity put in */
 export const FUSE_GOLD: Record<number, number> = { 2: 5000, 3: 20000, 4: 100000, 5: 300000 };
 /** (secret) the chance the new piece is a set piece: with the fewest pieces → with FUSE_MAX pieces, by the rarity put in */
-const SET_LO: Record<number, number> = { 2: 0.05, 3: 0.08, 4: 0.1, 5: 0.3 }, SET_HI: Record<number, number> = { 2: 0.4, 3: 0.5, 4: 0.6, 5: 1 };
-export const fuseSetChance = (r: number, n: number) => SET_LO[r] === undefined ? 0 : SET_LO[r] + (SET_HI[r] - SET_LO[r]) * Math.max(0, Math.min(1, (n - FUSE_NEED[r]) / (fuseMax(r) - FUSE_NEED[r])));
+const SET_LO: Record<number, number> = { 2: 0.05, 3: 0.08, 4: 0.1, 5: 1 }, SET_HI: Record<number, number> = { 2: 0.4, 3: 0.5, 4: 0.6, 5: 1 };
+export const fuseSetChance = (r: number, n: number) => SET_LO[r] === undefined ? 0 : SET_LO[r] + (SET_HI[r] - SET_LO[r]) * Math.max(0, Math.min(1, (n - FUSE_NEED[r]) / Math.max(1, fuseMax(r) - FUSE_NEED[r])));
 /** the luck bar (0–1) shown in the smelter — how far from the fewest to the most pieces */
-export const fuseLuck = (r: number, n: number) => FUSE_NEED[r] ? Math.max(0, Math.min(1, (n - FUSE_NEED[r]) / (fuseMax(r) - FUSE_NEED[r]))) : 0;
+export const fuseLuck = (r: number, n: number) => FUSE_NEED[r] ? (fuseMax(r) === FUSE_NEED[r] ? 1 : Math.max(0, Math.min(1, (n - FUSE_NEED[r]) / (fuseMax(r) - FUSE_NEED[r])))) : 0;
 export type FuseFail = 'count' | 'item' | 'equipped' | 'blessed' | 'rarity' | 'mixed' | 'slot' | 'gold';
 /** can this piece go in: gear of Rare / Super Rare / Legend (set pieces too), not worn, not blessed, not GOD */
 export function fuseOk(s: GameState, uid: number): FuseFail | null {

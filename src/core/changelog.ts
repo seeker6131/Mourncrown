@@ -7,7 +7,7 @@ export const NEWS: { id: number; date: string; items: string[]; /** not shown af
   { id: 76, date: '9 ธ.ค.', items: [   // (director 9 Dec: "the rest — deploy with a popup": the weekend event, SL → SL set, the invite)
     "🎉 ใหม่! กิจกรรมสุดสัปดาห์ — ทุกเสาร์–อาทิตย์ ทั้งเซิร์ฟ เปลี่ยนธีมทุกสัปดาห์",
     "⭐ สุดสัปดาห์นี้ (12–13 ธ.ค.): EXP +50% • สัปดาห์ถัดไป: 💰 ทองจากมอน +50% • แล้วต่อด้วย 🔥 โรงหลอมลดราคา 50%",
-    "💠 โรงหลอม: SL ธรรมดา 3–6 ชิ้น ➜ SL ชิ้นเซ็ต! ใส่ครบ 6 ชิ้น = ได้ชิ้นเซ็ตแน่นอน (ตามที่ผู้เล่นเสนอ ขอบคุณครับ)",
+    "💠 โรงหลอม: SL ธรรมดา ครบ 6 ชิ้น ➜ SL ชิ้นเซ็ต 100%! (ตามที่ผู้เล่นเสนอ ขอบคุณครับ)",
     "🤝 ชวนเพื่อน: เพื่อนถึง Lv15 ได้ปีกดาราสหาย • Lv25 สกินดวงดาว • Lv35 💎100 — ได้ทั้งคนชวนและเพื่อน",
   ] },
   { id: 75, date: '9 ธ.ค.', items: [   // (director 9 Dec: the invite event, the new players' VIP day, the alt-account warning)

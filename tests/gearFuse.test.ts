@@ -52,8 +52,9 @@ import { fuseMax, fuseOut, FUSE_SL } from '../src/systems/gearFuse';
 import { describe as d2, it as it2, expect as ex2 } from 'vitest';
 d2('💠 SL → SL set', () => {
   it2('the rules', () => {
-    ex2(FUSE_NEED[FUSE_SL]).toBe(3); ex2(fuseMax(FUSE_SL)).toBe(6); ex2(fuseOut(FUSE_SL)).toBe(FUSE_SL); ex2(fuseOut(4)).toBe(5);
-    ex2(fuseSetChance(FUSE_SL, 3)).toBeLessThan(fuseSetChance(FUSE_SL, 5)); ex2(fuseSetChance(FUSE_SL, 6)).toBe(1);
+    ex2(FUSE_NEED[FUSE_SL]).toBe(6); ex2(fuseMax(FUSE_SL)).toBe(6); ex2(fuseOut(FUSE_SL)).toBe(FUSE_SL); ex2(fuseOut(4)).toBe(5);
+    ex2(fuseSetChance(FUSE_SL, 6)).toBe(1);
+    { useMem(newMem()); const s = startNewGame(); s.gold = 1e6; s.inventory = []; ex2(go(s, fill(s, 5, 5), 'armor').refused).toBe('count'); ex2(s.inventory.length).toBe(5); }   // (5 = nothing happens, nothing lost)
     ex2(fuseMax(2)).toBe(FUSE_MAX);
   });
   it2('6 plain SL → one SL set piece, the gold goes', () => {
