@@ -12,6 +12,9 @@ import { DROP_SETS } from '../data/sets';
 import { isEquipped, addItem } from './inventory';
 import { GEAR_BASES, makeGear, rarOf } from './loot';
 import { GOD_IDS } from './divine';
+import { weekEvFuseK } from './weekEv';
+/** the gold of one fusion now (🎉 the smelter weekend: half price) */
+export const fuseGold = (r: number, now = Date.now()) => Math.round((FUSE_GOLD[r] ?? 0) * weekEvFuseK(now));
 
 /** pieces needed at least, by the rarity put in (Rare / Super Rare / Legend) */
 export const FUSE_NEED: Record<number, number> = { 2: 10, 3: 10, 4: 10, 5: 3 };
@@ -49,7 +52,7 @@ export function fuseCheck(s: GameState, uids: number[], slot: string): FuseFail 
   if (uids.some(u => rOf(s, u) !== r)) return 'mixed';
   if (uids.length < FUSE_NEED[r] || uids.length > fuseMax(r)) return 'count';
   if (!(GEAR_SLOTS as string[]).includes(slot)) return 'slot';
-  if (s.gold < FUSE_GOLD[r]) return 'gold';
+  if (s.gold < fuseGold(r)) return 'gold';
   return null;
 }
 /** the bases a fusion can give: next rarity, that slot, the hero's own class line (or for every class) */
@@ -62,8 +65,8 @@ export function gearFuse(s: GameState, uidsIn: unknown, slotIn: unknown, rnd: ()
   if (!pool.length) return { refused: 'slot' as FuseFail };
   const b = pool[Math.floor(rnd() * pool.length)], g = makeGear(rnd, b.id);
   const set = rnd() < fuseSetChance(r, uids.length) ? DROP_SETS[Math.floor(rnd() * DROP_SETS.length) % DROP_SETS.length] : undefined;
-  s.inventory = s.inventory.filter(i => !uids.includes(i.uid)); s.gold -= FUSE_GOLD[r];
+  s.inventory = s.inventory.filter(i => !uids.includes(i.uid)); const cost = fuseGold(r); s.gold -= cost;
   addItem(s, b.id, 1, 0, { ...g, ...(set ? { set } : {}) });   // (room is there: the pieces just left)
   const it = s.inventory[s.inventory.length - 1];
-  return { ok: true as const, id: b.id, uid: it.uid, rar: fuseOut(r), gold: FUSE_GOLD[r], used: uids.length, slot: slot as EquipSlot, ...(set ? { set } : {}) };
+  return { ok: true as const, id: b.id, uid: it.uid, rar: fuseOut(r), gold: cost, used: uids.length, slot: slot as EquipSlot, ...(set ? { set } : {}) };
 }

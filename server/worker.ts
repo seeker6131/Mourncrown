@@ -793,6 +793,12 @@ export default {
           return json(req, { rows: await all('SELECT p.at, p.kind, p.detail, p.id, a.name FROM probes p LEFT JOIN accounts a ON a.id = p.id WHERE p.at > ? ORDER BY p.at DESC LIMIT 300', since),
             day: await all('SELECT kind, COUNT(*) AS n, COUNT(DISTINCT id) AS who FROM probes WHERE at > ? GROUP BY kind', day) });
         }
+        if (path === '/admin/refs') {   // 🤝 (director 9 Dec) every invite: who invited whom, the friend's level, the steps paid, the same-network / quick-signup warnings
+          const rows = await all(`SELECT r.inviter, r.invitee, r.at, r.lv10, r.lv30, ai.name AS iname, af.name AS fname, af.created AS fcreated, ai.created AS icreated, af.banned AS fban, ai.banned AS iban,
+            (ai.ip_hash IS NOT NULL AND ai.ip_hash = af.ip_hash) AS sameNet, CAST(json_extract(s.data, '$.level') AS INTEGER) AS lv, af.seen AS fseen
+            FROM referrals r LEFT JOIN accounts ai ON ai.id = r.inviter LEFT JOIN accounts af ON af.id = r.invitee LEFT JOIN saves s ON s.id = r.invitee ORDER BY r.at DESC LIMIT 500`);
+          return json(req, { now, rows });
+        }
         if (path === '/admin/flags') return json(req, { rows: await all('SELECT f.at, f.what, f.detail, f.id, a.name FROM flags f LEFT JOIN accounts a ON a.id = f.id WHERE f.at >= ? ORDER BY f.at DESC LIMIT 200', await wipeAt(env)) });   // (OBT only)
         if (path === '/admin/reports') return json(req, { rows: await all('SELECT r.at, r.room, r.text, r.target, t.name AS target_name, t.muted_until, b.name AS by_name FROM reports r LEFT JOIN accounts t ON t.id = r.target LEFT JOIN accounts b ON b.id = r.by_id WHERE r.at >= ? ORDER BY r.at DESC LIMIT 200', await wipeAt(env)) });   // (OBT only)
         if (path === '/admin/items') return json(req, { items: Object.values(ITEMS).map(i => ({ id: i.id, name: i.name, type: i.type, rarity: i.rarity, stack: !!i.stack, cls: i.cls ?? '' })) });

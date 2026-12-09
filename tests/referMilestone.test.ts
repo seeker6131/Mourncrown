@@ -9,7 +9,7 @@ describe('🤝 invite steps', () => {
   });
   test('looks come once, diamonds every time', () => {
     const s: Parameters<typeof refStep>[0] = { cls: 'mage', diamonds: 5 };
-    expect(refStep(s, 0)).toEqual(['wing', 'fairy']); expect(s.wings).toEqual([REF_WING]); expect(s.pets).toEqual(['fairy']);
+    expect(refStep(s, 0)).toEqual(['wing']); expect(s.wings).toEqual([REF_WING]); expect(s.pets).toBeUndefined();
     expect(refStep(s, 0)).toEqual([]);
     expect(refStep(s, 1)).toEqual(REF_SKINS); expect(s.skinOn?.mage).toBe('sk_m_fr');
     expect(refStep(s, 1)).toEqual([]);
@@ -17,7 +17,7 @@ describe('🤝 invite steps', () => {
     expect(refStep(s, 7)).toEqual([]);
   });
   test('the note names what came', () => {
-    expect(refStepText(0, ['wing', 'fairy'])).toContain('ปีกดาราสหาย');
+    expect(refStepText(0, ['wing'])).toContain('ปีกดาราสหาย');
     expect(refStepText(2, ['dia'])).toContain(String(REF_STEP_DIA));
   });
 });

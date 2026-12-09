@@ -69,6 +69,8 @@ import { AC, altarFetch, altarLiveC, altarNext } from '../ui/altarClient';
 import { eggLiveC, eggsOf, eggLeft } from '../ui/eggClient';
 import eggSignPng from '../assets/event/egg_sign.png';
 import inviteGiftPng from '../assets/invite/gift.png';
+import weekBannerPng from '../assets/invite/weekend_banner.png?url';   // 🎉 (the weekend event sign — PixelLab)
+import { weekEvNow, weekEvNext, WEEK_EV_NAME } from '../systems/weekEv';
 import inviteBannerPng from '../assets/invite/banner.png?url';   // 🤝 (director 9 Dec: a nice banner button — PixelLab)
 import { invitePics } from '../ui/invitePics';
 import { loadAtlas, unpackAtlas } from '../world/atlas';
@@ -448,6 +450,32 @@ export class TdUIScene extends Phaser.Scene {
     };
     this.time.delayedCall(500, build);
   }
+  /** 🎉 the weekend event sign (systems/weekEv.ts): under the invite banner, from Friday to the end of Sunday (Thai time) */
+  weekEvBtnInit() {
+    const build = () => {
+      if (!this.sys.isActive() || !this.root?.active) return;
+      if (!this.textures.exists('wk_banner')) { this.load.image('wk_banner', weekBannerPng); this.load.once('complete', build); this.load.start(); return; }
+      ensureDot(this);
+      const k = this.kit, c = this.add.container(72, 180);
+      const bn = this.add.image(0, 0, 'wk_banner'); bn.setScale(124 / bn.width);
+      const sp = this.add.particles(0, 0, 'fx_skin_dot', { x: { min: -54, max: 54 }, y: { min: -10, max: 10 }, speedY: { min: -20, max: -6 }, lifespan: 900, scale: { start: 0.1, end: 0 }, alpha: { start: 1, end: 0 }, tint: [0xffd84a, 0xff9a3a, 0xffffff], frequency: 160, blendMode: 'ADD' });
+      const lb = k.text(0, -1, '', 7.2, '#fff2c0', { fontStyle: 'bold', align: 'center', stroke: '#3a0a10', strokeThickness: 2 }).setOrigin(0.5);
+      const z = this.add.zone(0, 0, 124, 50).setInteractive({ useHandCursor: true });
+      z.on('pointerup', () => { sfx.click(); const e = weekEvNow(), nx = weekEvNext();
+        bus.emit(EV.TOAST, e ? `🎉 ${tr('กิจกรรมสุดสัปดาห์')}: ${tr(WEEK_EV_NAME[e.kind])} — ${tr('ทั้งเซิร์ฟ ถึงคืนวันอาทิตย์')}` : `🎉 ${tr('สุดสัปดาห์นี้')}: ${tr(WEEK_EV_NAME[nx.kind])} (${tr('เสาร์–อาทิตย์')})`, '#ffe7a0'); });
+      c.add([bn, sp, lb, z]); this.root.add(c);
+      const fmt = (ms: number) => { const m = Math.max(0, Math.floor(ms / 60000)), h = Math.floor(m / 60); return h >= 24 ? `${Math.floor(h / 24)} ${tr('วัน')} ${h % 24} ${tr('ชม.')}` : `${h} ${tr('ชม.')} ${m % 60} ${tr('นาที')}`; };
+      const upd = () => {
+        if (!c.active) return;
+        const now = Date.now(), e = weekEvNow(now), nx = weekEvNext(now), soon = !e && nx.at - now < 86400000;
+        const on = (!!e || soon) && !wbFlag.on && !fpkFlag.on; c.setVisible(on); if (!on) return;
+        lb.setText(e ? `🎉 ${tr(WEEK_EV_NAME[e.kind])}\n${tr('เหลือ')} ${fmt(e.end - now)}` : `🎉 ${tr('พรุ่งนี้')}: ${tr(WEEK_EV_NAME[nx.kind])}\n${tr('เริ่มใน')} ${fmt(nx.at - now)}`);
+        const ib = this.inviteBtn; c.y = ib?.active && ib.visible ? ib.y + 56 : 122 + (this.promoBtn?.active ? 70 : 0) + (this.eggBtn?.active && this.eggBtn.visible ? 70 : 0);
+      };
+      upd(); this.time.addEvent({ delay: 1000, loop: true, callback: upd });
+    };
+    this.time.delayedCall(700, build);
+  }
   fpkBtn?: Phaser.GameObjects.Container;
   fpkBtnInit() {
     this.fpkBtn = undefined;
@@ -653,6 +681,7 @@ ${tr('ตีกันได้ทุกคน')}`, 7.5, '#ffb0a0', { backgroundC
     this.fpkBtnInit();   // (🩸 Free PK, under it)
     this.eggBtnInit();   // (🥚 the egg event's sign, under them)
     this.inviteBtnInit();   // (🤝 the invite sign, under them all)
+    this.weekEvBtnInit();   // (🎉 the weekend event, under the invite sign)
 
     // AUTO toggle (above the attack button)
     {

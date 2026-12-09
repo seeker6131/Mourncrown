@@ -6,7 +6,7 @@
 export const REF_ON = true;   // (director 9 Dec: "the game is dying — do the invite event now": back on, with looks to earn)
 /** 🤝 (director 9 Dec, second plan: "Lv35 then — 15 wings, 25 skin, 35 100 diamonds, the inviter AND the invited") each invited
  *  friend pays both of them at three of the FRIEND's levels. Looks come once per account; the diamonds come for every friend.
- *  (the fairy, already made for the first plan, rides with the wings — the director can take it out) */
+ *  (the fairy of the first plan is out — director 9 Dec: "take the fairy out"; the ones given stay) */
 export const REF_STEPS = [{ lv: 15, give: 'wing' }, { lv: 25, give: 'skin' }, { lv: 35, give: 'dia' }] as const;
 export const REF_STEP_DIA = 100;
 export const REF_SKINS = ['sk_s_fr', 'sk_a_fr', 'sk_m_fr', 'sk_t_fr'];
@@ -33,7 +33,6 @@ export function refStep(s: { diamonds?: number; pets?: string[]; wings?: string[
   const got: string[] = [], st = REF_STEPS[i]; if (!st) return got;
   if (st.give === 'wing') {
     if (!(s.wings ?? []).includes(REF_WING)) { (s.wings ??= []).push(REF_WING); got.push('wing'); }
-    if (!(s.pets ?? []).includes('fairy')) { (s.pets ??= []).push('fairy'); got.push('fairy'); }
   }
   if (st.give === 'skin') for (const id of REF_SKINS) if (!(s.skins ?? []).includes(id)) {
     (s.skins ??= []).push(id); got.push(id);

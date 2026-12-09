@@ -1,6 +1,7 @@
 // Kill rewards for the top-down stages — pure (no Phaser), randomness comes in as rnd.
 // When the game goes online this runs on the SERVER: the client only reports "I killed monster X in stage N",
 // the server checks it and applies the result. Never trust reward numbers sent by the client.
+import { weekEvGoldK } from './weekEv';   // (🎉 the weekend event)
 import { RAID_EXP_MULT } from './townRaid';
 import type { GameState } from '../core/state';
 import { MONSTERS } from '../data/monsters';
@@ -56,7 +57,7 @@ export function applyKill(s: GameState, stageN: number, mon: StageMon, boss: boo
   // (💰 director 4 Dec "gold burns too fast — the new systems cost a lot": ordinary monsters drop gold 75% of the time (was 60%),
   //  and the divine lands / sky stairs pay ×1.5 more gold on top — where the awakening's gold is earned)
   const gk = !animal && !boss && (isDivine(stageN) || isSky(stageN)) ? DIV_GOLD_K : 1;
-  const gold = animal || (!boss && !elite && rnd() >= GOLD_CHANCE) ? 0 : Math.round(between(rnd, sc.gold[0], sc.gold[1]) * (vip ? 1.3 : 1) * (d.goldBonus ?? 1) * (elite ? 5 : 1) * eg * gk * dsk), exp = Math.round(sc.exp * d.expBonus * (base.animal ? 0.5 : 1) * (elite ? 3 : 1) * eg * (!animal && !boss && isDivine(stageN) ? divPayK(divinePower(s), stageN) : 1));   // (⚜ 4 Dec: high divine power kills fast — each kill pays less EXP)
+  const gold = animal || (!boss && !elite && rnd() >= GOLD_CHANCE) ? 0 : Math.round(between(rnd, sc.gold[0], sc.gold[1]) * (vip ? 1.3 : 1) * (d.goldBonus ?? 1) * (elite ? 5 : 1) * eg * gk * dsk * weekEvGoldK()), exp = Math.round(sc.exp * d.expBonus * (base.animal ? 0.5 : 1) * (elite ? 3 : 1) * eg * (!animal && !boss && isDivine(stageN) ? divPayK(divinePower(s), stageN) : 1));   // (⚜ 4 Dec: high divine power kills fast — each kill pays less EXP)
   s.gold += gold;
   (s as GameState & { tdKills?: number }).tdKills = ((s as GameState & { tdKills?: number }).tdKills ?? 0) + 1;
   wkAdd(s, 'kills', 1);   // (🏆 the weekly board)

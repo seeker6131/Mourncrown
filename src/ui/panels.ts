@@ -9,7 +9,8 @@ import { openSkinTest } from './skinTest';
 import { openSkinChest, skinEventShown } from './skinChest';
 import { openPromoN } from './promoDom';
 import { cvCostOf, cvTarget, cvCheck, CV_LINES } from '../systems/wpnConvert';
-import { FUSE_NEED, FUSE_GOLD, fuseMax, fuseOut, fuseOk, fuseCheck, fuseLuck, fuseSetChance } from '../systems/gearFuse';
+import { weekEvFuseK } from '../systems/weekEv';
+import { FUSE_NEED, fuseGold, fuseMax, fuseOut, fuseOk, fuseCheck, fuseLuck, fuseSetChance } from '../systems/gearFuse';
 import { altarOk, altarPtsOf, ALTAR_SHOP } from '../systems/altar';
 import { AC, altarFetch, altarTake, altarLiveC, altarLeft } from './altarClient';
 import { EC, eggFetch, eggLiveC, eggsOf, eggLeft } from './eggClient';
@@ -1578,7 +1579,7 @@ export class Panels implements GuildHost {
     });
     b('🖥 ปรับ UI & เสียง (แถบเลื่อน)', () => this.open('uiopt'), 0x2a4a5a);
     b(lang() === 'en' ? '🌐 ภาษาไทย' : '🌐 Language: English', () => { saveGame(s); setLang(lang() === 'en' ? 'th' : 'en'); location.reload(); }, 0x2a4a5a);
-    if (REF_ON) b('🤝 ชวนเพื่อน รับนางฟ้า + ปีก + สกิน', () => this.open('refer'), 0x1f5a2a);
+    if (REF_ON) b('🤝 ชวนเพื่อน รับปีก + สกิน + 💎', () => this.open('refer'), 0x1f5a2a);
     if (isAdmin()) b('👑 เปลี่ยนอาชีพ / ร่าง (เทสสกิล)', () => this.open('forms'), 0x5a4a10);
     if (isAdmin()) b('🧪 ห้องเทสสกิน (ท่าทาง + เอฟเฟกต์)', () => { this.close(); openSkinTest(); }, 0x2a6a3a);   // (the director's account only — to test skills and moves)
     // sign out (Google accounts only — a guest who signs out could never come back to that hero)
@@ -2414,7 +2415,7 @@ export class Panels implements GuildHost {
     // the three steps: the FRIEND's level → both get it
     const lvOf = (f: { lv?: number }) => Number(f.lv) || 0, cw = (W - 28 - 16) / 3, cy = y + 94, ch = 104;
     const owned = [(s.wings ?? []).includes(REF_WING), REF_SKINS.every(id => (s.skins ?? []).includes(id)), false];
-    const cards: [string, string, string][] = [['inv_wing', '🪽 ปีกดาราสหาย + 🧚 นางฟ้า', 'ปีก Limited + สัตว์เลี้ยงบิน'], ['inv_skin_' + cls, '✨ สกินผู้พิทักษ์ดวงดาว', 'ได้ครบทุกอาชีพ'], ['', `💎 เพชร ${REF_STEP_DIA}`, 'ได้ทุกครั้ง ทุกเพื่อนที่ถึง']];
+    const cards: [string, string, string][] = [['inv_wing', '🪽 ปีกดาราสหาย', 'ปีก Limited วิ่งเร็วขึ้น'], ['inv_skin_' + cls, '✨ สกินผู้พิทักษ์ดวงดาว', 'ได้ครบทุกอาชีพ'], ['', `💎 เพชร ${REF_STEP_DIA}`, 'ได้ทุกครั้ง ทุกเพื่อนที่ถึง']];
     REF_STEPS.forEach((st, i) => {
       const cx = L + i * (cw + 8), n = d.friends.filter(f => lvOf(f) >= st.lv).length, got = owned[i] || (i === 2 && n > 0);
       const [key, name, line] = cards[i];
@@ -2910,13 +2911,13 @@ export class Panels implements GuildHost {
     // the slot of the new piece
     const sw = (w - 20 - 16) / 5;
     GEAR_SLOTS.forEach((sl, j) => c.add(k.button(x + 10 + j * (sw + 4), y + 128, sw, 20, SLOT_TH[sl], () => { sfx.click(); this.fzSlot = sl; this.rebuild(); }, { size: 7, color: this.fzSlot === sl ? 0x6a4a10 : 0x2a1d12 })));
-    c.add(k.text(x + 10, y + 154, `ราคา: 💰 ${(r ? FUSE_GOLD[r] : 0).toLocaleString()}\nได้ของอาชีพตัวเอง ช่องที่เลือก ออฟสุ่มใหม่ +0\n⚠ ของที่ใส่หายถาวร (รวม + ของชิ้นนั้น) • ของที่สวมใส่ไม่ได้`, 7.5, '#a89878', { lineSpacing: 3, wordWrap: { width: w - 20 } }));
+    c.add(k.text(x + 10, y + 154, `ราคา: 💰 ${(r ? fuseGold(r) : 0).toLocaleString()}${weekEvFuseK() < 1 ? ` (🎉 ${tr("ลด 50% สุดสัปดาห์")})` : ""}\nได้ของอาชีพตัวเอง ช่องที่เลือก ออฟสุ่มใหม่ +0\n⚠ ของที่ใส่หายถาวร (รวม + ของชิ้นนั้น) • ของที่สวมใส่ไม่ได้`, 7.5, '#a89878', { lineSpacing: 3, wordWrap: { width: w - 20 } }));
     const f = this.fzSlot ? fuseCheck(s, this.fzSel, this.fzSlot) : null;
     const td = (this.ui as unknown as { td?: { stageN?: number; dungeon?: unknown } }).td, home = !!td && !td.stageN && !td.dungeon;
     const why = !r ? 'เลือกของก่อน' : n < need ? `ต้องอย่างน้อย ${need} ชิ้น` : !this.fzSlot ? 'เลือกช่องของใหม่' : f === 'gold' ? 'ทองไม่พอ' : f ? 'หลอมไม่ได้' : !home ? 'ใช้ได้ในหมู่บ้านเท่านั้น' : '';
     c.add(k.button(x + 10, y + h - 34, w - 20, 26, why || `🔥 หลอมรวม → ${RARITY_NAMES[fuseOut(r)]}`, () => {
       if (why || this.busyAct || !this.fzSlot) return;
-      if (!confirm(tr(`🔥 ใส่ ${RARITY_NAMES[r]} ${n} ชิ้น${sets ? ` (ชิ้นเซ็ต ${sets})` : ''} + 💰 ${FUSE_GOLD[r].toLocaleString()}\nได้ ${RARITY_NAMES[fuseOut(r)]} 1 ชิ้น (${SLOT_TH[this.fzSlot]})\nของที่ใส่จะหายถาวร (รวม + และขั้นปลุกพลังเทพของชิ้นนั้น) — ยืนยัน?`))) return;
+      if (!confirm(tr(`🔥 ใส่ ${RARITY_NAMES[r]} ${n} ชิ้น${sets ? ` (ชิ้นเซ็ต ${sets})` : ''} + 💰 ${fuseGold(r).toLocaleString()}\nได้ ${RARITY_NAMES[fuseOut(r)]} 1 ชิ้น (${SLOT_TH[this.fzSlot]})\nของที่ใส่จะหายถาวร (รวม + และขั้นปลุกพลังเทพของชิ้นนั้น) — ยืนยัน?`))) return;
       this.busyAct = true; const a = { uids: [...this.fzSel], slot: this.fzSlot };
       const done = (res: unknown) => {
         this.busyAct = false;

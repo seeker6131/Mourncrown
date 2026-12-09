@@ -126,6 +126,7 @@ const TABS = [
   ['econ', '💰', 'เศรษฐกิจ', 'เงิน & เศรษฐกิจ', 'ทองในเกมเฟ้อหรือฝืด • ทองมาจากไหน/ไปไหน • ใครได้ทองมากสุด (แตะเพื่อดูที่มา) • ราคาตลาด • เลือกดู วันนี้ / 7 วัน / 30 วัน'],
   ['market', '🏪', 'ตลาด', 'เงิน & เศรษฐกิจ', 'ของที่ผู้เล่นลงขายในตลาดกลาง ทั้งที่วางขาย ขายแล้ว และหมดเวลา (ดูอย่างเดียว)'],
   ['guilds', '🏛', 'กิลด์', 'ชุมชน', 'รายชื่อกิลด์ทั้งหมด หัวหน้า สมาชิก เลเวลหอกิลด์ คะแนนสัปดาห์ และโล่ (ดูอย่างเดียว)'],
+  ['refs', '🤝', 'ยอดชวนเพื่อน', 'ชุมชน', 'ทุกคู่ที่ชวนกัน: คนชวน เพื่อน เลเวลเพื่อน รางวัลแต่ละขั้นจ่ายแล้วหรือยัง • ⚠ เครือข่ายเดียวกัน / สมัครถี่ผิดปกติ = น่าสงสัยปั๊มไอดี • กดชื่อเพื่อเปิดผู้เล่น'],
   ['ann', '📢', 'ประกาศในเกม', 'เครื่องมือแอดมิน', 'ข้อความสั้นขึ้นแถบทองใต้ชื่อแผนที่ของทุกคน ไม่บังจอ • ใช้แจ้งปิดปรับปรุง กิจกรรม • ตั้งเวลาแสดงได้ ยกเลิกได้'],
   ['mail', '📬', 'จดหมายถึงทุกคน', 'เครื่องมือแอดมิน', 'ส่งจดหมาย + ของ (ทอง ทรัพยากร ไอเทม) ให้ผู้เล่นทุกคน ใช้แจกรางวัล/ชดเชย • ⚠ ส่งแล้วยกเลิกไม่ได้ • ส่งให้รายคน: ไปที่หน้าผู้เล่น'],
   ['raid', '⚔', 'มอนบุกหมู่บ้าน', 'เครื่องมือแอดมิน', 'มอนบุกหมู่บ้านกลางอัตโนมัติวันละ 3 รอบ (12:00 • 18:00 • 21:00) • แทรกรอบพิเศษ / ยกเลิก • ซ่อมหรือทำให้อาคารกลางพัง (ทดสอบ)'],
@@ -482,6 +483,17 @@ async function show() {
       const d = await api('/admin/econ?days=' + econDays);
       main.innerHTML = econHtml(d);
       main.querySelectorAll('button[data-days]').forEach(b => b.onclick = () => { econDays = Number(b.dataset.days); show(); });
+    } else if (tab === 'refs') {
+      const d = await api('/admin/refs'), rows = d.rows || [], by = {};
+      for (const r of rows) { const b = by[r.inviter] ||= { id: r.inviter, name: r.iname, ban: r.iban, n: 0, s15: 0, s25: 0, s35: 0, warn: 0, at: [] }; b.n++; if (r.lv >= 15) b.s15++; if (r.lv >= 25) b.s25++; if (r.lv >= 35) b.s35++; if (r.sameNet) b.warn++; b.at.push(r.fcreated || r.at); }
+      // (quick signups: 3+ friends who made their accounts within one hour of each other)
+      for (const b of Object.values(by)) { const t = b.at.filter(Boolean).sort((x, y) => x - y); for (let i = 2; i < t.length; i++) if (t[i] - t[i - 2] < 3600000) { b.quick = true; break; } }
+      const list = Object.values(by).sort((a, b) => b.n - a.n), paid = (r, bit) => `${(r.lv10 & bit) ? '✅' : '—'}/${(r.lv30 & bit) ? '✅' : '—'}`;
+      const tot = { pairs: rows.length, inv: list.length, s15: rows.filter(r => r.lv >= 15).length, s35: rows.filter(r => r.lv >= 35).length, warn: rows.filter(r => r.sameNet).length };
+      main.innerHTML = `<p>คู่ที่ชวนกันทั้งหมด <b>${tot.pairs}</b> • คนชวน <b>${tot.inv}</b> คน • เพื่อนถึง Lv15 <b>${tot.s15}</b> • ถึง Lv35 <b>${tot.s35}</b> • ⚠ เครือข่ายเดียวกัน <b>${tot.warn}</b></p>
+        <h2>👤 คนชวน</h2><div class="tw"><table><tr><th>คนชวน</th><th>เพื่อน</th><th>ถึง Lv15</th><th>ถึง Lv25</th><th>ถึง Lv35</th><th>น่าสงสัย</th></tr>${list.map(b => `<tr class="click" data-id="${esc(b.id)}"><td>${esc(b.name || b.id.slice(0, 8))}${b.ban ? ' <span style="color:#ff6a6a">⛔</span>' : ''}</td><td>${b.n}</td><td>${b.s15}</td><td>${b.s25}</td><td>${b.s35}</td><td>${b.warn ? `<span style="color:#ff6a6a">⚠ เน็ตเดียวกัน ${b.warn}</span> ` : ''}${b.quick ? '<span style="color:#f5a623">⚠ สมัครถี่</span>' : ''}</td></tr>`).join('')}</table></div>
+        <h2>🤝 ทุกคู่ (ล่าสุดก่อน)</h2><p class="dim">จ่ายแล้ว: ✅ ตัวหน้า = เพื่อนได้ • ✅ ตัวหลัง = คนชวนได้ • กดแถวเพื่อเปิดเพื่อนคนนั้น</p>
+        <div class="tw"><table><tr><th>เมื่อ</th><th>คนชวน</th><th>เพื่อน</th><th>Lv</th><th>Lv15 ปีก</th><th>Lv25 สกิน</th><th>Lv35 💎</th><th></th></tr>${rows.map(r => `<tr class="click" data-id="${esc(r.invitee)}"><td>${tAt(r.at)}</td><td>${esc(r.iname || r.inviter.slice(0, 8))}</td><td>${esc(r.fname || r.invitee.slice(0, 8))}${r.fban ? ' ⛔' : ''}</td><td>${r.lv ?? '?'}</td><td>${paid(r, 2)}</td><td>${paid(r, 4)}</td><td>${paid(r, 8)}</td><td>${r.sameNet ? '<span style="color:#ff6a6a">⚠ เน็ตเดียวกัน</span>' : ''}</td></tr>`).join('') || '<tr><td colspan="8" class="dim">ยังไม่มี</td></tr>'}</table></div>`;
     } else if (tab === 'flags') {
       const d = await api('/admin/flags'), ch = await api('/admin/cheat').catch(() => ({ caught: [], top: [] }));
       const WHAT = { speed: '🏃 วิ่งเร็วเกินจริง', dmgCap: '⚔ ตีแรงเกินของที่ใส่', killRefused: '💀 ฆ่ามอนถูกปัด', badNumbers: '🧮 ตัวเลขผิดปกติ', roomOnly: '🚫 ส่งคำสั่งต้องห้าม', twoMaps: '👥 ตีบอสพร้อมกัน 2 แมพ (2 เครื่อง/โปรแกรม)' };
