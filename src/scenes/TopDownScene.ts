@@ -410,7 +410,7 @@ export class TopDownScene extends Phaser.Scene {
   loadLater() {
     if (!this.sys.isActive()) return;
     preloadFx2(this, 'all'); preloadMounts(this);   // ('all' skips what is already here)
-    preloadChars(this, ['hero', 'heroF', ...Array.from({ length: 12 }, (_, i) => 'hr' + (i + 1)), ...SKINS.map(k => k.id)]);   // (💎 every gacha skin: others may wear one)
+    preloadChars(this, ['hero', 'heroF', ...Array.from({ length: 12 }, (_, i) => 'hr' + (i + 1)), 'hr17', 'hr18', 'hr19', ...SKINS.map(k => k.id)]);   // (💎 every gacha skin: others may wear one)
     if (!this.load.list.size) return;
     this.load.once(Phaser.Loader.Events.COMPLETE, () => { if (!this.sys.isActive()) return; createFx2Anims(this); createMountAnims(this); createCharAnims(this); });
     this.load.start();
@@ -2479,7 +2479,7 @@ export class TopDownScene extends Phaser.Scene {
   }
 
   // ---------- auto farm: hunt monsters (hunting outfit) or chop/mine (gathering outfit) ----------
-  manualT = 0; potT = 0; mpT = 0; autoTipT = 0; potLen = POT_CD;
+  manualT = 0; potT = 0; mpT = 0; autoTipT = 0; potLen = POT_CD; lastHpPot = '';
   /** drink a potion (the button, or by itself): the kind's cooldown, the settings' order; VIP buys a small HP potion
    *  when out. Returns false when nothing was drunk. */
   usePotion(kind: 'hp' | 'mp', manual: boolean) {
@@ -2488,10 +2488,15 @@ export class TopDownScene extends Phaser.Scene {
     if (now < (kind === 'hp' ? this.potT : this.mpT)) return false;
     if (kind === 'hp' ? s.hp >= d.maxHp : s.mp >= d.maxMp) { if (manual) bus.emit(EV.TOAST, kind === 'hp' ? 'HP เต็มแล้ว' : 'MP เต็มแล้ว', '#c8d8c0'); return false; }
     let it = pickPotion(s, kind);
-    if (!it && vipActive(s) && potOf(s).vipAuto && !refused(act('autoPotion', { id: kind === 'mp' ? (potOf(s).big ? 'mp_potion_l' : 'mp_potion') : potOf(s).big ? 'hp_potion_l' : 'hp_potion' }))) it = pickPotion(s, kind);   // VIP: buys one by itself (if chosen)
+    if (!it && vipActive(s) && potOf(s).vipAuto) {   // VIP: buys one by itself (if chosen)
+      // (⚡ director 10 Dec "the auto potions must cover the quick one": a hero drinking quick potions keeps getting them —
+      //  past the shop's daily limit the big one instead)
+      const want = kind === 'mp' ? [potOf(s).big ? 'mp_potion_l' : 'mp_potion'] : [...(this.lastHpPot === 'hp_potion_x' && potOf(s).big ? ['hp_potion_x'] : []), potOf(s).big ? 'hp_potion_l' : 'hp_potion'];
+      if (want.some(id => !refused(act('autoPotion', { id })))) it = pickPotion(s, kind);
+    }
     if (!it) { if (manual) { sfx.error(); bus.emit(EV.TOAST, kind === 'hp' ? 'ยา HP หมด — ซื้อที่ร้านค้า' : 'ยา MP หมด — ซื้อที่ร้านค้า', '#ff8a6a'); } return false; }
     const r = act('useItem', { uid: it.uid }) as { heal: number; mana: number } | null; if (!r) return false;
-    if (kind === 'hp') { this.potLen = potCdOf(it.id); this.potT = now + this.potLen; } else this.mpT = now + POT_CD;   // (⚡ the quick potion: a shorter wait)
+    if (kind === 'hp') { this.potLen = potCdOf(it.id); this.potT = now + this.potLen; this.lastHpPot = it.id; } else this.mpT = now + POT_CD;   // (⚡ the quick potion: a shorter wait)
     this.combat.float(h.x, h.y - 44, kind === 'hp' ? `+${r.heal}` : `+${r.mana} MP`, kind === 'hp' ? '#7aff8a' : '#8fc8ff', 11);
     sfx.click(); bus.emit(EV.STATE_CHANGED);
     return true;
