@@ -9,7 +9,7 @@ import type { GameState } from '../core/state';
 
 export const SUPPLY_MINS = 5;
 /** food the hero eats every 5 minutes on monster map n (maps 1-2 free): 3-9 → 1, 10-19 → 2, ... 40-50 → 5 */
-export const stageFood = (n: number) => (n <= 2 ? 0 : n === 510 || n === 520 || n === 530 || n === 550 ? 8 : Math.min(5, 1 + Math.floor(n / 10)));   // (🌑 3 Dec: the divine lands and the sky stairs: a god's appetite — 8)
+export const stageFood = (n: number) => (n <= 2 ? 0 : n === 510 || n === 520 || n === 530 || n === 540 || n === 550 ? 8 : Math.min(5, 1 + Math.floor(n / 10)));   // (🌑 3 Dec: the divine lands and the sky stairs: a god's appetite — 8)
 /** a kitchen meal is on (cook() marks its buff) */
 export const mealOn = (s: GameState, now = Date.now()) => !!s.buff && s.buff.until > now && !!(s.buff as { meal?: boolean }).meal;
 /** food eaten per hour on map n by this hero */

@@ -14,7 +14,7 @@ import { trialBanner } from '../ui/skinShopDom';
 import Phaser from 'phaser';
 import { Combat, MONSTER_PFX, RANGED_REACH, isRangedHero } from '../world/tdCombat';
 import { makeCaveGeo, makeTowerGeo, caveWaveAt, type Cave } from '../world/cave';
-import { STAGES, WILD, PITS, DUNGEON, isDungeon, stageOf, DUNGEON_SECS, DUNGEON_WAVES, RAID, isRaid, raidStage, dungeonLand, dungeonPick, PVP, isPvp, isHeaven, heavenRoomOf, HEAVEN_CH, mapName, isWbMap, WBOSS_N, WB_ARENA, isDivine, divIdx, divRoomOf, DIV_REQ_LV, SKY, isSky, SKY_CUR } from '../world/stages';
+import { isSpace, STAGES, WILD, PITS, DUNGEON, isDungeon, stageOf, DUNGEON_SECS, DUNGEON_WAVES, RAID, isRaid, raidStage, dungeonLand, dungeonPick, PVP, isPvp, isHeaven, heavenRoomOf, HEAVEN_CH, mapName, isWbMap, WBOSS_N, WB_ARENA, isDivine, divIdx, divRoomOf, DIV_REQ_LV, SKY, isSky, SKY_CUR } from '../world/stages';
 import { divinePower, divMapOf, divK, OLD_DIV, skyReq, SKY_WAVES, SKY_SECS } from '../systems/divine';
 import { wbFlag } from '../systems/worldBoss';
 import { WarMusic } from '../audio/warMusic';
@@ -177,6 +177,7 @@ import tl9Wang from '../assets/td/tl9b_wang.png';   // (🪽 director 8 Dec: the
 import tl10Wang from '../assets/td/tl10_wang.png';
 import tl11Wang from '../assets/td/tl11_wang.png';
 import tl12Wang from '../assets/td/tl12_wang.png';
+import tl13Wang from '../assets/td/tl13b_wang.png';
 import ft3Wang from '../assets/td/ft3_wang.png';
 
 // hero forms (PixelLab characters listed in chars.json)
@@ -297,7 +298,7 @@ export function queueTd(sc: Phaser.Scene, o: { gv: boolean; room?: boolean; stag
   if (o.stageN === ARENA) for (const [p, u] of Object.entries(DUEL_PNG)) { const k = 'duel_' + p.split('/').pop()!.replace('.webp', ''); if (!sc.textures.exists(k)) sc.load.image(k, u); }   // (⚔ the Golden Temple)
   if (!o.gv && !o.room && !o.stageN) for (const [p, u] of Object.entries(PLZ_PNG)) { const k = 'plz_' + p.split('/').pop()!.replace('.webp', ''); if (!sc.textures.exists(k)) sc.load.image(k, u); }   // (👑 the plazas)
   if (o.gv || o.room) for (const [p, u] of Object.entries(ROOM_PNG)) if (!sc.textures.exists(baseName(p))) sc.load.image(baseName(p), u);
-  const tiles: [string, string][] = [['td_tl1', tl1Wang], ['td_tl2', tl2Wang], ['td_tl3', tl3Wang], ['td_ft2', ft2Wang], ['td_ft3', ft3Wang], ['td_tl5', tl5Wang], ['td_tl6', tl6Wang], ['td_tl7', tl7Wang], ['td_tl8', tl8Wang], ['td_tl9', tl9Wang], ['td_tl10', tl10Wang], ['td_tl11', tl11Wang], ['td_tl12', tl12Wang]];
+  const tiles: [string, string][] = [['td_tl1', tl1Wang], ['td_tl2', tl2Wang], ['td_tl3', tl3Wang], ['td_ft2', ft2Wang], ['td_ft3', ft3Wang], ['td_tl5', tl5Wang], ['td_tl6', tl6Wang], ['td_tl7', tl7Wang], ['td_tl8', tl8Wang], ['td_tl9', tl9Wang], ['td_tl10', tl10Wang], ['td_tl11', tl11Wang], ['td_tl12', tl12Wang], ['td_tl13', tl13Wang]];
   for (const [k, u] of tiles) if (!sc.textures.exists(k)) sc.load.image(k, u);
   // only the characters this scene shows: hero forms always; villagers + animals in the village;
   // the land's monsters, its boss (boss stages) and the wild game in a stage
@@ -1003,7 +1004,7 @@ export class TopDownScene extends Phaser.Scene {
     const tl1 = src('td_ft3'), tl2 = src('td_ft2'), tl3 = src('td_ft3');
     const land = this.stageN && !this.wild ? this.st.land.ground : 'forest';
     // other lands: 32px PixelLab sets — haunt TL5 (forest floor / leaf trail), snow TL6 (snow / ice path), lava TL7 (basalt / lava pools), dungeon TL8 (flagstones / water channel)
-    const LAND: Record<string, { k: string; up: Ter[] } | undefined> = { heaven: { k: 'td_tl9', up: ['d', 'c'] }, div1: { k: 'td_tl10', up: ['d', 'c'] }, div2: { k: 'td_tl11', up: ['d', 'c'] }, div3: { k: 'td_tl12', up: ['d', 'c'] }, haunt: { k: 'td_tl5', up: ['d', 'c'] }, snow: { k: 'td_tl6', up: ['g', 'w'] }, lava: { k: 'td_tl7', up: ['w'] }, dung: { k: 'td_tl8', up: ['g', 'd', 'c'] } };
+    const LAND: Record<string, { k: string; up: Ter[] } | undefined> = { heaven: { k: 'td_tl9', up: ['d', 'c'] }, div1: { k: 'td_tl10', up: ['d', 'c'] }, div2: { k: 'td_tl11', up: ['d', 'c'] }, div3: { k: 'td_tl12', up: ['d', 'c'] }, div4: { k: 'td_tl13', up: ['d', 'c'] }, haunt: { k: 'td_tl5', up: ['d', 'c'] }, snow: { k: 'td_tl6', up: ['g', 'w'] }, lava: { k: 'td_tl7', up: ['w'] }, dung: { k: 'td_tl8', up: ['g', 'd', 'c'] } };
     const LS = LAND[land];
     if (LS) {
       const img = src(LS.k), T2 = 32;
@@ -1266,11 +1267,14 @@ export class TopDownScene extends Phaser.Scene {
     // three plans: 510 a cross of five plazas · 520 a temple axis of three halls with two side courts · 530 a throne ringed by six plazas
     const P: P[] = i === 0 ? [{ x: W * 0.5, y: cy, r: 300 }, { x: W * 0.27, y: H * 0.24, r: 170 }, { x: W * 0.27, y: H * 0.76, r: 170 }, { x: W * 0.73, y: H * 0.24, r: 170 }, { x: W * 0.73, y: H * 0.76, r: 170 }, { x: W * 0.88, y: cy, r: 200, boss: true }]
       : i === 1 ? [{ x: W * 0.3, y: cy, r: 230 }, { x: W * 0.56, y: cy, r: 270 }, { x: W * 0.84, y: cy, r: 230, boss: true }, { x: W * 0.56, y: H * 0.17, r: 170 }, { x: W * 0.56, y: H * 0.83, r: 170 }, { x: W * 0.3, y: H * 0.2, r: 130 }, { x: W * 0.3, y: H * 0.8, r: 130 }]
-      : [{ x: W * 0.58, y: cy, r: 290, boss: true }, ...Array.from({ length: 6 }, (_, k) => { const a = k / 6 * Math.PI * 2 + Math.PI / 6; return { x: W * 0.58 + Math.cos(a) * 640, y: cy + Math.sin(a) * 560, r: 150 }; })];
+      : i === 2 ? [{ x: W * 0.58, y: cy, r: 290, boss: true }, ...Array.from({ length: 6 }, (_, k) => { const a = k / 6 * Math.PI * 2 + Math.PI / 6; return { x: W * 0.58 + Math.cos(a) * 640, y: cy + Math.sin(a) * 560, r: 150 }; })]
+      // 🌌 540 the space station: one long spine, two docking rings with an upper and a lower bay each, the overlord's deck at the end
+      : [{ x: W * 0.2, y: cy, r: 200 }, { x: W * 0.43, y: cy, r: 250 }, { x: W * 0.43, y: H * 0.19, r: 160 }, { x: W * 0.43, y: H * 0.81, r: 160 }, { x: W * 0.66, y: cy, r: 230 }, { x: W * 0.66, y: H * 0.21, r: 150 }, { x: W * 0.66, y: H * 0.79, r: 150 }, { x: W * 0.87, y: cy, r: 230, boss: true }];
     const segs: [number, number, number, number][] = [[0, cy, P[0].x, cy]];   // the way in from the gate
     if (i === 0) { for (let k = 1; k <= 4; k++) segs.push([P[0].x, P[0].y, P[k].x, P[k].y]); segs.push([P[0].x, cy, P[5].x, cy], [P[1].x, P[1].y, P[2].x, P[2].y], [P[3].x, P[3].y, P[4].x, P[4].y]); }
     else if (i === 1) segs.push([P[0].x, cy, P[2].x, cy], [P[1].x, P[3].y, P[1].x, P[4].y], [P[0].x, P[5].y, P[0].x, P[6].y], [P[5].x, P[5].y, P[3].x, P[3].y], [P[6].x, P[6].y, P[4].x, P[4].y]);
-    else for (let k = 1; k <= 6; k++) { const q = P[k], nx = P[k % 6 + 1]; segs.push([P[0].x, P[0].y, q.x, q.y], [q.x, q.y, nx.x, nx.y]); }
+    else if (i === 2) for (let k = 1; k <= 6; k++) { const q = P[k], nx = P[k % 6 + 1]; segs.push([P[0].x, P[0].y, q.x, q.y], [q.x, q.y, nx.x, nx.y]); }
+    else segs.push([P[0].x, cy, P[7].x, cy], [P[1].x, P[2].y, P[1].x, P[3].y], [P[4].x, P[5].y, P[4].x, P[6].y], [P[2].x, P[2].y, P[5].x, P[5].y], [P[3].x, P[3].y, P[6].x, P[6].y]);
     this.divSegs = segs.map(([a, b, c, d]) => [Math.max(0, Math.min(W, a)), Math.max(0, Math.min(H, b)), Math.max(0, Math.min(W, c)), Math.max(0, Math.min(H, d))] as [number, number, number, number]);
     const dSeg = (x: number, y: number, [ax, ay, bx, by]: [number, number, number, number]) => { const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L)); return Math.hypot(x - ax - t * dx, y - ay - t * dy); };
     this.trailMain = () => cy;
@@ -1281,11 +1285,15 @@ export class TopDownScene extends Phaser.Scene {
   /** the dressing: columns along the avenues, statues and braziers round each plaza, a fountain / a tree of light / a harp in
    *  the middle, arches where an avenue enters the boss's plaza, clouds and crystals on the cloud floor — nothing on the paths */
   divDress(rnd: () => number, free: (x: number, y: number, r: number) => boolean) {
-    const has = (k: string) => !!OM[k], C = this.clearings, inPlaza = (x: number, y: number, m = 0) => C.some(c => Math.hypot(x - c.x, (y - c.y) * 1.2) < c.r + m);
+    // 🌌 the space station (540) dresses the same plan with its own pieces: lamps for columns, reactors for braziers, dishes for
+    //  statues, a wreck / tank / pod in the middle of the bays, asteroid rocks and cargo drifting where the clouds drift
+    const SPK: Record<string, string> = { pp_div_pillar: 'pp_sp_lamp', pp_div_brazier: 'pp_sp_reactor', pp_div_statue: 'pp_sp_dish', pp_div_crystal: 'pp_sp_crystal', pp_div_fountain: 'pp_sp_wreck', pp_div_tree: 'pp_sp_tank', pp_div_harp: 'pp_sp_pod', pp_div_arch: 'pp_sp_reactor', pp_div_gate: 'pp_sp_gate', pp_div_cloud1: 'pp_sp_rock', pp_div_cloud2: 'pp_sp_crate' };
+    const sp = isSpace(this.stageN), K = (k: string) => sp ? SPK[k] ?? k : k, GOLD = sp ? 0x7ae8ff : 0;
+    const has = (k: string) => !!OM[K(k)], C = this.clearings, inPlaza = (x: number, y: number, m = 0) => C.some(c => Math.hypot(x - c.x, (y - c.y) * 1.2) < c.r + m);
     const glow = (x: number, y: number, col: number, sc = 0.9) => { const l = this.add.image(x, y, 'td_glow').setTint(col).setBlendMode(Phaser.BlendModes.ADD).setDepth(99990).setScale(sc); this.tweens.add({ targets: l, alpha: { from: 0.6, to: 1 }, duration: 900 + rnd() * 500, yoyo: true, repeat: -1 }); this.lamps.push(l); };
-    const put = (k: string, x: number, y: number, fw = 0.5, fd = 6, sc = 1) => { if (!has(k) || !free(x, y, 14 * sc)) return null; const im = this.obj(k, x, y, fw, fd, true, sc);
-      if (im && (k === 'pp_div_brazier' || k === 'pp_div_crystal')) glow(x, y - (OM[k].foot - OM[k].top) * 0.7 * sc, k === 'pp_div_brazier' ? 0xffd27a : 0x9ad8ff, k === 'pp_div_brazier' ? 1 : 0.7);
-      if (im && k === 'pp_div_pillar') glow(x, y - (OM[k].foot - OM[k].top) * 0.95 * sc, 0xffe6a0, 0.45);
+    const put = (k: string, x: number, y: number, fw = 0.5, fd = 6, sc = 1) => { if (!has(k) || !free(x, y, 14 * sc)) return null; const kk = K(k), im = this.obj(kk, x, y, fw, fd, true, sc);
+      if (im && (k === 'pp_div_brazier' || k === 'pp_div_crystal')) glow(x, y - (OM[kk].foot - OM[kk].top) * 0.7 * sc, GOLD || (k === 'pp_div_brazier' ? 0xffd27a : 0x9ad8ff), k === 'pp_div_brazier' ? 1 : 0.7);
+      if (im && k === 'pp_div_pillar') glow(x, y - (OM[kk].foot - OM[kk].top) * 0.95 * sc, GOLD || 0xffe6a0, 0.45);
       return im; };
     // columns on both sides of every avenue (outside the plazas), every 170 px
     for (const [ax, ay, bx, by] of this.divSegs) {
@@ -1309,17 +1317,17 @@ export class TopDownScene extends Phaser.Scene {
       if (c.boss) for (const [ax, ay, bx, by] of this.divSegs) {   // a grand arch where each avenue enters the boss's plaza
         for (const [px, py, qx, qy] of [[ax, ay, bx, by], [bx, by, ax, ay]]) { if (Math.hypot(px - c.x, py - c.y) > 8) continue;
           const L = Math.hypot(qx - px, qy - py) || 1, x = px + (qx - px) / L * (c.r + 40), y = py + (qy - py) / L * (c.r + 40) / 1.2;
-          if (has('pp_div_arch')) { const m = OM.pp_div_arch; this.add.image(Math.round(x), Math.round(y), this.okey('pp_div_arch')).setOrigin(0.5, m.foot / m.h).setDepth(y).setScale(0.9); glow(x, y - 70, 0xfff0a0, 1.1); } }
+          if (has('pp_div_arch')) { const ak = K('pp_div_arch'), m = OM[ak]; this.add.image(Math.round(x), Math.round(y), this.okey(ak)).setOrigin(0.5, m.foot / m.h).setDepth(y).setScale(0.9); glow(x, y - 70, GOLD || 0xfff0a0, 1.1); } }
       }
     });
     // the gate of heaven behind the way home
-    if (has('pp_div_gate')) { const gy = this.trailMain(24), m = OM.pp_div_gate; this.add.image(40, Math.round(gy - 40), this.okey('pp_div_gate')).setOrigin(0.5, m.foot / m.h).setDepth(gy - 40).setScale(0.8).setAlpha(0.95); glow(40, gy - 70, 0xfff4c0, 1.4); }
+    if (has('pp_div_gate')) { const gy = this.trailMain(24), gk = K('pp_div_gate'), m = OM[gk]; this.add.image(40, Math.round(gy - 40), this.okey(gk)).setOrigin(0.5, m.foot / m.h).setDepth(gy - 40).setScale(0.8).setAlpha(0.95); glow(40, gy - 70, GOLD || 0xfff4c0, 1.4); }
     // the cloud floor: soft cloud banks drifting a little, a few crystals — never on an avenue or a plaza
     const area = (MW * MH) / (1280 * 800), clouds = ['pp_div_cloud1', 'pp_div_cloud2'].filter(has);
     for (let n = 0, k = 0; clouds.length && k < 900 && n < 9 * area; k++) {
       const x = 40 + rnd() * (MW - 80), y = 60 + rnd() * (MH - 80);
       if (this.trailOff(x, y) < 150 || inPlaza(x, y, 90)) continue;
-      const key = clouds[Math.floor(rnd() * clouds.length)], m = OM[key], im = this.add.image(Math.round(x), Math.round(y), this.okey(key)).setOrigin(0.5, m.foot / m.h).setDepth(y).setScale(0.8 + rnd() * 0.5).setAlpha(0.85);
+      const key = K(clouds[Math.floor(rnd() * clouds.length)]), m = OM[key], im = this.add.image(Math.round(x), Math.round(y), this.okey(key)).setOrigin(0.5, m.foot / m.h).setDepth(y).setScale(0.8 + rnd() * 0.5).setAlpha(0.85);
       this.tweens.add({ targets: im, x: im.x + (rnd() < 0.5 ? -1 : 1) * (16 + rnd() * 20), duration: 6000 + rnd() * 5000, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' }); n++;
     }
     for (let n = 0, k = 0; k < 600 && n < 6 * area; k++) {

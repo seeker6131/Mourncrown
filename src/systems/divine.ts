@@ -114,6 +114,9 @@ export const DIV_MAP: DivMap[] = [
   { n: 510, req: 40, lv: 115, hp: 160_000, atk: 3000, def: 104, feather: 0.04 },
   { n: 520, req: 120, lv: 125, hp: 320_000, atk: 4000, def: 113, feather: 0.06 },
   { n: 530, req: 200, lv: 135, hp: 650_000, atk: 5300, def: 122, feather: 0.08 },
+  // 🌌 (director 10 Dec: "the three are too easy") the space station: the live top heroes have divine power ~290-460 — only the
+  //  best few reach its need; HP ×2 and attack ×1.4 of 530; the most feathers
+  { n: 540, req: 400, lv: 145, hp: 1_300_000, atk: 7400, def: 131, feather: 0.10 },
 ];
 export const divMapOf = (n: number) => DIV_MAP.find(m => m.n === n);
 /** a Lv100 hero's real damage per second (measured on the live game, mage/archer about 20-30k) — the bosses' HP is set from it */
@@ -315,7 +318,7 @@ export const skyGold = (t: number) => 20_000 + Math.max(1, Math.min(SKY_TIERS, t
 // (director 5 Dec, never announced: 5-7 pieces a week for the whole server, plain and set pieces mixed half and half)
 // (director 9 Dec, never announced: "better SSL drops, even during events" — the odds ×2, the week's pieces open sooner,
 //  the egg shop's SSL out of this count: server/worker.ts eggDo)
-export const SSL_DROP: Record<number, number> = { 510: 0.005, 520: 0.008, 530: 0.011 };
+export const SSL_DROP: Record<number, number> = { 510: 0.005, 520: 0.008, 530: 0.011, 540: 0.015 };
 export const SSL_SERVER_WEEK = 12, SSL_WEEK_MIN = 12,   // (director 9 Dec: 12 a week for the whole server, never announced)
   SSL_WEEK_MAX = 1, SSL_SET = 0.5;
 /** this week's server total (12 since 9 Dec) */

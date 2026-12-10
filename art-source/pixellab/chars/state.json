@@ -1492,12 +1492,22 @@
  },
  "mo43": {
   "cid": "ba31cdce-de8f-4f4d-8a42-b9731abfec13",
-  "walk": "done"
+  "walk": "done",
+  "attack": "done",
+  "zip": 1
  },
  "mo44": {
-  "cid": "22fb474e-d3f6-4086-9799-f5860742afc1"
+  "cid": "22fb474e-d3f6-4086-9799-f5860742afc1",
+  "walk": "done",
+  "attack": "done",
+  "zip": 1
  },
  "bs20": {
-  "cid": "7d431902-9116-49cb-bdcf-105068d52e99"
+  "cid": "7d431902-9116-49cb-bdcf-105068d52e99",
+  "walk": "done",
+  "attack": "done",
+  "special": "done",
+  "die": "done",
+  "zip": 1
  }
 }

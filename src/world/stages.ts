@@ -97,9 +97,8 @@ export const HEAVEN_REQ = 30;
 /** 🌑 the divine lands (director 3 Dec — systems/divine.ts has the numbers): three maps above heaven, by divine power. Run by
  *  the server's room like the Fallen Heaven (everyone fights the same monsters), channels CH 1-3, Lv95+ may enter any —
  *  a hero whose divine power is short of the map's barely scratches its monsters */
-export const DIV_MAPS = [510, 520, 530];
-/** 🌌 the space map (director 10 Dec): runs on the divine rules (room monsters, fixed numbers, divine power) as the 4th land —
- *  but it is NOT in the divine gate's list: its own gate + the space suit window (ui/spaceDom.ts, systems/space.ts) */
+/** (director 10 Dec: "players say the three are too easy — one more") 540 = the 4th divine land, a space station, the hardest */
+export const DIV_MAPS = [510, 520, 530, 540];
 export const SPACE = 540;
 export const isSpace = (n: number) => n === SPACE;
 export const isDivine = (n: number) => n === 510 || n === 520 || n === 530 || n === SPACE;

@@ -16,7 +16,7 @@ function leaf(scene: Phaser.Scene) {
   scene.textures.addCanvas('amb_leaf', c);
 }
 
-export type Land = 'forest' | 'haunt' | 'lava' | 'snow' | 'dung' | 'heaven' | 'div1' | 'div2' | 'div3' | 'village' | 'room';
+export type Land = 'forest' | 'haunt' | 'lava' | 'snow' | 'dung' | 'heaven' | 'div1' | 'div2' | 'div3' | 'div4' | 'village' | 'room';
 /** start the ambience; it follows the main camera until the scene shuts down */
 export function ambience(scene: Phaser.Scene, land: Land) {
   if (land === 'room' || gfx.low) return;   // (low graphics: no weather particles)
@@ -62,6 +62,7 @@ const SKY = {
   div1: { ray: 0xffe8a0, vig: 0x5a3a0a, va: 0.28, shade: true },
   div2: { ray: 0xa8d0ff, vig: 0x0a1a3a, va: 0.45, shade: true },
   div3: { ray: 0xc8b0ff, vig: 0x05041a, va: 0.55, shade: false },
+  div4: { ray: 0x7ae8ff, vig: 0x02030c, va: 0.62, shade: false },   // (🌌 the space station: cold cyan light, a deep black edge)
 } as const;
 function skyTex(scene: Phaser.Scene) {
   if (!scene.textures.exists('amb_ray')) {   // a soft vertical beam: bright at the top, gone at the bottom, soft sides
@@ -106,7 +107,7 @@ function sky(scene: Phaser.Scene, kind: keyof typeof SKY) {
     const go = () => { fl.setSize(cam.width, cam.height); scene.tweens.chain({ targets: fl, tweens: [{ alpha: 0.28, duration: 60 }, { alpha: 0.05, duration: 90 }, { alpha: 0.2, duration: 50 }, { alpha: 0, duration: 400 }] }); scene.time.delayedCall(6000 + Math.random() * 9000, go); };
     scene.time.delayedCall(4000, go);
   }
-  if (kind === 'div3') {   // ✨ stars twinkling all over the void
+  if (kind === 'div3' || kind === 'div4') {   // ✨ stars twinkling all over the void
     dot(scene, 'amb_star', 2, 2, '#ffffff');
     const v = () => cam.worldView;
     objs.push(scene.add.particles(0, 0, 'amb_star', { emitZone: { type: 'random', source: { getRandomPoint: (p: Phaser.Types.Math.Vector2Like) => { const w = v(); p.x = w.x + Math.random() * w.width; p.y = w.y + Math.random() * w.height; return p; } } as unknown as Phaser.Types.GameObjects.Particles.RandomZoneSource }, lifespan: { min: 1200, max: 2400 }, scale: { values: [0.5, 1.5, 0.5] }, alpha: { values: [0, 1, 0] }, tint: [0xffffff, 0xd8c8ff, 0xffe8a0], blendMode: 'ADD', frequency: 70 }).setDepth(D - 1));

@@ -38,7 +38,7 @@ export function divMapPick(s: GameState, go: (n: number) => void, all = false, g
     const m = DIV_MAP[i], ok = s.level >= DIV_REQ_LV || all, k = divK(dp, m.req), tk = takeK(dp, m.req), good = dp >= m.req;
     const bt = document.createElement('button'); bt.disabled = !ok;
     bt.style.cssText = `display:block;width:100%;text-align:left;margin:5px 0;padding:8px 10px;border-radius:10px;border:1px solid ${good ? '#ffe07a' : '#8a5a3a'};background:${ok ? 'rgba(60,46,14,.92)' : '#221c16'};color:#fff4d0;font:600 12px system-ui;cursor:pointer`;
-    bt.innerHTML = `<b style="font-size:13.5px">${['☁', '⚡', '✨'][i]} ${tr(DIV_LANDS[i].name)}</b> <span style="opacity:.8">• ${tr('มอน')} Lv${DIV_LV[i]}</span><br>`
+    bt.innerHTML = `<b style="font-size:13.5px">${['☁', '⚡', '✨', '🌌'][i]} ${tr(DIV_LANDS[i].name)}</b> <span style="opacity:.8">• ${tr('มอน')} Lv${DIV_LV[i]}</span><br>`
       + `<span>${tr('ต้องการพลังเทพ')} <b>${m.req}</b> • ${tr('ดาเมจ')} <b style="color:${good ? '#9aff9a' : '#ff8a6a'}">×${k.toFixed(2)}</b>${tk > 1 ? ` • ${tr('โดนแรงขึ้น')} ×${tk.toFixed(2)}` : ''}</span>`
       + (s.level >= DIV_GOOD_LV ? '' : `<br><span style="color:#ffb060">⚠ ${tr('แนะนำ')} Lv${DIV_GOOD_LV}+</span>`);
     bt.onclick = () => { o.remove(); hvPick(s.level, () => go(n), n); };
