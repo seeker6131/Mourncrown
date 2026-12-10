@@ -107,7 +107,7 @@ const DMG = {
   magicCrit: { col: '#ff7aff', stroke: '#2a0640', size: 16 },
   /** 🌑 divine content: gold numbers — the divine power at work (systems/divine.ts) */
   divine: { col: '#ffe680', stroke: '#5a3a00', size: 12 },
-  divineCrit: { col: '#fff4b0', stroke: '#7a3a00', size: 18 },
+  divineCrit: { col: '#ff4020', stroke: '#7a3a00', size: 18 },   // (player feedback 10 Dec: a crit must not share the gold of a plain divine hit)
 };
 
 const AURA = [0.32, 0.42, 0.55, 0.75, 0.95, 1.25];
@@ -1088,7 +1088,7 @@ export class Combat {
     }
     sfx.pop(crit);
     if (crit && px && this.s.textures.exists('dmg_burst')) {   // 💥 (director 10 Dec: "a crit must look different at once — a spiky background") the starburst behind the number
-      const bw = Math.max(40, (px as Phaser.GameObjects.BitmapText).getTextBounds(true).local.width * 1.2), sc = bw / 61;
+      const bw = Phaser.Math.Clamp((px as Phaser.GameObjects.BitmapText).getTextBounds(true).local.width * 1.2, 40, 96), sc = bw / 61;   // (capped: a billion-long number must not cover the screen)
       const bg = this.s.add.image(x, y, 'dmg_burst').setDepth(99998.5).setScale(sc * 0.2).setAngle(Phaser.Math.Between(-25, 25));
       this.s.tweens.add({ targets: bg, scale: sc, angle: bg.angle + 18, duration: 260, ease: 'Back.easeOut', easeParams: [2.5] });
       this.s.tweens.add({ targets: bg, y: y - 26, alpha: 0, scale: sc * 1.15, delay: 560, duration: 600, ease: 'Quad.easeIn', onComplete: () => bg.destroy() });
