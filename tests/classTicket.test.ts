@@ -32,6 +32,7 @@ it('📜 refusals: villager, same class, no diamonds, once a week', () => {
   expect(useClassTicket(s, 'pirate', T0)).toEqual({ refused: 'bad' });
   s.diamonds = CT_PRICE - 1; expect(useClassTicket(s, 'mage', T0)).toEqual({ refused: 'diamonds' }); expect(s.cls).toBe('sword');
   s.diamonds = 1000; expect('ok' in useClassTicket(s, 'mage', T0)).toBe(true);
+  (s as S & { ctPass?: number }).ctPass = 1;   // (the 10 Dec one-time pass already spent)
   expect(useClassTicket(s, 'archer', T0 + CT_WEEK - 1000)).toEqual({ refused: 'week' });
   expect(ctView(s, T0 + CT_WEEK - 1000).why).toBe('week');
   expect(s.diamonds).toBe(1000 - CT_PRICE);

@@ -1753,6 +1753,7 @@ export class Panels implements GuildHost {
     // the button: every reason it cannot be used, said on it
     const why = v.why === 'week' ? `ใช้ใบถัดไปได้อีก ${Math.max(1, Math.ceil((v.nextAt - now) / 864e5))} วัน` : v.why === 'novice' ? 'ต้องเลือกอาชีพแรกก่อน (Lv10)' : !to ? 'เลือกอาชีพก่อน' : !home ? 'ใช้ได้ในหมู่บ้านเท่านั้น' : '';   // (the week first: no need to pick a class to learn it is locked)
     const by = y + H - 38;
+    if (v.pass) c.add(k.text(x + W / 2, by - 14, tr('🎉 ครั้งพิเศษ: เปลี่ยนได้ทันที 1 ครั้ง ไม่ต้องรอ (ถึง 17 ธ.ค.) จากนั้นรอ 7 วันตามปกติ'), 8, '#9fffb0').setOrigin(0.5, 0.5));
     if (v.why === 'diamonds' && !why) { c.add(k.button(x + W / 2 - 120, by, 240, 26, `💎 เพชรไม่พอ (ต้องการ ${v.price}) — เติมเพชร`, () => { this.premTab = 'topup'; this.open('premium'); }, { size: 9, color: 0x1f4a5a })); return; }
     c.add(k.button(x + W / 2 - 130, by, 260, 26, why || `📜 เปลี่ยนเป็น ${formName(to!, tier)} • ${v.price ? '💎 ' + v.price : '🎁 ฟรี'}`, () => {
       if (this.ctBusy || !to) return;

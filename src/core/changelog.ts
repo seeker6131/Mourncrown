@@ -4,6 +4,11 @@
 import { tr } from './i18n';
 
 export const NEWS: { id: number; date: string; items: string[]; /** not shown after this time (a promo) */ until?: number }[] = [
+  { id: 81, date: '11 ธ.ค.', items: [   // (director 10 Dec: "everyone may change at once after the update, then 7 days" + where to buy)
+    "📜 ใบเปลี่ยนอาชีพ ปลดล็อกครั้งพิเศษ! ทุกคนเปลี่ยนอาชีพได้ทันที 1 ครั้ง ไม่ต้องรอ 7 วัน (ถึง 17 ธ.ค.) — หลังเปลี่ยนแล้วรอ 7 วันตามปกติ",
+    "📍 ซื้อใบที่: ปุ่ม 🏪 ร้านค้า (มุมขวาบน) → แท็บ 💎 ร้านเพชร → 📜 ใบเปลี่ยนอาชีพ (💎 300) • ต้องอยู่ในหมู่บ้าน",
+    "🗡 ย้ายมานักฆ่า รับสกิน \"นินจาจันทร์แดง\" ฟรี!",
+  ] },
   { id: 80, date: '10 ธ.ค.', items: [   // (director 10 Dec: "popup: the assassin skills are fixed")
     "🗡 แก้ Skill อาชีพนักฆ่าแล้ว",
   ] },

@@ -62,3 +62,11 @@ it('🗡 assassin life steal grows with the form; the sword has none of it', () 
   expect(lv('assassin', 4)).toBeGreaterThan(lv('assassin', 1));
   expect(lv('assassin', 4)).toBeLessThanOrEqual(0.3);
 });
+
+// 📜 director 10 Dec: "lift the week limit — this once only": a hero who changed this week may change once more (paid), never twice
+it('📜 the one-time week pass: once, paid, then the week rule again', () => {
+  const s = startNewGame() as S & { clsT?: unknown; ctPass?: number; freeCt?: number }; s.level = 60; s.cls = 'sword'; s.tier = 3; s.useTier = 3; s.diamonds = 1000; s.freeCt = 0;
+  expect((useClassTicket(s, 'mage', T0) as { ok?: boolean }).ok).toBe(true); expect(s.diamonds).toBe(700); expect(s.ctPass).toBeUndefined();
+  expect((useClassTicket(s, 'assassin', T0 + 3600e3) as { ok?: boolean }).ok).toBe(true); expect(s.diamonds).toBe(400); expect(s.ctPass).toBe(T0 + 3600e3);
+  expect(useClassTicket(s, 'sword', T0 + 7200e3)).toEqual({ refused: 'week' }); expect(s.diamonds).toBe(400);
+});
