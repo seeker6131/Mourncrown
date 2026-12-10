@@ -5,7 +5,7 @@ import { expBase } from '../systems/stats';
 export const MON_DENSITY = 3;
 
 export interface StageMon { key: string; kind: MonsterKind; name: string; size: number }
-export interface Land { id: string; name: string; ground: 'forest' | 'haunt' | 'lava' | 'snow' | 'dung' | 'heaven' | 'div1' | 'div2' | 'div3'; mobs: StageMon[]; boss: StageMon }
+export interface Land { id: string; name: string; ground: 'forest' | 'haunt' | 'lava' | 'snow' | 'dung' | 'heaven' | 'div1' | 'div2' | 'div3' | 'div4'; mobs: StageMon[]; boss: StageMon }
 /** a farming map: monsters respawn forever; `req` = hero level needed to enter (unlock by level, not by clearing) */
 export interface Stage { n: number; land: Land; level: number; req: number; count: number; boss: boolean; minRar: number; mf: number }
 
@@ -98,9 +98,13 @@ export const HEAVEN_REQ = 30;
  *  the server's room like the Fallen Heaven (everyone fights the same monsters), channels CH 1-3, Lv95+ may enter any —
  *  a hero whose divine power is short of the map's barely scratches its monsters */
 export const DIV_MAPS = [510, 520, 530];
-export const isDivine = (n: number) => n === 510 || n === 520 || n === 530;
-/** 0 / 1 / 2 for maps 510 / 520 / 530 */
-export const divIdx = (n: number) => Math.max(0, Math.min(2, Math.round((n - 510) / 10)));
+/** 🌌 the space map (director 10 Dec): runs on the divine rules (room monsters, fixed numbers, divine power) as the 4th land —
+ *  but it is NOT in the divine gate's list: its own gate + the space suit window (ui/spaceDom.ts, systems/space.ts) */
+export const SPACE = 540;
+export const isSpace = (n: number) => n === SPACE;
+export const isDivine = (n: number) => n === 510 || n === 520 || n === 530 || n === SPACE;
+/** 0 / 1 / 2 / 3 for maps 510 / 520 / 530 / 540 */
+export const divIdx = (n: number) => Math.max(0, Math.min(3, Math.round((n - 510) / 10)));
 /** (director 3 Dec: "not a locked map — every level may enter and has a drop chance; Lv90+ fights well") */
 export const DIV_REQ_LV = 1, DIV_GOOD_LV = 90;
 export const DIV_LANDS: Land[] = [
@@ -110,9 +114,11 @@ export const DIV_LANDS: Land[] = [
     mobs: [M('mo24', 'cloudgolem', 'โกเลมเมฆสายฟ้า', 64), M('mo28', 'valkyrie', 'วาลคิรีสายฟ้า'), M('mo29', 'garuda', 'ครุฑนักรบ'), M('mo30', 'thundernaga', 'นาคสายฟ้า', 64), M('mo31', 'stormram', 'แกะวิญญาณพายุ')] },
   { id: 'div3', name: 'บัลลังก์ดวงดาว', ground: 'div3', boss: M('bs11', 'starking', 'ราชันย์ดวงดาว', 128),
     mobs: [M('mo32', 'starknight', 'อัศวินดวงดาว'), M('mo33', 'nebula', 'ภูตเนบิวลา'), M('mo34', 'starstag', 'กวางกลุ่มดาว', 64), M('mo35', 'ophanim', 'โอฟานิมวงล้อดวงตา'), M('mo36', 'cometdog', 'สุนัขดาวหาง')] },
+  { id: 'div4', name: 'สถานีห้วงอวกาศ', ground: 'div4', boss: M('bs20', 'alienlord', 'จอมทัพต่างดาว', 128),
+    mobs: [M('mo40', 'voidcrab', 'ปูผลึกอวกาศ'), M('mo41', 'sentinel', 'หุ่นยนต์ทหารตาแดง'), M('mo42', 'alienraider', 'ทหารต่างดาว'), M('mo43', 'sandworm', 'หนอนดาวเคราะห์น้อย', 64), M('mo44', 'voidsquid', 'ปลาหมึกห้วงอวกาศ')] },
 ];
-export const DIV_LV = [115, 125, 135];
-export const divStage = (n: number): Stage => { const i = divIdx(n); return { n: DIV_MAPS[i], land: DIV_LANDS[i], level: DIV_LV[i], req: DIV_REQ_LV, count: 70, boss: false, minRar: 2, mf: 230 + 20 * i }; };   // (director 3 Dec: the old SL / SL set pieces drop by their rarity, but better here than anywhere)
+export const DIV_LV = [115, 125, 135, 145];
+export const divStage = (n: number): Stage => { const i = divIdx(n); return { n: DIV_MAPS[i], land: DIV_LANDS[i], level: DIV_LV[i], req: DIV_REQ_LV, count: i === 3 ? 90 : 70, boss: false, minRar: i === 3 ? 3 : 2, mf: i === 3 ? 340 : 230 + 20 * i }; };   // (🌌 space: more monsters, nothing below Rare, the best magic find)   // (director 3 Dec: the old SL / SL set pieces drop by their rarity, but better here than anywhere)
 /** a map's room for a channel ('m510', 'm510-c2') */
 export const divRoomOf = (n: number, ch = 1) => `m${n}` + (ch > 1 && ch <= 3 ? `-c${ch}` : '');
 /** ☁ the sky dungeon "บันไดสู่สรวง" (systems/divine.ts SKY_*): one straight lane to the right over the clouds; 20 tiers */

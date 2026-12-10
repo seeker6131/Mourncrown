@@ -7,7 +7,8 @@ export type MonsterKind = 'slime' | 'shroom' | 'wolf' | 'goblin' | 'wisp' | 'tre
   | 'skyguard' | 'fallenarcher' | 'wingedlion' | 'cherub' | 'pegasus' | 'archangel'
   | 'cloudgolem' | 'valkyrie' | 'garuda' | 'thundernaga' | 'stormram' | 'thundergod'
   | 'starknight' | 'nebula' | 'starstag' | 'ophanim' | 'cometdog' | 'starking'
-  | 'skytitan' | 'garudaking' | 'yaksha';
+  | 'skytitan' | 'garudaking' | 'yaksha'
+  | 'voidcrab' | 'sentinel' | 'alienraider' | 'sandworm' | 'voidsquid' | 'alienlord';   // (🌌 the space map, director 10 Dec)
 
 export interface Drop { id: string; chance: number; min?: number; max?: number }
 
@@ -132,5 +133,12 @@ Object.assign(MONSTERS, {
   skytitan: R('skytitan', 'ไททันแห่งสรวง', 120, { boss: true, hp: 1200000, speed: 34, attackRange: 76, bodyRadius: 34, exp: 0, gold: [0, 0], attackCooldown: 1500 }),
   garudaking: R('garudaking', 'พญาครุฑทองคำ', 120, { boss: true, hp: 1200000, speed: 44, attackRange: 70, bodyRadius: 32, exp: 0, gold: [0, 0], attackCooldown: 1300 }),
   yaksha: R('yaksha', 'ยักษ์ทวารบาล', 120, { boss: true, hp: 1200000, speed: 32, attackRange: 78, bodyRadius: 34, exp: 0, gold: [0, 0], attackCooldown: 1600 }),
+  // 🌌 the space map (Lv145 — systems/divine.ts DIV_MAP[3] sets the real numbers)
+  voidcrab: R('voidcrab', 'ปูผลึกอวกาศ', 145, { speed: 44, bodyRadius: 14, attackRange: 34 }),
+  sentinel: R('sentinel', 'หุ่นยนต์ทหารตาแดง', 145, { speed: 48, bodyRadius: 12, ranged: true, attackRange: 125, attackCooldown: 1600 }),
+  alienraider: R('alienraider', 'ทหารต่างดาว', 146, { speed: 50, bodyRadius: 11, ranged: true, attackRange: 115, attackCooldown: 1500 }),
+  sandworm: R('sandworm', 'หนอนดาวเคราะห์น้อย', 147, { speed: 38, bodyRadius: 18, attackRange: 42, attackCooldown: 1700 }),
+  voidsquid: R('voidsquid', 'ปลาหมึกห้วงอวกาศ', 144, { speed: 56, bodyRadius: 12, attackRange: 40, attackCooldown: 1200 }),
+  alienlord: R('alienlord', 'จอมทัพต่างดาว', 150, { boss: true, hp: 30000000, speed: 36, attackRange: 80, bodyRadius: 34, exp: 1800000, gold: [180000, 250000] }),
   mourncrown: R('mourncrown', 'ราชันย์มงกุฎไว้ทุกข์', 100, { boss: true, hp: 2000000000, speed: 46, attackRange: 84, bodyRadius: 40, exp: 0, gold: [0, 0], attackCooldown: 1500 }),
 });
