@@ -1474,7 +1474,9 @@
  },
  "mo40": {
   "cid": "382d41f5-75dc-4a56-bd93-c636d7a9a531",
-  "walk": "done"
+  "walk": "done",
+  "attack": "done",
+  "zip": 1
  },
  "mo41": {
   "cid": "c4d256cf-588f-4cf1-ad6a-b5676d3bc984",
@@ -1483,9 +1485,18 @@
   "zip": 1
  },
  "mo42": {
-  "cid": "efe87096-7e1f-4503-9a70-40e64f0cb9b0"
+  "cid": "efe87096-7e1f-4503-9a70-40e64f0cb9b0",
+  "walk": "done",
+  "attack": "done",
+  "zip": 1
  },
  "mo43": {
   "cid": "ba31cdce-de8f-4f4d-8a42-b9731abfec13"
+ },
+ "mo44": {
+  "cid": "22fb474e-d3f6-4086-9799-f5860742afc1"
+ },
+ "bs20": {
+  "cid": "7d431902-9116-49cb-bdcf-105068d52e99"
  }
 }
