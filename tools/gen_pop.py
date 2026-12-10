@@ -24,10 +24,20 @@ def crit():
     for i, f in enumerate([1568, 2093, 2637, 3136]):   # little sparkle chime (G6 C7 E7 G7)
         place(b, np.sin(2 * np.pi * f * t(0.22)) * env(0.22, 0.06) * (0.22 - i * 0.03), 0.05 + i * 0.035)
     return fin(b, 0.8)
+def bandnoise(d, lo, hi):   # noise kept between lo and hi Hz (FFT mask)
+    n = rng.uniform(-1, 1, int(SR * d)); F = np.fft.rfft(n); fr = np.fft.rfftfreq(len(n), 1 / SR); F[(fr < lo) | (fr > hi)] = 0; return np.fft.irfft(F, len(n))
+def punch(f0, smack):   # 🥊 (director 10 Dec: "the crit sound: a punch") a heavy comic punch: a quick air swish, the smack, a deep body thump
+    b = np.zeros(int(SR * 0.34))
+    place(b, bandnoise(0.05, 900, 4000) * np.linspace(0, 1, int(SR * 0.05)) ** 2 * 0.18, 0)          # the fist cuts the air
+    place(b, bandnoise(0.03, 700, smack) * env(0.03, 0.007) * 1.0, 0.05)                           # the smack on contact
+    place(b, sweep(0.26, f0, 48, 0.03) * env(0.26, 0.07) * 1.3, 0.05)                              # the deep thump sinking
+    place(b, sweep(0.08, f0 * 1.9, f0 * 0.9, 0.012) * env(0.08, 0.02) * 0.5, 0.05)                 # the knock of the knuckles
+    return fin(np.tanh(b * 2.2), 0.9)                                                               # (a little crunch)
 def write(name, x):
     w = os.path.join(WAV, name + '.wav'); import wave
     with wave.open(w, 'wb') as f: f.setnchannels(1); f.setsampwidth(2); f.setframerate(SR); f.writeframes((x * 32767).astype('<i2').tobytes())
     subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', w, '-c:a', 'libvorbis', '-q:a', '4', os.path.join(OUT, name + '.ogg')], check=True)
 if __name__ == '__main__':
     for i, f in enumerate([820, 980, 1150]): write(f'g_pop{i + 1}', pop(f))
-    write('g_popc', crit()); print('ok')
+    write('g_popc', crit())
+    write('g_punch1', punch(170, 3200)); write('g_punch2', punch(140, 2600)); print('ok')

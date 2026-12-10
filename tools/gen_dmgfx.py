@@ -24,6 +24,16 @@ if __name__ == '__main__':
             for r in ex.map(digit, range(10)): print(r)
     if 'crit' in what:
         P.map_object('a cute cartoon game burst badge with the word "CRIT!" in chunky bubble letters, gold and pink, small stars around it, thick dark outline, pixel art', 64, 32, os.path.join(OUT, 'crit.png'), view='side')
+    if 'burst' in what:   # (director 10 Dec: a crit number sits on a bold spiky starburst — everyone sees "a crit!" at once)
+        SB = ['a bold comic-book starburst explosion shape with many sharp jagged spikes, bright yellow centre fading to orange then red at the spike tips, thick black outline, flat empty centre with no text, pixel art',
+              'a big spiky comic impact burst badge, twelve long sharp points, hot orange and gold with a white-yellow centre, crimson tips, thick dark outline, empty middle, no text, pixel art',
+              'a jagged lightning-edged starburst sticker, bright gold and orange with a red outer ring of spikes, white glowing middle left empty, thick black outline, no text, pixel art',
+              'a comic POW explosion cloud shape with sharp zigzag spikes all around, yellow inside, orange and red edges, thick black outline, empty centre, no letters, pixel art']
+        def sb(i):
+            out = os.path.join(OUT, f'burst_{i}.png')
+            if not os.path.exists(out): P.map_object(SB[i], 64, 64, out, view='side')
+            return i
+        with cf.ThreadPoolExecutor(2) as ex: print(list(ex.map(sb, range(4))))
     if 'fx' in what:
         V.OUT = OUT; V.STYLE = ' Bright cute pastel pixel art effect seen from the front, transparent background, readable at small size.'
         with cf.ThreadPoolExecutor(2) as ex:

@@ -46,10 +46,12 @@ export function fontText(scene: Phaser.Scene, x: number, y: number, t: string, c
 import DIG_URL from '../assets/dmg/digits.png';
 import DIG from '../assets/dmg/digits.json';
 import CRIT_URL from '../assets/dmg/crit.png';
+import BURST_URL from '../assets/dmg/burst.png';   // (director 10 Dec: a bold spiky starburst behind every crit number)
 export const PIX_FONT = 'mc_dmgpx';
 export function preloadPixFont(scene: Phaser.Scene) {
   if (!scene.textures.exists(PIX_FONT)) scene.load.image(PIX_FONT, DIG_URL);
   if (!scene.textures.exists('dmg_crit')) scene.load.image('dmg_crit', CRIT_URL);
+  if (!scene.textures.exists('dmg_burst')) scene.load.image('dmg_burst', BURST_URL);
 }
 function ensurePixFont(scene: Phaser.Scene): boolean {
   if (scene.cache.bitmapFont.exists(PIX_FONT)) return true;

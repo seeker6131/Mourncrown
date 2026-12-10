@@ -102,7 +102,7 @@ const MAGIC = new Set(['hr7', 'hr8', 'hr9', 'hr15']);   // (the mage line's form
 /** damage number styles: physical / physical crit / magic / magic crit */
 const DMG = {
   phys: { col: '#ffffff', stroke: '#2a1a10', size: 10 },
-  physCrit: { col: '#ffcf3a', stroke: '#5a1a00', size: 16 },
+  physCrit: { col: '#ff2a2a', stroke: '#5a1a00', size: 16 },   // (red on the gold starburst: reads at once)
   magic: { col: '#8fe8ff', stroke: '#06203a', size: 10 },
   magicCrit: { col: '#ff7aff', stroke: '#2a0640', size: 16 },
   /** 🌑 divine content: gold numbers — the divine power at work (systems/divine.ts) */
@@ -1087,6 +1087,12 @@ export class Combat {
       fx2(this.s, crit ? 'fx_pop_crit' : 'fx_pop_small', x, y - (crit ? 4 : 2), 99998, crit ? 2.1 : 1.2)?.setBlendMode(Phaser.BlendModes.ADD);   // (bigger than the number so it sprays out around it; light = glows on dark maps)
     }
     sfx.pop(crit);
+    if (crit && px && this.s.textures.exists('dmg_burst')) {   // 💥 (director 10 Dec: "a crit must look different at once — a spiky background") the starburst behind the number
+      const bw = Math.max(40, (px as Phaser.GameObjects.BitmapText).getTextBounds(true).local.width * 1.2), sc = bw / 61;
+      const bg = this.s.add.image(x, y, 'dmg_burst').setDepth(99998.5).setScale(sc * 0.2).setAngle(Phaser.Math.Between(-25, 25));
+      this.s.tweens.add({ targets: bg, scale: sc, angle: bg.angle + 18, duration: 260, ease: 'Back.easeOut', easeParams: [2.5] });
+      this.s.tweens.add({ targets: bg, y: y - 26, alpha: 0, scale: sc * 1.15, delay: 560, duration: 600, ease: 'Quad.easeIn', onComplete: () => bg.destroy() });
+    }
     if (crit) {
       const img = px && this.s.textures.exists('dmg_crit');
       const lb = img ? this.s.add.image(x, y - st.size * 1.25, 'dmg_crit').setScale(0.5).setDepth(99999) : fontText(this.s, x, y - st.size * 0.9, magic ? 'MAGIC CRIT!' : 'CRITICAL!', st.col, 7).setDepth(99999);
