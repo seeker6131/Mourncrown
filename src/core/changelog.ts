@@ -4,6 +4,9 @@
 import { tr } from './i18n';
 
 export const NEWS: { id: number; date: string; items: string[]; /** not shown after this time (a promo) */ until?: number }[] = [
+  { id: 79, date: '10 ธ.ค.', items: [   // (director 10 Dec: "popup: the potion buying limits are updated" — only that)
+    "🧪 อัพเดทข้อจำกัดการซื้อยาแล้ว",
+  ] },
   { id: 78, date: '10 ธ.ค.', items: [   // (director 10 Dec: "deploy with a popup and how to use it" — the quick potion + the new crit look)
     "⚡ ยาใหม่! ยาฟื้นพลังเร่งด่วน — เติม HP 800 + 35% ของ HP สูงสุด และดื่มขวดต่อไปได้ใน 1.2 วินาที (ยาปกติต้องรอ 2.5 วินาที)",
     "🛒 วิธีได้: ร้านค้าในหมู่บ้าน ขวดละ 💰600 • 👑 VIP กดซื้อได้ทุกที่ ที่ปุ่ม ⚗ ยา → \"❤ ด่วน x3\"",

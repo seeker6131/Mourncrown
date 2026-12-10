@@ -57,13 +57,12 @@ describe('alchemy', () => {
 });
 
 import { potLeft, potBought, SHOP_POT_DAILY } from '../src/systems/shopCap';
-describe('potion shop daily limit', () => {
-  it('counts per Thai day and resets the next day', () => {
+describe('potion shop: no daily limit (director 10 Dec: like the big games)', () => {
+  it('every potion can be bought without a limit, and buying counts nothing', () => {
     const s = { shopDay: undefined } as never, now = Date.UTC(2026, 10, 23, 5);
-    expect(potLeft(s, 'hp_potion', now)).toBe(SHOP_POT_DAILY.hp_potion);
-    potBought(s, 'hp_potion', 40, now); expect(potLeft(s, 'hp_potion', now)).toBe(0);
-    expect(potLeft(s, 'mp_potion', now)).toBe(SHOP_POT_DAILY.mp_potion);
-    expect(potLeft(s, 'hp_potion', now + 86400000)).toBe(SHOP_POT_DAILY.hp_potion);
-    expect(potLeft(s, 'scroll_return', now)).toBe(Infinity);
+    for (const id of ['hp_potion', 'hp_potion_l', 'hp_potion_x', 'mp_potion', 'mp_potion_l', 'hp_potion_g', 'mp_potion_g']) {
+      potBought(s, id, 500, now); expect(potLeft(s, id, now)).toBe(Infinity);
+    }
+    expect(Object.keys(SHOP_POT_DAILY)).toEqual([]);
   });
 });
