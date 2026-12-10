@@ -7,11 +7,12 @@
 // money: the server alone takes them (server/handlers.ts classTicket). (Director 30 Nov: no weapon conversion, no undo, no weapon handling — "we only change the class".)
 import type { GameState } from '../core/state';
 import { derive } from './stats';
+import { asnWelcome } from './assassin';
 import { FORM_PASSIVES, FORM_PASSIVE_BY_ID, pointsSpent, splitPassives, clearOwnPassives } from './passives';
 
 export const CT_PRICE = 300, CT_WEEK = 7 * 864e5;
-export type ClassLine = 'sword' | 'archer' | 'mage' | 'cleric';
-export const CT_LINES: ClassLine[] = ['sword', 'archer', 'mage', 'cleric'];
+export type ClassLine = 'sword' | 'archer' | 'mage' | 'cleric' | 'assassin';
+export const CT_LINES: ClassLine[] = ['sword', 'archer', 'mage', 'cleric', 'assassin'];
 export interface ClsT { at: number; from: ClassLine; to: ClassLine }
 type CS = GameState & { diamonds?: number; pUnl?: string[]; clsT?: ClsT | null; freeCt?: number };
 /** (director 4 Dec: one free class change for everyone — systems/compGift.ts) a free ticket skips the diamonds and the week wait */
@@ -41,6 +42,7 @@ export function useClassTicket(s: GameState, to: string, now = Date.now()) {
   s.cls = to as ClassLine;
   if (v.price === 0) p.freeCt = Math.max(0, (p.freeCt ?? 1) - 1); else p.diamonds = (p.diamonds ?? 0) - CT_PRICE;
   p.clsT = { at: now, from, to: to as ClassLine };
+  const gift = asnWelcome(s, now);   // (🗡 the free welcome skin for a hero moving to the assassin)
   const d = derive(s); s.hp = Math.min(s.hp, d.maxHp) || d.maxHp; s.mp = Math.min(s.mp, d.maxMp);
-  return { ok: true as const, refund: spent };
+  return { ok: true as const, refund: spent, gift };
 }

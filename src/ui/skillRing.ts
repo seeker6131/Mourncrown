@@ -10,6 +10,7 @@ const LOOK: Record<string, Omit<RingLook, 'f5'>> = {
   a: { metal: 0xb88a48, dark: 0x2a3a18, light: 0xd8f0a0, glow: 0x7aff6a },
   m: { metal: 0x9a6ad8, dark: 0x24123e, light: 0xe8d0ff, glow: 0xc08aff },
   t: { metal: 0xe0b040, dark: 0x4a3008, light: 0xfff0b0, glow: 0xffd060 },
+  n: { metal: 0x6a5a78, dark: 0x140a1a, light: 0xd8c0e8, glow: 0xff4a6a },   // assassin: dark steel, crimson glow
 };
 /** the look of a skill's frame, from its id (`s4_judgment` → sword, form 4) */
 export function ringLook(id: string): RingLook { const l = LOOK[id[0]] ?? LOOK.v; return { ...l, f5: id[1] === '5' }; }

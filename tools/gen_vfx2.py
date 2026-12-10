@@ -117,6 +117,24 @@ JOBS = [   # key, description, sprite to build around (or None)
     ('fx_warp', 'a teleport warp point lying flat on the ground, seen from above at an angle so it is a wide flat ellipse: a glowing cyan and pale blue magic circle with a ring of small runes slowly turning, a soft translucent column of light rising straight up from it with little sparkles floating upward, seamless loop, 1.5 seconds', None),
     ('fx_warp2', 'PRO a teleport warp point lying flat on the ground, seen from above at an angle so it is a wide flat thin ellipse: a thin glowing cyan magic circle outline with small runes slowly turning, the inside mostly transparent with a faint swirl, soft glowing light motes and thin streaks of light floating straight upward from the whole circle and fading out, no solid pillar, seamless loop, 1.5 seconds', None),
     ('fx_bs5_special', 'a dark curse explodes on the ground: a purple-black magic circle flares, then a pillar of dark violet flame bursts up, 1 second, no loop, seen from the front and above', None),
+    # 🗡 the assassin (director 10 Dec): every skill its own effect, black-violet (forms 2-3), crimson (form 4), violet-gold (form 5)
+    ('fx_sk_n2_stab', 'a quick dagger stab: a thin sharp violet-white thrust streak with a small burst of dark sparks at the tip, 0.5 seconds, no loop', None),
+    ('fx_sk_n2_flurry', 'a fast flurry of dagger slashes: several thin violet slash lines crisscrossing in a small circle, 0.6 seconds, no loop', None),
+    ('fx_sk_n2_vanish', 'a hero vanishes: a puff of black smoke with violet wisps bursts outward and swirls away, 0.7 seconds, no loop, leave the middle clear for the character', None),
+    ('fx_sk_n3_blink', 'a shadow dash: a long horizontal streak of black and violet afterimages with small dark feathers of shadow, 0.6 seconds, no loop', None),
+    ('fx_sk_n3_lotus', 'a lotus of blades: curved violet dagger slashes open outward like flower petals in a ring around the middle, 0.7 seconds, no loop, leave the middle clear for the character', None),
+    ('fx_sk_n3_mark', 'a death mark: a glowing violet rune circle with a crosshair snaps onto the target and flashes, 0.6 seconds, no loop', None),
+    ('fx_sk_n3_vanish', 'a hero vanishes: a black cloak of smoke swirls around the middle and collapses into violet sparks, 0.7 seconds, no loop, leave the middle clear for the character', None),
+    ('fx_sk_n4_rend', 'a rending strike from above: four deep crimson claw-like slash marks rip down across the target with red sparks, 0.6 seconds, no loop', None),
+    ('fx_sk_n4_storm', 'a storm of crimson daggers: many small red blades spin fast in a ring around the middle with a red wind trail, 0.7 seconds, no loop, leave the middle clear for the character', None),
+    ('fx_sk_n4_execute', 'an execution: one huge crimson crescent slash cuts through the target, a red crescent moon flash behind it, 0.6 seconds, no loop', None),
+    ('fx_sk_n4_vanish', 'a hero vanishes: crimson-black mist rises in a column around the middle with two glowing red eye glints fading, 0.7 seconds, no loop, leave the middle clear for the character', None),
+    ('fx_sk_n5_reaper', 'PRO a shadow reaper strike: a giant violet and gold shadow scythe sweeps down onto the ground in a wide arc, a burst of stars and a ring of dark energy, 0.9 seconds, no loop', None),
+    ('fx_sk_n5_lotus', 'PRO a divine lotus of blades: a huge ring of violet-gold wavy daggers spins around the middle opening like a mandala, golden sparks fly outward, 0.8 seconds, no loop, leave the middle clear for the character', None),
+    ('fx_sk_n5_doom', 'PRO a doom sigil: a black and gold death sigil circle flashes on the ground and a shadow skull of violet flame erupts upward and bursts, 0.9 seconds, no loop', None),
+    ('fx_sk_n5_vanish', 'PRO a god of shadows vanishes: a starry black void opens around the middle, violet and gold motes swirl inward and the void closes with a soft flash, 0.8 seconds, no loop, leave the middle clear for the character', None),
+    ('fx_hit_dagger', 'a dagger hit: two quick thin crossing violet-white slash flashes with a few tiny dark sparks, very fast, 0.3 seconds, no loop', None),
+    ('fx_shadow_ambush', 'an ambush from the shadows: a sharp violet-black star burst with a crimson core flashes as a hidden blade strikes, 0.45 seconds, no loop', None),
 ]
 
 

@@ -10,11 +10,11 @@ import { SKILL_BY_ID } from '../src/data/skills';
 it('classes stay balanced at forms 3-5', () => {
   const rows: string[] = [], single: Record<string, number> = {};
   for (const tier of [2, 3, 4]) {
-    for (const cls of ['sword', 'archer', 'mage', 'cleric'] as ClassId[]) {
+    for (const cls of ['sword', 'archer', 'mage', 'cleric', 'assassin'] as ClassId[]) {
       if (!CLASSES[cls]) continue;
       const s = newGameState() as ReturnType<typeof newGameState> & { cls: ClassId; tier: number; useTier: number };
       s.level = FORM_LEVEL[tier]; s.cls = cls; s.tier = tier; s.useTier = tier;
-      const d = derive(s), magic = cls === 'mage', stat = magic ? d.matk : d.atk, critK = 1 + d.crit;
+      const d = derive(s), magic = cls === 'mage', stat = magic ? d.matk : d.atk, critK = 1 + d.crit * (d.critMul - 1);
       const ranged = !!CLASSES[cls].ranged;
       const basic1 = stat * critK * 1000 / d.attackInterval, basic5 = basic1 * (ranged ? 1 : 2.2);
       let s1 = 0, s5 = 0, buffK = 1;
@@ -36,5 +36,7 @@ it('classes stay balanced at forms 3-5', () => {
     const sw = single[`${tier}:sword`];
     for (const c of ['archer', 'mage']) { const k = single[`${tier}:${c}`] / sw; expect(k, `F${tier + 1} ${c}`).toBeGreaterThan(0.85); expect(k, `F${tier + 1} ${c}`).toBeLessThan(1.3); }
     const k = single[`${tier}:cleric`] / sw; expect(k).toBeGreaterThan(0.5); expect(k).toBeLessThan(0.9);
+    // 🗡 (director 10 Dec: "the hardest hits" — paid for with the thinnest body) the assassin beats the sword on one target
+    const n = single[`${tier}:assassin`] / sw; expect(n, `F${tier + 1} assassin`).toBeGreaterThan(1.12); expect(n, `F${tier + 1} assassin`).toBeLessThan(1.6);
   }
 });

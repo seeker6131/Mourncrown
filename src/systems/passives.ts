@@ -24,6 +24,11 @@ export const PASSIVES: PassiveDef[] = [
   { id: 'pm_focus', cls: 'mage', icon: '✨', name: 'สมาธิ', stat: 'crit', per: 0.8, desc: 'โอกาสคริติคอล' },
   { id: 'pm_mana', cls: 'mage', icon: '💧', name: 'ธารมานา', stat: 'mp', per: 4, desc: 'มานาสูงสุด' },
   { id: 'pm_ward', cls: 'mage', icon: '🛡', name: 'เกราะเวท', stat: 'def', per: 1.5, desc: 'พลังป้องกัน' },
+  // 🗡 the assassin (director 10 Dec)
+  { id: 'pn_blade', cls: 'assassin', icon: '🗡', name: 'คมมีดเงา', stat: 'atk', per: 1.4, desc: 'พลังโจมตี' },
+  { id: 'pn_vital', cls: 'assassin', icon: '🎯', name: 'จุดตาย', stat: 'crit', per: 0.9, desc: 'โอกาสคริติคอล' },
+  { id: 'pn_swift', cls: 'assassin', icon: '💨', name: 'ฝีมือว่องไว', stat: 'aspd', per: 1.5, desc: 'ความเร็วโจมตี' },
+  { id: 'pn_shadow', cls: 'assassin', icon: '👤', name: 'กายเงา', stat: 'evade', per: 0.5, desc: 'โอกาสหลบ' },
   { id: 'pt_iron', cls: 'cleric', icon: '🛡', name: 'ผิวเหล็ก', stat: 'def', per: 2, desc: 'พลังป้องกัน' },
   { id: 'pt_vital', cls: 'cleric', icon: '❤', name: 'พลังชีวิต', stat: 'hp', per: 2.5, desc: 'เลือดสูงสุด' },
   { id: 'pt_wrath', cls: 'cleric', icon: '🔨', name: 'โทสะ', stat: 'atk', per: 1.5, desc: 'พลังโจมตี' },
@@ -45,6 +50,11 @@ export const FORM_PASSIVES: FormPassiveDef[] = [
   { id: 'pa_lock', cls: 'archer', tier: 2, icon: '🎯', name: 'ล็อกเป้า', eff: [['bossDmg', 3]], desc: lv => `ตีบอส บอสเร่ร่อน และมอนทอง แรงขึ้น ${r1(lv * 3)}%`, val: lv => `${r1(lv * 3)}%` },
   { id: 'pa_chain', cls: 'archer', tier: 3, icon: '⚡', name: 'ธนูลูกโซ่', eff: [['chain', 3]], desc: lv => `ยิงธรรมดา มีโอกาส ${r1(lv * 3)}% ที่ลูกธนูเด้งต่อไปโดนมอนข้างๆ ได้ถึง 3 ตัว (แรง 50% / 35% / 25%)`, val: lv => `${r1(lv * 3)}%` },   // (director 2 Dec: 20% → 30% at Lv10)
   { id: 'pa_deadly', cls: 'archer', tier: 4, icon: '☠', name: 'จุดตาย', eff: [['critDmg', 4]], desc: lv => `ติดคริแล้วแรงขึ้นอีก ${r1(lv * 4)}%`, val: lv => `${r1(lv * 4)}%` },
+  // 🗡 the assassin (director 10 Dec): dodge → crit damage → armour piercing → the boss killer
+  { id: 'pn_step', cls: 'assassin', tier: 1, icon: '👣', name: 'ก้าวเงา', eff: [['evade', 1]], desc: lv => `โอกาสหลบการโจมตีของมอนเพิ่ม ${r1(lv)}% — หลบได้ขึ้นคำว่า หลบ! และไม่เสียเลือด`, val: lv => `${r1(lv)}%` },
+  { id: 'pn_vein', cls: 'assassin', tier: 2, icon: '🩸', name: 'กรีดเส้นเลือด', eff: [['critDmg', 3]], desc: lv => `ติดคริแล้วแรงขึ้นอีก ${r1(lv * 3)}%`, val: lv => `${r1(lv * 3)}%` },
+  { id: 'pn_pierce', cls: 'assassin', tier: 3, icon: '🔪', name: 'แทงทะลุเกราะ', eff: [['pierce', 3]], desc: lv => `ทุกการโจมตีทะลุเกราะมอน ${r1(lv * 3)}%`, val: lv => `${r1(lv * 3)}%` },
+  { id: 'pn_reaper', cls: 'assassin', tier: 4, icon: '☠', name: 'นักล่าเทพ', eff: [['bossDmg', 3], ['critDmg', 2]], desc: lv => `ตีบอสแรงขึ้น ${r1(lv * 3)}% และติดคริแรงขึ้นอีก ${r1(lv * 2)}%`, val: lv => `${r1(lv * 3)}%` },
   { id: 'pm_flow', cls: 'mage', tier: 1, icon: '⏳', name: 'วงจรมานา', eff: [['cdr', 1.5]], desc: lv => `สกิลกดใช้ทุกอัน คูลดาวน์สั้นลง ${r1(lv * 1.5)}% (กดได้ถี่ขึ้น)`, val: lv => `${r1(lv * 1.5)}%` },
   { id: 'pm_echo', cls: 'mage', tier: 2, icon: '🔁', name: 'เวทสะท้อน', eff: [['echo', 2]], desc: lv => `ใช้สกิลโจมตี มีโอกาส ${r1(lv * 2)}% ที่สกิลออกซ้ำอีกรอบทันที ไม่เสีย MP`, val: lv => `${r1(lv * 2)}%` },
   // (director 7 Dec — players: "the mana shield eats the mana, everyone turns it off"; the mage gets the crit damage the sword /

@@ -79,7 +79,7 @@ export function playAnim(sp: Phaser.GameObjects.Sprite, k: string, a: string, d:
 /** PixelLab character per class line and form tier (0 = villager) */
 export const FORM_KEYS: Record<string, string[]> = {
   novice: ['hero'], sword: ['hero', 'hr1', 'hr2', 'hr3', 'hr13'], archer: ['hero', 'hr4', 'hr5', 'hr6', 'hr14'],
-  mage: ['hero', 'hr7', 'hr8', 'hr9', 'hr15'], cleric: ['hero', 'hr10', 'hr11', 'hr12', 'hr16'],   // (form 5 = tier 4, the god-like set — director 19 Nov; not reachable until its level / skills are set)
+  mage: ['hero', 'hr7', 'hr8', 'hr9', 'hr15'], cleric: ['hero', 'hr10', 'hr11', 'hr12', 'hr16'], assassin: ['hero', 'hr17', 'hr18', 'hr19', 'hr20'],   // (form 5 = tier 4, the god-like set — director 19 Nov; not reachable until its level / skills are set)
 };
 export function formKeyOf(cls: string, tier: number, look?: 'm' | 'f') {
   if (look === 'f' && (FORM_KEYS[cls]?.[tier] ?? 'hero') === 'hero' && CH.heroF) return 'heroF';
@@ -96,4 +96,4 @@ export function loadIdle(scene: Phaser.Scene, keys: string[], done: () => void) 
 }
 
 /** the class a picture belongs to (a form or a gacha skin) — for the sound of another hero's swing */
-export function clsOfForm(f: string) { if (f.startsWith('sk_')) return ({ s: 'sword', a: 'archer', m: 'mage', t: 'cleric' } as Record<string, string>)[f[3]] ?? ''; for (const [c, l] of Object.entries(FORM_KEYS)) if (l.includes(f)) return c; return ''; }
+export function clsOfForm(f: string) { if (f.startsWith('sk_')) return ({ s: 'sword', a: 'archer', m: 'mage', t: 'cleric', n: 'assassin' } as Record<string, string>)[f[3]] ?? ''; for (const [c, l] of Object.entries(FORM_KEYS)) if (l.includes(f)) return c; return ''; }

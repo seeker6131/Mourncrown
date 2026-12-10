@@ -10,7 +10,7 @@ import { sfx } from '../audio/sfx';
 import { tr } from '../core/i18n';
 import type { ClassId } from '../data/classes';
 
-const CLS: [ClassId, string][] = [['sword', '⚔ ดาบ'], ['archer', '🏹 ธนู'], ['mage', '🔮 เวท'], ['cleric', '🛡 แทงค์']];
+const CLS: [ClassId, string][] = [['sword', '⚔ ดาบ'], ['archer', '🏹 ธนู'], ['mage', '🔮 เวท'], ['cleric', '🛡 แทงค์'], ['assassin', '🗡 นักฆ่า']];
 const urls = import.meta.glob('../assets/td/sk_*_idle.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 const idleUrl = (id: string) => urls[`../assets/td/${id}_idle.webp`];
 let cls: ClassId | null = null;

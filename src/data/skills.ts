@@ -11,7 +11,8 @@ export type SkillKind =
   | 'nova'      // magic burst around the hero
   | 'buff'      // self buff (atk/def/aspd)
   | 'heal'      // self heal
-  | 'shield';   // damage absorb
+  | 'shield'    // damage absorb
+  | 'stealth';  // 🗡 vanish: monsters lose the hero, the next hit is a sure crit (an ambush)
 
 export interface SkillDef {
   id: string;
@@ -41,6 +42,8 @@ export interface SkillDef {
   pull?: number;
   /** ✚ (heal) also heals the party friends this near (systems/partyHeal.ts) */
   party?: number;
+  /** 🗡 (stealth) hidden this long (ms); the first hit after it is a sure crit, ×amb more */
+  stealth?: { dur: number; amb: number };
 }
 
 /** director 15 Nov: mana potions are plentiful — every skill costs 20% more MP (40% was too much — director) */
@@ -117,6 +120,22 @@ export const SKILL_LIST: SkillDef[] = [
   // ✚ (director 4 Dec: "few play the Tank — a party heal") forms 3-5: heals the hero AND the party friends near (the map room sends it)
   S({ id: 't_pheal', name: 'แสงอวยพรหมู่', icon: 'sk_heal', desc: 'ฟื้นฟู HP ตัวเองและเพื่อนในปาร์ตี้รอบตัว 20% ของ HP สูงสุด (เพื่อนได้ % ของ HP ตัวเอง)', mp: 16, cooldown: 20000, kind: 'heal', stat: 'atk', power: 0.2, range: 0, party: 300, color: 0x9affc0 }),
   S({ id: 't4_lion', name: 'คำรามสิงห์', icon: 'sk_cyclone', desc: 'หมุนค้อนรอบตัว 3 ครั้ง ครั้งละ 150% ATK', mp: 18, cooldown: 6000, kind: 'spin', stat: 'atk', power: 1.5, count: 3, radius: 50, range: 46, color: 0xffa040 }),
+  // ---- 🗡 Assassin line (director 10 Dec): one target, very hard hits; every form its own vanish (stronger each form) ----
+  S({ id: 'n2_stab', name: 'แทงเงา', icon: 'n2_stab', desc: 'แทงมีดจากเงา 380% ATK', mp: 5, cooldown: 2500, kind: 'strike', stat: 'atk', power: 3.8, range: 34, color: 0xc8a8ff }),
+  S({ id: 'n2_flurry', name: 'ระบำมีด', icon: 'n2_flurry', desc: 'ฟันมีดรัวรอบตัว 3 ครั้ง ครั้งละ 120% ATK', mp: 8, cooldown: 4000, kind: 'spin', stat: 'atk', power: 1.2, count: 3, radius: 40, range: 40, color: 0xb08aff }),
+  S({ id: 'n2_vanish', name: 'ซ่อนเงา', icon: 'n2_vanish', desc: 'หายตัว 3 วินาที มอนมองไม่เห็น ตีครั้งแรกหลังโผล่ คริแน่นอน แรงขึ้น 50%', mp: 8, cooldown: 14000, kind: 'stealth', stat: 'atk', power: 0, range: 0, stealth: { dur: 3000, amb: 0.5 }, color: 0x8a6aff }),
+  S({ id: 'n3_blink', name: 'ฟันพริบตา', icon: 'n3_blink', desc: 'วาร์ปทะลุไปข้างหน้า ฟันทุกตัวในเส้นทาง 260% ATK', mp: 10, cooldown: 4500, kind: 'dash', stat: 'atk', power: 2.6, range: 220, radius: 70, color: 0xb08aff }),
+  S({ id: 'n3_lotus', name: 'บัวมีดพันกลีบ', icon: 'n3_lotus', desc: 'กลีบมีดบานรอบตัว 3 ครั้ง ครั้งละ 130% ATK', mp: 12, cooldown: 5000, kind: 'spin', stat: 'atk', power: 1.3, count: 3, radius: 48, range: 44, color: 0xc08aff }),
+  S({ id: 'n3_mark', name: 'ตราประทับเงา', icon: 'n3_mark', desc: 'แทงประทับตรา 420% ATK เป้าหมายขยับไม่ได้ 1 วินาที', mp: 10, cooldown: 5500, kind: 'strike', stat: 'atk', power: 4.2, range: 36, cc: 1000, color: 0xa070ff }),
+  S({ id: 'n3_vanish', name: 'ม่านเงามรณะ', icon: 'n3_vanish', desc: 'หายตัว 3.5 วินาที ตีครั้งแรกหลังโผล่ คริแน่นอน แรงขึ้น 70%', mp: 10, cooldown: 14000, kind: 'stealth', stat: 'atk', power: 0, range: 0, stealth: { dur: 3500, amb: 0.7 }, color: 0x8a6aff }),
+  S({ id: 'n4_rend', name: 'ฉีกเงาโลหิต', icon: 'n4_rend', desc: 'กระโจนใส่เป้าหมาย ฉีก 380% ATK วงเล็ก', mp: 16, cooldown: 6000, kind: 'leap', stat: 'atk', power: 3.8, radius: 46, range: 220, color: 0xff4a5a }),
+  S({ id: 'n4_storm', name: 'พายุมีดชาด', icon: 'n4_storm', desc: 'พายุมีดรอบตัว 4 ครั้ง ครั้งละ 150% ATK', mp: 20, cooldown: 7500, kind: 'spin', stat: 'atk', power: 1.5, count: 4, radius: 54, range: 48, color: 0xff5a6a }),
+  S({ id: 'n4_execute', name: 'ประหารจันทร์แดง', icon: 'n4_execute', desc: 'ฟันประหารครั้งเดียว 640% ATK', mp: 16, cooldown: 7000, kind: 'strike', stat: 'atk', power: 6.4, range: 40, color: 0xff3a4a }),
+  S({ id: 'n4_vanish', name: 'หมอกชาดสังหาร', icon: 'n4_vanish', desc: 'หายตัว 4 วินาที ตีครั้งแรกหลังโผล่ คริแน่นอน แรงขึ้น 90%', mp: 12, cooldown: 14000, kind: 'stealth', stat: 'atk', power: 0, range: 0, stealth: { dur: 4000, amb: 0.9 }, color: 0xff4a6a }),
+  S({ id: 'n5_reaper', name: 'เคียวเงามรณะ', icon: 'n5_reaper', desc: 'เคียวเงาฟาดลงพื้น 400% ATK วงกว้าง', mp: 20, cooldown: 6500, kind: 'leap', stat: 'atk', power: 4.0, radius: 60, range: 220, color: 0xd0a0ff }),
+  S({ id: 'n5_lotus', name: 'มณฑลมีดเทวะ', icon: 'n5_lotus', desc: 'วงมีดเทพหมุนรอบตัว 5 ครั้ง ครั้งละ 180% ATK', mp: 24, cooldown: 8500, kind: 'spin', stat: 'atk', power: 1.8, count: 5, radius: 62, range: 54, color: 0xe0c0ff }),
+  S({ id: 'n5_doom', name: 'ตราประทับมรณะ', icon: 'n5_doom', desc: 'ระเบิดตรามรณะใส่เป้าหมาย 380% ATK วงกว้าง', mp: 22, cooldown: 7000, kind: 'nova', stat: 'atk', power: 3.8, radius: 64, range: 160, atTarget: true, color: 0xb080ff }),
+  S({ id: 'n5_vanish', name: 'ความว่างแห่งเทพเงา', icon: 'n5_vanish', desc: 'หายตัว 5 วินาที ตีครั้งแรกหลังโผล่ คริแน่นอน แรงขึ้น 120%', mp: 14, cooldown: 14000, kind: 'stealth', stat: 'atk', power: 0, range: 0, stealth: { dur: 5000, amb: 1.2 }, color: 0xd0a0ff }),
 ];
 
 export type SkillId = string;
@@ -124,5 +143,5 @@ export const SKILL_BY_ID: Record<string, SkillDef> = Object.fromEntries(SKILL_LI
 export const SKILLS = SKILL_LIST;
 
 /** 📖 a skill explained for players (director 15 Nov: every skill of every hero): its type, what it does, MP, cooldown */
-export const SKILL_KIND_TH: Record<string, string> = { strike: '⚔ โจมตีข้างหน้า', spin: '🌀 โจมตีรอบตัว', dash: '💨 พุ่งชนเป็นแนว', leap: '💥 กระโดดฟาดวงกว้าง', shot: '🏹 ยิงระยะไกล', pierce: '➶ ยิงทะลุแนวตรง', rain: '☄ ถล่มหลายเป้า', nova: '✴ ระเบิดรอบตัว', buff: '⬆ เสริมพลังตัวเอง', heal: '✚ ฟื้นฟูเลือด', shield: '🛡 โล่ดูดซับดาเมจ' };
+export const SKILL_KIND_TH: Record<string, string> = { strike: '⚔ โจมตีข้างหน้า', spin: '🌀 โจมตีรอบตัว', dash: '💨 พุ่งชนเป็นแนว', leap: '💥 กระโดดฟาดวงกว้าง', shot: '🏹 ยิงระยะไกล', pierce: '➶ ยิงทะลุแนวตรง', rain: '☄ ถล่มหลายเป้า', nova: '✴ ระเบิดรอบตัว', buff: '⬆ เสริมพลังตัวเอง', heal: '✚ ฟื้นฟูเลือด', stealth: '👤 หายตัว', shield: '🛡 โล่ดูดซับดาเมจ' };
 export function skillInfo(sk: SkillDef) { return `${SKILL_KIND_TH[sk.kind] ?? ''} — ${sk.desc}`; }

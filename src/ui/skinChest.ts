@@ -165,7 +165,7 @@ class ChestStage {
 }
 
 // ---------------------------------------------------------------- the window
-const CLS: [ClassId, string][] = [['sword', '⚔ ดาบ'], ['archer', '🏹 ธนู'], ['mage', '🔮 เวท'], ['cleric', '🛡 แทงค์']];
+const CLS: [ClassId, string][] = [['sword', '⚔ ดาบ'], ['archer', '🏹 ธนู'], ['mage', '🔮 เวท'], ['cleric', '🛡 แทงค์'], ['assassin', '🗡 นักฆ่า']];
 const CLS_NAME: Record<string, string> = { sword: 'สายดาบ', archer: 'สายธนู', mage: 'สายเวท', cleric: 'สายแทงค์' };
 const LOOK: Record<string, string> = {
   sk_s_sl2: 'อัศวินในเกราะมังกรแดงทอง เปลวไฟส้มทองลุกตามขอบตัว', sk_s_lt2: 'จอมมารเกราะดำ เขาโค้ง ไฟนรกสีแดงเลือดกับควันดำ',

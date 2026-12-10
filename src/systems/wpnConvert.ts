@@ -12,7 +12,7 @@ export interface CvCost { dia: number; gold: number }
 export function cvCost(rarity: number): CvCost {
   return rarity >= 5 ? { dia: 250, gold: 90000 } : rarity >= 4 ? { dia: 120, gold: 70000 } : rarity >= 3 ? { dia: 60, gold: 50000 } : { dia: 30, gold: 30000 };
 }
-export const CV_LINES = ['sword', 'archer', 'mage', 'cleric'] as const;
+export const CV_LINES = ['sword', 'archer', 'mage', 'cleric', 'assassin'] as const;
 /** the weapon of class line `cls` with this rarity (each line has one per rarity) */
 export function cvTarget(rarity: number, cls: string): ItemDef | undefined {
   return Object.values(ITEMS).find(d => d.type === 'weapon' && d.cls === cls && d.rarity === rarity && !d.god);

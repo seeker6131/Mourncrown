@@ -45,7 +45,7 @@ export interface GameState {
   skillLv: Record<string, number>;
   buff: { stat: string; pct: number; until: number; meal?: boolean } | null;
   introSeen: boolean;
-  cls: 'novice' | 'sword' | 'archer' | 'mage' | 'cleric';
+  cls: 'novice' | 'sword' | 'archer' | 'mage' | 'cleric' | 'assassin';
   tier: number;
   outfit: 'hunt' | 'gather';
   /** look of the first (villager) form: m = the male villager, f = the female villager 'heroF' (wardrobe, free) */

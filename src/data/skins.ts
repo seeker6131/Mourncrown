@@ -31,6 +31,8 @@ export const SKINS: SkinDef[] = [   // (take 2, director 24 Nov: SL grand fantas
   { id: 'sk_a_fr', cls: 'archer', tier: 'lt', ev: 'invite', name: 'พรานดวงดาว', fire: [0x5ae8d0, 0xfff2b0, 0xffffff], smoke: 0x0a2a2a, glow: 0x5ae8d0 },
   { id: 'sk_m_fr', cls: 'mage', tier: 'lt', ev: 'invite', name: 'จอมเวทดวงดาว', fire: [0x5ae8d0, 0xfff2b0, 0xffffff], smoke: 0x0a2a2a, glow: 0x5ae8d0 },
   { id: 'sk_t_fr', cls: 'cleric', tier: 'lt', ev: 'invite', name: 'ขุนพลดวงดาว', fire: [0x5ae8d0, 0xfff2b0, 0xffffff], smoke: 0x0a2a2a, glow: 0x5ae8d0 },
+  // 🗡 (director 10 Dec) the assassin's free welcome skin (systems/assassin.ts) — never in a box
+  { id: 'sk_n_wel', cls: 'assassin', tier: 'lt', ev: 'asn', name: 'นินจาจันทร์แดง', fire: [0xff2a3a, 0xffd0d8, 0xff7a3a], smoke: 0x1a0a10, glow: 0xff3a4a },
 ];
 export const SKIN_BY_ID: Record<string, SkinDef> = Object.fromEntries(SKINS.map(s => [s.id, s]));
 export const skinsOf = (cls: ClassId) => SKINS.filter(s => s.cls === cls);

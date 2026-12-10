@@ -164,7 +164,7 @@ export class TdUIScene extends Phaser.Scene {
   buildAttack() {
     this.atkBtn?.c.destroy(); this.atkBtn = null;
     const s = S(), bs = uiOpt(s).btn, R9 = this.VH / 9 * bs, ax = this.VW - R9 * 1.3, ay = this.VH - R9 * 1.3, R = R9 * 0.7;
-    const cls = s.cls ?? 'novice', letter = cls === 'cleric' ? 't' : cls === 'novice' || !s.tier ? 'v' : cls[0];
+    const cls = s.cls ?? 'novice', letter = cls === 'cleric' ? 't' : cls === 'assassin' ? 'n' : cls === 'novice' || !s.tier ? 'v' : cls[0];
     const tierNow = (s as { useTier?: number }).useTier ?? s.tier ?? 0, look = ringLook(letter + (tierNow >= 4 ? '5' : '1'));   // (form 5: the gold ring with stars)
     const c = this.add.container(ax, ay), glow = this.add.circle(0, 0, R * 1.4, look.glow, 0).setBlendMode(Phaser.BlendModes.ADD);
     const g = this.add.graphics(); drawRing(g, R, look);
@@ -183,7 +183,7 @@ export class TdUIScene extends Phaser.Scene {
     this.pkBtn?.destroy(true); this.pkBtn = undefined;
     if (!fpkFlag.on) return;
     const s = S(), bs = uiOpt(s).btn, u = bs * this.VH / 400, R9 = this.VH / 9 * bs, ax = this.VW - R9 * 1.3, ay = this.VH - R9 * 1.3, R = R9 * 0.7 * 0.78;
-    const cls = s.cls ?? 'novice', letter = cls === 'cleric' ? 't' : cls === 'novice' || !s.tier ? 'v' : cls[0];
+    const cls = s.cls ?? 'novice', letter = cls === 'cleric' ? 't' : cls === 'assassin' ? 'n' : cls === 'novice' || !s.tier ? 'v' : cls[0];
     const tierNow = (s as { useTier?: number }).useTier ?? s.tier ?? 0, look = ringLook(letter + (tierNow >= 4 ? '5' : '1'));
     const c = this.add.container(ax - 180 * u, ay + 6 * u), glow = this.add.circle(0, 0, R * 1.45, 0xff2a2a, 0).setBlendMode(Phaser.BlendModes.ADD);
     const g = this.add.graphics(); drawRing(g, R, look);

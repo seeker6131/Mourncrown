@@ -18,7 +18,7 @@ it('📜 class ticket: level / form / items stay, every point back, form passive
   const s = hero(), spent = pointsSpent(s), pts = s.skillPts, inv = JSON.stringify(s.inventory), eq = { ...s.equip };
   expect(spent).toBeGreaterThan(0);
   const r = useClassTicket(s, 'mage', T0) as { ok: true; refund: number };
-  expect(r).toEqual({ ok: true, refund: spent });
+  expect(r).toEqual({ ok: true, refund: spent, gift: false });
   expect(s).toMatchObject({ cls: 'mage', tier: 3, level: 60, diamonds: 1000 - CT_PRICE, skillPts: pts + spent, skillLv: {} });
   expect(Object.keys(s.passive ?? {})).toEqual([]);
   expect(s.pUnl).toEqual(expect.arrayContaining(['ps_fury', 'ps_pierce', 'pm_flow', 'pm_echo']));   // (forms 2 and 3 unlocked again, free)

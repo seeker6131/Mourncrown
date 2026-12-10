@@ -4,6 +4,7 @@
 // Today this module runs inside the game (net/client.ts calls it directly); when the server exists it runs there
 // unchanged (no Phaser, pure rules) with the player's state loaded from the database, and the client copy is deleted.
 // Rules here: never trust numbers from the client — only ids; check everything; random rolls happen here.
+import { asnWelcome } from '../systems/assassin';
 import { eggDrop, eggKillWant, eggWbWant } from '../systems/eggEvent';
 import { potUpgrade } from '../systems/potions';
 import { sgRoll, sgSpark, sgView, skinWear, SKIN_OPEN, SKIN_EV, skinEvOn, sgSync } from '../systems/skinGacha';
@@ -673,14 +674,15 @@ export const handlers = {
   /** 🔄 every skill point back (systems/passives.ts resetPoints) */
   resetPoints: (s: GameState, _a?: object) => resetPoints(s),
   /** (the director's account only) wear any class and form */
-  adminForm: (s: GameState, a: { cls: ClassId; tier: number }, c: Ctx) => (c.admin && ['sword', 'archer', 'mage', 'cleric', 'novice'].includes(a.cls) ? adminForm(s, a.cls, Number(a.tier) || 0) : no('admin')),
+  adminForm: (s: GameState, a: { cls: ClassId; tier: number }, c: Ctx) => (c.admin && ['sword', 'archer', 'mage', 'cleric', 'assassin', 'novice'].includes(a.cls) ? adminForm(s, a.cls, Number(a.tier) || 0) : no('admin')),
   /** class change; from villager the new line gets a free starter weapon (equipped) */
   advanceClass(s: GameState, a: { cls?: ClassId }) {
     const wasVillager = (s.tier ?? 0) === 0;
     if (!advanceClass(s, a.cls)) return { ok: false, weapon: null as string | null, refund: 0 };
     let weapon: string | null = null;
-    if (wasVillager) { const w = ({ sword: 'wood_sword', archer: 'short_bow', mage: 'apprentice_wand', cleric: 'iron_mace' } as Record<string, string>)[s.cls]; if (w && addItem(s, w, 1)) { equip(s, s.inventory[s.inventory.length - 1].uid); weapon = w; } }
-    return { ok: true, weapon, refund: lastRefund };
+    if (wasVillager) { const w = ({ sword: 'wood_sword', archer: 'short_bow', mage: 'apprentice_wand', cleric: 'iron_mace', assassin: 'twin_shiv' } as Record<string, string>)[s.cls]; if (w && addItem(s, w, 1)) { equip(s, s.inventory[s.inventory.length - 1].uid); weapon = w; } }
+    const gift = asnWelcome(s);   // (🗡 the assassin's free welcome skin)
+    return { ok: true, weapon, refund: lastRefund, gift };
   },
   /** 📜 the class change ticket (systems/classTicket.ts): diamonds — the server alone; in the village only (never mid-fight,
    *  in the Golden Temple, a dungeon or the tower) */

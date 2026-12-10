@@ -875,7 +875,7 @@ export class Panels implements GuildHost {
     const W = Math.min(560, ui.VW - 16), H = 300, { x, y, g } = this.window(c, W, H, '👥 ตัวละครของฉัน');
     const td = (ui as unknown as { td?: { stageN?: number; dungeon?: unknown; raid?: unknown; defense?: unknown; warSide?: unknown; inside?: number } }).td;
     const canSwitch = !!td && !td.stageN && !td.dungeon && !td.raid && !td.defense && !td.warSide;
-    const CLS: Record<string, string> = { novice: 'ชาวบ้าน', sword: 'สายดาบ', archer: 'สายธนู', mage: 'สายเวท', cleric: 'สายผู้พิทักษ์' };
+    const CLS: Record<string, string> = { novice: 'ชาวบ้าน', sword: 'สายดาบ', archer: 'สายธนู', mage: 'สายเวท', cleric: 'สายผู้พิทักษ์', assassin: 'สายนักฆ่า' };
     const rh = 40;
     for (let i = 1; i <= MAX_SLOTS; i++) {
       const ch = list.find(q => q.slot === i), cy = y + 32 + (i - 1) * (rh + 6), rx = x + 14, rw = W - 28;
@@ -923,7 +923,7 @@ export class Panels implements GuildHost {
       c.add(k.button(x + W / 2 - 100, y + H / 2 + 6, 200, 26, '👥 สร้างตัวละครใหม่', () => this.open('chars'), { size: 10, color: 0x2a4a6a })); return;
     }
     if (!others.some(q => q.slot === this.sendTo)) this.sendTo = others[0].slot;
-    const to = others.find(q => q.slot === this.sendTo)!, CLS: Record<string, string> = { novice: 'ชาวบ้าน', sword: 'ดาบ', archer: 'ธนู', mage: 'เวท', cleric: 'ผู้พิทักษ์' };
+    const to = others.find(q => q.slot === this.sendTo)!, CLS: Record<string, string> = { novice: 'ชาวบ้าน', sword: 'ดาบ', archer: 'ธนู', mage: 'เวท', cleric: 'ผู้พิทักษ์', assassin: 'นักฆ่า' };
     // who receives: one big button per character
     c.add(k.text(x + 16, y + 34, 'ส่งให้:', 10, '#ffe7a0'));
     others.forEach((q, i) => c.add(k.button(x + 66 + i * 168, y + 28, 160, 26, `${q.name} • ${CLS[q.cls] ?? q.cls} Lv${q.level}`, () => { this.sendTo = q.slot; this.rebuild(); }, { size: 9, color: q.slot === this.sendTo ? 0x6a4a10 : 0x2a1d12 })));
@@ -1119,15 +1119,16 @@ export class Panels implements GuildHost {
       }
     };
     if (s.tier === 0) {
-      const ids: ClassId[] = ['sword', 'archer', 'mage', 'cleric'];
-      const cw = (W - 28 - 18) / 4;
+      const ids: ClassId[] = ['sword', 'archer', 'mage', 'cleric', 'assassin'];
+      const cw = (W - 28 - 24) / 5;
       ids.forEach((id, i) => {
         const d = CLASSES[id], cx = x + 14 + i * (cw + 6);
         g.fillStyle(0x2a1d12, 0.9).fillRoundedRect(cx, top, cw, H - 46, 4).lineStyle(1, GOLD_D, 1).strokeRoundedRect(cx, top, cw, H - 46, 4);
         c.add(k.text(cx + cw / 2, top + 6, d.forms[1], 12, '#ffd84a').setOrigin(0.5, 0));
         c.add(k.text(cx + 6, top + 26, d.desc, 7.5, '#e8dcc0', { wordWrap: { width: cw - 12 }, lineSpacing: 2 }));
         const b = d.bonus;
-        const bt = [b.atk && `ATK +${b.atk}%`, b.matk && `MATK +${b.matk}%`, b.hp && `HP +${b.hp}%`, b.crit && `คริ +${b.crit}%`, b.aspd && `ตีเร็ว +${b.aspd}%`].filter(Boolean).join('  ');
+        const sg = (v: number) => (v > 0 ? '+' : '') + v;   // (🗡 the assassin has minus HP / DEF)
+        const bt = [b.atk && `ATK ${sg(b.atk)}%`, b.matk && `MATK ${sg(b.matk)}%`, b.hp && `HP ${sg(b.hp)}%`, b.def && `DEF ${sg(b.def)}%`, b.crit && `คริ ${sg(b.crit)}%`, b.critDmg && `คริแรง ${sg(b.critDmg)}%`, b.aspd && `ตีเร็ว ${sg(b.aspd)}%`, b.evade && `หลบ ${sg(b.evade)}%`, b.exp && `EXP ${sg(b.exp)}%`].filter(Boolean).join('  ');
         c.add(k.text(cx + 6, top + 74, `โบนัสต่อร่าง: ${bt}`, 7.5, '#9fffb0', { wordWrap: { width: cw - 12 } }));
         c.add(k.text(cx + 6, top + 106, 'สกิล: ' + classSkills(id, 1).map(q => SKILL_BY_ID[q].name).join(', '), 7.5, '#9ad8ff', { wordWrap: { width: cw - 12 } }));
         c.add(k.text(cx + 6, top + 146, 'ร่างถัดไป:\n' + d.forms.slice(2).map((f, j) => `Lv${FORM_LEVEL[j + 2]} ${f}`).join('\n'), 7.5, '#c8b898', { lineSpacing: 2 }));
@@ -1716,7 +1717,7 @@ export class Panels implements GuildHost {
   ctSel: ClassId | null = null; ctBusy = false;
   buildClsTicket(c: Phaser.GameObjects.Container) {
     const s = S(), ui = this.ui, k = this.k, now = Date.now(), v = ctView(s, now), tier = Math.max(1, s.tier ?? 1);
-    const W = Math.min(600, ui.VW - 16), H = 272;
+    const W = Math.min(600, ui.VW - 16), H = 286;
     const { x, y, g } = this.window(c, W, H, '📜 ใบเปลี่ยนอาชีพ');
     const td = (ui as unknown as { td?: { stageN?: number; dungeon?: unknown; raid?: unknown; defense?: unknown; warSide?: unknown } }).td;
     const home = !!td && !td.stageN && !td.dungeon && !td.raid && !td.defense && !td.warSide;
@@ -1725,23 +1726,23 @@ export class Panels implements GuildHost {
     c.add(k.text(x + W - 14, y + 30, `💎 ${dia.toLocaleString()}`, 9.5, '#8fe8ff').setOrigin(1, 0));
     let top = y + 50;
     // the three other class lines: their own picture in this form
-    const lines = (['sword', 'archer', 'mage', 'cleric'] as ClassId[]).filter(q => q !== s.cls);
+    const lines = (['sword', 'archer', 'mage', 'cleric', 'assassin'] as ClassId[]).filter(q => q !== s.cls);
     if (this.ctSel && !lines.includes(this.ctSel)) this.ctSel = null;
     const keys = lines.map(q => formKeyOf(q, tier));
     loadIdle(ui, keys, () => { if (this.cur === 'clsTicket') this.rebuild(); });
-    const cw = (W - 28 - 12) / 3, ch = 112;
+    const cw = (W - 28 - 6) / 2, ch = 60;   // (🗡 4 other lines since the assassin: a 2 × 2 grid)
     lines.forEach((q, i) => {
-      const cx = x + 14 + i * (cw + 6), on = this.ctSel === q, d = CLASSES[q];
+      const cx = x + 14 + (i % 2) * (cw + 6), on = this.ctSel === q, d = CLASSES[q], top0 = top; { const top = top0 + Math.floor(i / 2) * (ch + 6);
       g.fillStyle(on ? 0x2a3a1a : 0x1a140e, 0.95).fillRoundedRect(cx, top, cw, ch, 5).lineStyle(on ? 2 : 1, on ? 0xffd84a : 0x4a3a2a, 1).strokeRoundedRect(cx, top, cw, ch, 5);
       const pk = `c_${keys[i]}_idle`;
-      if (ui.textures.exists(pk)) { const im = ui.add.image(cx + 34, top + ch / 2 + 4, pk, 0); im.setScale(80 / Math.max(im.width, im.height)); c.add(im); }
-      c.add(k.text(cx + 66, top + 8, formName(q, tier), 10, on ? '#ffd84a' : '#ffe7a0'));
-      c.add(k.text(cx + 66, top + 28, d.desc, 7.5, '#c8b898', { wordWrap: { width: cw - 72, useAdvancedWrap: true }, lineSpacing: 2, maxLines: 5 }));
+      if (ui.textures.exists(pk)) { const im = ui.add.image(cx + 28, top + ch / 2 + 2, pk, 0); im.setScale(58 / Math.max(im.width, im.height)); c.add(im); }
+      c.add(k.text(cx + 56, top + 5, formName(q, tier) + (q === 'assassin' ? '  🎁 ' + tr('สกินฟรี') : ''), 10, on ? '#ffd84a' : '#ffe7a0'));
+      c.add(k.text(cx + 56, top + 21, d.desc, 7, '#c8b898', { wordWrap: { width: cw - 62, useAdvancedWrap: true }, lineSpacing: 1, maxLines: 3 }));
       const z = ui.add.zone(cx, top, cw, ch).setOrigin(0).setInteractive({ useHandCursor: true });
       z.on('pointerup', () => { sfx.click(); this.ctSel = q; this.rebuild(); }); c.add(z);
       if (on) c.add(k.text(cx + cw - 8, top + 6, '✔', 11, '#ffd84a').setOrigin(1, 0));
-    });
-    top += ch + 10;
+    } });
+    top += Math.ceil(lines.length / 2) * (ch + 6) + 4;
     // what happens
     const spent = pointsSpent(s), to = this.ctSel;
     c.add(k.text(x + 14, top, [
@@ -2398,7 +2399,7 @@ export class Panels implements GuildHost {
     //  the friends, the code box for a new player
     const ui = this.ui, k = this.k, W = Math.min(600, ui.VW - 12), H = Math.min(392, (ui.VH ?? 400) - 8), { x, y, g } = this.window(c, W, H, '🤝 ชวนเพื่อน — ได้ทั้งคนชวนและเพื่อน');
     if (!isOnline()) { c.add(k.text(x + W / 2, y + H / 2, 'ต้องออนไลน์', 10, '#ff9a8a').setOrigin(0.5)); return; }
-    const s = S() as ReturnType<typeof S> & { wings?: string[]; skins?: string[] }, cls = (['sword', 'archer', 'mage', 'cleric'].includes(s.cls) ? s.cls : 'sword') as string;
+    const s = S() as ReturnType<typeof S> & { wings?: string[]; skins?: string[] }, cls = (['sword', 'archer', 'mage', 'cleric', 'assassin'].includes(s.cls) ? s.cls : 'sword') as string;
     const miss = invitePics().filter(([key]) => !ui.textures.exists(key));
     if (miss.length) { for (const [key, url] of miss) ui.load.image(key, url); ui.load.once('complete', () => { if (this.cur === 'refer') this.rebuild(); }); if (!ui.load.isLoading()) ui.load.start(); }
     if (!this.refData || Date.now() - this.refAsk > 15000) { this.refAsk = Date.now(); callServer('refInfo', {}).then(r => { if (r && !refused(r)) { this.refData = r as typeof this.refData; if (this.cur === 'refer') this.rebuild(); } }); }

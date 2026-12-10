@@ -9,10 +9,10 @@ import type { GameState } from '../src/core/state';
 const hero = (cls: ClassId, tier: number, level = 100) => { const s = startNewGame(); s.cls = cls; s.tier = tier; s.level = level; s.gold = 1e6; s.skillPts = 0; return s; };
 
 describe('🌟 form passives (one per form 2-5, gold unlock, then skill points)', () => {
-  it('4 classes x 4 forms, each with a unique id and a working text', () => {
-    expect(FORM_PASSIVES).toHaveLength(16);
-    expect(new Set(FORM_PASSIVES.map(p => p.id)).size).toBe(16);
-    for (const cls of ['sword', 'archer', 'mage', 'cleric'] as ClassId[]) expect(FORM_PASSIVES.filter(p => p.cls === cls).map(p => p.tier).sort()).toEqual([1, 2, 3, 4]);
+  it('5 classes x 4 forms, each with a unique id and a working text', () => {
+    expect(FORM_PASSIVES).toHaveLength(20);
+    expect(new Set(FORM_PASSIVES.map(p => p.id)).size).toBe(20);
+    for (const cls of ['sword', 'archer', 'mage', 'cleric', 'assassin'] as ClassId[]) expect(FORM_PASSIVES.filter(p => p.cls === cls).map(p => p.tier).sort()).toEqual([1, 2, 3, 4]);
     for (const p of FORM_PASSIVES) expect(p.desc(10)).toMatch(/\d/);
   });
   it('unlock: the form reached, then gold 500 / 1000 / 1500 / 2000 — refused before, refused twice', () => {

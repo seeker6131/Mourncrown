@@ -50,7 +50,7 @@ export interface ItemDef {
   /** alchemy elixir: strong timed bonuses in % (one elixir active at a time, separate from food/tonic buffs) */
   elixir?: { atk?: number; def?: number; hp?: number; crit?: number; aspd?: number; exp?: number; mins: number };
   /** class line this gear is made for (sword / archer / mage / cleric); unset = any class */
-  cls?: 'sword' | 'archer' | 'mage' | 'cleric';
+  cls?: 'sword' | 'archer' | 'mage' | 'cleric' | 'assassin';
 }
 
 // Rarity drives power: Common, Uncommon, Rare, Super Rare, Legend, SL (Supreme Legend)
@@ -70,6 +70,7 @@ const LINE: Record<string, Prof> = {
   mage: r => ({ matk: T(r, 1.15), atk: T(r, 0.15), mp: 20 + r * 20 }),
   archer: r => ({ atk: T(r, 0.95), crit: 3 + r * 2, aspd: r >= 2 ? r * 2 : 0 }),
   cleric: r => ({ atk: T(r, 0.8), def: Math.round(GEAR_D[r] * 0.6), hp: Math.round(GEAR_H[r] * 0.5) }),
+  assassin: r => ({ atk: T(r, 0.9), crit: 3 + r * 2, aspd: r >= 1 ? r + 1 : 0 }),   // (🗡 twin daggers: a little less ATK than the sword, more crit and speed)
   // (22 Nov rebalance: the body armour's defence is shared with the new helmet and boots — all three together give 15%
   //  more than the armour alone did, so the monsters' numbers stay right)
   armor: r => ({ def: Math.round(GEAR_D[r] * 0.6), hp: Math.round(GEAR_H[r] * 0.6), aspd: r >= 3 ? r : 0 }),
@@ -105,6 +106,13 @@ export const ITEMS: Record<string, ItemDef> = {
   war_hammer: { id: 'war_hammer', cls: 'cleric', name: 'ค้อนศึก', type: 'weapon', icon: 'hammer1', desc: 'ค้อนศึกหัวเหล็ก ทุบแรงและป้องกันดี', price: 210, rarity: 1, atk: 10, def: 6, hp: 60, look: 1 },
   bulwark_hammer: { id: 'bulwark_hammer', cls: 'cleric', name: 'ค้อนป้อมเหล็กกล้า', type: 'weapon', icon: 'hammer2', desc: 'ค้อนหนักของอัศวินเหล็กกล้า เกราะหนาขึ้นมาก', price: 680, rarity: 2, atk: 20, def: 12, hp: 140, look: 2 },
   titan_maul: { id: 'titan_maul', cls: 'cleric', name: 'ค้อนยักษ์ไททัน', type: 'weapon', icon: 'hammer3', desc: 'ค้อนยักษ์จารึกอักษรรูน ทั้งแรงทั้งทน', price: 2500, rarity: 3, atk: 34, def: 20, hp: 260, look: 3 },
+  // 🗡 the assassin's twin daggers (director 10 Dec): fast and sharp — crit and speed over raw ATK
+  twin_shiv: { id: 'twin_shiv', cls: 'assassin', name: 'มีดคู่ฝึกหัด', type: 'weapon', icon: 'dagger0', desc: 'มีดเหล็กคู่สำหรับนักฆ่ามือใหม่', price: 60, rarity: 0, atk: 4, crit: 3, look: 0 },
+  steel_fangs: { id: 'steel_fangs', cls: 'assassin', name: 'มีดคู่เขี้ยวเหล็ก', type: 'weapon', icon: 'dagger1', desc: 'มีดเหล็กกล้าคู่ คมกริบ ตีไว', price: 200, rarity: 1, atk: 11, crit: 5, aspd: 3, look: 1 },
+  moon_kris: { id: 'moon_kris', cls: 'assassin', name: 'มีดคู่จันทร์เงิน', type: 'weapon', icon: 'dagger2', desc: 'มีดโค้งสีเงินคู่ คมแสงจันทร์', price: 700, rarity: 2, atk: 22, crit: 9, aspd: 5, look: 2 },
+  shade_fangs: { id: 'shade_fangs', cls: 'assassin', name: 'มีดคู่เขี้ยวเงา', type: 'weapon', icon: 'dagger3', desc: 'มีดดำคู่สลักอักษรเงา ติดคริบ่อย', price: 2500, rarity: 3, atk: 38, crit: 13, aspd: 7, look: 3 },
+  blood_moon: { id: 'blood_moon', cls: 'assassin', name: 'มีดคู่จันทร์โลหิต', type: 'weapon', icon: 'dagger4', desc: 'ใบมีดโค้งสีชาดคู่ ประหารใต้แสงจันทร์แดง', price: 9000, rarity: 4, look: 3 },
+  void_kris: { id: 'void_kris', cls: 'assassin', name: 'กริชคู่เงามรณะ', type: 'weapon', icon: 'dagger5', desc: 'กริชในตำนานที่กลืนแสง ไม่มีใครเห็นมันมา', price: 40000, rarity: 5, look: 3 },
   // Armors
   cloth_tunic: { id: 'cloth_tunic', name: 'เสื้อผ้าป่าน', type: 'armor', icon: 'armor0', desc: 'เสื้อผ้าธรรมดา', price: 20, rarity: 0, def: 2, hp: 10, look: 0 },
   leather_armor: { id: 'leather_armor', name: 'เกราะหนังพราน', type: 'armor', icon: 'armor1', desc: 'เกราะหนังเบา คล่องตัว', price: 200, rarity: 1, def: 7, hp: 40, aspd: 4, look: 1 },
@@ -145,6 +153,7 @@ export const ITEMS: Record<string, ItemDef> = {
   god_staff: { id: 'god_staff', cls: 'mage', name: 'คทาเทพ GOD', type: 'weapon', icon: 'god_staff', desc: 'คทาที่มีดวงอาทิตย์ลอยอยู่ที่ปลาย', price: 60000, rarity: 5, look: 4, god: true },
   god_bow: { id: 'god_bow', cls: 'archer', name: 'ธนูเทพ GOD', type: 'weapon', icon: 'god_bow', desc: 'ธนูปีกทอง สายธนูเป็นแสงสวรรค์', price: 60000, rarity: 5, look: 0, god: true },
   god_hammer: { id: 'god_hammer', cls: 'cleric', name: 'ค้อนเทพ GOD', type: 'weapon', icon: 'god_hammer', desc: 'ค้อนทองขาวฝังอัญมณีสุริยะ', price: 60000, rarity: 5, look: 0, god: true },
+  god_dagger: { id: 'god_dagger', cls: 'assassin', name: 'กริชคู่เทพ GOD', type: 'weapon', icon: 'god_dagger', desc: 'กริชทองขาวคู่ ฝังอัญมณีสุริยะ', price: 60000, rarity: 5, look: 3, god: true },
   god_armor: { id: 'god_armor', name: 'เกราะเทพ GOD', type: 'armor', icon: 'god_armor', desc: 'เกราะทองขาว ตราอาทิตย์กลางอก', price: 60000, rarity: 5, look: 3, god: true },
   god_helm: { id: 'god_helm', name: 'หมวกเทพ GOD', type: 'helmet', icon: 'god_helm', desc: 'หมวกปีกทองมีรัศมีเหนือศีรษะ', price: 60000, rarity: 5, god: true },
   god_boots: { id: 'god_boots', name: 'รองเท้าเทพ GOD', type: 'boots', icon: 'god_boots', desc: 'รองเท้าปีกทอง ก้าวเบาดั่งเมฆ', price: 60000, rarity: 5, god: true },

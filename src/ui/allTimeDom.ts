@@ -9,7 +9,7 @@ import { sfx } from '../audio/sfx';
 type Row = { name: string; cls?: string; lv?: number; v: number; up?: number; hot?: 1 };
 export type AtView = { at: number; has24: boolean; boards: Record<string, Row[]>; mine: Record<string, { rank: number; v: number }> };
 const esc = (v: unknown) => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
-const CLS: Record<string, string> = { sword: '⚔', archer: '🏹', mage: '🔮', cleric: '✚', novice: '🌱' };
+const CLS: Record<string, string> = { sword: '⚔', archer: '🏹', mage: '🔮', cleric: '✚', assassin: '🗡', novice: '🌱' };
 
 function css() {
   if (document.getElementById('mc-at-css')) return;

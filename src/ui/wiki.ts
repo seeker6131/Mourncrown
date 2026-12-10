@@ -52,7 +52,7 @@ function tex(key: string, frame: string | number = 0) {
   try { const u = t.getBase64(key, frame); if (typeof u === 'string' && u.startsWith('data:')) { pics.set(k, u); return u; } } catch { /* not ready */ }
   return '';
 }
-const CLS_TH: Record<string, string> = { sword: 'สายดาบ', archer: 'สายธนู', mage: 'สายเวท', cleric: 'สายแทงค์', novice: 'ชาวบ้าน' };
+const CLS_TH: Record<string, string> = { sword: 'สายดาบ', archer: 'สายธนู', mage: 'สายเวท', cleric: 'สายแทงค์', assassin: 'สายนักฆ่า', novice: 'ชาวบ้าน' };
 const CATS: [string, string][] = [
   ['guide', '🧭 คู่มือ'], ['hero', '🦸 อาชีพ & ร่าง'], ['skin', '💎 สกิน'], ['gear', '⚔ อุปกรณ์'], ['set', '🛡 ชุดเซ็ต'],
   ['use', '🧪 ยา & อาหาร'], ['mat', '🪨 วัตถุดิบ'], ['box', '🎁 กล่อง & หีบ'], ['wing', '🪽 ปีก'], ['mount', '🐎 พาหนะ'],
@@ -146,11 +146,11 @@ function build(): Entry[] {
   for (const g of GUIDE) { const it = GI[g.id] && ITEMS[GI[g.id]];
     out.push({ cat: 'guide', id: 'g_' + g.id, name: g.name, emoji: g.emoji, rows: g.rows, ...(it ? { icon: () => iconUrl(it.icon) } : {}), ...(g.id === 'event' ? { sheet: { u: chestUrl, fw: 0, fh: 0 } } : {}) }); }
   // heroes & forms
-  for (const id of ['sword', 'archer', 'mage', 'cleric'] as ClassId[]) {
+  for (const id of ['sword', 'archer', 'mage', 'cleric', 'assassin'] as ClassId[]) {
     const c = CLASSES[id], rows: Row[] = [['คืออะไร', c.desc], ['สไตล์', c.ranged ? (c.ranged === 'orb' ? 'ยิงเวทระยะไกล' : 'ยิงธนูระยะไกล') : 'ประชิดตัว']];
     for (let t = 1; t < c.forms.length; t++) rows.push([`ร่าง ${t + 1} • Lv${FORM_LEVEL[t]}`, `${c.forms[t]} — ${tr('สกิล')}: ${c.skills[t].map(k => SKILL_BY_ID[k]?.name ?? k).join(' / ')}`]);
     rows.push(['สกิลติดตัว', classPassives(id).map(p => `${p.icon} ${p.name}`).join(' • ')]);
-    out.push({ cat: 'hero', id: 'c_' + id, name: CLS_TH[id], sub: c.forms.slice(1).join(' → '), emoji: { sword: '⚔', archer: '🏹', mage: '🔮', cleric: '🛡' }[id as string], sheet: charSheet(formKeyOf(id, 4)) ?? charSheet(formKeyOf(id, 3)), rows: rows.filter(r => r[1]) });
+    out.push({ cat: 'hero', id: 'c_' + id, name: CLS_TH[id], sub: c.forms.slice(1).join(' → '), emoji: { sword: '⚔', archer: '🏹', mage: '🔮', cleric: '🛡', assassin: '🗡' }[id as string], sheet: charSheet(formKeyOf(id, 4)) ?? charSheet(formKeyOf(id, 3)), rows: rows.filter(r => r[1]) });
     for (let t = 1; t < c.forms.length; t++) out.push({ cat: 'hero', id: `f_${id}_${t}`, name: c.forms[t], sub: `${tr('ร่าง')} ${t + 1} • ${CLS_TH[id]} • Lv${FORM_LEVEL[t]}`, sheet: charSheet(formKeyOf(id, t)),
       rows: [['ได้ตอน', `Lv${FORM_LEVEL[t]}`], ['สกิล', c.skills[t].map(k => SKILL_BY_ID[k]?.name ?? k).join(' / ')], ['ค่าพลังเพิ่มทุกร่าง', Object.entries(c.bonus).map(([k, v]) => `${k.toUpperCase()} +${v}%`).join(' • ') || '-']] });
     for (let t = 1; t < c.forms.length; t++) for (const k of c.skills[t]) {

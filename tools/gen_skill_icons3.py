@@ -69,18 +69,37 @@ SK.update({   # (no two alike: the five shield pictures became five different id
     't5_sanct': 'a glowing dome of holy light like a temple over a golden shield',
     't5_judge': 'rings of holy golden light waves spreading out from a bright centre',
 })
+SK.update({   # 🗡 the assassin (director 10 Dec: every picture new — none taken from another class)
+    'n2_stab': 'a short steel dagger stabbing forward out of a black shadow with a violet spark at the tip',
+    'n2_flurry': 'two crossed daggers spinning in a small violet whirl of slashes',
+    'n2_vanish': 'a hooded figure dissolving into wisps of black smoke, only two violet eyes left',
+    'n3_blink': 'a shadowy assassin silhouette streaking forward leaving a violet afterimage line',
+    'n3_lotus': 'a lotus flower made of curved dagger blades blooming in violet light',
+    'n3_mark': 'a glowing violet crosshair rune branded on a dark target with a dagger stuck in it',
+    'n3_vanish': 'a black cloak swirling into a puff of violet smoke with a dagger falling through it',
+    'n4_rend': 'two crimson blades tearing four claw-like slashes through the dark',
+    'n4_storm': 'a storm of many crimson daggers spinning in a red cyclone',
+    'n4_execute': 'a crimson moon behind a single curved blade dripping red light, execution',
+    'n4_vanish': 'a crimson mask fading into black shadow mist with glowing red eyes',
+    'n5_reaper': 'a giant violet-gold shadow scythe sweeping down from above with a spray of stars',
+    'n5_lotus': 'a huge spinning ring of violet-gold kris daggers forming a mandala',
+    'n5_doom': 'a black and gold death sigil circle with a skull of shadow erupting in the middle',
+    'n5_vanish': 'a god of shadows melting into a starry black void, golden crescent circlet left glowing',
+})
 CLASS = {
     'v': 'warm earthy brown and green colours, a plain carved wooden rim',
     's': 'cold steel silver and crimson colours, a polished silver rim with rivets',
     'a': 'emerald green and amber colours, a bronze rim with tiny leaves',
     'm': 'deep violet and electric blue colours, a dark rim with small glowing runes',
     't': 'holy white and gold colours, a gold rim',
+    'n': 'black, deep violet and crimson colours, a dark steel rim with thin violet edges',
 }
 FORM5 = {
     's': 'celestial white-gold and sky blue colours, a radiant silver-gold rim with tiny stars',
     'a': 'celestial sky blue and white colours, a radiant pale gold rim with tiny stars',
     'm': 'cosmic indigo, pink and starlight colours, a radiant rim of starlight',
     't': 'blazing holy gold and white colours, a radiant gold rim with tiny stars',
+    'n': 'black, violet and gold colours, a radiant dark gold rim with tiny stars',
 }
 def prompt(sid):
     cls, tier = sid[0], sid[1] if sid[1].isdigit() else '1'

@@ -3245,7 +3245,7 @@ export class TopDownScene extends Phaser.Scene {
       this.tweens.add({ targets: tx, alpha: 0, delay: 950, duration: 450, onComplete: () => tx.destroy() }); }
     if (e.c) { const cr = this.add.text(x, y - 80, '💥', { fontFamily: 'sans-serif', fontSize: '16px', resolution: 4 }).setOrigin(0.5).setDepth(99999); this.tweens.add({ targets: cr, y: y - 96, alpha: 0, delay: 600, duration: 700, onComplete: () => cr.destroy() }); }
     const f = this.peers?.views.get(e.by)?.form ?? (mine ? this.F.key : ''), cls = mine ? (S().cls ?? 'novice') : clsOfForm(f);
-    const hit = e.k ? 'fx_hit_crit' : cls === 'archer' ? 'fx_hit_arrow' : cls === 'mage' ? 'fx_hit_magic' : cls === 'cleric' ? 'fx_hit_holy' : 'fx_hit_sword';
+    const hit = e.k ? 'fx_hit_crit' : cls === 'archer' ? 'fx_hit_arrow' : cls === 'mage' ? 'fx_hit_magic' : cls === 'cleric' ? 'fx_hit_holy' : cls === 'assassin' ? 'fx_hit_dagger' : 'fx_hit_sword';
     fx2(this, hit, x, y - 18, y + 2, e.k ? 1.35 : e.c ? 1.15 : 0.95);
     if (e.k && mine) fx2(this, 'fx_hit_crit', x, y - 8, y + 3, 0.8);   // (my skill landing: a second burst)
     const sp = onMe ? this.hero : this.peers?.views.get(e.id)?.sp;

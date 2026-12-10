@@ -171,7 +171,7 @@ export const FORGE_CROWN = { mat_crown: 10 };
 export const CROWN_TITLE = 'skycrown';
 
 // ── ⚜ the GOD Set (director 3 Dec): its own pieces, dropped — rarely — by the divine maps' monsters, elites and bosses
-export const GOD_WEAPON: Record<string, string> = { sword: 'god_sword', mage: 'god_staff', archer: 'god_bow', cleric: 'god_hammer' };
+export const GOD_WEAPON: Record<string, string> = { sword: 'god_sword', mage: 'god_staff', archer: 'god_bow', cleric: 'god_hammer', assassin: 'god_dagger' };
 export const GOD_PIECE: Record<string, string> = { armor: 'god_armor', helmet: 'god_helm', boots: 'god_boots', accessory: 'god_amulet' };
 /** chance of a GOD piece per kill: a plain monster, an elite, the map boss (the one who strikes it down / a helper with 5%+) */
 export const GOD_DROP = { mob: 0.00005, elite: 0.001, boss: 0.025 };   // (boss: × the hero's share of the damage — 4 Dec)   // (director 4 Dec: half — ~10 a week server-wide)
@@ -240,7 +240,7 @@ export function godWeekTake(s: GameState, now = Date.now()) { if (godWeekLeft(s,
 /** a GOD piece for this hero: one of the five slots at random, the weapon of the hero's own class line */
 export function godPiece(s: GameState, rnd: () => number): string {
   const slot = GEAR_SLOTS[Math.floor(rnd() * GEAR_SLOTS.length) % GEAR_SLOTS.length];
-  return slot === 'weapon' ? GOD_WEAPON[s.cls] ?? GOD_WEAPON[(['sword', 'mage', 'archer', 'cleric'] as const)[Math.floor(rnd() * 4) % 4]] : GOD_PIECE[slot];
+  return slot === 'weapon' ? GOD_WEAPON[s.cls] ?? GOD_WEAPON[(['sword', 'mage', 'archer', 'cleric', 'assassin'] as const)[Math.floor(rnd() * 5) % 5]] : GOD_PIECE[slot];
 }
 /** the gear a GOD piece is handed out with */
 export const godGear = (rnd: () => number, id: string) => ({ ...makeGear(rnd, ITEMS[id].id), set: 'divine' });

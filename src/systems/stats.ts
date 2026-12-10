@@ -1,5 +1,7 @@
 import { townBroken } from './town';
 import { hamOn, HAM_DEF, HAM_BOSS, HAM_EXP } from './party';
+/** 🗡+🛡 (director 10 Dec: "in a party with a tank the assassin gets sturdier") HP / DEF % for an assassin while a tank of its party is near (the room says so — systems/party.ts hamAura) */
+export const ASN_TANK = { hp: 30, def: 35 };
 import { itemDv } from './dvSlots';
 import { evExpNow } from './evExp';
 import { weekEvExp } from './weekEv';
@@ -94,7 +96,7 @@ export function derive(s: GameState, paraK = 1): Derived {
   g.exp += evExpNow();   // (🔥 the altar event: the whole server's EXP bonus)
   g.exp += weekEvExp();   // (🎉 the weekend event — systems/weekEv.ts)
   const cb = CLASSES[s.cls ?? 'novice'].bonus, tf = Math.max(0, activeTier(s));
-  g.crit += (cb.crit ?? 0) * tf; g.aspd += (cb.aspd ?? 0) * tf;
+  g.crit += (cb.crit ?? 0) * tf; g.aspd += (cb.aspd ?? 0) * tf; g.move += (cb.move ?? 0) * tf; g.exp += (cb.exp ?? 0) * tf;   // (🗡 the assassin: faster feet, its own EXP)
   const sb = (s as GameState & { skillBuff?: { atk?: number; def?: number; aspd?: number; until: number } }).skillBuff;
   const sbOn = sb && sb.until > Date.now() ? sb : null;
   g.aspd += sbOn?.aspd ?? 0;
@@ -105,16 +107,17 @@ export function derive(s: GameState, paraK = 1): Derived {
   const pb = passiveBonus(s);   // (⭐ class passives — systems/passives.ts)
   const ham = hamOn();   // (🔨 a hammer in the party near — systems/party.ts)
   if (ham) g.exp += HAM_EXP;
+  const tank = ham && s.cls === 'assassin' && tf > 0 ? ASN_TANK : null;   // (🗡+🛡 a tank near in the party: the assassin gets sturdier)
   g.crit += pb.crit; g.aspd += pb.aspd; g.leech += pb.leech;
   const atk = Math.round((8 + L * 2.5 + g.atk) * ab * (1 + (cb.atk ?? 0) * tf / 100) * (1 + pa.atk / 100) * (1 + tb.atk2 / 100) * (1 + pb.atk / 100));
   const matk = Math.round((6 + L * 2.5 + g.matk) * ab * (1 + (cb.matk ?? 0) * tf / 100) * (1 + pa.atk / 100) * (1 + tb.atk2 / 100) * (1 + pb.matk / 100));
-  const def = Math.round((L * 1 + g.def) * hb * (1 + ((cb.def ?? 0) * tf + (sbOn?.def ?? 0) + tow * 3 + (buff?.stat === 'def' ? buff.pct : 0) + (el?.def ?? 0) + (sf.def ?? 0) + tro.def + pa.def + pb.def + (ham ? HAM_DEF : 0)) / 100));
-  const maxHp = Math.round((140 + L * 22 + g.hp) * hb * (1 + (el?.hp ?? 0) / 100) * (1 + (sf.hp ?? 0) / 100) * (1 + ((cb.hp ?? 0) * tf + tow * 2 + tro.hp + pa.hp + pb.hp) / 100));
+  const def = Math.round((L * 1 + g.def) * hb * (1 + ((cb.def ?? 0) * tf + (sbOn?.def ?? 0) + tow * 3 + (buff?.stat === 'def' ? buff.pct : 0) + (el?.def ?? 0) + (sf.def ?? 0) + tro.def + pa.def + pb.def + (ham ? HAM_DEF : 0) + (tank?.def ?? 0)) / 100));
+  const maxHp = Math.round((140 + L * 22 + g.hp) * hb * (1 + (el?.hp ?? 0) / 100) * (1 + (sf.hp ?? 0) / 100) * (1 + ((cb.hp ?? 0) * tf + tow * 2 + tro.hp + pa.hp + pb.hp + (tank?.hp ?? 0)) / 100));
   const fb = formBonus(s), rawCrit = 0.05 + (g.crit + pa.crit) / 100;
   const crit = Math.min(0.75, rawCrit);
   // (KXZ's idea, director 29 Nov "nobody is form 5 yet — it is wasted": for EVERYONE now) crit past the 75% cap turns into
   //  crit damage, point for point; เพชฌฆาต / จุดตาย add their own crit damage on top
-  const critMul = 1.8 + (fb.critDmg + tb.critDmg) / 100 + Math.max(0, rawCrit - 0.75);
+  const critMul = 1.8 + (fb.critDmg + tb.critDmg + (cb.critDmg ?? 0) * tf) / 100 + Math.max(0, rawCrit - 0.75);
   // (🌟 เลือดเดือด: below half HP the hero hits harder — shown in the stats too)
   const low = fb.lowAtk > 0 && (s.hp ?? maxHp) > 0 && (s.hp ?? maxHp) < maxHp * 0.5 ? 1 + fb.lowAtk / 100 : 1;
   const rawInt = 700 / (1 + g.aspd / 100), attackInterval = Math.max(300, Math.round(rawInt));
@@ -123,7 +126,7 @@ export function derive(s: GameState, paraK = 1): Derived {
   const hitMul = rawInt < 300 ? 300 / rawInt : 1;
   return {
     maxHp, maxMp: Math.round((60 + L * 5 + g.mp) * (1 + pb.mp / 100)), atk: Math.round(atk * low), matk: Math.round(matk * low), def, crit,
-    evade: 0.03 + (pb.evade + fb.evade + tb.evade) / 100,
+    evade: 0.03 + (pb.evade + fb.evade + tb.evade + (cb.evade ?? 0) * tf) / 100,
     critMul, pierce: Math.min(0.6, fb.pierce / 100), bossDmg: (fb.bossDmg + tb.boss + (ham ? HAM_BOSS : 0)) / 100, dr: Math.min(0.5, (sf.dr ?? 0) / 100), hitMul, critCap: rawCrit >= 0.75, aspdCap: rawInt <= 300,
     attackInterval,
     moveSpeed: Math.min(140, 92 * (1 + g.move / 100)),

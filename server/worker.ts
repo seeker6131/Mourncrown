@@ -2962,7 +2962,7 @@ export class Player {
       if (!SETS[g.set]) return new Response(JSON.stringify({ error: 'set' }), { status: 400 });
       const rar = Math.max(2, Math.min(5, Math.floor(Number(g.rar) || 4))), slots = [...new Set((g.slots ?? []).filter(x => (GEAR_SLOTS as string[]).includes(x)))];
       if (!slots.length) return new Response(JSON.stringify({ error: 'slots' }), { status: 400 });
-      const cls = ['sword', 'archer', 'mage', 'cleric'].includes(String(g.cls)) ? String(g.cls) : String((this.st as { cls?: string }).cls ?? 'sword');
+      const cls = ['sword', 'archer', 'mage', 'cleric', 'assassin'].includes(String(g.cls)) ? String(g.cls) : String((this.st as { cls?: string }).cls ?? 'sword');
       const god = g.set === 'divine';   // (⚜ director 4 Dec: the GOD Set from the back office — the real GOD pieces, the hero's class weapon)
       const loot = slots.map(slot => {
         const base = god ? itemDef(slot === 'weapon' ? GOD_WEAPON[cls] : GOD_PIECE[slot]) : slot === 'weapon' ? cvTarget(rar, cls) : pickBase(Math.random, rar, undefined, slot);

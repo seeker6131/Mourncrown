@@ -1,6 +1,6 @@
 // Character classes: villager (form 1) -> class (form 2, Lv5) -> advanced (form 3, Lv20) -> master (form 4, Lv35).
 // Each form has its own unique 3 skills (they REPLACE the previous form's skills).
-export type ClassId = 'novice' | 'sword' | 'archer' | 'mage' | 'cleric';
+export type ClassId = 'novice' | 'sword' | 'archer' | 'mage' | 'cleric' | 'assassin';
 
 export interface ClassDef {
   id: ClassId;
@@ -8,7 +8,7 @@ export interface ClassDef {
   codes: string[];       // art codes per tier (src/assets/forms)
   desc: string;
   ranged: false | 'arrow' | 'orb';
-  bonus: { atk?: number; matk?: number; hp?: number; def?: number; crit?: number; aspd?: number }; // % per tier
+  bonus: { atk?: number; matk?: number; hp?: number; def?: number; crit?: number; aspd?: number; /** 🗡 % crit damage */ critDmg?: number; /** points of % dodge */ evade?: number; /** % move speed */ move?: number; /** % EXP */ exp?: number }; // % per tier (a minus = less)
   skills: string[][];    // skills per tier
   cloth: { h: number; s: number; v: number } | null; // fallback tunic recolour (HSV)
 }
@@ -28,6 +28,13 @@ export const CLASSES: Record<ClassId, ClassDef> = {
   // id kept as 'cleric' for save compatibility; the class is the Tank line.
   cleric: { id: 'cleric', forms: ['', 'ผู้พิทักษ์', 'อัศวินเหล็กกล้า', 'ป้อมปราการมนุษย์', 'เทพผู้พิทักษ์'], codes: ['V0', 'T2', 'T3', 'T4', 'T5'], desc: 'สายแทงค์ เลือดหนามาก เกราะหนา ฟื้นตัวเองได้', ranged: false, bonus: { atk: 6, hp: 30, def: 20 },
     skills: [[], ['t2_slam', 't2_wall', 't2_recover'], ['t3_quake', 't3_ram', 't3_bulwark', 't3_chain', 't_pheal'], ['t4_titan', 't4_fortress', 't4_lion', 't4_stun', 't_pheal'], ['t5_wrath', 't5_sanct', 't5_judge', 't5_pull', 't_pheal']], cloth: { h: 0.0, s: 0.05, v: 0.7 } },
+  // 🗡 (director 10 Dec: "very strong, the hardest hits, fast, vanishes, dodges, brutal crits — paper thin; with a tank in the party
+  //  it gets sturdier; farms fast, EXP fast") the single-target damage line: high ATK / crit / crit damage / speed / dodge, the least HP
+  //  and DEF of all (minus per form), its own EXP bonus. Stealth skills (kind 'stealth'), the shadow step after a kill (tdCombat),
+  //  a tank near in the party = sturdier (stats.ts ASN_TANK).
+  assassin: { id: 'assassin', forms: ['', 'นักฆ่า', 'เงาสังหาร', 'จอมนักฆ่าราตรี', 'เทพเงามรณะ'], codes: ['V0', 'N2', 'N3', 'N4', 'N5'], desc: 'สายนักฆ่า ดาเมจเป้าเดียวแรงที่สุด คริโหด หลบเก่ง หายตัวได้ ฟาร์มไว EXP ไว แต่ตัวบางที่สุด (ปาร์ตี้กับสายแทงค์จะถึกขึ้น)', ranged: false,
+    bonus: { atk: 15, crit: 7, aspd: 12, hp: -6, def: -6, critDmg: 8, evade: 2, move: 4, exp: 5 },
+    skills: [[], ['n2_stab', 'n2_flurry', 'n2_vanish'], ['n3_blink', 'n3_lotus', 'n3_mark', 'n3_vanish'], ['n4_rend', 'n4_storm', 'n4_execute', 'n4_vanish'], ['n5_reaper', 'n5_lotus', 'n5_doom', 'n5_vanish']], cloth: { h: 0.75, s: 0.3, v: 0.35 } },
 };
 
 /** Skills of the current form only (each form has its own set). */
@@ -43,5 +50,5 @@ export function formCode(cls: ClassId, tier: number) { return tier === 0 ? 'V0' 
 /** Every playable form for the test switcher. */
 export const ALL_FORMS: { cls: ClassId; tier: number }[] = [
   { cls: 'novice', tier: 0 },
-  ...(['sword', 'archer', 'mage', 'cleric'] as ClassId[]).flatMap(cls => [1, 2, 3, 4].map(tier => ({ cls, tier }))),
+  ...(['sword', 'archer', 'mage', 'cleric', 'assassin'] as ClassId[]).flatMap(cls => [1, 2, 3, 4].map(tier => ({ cls, tier }))),
 ];

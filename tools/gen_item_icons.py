@@ -92,6 +92,16 @@ ICONS = {
  'ev_egg': 'one glowing golden miracle egg standing upright with cracks of bright white-gold light shining out, tiny gold sparkles around it',
  'elix_god': 'a radiant ornate crystal elixir bottle with a golden crown stopper and swirling rainbow light', 'essence': 'a floating pale blue spirit wisp essence', 'shard': 'a glowing purple mana crystal shard',
 }
+ICONS.update({   # 🗡 the assassin's twin daggers (director 10 Dec): one picture per rarity, none taken from another weapon
+ 'dagger0': 'a pair of plain small iron training daggers crossed, wooden handles',
+ 'dagger1': 'a pair of sharp steel daggers crossed, black leather grips',
+ 'dagger2': 'a pair of curved silver daggers crossed with a faint violet edge',
+ 'dagger3': 'a pair of curved black assassin daggers crossed with glowing violet runes',
+ 'dagger4': 'a pair of ornate crimson moon-curved blades crossed with gold guards',
+ 'dagger5': 'a pair of legendary shadow kris daggers crossed, wavy black blades with glowing violet edges and gold hilts',
+ 'god_dagger': 'a pair of divine white-gold wavy kris daggers crossed, glowing sun gems in the hilts, golden light',
+})
+
 def run(k):
     out = os.path.join(RAW, k + '.png')
     if os.path.exists(out): return k, 'skip'

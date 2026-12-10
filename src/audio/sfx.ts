@@ -72,7 +72,7 @@ function noise(dur: number, vol = 0.2, freq = 1000, delay = 0, q = 1) {
 
 /** which normal-attack sound a hero makes */
 export type AtkLine = 'sword' | 'bow' | 'hammer' | 'magic' | 'basic';
-export const atkLine = (cls: string, form = ''): AtkLine => form === 'hg' ? 'basic' : cls === 'sword' ? 'sword' : cls === 'archer' ? 'bow' : cls === 'mage' ? 'magic' : cls === 'cleric' ? 'hammer' : 'basic';
+export const atkLine = (cls: string, form = ''): AtkLine => form === 'hg' ? 'basic' : cls === 'sword' ? 'sword' : cls === 'archer' ? 'bow' : cls === 'mage' ? 'magic' : cls === 'cleric' ? 'hammer' : cls === 'assassin' ? 'sword' : 'basic';
 export const sfx = {
   swing() { if (!audioState.sfx) return; if (!sample(['knifeSlice', 'knifeSlice2'], 0.45)) noise(0.12, 0.25, 2400, 0, 0.7); },
   chop() { if (!audioState.sfx) return; if (!sample(['chop'], 0.6, 0.1)) noise(0.1, 0.3, 700); },

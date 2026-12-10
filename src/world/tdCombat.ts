@@ -32,7 +32,7 @@ import type { FoxPet } from './petFox';
 import { FOX_REACH } from '../systems/foxPet';
 import { isGear } from '../systems/loot';
 import { saveGame } from '../core/save';
-import { derive, gainExp, calcDamage, type Derived } from '../systems/stats';
+import { derive, gainExp, calcDamage, activeTier, type Derived } from '../systems/stats';
 import { addItem } from '../systems/inventory';
 import { act, actServer, isOnline, refused, spawnNote, botKillNote } from '../net/client';
 import { sfx, atkLine } from '../audio/sfx';
@@ -713,6 +713,11 @@ export class Combat {
         if (sk.pull) this.s.time.delayedCall(240, go); else go();
         break;
       }
+      case 'stealth': {   // 🗡 vanish (its own PixelLab effect plays above, fx_sk_<id>)
+        if (!designed) fx2(this.s, 'fx_mon_death', h.x, h.y - 6, h.y + 1, 1.2);
+        this.hide(sk.stealth?.dur ?? 3000, sk.stealth?.amb ?? 0.5); this.float(h.x, h.y - 44, 'หายตัว', '#c8a8ff', 11);
+        break;
+      }
       case 'buff': case 'heal': case 'shield': {
         if (!designed) fx2(this.s, sk.kind === 'heal' ? 'fx_heal' : sk.kind === 'shield' ? 'fx_shield_up' : 'fx_buff', h.x, h.y + 4, h.y + 1, 1);
         const r = selfEffect(s, sk);
@@ -900,6 +905,10 @@ export class Combat {
   hurtMon(m: Mon, dmg: number, crit: boolean, magic = false, fxDone = false) {
     if (this.pvpOnly) return;   // (🩸 director 2 Dec: in "hit people" mode nothing ever touches a monster — no damage, no thorns, no area skill)
     if (!m.alive) return;
+    if (this.hideUntil) {   // 🗡 the first blow out of stealth: an ambush (a sure crit, harder) — then the hero shows again
+      const amb = this.ambush; this.unhide();
+      if (amb > 0) { const d0 = derive(S()); if (!crit) dmg *= d0.critMul; dmg = Math.round(dmg * (1 + amb)); crit = true; fx2(this.s, 'fx_shadow_ambush', m.x, m.y - m.m.size * 0.45, 99990, 1.2); this.float(m.x, m.y - m.m.size - 22, 'ซุ่มโจมตี!', '#d0a0ff', 11); }
+    }
     const dv = this.divNow(); if (dv) dmg = Math.max(1, Math.round(dmg * dv.k));   // (🌑 the one choke point: every hit, skill and auto alike)
     const net = this.live;
     const viaRoom = !!net && !m.local;
@@ -950,6 +959,7 @@ export class Combat {
     (m.sp.getData('aura2') as Phaser.GameObjects.Sprite | undefined)?.destroy();
     { const rg = m.sp.getData('ring') as Phaser.GameObjects.Sprite | undefined; if (rg) this.s.tweens.add({ targets: rg, alpha: 0, duration: 500, onComplete: () => rg.destroy() }); }
     if (!this.dungeon && !m.bounty && !m.wb && (!this.mirror || m.local)) this.respawn(m);   // (own monsters come back; the room's boss does not)
+    this.shadowStep(m);   // (🗡 the assassin flits to the next foe — farms fast)
     if (share <= 0) return;   // (shared map: too little of the damage was mine — no reward)
     const at = { x: m.x, y: m.y, boss: m.boss, big: !!(m.wb || m.bounty) };
     if (this.live && !m.local) { this.deadAt.set(m.sid, at); return; }   // shared map: the server pays each player (net:pay → onPay)
@@ -1037,6 +1047,30 @@ export class Combat {
    *  🫧 (director 10 Dec) the cute PixelLab digits pop in like a bubble (squash → overshoot), a soft pop sound, and a crit bursts
    *  into a little pastel firework (fx_pop_crit). The bursts are capped (phones: hundreds of numbers a minute with AUTO). */
   popFxT = 0;
+  /** 🗡 (assassin stealth) hidden until this time; the next hit is an ambush: a sure crit, ×(1 + ambush) more */
+  hideUntil = 0; ambush = 0;
+  /** 🗡 vanish: plain monsters forget the hero (bosses never), the hero goes see-through until the time runs out or it strikes */
+  hide(ms: number, amb: number) {
+    const h = this.s.hero; this.hideUntil = this.s.time.now + ms; this.ambush = amb; this.seeker = null;
+    for (const m of this.mons) if (m.alive && !m.boss && !m.wb && !m.wbg && !m.tgt) m.hitT = 0;
+    this.s.tweens.killTweensOf(h); h.setAlpha(0.32);
+  }
+  /** 🗡 (director 10 Dec: "farms fast, EXP fast") after a kill the assassin flits through the shadows to the next plain foe
+   *  near (≤ STEP_R px, once every STEP_MS — well inside the room's walking rule, src/server/moveCheck.ts) */
+  stepT = 0;
+  shadowStep(dead: Mon) {
+    const s = S(), h = this.s.hero, now = this.s.time.now;
+    if (s.cls !== 'assassin' || activeTier(s) < 1 || this.s.dead || this.pvpOnly || now < this.stepT || !h) return;
+    const STEP_R = 130, nx = this.alive().filter(q => q !== dead && !q.boss && !q.wb && !q.animal && Math.hypot(q.x - h.x, q.y - h.y) < STEP_R)
+      .sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y))[0];
+    if (!nx) return;
+    const dx = h.x - nx.x, dy = h.y - nx.y, dd = Math.max(1, Math.hypot(dx, dy)), tx = nx.x + dx / dd * 22, ty = nx.y + dy / dd * 22;
+    if (Math.hypot(tx - h.x, ty - h.y) < 30 || !this.s.canLand(tx, ty)) return;
+    this.stepT = now + 2000;
+    fx2(this.s, 'fx_sk_n3_blink', (h.x + tx) / 2, (h.y + ty) / 2 - 10, 99950, 0.8)?.setFlipX(tx < h.x).setAlpha(0.8);
+    h.setPosition(tx, ty);
+  }
+  unhide() { if (!this.hideUntil) return; this.hideUntil = 0; this.ambush = 0; this.s.hero?.setAlpha(1); }
   dmgText(x: number, y: number, dmg: number, st: { col: string; stroke: string; size: number }, crit: boolean, magic: boolean) {
     const god = crit && magic ? '✦' : '', v = gN(dmg);   // (✦ god form: ×10 — core/godScale.ts)
     const px = pixNum(this.s, x, y, v, st.col, st.size * (crit ? 1.05 : 1.15));
@@ -1096,6 +1130,7 @@ export class Combat {
 
   update(time: number, dt: number) {
     const h = this.s.hero, s = S(), d = derive(s);
+    if (this.hideUntil && time > this.hideUntil) this.unhide();   // (🗡 the vanish ran out)
     this.updateLoot(time);
     if (time > this.regenT) {   // 🌟 ใจศรัทธา: while fighting (a hit given or taken in the last 5 s), HP back every second (not in the village raid)
       this.regenT = time + 1000; const rg = formBonus(s).regen;
@@ -1113,7 +1148,8 @@ export class Combat {
       if ((m.ccT ?? 0) > time) { this.place(m, true); continue; }   // (rooted / stunned: no step, no swing)
       // shared map: a monster goes after whoever hit it last (another player's spot comes from the room)
       const peer = m.tgt && net ? net.others.get(m.tgt) ?? null : null; if (m.tgt && !peer) m.tgt = undefined;
-      const fx0 = peer ? peer.x : h.x, fy0 = peer ? peer.y : h.y, me0 = !peer && !this.s.dead;
+      const hid = !peer && this.hideUntil > time && !m.boss && !m.wb && !m.wbg;   // (🗡 a hidden assassin: plain monsters do not see it)
+      const fx0 = peer ? peer.x : h.x, fy0 = peer ? peer.y : h.y, me0 = !peer && !this.s.dead && !hid;
       const dx = fx0 - m.x, dy = fy0 - m.y, dist = Math.hypot(dx, dy);
       const base = MONSTERS[m.m.kind], reach = base.attackRange + m.m.size * 0.2;
       // every creature is peaceful until the hero hits it (fleeing game never fights); it calms down when the hero gets far away
@@ -1135,7 +1171,7 @@ export class Combat {
         }
       }
       if (!dg && m.hitT > 0 && dist > 320) m.hitT = 0;
-      const angry = (m.hitT > 0 || dg) && !m.animal;
+      const angry = (m.hitT > 0 || dg) && !m.animal && !hid;
       const aggro = !angry ? 0 : dg ? 420 : m.boss ? 260 : 130;
       let moving = seekMove;
       // stand still while swinging / casting (no sliding across the ground with an attack pose)
