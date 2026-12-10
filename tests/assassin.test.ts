@@ -36,3 +36,21 @@ it('🗡 assassin: more ATK / crit / speed than the sword, less HP / DEF; tank p
   }
   expect(ASN_TANK.hp).toBeGreaterThan(0);
 });
+
+// 🗡 10 Dec audit: every assassin passive really raises its number; the skin box refuses the assassin before any diamond
+it('🗡 assassin passives apply in derive (ATK, crit, speed, evade, crit dmg, pierce, boss dmg)', async () => {
+  const { sgRoll } = await import('../src/systems/skinGacha');
+  const mk = () => { const s = newGameState() as S & { passive?: Record<string, number>; pUnl?: string[] }; s.level = 90; s.cls = 'assassin'; s.tier = 4; s.useTier = 4; return s; };
+  const base = derive(mk());
+  const w = (p: Record<string, number>) => { const s = mk(); s.passive = p; s.pUnl = Object.keys(p).filter(k => ['pn_step', 'pn_vein', 'pn_pierce', 'pn_reaper'].includes(k)); return derive(s); };
+  expect(w({ pn_blade: 5 }).atk).toBeGreaterThan(base.atk);
+  expect(w({ pn_vital: 5 }).crit).toBeGreaterThan(base.crit);
+  expect(w({ pn_swift: 5 }).attackInterval).toBeLessThan(base.attackInterval);
+  expect(w({ pn_shadow: 5 }).evade).toBeGreaterThan(base.evade);
+  expect(w({ pn_step: 5 }).evade).toBeGreaterThan(base.evade);
+  expect(w({ pn_vein: 5 }).critMul).toBeGreaterThan(base.critMul);
+  expect(w({ pn_pierce: 5 }).pierce).toBeGreaterThan(base.pierce);
+  expect(w({ pn_reaper: 5 }).bossDmg).toBeGreaterThan(base.bossDmg);
+  const s = mk(); s.diamonds = 5000;
+  expect(sgRoll(s, 'assassin', 1, () => 0)).toBe('cls'); expect(s.diamonds).toBe(5000);
+});

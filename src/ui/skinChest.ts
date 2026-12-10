@@ -165,7 +165,7 @@ class ChestStage {
 }
 
 // ---------------------------------------------------------------- the window
-const CLS: [ClassId, string][] = [['sword', '⚔ ดาบ'], ['archer', '🏹 ธนู'], ['mage', '🔮 เวท'], ['cleric', '🛡 แทงค์'], ['assassin', '🗡 นักฆ่า']];
+const CLS: [ClassId, string][] = [['sword', '⚔ ดาบ'], ['archer', '🏹 ธนู'], ['mage', '🔮 เวท'], ['cleric', '🛡 แทงค์']];   // (🗡 no assassin: the box has no assassin skin yet)
 const CLS_NAME: Record<string, string> = { sword: 'สายดาบ', archer: 'สายธนู', mage: 'สายเวท', cleric: 'สายแทงค์' };
 const LOOK: Record<string, string> = {
   sk_s_sl2: 'อัศวินในเกราะมังกรแดงทอง เปลวไฟส้มทองลุกตามขอบตัว', sk_s_lt2: 'จอมมารเกราะดำ เขาโค้ง ไฟนรกสีแดงเลือดกับควันดำ',
@@ -298,7 +298,7 @@ export function skinEventPopup() {
 export function openSkinChest(c?: ClassId) {
   const s = runtime.state; if (!s) return;
   if (!skinEventShown()) { bus.emit(EV.TOAST, tr('อีเวนต์กล่องสมบัติสกินจบแล้ว'), '#ffb08a'); return; }
-  css(); cls = c ?? (s.cls !== 'novice' ? s.cls : 'sword'); tab = 'open'; book = null; render();
+  css(); cls = c && CLS.some(([k]) => k === c) ? c : CLS.some(([k]) => k === s.cls) ? s.cls : 'sword'; tab = 'open'; book = null; render();   // (an assassin opens on the sword box: no assassin box yet)
   if (isOnline()) void callServer('sgView', { cls }).then(() => render());   // (a new event: the server starts this hero's counters from zero)
 }
 

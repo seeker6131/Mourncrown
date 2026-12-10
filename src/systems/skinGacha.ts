@@ -93,7 +93,7 @@ function giveSkin(s: GameState, cls: ClassId, tier: SkinTier): SGPrize {
 /** (server) roll 1 or 10 times for a class */
 export function sgRoll(s: GameState, cls: ClassId, n: number, rnd: () => number): 'n' | 'cls' | 'diamonds' | { prizes: SGPrize[]; cost: number; tickets: number } {
   if (!Number.isInteger(n) || n < 1 || n > 10) return 'n';   // (1-10 chests at a time — director 25 Nov)
-  if (!skinsOf(cls).length) return 'cls';
+  if (!boxSkins(cls, SKIN_EV?.theme).length) return 'cls';   // (🗡 10 Dec audit: a class with no skin in the box — the assassin's only skin is its free gift — is refused BEFORE any diamond is taken)
   const p = s as SG, cost = sgCost(n);
   if ((p.diamonds ?? 0) < cost) return 'diamonds';
   p.diamonds = (p.diamonds ?? 0) - cost;
