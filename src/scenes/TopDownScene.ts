@@ -70,7 +70,7 @@ import { TOWER, isTower, TOWER_CUR, TOWER_TOP, TOWER_SECS, towerLandIdx, towerBo
 import { activeFAura } from '../systems/fashionAura';
 import { altarLiveC } from '../ui/altarClient';
 import { eggLiveC } from '../ui/eggClient';
-import { potOf, pickPotion, POT_CD, autoOf, potCount, buffWant, setPotGodFirst } from '../systems/potions';
+import { potOf, pickPotion, POT_CD, potCdOf, autoOf, potCount, buffWant, setPotGodFirst } from '../systems/potions';
 import { abNote, abDied, abClear, abTake } from '../systems/autoBack';
 import { farmGoal, farmLeft, farmDone, farmAmt, FARM_KEYS, FARM_NAMES, type FarmGoal } from '../systems/farm';
 import { accountName } from '../net/cloud';
@@ -2479,7 +2479,7 @@ export class TopDownScene extends Phaser.Scene {
   }
 
   // ---------- auto farm: hunt monsters (hunting outfit) or chop/mine (gathering outfit) ----------
-  manualT = 0; potT = 0; mpT = 0; autoTipT = 0;
+  manualT = 0; potT = 0; mpT = 0; autoTipT = 0; potLen = POT_CD;
   /** drink a potion (the button, or by itself): the kind's cooldown, the settings' order; VIP buys a small HP potion
    *  when out. Returns false when nothing was drunk. */
   usePotion(kind: 'hp' | 'mp', manual: boolean) {
@@ -2491,7 +2491,7 @@ export class TopDownScene extends Phaser.Scene {
     if (!it && vipActive(s) && potOf(s).vipAuto && !refused(act('autoPotion', { id: kind === 'mp' ? (potOf(s).big ? 'mp_potion_l' : 'mp_potion') : potOf(s).big ? 'hp_potion_l' : 'hp_potion' }))) it = pickPotion(s, kind);   // VIP: buys one by itself (if chosen)
     if (!it) { if (manual) { sfx.error(); bus.emit(EV.TOAST, kind === 'hp' ? 'ยา HP หมด — ซื้อที่ร้านค้า' : 'ยา MP หมด — ซื้อที่ร้านค้า', '#ff8a6a'); } return false; }
     const r = act('useItem', { uid: it.uid }) as { heal: number; mana: number } | null; if (!r) return false;
-    if (kind === 'hp') this.potT = now + POT_CD; else this.mpT = now + POT_CD;
+    if (kind === 'hp') { this.potLen = potCdOf(it.id); this.potT = now + this.potLen; } else this.mpT = now + POT_CD;   // (⚡ the quick potion: a shorter wait)
     this.combat.float(h.x, h.y - 44, kind === 'hp' ? `+${r.heal}` : `+${r.mana} MP`, kind === 'hp' ? '#7aff8a' : '#8fc8ff', 11);
     sfx.click(); bus.emit(EV.STATE_CHANGED);
     return true;

@@ -55,12 +55,15 @@ export const RANGE_STEPS = [0, 150, 300, 500], MP_KEEP = [0, 20, 40, 60];
 export const autoOf = (s: GameState, vip: boolean): PotSet => (vip ? potOf(s) : { ...potOf(s), ...Object.fromEntries(Object.entries(POT_DEFAULT).filter(([k]) => k.startsWith('a') && k !== 'auto')) } as PotSet);
 export const HP_STEPS = [20, 35, 50, 70], MP_STEPS = [10, 20, 35, 50];
 export const POT_CD = 2500;   // ms between two potions of one kind
+/** ⚡ (director 10 Dec "heals a lot, and fast") the quick potion lets the next one come sooner */
+export const POT_CD_FAST: Record<string, number> = { hp_potion_x: 1200 };
+export const potCdOf = (id: string) => POT_CD_FAST[id] ?? POT_CD;
 
 type PS = GameState & { pot?: Partial<PotSet> };
 export const potOf = (s: GameState): PotSet => { const p = (s as PS).pot ?? {}; return { ...POT_DEFAULT, ...p, aElite: p.aElite ?? p.aBoss ?? POT_DEFAULT.aElite }; };
 export function setPot(s: GameState, ch: Partial<PotSet>) { (s as PS).pot = { ...potOf(s), ...ch }; }
 
-const HP_IDS = ['hp_potion_l', 'hp_potion', 'hp_potion_g'], MP_IDS = ['mp_potion_l', 'mp_potion', 'mp_potion_g'];
+const HP_IDS = ['hp_potion_x', 'hp_potion_l', 'hp_potion', 'hp_potion_g'], MP_IDS = ['mp_potion_l', 'mp_potion', 'mp_potion_g'];
 /** ✦ the divine potions first in the divine lands / sky stairs (anywhere else: only when nothing else is left) */
 /** (kept for the callers: the choice is by the form now — director 4 Dec "normal form normal potions, god form divine potions") */
 export const setPotGodFirst = (_on: boolean) => undefined;

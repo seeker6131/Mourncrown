@@ -164,6 +164,7 @@ export const ITEMS: Record<string, ItemDef> = {
   // Consumables
   hp_potion: { id: 'hp_potion', name: 'ยาฟื้นพลัง', type: 'consumable', icon: 'potion_hp', desc: 'ฟื้นฟู HP 120 + 8% ของ HP สูงสุด', price: 40, rarity: 0, heal: 120, healPct: 8, stack: true },
   hp_potion_l: { id: 'hp_potion_l', name: 'ยาฟื้นพลังใหญ่', type: 'consumable', icon: 'potion_hp_l', desc: 'ฟื้นฟู HP 400 + 20% ของ HP สูงสุด', price: 150, rarity: 1, heal: 400, healPct: 20, stack: true },
+  hp_potion_x: { id: 'hp_potion_x', name: 'ยาฟื้นพลังเร่งด่วน', type: 'consumable', icon: 'potion_hp_x', desc: 'ฟื้นฟู HP 800 + 35% ของ HP สูงสุด • ดื่มขวดต่อไปได้ใน 1.2 วินาที', price: 600, rarity: 2, heal: 800, healPct: 35, stack: true },   // (player feedback + director 10 Dec: heals a lot, and fast)
   scroll_return: { id: 'scroll_return', name: 'ม้วนกลับหมู่บ้าน', type: 'consumable', icon: 'scroll_return', desc: 'วาร์ปกลับหมู่บ้านทันทีจากทุกแผนที่', price: 60, rarity: 0, recall: true, stack: true },
   ration: { id: 'ration', name: 'ถุงเสบียง', type: 'consumable', icon: 'ration', desc: 'เติมอาหารเข้าคลังหมู่บ้าน +20 (แพงกว่าล่าเอง)', price: 90, rarity: 0, food: 20, stack: true },
   tonic_atk: { id: 'tonic_atk', name: 'ยาเพิ่มพลัง', type: 'consumable', icon: 'tonic_atk', desc: 'ATK +10% นาน 30 นาที', price: 150, rarity: 1, buff: { stat: 'atk', pct: 10, mins: 30 }, stack: true },
@@ -245,7 +246,7 @@ export function itemDef(id: string): ItemDef {
 }
 
 /** the NPC shop sells supplies, not gear (gear comes from drops, the forge and the player market) */
-export const SHOP_STOCK = ['hp_potion', 'hp_potion_l', 'mp_potion', 'mp_potion_l', 'hp_potion_g', 'mp_potion_g', 'scroll_return', 'ration', 'tonic_atk', 'tonic_def', 'tonic_exp', 'tonic_stamina', 'mana_shard'];
+export const SHOP_STOCK = ['hp_potion', 'hp_potion_l', 'hp_potion_x', 'mp_potion', 'mp_potion_l', 'hp_potion_g', 'mp_potion_g', 'scroll_return', 'ration', 'tonic_atk', 'tonic_def', 'tonic_exp', 'tonic_stamina', 'mana_shard'];
 /** mana crystals the shop sells per day */
 export const SHOP_SHARD_DAILY = 5;
 

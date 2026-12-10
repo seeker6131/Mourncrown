@@ -2032,8 +2032,8 @@ export class Panels implements GuildHost {
     c.add(k.text(lx, vy + 2, vip ? '👑 VIP: ยาหมดให้ระบบซื้อให้เอง' : '👑 VIP เท่านั้น: ซื้อยาได้ทุกที่ ไม่ต้องกลับบ้าน', 9, vip ? '#ffe7a0' : '#8a7a60'));
     if (vip) [['ซื้อให้เอง', p.vipAuto, () => set({ vipAuto: true })], ['ฉันซื้อเอง', !p.vipAuto, () => set({ vipAuto: false })]].forEach(([t, on, cb], j) =>
       c.add(k.button(bx + j * (bw * 2 + 8), vy - 1, bw * 2 + 4, 20, t as string, cb as () => void, { size: 8.5, color: on ? 0x1f5a2a : 0x3a3a3a })));
-    const buys: [string, string, number][] = [['hp_potion', '❤ เล็ก', 5], ['hp_potion', '❤ เล็ก', 20], ['hp_potion_l', '❤ ใหญ่', 5], ['mp_potion', '💧 MP', 5], ['mp_potion_l', '💧 ใหญ่', 5]];
-    const pw = (W - 32 - 4 * 6) / 5;
+    const buys: [string, string, number][] = [['hp_potion', '❤ เล็ก', 5], ['hp_potion', '❤ เล็ก', 20], ['hp_potion_l', '❤ ใหญ่', 5], ['hp_potion_x', '❤ ด่วน', 3], ['mp_potion', '💧 MP', 5], ['mp_potion_l', '💧 ใหญ่', 5]];
+    const pw = (W - 32 - 5 * 6) / 6;
     buys.forEach(([id, nm, q], j) => {
       const cost = itemDef(id).price * q;
       c.add(k.button(x + 16 + j * (pw + 6), vy + 26, pw, 26, `${nm} x${q}  💰${cost}`, () => {
@@ -2047,7 +2047,7 @@ export class Panels implements GuildHost {
       g.fillStyle(0x1a1410, 0.7).fillRoundedRect(x + 10, py - 3, W - 20, 40, 5);
       g.lineStyle(1.5, god ? 0x5a4a30 : 0x9fd89f, 1).strokeRoundedRect(x + 12, py - 1, W - 24, 17, 4);
       g.lineStyle(1.5, god ? 0xffd84a : 0x5a4a30, 1).strokeRoundedRect(x + 12, py + 18, W - 24, 17, 4);
-      c.add(k.text(x + 18, py + 2, `${god ? '' : '▶ '}${tr('ร่างปกติ ใช้ยาปกติ')}:  ❤ ${tr('ใหญ่')} ${potN(s, 'hp_potion_l')} • ${tr('เล็ก')} ${potN(s, 'hp_potion')}   💧 ${tr('ใหญ่')} ${potN(s, 'mp_potion_l')} • ${tr('เล็ก')} ${potN(s, 'mp_potion')}`, 8, god ? '#a09070' : '#c8ffc8'));
+      c.add(k.text(x + 18, py + 2, `${god ? '' : '▶ '}${tr('ร่างปกติ ใช้ยาปกติ')}:  ❤ ${tr('ด่วน')} ${potN(s, 'hp_potion_x')} • ${tr('ใหญ่')} ${potN(s, 'hp_potion_l')} • ${tr('เล็ก')} ${potN(s, 'hp_potion')}   💧 ${tr('ใหญ่')} ${potN(s, 'mp_potion_l')} • ${tr('เล็ก')} ${potN(s, 'mp_potion')}`, 8, god ? '#a09070' : '#c8ffc8'));
       c.add(k.text(x + 18, py + 21, `${god ? '▶ ' : ''}${tr('✦ ร่างเทพ ใช้ยาเทพก่อน')}:  ❤ ${potN(s, 'hp_potion_g')}   💧 ${potN(s, 'mp_potion_g')}   ${tr('(หมดแล้วใช้ยาปกติ • ซื้อที่ร้านค้า หรืออัปจากยาเก่า)')}`, 8, god ? '#ffe680' : '#a09070'));
     }
     c.add(k.text(x + W / 2, y + H - 44, `💰 ${s.gold.toLocaleString()}`, 8, '#ffd8a0').setOrigin(0.5, 0));

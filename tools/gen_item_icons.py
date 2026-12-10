@@ -92,6 +92,7 @@ ICONS = {
  'ev_egg': 'one glowing golden miracle egg standing upright with cracks of bright white-gold light shining out, tiny gold sparkles around it',
  'elix_god': 'a radiant ornate crystal elixir bottle with a golden crown stopper and swirling rainbow light', 'essence': 'a floating pale blue spirit wisp essence', 'shard': 'a glowing purple mana crystal shard',
 }
+ICONS['potion_hp_x'] = 'a tall slim crystal flask of bright glowing ruby red healing potion with a silver lightning bolt emblem and a silver cap, small sparks around it, fast and powerful'   # (⚡ the quick potion, director 10 Dec)
 ICONS.update({   # 🗡 the assassin's twin daggers (director 10 Dec): one picture per rarity, none taken from another weapon
  'dagger0': 'a pair of plain small iron training daggers crossed, wooden handles',
  'dagger1': 'a pair of sharp steel daggers crossed, black leather grips',

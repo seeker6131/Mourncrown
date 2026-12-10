@@ -94,7 +94,7 @@ export interface Ctx { now: number; rnd: () => number; admin?: boolean }
  *  them; the time checks still hold, and the shortfall goes back with the answer (the game reports it: probes 'dng' with taken: 1). */
 export const clearFloor = (need: number) => Math.ceil(need / 2);
 /** potions a VIP can buy away from the shop */
-const VIP_POTIONS = ['hp_potion', 'hp_potion_l', 'mp_potion', 'mp_potion_l', 'hp_potion_g', 'mp_potion_g'];
+const VIP_POTIONS = ['hp_potion', 'hp_potion_l', 'hp_potion_x', 'mp_potion', 'mp_potion_l', 'hp_potion_g', 'mp_potion_g'];
 export type Refused = { refused: string };
 const no = (why: string): Refused => ({ refused: why });
 

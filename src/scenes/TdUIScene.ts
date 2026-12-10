@@ -105,7 +105,7 @@ const VH = 400;
 export interface TdHost extends Phaser.Scene {
   heroKey(): string; levelUpFx(): void; resetJoy(): void; stageTitle(): string;
   castSkill(i: number): void; skillReady: Record<string, number>; stageN: number; toggleAuto(): void;
-  usePotion(kind: 'hp' | 'mp', manual: boolean): boolean; potT: number; mpT: number;
+  usePotion(kind: 'hp' | 'mp', manual: boolean): boolean; potT: number; mpT: number; potLen?: number;
 }
 
 /** ⭐ the glory stars last seen (a new one = a line in the corner; kept while the HUD restarts between maps) */
@@ -281,7 +281,7 @@ export class TdUIScene extends Phaser.Scene {
         if (b.ic && b.key !== key && this.textures.exists(key)) { b.key = key; b.ic.setTexture(key).setScale((b.r * 1.7) / Math.max(b.ic.width, b.ic.height)); b.bg?.setStrokeStyle(god ? 3 : 2, god ? 0xffd84a : b.kind === 'hp' ? 0xc83a3a : 0x3a6ac8, 1); }
         if (it) { const m = potN(s, it.id); b.n.setText(m > 99 ? '99+' : String(m)).setColor(god ? '#ffe680' : '#ffffff'); }
         else b.n.setText('0').setColor('#ff8a6a');
-        b.cd.clear(); if (left > 0) b.cd.fillStyle(0x000000, 0.6).slice(0, 0, b.r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left / POT_CD, false).fillPath();
+        b.cd.clear(); if (left > 0) b.cd.fillStyle(0x000000, 0.6).slice(0, 0, b.r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, left / (b.kind === 'hp' ? this.td.potLen ?? POT_CD : POT_CD)), false).fillPath();
         b.c.setAlpha(n ? 1 : 0.55);
       }
     }

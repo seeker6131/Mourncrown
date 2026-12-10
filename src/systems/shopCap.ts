@@ -4,7 +4,7 @@
 import type { GameState } from '../core/state';
 import { dayKey } from './daily';
 
-export const SHOP_POT_DAILY: Record<string, number> = { hp_potion: 40, hp_potion_l: 15, mp_potion: 30, mp_potion_l: 15, hp_potion_g: 20, mp_potion_g: 20 };   // (✦ divine potions: director 4 Dec)
+export const SHOP_POT_DAILY: Record<string, number> = { hp_potion: 40, hp_potion_l: 15, hp_potion_x: 15, mp_potion: 30, mp_potion_l: 15, hp_potion_g: 20, mp_potion_g: 20 };   // (✦ divine potions: director 4 Dec)
 type SD = GameState & { shopDay?: { d: string; shards: number; pots?: Record<string, number> } };
 function day(s: GameState, now: number) { const p = s as SD, d = dayKey(now); if (p.shopDay?.d !== d) p.shopDay = { d, shards: 0 }; p.shopDay.pots ??= {}; return p.shopDay; }
 /** how many more of this potion the shop sells today (Infinity: not a capped potion) */
