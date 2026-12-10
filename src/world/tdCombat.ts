@@ -1,6 +1,6 @@
 import type { GameState } from '../core/state';
 import { SKILL_ULT, SKILL_AT, SKILL_ROT } from './skillAt';
-import { fontText, fontOk } from './dmgFont';
+import { fontText, fontOk, pixNum } from './dmgFont';
 /** how far above the hero's feet a kill's EXP / gold appears (over the name tag) */
 const GAIN_Y = 66, GAIN_JOIN = 250;
 import { WB_BOSS, WB_HIT, WB_SPECIAL_MS, WB_CHARGE_WIND } from '../systems/worldBoss';
@@ -1033,15 +1033,31 @@ export class Combat {
     t.setText(txt).setCharacterTint(0, -1, false, exp > 0 ? 0xa8ff8a : 0xffd84a);
     if (gold > 0 && exp > 0) t.setCharacterTint(txt.indexOf('+', 1), -1, false, 0xffd84a);
   }
-  /** big readable damage numbers: pop in, hang, drift up; crits get a label and a bigger punch */
+  /** big readable damage numbers: pop in, hang, drift up; crits get a label and a bigger punch.
+   *  🫧 (director 10 Dec) the cute PixelLab digits pop in like a bubble (squash → overshoot), a soft pop sound, and a crit bursts
+   *  into a little pastel firework (fx_pop_crit). The bursts are capped (phones: hundreds of numbers a minute with AUTO). */
+  popFxT = 0;
   dmgText(x: number, y: number, dmg: number, st: { col: string; stroke: string; size: number }, crit: boolean, magic: boolean) {
-    const txt = (crit ? (magic ? '✦' : '') : '') + gN(dmg).toLocaleString('en-US');   // (✦ god form: ×10 — core/godScale.ts)
-    const t = fontText(this.s, x, y, txt, st.col, st.size).setDepth(99999).setScale(crit ? 1.9 : 1.3);   // (⚡ one font picture — no new texture per hit)
-    this.s.tweens.add({ targets: t, scale: 1, duration: crit ? 180 : 120, ease: 'Back.easeOut' });
-    this.s.tweens.add({ targets: t, y: y - (crit ? 26 : 18), alpha: 0, delay: crit ? 520 : 380, duration: 600, ease: 'Quad.easeIn', onComplete: () => t.destroy() });
+    const god = crit && magic ? '✦' : '', v = gN(dmg);   // (✦ god form: ×10 — core/godScale.ts)
+    const px = pixNum(this.s, x, y, v, st.col, st.size * (crit ? 1.05 : 1.15));
+    const t = px ?? fontText(this.s, x, y, god + v.toLocaleString('en-US'), st.col, st.size);
+    t.setDepth(99999);
+    if (px) {   // (bubble pop: wide and flat → tall → settles)
+      t.setScale(crit ? 1.9 : 1.35, crit ? 0.5 : 0.6);
+      this.s.tweens.add({ targets: t, scaleX: 1, scaleY: 1, duration: crit ? 300 : 220, ease: 'Back.easeOut', easeParams: [3] });
+    } else { t.setScale(crit ? 1.9 : 1.3); this.s.tweens.add({ targets: t, scale: 1, duration: crit ? 180 : 120, ease: 'Back.easeOut' }); }
+    this.s.tweens.add({ targets: t, y: y - (crit ? 26 : 18), alpha: 0, delay: crit ? 560 : 400, duration: 600, ease: 'Quad.easeIn', onComplete: () => t.destroy() });
+    const now = this.s.time.now;
+    if (now > this.popFxT - (crit ? 60 : 0)) {   // (at most ~6 bursts a second; a crit may cut in)
+      this.popFxT = now + 170;
+      fx2(this.s, crit ? 'fx_pop_crit' : 'fx_pop_small', x, y - (crit ? 4 : 2), 99998, crit ? 2.1 : 1.2)?.setBlendMode(Phaser.BlendModes.ADD);   // (bigger than the number so it sprays out around it; light = glows on dark maps)
+    }
+    sfx.pop(crit);
     if (crit) {
-      const lb = fontText(this.s, x, y - st.size * 0.9, magic ? 'MAGIC CRIT!' : 'CRITICAL!', st.col, 7).setDepth(99999);
-      this.s.tweens.add({ targets: lb, y: lb.y - 24, alpha: 0, delay: 420, duration: 600, onComplete: () => lb.destroy() });
+      const img = px && this.s.textures.exists('dmg_crit');
+      const lb = img ? this.s.add.image(x, y - st.size * 1.25, 'dmg_crit').setScale(0.5).setDepth(99999) : fontText(this.s, x, y - st.size * 0.9, magic ? 'MAGIC CRIT!' : 'CRITICAL!', st.col, 7).setDepth(99999);
+      if (img) this.s.tweens.add({ targets: lb, scale: { from: 0.2, to: 0.5 }, duration: 240, ease: 'Back.easeOut' });
+      this.s.tweens.add({ targets: lb, y: lb.y - 24, alpha: 0, delay: 460, duration: 600, onComplete: () => lb.destroy() });
     }
   }
 

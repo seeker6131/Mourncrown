@@ -12,7 +12,7 @@ const sheets: Record<string, FxSheet> = Object.fromEntries(Object.entries(JSON_)
 
 /** effects placed while a scene is being built (they must exist before it shows); everything else loads behind the game */
 const FIRST = new Set(['fx_sup_aura', 'fx_warp2', 'fx_ring_hero', 'fx_ring_mon', 'fx_boss_aura', 'fx_brazier', 'fx_fountain', 'fx_elite_aura', 'fx_golden_spawn', 'fx_boss_spawn',
-  'fx_bld_fire', 'fx_smoke', 'fx_ruin_fire', 'fx_build', 'fx_hit_sword', 'fx_hit_arrow', 'fx_hit_magic', 'fx_hit_punch', 'fx_hit_holy', 'fx_hit_crit', 'fx_mon_death']);
+  'fx_bld_fire', 'fx_smoke', 'fx_ruin_fire', 'fx_build', 'fx_hit_sword', 'fx_hit_arrow', 'fx_hit_magic', 'fx_hit_punch', 'fx_hit_holy', 'fx_hit_crit', 'fx_mon_death', 'fx_pop_crit', 'fx_pop_small']);
 /** the village (and guild village) shows no monsters at first: only these must be there before it opens */
 const VILLAGE = new Set(['fx_sup_aura', 'fx_warp2', 'fx_ring_hero', 'fx_brazier', 'fx_fountain', 'fx_bld_fire', 'fx_smoke', 'fx_ruin_fire', 'fx_build']);
 /** first = only the effects a scene needs at once; village = the village's few; later = the rest (call after the scene is up) */

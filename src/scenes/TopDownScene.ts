@@ -103,7 +103,7 @@ import { Culler } from '../world/cull';
 import { ARENA, isArena, FPK, isFpk, FPK_LAND } from '../world/stages';
 import { FPK_NO_PAY, FPK_GATE } from '../systems/fpk';
 import { fpkFlag, FPK_SHIELD_MS } from '../systems/fpk';
-import { fontText } from '../world/dmgFont';
+import { fontText, preloadPixFont } from '../world/dmgFont';
 import { arenaFlag, ARENA_RESPAWN_MS } from '../systems/arena';
 /** ⚔ the Golden Temple's PixelLab pictures (art-source/pixellab/duel → src/assets/td/duel), loaded as duel_<name> there */
 const DUEL_PNG = import.meta.glob('../assets/td/duel/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
@@ -293,7 +293,8 @@ export function queueTd(sc: Phaser.Scene, o: { gv: boolean; room?: boolean; stag
   for (const [p, u] of Object.entries(VFX_FILES)) { const k = 'px_' + p.split('/').pop()!.replace('.png', ''); if (!sc.textures.exists(k)) sc.load.image(k, u); }   // PixelLab skill effects
   loadAtlas(sc, 'obj');   // every map object in one page (tools/pack_atlas.py)
   loadPlates(sc);   // 👑 the four supporter plates
-  preloadFx2(sc, o.stageN || o.gv ? 'first' : 'village');   // guild village: raids / defence fight at once if (o.mount) preloadMounts(sc);
+  preloadFx2(sc, o.stageN || o.gv ? 'first' : 'village'); preloadPixFont(sc);   // guild village: raids / defence fight at once
+  if (o.mount) preloadMounts(sc);
   if (!o.gv && !o.room && !o.stageN && !sc.textures.exists('monument')) { sc.load.image('monument', monumentPng); sc.load.image('temple_god', templePng); }   // (🗿 🏛 the village only)
   if (o.stageN === ARENA) for (const [p, u] of Object.entries(DUEL_PNG)) { const k = 'duel_' + p.split('/').pop()!.replace('.webp', ''); if (!sc.textures.exists(k)) sc.load.image(k, u); }   // (⚔ the Golden Temple)
   if (!o.gv && !o.room && !o.stageN) for (const [p, u] of Object.entries(PLZ_PNG)) { const k = 'plz_' + p.split('/').pop()!.replace('.webp', ''); if (!sc.textures.exists(k)) sc.load.image(k, u); }   // (👑 the plazas)

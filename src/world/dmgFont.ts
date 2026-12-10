@@ -39,3 +39,32 @@ export function fontText(scene: Phaser.Scene, x: number, y: number, t: string, c
   ensureDmgFont(scene);
   return scene.add.bitmapText(x, y, DMG_FONT, t, size * 1.25).setOrigin(0.5).setTint(hex(col));
 }
+
+// 🫧 (director 10 Dec: "prettier, cute damage numbers that pop like a bubble") the digits are PixelLab pictures
+// (tools/gen_dmgfx.py → tools/import_dmg.py: grey, one height) packed in one strip; numbers become a BitmapText of that strip,
+// tinted per hit type — still nothing drawn per hit. Thousands are split by a small gap (the strip has no comma).
+import DIG_URL from '../assets/dmg/digits.png';
+import DIG from '../assets/dmg/digits.json';
+import CRIT_URL from '../assets/dmg/crit.png';
+export const PIX_FONT = 'mc_dmgpx';
+export function preloadPixFont(scene: Phaser.Scene) {
+  if (!scene.textures.exists(PIX_FONT)) scene.load.image(PIX_FONT, DIG_URL);
+  if (!scene.textures.exists('dmg_crit')) scene.load.image('dmg_crit', CRIT_URL);
+}
+function ensurePixFont(scene: Phaser.Scene): boolean {
+  if (scene.cache.bitmapFont.exists(PIX_FONT)) return true;
+  if (!scene.textures.exists(PIX_FONT)) return false;
+  const tex = scene.textures.get(PIX_FONT), src = tex.getSourceImage() as HTMLImageElement, W = src.width, H = DIG.h;
+  const chars: Record<number, unknown> = {};
+  const add = (code: number, x: number, w: number, adv: number) => { chars[code] = { x, y: 0, width: w, height: H, centerX: w / 2, centerY: H / 2, xOffset: 0, yOffset: 0, xAdvance: adv, data: {}, kerning: {}, u0: x / W, v0: 0, u1: (x + w) / W, v1: 1 }; };
+  for (const [c, [x, w]] of Object.entries(DIG.c as unknown as Record<string, [number, number]>)) add(c.charCodeAt(0), x, w, w - 1);
+  add(32, 0, 0, 5);   // (space = the gap between thousands)
+  scene.cache.bitmapFont.add(PIX_FONT, { data: { font: PIX_FONT, size: H, lineHeight: H, chars }, texture: PIX_FONT, frame: null });
+  return true;
+}
+/** a number in the cute digit pictures (`size` ≈ the old font size); null when the picture is not loaded yet */
+export function pixNum(scene: Phaser.Scene, x: number, y: number, n: number, col: string, size: number) {
+  if (!ensurePixFont(scene)) return null;
+  const t = Math.max(0, Math.round(n)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  return scene.add.bitmapText(x, y, PIX_FONT, t, size * 1.25).setOrigin(0.5).setTint(hex(col));
+}
