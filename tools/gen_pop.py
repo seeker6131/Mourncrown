@@ -40,4 +40,4 @@ def write(name, x):
 if __name__ == '__main__':
     for i, f in enumerate([820, 980, 1150]): write(f'g_pop{i + 1}', pop(f))
     write('g_popc', crit())
-    write('g_punch1', punch(170, 3200)); write('g_punch2', punch(140, 2600)); print('ok')
+    print('ok')   # (g_punch1/2 = the director's punch sound, art-source/audio/src/punch_pixabay_416719.mp3, trimmed and bent by ffmpeg — see HANDOFF)

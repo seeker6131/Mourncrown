@@ -90,7 +90,7 @@ export const sfx = {
   cast(magic = false) { if (!audioState.sfx) return; if (magic) sample(['g_spell'], 0.5, 0.05); else sample(['drawKnife1', 'drawKnife2', 'drawKnife3'], 0.45); },
   hit() { if (!audioState.sfx) return; if (!sample(['g_hit1', 'g_hit2', 'g_hit3'], 0.55, 0.1)) { noise(0.08, 0.35, 900); tone(140, 0.1, 'square', 0.12, -60); } },
   /** 🫧 a damage number pops (director 10 Dec: a cute soap-bubble pop) — at most ~7 a second, quiet, random pitch; crit = pop + sparkle */
-  pop(crit = false) { if (!audioState.sfx) return; const n = performance.now(); if (n < popT - (crit ? 70 : 0)) return; popT = n + 140; sample(crit ? ['g_punch1', 'g_punch2'] : ['g_pop1', 'g_pop2', 'g_pop3'], crit ? 0.6 : 0.3, 0.12); },   // (🥊 director 10 Dec: a crit = a punch)
+  pop(crit = false) { if (!audioState.sfx) return; const n = performance.now(); if (n < popT - (crit ? 70 : 0)) return; popT = n + 140; sample(crit ? ['g_punch1', 'g_punch2'] : ['g_pop1', 'g_pop2', 'g_pop3'], crit ? 0.55 : 0.3, 0.12); },   // (🥊 director 10 Dec: a crit = a punch)
   crit() { if (!audioState.sfx) return; if (!sample(['g_crit1', 'g_crit2'], 0.65, 0.08)) { noise(0.12, 0.4, 1400); tone(220, 0.15, 'sawtooth', 0.14, -120); } },
   hurt() { if (!audioState.sfx) return; if (!sample(['g_hurt1', 'g_hurt2'], 0.55, 0.1)) tone(220, 0.18, 'sawtooth', 0.15, -140); },
   die() { if (!audioState.sfx) return; tone(300, 0.25, 'square', 0.12, -250); noise(0.25, 0.2, 500); },
