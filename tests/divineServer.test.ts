@@ -192,6 +192,18 @@ describe('☁ the sky dungeon (server)', () => {
     handlers.enterMap(s, { n: 0 }, ctx(450000));   // (went home: the same tier again is a new run)
     expect(handlers.enterMap(s, { n: SKY, t: 1 } as never, ctx(500000))).toEqual({ refused: 'runs' });
   });
+  // 🛜 director 10 Dec: the game sends the result again until the net is back — a late claim still pays (the last kill's time), once
+  it('🛜 a clear sent 8 minutes late (net down) pays once; the lost answer is given again', () => {
+    useMem(newMem()); const s = hero(100, 200);
+    expect(handlers.enterMap(s, { n: SKY, t: 4 } as never, ctx(1000))).toMatchObject({ ok: true }); const L = skyLand(4); SKY_CUR.t = 4;
+    for (let i = 0; i < SKY_NEED; i++) { const boss = i === SKY_NEED - 1, m = boss ? L.boss! : L.mobs[i % L.mobs.length], sp = handlers.spawn(s, { key: m.key, boss }, ctx(1010 + i)) as { sid: number };
+      handlers.kill(s, { sid: sp.sid, kind: m.kind, key: m.key, name: m.name, size: m.size, boss, share: 1, n: SKY }, { ...ctx(1020 + i * 2000), admin: true }); }
+    const r = handlers.skyClear(s, {}, ctx(1000 + 120000 + 8 * 60000, rnd)) as { ok?: boolean; loot: Record<string, number> }; expect(r.ok).toBe(true); expect(r.loot.mat_skylight).toBe(4);
+    const ag = handlers.skyClear(s, {}, ctx(1000 + 14 * 60000, rnd)); expect((ag as { again?: boolean }).again).toBe(true);
+    // (server memory lost too: the run on the character pays within the grace)
+    expect(handlers.enterMap(s, { n: SKY, t: 1 } as never, ctx(2_000_000))).toMatchObject({ ok: true }); useMem(newMem());
+    expect((handlers.skyClear(s, {}, ctx(2_000_000 + 9 * 60000, rnd)) as { ok?: boolean }).ok).toBe(true);
+  });
   it('a clear without its boss / its kills is refused; another map in between ends the run', () => {
     useMem(newMem()); const s = hero(100, 200);
     expect(run(s, 1, 1000, SKY_NEED - 1).refused).toBe('boss');

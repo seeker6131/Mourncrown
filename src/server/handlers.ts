@@ -113,7 +113,10 @@ const cleanWreck = (w?: Wreck): Wreck | undefined => {
  *  in before each action (useMem); handlers run synchronously, so this is safe even with many players in one process */
 /** 👑 bounty lords' monster numbers start here (the game's own count never gets this far) */
 export const BOUNTY_SID = 1_000_000_000;
-export function newMem() { return { /** monsters paid that this memory never saw (UNKNOWN_OK of them are fine: a map holds at most ~120) */ unk: 0, /** the first monster number registered since this memory began (older ones were spawned before a restart) */ sidLow: 0, /** forgotten monsters already paid (each counts once) */ forgot: new Map<number, number>(), /** the last kills' answers (a resend after a lost answer gets the same one back — shown, never paid twice) */ paidR: new Map<number, unknown>(), raid: null as null | { rival: Rival; start: number; hp: number }, drops: new Map<number, Drop>(), did: 1, /** 🗼 the tower floor being climbed */ sky: null as null | { t: number; start: number; sids: Set<number>; boss: boolean; /** rebuilt after the server's memory was lost mid-run: its kills are taken on trust */ trust?: boolean }, tower: null as null | { f: number; start: number; kills: number; /** the floor's monsters seen dying (counted even when a kill's pay is refused) */ sids?: Set<number> }, dungeon: null as null | { li: number; start: number; kills: number; /** the dungeon monsters seen dying (counted even when a kill's pay is refused) */ sids?: Set<number> }, spawns: new Map<number, { key: string; elite: boolean; boss: boolean; bounty?: number; /** rolled by this server (not copied from the room) */ srv?: boolean }>(), sid: 1, dmg: 0, dmgT: 0, /** 🛡 (B1) when this hero first fought back as a defender */ foeT: 0, map: 0, /** when the game last said which map it entered (0 = not since this memory began) */ mapAt: 0, supAt: 0, nodes: new Map<number, { hits: number; until: number }>(), rate: new Map<string, number[]>(), /** 👥 party friends near (from the map room) and when it was said */ pnear: 0, pnearT: 0, /** 🔨 a hammer among the party near (the map room) */ pham: false, /** 🪽 the heaven room's level of the monster being paid (set only by the room's pay) */ roomLv: 0 }; }
+/** 🛜 (director 10 Dec: "the game sends the result again until the net is back") a dungeon / tower / sky claim may come this
+ *  late after its run (the server memory lost too); a lost answer is kept this long and given again, paid once */
+export const CLAIM_GRACE = 10 * 60_000, LC_KEEP = 15 * 60_000;
+export function newMem() { return { /** monsters paid that this memory never saw (UNKNOWN_OK of them are fine: a map holds at most ~120) */ unk: 0, /** the first monster number registered since this memory began (older ones were spawned before a restart) */ sidLow: 0, /** forgotten monsters already paid (each counts once) */ forgot: new Map<number, number>(), /** the last kills' answers (a resend after a lost answer gets the same one back — shown, never paid twice) */ paidR: new Map<number, unknown>(), raid: null as null | { rival: Rival; start: number; hp: number }, drops: new Map<number, Drop>(), did: 1, /** 🗼 the tower floor being climbed */ sky: null as null | { t: number; start: number; sids: Set<number>; boss: boolean; /** rebuilt after the server's memory was lost mid-run: its kills are taken on trust */ trust?: boolean; /** the last kill the server saw (the clear's time: a claim sent late over a bad connection is not "over time") */ endT?: number }, tower: null as null | { f: number; start: number; kills: number; endT?: number; /** the floor's monsters seen dying (counted even when a kill's pay is refused) */ sids?: Set<number> }, dungeon: null as null | { li: number; start: number; kills: number; endT?: number; /** the dungeon monsters seen dying (counted even when a kill's pay is refused) */ sids?: Set<number> }, spawns: new Map<number, { key: string; elite: boolean; boss: boolean; bounty?: number; /** rolled by this server (not copied from the room) */ srv?: boolean }>(), sid: 1, dmg: 0, dmgT: 0, /** 🛡 (B1) when this hero first fought back as a defender */ foeT: 0, map: 0, /** when the game last said which map it entered (0 = not since this memory began) */ mapAt: 0, supAt: 0, nodes: new Map<number, { hits: number; until: number }>(), rate: new Map<string, number[]>(), /** 👥 party friends near (from the map room) and when it was said */ pnear: 0, pnearT: 0, /** 🔨 a hammer among the party near (the map room) */ pham: false, /** 🪽 the heaven room's level of the monster being paid (set only by the room's pay) */ roomLv: 0 }; }
 export type Mem = ReturnType<typeof newMem>;
 let mem: Mem = newMem();
 export function useMem(m: Mem) { mem = m; }
@@ -197,7 +200,7 @@ export const handlers = {
     if (isDungeon(a.n)) {   // daily dungeon: 2 runs a day (VIP 3), land by level
       const li = a.n - DUNGEON; if (!dungeonOpen(li, c.now)) return no('day');   // (📅 the land of the day — Saturday / Sunday any)
       const d = dungeonRuns(s, c.now); if (d.used >= d.max) return no('runs');
-      d.used++; mem.map = a.n; mem.dungeon = { li, start: c.now, kills: 0, sids: new Set() }; (d as { run?: { li: number; at: number } }).run = { li, at: c.now }; mem.dmg = dpsOf(s) * 5; mem.dmgT = c.now;
+      d.used++; mem.map = a.n; mem.dungeon = { li, start: c.now, kills: 0, sids: new Set() }; (d as { run?: { li: number; at: number } }).run = { li, at: c.now }; delete (d as { lc?: unknown }).lc; mem.dmg = dpsOf(s) * 5; mem.dmgT = c.now;
       return { ok: true };
     }
     const st = STAGES[a.n - 1]; if (!st) return no('map');
@@ -340,7 +343,7 @@ export const handlers = {
       ? { key: a.key, elite: false, boss: false, bounty: bs.slot } : undefined;
     let sp = mem.spawns.get(a.sid) ?? savedBounty ?? (old ? { key: a.key, elite: false, boss: false } as { key: string; elite: boolean; boss: boolean; bounty?: number } : undefined);
     if (!sp) {   // (🐞 Methee 5 Dec: a strong hero kills before the spawn reaches the server — the sky run still counts the kill, its pay refused)
-      if (isSky(n) && mem.sky) { const L = skyLand(mem.sky.t); if (!base.animal && [...L.mobs, L.boss].some(m => m.kind === a.kind && m.key === a.key && (m === L.boss) === a.boss)) { mem.sky.sids.add(a.sid); if (a.boss) mem.sky.boss = true; } }
+      if (isSky(n) && mem.sky) { const L = skyLand(mem.sky.t); if (!base.animal && [...L.mobs, L.boss].some(m => m.kind === a.kind && m.key === a.key && (m === L.boss) === a.boss)) { mem.sky.sids.add(a.sid); mem.sky.endT = c.now; if (a.boss) mem.sky.boss = true; } }
       return no('spawn');
     }
     if (old && !mem.spawns.has(a.sid)) mem.unk++;
@@ -352,15 +355,15 @@ export const handlers = {
       const tf = mem.tower?.f ?? towerOf(s, c.now).run?.f; if (!tf) return no('map');
       const ok = (L: Land) => [...L.mobs, ...(towerBossFloor(tf) ? [L.boss] : [])].some(m => m.kind === a.kind && m.key === a.key && (m.key === L.boss.key) === a.boss);
       if (base.animal || !(ok(towerLand(tf)) || (c.now < TOWER_OLD_UNTIL && ok(towerLandOld(tf))))) return no('kind');
-      TOWER_CUR.f = tf; if (mem.tower) { (mem.tower.sids ??= new Set()).add(a.sid); mem.tower.kills = Math.max(mem.tower.kills, mem.tower.sids.size); }   // (StormWizard 29 Nov: one kill short — a floor counts every monster that really died, its pay checked after)
+      TOWER_CUR.f = tf; if (mem.tower) { mem.tower.endT = c.now; (mem.tower.sids ??= new Set()).add(a.sid); mem.tower.kills = Math.max(mem.tower.kills, mem.tower.sids.size); }   // (StormWizard 29 Nov: one kill short — a floor counts every monster that really died, its pay checked after)
     }
-    else if (isDungeon(n)) { const L = LANDS[n - DUNGEON]; if (base.animal || ![...L.mobs, L.boss].some(m => m.kind === a.kind && m.key === a.key && (m === L.boss) === a.boss)) return no('kind'); mem.dungeon?.sids?.add(a.sid); }   // (the wave counts even when this kill's pay is refused below: area skills drop a whole wave at once)
+    else if (isDungeon(n)) { const L = LANDS[n - DUNGEON]; if (base.animal || ![...L.mobs, L.boss].some(m => m.kind === a.kind && m.key === a.key && (m === L.boss) === a.boss)) return no('kind'); mem.dungeon?.sids?.add(a.sid); if (mem.dungeon) mem.dungeon.endT = c.now; }   // (the wave counts even when this kill's pay is refused below: area skills drop a whole wave at once)
     else if (isRaid(n)) { if (base.animal || !RAID_LAND.mobs.some(m => m.kind === a.kind && m.key === a.key) || a.boss) return no('kind'); }
     else if (isHeaven(n)) { if (base.animal || ![...HEAVEN_LAND.mobs, HEAVEN_LAND.boss].some(m => m.kind === a.kind && m.key === a.key && (m === HEAVEN_LAND.boss) === a.boss)) return no('kind'); }
     else if (isSky(n)) {   // ☁ the tier's own monsters and boss; the run counts them
       if (!mem.sky) return no('map'); SKY_CUR.t = mem.sky.t; const L = skyLand(mem.sky.t);
       if (base.animal || ![...L.mobs, L.boss].some(m => m.kind === a.kind && m.key === a.key && (m === L.boss) === a.boss)) return no('kind');
-      mem.sky.sids.add(a.sid); if (a.boss) mem.sky.boss = true;
+      mem.sky.sids.add(a.sid); mem.sky.endT = c.now; if (a.boss) mem.sky.boss = true;
     }
     else if (isDivine(n)) { const L = DIV_LANDS[divIdx(n)]; if (base.animal || a.boss || !L.mobs.some(m => m.kind === a.kind && m.key === a.key)) return no('kind'); }   // 🌑 (its boss is paid through wbKill)
     else if (isFpk(n)) { if (base.animal || a.boss || !FPK_LAND.mobs.some(m => m.kind === a.kind && m.key === a.key)) return no('kind'); }   // 🩸 Free PK: its own monsters, no boss
@@ -765,14 +768,18 @@ export const handlers = {
     // (🕳 the chest's floor by level: see dngFloor)
     // (the server's memory is lost when it restarts mid-run: the run kept on the character still counts, its waves taken on trust)
     const run = (s as { dng?: { run?: { li: number; at: number } } }).dng?.run;
-    const d = mem.dungeon && isDungeon(mem.map) ? mem.dungeon : run && c.now - run.at < (DUNGEON_SECS + 30) * 1000 ? { li: run.li, start: run.at, kills: DUNGEON_NEED, sids: undefined } : null;
+    const d: { li: number; start: number; kills: number; sids?: Set<number>; endT?: number; trust?: boolean } | null = mem.dungeon && isDungeon(mem.map) ? mem.dungeon : run && c.now - run.at < (DUNGEON_SECS + 30) * 1000 + CLAIM_GRACE ? { li: run.li, start: run.at, kills: DUNGEON_NEED, sids: undefined, trust: true } : null;
+    // (🛜 a lost answer: asked again after the net came back — the same answer, paid once)
+    const dlc = (s as { dng?: { lc?: { at: number; r: object } } }).dng?.lc;
+    if (!d && dlc && c.now - dlc.at < LC_KEEP) return Object.assign({}, dlc.r, { again: true }) as never;
     if (!d) return no('map');
     const secs = (c.now - d.start) / 1000;
     // (Hizeds 29 Nov: "the server would not take my dungeon, 4 times" — nobody could tell why) every refusal says why, with numbers
     const got = Math.max(d.kills, d.sids?.size ?? 0);
     if (got < clearFloor(DUNGEON_NEED)) return Object.assign(no('waves'), { got, need: DUNGEON_NEED, secs: Math.round(secs) });   // (see clearFloor; the time checks below still hold)
     if (!c.admin && secs < 20) return Object.assign(no('fast'), { secs: Math.round(secs) });
-    if (secs > DUNGEON_SECS + 30) return Object.assign(no('time'), { secs: Math.round(secs), max: DUNGEON_SECS });
+    const endSecs = ((d.endT ?? c.now) - d.start - (d.endT || !d.trust ? 0 : CLAIM_GRACE)) / 1000;   // (🛜 the last kill's time, not the claim's)
+    if (endSecs > DUNGEON_SECS + 30) return Object.assign(no('time'), { secs: Math.round(endSecs), max: DUNGEON_SECS });
     const short = Math.max(0, DUNGEON_NEED - got);
     mem.dungeon = null; if (run) delete (s as { dng?: { run?: unknown } }).dng!.run; pstats(s).dungeons++;
     const st = stageOf(DUNGEON + d.li, s.level), set = setBlocked(s, c.now) ? undefined : LAND_SET[LANDS[d.li].id], gear: { id: string; rar: number; set?: string; dis?: { shards: number; cores: number } }[] = [];
@@ -785,7 +792,9 @@ export const handlers = {
     const gold = Math.round((200 + st.level * 40) * DNG_GOLD_K), shards = 3 + Math.floor(c.rnd() * 3);
     s.gold += gold; addItem(s, 'mana_shard', shards); passAdd(s, PASS_SEASON, 'dungeon', c.now);
     const luckyWant = set && luckyReady(s, c.now) && c.rnd() < LUCKY_TRY ? set : undefined;   // (🍀 the lucky set of the 3 days — the Player object asks D1 who is first: server/worker.ts luckyGrant)
-    return { gold, shards, gear, ...(luckyWant ? { luckyWant } : {}), ...(short > 1 ? { short } : {}) };
+    const dr = { gold, shards, gear, ...(luckyWant ? { luckyWant } : {}), ...(short > 1 ? { short } : {}) };
+    { const dg = (s as { dng?: { lc?: { at: number; r: object } } }).dng; if (dg) dg.lc = { at: c.now, r: { ...dr, luckyWant: undefined } }; }   // (🛜 kept a while for a lost answer)
+    return dr;
   },
   /** 🎟 the season pass: the season, this hero's points / level / what was claimed */
   passInfo: (s: GameState, _a: object, c: Ctx) => {
@@ -803,17 +812,17 @@ export const handlers = {
   /** ☁ a sky tier cleared: the server saw its monsters and boss die, in a fair time → skylight (and hearts / crowns high up) */
   skyClear(s: GameState, _a: object, c: Ctx) {
     const sk = skyOf(s, c.now), lc = (sk as { lc?: { at: number; r: object } }).lc;
-    if (!mem.sky && lc && c.now - lc.at < 120000) return Object.assign({}, lc.r, { again: true }) as never;   // (a lost answer: asked again, paid once)
+    if (!mem.sky && !(sk as { run?: unknown }).run && lc && c.now - lc.at < LC_KEEP) return Object.assign({}, lc.r, { again: true }) as never;   // (a lost answer: asked again, paid once)
     // (🐞 Tom 4 Dec "server doesn't take the map" after the boss: the server's memory was lost mid-run — the run kept on the
     //  character still counts, its kills on trust, as the tower does)
     const run = (sk as { run?: { t: number; at: number } }).run;
-    const d = mem.sky && isSky(mem.map) ? mem.sky : run && c.now - run.at < (SKY_SECS + 30) * 1000 ? { t: run.t, start: run.at, sids: new Set<number>(), boss: false, trust: true } : null;
+    const d = mem.sky && isSky(mem.map) ? mem.sky : run && c.now - run.at < (SKY_SECS + 30) * 1000 + CLAIM_GRACE ? { t: run.t, start: run.at, sids: new Set<number>(), boss: false, trust: true } : null;
     if (!d) return no('map');
-    const ms = c.now - d.start;
+    const ms = c.now - d.start, msEnd = (d.endT ?? c.now) - d.start - (d.endT || !d.trust ? 0 : CLAIM_GRACE);   // (🛜 director 10 Dec: the game sends the result again until the net is back — the time is the last kill's, not the claim's)
     if (!d.boss && !d.trust) return no('boss');
     if (!d.trust && d.sids.size < SKY_NEED - 3) return Object.assign(no('kills'), { got: d.sids.size, need: SKY_NEED });   // (3 short are let through: area skills' last kills may race the clear — Methee 5 Dec)
     if (!c.admin && ms < SKY_MIN_MS) return Object.assign(no('fast'), { wait: SKY_MIN_MS - ms });   // (the game waits and asks again — the run is kept: Methee 5 Dec lost 3 runs to this)
-    if (ms > (SKY_SECS + 30) * 1000) return no('time');
+    if (msEnd > (SKY_SECS + 30) * 1000) return no('time');
     const t = d.t, first = t > sk.best; mem.sky = null; delete sk.run; if (first) sk.best = t;
     const loot = skyLoot(t, c.rnd), gold = skyGold(t), toMail: MailLoot[] = [];
     s.gold += gold;
@@ -825,16 +834,16 @@ export const handlers = {
   towerClear(s: GameState, _a: object, c: Ctx) {
     const t = towerOf(s, c.now), run = t.run;
     // (the server's memory is lost when it restarts mid-floor: the floor kept on the character still counts, its kills on trust)
-    const d = mem.tower && isTower(mem.map) ? mem.tower : run && c.now - run.at < (TOWER_SECS + 30) * 1000 ? { f: run.f, start: run.at, kills: towerCount(run.f) } : null;
+    const d: { f: number; start: number; kills: number; endT?: number; trust?: boolean } | null = mem.tower && isTower(mem.map) ? mem.tower : run && c.now - run.at < (TOWER_SECS + 30) * 1000 + CLAIM_GRACE ? { f: run.f, start: run.at, kills: towerCount(run.f), trust: true } : null;
     // (players 28 Nov: "the floor did not move on" — the answer to a clear was lost while the connection dropped: the game asks
     //  again and gets the same answer, paid once)
     const lc = (t as { lc?: { at: number; r: object } }).lc;
-    if (!d && lc && c.now - lc.at < 120000) return Object.assign({}, lc.r, { again: true }) as never;
+    if (!d && lc && c.now - lc.at < LC_KEEP) return Object.assign({}, lc.r, { again: true }) as never;
     if (!d) return no('map');
     const ms = c.now - d.start;
     if (d.kills < clearFloor(towerCount(d.f)) && !(c.now < TOWER_OLD_UNTIL && d.kills >= towerOldCount(d.f) - 1)) return Object.assign(no('kills'), { got: d.kills, need: towerCount(d.f) });   // (one short is let through, with numbers when refused — StormWizard 29 Nov)   // (a game not refreshed since the update: its old floor, for a day)
     if (!c.admin && ms < towerMinMs(d.f)) return no('fast');
-    if (ms > (TOWER_SECS + 30) * 1000) return no('time');
+    if ((d.endT ?? c.now) - d.start - (d.endT || !d.trust ? 0 : CLAIM_GRACE) > (TOWER_SECS + 30) * 1000) return no('time');   // (🛜 the last kill's time, not the claim's)
     const f = d.f, first = f > t.best, short = Math.max(0, towerCount(f) - d.kills); mem.tower = null; delete t.run;
     TOWER_CUR.f = f;
     const gold = towerGold(f, first), shards = towerShards(f, first), gear: { id: string; rar: number; set?: string; dis?: { shards: number; cores: number } }[] = [];

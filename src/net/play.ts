@@ -16,6 +16,8 @@ class PlayLink {
   full: { why: string; n: number; max: number; at: number; msg?: string } | null = null;
   ws: WebSocket | null = null; ready = false; kicked = false; private last: WebSocket | null = null; private q = 1; private wait = new Map<number, (o: Out) => void>(); private delay = 500; private started = false; private reT: ReturnType<typeof setTimeout> | undefined; private downAt = 0;
   get online() { return this.ready && !!this.ws && this.ws.readyState === WebSocket.OPEN; }
+  /** 🛜 an online account whose link is only down for now (a dropped net) — not an offline game */
+  get linked() { return this.started && !this.kicked && !!accountToken(); }
   start() {
     if (this.started) return; this.started = true; this.open();
     onNetBack(() => { if (!this.kicked && (!this.ws || this.ws.readyState === WebSocket.CLOSED)) { clearTimeout(this.reT); this.delay = 500; this.open(); } });   // (📶 back on the network / on screen: now, not after the wait)

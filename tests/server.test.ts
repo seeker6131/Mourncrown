@@ -74,7 +74,7 @@ describe('daily dungeon', () => {
     handlers.kill(s, sp({ kind: L.boss.kind, key: L.boss.key, name: L.boss.name, size: L.boss.size, boss: true }), c());
     const r = handlers.dungeonClear(s, {}, c()) as { gear: { set?: string }[] };
     expect(r.gear.length).toBeGreaterThan(0); expect(r.gear[0].set).toBe('root');
-    expect(handlers.dungeonClear(s, {}, c())).toEqual({ refused: 'map' });   // only once
+    { const g0 = s.gold; expect((handlers.dungeonClear(s, {}, c()) as { again?: boolean }).again).toBe(true); expect(s.gold).toBe(g0); }   // only once (🛜 a lost answer is given again, nothing paid)
   });
   it('a wave dropped at once by an area skill still counts, even when the kills\' pay is refused (damage budget)', async () => {
     const { LANDS, DUNGEON_WAVES } = await import('../src/world/stages');
@@ -108,7 +108,7 @@ describe('daily dungeon', () => {
     handlers.enterMap(s, { n: D }, c()); t += 60000;
     useMem(newMem());   // (the Player object slept / the server was updated)
     expect((handlers.dungeonClear(s, {}, c()) as { gold: number }).gold).toBeGreaterThan(0);
-    expect(handlers.dungeonClear(s, {}, c())).toEqual({ refused: 'map' });
+    { const g0 = s.gold; expect((handlers.dungeonClear(s, {}, c()) as { again?: boolean }).again).toBe(true); expect(s.gold).toBe(g0); }
     handlers.enterMap(s, { n: D }, c()); t += 60000; handlers.enterMap(s, { n: 0 }, c());
     useMem(newMem()); expect(handlers.dungeonClear(s, {}, c())).toEqual({ refused: 'map' });
   });

@@ -71,6 +71,12 @@ export async function actServer<K extends keyof Handlers>(name: K, args: Paramet
   return (await play.send(name, args)).r as ReturnType<Handlers[K]>;
 }
 
+/** 🛜 (director 10 Dec) a run's result (dungeon / tower / sky): an online account whose net is down waits for the server
+ *  ('offline' → the game asks again) — never the local rule, which knows nothing of the run and refused it ('map') */
+export async function claimServer<K extends keyof Handlers>(name: K, args: Parameters<Handlers[K]>[1]): Promise<ReturnType<Handlers[K]>> {
+  if (!play.online && play.linked && !trial.on) return { refused: 'offline' } as ReturnType<Handlers[K]>;
+  return actServer(name, args);
+}
 /** an action only the server object knows (not a shared rule): the answer, or refused 'offline' */
 export async function callServer(name: string, args: unknown): Promise<unknown> {
   if (!play.online) return { refused: 'offline' };

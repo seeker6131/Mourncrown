@@ -37,7 +37,7 @@ import { sfx, atkLine } from '../audio/sfx';
 import { playSkill } from '../audio/skillSfx';
 import { PathGrid } from '../world/pathfind';
 import { ensurePfx, pfxFor } from '../world/pfx';
-import { act, actServer, isOnline, refused, callServer, flushSpawns } from '../net/client';
+import { act, actServer, claimServer, isOnline, refused, callServer, flushSpawns } from '../net/client';
 import { TUT_STEPS, tutStep, tutActive } from '../systems/progress';
 import { titleOf, SPECIAL_TITLES } from '../data/achievements';
 import { energyLeft, huntLeft, resCap } from '../systems/economy';
@@ -320,6 +320,8 @@ const ROCKY = /^(rock_|ore_|pebble_|pp_\w+_(boulder|rockpile|vinerock|skullrock|
 const WB_NEAR = 320;
 /** (Tom / BaNaNa 2 Dec) AUTO walks to loot this close — beyond a ranged hero's reach + the leap-back shot */
 const AUTO_LOOT_R = 460;
+/** 🛜 a dungeon / tower / sky result is sent again every NET_RETRY_MS while the net is down, up to ~12 minutes (server: CLAIM_GRACE) */
+const NET_RETRY_MS = 3000, NET_RETRY_MAX = 240;
 export class TopDownScene extends Phaser.Scene {
   hero!: Phaser.GameObjects.Sprite;
   shadow!: Phaser.GameObjects.Image;
@@ -1362,12 +1364,14 @@ export class TopDownScene extends Phaser.Scene {
     bus.emit(EV.TOAST, `☁ ${tr('บันไดสู่สรวง ขั้น')} ${t} • ⚜ ${dv}/${req} ×${divK(dv, req, OLD_DIV).toFixed(2)} • ${tr('วิ่งไปทางขวา!')}`, dv >= req ? '#ffe680' : '#ff8a6a');
     this.time.addEvent({ delay: 1000, loop: true, callback: () => { if (!this.dDone && !this.dead && this.dEnd && this.time.now > this.dEnd) { this.dEnd = 0; this.dDone = true; bus.emit(EV.TOAST, '⏱ หมดเวลา! ดันเจี้ยนล้มเหลว', '#ff6a5a'); this.time.delayedCall(1500, () => { showWait(); this.scene.restart({ stage: 0 }); }); } } });
   }
+  /** 🛜 waiting for the net to send a dungeon / tower / sky result: a toast now and then */
+  netWait(tries: number) { if (tries % 5 === 0) bus.emit(EV.TOAST, `📡 ${tr('เน็ตหลุด — เกมจะส่งผลให้เองเมื่อเน็ตกลับมา ห้ามออกจากด่าน')}`, '#c8f0ff'); }
   clearSky(tries = 0) {
     if ((this.dDone && !tries) || this.dead) return; this.dDone = true;
-    void actServer('skyClear', {}).then(r => {
+    void claimServer('skyClear', {}).then(r => {
       if (refused(r)) {
         const why = (r as { refused: string }).refused;
-        if (['timeout', 'offline'].includes(why) && tries < 8 && this.sys.isActive()) { this.time.delayedCall(2500, () => { if (this.sys.isActive()) this.clearSky(tries + 1); }); return; }
+        if (['timeout', 'offline'].includes(why) && tries < NET_RETRY_MAX && this.sys.isActive()) { this.netWait(tries); this.time.delayedCall(NET_RETRY_MS, () => { if (this.sys.isActive()) this.clearSky(tries + 1); }); return; }   // (🛜 director 10 Dec: sent again until the net is back)
         // (🐞 Methee 5 Dec: cleared faster than the server's minimum — wait it out and ask again, the run is kept)
         if (why === 'fast' && tries < 8 && this.sys.isActive()) { const w = Math.max(500, Number((r as { wait?: number }).wait) || 3000) + 600; bus.emit(EV.TOAST, `☁ ${tr('ผ่านเร็วมาก! รอเซิร์ฟตรวจผล')} ${Math.ceil(w / 1000)} ${tr('วิ')}`, '#c8f0ff'); this.time.delayedCall(w, () => { if (this.sys.isActive()) this.clearSky(tries + 1); }); return; }
         probeNote('dng', JSON.stringify({ ...(r as object), n: this.stageN })); bus.emit(EV.TOAST, `⚠ ${tr('เซิร์ฟไม่รับผล')} (${why})`, '#ff8a6a'); return;
@@ -1542,14 +1546,14 @@ export class TopDownScene extends Phaser.Scene {
   clearTower(tries = 0) {
     if ((this.dDone && !tries) || this.dead) return; this.dDone = true;
     const done = (r: ReturnType<typeof act<'towerClear'>>) => this.towerCleared(r, tries);
-    if (isOnline()) actServer('towerClear', {}).then(done); else done(act('towerClear', {}));
+    if (isOnline() || play.linked) claimServer('towerClear', {}).then(done); else done(act('towerClear', {}));   // (🛜 a retry always asks the server)
   }
   towerCleared(r: ReturnType<typeof act<'towerClear'>>, tries = 0) {
     // (players 28 Nov: "after floor 30 it did not move on", "no way out") an answer lost while the connection dropped is asked
     //  again (the server answers the same, paid once); any other refusal says why and opens the way home right by the hero
     if (refused(r)) {
       const why = (r as { refused: string }).refused;
-      if (['timeout', 'offline'].includes(why) && tries < 8 && this.sys.isActive()) { bus.emit(EV.TOAST, '📡 กำลังส่งผลชั้นนี้ให้เซิร์ฟ…', '#c8f0ff'); this.time.delayedCall(2500, () => { if (this.sys.isActive() && this.tower) this.clearTower(tries + 1); }); return; }
+      if (['timeout', 'offline'].includes(why) && tries < NET_RETRY_MAX && this.sys.isActive()) { this.netWait(tries); this.time.delayedCall(NET_RETRY_MS, () => { if (this.sys.isActive() && this.tower) this.clearTower(tries + 1); }); return; }
       probeNote('dng', JSON.stringify({ ...(r as object), n: this.stageN }));   // (BB 29 Nov: "killed them all, the floor did not pass" — the back office hears why)
       this.dDone = true; bus.emit(EV.TOAST, `⚠ เซิร์ฟไม่รับผลชั้นนี้ (${why}) — กด 🏳 ออกจากหอคอย แล้วเข้าใหม่ได้`, '#ff8a6a'); return;
     }
@@ -1572,9 +1576,12 @@ export class TopDownScene extends Phaser.Scene {
     const s = S(); if (s.outfit === 'gather') s.outfit = 'hunt';
     saveGame(s); this.portalCool = this.time.now + 99999; this.cameras.main.fadeOut(250); this.time.delayedCall(260, () => showWait()); this.time.delayedCall(300, () => this.scene.restart({ stage: TOWER, floor: f }));
   }
-  clearDungeon() {
-    if (this.dDone || this.dead) return;
-    if (isOnline()) { this.dDone = true; actServer('dungeonClear', {}).then(r => { this.dDone = false; this.dungeonCleared(r); }); return; }
+  clearDungeon(tries = 0) {
+    if ((this.dDone && !tries) || this.dead) return;
+    if (isOnline() || play.linked) { this.dDone = true; claimServer('dungeonClear', {}).then(r => {
+      // (🛜 director 10 Dec: an answer lost to a bad connection is sent again until the net is back — the server pays once)
+      if (refused(r) && ['timeout', 'offline'].includes((r as { refused: string }).refused) && tries < NET_RETRY_MAX && this.sys.isActive()) { this.netWait(tries); this.time.delayedCall(NET_RETRY_MS, () => { if (this.sys.isActive()) this.clearDungeon(tries + 1); }); return; }
+      this.dDone = false; this.dungeonCleared(r); }); return; }
     this.dungeonCleared(act('dungeonClear', {}));
   }
   dungeonCleared(r: ReturnType<typeof act<'dungeonClear'>>) {
