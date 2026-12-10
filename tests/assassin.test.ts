@@ -54,3 +54,11 @@ it('🗡 assassin passives apply in derive (ATK, crit, speed, evade, crit dmg, p
   const s = mk(); s.diamonds = 5000;
   expect(sgRoll(s, 'assassin', 1, () => 0)).toBe('cls'); expect(s.diamonds).toBe(5000);
 });
+
+// 🗡 director 10 Dec: "more life steal" — the class itself steals life, more each form
+it('🗡 assassin life steal grows with the form; the sword has none of it', () => {
+  const lv = (cls: ClassId, t: number) => { const s = newGameState() as S & { cls: ClassId; tier: number; useTier: number }; s.level = FORM_LEVEL[t]; s.cls = cls; s.tier = t; s.useTier = t; return derive(s).leech; };
+  expect(lv('assassin', 1)).toBeGreaterThan(lv('sword', 1));
+  expect(lv('assassin', 4)).toBeGreaterThan(lv('assassin', 1));
+  expect(lv('assassin', 4)).toBeLessThanOrEqual(0.3);
+});

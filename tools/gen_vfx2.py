@@ -134,6 +134,12 @@ JOBS = [   # key, description, sprite to build around (or None)
     ('fx_sk_n5_doom', 'PRO a doom sigil: a black and gold death sigil circle flashes on the ground and a shadow skull of violet flame erupts upward and bursts, 0.9 seconds, no loop', None),
     ('fx_sk_n5_vanish', 'PRO a god of shadows vanishes: a starry black void opens around the middle, violet and gold motes swirl inward and the void closes with a soft flash, 0.8 seconds, no loop, leave the middle clear for the character', None),
     ('fx_hit_dagger', 'a dagger hit: two quick thin crossing violet-white slash flashes with a few tiny dark sparks, very fast, 0.3 seconds, no loop', None),
+    # 🗡 assassin mechanics (director 10 Dec: "different from the sword") — backstab, bleed, mark, mark burst, execute
+    ('fx_asn_back', 'a bold backstab: a large bright violet and crimson dagger slash cuts diagonally through the target from behind, a big jagged violet star burst with crimson sparks flying out, high contrast, fills most of the frame, very fast, 0.4 seconds, no loop', None),
+    ('fx_asn_bleed', 'a small bleeding wound: three dark red blood drops splash out and drip down, a faint crimson mist, 0.5 seconds, no loop', None),
+    ('fx_asn_mark', 'a floating shadow target sigil: a glowing violet rune ring with spiky crimson marks and a red eye in the middle, slowly spinning and pulsing bright then dim above a target, seamless loop, 1.2 seconds', None),
+    ('fx_asn_markboom', 'a shadow mark explodes: a dark violet rune circle cracks and bursts into black and crimson shards with a sharp ring of violet light spreading out, 0.6 seconds, no loop', None),
+    ('fx_asn_exec', 'an execution strike: a huge crimson crescent blade slash falls straight down with a red moon glow and blood-red sparks, 0.5 seconds, no loop', None),
     ('fx_shadow_ambush', 'an ambush from the shadows: a sharp violet-black star burst with a crimson core flashes as a hidden blade strikes, 0.45 seconds, no loop', None),
 ]
 

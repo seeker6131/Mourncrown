@@ -96,7 +96,7 @@ export function derive(s: GameState, paraK = 1): Derived {
   g.exp += evExpNow();   // (🔥 the altar event: the whole server's EXP bonus)
   g.exp += weekEvExp();   // (🎉 the weekend event — systems/weekEv.ts)
   const cb = CLASSES[s.cls ?? 'novice'].bonus, tf = Math.max(0, activeTier(s));
-  g.crit += (cb.crit ?? 0) * tf; g.aspd += (cb.aspd ?? 0) * tf; g.move += (cb.move ?? 0) * tf; g.exp += (cb.exp ?? 0) * tf;   // (🗡 the assassin: faster feet, its own EXP)
+  g.crit += (cb.crit ?? 0) * tf; g.aspd += (cb.aspd ?? 0) * tf; g.move += (cb.move ?? 0) * tf; g.exp += (cb.exp ?? 0) * tf; g.leech += (cb.leech ?? 0) * tf;   // (🗡 the assassin: its own EXP and life steal)
   const sb = (s as GameState & { skillBuff?: { atk?: number; def?: number; aspd?: number; until: number } }).skillBuff;
   const sbOn = sb && sb.until > Date.now() ? sb : null;
   g.aspd += sbOn?.aspd ?? 0;

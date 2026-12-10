@@ -4,6 +4,9 @@
 import { tr } from './i18n';
 
 export const NEWS: { id: number; date: string; items: string[]; /** not shown after this time (a promo) */ until?: number }[] = [
+  { id: 80, date: '10 ธ.ค.', items: [   // (director 10 Dec: "popup: the assassin skills are fixed")
+    "🗡 แก้ Skill อาชีพนักฆ่าแล้ว",
+  ] },
   { id: 79, date: '10 ธ.ค.', items: [   // (director 10 Dec: "popup: the potion buying limits are updated" — only that)
     "🧪 อัพเดทข้อจำกัดการซื้อยาแล้ว",
   ] },

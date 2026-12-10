@@ -1,0 +1,287 @@
+{
+ "frames": [
+  {
+   "filename": "fx-asn-markboom 0.png",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 84,
+    "h": 137
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 84,
+    "h": 137
+   },
+   "sourceSize": {
+    "w": 84,
+    "h": 137
+   },
+   "pivot": {
+    "x": 0.5238095238095238,
+    "y": 0.15328467153284672
+   },
+   "duration": 67
+  },
+  {
+   "filename": "fx-asn-markboom 1.png",
+   "frame": {
+    "x": 84,
+    "y": 0,
+    "w": 84,
+    "h": 137
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 84,
+    "h": 137
+   },
+   "sourceSize": {
+    "w": 84,
+    "h": 137
+   },
+   "pivot": {
+    "x": 0.5238095238095238,
+    "y": 0.15328467153284672
+   },
+   "duration": 67
+  },
+  {
+   "filename": "fx-asn-markboom 2.png",
+   "frame": {
+    "x": 168,
+    "y": 0,
+    "w": 84,
+    "h": 137
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 84,
+    "h": 137
+   },
+   "sourceSize": {
+    "w": 84,
+    "h": 137
+   },
+   "pivot": {
+    "x": 0.5238095238095238,
+    "y": 0.15328467153284672
+   },
+   "duration": 67
+  },
+  {
+   "filename": "fx-asn-markboom 3.png",
+   "frame": {
+    "x": 252,
+    "y": 0,
+    "w": 84,
+    "h": 137
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 84,
+    "h": 137
+   },
+   "sourceSize": {
+    "w": 84,
+    "h": 137
+   },
+   "pivot": {
+    "x": 0.5238095238095238,
+    "y": 0.15328467153284672
+   },
+   "duration": 67
+  },
+  {
+   "filename": "fx-asn-markboom 4.png",
+   "frame": {
+    "x": 0,
+    "y": 137,
+    "w": 84,
+    "h": 137
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 84,
+    "h": 137
+   },
+   "sourceSize": {
+    "w": 84,
+    "h": 137
+   },
+   "pivot": {
+    "x": 0.5238095238095238,
+    "y": 0.15328467153284672
+   },
+   "duration": 67
+  },
+  {
+   "filename": "fx-asn-markboom 5.png",
+   "frame": {
+    "x": 84,
+    "y": 137,
+    "w": 84,
+    "h": 137
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 84,
+    "h": 137
+   },
+   "sourceSize": {
+    "w": 84,
+    "h": 137
+   },
+   "pivot": {
+    "x": 0.5238095238095238,
+    "y": 0.15328467153284672
+   },
+   "duration": 67
+  },
+  {
+   "filename": "fx-asn-markboom 6.png",
+   "frame": {
+    "x": 168,
+    "y": 137,
+    "w": 84,
+    "h": 137
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 84,
+    "h": 137
+   },
+   "sourceSize": {
+    "w": 84,
+    "h": 137
+   },
+   "pivot": {
+    "x": 0.5238095238095238,
+    "y": 0.15328467153284672
+   },
+   "duration": 67
+  },
+  {
+   "filename": "fx-asn-markboom 7.png",
+   "frame": {
+    "x": 252,
+    "y": 137,
+    "w": 84,
+    "h": 137
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 84,
+    "h": 137
+   },
+   "sourceSize": {
+    "w": 84,
+    "h": 137
+   },
+   "pivot": {
+    "x": 0.5238095238095238,
+    "y": 0.15328467153284672
+   },
+   "duration": 67
+  },
+  {
+   "filename": "fx-asn-markboom 8.png",
+   "frame": {
+    "x": 0,
+    "y": 274,
+    "w": 84,
+    "h": 137
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 84,
+    "h": 137
+   },
+   "sourceSize": {
+    "w": 84,
+    "h": 137
+   },
+   "pivot": {
+    "x": 0.5238095238095238,
+    "y": 0.15328467153284672
+   },
+   "duration": 67
+  },
+  {
+   "filename": "fx-asn-markboom 9.png",
+   "frame": {
+    "x": 84,
+    "y": 274,
+    "w": 84,
+    "h": 137
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 84,
+    "h": 137
+   },
+   "sourceSize": {
+    "w": 84,
+    "h": 137
+   },
+   "pivot": {
+    "x": 0.5238095238095238,
+    "y": 0.15328467153284672
+   },
+   "duration": 67
+  }
+ ],
+ "meta": {
+  "app": "PixelLab VFX Creator",
+  "image": "fx-asn-markboom.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 336,
+   "h": 411
+  },
+  "scale": "1",
+  "anchor": {
+   "kind": "origin",
+   "x": 44,
+   "y": 21
+  },
+  "frameTags": [
+   {
+    "name": "fx-asn-markboom",
+    "from": 0,
+    "to": 9,
+    "direction": "forward"
+   }
+  ]
+ }
+}

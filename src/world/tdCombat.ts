@@ -33,6 +33,7 @@ import { FOX_REACH } from '../systems/foxPet';
 import { isGear } from '../systems/loot';
 import { saveGame } from '../core/save';
 import { derive, gainExp, calcDamage, activeTier, type Derived } from '../systems/stats';
+import { ASN_BACK, ASN_BLEED, ASN_BLEED_TICKS, ASN_BLEED_MS, ASN_BLEED_LEECH, ASN_MARK, ASN_MARK_HITS, ASN_MARK_MS, ASN_MARK_R, ASN_MARK_SPLASH, ASN_EXEC, ASN_EXEC_HP } from '../systems/assassin';
 import { addItem } from '../systems/inventory';
 import { act, actServer, isOnline, refused, spawnNote, botKillNote } from '../net/client';
 import { sfx, atkLine } from '../audio/sfx';
@@ -57,7 +58,7 @@ const CHAIN_K = [0.5, 0.35, 0.25];
 const isBossy = (m: { boss: boolean; elite?: boolean; wb?: unknown; wbg?: unknown }) => !!(m.boss || m.elite || m.wb || m.wbg);
 const mdef = (m: { def: number }, d: Derived) => m.def * (1 - d.pierce);
 const bossK = (m: { boss: boolean; elite?: boolean; wb?: unknown; wbg?: unknown }, d: Derived) => isBossy(m) ? 1 + d.bossDmg : 1;
-export interface Mon { /** 🌑 a divine boss's shield is up until then */ shUntil?: number;
+export interface Mon { /** 🌑 a divine boss's shield is up until then */ shUntil?: number; /** 🗡 assassin bleed: damage a tick, ticks left, its timer */ bl?: { per: number; left: number }; blEv?: Phaser.Time.TimerEvent; /** 🗡 assassin shadow mark: hits counted, until, its power, the sigil */ mkN?: number; mkT?: number; mkK?: number; mkSp?: Phaser.GameObjects.Sprite | null;
   sp: Phaser.GameObjects.Sprite; m: StageMon; hp: number; max: number; atk: number; def: number; exp: number; gold: [number, number];
   x: number; y: number; hx: number; hy: number; dir: number; last: number; alive: boolean; bar: Phaser.GameObjects.Graphics; boss: boolean; hitT: number; atkT: number; spT?: number; animal?: boolean; /** 🌋 the world boss */ wbg?: boolean; /** rooted / stunned until (a 4th skill) */ ccT?: number; /** 🏃 its own pace (27 Nov): 0.7 slow · 0.85 normal · 1.05 a charger (flashes red as it comes) — plain monsters only */ spd?: number; flashT?: number; wanderT?: number; fleeT?: number; sid: number; elite: boolean; /** (shared map) the other player it is after */ tgt?: string; /** (mirror) where the host has it */ nx?: number; ny?: number; mvF?: number; atF?: number; goneT?: number; bounty?: boolean; /** (online) this game's own monster, not the room's: the bounty lord */ local?: boolean; /** a roaming boss (run by the room) */ wb?: boolean; chT?: number; chargeT?: number; px?: number; py?: number; leapT?: number; leapUntil?: number; packed?: boolean; stepT?: number; stepN?: number;
 }
@@ -108,6 +109,8 @@ const DMG = {
   /** 🌑 divine content: gold numbers — the divine power at work (systems/divine.ts) */
   divine: { col: '#ffe680', stroke: '#5a3a00', size: 12 },
   divineCrit: { col: '#ff4020', stroke: '#7a3a00', size: 18 },   // (player feedback 10 Dec: a crit must not share the gold of a plain divine hit)
+  /** 🗡 the assassin's bleed ticks: small, dark red */
+  bleed: { col: '#c8202a', stroke: '#200406', size: 8 },
 };
 
 const AURA = [0.32, 0.42, 0.55, 0.75, 0.95, 1.25];
@@ -488,7 +491,14 @@ export class Combat {
     if (!m.alive || this.pvpOnly) return 0;   // (🩸 "hit people" mode: skills never touch monsters)
     const r = skillHit(S(), sk, m.def, Math.random, isBossy(m));
     this.passTags(m, derive(S()), r.crit);
+    const asn = S().cls === 'assassin' && !m.animal;
+    if (asn && ASN_EXEC[sk.id] && m.max > 0 && m.hp / m.max < ASN_EXEC_HP) {   // 🗡 ประหาร: a foe below 30% HP takes much more
+      r.dmg = Math.round(r.dmg * ASN_EXEC[sk.id]); fx2(this.s, 'fx_asn_exec', m.x, m.y - m.m.size * 0.5, 99991, 1.1);
+      this.tag('exec', 1500, m.x, m.y - m.m.size - 34, 'ประหาร!', '#ff4a4a', 12);
+    }
     this.hurtMon(m, r.dmg, r.crit, sk.stat === 'matk');
+    if (asn && r.dmg > 0 && m.alive && /^n[2-5]_/.test(sk.id)) this.bleed(m, Math.max(1, Math.round(r.dmg * ASN_BLEED / ASN_BLEED_TICKS)));
+    if (asn && ASN_MARK[sk.id] && m.alive) this.mark(m, ASN_MARK[sk.id]);
     if (sk.cc && m.alive && !m.boss && !m.wb && !m.wbg && (m.local || !this.mirror)) this.stunMon(m, sk.cc, sk.color ?? 0x9ae8ff);
     if (knock && m.alive && !m.boss) { const h = this.s.hero, a = Math.atan2(m.y - h.y, m.x - h.x), nx = m.x + Math.cos(a) * knock, ny = m.y + Math.sin(a) * knock; if (!this.s.isBlocked(nx, ny)) { m.x = nx; m.y = ny; } }
     return r.dmg;
@@ -902,9 +912,17 @@ export class Combat {
     if (now - this.dvAt > 1000 || !this.dvC) { this.dvAt = now; const dp = divinePower(S()), req = isSky(n) ? skyReq(SKY_CUR.t) : divMapOf(n)!.req; this.dvC = { k: divK(dp, req, isSky(n) ? OLD_DIV : DIV_DIV), tk: takeK(dp, req), dp, req }; }
     return this.dvC;
   }
-  hurtMon(m: Mon, dmg: number, crit: boolean, magic = false, fxDone = false) {
+  hurtMon(m: Mon, dmg: number, crit: boolean, magic = false, fxDone = false, kind: '' | 'dot' | 'boom' = '') {
     if (this.pvpOnly) return;   // (🩸 director 2 Dec: in "hit people" mode nothing ever touches a monster — no damage, no thorns, no area skill)
     if (!m.alive) return;
+    if (kind === 'dot') { this.dotHit(m, dmg); return; }   // (🗡 a bleed tick: its own small number, never breaks stealth)
+    const asn = S().cls === 'assassin' && !m.animal;
+    if (asn && kind === '' && this.behind(m)) {   // 🗡 แทงข้างหลัง: a blow from behind the monster hits harder
+      dmg = Math.round(dmg * ASN_BACK);
+      if (this.s.time.now > this.backFxT) { this.backFxT = this.s.time.now + 350; fx2(this.s, 'fx_asn_back', m.x, m.y - m.m.size * 0.45, 99989, 0.9); }
+      this.tag('back', 1800, m.x, m.y - m.m.size - 30, 'แทงข้างหลัง!', '#c890ff', 10);
+    }
+    if (asn && kind === '' && (m.mkT ?? 0) > this.s.time.now && (m.mkN = (m.mkN ?? 0) + 1) >= ASN_MARK_HITS) this.s.time.delayedCall(90, () => this.markBoom(m));
     if (this.hideUntil) {   // 🗡 the first blow out of stealth: an ambush (a sure crit, harder) — then the hero shows again
       const amb = this.ambush; this.unhide();
       if (amb > 0) { const d0 = derive(S()); if (!crit) dmg *= d0.critMul; dmg = Math.round(dmg * (1 + amb)); crit = true; fx2(this.s, 'fx_shadow_ambush', m.x, m.y - m.m.size * 0.45, 99990, 1.2); this.float(m.x, m.y - m.m.size - 22, 'ซุ่มโจมตี!', '#d0a0ff', 11); }
@@ -1064,11 +1082,65 @@ export class Combat {
     const STEP_R = 130, nx = this.alive().filter(q => q !== dead && !q.boss && !q.wb && !q.animal && Math.hypot(q.x - h.x, q.y - h.y) < STEP_R)
       .sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y))[0];
     if (!nx) return;
-    const dx = h.x - nx.x, dy = h.y - nx.y, dd = Math.max(1, Math.hypot(dx, dy)), tx = nx.x + dx / dd * 22, ty = nx.y + dy / dd * 22;
+    // (director 10 Dec: แทงข้างหลัง) lands BEHIND the next foe — the way it faces — so the first blows are backstabs; a wall there: the near side
+    const bx = nx.x - Math.sin(nx.dir * Math.PI / 4) * 22, by = nx.y - Math.cos(nx.dir * Math.PI / 4) * 22;
+    const dx = h.x - nx.x, dy = h.y - nx.y, dd = Math.max(1, Math.hypot(dx, dy));
+    const back = this.s.canLand(bx, by), tx = back ? bx : nx.x + dx / dd * 22, ty = back ? by : nx.y + dy / dd * 22;
     if (Math.hypot(tx - h.x, ty - h.y) < 30 || !this.s.canLand(tx, ty)) return;
+    this.s.dir = dirOf(nx.x - tx, nx.y - ty);
     this.stepT = now + 2000;
     fx2(this.s, 'fx_sk_n3_blink', (h.x + tx) / 2, (h.y + ty) / 2 - 10, 99950, 0.8)?.setFlipX(tx < h.x).setAlpha(0.8);
     h.setPosition(tx, ty);
+  }
+  /** 🗡 is the hero behind the monster (the way it faces, ±60° of straight behind)? */
+  behind(m: Mon) {
+    const h = this.s.hero; if (!h) return false;
+    const fx = Math.sin(m.dir * Math.PI / 4), fy = Math.cos(m.dir * Math.PI / 4), dx = h.x - m.x, dy = h.y - m.y, dd = Math.hypot(dx, dy) || 1;
+    return (fx * dx + fy * dy) / dd < -0.5;
+  }
+  backFxT = 0;
+  /** 🗡 เลือดไหล: a few ticks of damage after an assassin skill (a new bleed takes the bigger tick and starts again — never stacks) */
+  bleed(m: Mon, per: number) {
+    m.bl = { per: Math.max(per, m.bl && m.bl.left > 0 ? m.bl.per : 0), left: ASN_BLEED_TICKS };
+    if (m.blEv) return;
+    const ev = this.s.time.addEvent({ delay: ASN_BLEED_MS, loop: true, callback: () => {
+      if (!m.alive || !m.bl || m.bl.left <= 0 || this.pvpOnly) { ev.remove(); m.blEv = undefined; m.bl = undefined; return; }
+      m.bl.left--; this.hurtMon(m, m.bl.per, false, false, true, 'dot');
+    } });
+    m.blEv = ev;
+  }
+  dotHit(m: Mon, dmg: number) {
+    const dv = this.divNow(); if (dv) dmg = Math.max(1, Math.round(dmg * dv.k));
+    const viaRoom = !!this.live && !m.local;
+    if (viaRoom) this.live!.dmg(m.sid, dmg); else m.hp -= dmg;
+    this.dmgText(m.x + (Math.random() - 0.5) * 14, m.y - m.m.size * 0.55, dmg, DMG.bleed, false, false);
+    { const s = S(), mx = derive(s).maxHp; if (!this.s.dead && s.hp > 0 && s.hp < mx) s.hp = Math.min(mx, s.hp + Math.max(1, Math.round(dmg * ASN_BLEED_LEECH))); }   // (🩸 director: "more life steal" — the bleed drains life back)
+    if (this.s.time.now > this.bleedFxT) { this.bleedFxT = this.s.time.now + 250; fx2(this.s, 'fx_asn_bleed', m.x, m.y - m.m.size * 0.35, 99985, 0.7); }
+    if (!viaRoom && m.hp <= 0) this.kill(m);
+  }
+  bleedFxT = 0;
+  /** 🗡 ตราประทับเงา: the next hits on the marked foe are counted; at ASN_MARK_HITS the mark bursts (one mark at a time) */
+  markM: Mon | null = null;
+  mark(m: Mon, k: number) {
+    const o = this.markM; if (o && o !== m) this.unmark(o);
+    m.mkN = 0; m.mkT = this.s.time.now + ASN_MARK_MS; m.mkK = k; this.markM = m;
+    if (!m.mkSp || !m.mkSp.active) {
+      const sp = fx2(this.s, 'fx_asn_mark', m.x, m.y - m.m.size - 14, 99984, 0.8); m.mkSp = sp;
+      if (sp) { const upd = () => { if (!sp.active) { this.s.events.off('update', upd); return; } if (!m.alive || (m.mkT ?? 0) < this.s.time.now || m.mkSp !== sp) { this.s.events.off('update', upd); sp.destroy(); if (m.mkSp === sp) m.mkSp = null; return; } sp.setPosition(m.x, m.y - m.m.size - 14); }; this.s.events.on('update', upd); }
+    }
+    this.tag('mark', 1200, m.x, m.y - m.m.size - 30, 'ตราเงา!', '#b48aff', 9);
+  }
+  unmark(m: Mon) { m.mkT = 0; m.mkN = 0; m.mkSp?.destroy(); m.mkSp = null; if (this.markM === m) this.markM = null; }
+  markBoom(m: Mon) {
+    if (!m.alive || (m.mkT ?? 0) < this.s.time.now || (m.mkN ?? 0) < ASN_MARK_HITS) return;
+    const k = m.mkK ?? 2.5, d = derive(S()); this.unmark(m);
+    fx2(this.s, 'fx_asn_markboom', m.x, m.y - m.m.size * 0.45, 99992, 1.2);
+    this.float(m.x, m.y - m.m.size - 30, 'ตราเงาระเบิด!', '#d0a0ff', 12);
+    const r = calcDamage(d.atk, mdef(m, d), k * bossK(m, d), d.crit, Math.random, 0, d.critMul);
+    this.hurtMon(m, r.dmg, r.crit, false, true, 'boom');
+    for (const q of this.alive()) if (q !== m && !q.animal && Math.hypot(q.x - m.x, q.y - m.y) < ASN_MARK_R) {
+      const r2 = calcDamage(d.atk, mdef(q, d), k * ASN_MARK_SPLASH * bossK(q, d), d.crit, Math.random, 0, d.critMul); this.hurtMon(q, r2.dmg, r2.crit, false, true, 'boom');
+    }
   }
   unhide() { if (!this.hideUntil) return; this.hideUntil = 0; this.ambush = 0; this.s.hero?.setAlpha(1); }
   dmgText(x: number, y: number, dmg: number, st: { col: string; stroke: string; size: number }, crit: boolean, magic: boolean) {

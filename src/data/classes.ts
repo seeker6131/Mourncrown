@@ -8,7 +8,7 @@ export interface ClassDef {
   codes: string[];       // art codes per tier (src/assets/forms)
   desc: string;
   ranged: false | 'arrow' | 'orb';
-  bonus: { atk?: number; matk?: number; hp?: number; def?: number; crit?: number; aspd?: number; /** 🗡 % crit damage */ critDmg?: number; /** points of % dodge */ evade?: number; /** % move speed */ move?: number; /** % EXP */ exp?: number }; // % per tier (a minus = less)
+  bonus: { atk?: number; matk?: number; hp?: number; def?: number; crit?: number; aspd?: number; /** 🗡 % crit damage */ critDmg?: number; /** points of % dodge */ evade?: number; /** points of % life steal */ leech?: number; /** % move speed */ move?: number; /** % EXP */ exp?: number }; // % per tier (a minus = less)
   skills: string[][];    // skills per tier
   cloth: { h: number; s: number; v: number } | null; // fallback tunic recolour (HSV)
 }
@@ -32,8 +32,8 @@ export const CLASSES: Record<ClassId, ClassDef> = {
   //  it gets sturdier; farms fast, EXP fast") the single-target damage line: high ATK / crit / crit damage / speed / dodge, the least HP
   //  and DEF of all (minus per form), its own EXP bonus. Stealth skills (kind 'stealth'), the shadow step after a kill (tdCombat),
   //  a tank near in the party = sturdier (stats.ts ASN_TANK).
-  assassin: { id: 'assassin', forms: ['', 'นักฆ่า', 'เงาสังหาร', 'จอมนักฆ่าราตรี', 'เทพเงามรณะ'], codes: ['V0', 'N2', 'N3', 'N4', 'N5'], desc: 'สายนักฆ่า ดาเมจเป้าเดียวแรงที่สุด คริโหด หลบเก่ง หายตัวได้ ฟาร์มไว EXP ไว แต่ตัวบางที่สุด (ปาร์ตี้กับสายแทงค์จะถึกขึ้น)', ranged: false,
-    bonus: { atk: 15, crit: 7, aspd: 12, hp: -6, def: -6, critDmg: 8, evade: 2, move: 4, exp: 5 },
+  assassin: { id: 'assassin', forms: ['', 'นักฆ่า', 'เงาสังหาร', 'จอมนักฆ่าราตรี', 'เทพเงามรณะ'], codes: ['V0', 'N2', 'N3', 'N4', 'N5'], desc: 'สายนักฆ่า ดาเมจเป้าเดียวแรงที่สุด คริโหด หลบเก่ง หายตัวได้ ฟาร์มไว EXP ไว • แทงข้างหลังแรงขึ้น เลือดไหลดูดเลือดกลับ ตราเงาระเบิด ประหารศัตรูเลือดต่ำ แต่ตัวบางที่สุด (ปาร์ตี้กับสายแทงค์จะถึกขึ้น)', ranged: false,
+    bonus: { atk: 15, crit: 7, aspd: 12, hp: -6, def: -6, critDmg: 8, evade: 2, leech: 1.5, exp: 5 },   // (director 10 Dec: "more life steal"; move dropped — the walk never used it, the stats window showed a false number)
     skills: [[], ['n2_stab', 'n2_flurry', 'n2_vanish'], ['n3_blink', 'n3_lotus', 'n3_mark', 'n3_vanish'], ['n4_rend', 'n4_storm', 'n4_execute', 'n4_vanish'], ['n5_reaper', 'n5_lotus', 'n5_doom', 'n5_vanish']], cloth: { h: 0.75, s: 0.3, v: 0.35 } },
 };
 
