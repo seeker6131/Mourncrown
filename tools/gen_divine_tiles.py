@@ -29,6 +29,14 @@ SETS = {   # key: (lower, upper, transition)
     'tl11c': ('dark stormy navy and slate blue cloud floor, swirling darker grey-blue cloud texture, low contrast, very dark, faint blue glints',
               'cracked dark grey marble floor tiles with thin glowing blue lightning rune lines',
               'dark silver marble edge with small blue sparks'),
+    # 🌌 the space map (director 10 Dec): a wrecked alien station on an asteroid — not the starry heaven of tl12
+    'tl13': ('dark grey cratered asteroid rock surface with small sharp stones, faint violet dust and tiny glowing green alien crystal shards, low contrast, rich detailed texture',
+             'riveted dark gunmetal space station floor plates with thin glowing cyan light strips and hazard markings, rich detailed texture',
+             'broken bent metal floor edge with exposed wires over asteroid rock'),
+    # (take 2: the floor plates never came — the upper ground was rock again; crystals stood in a grid)
+    'tl13b': ('dark charcoal grey asteroid rock ground, smooth low contrast, soft craters and fine violet dust, no repeating pattern',
+              'flat square metal floor panels of a sci-fi space station, dark steel with rivets at the corners and thin glowing cyan lines between the panels',
+              'raised steel floor rim with small yellow and black hazard stripes'),
     'tl12': ('deep dark blue starry night sky void with tiny twinkling stars and faint violet nebula', 'path of pale gold crystal tiles glowing with starlight', 'glowing gold edge with drifting stardust'),
 }
 KEY = (sys.argv[1:] or ['tl10'])[0]
