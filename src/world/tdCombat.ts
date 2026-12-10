@@ -1048,8 +1048,8 @@ export class Combat {
     } else { t.setScale(crit ? 1.9 : 1.3); this.s.tweens.add({ targets: t, scale: 1, duration: crit ? 180 : 120, ease: 'Back.easeOut' }); }
     this.s.tweens.add({ targets: t, y: y - (crit ? 26 : 18), alpha: 0, delay: crit ? 560 : 400, duration: 600, ease: 'Quad.easeIn', onComplete: () => t.destroy() });
     const now = this.s.time.now;
-    if (now > this.popFxT - (crit ? 60 : 0)) {   // (at most ~6 bursts a second; a crit may cut in)
-      this.popFxT = now + 170;
+    if (now > this.popFxT - (crit ? 80 : 0)) {   // (at most ~5 bursts a second, a crit may come a little sooner: phones with AUTO + area skills)
+      this.popFxT = now + 200;
       fx2(this.s, crit ? 'fx_pop_crit' : 'fx_pop_small', x, y - (crit ? 4 : 2), 99998, crit ? 2.1 : 1.2)?.setBlendMode(Phaser.BlendModes.ADD);   // (bigger than the number so it sprays out around it; light = glows on dark maps)
     }
     sfx.pop(crit);
