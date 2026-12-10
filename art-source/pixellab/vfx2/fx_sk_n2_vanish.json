@@ -1,0 +1,287 @@
+{
+ "frames": [
+  {
+   "filename": "fx-sk-n2-vanish 0.png",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 96
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5208333333333334
+   },
+   "duration": 71
+  },
+  {
+   "filename": "fx-sk-n2-vanish 1.png",
+   "frame": {
+    "x": 112,
+    "y": 0,
+    "w": 112,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 96
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5208333333333334
+   },
+   "duration": 71
+  },
+  {
+   "filename": "fx-sk-n2-vanish 2.png",
+   "frame": {
+    "x": 224,
+    "y": 0,
+    "w": 112,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 96
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5208333333333334
+   },
+   "duration": 71
+  },
+  {
+   "filename": "fx-sk-n2-vanish 3.png",
+   "frame": {
+    "x": 336,
+    "y": 0,
+    "w": 112,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 96
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5208333333333334
+   },
+   "duration": 71
+  },
+  {
+   "filename": "fx-sk-n2-vanish 4.png",
+   "frame": {
+    "x": 0,
+    "y": 96,
+    "w": 112,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 96
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5208333333333334
+   },
+   "duration": 71
+  },
+  {
+   "filename": "fx-sk-n2-vanish 5.png",
+   "frame": {
+    "x": 112,
+    "y": 96,
+    "w": 112,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 96
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5208333333333334
+   },
+   "duration": 71
+  },
+  {
+   "filename": "fx-sk-n2-vanish 6.png",
+   "frame": {
+    "x": 224,
+    "y": 96,
+    "w": 112,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 96
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5208333333333334
+   },
+   "duration": 71
+  },
+  {
+   "filename": "fx-sk-n2-vanish 7.png",
+   "frame": {
+    "x": 336,
+    "y": 96,
+    "w": 112,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 96
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5208333333333334
+   },
+   "duration": 71
+  },
+  {
+   "filename": "fx-sk-n2-vanish 8.png",
+   "frame": {
+    "x": 0,
+    "y": 192,
+    "w": 112,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 96
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5208333333333334
+   },
+   "duration": 71
+  },
+  {
+   "filename": "fx-sk-n2-vanish 9.png",
+   "frame": {
+    "x": 112,
+    "y": 192,
+    "w": 112,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 96
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5208333333333334
+   },
+   "duration": 71
+  }
+ ],
+ "meta": {
+  "app": "PixelLab VFX Creator",
+  "image": "fx-sk-n2-vanish.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 448,
+   "h": 288
+  },
+  "scale": "1",
+  "anchor": {
+   "kind": "origin",
+   "x": 56,
+   "y": 50
+  },
+  "frameTags": [
+   {
+    "name": "fx-sk-n2-vanish",
+    "from": 0,
+    "to": 9,
+    "direction": "forward"
+   }
+  ]
+ }
+}
