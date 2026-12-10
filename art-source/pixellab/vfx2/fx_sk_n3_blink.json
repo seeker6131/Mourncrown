@@ -5,260 +5,208 @@
    "frame": {
     "x": 0,
     "y": 0,
-    "w": 237,
-    "h": 90
+    "w": 160,
+    "h": 96
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 237,
-    "h": 90
+    "w": 160,
+    "h": 96
    },
    "sourceSize": {
-    "w": 237,
-    "h": 90
+    "w": 160,
+    "h": 96
    },
    "pivot": {
-    "x": 0.3628691983122363,
-    "y": 0.4111111111111111
+    "x": 0.5,
+    "y": 0.5
    },
-   "duration": 63
+   "duration": 83
   },
   {
    "filename": "fx-sk-n3-blink 1.png",
    "frame": {
-    "x": 237,
+    "x": 160,
     "y": 0,
-    "w": 237,
-    "h": 90
+    "w": 160,
+    "h": 96
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 237,
-    "h": 90
+    "w": 160,
+    "h": 96
    },
    "sourceSize": {
-    "w": 237,
-    "h": 90
+    "w": 160,
+    "h": 96
    },
    "pivot": {
-    "x": 0.3628691983122363,
-    "y": 0.4111111111111111
+    "x": 0.5,
+    "y": 0.5
    },
-   "duration": 63
+   "duration": 83
   },
   {
    "filename": "fx-sk-n3-blink 2.png",
    "frame": {
-    "x": 474,
+    "x": 320,
     "y": 0,
-    "w": 237,
-    "h": 90
+    "w": 160,
+    "h": 96
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 237,
-    "h": 90
+    "w": 160,
+    "h": 96
    },
    "sourceSize": {
-    "w": 237,
-    "h": 90
+    "w": 160,
+    "h": 96
    },
    "pivot": {
-    "x": 0.3628691983122363,
-    "y": 0.4111111111111111
+    "x": 0.5,
+    "y": 0.5
    },
-   "duration": 63
+   "duration": 83
   },
   {
    "filename": "fx-sk-n3-blink 3.png",
    "frame": {
-    "x": 711,
-    "y": 0,
-    "w": 237,
-    "h": 90
+    "x": 0,
+    "y": 96,
+    "w": 160,
+    "h": 96
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 237,
-    "h": 90
+    "w": 160,
+    "h": 96
    },
    "sourceSize": {
-    "w": 237,
-    "h": 90
+    "w": 160,
+    "h": 96
    },
    "pivot": {
-    "x": 0.3628691983122363,
-    "y": 0.4111111111111111
+    "x": 0.5,
+    "y": 0.5
    },
-   "duration": 63
+   "duration": 83
   },
   {
    "filename": "fx-sk-n3-blink 4.png",
    "frame": {
-    "x": 0,
-    "y": 90,
-    "w": 237,
-    "h": 90
+    "x": 160,
+    "y": 96,
+    "w": 160,
+    "h": 96
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 237,
-    "h": 90
+    "w": 160,
+    "h": 96
    },
    "sourceSize": {
-    "w": 237,
-    "h": 90
+    "w": 160,
+    "h": 96
    },
    "pivot": {
-    "x": 0.3628691983122363,
-    "y": 0.4111111111111111
+    "x": 0.5,
+    "y": 0.5
    },
-   "duration": 63
+   "duration": 83
   },
   {
    "filename": "fx-sk-n3-blink 5.png",
    "frame": {
-    "x": 237,
-    "y": 90,
-    "w": 237,
-    "h": 90
+    "x": 320,
+    "y": 96,
+    "w": 160,
+    "h": 96
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 237,
-    "h": 90
+    "w": 160,
+    "h": 96
    },
    "sourceSize": {
-    "w": 237,
-    "h": 90
+    "w": 160,
+    "h": 96
    },
    "pivot": {
-    "x": 0.3628691983122363,
-    "y": 0.4111111111111111
+    "x": 0.5,
+    "y": 0.5
    },
-   "duration": 63
+   "duration": 83
   },
   {
    "filename": "fx-sk-n3-blink 6.png",
    "frame": {
-    "x": 474,
-    "y": 90,
-    "w": 237,
-    "h": 90
+    "x": 0,
+    "y": 192,
+    "w": 160,
+    "h": 96
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 237,
-    "h": 90
+    "w": 160,
+    "h": 96
    },
    "sourceSize": {
-    "w": 237,
-    "h": 90
+    "w": 160,
+    "h": 96
    },
    "pivot": {
-    "x": 0.3628691983122363,
-    "y": 0.4111111111111111
+    "x": 0.5,
+    "y": 0.5
    },
-   "duration": 63
+   "duration": 83
   },
   {
    "filename": "fx-sk-n3-blink 7.png",
    "frame": {
-    "x": 711,
-    "y": 90,
-    "w": 237,
-    "h": 90
+    "x": 160,
+    "y": 192,
+    "w": 160,
+    "h": 96
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 237,
-    "h": 90
+    "w": 160,
+    "h": 96
    },
    "sourceSize": {
-    "w": 237,
-    "h": 90
+    "w": 160,
+    "h": 96
    },
    "pivot": {
-    "x": 0.3628691983122363,
-    "y": 0.4111111111111111
+    "x": 0.5,
+    "y": 0.5
    },
-   "duration": 63
-  },
-  {
-   "filename": "fx-sk-n3-blink 8.png",
-   "frame": {
-    "x": 0,
-    "y": 180,
-    "w": 237,
-    "h": 90
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 237,
-    "h": 90
-   },
-   "sourceSize": {
-    "w": 237,
-    "h": 90
-   },
-   "pivot": {
-    "x": 0.3628691983122363,
-    "y": 0.4111111111111111
-   },
-   "duration": 63
-  },
-  {
-   "filename": "fx-sk-n3-blink 9.png",
-   "frame": {
-    "x": 237,
-    "y": 180,
-    "w": 237,
-    "h": 90
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 237,
-    "h": 90
-   },
-   "sourceSize": {
-    "w": 237,
-    "h": 90
-   },
-   "pivot": {
-    "x": 0.3628691983122363,
-    "y": 0.4111111111111111
-   },
-   "duration": 63
+   "duration": 83
   }
  ],
  "meta": {
@@ -266,20 +214,20 @@
   "image": "fx-sk-n3-blink.png",
   "format": "RGBA8888",
   "size": {
-   "w": 948,
-   "h": 270
+   "w": 480,
+   "h": 288
   },
   "scale": "1",
   "anchor": {
    "kind": "origin",
-   "x": 86,
-   "y": 37
+   "x": 80,
+   "y": 48
   },
   "frameTags": [
    {
     "name": "fx-sk-n3-blink",
     "from": 0,
-    "to": 9,
+    "to": 7,
     "direction": "forward"
    }
   ]

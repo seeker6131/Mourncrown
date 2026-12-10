@@ -5,76 +5,76 @@
    "frame": {
     "x": 0,
     "y": 0,
-    "w": 64,
-    "h": 35
+    "w": 160,
+    "h": 114
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 64,
-    "h": 35
+    "w": 160,
+    "h": 114
    },
    "sourceSize": {
-    "w": 64,
-    "h": 35
+    "w": 160,
+    "h": 114
    },
    "pivot": {
-    "x": 0.125,
-    "y": 0.4857142857142857
+    "x": 0.5,
+    "y": 0.5175438596491229
    },
    "duration": 63
   },
   {
    "filename": "fx-sk-n2-stab 1.png",
    "frame": {
-    "x": 64,
+    "x": 160,
     "y": 0,
-    "w": 64,
-    "h": 35
+    "w": 160,
+    "h": 114
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 64,
-    "h": 35
+    "w": 160,
+    "h": 114
    },
    "sourceSize": {
-    "w": 64,
-    "h": 35
+    "w": 160,
+    "h": 114
    },
    "pivot": {
-    "x": 0.125,
-    "y": 0.4857142857142857
+    "x": 0.5,
+    "y": 0.5175438596491229
    },
    "duration": 63
   },
   {
    "filename": "fx-sk-n2-stab 2.png",
    "frame": {
-    "x": 128,
+    "x": 320,
     "y": 0,
-    "w": 64,
-    "h": 35
+    "w": 160,
+    "h": 114
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 64,
-    "h": 35
+    "w": 160,
+    "h": 114
    },
    "sourceSize": {
-    "w": 64,
-    "h": 35
+    "w": 160,
+    "h": 114
    },
    "pivot": {
-    "x": 0.125,
-    "y": 0.4857142857142857
+    "x": 0.5,
+    "y": 0.5175438596491229
    },
    "duration": 63
   },
@@ -82,77 +82,77 @@
    "filename": "fx-sk-n2-stab 3.png",
    "frame": {
     "x": 0,
-    "y": 35,
-    "w": 64,
-    "h": 35
+    "y": 114,
+    "w": 160,
+    "h": 114
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 64,
-    "h": 35
+    "w": 160,
+    "h": 114
    },
    "sourceSize": {
-    "w": 64,
-    "h": 35
+    "w": 160,
+    "h": 114
    },
    "pivot": {
-    "x": 0.125,
-    "y": 0.4857142857142857
+    "x": 0.5,
+    "y": 0.5175438596491229
    },
    "duration": 63
   },
   {
    "filename": "fx-sk-n2-stab 4.png",
    "frame": {
-    "x": 64,
-    "y": 35,
-    "w": 64,
-    "h": 35
+    "x": 160,
+    "y": 114,
+    "w": 160,
+    "h": 114
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 64,
-    "h": 35
+    "w": 160,
+    "h": 114
    },
    "sourceSize": {
-    "w": 64,
-    "h": 35
+    "w": 160,
+    "h": 114
    },
    "pivot": {
-    "x": 0.125,
-    "y": 0.4857142857142857
+    "x": 0.5,
+    "y": 0.5175438596491229
    },
    "duration": 63
   },
   {
    "filename": "fx-sk-n2-stab 5.png",
    "frame": {
-    "x": 128,
-    "y": 35,
-    "w": 64,
-    "h": 35
+    "x": 320,
+    "y": 114,
+    "w": 160,
+    "h": 114
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 64,
-    "h": 35
+    "w": 160,
+    "h": 114
    },
    "sourceSize": {
-    "w": 64,
-    "h": 35
+    "w": 160,
+    "h": 114
    },
    "pivot": {
-    "x": 0.125,
-    "y": 0.4857142857142857
+    "x": 0.5,
+    "y": 0.5175438596491229
    },
    "duration": 63
   },
@@ -160,51 +160,51 @@
    "filename": "fx-sk-n2-stab 6.png",
    "frame": {
     "x": 0,
-    "y": 70,
-    "w": 64,
-    "h": 35
+    "y": 228,
+    "w": 160,
+    "h": 114
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 64,
-    "h": 35
+    "w": 160,
+    "h": 114
    },
    "sourceSize": {
-    "w": 64,
-    "h": 35
+    "w": 160,
+    "h": 114
    },
    "pivot": {
-    "x": 0.125,
-    "y": 0.4857142857142857
+    "x": 0.5,
+    "y": 0.5175438596491229
    },
    "duration": 63
   },
   {
    "filename": "fx-sk-n2-stab 7.png",
    "frame": {
-    "x": 64,
-    "y": 70,
-    "w": 64,
-    "h": 35
+    "x": 160,
+    "y": 228,
+    "w": 160,
+    "h": 114
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 64,
-    "h": 35
+    "w": 160,
+    "h": 114
    },
    "sourceSize": {
-    "w": 64,
-    "h": 35
+    "w": 160,
+    "h": 114
    },
    "pivot": {
-    "x": 0.125,
-    "y": 0.4857142857142857
+    "x": 0.5,
+    "y": 0.5175438596491229
    },
    "duration": 63
   }
@@ -214,14 +214,14 @@
   "image": "fx-sk-n2-stab.png",
   "format": "RGBA8888",
   "size": {
-   "w": 192,
-   "h": 105
+   "w": 480,
+   "h": 342
   },
   "scale": "1",
   "anchor": {
    "kind": "origin",
-   "x": 8,
-   "y": 17
+   "x": 80,
+   "y": 59
   },
   "frameTags": [
    {

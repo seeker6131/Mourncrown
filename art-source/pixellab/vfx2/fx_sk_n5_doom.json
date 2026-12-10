@@ -1,0 +1,495 @@
+{
+ "frames": [
+  {
+   "filename": "fx-sk-n5-doom 0.png",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 78,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 78,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 78,
+    "h": 104
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7980769230769231
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fx-sk-n5-doom 1.png",
+   "frame": {
+    "x": 78,
+    "y": 0,
+    "w": 78,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 78,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 78,
+    "h": 104
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7980769230769231
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fx-sk-n5-doom 2.png",
+   "frame": {
+    "x": 156,
+    "y": 0,
+    "w": 78,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 78,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 78,
+    "h": 104
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7980769230769231
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fx-sk-n5-doom 3.png",
+   "frame": {
+    "x": 234,
+    "y": 0,
+    "w": 78,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 78,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 78,
+    "h": 104
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7980769230769231
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fx-sk-n5-doom 4.png",
+   "frame": {
+    "x": 312,
+    "y": 0,
+    "w": 78,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 78,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 78,
+    "h": 104
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7980769230769231
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fx-sk-n5-doom 5.png",
+   "frame": {
+    "x": 0,
+    "y": 104,
+    "w": 78,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 78,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 78,
+    "h": 104
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7980769230769231
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fx-sk-n5-doom 6.png",
+   "frame": {
+    "x": 78,
+    "y": 104,
+    "w": 78,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 78,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 78,
+    "h": 104
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7980769230769231
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fx-sk-n5-doom 7.png",
+   "frame": {
+    "x": 156,
+    "y": 104,
+    "w": 78,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 78,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 78,
+    "h": 104
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7980769230769231
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fx-sk-n5-doom 8.png",
+   "frame": {
+    "x": 234,
+    "y": 104,
+    "w": 78,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 78,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 78,
+    "h": 104
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7980769230769231
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fx-sk-n5-doom 9.png",
+   "frame": {
+    "x": 312,
+    "y": 104,
+    "w": 78,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 78,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 78,
+    "h": 104
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7980769230769231
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fx-sk-n5-doom 10.png",
+   "frame": {
+    "x": 0,
+    "y": 208,
+    "w": 78,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 78,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 78,
+    "h": 104
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7980769230769231
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fx-sk-n5-doom 11.png",
+   "frame": {
+    "x": 78,
+    "y": 208,
+    "w": 78,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 78,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 78,
+    "h": 104
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7980769230769231
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fx-sk-n5-doom 12.png",
+   "frame": {
+    "x": 156,
+    "y": 208,
+    "w": 78,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 78,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 78,
+    "h": 104
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7980769230769231
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fx-sk-n5-doom 13.png",
+   "frame": {
+    "x": 234,
+    "y": 208,
+    "w": 78,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 78,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 78,
+    "h": 104
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7980769230769231
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fx-sk-n5-doom 14.png",
+   "frame": {
+    "x": 312,
+    "y": 208,
+    "w": 78,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 78,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 78,
+    "h": 104
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7980769230769231
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fx-sk-n5-doom 15.png",
+   "frame": {
+    "x": 0,
+    "y": 312,
+    "w": 78,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 78,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 78,
+    "h": 104
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7980769230769231
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fx-sk-n5-doom 16.png",
+   "frame": {
+    "x": 78,
+    "y": 312,
+    "w": 78,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 78,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 78,
+    "h": 104
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7980769230769231
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fx-sk-n5-doom 17.png",
+   "frame": {
+    "x": 156,
+    "y": 312,
+    "w": 78,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 78,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 78,
+    "h": 104
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7980769230769231
+   },
+   "duration": 50
+  }
+ ],
+ "meta": {
+  "app": "PixelLab VFX Creator",
+  "image": "fx-sk-n5-doom.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 390,
+   "h": 416
+  },
+  "scale": "1",
+  "anchor": {
+   "kind": "origin",
+   "x": 39,
+   "y": 83
+  },
+  "frameTags": [
+   {
+    "name": "fx-sk-n5-doom",
+    "from": 0,
+    "to": 17,
+    "direction": "forward"
+   }
+  ]
+ }
+}
