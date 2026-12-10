@@ -544,7 +544,7 @@ ${tr('ตีกันได้ทุกคน')}`, 7.5, '#ffb0a0', { backgroundC
         const glowT = { a: 0.9 }; this.tweens.add({ targets: glowT, a: 0.3, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut', onUpdate: () => { if (sg.active) draw(glowT.a); } });
         this.time.addEvent({ delay: 6000, loop: true, callback: () => { if (sc.active) this.tweens.add({ targets: sc, angle: { from: -3, to: 3 }, duration: 90, yoyo: true, repeat: 2, onComplete: () => sc.setAngle(0) }); } });
       }
-      const upd = () => { const left = fmtDmg(Math.max(0, wb.max - wb.sum)); lb.setText(`${tr('บอสโลก')}\n${soon ? tr('เร็วๆนี้') : wbLive() ? left + ' HP' : wbLeft(true)}`); if (st1?.active) st1.setText(`🔥 ${tr('ช่วยกันโค่นบอสโลก!')} (${left} HP)`); };
+      const upd = () => { const left = fmtDmg(Math.max(0, wb.max - wb.sum)); lb.setText(`${tr('บอสโลก')}\n${soon ? tr('เร็วๆนี้') : wbLive() ? `${left} HP\n⏳ ${wbLeft(true)}` : wbLeft(true)}`); if (st1?.active) st1.setText(`🔥 ${tr('ช่วยกันโค่นบอสโลก!')} (${left} HP)`); };
       upd(); this.time.addEvent({ delay: 1000, loop: true, callback: () => { if (wbShown() === soon) { build(); return; } if (lb.active) upd(); } });
     };
     this.time.delayedCall(50, build);   // (the scene is not active yet inside create)

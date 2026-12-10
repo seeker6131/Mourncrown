@@ -75,12 +75,12 @@ export function wingsOffForCloud(s: GameState) { (s as WS).wingOn = 'none'; }
 export interface WPrize { wing?: string; item?: { id: string; qty: number }; gold?: number; stars?: number; text: string }
 function roll(rnd: () => number, ltd: boolean): string | null {
   let r = rnd() * 10000;
-  for (const w of WINGS) { if (w.season || w.box || w.promo || w.invite || (w.tier === 'X' && !ltd)) continue; r -= WEIGHT[w.tier]; if (r < 0) return w.id; }
+  for (const w of WINGS) { if (w.season || w.box || w.promo || w.invite || w.wb || (w.tier === 'X' && !ltd)) continue; r -= WEIGHT[w.tier]; if (r < 0) return w.id; }
   return null;
 }
 /** the guarantee's wing: a Legend or an SL of the machine (never the Limited) */
 function sure(rnd: () => number): string {
-  const l = WINGS.filter(w => !w.season && !w.box && !w.promo && !w.invite && (w.tier === 'L' || w.tier === 'SL'));
+  const l = WINGS.filter(w => !w.season && !w.box && !w.promo && !w.invite && !w.wb && (w.tier === 'L' || w.tier === 'SL'));
   return wpick(l.map(w => ({ id: w.id, w: WEIGHT[w.tier] })), rnd).id;
 }
 /** spin the machine 1 or 10 times (server) */

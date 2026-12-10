@@ -93,4 +93,9 @@ export function passClaim(s: GameState, z: PassSeason | null | undefined, lv: nu
   return { ok: true, got: r.text };
 }
 /** (server) wear / take off the season plate */
+/** 🏷 the plate a hero shows round their name (0 = none): a world boss grand title worn brings its own grand plate
+ *  (director 10 Dec), else the season plate when worn. 5 = season · 6 / 7 / 8 = world boss ranks 1 / 2 / 3 */
+export const TITLE_PLATE: Record<string, number> = { wb2_1: 6, wb2_2: 7, wb2_3: 8 };
+export const PLATE_MAX = 8;
+export function plateLook(s: GameState) { const sp = s as SP & { title?: string }; return (sp.title && TITLE_PLATE[sp.title] && (sp.titles ?? []).includes(sp.title) ? TITLE_PLATE[sp.title] : 0) || (sp.plateOn === 's1' ? 5 : 0); }
 export function passPlate(s: GameState, on: boolean) { const sp = s as SP; if (on && !(sp.plates ?? []).includes('s1')) return { refused: 'none' }; if (on) sp.plateOn = 's1'; else delete sp.plateOn; return { ok: true }; }

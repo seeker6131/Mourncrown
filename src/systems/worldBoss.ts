@@ -16,6 +16,10 @@ export interface WbEv { id: string; from: number; to: number; hp: number }
 export const WB_DAYS = 5, WB_HP = 2_000_000_000;
 /** the first event: from 18:00 on the day it goes live, 5 days (the back office can move / stop it: kv 'wboss') */
 export const WB_EV_FIRST: WbEv = { id: 'wb1', from: Date.parse('2026-11-26T18:00:00+07:00'), to: Date.parse('2026-12-01T18:00:00+07:00'), hp: WB_HP };
+/** 🌋 the second event (director 10 Dec: "the world boss, new look — up now, 5-day countdown, HP from today's damage"): 10 Dec
+ *  19:00 (after the 18:00 raid) for 5 days. HP: the 86 heroes seen in 3 days hit ~0.7M/s together at best (top ones ~30-70K/s
+ *  each); about an hour a day on the boss → ~1.2B a day → 5B falls near the end. The back office can re-size it. */
+export const WB_EV_NEXT: WbEv = { id: 'wb2', from: Date.parse('2026-12-10T19:00:00+07:00'), to: Date.parse('2026-12-15T19:00:00+07:00'), hp: 5_000_000_000 };
 /** (the game) on the world boss's map now: everyone's skills / sounds are shown, the HUD is trimmed, war music plays */
 export const wbFlag = { on: false };
 export const wbOpen = (e: WbEv | null | undefined, now = Date.now()) => !!e && now >= e.from && now < e.to;
@@ -58,6 +62,19 @@ export const WB_MILES: { dmg: number; gift: Gift }[] = [
   { dmg: 100_000_000, gift: { items: [I('secret_box', 3), I('abyss_shard', 1)] } },
   { dmg: 250_000_000, gift: { items: [I('pick_legend', 1)] } },
 ];
+/** 👑 (director 10 Dec: "rewards that hit hard") the grand prizes by the rank on the WHOLE server's board — paid on top of the
+ *  band boards. 1: 💎100 + the Limited wing + the title with its grand plate + the rocket · 2: 💎50 + wing + title · 3: wing +
+ *  title · 4: an SL random box · 5-10 / 11-30 (director: "yours to choose, make it pull"). Wings / plates never repeat. */
+export interface WbTop extends WbReward { wing?: string; plate?: string; mount?: string }
+export const WB_TOP: { lo: number; hi: number; r: WbTop }[] = [
+  { lo: 1, hi: 1, r: { label: 'อันดับ 1 ทั้งเซิร์ฟ', title: 'wb2_1', wing: 'x_conq', plate: 'wb1', mount: 'rocket', sl: 1, gift: { diamonds: 100, items: [I('pick_legend', 3), I('secret_box', 10)] } } },
+  { lo: 2, hi: 2, r: { label: 'อันดับ 2 ทั้งเซิร์ฟ', title: 'wb2_2', wing: 's_veil', plate: 'wb2', sl: 1, gift: { diamonds: 50, items: [I('pick_legend', 2), I('secret_box', 7)] } } },
+  { lo: 3, hi: 3, r: { label: 'อันดับ 3 ทั้งเซิร์ฟ', title: 'wb2_3', wing: 's_bone', plate: 'wb3', sl: 1, gift: { items: [I('pick_legend', 2), I('secret_box', 5)] } } },
+  { lo: 4, hi: 4, r: { label: 'อันดับ 4 ทั้งเซิร์ฟ', sl: 1, gift: { items: [I('pick_legend', 1), I('secret_box', 4)] } } },
+  { lo: 5, hi: 10, r: { label: 'อันดับ 5-10 ทั้งเซิร์ฟ', title: 'wb2_10', gift: { gold: 50000, items: [I('pick_legend', 1), I('secret_box', 3)] } } },
+  { lo: 11, hi: 30, r: { label: 'อันดับ 11-30 ทั้งเซิร์ฟ', gift: { gold: 20000, items: [I('secret_box', 2), I('abyss_shard', 2)] } } },
+];
+export const topReward = (rank: number) => WB_TOP.find(x => rank >= x.lo && rank <= x.hi)?.r ?? null;
 export const rankReward = (rank: number) => WB_RANKS.find(x => rank >= x.lo && rank <= x.hi)?.r ?? null;
 /** the goals crossed going from total `a` to total `b` (their indexes) */
 export const milesCrossed = (a: number, b: number) => WB_MILES.map((m, i) => (a < m.dmg && b >= m.dmg ? i : -1)).filter(i => i >= 0);
@@ -68,19 +85,23 @@ export function fmtDmg(n: number) {
 }
 
 /** (server, Player DO) pay one world-boss reward into the mailbox — once per event (the letter id is the guard) */
-export function giveWb(s: GameState, evId: string, kind: 'rank' | 'mile' | 'kill' | 'last', arg: number, now = Date.now()): boolean {
+export function giveWb(s: GameState, evId: string, kind: 'rank' | 'mile' | 'kill' | 'last' | 'top', arg: number, now = Date.now()): boolean {
   const id = `${evId}-${kind}${kind === 'rank' ? '' : arg}`;   // ('rank': arg = band × 1000 + the rank in that band)
   if (((s as GameState & { mail?: { id: string }[] }).mail ?? []).some(m => m.id === id)) return false;
-  let r: WbReward | null, title: string, text: string;
-  if (kind === 'mile') { const m = WB_MILES[arg]; if (!m) return false; r = { label: '', gift: m.gift }; title = `🌋 ดาเมจสะสมครบ ${fmtDmg(m.dmg)}!`; text = `รางวัลเป้าดาเมจบอสโลก: ${fmtDmg(m.dmg)}`; }
+  let r: WbTop | null, title: string, text: string;
+  if (kind === 'top') { r = topReward(arg); if (!r) return false; title = `👑 บอสโลก ${r.label}`; text = `อีเวนต์บอสโลกจบแล้ว — คุณได้อันดับ ${arg} ของทั้งเซิร์ฟ!${r.wing ? ' ปีก ฉายา และป้ายชื่อ ใส่ให้แล้ว' : ''}${r.mount ? ' + 🚀 จรวดซิ่งอวกาศ' : ''}`; }
+  else if (kind === 'mile') { const m = WB_MILES[arg]; if (!m) return false; r = { label: '', gift: m.gift }; title = `🌋 ดาเมจสะสมครบ ${fmtDmg(m.dmg)}!`; text = `รางวัลเป้าดาเมจบอสโลก: ${fmtDmg(m.dmg)}`; }
   else if (kind === 'rank') { const rank = arg % 1000, band = WB_BANDS[Math.floor(arg / 1000)] ?? WB_BANDS[0]; r = rankReward(rank); if (!r) return false; title = `🏆 บอสโลก ${band.label} อันดับ ${rank}`; text = `อีเวนต์บอสโลกจบแล้ว — คุณได้อันดับ ${rank} ของตาราง ${band.label}`; }
   else if (kind === 'kill') { r = WB_KILL; title = '👑 ปราบบอสโลกสำเร็จ!'; text = 'ทั้งเซิร์ฟช่วยกันโค่นราชันย์มงกุฎไว้ทุกข์ได้แล้ว — รางวัลสำหรับทุกคนที่ร่วมตี'; }
   else { r = WB_LAST; title = '⚔ ตีปิดบอสโลก!'; text = 'คุณคือคนที่ปิดฉากราชันย์มงกุฎไว้ทุกข์!'; }
   if (!addMail(s, { id, from: 'บอสโลก', title, text, ...r.gift }, now)) return false;
   if (r.sl) {   // SL gear for the hero's own class (a loot letter: gear keeps its rolls)
     const rnd = Math.random, loot = Array.from({ length: r.sl }, () => { const b = pickBase(rnd, 5, (s as GameState & { cls?: string }).cls); return { ...makeGear(rnd, b.id, 5), qty: 1 }; });
-    addLootMail(s, { from: 'บอสโลก', title: '🌟 อุปกรณ์ SL — อันดับ 1 บอสโลก', text: 'ของรางวัลอันดับ 1 จากราชันย์มงกุฎไว้ทุกข์' }, loot as never, now);
+    addLootMail(s, kind === 'top' ? { from: 'บอสโลก', title: '🎁 กล่องสุ่ม SL — บอสโลก', text: `เปิดกล่องสุ่ม SL ได้อุปกรณ์ SL ตามอาชีพ (อันดับ ${arg} ทั้งเซิร์ฟ)` } : { from: 'บอสโลก', title: '🌟 อุปกรณ์ SL — อันดับ 1 บอสโลก', text: 'ของรางวัลอันดับ 1 จากราชันย์มงกุฎไว้ทุกข์' }, loot as never, now);
   }
-  if (r.title) { const ts = titlesOf(s); if (!ts.includes(r.title)) ts.push(r.title); }
+  if (r.title) { const ts = titlesOf(s); if (!ts.includes(r.title)) ts.push(r.title); if (r.plate) (s as GameState & { title?: string }).title = r.title; }   // (the grand prizes wear their title at once — its plate shows with it)
+  const o = s as GameState & { wings?: string[]; wingOn?: string; mounts?: string[] };
+  if (r.wing && !(o.wings ??= []).includes(r.wing)) { o.wings.push(r.wing); o.wingOn = r.wing; }   // (earned: never a deed — wings.ts wb)
+  if (r.mount && !(o.mounts ??= []).includes(r.mount)) o.mounts.push(r.mount);
   return true;
 }

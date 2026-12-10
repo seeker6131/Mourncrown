@@ -9,7 +9,7 @@ from PIL import Image, ImageDraw, ImageEnhance
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, 'art-source', 'pixellab', 'wings')
 OUT = os.path.join(ROOT, 'src', 'assets', 'td', 'wings'); os.makedirs(OUT, exist_ok=True)
-IDS = ['legend', 'l_hawk', 'l_fairy', 'l_bat', 'l_leaf', 'sl', 's_ice', 's_dragon', 's_moon', 's_gold', 'ltd', 'x_cosmos', 'x_fallen', 'x_time', 's_naga', 'x_garuda', 'x_lantern', 'x_star']
+IDS = ['legend', 'l_hawk', 'l_fairy', 'l_bat', 'l_leaf', 'sl', 's_ice', 's_dragon', 's_moon', 's_gold', 'ltd', 'x_cosmos', 'x_fallen', 'x_time', 's_naga', 'x_garuda', 'x_lantern', 'x_star', 'x_conq', 's_veil', 's_bone']
 KEEP_MID = {'x_lantern'}   # (director 8 Dec: "as in the picture" — the lanterns hanging in the middle stay)
 DIRS = ['s', 'se', 'e', 'ne', 'n']
 ANG = [0, 14, 28, 14]

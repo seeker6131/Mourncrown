@@ -5,6 +5,15 @@ import { bus, EV, runtime } from '../core/events';
 import { gN } from '../core/godScale';
 import { wbBoard } from '../net/cloud';
 import { isOnline } from '../net/client';
+import { WB_TOP, type WbTop } from '../systems/worldBoss';
+import { WING_BY_ID } from '../data/wings';
+import { MOUNTS } from '../data/mounts';
+import wConq from '../assets/wb/x_conq.png';
+import wVeil from '../assets/wb/s_veil.png';
+import wBone from '../assets/wb/s_bone.png';
+import pl6 from '../assets/plates/plate6.png';
+import pl7 from '../assets/plates/plate7.png';
+import pl8 from '../assets/plates/plate8.png';
 import { WB_BANDS, WB_EV_FIRST, WB_RANKS, WB_MILES, WB_KILL, WB_LAST, WB_MIN, fmtDmg, type WbEv, type WbReward } from '../systems/worldBoss';
 import type { Gift } from '../systems/mail';
 import { itemDef } from '../data/items';
@@ -75,6 +84,11 @@ function css() {
 #mc-wb .tt{color:#ff9cff;font-weight:900}
 #mc-wb .sl{color:#ffb84a;font-weight:900;text-shadow:0 0 6px #ff7a1a}
 #mc-wb .ok{color:#9fffb0}
+#mc-wb .gift i.big{background:rgba(255,200,80,.12);border:1px solid #8a5a2a;padding:2px 6px;font-weight:900}
+#mc-wb .gift i.big img{width:auto;height:auto;max-height:30px}
+#mc-wb .lt{background:linear-gradient(90deg,#ff6a6a,#ffd84a,#6aff9a,#6ab8ff,#c08aff);-webkit-background-clip:text;color:transparent}
+#mc-wb .rw.top{grid-template-columns:96px 1fr;border:1px solid #c0802a;background:linear-gradient(90deg,rgba(90,40,10,.55),rgba(0,0,0,.3))}
+#mc-wb .rw.top1{border-color:#ffd84a;box-shadow:0 0 14px rgba(255,200,80,.35)}
 #mc-wb .dim{font:600 10px system-ui;color:#b89a90}
 #mc-wb .go{border:0;border-radius:12px;padding:9px;font:900 14px system-ui;color:#fff;background:linear-gradient(180deg,#e0502a,#8a1a10);box-shadow:0 0 18px rgba(255,90,40,.55);cursor:pointer;animation:mcWbP 1.2s ease-in-out infinite}
 #mc-wb .go:disabled{filter:grayscale(1);opacity:.6;animation:none;cursor:default}
@@ -85,6 +99,13 @@ function css() {
 const giftHtml = (g: Gift, r?: WbReward) => {
   const items = (g.items ?? []).map(it => { const d = itemDef(it.id); return `<i><img src="${iconUrl(d.icon)}" alt="">${tr(d.name)} ×${it.qty}</i>`; }).join('');
   return `<div class="gift">${r?.title ? `<span class="tt">🏷 ${tr(SPECIAL_TITLES[r.title] ?? '')}</span>` : ''}${r?.sl ? `<span class="sl">🌟 ${tr('อุปกรณ์ SL ตามอาชีพ')} ×${r.sl}</span>` : ''}${items}${g.gold ? `<i>💰${g.gold.toLocaleString()}</i>` : ''}</div>`;
+};
+const WING_IMG: Record<string, string> = { x_conq: wConq, s_veil: wVeil, s_bone: wBone }, PLATE_IMG: Record<string, string> = { wb1: pl6, wb2: pl7, wb3: pl8 };
+/** 👑 a grand prize row: the wing, the plate, the rocket, diamonds — pictures first */
+const topHtml = (r: WbTop) => {
+  const w = r.wing ? WING_BY_ID[r.wing] : null, m = r.mount ? MOUNTS[r.mount as keyof typeof MOUNTS] : null;
+  const pics = `${w ? `<i class="big"><img src="${WING_IMG[w.id]}" style="width:44px;height:auto">🪽 ${tr(w.name)} <b class="${w.tier === 'X' ? 'lt' : 'sl'}">${w.tier === 'X' ? 'Limited' : 'SL'}</b></i>` : ''}${r.plate ? `<i class="big"><img src="${PLATE_IMG[r.plate]}" style="width:60px;height:auto">🏷 ${tr('ป้ายชื่ออลังการ')}</i>` : ''}${m ? `<i class="big">🚀 ${tr(m.name)}</i>` : ''}${r.gift.diamonds ? `<i class="big">💎 ${r.gift.diamonds}</i>` : ''}${r.sl && !r.plate ? `<span class="sl">🎁 ${tr('กล่องสุ่ม SL')} ×${r.sl}</span>` : ''}`;
+  return `<div class="gift">${pics}</div>` + giftHtml({ ...r.gift, diamonds: 0 }, r.plate ? { ...r, sl: 0 } : { ...r, sl: 0 }) + (r.plate && r.sl ? `<div class="gift"><span class="sl">🎁 ${tr('กล่องสุ่ม SL')} ×${r.sl}</span></div>` : '');
 };
 let tab: 'rank' | 'gift' = 'rank', timer = 0, board = -1;   // (board: -1 = the whole server, else a level band)
 export function openWorldBoss() {
@@ -100,12 +121,14 @@ function render() {
     const list = board < 0 ? wb.top : wb.bands[board] ?? [], mineHere = !!me && (board < 0 || board === me.band), myRank = me ? (board < 0 ? me.orank : me.rank) : 0;
     const rows = list.map(([n, d, lv], i) => `<tr class="${i < 3 ? 'r' + (i + 1) : ''}${mineHere && myRank === i + 1 ? ' me' : ''}"><td>${i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1}</td><td data-notr>${esc(n)}</td><td class="dim">Lv${lv || '?'}</td><td style="text-align:right">${fmtDmg(d)}</td></tr>`).join('');
     const chips = `<div class="bd"><button class="bc${board < 0 ? ' on' : ''}" data-b="-1">🌐 ${tr('ทั้งเซิร์ฟ')}</button>${WB_BANDS.map((b, i) => `<button class="bc${board === i ? ' on' : ''}" data-b="${i}">🏆 ${b.label}${me?.band === i ? ' ★' : ''}</button>`).join('')}</div>`;
-    body = `${chips}<div class="dim">${board < 0 ? `🌐 ${tr('ตารางรวมทั้งเซิร์ฟ — ไว้ดูอย่างเดียว (รางวัลแจกตามตารางช่วงเลเวล)')}` : `🏆 ${tr('ตารางนี้ได้รางวัลจริง — ช่วงเลเวลนับจากเลเวลตอนตีครั้งล่าสุด')}`} • ⚔ ${tr('ผู้ร่วมตี')} ${wb.hitters.toLocaleString()} ${tr('คน')} • ${tr('ในห้องบอสตอนนี้')} ${wb.n} ${tr('คน')}</div>
+    body = `${chips}<div class="dim">${board < 0 ? `👑 ${tr('ตารางทั้งเซิร์ฟ — อันดับ 1-30 ได้รางวัลใหญ่ (ปีก ฉายา ป้าย จรวด เพชร) เพิ่มจากรางวัลตารางช่วงเลเวล')}` : `🏆 ${tr('ตารางนี้ได้รางวัลจริง — ช่วงเลเวลนับจากเลเวลตอนตีครั้งล่าสุด')}`} • ⚔ ${tr('ผู้ร่วมตี')} ${wb.hitters.toLocaleString()} ${tr('คน')} • ${tr('ในห้องบอสตอนนี้')} ${wb.n} ${tr('คน')}</div>
       ${me ? `<div class="rw"><span class="k">${tr('อันดับของคุณ')}</span><span><b style="font-size:15px;color:#ffe7a0">#${me.rank}</b> ${tr('ในตาราง')} ${WB_BANDS[me.band]?.label ?? ''} • ${tr('ทั้งเซิร์ฟ')} #${me.orank} • ${tr('ดาเมจรวม')} <b>${fmtDmg(me.d)}</b>${me.d < WB_MIN ? ` <span class="dim">(${tr('ตีให้ถึง')} ${fmtDmg(WB_MIN)} ${tr('เพื่อรับรางวัลอันดับ')})</span>` : ''}</span></div>` : `<div class="dim">${tr('คุณยังไม่ได้ตีบอส — เข้าไปตีเลย!')}</div>`}
       <table>${rows || `<tr><td class="dim">${tr('ยังไม่มีใครตี — เป็นคนแรกสิ!')}</td></tr>`}</table>`;
   } else {
     const myD = me?.d ?? 0;
-    body = `<div class="dim">${tr('แต่ละตารางช่วงเลเวล (Lv1-29 / Lv30-59 / Lv60+) ได้รางวัลชุดนี้แยกกัน • อันดับตามดาเมจรวมตลอดอีเวนต์ • ส่งเข้าจดหมายทันทีเมื่อจบ')}</div>
+    body = `<div class="dim">👑 ${tr('รางวัลใหญ่ตามอันดับทั้งเซิร์ฟ (ปีก ป้าย ฉายา ไม่ซ้ำใคร ได้จากที่นี่เท่านั้น)')}</div>
+      ${WB_TOP.map((x, i) => `<div class="rw top${i === 0 ? ' top1' : ''}"><span class="k">${['🥇', '🥈', '🥉'][i] ?? '👑'} ${tr(x.r.label)}</span><div>${topHtml(x.r)}</div></div>`).join('')}
+      <div class="dim" style="margin-top:4px">🏆 ${tr('แต่ละตารางช่วงเลเวล (Lv1-29 / Lv30-59 / Lv60+) ได้รางวัลชุดนี้แยกกัน • อันดับตามดาเมจรวมตลอดอีเวนต์ • ส่งเข้าจดหมายทันทีเมื่อจบ')}</div>
       ${WB_RANKS.map(x => `<div class="rw"><span class="k">🏆 ${tr(x.r.label)}</span>${giftHtml(x.r.gift, x.r)}</div>`).join('')}
       <div class="rw"><span class="k">👑 ${tr(WB_KILL.label)}</span>${giftHtml(WB_KILL.gift)}</div>
       <div class="rw"><span class="k">⚔ ${tr(WB_LAST.label)}</span>${giftHtml(WB_LAST.gift, WB_LAST)}</div>

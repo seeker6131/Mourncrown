@@ -148,6 +148,7 @@ import { foxHuntState, foxWait, FOX_HUNT_DAY } from '../systems/foxPet';
 import { UpgRing, upgTier, weaponUpg } from '../world/upgRing';
 import { nameStyle } from '../world/nameTag';
 import { SupPlate, plateOver, loadPlates } from '../world/supPlate';
+import { plateLook } from '../systems/seasonPass';
 import { headStack } from '../world/headStack';
 import { supTier, SUP_AURA_TIER } from '../systems/supporter';
 import { activeSnake, activeFairy } from '../systems/cosmetics';
@@ -3937,7 +3938,7 @@ export class TopDownScene extends Phaser.Scene {
       const nm = accountName(); if (nm && s0.name !== nm) s0.name = nm;   // the server's name (it can arrive after the scene opened)
       if (this.heroTag) { if (this.heroTag.text !== s0.name) this.heroTag.setText(s0.name ?? ''); const gold = !!activeNameColor(s0); if (gold !== this.heroTagGold) { this.heroTagGold = gold; nameStyle(this.heroTag, gold, '#ffe7a0', '#1a1006'); } this.heroTag.setPosition(Math.round(h.x), Math.round(hs.name)).setVisible(h.visible || !!this.riding);
         // 👑 my supporter plate (not on the battlefield — director; hidden when I chose to hide it)
-        const st = isPvp(this.stageN) || (s0 as { supHide?: boolean }).supHide ? 0 : supTier(s0), pl = !isPvp(this.stageN) && (s0 as { plateOn?: string }).plateOn === 's1' ? 5 : 0;   // (🎟 the season plate, when worn)
+        const st = isPvp(this.stageN) || (s0 as { supHide?: boolean }).supHide ? 0 : supTier(s0), pl = isPvp(this.stageN) ? 0 : plateLook(s0);   // (🎟 the season plate / 🌋 a world boss grand title's plate, when worn)
         if ((st || pl) && !this.heroPlate) this.heroPlate = new SupPlate(this);
         this.heroPlate?.update(this.heroTag, st, !!(st || pl) && !!this.link && plateOver(this.heroTag.x, this.heroTag.y, this.link.others.values()), this.time.now, pl); }
     }
