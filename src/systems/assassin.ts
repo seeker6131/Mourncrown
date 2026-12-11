@@ -24,4 +24,6 @@ export const ASN_MARK_HITS = 5, ASN_MARK_MS = 8000, ASN_MARK_R = 60, ASN_MARK_SP
 export const ASN_EXEC: Record<string, number> = { n4_execute: 1.8, n5_reaper: 1.5 };
 export const ASN_EXEC_HP = 0.3;
 /** how much these rules can add to an assassin's damage at most (server/worker.ts heroDps: the room's damage cap allows it) */
-export const ASN_EXTRA_DPS = 0.45;
+export const ASN_EXTRA_DPS = 0.55;   // (+0.1: the vanish's 1.5 s ambush window — director 11 Dec)
+/** 🗡 (director 11 Dec, BaNaNa's idea, choice A) after the ambush, every hit for ASN_AMB_MS more is a sure crit, ×(1 + ASN_AMB_NEXT) */
+export const ASN_AMB_MS = 1500, ASN_AMB_NEXT = 0.4;

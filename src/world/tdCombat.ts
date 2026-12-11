@@ -35,7 +35,7 @@ import { FOX_REACH } from '../systems/foxPet';
 import { isGear } from '../systems/loot';
 import { saveGame } from '../core/save';
 import { derive, gainExp, calcDamage, activeTier, type Derived } from '../systems/stats';
-import { ASN_BACK, ASN_BLEED, ASN_BLEED_TICKS, ASN_BLEED_MS, ASN_BLEED_LEECH, ASN_MARK, ASN_MARK_HITS, ASN_MARK_MS, ASN_MARK_R, ASN_MARK_SPLASH, ASN_EXEC, ASN_EXEC_HP } from '../systems/assassin';
+import { ASN_BACK, ASN_BLEED, ASN_BLEED_TICKS, ASN_BLEED_MS, ASN_BLEED_LEECH, ASN_MARK, ASN_MARK_HITS, ASN_MARK_MS, ASN_MARK_R, ASN_MARK_SPLASH, ASN_EXEC, ASN_EXEC_HP, ASN_AMB_MS, ASN_AMB_NEXT } from '../systems/assassin';
 import { addItem } from '../systems/inventory';
 import { act, actServer, isOnline, refused, spawnNote, botKillNote } from '../net/client';
 import { sfx, atkLine } from '../audio/sfx';
@@ -927,8 +927,9 @@ export class Combat {
     if (asn && kind === '' && (m.mkT ?? 0) > this.s.time.now && (m.mkN = (m.mkN ?? 0) + 1) >= ASN_MARK_HITS) this.s.time.delayedCall(90, () => this.markBoom(m));
     if (this.hideUntil) {   // 🗡 the first blow out of stealth: an ambush (a sure crit, harder) — then the hero shows again
       const amb = this.ambush; this.unhide();
-      if (amb > 0) { const d0 = derive(S()); if (!crit) dmg *= d0.critMul; dmg = Math.round(dmg * (1 + amb)); crit = true; fx2(this.s, 'fx_shadow_ambush', m.x, m.y - m.m.size * 0.45, 99990, 1.2); this.float(m.x, m.y - m.m.size - 22, 'ซุ่มโจมตี!', '#d0a0ff', 11); }
+      if (amb > 0) { const d0 = derive(S()); if (!crit) dmg *= d0.critMul; dmg = Math.round(dmg * (1 + amb)); crit = true; this.ambT = this.s.time.now + ASN_AMB_MS; fx2(this.s, 'fx_shadow_ambush', m.x, m.y - m.m.size * 0.45, 99990, 1.2); this.float(m.x, m.y - m.m.size - 22, 'ซุ่มโจมตี!', '#d0a0ff', 11); }
     }
+    else if (this.ambT > this.s.time.now) { if (!crit) dmg *= derive(S()).critMul; dmg = Math.round(dmg * (1 + ASN_AMB_NEXT)); crit = true; }   // (🗡 the 1.5 s after the ambush: sure crits, +40% — director 11 Dec)
     const dv = this.divNow(); if (dv) dmg = Math.max(1, Math.round(dmg * dv.k));   // (🌑 the one choke point: every hit, skill and auto alike)
     if (isTeamDng(this.stage?.n ?? 0)) dmg = Math.max(1, Math.round(dmg * tdDmgK(tdHeroes(), tdBuffLeft())));   // (⚔ the team dungeon: the fuller the party here, the harder — the room allows the same)
     const net = this.live;
@@ -1070,6 +1071,8 @@ export class Combat {
   popFxT = 0;
   /** 🗡 (assassin stealth) hidden until this time; the next hit is an ambush: a sure crit, ×(1 + ambush) more */
   hideUntil = 0; ambush = 0;
+  /** 🗡 the ambush window: hits until then are sure crits, a little harder (ASN_AMB_MS) */
+  ambT = 0;
   /** 🗡 vanish: plain monsters forget the hero (bosses never), the hero goes see-through until the time runs out or it strikes */
   hide(ms: number, amb: number) {
     const h = this.s.hero; this.hideUntil = this.s.time.now + ms; this.ambush = amb; this.seeker = null;
