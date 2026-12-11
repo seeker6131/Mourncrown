@@ -50,6 +50,7 @@ import { openChat } from '../ui/chatDom';
 import { chatHub, WORLD_LV } from '../net/chatHub';
 import { party, partySay, roomLabel, follow } from '../net/party';
 import { openParty, inviteCard } from '../ui/partyDom';
+import { lobbyEnv, lobbyInviteCard } from '../ui/teamLobbyDom';
 import { setTradeGuard } from '../ui/tradeDom';
 import { isPvp } from '../world/stages';
 import { openPass } from '../ui/passDom';
@@ -797,7 +798,8 @@ ${tr('ตีกันได้ทุกคน')}`, 7.5, '#ffb0a0', { backgroundC
         const n = party.nearNow(), rows = p.members.filter(m => m.id !== me).map(m => `${m.id === p.leader ? '👑' : '•'} ${m.name} Lv${m.lv} · ${tr(roomLabel(m.room))}`);
         pt.setData('noTr', true).setText([...rows, n ? `✨ EXP +${partyExpBonus(n) + (party.hamNow() ? HAM_EXP : 0)}%` : '', n && party.hamNow() ? `🔨 ${tr('ออร่าค้อน')} DEF +${HAM_DEF}% ${tr('ตีบอส')} +${HAM_BOSS}%` : '', follow.id ? `👣 ${tr('กำลังเดินตาม')} ${follow.name} (${tr('ขยับเพื่อเลิก')})` : ''].filter(Boolean).join('\n') || tr('รอเพื่อนตอบรับ...')).setVisible(true);
       };
-      const onInv = () => inviteCard();
+      lobbyEnv.me = myId; lobbyEnv.nearby = () => [...(link()?.others ?? new Map()).entries()].map(([id, o]) => ({ id, name: o.name, lv: o.lv }));   // (⚔ the team room)
+      const onInv = () => { if (!lobbyInviteCard(S())) inviteCard(); };
       bus.on('party:changed', draw); bus.on('party:inv', onInv); this.events.once('shutdown', () => { bus.off('party:changed', draw); bus.off('party:inv', onInv); });
       this.time.addEvent({ delay: 5000, loop: true, callback: draw }); draw(); }
     // 🚩 report a chat line (net/report.ts)

@@ -120,12 +120,12 @@ export function lobbySet(b: PartyBook, who: string, a: { n?: number; ready?: boo
   if (a.fk !== undefined) { const k = String(a.fk).replace(/[^a-zA-Z0-9_]/g, '').slice(0, 12); if (k) L.fk[who] = k; }
   return { ok: true, party: p };
 }
-/** the leader starts: 2+ heroes, every other one ready — the room stays (the next stage later) with the ready marks cleared */
+/** the leader starts: 2+ heroes — everyone goes in at once (director 11 Dec: "the leader presses start and we go, no waiting
+ *  for everyone to press"); the room stays (the next stage later) */
 export function lobbyStart(b: PartyBook, who: string): { ok: true; party: Party; n: number } | { refused: string } {
   const p = partyOf(b, who); if (!p?.lobby) return { refused: 'nolobby' };
   if (p.leader !== who) return { refused: 'leader' };
   if (p.members.length < 2) return { refused: 'few' };
-  if (p.members.some(m => m !== who && !p.lobby!.ready.includes(m))) return { refused: 'notready' };
   const n = p.lobby.n; p.lobby.ready = [];
   return { ok: true, party: p, n };
 }

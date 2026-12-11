@@ -13,6 +13,7 @@ import { itemDef } from '../data/items';
 import { iconUrl } from '../core/gameRef';
 import { actServer } from '../net/client';
 import { party } from '../net/party';
+import { openLobby, joinLobby } from './teamLobbyDom';
 import { sfx } from '../audio/sfx';
 import { bus, EV } from '../core/events';
 import { WING_BY_ID } from '../data/wings';
@@ -46,6 +47,13 @@ export function teamDngPick(s: GameState, go: (n: number) => void) {
     b.appendChild(btn(`<b style="font-size:13.5px">${ICON[i]} ${tr('ด่าน')} ${i + 1}: ${tr(TD_LANDS[i].name)}</b> ${done ? '✅' : ''}<br><span style="opacity:.85">${tr('บอส')}: ${tr(TD_LANDS[i].boss.name)} • ${['★', '★★', '★★★'][i]}</span>`, COL[i], () => { o.remove(); go(n); }, ok));
   });
   if (pn < TD_MIN) { const w = document.createElement('div'); w.style.cssText = 'text-align:center;color:#ffb08a;font:500 11.5px system-ui;margin:4px 0'; w.textContent = tr('ชวนเพื่อนเข้าปาร์ตี้ก่อน (👥 ปาร์ตี้) — ทุกคนกดเข้าด่านเดียวกันเอง'); b.appendChild(w); }
+  // ⚔ the team room (ui/teamLobbyDom.ts): make one / open mine, or join a friend's by its number
+  const L = party.p?.lobby;
+  b.appendChild(btn(L ? `🏠 <b>${tr('เปิดห้องทีม')} #${L.code}</b> <span style="opacity:.85">• ${party.p!.members.length}/${TD_MAX}</span>` : `🏠 <b>${tr('สร้างห้องทีม')}</b><br><span style="opacity:.85;font:500 11px system-ui">${tr('ได้เลขห้อง • เชิญเพื่อน • หัวหน้ากดเริ่ม ทุกคนเข้าพร้อมกัน')}</span>`, 'linear-gradient(135deg,#7a5a10,#2e2006)', () => { o.remove(); void openLobby(s); }));
+  if (!L) b.appendChild(btn(`🔢 <b>${tr('เข้าห้องด้วยเลข')}</b>`, 'linear-gradient(135deg,#2a4a7a,#0e1a2e)', () => {
+    const code = (window.prompt(tr('ใส่เลขห้อง 4 หลัก')) ?? '').replace(/\D/g, '').slice(0, 4); if (code.length !== 4) return;
+    o.remove(); void joinLobby(s, code);
+  }));
   b.appendChild(btn(`🛒 <b>${tr('ร้านเศษตราทีม')}</b> <span style="opacity:.85">• ${tr('มี')} ${countItem(s, TD_SHARD)} ${tr('เศษ')} • 🎁 ${countItem(s, TD_BOX)}</span>`, 'linear-gradient(135deg,#2a6a5a,#10302a)', () => { o.remove(); teamShop(s); }));
   const x = document.createElement('button'); x.textContent = tr('ปิด');
   x.style.cssText = 'display:block;margin:6px auto 0;padding:5px 18px;border-radius:9px;border:1px solid #4a7a72;background:#10201e;color:#c8fff0;font:700 12px system-ui;cursor:pointer';

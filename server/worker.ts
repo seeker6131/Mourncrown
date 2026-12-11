@@ -78,7 +78,7 @@ import type { RaidRun } from '../src/server/mapSim';
 import { BOT_ROOM_MAX, botRoomOk, botsIn } from '../src/systems/bots';
 import { setPassSeason, passOn, passBuy, passAdd, PASS_SEASON, PASS_FLAGS, type PassSeason, plateLook, PLATE_MAX } from '../src/systems/seasonPass';
 import { PHEAL_R, PHEAL_MAX, PHEAL_MIN_MS } from '../src/systems/partyHeal';
-import { newBook, invite as pInvite, answer as pAnswer, leave as pLeave, partyOf, sweep as pSweep, view as pView, bookJson, bookFrom, PARTY_NEAR, PNEAR_MS, HAM_BOSS, type PartyBook } from '../src/systems/party';
+import { newBook, invite as pInvite, answer as pAnswer, leave as pLeave, lobbyMake, lobbyJoin, lobbySet, lobbyStart, LOBBY_INVITE_MS, partyOf, sweep as pSweep, view as pView, bookJson, bookFrom, PARTY_NEAR, PNEAR_MS, HAM_BOSS, type PartyBook } from '../src/systems/party';
 // Step 1 (now): accounts (a guest account per device, Google login links it so any device loads the same hero) and the
 // save kept on the server. ⚠️ The save is still WRITTEN by the game on the player's device — the server stores it but does
 // not yet decide the rules; step 2 moves src/server/handlers.ts here (docs/ONLINE_RISKS.md).
@@ -1619,7 +1619,7 @@ export class Room {
     const now = Date.now(), bk = await this.pLoad(), id = String(a.id ?? ''), op = String(a.op ?? '');
     if (!id) return { refused: 'id' };
     const me = bk.info.get(id) ?? { name: '', lv: 1, room: '', seen: now };
-    me.name = String(a.name ?? me.name ?? '').slice(0, 16) || 'ผู้กล้า#' + id.slice(0, 4); me.lv = Math.max(1, Math.min(999, Number(a.lv) || me.lv)); me.seen = now; bk.info.set(id, me);
+    me.name = String(a.name ?? me.name ?? '').slice(0, 16) || 'ผู้กล้า#' + id.slice(0, 4); me.lv = Math.max(1, Math.min(999, Number(a.lv) || me.lv)); me.seen = now; if (typeof a.cls === 'string' && /^[a-z]{1,12}$/.test(a.cls)) me.cls = a.cls; bk.info.set(id, me);
     let changed = false;
     for (const g of pSweep(bk, now)) { changed = true; this.pTell(g.broke ? null : g.party); if (g.broke) this.pNote(g.party.members, { t: 'party', p: null }); }
     const out = await (async () => {
@@ -1650,6 +1650,29 @@ export class Room {
         else this.pNote(before.filter(m => m !== who), { t: 'party', p: null, broke: 1 });
         if (who !== id) this.pNote([who], { t: 'party', p: null, kicked: 1 });
         return { ok: true, p: op === 'kick' ? pView(bk, r.left) : null };
+      }
+      // ⚔ the team-dungeon room (systems/party.ts lobby*): make / join by number / stage & form / start / invite (a 30 s card)
+      if (op === 'lmake') { const r = lobbyMake(bk, id, Number(a.n) || 0, now); if ('refused' in r) return r; changed = true; this.pTell(r.party, { quiet: 1 }); return { ok: true, p: pView(bk, r.party) }; }
+      if (op === 'ljoin') {
+        const r = lobbyJoin(bk, id, String(a.code ?? '').replace(/\D/g, '').slice(0, 4)); if ('refused' in r) return r;
+        changed = true; this.pTell(r.party, { joined: me.name }); return { ok: true, p: pView(bk, r.party) };
+      }
+      if (op === 'lset') {
+        const r = lobbySet(bk, id, { ...(a.n !== undefined ? { n: Number(a.n) || 0 } : {}), ...(a.ready !== undefined ? { ready: !!a.ready } : {}), ...(typeof a.fk === 'string' ? { fk: a.fk } : {}) });
+        if ('refused' in r) return r; changed = true; this.pTell(r.party, { quiet: 1 }); return { ok: true, p: pView(bk, r.party) };
+      }
+      if (op === 'lstart') {
+        const r = lobbyStart(bk, id); if ('refused' in r) return r;
+        changed = true; this.pNote(r.party.members, { t: 'lgo', n: r.n }); this.pTell(r.party, { quiet: 1 }); return { ok: true, p: pView(bk, r.party), n: r.n };
+      }
+      if (op === 'linvite') {
+        const to = String(a.to ?? '').slice(0, 40), p0 = partyOf(bk, id); if (!p0?.lobby) return { refused: 'nolobby' };
+        await this.useLoad(now); for (const [k, t] of this.online) if (now - t > 5 * 60000) this.online.delete(k);
+        if (!this.online.has(to)) return { refused: 'offline' };
+        const r = pInvite(bk, id, to, now); if ('refused' in r) return r;
+        const iv = bk.invites.get(to); if (iv) iv.until = now + LOBBY_INVITE_MS;
+        changed = true; this.pNote([to], { t: 'pinv', from: id, name: me.name, lv: me.lv, until: now + LOBBY_INVITE_MS, lobby: { code: p0.lobby.code, n: p0.lobby.n } });
+        this.pTell(r.party, { quiet: 1 }); return { ok: true, p: pView(bk, r.party) };
       }
       if (op === 'say') {
         const p = partyOf(bk, id); if (!p) return { refused: 'none' };
@@ -3331,9 +3354,10 @@ export class Player {
   }
   /** 👥 party actions go to the parties' book in the chat-world room, with this hero's own name and level (never the game's) */
   private async party(name: string, a: Record<string, unknown>) {
-    const op = ({ partyInvite: 'invite', partyAnswer: 'answer', partyLeave: 'leave', partyKick: 'kick', partySay: 'say', partyInfo: 'info', partyWhere: 'where' } as Record<string, string>)[name];
+    const op = ({ partyInvite: 'invite', partyAnswer: 'answer', partyLeave: 'leave', partyKick: 'kick', partySay: 'say', partyInfo: 'info', partyWhere: 'where', partyLMake: 'lmake', partyLJoin: 'ljoin', partyLSet: 'lset', partyLStart: 'lstart', partyLInvite: 'linvite' } as Record<string, string>)[name];
     if (!op || !this.st) return { refused: 'action' };
-    const body = { op, id: this.id, name: String(this.st.name ?? ''), lv: Number(this.st.level) || 1, to: typeof a.to === 'string' ? a.to.slice(0, 40) : undefined, yes: !!a.yes, text: typeof a.text === 'string' ? a.text.slice(0, 90) : undefined, room: typeof a.room === 'string' ? a.room.slice(0, 32) : undefined };
+    const body = { op, id: this.id, name: String(this.st.name ?? ''), lv: Number(this.st.level) || 1, to: typeof a.to === 'string' ? a.to.slice(0, 40) : undefined, yes: !!a.yes, text: typeof a.text === 'string' ? a.text.slice(0, 90) : undefined, room: typeof a.room === 'string' ? a.room.slice(0, 32) : undefined,
+      cls: String(this.st.cls ?? ''), n: a.n !== undefined ? Number(a.n) || 0 : undefined, code: typeof a.code === 'string' ? a.code.slice(0, 4) : undefined, ready: a.ready !== undefined ? !!a.ready : undefined, fk: typeof a.fk === 'string' ? a.fk.slice(0, 12) : undefined };
     try { return await (await this.env.ROOM.get(this.env.ROOM.idFromName('chat-world')).fetch(new Request('https://r/party', { method: 'POST', body: JSON.stringify(body) }))).json(); } catch { return { refused: 'offline' }; }
   }
   /** the online counter (a map in the chat-world room): hello on connect and now and then while playing, bye on leaving */

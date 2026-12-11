@@ -680,6 +680,9 @@ export class TopDownScene extends Phaser.Scene {
     this.events.once('shutdown', () => { bus.off('td:war', goWar); bus.off('td:warSwap', swap); });
     const goStage = (n: number) => { if (this.stageN === n) { bus.emit(EV.TOAST, 'คุณอยู่ในแผนที่นี้แล้ว — ตามหาบอส 👑', '#ffb04a'); return; } this.enterStage(n); };
     bus.on('td:goStage', goStage); this.events.once('shutdown', () => bus.off('td:goStage', goStage));
+    // ⚔ (ui/teamLobbyDom.ts) the leader pressed start: every member's game goes in at once (not when already in it / dead)
+    const lobbyGo = (n: number) => { if (!isTeamDng(n) || this.stageN === n || this.dead) return; this.enterStage(n); };
+    bus.on('td:lobbyGo', lobbyGo); this.events.once('shutdown', () => bus.off('td:lobbyGo', lobbyGo));
     // 🧪 the skin trial (ui/skinShopDom.ts): from the village only — a top-form hero of the skin's class, on map 1
     const onTrial = (id: string) => {
       const def = SKIN_BY_ID[id]; if (!def || trial.on) return;

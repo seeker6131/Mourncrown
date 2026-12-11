@@ -10,7 +10,7 @@ import { isBotId, botById } from '../systems/bots';
 export const party = {
   p: null as PView | null,
   /** an invite waiting for my answer */
-  inv: null as { from: string; name: string; lv: number; until: number } | null,
+  inv: null as { from: string; name: string; lv: number; until: number; lobby?: { code: string; n: number } } | null,
   /** party friends near me right now (the map room counts them) */
   near: { n: 0, until: 0, ham: false } as { n: number; until: number; ham?: boolean },
   nearNow() { return this.near.until > Date.now() ? this.near.n : 0; },
@@ -20,7 +20,7 @@ export const party = {
 };
 const REFUSE: Record<string, string> = {
   offline: 'ผู้เล่นนี้ไม่ได้ออนไลน์', busy: 'ผู้เล่นนี้อยู่ปาร์ตี้อื่นแล้ว', leader: 'หัวหน้าปาร์ตี้เท่านั้นที่ทำได้', full: 'ปาร์ตี้เต็มแล้ว (4 คน)',
-  asked: 'มีคนกำลังชวนผู้เล่นนี้อยู่ ลองใหม่อีกครู่', gone: 'คำเชิญหมดเวลาแล้ว', self: 'ชวนตัวเองไม่ได้', rate: 'พิมพ์เร็วเกินไป', none: 'ยังไม่มีปาร์ตี้',
+  asked: 'มีคนกำลังชวนผู้เล่นนี้อยู่ ลองใหม่อีกครู่', code: 'ไม่พบห้องเลขนี้', inparty: 'ออกจากปาร์ตี้เดิมก่อน', nolobby: 'ยังไม่มีห้อง', few: 'ต้องมีอย่างน้อย 2 คน', map: 'ด่านไม่ถูกต้อง', gone: 'คำเชิญหมดเวลาแล้ว', self: 'ชวนตัวเองไม่ได้', rate: 'พิมพ์เร็วเกินไป', none: 'ยังไม่มีปาร์ตี้',
 };
 async function act(name: string, args: Record<string, unknown> = {}) {
   const o = await play.send(name, args), r = o.r as { refused?: string; p?: PView | null } | null;
@@ -38,6 +38,14 @@ export const partyInvite = (to: string) => {
 export const partyAnswer = (yes: boolean) => { party.inv = null; bus.emit('party:inv'); return act('partyAnswer', { yes }); };
 export const partyLeave = () => act('partyLeave');
 export const partyKick = (to: string) => act('partyKick', { to });
+// ⚔ the team-dungeon room (systems/party.ts lobby*; the window: ui/teamLobbyDom.ts)
+export const lobbyMake = (n: number) => act('partyLMake', { n });
+export const lobbyJoin = (code: string) => act('partyLJoin', { code });
+export const lobbySet = (a: { n?: number; fk?: string }) => act('partyLSet', a);
+export const lobbyStart = () => act('partyLStart');
+export const lobbyInvite = (to: string) => act('partyLInvite', { to });
+/** (the leader pressed start) everyone's game goes into the stage — TopDownScene listens */
+bus.on('net:lgo', (m: { n: number }) => bus.emit('td:lobbyGo', Number(m.n) || 0));
 export const partySay = (text: string) => act('partySay', { text: text.slice(0, 90) });
 
 bus.on('net:party', (m: { p: PView | null; joined?: string; gone?: string; kicked?: boolean | number; broke?: number; quiet?: number }) => {
@@ -50,7 +58,7 @@ bus.on('net:party', (m: { p: PView | null; joined?: string; gone?: string; kicke
   }
   bus.emit('party:changed');
 });
-bus.on('net:pinv', (m: { from: string; name: string; lv: number; until: number }) => { party.inv = { from: m.from, name: String(m.name ?? '?'), lv: Number(m.lv) || 1, until: Date.now() + Math.max(5000, Math.min(60000, m.until - Date.now() || 60000)) }; bus.emit('party:inv'); });
+bus.on('net:pinv', (m: { from: string; name: string; lv: number; until: number; lobby?: { code: string; n: number } }) => { party.inv = { from: m.from, name: String(m.name ?? '?'), lv: Number(m.lv) || 1, until: Date.now() + Math.max(5000, Math.min(60000, m.until - Date.now() || 60000)), ...(m.lobby ? { lobby: { code: String(m.lobby.code), n: Number(m.lobby.n) || 0 } } : {}) }; bus.emit('party:inv'); });
 bus.on('net:pno', (m: { name: string }) => bus.emit(EV.TOAST, `${m.name} ปฏิเสธคำเชิญปาร์ตี้`, '#ffd8a0'));
 bus.on('net:pnear', (m: { n: number; ham?: boolean; until: number }) => { party.near = { n: Number(m.n) || 0, until: Date.now() + 30000, ham: !!m.ham && Number(m.n) > 0 }; hamAura.until = party.near.ham ? party.near.until : 0; bus.emit('party:changed'); });
 bus.on('net:pchat', (m: { id: string; name: string; text: string; at?: number }) => bus.emit('chat:line', { ch: 'party', id: m.id, name: m.name, text: m.text, at: m.at }));
