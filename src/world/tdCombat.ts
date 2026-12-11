@@ -799,7 +799,8 @@ export class Combat {
       for (const m of hits) {
         if (!m.alive) continue;
         if (ranged) { if (magic) this.magicBolt(h.x, h.y - 20, m, wfx ?? (formKey === 'hr9' ? 0xff3a5a : formKey === 'hr8' ? 0xc08aff : 0x6ad8ff), pl); else this.arrow(h.x, h.y - 18, m, pl, wfx ?? undefined); }
-        const r = calcDamage(magic ? d.matk : d.atk, mdef(m, d), mult * bossK(m, d), d.crit, Math.random, 0, d.critMul);
+        // (🐞 player report 11 Dec: a mage in the Deepwild's villager clothes ('hg') hit with its small ATK — the stronger of the two now)
+        const r = calcDamage(magic ? d.matk : formKey === 'hg' ? Math.max(d.atk, d.matk) : d.atk, mdef(m, d), mult * bossK(m, d), d.crit, Math.random, 0, d.critMul);
         this.s.time.delayedCall(ranged ? 170 : 0, () => { if (m.alive) { this.hitFx(m, formKey, r.crit, magic, ranged, wfx); this.leech(r.dmg, d.leech, d.maxHp); this.passTags(m, d, r.crit); } this.hurtMon(m, r.dmg, r.crit, magic, pl); });
       }
       // 🏹 ยิงเบิ้ล (archer passive, director 27 Nov): a chance of a second arrow at the same target — normal shots only, not on the battlefield
