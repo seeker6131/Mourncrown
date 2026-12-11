@@ -87,7 +87,7 @@ describe.skipIf(!SQL)('trade on the server', () => {
     await act('A', 'tradeGet', { id: ask.id });
     expect(countItem(live('A'), 'hp_potion_l')).toBe(20); expect(live('A').gold).toBe(5000); expect(live('B').gold).toBe(5000);
   });
-  it('rules: level, offline, busy, a new account', async () => {
+  it('rules: level, offline, busy — a brand-new account may trade (director 11 Dec: Lv10 is enough)', async () => {
     const s = save('B'); s.level = 5; db.prepare('UPDATE saves SET data = ? WHERE id = ?').run(JSON.stringify(s), 'B');
     expect((await act('A', 'tradeAsk', { to: 'B' })).refused).toBe('tlv');
     players.delete('B'); s.level = 30; db.prepare('UPDATE saves SET data = ? WHERE id = ?').run(JSON.stringify(s), 'B');
@@ -95,6 +95,6 @@ describe.skipIf(!SQL)('trade on the server', () => {
     expect((await act('A', 'tradeAsk', { to: 'B' })).ok).toBe(true);
     expect((await act('A', 'tradeAsk', { to: 'B' })).refused).toBe('busy');
     db.prepare('UPDATE accounts SET created = ? WHERE id = ?').run(Date.now(), 'A'); db.prepare("UPDATE trades SET state = 'cancel'").run();
-    expect((await act('A', 'tradeAsk', { to: 'B' })).refused).toBe('new');
+    expect((await act('A', 'tradeAsk', { to: 'B' })).ok).toBe(true);
   });
 });

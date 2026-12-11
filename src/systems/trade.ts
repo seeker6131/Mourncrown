@@ -10,7 +10,8 @@ import { itemDef, ITEMS } from '../data/items';
 import { addItem, isEquipped, removeUid } from './inventory';
 import { invSize } from '../core/state';
 
-export const TRADE_LV = 10, TRADE_AGE_DAYS = 3, TRADE_DAILY = 10, TRADE_SLOTS = 6;
+export const TRADE_LV = 10, TRADE_AGE_DAYS = 0,   // (director 11 Dec: no account-age wait — Lv10 is enough)
+  TRADE_DAILY = 10, TRADE_SLOTS = 6;
 /** the fee (director: "not too dear") — 5% of the gold you give + 20 gold an item; burned (a gold sink), given back on a cancel */
 export const TRADE_FEE_PCT = 0.05, TRADE_FEE_ITEM = 20;
 /** an unanswered or unfinished trade ends by itself after this long */
