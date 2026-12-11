@@ -4,6 +4,9 @@
 import { tr } from './i18n';
 
 export const NEWS: { id: number; date: string; items: string[]; /** not shown after this time (a promo) */ until?: number }[] = [
+  { id: 83, date: '11 ธ.ค.', items: [   // (director 11 Dec: "deploy with a popup" — the trade age rule lifted)
+    "🤝 ปลดล็อกเทรด! บัญชีใหม่ไม่ต้องรอ 3 วันแล้ว — เลเวล 10 ขึ้นไป เทรดได้ทันที",
+  ] },
   { id: 82, date: '11 ธ.ค.', items: [   // (director 11 Dec: "deploy with a popup" — the vanish change, a player's idea)
     "🗡 ปรับสกิลนักฆ่า \"ความว่างแห่งเทพเงา\": หลังตีซุ่มโจมตีครั้งแรก อีก 1.5 วินาที ทุกครั้งที่ตีคริแน่นอน แรงขึ้น 40% (ขอบคุณไอเดียจากผู้เล่น)",
   ] },
