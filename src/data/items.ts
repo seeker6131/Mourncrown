@@ -219,6 +219,9 @@ export const ITEMS: Record<string, ItemDef> = {
   mat_skylight: { id: 'mat_skylight', name: 'ผลึกแสงสวรรค์', type: 'material', icon: 'mat_skylight', desc: 'ได้จากดันเจี้ยนบันไดสู่สรวง • ใช้ปลุกพลังเทพขั้น 3–5', price: 300, rarity: 4, stack: true },
   mat_godheart: { id: 'mat_godheart', name: 'หัวใจเทพร่วงหล่น', type: 'material', icon: 'mat_godheart', desc: 'ดรอปจากบอสแดนเทพ / บอสดันเจี้ยนขั้น 10+ • ใช้ปลุกพลังเทพขั้น 4–5', price: 1000, rarity: 5, stack: true },
   mat_crown: { id: 'mat_crown', name: 'เศษมงกุฎสรวง', type: 'material', icon: 'mat_crown', desc: 'ดรอปจากบอสดันเจี้ยนขั้น 15+ • ครบ 10 ชิ้นแลกฉายาที่เตาหลอมเทพ', price: 1000, rarity: 5, stack: true },
+  // ⚔ the team dungeon (director 11 Dec — systems/teamDungeon.ts): its own currency and box, never traded
+  td_shard: { id: 'td_shard', name: 'เศษตราทีม', type: 'material', icon: 'td_shard', desc: 'ได้จากดันเจี้ยนพิเศษ (ทีม) • แลกของที่ร้านเศษตราทีม (ปีกพิเศษ วัตถุดิบหายาก กล่องดันทีม) • ซื้อขาย/แลกเปลี่ยนไม่ได้', price: 0, rarity: 4, stack: true, bound: true },
+  td_box: { id: 'td_box', name: 'กล่องดันทีม', type: 'material', icon: 'td_box', desc: 'ได้จากดันเจี้ยนพิเศษ (ทีม) และร้านเศษตราทีม • เปิดที่ร้านเศษตราทีม ลุ้นปีกสามสายสัมพันธ์ / หัวใจเทพ / ของหายาก • ซื้อขาย/แลกเปลี่ยนไม่ได้', price: 0, rarity: 4, stack: true, bound: true },
   mana_shard: { id: 'mana_shard', name: 'ผลึกมานา', type: 'material', icon: 'shard', desc: 'ใช้ในการตีบวกอุปกรณ์', price: 40, rarity: 1, stack: true },
 };
 // apply the rarity stat tables to every piece of gear (stats written in the item list above are replaced)
@@ -232,7 +235,7 @@ for (const d of Object.values(ITEMS)) {
 
 // 📜 transfer deeds (director 26 Nov: "let players trade wings and mounts — Legend / SL from the slot machine; never Limited"):
 // a wing / mount turned into a bag item can go through the trade window and the market; using it gives it to its owner
-export const TOK_WINGS = WINGS.filter(w => (w.tier === 'L' || w.tier === 'SL') && !w.box && !w.season && !w.invite && !w.wb).map(w => w.id);
+export const TOK_WINGS = WINGS.filter(w => (w.tier === 'L' || w.tier === 'SL') && !w.box && !w.season && !w.invite && !w.wb && !w.td).map(w => w.id);
 export const TOK_MOUNTS: MountId[] = ['wolf', 'bear', 'stag', 'panther'];
 for (const id of TOK_WINGS) { const w = WINGS.find(q => q.id === id)!;
   ITEMS['tok_w_' + id] = { id: 'tok_w_' + id, name: `📜 ใบโอน ${w.name}`, type: 'consumable', icon: 'deed', desc: `ใบโอนปีก ${w.name} [${w.tier === 'SL' ? 'SL' : 'Legend'}] — ใช้เพื่อรับปีก • เทรด / ขายในตลาดได้`, price: w.tier === 'SL' ? 40000 : 20000, rarity: w.tier === 'SL' ? 5 : 4, tok: { k: 'w', id } }; }

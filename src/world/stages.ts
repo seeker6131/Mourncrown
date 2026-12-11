@@ -5,7 +5,7 @@ import { expBase } from '../systems/stats';
 export const MON_DENSITY = 3;
 
 export interface StageMon { key: string; kind: MonsterKind; name: string; size: number }
-export interface Land { id: string; name: string; ground: 'forest' | 'haunt' | 'lava' | 'snow' | 'dung' | 'heaven' | 'div1' | 'div2' | 'div3' | 'div4'; mobs: StageMon[]; boss: StageMon }
+export interface Land { id: string; name: string; ground: 'forest' | 'haunt' | 'lava' | 'snow' | 'dung' | 'heaven' | 'div1' | 'div2' | 'div3' | 'div4' | 'td1' | 'td2' | 'td3'; mobs: StageMon[]; boss: StageMon }
 /** a farming map: monsters respawn forever; `req` = hero level needed to enter (unlock by level, not by clearing) */
 export interface Stage { n: number; land: Land; level: number; req: number; count: number; boss: boolean; minRar: number; mf: number }
 
@@ -118,6 +118,18 @@ export const DIV_LANDS: Land[] = [
 ];
 export const DIV_LV = [115, 125, 135, 145];
 export const divStage = (n: number): Stage => { const i = divIdx(n); return { n: DIV_MAPS[i], land: DIV_LANDS[i], level: DIV_LV[i], req: DIV_REQ_LV, count: i === 3 ? 90 : 70, boss: false, minRar: i === 3 ? 3 : 2, mf: i === 3 ? 340 : 230 + 20 * i }; };   // (🌌 space: more monsters, nothing below Rare, the best magic find)   // (director 3 Dec: the old SL / SL set pieces drop by their rarity, but better here than anywhere)
+/** ⚔ the team dungeon "ดันเจี้ยนพิเศษ (ทีม)" (director 11 Dec — systems/teamDungeon.ts): 561 the sunken coral palace, 562 the
+ *  clockwork forge, 563 the hall of nightmare mirrors. Their monsters' level and HP come from the party (the room sets them). */
+export const TD_LANDS: Land[] = [
+  { id: 'td1', name: 'วังปะการังจมสมุทร', ground: 'td1', boss: M('bs21', 'krakenqueen', 'ราชินีคราเคน', 128),
+    mobs: [M('mo45', 'coralgolem', 'โกเลมปะการัง'), M('mo46', 'merfolk', 'นักรบเงือกตรีศูล'), M('mo47', 'angler', 'ปลาตะเกียงใต้สมุทร')] },
+  { id: 'td2', name: 'โรงหลอมจักรกล', ground: 'td2', boss: M('bs22', 'colossus', 'ยักษ์เหล็กกล้าไอน้ำ', 128),
+    mobs: [M('mo48', 'automaton', 'หุ่นกลไกทองเหลือง'), M('mo49', 'forgeimp', 'ภูตช่างตีเหล็ก', 32), M('mo50', 'ironslime', 'สไลม์เหล็กหลอมเหลว')] },
+  { id: 'td3', name: 'โถงกระจกฝันร้าย', ground: 'td3', boss: M('bs23', 'mirrorqueen', 'ราชินีกระจกฝันร้าย', 128),
+    mobs: [M('mo51', 'mirrorghost', 'ปีศาจเศษกระจก'), M('mo52', 'jester', 'ตัวตลกเงา'), M('mo53', 'glassspider', 'แมงมุมแก้วฝันร้าย')] },
+];
+export const isTeamMap = (n: number) => n === 561 || n === 562 || n === 563;
+export const tdStage = (n: number, level = 30): Stage => ({ n, land: TD_LANDS[Math.max(0, Math.min(2, n - 561))], level, req: 30, count: 0, boss: false, minRar: 2, mf: 260 });
 /** a map's room for a channel ('m510', 'm510-c2') */
 export const divRoomOf = (n: number, ch = 1) => `m${n}` + (ch > 1 && ch <= 3 ? `-c${ch}` : '');
 /** ☁ the sky dungeon "บันไดสู่สรวง" (systems/divine.ts SKY_*): one straight lane to the right over the clouds; 20 tiers */
@@ -159,7 +171,7 @@ const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 /** a map as players read it (25 Nov: world chat said "map 500" for the Fallen Heaven; director 3 Dec: "a map name is never a
  *  number") — the special maps by name, a farming map by its land + I–X ("ป่าหมอก IV"), never "แผนที่ 500" */
 export function mapName(n: number) {
-  return isDivine(n) ? '🌑 ' + DIV_LANDS[divIdx(n)].name : isSky(n) ? `☁ บันไดสู่สรวง ขั้น ${SKY_CUR.t}` : n === HEAVEN ? HEAVEN_LAND.name : n === WILD ? 'ป่าดงดิบ' : n === 400 ? 'สนามรบ' : n === WBOSS_N ? '🌋 บอสโลก' : n === ARENA ? '⚔ วิหารทองคำ' : n === FPK ? '🩸 ดินแดนไร้กฎ' : n === TOWER ? `🗼 หอคอยชั้น ${TOWER_CUR.f}` : n === 300 ? 'ป้องกันหมู่บ้าน' : n >= 1 && n <= STAGES.length ? `${STAGES[n - 1].land.name} ${ROMAN[(n - 1) % 10]}` : 'ดินแดนลึกลับ';
+  return isTeamMap(n) ? '⚔ ' + TD_LANDS[n - 561].name : isDivine(n) ? '🌑 ' + DIV_LANDS[divIdx(n)].name : isSky(n) ? `☁ บันไดสู่สรวง ขั้น ${SKY_CUR.t}` : n === HEAVEN ? HEAVEN_LAND.name : n === WILD ? 'ป่าดงดิบ' : n === 400 ? 'สนามรบ' : n === WBOSS_N ? '🌋 บอสโลก' : n === ARENA ? '⚔ วิหารทองคำ' : n === FPK ? '🩸 ดินแดนไร้กฎ' : n === TOWER ? `🗼 หอคอยชั้น ${TOWER_CUR.f}` : n === 300 ? 'ป้องกันหมู่บ้าน' : n >= 1 && n <= STAGES.length ? `${STAGES[n - 1].land.name} ${ROMAN[(n - 1) % 10]}` : 'ดินแดนลึกลับ';
 }
 /** 💪 harder than a normal map of the same level (director 23 Nov: "monsters strong"); its boss far harder */
 export const HEAVEN_MON = { hp: 1.35, atk: 1.25 }, HEAVEN_BOSS = { hp: 3, atk: 1.6 };
@@ -197,7 +209,7 @@ export function towerLand(f: number): Land {
 /** the monsters' level on a floor (1 → Lv4, 50 → Lv57, 100 → Lv110) */
 export const towerLevel = (f: number) => Math.round(3 + f * 1.07);
 export const towerStage = (f: number): Stage => ({ n: TOWER, land: towerLand(f), level: towerLevel(f), req: 1, count: 0, boss: towerBossFloor(f), minRar: f >= 60 ? 2 : f >= 30 ? 1 : 0, mf: 20 + f });
-export const stageOf = (n: number, level: number): Stage => isDivine(n) ? divStage(n) : isSky(n) ? skyStage(SKY_CUR.t) : n === WILD ? wildStage(level) : isTower(n) ? towerStage(TOWER_CUR.f) : isDungeon(n) ? dungeonStage(n - DUNGEON, level) : isRaid(n) ? raidStage(level) : isPvp(n) ? pvpStage(level) : isWbMap(n) ? wbossStage(level) : isArena(n) ? arenaStage(level) : isFpk(n) ? fpkStage(level) : isHeaven(n) ? heavenStage(heavenLevel(heavenBand(level), [level])) : STAGES[n - 1];
+export const stageOf = (n: number, level: number): Stage => isTeamMap(n) ? tdStage(n, level) : isDivine(n) ? divStage(n) : isSky(n) ? skyStage(SKY_CUR.t) : n === WILD ? wildStage(level) : isTower(n) ? towerStage(TOWER_CUR.f) : isDungeon(n) ? dungeonStage(n - DUNGEON, level) : isRaid(n) ? raidStage(level) : isPvp(n) ? pvpStage(level) : isWbMap(n) ? wbossStage(level) : isArena(n) ? arenaStage(level) : isFpk(n) ? fpkStage(level) : isHeaven(n) ? heavenStage(heavenLevel(heavenBand(level), [level])) : STAGES[n - 1];
 /** mine pits of the Deepwild: each pit has its own ore, rare gem and the level needed to dig there */
 export const PITS = [
   { ore: 'ore_iron', gem: 'gem_emerald', req: 1, name: 'เหมืองเหล็ก' },

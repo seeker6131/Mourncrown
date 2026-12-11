@@ -5,6 +5,7 @@
 // unchanged (no Phaser, pure rules) with the player's state loaded from the database, and the client copy is deleted.
 // Rules here: never trust numbers from the client — only ids; check everything; random rolls happen here.
 import { asnWelcome } from '../systems/assassin';
+import { isTeamDng, tdIdx, tdOf, tdOpen, tdEnter, tdLeft, tdLoot, giveOrMail, tdBuy, tdBoxOpen, tdBoughtThisWeek, TD_SHOP, TD_SHARD, TD_LV, type TdParty } from '../systems/teamDungeon';
 import { eggDrop, eggKillWant, eggWbWant } from '../systems/eggEvent';
 import { potUpgrade } from '../systems/potions';
 import { sgRoll, sgSpark, sgView, skinWear, SKIN_OPEN, SKIN_EV, skinEvOn, sgSync } from '../systems/skinGacha';
@@ -187,6 +188,10 @@ export const handlers = {
       if (sk.used >= SKY_RUNS && !c.admin) return no('runs');
       sk.used++; sk.run = { t, at: c.now }; mem.map = SKY; mem.sky = { t, start: c.now, sids: new Set(), boss: false }; mem.dmg = dpsOf(s) * 5; mem.dmgT = c.now;
       return { ok: true, t, left: SKY_RUNS - sk.used };
+    }
+    if (isTeamDng(a.n)) {   // ⚔ the team dungeon: only through tdEnter (the party checked by the server), its run still open
+      const t = tdOf(s, c.now); if (!t.cur || t.cur.n !== a.n || !tdOpen(t.cur, c.now)) return no('td');
+      mem.map = a.n; mem.dmg = dpsOf(s) * 5; mem.dmgT = c.now; return { ok: true };
     }
     if (isDivine(a.n)) { if (s.level < DIV_REQ_LV && !c.admin) return no('level'); mem.map = a.n; mem.supAt = c.now; mem.dmg = dpsOf(s) * 5; mem.dmgT = c.now; return { ok: true }; }   // 🌑 the divine lands (Lv95+, the room runs the monsters)
     if (isHeaven(a.n) && s.level < HEAVEN_REQ && !c.admin) return no('level');   // (🔒 Lv30+ — director 23 Nov)
@@ -764,6 +769,38 @@ export const handlers = {
   /** dungeon cleared: the server checks every wave died in a believable time, then opens the chest */
   /** ✦ old potions → divine potions (systems/potions.ts potUpgrade) */
   potUpgrade: (s: GameState, a: { id: string; src: string; n?: number }) => potUpgrade(s, String(a?.id ?? ''), String(a?.src ?? ''), Number(a?.n) || 1),
+  /** ⚔ the team dungeon (systems/teamDungeon.ts): today's runs, the shop's week */
+  tdInfo: (s: GameState, _a: object, c: Ctx) => { const t = tdOf(s, c.now); return { left: tdLeft(s, c.now), done: [...t.done], cur: tdOpen(t.cur, c.now) ? t.cur : null, lv: TD_LV, bought: Object.fromEntries(TD_SHOP.map(g => [g.id, tdBoughtThisWeek(s, g.id, c.now)])) }; },
+  /** ⚔ go in: the party comes from the server's own book (server/worker.ts Player.tdEnter) — never from the game */
+  tdEnter(s: GameState, a: { n: number; party?: TdParty | null; me?: string }, c: Ctx) {
+    const r = tdEnter(s, Math.floor(Number(a?.n) || 0), a?.party ?? null, String(a?.me ?? ''), c.now);
+    return 'refused' in r ? no(r.refused) : r;
+  },
+  /** ⚔ (the room only) the boss fell: this hero's pay, once per run */
+  tdPay(s: GameState, a: { n: number; k: number; secs: number; lv: number }, c: Ctx) {
+    const n = Math.floor(Number(a?.n) || 0), t = tdOf(s, c.now), cur = t.cur;
+    if (!isTeamDng(n) || !cur || cur.n !== n || !tdOpen(cur, c.now)) return no('run');
+    cur.paid = true;
+    const lv = Math.max(TD_LV, Math.min(160, Math.floor(Number(a.lv) || s.level))), L = tdLoot(n, Number(a.k) || 2, Number(a.secs) || 600, lv, c.rnd), i = tdIdx(n);
+    const exp = Math.round(expToNext(Math.min(s.level, 99)) * 0.05 * (1 + 0.3 * i));
+    s.gold += L.gold; gainExp(s, exp);
+    const toMail: MailLoot[] = [], gear: { id: string; rar: number; set?: string; dis?: { shards: number; cores: number } }[] = [];
+    for (let g = 0; g < L.gear; g++) {   // set pieces of any land, the floor one step above the daily dungeon's (never shown)
+      const sets = Object.values(LAND_SET), set = setBlocked(s, c.now) ? undefined : sets[Math.floor(c.rnd() * sets.length) % sets.length];
+      const rar = Math.min(5, Math.max(dngFloor(s.level, c.rnd) + (c.rnd() < 0.3 ? 1 : 0), rollSetRarity(c.rnd, 260, 2))), b = pickBase(c.rnd, rar, s.cls);
+      const y = autoDis(s, itemDef(b.id).rarity, rar, !!set, c.now);
+      if (y) { L.items.mana_shard = (L.items.mana_shard ?? 0) + y.shards; if (y.cores) L.items.ancient_core = (L.items.ancient_core ?? 0) + y.cores; gear.push({ id: b.id, rar, set, dis: y }); continue; }
+      const gr = { ...makeGear(c.rnd, b.id, rar), ...(set ? { set } : {}) };
+      if (!addItem(s, b.id, 1, 0, gr)) toMail.push({ id: b.id, qty: 1, rar, aff: gr.aff, set });
+      gear.push({ id: b.id, rar, set }); if (rar >= 5) { news.push({ t: c.now, name: s.name || 'ผู้เล่น', item: b.id, rar }); if (news.length > 50) news.shift(); }
+    }
+    const m1 = toMail.length > 0 && !!addLootMail(s, { from: '⚔ ดันเจี้ยนพิเศษ (ทีม)', title: 'รางวัลดันทีม', text: 'กระเป๋าเต็ม — รางวัลมาอยู่ที่นี่' }, toMail, c.now);
+    const m2 = giveOrMail(s, L.items, '⚔ ดันเจี้ยนพิเศษ (ทีม)', 'รางวัลดันทีม', c.now);
+    return { ok: true, n, gold: L.gold, exp, items: L.items, gear, mailed: m1 || m2, left: tdLeft(s, c.now) };
+  },
+  /** ⚔ the team shop: shards → a good (checked before anything is taken) */
+  tdBuy(s: GameState, a: { id: string }, c: Ctx) { if (!rateOk('tdBuy', 4, c.now)) return no('rate'); const r = tdBuy(s, String(a?.id ?? ''), c.now); return 'refused' in r ? no(r.refused) : { ok: true, id: r.good.id }; },
+  tdBox(s: GameState, _a: object, c: Ctx) { if (!rateOk('tdBox', 4, c.now)) return no('rate'); const r = tdBoxOpen(s, c.rnd, c.now); return 'refused' in r ? no(r.refused) : r; },
   dungeonClear(s: GameState, _a: object, c: Ctx) {
     // (🕳 the chest's floor by level: see dngFloor)
     // (the server's memory is lost when it restarts mid-run: the run kept on the character still counts, its waves taken on trust)

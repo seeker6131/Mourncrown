@@ -8,7 +8,8 @@ export type MonsterKind = 'slime' | 'shroom' | 'wolf' | 'goblin' | 'wisp' | 'tre
   | 'cloudgolem' | 'valkyrie' | 'garuda' | 'thundernaga' | 'stormram' | 'thundergod'
   | 'starknight' | 'nebula' | 'starstag' | 'ophanim' | 'cometdog' | 'starking'
   | 'skytitan' | 'garudaking' | 'yaksha'
-  | 'voidcrab' | 'sentinel' | 'alienraider' | 'sandworm' | 'voidsquid' | 'alienlord';   // (🌌 the space map, director 10 Dec)
+  | 'voidcrab' | 'sentinel' | 'alienraider' | 'sandworm' | 'voidsquid' | 'alienlord'
+  | 'coralgolem' | 'merfolk' | 'angler' | 'krakenqueen' | 'automaton' | 'forgeimp' | 'ironslime' | 'colossus' | 'mirrorghost' | 'jester' | 'glassspider' | 'mirrorqueen';   // (⚔ the team dungeon, director 11 Dec — its level comes from the party: systems/teamDungeon.ts)   // (🌌 the space map, director 10 Dec)
 
 export interface Drop { id: string; chance: number; min?: number; max?: number }
 
@@ -139,6 +140,19 @@ Object.assign(MONSTERS, {
   alienraider: R('alienraider', 'ทหารต่างดาว', 146, { speed: 50, bodyRadius: 11, ranged: true, attackRange: 115, attackCooldown: 1500 }),
   sandworm: R('sandworm', 'หนอนดาวเคราะห์น้อย', 147, { speed: 38, bodyRadius: 18, attackRange: 42, attackCooldown: 1700 }),
   voidsquid: R('voidsquid', 'ปลาหมึกห้วงอวกาศ', 144, { speed: 56, bodyRadius: 12, attackRange: 40, attackCooldown: 1200 }),
+  // ⚔ the team dungeon (maps 561-563): the room sets each one's level and HP from the party (systems/teamDungeon.ts)
+  coralgolem: R('coralgolem', 'โกเลมปะการัง', 60, { speed: 34, bodyRadius: 15, attackRange: 40, attackCooldown: 1600 }),
+  merfolk: R('merfolk', 'นักรบเงือกตรีศูล', 60, { speed: 50, bodyRadius: 11, attackRange: 46, attackCooldown: 1300 }),
+  angler: R('angler', 'ปลาตะเกียงใต้สมุทร', 60, { speed: 54, bodyRadius: 12, attackRange: 36, attackCooldown: 1200 }),
+  krakenqueen: R('krakenqueen', 'ราชินีคราเคน', 62, { boss: true, speed: 34, attackRange: 82, bodyRadius: 34 }),
+  automaton: R('automaton', 'หุ่นกลไกทองเหลือง', 62, { speed: 40, bodyRadius: 13, attackRange: 40, attackCooldown: 1500 }),
+  forgeimp: R('forgeimp', 'ภูตช่างตีเหล็ก', 62, { speed: 64, bodyRadius: 7, ranged: true, attackRange: 105, attackCooldown: 1600 }),
+  ironslime: R('ironslime', 'สไลม์เหล็กหลอมเหลว', 62, { speed: 36, bodyRadius: 13, attackRange: 38, attackCooldown: 1400 }),
+  colossus: R('colossus', 'ยักษ์เหล็กกล้าไอน้ำ', 64, { boss: true, speed: 30, attackRange: 86, bodyRadius: 36 }),
+  mirrorghost: R('mirrorghost', 'ปีศาจเศษกระจก', 64, { speed: 56, bodyRadius: 11, attackRange: 42, attackCooldown: 1200 }),
+  jester: R('jester', 'ตัวตลกเงา', 64, { speed: 66, bodyRadius: 10, attackRange: 36, attackCooldown: 1000 }),
+  glassspider: R('glassspider', 'แมงมุมแก้วฝันร้าย', 64, { speed: 58, bodyRadius: 13, ranged: true, attackRange: 110, attackCooldown: 1700 }),
+  mirrorqueen: R('mirrorqueen', 'ราชินีกระจกฝันร้าย', 66, { boss: true, speed: 38, attackRange: 84, bodyRadius: 32 }),
   alienlord: R('alienlord', 'จอมทัพต่างดาว', 150, { boss: true, hp: 30000000, speed: 36, attackRange: 80, bodyRadius: 34, exp: 1800000, gold: [180000, 250000] }),
   mourncrown: R('mourncrown', 'ราชันย์มงกุฎไว้ทุกข์', 100, { boss: true, hp: 2000000000, speed: 46, attackRange: 84, bodyRadius: 40, exp: 0, gold: [0, 0], attackCooldown: 1500 }),
 });

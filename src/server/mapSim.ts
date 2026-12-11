@@ -13,6 +13,8 @@ import { monTarget, respawnMs, lowWater, SIGHT, SEEK_SPEED, SEEK_GIVEUP, packN, 
 import { RAID_LAND, isRaid, mobFor, isWbMap, wbossStage, WB_LAND, inWbArena } from '../world/stages';
 import { RAID_SECS, RAID_BLD, RAID_GATES, raidTotal, raidHp, raidBldHp, RAID_WAVES, RAID_WAVE_SIZE, RAID_WAVE_GAP, RAID_BLD_SHARE, RAID_ALIVE_MAX, raidSpeed, RAID_GROUP, RAID_GROUP_GAP } from '../systems/townRaid';
 import type { TownBld } from '../systems/town';
+import { isTeamDng, tdIdx, tdLevel, TD_MIN, TD_MAX, TD_SECS, TD_WAVES, TD_START_MS, TD_STAGE_K, TD_MOB, TD_BOSS, tdMobHpK, tdBossHpK } from '../systems/teamDungeon';
+import { tdStage } from '../world/stages';
 
 /** the map's walls (1 bit a cell, row by row), meadows, gate and boss meadow — sent by the players' games */
 export interface Grid { w: number; h: number; c: number; bits: Uint8Array; /** cells under a tree crown: walkable, but no monster appears there */ hide?: Uint8Array; clear: { x: number; y: number; r: number; boss?: boolean }[]; gate: { x: number; y: number } }
@@ -34,6 +36,8 @@ export interface RaidRun {
   blds: { bid: TownBld; x: number; y: number; hp: number; max: number }[];
   kills: Record<string, number>; done: boolean; won: boolean; told: boolean; /** heroes who fell: out until the end (director: no coming back to help) */ fallen: Set<string>;
 }
+/** ⚔ the team dungeon's run as the room runs it (systems/teamDungeon.ts) */
+export interface TeamRun { at: number; end: number; k: number; lv: number; wave: number; boss: boolean; bossSid: number; done: boolean; won: boolean; told: boolean; /** heroes who hit anything this run (the pay goes to them) */ hit: Set<string>; endT: number }
 /** what a tick wants told: a swing that lands on one player, an effect everyone sees */
 export interface SimEvents { atk: { to: string; sid: number; k: 'hit' | 'shot' | 'special' | 'charge' | 'stun' | 'blast' }[]; fx: { sid: number; k: 'special' | 'charge'; x: number; y: number }[]; wb: { k: 'warn' | 'spawn' | 'leave' | 'shield' | 'broken' | 'rage' | 'blast'; sid: number; key: string; name: string; x: number; y: number }[] }
 /** one monster for the players' games: sid, key, kind, boss, elite, x, y, dir, moving, attacking, max HP, HP, level, roaming boss */
@@ -79,7 +83,7 @@ export class MapSim {
   constructor(room: string, public grid: Grid, private rnd: () => number = Math.random) {
     this.n = mapOfRoom(room); this.wild = this.n === WILD; this.band = isHeaven(this.n) ? bandOfRoom(room) : -1;
     this.stage = this.wild ? wildStage(1) : isWbMap(this.n) ? wbossStage(1) : isFpk(this.n) ? fpkStage(FPK_BOSS.lv) : isHeaven(this.n) ? heavenStage(heavenLevel(this.band, [])) : isDivine(this.n) ? divStage(this.n) : STAGES[this.n - 1] ?? null;
-    if (isRaid(this.n) || isWbMap(this.n)) this.regular = false;   // (the raid's monsters come only from startRaid; the world boss's map has only the boss)
+    if (isRaid(this.n) || isWbMap(this.n) || isTeamDng(this.n)) this.regular = false;   // (⚔ the team dungeon: only its waves)   // (the raid's monsters come only from startRaid; the world boss's map has only the boss)
     this.sid = 1_000_000 + Math.floor(rnd() * 100_000_000);
   }
   get W() { return this.grid.w * this.grid.c; }
@@ -249,6 +253,7 @@ export class MapSim {
     const due = this.later.filter(l => l.at <= now); this.later = this.later.filter(l => l.at > now); for (const l of due) l.f();
     if (this.raid) { this.raidTick(now, dt, players); return this.ev; }
     if (isRaid(this.n)) return this.ev;   // (the raid map between raids: empty)
+    if (isTeamDng(this.n)) { this.teamTick(now, players); for (const m of this.mons.values()) this.think(m, now, dt, players); return this.ev; }
     if (isWbMap(this.n)) { this.wbossTick(now, players); for (const m of this.mons.values()) this.think(m, now, dt, players); return this.ev; }
     this.keepUp(now, players);
     if (isDivine(this.n)) this.divTick(now);
@@ -266,6 +271,11 @@ export class MapSim {
     }
     let p = m.tgt ? players.find(q => q.id === m.tgt && q.hp > 0) : undefined;
     if (m.tgt && !p) { m.tgt = undefined; m.hitT = 0; }
+    const tm = !!this.team && !this.team.done;
+    if (tm && !p) {   // ⚔ (team dungeon) the waves come for the heroes: each one after the nearest living hero
+      const q = players.filter(x => x.hp > 0).sort((a, b) => Math.hypot(a.x - m.x, a.y - m.y) - Math.hypot(b.x - m.x, b.y - m.y))[0];
+      if (q) { p = q; m.tgt = q.id; m.hitT = now - 2000; }
+    }
     // director (14 Nov): ONE monster — the nearest — notices a hero walking close by and walks over slowly; it fights when
     // it gets there, and only a hero's hit makes it rush in (as before). Bosses, roaming bosses and animals never come.
     if (!p && !m.animal && !m.boss && !m.wb && !this.raid && now > (m.calmT ?? 0)) {   // (calmT: it just gave up a chase it could not finish)
@@ -287,8 +297,8 @@ export class MapSim {
       }
     }
     const dx = p ? p.x - m.x : 0, dy = p ? p.y - m.y : 0, dist = p ? Math.hypot(dx, dy) : Infinity;
-    if (m.hitT > 0 && dist > 320) { m.hitT = 0; m.tgt = undefined; p = undefined; }
-    const angry = m.hitT > 0 && !m.animal && !!p, aggro = !angry ? 0 : m.boss ? 260 : 130;
+    if (m.hitT > 0 && dist > 320 && !tm) { m.hitT = 0; m.tgt = undefined; p = undefined; }
+    const angry = m.hitT > 0 && !m.animal && !!p, aggro = !angry ? 0 : tm ? 1e9 : m.boss ? 260 : 130;
     m.mv = false;
     // a boss's charge in flight: it rushes on, stopping at a wall
     if (m.chargeEnd > now && (m.cvx || m.cvy)) {
@@ -326,7 +336,7 @@ export class MapSim {
     if (want && Math.hypot(m.x - ox, m.y - oy) < 0.3) m.stuck += dt; else m.stuck = 0;
     if (m.stuck > 3) {
       m.stuck = 0;
-      if (want === 'chase') { m.hitT = 0; m.tgt = undefined; m.calmT = now + 8000; return; }
+      if (want === 'chase') { if (tm) { const ox2 = m.x, oy2 = m.y, a = this.rnd() * Math.PI * 2; this.step(m, m.x + Math.cos(a) * 24, m.y + Math.sin(a) * 24); if (m.x === ox2 && m.y === oy2) { m.tgt = undefined; } return; } m.hitT = 0; m.tgt = undefined; m.calmT = now + 8000; return; }   // (⚔ a wave never gives up: a sidestep round the corner)
       m.x = m.hx; m.y = m.hy; m.hitT = 0; m.tgt = undefined; m.calmT = now + 8000; m.mv = false; return;
     }
     if (!angry || !p) return;
@@ -440,6 +450,44 @@ export class MapSim {
       if (m.alive && q && q.hp > 0 && Math.hypot(q.x - m.x, q.y - m.y) <= reach + (base.ranged ? 80 : 30)) this.ev.atk.push({ to: who, sid, k: base.ranged ? 'shot' : 'hit' });
     } });
   }
+  // ---------------------------------------------------------------- ⚔ the team dungeon (maps 561-563)
+  team: TeamRun | null = null; private tdWait = 0;
+  /** heroes here: the run starts TD_START_MS after the second one arrives; waves one after another, then the boss; the clock */
+  private teamTick(now: number, players: SimPlayer[]) {
+    if (!this.team) {
+      if (players.length < TD_MIN) { this.tdWait = 0; return; }
+      if (!this.tdWait) { this.tdWait = now + TD_START_MS; return; }
+      if (now < this.tdWait) return;
+      const k = Math.min(TD_MAX, players.length), lv = tdLevel(players.map(p => p.lv), this.n);
+      this.stage = tdStage(this.n, lv);
+      this.team = { at: now, end: now + TD_SECS * 1000, k, lv, wave: 0, boss: false, bossSid: 0, done: false, won: false, told: false, hit: new Set(), endT: 0 };
+      this.teamWave(now, players); return;
+    }
+    const t = this.team;
+    if (t.done) { if (!players.length) { this.team = null; this.tdWait = 0; this.mons.clear(); } return; }   // (everyone gone: the room is fresh for the next run)
+    if (!players.length || now >= t.end) { this.teamOver(now, false); return; }   // (time up — or every hero left)
+    const alive = [...this.mons.values()].filter(m => m.alive).length;
+    if (!alive && !t.boss) { if (t.wave < TD_WAVES.length) this.teamWave(now, players); else this.teamBoss(now, players); }
+  }
+  private teamOver(now: number, won: boolean) { const t = this.team!; t.done = true; t.won = won; t.endT = now; if (!won) this.mons.clear(); }
+  /** the next wave: around the heroes (out of reach for a moment), every one coming at once */
+  private teamWave(now: number, players: SimPlayer[]) {
+    const t = this.team!, st = this.stage!, k = TD_STAGE_K[tdIdx(this.n)];
+    for (let i = 0; i < TD_WAVES[t.wave]; i++) {
+      const mob = st.land.mobs[Math.floor(this.rnd() * st.land.mobs.length)], at = this.nearCrowd(players) ?? this.spot(players), m = this.make(mob, false, at, t.lv, now);
+      const sc = scaleStats(MONSTERS[mob.kind], t.lv, false); m.max = m.hp = Math.max(1, Math.round(sc.hp * gearHp(t.lv) * TD_MOB.hp * k * tdMobHpK(t.k) * (m.elite ? 3 : 1) * (1 + 0.15 * t.wave)));
+      m.lv = t.lv;
+    }
+    t.wave++;
+  }
+  private teamBoss(now: number, players: SimPlayer[]) {
+    const t = this.team!, mob = this.stage!.land.boss, at = this.nearCrowd(players) ?? this.spot(players), m = this.make(mob, true, at, t.lv, now);
+    const sc = scaleStats(MONSTERS[mob.kind], t.lv, true); m.max = m.hp = Math.max(1, Math.round(sc.hp * wbGear(t.lv) * TD_BOSS.hp * TD_STAGE_K[tdIdx(this.n)] * tdBossHpK(t.k)));
+    m.lv = t.lv; t.boss = true; t.bossSid = m.sid;
+    this.ev.wb.push({ k: 'spawn', sid: m.sid, key: mob.key, name: mob.name, x: Math.round(at.x), y: Math.round(at.y) });
+  }
+  /** (the room, on a kill) the boss fell: the run is won */
+  teamKill(sid: number, now: number) { const t = this.team; if (t && !t.done && t.boss && sid === t.bossSid) { this.teamOver(now, true); this.mons.clear(); } }
   // ---------------------------------------------------------------- 🌋 the world boss (map WBOSS_N)
   /** set by the room: the event is open and the boss alive; its HP left and full HP (the room keeps the real totals) */
   wbOn = false; wbHp = 0; wbMax = 0; private wbMoveAt = 0;
@@ -504,7 +552,8 @@ export class MapSim {
    *  boss's warning. 0 = keep ticking now; Infinity = nothing will ever come (the Deepwild) */
   quietUntil(now: number) {
     if (isRaid(this.n)) return this.raid && !this.raid.done ? 0 : Infinity;
-    if (isWbMap(this.n)) return this.wbOn ? 0 : Infinity;   // (🌋 the world boss: always moving while the event is on)
+    if (isWbMap(this.n)) return this.wbOn ? 0 : Infinity;
+    if (isTeamDng(this.n)) return 0;   // (⚔ the run's clock and the start count need every beat)   // (🌋 the world boss: always moving while the event is on)
     if (this.regular || [...this.mons.values()].some(m => m.alive)) return 0;
     if (this.warned) return now < this.wbAt ? this.wbAt : 0;   // (warned: nothing to do until it arrives)
     if (this.wild || !this.stage) return Infinity;

@@ -60,6 +60,7 @@ import { WING_BY_ID } from '../src/data/wings';
 import { xmasGift } from '../src/systems/xmas';
 import { towerMonth } from '../src/systems/tower';
 import { MOUNTS } from '../src/data/mounts';
+import { isTeamDng, tdTeamK, tdPartyOfRoom, TD_WAVES, TD_SECS } from '../src/systems/teamDungeon';
 import { isRaid, isHeaven, heavenStage, isWbMap, isArena, HEAVEN, HEAVEN_BANDS, HEAVEN_CH, isDivine, divStage } from '../src/world/stages';
 import { divinePower, divMapOf, divK, GOD_WEAPON, GOD_PIECE, pullGodPay, pullGod, dvToSlots, SSL_SERVER_WEEK, SSL_SET, sslAllowed, sslWeekLeft, sslTake } from '../src/systems/divine';
 import { LAND_SET } from '../src/data/sets';
@@ -1397,6 +1398,7 @@ export class Room {
     if (now - this.payT >= 3000) this.flushPay();
     if (isRaid(this.sim.n)) this.raidBeat(now);
     if (isWbMap(this.sim.n)) this.wbBeat(now);
+    if (isTeamDng(this.sim.n)) this.teamBeat(now);
     if (this.sim.wbAt !== this.wbKeep) { this.wbKeep = this.sim.wbAt; this.store.put('wbAt', this.wbKeep).catch(() => undefined); }
     if (now - this.bossKeepT > 3000) { this.bossKeepT = now; const b = this.sim.bossSnap(), j = b ? JSON.stringify(b) : '';
       if (j !== this.bossKeepJ) { this.bossKeepJ = j; this.bossKeep = b; this.store.put('wbBoss', b ?? null).catch(() => undefined); } }
@@ -1514,6 +1516,22 @@ export class Room {
       if (this.plan && this.plan.at > now) this.store.setAlarm(this.plan.at).catch(() => undefined);
       else if (this.plan && now < this.plan.at + RAID_SECS * 1000 && this.sim && !this.timer) this.start();
     }).catch(() => undefined));
+  }
+  /** ⚔ the team dungeon: the run's state for every game here (wave, boss, clock); at the end, each fighter's pay (Player /tdpay) */
+  private tdsT = 0; private tdRoomName = '';
+  private teamBeat(now: number) {
+    const sim = this.sim!, t = sim.team, socks = this.state.getWebSockets(), send = (o: unknown) => { const j = JSON.stringify(o); for (const w of socks) { try { w.send(j); } catch { /* closing */ } } };
+    if (!t) { if (now - this.tdsT >= 1000) { this.tdsT = now; send({ t: 'tds', wait: 1, n: this.players().length }); } return; }
+    if (now - this.tdsT >= 500 || (t.done && !t.told)) {
+      this.tdsT = now; const left = [...sim.mons.values()].filter(m => m.alive).length;
+      send({ t: 'tds', at: t.at, end: t.end, w: t.wave, W: TD_WAVES.length, boss: t.boss ? 1 : 0, left, k: t.k, n: this.players().length, done: t.done ? 1 : 0, won: t.won ? 1 : 0 });
+    }
+    if (!t.done || t.told) return;
+    t.told = true;
+    if (!t.won) return;
+    const n = sim.n, party = tdPartyOfRoom(this.tdRoomName || (this.all().find(x => (x.a.room ?? '').startsWith('m56'))?.a.room ?? '')), secs = Math.round((t.endT - t.at) / 1000);
+    const pay = [...t.hit];   // (every hero who fought in the run — one whose connection dropped as the boss fell too; the hero's own run and party are checked there)
+    this.state.waitUntil?.(Promise.allSettled(pay.map(pid => this.env.PLAYER.get(this.env.PLAYER.idFromName(pid)).fetch(new Request('https://p/tdpay?id=' + pid, { method: 'POST', body: JSON.stringify({ n, k: t.k, secs, lv: t.lv, party }) })))).then(() => undefined));
   }
   private raidBeat(now: number) {
     const sim = this.sim!; if (now - this.planT > 15000) this.refreshPlan();
@@ -1753,7 +1771,7 @@ export class Room {
     const others = this.state.getWebSockets().filter(w => w !== server).map(w => (w as WSX).deserializeAttachment() as Who).filter(o => o && o.id !== id && o.p);
     // srv: the room runs this map's monsters (the game sends the map's walls and only shows them)
     const bn = botRoomOk(u.searchParams.get('room') ?? '') ? await botsPerRoom(this.env) : 0;   // (🤖 + the server's clock: every game shows them alike)
-    server.send(JSON.stringify({ t: 'hi', bots: bn, bt: Date.now(), you: id, name, host: '', srv: 1, solo: SOLO_MONSTERS && !isRaid(mapOfRoom(u.searchParams.get('room') ?? '')) && !isHeaven(mapOfRoom(u.searchParams.get('room') ?? '')) && !isDivine(mapOfRoom(u.searchParams.get('room') ?? '')) ? 1 : 0, players: others.map(o => ({ id: o.id, name: o.name, ...o.p })) }));
+    server.send(JSON.stringify({ t: 'hi', bots: bn, bt: Date.now(), you: id, name, host: '', srv: 1, solo: SOLO_MONSTERS && !isRaid(mapOfRoom(u.searchParams.get('room') ?? '')) && !isHeaven(mapOfRoom(u.searchParams.get('room') ?? '')) && !isDivine(mapOfRoom(u.searchParams.get('room') ?? '')) && !isTeamDng(mapOfRoom(u.searchParams.get('room') ?? '')) ? 1 : 0, players: others.map(o => ({ id: o.id, name: o.name, ...o.p })) }));
     if (this.sim) { const ms = JSON.stringify({ t: 'ms', a: this.sim.rows(Date.now()) }); try { server.send(ms); } catch { /* closing */ } this.start(); }
     return new Response(null, { status: 101, webSocket: client } as ResponseInit);
   }
@@ -2129,7 +2147,7 @@ export class Room {
     } else if (m.t === 'dmg' && this.sim) {   // I hit a monster: the room takes the HP off (no more than this hero could deal)
       const sid = Number(m.sid), r = this.sim.mons.get(sid); if (!r || !r.alive) return;
       if (this.sim.raid && !this.sim.raid.done && this.sim.raid.fallen.has(me.id)) return;   // (⚔ fell in this raid: out until it ends)
-      const lv = await this.lvOf(ws, me, now), dvm = divMapOf(mapOfRoom(room)), dvk = dvm ? divK(me.dp ?? 0, dvm.req) : 1;   // (🌑 divine maps: the hero's divine power multiplies the damage — systems/divine.ts; read after the level fetch)
+      const lv = await this.lvOf(ws, me, now), dvm = divMapOf(mapOfRoom(room)), dvk = (dvm ? divK(me.dp ?? 0, dvm.req) : 1) * (isTeamDng(mapOfRoom(room)) ? tdTeamK(this.players().length) : 1);   // (⚔ the team dungeon: the fuller the party here, the harder each hero hits — the game adds the same bonus)   // (🌑 divine maps: the hero's divine power multiplies the damage — systems/divine.ts; read after the level fetch)
       const cap = Math.max((lv * 30 + 100) * 10, (me.dps ?? 0) * DPS_K) * dvk;   // damage per second, generous (by level — or the hero's own gear: 2 Dec, an SL hero really dealing ~88k/s had 30-40% of the hits shown on screen never taken off the monster)
       me.bud = budAfter(me.bud, me.budT, now, cap, packK((me.tg ??= []), sid, now)); me.budT = now;   // (⚔ 3 Dec: an area skill on a pack — the budget grows with the monsters hit, src/server/hitCap.ts)
       // ⚔ a roaming boss is one target: there the hits are also held to the hero's own gear (area skills on packs are not)
@@ -2150,18 +2168,18 @@ export class Room {
         const d = this.sim.divHit(r, n, now); r.dmg[me.id] = (r.dmg[me.id] ?? 0) + n;
         if (d.phase) send({ t: 'wb', k: d.phase, sid, key: r.mob.key, name: r.mob.name, x: Math.round(r.x), y: Math.round(r.y), sh: r.sh ?? 0 });
       } else { r.hp -= n; r.dmg[me.id] = (r.dmg[me.id] ?? 0) + n; }
-      this.sim.hit(sid, me.id, now, this.players());
+      this.sim.hit(sid, me.id, now, this.players()); if (this.sim.team && !this.sim.team.done) { this.sim.team.hit.add(me.id); this.tdRoomName = room; }   // (⚔ who fought in this run)
       if (!this.timer) this.start();
       send({ t: 'mhp', sid, hp: Math.max(0, Math.round(r.hp)), by: me.id });
       if (r.hp <= 0) {   // dead: everyone's share of the damage (each one's reward is their own)
         const sh: Record<string, number> = {};
         for (const [k, v] of Object.entries(r.dmg)) sh[k] = Math.round(v / r.max * 1000) / 1000;
-        this.sim.died(sid, now, all.length); this.sim.raidKill(sh);
+        this.sim.died(sid, now, all.length); this.sim.raidKill(sh); this.sim.teamKill(sid, now);
         send({ t: 'mdead', sid, sh, ...(r.wb ? { wb: 1, killer: me.id, kname: me.name } : {}) });
         if (r.wb) this.announce('dead', r.mob.name, me.name);
         // the server pays: each player with a fair share gets their own reward in their own game on the server
         const n = mapOfRoom(room), need = r.boss ? 0.03 : 0.1;
-        if (n) {
+        if (n && !isTeamDng(n)) {   // (⚔ the team dungeon pays once, for the whole run, when its boss falls: teamBeat)
           const pays = Object.entries(sh).filter(([, v]) => v >= need).map(([pid, v]) => ({ pid, p: { n, sid, key: r.mob.key, kind: r.mob.kind, boss: r.boss, elite: r.elite, share: v, ...(r.wb ? { wb: true, lv: r.lv, killer: pid === me.id } : (isHeaven(n) || isDivine(n)) && r.lv ? { lv: r.lv } : {}) } }));   // (🪽 heaven: the room's level for this monster)
           if (r.wb) await Promise.allSettled(pays.map(({ pid, p }) => this.payNow(pid, p)));   // (a roaming boss: at once — the killer's item)
           else for (const { pid, p } of pays) this.queuePay(pid, p);
@@ -2193,7 +2211,7 @@ export class Room {
 // server's dice and clock, and the answer carries what changed. What is valuable (level, gold, items, resources,
 // buildings, diamonds, VIP...) is written ONLY here; the game's own save can only bring the harmless fields below.
 /** actions only the server itself may run (the map room's pay) — refused when a game sends them */
-const ROOM_ONLY = new Set(['wbKill']);
+const ROOM_ONLY = new Set(['wbKill', 'tdPay']);
 /** 🌙 actions that mean the hero is playing again (they end an offline trip first) */
 const OFF_STOP = new Set(['kill', 'spawn', 'spawns', 'pickup', 'enterMap', 'gather', 'collect', 'foxHunt', 'dungeonStart', 'dungeonClear', 'mirror']);
 const MARKET = new Set(['marketList', 'marketCancel', 'marketBrowse', 'marketBuy', 'marketHistory']);
@@ -2203,7 +2221,7 @@ const GUILD_CAP = GUILD_MAX;   // members of a real guild (the village has GUILD
 /** the CBT gift (src/systems/cbtGift.ts): only the server hands it out */
 const CBT = new Set(['cbtClaim']);
 /** the costly, rarely repeated actions saved the moment they are done (not 30 s later): a server update in between cannot undo them */
-const SAVE_NOW = new Set(['forge', 'upgradeItem', 'upgMove', 'gearFuse', 'wpnConvert', 'classTicket', 'mailClaim', 'mailClaimAll', 'buyDiamond', 'fuse', 'dismantle', 'sell']);
+const SAVE_NOW = new Set(['tdEnter', 'tdBuy', 'tdBox', 'forge', 'upgradeItem', 'upgMove', 'gearFuse', 'wpnConvert', 'classTicket', 'mailClaim', 'mailClaimAll', 'buyDiamond', 'fuse', 'dismantle', 'sell']);
 const CLIENT_KEYS = new Set(['pos', 'hp', 'mp', 'auto', 'music', 'sfx', 'mapPos', 'map', 'dayTime', 'playTime', 'introSeen', 'outfit', 'prevOutfit', 'look', 'pot', 'farm', 'aura', 'auraOff', 'tut', 'tutBase', 'useTier', 'uiOpt', 'name', 'lootOpt', 'wingOn', 'supHide', 'supWall']);   // (👑 supporter opt-ins: looks only)
 type St = Record<string, unknown>;
 interface DOStore { setAlarm(t: number): Promise<void>; getAlarm(): Promise<number | null> }
@@ -3140,6 +3158,14 @@ export class Player {
       this.send({ t: 'note', own: this.diff(sn), text: `📬 หีบผู้พิทักษ์${b.mvp ? ' (MVP x2)' : ''} ส่งเข้ากล่องจดหมายแล้ว — 💰${c.gold.toLocaleString()} + ผลึกมานา x${c.items[0].qty} + ยาฟื้นพลังใหญ่ x${c.items[1].qty} • EXP +${c.exp.toLocaleString()}` });
       return new Response('{}');
     }
+    if (u.pathname === '/tdpay' && this.st) {   // ⚔ the team dungeon's boss fell (from its room): this hero's pay, once per run
+      const b = JSON.parse(await req.text()) as { n?: number; k?: number; secs?: number; lv?: number; party?: string }, sn = this.snap(), eb = this.eSnap();
+      const cur = (this.st as { tdg?: { cur?: { party?: string } } }).tdg?.cur;
+      if (!cur || cur.party !== String(b.party ?? '')) return new Response('{}');   // (another party's room: nothing)
+      const out = this.run('tdPay', { n: b.n, k: b.k, secs: b.secs, lv: b.lv }); this.eAdd('tdPay', eb);
+      if (!(out.r as { refused?: string } | null)?.refused) { await this.later(); await this.persist(); this.send({ t: 'tdres', r: out.r, own: this.diff(sn) }); }
+      return new Response('{}');
+    }
     if (u.pathname === '/wkpay' && this.st) {   // 🏆 a weekly-board place (from wkPayout): the 7-day title + the gift letter, once
       const b = JSON.parse(await req.text()) as { w?: number; k?: string; rank?: number }, sn = this.snap();
       if (WK_BOARDS.some(q => q.k === b.k) && wkPay(this.st as unknown as GameState, Number(b.w) || 0, b.k as WkBoard, Number(b.rank) || 0, Date.now())) { await this.later(); this.send({ t: 'note', own: this.diff(sn), text: '🏆 คุณติดอันดับประจำสัปดาห์! รางวัลอยู่ใน 📬 จดหมาย' }); }
@@ -3267,6 +3293,7 @@ export class Player {
       : m.name === 'townDonate' ? await this.townDonate((m.args ?? {}) as Record<string, unknown>)
       : m.name === 'townInfo' ? { r: await this.townView(), own: {} }
       : m.name.startsWith('party') ? { r: await this.party(m.name, (m.args ?? {}) as Record<string, unknown>), own: {} }
+      : m.name === 'tdEnter' ? await this.tdEnter((m.args ?? {}) as Record<string, unknown>)
       : gid && GUILD_ACTS.has(m.name) ? await this.guildAct(gid, m.name, m.args) : (this.arenaClosed = m.name === 'enterMap' && isArena(Number((m.args as { n?: number })?.n)) && !isAdminId(this.env, this.id) ? arenaPhase(await arenaOf(this.env), Date.now()) === 'closed' : false, this.run(m.name, m.args));
     this.eAdd(m.name, eb);
     if (m.name === 'kill') await this.sboxGrant(out);
@@ -3277,6 +3304,13 @@ export class Player {
   }
   async webSocketClose(ws: WebSocket) { try { ws.close(); } catch { /* already */ } { const me = (() => { try { return (ws as WSX).deserializeAttachment() as { id?: string } | null; } catch { return null; } })(); if (!this.st && me?.id) await this.load(me.id).catch(() => null); }   // (🌙 woken from hibernation by the close: read the hero so an armed offline trip starts)
     if (this.st && !this.state.getWebSockets().filter(w => w !== ws).length && offAway(this.st as unknown as GameState, Date.now())) this.dirty = true; await this.persist(); await this.eFlush(true); if (!this.state.getWebSockets().filter(w => w !== ws).length) await this.hello('/bye'); }
+  /** ⚔ the team dungeon's door: the party (members, levels) from the server's own book — never what the game says */
+  private async tdEnter(a: Record<string, unknown>) {
+    const r = await this.party('partyInfo', {}) as { p?: { id: string; members: { id: string; lv: number }[] } | null; refused?: string };
+    if (r.refused) return { r: { refused: r.refused }, own: {} };
+    const p = r.p ? { id: r.p.id, members: r.p.members.map(m => ({ id: m.id, lv: m.lv })) } : null;
+    return this.run('tdEnter', { n: Number(a.n) || 0, party: p, me: this.id });
+  }
   /** 👥 party actions go to the parties' book in the chat-world room, with this hero's own name and level (never the game's) */
   private async party(name: string, a: Record<string, unknown>) {
     const op = ({ partyInvite: 'invite', partyAnswer: 'answer', partyLeave: 'leave', partyKick: 'kick', partySay: 'say', partyInfo: 'info', partyWhere: 'where' } as Record<string, string>)[name];

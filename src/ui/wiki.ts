@@ -185,7 +185,7 @@ function build(): Entry[] {
   // wings
   for (const w of WINGS) out.push({ cat: 'wing', id: 'w_' + w.id, name: w.name, sub: TIER_NAME[w.tier], col: hex(w.col), sheet: wingSheet(w.id), emoji: '🪽',
     rows: [['คุณสมบัติ', `ตัวลอย ปีกกระพือ คนอื่นเห็น • วิ่งเร็วขึ้น ${Math.round((wingSpeed(w) - 1) * 100)}%`],
-      ['ได้มาจาก', w.wb ? 'บอสโลก (อันดับ 1-3 ทั้งเซิร์ฟ)' : w.invite ? 'ชวนเพื่อน' : w.promo ? 'โปรโมชั่น' : w.season ? 'Season Pass (ขั้น 50)' : w.box ? 'กล่องลับเทวา' : 'ตู้สุ่ม 🎰 (แท็บปีก)'], ['ใส่ที่ไหน', 'กระเป๋า → ⛈ ผู้ติดตาม / ปีก (ใส่ได้ทีละอย่าง: ปีก / พาหนะ / เมฆ)']] });
+      ['ได้มาจาก', w.wb ? 'บอสโลก (อันดับ 1-3 ทั้งเซิร์ฟ)' : w.td ? 'ร้านเศษตราทีม (ดันเจี้ยนพิเศษ)' : w.invite ? 'ชวนเพื่อน' : w.promo ? 'โปรโมชั่น' : w.season ? 'Season Pass (ขั้น 50)' : w.box ? 'กล่องลับเทวา' : 'ตู้สุ่ม 🎰 (แท็บปีก)'], ['ใส่ที่ไหน', 'กระเป๋า → ⛈ ผู้ติดตาม / ปีก (ใส่ได้ทีละอย่าง: ปีก / พาหนะ / เมฆ)']] });
   // mounts
   for (const id of MOUNT_ORDER) { const m = MOUNTS[id];
     out.push({ cat: 'mount', id: 'm_' + id, name: m.name, sub: `+${Math.round((m.speed - 1) * 100)}% ${tr('ความเร็ว')}`, sheet: mountSheet(m.key), emoji: '🐎',

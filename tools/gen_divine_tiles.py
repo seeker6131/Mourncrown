@@ -37,6 +37,16 @@ SETS = {   # key: (lower, upper, transition)
     'tl13b': ('dark charcoal grey asteroid rock ground, smooth low contrast, soft craters and fine violet dust, no repeating pattern',
               'flat square metal floor panels of a sci-fi space station, dark steel with rivets at the corners and thin glowing cyan lines between the panels',
               'raised steel floor rim with small yellow and black hazard stripes'),
+    # ⚔ the team dungeon (director 11 Dec): 1 the sunken coral palace · 2 the clockwork forge · 3 the hall of nightmare mirrors
+    'tl14': ('dark wet teal sea floor sand with small pebbles, tiny pink coral bits and faint glowing sea moss, low contrast, no repeating pattern',
+             'old sunken palace floor of worn pale stone tiles with teal algae in the cracks and small inlaid shells',
+             'broken stone tile edge covered with seaweed and coral over wet sand'),
+    'tl15': ('dark soot black forge floor of packed ash and coal dust with tiny glowing orange embers, low contrast, no repeating pattern',
+             'riveted dark iron floor plates with brass bolts and thin glowing orange cracks of heat',
+             'bent iron plate edge with brass rivets over ash'),
+    'tl16': ('deep black and indigo void floor with faint swirling violet mist, low contrast, no repeating pattern',
+             'polished black glass floor tiles with thin silver frames and faint violet reflections',
+             'cracked silver-framed glass edge fading into violet mist'),
     'tl12': ('deep dark blue starry night sky void with tiny twinkling stars and faint violet nebula', 'path of pale gold crystal tiles glowing with starlight', 'glowing gold edge with drifting stardust'),
 }
 KEY = (sys.argv[1:] or ['tl10'])[0]

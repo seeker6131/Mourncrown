@@ -40,6 +40,8 @@ WINGS = {   # tier: L = Legend (no aura) · S = SL (thin aura, code) · X = Limi
     'x_conq': 'a left wing and a right wing standing far apart with empty space between them, each wing built from many long floating swords and spears of fallen enemies fanned out like feathers, dark blackened steel blades with glowing molten gold edges, a torn royal crimson banner cloth hanging from the top wing bone, small gold crown spikes along the top',
     's_veil': 'two long flowing wings made of tattered black mourning veil lace, thin silver chains draped across the lace, small pale violet soul flames flickering along the ragged lower edges, silver thorn ornaments on the wing bones',
     's_bone': 'two skeleton wings: bare bone wing frames like a dragon skeleton, long thin ivory bones with visible joints and finger bones, NO feathers, NO membrane, the empty spaces between the bones filled with transparent cold teal green ghost fire, small dark silver crown spikes on the top joints',
+    # ⚔ the team dungeon's shard shop (director 11 Dec): only from the team dungeon — never a box / wheel / shop elsewhere
+    'x_trio': 'a left wing and a right wing standing far apart with empty space between them, each wing built from three layered bands of feathers in three colours: glowing teal coral-pearl feathers on top, molten orange brass-forged metal feathers in the middle, violet cracked mirror-glass feathers at the bottom, thin silver lines joining the three bands',
     'x_fallen': 'large fallen angel wings, the left wing pure white feathers and the right wing pure black feathers, a thin golden edge on both',
 }
 # the other views (W, SW, NW = mirrored E, SE, NE). Colours come from the approved front picture (color_image).
