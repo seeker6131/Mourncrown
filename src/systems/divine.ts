@@ -329,5 +329,9 @@ type SS = GameState & { sslWk?: { w: number; n: number } };
 export const sslWeekLeft = (s: GameState, now = Date.now()) => { const g = (s as SS).sslWk; return SSL_WEEK_MAX - (g && g.w === weekId(now) ? g.n : 0); };
 /** (server) a divine boss fell with this hero's share: may an SSL come (D1 decides after — sslGrant)? */
 export const sslWant = (s: GameState, n: number, share: number, rnd: () => number, now = Date.now()) => !!SSL_DROP[n] && sslWeekLeft(s, now) > 0 && rnd() < SSL_DROP[n] * Math.max(0, Math.min(1, share));
+/** (director 11 Dec, never announced: "SSL may drop from common monsters") a tiny chance on any common monster kill —
+ *  the same weekly caps (1 a hero, the server's week total shared with the divine bosses) decide after (server/worker.ts sslGrant) */
+export const SSL_MOB = 1 / 1_500_000;
+export const sslMobWant = (s: GameState, rnd: () => number, now = Date.now()) => sslWeekLeft(s, now) > 0 && rnd() < SSL_MOB;
 /** (server) count this character's SSL for the week */
 export function sslTake(s: GameState, now = Date.now()) { const w = weekId(now), g = (s as SS).sslWk; (s as SS).sslWk = { w, n: (g && g.w === w ? g.n : 0) + 1 }; }

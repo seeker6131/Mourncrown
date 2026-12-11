@@ -17,7 +17,7 @@ import { wpnConvert } from '../systems/wpnConvert';
 import { gearFuse } from '../systems/gearFuse';
 import { PVP, isPvp, PVP_LAND, dungeonHpK, HEAVEN, isHeaven, HEAVEN_LAND, heavenStage, HEAVEN_REQ, HEAVEN_MON, FPK, isFpk, FPK_LAND, fpkTier, isDivine, divIdx, DIV_LANDS, DIV_REQ_LV, SKY, isSky, SKY_CUR, skyLand } from '../world/stages';
 import { paraView } from '../systems/paragon';
-import { divMob, divK, OLD_DIV, divinePower, divMapOf, divPayK, DIV_PAY_MIN, DIV_HEART_K, GOD_DROP, GOD_OFF, sslWant, godWeekTake, godPiece, godGear, forgeSlot, forgeCrown, skyOf, skyMaxTier, skyMob, skyBoss, skyReq, skyLoot, skyGold, SKY_LV, SKY_RUNS, SKY_NEED, SKY_MIN_MS, SKY_SECS } from '../systems/divine';
+import { divMob, divK, OLD_DIV, divinePower, divMapOf, divPayK, DIV_PAY_MIN, DIV_HEART_K, GOD_DROP, GOD_OFF, sslWant, sslMobWant, godWeekTake, godPiece, godGear, forgeSlot, forgeCrown, skyOf, skyMaxTier, skyMob, skyBoss, skyReq, skyLoot, skyGold, SKY_LV, SKY_RUNS, SKY_NEED, SKY_MIN_MS, SKY_SECS } from '../systems/divine';
 import { FPK_MON, FPK_BOSS_LOOT, FPK_NO_PAY, FPK_GATE } from '../systems/fpk';
 import { PVP_REQ, PVP_FEE, PVP_GOLD, PVP_MON_HP, PVP_GATE, clearWarBag, warBag } from '../systems/pvp';
 import { brRound } from '../systems/br';
@@ -426,6 +426,7 @@ export const handlers = {
     if (isDivine(n) && !base.animal && c.rnd() < divMapOf(n)!.feather * (sp.elite ? 5 : 1) * divPayK(divinePower(s), n)) { give('mat_feather', 1); r.mats.push({ id: 'mat_feather', qty: 1 }); }   // 🪶 (systems/divine.ts)   // (💠 Fallen Heaven, Lv100+)
     if (!base.animal && !isPvp(n) && !isTower(n) && c.rnd() < (isHeaven(n) ? SBOX_DROP_HEAVEN : SBOX_DROP) * payOf(n, !!a.boss)) (r as { sboxWant?: number }).sboxWant = 1;   // (🎁 a Secret Box now and then on any monster map — the server's daily total decides: Player.sboxGrant)
     if (!base.animal && !isPvp(n) && !isTower(n)) { const e = eggDrop(s, eggKillWant(c.rnd, !!a.boss, !!sp.elite), c.now); if (e) (r as { eggs?: number }).eggs = e; }   // (🥚 the egg event: systems/eggEvent.ts)
+    if (!base.animal && !isPvp(n) && !isTower(n) && sslMobWant(s, c.rnd, c.now)) (r as { sslTry?: number }).sslTry = n;   // (🌈 director 11 Dec: SSL from common monsters too — D1's weekly count decides: Player.sslGrant)
     if (!base.animal) questKill(s, a.kind);   // (23 Nov audit: the elder's "kill N" quests were never counted — nothing called this)
     // ☀ daily tasks count HERE, on the server (23 Nov audit: they were only counted on the device, so they never finished)
     const daily: DailyTask[] = base.animal ? [] : [...dailyProgress(s, 'kill', 1, c.now), ...(a.boss || bounty ? dailyProgress(s, 'boss', 1, c.now) : [])];

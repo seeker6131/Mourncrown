@@ -2578,7 +2578,8 @@ export class Player {
     if (!row || Number(row.v) > cap) return;   // (the week's pieces so far are all out)
     const lsets = Object.values(LAND_SET), set = !setBlocked(st, now) && Math.random() < SSL_SET ? lsets[Math.floor(Math.random() * lsets.length) % lsets.length] : undefined;
     const slot = GEAR_SLOTS[Math.floor(Math.random() * GEAR_SLOTS.length) % GEAR_SLOTS.length], b = pickBase(Math.random, 5, st.cls, slot), g = makeGear(Math.random, b.id, SSL);
-    if (!addLootMail(st, { from: '🌈 แดนเทพ', title: `SSL! ${b.name}`, text: 'ของระดับ SSL — หายากที่สุดในเกม ทั้งเซิร์ฟออกเพียงไม่กี่ชิ้นต่อสัปดาห์' }, [{ id: b.id, qty: 1, rar: g.rar, aff: g.aff, ...(set ? { set } : {}) }], now)) return;
+    const mob = n < 510 || n > 540;   // (🌈 director 11 Dec: a common monster's SSL — Player.act 'kill')
+    if (!addLootMail(st, { from: mob ? '🌈 มอนสเตอร์' : '🌈 แดนเทพ', title: `SSL! ${b.name}`, text: 'ของระดับ SSL — หายากที่สุดในเกม ทั้งเซิร์ฟออกเพียงไม่กี่ชิ้นต่อสัปดาห์' }, [{ id: b.id, qty: 1, rar: g.rar, aff: g.aff, ...(set ? { set } : {}) }], now)) { await this.env.DB.prepare('UPDATE kv SET v = CAST(v AS INTEGER) - 1, at = ?2 WHERE k = ?1 AND CAST(v AS INTEGER) > 0').bind(k, now).run().catch(() => null); return; }   // (no letter: the week's count back)
     sslTake(st, now); r.ssl = { id: b.id, ...(set ? { set } : {}) }; out.own.mail = (st as { mail?: unknown }).mail as never; this.dirty = true;
     await flag(this.env, this.id, 'ssl', `${b.id}${set ? ' set ' + set : ''} map ${n} (week ${row.v}/${cap})`);
     const name = String((st as { name?: string }).name ?? 'ผู้เล่น');
@@ -3328,7 +3329,7 @@ export class Player {
       : m.name === 'tdScroll' ? await this.tdScroll()
       : gid && GUILD_ACTS.has(m.name) ? await this.guildAct(gid, m.name, m.args) : (this.arenaClosed = m.name === 'enterMap' && isArena(Number((m.args as { n?: number })?.n)) && !isAdminId(this.env, this.id) ? arenaPhase(await arenaOf(this.env), Date.now()) === 'closed' : false, this.run(m.name, m.args));
     this.eAdd(m.name, eb);
-    if (m.name === 'kill') await this.sboxGrant(out);
+    if (m.name === 'kill') { await this.sboxGrant(out); await this.sslGrant(out); }
     if (m.name === 'dungeonClear') await this.luckyGrant(out);
     if (Object.keys(out.own).length) { await this.later(); await this.eFlush(); if (SAVE_NOW.has(m.name)) await this.persist(); }   // (🐞 4 Dec: costly actions are written at once — a restart within 30 s lost nothing else, but could lose these)
     ws.send(JSON.stringify({ t: 'r', q: m.q, ...out }));

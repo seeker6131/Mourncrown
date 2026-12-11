@@ -66,3 +66,14 @@ describe('MATK line on gear (director 5 Dec, option ข)', () => {
     const m = gain('mage'); expect(m.atk).toBe(m.atk0);               // a mage keeps it as MATK
   });
 });
+
+describe('🌈 SSL from common monsters (director 11 Dec)', () => {
+  it('a tiny chance, only while the hero still has this week\'s piece', async () => {
+    const { sslMobWant, SSL_MOB } = await import('../src/systems/divine');
+    const s = newGameState(); const now = Date.now();
+    expect(SSL_MOB).toBeGreaterThan(0); expect(SSL_MOB).toBeLessThan(1e-5);
+    expect(sslMobWant(s, () => 0, now)).toBe(true);
+    expect(sslMobWant(s, () => 0.5, now)).toBe(false);
+    sslTake(s, now); expect(sslMobWant(s, () => 0, now)).toBe(false);
+  });
+});
