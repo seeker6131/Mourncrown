@@ -9,6 +9,8 @@ import { addItem, countItem, removeItem } from './inventory';
 import { itemDef } from '../data/items';
 import { addLootMail, type MailLoot } from './mail';
 import { weekId } from './weekCount';
+import { mountsOf } from './mounts';
+import type { MountId } from '../data/mounts';
 
 export const TD_MAPS = [561, 562, 563] as const;
 export const isTeamDng = (n: number) => n === 561 || n === 562 || n === 563;
@@ -89,9 +91,10 @@ export function giveOrMail(s: GameState, items: Record<string, number>, from: st
 
 // ── the team shop (shards → goods) ───────────────────────────────────────────────────────────────────────────────
 export const TD_WING = 'x_trio';
-export interface TdGood { id: string; name: string; cost: number; item?: string; qty?: number; wing?: string; /** at most this many a week */ wk?: number }
+export interface TdGood { id: string; name: string; cost: number; item?: string; qty?: number; wing?: string; mount?: MountId; /** at most this many a week */ wk?: number }
 export const TD_SHOP: TdGood[] = [
   { id: 'wing', name: 'ปีกสามสายสัมพันธ์', cost: 600, wing: TD_WING },
+  { id: 'squid', name: 'หมึกยักษ์ทะเลลึก', cost: 900, mount: 'squid' },   // (🐙 director 11 Dec: one per account)
   { id: 'box', name: 'กล่องดันทีม', cost: 40, item: TD_BOX, qty: 1, wk: 10 },
   { id: 'feather', name: 'ขนนกเทวา ×5', cost: 30, item: 'mat_feather', qty: 5, wk: 5 },
   { id: 'skylight', name: 'ผลึกแสงสวรรค์ ×2', cost: 45, item: 'mat_skylight', qty: 2, wk: 5 },
@@ -106,11 +109,12 @@ export const tdBoughtThisWeek = (s: GameState, id: string, now: number) => tdWee
 /** buy one good: everything checked before the shards are taken; the good is given before they are */
 export function tdBuy(s: GameState, id: string, now: number): { ok: true; good: TdGood } | { refused: string } {
   const g = tdGood(id); if (!g) return { refused: 'what' };
-  if (g.wing && wingsOf(s).includes(g.wing)) return { refused: 'owned' };
+  if ((g.wing && wingsOf(s).includes(g.wing)) || (g.mount && mountsOf(s).includes(g.mount))) return { refused: 'owned' };
   if (countItem(s, TD_SHARD) < g.cost) return { refused: 'shards' };
   const b = tdWeek(s, now);
   if (g.wk && (b[g.id] ?? 0) >= g.wk) return { refused: 'week' };
   if (g.wing) wingsOf(s).push(g.wing);
+  else if (g.mount) mountsOf(s).push(g.mount);
   else if (g.item && !addItem(s, g.item, g.qty ?? 1)) return { refused: 'bag' };
   removeItem(s, TD_SHARD, g.cost); b[g.id] = (b[g.id] ?? 0) + 1;
   return { ok: true, good: g };

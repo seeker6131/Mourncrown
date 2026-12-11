@@ -409,7 +409,7 @@ export class Panels implements GuildHost {
         use: () => { setWing(s, w.id); if (cosOn(s, 'pet')) act('cosmetic', { k: 'pet', on: false }); }, off: () => { setWing(s, null); } });
     } else {
       const ride = mountOn(s), black = !!activeHorseSkin(s);
-      for (const id of [...MOUNT_ORDER, 'rocket' as MountId]) {   // (🚀 the rocket: listed only for whoever owns it — the admin; never tradable: not in MOUNT_ORDER below)
+      for (const id of [...MOUNT_ORDER, 'rocket' as MountId, 'squid' as MountId]) {   // (🚀 the rocket: listed only for whoever owns it — the admin; never tradable: not in MOUNT_ORDER below)
         if (!hasMount(s, id)) continue;
         const d = MOUNTS[id], vs: (string | null)[] = id === 'horse' && cosOwned(s, 'horse') ? [null, 'horse_black'] : [null];
         for (const skin of vs) list.push({ id: id + (skin ?? ''), name: skin ? '🐴 ม้าดำนิล' : d.name, desc: `💨 วิ่งเร็วขึ้น ${Math.round((rideSpeed(d.speed, skin) - 1) * 100)}%\n${skin ? 'ม้าศึกสีดำนิล — เร็วกว่าม้าปกติ' : d.desc}`, tex: `m_${d.key}_idle`, frame: 1, tint: skin ? SKIN_TINT[skin] : undefined,

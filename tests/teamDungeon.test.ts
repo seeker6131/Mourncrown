@@ -87,6 +87,14 @@ describe('⚔ team shop + box', () => {
     const l2 = countItem(s, TD_SHARD);
     expect(tdBuy(s, 'wing', NOW)).toEqual({ refused: 'owned' }); expect(countItem(s, TD_SHARD)).toBe(l2);
   });
+  it('🐙 the squid mount: one per account, shards taken once', () => {
+    const s = hero(); addItem(s, TD_SHARD, 899);
+    expect(tdBuy(s, 'squid', NOW)).toEqual({ refused: 'shards' }); expect(countItem(s, TD_SHARD)).toBe(899);
+    addItem(s, TD_SHARD, 1000);
+    expect((tdBuy(s, 'squid', NOW) as { ok: boolean }).ok).toBe(true);
+    expect((s as { mounts?: string[] }).mounts).toEqual(['squid']); expect(countItem(s, TD_SHARD)).toBe(999);
+    expect(tdBuy(s, 'squid', NOW)).toEqual({ refused: 'owned' }); expect(countItem(s, TD_SHARD)).toBe(999);
+  });
   it('a full bag refuses before the shards go', () => {
     const s = hero(); addItem(s, TD_SHARD, 100);
     for (let i = 0; s.inventory.length < 400 && i < 400; i++) if (!addItem(s, 'wood_sword', 1)) break;

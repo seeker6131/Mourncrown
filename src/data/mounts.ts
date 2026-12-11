@@ -2,7 +2,7 @@
 // and the game seats the hero's own picture on it (world/mount.ts), so every hero form rides every mount.
 // The dragon is LIMITED and rare: earned only by playing (bounty lords, season #1) — never sold, since it is faster
 // (no pay-to-win). The horse is bought with gold (a gold sink).
-export type MountId = 'horse' | 'dragon' | 'wolf' | 'bear' | 'stag' | 'panther' | 'gdragon' | 'rocket';
+export type MountId = 'horse' | 'dragon' | 'wolf' | 'bear' | 'stag' | 'panther' | 'gdragon' | 'rocket' | 'squid';
 /** seat: per direction (S, SE, E, NE, N, NW, W, SW) the point in the mount picture (px of its frame) where the rider's hips go */
 export interface MountDef { id: MountId; name: string; key: string; speed: number; scale: number; seat: [number, number][]; /** per direction, extra parts of the animal drawn in front of the rider: [x0, x1, y0] rects (the head / neck when it is on the near side); the body under the saddle is always in front */ front?: [number, number, number][][]; desc: string; price?: { gold: number; lv: number }; limited?: string; fire?: boolean; /** flies (px above the ground): the flap loops even standing still, the shadow stays on the ground */ fly?: number; /** 🚀 per direction, the engine nozzle in the picture (px of its frame): the game's exhaust flame comes out there, away from the seat */ jet?: [number, number][] }
 export const MOUNTS: Record<MountId, MountDef> = {
@@ -23,6 +23,10 @@ export const MOUNTS: Record<MountId, MountDef> = {
   rocket: { id: 'rocket', name: 'จรวดซิ่งอวกาศ', key: 'mt_rocket2', speed: 1.65, scale: 1.0, fly: 5, desc: '🚀 จรวดพ่นไฟ ลอยเหนือพื้น วิ่งเร็วขึ้น 65%',   // (director 30 Nov: the fastest in the game — the red dragon's 1.5 + 10%; ~178 px/s, under the room's 250 cap)
     seat: [[42, 42], [47, 42], [47, 36], [45, 34], [42, 38], [41, 34], [40, 36], [40, 40]],   // (director 30 Nov, in the game: "sits too high / toward the tail" — the middle of the body, between nozzle and nose)
     jet: [[42, 12], [18, 26], [11, 46], [32, 62], [42, 61], [53, 62], [76, 42], [73, 30]] },   // (30 Nov: S / N redrawn straight — tools/gen_rotfix.py)
+  // 🐙 (director 11 Dec) the team dungeon's shard shop only, one per account, never tradable (not in MOUNT_ORDER); the speed of
+  //  the red dragon; the rider sits on the saddle band on top of its head, read by eye on tools/mount_grid.py
+  squid: { id: 'squid', name: 'หมึกยักษ์ทะเลลึก', key: 'mt_squid', speed: 1.5, scale: 0.62, fly: 4, limited: 'ร้านเศษตราทีม (ดันเจี้ยนพิเศษ)', desc: '🐙 หมึกยักษ์เรืองแสงจากทะเลลึก หนวดพลิ้ว ลอยเหนือพื้น วิ่งเร็วขึ้น 50%',
+    seat: [[61, 42], [64, 44], [60, 47], [58, 42], [61, 39], [63, 42], [64, 47], [58, 44]] },
 };
 export const MOUNT_ORDER: MountId[] = ['horse', 'dragon', 'wolf', 'bear', 'stag', 'panther', 'gdragon'];
 /** a bounty lord drops the dragon this rarely (never shown to players) */

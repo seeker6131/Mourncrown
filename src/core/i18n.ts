@@ -166,6 +166,7 @@ const EN: Record<string, string> = {
   'ยาเพิ่มพลัง': 'Strength Tonic', 'ยาเกราะเหล็ก': 'Ironhide Tonic', 'ยาปัญญา': 'Wisdom Tonic', 'นาน 30 นาที': 'for 30 min', 'วาร์ปกลับหมู่บ้าน...': 'Returning to the village...', 'ทำงานแล้ว': 'is active',
   'อาหารในคลัง': 'Food in store', 'วันนี้': 'today', 'ได้รับอาวุธเริ่มต้น:': 'Starter weapon received:',
   // ⚔ the team dungeon (director 11 Dec)
+  'หมึกยักษ์ทะเลลึก': 'Abyssal Giant Squid', '🐙 หมึกยักษ์เรืองแสงจากทะเลลึก หนวดพลิ้ว ลอยเหนือพื้น วิ่งเร็วขึ้น 50%': '🐙 A glowing giant squid from the deep sea, flowing tentacles, hovers above the ground, runs 50% faster', '1 ไอดี / 1 ตัว': '1 per account',
   'ดันเจี้ยนพิเศษ (ทีม) / กล่องดันทีม': 'Special Dungeon (Team) / Team Chest', 'ดันเจี้ยนพิเศษ (ทีม) / ร้านเศษตราทีม': 'Special Dungeon (Team) / Team Shard Shop',
   'เศษตราทีม': 'Team Shards',
   'กล่องดันทีม': 'Team Chest',

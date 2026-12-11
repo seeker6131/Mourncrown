@@ -57,10 +57,10 @@ export function teamShop(s: GameState) {
   const draw = () => {
     b.innerHTML = `<div style="font-size:15px;text-align:center;color:#7ae8d0">🛒 ${tr('ร้านเศษตราทีม')}</div><div style="text-align:center;margin:3px 0 6px">${iconUrl('td_shard') ? `<img src="${iconUrl('td_shard')}" style="width:20px;height:20px;vertical-align:middle;image-rendering:pixelated">` : '🔷'} ${tr('เศษตราทีม')} <b style="color:#9affd8">${countItem(s, TD_SHARD)}</b></div>`;
     for (const g of TD_SHOP) {
-      const have = countItem(s, TD_SHARD), used = tdBoughtThisWeek(s, g.id, now), owned = !!g.wing && ((s as { wings?: string[] }).wings ?? []).includes(g.wing);
+      const have = countItem(s, TD_SHARD), used = tdBoughtThisWeek(s, g.id, now), owned = (!!g.wing && ((s as { wings?: string[] }).wings ?? []).includes(g.wing)) || (!!g.mount && ((s as { mounts?: string[] }).mounts ?? []).includes(g.mount));
       const ok = have >= g.cost && !owned && !(g.wk && used >= g.wk), w = g.wing ? WING_BY_ID[g.wing] : null;
       const ic = g.item ? iconUrl(itemDef(g.item).icon) : '';
-      b.appendChild(btn(`${ic ? `<img src="${ic}" style="width:22px;height:22px;vertical-align:middle;image-rendering:pixelated"> ` : w ? '🪽 ' : ''}<b>${tr(g.name)}</b>${w ? ` <span style="color:#ff9aff">[Limited]</span>` : ''} <span style="float:right">🔷 ${g.cost}</span><br><span style="opacity:.8;font:500 11px system-ui">${owned ? tr('มีแล้ว') : g.wk ? `${tr('สัปดาห์นี้')} ${used}/${g.wk}` : w ? tr('มีเฉพาะร้านนี้เท่านั้น') : ''}</span>`,
+      b.appendChild(btn(`${ic ? `<img src="${ic}" style="width:22px;height:22px;vertical-align:middle;image-rendering:pixelated"> ` : w ? '🪽 ' : g.mount ? '🐙 ' : ''}<b>${tr(g.name)}</b>${w || g.mount ? ` <span style="color:#ff9aff">[Limited]</span>` : ''}${g.mount ? ` <span style="color:#9affd8">${tr('1 ไอดี / 1 ตัว')}</span>` : ''} <span style="float:right">🔷 ${g.cost}</span><br><span style="opacity:.8;font:500 11px system-ui">${owned ? tr('มีแล้ว') : g.wk ? `${tr('สัปดาห์นี้')} ${used}/${g.wk}` : w ? tr('มีเฉพาะร้านนี้เท่านั้น') : ''}</span>`,
         'linear-gradient(135deg,#1a4a44,#0c201e)', async () => {
           const r = await actServer('tdBuy', { id: g.id }) as { refused?: string };
           if (r?.refused) { sfx.error(); bus.emit(EV.TOAST, tdRefuse(r.refused), '#ff8a6a'); return; }
