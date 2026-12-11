@@ -222,6 +222,7 @@ export const ITEMS: Record<string, ItemDef> = {
   // ⚔ the team dungeon (director 11 Dec — systems/teamDungeon.ts): its own currency and box, never traded
   td_shard: { id: 'td_shard', name: 'เศษตราทีม', type: 'material', icon: 'td_shard', desc: 'ได้จากดันเจี้ยนพิเศษ (ทีม) • แลกของที่ร้านเศษตราทีม (ปีกพิเศษ วัตถุดิบหายาก กล่องดันทีม) • ซื้อขาย/แลกเปลี่ยนไม่ได้', price: 0, rarity: 4, stack: true, bound: true },
   td_box: { id: 'td_box', name: 'กล่องดันทีม', type: 'material', icon: 'td_box', desc: 'ได้จากดันเจี้ยนพิเศษ (ทีม) และร้านเศษตราทีม • เปิดที่ร้านเศษตราทีม ลุ้นปีกสามสายสัมพันธ์ / หัวใจเทพ / ของหายาก • ซื้อขาย/แลกเปลี่ยนไม่ได้', price: 0, rarity: 4, stack: true, bound: true },
+  td_scroll: { id: 'td_scroll', name: 'ม้วนพลังสายสัมพันธ์', type: 'material', icon: 'td_scroll', desc: 'ใช้ระหว่างลุยดันเจี้ยนพิเศษ (ทีม) • ทั้งทีมโจมตีแรงขึ้น 25% นาน 60 วินาที (ใช้ซ้อนกันไม่ได้) • ได้จากร้านเศษตราทีม • ซื้อขาย/แลกเปลี่ยนไม่ได้', price: 0, rarity: 4, stack: true, bound: true },
   mana_shard: { id: 'mana_shard', name: 'ผลึกมานา', type: 'material', icon: 'shard', desc: 'ใช้ในการตีบวกอุปกรณ์', price: 40, rarity: 1, stack: true },
 };
 // apply the rarity stat tables to every piece of gear (stats written in the item list above are replaced)

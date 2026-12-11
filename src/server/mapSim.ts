@@ -37,7 +37,7 @@ export interface RaidRun {
   kills: Record<string, number>; done: boolean; won: boolean; told: boolean; /** heroes who fell: out until the end (director: no coming back to help) */ fallen: Set<string>;
 }
 /** ⚔ the team dungeon's run as the room runs it (systems/teamDungeon.ts) */
-export interface TeamRun { at: number; end: number; k: number; lv: number; wave: number; boss: boolean; bossSid: number; done: boolean; won: boolean; told: boolean; /** heroes who hit anything this run (the pay goes to them) */ hit: Set<string>; endT: number }
+export interface TeamRun { /** 📜 the bond scroll runs until (ms) */ bf?: number; at: number; end: number; k: number; lv: number; wave: number; boss: boolean; bossSid: number; done: boolean; won: boolean; told: boolean; /** heroes who hit anything this run (the pay goes to them) */ hit: Set<string>; endT: number }
 /** what a tick wants told: a swing that lands on one player, an effect everyone sees */
 export interface SimEvents { atk: { to: string; sid: number; k: 'hit' | 'shot' | 'special' | 'charge' | 'stun' | 'blast' }[]; fx: { sid: number; k: 'special' | 'charge'; x: number; y: number }[]; wb: { k: 'warn' | 'spawn' | 'leave' | 'shield' | 'broken' | 'rage' | 'blast'; sid: number; key: string; name: string; x: number; y: number }[] }
 /** one monster for the players' games: sid, key, kind, boss, elite, x, y, dir, moving, attacking, max HP, HP, level, roaming boss */

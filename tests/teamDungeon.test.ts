@@ -4,7 +4,8 @@ import { describe, it, expect } from 'vitest';
 import { startNewGame } from '../src/core/save';
 import { handlers, useMem, newMem } from '../src/server/handlers';
 import { MapSim, type Grid, type SimPlayer } from '../src/server/mapSim';
-import { tdEnter, tdOf, tdBuy, tdBoxOpen, tdTeamK, tdMobHpK, tdBossHpK, TD_SHARD, TD_BOX, TD_WING, TD_WAVES, TD_START_MS, TD_SECS, tdRoom, tdPartyOfRoom } from '../src/systems/teamDungeon';
+import { tdEnter, tdOf, tdBuy, tdBoxOpen, tdTeamK, tdMobHpK, tdBossHpK, TD_SHARD, TD_BOX, TD_WING, TD_WAVES, TD_START_MS, TD_SECS, tdRoom, tdPartyOfRoom, tdScrollCheck, tdDmgK, tdClear, TD_SCROLL, TD_BUFF } from '../src/systems/teamDungeon';
+import { nameColorCode, activeSquidPet } from '../src/systems/cosmetics';
 import { addItem, countItem } from '../src/systems/inventory';
 import type { GameState } from '../src/core/state';
 
@@ -94,6 +95,31 @@ describe('⚔ team shop + box', () => {
     expect((tdBuy(s, 'squid', NOW) as { ok: boolean }).ok).toBe(true);
     expect((s as { mounts?: string[] }).mounts).toEqual(['squid']); expect(countItem(s, TD_SHARD)).toBe(999);
     expect(tdBuy(s, 'squid', NOW)).toEqual({ refused: 'owned' }); expect(countItem(s, TD_SHARD)).toBe(999);
+  });
+  it('🌊 name colour + 🐙 baby squid: one each per account, worn at once', () => {
+    const s = hero(); addItem(s, TD_SHARD, 2000);
+    expect((tdBuy(s, 'name', NOW) as { ok: boolean }).ok).toBe(true);
+    expect((s as { nameColors?: string[] }).nameColors).toEqual(['sea']); expect(nameColorCode(s)).toBe(2);
+    const n1 = countItem(s, TD_SHARD); expect(tdBuy(s, 'name', NOW)).toEqual({ refused: 'owned' }); expect(countItem(s, TD_SHARD)).toBe(n1);
+    expect((tdBuy(s, 'pet', NOW) as { ok: boolean }).ok).toBe(true);
+    expect((s as { pets?: string[] }).pets).toContain('squid'); expect(activeSquidPet(s)).toBe(true);
+    expect(tdBuy(s, 'pet', NOW)).toEqual({ refused: 'owned' });
+  });
+  it('📜 bond scroll: only in an open run, holding one; the damage it adds', () => {
+    const s = hero();
+    expect(tdScrollCheck(s, NOW)).toEqual({ refused: 'run' });
+    tdOf(s, NOW).cur = { n: 562, at: NOW, party: 'p1' };
+    expect(tdScrollCheck(s, NOW)).toEqual({ refused: 'scroll' });
+    addItem(s, TD_SCROLL, 1);
+    expect(tdScrollCheck(s, NOW)).toEqual({ room: tdRoom(562, 'p1'), n: 562 });
+    expect(countItem(s, TD_SCROLL)).toBe(1);   // (checking takes nothing)
+    expect(tdDmgK(4, 1000)).toBeCloseTo(tdTeamK(4) * TD_BUFF.k); expect(tdDmgK(4, 0)).toBe(tdTeamK(4));
+    tdOf(s, NOW).cur!.paid = true; expect(tdScrollCheck(s, NOW)).toEqual({ refused: 'run' });
+  });
+  it('🎖 titles at 10 / 50 / 100 runs won', () => {
+    const s = hero(), ts: string[] = []; let got: (string | null)[] = [];
+    for (let i = 0; i < 100; i++) got.push(tdClear(s, NOW, ts));
+    got = got.filter(Boolean); expect(got).toEqual(['td10', 'td50', 'td100']); expect(ts).toEqual(['td10', 'td50', 'td100']);
   });
   it('a full bag refuses before the shards go', () => {
     const s = hero(); addItem(s, TD_SHARD, 100);

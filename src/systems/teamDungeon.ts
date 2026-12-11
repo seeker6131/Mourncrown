@@ -10,6 +10,7 @@ import { itemDef } from '../data/items';
 import { addLootMail, type MailLoot } from './mail';
 import { weekId } from './weekCount';
 import { mountsOf } from './mounts';
+import { grantSeaName } from './cosmetics';
 import type { MountId } from '../data/mounts';
 
 export const TD_MAPS = [561, 562, 563] as const;
@@ -26,6 +27,10 @@ export const TD_STAGE_K = [1, 1.3, 1.65];
 /** the monsters' level: the party's average level, never under 30, never over 150, +4 a stage */
 export const tdLevel = (lvs: number[], n: number) => Math.max(TD_LV, Math.min(150, Math.round(lvs.reduce((a, b) => a + b, 0) / Math.max(1, lvs.length)))) + 4 * tdIdx(n);
 /** ⚔ the team's damage bonus by heroes in the room (director: "the fuller the team, the more damage") */
+/** 📜 the bond scroll (director 11 Dec): used inside a run, the whole team hits harder for a while — one at a time */
+export const TD_SCROLL = 'td_scroll', TD_BUFF = { ms: 60000, k: 1.25 };
+/** the team's damage now: the party bonus × the scroll while it runs */
+export const tdDmgK = (heroes: number, buffLeftMs: number) => tdTeamK(heroes) * (buffLeftMs > 0 ? TD_BUFF.k : 1);
 export const tdTeamK = (n: number) => [1, 1, 1.15, 1.3, 1.45][Math.max(0, Math.min(4, Math.floor(n) || 0))];
 /** the monsters' / boss's HP: grows with the party, slower than the party's damage (×players ×tdTeamK) */
 export const tdMobHpK = (n: number) => 1 + 0.45 * (Math.max(1, Math.min(4, n)) - 1);
@@ -37,7 +42,7 @@ export const tdPartyOfRoom = (room: string) => /^m56[123]-([a-z0-9]+)$/i.exec(ro
 
 // ── the hero's day ───────────────────────────────────────────────────────────────────────────────────────────────
 export interface TdRun { n: number; at: number; party: string; paid?: boolean }
-export interface TdState { day: string; done: number[]; cur?: TdRun; wk?: number; bought?: Record<string, number> }
+export interface TdState { day: string; done: number[]; cur?: TdRun; wk?: number; bought?: Record<string, number>; /** runs won, ever (the titles) */ cl?: number }
 type S = GameState & { tdg?: TdState; wings?: string[] };
 const wingsOf = (s: GameState) => ((s as S).wings ??= []);
 export function tdOf(s: GameState, now: number): TdState {
@@ -45,6 +50,14 @@ export function tdOf(s: GameState, now: number): TdState {
   if (!st.tdg) st.tdg = { day: d, done: [] };
   if (st.tdg.day !== d) { st.tdg.day = d; st.tdg.done = []; }
   return st.tdg;
+}
+/** 🎖 titles for runs won (director 11 Dec) — ids in SPECIAL_TITLES */
+export const TD_TITLES: [number, string][] = [[10, 'td10'], [50, 'td50'], [100, 'td100']];
+/** count one run won; returns a title just earned (or null) */
+export function tdClear(s: GameState, now: number, titles: string[]): string | null {
+  const t = tdOf(s, now); t.cl = (t.cl ?? 0) + 1;
+  for (const [n, id] of TD_TITLES) if (t.cl >= n && !titles.includes(id)) { titles.push(id); return id; }
+  return null;
 }
 export const tdLeft = (s: GameState, now: number) => Math.max(0, TD_RUNS - tdOf(s, now).done.length);
 /** a run still open (its room may still pay): entered within the time + a margin */
@@ -91,7 +104,7 @@ export function giveOrMail(s: GameState, items: Record<string, number>, from: st
 
 // ── the team shop (shards → goods) ───────────────────────────────────────────────────────────────────────────────
 export const TD_WING = 'x_trio';
-export interface TdGood { id: string; name: string; cost: number; item?: string; qty?: number; wing?: string; mount?: MountId; /** at most this many a week */ wk?: number }
+export interface TdGood { id: string; name: string; cost: number; item?: string; qty?: number; wing?: string; mount?: MountId; /** 🌊 a name colour */ name2?: 'sea'; /** 🐾 a pet */ pet?: 'squid'; /** at most this many a week */ wk?: number }
 export const TD_SHOP: TdGood[] = [
   { id: 'wing', name: 'ปีกสามสายสัมพันธ์', cost: 600, wing: TD_WING },
   { id: 'squid', name: 'หมึกยักษ์ทะเลลึก', cost: 900, mount: 'squid' },   // (🐙 director 11 Dec: one per account)
@@ -101,20 +114,34 @@ export const TD_SHOP: TdGood[] = [
   { id: 'godheart', name: 'หัวใจเทพร่วงหล่น ×1', cost: 160, item: 'mat_godheart', qty: 1, wk: 1 },
   { id: 'core', name: 'แก่นโบราณ ×3', cost: 25, item: 'ancient_core', qty: 3, wk: 5 },
   { id: 'abyss', name: 'ผลึกอเวจี ×1', cost: 35, item: 'abyss_shard', qty: 1, wk: 5 },
+  { id: 'scroll', name: 'ม้วนพลังสายสัมพันธ์ ×1', cost: 40, item: TD_SCROLL, qty: 1, wk: 3 },   // (📜 the whole team, one run)
+  { id: 'name', name: 'สีชื่อฟ้าทะเลลึก', cost: 300, name2: 'sea' },   // (🌊 one per account)
+  { id: 'pet', name: 'หมึกจิ๋ว', cost: 450, pet: 'squid' },   // (🐙 one per account)
   { id: 'sbox', name: 'กล่องลับเทวา ×1', cost: 50, item: 'secret_box', qty: 1, wk: 3 },
 ];
 export const tdGood = (id: string) => TD_SHOP.find(g => g.id === id) ?? null;
 function tdWeek(s: GameState, now: number) { const t = tdOf(s, now), w = weekId(now); if (t.wk !== w) { t.wk = w; t.bought = {}; } return t.bought ??= {}; }
 export const tdBoughtThisWeek = (s: GameState, id: string, now: number) => tdWeek(s, now)[id] ?? 0;
+/** one-per-account goods already owned */
+export const tdOwned = (s: GameState, g: TdGood) => !!((g.wing && wingsOf(s).includes(g.wing)) || (g.mount && mountsOf(s).includes(g.mount)) || (g.name2 && ((s as S & { nameColors?: string[] }).nameColors ?? []).includes(g.name2)) || (g.pet && ((s as S & { pets?: string[] }).pets ?? []).includes(g.pet)));
+/** 📜 may this hero read a bond scroll now: in an open run, holding one (nothing taken here) */
+export function tdScrollCheck(s: GameState, now: number): { room: string; n: number } | { refused: string } {
+  const t = tdOf(s, now), cur = t.cur;
+  if (!cur || !tdOpen(cur, now)) return { refused: 'run' };
+  if (countItem(s, TD_SCROLL) < 1) return { refused: 'scroll' };
+  return { room: tdRoom(cur.n, cur.party), n: cur.n };
+}
 /** buy one good: everything checked before the shards are taken; the good is given before they are */
 export function tdBuy(s: GameState, id: string, now: number): { ok: true; good: TdGood } | { refused: string } {
   const g = tdGood(id); if (!g) return { refused: 'what' };
-  if ((g.wing && wingsOf(s).includes(g.wing)) || (g.mount && mountsOf(s).includes(g.mount))) return { refused: 'owned' };
+  if (tdOwned(s, g)) return { refused: 'owned' };
   if (countItem(s, TD_SHARD) < g.cost) return { refused: 'shards' };
   const b = tdWeek(s, now);
   if (g.wk && (b[g.id] ?? 0) >= g.wk) return { refused: 'week' };
   if (g.wing) wingsOf(s).push(g.wing);
   else if (g.mount) mountsOf(s).push(g.mount);
+  else if (g.name2) grantSeaName(s);
+  else if (g.pet) { const p = s as S & { pets?: string[] }; p.pets = [...(p.pets ?? []), g.pet]; }
   else if (g.item && !addItem(s, g.item, g.qty ?? 1)) return { refused: 'bag' };
   removeItem(s, TD_SHARD, g.cost); b[g.id] = (b[g.id] ?? 0) + 1;
   return { ok: true, good: g };

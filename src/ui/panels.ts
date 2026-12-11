@@ -30,7 +30,7 @@ import { brRound, brNext } from '../systems/br';
 import { WINGS, WING_BY_ID, wingSpeed, TIER_NAME, TIER_COL } from '../data/wings';
 import { activeWing, ownsWing, setWing, wingsOf, WSLOT_OPEN, WSLOT_LTD, WSLOT_PRICE, WSLOT_PRICE10, SLOT_SHARD, SLOT_SHARDS, SLOT_ELIXIR, SLOT_MOUNTS, SLOT_FILL, GOOD_IDS, type WPrize, type MPrize } from '../systems/wings';
 import { ensureAllWings } from '../world/wingView';
-import { ensureFox, FOX_KEY, SNAKE_KEY, FAIRY_KEY } from '../world/petFox';
+import { ensureFox, FOX_KEY, SNAKE_KEY, FAIRY_KEY, SQUID_KEY } from '../world/petFox';
 import { openPara } from './paraDom';
 import { itemGuide } from '../systems/itemGuide';
 import { paraView } from '../systems/paragon';
@@ -401,6 +401,12 @@ export class Panels implements GuildHost {
         if (!ui.textures.exists(FAIRY_KEY)) ensureFox(ui, () => { if (this.cur === 'bag') this.rebuild(); }, 'fairy');
         list.push({ id: 'fairy', name: '🧚 นางฟ้าดวงดาว', desc: 'บินตามตัวละคร โปรยแสงดาว ผู้เล่นคนอื่นเห็น\n🤝 รางวัลชวนเพื่อน', tex: FAIRY_KEY, frame: 0, emoji: '🧚', on: !(s as { fairyOff?: boolean }).fairyOff,
           use: () => act('fairy', { on: true }), off: () => act('fairy', { on: false }) });
+      }
+      // 🐙 the team shop's baby squid: floats at the other shoulder
+      if (((s as { pets?: string[] }).pets ?? []).includes('squid')) {
+        if (!ui.textures.exists(SQUID_KEY)) ensureFox(ui, () => { if (this.cur === 'bag') this.rebuild(); }, 'squid');
+        list.push({ id: 'squidpet', name: '🐙 หมึกจิ๋ว', desc: 'ลอยตามตัวละคร ผู้เล่นคนอื่นเห็น\n⚔ ร้านเศษตราทีม (ดันเจี้ยนพิเศษ)', tex: SQUID_KEY, frame: 0, emoji: '🐙', on: !(s as { squidOff?: boolean }).squidOff,
+          use: () => act('squidPet', { on: true }), off: () => act('squidPet', { on: false }) });
       }
       // 🪽 wings (the slot machine): float, flap, walk faster
       const owned = WINGS.filter(w => ownsWing(s, w.id));
@@ -841,7 +847,7 @@ export class Panels implements GuildHost {
   /** mounts: the horse for gold, the limited fire dragon from playing; choose what you ride */
   buildMounts(c: Phaser.GameObjects.Container) {
     const s = S(), ui = this.ui, k = this.k, on = mountOn(s);
-    const kinds = (['pet', 'horse', 'name'] as CosKind[]).filter(q => cosOwned(s, q)), aura = stormAuraLeft(s), extra = kinds.length || aura ? 40 : 0;
+    const kinds = (['pet', 'horse', 'name', 'sea'] as CosKind[]).filter(q => cosOwned(s, q)), aura = stormAuraLeft(s), extra = kinds.length || aura ? 40 : 0;
     const W = Math.min(560, ui.VW - 16), H = 270 + extra, { x, y, g } = this.window(c, W, H, '🐎 สัตว์ขี่');
     c.add(k.text(x + 16, y + 30, 'ขี่แล้ววิ่งเร็วขึ้น • ฮีโร่ทุกร่างขึ้นขี่ได้ • ตี/ใช้สกิล/เก็บของ = ลงจากหลังชั่วครู่ แล้วขึ้นขี่ต่อเอง • ในอาคารลงเดิน', 8, '#9ad8ff', { wordWrap: { width: W - 32 } }));
     const cw = (W - 44) / 2;
@@ -862,7 +868,7 @@ export class Panels implements GuildHost {
     });
     // ✨ the diamond wheel's looks (systems/cosmetics.ts): each on / off
     if (extra) {
-      const ry = y + H - 46, NAMES: Record<CosKind, string> = { pet: '⛈ เมฆพายุ', horse: '🐴 สกินม้าดำนิล', name: '🏷 ชื่อสีทอง' };
+      const ry = y + H - 46, NAMES: Record<CosKind, string> = { pet: '⛈ เมฆพายุ', horse: '🐴 สกินม้าดำนิล', name: '🏷 ชื่อสีทอง', sea: '🌊 ชื่อฟ้าทะเลลึก' };
       c.add(k.text(x + 16, ry, '✨ ของพิเศษ', 9, '#ffe7a0'));
       const bw = Math.min(150, (W - 110) / Math.max(1, kinds.length));
       kinds.forEach((q, i) => { const isOn = cosOn(s, q); c.add(k.button(x + 92 + i * (bw + 6), ry - 4, bw, 22, `${NAMES[q]}: ${isOn ? 'เปิด' : 'ปิด'}`, () => { act('cosmetic', { k: q, on: !isOn }); sfx.click(); bus.emit(EV.STATE_CHANGED); saveGame(s); this.rebuild(); }, { size: 8.5, color: isOn ? 0x1f4a2a : 0x3a2a2a })); });

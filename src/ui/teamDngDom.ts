@@ -1,11 +1,14 @@
 // ⚔ The team dungeon's windows (director 11 Dec): the door (three stages, today's runs, the party), the team shop (shards →
 // the team wing, rare materials, the team box) and the result of a cleared run. Numbers from systems/teamDungeon.ts — the
 // same the server uses; chances are never shown.
+import { SPECIAL_TITLES } from '../data/achievements';
 import { tr } from '../core/i18n';
 import type { GameState } from '../core/state';
 import { TD_LANDS } from '../world/stages';
-import { TD_MAPS, TD_LV, TD_MIN, TD_MAX, TD_RUNS, TD_SHOP, TD_SHARD, TD_BOX, tdOf, tdBoughtThisWeek } from '../systems/teamDungeon';
+import { TD_MAPS, TD_LV, TD_MIN, TD_MAX, TD_RUNS, TD_SHOP, TD_SHARD, TD_BOX, tdOf, tdBoughtThisWeek, tdOwned } from '../systems/teamDungeon';
 import { countItem } from '../systems/inventory';
+import { TD_SCROLL, TD_BUFF } from '../systems/teamDungeon';
+import { tdNow, tdBuffLeft } from '../net/teamDng';
 import { itemDef } from '../data/items';
 import { iconUrl } from '../core/gameRef';
 import { actServer } from '../net/client';
@@ -29,7 +32,7 @@ const btn = (html: string, bg: string, f: () => void, on = true) => {
   q.onclick = f; return q;
 };
 const ICON = ['🐚', '⚙', '🪞'], COL = ['linear-gradient(135deg,#1a5a5a,#0c2a2e)', 'linear-gradient(135deg,#7a3a10,#2e1406)', 'linear-gradient(135deg,#4a2a7a,#1a0e2e)'];
-const REF: Record<string, string> = { level: `ต้องเลเวล ${TD_LV}+`, party: 'ต้องอยู่ในปาร์ตี้ (2-4 คน)', few: 'ปาร์ตี้ต้องมีอย่างน้อย 2 คน', done: 'ด่านนี้ลงไปแล้ววันนี้', left: 'วันนี้ลงครบ 3 ครั้งแล้ว', map: 'ไม่มีด่านนี้', offline: 'ต้องออนไลน์', shards: 'เศษตราทีมไม่พอ', week: 'ซื้อครบสัปดาห์นี้แล้ว', owned: 'มีปีกนี้แล้ว', bag: 'กระเป๋าเต็ม', none: 'ไม่มีกล่องดันทีม', rate: 'ช้าลงหน่อย', td: 'ต้องเข้าผ่านประตูดันเจี้ยนทีม' };
+const REF: Record<string, string> = { scroll: 'ไม่มีม้วนพลังสายสัมพันธ์', active: 'ม้วนพลังยังทำงานอยู่', wait: 'รอให้ดันเริ่มก่อน', level: `ต้องเลเวล ${TD_LV}+`, party: 'ต้องอยู่ในปาร์ตี้ (2-4 คน)', few: 'ปาร์ตี้ต้องมีอย่างน้อย 2 คน', done: 'ด่านนี้ลงไปแล้ววันนี้', left: 'วันนี้ลงครบ 3 ครั้งแล้ว', map: 'ไม่มีด่านนี้', offline: 'ต้องออนไลน์', shards: 'เศษตราทีมไม่พอ', week: 'ซื้อครบสัปดาห์นี้แล้ว', owned: 'มีปีกนี้แล้ว', bag: 'กระเป๋าเต็ม', none: 'ไม่มีกล่องดันทีม', rate: 'ช้าลงหน่อย', td: 'ต้องเข้าผ่านประตูดันเจี้ยนทีม' };
 export const tdRefuse = (r: string) => tr(REF[r] ?? 'ทำไม่ได้ตอนนี้');
 
 /** the door: three stages, each once a day; only a party of 2-4 (every member goes in on their own run) */
@@ -57,10 +60,10 @@ export function teamShop(s: GameState) {
   const draw = () => {
     b.innerHTML = `<div style="font-size:15px;text-align:center;color:#7ae8d0">🛒 ${tr('ร้านเศษตราทีม')}</div><div style="text-align:center;margin:3px 0 6px">${iconUrl('td_shard') ? `<img src="${iconUrl('td_shard')}" style="width:20px;height:20px;vertical-align:middle;image-rendering:pixelated">` : '🔷'} ${tr('เศษตราทีม')} <b style="color:#9affd8">${countItem(s, TD_SHARD)}</b></div>`;
     for (const g of TD_SHOP) {
-      const have = countItem(s, TD_SHARD), used = tdBoughtThisWeek(s, g.id, now), owned = (!!g.wing && ((s as { wings?: string[] }).wings ?? []).includes(g.wing)) || (!!g.mount && ((s as { mounts?: string[] }).mounts ?? []).includes(g.mount));
+      const have = countItem(s, TD_SHARD), used = tdBoughtThisWeek(s, g.id, now), owned = tdOwned(s, g), one = !!(g.wing || g.mount || g.name2 || g.pet);
       const ok = have >= g.cost && !owned && !(g.wk && used >= g.wk), w = g.wing ? WING_BY_ID[g.wing] : null;
       const ic = g.item ? iconUrl(itemDef(g.item).icon) : '';
-      b.appendChild(btn(`${ic ? `<img src="${ic}" style="width:22px;height:22px;vertical-align:middle;image-rendering:pixelated"> ` : w ? '🪽 ' : g.mount ? '🐙 ' : ''}<b>${tr(g.name)}</b>${w || g.mount ? ` <span style="color:#ff9aff">[Limited]</span>` : ''}${g.mount ? ` <span style="color:#9affd8">${tr('1 ไอดี / 1 ตัว')}</span>` : ''} <span style="float:right">🔷 ${g.cost}</span><br><span style="opacity:.8;font:500 11px system-ui">${owned ? tr('มีแล้ว') : g.wk ? `${tr('สัปดาห์นี้')} ${used}/${g.wk}` : w ? tr('มีเฉพาะร้านนี้เท่านั้น') : ''}</span>`,
+      b.appendChild(btn(`${ic ? `<img src="${ic}" style="width:22px;height:22px;vertical-align:middle;image-rendering:pixelated"> ` : w ? '🪽 ' : g.mount ? '🐙 ' : g.name2 ? '🌊 ' : g.pet ? '🐙 ' : ''}<b>${tr(g.name)}</b>${one ? ` <span style="color:#ff9aff">[Limited]</span>` : ''}${one && !w ? ` <span style="color:#9affd8">${tr('1 ไอดี / 1 ตัว')}</span>` : ''} <span style="float:right">🔷 ${g.cost}</span><br><span style="opacity:.8;font:500 11px system-ui">${owned ? tr('มีแล้ว') : g.wk ? `${tr('สัปดาห์นี้')} ${used}/${g.wk}` : w ? tr('มีเฉพาะร้านนี้เท่านั้น') : ''}</span>`,
         'linear-gradient(135deg,#1a4a44,#0c201e)', async () => {
           const r = await actServer('tdBuy', { id: g.id }) as { refused?: string };
           if (r?.refused) { sfx.error(); bus.emit(EV.TOAST, tdRefuse(r.refused), '#ff8a6a'); return; }
@@ -82,15 +85,42 @@ export function teamShop(s: GameState) {
 }
 
 /** a cleared run: what this hero got (from the Player object — the room paid it) */
-bus.on('net:tdres', (r: { n?: number; gold?: number; exp?: number; items?: Record<string, number>; gear?: { id: string; rar: number }[]; mailed?: boolean } | null) => {
+bus.on('net:tdres', (r: { n?: number; gold?: number; exp?: number; items?: Record<string, number>; gear?: { id: string; rar: number }[]; mailed?: boolean; title?: string | null; cl?: number } | null) => {
   if (!r || !r.n) return;
   const { o, b } = box('mc-tdres', 380), i = Math.max(0, Math.min(2, r.n - 561));
   b.innerHTML = `<div style="font-size:17px;text-align:center;color:#ffe680">🏆 ${tr('ผ่านดันเจี้ยนทีม!')}</div><div style="text-align:center;opacity:.9;margin:2px 0 8px">${ICON[i]} ${tr(TD_LANDS[i].name)}</div>`
     + `<div style="margin:4px 0">💰 ${(r.gold ?? 0).toLocaleString()} ${tr('ทอง')} • ✨ ${(r.exp ?? 0).toLocaleString()} EXP</div>`
     + `<div style="margin:4px 0">${lootLine(r.items ?? {})}</div>`
     + `<div style="margin:4px 0">${(r.gear ?? []).map(g => `<span style="margin-right:6px">⚔ ${tr(itemDef(g.id).name)}</span>`).join('')}</div>`
-    + (r.mailed ? `<div style="color:#ffd08a;font:500 11.5px system-ui">📬 ${tr('กระเป๋าเต็ม — บางส่วนส่งเข้ากล่องจดหมาย')}</div>` : '');
+    + (r.mailed ? `<div style="color:#ffd08a;font:500 11.5px system-ui">📬 ${tr('กระเป๋าเต็ม — บางส่วนส่งเข้ากล่องจดหมาย')}</div>` : '')
+    + (r.title ? `<div style="margin:6px 0;text-align:center;color:#ff9aff;font:700 14px system-ui">🎖 ${tr('ได้ฉายาใหม่')}: ${tr(SPECIAL_TITLES[r.title] ?? r.title)}</div>` : '')
+    + (r.cl ? `<div style="text-align:center;opacity:.75;font:500 11px system-ui">${tr('ผ่านดันทีมแล้ว')} ${r.cl} ${tr('รอบ')} • ${tr('ฉายา')}: 10 / 50 / 100 ${tr('รอบ')}</div>` : '');
   const x = document.createElement('button'); x.textContent = tr('ตกลง');
   x.style.cssText = 'display:block;margin:8px auto 0;padding:6px 22px;border-radius:9px;border:1px solid #7ae8d0;background:#10302a;color:#e8fff8;font:700 13px system-ui;cursor:pointer';
   x.onclick = () => o.remove(); b.appendChild(x); sfx.levelUp?.();
 });
+
+/** 📜 the bond scroll button, on screen during a run while the hero holds one (the room says when it runs for the team) */
+let bfSeen = 0;
+export function tdScrollBtn(s: GameState | null) {
+  const t = tdNow.s, have = s ? countItem(s, TD_SCROLL) : 0, on = !!s && !!t && !!t.at && !t.done && have > 0;
+  let el = document.getElementById('mc-tdscroll') as HTMLButtonElement | null;
+  const left = tdBuffLeft();
+  if (left > 0 && tdNow.bfUntil !== bfSeen) { if (!bfSeen || Math.abs(tdNow.bfUntil - bfSeen) > 3000) { sfx.levelUp?.(); bus.emit(EV.TOAST, `📜 ${tr('ม้วนพลังสายสัมพันธ์! ทั้งทีมโจมตีแรงขึ้น 25%')}`, '#9affd8'); } bfSeen = tdNow.bfUntil; }
+  if (!on) { el?.remove(); return; }
+  if (!el) {
+    el = document.createElement('button'); el.id = 'mc-tdscroll';
+    el.style.cssText = 'position:fixed;left:10px;top:46%;z-index:40;padding:7px 10px;border-radius:12px;border:1px solid #7ae8d0;background:linear-gradient(135deg,#1a5a5a,#0c2a2e);color:#e8fff8;font:700 12px system-ui;cursor:pointer;box-shadow:0 0 10px #2ad8ff66';
+    el.onclick = async () => {
+      if (tdBuffLeft() > 0) { bus.emit(EV.TOAST, tdRefuse('active'), '#ff8a6a'); return; }
+      const r = await actServer('tdScroll', {}) as { refused?: string };
+      if (r?.refused) { sfx.error(); bus.emit(EV.TOAST, tdRefuse(r.refused), '#ff8a6a'); return; }
+      bus.emit(EV.STATE_CHANGED);
+    };
+    document.body.appendChild(el);
+  }
+  const ic = iconUrl('td_scroll');
+  el.innerHTML = `${ic ? `<img src="${ic}" style="width:20px;height:20px;vertical-align:middle;image-rendering:pixelated"> ` : '📜 '}${left > 0 ? `${Math.ceil(left / 1000)}s` : `${tr('ม้วนพลัง')} ×${have}`}`;
+  el.style.opacity = left > 0 ? '0.6' : '1';
+  el.title = tr('ทั้งทีมโจมตีแรงขึ้น 25% นาน 60 วินาที') + ` (${TD_BUFF.ms / 1000}s)`;
+}

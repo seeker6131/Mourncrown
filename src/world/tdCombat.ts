@@ -1,6 +1,6 @@
 import type { GameState } from '../core/state';
-import { isTeamDng, tdTeamK, TD_STAGE_K, tdIdx, TD_BOSS, TD_MOB } from '../systems/teamDungeon';
-import { tdHeroes } from '../net/teamDng';
+import { isTeamDng, tdDmgK, TD_STAGE_K, tdIdx, TD_BOSS, TD_MOB } from '../systems/teamDungeon';
+import { tdHeroes, tdBuffLeft } from '../net/teamDng';
 import { SKILL_ULT, SKILL_AT, SKILL_ROT } from './skillAt';
 import { fontText, fontOk, pixNum } from './dmgFont';
 /** how far above the hero's feet a kill's EXP / gold appears (over the name tag) */
@@ -930,7 +930,7 @@ export class Combat {
       if (amb > 0) { const d0 = derive(S()); if (!crit) dmg *= d0.critMul; dmg = Math.round(dmg * (1 + amb)); crit = true; fx2(this.s, 'fx_shadow_ambush', m.x, m.y - m.m.size * 0.45, 99990, 1.2); this.float(m.x, m.y - m.m.size - 22, 'ซุ่มโจมตี!', '#d0a0ff', 11); }
     }
     const dv = this.divNow(); if (dv) dmg = Math.max(1, Math.round(dmg * dv.k));   // (🌑 the one choke point: every hit, skill and auto alike)
-    if (isTeamDng(this.stage?.n ?? 0)) dmg = Math.max(1, Math.round(dmg * tdTeamK(tdHeroes())));   // (⚔ the team dungeon: the fuller the party here, the harder — the room allows the same)
+    if (isTeamDng(this.stage?.n ?? 0)) dmg = Math.max(1, Math.round(dmg * tdDmgK(tdHeroes(), tdBuffLeft())));   // (⚔ the team dungeon: the fuller the party here, the harder — the room allows the same)
     const net = this.live;
     const viaRoom = !!net && !m.local;
     if (viaRoom) { net!.dmg(m.sid, dmg); m.tgt = undefined; } else m.hp -= dmg;   // online the room takes the HP off and says when it dies
@@ -1114,7 +1114,7 @@ export class Combat {
   }
   dotHit(m: Mon, dmg: number) {
     const dv = this.divNow(); if (dv) dmg = Math.max(1, Math.round(dmg * dv.k));
-    if (isTeamDng(this.stage?.n ?? 0)) dmg = Math.max(1, Math.round(dmg * tdTeamK(tdHeroes())));
+    if (isTeamDng(this.stage?.n ?? 0)) dmg = Math.max(1, Math.round(dmg * tdDmgK(tdHeroes(), tdBuffLeft())));
     const viaRoom = !!this.live && !m.local;
     if (viaRoom) this.live!.dmg(m.sid, dmg); else m.hp -= dmg;
     this.dmgText(m.x + (Math.random() - 0.5) * 14, m.y - m.m.size * 0.55, dmg, DMG.bleed, false, false);

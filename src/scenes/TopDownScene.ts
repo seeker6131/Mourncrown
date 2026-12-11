@@ -12,7 +12,9 @@ import { skinShown, skinTry } from '../systems/skinGacha';
 import { trial, trialBegin, trialEnd, TRIAL_STAGE } from '../core/trial';
 import { adminForm } from '../systems/adminKit';
 import { trialBanner } from '../ui/skinShopDom';
-import { isTeamDng, tdRoom, tdTeamK } from '../systems/teamDungeon';
+import { isTeamDng, tdRoom, tdDmgK } from '../systems/teamDungeon';
+import { tdBuffLeft } from '../net/teamDng';
+import { tdScrollBtn } from '../ui/teamDngDom';
 import { tdNow } from '../net/teamDng';
 import { tdRefuse } from '../ui/teamDngDom';
 import Phaser from 'phaser';
@@ -155,8 +157,8 @@ import { SupPlate, plateOver, loadPlates } from '../world/supPlate';
 import { plateLook } from '../systems/seasonPass';
 import { headStack } from '../world/headStack';
 import { supTier, SUP_AURA_TIER } from '../systems/supporter';
-import { activeSnake, activeFairy } from '../systems/cosmetics';
-import { activePet, activeFox, activeNameColor, activeHorseSkin, auraOf, CLOUD_SPEED, rideSpeed } from '../systems/cosmetics';
+import { activeSnake, activeFairy, activeSquidPet } from '../systems/cosmetics';
+import { activePet, activeFox, nameColorCode, activeHorseSkin, auraOf, CLOUD_SPEED, rideSpeed } from '../systems/cosmetics';
 import { SERVER } from '../net/cloud';
 import { mountOn } from '../systems/mounts';
 import { MOUNTS } from '../data/mounts';
@@ -500,7 +502,7 @@ export class TopDownScene extends Phaser.Scene {
   /** riding a mount (world/mount.ts); fighting / gathering gets off for a moment */
   riding?: Riding; rideBlockT = 0; heroMoving = false;
   /** ⛈ the storm-cloud pet (systems/cosmetics.ts) and its lightning guide to the roaming boss */
-  homeArr?: Phaser.GameObjects.Graphics; homeTx?: Phaser.GameObjects.Text; homeTag?: Phaser.GameObjects.Text; pet?: StormCloud; fox?: FoxPet; snake?: FoxPet; fairy?: FoxPet; foxHuntAt = 0; foxSniffT = 0; foxSniffed = new Set<number>(); foxPoint: { sid: number; until: number; what: string } | null = null; foxArrow?: Phaser.GameObjects.Graphics; foxArrowTx?: Phaser.GameObjects.Text; guide?: Phaser.GameObjects.Graphics; guideTx?: Phaser.GameObjects.Text; heroTagGold = false;
+  homeArr?: Phaser.GameObjects.Graphics; homeTx?: Phaser.GameObjects.Text; homeTag?: Phaser.GameObjects.Text; pet?: StormCloud; fox?: FoxPet; snake?: FoxPet; fairy?: FoxPet; squidPet?: FoxPet; foxHuntAt = 0; foxSniffT = 0; foxSniffed = new Set<number>(); foxPoint: { sid: number; until: number; what: string } | null = null; foxArrow?: Phaser.GameObjects.Graphics; foxArrowTx?: Phaser.GameObjects.Text; guide?: Phaser.GameObjects.Graphics; guideTx?: Phaser.GameObjects.Text; heroTagGold = 0;
   /** 🗺 tapped on the big map: walking there by itself (any move of the stick / AUTO cancels it) */
   walkGoal: { x: number; y: number; key: object } | null = null; walkMark?: Phaser.GameObjects.Graphics;
   /** ⚔ the +5 / +10 weapon circle under the feet (world/upgRing.ts) */
@@ -703,6 +705,8 @@ export class TopDownScene extends Phaser.Scene {
         bus.emit(EV.TOAST, t.won ? `🏆 ${tr('ผ่านดันเจี้ยนทีม! กลับหมู่บ้านใน 10 วินาที')}` : `⌛ ${tr('หมดเวลา — ไม่ผ่าน กลับหมู่บ้านใน 10 วินาที')}`, t.won ? '#ffe680' : '#ff8a6a');
         this.time.delayedCall(10000, () => { if (this.sys.isActive() && isTeamDng(this.stageN)) this.scene.restart({ stage: 0 }); }); };
       bus.on('td:state', onTd); this.events.once('shutdown', () => bus.off('td:state', onTd));
+      const onSc = () => tdScrollBtn(this.sys.isActive() ? S() : null); bus.on('td:state', onSc); bus.on(EV.STATE_CHANGED, onSc);   // (📜 the bond scroll button)
+      this.events.once('shutdown', () => { bus.off('td:state', onSc); bus.off(EV.STATE_CHANGED, onSc); tdScrollBtn(null); });
     }
     { const offK = () => { this.peers?.destroy(); this.link?.close(); this.link = undefined; this.peers = undefined; };   // (📱 another device took the hero: this one leaves the map room — net/devices.ts)
       bus.on('net:kicked', offK); this.events.once('shutdown', () => bus.off('net:kicked', offK)); }
@@ -744,7 +748,7 @@ export class TopDownScene extends Phaser.Scene {
     this.events.once('shutdown', () => { this.peers?.destroy(); this.link?.close(); this.peers = undefined; this.link = undefined; });
     { const onPay = (e: { sid: number; r: ReturnType<typeof act<'kill'>> }) => this.combat.onPay(e.sid, e.r); bus.on('net:pay', onPay); this.events.once('shutdown', () => bus.off('net:pay', onPay)); }
     this.heroTag = this.add.text(0, 0, S().name ?? '', { fontFamily: 'sans-serif', fontSize: '7px', color: '#ffe7a0', stroke: '#1a1006', strokeThickness: 3, resolution: 6 }).setOrigin(0.5, 1).setDepth(99991); this.heroTag.setData('noTr', true).setText(S().name ?? '');
-    this.riding = undefined; this.rideBlockT = 0; this.homeArr = undefined; this.homeTx = undefined; this.homeTag = undefined; this.pet = undefined; this.fox = undefined; this.snake = undefined; this.fairy = undefined; this.foxHuntAt = 0; this.foxSniffT = 0; this.foxSniffed = new Set(); this.foxPoint = null; this.foxArrow = undefined; this.foxArrowTx = undefined; this.guide = undefined; this.guideTx = undefined; this.heroTagGold = false; this.walkGoal = null; this.walkMark = undefined; this.upgRing = undefined; this.autoRing = undefined; this.navGo = null; this.wingView = undefined; this.wingLift = 0; this.heroPlate = undefined;   // (scene objects are made anew on restart)
+    this.riding = undefined; this.rideBlockT = 0; this.homeArr = undefined; this.homeTx = undefined; this.homeTag = undefined; this.pet = undefined; this.fox = undefined; this.snake = undefined; this.fairy = undefined; this.squidPet = undefined; this.foxHuntAt = 0; this.foxSniffT = 0; this.foxSniffed = new Set(); this.foxPoint = null; this.foxArrow = undefined; this.foxArrowTx = undefined; this.guide = undefined; this.guideTx = undefined; this.heroTagGold = 0; this.walkGoal = null; this.walkMark = undefined; this.upgRing = undefined; this.autoRing = undefined; this.navGo = null; this.wingView = undefined; this.wingLift = 0; this.heroPlate = undefined;   // (scene objects are made anew on restart)
     { const st = S() as { supHide?: boolean }; this.supAura = !isPvp(this.stageN) && !st.supHide && supTier(S()) >= SUP_AURA_TIER ? fx2(this, 'fx_sup_aura', this.hero.x, this.hero.y, this.hero.y - 4, 0.7) ?? null : null; }   // (👑 supporter tier 3+: the gold aura at the feet)
     this.heroRing = fx2(this, 'fx_ring_hero', this.hero.x, this.hero.y, this.hero.y - 3, 0.42)?.setOrigin(0.5, 0.5).setAlpha(0.7).setVisible(false);
     if (this.stageN && !this.wild && !this.dungeon && !this.townRaid) this.time.delayedCall(300, () => this.joinRoom());
@@ -2433,7 +2437,7 @@ export class TopDownScene extends Phaser.Scene {
       if (!t || t.wait) return `⚔ ${L} • ${tr('รอเพื่อนในปาร์ตี้')} (${t?.n ?? 1}/2+)`;
       const left = Math.max(0, Math.ceil(((t.end ?? 0) - Date.now()) / 1000)), clock = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
       if (t.done) return t.won ? `⚔ ${L} • 🏆 ${tr('ผ่านแล้ว!')}` : `⚔ ${L} • ⌛ ${tr('ไม่ผ่าน')}`;
-      return `⚔ ${L} • ${t.boss ? `👹 ${tr('บอส!')}` : `${tr('คลื่น')} ${t.w}/${t.W} (${t.left})`} • ⏱ ${clock} • 👥 ${t.n} ${tr('ดาเมจ')} ×${tdTeamK(t.n).toFixed(2)}`;
+      return `⚔ ${L} • ${t.boss ? `👹 ${tr('บอส!')}` : `${tr('คลื่น')} ${t.w}/${t.W} (${t.left})`} • ⏱ ${clock} • 👥 ${t.n} ${tr('ดาเมจ')} ×${tdDmgK(t.n, tdBuffLeft()).toFixed(2)}${tdBuffLeft() > 0 ? ` 📜${Math.ceil(tdBuffLeft() / 1000)}s` : ''}`;
     }
     if (isDivine(this.stageN)) { const dv = this.combat.divNow(); return `🌑 ${tr(this.st.land.name)} CH ${HV_CH.n} • ${tr('มอน')} Lv${this.st.level}${dv ? ` • ⚜ ${dv.dp}/${dv.req} ×${dv.k.toFixed(2)}` : ''}`; }   // (🌑 the divine power against the map's, and what it does)
     const st = this.stageN ? STAGES[this.stageN - 1] : null; if (st) return `${mapName(st.n)} (มอน Lv${st.level})`;
@@ -2629,6 +2633,10 @@ export class TopDownScene extends Phaser.Scene {
     { const fw = activeFairy(s) && !this.dead;
       if (fw && !this.fairy) this.fairy = new FoxPet(this, h.x, h.y, true, 'fairy'); else if (!fw && this.fairy) { this.fairy.destroy(); this.fairy = undefined; }
       this.fairy?.update(h.x, h.y, this.dir, vis); }
+    // 🐙 the team shop's baby squid floating at the other shoulder
+    { const sw = activeSquidPet(s) && !this.dead;
+      if (sw && !this.squidPet) this.squidPet = new FoxPet(this, h.x, h.y, true, 'squid'); else if (!sw && this.squidPet) { this.squidPet.destroy(); this.squidPet = undefined; }
+      this.squidPet?.update(h.x, h.y, this.dir, vis); }
     // the guide: an arrow of lightning round the hero pointing at the boss (hidden once it is on screen nearby)
     const wb = want && this.stageN ? this.combat.wbAt : null, boss = wb ? this.combat.mons.find(m => m.sid === wb.sid && m.alive) : undefined;
     const bx = boss?.x ?? wb?.x ?? 0, by = boss?.y ?? wb?.y ?? 0, dist = wb ? Math.hypot(bx - h.x, by - h.y) : 0;
@@ -3980,7 +3988,7 @@ export class TopDownScene extends Phaser.Scene {
     this.updatePet(time); this.updateHomeArrow(time);
     if (this.link) {
       const s0 = S(), d0 = derive(s0);
-      this.link.pos({ x: Math.round(h.x), y: Math.round(h.y), d: this.dir, f: this.F.key, mv: this.heroMoving ? 1 : 0, hp: Math.round(100 * s0.hp / Math.max(1, d0.maxHp)), a: auraOf(s0, vipTier(s0)), r: this.riding?.id ?? '', lv: s0.level, pe: this.pet ? 1 : 0, fo: this.fox ? 1 : 0, nc: activeNameColor(s0) ? 1 : 0, sk: this.riding?.skin ? 1 : 0, wu: upgTier(weaponUpg(s0)), wg: this.wingView?.id ?? '', au: isPvp(this.stageN) ? '' : activeFAura(s0) ?? '', sn: activeSnake(s0) ? 1 : 0, fy: activeFairy(s0) ? 1 : 0 });
+      this.link.pos({ x: Math.round(h.x), y: Math.round(h.y), d: this.dir, f: this.F.key, mv: this.heroMoving ? 1 : 0, hp: Math.round(100 * s0.hp / Math.max(1, d0.maxHp)), a: auraOf(s0, vipTier(s0)), r: this.riding?.id ?? '', lv: s0.level, pe: this.pet ? 1 : 0, fo: this.fox ? 1 : 0, nc: nameColorCode(s0), sk: this.riding?.skin ? 1 : 0, wu: upgTier(weaponUpg(s0)), wg: this.wingView?.id ?? '', au: isPvp(this.stageN) ? '' : activeFAura(s0) ?? '', sn: activeSnake(s0) ? 1 : 0, fy: activeFairy(s0) ? 1 : 0, sq: activeSquidPet(s0) ? 1 : 0 });
       this.bots?.update();
       this.peers?.update(dt);
     }
@@ -3994,7 +4002,7 @@ export class TopDownScene extends Phaser.Scene {
       const s0 = S(); this.heroBar.clear();
       if (h.visible && fight) hpBar(this.heroBar, h.x, hs.bar, s0.hp / Math.max(1, derive(s0).maxHp), 24);
       const nm = accountName(); if (nm && s0.name !== nm) s0.name = nm;   // the server's name (it can arrive after the scene opened)
-      if (this.heroTag) { if (this.heroTag.text !== s0.name) this.heroTag.setText(s0.name ?? ''); const gold = !!activeNameColor(s0); if (gold !== this.heroTagGold) { this.heroTagGold = gold; nameStyle(this.heroTag, gold, '#ffe7a0', '#1a1006'); } this.heroTag.setPosition(Math.round(h.x), Math.round(hs.name)).setVisible(h.visible || !!this.riding);
+      if (this.heroTag) { if (this.heroTag.text !== s0.name) this.heroTag.setText(s0.name ?? ''); const gold = nameColorCode(s0); if (gold !== this.heroTagGold) { this.heroTagGold = gold; nameStyle(this.heroTag, gold, '#ffe7a0', '#1a1006'); } this.heroTag.setPosition(Math.round(h.x), Math.round(hs.name)).setVisible(h.visible || !!this.riding);
         // 👑 my supporter plate (not on the battlefield — director; hidden when I chose to hide it)
         const st = isPvp(this.stageN) || (s0 as { supHide?: boolean }).supHide ? 0 : supTier(s0), pl = isPvp(this.stageN) ? 0 : plateLook(s0);   // (🎟 the season plate / 🌋 a world boss grand title's plate, when worn)
         if ((st || pl) && !this.heroPlate) this.heroPlate = new SupPlate(this);

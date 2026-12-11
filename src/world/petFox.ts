@@ -6,9 +6,11 @@ import Phaser from 'phaser';
 import foxUrl from '../assets/td/pet_fox.webp?url';
 import snakeUrl from '../assets/td/pet_snake.webp?url';
 import fairyUrl from '../assets/td/pet_fairy.webp?url';
+import squidUrl from '../assets/td/pet_squid.webp?url';
 /** 🐍 the ground pets that use this walker: the season fox, the OBT gift snake (the same sheet layout) */
-export type GroundPet = 'fox' | 'snake' | 'fairy';   // (🧚 the fairy uses the same walker, flying a little above the ground)
-const SHEET: Record<GroundPet, { key: string; url: string; scale: number; fps: number }> = { fox: { key: 'pet_fox', url: foxUrl, scale: 0.5, fps: 14 }, snake: { key: 'pet_snake', url: snakeUrl, scale: 0.46, fps: 11 }, fairy: { key: 'pet_fairy', url: fairyUrl, scale: 0.56, fps: 12 } };
+export type GroundPet = 'fox' | 'snake' | 'fairy' | 'squid';   // (🧚 the fairy uses the same walker, flying a little above the ground)
+const SHEET: Record<GroundPet, { key: string; url: string; scale: number; fps: number }> = { fox: { key: 'pet_fox', url: foxUrl, scale: 0.5, fps: 14 }, snake: { key: 'pet_snake', url: snakeUrl, scale: 0.46, fps: 11 }, fairy: { key: 'pet_fairy', url: fairyUrl, scale: 0.56, fps: 12 },
+  squid: { key: 'pet_squid', url: squidUrl, scale: 0.5, fps: 9 } };   // (🐙 the team shop's baby squid, director 11 Dec: floats like the fairy)
 
 export const FOX_KEY = 'pet_fox';
 const FS = 64;
@@ -24,6 +26,7 @@ export function ensureFox(sc: Phaser.Scene, done: () => void = () => undefined, 
 }
 export const SNAKE_KEY = SHEET.snake.key;
 export const FAIRY_KEY = SHEET.fairy.key;
+export const SQUID_KEY = SHEET.squid.key;
 /** screen direction (0 = south … clockwise, the game's order) of a move */
 const dirOf = (dx: number, dy: number) => (Math.round(Math.atan2(dx, dy) / (Math.PI / 4)) + 8) % 8;
 
@@ -49,11 +52,12 @@ export class FoxPet {
   }
   constructor(public sc: Phaser.Scene, x: number, y: number, fancy = true, public kind: GroundPet = 'fox') {
     this.x = x; this.y = y;
+    if (kind === 'fairy') this.side = 1; else if (kind === 'squid') this.side = -1;   // (both out: one each side)
     this.sh = sc.add.ellipse(x, y, 16, 5, 0x000000, 0.22);
     ensureFox(sc, () => {
       if (this.dead) return;
       this.sp = sc.add.sprite(x, y, SHEET[kind].key, 0).setOrigin(0.5, 0.84).setScale(SHEET[kind].scale);
-      if (fancy && kind === 'fairy' && sc.textures.exists('fx_dot')) this.wisp = sc.add.particles(0, 0, 'fx_dot', { speedY: { min: 4, max: 12 }, speedX: { min: -5, max: 5 }, lifespan: 600, alpha: { start: 0.8, end: 0 }, scale: { start: 0.2, end: 0 }, tint: [0x8af0e0, 0xfff2b0], frequency: 140, blendMode: 'ADD' });   // (🧚 a little starlight falling from its wings)
+      if (fancy && (kind === 'fairy' || kind === 'squid') && sc.textures.exists('fx_dot')) this.wisp = sc.add.particles(0, 0, 'fx_dot', { speedY: { min: 4, max: 12 }, speedX: { min: -5, max: 5 }, lifespan: 600, alpha: { start: 0.8, end: 0 }, scale: { start: 0.2, end: 0 }, tint: [0x8af0e0, 0xfff2b0], frequency: 140, blendMode: 'ADD' });   // (🧚 a little starlight falling from its wings)
       if (fancy && kind === 'fox' && sc.textures.exists('fx_dot')) this.wisp = sc.add.particles(0, 0, 'fx_dot', { speedY: { min: -14, max: -6 }, speedX: { min: -4, max: 4 }, lifespan: 700, alpha: { start: 0.7, end: 0 }, scale: { start: 0.28, end: 0.05 }, tint: [0x8fd8ff, 0xffffff], frequency: 240, blendMode: Phaser.BlendModes.ADD });
     }, kind);
   }
@@ -91,11 +95,11 @@ export class FoxPet {
     if (this.mark) { if (now > this.markT) { this.mark.destroy(); this.mark = undefined; } else this.mark.setPosition(x, y - 26 - Math.abs(Math.sin(now / 90)) * 4).setDepth(y + 2); }
     this.sh.setPosition(x, y + 1).setDepth(y - 1).setVisible(visible);
     if (!this.sp) return;
-    if (this.kind === 'fairy') {   // 🧚 flies: above its shadow, bobbing, wings always beating (the 'walk' is its hover loop)
+    if (this.kind === 'fairy' || this.kind === 'squid') {   // 🧚🐙 flies: above its shadow, bobbing, wings always beating (the 'walk' is its hover loop)
       const fy = y - 16 + Math.round(Math.sin(now / 320) * 3);
       this.sh.setScale(0.6).setAlpha(0.6);
       this.sp.setPosition(x, fy).setDepth(y + 30).setVisible(visible);
-      const k = `fairy_w${this.d}`; if (this.sp.anims.currentAnim?.key !== k || !this.sp.anims.isPlaying) this.sp.play(k, true);
+      const k = `${this.kind}_w${this.d}`; if (this.sp.anims.currentAnim?.key !== k || !this.sp.anims.isPlaying) this.sp.play(k, true);
       this.wisp?.setPosition(x, fy - 6).setDepth(y + 29).setVisible(visible);
       return;
     }

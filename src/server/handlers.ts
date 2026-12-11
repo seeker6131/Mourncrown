@@ -5,7 +5,7 @@
 // unchanged (no Phaser, pure rules) with the player's state loaded from the database, and the client copy is deleted.
 // Rules here: never trust numbers from the client — only ids; check everything; random rolls happen here.
 import { asnWelcome } from '../systems/assassin';
-import { isTeamDng, tdIdx, tdOf, tdOpen, tdEnter, tdLeft, tdLoot, giveOrMail, tdBuy, tdBoxOpen, tdBoughtThisWeek, TD_SHOP, TD_SHARD, TD_LV, type TdParty } from '../systems/teamDungeon';
+import { isTeamDng, tdIdx, tdOf, tdOpen, tdEnter, tdLeft, tdLoot, giveOrMail, tdBuy, tdBoxOpen, tdClear, tdScrollCheck, TD_SCROLL, tdBoughtThisWeek, TD_SHOP, TD_SHARD, TD_LV, type TdParty } from '../systems/teamDungeon';
 import { eggDrop, eggKillWant, eggWbWant } from '../systems/eggEvent';
 import { potUpgrade } from '../systems/potions';
 import { sgRoll, sgSpark, sgView, skinWear, SKIN_OPEN, SKIN_EV, skinEvOn, sgSync } from '../systems/skinGacha';
@@ -26,7 +26,7 @@ import { DEV_TOOLS, WILD_ROOM_CAP, MAP_ROOM_CAP } from './config';
 import { fillRooms, pickRoom } from '../systems/rooms';
 import { startWar, warTick, warHit, warKill, warEnd, warDone } from '../systems/war';
 import { buyMount, selectMount, grantMount, hasMount } from '../systems/mounts';
-import { setCosmetic, setFox, setSnake, setFairy, type CosKind } from '../systems/cosmetics';
+import { setCosmetic, setFox, setSnake, setFairy, setSquidPet, type CosKind } from '../systems/cosmetics';
 import { foxHunt } from '../systems/foxPet';
 import { paraSpend, paraReset, treeSpend, treeReset, type ParaKey } from '../systems/paragon';
 import { offStart, offSettle, offCancel } from '../systems/offFarm';
@@ -53,7 +53,7 @@ import { energy, gatherMult, huntMult, clampRes } from '../systems/economy';
 import { applyKill, payOf } from '../systems/rewards';
 import { gatherReward, brew, type Vein, brewMany } from '../systems/alchemy';
 import { derive } from '../systems/stats';
-import { addItem, sellUid, sellJunk, tryUpgrade, dismantle, disBag, equip, unequipUid, useItem } from '../systems/inventory';
+import { addItem, countItem, removeItem, sellUid, sellJunk, tryUpgrade, dismantle, disBag, equip, unequipUid, useItem } from '../systems/inventory';
 import { dismantleYield, disMatch, autoDis } from '../systems/lootOpt';
 import { luckyReady, setBlocked, LUCKY_TRY } from '../systems/luckySet';
 import { spinWheel, openPick, WHEEL_OPEN } from '../systems/wheel';
@@ -595,6 +595,7 @@ export const handlers = {
   fox: (s: GameState, a: { on: boolean }) => setFox(s, !!a.on),
   snake: (s: GameState, a: { on: boolean }) => setSnake(s, !!a.on),
   fairy: (s: GameState, a: { on: boolean }) => setFairy(s, !!a.on),
+  squidPet: (s: GameState, a: { on: boolean }) => setSquidPet(s, !!a.on),
   foxHunt: (s: GameState, _a: Record<string, never>, c: Ctx) => foxHunt(s, mem.map, c.now),
   paraSpend: (s: GameState, a: { k: ParaKey; n?: number }) => paraSpend(s, a.k, a.n),   // (⭐ glory stars)
   offStart: (s: GameState, a: { n: number; tonic?: boolean }, c: Ctx) => offStart(s, a.n, c.now, a.tonic !== false),   // (🌙 offline farming)
@@ -781,6 +782,7 @@ export const handlers = {
     const n = Math.floor(Number(a?.n) || 0), t = tdOf(s, c.now), cur = t.cur;
     if (!isTeamDng(n) || !cur || cur.n !== n || !tdOpen(cur, c.now)) return no('run');
     cur.paid = true;
+    const title = tdClear(s, c.now, titlesOf(s));   // (🎖 10 / 50 / 100 runs won)
     const lv = Math.max(TD_LV, Math.min(160, Math.floor(Number(a.lv) || s.level))), L = tdLoot(n, Number(a.k) || 2, Number(a.secs) || 600, lv, c.rnd), i = tdIdx(n);
     const exp = Math.round(expToNext(Math.min(s.level, 99)) * 0.05 * (1 + 0.3 * i));
     s.gold += L.gold; gainExp(s, exp);
@@ -796,8 +798,13 @@ export const handlers = {
     }
     const m1 = toMail.length > 0 && !!addLootMail(s, { from: '⚔ ดันเจี้ยนพิเศษ (ทีม)', title: 'รางวัลดันทีม', text: 'กระเป๋าเต็ม — รางวัลมาอยู่ที่นี่' }, toMail, c.now);
     const m2 = giveOrMail(s, L.items, '⚔ ดันเจี้ยนพิเศษ (ทีม)', 'รางวัลดันทีม', c.now);
-    return { ok: true, n, gold: L.gold, exp, items: L.items, gear, mailed: m1 || m2, left: tdLeft(s, c.now) };
+    return { ok: true, n, gold: L.gold, exp, items: L.items, gear, mailed: m1 || m2, left: tdLeft(s, c.now), title, cl: t.cl ?? 0 };
   },
+  /** 📜 the bond scroll: may it be read now (nothing taken: the Player asks the room first) / take it (after the room said yes) */
+  /** (the Player object answers this one itself: it asks the run's room — offline it cannot) */
+  tdScroll(_s: GameState, _a: object) { return no('offline'); },
+  tdScrollCheck(s: GameState, _a: object, c: Ctx) { const r = tdScrollCheck(s, c.now); return 'refused' in r ? no(r.refused) : { ok: true, ...r }; },
+  tdScrollUse(s: GameState) { if (countItem(s, TD_SCROLL) < 1) return no('scroll'); removeItem(s, TD_SCROLL, 1); return { ok: true, left: countItem(s, TD_SCROLL) }; },
   /** ⚔ the team shop: shards → a good (checked before anything is taken) */
   tdBuy(s: GameState, a: { id: string }, c: Ctx) { if (!rateOk('tdBuy', 4, c.now)) return no('rate'); const r = tdBuy(s, String(a?.id ?? ''), c.now); return 'refused' in r ? no(r.refused) : { ok: true, id: r.good.id }; },
   tdBox(s: GameState, _a: object, c: Ctx) { if (!rateOk('tdBox', 4, c.now)) return no('rate'); const r = tdBoxOpen(s, c.rnd, c.now); return 'refused' in r ? no(r.refused) : r; },

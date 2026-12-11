@@ -50,6 +50,7 @@ JOBS = [
 ICONS = [
     ('td_shard', 'a sharp glowing shard of a team emblem, three colours swirling inside: teal, molten orange and violet'),
     ('td_box', 'an ornate dark chest bound with brass and coral with a glowing violet lock, three gems on the lid: teal, orange and violet'),
+    ('td_scroll', 'a rolled parchment scroll tied with a teal ribbon, three glowing runes on it in teal, orange and violet, soft magic glow'),   # (📜 the bond scroll, 11 Dec)
 ]
 def prop(key, desc, size, tail):
     out = os.path.join(D.PROPS, key + '.png')
