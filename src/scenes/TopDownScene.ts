@@ -184,6 +184,8 @@ import tl10Wang from '../assets/td/tl10_wang.png';
 import tl11Wang from '../assets/td/tl11_wang.png';
 import tl12Wang from '../assets/td/tl12_wang.png';
 import tl13Wang from '../assets/td/tl13b_wang.png';
+import tl5wWang from '../assets/td/tl5w_wang.png';   // (🌾 water for the haunted / snow lands' open fields)
+import tl6wWang from '../assets/td/tl6w_wang.png';
 import tl14Wang from '../assets/td/tl14_wang.png';   // (⚔ the team dungeon's three grounds)
 import tl15Wang from '../assets/td/tl15_wang.png';
 import tl16Wang from '../assets/td/tl16_wang.png';
@@ -308,7 +310,7 @@ export function queueTd(sc: Phaser.Scene, o: { gv: boolean; room?: boolean; stag
   if (o.stageN === ARENA) for (const [p, u] of Object.entries(DUEL_PNG)) { const k = 'duel_' + p.split('/').pop()!.replace('.webp', ''); if (!sc.textures.exists(k)) sc.load.image(k, u); }   // (⚔ the Golden Temple)
   if (!o.gv && !o.room && !o.stageN) for (const [p, u] of Object.entries(PLZ_PNG)) { const k = 'plz_' + p.split('/').pop()!.replace('.webp', ''); if (!sc.textures.exists(k)) sc.load.image(k, u); }   // (👑 the plazas)
   if (o.gv || o.room) for (const [p, u] of Object.entries(ROOM_PNG)) if (!sc.textures.exists(baseName(p))) sc.load.image(baseName(p), u);
-  const tiles: [string, string][] = [['td_tl1', tl1Wang], ['td_tl2', tl2Wang], ['td_tl3', tl3Wang], ['td_ft2', ft2Wang], ['td_ft3', ft3Wang], ['td_tl5', tl5Wang], ['td_tl6', tl6Wang], ['td_tl7', tl7Wang], ['td_tl8', tl8Wang], ['td_tl9', tl9Wang], ['td_tl10', tl10Wang], ['td_tl11', tl11Wang], ['td_tl12', tl12Wang], ['td_tl13', tl13Wang], ['td_tl14', tl14Wang], ['td_tl15', tl15Wang], ['td_tl16', tl16Wang]];
+  const tiles: [string, string][] = [['td_tl1', tl1Wang], ['td_tl2', tl2Wang], ['td_tl3', tl3Wang], ['td_ft2', ft2Wang], ['td_ft3', ft3Wang], ['td_tl5', tl5Wang], ['td_tl6', tl6Wang], ['td_tl7', tl7Wang], ['td_tl8', tl8Wang], ['td_tl9', tl9Wang], ['td_tl10', tl10Wang], ['td_tl11', tl11Wang], ['td_tl12', tl12Wang], ['td_tl13', tl13Wang], ['td_tl14', tl14Wang], ['td_tl15', tl15Wang], ['td_tl16', tl16Wang], ['td_tl5w', tl5wWang], ['td_tl6w', tl6wWang]];
   for (const [k, u] of tiles) if (!sc.textures.exists(k)) sc.load.image(k, u);
   // only the characters this scene shows: hero forms always; villagers + animals in the village;
   // the land's monsters, its boss (boss stages) and the wild game in a stage
@@ -549,12 +551,14 @@ export class TopDownScene extends Phaser.Scene {
     if (isArena(this.stageN)) { MW = 1280; MH = 896; }   // (⚔ the Golden Temple: one roundabout, everyone close)   // (🌋 the world boss's arena: small — walk in and there it is)
     if (this.townRaid) { MW = RAID_W; MH = RAID_H; }
     this.cave = undefined; this.divSegs = [];
+    this.openField = false; this.fieldWater = undefined; this.fieldBridges = []; this.fieldLakes = []; this.fieldRiver = undefined;   // (the scene survives a restart)
     if (this.wild) this.makeWild(); else if (this.dungeon) this.makeCave(this.tower ? towerLandIdx(TOWER_CUR.f) * 10 + 2 : (this.stageN - DUNGEON) * 10 + 2);
     else if (this.townRaid) { this.makeTrails(7); this.clearings = [...RAID_BLD.map(b => ({ x: b.x, y: b.y - 30, r: 150 })), { x: 768, y: 540, r: 300 }, { x: 768, y: 720, r: 220 }]; }   // (the five buildings stand in open ground)
     else if (isWbMap(this.stageN)) this.makeArena();
     else if (isArena(this.stageN)) { this.trailMain = () => MH / 2; this.trailOff = (x, y) => Math.abs(duelRing(x, y) - 1) * 100; this.clearings = []; this.ponds = []; }
     else if (isDivine(this.stageN) || isTeamDng(this.stageN)) this.makeDivine(this.stageN);
     else if (isSky(this.stageN)) this.makeSky();
+    else if (this.stageN >= 1 && this.stageN <= 50 && !this.dungeon) this.makeFields(this.stageN);   // (🌾 the 50 monster maps)
     else if (this.stageN) this.makeTrails(this.stageN);
   }
 
@@ -572,7 +576,7 @@ export class TopDownScene extends Phaser.Scene {
     this.combat = new Combat(this as never); this.rv = undefined; raidFlag.on = this.townRaid; raidFlag.wave = 0; this.events.once('shutdown', () => { raidFlag.on = false; });
     wbFlag.on = isWbMap(this.stageN); arenaFlag.on = isArena(this.stageN); fpkFlag.on = isFpk(this.stageN); this.fpkIn = this.time.now; if (fpkFlag.on && FPK_GATE.closed) this.time.delayedCall(300, () => { bus.emit(EV.TOAST, `🚫 ${tr('ดินแดนไร้กฎปิดอยู่')}`, '#ff8a6a'); this.scene.restart({ stage: 0 }); }); if (fpkFlag.on && !this.sys.game.device.input.touch) this.time.delayedCall(2500, () => bus.emit(EV.TOAST, `⌨ ${tr('คีย์ลัด: Space ตี • 1-4 สกิล • F1/F2 ยา • กด E ค้าง = ตีคน • R = ออโต้ตีคน • Q = ออโต้')}`, '#c8e8ff')); this.fpkLock = ''; this.pkOn = false; this.pkHold = false; this.pkAuto = false; this.fpkLockG = undefined; this.fpkLockT = undefined; document.getElementById('mc-fpk')?.remove(); if (fpkFlag.on) { const k = this.fpkHud().querySelector<HTMLDivElement>('#mc-fpk-k'); if (k) k.textContent = `👑 ${tr('บัลลังก์ว่าง — ล้มผู้เล่นเพื่อครอง')}`; } this.arenaOver = false; this.events.once('shutdown', () => { wbFlag.on = false; arenaFlag.on = false; fpkFlag.on = false; this.warMusic?.stop(); this.warMusic = undefined; document.getElementById('mc-arena')?.remove(); });
     if (wbFlag.on || arenaFlag.on) { this.warMusic = new WarMusic(); this.time.delayedCall(600, () => this.warMusic?.start()); }   // (🥁 director: war music in the boss room)
-    this.blocked = new Uint8Array((MW / CELL) * (MH / CELL)); this.hard = new Uint8Array(this.blocked.length); this.softProps = this.stageN > 0;
+    this.blocked = new Uint8Array((MW / CELL) * (MH / CELL)); this.hard = new Uint8Array(this.blocked.length); this.softProps = this.stageN > 0 || this.villageOpen;
     this.paintGround();
     this.animateWater();
     this.makePropTextures();
@@ -977,6 +981,7 @@ export class TopDownScene extends Phaser.Scene {
         const off = this.trailOff(x, y), n = this.tower ? towerLandIdx(TOWER_CUR.f) * 10 + 2 : this.dungeon ? (this.stageN - DUNGEON) * 10 + 2 : this.stageN;
         const g0 = this.st.land.ground;
         const clr = this.clearings.find(c => Math.hypot(x - c.x, (y - c.y) * 1.2) < c.r);
+        if (this.fieldWater) { if (this.fieldWater(x, y)) t = 'w'; else if (clr?.boss) t = 'c'; else if (g0 !== 'haunt' && (off < this.roadHalf(x, y) || this.plaza(x, y))) t = 'd'; V[j * VW + i] = t; continue; }   // (🌾 the open fields; the haunted trail art has raised root rims that read as walls: no paths there)
         if (off > 70 && this.ponds.some(c => Math.hypot(x - c.x, (y - c.y) * 1.3) < c.r)) t = 'w';
         else if (g0 === 'lava' && off > 80 && Math.abs(Math.sin(x / 130 + n) * Math.cos(y / 110 + n)) > 0.9) t = 'w';     // lava pools between the trails
         else if (g0 === 'dung' && off > 60 && (Math.abs(((x + n * 37) % 260) - 130) < 14 || Math.abs((y % 220) - 110) < 12)) t = 'w'; // sewer channels
@@ -1030,6 +1035,7 @@ export class TopDownScene extends Phaser.Scene {
     // other lands: 32px PixelLab sets — haunt TL5 (forest floor / leaf trail), snow TL6 (snow / ice path), lava TL7 (basalt / lava pools), dungeon TL8 (flagstones / water channel)
     const LAND: Record<string, { k: string; up: Ter[] } | undefined> = { heaven: { k: 'td_tl9', up: ['d', 'c'] }, div1: { k: 'td_tl10', up: ['d', 'c'] }, div2: { k: 'td_tl11', up: ['d', 'c'] }, div3: { k: 'td_tl12', up: ['d', 'c'] }, div4: { k: 'td_tl13', up: ['d', 'c'] }, td1: { k: 'td_tl14', up: ['d', 'c'] }, td2: { k: 'td_tl15', up: ['d', 'c'] }, td3: { k: 'td_tl16', up: ['d', 'c'] }, haunt: { k: 'td_tl5', up: ['d', 'c'] }, snow: { k: 'td_tl6', up: ['g', 'w'] }, lava: { k: 'td_tl7', up: ['w'] }, dung: { k: 'td_tl8', up: ['g', 'd', 'c'] } };
     const LS = LAND[land];
+    let landWater = false;
     if (LS) {
       const img = src(LS.k), T2 = 32;
       const drawT = (key: string, cx: number, cy: number) => {
@@ -1043,6 +1049,18 @@ export class TopDownScene extends Phaser.Scene {
       for (let cy = 0; cy < MH / T2; cy++) for (let cx = 0; cx < MW / T2; cx++) {
         const c = [vAt(cx * 2, cy * 2), vAt(cx * 2 + 2, cy * 2), vAt(cx * 2, cy * 2 + 2), vAt(cx * 2 + 2, cy * 2 + 2)];
         drawT(c.map(t => LS.up.includes(t) ? 'U' : 'L').join(''), cx, cy);
+      }
+      // (🌾 the haunted / snow lands' own sets have no water: rivers and lakes come from a second PixelLab set over them)
+      const WS = { haunt: 'td_tl5w', snow: 'td_tl6w' }[land as string];
+      if (WS && this.textures.exists(WS)) {
+        const wi = src(WS);
+        for (let cy = 0; cy < MH / T2; cy++) for (let cx = 0; cx < MW / T2; cx++) {
+          const c = [vAt(cx * 2, cy * 2), vAt(cx * 2 + 2, cy * 2), vAt(cx * 2, cy * 2 + 2), vAt(cx * 2 + 2, cy * 2 + 2)];
+          if (!c.includes('w')) continue;
+          const t = at[c.map(v => v === 'w' ? 'L' : 'U').join('')]; if (!t) continue;
+          ctx.clearRect(cx * T2, cy * T2, T2, T2); ctx.drawImage(wi, t[0] * T2, t[1] * T2, T2, T2, cx * T2, cy * T2, T2, T2);
+        }
+        landWater = true;
       }
       // collision/surface on the same 32px vertices
       for (let j = 0; j < VH; j++) for (let i = 0; i < VW; i++) if (i % 2 || j % 2) {
@@ -1060,10 +1078,10 @@ export class TopDownScene extends Phaser.Scene {
     // per-pixel surface from the same vertices (bilinear, threshold 0.5)
     const S: string[] = new Array(MW * MH);
     this.surf = S;
-    const BRS = this.stageN ? [] : this.gv ? gvBridges() : VBRIDGES;
+    const BRS: { x0: number; x1: number; y0: number; y1: number; art?: string }[] = this.stageN ? this.fieldBridges.map(B => ({ ...B, art: '-' })) : this.gv ? gvBridges() : VBRIDGES;   // (🌾 the field bridges: PixelLab art put down with the map objects)
     // one 16px cell at a time: a cell whose four corners agree is one surface throughout (most of the map), only the
     // cells on an edge are worked out per pixel — same result as per-pixel everywhere, a fraction of the work (load time)
-    const dryWater = !!LS && (land === 'haunt' || land === 'snow');
+    const dryWater = !!LS && (land === 'haunt' || land === 'snow') && !landWater;
     const kind = (t: Ter) => t === 'w' ? 2 : t === 'c' || t === 'd' ? 1 : 0;
     const NAME = ['grass', 'cobble', dryWater ? 'grass' : 'water'];
     for (let cy = 0; cy < NY; cy++) for (let cx = 0; cx < NX; cx++) {
@@ -1092,7 +1110,7 @@ export class TopDownScene extends Phaser.Scene {
     for (const BR of BRS) {
     const art = 'art' in BR ? String(BR.art ?? '') : '';
     if (art) {   // (👑 a PixelLab bridge picture over the gap)
-      if (this.textures.exists(art)) this.add.image((BR.x0 + BR.x1) / 2, (BR.y0 + BR.y1) / 2, art).setDisplaySize(BR.x1 - BR.x0 + 6, BR.y1 - BR.y0 + 6).setDepth(1.25);
+      if (art !== '-' && this.textures.exists(art)) this.add.image((BR.x0 + BR.x1) / 2, (BR.y0 + BR.y1) / 2, art).setDisplaySize(BR.x1 - BR.x0 + 6, BR.y1 - BR.y0 + 6).setDepth(1.25);
       continue;
     }
     for (let y = BR.y0; y <= BR.y1; y++) for (let x = Math.round(BR.x0); x <= BR.x1; x++) {
@@ -1431,6 +1449,61 @@ export class TopDownScene extends Phaser.Scene {
     this.ponds = [{ x: W * (0.2 + r() * 0.6), y: (y1(W * 0.5) + y2(W * 0.5)) / 2, r: 50 + r() * 20 }, { x: W * (0.2 + r() * 0.6), y: (y2(W * 0.5) + y3(W * 0.5)) / 2, r: 45 + r() * 20 }];
   }
 
+  /** 🌾 director 11 Dec: "every map open like a classic MMO — no walls, only water". Open meadow everywhere; a river runs
+   *  north to south with a bridge on each road over it, a couple of lakes off the roads; that water is the only thing that
+   *  stops anyone (trees and props are walked through). Roads stay as trodden paths for the look and the way-finding. */
+  openField = false;
+  /** 🏘 the home village outdoors (not the guild village, not inside a house) */
+  get villageOpen() { return !this.stageN && !this.gv && !this.wild && this.inside < 0; }
+  fieldWater?: (x: number, y: number) => boolean;
+  fieldBridges: { x0: number; x1: number; y0: number; y1: number; cx: number; cy: number }[] = [];
+  fieldRiver?: { x: (y: number) => number; hw: (y: number) => number };
+  fieldLakes: { x: number; y: number; r: number; ph: number }[] = [];
+  makeFields(n: number) {
+    const W = MW, H = MH;
+    let seed = n * 7919 + 101; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const wave = (x: number, base: number, ph: number, a: number) => base + Math.sin(x / 260 + ph) * a + Math.sin(x / 97 + ph * 2) * a * 0.18;
+    const north = n % 2 === 1;
+    const ym = (x: number) => wave(x, H * 0.5, n + 1.7, 70), y2 = (x: number) => wave(x, north ? H * 0.2 : H * 0.8, n + 3.1, 46);
+    const vx = (y: number) => W * (north ? 0.22 : 0.8) + Math.sin(y / 170 + n) * 40;
+    const rc = W * (0.46 + r() * 0.1);
+    const rx = (y: number) => rc + Math.sin(y / 210 + n * 1.3) * 80 + Math.sin(y / 71 + n) * 14;
+    const hw = (y: number) => 31 + Math.sin(y / 120 + n * 2) * 6;
+    this.openField = true;
+    this.fieldRiver = { x: rx, hw };
+    this.trailMain = ym;
+    this.trailOff = (x, y) => Math.min(Math.abs(y - ym(x)), Math.abs(y - y2(x)), Math.abs(x - vx(y)));
+    // a bridge wherever an east-west road meets the river (the crossing found by a few fixed-point steps)
+    this.fieldBridges = [ym, y2].map(f => {
+      let x = rc, y = f(rc); for (let k = 0; k < 8; k++) { x = rx(y); y = f(x); }
+      const h = hw(y) + 30;
+      return { x0: x - h, x1: x + h, y0: y - 17, y1: y + 17, cx: x, cy: y };
+    });
+    const riverD = (x: number, y: number) => Math.abs(x - rx(y)) - hw(y);
+    // monster grounds: a 3×3 spread of open patches, pushed off the river
+    this.clearings = [];
+    for (let k = 0; k < 9; k++) {
+      let x = W * (0.17 + 0.33 * (k % 3)) + (r() - 0.5) * 160, y = H * (0.2 + 0.3 * Math.floor(k / 3)) + (r() - 0.5) * 120;
+      const rr = 80 + r() * 30;
+      if (riverD(x, y) < rr + 40) x = rx(y) + Math.sign(x - rx(y) || 1) * (hw(y) + rr + 60);
+      if (Math.hypot(x - 46, y - ym(46)) < 300) x += 220;
+      this.clearings.push({ x: Math.max(rr + 30, Math.min(W - rr - 30, x)), y: Math.max(rr + 40, Math.min(H - rr - 30, y)), r: rr });
+    }
+    if (n % 10 === 0) this.clearings.push({ x: W * 0.86, y: ym(W * 0.86), r: 120, boss: true });
+    // lakes: off the roads, the river, the edges and the monster grounds (so they never close a pocket of land)
+    this.fieldLakes = [];
+    for (let t = 0; t < 400 && this.fieldLakes.length < 2 + (n % 3 === 0 ? 1 : 0); t++) {
+      const lr = 60 + r() * 55, x = 150 + r() * (W - 300), y = 150 + r() * (H - 300);
+      if (x < lr + 140 || y < lr + 140 || x > W - lr - 140 || y > H - lr - 140) continue;
+      if (this.trailOff(x, y) < lr + 70 || riverD(x, y) < lr + 150 || Math.hypot(x - 46, y - ym(46)) < 360) continue;
+      if (this.clearings.some(c => Math.hypot(x - c.x, y - c.y) < c.r + lr + 50) || this.fieldLakes.some(l => Math.hypot(x - l.x, y - l.y) < l.r + lr + 160)) continue;
+      this.fieldLakes.push({ x, y, r: lr, ph: r() * 6.28 });
+    }
+    this.ponds = this.fieldLakes.map(l => ({ x: l.x, y: l.y, r: l.r }));
+    const lake = (x: number, y: number) => this.fieldLakes.some(l => { const a = Math.atan2(y - l.y, x - l.x); return Math.hypot(x - l.x, (y - l.y) * 1.25) < l.r * (1 + Math.sin(a * 3 + l.ph) * 0.12 + Math.sin(a * 5 + l.ph * 2) * 0.06); });
+    this.fieldWater = (x, y) => riverD(x, y) < 0 || lake(x, y);
+  }
+
   // ---------- 🌋 the world boss's arena (map WBOSS_N — systems/worldBoss.ts) ----------
   arena = { cx: 0, cy: 0, rx: 0, ry: 0 };
   warMusic?: WarMusic;
@@ -1712,11 +1785,12 @@ export class TopDownScene extends Phaser.Scene {
       if (land === 'heaven') im.setTint(OM.hv_gate ? 0xe8e4ff : 0xc4c4f0);   // (players 8 Dec: "brighter")   // (🪽 same: the marble came out pinkish — cooled to pale violet-white)
       if (LIGHT.has(k)) { const l = this.add.image(x, y - (OM[k].foot - OM[k].top) * 0.7, 'td_glow').setTint(k.includes('haunt') ? 0x8affc8 : k.includes('heaven') ? 0xb89aff : 0xffa04a).setBlendMode(Phaser.BlendModes.ADD).setDepth(99990).setScale(0.8); this.lamps.push(l); }
     };
-    for (let n = 0, k = 0; k < 400 && n < (land === 'dung' ? 26 : land === 'heaven' && OM.hv_gate ? 14 : 34) * area; k++) {   // big (🪽 heaven: fewer — its landmarks lead)
+    const OF = this.openField ? 0.55 : 1;   // (🌾 the open fields: fewer, the meadow shows)
+    for (let n = 0, k = 0; k < 400 && n < (land === 'dung' ? 26 : land === 'heaven' && OM.hv_gate ? 14 : 34) * area * OF; k++) {   // big (🪽 heaven: fewer — its landmarks lead)
       const x = 20 + rnd() * (MW - 40), y = 60 + rnd() * (MH - 70); if (!big.length || pathOff(x, y) < 96 || keepOut(x, y) || !free(x, y, 40)) continue;
       put(pre + big[Math.floor(rnd() * big.length)], x, y, 0.3, 12); n++;
     }
-    for (let n = 0, k = 0; k < 900 && n < (land === 'wild' ? 24 : land === 'heaven' && OM.hv_gate ? 26 : 42) * area; k++) {   // along the paths (calmer: fewer, director)
+    for (let n = 0, k = 0; k < 900 && n < (land === 'wild' ? 24 : land === 'heaven' && OM.hv_gate ? 26 : 42) * area * OF; k++) {   // along the paths (calmer: fewer, director)
       const x = 20 + rnd() * (MW - 40), y = 40 + rnd() * (MH - 50), o = pathOff(x, y); if (!mid.length || o < 60 || o > 170 || keepOut(x, y) || !free(x, y, 18)) continue;
       put(pre + mid[Math.floor(rnd() * mid.length)], x, y, 0.6, 5); n++;
     }
@@ -1848,6 +1922,24 @@ export class TopDownScene extends Phaser.Scene {
   }
 
   /** Farming map: dense forest between the trails, clearings where monsters gather, the village gate in the west. */
+  /** 🌾 the open fields' water dressing: a PixelLab plank bridge on every crossing, reeds and lily pads along the banks */
+  fieldDress(rnd: () => number, pick: (k: string, n: number) => string, free: (x: number, y: number, r: number) => boolean, g: string, tint: number) {
+    const m = OM.bridge_0;
+    if (m) for (const B of this.fieldBridges) {
+      const sc = (B.x1 - B.x0 + 14) / m.w;
+      const im = this.add.image(Math.round(B.cx), Math.round(B.cy), this.okey('bridge_0')).setOrigin(0.5, 67 / m.h).setScale(sc, Math.max(1, sc * 0.95)).setDepth(1.25);
+      if (g === 'lava') im.setTint(0x9a7a70); else if (g !== 'forest') im.setTint(tint);
+      this.contact(B.cx, B.y1 + 4, B.x1 - B.x0, 8, 0.35);
+    }
+    if (g === 'lava' || g === 'dung') return;   // (no reeds in lava / a sewer)
+    const reed = (x: number, y: number) => { if (!free(x, y, 3)) return; const k = pick('reed', 4); if (!OM[k]) return; const im = this.add.image(Math.round(x), Math.round(y), 'o_' + k).setOrigin(0.5, 0.9).setDepth(y); if (g !== 'forest') im.setTint(tint); };
+    const R = this.fieldRiver;
+    if (R) for (let y = 30; y < MH - 20; y += 26 + rnd() * 40) {
+      if (this.fieldBridges.some(B => Math.abs(y - B.cy) < 50)) continue;
+      const side = rnd() < 0.5 ? -1 : 1; reed(R.x(y) + side * (R.hw(y) + 6 + rnd() * 8), y);
+    }
+    for (const l of this.fieldLakes) for (let k = 0; k < 14; k++) { const a = rnd() * 6.28; reed(l.x + Math.cos(a) * (l.r + 8), l.y + Math.sin(a) * (l.r / 1.25 + 6)); }
+  }
   placeStage(rnd: () => number, pick: (k: string, n: number) => string, free: (x: number, y: number, r: number) => boolean) {
     const st = this.st;
     const tint: Record<string, number> = { forest: 0xffffff, haunt: 0xb8a8d8, lava: 0x8a5a50, snow: 0xe8f4ff, dung: 0x9aa8b8, heaven: 0xc8c0e8 };
@@ -1860,7 +1952,11 @@ export class TopDownScene extends Phaser.Scene {
     // player feedback (14 Nov): monsters hid under the crowns — every crown is remembered so no monster appears under one
     // (director: keep the forest as it was, only stop the spawning there)
     this.canopies = [];
-    if (key) this.groves(rnd, (g === 'lava' ? 45 : 120) * area, (x, y, sc) => {
+    const OF = this.openField;
+    if (OF) this.fieldDress(rnd, pick, free, g, tint[g] ?? 0xffffff);
+    // (🌾 the open fields: a few loose stands of trees on the meadow instead of the walls of forest)
+    if (key) this.groves(rnd, (OF ? (g === 'lava' ? 10 : 24) : g === 'lava' ? 45 : 120) * area, (x, y, sc) => {
+      if (OF && (this.trailOff(x, y) < 70 || inClear(x, y) || !free(x, y, 30 * sc) || this.fieldBridges.some(B => Math.hypot(x - B.cx, y - B.cy) < 110))) return false;
       // never hide a trail behind the crown, roots stay off it, clearings stay open
       if (this.trailOff(x, y) < 88 || this.trailOff(x, y - hgt * 0.5 * sc) < 62 || this.trailOff(x, y - hgt * sc) < 40 || inClear(x, y) || !free(x, y, 46 * sc)) return false;
       const t = this.obj(key, x, y, 0.22, 16, true, sc);
@@ -1869,7 +1965,7 @@ export class TopDownScene extends Phaser.Scene {
       return true;
     });
     void pick;
-    if (g === 'dung' || g === 'lava' || g === 'heaven') for (let k = 0; k < (g === 'heaven' ? (OM.hv_gate ? 10 : 36) : 260) * area; k++) {   // boulders and ore instead of a forest (🪽 heaven: scattered marble rocks)
+    if (g === 'dung' || g === 'lava' || g === 'heaven') for (let k = 0; k < (g === 'heaven' ? (OM.hv_gate ? 10 : 36) : OF ? 60 : 260) * area; k++) {   // boulders and ore instead of a forest (🪽 heaven: scattered marble rocks)
       const x = 10 + rnd() * (MW - 20), y = 40 + rnd() * (MH - 50);
       if (this.trailOff(x, y) < 62 || inClear(x, y) || !free(x, y, 12)) continue;
       const o = this.obj(rnd() < 0.7 ? pick('rock', 8) : pick('ore', 7), x, y, 0.6, 4); o?.setTint(g === 'lava' ? 0xd09080 : g === 'heaven' ? 0xd8d0f4 : 0x9aa8b8);
@@ -1878,8 +1974,8 @@ export class TopDownScene extends Phaser.Scene {
     if (g.startsWith('div') || g.startsWith('td')) this.divDress(rnd, free);   // (🌑 its own calm, planned dressing — no scattered rocks or tufts)
     else this.placeLandProps(isPvp(this.stageN) || isFpk(this.stageN) ? 'war' : g, rnd, free, (x, y) => this.trailOff(x, y), inClear);
     if (g === 'heaven' && OM.hv_gate) this.heavenSet(rnd, free, inClear);   // (🪽 director 8 Dec: "AAA" — landmarks, light, mist)
-    if (g !== 'dung' && !g.startsWith('div') && !g.startsWith('td')) this.roadEdges(rnd, g === 'snow' ? 0xc8dcff : g === 'lava' ? 0x9a7060 : g === 'haunt' || g === 'heaven' ? 0xa898c8 : 0xffffff);
-    for (let k = 0; k < (g.startsWith('div') || g.startsWith('td') ? 0 : g === 'heaven' && OM.hv_gate ? 70 : 220) * area; k++) {   // (🪽 fewer loose stones: the landmarks carry the look)
+    if (g !== 'dung' && !g.startsWith('div') && !g.startsWith('td') && !(OF && g === 'haunt')) this.roadEdges(rnd, g === 'snow' ? 0xc8dcff : g === 'lava' ? 0x9a7060 : g === 'haunt' || g === 'heaven' ? 0xa898c8 : 0xffffff);
+    for (let k = 0; k < (g.startsWith('div') || g.startsWith('td') ? 0 : g === 'heaven' && OM.hv_gate ? 70 : OF ? 120 : 220) * area; k++) {   // (🪽 fewer loose stones: the landmarks carry the look)
       const x = 20 + rnd() * (MW - 40), y = 30 + rnd() * (MH - 40);
       if (!free(x, y, 8)) continue;
       const r = rnd(), im = this.add.image(Math.round(x), Math.round(y), 'o_' + (r < 0.5 ? pick('rock', 8) : r < 0.75 && g !== 'heaven' ? pick('tuft', 2) : pick('pebble', 6))).setOrigin(0.5, 0.85).setDepth(y);
@@ -2177,7 +2273,10 @@ export class TopDownScene extends Phaser.Scene {
       const tree = /^(oak|pine|dead|jtree|palm)_/.test(name);
       if ((m.foot - m.top) * sc > 24) this.castShadow(im, false, tree ? Math.round((m.foot - m.top) * 0.38) : 0);
     }
-    if (!ROCKY.test(name)) for (let j = -fd; j <= 1; j += 2) for (let i = -w / 2; i <= w / 2; i += 2) this.block(x + i, y + j, true);   // (director: every kind of rock can be walked over — heroes kept getting stuck)
+    // (🏘 director 11 Dec "the village MMO-style too": in the home village only the buildings stop the hero — trees, fences,
+    //  crates and stalls are walked through, like a classic MMO town; the animals and the pathing still go round them)
+    const hardObj = this.villageOpen && !/^(oak|pine|dead|jtree|palm)_/.test(name) && (m.x1 - m.x0) * sc >= 80 && (m.foot - m.top) * sc >= 70;
+    if (!ROCKY.test(name) && !this.openField) for (let j = -fd; j <= 1; j += 2) for (let i = -w / 2; i <= w / 2; i += 2) this.block(x + i, y + j, !hardObj);   // (director: every kind of rock can be walked over — heroes kept getting stuck)
     if (m.chim) this.smoke(Math.round(x) - m.w / 2 * sc + m.chim[0] * sc, Math.round(y) - m.foot * sc + m.chim[1] * sc);
     return im;
   }

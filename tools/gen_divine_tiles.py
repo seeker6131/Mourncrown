@@ -47,11 +47,20 @@ SETS = {   # key: (lower, upper, transition)
     'tl16': ('deep black and indigo void floor with faint swirling violet mist, low contrast, no repeating pattern',
              'polished black glass floor tiles with thin silver frames and faint violet reflections',
              'cracked silver-framed glass edge fading into violet mist'),
+    # 🌊 open-field maps (director 11 Dec: "no walls, only water"): water for the two lands whose own set has none —
+    # the upper ground is a reference crop of the land's own floor tile so the banks meet the floor seamlessly
+    'tl5w': ('dark murky green-black swamp water with faint ripples, a few small floating dead leaves and pale lily pads, low contrast, no repeating pattern',
+             'dark haunted forest floor of damp soil and dead purple-grey leaves, matching the reference',
+             'muddy bank with dead roots and grey reeds'),
+    'tl6w': ('deep dark blue icy water with faint ripples and a few small thin white ice floes, low contrast, no repeating pattern',
+             'soft white snow ground, matching the reference',
+             'snowy bank with a thin rim of cracked ice'),
     'tl12': ('deep dark blue starry night sky void with tiny twinkling stars and faint violet nebula', 'path of pale gold crystal tiles glowing with starlight', 'glowing gold edge with drifting stardust'),
 }
 KEY = (sys.argv[1:] or ['tl10'])[0]
 RAW = os.path.join(ROOT, 'art-source', 'pixellab', KEY + '_raw.json')
 OUT = os.path.join(ROOT, 'src', 'assets', 'td', KEY + '_wang.png')
+REFS = {'tl5w': ('tl5', 32, 96), 'tl6w': ('tl6', 32, 32)}   # key: the land's wang sheet + the floor tile (x, y) used as the upper reference
 LAYOUT = [['LLLU', 'LLUU', 'LLUL', 'UUUL', 'UULU'], ['LULU', 'UUUU', 'ULUL', 'ULUU', 'LUUU'], ['LULL', 'UULL', 'ULLL', 'ULLU', 'LUUL'], ['UUUU', 'LLLL']]
 
 def poll(tid):
@@ -70,9 +79,14 @@ def gen():
     if os.path.exists(RAW + '.id'):
         d = poll(open(RAW + '.id').read().strip()); json.dump(d, open(RAW, 'w')); return d
     b0 = P.call('GET', '/balance')['credits']['usd']
-    r = P.call('POST', '/create-tileset', {
+    body = {
         'lower_description': SETS[KEY][0], 'upper_description': SETS[KEY][1], 'transition_description': SETS[KEY][2],
-        'tile_size': {'width': 32, 'height': 32}, 'view': 'high top-down', 'transition_size': 0.25})
+        'tile_size': {'width': 32, 'height': 32}, 'view': 'high top-down', 'transition_size': 0.25}
+    if KEY in REFS:
+        w, x0, y0 = REFS[KEY]; t = Image.open(os.path.join(ROOT, 'src', 'assets', 'td', w + '_wang.png')).convert('RGBA').crop((x0, y0, x0 + 32, y0 + 32))
+        b = io.BytesIO(); t.save(b, 'PNG'); body['upper_reference_image'] = {'type': 'base64', 'base64': base64.b64encode(b.getvalue()).decode()}
+        body['lower_walkable'] = False; body['upper_walkable'] = True
+    r = P.call('POST', '/create-tileset', body)
     print('queued', json.dumps(r)[:300], flush=True)
     tid = r.get('tileset_id') or r.get('id') or (r.get('data') or {}).get('tileset_id')
     open(RAW + '.id', 'w').write(str(tid))
