@@ -13,7 +13,7 @@ export const REF_SKINS = ['sk_s_fr', 'sk_a_fr', 'sk_m_fr', 'sk_t_fr'];
 export const REF_WING = 'x_star';     // ปีกดาราสหาย (Limited, invite only — director 9 Dec picked the white-teal / gold feathered take)
 /** the steps already paid are bits 2 / 4 / 8 of referrals.lv10 (the invited) and referrals.lv30 (the inviter) — the old 1 = the old plan */
 export const stepBit = (i: number) => 2 << i;
-export const REF_MAX = 20;
+export const REF_MAX = 1e9;   // (director 11 Dec: "no conditions, pumping allowed" — no cap)
 export const REF_DAYS = 3;
 /** the code a player shares: the start of the account id */
 export const refCode = (id: string) => id.slice(0, 8).toUpperCase();
@@ -26,7 +26,7 @@ export function catchRefLink() {
 }
 
 /** the inviter's Lv30 reward needs a real player: an account this old and this many monster kills (player report 15 Nov: alts) */
-export const REF_AGE = 2 * 86400000, REF_KILLS = 1000;
+export const REF_AGE = 0, REF_KILLS = 0;   // (director 11 Dec: no conditions — was 2 days / 1000 kills)
 
 /** (server) give one step's reward to one hero; returns what was given (looks never twice) */
 export function refStep(s: { diamonds?: number; pets?: string[]; wings?: string[]; skins?: string[]; skinOn?: Partial<Record<string, string>>; cls?: string }, i: number): string[] {

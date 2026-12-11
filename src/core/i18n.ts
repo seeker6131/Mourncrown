@@ -1117,6 +1117,8 @@ const EN: Record<string, string> = {
   "• เพื่อนถึง Lv15 / Lv25 / Lv35 → คุณและเพื่อนได้รางวัลพร้อมกัน": "• Friend reaches Lv15 / Lv25 / Lv35 → you and your friend get the reward together",
   "• ปีกและสกิน ได้ครั้งเดียวต่อไอดี • 💎": "• Wings and skins: once per account • 💎",
   " ได้ทุกเพื่อน (สูงสุด ": " for every friend (up to ",
+  " ได้ทุกเพื่อน ไม่จำกัดจำนวน": " for every friend, no limit",
+  "ได้ทุกเพื่อน ไม่จำกัดจำนวน": "for every friend, no limit",
   "• นับเฉพาะคนเล่นจริง • เครือข่าย (เน็ต) เดียวกับคนชวน ไม่นับ": "• Real players only • the same network (internet) as the inviter does not count",
   "• รางวัลส่งให้อัตโนมัติเมื่อเพื่อนออนไลน์": "• Rewards arrive by themselves when your friend is online",
   "⚠ ปั๊มไอดี = แบนถาวร ทั้งไอดีหลัก และทุกไอดีที่เกี่ยวข้อง": "⚠ Making alt accounts = a permanent ban on the main account and every linked account",

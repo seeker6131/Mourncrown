@@ -2392,10 +2392,7 @@ export class Player {
       const inv = await DB.prepare("SELECT id, ip_hash, name FROM accounts WHERE id LIKE ? AND banned = 0 LIMIT 2").bind(code.toLowerCase() + '%').all<{ id: string; ip_hash: string | null; name: string | null }>();
       const f = inv.results?.length === 1 ? inv.results[0] : null;
       if (!f || f.id === this.id) return { r: { refused: 'code' }, own: {} };
-      if (f.ip_hash && me.ip_hash && f.ip_hash === me.ip_hash) return { r: { refused: 'same' }, own: {} };   // (one network: alt accounts)
-      // (player report 15 Nov: three 'friends' from one network, one after another — the same person) a second friend from the
-      // same network as one already invited by this inviter does not count
-      if (me.ip_hash && await DB.prepare('SELECT 1 AS x FROM referrals r JOIN accounts a ON a.id = r.invitee WHERE r.inviter = ? AND a.ip_hash = ? LIMIT 1').bind(f.id, me.ip_hash).first()) return { r: { refused: 'same' }, own: {} };
+      // (director 11 Dec: "same Wi-Fi is fine, no conditions — pumping is allowed": the same-network checks are gone)
       await DB.prepare('INSERT INTO referrals (invitee, inviter, at) VALUES (?, ?, ?)').bind(this.id, f.id, Date.now()).run();
       await this.refCheck();
       return { r: { ok: true, name: f.name ?? '' }, own: {} };
@@ -2415,7 +2412,7 @@ export class Player {
     // (alts carried up by a high-level friend in half an hour do not pass)
     const acc = await DB.prepare('SELECT created FROM accounts WHERE id = ?').bind(this.id).first<{ created: number }>();
     const kills = (await DB.prepare("SELECT COALESCE(SUM(n), 0) AS n FROM econ WHERE id = ? AND src = 'kill'").bind(this.id).first<{ n: number }>())?.n ?? 0;
-    if (!acc || kills < REF_KILLS) return;
+    if (!acc || kills < REF_KILLS) return;   // (REF_KILLS = 0 since 11 Dec: no conditions)
     for (const i of due) {
       if (REF_STEPS[i].give === 'dia' && Date.now() - acc.created < REF_AGE) continue;
       if (!(r.lv10 & stepBit(i))) {   // the friend (this hero)
@@ -2428,7 +2425,7 @@ export class Player {
       if (!(r.lv30 & stepBit(i))) {   // the inviter (another hero's object; at most REF_MAX friends pay diamonds)
         if (REF_STEPS[i].give === 'dia') {
           const n = (await DB.prepare('SELECT COUNT(*) AS n FROM referrals WHERE inviter = ? AND (lv30 & ?) > 0').bind(r.inviter, stepBit(i)).first<{ n: number }>())?.n ?? 0;
-          if (n >= REF_MAX) continue;
+          if (n >= REF_MAX) continue;   // (REF_MAX = no limit since 11 Dec)
         }
         try {
           const res = await this.env.PLAYER.get(this.env.PLAYER.idFromName(r.inviter)).fetch(new Request('https://p/refpay?id=' + r.inviter, { method: 'POST', body: JSON.stringify({ name: st.name ?? '', step: i }) }));

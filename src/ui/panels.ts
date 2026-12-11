@@ -22,7 +22,7 @@ import { ptTradable, ptWait, PT_LV } from '../systems/petTrade';
 import { tdQuest, rewardText } from '../systems/tdQuests';
 import { sortItems, sortLabel, cycleSort } from './itemSort';
 import { classPassives, passiveLv, passiveCost, passiveText, PASSIVE_MAX, resetCost, pointsSpent, classFormPassives, fpLv, fpCost, fpUnlocked, FORM_PASSIVE_GOLD, splitPassives, clearOwnPassives } from '../systems/passives';
-import { REF_ON, REF_STEPS, REF_STEP_DIA, REF_WING, REF_SKINS, REF_MAX, REF_DAYS, refLink } from '../systems/refer';
+import { REF_ON, REF_STEPS, REF_STEP_DIA, REF_WING, REF_SKINS, REF_DAYS, refLink } from '../systems/refer';
 import { invitePics } from './invitePics';
 import { PVP, isPvp, HEAVEN, isFpk, mapName } from '../world/stages';
 import { PVP_HOURS, PVP_GATE } from '../systems/pvp';
@@ -2441,12 +2441,10 @@ export class Panels implements GuildHost {
       '📜 กติกา',
       `• เพื่อนต้องกดลิงก์ หรือใส่รหัส ภายใน ${REF_DAYS} วันแรก และก่อน Lv10`,
       '• เพื่อนถึง Lv15 / Lv25 / Lv35 → คุณและเพื่อนได้รางวัลพร้อมกัน',
-      `• ปีกและสกิน ได้ครั้งเดียวต่อไอดี • 💎${REF_STEP_DIA} ได้ทุกเพื่อน (สูงสุด ${REF_MAX} คน)`,
-      '• นับเฉพาะคนเล่นจริง • เครือข่าย (เน็ต) เดียวกับคนชวน ไม่นับ',
+      `• ปีกและสกิน ได้ครั้งเดียวต่อไอดี • 💎${REF_STEP_DIA} ได้ทุกเพื่อน ไม่จำกัดจำนวน`,
       '• รางวัลส่งให้อัตโนมัติเมื่อเพื่อนออนไลน์',
     ];
     rules.forEach((t, i) => c.add(k.text(L + 8, ry + 5 + i * 12.5, t, i ? 7.3 : 8.5, i ? '#e8dcc0' : '#ffe7a0', { fontStyle: i ? undefined : 'bold' })));
-    c.add(k.text(L + 8, ry + 5 + rules.length * 12.5, '⚠ ปั๊มไอดี = แบนถาวร ทั้งไอดีหลัก และทุกไอดีที่เกี่ยวข้อง', 7.6, '#ff8a6a', { fontStyle: 'bold' }));
     const fx = L + rw + 10;
     c.add(k.text(fx, ry + 2, `เพื่อนที่ชวน ${d.friends.length} คน`, 8.5, '#ffe7a0', { fontStyle: 'bold' }));
     d.friends.slice(0, 6).forEach((f, i) => c.add(k.text(fx, ry + 18 + i * 13, `${(f.name ?? '(ยังไม่ตั้งชื่อ)').slice(0, 14)} • Lv${lvOf(f) || '?'}`, 7.5, lvOf(f) >= REF_STEPS[2].lv ? '#9fffb0' : '#c8b898')));
