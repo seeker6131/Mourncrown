@@ -15,8 +15,11 @@ export const PNEAR_MS = 30000;
 /** the EXP bonus (%) with this many party friends near */
 export const partyExpBonus = (near: number) => [0, 10, 15, 20][Math.max(0, Math.min(3, Math.floor(near) || 0))];
 
-export interface Party { id: string; leader: string; members: string[] }
-export interface PInfo { name: string; lv: number; room: string; seen: number }
+/** ⚔ a team-dungeon room (director 11 Dec, "like a hero pick screen"): a party with a number, the stage, who is ready and
+ *  the form each one shows. The leader starts it; everyone then enters the stage on their own run (systems/teamDungeon.ts). */
+export interface Lobby { code: string; n: number; ready: string[]; fk: Record<string, string> }
+export interface Party { id: string; leader: string; members: string[]; lobby?: Lobby }
+export interface PInfo { name: string; lv: number; room: string; seen: number; /** the class (from the Player) */ cls?: string }
 export interface PartyBook { parties: Map<string, Party>; of: Map<string, string>; invites: Map<string, { from: string; party: string; until: number }>; info: Map<string, PInfo> }
 export const newBook = (): PartyBook => ({ parties: new Map(), of: new Map(), invites: new Map(), info: new Map() });
 
@@ -59,6 +62,7 @@ export function leave(b: PartyBook, who: string, by: string = who): R {
   if (by !== who && p.leader !== by) return { refused: 'leader' };
   p.members = p.members.filter(m => m !== who); b.of.delete(who);
   if (p.leader === who) p.leader = p.members[0] ?? '';
+  if (p.lobby) { p.lobby.ready = p.lobby.ready.filter(m => m !== who); delete p.lobby.fk[who]; }
   if (p.members.length <= 1) { for (const m of p.members) b.of.delete(m); b.parties.delete(p.id); for (const [k, v] of b.invites) if (v.party === p.id) b.invites.delete(k); return { ok: true, left: null, party: { ...p, members: p.members } }; }
   return { ok: true, left: p, party: p };
 }
@@ -78,11 +82,58 @@ export function sweep(b: PartyBook, now: number) {
   return out;
 }
 
+// ── ⚔ the team-dungeon room ──────────────────────────────────────────────────────────────────────────────────────────
+/** a room invite lasts this long (director: a 30 s card) */
+export const LOBBY_INVITE_MS = 30000;
+const TD_NS = [561, 562, 563];
+/** a free 4-digit room number */
+function newCode(b: PartyBook, rnd: () => number) {
+  const used = new Set([...b.parties.values()].map(p => p.lobby?.code).filter(Boolean));
+  for (let i = 0; i < 50; i++) { const c = String(1000 + Math.floor(rnd() * 9000)); if (!used.has(c)) return c; }
+  return String(Date.now() % 9000 + 1000);
+}
+/** make a room: a new party (or my party, when I lead it) gets a number and a stage */
+export function lobbyMake(b: PartyBook, who: string, n: number, now: number, rnd: () => number = Math.random): R {
+  if (!TD_NS.includes(n)) n = TD_NS[0];
+  let p = partyOf(b, who);
+  if (p && p.leader !== who) return { refused: 'leader' };
+  if (!p) { p = { id: pid(who, now), leader: who, members: [who] }; b.parties.set(p.id, p); b.of.set(who, p.id); }
+  if (!p.lobby) p.lobby = { code: newCode(b, rnd), n, ready: [], fk: {} }; else p.lobby.n = n;
+  return { ok: true, party: p };
+}
+/** join a room by its number */
+export function lobbyJoin(b: PartyBook, who: string, code: string): R {
+  const p = [...b.parties.values()].find(q => q.lobby?.code === code);
+  if (!p) return { refused: 'code' };
+  if (p.members.includes(who)) return { ok: true, party: p };
+  if (b.of.has(who)) return { refused: 'inparty' };
+  if (p.members.length >= PARTY_MAX) return { refused: 'full' };
+  p.members.push(who); b.of.set(who, p.id); b.invites.delete(who);
+  return { ok: true, party: p };
+}
+/** change the room: the leader picks the stage (everyone's ready mark is cleared); anyone marks ready / shows a form */
+export function lobbySet(b: PartyBook, who: string, a: { n?: number; ready?: boolean; fk?: string }): R {
+  const p = partyOf(b, who); if (!p?.lobby) return { refused: 'nolobby' };
+  const L = p.lobby;
+  if (a.n !== undefined) { if (p.leader !== who) return { refused: 'leader' }; if (!TD_NS.includes(a.n)) return { refused: 'map' }; if (L.n !== a.n) { L.n = a.n; L.ready = []; } }
+  if (a.ready !== undefined) { L.ready = L.ready.filter(m => m !== who); if (a.ready) L.ready.push(who); }
+  if (a.fk !== undefined) { const k = String(a.fk).replace(/[^a-zA-Z0-9_]/g, '').slice(0, 12); if (k) L.fk[who] = k; }
+  return { ok: true, party: p };
+}
+/** the leader starts: 2+ heroes, every other one ready — the room stays (the next stage later) with the ready marks cleared */
+export function lobbyStart(b: PartyBook, who: string): { ok: true; party: Party; n: number } | { refused: string } {
+  const p = partyOf(b, who); if (!p?.lobby) return { refused: 'nolobby' };
+  if (p.leader !== who) return { refused: 'leader' };
+  if (p.members.length < 2) return { refused: 'few' };
+  if (p.members.some(m => m !== who && !p.lobby!.ready.includes(m))) return { refused: 'notready' };
+  const n = p.lobby.n; p.lobby.ready = [];
+  return { ok: true, party: p, n };
+}
 /** what a game is shown: the party with each member's name, level and the room they are in (map rooms are named `m<n>…`) */
-export interface PView { id: string; leader: string; members: { id: string; name: string; lv: number; room: string }[] }
+export interface PView { id: string; leader: string; members: { id: string; name: string; lv: number; room: string; cls?: string }[]; lobby?: Lobby }
 export function view(b: PartyBook, p: Party | null | undefined): PView | null {
   if (!p) return null;
-  return { id: p.id, leader: p.leader, members: p.members.map(id => { const i = b.info.get(id); return { id, name: i?.name ?? '?', lv: i?.lv ?? 1, room: i?.room ?? '' }; }) };
+  return { id: p.id, leader: p.leader, members: p.members.map(id => { const i = b.info.get(id); return { id, name: i?.name ?? '?', lv: i?.lv ?? 1, room: i?.room ?? '', cls: i?.cls }; }), ...(p.lobby ? { lobby: p.lobby } : {}) };
 }
 /** kept in the room's storage (a restart keeps the parties) */
 export const bookJson = (b: PartyBook) => ({ parties: [...b.parties.values()], info: [...b.info] });
