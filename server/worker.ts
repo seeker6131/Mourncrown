@@ -51,8 +51,8 @@ import { GUILD_MAX } from '../src/data/guild';
 import { packOf, packDiamonds, promoVip, promoWing, slipTime, qrCheck, qrWithAmount, slipVerdict, OWNER_TAILS, SLIP_PER_HOUR, SLIP_MAX_AGE_MS, type SlipData } from '../src/systems/topup';
 import { skinSaleOf, skinSaleOpen, grantSaleSkin } from '../src/systems/skinShop';
 import { grantDiamonds, grantVip, vipTier } from '../src/systems/premium';
-import { activePet, activeFox, activeNameColor, cosOwned, auraOf } from '../src/systems/cosmetics';
-import { activeSnake, activeFairy, snakeGift } from '../src/systems/cosmetics';
+import { activePet, activeFox, nameColorCode, cosOwned, auraOf } from '../src/systems/cosmetics';
+import { activeSnake, activeFairy, activeSquidPet, snakeGift } from '../src/systems/cosmetics';
 import { charList, createChar, switchChar } from '../src/systems/chars';
 import { supCount, supSeasonOn, supSet, supTier, type SupSeason } from '../src/systems/supporter';
 import { KEEP_OPTS, ALWAYS_KEEP, wipeSave, wipeSummary } from '../src/systems/obtWipe';
@@ -60,7 +60,7 @@ import { WING_BY_ID } from '../src/data/wings';
 import { xmasGift } from '../src/systems/xmas';
 import { towerMonth } from '../src/systems/tower';
 import { MOUNTS } from '../src/data/mounts';
-import { isTeamDng, tdTeamK, tdPartyOfRoom, TD_WAVES, TD_SECS } from '../src/systems/teamDungeon';
+import { isTeamDng, tdTeamK, tdDmgK, TD_BUFF, tdPartyOfRoom, TD_WAVES, TD_SECS } from '../src/systems/teamDungeon';
 import { isRaid, isHeaven, heavenStage, isWbMap, isArena, HEAVEN, HEAVEN_BANDS, HEAVEN_CH, isDivine, divStage } from '../src/world/stages';
 import { divinePower, divMapOf, divK, GOD_WEAPON, GOD_PIECE, pullGodPay, pullGod, dvToSlots, SSL_SERVER_WEEK, SSL_SET, sslAllowed, sslWeekLeft, sslTake } from '../src/systems/divine';
 import { LAND_SET } from '../src/data/sets';
@@ -121,10 +121,10 @@ async function wbossEvent(env: Env) {
   return wbEvC.z;
 }
 /** 🛡 what a hero really owns / wears, for the map rooms (a hacked game can't show others wings, mounts, auras... it hasn't got) */
-type Looks = { /** 💎 the gacha skin worn (src/systems/skinGacha.ts) */ sko?: string; w: string[]; m: string[]; pe: number; fo: number; sn: number; fy: number; nc: number; sk: number; wu: number; a: number; au: string };
+type Looks = { /** 💎 the gacha skin worn (src/systems/skinGacha.ts) */ sko?: string; w: string[]; m: string[]; pe: number; fo: number; sn: number; fy: number; sq: number; nc: number; sk: number; wu: number; a: number; au: string };
 function ownLooks(s: GameState): Looks {
   const p = s as GameState & { wings?: string[]; mounts?: string[] }, wpn = s.equip?.weapon != null ? s.inventory.find(i => i.uid === s.equip.weapon)?.upg ?? 0 : 0;
-  return { w: p.wings ?? [], m: p.mounts ?? [], pe: activePet(s) ? 1 : 0, fo: activeFox(s) ? 1 : 0, sn: activeSnake(s) ? 1 : 0, fy: activeFairy(s) ? 1 : 0, nc: activeNameColor(s) ? 1 : 0, sk: cosOwned(s, 'horse') ? 1 : 0, wu: wpn >= 10 ? 2 : wpn >= 5 ? 1 : 0, a: auraOf(s, vipTier(s)), au: activeFAura(s) ?? '', sko: skinOn(s) ?? '' };
+  return { w: p.wings ?? [], m: p.mounts ?? [], pe: activePet(s) ? 1 : 0, fo: activeFox(s) ? 1 : 0, sn: activeSnake(s) ? 1 : 0, fy: activeFairy(s) ? 1 : 0, sq: activeSquidPet(s) ? 1 : 0, nc: nameColorCode(s), sk: cosOwned(s, 'horse') ? 1 : 0, wu: wpn >= 10 ? 2 : wpn >= 5 ? 1 : 0, a: auraOf(s, vipTier(s)), au: activeFAura(s) ?? '', sko: skinOn(s) ?? '' };
 }
 /** 🤖 how many of the village's own heroes may live in one room (src/systems/bots.ts) — D1 kv 'bots' ('0' = none), kept a minute */
 let botsC: { at: number; n: number } | null = null;
@@ -1524,7 +1524,7 @@ export class Room {
     if (!t) { if (now - this.tdsT >= 1000) { this.tdsT = now; send({ t: 'tds', wait: 1, n: this.players().length }); } return; }
     if (now - this.tdsT >= 500 || (t.done && !t.told)) {
       this.tdsT = now; const left = [...sim.mons.values()].filter(m => m.alive).length;
-      send({ t: 'tds', at: t.at, end: t.end, w: t.wave, W: TD_WAVES.length, boss: t.boss ? 1 : 0, left, k: t.k, n: this.players().length, done: t.done ? 1 : 0, won: t.won ? 1 : 0 });
+      send({ t: 'tds', at: t.at, end: t.end, w: t.wave, W: TD_WAVES.length, boss: t.boss ? 1 : 0, left, k: t.k, n: this.players().length, done: t.done ? 1 : 0, won: t.won ? 1 : 0, bf: Math.max(0, (t.bf ?? 0) - now) });
     }
     if (!t.done || t.told) return;
     t.told = true;
@@ -1692,6 +1692,14 @@ export class Room {
   async fetch(req: Request) {
     const u = new URL(req.url), id = u.searchParams.get('id') ?? '', name = (u.searchParams.get('name') || 'ผู้กล้า#' + id.slice(0, 4)).slice(0, 16);
     if (u.pathname === '/n') return new Response(JSON.stringify({ n: new Set(this.state.getWebSockets().map(w => ((w as WSX).deserializeAttachment() as Who | null)?.id).filter(Boolean)).size }));   // 🪽 (worker /hvch) heroes here now
+    if (u.pathname === '/tdbuff') {   // 📜 (a Player, after checking the hero holds a bond scroll in this run) the whole team hits harder for a while
+      const t = this.sim?.team, now = Date.now();
+      if (!this.sim || !isTeamDng(this.sim.n) || !t) return new Response(JSON.stringify({ refused: 'wait' }));
+      if (t.done) return new Response(JSON.stringify({ refused: 'run' }));
+      if ((t.bf ?? 0) > now) return new Response(JSON.stringify({ refused: 'active' }));
+      t.bf = now + TD_BUFF.ms; this.tdsT = 0;   // (told at the next beat)
+      return new Response(JSON.stringify({ ok: true, ms: TD_BUFF.ms }));
+    }
     if (u.pathname === '/wbview') return new Response(JSON.stringify(await this.wbView(id)));   // 🌋 the world boss board (worker /wboss)
     if (u.pathname === '/party') return new Response(JSON.stringify(await this.partyOp(await req.json() as Record<string, unknown>)));   // 👥 (a Player) invite / answer / leave / kick / say / info
     if (u.pathname === '/pgroups') {   // 👥 (a map room) which of these heroes are in a party, with whom — and where they are now
@@ -2073,14 +2081,14 @@ export class Room {
     if (shared && !this.sim && m.t !== 'grid' && now - (this.askT.get(me.id) ?? 0) > 3000) { this.askT.set(me.id, now); try { ws.send(JSON.stringify({ t: 'grid?' })); } catch { /* closing */ } }
     if (m.t === 'p') {   // where I am / what I look like
       const num = (v: unknown, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.round(Number(v) || 0)));
-      const p = { x: num(m.x, 0, 4000), y: num(m.y, 0, 4000), d: num(m.d, 0, 7), f: String(m.f ?? 'hero').slice(0, 8), mv: m.mv ? 1 : 0, hp: num(m.hp, 0, 100), a: num(m.a, 0, 4), r: String(m.r ?? '').slice(0, 8), lv: num(m.lv, 1, 999), pe: m.pe ? 1 : 0, fo: m.fo ? 1 : 0, nc: m.nc ? 1 : 0, sk: m.sk ? 1 : 0, wu: num(m.wu, 0, 2), wg: String(m.wg ?? '').replace(/[^a-z_]/g, '').slice(0, 12), au: String(m.au ?? '').replace(/[^a-z]/g, '').slice(0, 12), sn: m.sn ? 1 : 0, fy: m.fy ? 1 : 0, ...(m.ts !== undefined ? { ts: num(m.ts, 0, 4e9) } : {}) };   // (ts: the sender's clock, for smooth movement)
+      const p = { x: num(m.x, 0, 4000), y: num(m.y, 0, 4000), d: num(m.d, 0, 7), f: String(m.f ?? 'hero').slice(0, 8), mv: m.mv ? 1 : 0, hp: num(m.hp, 0, 100), a: num(m.a, 0, 4), r: String(m.r ?? '').slice(0, 8), lv: num(m.lv, 1, 999), pe: m.pe ? 1 : 0, fo: m.fo ? 1 : 0, nc: num(m.nc, 0, 2), sk: m.sk ? 1 : 0, wu: num(m.wu, 0, 2), wg: String(m.wg ?? '').replace(/[^a-z_]/g, '').slice(0, 12), au: String(m.au ?? '').replace(/[^a-z]/g, '').slice(0, 12), sn: m.sn ? 1 : 0, fy: m.fy ? 1 : 0, sq: m.sq ? 1 : 0, ...(m.ts !== undefined ? { ts: num(m.ts, 0, 4e9) } : {}) };   // (ts: the sender's clock, for smooth movement)
       if (me.supT === undefined) await this.supOf(ws, me, now);   // (🛡 know what the hero owns before passing its looks on)
       if (p.au && me.own && p.au !== me.own.au && now - (me.supT ?? 0) > 10000) { me.supT = undefined; await this.supOf(ws, me, now); }   // (💫 an aura just bought: check again now, not in 2 minutes)
       if (isPvp(mapOfRoom(room))) p.au = '';   // (💫 no fashion auras on the battlefield)
       { const o = me.own; if (o) {   // 🛡 only what the hero really has (the game may show less — never more)
         if (p.f.startsWith('sk_') && p.f !== o.sko) p.f = 'hero';   // (💎 a gacha skin only when the hero really wears it)
         if (p.wg && !o.w.includes(p.wg)) p.wg = ''; if (p.au && p.au !== o.au) p.au = ''; if (p.r && !o.m.includes(p.r)) p.r = '';
-        if (!o.pe) p.pe = 0; if (!o.fo) p.fo = 0; if (!o.sn) p.sn = 0; if (!o.fy) p.fy = 0; if (!o.nc) p.nc = 0; if (!o.sk) p.sk = 0; p.wu = Math.min(p.wu, o.wu); if (p.a && p.a !== o.a) p.a = 0;
+        if (!o.pe) p.pe = 0; if (!o.fo) p.fo = 0; if (!o.sn) p.sn = 0; if (!o.fy) p.fy = 0; if (!o.sq) p.sq = 0; if (p.nc && p.nc !== o.nc) p.nc = 0; if (!o.sk) p.sk = 0; p.wu = Math.min(p.wu, o.wu); if (p.a && p.a !== o.a) p.a = 0;
       } }
       // 🏃 (24 Nov: speed hacks — lnwza ran at 270-360 px/s) the map room's walking rule, src/server/moveCheck.ts: a normal
       //  player is never pulled back (a single odd step — lag, respawn, warp — is accepted); only a hero who keeps going faster
@@ -2147,7 +2155,7 @@ export class Room {
     } else if (m.t === 'dmg' && this.sim) {   // I hit a monster: the room takes the HP off (no more than this hero could deal)
       const sid = Number(m.sid), r = this.sim.mons.get(sid); if (!r || !r.alive) return;
       if (this.sim.raid && !this.sim.raid.done && this.sim.raid.fallen.has(me.id)) return;   // (⚔ fell in this raid: out until it ends)
-      const lv = await this.lvOf(ws, me, now), dvm = divMapOf(mapOfRoom(room)), dvk = (dvm ? divK(me.dp ?? 0, dvm.req) : 1) * (isTeamDng(mapOfRoom(room)) ? tdTeamK(this.players().length) : 1);   // (⚔ the team dungeon: the fuller the party here, the harder each hero hits — the game adds the same bonus)   // (🌑 divine maps: the hero's divine power multiplies the damage — systems/divine.ts; read after the level fetch)
+      const lv = await this.lvOf(ws, me, now), dvm = divMapOf(mapOfRoom(room)), dvk = (dvm ? divK(me.dp ?? 0, dvm.req) : 1) * (isTeamDng(mapOfRoom(room)) ? tdDmgK(this.players().length, (this.sim?.team?.bf ?? 0) - now) : 1);   // (⚔ the team dungeon: the fuller the party here, the harder each hero hits — the game adds the same bonus)   // (🌑 divine maps: the hero's divine power multiplies the damage — systems/divine.ts; read after the level fetch)
       const cap = Math.max((lv * 30 + 100) * 10, (me.dps ?? 0) * DPS_K) * dvk;   // damage per second, generous (by level — or the hero's own gear: 2 Dec, an SL hero really dealing ~88k/s had 30-40% of the hits shown on screen never taken off the monster)
       me.bud = budAfter(me.bud, me.budT, now, cap, packK((me.tg ??= []), sid, now)); me.budT = now;   // (⚔ 3 Dec: an area skill on a pack — the budget grows with the monsters hit, src/server/hitCap.ts)
       // ⚔ a roaming boss is one target: there the hits are also held to the hero's own gear (area skills on packs are not)
@@ -2211,7 +2219,7 @@ export class Room {
 // server's dice and clock, and the answer carries what changed. What is valuable (level, gold, items, resources,
 // buildings, diamonds, VIP...) is written ONLY here; the game's own save can only bring the harmless fields below.
 /** actions only the server itself may run (the map room's pay) — refused when a game sends them */
-const ROOM_ONLY = new Set(['wbKill', 'tdPay']);
+const ROOM_ONLY = new Set(['wbKill', 'tdPay', 'tdScrollUse']);
 /** 🌙 actions that mean the hero is playing again (they end an offline trip first) */
 const OFF_STOP = new Set(['kill', 'spawn', 'spawns', 'pickup', 'enterMap', 'gather', 'collect', 'foxHunt', 'dungeonStart', 'dungeonClear', 'mirror']);
 const MARKET = new Set(['marketList', 'marketCancel', 'marketBrowse', 'marketBuy', 'marketHistory']);
@@ -2221,7 +2229,7 @@ const GUILD_CAP = GUILD_MAX;   // members of a real guild (the village has GUILD
 /** the CBT gift (src/systems/cbtGift.ts): only the server hands it out */
 const CBT = new Set(['cbtClaim']);
 /** the costly, rarely repeated actions saved the moment they are done (not 30 s later): a server update in between cannot undo them */
-const SAVE_NOW = new Set(['tdEnter', 'tdBuy', 'tdBox', 'forge', 'upgradeItem', 'upgMove', 'gearFuse', 'wpnConvert', 'classTicket', 'mailClaim', 'mailClaimAll', 'buyDiamond', 'fuse', 'dismantle', 'sell']);
+const SAVE_NOW = new Set(['tdEnter', 'tdBuy', 'tdBox', 'tdScroll', 'forge', 'upgradeItem', 'upgMove', 'gearFuse', 'wpnConvert', 'classTicket', 'mailClaim', 'mailClaimAll', 'buyDiamond', 'fuse', 'dismantle', 'sell']);
 const CLIENT_KEYS = new Set(['pos', 'hp', 'mp', 'auto', 'music', 'sfx', 'mapPos', 'map', 'dayTime', 'playTime', 'introSeen', 'outfit', 'prevOutfit', 'look', 'pot', 'farm', 'aura', 'auraOff', 'tut', 'tutBase', 'useTier', 'uiOpt', 'name', 'lootOpt', 'wingOn', 'supHide', 'supWall']);   // (👑 supporter opt-ins: looks only)
 type St = Record<string, unknown>;
 interface DOStore { setAlarm(t: number): Promise<void>; getAlarm(): Promise<number | null> }
@@ -3294,6 +3302,7 @@ export class Player {
       : m.name === 'townInfo' ? { r: await this.townView(), own: {} }
       : m.name.startsWith('party') ? { r: await this.party(m.name, (m.args ?? {}) as Record<string, unknown>), own: {} }
       : m.name === 'tdEnter' ? await this.tdEnter((m.args ?? {}) as Record<string, unknown>)
+      : m.name === 'tdScroll' ? await this.tdScroll()
       : gid && GUILD_ACTS.has(m.name) ? await this.guildAct(gid, m.name, m.args) : (this.arenaClosed = m.name === 'enterMap' && isArena(Number((m.args as { n?: number })?.n)) && !isAdminId(this.env, this.id) ? arenaPhase(await arenaOf(this.env), Date.now()) === 'closed' : false, this.run(m.name, m.args));
     this.eAdd(m.name, eb);
     if (m.name === 'kill') await this.sboxGrant(out);
@@ -3310,6 +3319,15 @@ export class Player {
     if (r.refused) return { r: { refused: r.refused }, own: {} };
     const p = r.p ? { id: r.p.id, members: r.p.members.map(m => ({ id: m.id, lv: m.lv })) } : null;
     return this.run('tdEnter', { n: Number(a.n) || 0, party: p, me: this.id });
+  }
+  /** 📜 the bond scroll: checked here, the room says yes (its run is on, no scroll running), then the scroll is taken */
+  private async tdScroll() {
+    const c = this.run('tdScrollCheck', {}) as { r: { refused?: string; room?: string } }; if (c.r?.refused || !c.r?.room) return { r: c.r, own: {} };
+    let j: { ok?: boolean; refused?: string; ms?: number };
+    try { j = await (await this.env.ROOM.get(this.env.ROOM.idFromName(c.r.room)).fetch(new Request('https://r/tdbuff', { method: 'POST', body: '{}' }))).json(); } catch { return { r: { refused: 'offline' }, own: {} }; }
+    if (!j.ok) return { r: { refused: j.refused ?? 'wait' }, own: {} };
+    const u = this.run('tdScrollUse', {}) as { r: Record<string, unknown>; own: Record<string, unknown> };
+    return { r: { ...u.r, ms: j.ms }, own: u.own };
   }
   /** 👥 party actions go to the parties' book in the chat-world room, with this hero's own name and level (never the game's) */
   private async party(name: string, a: Record<string, unknown>) {
