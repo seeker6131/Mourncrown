@@ -466,7 +466,7 @@ export class Panels implements GuildHost {
   /** 🔍 an item's details as text (stats, special lines, set, wrong class) — the market's look-inside (player report 23 Nov) */
   itemInfoText(it: InvItem) {
     const s = S(), def = itemDef(it.id), rr = rarOf(it);
-    const CLS_TH: Record<string, string> = { sword: '⚔ สายดาบ', archer: '🏹 สายธนู', mage: '✦ สายเวท', cleric: '🔨 สายค้อน' };
+    const CLS_TH: Record<string, string> = { sword: '⚔ สายดาบ', archer: '🏹 สายธนู', mage: '✦ สายเวท', cleric: '🔨 สายค้อน', assassin: '🗡 สายนักฆ่า' };   // (player report 11 Dec: the assassin's gear read "SSL undefined")
     const out = [(isGear(def) ? `★ ${RARITY_NAMES[rr]}` : RARITY_NAMES[def.rarity]) + (def.cls ? `  ${CLS_TH[def.cls]}` : isGear(def) ? '  ทุกสาย' : ''), gearKind(it), ...statLines(def, it)];
     if (def.cls && s.cls && s.cls !== 'novice' && def.cls !== s.cls) out.push('⚠ ไม่ตรงสายคุณ: ค่าพลังเหลือ 60%');
     for (const a of it.aff ?? []) out.push('✦ ' + affixText(affShown(a) as never));
@@ -497,7 +497,7 @@ export class Panels implements GuildHost {
     if (rr >= 2) g.fillStyle(RARITY_COLORS[rr], 0.18).fillRoundedRect(x + 7, y + 7, 28, 28, 3);
     c.add(this.ico(x + 21, y + 21, `icon_${def.icon}`, 30));
     c.add(k.text(x + 42, y + 6, def.name + (it.upg ? ` +${it.upg}` : ''), 9.5, rcol, { wordWrap: { width: w - 46 } }));
-    const CLS_TH: Record<string, string> = { sword: '⚔ สายดาบ', archer: '🏹 สายธนู', mage: '✦ สายเวท', cleric: '🔨 สายค้อน' };
+    const CLS_TH: Record<string, string> = { sword: '⚔ สายดาบ', archer: '🏹 สายธนู', mage: '✦ สายเวท', cleric: '🔨 สายค้อน', assassin: '🗡 สายนักฆ่า' };   // (player report 11 Dec: the assassin's gear read "SSL undefined")
     const offCls = !!def.cls && !!s.cls && s.cls !== 'novice' && def.cls !== s.cls;
     c.add(k.text(x + 42, y + 24, (isGear(def) ? `★ ${RARITY_NAMES[rr]}` : RARITY_NAMES[def.rarity]) + (def.cls ? `  ${CLS_TH[def.cls]}` : isGear(def) ? '  ทุกสาย' : ''), 7.5, rcol));
     { const gk = gearKind(it); if (gk) c.add(k.text(x + 42, y + 34, gk, 7.5, it.set && SETS[it.set] ? '#' + SETS[it.set].col.toString(16).padStart(6, '0') : '#b8ad98')); }   // (director 3 Dec: say at the top whether it is a normal item or a set piece, and which set)

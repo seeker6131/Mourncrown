@@ -967,6 +967,7 @@ const EN: Record<string, string> = {
   'ค่าเท่าเดิม': 'no change',
   'งานไข่ปาฏิหาริย์': 'Miracle Egg event',
   '🔨 สายค้อน': '🔨 Hammer line',
+  '🗡 สายนักฆ่า': '🗡 Assassin line',
   'มนตร์ทำลายล้าง': 'Ruinous Spell',
   '% ระเบิดแสงรอบตัว โดนมอนทุกตัวรอบๆ แรง 150% ของ ATK และตีบอส / มอนทองแรงขึ้น': '% chance of a holy blast hitting every monster around you for 150% ATK, and damage to bosses / golden monsters +', 'ออร่าค้อน': 'Hammer aura', 'ตีบอส': 'boss damage', 'มีสายค้อนอยู่ใกล้ (รวมตัวค้อนเอง): ทั้งปาร์ตี้ได้': 'A Hammer near (the Hammer too): the whole party gets',
   'ลดดาเมจที่โดน': 'damage taken −',
