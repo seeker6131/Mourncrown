@@ -1547,7 +1547,9 @@
   "cid": "107e3773-88e8-48aa-af78-23fb25777d1e",
   "walk": "done",
   "attack": "done",
-  "special": "done"
+  "special": "done",
+  "die": "done",
+  "zip": 1
  },
  "mo48": {
   "cid": "861a4efc-a36c-4ba8-80c2-d675010d7c10",
@@ -1556,9 +1558,49 @@
   "zip": 1
  },
  "mo49": {
-  "cid": "04332b49-167d-41b9-9e51-c8bd7faf538e"
+  "cid": "04332b49-167d-41b9-9e51-c8bd7faf538e",
+  "walk": "done",
+  "attack": "done",
+  "zip": 1
  },
  "mo50": {
-  "cid": "6d9cba85-68d2-4227-934d-f1734393f185"
+  "cid": "6d9cba85-68d2-4227-934d-f1734393f185",
+  "walk": "done",
+  "attack": "done",
+  "zip": 1
+ },
+ "bs22": {
+  "cid": "10629572-a0bd-450a-9d85-6301c4191fa7",
+  "walk": "done",
+  "attack": "done",
+  "special": "done",
+  "die": "done",
+  "zip": 1
+ },
+ "mo51": {
+  "cid": "8dac5241-ad1b-4728-8c10-fa10276ca6ae",
+  "walk": "done",
+  "attack": "done",
+  "zip": 1
+ },
+ "mo52": {
+  "cid": "5b7b2274-9a2e-4378-a020-6c3871dba434",
+  "walk": "done",
+  "attack": "done",
+  "zip": 1
+ },
+ "mo53": {
+  "cid": "bbdc4a44-7144-4669-99f3-6dd4b50811e6",
+  "walk": "done",
+  "attack": "done",
+  "zip": 1
+ },
+ "bs23": {
+  "cid": "3f819efd-6229-41e9-bb13-69d58df9c3ef",
+  "walk": "done",
+  "attack": "done",
+  "special": "done",
+  "die": "done",
+  "zip": 1
  }
 }

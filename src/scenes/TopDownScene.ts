@@ -3,6 +3,7 @@
 // placeholders until the PixelLab/ChatGPT art arrives. The hero is the PixelLab villager (8 directions).
 // Open with ?td in the URL.
 import { play } from '../net/play';
+import { readableLabels } from '../world/labelSize';
 import { formBonus } from '../systems/passives';
 import { probeNote } from '../net/probe';
 import { SkinFx, skinFxAt } from '../world/skinFx';
@@ -11,6 +12,9 @@ import { skinShown, skinTry } from '../systems/skinGacha';
 import { trial, trialBegin, trialEnd, TRIAL_STAGE } from '../core/trial';
 import { adminForm } from '../systems/adminKit';
 import { trialBanner } from '../ui/skinShopDom';
+import { isTeamDng, tdRoom, tdTeamK } from '../systems/teamDungeon';
+import { tdNow } from '../net/teamDng';
+import { tdRefuse } from '../ui/teamDngDom';
 import Phaser from 'phaser';
 import { Combat, MONSTER_PFX, RANGED_REACH, isRangedHero } from '../world/tdCombat';
 import { makeCaveGeo, makeTowerGeo, caveWaveAt, type Cave } from '../world/cave';
@@ -178,6 +182,9 @@ import tl10Wang from '../assets/td/tl10_wang.png';
 import tl11Wang from '../assets/td/tl11_wang.png';
 import tl12Wang from '../assets/td/tl12_wang.png';
 import tl13Wang from '../assets/td/tl13b_wang.png';
+import tl14Wang from '../assets/td/tl14_wang.png';   // (⚔ the team dungeon's three grounds)
+import tl15Wang from '../assets/td/tl15_wang.png';
+import tl16Wang from '../assets/td/tl16_wang.png';
 import ft3Wang from '../assets/td/ft3_wang.png';
 
 // hero forms (PixelLab characters listed in chars.json)
@@ -299,7 +306,7 @@ export function queueTd(sc: Phaser.Scene, o: { gv: boolean; room?: boolean; stag
   if (o.stageN === ARENA) for (const [p, u] of Object.entries(DUEL_PNG)) { const k = 'duel_' + p.split('/').pop()!.replace('.webp', ''); if (!sc.textures.exists(k)) sc.load.image(k, u); }   // (⚔ the Golden Temple)
   if (!o.gv && !o.room && !o.stageN) for (const [p, u] of Object.entries(PLZ_PNG)) { const k = 'plz_' + p.split('/').pop()!.replace('.webp', ''); if (!sc.textures.exists(k)) sc.load.image(k, u); }   // (👑 the plazas)
   if (o.gv || o.room) for (const [p, u] of Object.entries(ROOM_PNG)) if (!sc.textures.exists(baseName(p))) sc.load.image(baseName(p), u);
-  const tiles: [string, string][] = [['td_tl1', tl1Wang], ['td_tl2', tl2Wang], ['td_tl3', tl3Wang], ['td_ft2', ft2Wang], ['td_ft3', ft3Wang], ['td_tl5', tl5Wang], ['td_tl6', tl6Wang], ['td_tl7', tl7Wang], ['td_tl8', tl8Wang], ['td_tl9', tl9Wang], ['td_tl10', tl10Wang], ['td_tl11', tl11Wang], ['td_tl12', tl12Wang], ['td_tl13', tl13Wang]];
+  const tiles: [string, string][] = [['td_tl1', tl1Wang], ['td_tl2', tl2Wang], ['td_tl3', tl3Wang], ['td_ft2', ft2Wang], ['td_ft3', ft3Wang], ['td_tl5', tl5Wang], ['td_tl6', tl6Wang], ['td_tl7', tl7Wang], ['td_tl8', tl8Wang], ['td_tl9', tl9Wang], ['td_tl10', tl10Wang], ['td_tl11', tl11Wang], ['td_tl12', tl12Wang], ['td_tl13', tl13Wang], ['td_tl14', tl14Wang], ['td_tl15', tl15Wang], ['td_tl16', tl16Wang]];
   for (const [k, u] of tiles) if (!sc.textures.exists(k)) sc.load.image(k, u);
   // only the characters this scene shows: hero forms always; villagers + animals in the village;
   // the land's monsters, its boss (boss stages) and the wild game in a stage
@@ -471,6 +478,7 @@ export class TopDownScene extends Phaser.Scene {
     if (isSky(this.stageN)) return null;   // (☁ the sky dungeon: one's own run)
     if (isPvp(this.stageN)) return 'm' + PVP + '-' + (brRound()?.id ?? 0);   // (⚔ one room per team round — systems/br.ts)
     if (isHeaven(this.stageN)) return heavenRoomOf(S().level, HV_CH.n);
+    if (isTeamDng(this.stageN)) return tdNow.room || tdRoom(this.stageN, party.p?.id ?? 'none');   // (⚔ the party's own room)
     if (isDivine(this.stageN)) return divRoomOf(this.stageN, HV_CH.n);   // (🌑 channels too)   // (🪽 one room per level band — the whole server's heroes of my band)
     if (this.stageN) return 'm' + this.stageN;
     if (this.gv) { const g = guildOf(S()) as { id?: string } | null; return g?.id ? ('g-' + String(g.id).toLowerCase().replace(/[^a-z0-9]/g, '')).slice(0, 32) : 'gv'; }
@@ -534,7 +542,8 @@ export class TopDownScene extends Phaser.Scene {
     else if (!this.stageN && this.inside >= 100) { MW = RW; MH = RH; }
     if (this.dungeon) { MW = 1536; MH = 1024; }
     if (isWbMap(this.stageN)) { MW = 1600; MH = 1120; }
-    if (isSky(this.stageN)) { MW = 3072; MH = 768; }   // (☁ one long lane to the right)
+    if (isSky(this.stageN)) { MW = 3072; MH = 768; }
+    if (isTeamDng(this.stageN)) { MW = 2560; MH = 1600; }   // (⚔ the team dungeon: the divine plans, smaller — the party stays together)   // (☁ one long lane to the right)
     if (isArena(this.stageN)) { MW = 1280; MH = 896; }   // (⚔ the Golden Temple: one roundabout, everyone close)   // (🌋 the world boss's arena: small — walk in and there it is)
     if (this.townRaid) { MW = RAID_W; MH = RAID_H; }
     this.cave = undefined; this.divSegs = [];
@@ -542,12 +551,13 @@ export class TopDownScene extends Phaser.Scene {
     else if (this.townRaid) { this.makeTrails(7); this.clearings = [...RAID_BLD.map(b => ({ x: b.x, y: b.y - 30, r: 150 })), { x: 768, y: 540, r: 300 }, { x: 768, y: 720, r: 220 }]; }   // (the five buildings stand in open ground)
     else if (isWbMap(this.stageN)) this.makeArena();
     else if (isArena(this.stageN)) { this.trailMain = () => MH / 2; this.trailOff = (x, y) => Math.abs(duelRing(x, y) - 1) * 100; this.clearings = []; this.ponds = []; }
-    else if (isDivine(this.stageN)) this.makeDivine(this.stageN);
+    else if (isDivine(this.stageN) || isTeamDng(this.stageN)) this.makeDivine(this.stageN);
     else if (isSky(this.stageN)) this.makeSky();
     else if (this.stageN) this.makeTrails(this.stageN);
   }
 
   create() {
+    readableLabels(this);   // (small names / signs grow on small phone screens)
     unpackAtlas(this, 'obj', 'o_');   // map objects back under their own keys before anything is placed
     this.pChest = null; this.pvpLoot = new Map(); this.bv = undefined; this.vpod = undefined; this.fplz = undefined; this.culler = undefined;   // (the scene instance survives a restart: its battlefield objects are gone)
     if (!runtime.state) runtime.state = loadGame() ?? startNewGame();
@@ -687,6 +697,13 @@ export class TopDownScene extends Phaser.Scene {
     // the map room: other real players in this map (not in the private dungeon, a building, raids or the war)
     this.bots?.destroy(); this.bots = undefined;
     this.peers?.destroy(); this.link?.close(); this.link = undefined; this.peers = undefined;
+    this.tdEndT = 0; if (!isTeamDng(this.stageN)) { tdNow.s = null; tdNow.room = ''; }
+    if (isTeamDng(this.stageN)) {   // ⚔ the run is over (the room says): home a little later — the result window comes from the server
+      const onTd = () => { const t = tdNow.s; if (!t?.done || this.tdEndT || !this.sys.isActive()) return; this.tdEndT = Date.now();
+        bus.emit(EV.TOAST, t.won ? `🏆 ${tr('ผ่านดันเจี้ยนทีม! กลับหมู่บ้านใน 10 วินาที')}` : `⌛ ${tr('หมดเวลา — ไม่ผ่าน กลับหมู่บ้านใน 10 วินาที')}`, t.won ? '#ffe680' : '#ff8a6a');
+        this.time.delayedCall(10000, () => { if (this.sys.isActive() && isTeamDng(this.stageN)) this.scene.restart({ stage: 0 }); }); };
+      bus.on('td:state', onTd); this.events.once('shutdown', () => bus.off('td:state', onTd));
+    }
     { const offK = () => { this.peers?.destroy(); this.link?.close(); this.link = undefined; this.peers = undefined; };   // (📱 another device took the hero: this one leaves the map room — net/devices.ts)
       bus.on('net:kicked', offK); this.events.once('shutdown', () => bus.off('net:kicked', offK)); }
     { const rid = play.kicked ? '' : this.roomId(); if (!rid) partyRoom(this.dungeon ? 'dng' : ''); if (rid) {
@@ -959,7 +976,7 @@ export class TopDownScene extends Phaser.Scene {
         if (off > 70 && this.ponds.some(c => Math.hypot(x - c.x, (y - c.y) * 1.3) < c.r)) t = 'w';
         else if (g0 === 'lava' && off > 80 && Math.abs(Math.sin(x / 130 + n) * Math.cos(y / 110 + n)) > 0.9) t = 'w';     // lava pools between the trails
         else if (g0 === 'dung' && off > 60 && (Math.abs(((x + n * 37) % 260) - 130) < 14 || Math.abs((y % 220) - 110) < 12)) t = 'w'; // sewer channels
-        else if (clr && (clr.boss || g0 === 'dung' || g0.startsWith('div'))) t = 'c';   // (🌑 divine plazas: clean round marble)
+        else if (clr && (clr.boss || g0 === 'dung' || g0.startsWith('div') || g0.startsWith('td'))) t = 'c';   // (🌑 divine plazas: clean round marble)
         else if (off < this.roadHalf(x, y) || this.plaza(x, y)) t = 'd';
         V[j * VW + i] = t; continue;
       }
@@ -1007,7 +1024,7 @@ export class TopDownScene extends Phaser.Scene {
     const tl1 = src('td_ft3'), tl2 = src('td_ft2'), tl3 = src('td_ft3');
     const land = this.stageN && !this.wild ? this.st.land.ground : 'forest';
     // other lands: 32px PixelLab sets — haunt TL5 (forest floor / leaf trail), snow TL6 (snow / ice path), lava TL7 (basalt / lava pools), dungeon TL8 (flagstones / water channel)
-    const LAND: Record<string, { k: string; up: Ter[] } | undefined> = { heaven: { k: 'td_tl9', up: ['d', 'c'] }, div1: { k: 'td_tl10', up: ['d', 'c'] }, div2: { k: 'td_tl11', up: ['d', 'c'] }, div3: { k: 'td_tl12', up: ['d', 'c'] }, div4: { k: 'td_tl13', up: ['d', 'c'] }, haunt: { k: 'td_tl5', up: ['d', 'c'] }, snow: { k: 'td_tl6', up: ['g', 'w'] }, lava: { k: 'td_tl7', up: ['w'] }, dung: { k: 'td_tl8', up: ['g', 'd', 'c'] } };
+    const LAND: Record<string, { k: string; up: Ter[] } | undefined> = { heaven: { k: 'td_tl9', up: ['d', 'c'] }, div1: { k: 'td_tl10', up: ['d', 'c'] }, div2: { k: 'td_tl11', up: ['d', 'c'] }, div3: { k: 'td_tl12', up: ['d', 'c'] }, div4: { k: 'td_tl13', up: ['d', 'c'] }, td1: { k: 'td_tl14', up: ['d', 'c'] }, td2: { k: 'td_tl15', up: ['d', 'c'] }, td3: { k: 'td_tl16', up: ['d', 'c'] }, haunt: { k: 'td_tl5', up: ['d', 'c'] }, snow: { k: 'td_tl6', up: ['g', 'w'] }, lava: { k: 'td_tl7', up: ['w'] }, dung: { k: 'td_tl8', up: ['g', 'd', 'c'] } };
     const LS = LAND[land];
     if (LS) {
       const img = src(LS.k), T2 = 32;
@@ -1265,7 +1282,7 @@ export class TopDownScene extends Phaser.Scene {
   /** marble avenues (straight segments) between round marble plazas over a floor of clouds */
   divSegs: [number, number, number, number][] = [];
   makeDivine(n: number) {
-    const W = MW, H = MH, cy = H / 2, i = divIdx(n);
+    const W = MW, H = MH, cy = H / 2, i = isTeamDng(n) ? n - 561 : divIdx(n);   // (⚔ the team dungeon: plans 1-3)
     type P = { x: number; y: number; r: number; boss?: boolean };
     // three plans: 510 a cross of five plazas · 520 a temple axis of three halls with two side courts · 530 a throne ringed by six plazas
     const P: P[] = i === 0 ? [{ x: W * 0.5, y: cy, r: 300 }, { x: W * 0.27, y: H * 0.24, r: 170 }, { x: W * 0.27, y: H * 0.76, r: 170 }, { x: W * 0.73, y: H * 0.24, r: 170 }, { x: W * 0.73, y: H * 0.76, r: 170 }, { x: W * 0.88, y: cy, r: 200, boss: true }]
@@ -1291,7 +1308,9 @@ export class TopDownScene extends Phaser.Scene {
     // 🌌 the space station (540) dresses the same plan with its own pieces: lamps for columns, reactors for braziers, dishes for
     //  statues, a wreck / tank / pod in the middle of the bays, asteroid rocks and cargo drifting where the clouds drift
     const SPK: Record<string, string> = { pp_div_pillar: 'pp_sp_lamp', pp_div_brazier: 'pp_sp_reactor', pp_div_statue: 'pp_sp_dish', pp_div_crystal: 'pp_sp_crystal', pp_div_fountain: 'pp_sp_wreck', pp_div_tree: 'pp_sp_tank', pp_div_harp: 'pp_sp_pod', pp_div_arch: 'pp_sp_reactor', pp_div_gate: 'pp_sp_gate', pp_div_cloud1: 'pp_sp_rock', pp_div_cloud2: 'pp_sp_crate' };
-    const sp = isSpace(this.stageN), K = (k: string) => sp ? SPK[k] ?? k : k, GOLD = sp ? 0x7ae8ff : 0;
+    // ⚔ the team dungeon: each stage its own pieces (pp_tc_ coral palace / pp_tf_ forge / pp_tm_ mirror hall) and light
+    const tdi = isTeamDng(this.stageN) ? this.stageN - 561 : -1, TDP = ['pp_tc_', 'pp_tf_', 'pp_tm_'][tdi] ?? '';
+    const sp = isSpace(this.stageN), K = (k: string) => TDP ? k.replace('pp_div_', TDP) : sp ? SPK[k] ?? k : k, GOLD = tdi >= 0 ? [0x5ae8d0, 0xffa040, 0xb06aff][tdi] : sp ? 0x7ae8ff : 0;
     const has = (k: string) => !!OM[K(k)], C = this.clearings, inPlaza = (x: number, y: number, m = 0) => C.some(c => Math.hypot(x - c.x, (y - c.y) * 1.2) < c.r + m);
     const glow = (x: number, y: number, col: number, sc = 0.9) => { const l = this.add.image(x, y, 'td_glow').setTint(col).setBlendMode(Phaser.BlendModes.ADD).setDepth(99990).setScale(sc); this.tweens.add({ targets: l, alpha: { from: 0.6, to: 1 }, duration: 900 + rnd() * 500, yoyo: true, repeat: -1 }); this.lamps.push(l); };
     const put = (k: string, x: number, y: number, fw = 0.5, fd = 6, sc = 1) => { if (!has(k) || !free(x, y, 14 * sc)) return null; const kk = K(k), im = this.obj(kk, x, y, fw, fd, true, sc);
@@ -1852,11 +1871,11 @@ export class TopDownScene extends Phaser.Scene {
       const o = this.obj(rnd() < 0.7 ? pick('rock', 8) : pick('ore', 7), x, y, 0.6, 4); o?.setTint(g === 'lava' ? 0xd09080 : g === 'heaven' ? 0xd8d0f4 : 0x9aa8b8);
       void o;
     }
-    if (g.startsWith('div')) this.divDress(rnd, free);   // (🌑 its own calm, planned dressing — no scattered rocks or tufts)
+    if (g.startsWith('div') || g.startsWith('td')) this.divDress(rnd, free);   // (🌑 its own calm, planned dressing — no scattered rocks or tufts)
     else this.placeLandProps(isPvp(this.stageN) || isFpk(this.stageN) ? 'war' : g, rnd, free, (x, y) => this.trailOff(x, y), inClear);
     if (g === 'heaven' && OM.hv_gate) this.heavenSet(rnd, free, inClear);   // (🪽 director 8 Dec: "AAA" — landmarks, light, mist)
-    if (g !== 'dung' && !g.startsWith('div')) this.roadEdges(rnd, g === 'snow' ? 0xc8dcff : g === 'lava' ? 0x9a7060 : g === 'haunt' || g === 'heaven' ? 0xa898c8 : 0xffffff);
-    for (let k = 0; k < (g.startsWith('div') ? 0 : g === 'heaven' && OM.hv_gate ? 70 : 220) * area; k++) {   // (🪽 fewer loose stones: the landmarks carry the look)
+    if (g !== 'dung' && !g.startsWith('div') && !g.startsWith('td')) this.roadEdges(rnd, g === 'snow' ? 0xc8dcff : g === 'lava' ? 0x9a7060 : g === 'haunt' || g === 'heaven' ? 0xa898c8 : 0xffffff);
+    for (let k = 0; k < (g.startsWith('div') || g.startsWith('td') ? 0 : g === 'heaven' && OM.hv_gate ? 70 : 220) * area; k++) {   // (🪽 fewer loose stones: the landmarks carry the look)
       const x = 20 + rnd() * (MW - 40), y = 30 + rnd() * (MH - 40);
       if (!free(x, y, 8)) continue;
       const r = rnd(), im = this.add.image(Math.round(x), Math.round(y), 'o_' + (r < 0.5 ? pick('rock', 8) : r < 0.75 && g !== 'heaven' ? pick('tuft', 2) : pick('pebble', 6))).setOrigin(0.5, 0.85).setDepth(y);
@@ -1866,7 +1885,7 @@ export class TopDownScene extends Phaser.Scene {
     const gy = this.trailMain(24);
     this.gateSpots = [];   // (player report 14 Nov: a dungeon has no corner gates — the last map's spots put heroes inside its walls)
     if (isWbMap(this.stageN)) this.wbArena(rnd, pick, free);
-    this.addPortal(46, gy, 0, 'กลับหมู่บ้าน'); if (!this.dungeon && !this.townRaid && !isWbMap(this.stageN) && !isSky(this.stageN)) this.cornerGates();
+    this.addPortal(46, gy, 0, 'กลับหมู่บ้าน'); if (!this.dungeon && !this.townRaid && !isWbMap(this.stageN) && !isSky(this.stageN) && !isTeamDng(this.stageN)) this.cornerGates();
     { const ax = this.dungeon ? 130 : 56; this.arrive(ax, this.trailMain(ax)); }   // (player report 23 Nov: the dungeon started ON its way-out door — one step left and the day's run was gone)
     // monsters appear anywhere walkable, away from the gate and out of the hero's sight
     const spot = () => {
@@ -1965,6 +1984,18 @@ export class TopDownScene extends Phaser.Scene {
   /** going out costs supplies (food); stages 1-2 are free */
   enterStage(n: number, room?: number) {
     const s = S();
+    if (isTeamDng(n)) {   // ⚔ the team dungeon: the server checks the party, the level and today's runs, then hands the party's room
+      if (this.tdGoing) return; this.tdGoing = true;
+      void claimServer('tdEnter', { n }).then(r0 => {
+        this.tdGoing = false; const r = r0 as { refused?: string; room?: string; again?: boolean; left?: number };
+        if (r?.refused) { sfx.error(); bus.emit(EV.TOAST, `⚔ ${tdRefuse(r.refused)}`, '#ff8a6a'); return; }
+        if (!this.sys.isActive()) return;
+        tdNow.room = r.room ?? ''; tdNow.s = null; if (s.outfit === 'gather') s.outfit = 'hunt';
+        bus.emit(EV.TOAST, r.again ? `⚔ ${tr('กลับเข้าดันเจี้ยนทีม (ไม่เสียรอบ)')}` : `⚔ ${tr('เข้าดันเจี้ยนทีม • เหลือวันนี้')} ${r.left ?? 0}`, '#9affd8');
+        saveGame(s); this.portalCool = this.time.now + 99999; this.cameras.main.fadeOut(250); this.time.delayedCall(260, () => showWait()); this.time.delayedCall(300, () => this.scene.restart({ stage: n }));
+      });
+      return;
+    }
     if (isDivine(n)) {   // 🌑 the divine lands: Lv95+ (the server checks too); its divine power decides how hard it hits there
       if (s.level < DIV_REQ_LV) { sfx.error(); bus.emit(EV.TOAST, `🔒 ${tr('แดนเทพ')} Lv${DIV_REQ_LV}+`, '#ff8a6a'); return; }
       if (s.outfit === 'gather') s.outfit = 'hunt';
@@ -2059,7 +2090,7 @@ export class TopDownScene extends Phaser.Scene {
   uiCam!: Phaser.Cameras.Scene2D.Camera;
   /** the player's camera zoom (×, on top of the screen's own) */
   zoomMul = 1;
-  portalCool = 0;
+  portalCool = 0; private tdGoing = false; private tdEndT = 0;
   portalArmed = false;
 
   // ---------- shadows + day / night (village) ----------
@@ -2398,6 +2429,12 @@ export class TopDownScene extends Phaser.Scene {
     if (isArena(this.stageN)) return '👑 วิหารทองคำ • อีเวนต์ PvP';
     if (isFpk(this.stageN)) return `🩸 ${FPK_LAND.name}${FPK_NO_PAY.on ? ` • 🧪 ${tr('สำหรับเทสดาเมจ ไม่มีรางวัลใดๆ')}` : ''} • Lv${this.st.level}${this.time.now - this.fpkIn < FPK_SHIELD_MS ? ` • 🛡 ${tr('โล่')} ${Math.ceil((FPK_SHIELD_MS - (this.time.now - this.fpkIn)) / 1000)}s` : ''}`;   // (was the village's name)
     if (isSky(this.stageN)) { const left = Math.max(0, Math.ceil((this.dEnd - this.time.now) / 1000)); return this.dDone ? `☁ ${tr('บันไดสู่สรวง ขั้น')} ${SKY_CUR.t} • ✔` : `☁ ${tr('บันไดสู่สรวง ขั้น')} ${SKY_CUR.t} • ${Math.min(this.dWave, SKY_WAVES)}/${SKY_WAVES}${this.dWave > SKY_WAVES ? ' 👑' : ''} • ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; }
+    if (isTeamDng(this.stageN)) { const t = tdNow.s, L = tr(this.st.land.name);   // ⚔ the run as the room says
+      if (!t || t.wait) return `⚔ ${L} • ${tr('รอเพื่อนในปาร์ตี้')} (${t?.n ?? 1}/2+)`;
+      const left = Math.max(0, Math.ceil(((t.end ?? 0) - Date.now()) / 1000)), clock = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+      if (t.done) return t.won ? `⚔ ${L} • 🏆 ${tr('ผ่านแล้ว!')}` : `⚔ ${L} • ⌛ ${tr('ไม่ผ่าน')}`;
+      return `⚔ ${L} • ${t.boss ? `👹 ${tr('บอส!')}` : `${tr('คลื่น')} ${t.w}/${t.W} (${t.left})`} • ⏱ ${clock} • 👥 ${t.n} ${tr('ดาเมจ')} ×${tdTeamK(t.n).toFixed(2)}`;
+    }
     if (isDivine(this.stageN)) { const dv = this.combat.divNow(); return `🌑 ${tr(this.st.land.name)} CH ${HV_CH.n} • ${tr('มอน')} Lv${this.st.level}${dv ? ` • ⚜ ${dv.dp}/${dv.req} ×${dv.k.toFixed(2)}` : ''}`; }   // (🌑 the divine power against the map's, and what it does)
     const st = this.stageN ? STAGES[this.stageN - 1] : null; if (st) return `${mapName(st.n)} (มอน Lv${st.level})`;
     if (this.raid) return this.raid.title();

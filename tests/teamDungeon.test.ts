@@ -9,7 +9,7 @@ import { addItem, countItem } from '../src/systems/inventory';
 import type { GameState } from '../src/core/state';
 
 const grid = (): Grid => { const c = 8, w = 384, h = 256; return { w, h, c, bits: new Uint8Array(Math.ceil(w * h / 8)), clear: [{ x: 600, y: 600, r: 90 }], gate: { x: 46, y: 1000 } }; };
-const hero = (lv = 40) => { const s = startNewGame('t', 'sword') as GameState; s.level = lv; return s; };
+const hero = (lv = 40) => { const s = startNewGame(); s.level = lv; return s; };
 const party = (n = 2) => ({ id: 'pabc', members: Array.from({ length: n }, (_, i) => ({ id: 'u' + i, lv: 40 })) });
 const NOW = Date.UTC(2026, 11, 11, 6, 0, 0);
 const c = (now = NOW) => ({ now, rnd: () => 0.5, admin: false });

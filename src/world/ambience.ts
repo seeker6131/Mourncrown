@@ -16,7 +16,7 @@ function leaf(scene: Phaser.Scene) {
   scene.textures.addCanvas('amb_leaf', c);
 }
 
-export type Land = 'forest' | 'haunt' | 'lava' | 'snow' | 'dung' | 'heaven' | 'div1' | 'div2' | 'div3' | 'div4' | 'village' | 'room';
+export type Land = 'forest' | 'haunt' | 'lava' | 'snow' | 'dung' | 'heaven' | 'div1' | 'div2' | 'div3' | 'div4' | 'td1' | 'td2' | 'td3' | 'village' | 'room';
 /** start the ambience; it follows the main camera until the scene shuts down */
 export function ambience(scene: Phaser.Scene, land: Land) {
   if (land === 'room' || gfx.low) return;   // (low graphics: no weather particles)
@@ -26,7 +26,7 @@ export function ambience(scene: Phaser.Scene, land: Land) {
   const top = () => ({ type: 'random' as const, source: { getRandomPoint: (p: Phaser.Types.Math.Vector2Like) => { const v = view(); p.x = v.x - 60 + Math.random() * (v.width + 120); p.y = v.y - 10; return p; } } as unknown as Phaser.Types.GameObjects.Particles.RandomZoneSource });
   const bottom = () => ({ type: 'random' as const, source: { getRandomPoint: (p: Phaser.Types.Math.Vector2Like) => { const v = view(); p.x = v.x + Math.random() * v.width; p.y = v.y + v.height + 6; return p; } } as unknown as Phaser.Types.GameObjects.Particles.RandomZoneSource });
   const D = 99978;
-  if (land.startsWith('div')) { sky(scene, land as 'div1'); land = 'heaven'; }   // (the god lands: their own light, then the heaven motes)
+  if (land.startsWith('div') || land.startsWith('td')) { sky(scene, land as 'div1'); land = land === 'td2' ? 'lava' : 'heaven'; }   // (⚔ the forge: embers)   // (the god lands: their own light, then the heaven motes)
   else if (land === 'heaven') sky(scene, 'heaven');
   if (land === 'forest' || land === 'village') {
     dot(scene, 'amb_fly', 2, 2, '#e8ff8a'); leaf(scene);
@@ -62,7 +62,10 @@ const SKY = {
   div1: { ray: 0xffe8a0, vig: 0x5a3a0a, va: 0.28, shade: true },
   div2: { ray: 0xa8d0ff, vig: 0x0a1a3a, va: 0.45, shade: true },
   div3: { ray: 0xc8b0ff, vig: 0x05041a, va: 0.55, shade: false },
-  div4: { ray: 0x7ae8ff, vig: 0x02030c, va: 0.62, shade: false },   // (🌌 the space station: cold cyan light, a deep black edge)
+  div4: { ray: 0x7ae8ff, vig: 0x02030c, va: 0.62, shade: false },
+  td1: { ray: 0x7ae8d0, vig: 0x021a1e, va: 0.5, shade: true },   // (⚔ the team dungeon: sea light under water · forge glow · mirror dark)
+  td2: { ray: 0xffa040, vig: 0x1a0802, va: 0.5, shade: true },
+  td3: { ray: 0xc89aff, vig: 0x08041a, va: 0.6, shade: false },   // (🌌 the space station: cold cyan light, a deep black edge)
 } as const;
 function skyTex(scene: Phaser.Scene) {
   if (!scene.textures.exists('amb_ray')) {   // a soft vertical beam: bright at the top, gone at the bottom, soft sides

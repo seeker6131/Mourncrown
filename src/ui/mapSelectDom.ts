@@ -4,6 +4,8 @@
 //   tabs   — the five lands with their monster levels (a lock on lands not reached yet)
 //   cards  — the land's ten maps: number, a monster, its level; ★ recommended, 👹 a roaming boss now, ✓ boss beaten, 🔒 level
 //   footer — the chosen map: its monsters, food per 5 minutes, and one big button to go (a second tap on a card goes too)
+import { teamDngPick } from './teamDngDom';
+import { TD_LV, TD_RUNS, tdOf } from '../systems/teamDungeon';
 import { tr } from '../core/i18n';
 import { hvPick } from '../world/heavenCh';
 import { STAGES, LANDS, WILD, PVP, HEAVEN, HEAVEN_REQ, ARENA, FPK, DIV_REQ_LV, DIV_GOOD_LV } from '../world/stages';
@@ -87,6 +89,7 @@ export function openMapSelect(o: MapSelectOpts) {
         ${FPK_GATE.closed ? '' : tile('fpk', '🩸', 'ดินแดนไร้กฎ', tr('ตีกันได้ทุกคน • โหมดทดสอบดาเมจ ไม่มีรางวัล'), 'linear-gradient(135deg,#a01e1e,#3a0a0a)')}
         ${tile('heaven', '🪽', 'สวรรค์ที่ล่มสลาย', `${tr('Lv')}${HEAVEN_REQ}+ • ${tr('มอนโหด • บอสทุก 10 นาที')} • 🎁`, 'linear-gradient(135deg,#5a3aa0,#241a4a)', s.level >= HEAVEN_REQ || all)}
         ${tile('divine', '🌑', 'แดนเทพ', `${tr('แนะนำ')} Lv${DIV_GOOD_LV}+ • ${tr('พลังเทพ • บอสทุก 15 นาที')} • 🪶❤⚜`, 'linear-gradient(135deg,#8a6a1a,#3a2a08)', s.level >= DIV_REQ_LV || all)}
+        ${tile('team', '⚔', 'ดันเจี้ยนพิเศษ (ทีม)', `${tr('ปาร์ตี้ 2-4 คน')} • Lv${TD_LV}+ • ${tr('เหลือ')} ${Math.max(0, TD_RUNS - tdOf(s, Date.now()).done.length)}/${TD_RUNS} • 🔷`, 'linear-gradient(135deg,#1a6a6a,#2a1450)', s.level >= TD_LV || all)}
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:6px;padding:6px 14px 2px">${tabs}</div>
       <div style="display:grid;grid-template-columns:${cols};gap:${xs ? 5 : 8}px;padding:${xs ? '4px 14px' : '8px 14px'}">${cards}</div>
@@ -102,7 +105,7 @@ export function openMapSelect(o: MapSelectOpts) {
     p.querySelector<HTMLButtonElement>('.x')!.onclick = closeMapSelect;
     p.querySelectorAll<HTMLButtonElement>('button[data-t]').forEach(b => b.onclick = () => {
       const t = b.dataset.t; closeMapSelect();
-      if (t === 'wild') o.go(WILD); else if (t === 'fpk') o.go(FPK); else if (t === 'pvp') o.go(PVP); else if (t === 'arena') o.go(ARENA); else if (t === 'heaven') hvPick(s.level, () => o.go(HEAVEN)); else if (t === 'divine') divMapPick(s, o.go, all, o.goSky); else if (t === 'tower') o.openTower?.(); else o.openDungeon();
+      if (t === 'wild') o.go(WILD); else if (t === 'fpk') o.go(FPK); else if (t === 'pvp') o.go(PVP); else if (t === 'arena') o.go(ARENA); else if (t === 'heaven') hvPick(s.level, () => o.go(HEAVEN)); else if (t === 'divine') divMapPick(s, o.go, all, o.goSky); else if (t === 'team') teamDngPick(s, o.go); else if (t === 'tower') o.openTower?.(); else o.openDungeon();
     });
     p.querySelectorAll<HTMLButtonElement>('button[data-land]').forEach(b => b.onclick = () => { land = Number(b.dataset.land); lastLand = land; sel = land === Math.floor((best - 1) / 10) ? best : land * 10 + 1; loadLand(); draw(); });
     p.querySelectorAll<HTMLButtonElement>('button[data-n]').forEach(b => b.onclick = () => { const n = Number(b.dataset.n); if (n === sel && can(n)) { closeMapSelect(); o.go(n); return; } sel = n; draw(); });   // (a second tap goes)

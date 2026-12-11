@@ -1,4 +1,6 @@
 import type { GameState } from '../core/state';
+import { isTeamDng, tdTeamK, TD_STAGE_K, tdIdx, TD_BOSS, TD_MOB } from '../systems/teamDungeon';
+import { tdHeroes } from '../net/teamDng';
 import { SKILL_ULT, SKILL_AT, SKILL_ROT } from './skillAt';
 import { fontText, fontOk, pixNum } from './dmgFont';
 /** how far above the hero's feet a kill's EXP / gold appears (over the name tag) */
@@ -928,6 +930,7 @@ export class Combat {
       if (amb > 0) { const d0 = derive(S()); if (!crit) dmg *= d0.critMul; dmg = Math.round(dmg * (1 + amb)); crit = true; fx2(this.s, 'fx_shadow_ambush', m.x, m.y - m.m.size * 0.45, 99990, 1.2); this.float(m.x, m.y - m.m.size - 22, 'ซุ่มโจมตี!', '#d0a0ff', 11); }
     }
     const dv = this.divNow(); if (dv) dmg = Math.max(1, Math.round(dmg * dv.k));   // (🌑 the one choke point: every hit, skill and auto alike)
+    if (isTeamDng(this.stage?.n ?? 0)) dmg = Math.max(1, Math.round(dmg * tdTeamK(tdHeroes())));   // (⚔ the team dungeon: the fuller the party here, the harder — the room allows the same)
     const net = this.live;
     const viaRoom = !!net && !m.local;
     if (viaRoom) { net!.dmg(m.sid, dmg); m.tgt = undefined; } else m.hp -= dmg;   // online the room takes the HP off and says when it dies
@@ -1111,6 +1114,7 @@ export class Combat {
   }
   dotHit(m: Mon, dmg: number) {
     const dv = this.divNow(); if (dv) dmg = Math.max(1, Math.round(dmg * dv.k));
+    if (isTeamDng(this.stage?.n ?? 0)) dmg = Math.max(1, Math.round(dmg * tdTeamK(tdHeroes())));
     const viaRoom = !!this.live && !m.local;
     if (viaRoom) this.live!.dmg(m.sid, dmg); else m.hp -= dmg;
     this.dmgText(m.x + (Math.random() - 0.5) * 14, m.y - m.m.size * 0.55, dmg, DMG.bleed, false, false);
@@ -1415,6 +1419,7 @@ export class Combat {
         m.animal = !!MONSTERS[f.mob.kind]?.animal; m.sp.setAlpha(0); this.s.tweens.add({ targets: m.sp, alpha: 1, duration: 400 });
         if (isHeaven(this.stage?.n ?? 0) && lv && !wb) { const sc0 = scaleStats(MONSTERS[f.mob.kind], lv, !!boss); m.atk = Math.round(sc0.atk * HEAVEN_MON.atk); m.def = sc0.def; }   // (🪽 the room's level for this band)
         if (isDivine(this.stage?.n ?? 0)) { const dm = divMob(this.stage!.n, !!elite)!; m.atk = wb ? divBoss(this.stage!.n, 1)!.atk : dm.atk; m.def = dm.def; }   // (🌑 the room's numbers — systems/divine.ts)
+        if (isTeamDng(this.stage?.n ?? 0) && lv) { const sc0 = scaleStats(MONSTERS[f.mob.kind], lv, !!boss), k = TD_STAGE_K[tdIdx(this.stage!.n)]; m.atk = Math.round(sc0.atk * (boss ? TD_BOSS.atk : TD_MOB.atk) * k); m.def = sc0.def; }   // (⚔ the room's level — the party's)
         if (isRaid(this.stage?.n ?? 0)) m.atk = raidAtk(lv || S().level, raidFlag.wave);   // (⚔ the raid: every raider hits as hard as a monster of the raid's level — the strongest hero's; the weak fall first)
         if (wb && isDivine(this.stage?.n ?? 0)) { m.wb = true; fx2(this.s, 'fx_boss_spawn', x, y, y + 1, 1.4); }
         else if (wb) { m.wb = true; m.wbg = key === WB_BOSS.key; m.atk = Math.round(scaleStats(MONSTERS[f.mob.kind], lv || this.stage?.level || 1, true).atk * WB.atk * (isHeaven(this.stage?.n ?? 0) ? HEAVEN_BOSS.atk : 1)); fx2(this.s, 'fx_boss_spawn', x, y, y + 1, 1.4); }

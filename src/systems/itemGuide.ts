@@ -30,6 +30,8 @@ export function itemSources(d: ItemDef): string[] {
   if (d.id === 'abyss_shard') out.push('ด่านเทวาล่มสลาย (Lv100+) / ร้านเพชร 💎');
   if (d.id === 'mat_feather') out.push('มอนแดนเทพ: ลานเมฆทอง / วิหารสายฟ้า / บัลลังก์ดวงดาว');
   if (d.id === 'mat_skylight') out.push('ดันเจี้ยนบันไดสู่สรวง (ขั้นสูงได้เยอะ)');
+  if (d.id === 'td_shard') out.push('ดันเจี้ยนพิเศษ (ทีม) / กล่องดันทีม');
+  if (d.id === 'td_box') out.push('ดันเจี้ยนพิเศษ (ทีม) / ร้านเศษตราทีม');
   if (d.id === 'mat_godheart') out.push('บอสแดนเทพ / บอสดันเจี้ยนบันไดสู่สรวงขั้น 10+');
   if (d.id === 'mat_crown') out.push('บอสดันเจี้ยนบันไดสู่สรวงขั้น 15+');
   if (d.id === 'dng_ticket') out.push('🎄 กล่องสกินคริสต์มาส');

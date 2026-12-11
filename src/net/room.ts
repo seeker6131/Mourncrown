@@ -3,6 +3,7 @@
 // animation, and chat lines. Reconnects by itself; offline = nothing happens and the game plays on alone.
 import type { RaidState, RaidEnd } from '../world/townRaidView';
 import { Track } from './interp';
+import { bus } from '../core/events';
 import { SERVER, accountToken } from './cloud';
 import { GAME_ID } from './gameId';
 import { watchSocket, onNetBack, noteDrop, noteBack, nextWait, spread } from './netWatch';
@@ -56,6 +57,7 @@ export class RoomLink {
     if (m.t === 'hi') { this.botN = Math.max(0, Math.min(12, Number(m.bots) || 0)); if (typeof m.bt === 'number') this.botOff = m.bt - Date.now(); this.me = String(m.you); this.host = String(m.host ?? ''); this.others.clear(); for (const p of (m.players as Other[]) ?? []) this.put(p); this.on(m.srv ? { t: 'srv', solo: !!m.solo } : { t: 'host', id: this.host }); }
     else if (m.t === 'host') { this.host = String(m.id); this.on(m as unknown as RoomEvent); }
     else if (m.t === 'ms' || m.t === 'mhp' || m.t === 'mdead' || m.t === 'matk' || m.t === 'mfx' || m.t === 'grid?' || m.t === 'wb' || m.t === 'rs' || m.t === 'rend') this.on(m as unknown as RoomEvent);
+    else if ((m as { t: string }).t === 'tds') bus.emit('net:tds', m);   // ⚔ the team dungeon's run (net/teamDng.ts)
     else if (m.t === 'p' && m.id !== this.me) this.put(m as unknown as Other);
     else if (m.t === 'bye') { this.others.delete(String(m.id)); this.on(m as RoomEvent); }
     else if (m.t === 'fix' || m.t === 'hit' || m.t === 'c' || m.t === 'php' || m.t === 'pkill' || m.t === 'ascore' || m.t === 'aend' || m.t === 'pdrop' || m.t === 'pgone' || m.t === 'bteams' || m.t === 'bstart' || m.t === 'bend' || m.t === 'pchint' || m.t === 'pchest' || m.t === 'pcopen' || m.t === 'pcstop' || m.t === 'pcgone' || m.t === 'fking' || m.t === 'pheal') this.on(m as unknown as RoomEvent);
