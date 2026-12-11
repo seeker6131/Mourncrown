@@ -1,6 +1,5 @@
 // ⚒ Moving the + (director 30 Nov, players llSJllSJ / BaNaNa: "a better-rolled piece dropped — move my +10 to it, don't make me
-// upgrade again"). The + of one piece goes to another of the SAME rarity and the SAME slot (a weapon may go to another class
-// line's weapon: sword → bow); the old piece goes back to +0. Up to +15 (director 4 Dec; past +10: SL / GOD at Lv100). The divine awakening ✦ never moves. Once a day a
+// upgrade again"). The + of one piece goes to another of the SAME rarity — any kind (11 Dec: weapon → armour / helmet / ring …); the old piece goes back to +0. Up to +15 (director 4 Dec; past +10: SL / GOD at Lv100). The divine awakening ✦ never moves. Once a day a
 // character, in the village. Paid with diamonds + a little gold; SL costs about double (an SL piece sells for real money —
 // director). The server alone decides (server/handlers.ts upgMove).
 import type { GameState } from '../core/state';
@@ -34,7 +33,7 @@ export function moveCheck(s: GameState, from: number, to: number, now = Date.now
   if (from === to) return 'same';
   const da = itemDef(a.id), db = itemDef(b.id);
   if (!isGearType(da.type) || !isGearType(db.type)) return 'item';
-  if (da.type !== db.type) return 'slot';
+  // (director 11 Dec — Hizeds: "the + costs and gives the same on every piece, don't lock it to one kind") any gear piece to any other
   if (da.rarity !== db.rarity) return 'rarity';
   if (isSsl(a) && !isSsl(b)) return 'down';   // (🌈 an SSL's + never goes down to an SL — HANDOFF plan)
   if (!a.upg) return 'none';

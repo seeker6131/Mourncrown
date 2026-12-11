@@ -631,7 +631,7 @@ export class Panels implements GuildHost {
     const it = S().inventory.find(i => i.uid === uid), fodder = it && upgradeChance(it.upg) < 1 ? [...this.fodder] : [];
     if (it && it.upg >= MAX_UPGRADE) {   // (director 4 Dec: every step past +10 says what it costs and gives)
       const d = itemDef(it.id), c = upgradeCost(it.upg, d);
-      if (!confirm(`💠 ${tr('ตีบวก')} ${tr(d.name)} +${it.upg} → +${it.upg + 1}\n\n${tr('ย้าย + ไปชิ้น SL / GOD ช่องเดียวกันได้ถึง +15 (Lv100)')}\n\n`
+      if (!confirm(`💠 ${tr('ตีบวก')} ${tr(d.name)} +${it.upg} → +${it.upg + 1}\n\n${tr('ย้าย + ไปชิ้น SL / GOD ชิ้นไหนก็ได้ถึง +15 (Lv100)')}\n\n`
         + `${tr('เสีย')}: 💰 ${c.gold.toLocaleString()} + 💠 ${tr('ผลึกอเวจี')} ${c.abyss}\n${tr('ได้รับ')}: ${tr('ค่าพลังชิ้นนี้')} +4% • ⚜ ${tr('พลังเทพ')} +${d.god ? 40 : 2}\n`
         + `${tr('ถ้าล้มเหลว')}: ${tr('เสียวัตถุดิบ แต่ + ไม่ลด')}\n\n${tr('ยืนยัน?')}`)) return;
     }
@@ -3161,7 +3161,7 @@ export class Panels implements GuildHost {
     box(x + 30 + (w - 40) / 2, b, 'ย้ายไปชิ้นนี้', b && a ? a.upg : null);
     const f = a && b ? moveCheck(s, a.uid, b.uid) : null, cost = a ? moveCost(Math.max(1, a.upg), itemDef(a.id).rarity) : null;
     c.add(k.text(x + 10, y + 112, cost ? `ราคา: 💎 ${cost.dia} + 💰 ${cost.gold.toLocaleString()}` : 'แตะของที่มี + ก่อน แล้วแตะชิ้นที่จะย้ายไป (กรอบเขียว)', 8.5, cost ? '#8fe8ff' : '#c8b898', { wordWrap: { width: w - 20 } }));
-    c.add(k.text(x + 10, y + 132, 'ระดับเดียวกัน · ช่องเดียวกัน · อาวุธข้ามสายได้\nถึง +15 (เกิน +10: SL / GOD, Lv100) · วันละ 1 ครั้ง · ในหมู่บ้าน', 7.5, '#a89878', { lineSpacing: 3 }));
+    c.add(k.text(x + 10, y + 132, 'ระดับเดียวกัน · ข้ามชนิดได้ (อาวุธ↔เสื้อ/หมวก/ประดับ…)\nถึง +15 (เกิน +10: SL / GOD, Lv100) · วันละ 1 ครั้ง · ในหมู่บ้าน', 7.5, '#a89878', { lineSpacing: 3 }));
     const td = (this.ui as unknown as { td?: { stageN?: number; dungeon?: unknown } }).td, home = !!td && !td.stageN && !td.dungeon;
     const why = !a ? 'เลือกของที่มี +' : !b ? 'เลือกชิ้นปลายทาง' : f === 'today' ? 'วันนี้ย้ายแล้ว — พรุ่งนี้ใหม่' : f === 'diamonds' ? 'เพชรไม่พอ' : f === 'gold' ? 'ทองไม่พอ' : f ? 'ย้ายไม่ได้' : !home ? 'ใช้ได้ในหมู่บ้านเท่านั้น' : '';
     c.add(k.button(x + 10, y + h - 34, w - 20, 26, why || `🔀 ย้าย +${a!.upg}`, () => {

@@ -43,3 +43,10 @@ it('⚒ (director 4 Dec) the + moves up to +15 at Lv100 between SL / GOD pieces 
   expect(s.inventory.find(i => i.uid === b)!.upg).toBe(13); expect(s.inventory.find(i => i.uid === b)!.dv).toBeUndefined();
   expect(s.inventory.find(i => i.uid === a)!.dv).toBe(3);
 });
+it('⚒ (director 11 Dec — Hizeds) the + moves across kinds: weapon → helmet / armour / boots / accessory of the same rarity', () => {
+  for (const to of ['dragon_helm', 'dragonscale', 'dragon_boots', 'phoenix_feather']) {
+    const s = hero(), a = add(s, 'dawn_blade', 7), b = add(s, to, 0);
+    const r = upgMove(s, a, b, T0); expect(r).toMatchObject({ ok: true, upg: 7 });
+    expect(s.inventory.find(i => i.uid === b)!.upg).toBe(7); expect(s.inventory.find(i => i.uid === a)!.upg).toBe(0);
+  }
+});
