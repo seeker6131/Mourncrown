@@ -166,6 +166,7 @@ const EN: Record<string, string> = {
   'ยาเพิ่มพลัง': 'Strength Tonic', 'ยาเกราะเหล็ก': 'Ironhide Tonic', 'ยาปัญญา': 'Wisdom Tonic', 'นาน 30 นาที': 'for 30 min', 'วาร์ปกลับหมู่บ้าน...': 'Returning to the village...', 'ทำงานแล้ว': 'is active',
   'อาหารในคลัง': 'Food in store', 'วันนี้': 'today', 'ได้รับอาวุธเริ่มต้น:': 'Starter weapon received:',
   // ⚔ the team dungeon (director 11 Dec)
+  '🗡 ปรับสกิลนักฆ่า "ความว่างแห่งเทพเงา": หลังตีซุ่มโจมตีครั้งแรก อีก 1.5 วินาที ทุกครั้งที่ตีคริแน่นอน แรงขึ้น 40% (ขอบคุณไอเดียจากผู้เล่น)': '🗡 Assassin skill "Void of the Shadow God" tuned: after the first ambush hit, for 1.5 s every hit is a sure crit, +40% (thanks to a player for the idea)',
   'หายตัว 5 วินาที ตีครั้งแรกหลังโผล่ คริแน่นอน แรงขึ้น 120% • อีก 1.5 วินาทีหลังจากนั้น ทุกครั้งที่ตีคริแน่นอน แรงขึ้น 40%': 'Vanish for 5 s. Your first hit after is a sure crit, +120% damage • for 1.5 s after that, every hit is a sure crit, +40%',
   '🌈 มอนสเตอร์': '🌈 Monsters',
   'ชวนคุณเข้าห้องดันทีม': 'invites you to a team dungeon room',
