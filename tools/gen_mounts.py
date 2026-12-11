@@ -32,6 +32,12 @@ MOUNTS = {   # key: (size, quadruped template, description)
                              'a smooth white body with red stripes, a pointed red nose cone at the front, two round blue porthole windows on its side, '
                              'three red tail fins and a round dark engine nozzle at the back, a flat padded black strip along the top of its body, '
                              'the nose points the way it faces, no flames, no smoke, no text, no logos'),
+    # 🐙 (director 11 Dec: team dungeon shard shop, 1 per account, speed = the red dragon) the rider sits on the squid's head;
+    #  the tentacles trail behind and drift; no water / bubbles in the picture (effects are drawn by the game)
+    'mt_squid': (96, None, 'a giant deep-sea squid hovering a little above the ground like a mount, a big rounded teal-blue head mantle '
+                           'with glowing cyan spots and a pale belly, two large golden eyes at the front, an EMPTY ornate saddle made of coral and dark leather '
+                           'strapped on the TOP of its head, nobody riding it, eight long curling tentacles flowing out behind and below it, '
+                           'the head points the way it faces, no water, no bubbles, no text'),
     'mt_dragon': (88, 'lion', 'a young four-legged riding dragon with emerald green scales, golden belly, small folded wings, short horns, an EMPTY ornate red-and-gold saddle on its back, nobody riding it, proud and majestic'),
 }
 def bal(): return P.call('GET', '/balance')['credits']['usd']
