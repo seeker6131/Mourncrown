@@ -1172,6 +1172,11 @@ export default {
             await DB.prepare('UPDATE market_pay SET done = 1 WHERE seller = ? AND done = 0').bind(id).run();
             await env.PLAYER.get(env.PLAYER.idFromName(id)).fetch(new Request('https://p/wipe?id=' + id, { method: 'POST' }));
           }
+          else if (b.what === 'vip1') {   // 👑 (director 12 Dec) VIP 1 day, given by hand — added on top of any VIP left
+            const r = await env.PLAYER.get(env.PLAYER.idFromName(id)).fetch(new Request('https://p/grantvip?id=' + id, { method: 'POST', body: JSON.stringify({ days: 1 }) }));
+            if (!r.ok) return json(req, { error: 'ไม่พบตัวละคร' }, 400);
+            await flag(env, id, 'admin:vip', '1 day');
+          }
           else if (b.what === 'refwing') {   // 🪽 the invite reward wing, given by hand
             await env.PLAYER.get(env.PLAYER.idFromName(id)).fetch(new Request('https://p/grantwing?id=' + id, { method: 'POST', body: JSON.stringify({ wing: REF_WING }) }));
           }
@@ -3107,6 +3112,13 @@ export class Player {
       return new Response(JSON.stringify({ ok: true, got, pets: st.pets ?? [] }));   // (what the server sees — 30 Nov: "already has it" with no cloud in the save)
     }
     if (u.pathname === '/grantpet') return new Response(JSON.stringify({ ok: false, error: 'nostate' }));   // (the hero did not load: say so, never "already has it")
+    if (u.pathname === '/grantvip') {   // 👑 (the back office) VIP days given by hand
+      if (!this.st) return new Response('{}', { status: 404 });
+      const j = JSON.parse(await req.text()) as { days: number }, days = Math.max(1, Math.min(30, Math.floor(Number(j.days) || 1))), b = this.snap();
+      grantVip(this.st as unknown as GameState, days);
+      this.dirty = true; await this.persist(); this.send({ t: 'note', own: this.diff(b), text: `👑 ได้รับ VIP ${days} วัน จากทีมงาน!` });
+      return new Response('{}');
+    }
     if (u.pathname === '/grantwing' && this.st) {   // (the back office) a wing given by hand — the invite reward for a checked case
       const j = JSON.parse(await req.text()) as { wing: string }, st = this.st as unknown as GameState & { wings?: string[] }, b = this.snap();
       if (!(st.wings ?? []).includes(j.wing)) (st.wings ??= []).push(j.wing);
