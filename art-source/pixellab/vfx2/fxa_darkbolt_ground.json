@@ -1,0 +1,443 @@
+{
+ "frames": [
+  {
+   "filename": "fxa-darkbolt-ground 0.png",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 122,
+    "h": 45
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 122,
+    "h": 45
+   },
+   "sourceSize": {
+    "w": 122,
+    "h": 45
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5111111111111111
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fxa-darkbolt-ground 1.png",
+   "frame": {
+    "x": 122,
+    "y": 0,
+    "w": 122,
+    "h": 45
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 122,
+    "h": 45
+   },
+   "sourceSize": {
+    "w": 122,
+    "h": 45
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5111111111111111
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fxa-darkbolt-ground 2.png",
+   "frame": {
+    "x": 244,
+    "y": 0,
+    "w": 122,
+    "h": 45
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 122,
+    "h": 45
+   },
+   "sourceSize": {
+    "w": 122,
+    "h": 45
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5111111111111111
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fxa-darkbolt-ground 3.png",
+   "frame": {
+    "x": 366,
+    "y": 0,
+    "w": 122,
+    "h": 45
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 122,
+    "h": 45
+   },
+   "sourceSize": {
+    "w": 122,
+    "h": 45
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5111111111111111
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fxa-darkbolt-ground 4.png",
+   "frame": {
+    "x": 0,
+    "y": 45,
+    "w": 122,
+    "h": 45
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 122,
+    "h": 45
+   },
+   "sourceSize": {
+    "w": 122,
+    "h": 45
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5111111111111111
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fxa-darkbolt-ground 5.png",
+   "frame": {
+    "x": 122,
+    "y": 45,
+    "w": 122,
+    "h": 45
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 122,
+    "h": 45
+   },
+   "sourceSize": {
+    "w": 122,
+    "h": 45
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5111111111111111
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fxa-darkbolt-ground 6.png",
+   "frame": {
+    "x": 244,
+    "y": 45,
+    "w": 122,
+    "h": 45
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 122,
+    "h": 45
+   },
+   "sourceSize": {
+    "w": 122,
+    "h": 45
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5111111111111111
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fxa-darkbolt-ground 7.png",
+   "frame": {
+    "x": 366,
+    "y": 45,
+    "w": 122,
+    "h": 45
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 122,
+    "h": 45
+   },
+   "sourceSize": {
+    "w": 122,
+    "h": 45
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5111111111111111
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fxa-darkbolt-ground 8.png",
+   "frame": {
+    "x": 0,
+    "y": 90,
+    "w": 122,
+    "h": 45
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 122,
+    "h": 45
+   },
+   "sourceSize": {
+    "w": 122,
+    "h": 45
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5111111111111111
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fxa-darkbolt-ground 9.png",
+   "frame": {
+    "x": 122,
+    "y": 90,
+    "w": 122,
+    "h": 45
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 122,
+    "h": 45
+   },
+   "sourceSize": {
+    "w": 122,
+    "h": 45
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5111111111111111
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fxa-darkbolt-ground 10.png",
+   "frame": {
+    "x": 244,
+    "y": 90,
+    "w": 122,
+    "h": 45
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 122,
+    "h": 45
+   },
+   "sourceSize": {
+    "w": 122,
+    "h": 45
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5111111111111111
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fxa-darkbolt-ground 11.png",
+   "frame": {
+    "x": 366,
+    "y": 90,
+    "w": 122,
+    "h": 45
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 122,
+    "h": 45
+   },
+   "sourceSize": {
+    "w": 122,
+    "h": 45
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5111111111111111
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fxa-darkbolt-ground 12.png",
+   "frame": {
+    "x": 0,
+    "y": 135,
+    "w": 122,
+    "h": 45
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 122,
+    "h": 45
+   },
+   "sourceSize": {
+    "w": 122,
+    "h": 45
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5111111111111111
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fxa-darkbolt-ground 13.png",
+   "frame": {
+    "x": 122,
+    "y": 135,
+    "w": 122,
+    "h": 45
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 122,
+    "h": 45
+   },
+   "sourceSize": {
+    "w": 122,
+    "h": 45
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5111111111111111
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fxa-darkbolt-ground 14.png",
+   "frame": {
+    "x": 244,
+    "y": 135,
+    "w": 122,
+    "h": 45
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 122,
+    "h": 45
+   },
+   "sourceSize": {
+    "w": 122,
+    "h": 45
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5111111111111111
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fxa-darkbolt-ground 15.png",
+   "frame": {
+    "x": 366,
+    "y": 135,
+    "w": 122,
+    "h": 45
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 122,
+    "h": 45
+   },
+   "sourceSize": {
+    "w": 122,
+    "h": 45
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5111111111111111
+   },
+   "duration": 63
+  }
+ ],
+ "meta": {
+  "app": "PixelLab VFX Creator",
+  "image": "fxa-darkbolt-ground.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 488,
+   "h": 180
+  },
+  "scale": "1",
+  "anchor": {
+   "kind": "origin",
+   "x": 61,
+   "y": 23
+  },
+  "frameTags": [
+   {
+    "name": "fxa-darkbolt-ground",
+    "from": 0,
+    "to": 15,
+    "direction": "forward"
+   }
+  ]
+ }
+}

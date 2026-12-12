@@ -1,0 +1,547 @@
+{
+ "frames": [
+  {
+   "filename": "fxk-sk-s-lt2-s3-crusade 0.png",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 232,
+    "h": 172
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 232,
+    "h": 172
+   },
+   "sourceSize": {
+    "w": 232,
+    "h": 172
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5058139534883721
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-s-lt2-s3-crusade 1.png",
+   "frame": {
+    "x": 232,
+    "y": 0,
+    "w": 232,
+    "h": 172
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 232,
+    "h": 172
+   },
+   "sourceSize": {
+    "w": 232,
+    "h": 172
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5058139534883721
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-s-lt2-s3-crusade 2.png",
+   "frame": {
+    "x": 464,
+    "y": 0,
+    "w": 232,
+    "h": 172
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 232,
+    "h": 172
+   },
+   "sourceSize": {
+    "w": 232,
+    "h": 172
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5058139534883721
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-s-lt2-s3-crusade 3.png",
+   "frame": {
+    "x": 696,
+    "y": 0,
+    "w": 232,
+    "h": 172
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 232,
+    "h": 172
+   },
+   "sourceSize": {
+    "w": 232,
+    "h": 172
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5058139534883721
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-s-lt2-s3-crusade 4.png",
+   "frame": {
+    "x": 928,
+    "y": 0,
+    "w": 232,
+    "h": 172
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 232,
+    "h": 172
+   },
+   "sourceSize": {
+    "w": 232,
+    "h": 172
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5058139534883721
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-s-lt2-s3-crusade 5.png",
+   "frame": {
+    "x": 0,
+    "y": 172,
+    "w": 232,
+    "h": 172
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 232,
+    "h": 172
+   },
+   "sourceSize": {
+    "w": 232,
+    "h": 172
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5058139534883721
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-s-lt2-s3-crusade 6.png",
+   "frame": {
+    "x": 232,
+    "y": 172,
+    "w": 232,
+    "h": 172
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 232,
+    "h": 172
+   },
+   "sourceSize": {
+    "w": 232,
+    "h": 172
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5058139534883721
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-s-lt2-s3-crusade 7.png",
+   "frame": {
+    "x": 464,
+    "y": 172,
+    "w": 232,
+    "h": 172
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 232,
+    "h": 172
+   },
+   "sourceSize": {
+    "w": 232,
+    "h": 172
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5058139534883721
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-s-lt2-s3-crusade 8.png",
+   "frame": {
+    "x": 696,
+    "y": 172,
+    "w": 232,
+    "h": 172
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 232,
+    "h": 172
+   },
+   "sourceSize": {
+    "w": 232,
+    "h": 172
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5058139534883721
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-s-lt2-s3-crusade 9.png",
+   "frame": {
+    "x": 928,
+    "y": 172,
+    "w": 232,
+    "h": 172
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 232,
+    "h": 172
+   },
+   "sourceSize": {
+    "w": 232,
+    "h": 172
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5058139534883721
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-s-lt2-s3-crusade 10.png",
+   "frame": {
+    "x": 0,
+    "y": 344,
+    "w": 232,
+    "h": 172
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 232,
+    "h": 172
+   },
+   "sourceSize": {
+    "w": 232,
+    "h": 172
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5058139534883721
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-s-lt2-s3-crusade 11.png",
+   "frame": {
+    "x": 232,
+    "y": 344,
+    "w": 232,
+    "h": 172
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 232,
+    "h": 172
+   },
+   "sourceSize": {
+    "w": 232,
+    "h": 172
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5058139534883721
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-s-lt2-s3-crusade 12.png",
+   "frame": {
+    "x": 464,
+    "y": 344,
+    "w": 232,
+    "h": 172
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 232,
+    "h": 172
+   },
+   "sourceSize": {
+    "w": 232,
+    "h": 172
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5058139534883721
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-s-lt2-s3-crusade 13.png",
+   "frame": {
+    "x": 696,
+    "y": 344,
+    "w": 232,
+    "h": 172
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 232,
+    "h": 172
+   },
+   "sourceSize": {
+    "w": 232,
+    "h": 172
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5058139534883721
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-s-lt2-s3-crusade 14.png",
+   "frame": {
+    "x": 928,
+    "y": 344,
+    "w": 232,
+    "h": 172
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 232,
+    "h": 172
+   },
+   "sourceSize": {
+    "w": 232,
+    "h": 172
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5058139534883721
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-s-lt2-s3-crusade 15.png",
+   "frame": {
+    "x": 0,
+    "y": 516,
+    "w": 232,
+    "h": 172
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 232,
+    "h": 172
+   },
+   "sourceSize": {
+    "w": 232,
+    "h": 172
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5058139534883721
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-s-lt2-s3-crusade 16.png",
+   "frame": {
+    "x": 232,
+    "y": 516,
+    "w": 232,
+    "h": 172
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 232,
+    "h": 172
+   },
+   "sourceSize": {
+    "w": 232,
+    "h": 172
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5058139534883721
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-s-lt2-s3-crusade 17.png",
+   "frame": {
+    "x": 464,
+    "y": 516,
+    "w": 232,
+    "h": 172
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 232,
+    "h": 172
+   },
+   "sourceSize": {
+    "w": 232,
+    "h": 172
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5058139534883721
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-s-lt2-s3-crusade 18.png",
+   "frame": {
+    "x": 696,
+    "y": 516,
+    "w": 232,
+    "h": 172
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 232,
+    "h": 172
+   },
+   "sourceSize": {
+    "w": 232,
+    "h": 172
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5058139534883721
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-s-lt2-s3-crusade 19.png",
+   "frame": {
+    "x": 928,
+    "y": 516,
+    "w": 232,
+    "h": 172
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 232,
+    "h": 172
+   },
+   "sourceSize": {
+    "w": 232,
+    "h": 172
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5058139534883721
+   },
+   "duration": 50
+  }
+ ],
+ "meta": {
+  "app": "PixelLab VFX Creator",
+  "image": "fxk-sk-s-lt2-s3-crusade.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 1160,
+   "h": 688
+  },
+  "scale": "1",
+  "anchor": {
+   "kind": "origin",
+   "x": 116,
+   "y": 87
+  },
+  "frameTags": [
+   {
+    "name": "fxk-sk-s-lt2-s3-crusade",
+    "from": 0,
+    "to": 19,
+    "direction": "forward"
+   }
+  ]
+ }
+}

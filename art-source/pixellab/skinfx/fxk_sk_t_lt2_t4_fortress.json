@@ -1,0 +1,547 @@
+{
+ "frames": [
+  {
+   "filename": "fxk-sk-t-lt2-t4-fortress 0.png",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 234,
+    "h": 189
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 234,
+    "h": 189
+   },
+   "sourceSize": {
+    "w": 234,
+    "h": 189
+   },
+   "pivot": {
+    "x": 0.4829059829059829,
+    "y": 0.49206349206349204
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-lt2-t4-fortress 1.png",
+   "frame": {
+    "x": 234,
+    "y": 0,
+    "w": 234,
+    "h": 189
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 234,
+    "h": 189
+   },
+   "sourceSize": {
+    "w": 234,
+    "h": 189
+   },
+   "pivot": {
+    "x": 0.4829059829059829,
+    "y": 0.49206349206349204
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-lt2-t4-fortress 2.png",
+   "frame": {
+    "x": 468,
+    "y": 0,
+    "w": 234,
+    "h": 189
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 234,
+    "h": 189
+   },
+   "sourceSize": {
+    "w": 234,
+    "h": 189
+   },
+   "pivot": {
+    "x": 0.4829059829059829,
+    "y": 0.49206349206349204
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-lt2-t4-fortress 3.png",
+   "frame": {
+    "x": 702,
+    "y": 0,
+    "w": 234,
+    "h": 189
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 234,
+    "h": 189
+   },
+   "sourceSize": {
+    "w": 234,
+    "h": 189
+   },
+   "pivot": {
+    "x": 0.4829059829059829,
+    "y": 0.49206349206349204
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-lt2-t4-fortress 4.png",
+   "frame": {
+    "x": 936,
+    "y": 0,
+    "w": 234,
+    "h": 189
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 234,
+    "h": 189
+   },
+   "sourceSize": {
+    "w": 234,
+    "h": 189
+   },
+   "pivot": {
+    "x": 0.4829059829059829,
+    "y": 0.49206349206349204
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-lt2-t4-fortress 5.png",
+   "frame": {
+    "x": 0,
+    "y": 189,
+    "w": 234,
+    "h": 189
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 234,
+    "h": 189
+   },
+   "sourceSize": {
+    "w": 234,
+    "h": 189
+   },
+   "pivot": {
+    "x": 0.4829059829059829,
+    "y": 0.49206349206349204
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-lt2-t4-fortress 6.png",
+   "frame": {
+    "x": 234,
+    "y": 189,
+    "w": 234,
+    "h": 189
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 234,
+    "h": 189
+   },
+   "sourceSize": {
+    "w": 234,
+    "h": 189
+   },
+   "pivot": {
+    "x": 0.4829059829059829,
+    "y": 0.49206349206349204
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-lt2-t4-fortress 7.png",
+   "frame": {
+    "x": 468,
+    "y": 189,
+    "w": 234,
+    "h": 189
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 234,
+    "h": 189
+   },
+   "sourceSize": {
+    "w": 234,
+    "h": 189
+   },
+   "pivot": {
+    "x": 0.4829059829059829,
+    "y": 0.49206349206349204
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-lt2-t4-fortress 8.png",
+   "frame": {
+    "x": 702,
+    "y": 189,
+    "w": 234,
+    "h": 189
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 234,
+    "h": 189
+   },
+   "sourceSize": {
+    "w": 234,
+    "h": 189
+   },
+   "pivot": {
+    "x": 0.4829059829059829,
+    "y": 0.49206349206349204
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-lt2-t4-fortress 9.png",
+   "frame": {
+    "x": 936,
+    "y": 189,
+    "w": 234,
+    "h": 189
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 234,
+    "h": 189
+   },
+   "sourceSize": {
+    "w": 234,
+    "h": 189
+   },
+   "pivot": {
+    "x": 0.4829059829059829,
+    "y": 0.49206349206349204
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-lt2-t4-fortress 10.png",
+   "frame": {
+    "x": 0,
+    "y": 378,
+    "w": 234,
+    "h": 189
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 234,
+    "h": 189
+   },
+   "sourceSize": {
+    "w": 234,
+    "h": 189
+   },
+   "pivot": {
+    "x": 0.4829059829059829,
+    "y": 0.49206349206349204
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-lt2-t4-fortress 11.png",
+   "frame": {
+    "x": 234,
+    "y": 378,
+    "w": 234,
+    "h": 189
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 234,
+    "h": 189
+   },
+   "sourceSize": {
+    "w": 234,
+    "h": 189
+   },
+   "pivot": {
+    "x": 0.4829059829059829,
+    "y": 0.49206349206349204
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-lt2-t4-fortress 12.png",
+   "frame": {
+    "x": 468,
+    "y": 378,
+    "w": 234,
+    "h": 189
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 234,
+    "h": 189
+   },
+   "sourceSize": {
+    "w": 234,
+    "h": 189
+   },
+   "pivot": {
+    "x": 0.4829059829059829,
+    "y": 0.49206349206349204
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-lt2-t4-fortress 13.png",
+   "frame": {
+    "x": 702,
+    "y": 378,
+    "w": 234,
+    "h": 189
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 234,
+    "h": 189
+   },
+   "sourceSize": {
+    "w": 234,
+    "h": 189
+   },
+   "pivot": {
+    "x": 0.4829059829059829,
+    "y": 0.49206349206349204
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-lt2-t4-fortress 14.png",
+   "frame": {
+    "x": 936,
+    "y": 378,
+    "w": 234,
+    "h": 189
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 234,
+    "h": 189
+   },
+   "sourceSize": {
+    "w": 234,
+    "h": 189
+   },
+   "pivot": {
+    "x": 0.4829059829059829,
+    "y": 0.49206349206349204
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-lt2-t4-fortress 15.png",
+   "frame": {
+    "x": 0,
+    "y": 567,
+    "w": 234,
+    "h": 189
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 234,
+    "h": 189
+   },
+   "sourceSize": {
+    "w": 234,
+    "h": 189
+   },
+   "pivot": {
+    "x": 0.4829059829059829,
+    "y": 0.49206349206349204
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-lt2-t4-fortress 16.png",
+   "frame": {
+    "x": 234,
+    "y": 567,
+    "w": 234,
+    "h": 189
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 234,
+    "h": 189
+   },
+   "sourceSize": {
+    "w": 234,
+    "h": 189
+   },
+   "pivot": {
+    "x": 0.4829059829059829,
+    "y": 0.49206349206349204
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-lt2-t4-fortress 17.png",
+   "frame": {
+    "x": 468,
+    "y": 567,
+    "w": 234,
+    "h": 189
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 234,
+    "h": 189
+   },
+   "sourceSize": {
+    "w": 234,
+    "h": 189
+   },
+   "pivot": {
+    "x": 0.4829059829059829,
+    "y": 0.49206349206349204
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-lt2-t4-fortress 18.png",
+   "frame": {
+    "x": 702,
+    "y": 567,
+    "w": 234,
+    "h": 189
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 234,
+    "h": 189
+   },
+   "sourceSize": {
+    "w": 234,
+    "h": 189
+   },
+   "pivot": {
+    "x": 0.4829059829059829,
+    "y": 0.49206349206349204
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-lt2-t4-fortress 19.png",
+   "frame": {
+    "x": 936,
+    "y": 567,
+    "w": 234,
+    "h": 189
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 234,
+    "h": 189
+   },
+   "sourceSize": {
+    "w": 234,
+    "h": 189
+   },
+   "pivot": {
+    "x": 0.4829059829059829,
+    "y": 0.49206349206349204
+   },
+   "duration": 50
+  }
+ ],
+ "meta": {
+  "app": "PixelLab VFX Creator",
+  "image": "fxk-sk-t-lt2-t4-fortress.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 1170,
+   "h": 756
+  },
+  "scale": "1",
+  "anchor": {
+   "kind": "origin",
+   "x": 113,
+   "y": 93
+  },
+  "frameTags": [
+   {
+    "name": "fxk-sk-t-lt2-t4-fortress",
+    "from": 0,
+    "to": 19,
+    "direction": "forward"
+   }
+  ]
+ }
+}

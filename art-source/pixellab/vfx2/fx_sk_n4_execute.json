@@ -1,0 +1,261 @@
+{
+ "frames": [
+  {
+   "filename": "fx-sk-n4-execute 0.png",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 204,
+    "h": 195
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 204,
+    "h": 195
+   },
+   "sourceSize": {
+    "w": 204,
+    "h": 195
+   },
+   "pivot": {
+    "x": 0.4411764705882353,
+    "y": 0.5743589743589743
+   },
+   "duration": 67
+  },
+  {
+   "filename": "fx-sk-n4-execute 1.png",
+   "frame": {
+    "x": 204,
+    "y": 0,
+    "w": 204,
+    "h": 195
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 204,
+    "h": 195
+   },
+   "sourceSize": {
+    "w": 204,
+    "h": 195
+   },
+   "pivot": {
+    "x": 0.4411764705882353,
+    "y": 0.5743589743589743
+   },
+   "duration": 67
+  },
+  {
+   "filename": "fx-sk-n4-execute 2.png",
+   "frame": {
+    "x": 408,
+    "y": 0,
+    "w": 204,
+    "h": 195
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 204,
+    "h": 195
+   },
+   "sourceSize": {
+    "w": 204,
+    "h": 195
+   },
+   "pivot": {
+    "x": 0.4411764705882353,
+    "y": 0.5743589743589743
+   },
+   "duration": 67
+  },
+  {
+   "filename": "fx-sk-n4-execute 3.png",
+   "frame": {
+    "x": 0,
+    "y": 195,
+    "w": 204,
+    "h": 195
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 204,
+    "h": 195
+   },
+   "sourceSize": {
+    "w": 204,
+    "h": 195
+   },
+   "pivot": {
+    "x": 0.4411764705882353,
+    "y": 0.5743589743589743
+   },
+   "duration": 67
+  },
+  {
+   "filename": "fx-sk-n4-execute 4.png",
+   "frame": {
+    "x": 204,
+    "y": 195,
+    "w": 204,
+    "h": 195
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 204,
+    "h": 195
+   },
+   "sourceSize": {
+    "w": 204,
+    "h": 195
+   },
+   "pivot": {
+    "x": 0.4411764705882353,
+    "y": 0.5743589743589743
+   },
+   "duration": 67
+  },
+  {
+   "filename": "fx-sk-n4-execute 5.png",
+   "frame": {
+    "x": 408,
+    "y": 195,
+    "w": 204,
+    "h": 195
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 204,
+    "h": 195
+   },
+   "sourceSize": {
+    "w": 204,
+    "h": 195
+   },
+   "pivot": {
+    "x": 0.4411764705882353,
+    "y": 0.5743589743589743
+   },
+   "duration": 67
+  },
+  {
+   "filename": "fx-sk-n4-execute 6.png",
+   "frame": {
+    "x": 0,
+    "y": 390,
+    "w": 204,
+    "h": 195
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 204,
+    "h": 195
+   },
+   "sourceSize": {
+    "w": 204,
+    "h": 195
+   },
+   "pivot": {
+    "x": 0.4411764705882353,
+    "y": 0.5743589743589743
+   },
+   "duration": 67
+  },
+  {
+   "filename": "fx-sk-n4-execute 7.png",
+   "frame": {
+    "x": 204,
+    "y": 390,
+    "w": 204,
+    "h": 195
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 204,
+    "h": 195
+   },
+   "sourceSize": {
+    "w": 204,
+    "h": 195
+   },
+   "pivot": {
+    "x": 0.4411764705882353,
+    "y": 0.5743589743589743
+   },
+   "duration": 67
+  },
+  {
+   "filename": "fx-sk-n4-execute 8.png",
+   "frame": {
+    "x": 408,
+    "y": 390,
+    "w": 204,
+    "h": 195
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 204,
+    "h": 195
+   },
+   "sourceSize": {
+    "w": 204,
+    "h": 195
+   },
+   "pivot": {
+    "x": 0.4411764705882353,
+    "y": 0.5743589743589743
+   },
+   "duration": 67
+  }
+ ],
+ "meta": {
+  "app": "PixelLab VFX Creator",
+  "image": "fx-sk-n4-execute.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 612,
+   "h": 585
+  },
+  "scale": "1",
+  "anchor": {
+   "kind": "origin",
+   "x": 90,
+   "y": 112
+  },
+  "frameTags": [
+   {
+    "name": "fx-sk-n4-execute",
+    "from": 0,
+    "to": 8,
+    "direction": "forward"
+   }
+  ]
+ }
+}

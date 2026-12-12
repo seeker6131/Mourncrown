@@ -1,0 +1,651 @@
+{
+ "frames": [
+  {
+   "filename": "fx-sup-aura 0.png",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 88,
+    "h": 56
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 88,
+    "h": 56
+   },
+   "sourceSize": {
+    "w": 88,
+    "h": 56
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5357142857142857
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx-sup-aura 1.png",
+   "frame": {
+    "x": 88,
+    "y": 0,
+    "w": 88,
+    "h": 56
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 88,
+    "h": 56
+   },
+   "sourceSize": {
+    "w": 88,
+    "h": 56
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5357142857142857
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx-sup-aura 2.png",
+   "frame": {
+    "x": 176,
+    "y": 0,
+    "w": 88,
+    "h": 56
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 88,
+    "h": 56
+   },
+   "sourceSize": {
+    "w": 88,
+    "h": 56
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5357142857142857
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx-sup-aura 3.png",
+   "frame": {
+    "x": 264,
+    "y": 0,
+    "w": 88,
+    "h": 56
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 88,
+    "h": 56
+   },
+   "sourceSize": {
+    "w": 88,
+    "h": 56
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5357142857142857
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx-sup-aura 4.png",
+   "frame": {
+    "x": 352,
+    "y": 0,
+    "w": 88,
+    "h": 56
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 88,
+    "h": 56
+   },
+   "sourceSize": {
+    "w": 88,
+    "h": 56
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5357142857142857
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx-sup-aura 5.png",
+   "frame": {
+    "x": 0,
+    "y": 56,
+    "w": 88,
+    "h": 56
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 88,
+    "h": 56
+   },
+   "sourceSize": {
+    "w": 88,
+    "h": 56
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5357142857142857
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx-sup-aura 6.png",
+   "frame": {
+    "x": 88,
+    "y": 56,
+    "w": 88,
+    "h": 56
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 88,
+    "h": 56
+   },
+   "sourceSize": {
+    "w": 88,
+    "h": 56
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5357142857142857
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx-sup-aura 7.png",
+   "frame": {
+    "x": 176,
+    "y": 56,
+    "w": 88,
+    "h": 56
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 88,
+    "h": 56
+   },
+   "sourceSize": {
+    "w": 88,
+    "h": 56
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5357142857142857
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx-sup-aura 8.png",
+   "frame": {
+    "x": 264,
+    "y": 56,
+    "w": 88,
+    "h": 56
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 88,
+    "h": 56
+   },
+   "sourceSize": {
+    "w": 88,
+    "h": 56
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5357142857142857
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx-sup-aura 9.png",
+   "frame": {
+    "x": 352,
+    "y": 56,
+    "w": 88,
+    "h": 56
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 88,
+    "h": 56
+   },
+   "sourceSize": {
+    "w": 88,
+    "h": 56
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5357142857142857
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx-sup-aura 10.png",
+   "frame": {
+    "x": 0,
+    "y": 112,
+    "w": 88,
+    "h": 56
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 88,
+    "h": 56
+   },
+   "sourceSize": {
+    "w": 88,
+    "h": 56
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5357142857142857
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx-sup-aura 11.png",
+   "frame": {
+    "x": 88,
+    "y": 112,
+    "w": 88,
+    "h": 56
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 88,
+    "h": 56
+   },
+   "sourceSize": {
+    "w": 88,
+    "h": 56
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5357142857142857
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx-sup-aura 12.png",
+   "frame": {
+    "x": 176,
+    "y": 112,
+    "w": 88,
+    "h": 56
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 88,
+    "h": 56
+   },
+   "sourceSize": {
+    "w": 88,
+    "h": 56
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5357142857142857
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx-sup-aura 13.png",
+   "frame": {
+    "x": 264,
+    "y": 112,
+    "w": 88,
+    "h": 56
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 88,
+    "h": 56
+   },
+   "sourceSize": {
+    "w": 88,
+    "h": 56
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5357142857142857
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx-sup-aura 14.png",
+   "frame": {
+    "x": 352,
+    "y": 112,
+    "w": 88,
+    "h": 56
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 88,
+    "h": 56
+   },
+   "sourceSize": {
+    "w": 88,
+    "h": 56
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5357142857142857
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx-sup-aura 15.png",
+   "frame": {
+    "x": 0,
+    "y": 168,
+    "w": 88,
+    "h": 56
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 88,
+    "h": 56
+   },
+   "sourceSize": {
+    "w": 88,
+    "h": 56
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5357142857142857
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx-sup-aura 16.png",
+   "frame": {
+    "x": 88,
+    "y": 168,
+    "w": 88,
+    "h": 56
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 88,
+    "h": 56
+   },
+   "sourceSize": {
+    "w": 88,
+    "h": 56
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5357142857142857
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx-sup-aura 17.png",
+   "frame": {
+    "x": 176,
+    "y": 168,
+    "w": 88,
+    "h": 56
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 88,
+    "h": 56
+   },
+   "sourceSize": {
+    "w": 88,
+    "h": 56
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5357142857142857
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx-sup-aura 18.png",
+   "frame": {
+    "x": 264,
+    "y": 168,
+    "w": 88,
+    "h": 56
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 88,
+    "h": 56
+   },
+   "sourceSize": {
+    "w": 88,
+    "h": 56
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5357142857142857
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx-sup-aura 19.png",
+   "frame": {
+    "x": 352,
+    "y": 168,
+    "w": 88,
+    "h": 56
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 88,
+    "h": 56
+   },
+   "sourceSize": {
+    "w": 88,
+    "h": 56
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5357142857142857
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx-sup-aura 20.png",
+   "frame": {
+    "x": 0,
+    "y": 224,
+    "w": 88,
+    "h": 56
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 88,
+    "h": 56
+   },
+   "sourceSize": {
+    "w": 88,
+    "h": 56
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5357142857142857
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx-sup-aura 21.png",
+   "frame": {
+    "x": 88,
+    "y": 224,
+    "w": 88,
+    "h": 56
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 88,
+    "h": 56
+   },
+   "sourceSize": {
+    "w": 88,
+    "h": 56
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5357142857142857
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx-sup-aura 22.png",
+   "frame": {
+    "x": 176,
+    "y": 224,
+    "w": 88,
+    "h": 56
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 88,
+    "h": 56
+   },
+   "sourceSize": {
+    "w": 88,
+    "h": 56
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5357142857142857
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx-sup-aura 23.png",
+   "frame": {
+    "x": 264,
+    "y": 224,
+    "w": 88,
+    "h": 56
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 88,
+    "h": 56
+   },
+   "sourceSize": {
+    "w": 88,
+    "h": 56
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5357142857142857
+   },
+   "duration": 83
+  }
+ ],
+ "meta": {
+  "app": "PixelLab VFX Creator",
+  "image": "fx-sup-aura.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 440,
+   "h": 280
+  },
+  "scale": "1",
+  "anchor": {
+   "kind": "origin",
+   "x": 44,
+   "y": 30
+  },
+  "frameTags": [
+   {
+    "name": "fx-sup-aura",
+    "from": 0,
+    "to": 23,
+    "direction": "forward"
+   }
+  ]
+ }
+}
