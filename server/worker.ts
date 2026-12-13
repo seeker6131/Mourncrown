@@ -2258,7 +2258,7 @@ export class Room {
 const ROOM_ONLY = new Set(['wbKill', 'tdPay', 'tdScrollUse']);
 /** 🌙 actions that mean the hero is playing again (they end an offline trip first) */
 const OFF_STOP = new Set(['kill', 'spawn', 'spawns', 'pickup', 'enterMap', 'gather', 'collect', 'foxHunt', 'dungeonStart', 'dungeonClear', 'mirror']);
-const MARKET = new Set(['marketList', 'marketCancel', 'marketBrowse', 'marketBuy', 'marketHistory']);
+const MARKET = new Set(['marketList', 'marketCancel', 'marketBrowse', 'marketBuy', 'marketHistory', 'marketMine']);
 /** actions that change the guild itself: run by the guild's own object on the one shared copy (all members see it) */
 const GUILD_ACTS = new Set(['guildSync', 'guildUpgrade', 'guildCollect', 'guildFlag', 'guildRole', 'guildKick', 'guildShop', 'guildInvite', 'donate', 'houseBuild', 'houseRepair', 'bldRepair', 'hireGuard', 'dismissGuard', 'defBuild', 'defUpgrade', 'defRepair', 'defRemove', 'seasonClaim', 'raidStart', 'raidEnd', 'warStart', 'warSync', 'warHit', 'warKill', 'warEnd', 'warDone', 'foeSync', 'foeHit', 'foeKill']);
 const GUILD_CAP = GUILD_MAX;   // members of a real guild (the village has GUILD_MAX house plots)
@@ -2911,6 +2911,12 @@ export class Player {
       const total = (await DB.prepare(`SELECT COUNT(*) AS n FROM market WHERE ${where}`).bind(...bind).first<{ n: number }>())?.n ?? 0;
       const rows = (await DB.prepare(`SELECT id, seller_name, item, price, until FROM market WHERE ${where} ORDER BY ${order} LIMIT 7 OFFSET ?`).bind(...bind, page * 7).all<{ id: string; seller_name: string; item: string; price: number; until: number }>()).results;
       return { r: { list: rows.map(r => ({ id: r.id, seller: r.seller_name || 'ผู้เล่น', item: JSON.parse(r.item), price: r.price, until: r.until })), total }, own: {} };
+    }
+    if (name === 'marketMine') {   // 🧾 this player's own history: sold (what came in), expired (back in the bag), called off — never who bought (director 13 Dec)
+      const page = Math.max(0, Math.min(50, Number(a.page) || 0)), from = await wipeAt(this.env);
+      const tot = await DB.prepare("SELECT COUNT(*) AS n, SUM(CASE WHEN m.status = 'sold' THEN COALESCE(p.gold, 0) ELSE 0 END) AS g FROM market m LEFT JOIN market_pay p ON p.listing = m.id WHERE m.seller = ? AND m.status != 'open' AND m.at >= ?").bind(this.id, from).first<{ n: number; g: number }>();
+      const rows = (await DB.prepare("SELECT m.item, m.price, m.status, m.at, m.until, COALESCE(p.gold, 0) AS got FROM market m LEFT JOIN market_pay p ON p.listing = m.id WHERE m.seller = ? AND m.status != 'open' AND m.at >= ? ORDER BY m.at DESC LIMIT 7 OFFSET ?").bind(this.id, from, page * 7).all<{ item: string; price: number; status: string; at: number; until: number; got: number }>()).results;
+      return { r: { list: rows.map(r => ({ item: JSON.parse(r.item), price: r.price, status: r.status, at: r.at, until: r.until, got: r.got })), total: tot?.n ?? 0, sum: tot?.g ?? 0 }, own: {} };
     }
     if (name === 'marketHistory') {   // 📜 what sold on the whole server, newest first (everyone sees it — no buyer / seller names), or one item's recent prices
       const type = Number(a.type) || 0, rar = Number(a.rar ?? -1), page = Math.max(0, Math.min(50, Number(a.page) || 0)), T = ['', 'weapon', 'armor', 'accessory', '', 'helmet', 'boots', 'consumable', 'material'], id = typeof a.id === 'string' ? a.id.slice(0, 40) : '';

@@ -762,6 +762,8 @@ export const handlers = {
   starTrade(s: GameState, a: { what: 'dragon' | 'cloud' }, c: Ctx) { if (!DWHEEL_OPEN && !c.admin) return no('closed'); const r = starTrade(s, a.what === 'cloud' ? 'cloud' : 'dragon'); return r === true ? { ok: true } : no(r); },
   /** 🎡 open a selector chest: the chosen gear of its rarity (systems/wheel.ts) */
   openPick(s: GameState, a: { uid: number; id: string }, c: Ctx) { const r = openPick(s, Number(a.uid), String(a.id), c.rnd); return typeof r === 'string' ? no(r) : r; },
+  /** 🧾 my own market history (sold / expired / called off — never the buyer's name; player hyaii 13 Dec) — the server's (worker.ts) */
+  marketMine: (_s: GameState, _a: { page?: number }) => no('offline') as Refused | { list: { item: import('../systems/market').Listing['item']; price: number; status: string; at: number; until: number; got: number }[]; total: number; sum: number },
   marketHistory: (_s: GameState, _a: { type?: number; rar?: number; page?: number; id?: string; rx?: number }) => no('offline') as Refused | { list: { item: import('../systems/market').Listing['item']; price: number; at: number }[]; total: number; week?: { n: number; avg: number; lo: number; hi: number } },
   marketBuy: (_s: GameState, _a: { id: string }) => no('offline') as Refused | { ok: true; id: string; qty: number; price: number },
   /** the CBT gift is handed out by the game server only (server/worker.ts Player.cbt): offline there is nothing */

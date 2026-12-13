@@ -4,6 +4,11 @@
 import { tr } from './i18n';
 
 export const NEWS: { id: number; date: string; items: string[]; /** not shown after this time (a promo) */ until?: number }[] = [
+  { id: 87, date: '14 ธ.ค.', items: [   // (director 14 Dec: my market history, no buyer names, "deploy with a popup")
+    "🧾 ใหม่! ประวัติการขายของฉัน — ตลาดกลาง → แท็บ \"🧾 ประวัติของฉัน\"",
+    "✅ ดูได้ว่าขายอะไรไป เมื่อไหร่ ตั้งราคาเท่าไหร่ ได้เงินเข้าจริงเท่าไหร่ + ยอดรวมที่ได้จากตลาด",
+    "⏰ ของที่หมดเวลา / ยกเลิก บอกด้วยว่าคืนเข้ากระเป๋าแล้ว • ไม่แสดงชื่อคนซื้อ",
+  ] },
   { id: 86, date: '13 ธ.ค.', items: [   // (director 13 Dec: the mage swap a player asked for, "deploy with a popup")
     "🔮 ปรับเวทตามที่ผู้เล่นขอ! (เมจเท่านั้น)",
     "⏱ ออฟตีเร็ว → ลดคูลดาวน์สกิลเต็มค่า (ตีเร็ว +20% = คูลดาวน์ลด 20% • สูงสุด 30%, รวมวงจรมานาสูงสุด 40%)",

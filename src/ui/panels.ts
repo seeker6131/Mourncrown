@@ -1806,7 +1806,7 @@ export class Panels implements GuildHost {
   /** 📜 the server's sales history (everyone sees it; no names) and one item's recent real prices (sell tab) */
   mhKey = ''; mhLoaded: { list: { item: import('../systems/market').Listing['item']; price: number; at: number }[]; total: number } | null = null;
   mhItem: Record<string, { n: number; avg: number; lo: number; hi: number } | null | 'loading'> = {};
-  mkTab: 'buy' | 'sell' | 'mine' | 'hist' = 'buy'; mkType = 0; mkRar = -1; mkPage = 0; mkPrice = 0; mkSel: string | null = null;
+  mkTab: 'buy' | 'sell' | 'mine' | 'hist' | 'my' = 'buy'; myKey = ''; myLoaded: { list: { item: import('../systems/market').Listing['item']; price: number; status: string; at: number; until: number; got: number }[]; total: number; sum: number } | null = null; mkType = 0; mkRar = -1; mkPage = 0; mkPrice = 0; mkSel: string | null = null;
   /** the listing whose buy button was tapped once (a 2nd tap within 5 s buys) */
   mkSure: { id: string; t: number } | null = null;
   mkSort: 'cheap' | 'new' | 'dear' = 'cheap'; mkDrop: '' | 'type' | 'rar' | 'sort' = '';
@@ -1851,8 +1851,8 @@ export class Panels implements GuildHost {
     const W = Math.min(620, ui.VW - 16), H = 330;
     const { x, y, g } = this.window(c, W, H, '🏪 ตลาดกลาง');
     const tabs: [typeof this.mkTab, string][] = [['buy', 'ซื้อ'], ['sell', 'ลงขาย'], ['mine', `ของที่ลงขาย (${myListings(s).length}/${MAX_LISTINGS})`]];
-    tabs.push(['hist', '📜 ขายแล้ว']);
-    tabs.forEach(([id, label], i) => c.add(k.button(x + 14 + i * 90 + (i === 3 ? 46 : 0), y + 30, i === 2 ? 130 : 84, 22, label, () => { this.mkTab = id; this.mkPage = 0; this.selUid = null; this.mkSel = null; this.mkDrop = ''; this.rebuild(); }, { size: 9, color: this.mkTab === id ? 0x6a4a10 : 0x2a1d12 })));
+    tabs.push(['hist', '📜 ขายแล้ว'], ['my', '🧾 ประวัติของฉัน']);   // (🧾 player hyaii 13 Dec: what I sold, when, for how much — never the buyer)
+    tabs.forEach(([id, label], i) => c.add(k.button(x + 14 + i * 90 + (i >= 3 ? 46 : 0), y + 30, i === 2 ? 130 : 84, 22, label, () => { this.mkTab = id; this.mkPage = 0; this.selUid = null; this.mkSel = null; this.mkDrop = ''; this.rebuild(); }, { size: 9, color: this.mkTab === id ? 0x6a4a10 : 0x2a1d12 })));
     c.add(k.text(x + W - 16, y + 34, `💰 ${s.gold.toLocaleString()}`, 10, '#ffd84a').setOrigin(1, 0));
     const top = y + 60;
     const rcol = (r: number) => '#' + RARITY_COLORS[r].toString(16).padStart(6, '0');
@@ -1889,6 +1889,29 @@ export class Panels implements GuildHost {
       c.add(k.text(x + 60, y + H - 27, `${this.mkPage + 1}/${pages}  •  ${total} รายการ  •  ${online ? 'จากผู้เล่นจริง' : 'ตัวอย่างจากผู้เล่นจำลอง (ออฟไลน์)'}`, 7.5, online ? '#9fffb0' : '#c8b898'));
       c.add(k.button(x + 290, y + H - 30, 30, 18, '▶', () => { this.mkPage = (this.mkPage + 1) % pages; this.rebuild(); }, { size: 8 }));
       drop();
+    } else if (this.mkTab === 'my') {
+      // 🧾 my own history: sold (gold received), expired (back in the bag), called off — never who bought (director 13 Dec)
+      const online = isOnline(), key = `m${this.mkPage}`;
+      if (online && this.myKey !== key) { this.myKey = key; this.myLoaded = null; actServer('marketMine', { page: this.mkPage }).then(r => { if (this.myKey !== key) return; this.myLoaded = refused(r) ? { list: [], total: 0, sum: 0 } : r; if (this.cur === 'market') this.rebuild(); }); }
+      const shown = this.myLoaded?.list ?? [], total = this.myLoaded?.total ?? 0, pages = Math.max(1, Math.ceil(total / 7));
+      if (!online) c.add(k.text(x + W / 2, top + 110, 'ประวัติการขายดูได้เมื่อออนไลน์เท่านั้น', 10, '#8a7a60').setOrigin(0.5));
+      else if (!this.myLoaded) c.add(k.text(x + W / 2, top + 110, 'กำลังโหลด...', 10, '#c8b898').setOrigin(0.5));
+      else if (!shown.length) c.add(k.text(x + W / 2, top + 110, 'ยังไม่มีประวัติการขาย', 10, '#8a7a60').setOrigin(0.5));
+      c.add(k.text(x + 16, top + 2, `💰 ได้จากตลาดรวม ${(this.myLoaded?.sum ?? 0).toLocaleString()}  •  ไม่แสดงชื่อคนซื้อ`, 8.5, '#ffd84a'));
+      const when = (t: number) => { const d = new Date(t); return `${d.getDate()}/${d.getMonth() + 1} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+      shown.forEach((l, i) => {
+        const ry = top + 24 + i * 30, d = itemDef(l.item.id), rr = l.item.rar ?? d.rarity;
+        g.fillStyle(0x1a140e, 0.9).fillRoundedRect(x + 14, ry, W - 28, 27, 3).lineStyle(1, RARITY_COLORS[rr], 0.5).strokeRoundedRect(x + 14, ry, W - 28, 27, 3);
+        c.add(this.ico(x + 28, ry + 13, `icon_${d.icon}`, 26));
+        c.add(k.text(x + 44, ry + 3, `${d.name}${l.item.upg ? ' +' + l.item.upg : ''}${l.item.qty > 1 ? ' x' + l.item.qty : ''}`, 8.5, rcol(rr)));
+        c.add(k.text(x + 44, ry + 15, `${tr('ตั้งราคา')} 💰 ${l.price.toLocaleString()}`, 7, '#c8b898'));
+        const [lab, col] = l.status === 'sold' ? [`✅ ${tr('ขายได้')} ${when(l.at)}`, '#9fffb0'] : l.status === 'expired' ? [`⏰ ${tr('หมดเวลา — คืนเข้ากระเป๋า')} ${when(l.until)}`, '#ffb080'] : [`↩ ${tr('ยกเลิก — คืนเข้ากระเป๋า')}`, '#c8b898'];
+        c.add(k.text(x + W - 150, ry + 8, lab, 7.5, col).setOrigin(1, 0));
+        c.add(k.text(x + W - 22, ry + 7, l.status === 'sold' ? `+💰 ${l.got.toLocaleString()}` : '—', 9, l.status === 'sold' ? '#ffd84a' : '#8a7a60').setOrigin(1, 0));
+      });
+      c.add(k.button(x + 14, y + H - 30, 30, 18, '◀', () => { this.mkPage = (this.mkPage + pages - 1) % pages; this.rebuild(); }, { size: 8 }));
+      c.add(k.text(x + 60, y + H - 27, `${this.mkPage + 1}/${pages}  •  ${total} ${tr('รายการ')}`, 8, '#c8b898'));
+      c.add(k.button(x + 290, y + H - 30, 30, 18, '▶', () => { this.mkPage = (this.mkPage + 1) % pages; this.rebuild(); }, { size: 8 }));
     } else if (this.mkTab === 'hist') {
       // 📜 everything sold on the server, newest first — what sold, for how much, when (no buyer / seller names)
       const drop = this.mkFilters(c, x, top, W, false);
