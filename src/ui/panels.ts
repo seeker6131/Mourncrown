@@ -731,7 +731,7 @@ export class Panels implements GuildHost {
     const rows: [string, string][] = [
       ['HP', String(d.maxHp)], ['MP', String(d.maxMp)], ['ATK', String(d.atk)], ...(noMatk() ? [] : [['MATK', String(d.matk)] as [string, string]]), ['DEF', String(d.def)],
       ['คริติคอล', (d.crit * 100).toFixed(1) + '%' + (d.critCap ? ' ' + tr('ตัน') : '') + ' (' + tr('คริแรง') + ' x' + d.critMul.toFixed(2) + ')'], ['ความเร็วโจมตี', (1000 / d.attackInterval).toFixed(2) + '/วิ' + (d.aspdCap ? ' ' + tr('ตัน') + (d.hitMul > 1.001 ? ' (' + tr('ตีแรง') + ' +' + Math.round((d.hitMul - 1) * 100) + '%)' : '') : '')],
-      ['ความเร็วเดิน', String(Math.round(d.moveSpeed))], ['ดูดเลือด', (d.leech * 100).toFixed(0) + '%'], ['หลบ', (d.evade * 100).toFixed(1) + '%'],
+      ['ความเร็วเดิน', String(Math.round(d.moveSpeed))], ...(S().cls === 'mage' ? [['🔮 ดูดMP / CD', (d.mleech * 100).toFixed(0) + '% / -' + d.aspdCdr.toFixed(0) + '%']] as [string, string][] : [['ดูดเลือด', (d.leech * 100).toFixed(0) + '%'] as [string, string]]), ['หลบ', (d.evade * 100).toFixed(1) + '%'],
       ['🍀 โชค', '+' + Math.round(d.mf)], ['EXP', '+' + Math.round((d.expBonus - 1) * 100) + '%'],
     ];
     rows.forEach(([a, v], i) => {
@@ -2247,7 +2247,7 @@ export class Panels implements GuildHost {
     g.fillStyle(0x0a0705, 0.6).fillRoundedRect(mx, sy, mw, H - 44, 5);
     c.add(k.text(mx + 8, sy + 6, '📊 ค่าพลัง', 10, '#ffe7a0'));
     const rows: [string, string][] = [['HP', d.maxHp.toLocaleString()], ['MP', d.maxMp.toLocaleString()], ['ATK', d.atk.toLocaleString()], ...(noMatk() ? [] : [['MATK', d.matk.toLocaleString()] as [string, string]]), ['DEF', d.def.toLocaleString()],
-      ['คริ', (d.crit * 100).toFixed(1) + '%' + (d.critCap ? ' ' + tr('ตัน') : '') + ' (' + tr('คริแรง') + ' x' + d.critMul.toFixed(2) + ')'], ['ตีเร็ว', (1000 / d.attackInterval).toFixed(2) + '/วิ' + (d.aspdCap ? ' ' + tr('ตัน') + (d.hitMul > 1.001 ? ' (' + tr('ตีแรง') + ' +' + Math.round((d.hitMul - 1) * 100) + '%)' : '') : '')], ['ดูดเลือด', Math.round(d.leech * 100) + '%'], ['🍀 โชค', '+' + Math.round(d.mf)], ['EXP', '+' + Math.round((d.expBonus - 1) * 100) + '%']];
+      ['คริ', (d.crit * 100).toFixed(1) + '%' + (d.critCap ? ' ' + tr('ตัน') : '') + ' (' + tr('คริแรง') + ' x' + d.critMul.toFixed(2) + ')'], ['ตีเร็ว', (1000 / d.attackInterval).toFixed(2) + '/วิ' + (d.aspdCap ? ' ' + tr('ตัน') + (d.hitMul > 1.001 ? ' (' + tr('ตีแรง') + ' +' + Math.round((d.hitMul - 1) * 100) + '%)' : '') : '')], ...(S().cls === 'mage' ? [['🔮 ดูดMP / CD', Math.round(d.mleech * 100) + '% / -' + Math.round(d.aspdCdr) + '%']] as [string, string][] : [['ดูดเลือด', Math.round(d.leech * 100) + '%'] as [string, string]]), ['🍀 โชค', '+' + Math.round(d.mf)], ['EXP', '+' + Math.round((d.expBonus - 1) * 100) + '%']];
     rows.forEach(([a, b], i) => { const ry = sy + 26 + i * 18; c.add(k.text(mx + 12, ry, a, 9, '#c8b898')); c.add(k.text(mx + mw - 12, ry, b, 9, '#ffffff').setOrigin(1, 0)); });
     const sf = setBonus(GEAR_SLOTS.map(sl => s.inventory.find(q => q.uid === s.equip[sl])?.set));
     c.add(k.text(mx + 12, sy + 214, Object.keys(sf).length ? `◆ โบนัสเซ็ต: ${fxText(sf)}` : '◆ ยังไม่มีโบนัสเซ็ต', 8, Object.keys(sf).length ? '#7ad88a' : '#8a7a60', { wordWrap: { width: mw - 20 } }));

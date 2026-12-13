@@ -841,7 +841,15 @@ export class Combat {
    *  (no healing there). It never worked before: the stat was shown but nothing used it. */
   /** a boss's red circle about to go off (AUTO walks out of it) */
   danger: { x: number; y: number; rx: number; ry: number; until: number } | null = null;
-  leechT = 0; leechPool = 0;
+  leechT = 0; leechPool = 0; mleechT = -1e9; mleechPool = 0; mlK = 0; mlMax = 0;
+  /** 🔮 mage (player request 13 Dec): damage dealt × mana steal → MP, at most 5% of max MP a second */
+  mleech(dmg: number) {
+    const s = S(); if (s.cls !== 'mage' || raidFlag.on || this.s.dead || dmg <= 0) return;
+    const now = this.s.time.now; if (now - this.mleechT > 1000) { const d = derive(s); this.mleechT = now; this.mleechPool = d.maxMp * 0.05; this.mlK = d.mleech; this.mlMax = d.maxMp; }   // (derived once a second: a skill hits many)
+    if (this.mlK <= 0) return;
+    const add = Math.min(Math.round(dmg * this.mlK), Math.floor(this.mleechPool), this.mlMax - s.mp); if (add <= 0) return;
+    this.mleechPool -= add; s.mp += add;
+  }
   leech(dmg: number, pct: number, maxHp: number) {
     if (pct <= 0 || raidFlag.on || this.s.dead) return;
     const s = S(), now = this.s.time.now;
@@ -920,6 +928,7 @@ export class Combat {
   hurtMon(m: Mon, dmg: number, crit: boolean, magic = false, fxDone = false, kind: '' | 'dot' | 'boom' = '') {
     if (this.pvpOnly) return;   // (🩸 director 2 Dec: in "hit people" mode nothing ever touches a monster — no damage, no thorns, no area skill)
     if (!m.alive) return;
+    if (kind !== 'dot') this.mleech(dmg);   // (🔮 mage: mana steal on every hit, skills too)
     if (kind === 'dot') { this.dotHit(m, dmg); return; }   // (🗡 a bleed tick: its own small number, never breaks stealth)
     const asn = S().cls === 'assassin' && !m.animal;
     if (asn && kind === '' && this.behind(m)) {   // 🗡 แทงข้างหลัง: a blow from behind the monster hits harder

@@ -25,6 +25,8 @@ export interface Derived {
   attackInterval: number; // ms
   moveSpeed: number; // px/s
   leech: number; // 0..1 of damage dealt healed
+  /** 🔮 mage (player request 13 Dec): life steal becomes mana steal (0..1 of damage dealt → MP), attack speed becomes cooldown cut (%) */
+  mleech: number; aspdCdr: number;
   mf: number; // magic find %
   expBonus: number; // multiplier
   goldBonus: number; // multiplier (🌳 the star tree's farm branch)
@@ -130,7 +132,8 @@ export function derive(s: GameState, paraK = 1): Derived {
     critMul, pierce: Math.min(0.6, fb.pierce / 100), bossDmg: (fb.bossDmg + tb.boss + (ham ? HAM_BOSS : 0)) / 100, dr: Math.min(0.5, (sf.dr ?? 0) / 100), hitMul, critCap: rawCrit >= 0.75, aspdCap: rawInt <= 300,
     attackInterval,
     moveSpeed: Math.min(140, 92 * (1 + g.move / 100)),
-    leech: Math.min(0.3, g.leech / 100),
+    leech: s.cls === 'mage' ? 0 : Math.min(0.3, g.leech / 100), mleech: s.cls === 'mage' ? Math.min(0.3, g.leech / 100) : 0,
+    aspdCdr: s.cls === 'mage' ? Math.min(30, Math.max(0, g.aspd)) : 0,
     mf: g.mf,
     goldBonus: 1 + (tb.gold + tb.gold2) / 100,
     expBonus: (1 + g.exp / 100) * (starve < 1 ? 0.7 : 1),
@@ -190,9 +193,10 @@ export const SKILL_MAX = 10;
  *  (was 15%: Lv10 = x1.9, was x2.35), and attack speed now shortens skill cooldowns (half of its bonus) */
 export const SKILL_GROWTH = 0.10;
 /** a skill's cooldown for this hero: faster attacks bring skills back sooner (half the attack-speed bonus, at most -30%) */
-let cdMemo: { s: GameState | null; t: number; k: number } = { s: null, t: 0, k: 1 };   // (the HUD asks every frame: derive at most 4 times a second)
+let cdMemo: { s: GameState | null; t: number; k: number; m: number } = { s: null, t: 0, k: 1, m: 0 };   // (the HUD asks every frame: derive at most 4 times a second)
 export function skillCd(s: GameState, sk: { cooldown: number }) {
-  const now = Date.now(); if (cdMemo.s !== s || now - cdMemo.t > 250) { const sp = 700 / derive(s).attackInterval; cdMemo = { s, t: now, k: Math.min(1.43, 1 + Math.max(0, sp - 1) * 0.5) }; }
+  const now = Date.now(); if (cdMemo.s !== s || now - cdMemo.t > 250) { const d = derive(s), sp = 700 / d.attackInterval; cdMemo = { s, t: now, k: Math.min(1.43, 1 + Math.max(0, sp - 1) * 0.5), m: d.aspdCdr }; }
+  if (s.cls === 'mage') return Math.round(sk.cooldown * (1 - Math.min(40, cdMemo.m + Math.min(30, formBonus(s).cdr)) / 100));   // (🔮 mage: attack speed % = cooldown cut %, at most 30; with วงจรมานา at most 40 — player request 13 Dec)
   return Math.round(sk.cooldown / cdMemo.k * (1 - Math.min(30, formBonus(s).cdr) / 100));   // (🌟 วงจรมานา)
 }
 /** form 5 uses form 4's skills this much harder (the skill panel shows it too) */
