@@ -39,10 +39,10 @@ export const AWAKE_COST: { mat_feather: number; mat_skylight: number; mat_godhea
  *  rarity and slot: 1 / 1 / 2 / 2 / 3 (9 for a full awakening). Never a worn, awakened, set or GOD piece. */
 export const AWAKE_FODDER = [1, 1, 2, 2, 3];
 /** (4 Dec: the awakening moved to the character's slots) the pieces a slot's next stage burns: Legend or SL pieces of that
- *  slot — the cheaper first (Legend, then the lowest upgrade). Never a worn, set, GOD or old-awakened piece. */
+ *  slot — the cheaper first (Legend, then the lowest upgrade). Never a worn, GOD, SSL or old-awakened piece (set pieces: yes, after the plain ones — director 13 Dec). */
 export function slotFodder(s: GameState, k: EquipSlot): InvItem[] {
-  return s.inventory.filter(i => !isEquipped(s, i.uid) && !i.dv && !i.set && !itemDef(i.id).god && itemDef(i.id).type === k && rarOfIt(i) >= 4 && rarOfIt(i) < 6)   // (🌈 an SSL is never burnt)
-    .sort((a, b) => rarOfIt(a) - rarOfIt(b) || a.upg - b.upg).slice(0, AWAKE_FODDER[slotStage(s, k)] ?? 0);
+  return s.inventory.filter(i => !isEquipped(s, i.uid) && !i.dv && !itemDef(i.id).god && itemDef(i.id).type === k && rarOfIt(i) >= 4 && rarOfIt(i) < 6)   // (🌈 an SSL is never burnt · director 13 Dec: set pieces may burn too — Prx)
+    .sort((a, b) => rarOfIt(a) - rarOfIt(b) || (a.set ? 1 : 0) - (b.set ? 1 : 0) || a.upg - b.upg).slice(0, AWAKE_FODDER[slotStage(s, k)] ?? 0);
 }
 /** the stage of a piece (0 = not awakened) */
 export const awakeOf = (it: InvItem) => Math.max(0, Math.min(AWAKE_MAX, Math.floor(it.dv ?? 0)));

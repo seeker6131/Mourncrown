@@ -118,7 +118,7 @@ export function openForge(s: GameState, done: () => void) {
           + `${tr('ได้รับ')}: ${tr('ของ L / SL ที่ใส่ช่องนี้')} +${AWAKE_PCT}% (${tr('รวม')} +${(a + 1) * AWAKE_PCT}%) • ⚜ ${tr('พลังเทพ')} +${dp}\n`
           + `✔ ${tr('ขั้นติดที่ตัวละครนี้ — เปลี่ยนอุปกรณ์ได้ ขั้นไม่หาย')}\n\n${tr('ยืนยัน?')}`)) run({ what: 'slot', slot: k }, `✦ ${tr(SLOT_TH[k])} ✦${a + 1}`); };
         card.appendChild(bt);
-        if (fh < fn) { const h = document.createElement('div'); h.style.cssText = 'font-size:10px;color:#ffb0a0;margin-top:2px'; h.textContent = `🔥 ${tr('เผาได้: L / SL ช่องเดียวกัน ในกระเป๋า ไม่ได้ใส่ ไม่ใช่ชิ้นเซ็ต')}`; card.appendChild(h); }
+        if (fh < fn) { const h = document.createElement('div'); h.style.cssText = 'font-size:10px;color:#ffb0a0;margin-top:2px'; h.textContent = `🔥 ${tr('เผาได้: L / SL ช่องเดียวกัน ในกระเป๋า ไม่ได้ใส่ (ชิ้นเซ็ตก็ได้)')}`; card.appendChild(h); }
       }
       slb.appendChild(card);
     }

@@ -77,3 +77,17 @@ describe('🌈 SSL from common monsters (director 11 Dec)', () => {
     sslTake(s, now); expect(sslMobWant(s, () => 0, now)).toBe(false);
   });
 });
+
+import { describe as d2, it as i2, expect as e2 } from 'vitest';
+import { startNewGame as sng } from '../src/core/save';
+import { ITEMS as IT } from '../src/data/items';
+d2('⚜ the divine forge burns set pieces too (director 13 Dec — Prx)', () => {
+  i2('a Legend set piece of the slot is fodder, after the plain ones', () => {
+    const s = sng(); s.inventory = [];
+    const arm = Object.values(IT).find(x => x.type === 'armor' && !x.god && x.rarity >= 4)!.id;
+    s.inventory.push({ uid: 501, id: arm, qty: 1, upg: 0, rar: 4, set: 'soul' } as never);
+    e2(slotFodder(s, 'armor').map(i => i.uid)).toEqual([501]);
+    s.inventory.push({ uid: 502, id: arm, qty: 1, upg: 0, rar: 4 } as never);
+    e2(slotFodder(s, 'armor').map(i => i.uid)).toEqual([502]);
+  });
+});
