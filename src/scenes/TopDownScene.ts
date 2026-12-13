@@ -6,7 +6,7 @@ import { play } from '../net/play';
 import { readableLabels } from '../world/labelSize';
 import { formBonus } from '../systems/passives';
 import { probeNote } from '../net/probe';
-import { SkinFx, skinFxAt } from '../world/skinFx';
+import { ensureDot, SkinFx, skinFxAt } from '../world/skinFx';
 import { SKIN_BY_ID, SKINS, SKIN_SCALE } from '../data/skins';
 import { skinShown, skinTry } from '../systems/skinGacha';
 import { trial, trialBegin, trialEnd, TRIAL_STAGE } from '../core/trial';
@@ -75,6 +75,9 @@ import { HV_CH, hvPick, hvCounts } from '../world/heavenCh';
 import { TOWER, isTower, TOWER_CUR, TOWER_TOP, TOWER_SECS, towerLandIdx, towerBossFloor, towerCount, towerWaves } from '../systems/tower';
 import { activeFAura } from '../systems/fashionAura';
 import { altarLiveC } from '../ui/altarClient';
+import { xmasOpenDom } from '../ui/xmasDom';
+import { xmasOpen } from '../systems/xmasTree';
+import xmasBigPng from '../assets/td/xmas_tree_big.webp?url';
 import { eggLiveC } from '../ui/eggClient';
 import { potOf, pickPotion, POT_CD, potCdOf, autoOf, potCount, buffWant, setPotGodFirst } from '../systems/potions';
 import { abNote, abDied, abClear, abTake } from '../systems/autoBack';
@@ -659,6 +662,11 @@ export class TopDownScene extends Phaser.Scene {
     bus.on('td:fx', onFx); this.events.once('shutdown', () => bus.off('td:fx', onFx));
     { const onTry = (id: string) => { this.fAuraTry = { id, until: Date.now() + 10000 }; }; bus.on('aura:try', onTry); this.events.once('shutdown', () => { bus.off('aura:try', onTry); this.fAura?.destroy(); this.fAura = undefined; }); }   // 💫 the shop's 'try it on'
     this.village = this.stageN || this.gv || this.inside >= 0 ? undefined : new Village(this, MW, MH);   // (🏠 indoors: no village crowd)
+    if (this.village && xmasOpen()) {   // 🎄 the Christmas tree days: a big decorated tree beside the elder (PixelLab art)
+      const put = () => { if (!this.sys.isActive()) return; ensureDot(this); const im = this.add.image(478, 500, 'xmas_big').setOrigin(0.5, 1).setDepth(500).setScale(0.9);
+        this.add.particles(478, 400, 'fx_skin_dot', { x: { min: -26, max: 26 }, y: { min: 0, max: 80 }, lifespan: 1200, scale: { start: 0.08, end: 0 }, alpha: { start: 0.9, end: 0 }, tint: [0xffe27a, 0xff6a5a, 0x7ad0ff], frequency: 220, blendMode: 'ADD' }).setDepth(501); void im; };
+      if (this.textures.exists('xmas_big')) put(); else { this.load.image('xmas_big', xmasBigPng); this.load.once('complete', put); this.load.start(); }
+    }
     const home = () => { this.portalCool = this.time.now + 99999; this.cameras.main.fadeOut(250); this.time.delayedCall(260, () => showWait()); this.time.delayedCall(300, () => this.scene.restart({ stage: 0, guild: true })); };
     bus.on('td:guildHome', home); this.events.once('shutdown', () => bus.off('td:guildHome', home));
     this.events.once('shutdown', () => { if (this.stageN && !this.wild && !this.dungeon && !this.townRaid) act('supplyTick', {}); });   // the last minutes on the map are eaten too
@@ -3284,6 +3292,7 @@ export class TopDownScene extends Phaser.Scene {
         if (nextForm(s) !== null) ui.panels.open('job');
         else ui.panels.openDialog('elder', s.tier === 0 ? `เจ้าเลเวล ${s.level} แล้ว ถึงเลเวล 10 กลับมาหาข้า จะได้เลือกสายอาชีพ — ดาบ ธนู เวท หรือแทงค์` : `เจ้าแกร่งขึ้นมากแล้ว ร่างต่อไปจะปลดล็อกที่เลเวล ${[0, 10, 40, 80][Math.min(3, s.tier + 1)]}`);
         };
+        if (xmasOpen()) offer(d, '🎄 บริจาคต้นคริสต์มาส (ผู้เฒ่า)', () => xmasOpenDom(talk));   // (🎄 the Christmas tree days: systems/xmasTree.ts)
         if (eggLiveC()) offer(d, '🥚 งานไข่ปาฏิหาริย์ (แลกของ / หลอม L SL)', () => { (ui.panels as unknown as { altarElder?: () => void }).altarElder = talk; ui.panels.open('egg'); });   // (🥚 the 5-day egg event: systems/eggEvent.ts)
         if (altarLiveC()) offer(d, '🔥 บูชาเทพ (ผู้เฒ่า)', () => { (ui.panels as unknown as { altarElder?: () => void }).altarElder = talk; ui.panels.open('altar'); });   // (🔥 the 3-day event: the elder's altar first)
         else offer(d, '💬 ผู้เฒ่า', talk);

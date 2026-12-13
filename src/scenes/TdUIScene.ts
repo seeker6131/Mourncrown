@@ -72,6 +72,8 @@ import eggSignPng from '../assets/event/egg_sign.png';
 import inviteGiftPng from '../assets/invite/gift.png';
 import weekBannerPng from '../assets/invite/weekend_banner.png?url';   // 🎉 (the weekend event sign — PixelLab)
 import { weekEvNow, weekEvNext, WEEK_EV_NAME } from '../systems/weekEv';
+import { XMAS, xmasExpNow } from '../systems/xmasTree';
+import { xmasFetch } from '../ui/xmasDom';
 import inviteBannerPng from '../assets/invite/banner.png?url';   // 🤝 (director 9 Dec: a nice banner button — PixelLab)
 import { invitePics } from '../ui/invitePics';
 import { loadAtlas, unpackAtlas } from '../world/atlas';
@@ -463,14 +465,15 @@ export class TdUIScene extends Phaser.Scene {
       const lb = k.text(0, -1, '', 7.2, '#fff2c0', { fontStyle: 'bold', align: 'center', stroke: '#3a0a10', strokeThickness: 2 }).setOrigin(0.5);
       const z = this.add.zone(0, 0, 124, 50).setInteractive({ useHandCursor: true });
       z.on('pointerup', () => { sfx.click(); const e = weekEvNow(), nx = weekEvNext();
-        bus.emit(EV.TOAST, e?.kind === 'exp2' ? `🎉 ${tr('กิจกรรมพิเศษ')}: ${tr(WEEK_EV_NAME.exp2)} — ${tr('ทั้งเซิร์ฟ ถึง 16 ธ.ค. 23:59')}` : e ? `🎉 ${tr('กิจกรรมสุดสัปดาห์')}: ${tr(WEEK_EV_NAME[e.kind])} — ${tr('ทั้งเซิร์ฟ ถึงคืนวันอาทิตย์')}` : `🎉 ${tr('สุดสัปดาห์นี้')}: ${tr(WEEK_EV_NAME[nx.kind])} (${tr('เสาร์–อาทิตย์')})`, '#ffe7a0'); });
+        bus.emit(EV.TOAST, e?.kind === 'xmas' ? `🎄 ${tr('ฟาร์มมอนเก็บต้นคริสต์มาส แล้วนำไปบริจาคที่ผู้เฒ่าในหมู่บ้าน — ยิ่งทั้งเซิร์ฟบริจาคมาก EXP ทั้งเซิร์ฟยิ่งสูง (สูงสุด x2.2)')}` : e ? `🎉 ${tr('กิจกรรมสุดสัปดาห์')}: ${tr(WEEK_EV_NAME[e.kind])} — ${tr('ทั้งเซิร์ฟ ถึงคืนวันอาทิตย์')}` : `🎉 ${tr('สุดสัปดาห์นี้')}: ${tr(WEEK_EV_NAME[nx.kind])} (${tr('เสาร์–อาทิตย์')})`, '#ffe7a0'); });
       c.add([bn, sp, lb, z]); this.root.add(c);
       const fmt = (ms: number) => { const m = Math.max(0, Math.floor(ms / 60000)), h = Math.floor(m / 60); return h >= 24 ? `${Math.floor(h / 24)} ${tr('วัน')} ${h % 24} ${tr('ชม.')}` : `${h} ${tr('ชม.')} ${m % 60} ${tr('นาที')}`; };
       const upd = () => {
         if (!c.active) return;
         const now = Date.now(), e = weekEvNow(now), nx = weekEvNext(now), soon = !e && nx.at - now < 86400000;
+        if (e?.kind === 'xmas') xmasFetch();   // (🎄 the server's tree count, every minute)
         const on = (!!e || soon) && !wbFlag.on && !fpkFlag.on; c.setVisible(on); if (!on) return;
-        lb.setText(e ? `🎉 ${tr(WEEK_EV_NAME[e.kind])}\n${tr('เหลือ')} ${fmt(e.end - now)}` : `🎉 ${tr('พรุ่งนี้')}: ${tr(WEEK_EV_NAME[nx.kind])}\n${tr('เริ่มใน')} ${fmt(nx.at - now)}`);
+        lb.setText(e?.kind === 'xmas' ? `🎄 EXP x${(1 + xmasExpNow(now) / 100).toFixed(1)} • ${XMAS.total.toLocaleString()} ${tr('ต้น')}\n${tr('เหลือ')} ${fmt(e.end - now)}` : e ? `🎉 ${tr(WEEK_EV_NAME[e.kind])}\n${tr('เหลือ')} ${fmt(e.end - now)}` : `🎉 ${tr('พรุ่งนี้')}: ${tr(WEEK_EV_NAME[nx.kind])}\n${tr('เริ่มใน')} ${fmt(nx.at - now)}`);
         const ib = this.inviteBtn; c.y = ib?.active && ib.visible ? ib.y + 56 : 122 + (this.promoBtn?.active ? 70 : 0) + (this.eggBtn?.active && this.eggBtn.visible ? 70 : 0);
       };
       upd(); this.time.addEvent({ delay: 1000, loop: true, callback: upd });

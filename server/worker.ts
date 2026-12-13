@@ -58,6 +58,7 @@ import { supCount, supSeasonOn, supSet, supTier, type SupSeason } from '../src/s
 import { KEEP_OPTS, ALWAYS_KEEP, wipeSave, wipeSummary } from '../src/systems/obtWipe';
 import { WING_BY_ID } from '../src/data/wings';
 import { xmasGift } from '../src/systems/xmas';
+import { XMAS, XMAS_ID, XMAS_STEPS, XMAS_UNTIL, xmasOpen, xmasGive, xmasMe, xmasPct } from '../src/systems/xmasTree';
 import { towerMonth } from '../src/systems/tower';
 import { MOUNTS } from '../src/data/mounts';
 import { isTeamDng, tdTeamK, tdDmgK, TD_BUFF, tdPartyOfRoom, TD_WAVES, TD_SECS } from '../src/systems/teamDungeon';
@@ -172,6 +173,13 @@ async function altarState(env: Env, fresh = false) {
   return altarC;
 }
 const altarLive = (now = Date.now()) => altarOpen(now) && !altarC.off;
+/** 🎄 the Christmas trees given by the whole server (src/systems/xmasTree.ts), cached 20 s in this worker — the rules read XMAS.total */
+let xmasC = 0;
+async function xmasState(env: Env, fresh = false) {
+  const now = Date.now(); if (!fresh && now - xmasC < 20000) return XMAS.total; xmasC = now;
+  try { const r = await env.DB.prepare('SELECT CAST(v AS INTEGER) AS v FROM kv WHERE k = ?').bind('xmas_tot:' + XMAS_ID).first<{ v: number }>(); XMAS.total = Number(r?.v) || 0; } catch { xmasC = now - 10000; }
+  return XMAS.total;
+}
 const hvChC = new Map<number, { at: number; n: number[] }>();   // (🪽 the channels' head counts, cached in this worker)
 let altarTopC: { at: number; v: { name: string; pts: number }[] } | null = null;
 async function altarTop(env: Env) {
@@ -2257,7 +2265,7 @@ const GUILD_CAP = GUILD_MAX;   // members of a real guild (the village has GUILD
 /** the CBT gift (src/systems/cbtGift.ts): only the server hands it out */
 const CBT = new Set(['cbtClaim']);
 /** the costly, rarely repeated actions saved the moment they are done (not 30 s later): a server update in between cannot undo them */
-const SAVE_NOW = new Set(['tdEnter', 'tdBuy', 'tdBox', 'tdScroll', 'forge', 'upgradeItem', 'upgMove', 'gearFuse', 'wpnConvert', 'classTicket', 'mailClaim', 'mailClaimAll', 'buyDiamond', 'fuse', 'dismantle', 'sell']);
+const SAVE_NOW = new Set(['xmasGive', 'tdEnter', 'tdBuy', 'tdBox', 'tdScroll', 'forge', 'upgradeItem', 'upgMove', 'gearFuse', 'wpnConvert', 'classTicket', 'mailClaim', 'mailClaimAll', 'buyDiamond', 'fuse', 'dismantle', 'sell']);
 const CLIENT_KEYS = new Set(['pos', 'hp', 'mp', 'auto', 'music', 'sfx', 'mapPos', 'map', 'dayTime', 'playTime', 'introSeen', 'outfit', 'prevOutfit', 'look', 'pot', 'farm', 'aura', 'auraOff', 'tut', 'tutBase', 'useTier', 'uiOpt', 'name', 'lootOpt', 'wingOn', 'supHide', 'supWall']);   // (👑 supporter opt-ins: looks only)
 type St = Record<string, unknown>;
 interface DOStore { setAlarm(t: number): Promise<void>; getAlarm(): Promise<number | null> }
@@ -2727,6 +2735,22 @@ export class Player {
     }
     this.eAdd(op === 'offer' ? 'altarOffer' : 'altarBuy', eb); this.dirty = true; await this.later();
     return { r, own: this.diff(b) };
+  }
+  /** 🎄 the Christmas tree event (src/systems/xmasTree.ts): the server's count and this hero's trees / give them to the elder */
+  private async xmasDo(op: 'info' | 'give', a: Record<string, unknown>): Promise<{ r: unknown; own: St }> {
+    const st = this.st as unknown as GameState, now = Date.now(), b = this.snap(), eb = this.eSnap();
+    if (op === 'give') {
+      const r = xmasGive(st, a.n, now); if ('refused' in r) return { r, own: {} };
+      const row = await this.env.DB.prepare("INSERT INTO kv (k, v, at) VALUES (?1, ?2, ?3) ON CONFLICT(k) DO UPDATE SET v = CAST(CAST(kv.v AS INTEGER) + ?2 AS TEXT), at = ?3 RETURNING v").bind('xmas_tot:' + XMAS_ID, String(r.n), now).first<{ v: string }>().catch(() => null);
+      await this.env.DB.prepare("INSERT INTO kv (k, v, at) VALUES (?1, ?2, ?3) ON CONFLICT(k) DO UPDATE SET v = CAST(CAST(kv.v AS INTEGER) + ?2 AS TEXT), at = ?3").bind(`xmas_p:${XMAS_ID}:${this.id}`, String(r.n), now).run().catch(() => null);
+      if (row) { const before = XMAS.total; XMAS.total = Number(row.v) || XMAS.total; xmasC = now;
+        if (xmasPct(XMAS.total) > xmasPct(before)) this.state.waitUntil?.(this.env.ROOM.get(this.env.ROOM.idFromName('chat-world')).fetch(new Request('https://r/say', { method: 'POST', body: JSON.stringify({ text: `🎄 ต้นคริสต์มาสทั้งเซิร์ฟครบ ${XMAS.total.toLocaleString()} ต้น! EXP ทั้งเซิร์ฟขึ้นเป็น x${(1 + xmasPct(XMAS.total) / 100).toFixed(1)} 🎉` }) })).catch(() => undefined)); }
+      this.eAdd('xmasGive', eb); this.dirty = true; await this.later();
+      return { r: { ...r, total: XMAS.total, pct: xmasPct(XMAS.total) }, own: this.diff(b) };
+    }
+    await xmasState(this.env, true);
+    const top = (await this.env.DB.prepare("SELECT a.name AS name, CAST(k.v AS INTEGER) AS n FROM kv k LEFT JOIN accounts a ON a.id = substr(k.k, ?2) WHERE k.k LIKE ?1 ORDER BY CAST(k.v AS INTEGER) DESC LIMIT 5").bind(`xmas_p:${XMAS_ID}:%`, `xmas_p:${XMAS_ID}:`.length + 1).all<{ name: string | null; n: number }>().catch(() => null))?.results ?? [];
+    return { r: { live: xmasOpen(now), end: XMAS_UNTIL, total: XMAS.total, steps: XMAS_STEPS, pct: xmasPct(XMAS.total), given: xmasMe(st).given, top: top.map(t => ({ name: t.name || 'ผู้เล่น', n: t.n })) }, own: {} };
   }
   private async promoOpen(a: Record<string, unknown>): Promise<{ r: unknown; own: St }> {
     const st = this.st as unknown as GameState, n = Math.max(1, Math.min(PROMO_MAX, Math.floor(Number(a.n) || 1)));
@@ -3253,6 +3277,7 @@ export class Player {
   }
   /** one monster's reward for this player (the game gets a 'pay' note with the loot) */
   private async payOne(p: { n: number; sid: number; key: string; kind: string; boss: boolean; elite: boolean; share: number; wb?: boolean; lv?: number; killer?: boolean }) {
+    await xmasState(this.env);   // (🎄 the room's kills pay EXP with the Christmas ladder too)
     if (p.wb) {
       // (23 Nov: one account struck down roaming bosses on maps 20 and 6 in the same minute — two devices / a game in two map
       //  rooms) a boss pays only on the map this hero's game last entered; a room for another map is refused and flagged
@@ -3277,7 +3302,7 @@ export class Player {
     this.mem.roomLv = isHeaven(p.n) ? Math.max(1, Math.min(120, Number(p.lv) || 0)) : 0;   // (🪽 the room says the monster's level — only on its own pay, never from a game)
     const eb = this.eSnap(), out = this.run('kill', { sid: p.sid, kind: p.kind, key: p.key, name: mob?.name ?? p.key, size: mob?.size ?? 40, boss: p.boss, share: p.share }); this.mem.roomLv = 0;
     if (keepMap !== null) this.mem.map = keepMap;   // (back to the map the hero is really on)
-    this.eAdd('roomKill', eb); await this.sboxGrant(out); this.send({ t: 'pay', sid: p.sid, ...out });
+    this.eAdd('roomKill', eb); await this.sboxGrant(out); await this.sslGrant(out); this.send({ t: 'pay', sid: p.sid, ...out });   // (🐞 12 Dec: the common monsters' SSL chance was only granted on the game's own kills, never the room's)
   }
   async webSocketMessage(ws: WebSocket, data: string | ArrayBuffer) {
     if (data === 'ping') { try { ws.send('pong'); } catch { /* closing */ } return; }   // (📶 normally Cloudflare answers this itself — autoPong)
@@ -3309,6 +3334,7 @@ export class Player {
     if (this.goalSend.length && gid) { const g = this.goalSend; this.goalSend = []; try { await this.gstub(gid).fetch(new Request('https://g/goal', { method: 'POST', body: JSON.stringify({ pid: this.id, ups: g }) })); } catch { /* next time */ } }
     await townInfo(this.env);   // (the broken central buildings: the rules read them)
     await altarState(this.env);   // (🔥 the altar event's EXP bonus: the rules read it)
+    await xmasState(this.env);   // (🎄 the Christmas trees' EXP ladder: the rules read it)
     await passSeason(this.env);   // (🎟 the season pass's season: the rules read it)
     await skinEvent(this.env);   // (🎁 the skin chest event)
     const eb = this.eSnap();
@@ -3326,6 +3352,8 @@ export class Player {
       : m.name === 'eggInfo' ? await this.eggInfo()
       : m.name === 'eggMelt' ? await this.eggDo('melt', (m.args ?? {}) as Record<string, unknown>)
       : m.name === 'eggBuy' ? await this.eggDo('buy', (m.args ?? {}) as Record<string, unknown>)
+      : m.name === 'xmasInfo' ? await this.xmasDo('info', {})
+      : m.name === 'xmasGive' ? await this.xmasDo('give', (m.args ?? {}) as Record<string, unknown>)
       : m.name === 'altarInfo' ? await this.altarInfo()
       : m.name === 'altarOffer' ? await this.altarDo('offer', (m.args ?? {}) as Record<string, unknown>)
       : m.name === 'altarBuy' ? await this.altarDo('buy', (m.args ?? {}) as Record<string, unknown>)
