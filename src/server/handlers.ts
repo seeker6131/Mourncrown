@@ -118,7 +118,7 @@ export const BOUNTY_SID = 1_000_000_000;
 /** 🛜 (director 10 Dec: "the game sends the result again until the net is back") a dungeon / tower / sky claim may come this
  *  late after its run (the server memory lost too); a lost answer is kept this long and given again, paid once */
 export const CLAIM_GRACE = 10 * 60_000, LC_KEEP = 15 * 60_000;
-export function newMem() { return { /** monsters paid that this memory never saw (UNKNOWN_OK of them are fine: a map holds at most ~120) */ unk: 0, /** the first monster number registered since this memory began (older ones were spawned before a restart) */ sidLow: 0, /** forgotten monsters already paid (each counts once) */ forgot: new Map<number, number>(), /** the last kills' answers (a resend after a lost answer gets the same one back — shown, never paid twice) */ paidR: new Map<number, unknown>(), raid: null as null | { rival: Rival; start: number; hp: number }, drops: new Map<number, Drop>(), did: 1, /** 🗼 the tower floor being climbed */ sky: null as null | { t: number; start: number; sids: Set<number>; boss: boolean; /** rebuilt after the server's memory was lost mid-run: its kills are taken on trust */ trust?: boolean; /** the last kill the server saw (the clear's time: a claim sent late over a bad connection is not "over time") */ endT?: number }, tower: null as null | { f: number; start: number; kills: number; endT?: number; /** the floor's monsters seen dying (counted even when a kill's pay is refused) */ sids?: Set<number> }, dungeon: null as null | { li: number; start: number; kills: number; endT?: number; /** the dungeon monsters seen dying (counted even when a kill's pay is refused) */ sids?: Set<number> }, spawns: new Map<number, { key: string; elite: boolean; boss: boolean; bounty?: number; /** rolled by this server (not copied from the room) */ srv?: boolean }>(), sid: 1, dmg: 0, dmgT: 0, /** 🛡 (B1) when this hero first fought back as a defender */ foeT: 0, map: 0, /** when the game last said which map it entered (0 = not since this memory began) */ mapAt: 0, supAt: 0, nodes: new Map<number, { hits: number; until: number }>(), rate: new Map<string, number[]>(), /** 👥 party friends near (from the map room) and when it was said */ pnear: 0, pnearT: 0, /** 🔨 a hammer among the party near (the map room) */ pham: false, /** 🪽 the heaven room's level of the monster being paid (set only by the room's pay) */ roomLv: 0 }; }
+export function newMem() { return { /** the map the game last ENTERED (a late kill pay can move `map` away while the hero already stands in the village) */ at: 0, /** monsters paid that this memory never saw (UNKNOWN_OK of them are fine: a map holds at most ~120) */ unk: 0, /** the first monster number registered since this memory began (older ones were spawned before a restart) */ sidLow: 0, /** forgotten monsters already paid (each counts once) */ forgot: new Map<number, number>(), /** the last kills' answers (a resend after a lost answer gets the same one back — shown, never paid twice) */ paidR: new Map<number, unknown>(), raid: null as null | { rival: Rival; start: number; hp: number }, drops: new Map<number, Drop>(), did: 1, /** 🗼 the tower floor being climbed */ sky: null as null | { t: number; start: number; sids: Set<number>; boss: boolean; /** rebuilt after the server's memory was lost mid-run: its kills are taken on trust */ trust?: boolean; /** the last kill the server saw (the clear's time: a claim sent late over a bad connection is not "over time") */ endT?: number }, tower: null as null | { f: number; start: number; kills: number; endT?: number; /** the floor's monsters seen dying (counted even when a kill's pay is refused) */ sids?: Set<number> }, dungeon: null as null | { li: number; start: number; kills: number; endT?: number; /** the dungeon monsters seen dying (counted even when a kill's pay is refused) */ sids?: Set<number> }, spawns: new Map<number, { key: string; elite: boolean; boss: boolean; bounty?: number; /** rolled by this server (not copied from the room) */ srv?: boolean }>(), sid: 1, dmg: 0, dmgT: 0, /** 🛡 (B1) when this hero first fought back as a defender */ foeT: 0, map: 0, /** when the game last said which map it entered (0 = not since this memory began) */ mapAt: 0, supAt: 0, nodes: new Map<number, { hits: number; until: number }>(), rate: new Map<string, number[]>(), /** 👥 party friends near (from the map room) and when it was said */ pnear: 0, pnearT: 0, /** 🔨 a hammer among the party near (the map room) */ pham: false, /** 🪽 the heaven room's level of the monster being paid (set only by the room's pay) */ roomLv: 0 }; }
 export type Mem = ReturnType<typeof newMem>;
 let mem: Mem = newMem();
 export function useMem(m: Mem) { mem = m; }
@@ -149,6 +149,9 @@ export const WB_OVER = 15, WB_DAY = 15, WB_HELP = 0.05, WB_HELP_MOUNT = 0.5, WB_
 const atStake = (s: GameState, uid: number) => mem.map === FPK && warBag(s).items.some(it => it.uid === uid || (it.uid === undefined && s.inventory.find(q => q.uid === uid)?.id === it.id));
 /** monsters a fresh memory pays without having seen them spawn */
 export const UNKNOWN_OK = 200;
+/** (player report 13 Dec: "can't fuse — village only" while standing at the smelter) in the village: the server's map, or the
+ *  last map the game entered (a roaming boss / room kill paid after walking home moves `mem.map` back to the farming map) */
+const atHome = () => mem.map === 0 || mem.at === 0;
 export const handlers = {
   /** entering a map (server remembers where the player is) */
   enterMap(s: GameState, a: { n: number; f?: number }, c: Ctx) {
@@ -515,7 +518,7 @@ export const handlers = {
     if (!SHOP_STOCK.includes(a.id)) return no('item');
     // (28 Nov VIP audit) the village shop is in the village: on a monster map / the Deepwild / a dungeon only a VIP may buy,
     //  and only potions (the VIP perk "buy potions anywhere"). Not known where (the server's memory was lost) = let it through
-    if (mem.map !== 0 && !(VIP_POTIONS.includes(a.id) && vipActive(s, c.now))) return no('away');
+    if (!atHome() && !(VIP_POTIONS.includes(a.id) && vipActive(s, c.now))) return no('away');
     const def = itemDef(a.id), sd = s as unknown as { shopDay?: { d: string; shards: number } }, today = dayKey(c.now);
     if (sd.shopDay?.d !== today) sd.shopDay = { d: today, shards: 0 };
     let n = Math.max(1, Math.min(def.stack ? 99 : 1, Math.floor(Number(a.qty) || 1)));   // (how many at once: stacks only)
@@ -549,11 +552,11 @@ export const handlers = {
   /** 🌟 a form passive unlocked with gold (systems/passives.ts) */
   unlockPassive: (s: GameState, a: { id: string }) => unlockFormPassive(s, String(a?.id ?? '')),
   /** ⚒ move the + of one piece to another (systems/upgMove.ts): diamonds — the server alone; in the village only */
-  upgMove: (s: GameState, a: { from: number; to: number }, c: Ctx) => (mem.map !== 0 ? no('away') : upgMove(s, Number(a?.from), Number(a?.to), c.now)),
+  upgMove: (s: GameState, a: { from: number; to: number }, c: Ctx) => (!atHome() ? no('away') : upgMove(s, Number(a?.from), Number(a?.to), c.now)),
   /** 🗡 change a weapon to another class line (systems/wpnConvert.ts): diamonds — the server alone; in the village only */
   /** 🔥 many spare pieces → one of the next rarity (systems/gearFuse.ts) — the server alone; in the village only */
-  gearFuse: (s: GameState, a: { uids: number[]; slot: string }, c: Ctx) => { if (mem.map !== 0) return no('away'); const r = gearFuse(s, a?.uids, a?.slot, c.rnd); if (!('refused' in r) && r.rar >= 5) { news.push({ t: c.now, name: s.name || 'ผู้เล่น', item: r.id, rar: r.rar }); if (news.length > 50) news.shift(); } return r; },
-  wpnConvert: (s: GameState, a: { uid: number; to: string }) => (mem.map !== 0 ? no('away') : wpnConvert(s, Number(a?.uid), String(a?.to ?? ''))),
+  gearFuse: (s: GameState, a: { uids: number[]; slot: string }, c: Ctx) => { if (!atHome()) return no('away'); const r = gearFuse(s, a?.uids, a?.slot, c.rnd); if (!('refused' in r) && r.rar >= 5) { news.push({ t: c.now, name: s.name || 'ผู้เล่น', item: r.id, rar: r.rar }); if (news.length > 50) news.shift(); } return r; },
+  wpnConvert: (s: GameState, a: { uid: number; to: string }) => (!atHome() ? no('away') : wpnConvert(s, Number(a?.uid), String(a?.to ?? ''))),
   upgradeItem: (s: GameState, a: { uid: number; fodder?: number[] }, c: Ctx) => {
     if (townBroken.has('forge')) return 'broken' as const;   // (🏘 the shared forge is broken: docs/VILLAGE_RAID.md)
     const awake = (s.inventory.find(i => i.uid === a.uid)?.upg ?? 0) >= MAX_UPGRADE;   // (💠 awakening: no fusion, nothing sacrificed)
@@ -704,9 +707,9 @@ export const handlers = {
   },
   /** 📜 the class change ticket (systems/classTicket.ts): diamonds — the server alone; in the village only (never mid-fight,
    *  in the Golden Temple, a dungeon or the tower) */
-  classTicket: (s: GameState, a: { cls: string }, c: Ctx) => (mem.map !== 0 ? no('away') : useClassTicket(s, String(a?.cls ?? ''), c.now)),
+  classTicket: (s: GameState, a: { cls: string }, c: Ctx) => (!atHome() ? no('away') : useClassTicket(s, String(a?.cls ?? ''), c.now)),
   /** list an item on the market: in the village — VIP anywhere (director) */
-  marketList: (s: GameState, a: { uid: number; qty: number; price: number }, c: Ctx) => (mem.map !== 0 && !vipActive(s, c.now) ? 'away' as const : atStake(s, a.uid) ? 'stake' as const : listItem(s, a.uid, a.qty, a.price, c.now)),   // (🩸 player Baby 2 Dec: a VIP may list in Free PK too — only what was farmed there this visit waits until walking out)
+  marketList: (s: GameState, a: { uid: number; qty: number; price: number }, c: Ctx) => (!atHome() && !vipActive(s, c.now) ? 'away' as const : atStake(s, a.uid) ? 'stake' as const : listItem(s, a.uid, a.qty, a.price, c.now)),   // (🩸 player Baby 2 Dec: a VIP may list in Free PK too — only what was farmed there this visit waits until walking out)
   marketCancel: (s: GameState, a: { id: string }) => cancelListing(s, a.id),
   /** the players' market lives on the game server (server/worker.ts Player): offline there is nothing to browse or buy */
   marketBrowse: (_s: GameState, _a: { type: number; rar: number; page: number; rx?: number; sort?: string }) => no('offline') as Refused | { list: import('../systems/market').Listing[]; total: number },
@@ -950,6 +953,6 @@ export const handlers = {
 // every handler ends with the warehouse cap (wood / stone / food never pile up past it)
 for (const k of Object.keys(handlers) as (keyof typeof handlers)[]) {
   const fn = handlers[k] as unknown as (s: GameState, a: unknown, c: Ctx) => unknown;
-  (handlers as Record<string, unknown>)[k] = (s: GameState, a: unknown, c: Ctx) => { const r = fn(s, a, c); clampRes(s); return r; };
+  (handlers as Record<string, unknown>)[k] = (s: GameState, a: unknown, c: Ctx) => { const r = fn(s, a, c); clampRes(s); if (k === 'enterMap' && r && typeof r === 'object' && !('refused' in r)) mem.at = Number((a as { n?: number })?.n) || 0; return r; };   // (🏠 atHome: the map entered)
 }
 export type Handlers = typeof handlers;
