@@ -20,9 +20,9 @@ export function weekEvNext(now = Date.now()): { kind: WeekEvKind; at: number } {
   const w = Math.max(0, Math.floor((now - WEEK_EV_START) / WEEK) + (now < WEEK_EV_START ? 0 : 1));
   return { kind: WEEK_EV_KINDS[w % WEEK_EV_KINDS.length], at: WEEK_EV_START + w * WEEK };
 }
-/** ⭐ (director 13 Dec: "an EXP x2 event — 3 days") the whole server's EXP +100% from 13 Dec 09:45 to 16 Dec 10:00 Thai time
+/** ⭐ (director 13 Dec: "an EXP x2 event — 3 days") the whole server's EXP +100% from 14 Dec 00:00 to 17 Dec 00:00 Thai time (director: "start 00:00")
  *  (it replaces the weekend's +50% while both run — never stacked) */
-export const EXP2_FROM = Date.UTC(2026, 11, 13, 2, 45), EXP2_UNTIL = Date.UTC(2026, 11, 16, 3, 0), EXP2_PCT = 100;
+export const EXP2_FROM = Date.UTC(2026, 11, 13, 17, 0), EXP2_UNTIL = Date.UTC(2026, 11, 16, 17, 0), EXP2_PCT = 100;
 export const weekEvExp = (now = Date.now()) => { const k = weekEvNow(now)?.kind; return k === 'exp2' ? EXP2_PCT : k === 'exp' ? WEEK_EV_EXP : 0; };
 export const weekEvGoldK = (now = Date.now()) => weekEvNow(now)?.kind === 'gold' ? WEEK_EV_GOLD_K : 1;
 export const weekEvFuseK = (now = Date.now()) => weekEvNow(now)?.kind === 'fuse' ? WEEK_EV_FUSE_K : 1;

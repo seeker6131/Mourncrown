@@ -463,7 +463,7 @@ export class TdUIScene extends Phaser.Scene {
       const lb = k.text(0, -1, '', 7.2, '#fff2c0', { fontStyle: 'bold', align: 'center', stroke: '#3a0a10', strokeThickness: 2 }).setOrigin(0.5);
       const z = this.add.zone(0, 0, 124, 50).setInteractive({ useHandCursor: true });
       z.on('pointerup', () => { sfx.click(); const e = weekEvNow(), nx = weekEvNext();
-        bus.emit(EV.TOAST, e?.kind === 'exp2' ? `🎉 ${tr('กิจกรรมพิเศษ')}: ${tr(WEEK_EV_NAME.exp2)} — ${tr('ทั้งเซิร์ฟ ถึง 16 ธ.ค. 10:00')}` : e ? `🎉 ${tr('กิจกรรมสุดสัปดาห์')}: ${tr(WEEK_EV_NAME[e.kind])} — ${tr('ทั้งเซิร์ฟ ถึงคืนวันอาทิตย์')}` : `🎉 ${tr('สุดสัปดาห์นี้')}: ${tr(WEEK_EV_NAME[nx.kind])} (${tr('เสาร์–อาทิตย์')})`, '#ffe7a0'); });
+        bus.emit(EV.TOAST, e?.kind === 'exp2' ? `🎉 ${tr('กิจกรรมพิเศษ')}: ${tr(WEEK_EV_NAME.exp2)} — ${tr('ทั้งเซิร์ฟ ถึง 16 ธ.ค. 23:59')}` : e ? `🎉 ${tr('กิจกรรมสุดสัปดาห์')}: ${tr(WEEK_EV_NAME[e.kind])} — ${tr('ทั้งเซิร์ฟ ถึงคืนวันอาทิตย์')}` : `🎉 ${tr('สุดสัปดาห์นี้')}: ${tr(WEEK_EV_NAME[nx.kind])} (${tr('เสาร์–อาทิตย์')})`, '#ffe7a0'); });
       c.add([bn, sp, lb, z]); this.root.add(c);
       const fmt = (ms: number) => { const m = Math.max(0, Math.floor(ms / 60000)), h = Math.floor(m / 60); return h >= 24 ? `${Math.floor(h / 24)} ${tr('วัน')} ${h % 24} ${tr('ชม.')}` : `${h} ${tr('ชม.')} ${m % 60} ${tr('นาที')}`; };
       const upd = () => {
