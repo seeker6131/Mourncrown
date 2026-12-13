@@ -10,8 +10,8 @@ import type { GameState } from '../src/core/state';
 
 // (director 2 Dec: "every item that adds gold / EXP must really work — this is the players' due") each source, alone, on the
 //  same kill (the same dice): the EXP / gold must grow by exactly what it promises
-// (a plain weekday: the weekend events add their own EXP / gold and would change the ratios — 12 Dec, a Saturday)
-beforeAll(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-12-16T05:00:00Z')); });
+// (a plain weekday, no event: the weekend / EXP x2 events add their own EXP / gold and would change the ratios — 12 Dec, a Saturday)
+beforeAll(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-12-23T05:00:00Z')); });
 afterAll(() => { vi.useRealTimers(); });
 const mob = STAGES[39].land.mobs[0], bossM = STAGES[39].land.boss;
 const hero = () => { const s = startNewGame(); s.level = 80; return s; };
