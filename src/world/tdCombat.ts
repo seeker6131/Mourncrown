@@ -1002,7 +1002,17 @@ export class Combat {
       // (player report 19 Nov: kills unpaid) an answer lost to a slow / dropped connection is asked once more — the server
       // pays each monster number only once, so a repeat can never pay twice
       const lost = (r: unknown) => refused(r) && ['timeout', 'offline'].includes((r as { refused: string }).refused);
-      actServer('kill', args).then(r => { if (!lost(r)) { this.reward(at, r); return; } this.s.time.delayedCall(2500, () => { if (this.s.sys.isActive()) actServer('kill', args).then(r2 => this.reward(at, r2)); }); });
+      // (player report 14 Dec, ผัดไข่เค็ม: "in dungeons the server often does not answer" — fast mage packs lost both tries)
+      //  asked again up to 3 times, waiting longer each time; the "not taken" note only after the last try
+      const WAIT = [2500, 6000, 12000];
+      //  (the dungeon's wave counts the kill at once — the pay comes in the background, its loot straight into the bag)
+      let counted = false;
+      const send = (i: number) => actServer('kill', args).then(r => {
+        if (!lost(r) || i >= WAIT.length) { this.reward(counted ? { ...at, away: true, noCount: true } : at, r); return; }
+        if (!counted && this.dungeon) { counted = true; this.reward(at, { refused: 'quiet' } as ReturnType<typeof act<'kill'>>); }
+        this.s.time.delayedCall(WAIT[i], () => { if (this.s.sys.isActive()) send(i + 1); else if (!counted) this.reward(at, r); });
+      });
+      send(0);
       return;
     }
     this.reward(at, act('kill', args));
@@ -1014,7 +1024,7 @@ export class Combat {
   /** the server paid this player for monster sid (shared map) */
   onPay(sid: number, r: ReturnType<typeof act<'kill'>>) { const at = this.deadAt.get(sid) ?? { x: this.s.hero.x, y: this.s.hero.y, boss: false, away: true }; this.deadAt.delete(sid); this.reward(at, r); }
   /** show a kill's reward: EXP / gold numbers, loot on the ground, level up, bounty / golden news */
-  reward(at: { x: number; y: number; boss: boolean; big?: boolean; away?: boolean }, r: ReturnType<typeof act<'kill'>>) {
+  reward(at: { x: number; y: number; boss: boolean; big?: boolean; away?: boolean; noCount?: boolean }, r: ReturnType<typeof act<'kill'>>) {
     // (director 4 Dec: "why do items drop in the village?") the server's answer came after the hero left that map (home /
     // another map): the loot goes straight into the bag instead of landing here at the old spot, where nobody can pick it up
     const old = (this.s as unknown as { combat?: unknown }).combat !== this;
@@ -1022,7 +1032,7 @@ export class Combat {
     { const ss = (r as { ssl?: { id: string; set?: string } }).ssl; if (ss) bus.emit('loot:popup', { id: ss.id, rar: 6, qty: 1, set: ss.set }); }   // (🌈 SSL: the big popup — the piece is in the mailbox)
     if (old) return;   // (an old map's fight: nothing more to show on this map)
     const m = at, s = S();
-    if (this.dungeon) { const d = this.dungeon; if (--d.left <= 0) { if (d.sky ? d.wave > SKY_WAVES : d.tower ? d.wave > towerWaves(d.tower).length : d.wave > DUNGEON_WAVES.length) this.s.time.delayedCall(50, d.onClear); else if (d.onWaveDone) d.onWaveDone(); else this.s.time.delayedCall(1500, () => this.s.sys.isActive() && this.nextWave()); } }
+    if (this.dungeon && !at.noCount) { const d = this.dungeon; if (--d.left <= 0) { if (d.sky ? d.wave > SKY_WAVES : d.tower ? d.wave > towerWaves(d.tower).length : d.wave > DUNGEON_WAVES.length) this.s.time.delayedCall(50, d.onClear); else if (d.onWaveDone) d.onWaveDone(); else this.s.time.delayedCall(1500, () => this.s.sys.isActive() && this.nextWave()); } }
     if (refused(r)) { if (r.refused !== 'paid' && r.refused !== 'quiet') this.float(m.x, m.y - 20, `⛔ เซิร์ฟไม่รับ (${r.refused})`, '#ff8a6a', 8); return; }   // ('paid': a resend of a kill already paid — nothing to show)   // (the reason: a player's screenshot tells us which check)
     const bty = (r as { bounty?: { gold: number; name: string; dragon?: boolean } }).bounty;
     if (bty?.dragon) { bus.emit(EV.TOAST, '🐉✦ ลิมิเต็ด! ได้ "มังกรเพลิงนิรันดร์" — สัตว์ขี่ในตำนาน! (เมนู → 🐎 สัตว์ขี่)', '#ff9a3a'); { const pil = fx2(this.s, 'fx_drop_sl', m.x, m.y, m.y + 2, 1.2); this.s.time.delayedCall(3000, () => pil?.destroy()); } this.s.cameras.main.flash(300, 255, 140, 40); }   // (player report 16 Nov: the pillar loops — it stayed on the ground for good, looking like loot nobody could pick up)
