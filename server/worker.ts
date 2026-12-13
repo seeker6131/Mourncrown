@@ -69,7 +69,7 @@ import { setBlocked } from '../src/systems/luckySet';
 import { EGG_ID, EGG_START, EGG_END, EGG_SW, EGG_SHOP, EGG_SSL_MAX, eggOpen, eggMe, eggMelt, eggBuyCheck, eggPay, eggGive, eggSlPiece } from '../src/systems/eggEvent';
 import { grantComp, COMP_V } from '../src/systems/compGift';
 import { arenaEnds, arenaFightAt, arenaPhase, arenaRows, arenaResult, ARENA_RESPAWN_MS, ARENA_SHIELD_MS, type ArenaScore, type ArenaSession } from '../src/systems/arena';
-import { WB_EV_FIRST, WB_EV_NEXT, WB_DAYS, WB_HP, WB_MIN, WB_BANDS, wbBand, wbOpen, milesCrossed, giveWb, rankReward, topReward, fmtDmg, type WbEv } from '../src/systems/worldBoss';
+import { WB_EV_FIRST, WB_CHAIN, WB_DAYS, WB_HP, WB_MIN, WB_BANDS, wbBand, wbOpen, milesCrossed, giveWb, rankReward, topReward, fmtDmg, type WbEv } from '../src/systems/worldBoss';
 import { TOWN_BLDS, TOWN_NAME, setTown, repairNeed, repairPoints, repairProgress, isRepaired, type TownRow, type TownBld } from '../src/systems/town';
 import { RAID_SECS, RAID_MIN_KILLS, RAID_ON, raidChest, nextRaid, type RaidPlan } from '../src/systems/townRaid';
 import { gainExp, derive, extraPts } from '../src/systems/stats';
@@ -118,7 +118,7 @@ async function skinEvent(env: Env) {
 /** 🌋 the world boss event (back office → kv 'wboss': 'off' / a JSON event; nothing set = the first event), kept a minute */
 let wbEvC: { at: number; z: WbEv | null } | null = null;
 async function wbossEvent(env: Env) {
-  if (!wbEvC || Date.now() - wbEvC.at > 60000) { let z: WbEv | null = null; try { const v = await kvGet(env, 'wboss'); z = v === 'off' ? null : v ? JSON.parse(v) : WB_EV_FIRST; } catch { z = WB_EV_FIRST; } if (z && z.to <= WB_EV_NEXT.from && Date.now() >= WB_EV_NEXT.from - 3 * 864e5) z = WB_EV_NEXT; wbEvC = { at: Date.now(), z }; }   // (🌋 the next event takes over 3 days before it starts, once the old one is over — the back office can still move / stop it)
+  if (!wbEvC || Date.now() - wbEvC.at > 60000) { let z: WbEv | null = null; try { const v = await kvGet(env, 'wboss'); z = v === 'off' ? null : v ? JSON.parse(v) : WB_EV_FIRST; } catch { z = WB_EV_FIRST; } for (const nx of WB_CHAIN) if (z && z.to <= nx.from && Date.now() >= Math.max(nx.from - 3 * 864e5, z.to + 3600000)) z = nx; /* (an hour after the last one ended: its end-of-event rewards are paid first — the room starts over on a new id) */ wbEvC = { at: Date.now(), z }; }   // (🌋 the next event takes over 3 days before it starts, once the old one is over — the back office can still move / stop it)
   return wbEvC.z;
 }
 /** 🛡 what a hero really owns / wears, for the map rooms (a hacked game can't show others wings, mounts, auras... it hasn't got) */

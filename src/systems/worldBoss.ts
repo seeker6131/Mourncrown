@@ -20,6 +20,11 @@ export const WB_EV_FIRST: WbEv = { id: 'wb1', from: Date.parse('2026-11-26T18:00
  *  19:00 (after the 18:00 raid) for 5 days. HP: the 86 heroes seen in 3 days hit ~0.7M/s together at best (top ones ~30-70K/s
  *  each); about an hour a day on the boss → ~1.2B a day → 5B falls near the end. The back office can re-size it. */
 export const WB_EV_NEXT: WbEv = { id: 'wb2', from: Date.parse('2026-12-10T19:00:00+07:00'), to: Date.parse('2026-12-15T19:00:00+07:00'), hp: 5_000_000_000 };
+/** 🌋 the third (director 14 Dec: "after round 2, count down straight on — 3 days, then round 3, harder HP"): 18 Dec 19:00 for
+ *  5 days; the countdown shows from the moment round 2 ends. HP 8B (round 2: 5B). The back office can re-size it. */
+export const WB_EV_3: WbEv = { id: 'wb3', from: Date.parse('2026-12-18T19:00:00+07:00'), to: Date.parse('2026-12-23T19:00:00+07:00'), hp: 8_000_000_000 };
+/** the events in order: each takes over (countdown shown) 3 days before it starts, once the one before is over */
+export const WB_CHAIN: WbEv[] = [WB_EV_NEXT, WB_EV_3];
 /** (the game) on the world boss's map now: everyone's skills / sounds are shown, the HUD is trimmed, war music plays */
 export const wbFlag = { on: false };
 export const wbOpen = (e: WbEv | null | undefined, now = Date.now()) => !!e && now >= e.from && now < e.to;
