@@ -166,6 +166,11 @@ const EN: Record<string, string> = {
   'ยาเพิ่มพลัง': 'Strength Tonic', 'ยาเกราะเหล็ก': 'Ironhide Tonic', 'ยาปัญญา': 'Wisdom Tonic', 'นาน 30 นาที': 'for 30 min', 'วาร์ปกลับหมู่บ้าน...': 'Returning to the village...', 'ทำงานแล้ว': 'is active',
   'อาหารในคลัง': 'Food in store', 'วันนี้': 'today', 'ได้รับอาวุธเริ่มต้น:': 'Starter weapon received:',
   // ⚔ the team dungeon (director 11 Dec)
+  "🎄 ใหม่! กิจกรรมต้นคริสต์มาส จันทร์ 14 – พุธ 16 ธ.ค. — ทั้งเซิร์ฟช่วยกัน!": "🎄 New! The Christmas tree event, Mon 14 – Wed 16 Dec — the whole server works together!",
+  "🌲 ฟาร์มมอนแมพไหนก็ได้ ต้นคริสต์มาสดรอปทุกตัว (มอนทอง / บอส ได้เยอะกว่า)": "🌲 Farm monsters on any map: every monster drops Christmas trees (golden monsters / bosses give more)",
+  "👴 นำไปบริจาคที่ผู้เฒ่าในหมู่บ้าน (ต้นคริสต์มาสใหญ่ข้างบ้านผู้เฒ่า) → ได้ EXP ทันที": "👴 Give them to the village elder (the big Christmas tree by the elder's house) → EXP right away",
+  "⭐ ทั้งเซิร์ฟบริจาครวม 100,000 / 200,000 / 300,000 / 450,000 / 600,000 ต้น → EXP ทุกคน x1.2 → x1.5 → x1.8 → x2.0 → x2.2 (ถึงขั้นไหนแล้วอยู่จนจบกิจกรรม)": "⭐ The whole server's total 100,000 / 200,000 / 300,000 / 450,000 / 600,000 trees → everyone's EXP x1.2 → x1.5 → x1.8 → x2.0 → x2.2 (a step reached stays until the event ends)",
+  "📊 ดูยอดทั้งเซิร์ฟได้ที่ป้าย 🎄 มุมซ้ายบน และในหน้าต่างผู้เฒ่า (มีอันดับคนบริจาคมากสุด)": "📊 See the server's total on the 🎄 sign at the top left and in the elder's window (with the top givers)",
   "บริจาค 10 ต้น": "Give 10",
   "บริจาคต้นคริสต์มาส": "Gave Christmas trees",
   "ปิดหน้าต่าง": "Close",

@@ -12,11 +12,13 @@ export const XMAS_ID = XMAS_FROM;
 export const xmasOpen = (now = Date.now()) => now >= XMAS_FROM && now < XMAS_UNTIL;
 export const XMAS_ITEM = 'xmas_tree';
 /** (never shown) a tree on a monster kill */
-export const XMAS_DROP = 0.4;   // (director 13 Dec: "drops easily — goals in the hundreds of thousands")
+export const XMAS_DROP = 1;   // (director 13 Dec: "drops easily — goals in the hundreds of thousands", "few players — make it easy to farm": every monster)
+/** (never shown) how many trees one monster gives: 2, sometimes 3; a golden monster / a boss ×5 */
+export const xmasQty = (rnd: () => number, big: boolean) => (2 + (rnd() < 0.5 ? 1 : 0)) * (big ? 5 : 1);
 /** the whole server's trees → the EXP bonus for everyone (pct added to the EXP bonus: +20% = x1.2) */
 export const XMAS_STEPS = [{ at: 100000, pct: 20 }, { at: 200000, pct: 50 }, { at: 300000, pct: 80 }, { at: 450000, pct: 100 }, { at: 600000, pct: 120 }];
 /** each tree given: this share of the hero's level's EXP */
-export const XMAS_EXP_K = 0.0002;   // (many trees now: 5,000 given = one level)
+export const XMAS_EXP_K = 0.0001;   // (many trees now: 10,000 given = one level)
 /** the server's count as the server / the game last read it (server/worker.ts xmasState, ui xmasFetch) */
 export const XMAS = { total: 0 };
 export const xmasStep = (total: number) => { let i = -1; XMAS_STEPS.forEach((s, j) => { if (total >= s.at) i = j; }); return i; };

@@ -12,7 +12,7 @@ import { sgRoll, sgSpark, sgView, skinWear, SKIN_OPEN, SKIN_EV, skinEvOn, sgSync
 import { ptPack, ptUse } from '../systems/petTrade';
 import { upPassive, resetPoints, unlockFormPassive } from '../systems/passives';
 import { useClassTicket } from '../systems/classTicket';
-import { xmasOpen, XMAS_DROP, XMAS_ITEM } from '../systems/xmasTree';
+import { xmasOpen, XMAS_DROP, XMAS_ITEM, xmasQty } from '../systems/xmasTree';
 import { upgMove } from '../systems/upgMove';
 import { wpnConvert } from '../systems/wpnConvert';
 import { gearFuse } from '../systems/gearFuse';
@@ -427,7 +427,7 @@ export const handlers = {
     if (isDivine(n) && !base.animal && c.rnd() < divMapOf(n)!.feather * (sp.elite ? 5 : 1) * divPayK(divinePower(s), n)) { give('mat_feather', 1); r.mats.push({ id: 'mat_feather', qty: 1 }); }   // 🪶 (systems/divine.ts)   // (💠 Fallen Heaven, Lv100+)
     if (!base.animal && !isPvp(n) && !isTower(n) && c.rnd() < (isHeaven(n) ? SBOX_DROP_HEAVEN : SBOX_DROP) * payOf(n, !!a.boss)) (r as { sboxWant?: number }).sboxWant = 1;   // (🎁 a Secret Box now and then on any monster map — the server's daily total decides: Player.sboxGrant)
     if (!base.animal && !isPvp(n) && !isTower(n)) { const e = eggDrop(s, eggKillWant(c.rnd, !!a.boss, !!sp.elite), c.now); if (e) (r as { eggs?: number }).eggs = e; }   // (🥚 the egg event: systems/eggEvent.ts)
-    if (!base.animal && !isPvp(n) && !isTower(n) && xmasOpen(c.now) && c.rnd() < XMAS_DROP) give(XMAS_ITEM, 1);   // (🎄 the Christmas tree days: a tree on any monster map — systems/xmasTree.ts)
+    if (!base.animal && !isPvp(n) && !isTower(n) && xmasOpen(c.now) && c.rnd() < XMAS_DROP) give(XMAS_ITEM, xmasQty(c.rnd, !!sp.elite || !!a.boss));   // (🎄 the Christmas tree days: a tree on any monster map — systems/xmasTree.ts)
     if (!base.animal && !isPvp(n) && !isTower(n) && sslMobWant(s, c.rnd, c.now)) (r as { sslTry?: number }).sslTry = n;   // (🌈 director 11 Dec: SSL from common monsters too — D1's weekly count decides: Player.sslGrant)
     if (!base.animal) questKill(s, a.kind);   // (23 Nov audit: the elder's "kill N" quests were never counted — nothing called this)
     // ☀ daily tasks count HERE, on the server (23 Nov audit: they were only counted on the device, so they never finished)
