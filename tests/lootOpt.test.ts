@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { startNewGame } from '../src/core/save';
 import { handlers, useMem, newMem } from '../src/server/handlers';
 import { lootOpt, lootState, setLootState, toggleDisSet, lootSkip, lootDis, disMatch } from '../src/systems/lootOpt';
-import { disBag, disBagList } from '../src/systems/inventory';
+import { disBag, disBagList, sellBag, sellBagList, sellPrice } from '../src/systems/inventory';
+import { pickArgs } from '../src/systems/lootOpt';
 import { ITEMS } from '../src/data/items';
 import { isGear } from '../src/systems/loot';
 
@@ -26,7 +27,7 @@ describe('👑 VIP loot settings: tick up to 3 rarities to pick up / to dismantl
     toggleDisSet(s); expect(lootOpt(s).disSet).toBe(true); expect([0, 1, 2, 3, 4].map(r => lootState(s, r))).toEqual(['skip', 'skip', 'dis', 'dis', 'dis']);
     expect(lootSkip(s, true, 2, ctx.now, true)).toBe(false); expect(lootSkip(s, true, 1, ctx.now)).toBe(true);
     for (const r of [0, 1, 2, 3]) setLootState(s, r, 'keep'); expect(lootOpt(s).keep).toEqual([]);   // (all kept = pick up everything)
-    (s as unknown as { lootOpt: unknown }).lootOpt = { keep: 2, dis: 1 }; expect(lootOpt(s)).toEqual({ keep: [2, 3], dis: [0, 1], disSet: false });
+    (s as unknown as { lootOpt: unknown }).lootOpt = { keep: 2, dis: 1 }; expect(lootOpt(s)).toEqual({ keep: [2, 3], dis: [0, 1], sell: [], disSet: false });
   });
   it('dismantle the bag by the settings: only unequipped, not upgraded, matching gear (sets only when ticked; never SL)', () => {
     const s = vip(); s.inventory = [];
@@ -71,5 +72,36 @@ describe('⚙ dismantling set pieces (player report 18 Nov)', () => {
   it('off by default; the toggle turns it on and off', async () => {
     const { toggleDisSet } = await import('../src/systems/lootOpt');
     const s = vip(); expect(lootOpt(s).disSet).toBe(false); expect(toggleDisSet(s)).toBe(true); expect(lootOpt(s).disSet).toBe(true); expect(toggleDisSet(s)).toBe(false);
+  });
+});
+
+describe('💰 VIP auto-sell (director 13 Dec)', () => {
+  it('a 4th choice per rarity; SL never; set pieces follow the set switch; never left on the ground', () => {
+    const s = vip();
+    expect(setLootState(s, 1, 'sell')).toBe(true); expect(setLootState(s, 5, 'sell')).toBe(false);
+    expect(lootState(s, 1)).toBe('sell'); expect(lootOpt(s).sell).toEqual([1]);
+    setLootState(s, 0, 'skip'); setLootState(s, 2, 'skip');
+    expect(lootSkip(s, true, 1, ctx.now)).toBe(false); expect(lootSkip(s, true, 1, ctx.now, true)).toBe(false);   // (picked up: sold, or the set piece kept)
+    setLootState(s, 1, 'dis'); expect(lootOpt(s).sell).toEqual([]); expect(lootState(s, 1)).toBe('dis');   // (one choice per rarity)
+    setLootState(s, 1, 'sell'); expect(pickArgs(s, 7)).toEqual({ did: 7, sell: [1] });
+    expect(pickArgs(startNewGame(), 7)).toEqual({ did: 7 });   // (not VIP: nothing sent)
+  });
+  it('the server sells a drop on pickup: shop price to gold, no bag slot; not VIP / set piece / SL = picked up', () => {
+    const s = vip(); setLootState(s, 0, 'sell'); const g0 = s.gold;
+    drop(gearId, 0); const r = handlers.pickup(s, { did: 1, sell: [0] }, ctx) as { sold?: number };
+    const p = sellPrice({ id: gearId, qty: 1, uid: 0, upg: 0 }); expect(r.sold).toBe(p); expect(s.gold).toBe(g0 + p);
+    const n0 = s.inventory.length; drop(gearId, 0, 'soul'); expect((handlers.pickup(s, { did: 1, sell: [0] }, ctx) as { sold?: number }).sold).toBeUndefined(); expect(s.inventory.length).toBe(n0 + 1);
+    const n = startNewGame(); const ng = n.gold; drop(gearId, 0); expect((handlers.pickup(n, { did: 1, sell: [0] }, ctx) as { sold?: number }).sold).toBeUndefined(); expect(n.gold).toBe(ng);
+    drop(gearId, 5); expect((handlers.pickup(s, { did: 1, sell: [0, 1, 2, 3, 4, 5] }, ctx) as { sold?: number }).sold).toBeUndefined();
+  });
+  it('sell the bag by the settings: only unequipped, not upgraded, matching gear', () => {
+    const s = vip(); s.inventory = [];
+    const mk = (uid: number, rar: number, extra: object = {}) => s.inventory.push({ uid, id: gearId, qty: 1, upg: 0, rar, ...extra } as never);
+    mk(901, 2); mk(902, 2, { upg: 1 }); mk(903, 2, { set: 'soul' }); mk(904, 1); mk(905, 2); mk(906, 5); s.equip.weapon = 905;
+    setLootState(s, 2, 'sell'); const g0 = s.gold;
+    expect(sellBagList(s, ctx.now).map(i => i.uid)).toEqual([901]);
+    const r = sellBag(s, ctx.now); expect(r.n).toBe(1); expect(s.gold).toBe(g0 + r.gold); expect(r.gold).toBeGreaterThan(0);
+    expect(s.inventory.map(i => i.uid)).toEqual([902, 903, 904, 905, 906]);
+    expect(sellBagList(startNewGame(), ctx.now)).toEqual([]);
   });
 });

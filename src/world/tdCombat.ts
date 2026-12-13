@@ -29,7 +29,7 @@ import { RARITY_COLORS, RARITY_NAMES, itemDef } from '../data/items';
 import { S, bus, EV } from '../core/events';
 import { gN } from '../core/godScale';
 import { PHEAL_MAX } from '../systems/partyHeal';
-import { lootSkip, lootDis, lootDisSet } from '../systems/lootOpt';
+import { lootSkip, pickArgs } from '../systems/lootOpt';
 import type { FoxPet } from './petFox';
 import { FOX_REACH } from '../systems/foxPet';
 import { isGear } from '../systems/loot';
@@ -216,12 +216,12 @@ export class Combat {
   }
   /** a late drop (the hero left that map): taken from the server straight into the bag, told in a line */
   pickAway(d: { did: number; id: string; qty: number; rar: number; set?: string }) {
-    const dis = lootDis(S()), args = dis === undefined ? { did: d.did } : lootDisSet(S()) ? { did: d.did, dis, dset: true } : { did: d.did, dis };
-    const done = (r: ReturnType<typeof act<'pickup'>>) => { if (refused(r)) { if (r.refused === 'bag') bus.emit(EV.TOAST, `กระเป๋าเต็ม! ✕ ${itemDef(d.id).name}`, '#ff8a6a'); return; } bus.emit(EV.TOAST, `🎒 +${itemDef(r.id).name}${r.qty > 1 ? ' x' + r.qty : ''}`, '#' + RARITY_COLORS[r.rar].toString(16).padStart(6, '0')); bus.emit(EV.STATE_CHANGED); };
+    const args = pickArgs(S(), d.did);
+    const done = (r: ReturnType<typeof act<'pickup'>>) => { if (refused(r)) { if (r.refused === 'bag') bus.emit(EV.TOAST, `กระเป๋าเต็ม! ✕ ${itemDef(d.id).name}`, '#ff8a6a'); return; } const sold = (r as { sold?: number }).sold; if (sold) { bus.emit(EV.TOAST, `💰 ${itemDef(r.id).name} → +${sold.toLocaleString()} G`, '#ffd84a'); bus.emit(EV.STATE_CHANGED); return; } bus.emit(EV.TOAST, `🎒 +${itemDef(r.id).name}${r.qty > 1 ? ' x' + r.qty : ''}`, '#' + RARITY_COLORS[r.rar].toString(16).padStart(6, '0')); bus.emit(EV.STATE_CHANGED); };
     if (isOnline()) actServer('pickup', args).then(done); else done(act('pickup', args));
   }
   pickLoot(g: Loot) {
-    const dis = lootDis(S()), args = dis === undefined ? { did: g.did } : lootDisSet(S()) ? { did: g.did, dis, dset: true } : { did: g.did, dis };   // (👑 VIP auto-dismantle)
+    const args = pickArgs(S(), g.did);   // (👑 VIP auto-dismantle / auto-sell)
     if (isOnline()) { actServer('pickup', args).then(r => this.picked(g, r)); return; }   // the loot is the server's
     this.picked(g, act('pickup', args));
   }
@@ -238,6 +238,8 @@ export class Combat {
     this.removeLoot(g); sfx.pickup();
     const def = itemDef(r.id), col = '#' + RARITY_COLORS[r.rar].toString(16).padStart(6, '0');
     const dz = (r as { dis?: { shards: number; cores: number } }).dis;
+    const sold = (r as { sold?: number }).sold;
+    if (sold) { this.float(sc.hero.x, sc.hero.y - 52, `💰 ${def.name} → +${sold.toLocaleString()} G`, '#ffd84a', 7.5); bus.emit(EV.STATE_CHANGED); return; }   // (👑 sold on pickup)
     if (dz) { this.float(sc.hero.x, sc.hero.y - 52, `⚙ ${def.name} → ${itemDef('mana_shard').name} x${dz.shards}${dz.cores ? ` + ${itemDef('ancient_core').name} x${dz.cores}` : ''}`, '#b8a8ff', 7.5); bus.emit(EV.STATE_CHANGED); return; }   // (👑 dismantled on pickup)
     this.float(sc.hero.x, sc.hero.y - 52, `+${def.name}${r.qty > 1 ? ' x' + r.qty : ''}`, col, 8);
     const gear = isGearType(def.type);

@@ -1,7 +1,7 @@
 import { energy, restoreEnergy, TONIC_DAY, TONIC_GATHER, TONIC_HUNT, GATHER_FULL, GATHER_TAIL } from './economy';
 // Inventory / Equipment / Upgrade — pure functions over GameState.
 import type { GameState, InvItem } from '../core/state';
-import { dismantleYield, lootOpt, disMatch } from './lootOpt';
+import { dismantleYield, lootOpt, disMatch, sellMatch } from './lootOpt';
 import { vipActive } from './premium';
 import { invSize } from '../core/state';
 import { baseTier, isGear } from './loot';
@@ -166,6 +166,18 @@ export function disNet(s: GameState, fromUid: number, now = Date.now()) {
   let n = 0, shards = 0, cores = 0;
   for (const it of disBagList(s, now)) { if ((it.uid ?? 0) < fromUid) continue; const r = dismantle(s, it.uid); if (r) { n++; shards += r.shards; cores += r.cores; } }
   return { n, shards, cores };
+}
+/** 👑 (VIP, director 13 Dec) what "sell the bag by my settings" would take: like disBagList, for rarities set to 💰 sell */
+export function sellBagList(s: GameState, now = Date.now()) {
+  if (!vipActive(s, now)) return [];
+  const o = lootOpt(s);
+  return s.inventory.filter(it => { const d = itemDef(it.id); return isGear(d) && !isEquipped(s, it.uid) && !(it.upg ?? 0) && (!it.set || o.disSet) && sellMatch(o.sell, it.rar ?? d.rarity); });
+}
+/** sell all of sellBagList (from uid `fromUid` on: the safety net for gear that came in during an action) */
+export function sellBag(s: GameState, now = Date.now(), fromUid = 0) {
+  let n = 0, gold = 0;
+  for (const it of sellBagList(s, now)) { if ((it.uid ?? 0) < fromUid) continue; const g = sellUid(s, it.uid, it.qty); if (g) { n++; gold += g; } }
+  return { n, gold };
 }
 /** dismantle all of disBagList at once (server-checked) */
 export function disBag(s: GameState, now = Date.now()) {

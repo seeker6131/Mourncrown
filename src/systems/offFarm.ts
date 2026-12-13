@@ -11,12 +11,12 @@ import { derive } from './stats';
 import { applyKill } from './rewards';
 import { vipActive } from './premium';
 import { supplyPerHour } from './supplies';
-import { addItem } from './inventory';
+import { addItem, sellPrice } from './inventory';
 import { clampRes, energy, restoreEnergy, energyLeft, huntLeft, TONIC_DAY, TONIC_GATHER, TONIC_HUNT } from './economy';
 import { itemDef } from '../data/items';
 import { addLootMail, type MailLoot } from './mail';
 import { isGear } from './loot';
-import { lootOpt, disMatch, dismantleYield, lootSkip } from './lootOpt';
+import { lootOpt, disMatch, dismantleYield, lootSkip, sellMatch } from './lootOpt';
 
 export const OFF_LV = 15;
 /** monsters a minute while away (playing by hand is several times more) */
@@ -146,6 +146,12 @@ export function offSettle(s: GameState, now: number, rnd: () => number = Math.ra
       const g = got[i], d = itemDef(g.id); if (!isGear(d) || (g.gear?.set && !lo.disSet) || !disMatch(lo.dis, g.gear?.rar ?? d.rarity)) continue;
       const y = dismantleYield(d.rarity); shards += y.shards * g.qty; cores += y.cores * g.qty; n += g.qty; got.splice(i, 1);
     }
+    let sold = 0;
+    if (lo.sell.length) for (let i = got.length - 1; i >= 0; i--) {   // 💰 the VIP sell setting (director 13 Dec): the shop price, straight to gold
+      const g = got[i], d = itemDef(g.id); if (!isGear(d) || (g.gear?.set && !lo.disSet) || !sellMatch(lo.sell, g.gear?.rar ?? d.rarity)) continue;
+      const p = sellPrice({ id: g.id, qty: g.qty, uid: 0, upg: 0 }) * g.qty; s.gold += p; res.soldGold += p; sold += g.qty; got.splice(i, 1);
+    }
+    if (sold) res.sold = sold;
     if (lo.keep.length) for (let i = got.length - 1; i >= 0; i--) {   // ⛏ the "pick up" setting too: gear of an unticked rarity is left behind (as on the map)
       const g = got[i], d = itemDef(g.id), rar = g.gear?.rar ?? d.rarity; if (!isGear(d) || !lootSkip(s, true, rar, now, !!g.gear?.set)) continue;
       left += g.qty; got.splice(i, 1);

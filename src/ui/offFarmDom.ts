@@ -133,6 +133,7 @@ export function offResult(r: OffRes) {
     ${r.bought ? `<span style="font-size:13px;color:#c8e8ff">👑 VIP ซื้อเสบียงให้ ${num(r.bought)} (−${num(r.boughtGold ?? 0)} ทอง)</span>` : ''}
     ${r.tonics ? `<span style="font-size:13px;color:#c8e8ff">🧪 ดื่มยาฟื้นแรงไป ${r.tonics} ขวด</span>` : ''}
     ${r.dis ? `<span style="font-size:13px;color:#b8a8ff">⚙ ย่อยอัตโนมัติ ${num(r.dis)} ชิ้น → เศษมานา (ตามที่ตั้งไว้)</span>` : ''}
+    ${r.sold ? `<span style="font-size:13px;color:#ffd84a">💰 ขายอัตโนมัติ ${num(r.sold)} ชิ้น → ทอง ${num(r.soldGold)} (ตามที่ตั้งไว้)</span>` : ''}
     ${r.left ? `<span style="font-size:13px;color:#a89878">⛏ ไม่เก็บ ${num(r.left)} ชิ้น (ระดับที่ไม่ได้ติ๊กเก็บ)</span>` : ''}
     ${r.tired ? '<span style="color:#ffb080;font-size:13px">⚡ หมดแรงระหว่างทาง — ไม้/หิน/เนื้อได้น้อยลง (พกยาฟื้นแรงรอบหน้า)</span>' : ''}
     ${r.hungry ? '<span style="color:#ffb080;font-size:13px">😫 เสบียงไม่พอทั้งรอบ — ล่าได้น้อยลง (เติมเนื้อก่อนออกฟาร์มรอบหน้า)</span>' : ''}

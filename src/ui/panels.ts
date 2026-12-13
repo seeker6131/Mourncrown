@@ -53,7 +53,7 @@ import { GOD_BLD_LV, GOD_BLD_REQ, BUILDINGS, RES_NAMES, levelCost, forgeRecipe, 
 import { buildingAt, canAfford, levelOf, underConstruction } from '../systems/settlement';
 import { buffClash, clock, type Incoming } from '../systems/buffs';
 import { lootOpt, lootState, setLootState, toggleDisSet, dismantleYield, type LootSt } from '../systems/lootOpt';
-import { disBagList } from '../systems/inventory';
+import { disBagList, sellBagList } from '../systems/inventory';
 import { WHEEL_SEGS, WHEEL_PRICE, WHEEL_OPEN, pickChoices, type WheelPrize } from '../systems/wheel';
 import { DWHEEL_SEGS, DWHEEL_PRICE, DWHEEL_PRICE10, DWHEEL_OPEN, DIAMOND_ODDS_SHOWN, STAR_TRADE, dChance } from '../systems/diamondWheel';
 import { SKILL_MAX, skillCap, currentSkills, nextForm, activeTier, SKILL_GROWTH, skillCd, FORM5_SK } from '../systems/stats';
@@ -1370,10 +1370,10 @@ export class Panels implements GuildHost {
     c.add(k.text(x + 14, top, 'เลือกว่าอุปกรณ์ (อาวุธ / ชุด / เครื่องประดับ) ที่ดรอปแต่ละระดับ จะให้ทำอะไร', 8.5, '#f3e6c4', { wordWrap: { width: W - 28 } }));
     c.add(k.text(x + 14, top + 13, 'ใช้ทุกที่: เล่นเอง • ออโต้ • ฟาร์มออฟไลน์ • หีบดันเจี้ยน / หอคอย  —  วัตถุดิบ ยา และของอื่นเก็บเสมอ', 7.5, '#c8b898', { wordWrap: { width: W - 28 } }));
     // the table: rarity | 📦 keep | ♻ dismantle | 🚫 leave | what one dismantle gives
-    const nameW = 74, yieldW = 84, gap = 4, bw = (W - 28 - nameW - yieldW - gap * 3) / 3, bx0 = x + 14 + nameW;
-    const CH: [LootSt, string, number, string][] = [['keep', '📦 เก็บเข้ากระเป๋า', 0x2a5a3a, '📦 เก็บ'], ['dis', '♻ ย่อยเป็นเศษมานา', 0x5a3a7a, '♻ ย่อย'], ['skip', '🚫 ไม่เก็บ (ทิ้งไว้)', 0x5a2a2a, '🚫 ไม่เก็บ']];
+    const nameW = 74, yieldW = 84, gap = 4, bw = (W - 28 - nameW - yieldW - gap * 4) / 4, bx0 = x + 14 + nameW;
+    const CH: [LootSt, string, number, string][] = [['keep', '📦 เก็บเข้ากระเป๋า', 0x2a5a3a, '📦 เก็บ'], ['dis', '♻ ย่อยเป็นเศษมานา', 0x5a3a7a, '♻ ย่อย'], ['sell', '💰 ขายเป็นทอง', 0x6a5a1a, '💰 ขาย'], ['skip', '🚫 ไม่เก็บ (ทิ้งไว้)', 0x5a2a2a, '🚫 ไม่เก็บ']];   // (💰 sell: director 13 Dec)
     const hy = top + 30;
-    CH.forEach(([, t], i) => c.add(k.text(bx0 + i * (bw + gap) + bw / 2, hy, t, 8, '#ffd84a').setOrigin(0.5, 0)));
+    CH.forEach(([, t], i) => c.add(k.text(bx0 + i * (bw + gap) + bw / 2, hy, t, 7.5, '#ffd84a').setOrigin(0.5, 0)));
     c.add(k.text(x + W - 14 - yieldW / 2, hy, 'ย่อย 1 ชิ้นได้', 8, '#ffd84a').setOrigin(0.5, 0));
     const shardN = itemDef('mana_shard').name, coreN = itemDef('ancient_core').name;
     const RH = 23;
@@ -1381,7 +1381,7 @@ export class Panels implements GuildHost {
       const ry = hy + 14 + r * RH, st = lootState(s, r);
       g.fillStyle(r % 2 ? 0x241a10 : 0x2c2014, 0.9).fillRoundedRect(x + 10, ry - 1, W - 20, RH - 2, 3);
       c.add(k.text(x + 16, ry + 5, names[r], 9, r ? col(r) : '#f3e6c4'));
-      if (r === 5) { c.add(k.text(bx0 + 4, ry + 5, '📦 เก็บเสมอ — SL ไม่มีวันถูกย่อยหรือทิ้ง', 8, '#9ad8ff')); continue; }
+      if (r === 5) { c.add(k.text(bx0 + 4, ry + 5, '📦 เก็บเสมอ — SL ไม่มีวันถูกย่อย ขาย หรือทิ้ง', 8, '#9ad8ff')); continue; }
       CH.forEach(([v, , tint, short], i) => {
         const bx = bx0 + i * (bw + gap), on = st === v, off = r === 4 && v === 'skip';
         g.fillStyle(on ? tint : 0x1a120b, off ? 0.35 : 0.95).fillRoundedRect(bx, ry + 1, bw, RH - 6, 4).lineStyle(on ? 2 : 1, on ? GOLD : GOLD_D, off ? 0.4 : 1).strokeRoundedRect(bx, ry + 1, bw, RH - 6, 4);
@@ -1390,6 +1390,7 @@ export class Panels implements GuildHost {
         const z = ui.add.zone(bx, ry + 1, bw, RH - 6).setOrigin(0).setInteractive();
         z.on('pointerup', () => {
           if (r === 4 && v === 'dis' && !confirm(tr('ย่อย Legend อัตโนมัติ? ของ Legend ที่เก็บได้จะกลายเป็นเศษมานาทันที เอาคืนไม่ได้ • SL ไม่ย่อยเสมอ'))) return;
+          if (r === 4 && v === 'sell' && !confirm(tr('ขาย Legend อัตโนมัติ? ของ Legend ที่เก็บได้จะถูกขายร้านเป็นทองทันที เอาคืนไม่ได้ • SL ไม่ขายเสมอ'))) return;
           if (!setLootState(s, r, v)) { sfx.error(); return; }
           sfx.click(); saveGame(s); this.rebuild();
         });
@@ -1400,8 +1401,8 @@ export class Panels implements GuildHost {
     }
     // set pieces of a "dismantle" rarity: dismantle them too, or keep them to finish a set
     const sy = hy + 14 + 6 * RH + 4, o = lootOpt(s), sw = (W - 28 - 150 - gap) / 2;
-    c.add(k.text(x + 14, sy + 4, 'ของเซ็ต (ในระดับที่ตั้ง ♻ ย่อย):', 8.5, '#f3e6c4'));
-    ([[true, '♻ ย่อยด้วย'], [false, '📦 เก็บไว้ใส่ครบเซ็ต']] as [boolean, string][]).forEach(([v, t], i) => {
+    c.add(k.text(x + 14, sy + 4, 'ของเซ็ต (ระดับที่ตั้ง ♻ ย่อย / 💰 ขาย):', 8.5, '#f3e6c4'));
+    ([[true, '♻💰 ย่อย / ขายด้วย'], [false, '📦 เก็บไว้ใส่ครบเซ็ต']] as [boolean, string][]).forEach(([v, t], i) => {
       const bx = x + 14 + 150 + i * (sw + gap), on = o.disSet === v;
       g.fillStyle(on ? (v ? 0x5a3a7a : 0x2a5a3a) : 0x1a120b, 0.95).fillRoundedRect(bx, sy, sw, 18, 4).lineStyle(on ? 2 : 1, on ? GOLD : GOLD_D, 1).strokeRoundedRect(bx, sy, sw, 18, 4);
       c.add(k.text(bx + sw / 2, sy + 3, `${on ? '● ' : ''}${t}`, 8.5, on ? '#ffffff' : '#bfae8a').setOrigin(0.5, 0));
@@ -1414,8 +1415,15 @@ export class Panels implements GuildHost {
     const kept = [0, 1, 2, 3, 4].map(r => s.inventory.filter(it => isGear(itemDef(it.id)) && (it.rar ?? itemDef(it.id).rarity) === r && lootState(s, r) === 'keep').length);
     const most = kept.indexOf(Math.max(...kept));
     c.add(k.text(x + 18, by + 5, `🎒 กระเป๋า ${used}/${cap} ช่อง`, 9, full ? '#ff9a7a' : '#9ad8ff'));
-    c.add(k.text(x + 18, by + 19, kept[most] >= 5 ? `💡 ในกระเป๋ามีอุปกรณ์ ${names[most]} ${kept[most]} ชิ้นที่ตั้งเป็น 📦 เก็บ — ถ้าไม่ใช้ ลองเปลี่ยนเป็น ♻ ย่อย` : 'ของที่อยู่ในกระเป๋าแล้วจะไม่ถูกย่อยย้อนหลังเอง — กดปุ่มขวาเพื่อย่อยตามที่ตั้งไว้', 7.5, kept[most] >= 5 ? '#ffd84a' : '#c8b898', { wordWrap: { width: W - 190 } }));
-    const list = disBagList(s), bwid = 150;
+    c.add(k.text(x + 18, by + 19, kept[most] >= 5 ? `💡 ในกระเป๋ามีอุปกรณ์ ${names[most]} ${kept[most]} ชิ้นที่ตั้งเป็น 📦 เก็บ — ถ้าไม่ใช้ ลองเปลี่ยนเป็น ♻ ย่อย` : 'ของที่อยู่ในกระเป๋าแล้วจะไม่ถูกย่อยย้อนหลังเอง — กดปุ่มขวาเพื่อย่อยตามที่ตั้งไว้', 7.5, kept[most] >= 5 ? '#ffd84a' : '#c8b898', { wordWrap: { width: W - 340 } }));
+    const list = disBagList(s), bwid = 128, sl = sellBagList(s);
+    c.add(k.button(x + W - 18 - bwid * 2 - 6, by + 8, bwid, 34, sl.length ? `💰 ขายในกระเป๋า ${sl.length} ชิ้น` : '💰 ไม่มีของให้ขาย', () => {   // (💰 director 13 Dec)
+      const gold = sl.reduce((a, it) => a + sellPrice(it) * it.qty, 0);
+      if (!confirm(tr(`ขายอุปกรณ์ในกระเป๋า ${sl.length} ชิ้น ตามที่ตั้งไว้? (ไม่รวมของที่ใส่อยู่ / ตีบวกแล้ว / SL) ได้ทอง ${gold.toLocaleString()} • ขายแล้วเอาคืนไม่ได้`))) return;
+      const r = act('sellBag', {}) as { n?: number; gold?: number } | null;
+      if (r && r.n) { sfx.upgradeOk(); bus.emit(EV.TOAST, `💰 ขายแล้ว ${r.n} ชิ้น ได้ทอง ${(r.gold ?? 0).toLocaleString()}`, '#ffd84a'); saveGame(s); bus.emit(EV.STATE_CHANGED); this.rebuild(); }
+      else { sfx.error(); }
+    }, { size: 8.5, color: sl.length ? 0x6a5a1a : 0x3a3a3a, disabled: !sl.length }));
     c.add(k.button(x + W - 18 - bwid, by + 8, bwid, 34, list.length ? `♻ ย่อยในกระเป๋า ${list.length} ชิ้น` : '♻ ไม่มีของให้ย่อย', () => {
       const yd = list.reduce((a, it) => { const d = dismantleYield(itemDef(it.id).rarity); return { n: a.n + d.shards, c: a.c + d.cores }; }, { n: 0, c: 0 });
       if (!confirm(tr(`ย่อยอุปกรณ์ในกระเป๋า ${list.length} ชิ้น ตามที่ตั้งไว้? (ไม่รวมของที่ใส่อยู่ / ตีบวกแล้ว / SL) ได้เศษมานา ${yd.n}${yd.c ? ` แก่นโบราณ ${yd.c}` : ''} • ย่อยแล้วเอาคืนไม่ได้`))) return;

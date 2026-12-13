@@ -22,7 +22,7 @@ import { divMob, divK, OLD_DIV, divinePower, divMapOf, divPayK, DIV_PAY_MIN, DIV
 import { FPK_MON, FPK_BOSS_LOOT, FPK_NO_PAY, FPK_GATE } from '../systems/fpk';
 import { PVP_REQ, PVP_FEE, PVP_GOLD, PVP_MON_HP, PVP_GATE, clearWarBag, warBag } from '../systems/pvp';
 import { brRound } from '../systems/br';
-import type { GameState } from '../core/state';
+import type { GameState, InvItem } from '../core/state';
 import { DEV_TOOLS, WILD_ROOM_CAP, MAP_ROOM_CAP } from './config';
 import { fillRooms, pickRoom } from '../systems/rooms';
 import { startWar, warTick, warHit, warKill, warEnd, warDone } from '../systems/war';
@@ -54,8 +54,8 @@ import { energy, gatherMult, huntMult, clampRes } from '../systems/economy';
 import { applyKill, payOf } from '../systems/rewards';
 import { gatherReward, brew, type Vein, brewMany } from '../systems/alchemy';
 import { derive } from '../systems/stats';
-import { addItem, countItem, removeItem, sellUid, sellJunk, tryUpgrade, dismantle, disBag, equip, unequipUid, useItem } from '../systems/inventory';
-import { dismantleYield, disMatch, autoDis } from '../systems/lootOpt';
+import { addItem, countItem, removeItem, sellUid, sellJunk, tryUpgrade, dismantle, disBag, sellBag, sellPrice, equip, unequipUid, useItem } from '../systems/inventory';
+import { dismantleYield, disMatch, autoDis, sellMatch } from '../systems/lootOpt';
 import { luckyReady, setBlocked, LUCKY_TRY } from '../systems/luckySet';
 import { spinWheel, openPick, WHEEL_OPEN } from '../systems/wheel';
 import { spinDiamond, starTrade, DWHEEL_OPEN } from '../systems/diamondWheel';
@@ -437,7 +437,7 @@ export const handlers = {
     return out;
   },
   /** pick up a drop from the ground (first come, first served) */
-  pickup(s: GameState, a: { did: number; dis?: number | number[]; dset?: boolean }, c: Ctx) {
+  pickup(s: GameState, a: { did: number; dis?: number | number[]; sell?: number[]; dset?: boolean }, c: Ctx) {
     const d = mem.drops.get(a.did); if (!d || d.until < c.now) { mem.drops.delete(a.did); return no('gone'); }
     if (!rateOk('pickup', 30, c.now)) return no('rate');
     { // 👑 VIP auto-dismantle (systems/lootOpt.ts): gear of the chosen rarity or lower turns into mana shards right away (no bag slot needed)
@@ -448,6 +448,11 @@ export const handlers = {
         if (cores) addItem(s, 'ancient_core', cores);
         mem.drops.delete(a.did);
         return { id: d.id, qty: d.qty, rar, dis: { shards, cores } };
+      }
+      if (a.sell !== undefined && vipActive(s, c.now) && isGear(def) && (!d.gear?.set || !!a.dset) && sellMatch(a.sell, rar)) {   // 💰 VIP auto-sell (director 13 Dec): the shop price, no bag slot needed
+        const gold = sellPrice({ id: d.id, qty: d.qty, uid: 0, upg: 0 } as InvItem) * d.qty;
+        s.gold += gold; mem.drops.delete(a.did);
+        return { id: d.id, qty: d.qty, rar, sold: gold };
       }
     }
     if (!addItem(s, d.id, d.qty, 0, d.gear)) return no('bag');
@@ -560,6 +565,7 @@ export const handlers = {
   dismantle: (s: GameState, a: { uid: number }) => (atStake(s, a.uid) ? null : dismantle(s, a.uid)),
   /** 👑 (VIP) dismantle every bag item the loot settings say to dismantle (systems/inventory.ts disBag) */
   disBag: (s: GameState, _a: unknown, c: Ctx) => vipActive(s, c.now) ? disBag(s, c.now) : no('vip'),
+  sellBag: (s: GameState, _a: unknown, c: Ctx) => vipActive(s, c.now) ? sellBag(s, c.now) : no('vip'),   // (💰 VIP: sell the bag by the settings)
   equip: (s: GameState, a: { uid: number }) => equip(s, a.uid),
   unequip: (s: GameState, a: { uid: number }) => unequipUid(s, a.uid),
   useItem: (s: GameState, a: { uid: number }, c: Ctx) => {
