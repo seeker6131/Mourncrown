@@ -2968,6 +2968,7 @@ export class TopDownScene extends Phaser.Scene {
     if (this.wild && s.auto) { this.stopFarm('⏹ หยุดฟาร์มออโต้'); return; }
     s.auto = !s.auto; this.autoBad.clear(); saveGame(s); if (!s.auto) abClear();
     this.autoHome = s.auto ? { x: this.hero.x, y: this.hero.y, n: this.stageN } : null;   // (the hunting circle's middle — AUTO settings)
+    this.autoTarget = null; this.autoBoss = null; this.bossFight = null; this.path = null;   // (player report 14 Dec: AUTO off → walk to a new spot → on: it ran back across the map to the old target — start fresh from here)
     // director: auto fights monsters and guild battles (each player chooses: watch their hero fight, or play by hand);
     // gathering in the Deepwild is always by hand
     const battle = !!this.raid || !!this.defense;
@@ -3058,7 +3059,11 @@ export class TopDownScene extends Phaser.Scene {
       const pool = bosses.length ? bosses : foes.length ? foes : bossHere ? [] : alive;   // (a boss close by: wait for it rather than run off)
       // stay on the one being fought until it falls (no hopping between targets); else the next one by the chosen rule
       const cur = pool.find(q => q === this.autoBoss) ?? pool.find(q => q === this.autoTarget);
-      const m = cur ?? (ao.aPick === 'near' ? near(pool) : pool.reduce<(typeof pool)[number] | null>((b, q) => !b ? q : ao.aPick === 'weak' ? (q.hp < b.hp ? q : b) : (q.max > b.max ? q : b), null));
+      // (player report 14 Dec: "AUTO heroes all jam on the same monster") a new target: the nearest one no other hero is standing
+      //  at, when it is not much further than the nearest of all — heroes spread over the packs instead of piling up
+      const others = this.combat.solo ? [] : [...(this.link?.others.values() ?? [])].filter(o => o.x !== undefined), busy = (q: { x: number; y: number }) => others.some(o => Math.hypot(o.x - q.x, o.y - q.y) < 110);
+      const near2 = <T extends { x: number; y: number; boss?: boolean; wb?: boolean }>(list: T[]) => { const n0 = near(list); if (!n0 || !others.length || n0.boss || n0.wb) return n0; const fr = near(list.filter(q => !busy(q))); return fr && Math.hypot(fr.x - h.x, fr.y - h.y) <= Math.hypot(n0.x - h.x, n0.y - h.y) + 320 ? fr : n0; };
+      const m = cur ?? (ao.aPick === 'near' ? near2(pool) : pool.reduce<(typeof pool)[number] | null>((b, q) => !b ? q : ao.aPick === 'weak' ? (q.hp < b.hp ? q : b) : (q.max > b.max ? q : b), null));
       if (!m && this.cave) { const nx = this.caveNext(); if (nx && Math.hypot(nx.x - h.x, nx.y - h.y) > 20) return this.steer(nx, nx.x, nx.y, time) ?? [0, 0]; }   // (🕳 the cave: walk on to the next wave / the hall)
       if (!m) {   // nothing left in the circle: walk back to its middle and wait for the next spawn
         if (home && ao.aRange && Math.hypot(home.x - h.x, home.y - h.y) > 24) return this.steer(home, home.x, home.y, time) ?? [0, 0];
