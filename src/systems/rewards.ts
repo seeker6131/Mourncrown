@@ -7,7 +7,7 @@ import type { GameState } from '../core/state';
 import { MONSTERS } from '../data/monsters';
 import { itemDef } from '../data/items';
 import { stageOf, scaleStats, WILD, DUNGEON, isDungeon, type StageMon, isRaid, isHeaven, isFpk, fpkTier, LANDS, isDivine, isSky } from '../world/stages';
-import { DIV_EXP_K, GOD_DROP, GOD_OFF, godWeekTake, godPiece, godGear, divPayK, divSpeedK, divinePower } from './divine';
+import { DIV_EXP_K, GOD_DROP, GOD_OFF, godWeekTake, godPiece, godGear, divPayK, divSpeedK, divinePower, divUp } from './divine';
 import { FPK_MULT, FPK_EXP_GOLD } from './fpk';
 import { derive, gainExp } from './stats';
 import { wkAdd } from './weekCount';
@@ -56,8 +56,8 @@ export function applyKill(s: GameState, stageN: number, mon: StageMon, boss: boo
   const eg = !animal && !boss && isFpk(stageN) ? FPK_EXP_GOLD : !animal && !boss && (isDivine(stageN) || isSky(stageN)) ? DIV_EXP_K : pay;   // (🌑 divine maps: each kill is long — systems/divine.ts)   // (🩸 Free PK: more EXP and gold than the Fallen Heaven)
   // (💰 director 4 Dec "gold burns too fast — the new systems cost a lot": ordinary monsters drop gold 75% of the time (was 60%),
   //  and the divine lands / sky stairs pay ×1.5 more gold on top — where the awakening's gold is earned)
-  const gk = !animal && !boss && (isDivine(stageN) || isSky(stageN)) ? DIV_GOLD_K : 1;
-  const gold = animal || (!boss && !elite && rnd() >= GOLD_CHANCE) ? 0 : Math.round(between(rnd, sc.gold[0], sc.gold[1]) * (vip ? 1.3 : 1) * (d.goldBonus ?? 1) * (elite ? 5 : 1) * eg * gk * dsk * weekEvGoldK()), exp = Math.round(sc.exp * d.expBonus * (base.animal ? 0.5 : 1) * (elite ? 3 : 1) * eg * (!animal && !boss && isDivine(stageN) ? divPayK(divinePower(s), stageN) : 1));   // (⚜ 4 Dec: high divine power kills fast — each kill pays less EXP)
+  const gk = !animal && !boss && (isDivine(stageN) || isSky(stageN)) ? DIV_GOLD_K * (isDivine(stageN) ? divUp(stageN) : 1) : 1;   // (🌑 divUp: the harder divine maps pay more per kill)
+  const gold = animal || (!boss && !elite && rnd() >= GOLD_CHANCE) ? 0 : Math.round(between(rnd, sc.gold[0], sc.gold[1]) * (vip ? 1.3 : 1) * (d.goldBonus ?? 1) * (elite ? 5 : 1) * eg * gk * dsk * weekEvGoldK()), exp = Math.round(sc.exp * d.expBonus * (base.animal ? 0.5 : 1) * (elite ? 3 : 1) * eg * (!animal && !boss && isDivine(stageN) ? divPayK(divinePower(s), stageN) * divUp(stageN) : 1));   // (⚜ 4 Dec: high divine power kills fast — each kill pays less EXP)
   s.gold += gold;
   (s as GameState & { tdKills?: number }).tdKills = ((s as GameState & { tdKills?: number }).tdKills ?? 0) + 1;
   wkAdd(s, 'kills', 1);   // (🏆 the weekly board)

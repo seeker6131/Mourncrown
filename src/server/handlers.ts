@@ -18,7 +18,7 @@ import { wpnConvert } from '../systems/wpnConvert';
 import { gearFuse } from '../systems/gearFuse';
 import { PVP, isPvp, PVP_LAND, dungeonHpK, HEAVEN, isHeaven, HEAVEN_LAND, heavenStage, HEAVEN_REQ, HEAVEN_MON, FPK, isFpk, FPK_LAND, fpkTier, isDivine, divIdx, DIV_LANDS, DIV_REQ_LV, SKY, isSky, SKY_CUR, skyLand } from '../world/stages';
 import { paraView } from '../systems/paragon';
-import { divMob, divK, OLD_DIV, divinePower, divMapOf, divPayK, DIV_PAY_MIN, DIV_HEART_K, GOD_DROP, GOD_OFF, sslWant, sslMobWant, godWeekTake, godPiece, godGear, forgeSlot, forgeCrown, skyOf, skyMaxTier, skyMob, skyBoss, skyReq, skyLoot, skyGold, SKY_LV, SKY_RUNS, SKY_NEED, SKY_MIN_MS, SKY_SECS } from '../systems/divine';
+import { divMob, divK, OLD_DIV, divinePower, divMapOf, divPayK, divUp, DIV_PAY_MIN, DIV_HEART_K, GOD_DROP, GOD_OFF, sslWant, sslMobWant, godWeekTake, godPiece, godGear, forgeSlot, forgeCrown, skyOf, skyMaxTier, skyMob, skyBoss, skyReq, skyLoot, skyGold, SKY_LV, SKY_RUNS, SKY_NEED, SKY_MIN_MS, SKY_SECS } from '../systems/divine';
 import { FPK_MON, FPK_BOSS_LOOT, FPK_NO_PAY, FPK_GATE } from '../systems/fpk';
 import { PVP_REQ, PVP_FEE, PVP_GOLD, PVP_MON_HP, PVP_GATE, clearWarBag, warBag } from '../systems/pvp';
 import { brRound } from '../systems/br';
@@ -427,7 +427,7 @@ export const handlers = {
     goalProgress(s, base.animal ? 'animal' : 'kill', 1, c.now);
     if (!base.animal) passAdd(s, PASS_SEASON, 'kill', c.now);   // (🎟 season pass points)
     if (isHeaven(n) && s.level >= ABYSS_LV && c.rnd() < ABYSS_KILL) give('abyss_shard', 1);
-    if (isDivine(n) && !base.animal && c.rnd() < divMapOf(n)!.feather * (sp.elite ? 5 : 1) * divPayK(divinePower(s), n)) { give('mat_feather', 1); r.mats.push({ id: 'mat_feather', qty: 1 }); }   // 🪶 (systems/divine.ts)   // (💠 Fallen Heaven, Lv100+)
+    if (isDivine(n) && !base.animal && c.rnd() < divMapOf(n)!.feather * (sp.elite ? 5 : 1) * divPayK(divinePower(s), n) * divUp(n)) { give('mat_feather', 1); r.mats.push({ id: 'mat_feather', qty: 1 }); }   // 🪶 (systems/divine.ts)   // (💠 Fallen Heaven, Lv100+)
     if (!base.animal && !isPvp(n) && !isTower(n) && c.rnd() < (isHeaven(n) ? SBOX_DROP_HEAVEN : SBOX_DROP) * payOf(n, !!a.boss)) (r as { sboxWant?: number }).sboxWant = 1;   // (🎁 a Secret Box now and then on any monster map — the server's daily total decides: Player.sboxGrant)
     if (!base.animal && !isPvp(n) && !isTower(n)) { const e = eggDrop(s, eggKillWant(c.rnd, !!a.boss, !!sp.elite), c.now); if (e) (r as { eggs?: number }).eggs = e; }   // (🥚 the egg event: systems/eggEvent.ts)
     if (!base.animal && !isPvp(n) && !isTower(n) && xmasOpen(c.now) && c.rnd() < XMAS_DROP) give(XMAS_ITEM, xmasQty(c.rnd, !!sp.elite || !!a.boss));   // (🎄 the Christmas tree days: a tree on any monster map — systems/xmasTree.ts)

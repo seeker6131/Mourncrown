@@ -129,6 +129,10 @@ export function divMob(n: number, elite = false) {
 }
 /** EXP and gold of a divine-map kill against a normal map of the same level (each kill takes ~5× longer) */
 export const DIV_EXP_K = 4;
+/** 🌑 (director 14 Dec, player Hizeds: "maps 2-4 clear half as many") HP doubles each map but the pay per kill barely grew —
+ *  map 1 paid best per hour. EXP / gold / feathers per ordinary kill now grow with the map (a bit under its HP) */
+export const DIV_PAY_UP: Record<number, number> = { 510: 1, 520: 1.8, 530: 3.2, 540: 5.5 };
+export const divUp = (n: number) => DIV_PAY_UP[n] ?? 1;
 /** the map boss: ONE fixed HP for each map (director 4 Dec: "the boss's HP must not jump with the heroes — fixed; the rewards
  *  follow the damage") — 150 s of heroes at the requirement × DIV_BOSS_K (= what 2 heroes got before) */
 export const DIV_BOSS_EVERY = 15 * 60_000, DIV_SHIELD_AT = 0.5, DIV_ENRAGE_AT = 0.25, DIV_SHIELD_SECS = 15, DIV_SHIELD_FRAC = 0.1;
