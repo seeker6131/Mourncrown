@@ -2454,7 +2454,7 @@ export class Panels implements GuildHost {
     // the three steps: the FRIEND's level → both get it
     const lvOf = (f: { lv?: number }) => Number(f.lv) || 0, cw = (W - 28 - 16) / 3, cy = y + 94, ch = 104;
     const owned = [(s.wings ?? []).includes(REF_WING), REF_SKINS.every(id => (s.skins ?? []).includes(id)), false];
-    const cards: [string, string, string][] = [['inv_wing', '🪽 ปีกดาราสหาย', 'ปีก Limited วิ่งเร็วขึ้น'], ['inv_skin_' + cls, '✨ สกินผู้พิทักษ์ดวงดาว', 'ได้ครบทุกอาชีพ'], ['', `💎 เพชร ${REF_STEP_DIA}`, 'ได้ทุกครั้ง ทุกเพื่อนที่ถึง']];
+    const cards: [string, string, string][] = [['inv_wing', '🪽 ปีกดาราสหาย', 'ปีก Limited วิ่งเร็วขึ้น'], ['inv_skin_' + (['sword', 'archer', 'mage', 'cleric'].includes(cls) ? cls : 'sword'), '✨ สกินผู้พิทักษ์ดวงดาว', 'ได้ครบทุกอาชีพ'], ['', `💎 เพชร ${REF_STEP_DIA}`, 'ได้ทุกครั้ง ทุกเพื่อนที่ถึง']];
     REF_STEPS.forEach((st, i) => {
       const cx = L + i * (cw + 8), n = d.friends.filter(f => lvOf(f) >= st.lv).length, got = owned[i] || (i === 2 && n > 0);
       const [key, name, line] = cards[i];
