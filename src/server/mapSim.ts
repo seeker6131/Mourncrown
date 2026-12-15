@@ -4,7 +4,7 @@
 // one who hit them last, home again when that player gets away; bosses add a ground blast and a charge; game animals
 // bolt and now and then kick back. The map's walls come from the players' games (Grid, checked by the room).
 import { WB_SPECIAL_MS, WB_CHARGE_WIND, WB_CHARGE_HIT } from '../systems/worldBoss';
-import { isFpk, fpkStage, isDivine, divStage, DIV_LANDS, divIdx } from '../world/stages';
+import { isFpk, fpkStage, isDivine, divStage, DIV_LANDS, divIdx, isRelax } from '../world/stages';
 import { divMob, divBoss, DIV_BOSS_EVERY, DIV_SHIELD_AT, DIV_ENRAGE_AT, DIV_SHIELD_SECS, DIV_SHIELD_FRAC } from '../systems/divine';
 import { FPK_BOSS } from '../systems/fpk';
 import { STAGES, WILD, WILD_GAME, LANDS, wildStage, scaleStats, gearHp, isHeaven, heavenStage, HEAVEN_LAND, HEAVEN_MON, HEAVEN_BOSS, HEAVEN_BOSS_MS, bandOfRoom, heavenLevel, type Stage, type StageMon } from '../world/stages';
@@ -21,7 +21,7 @@ export interface Grid { w: number; h: number; c: number; bits: Uint8Array; /** c
 export interface SimPlayer { id: string; x: number; y: number; hp: number; lv: number }
 /** 💾 the roaming boss as kept in the room's storage (bossSnap / bossRestore) */
 export interface BossSnap { key: string; hp: number; max: number; until: number; x: number; y: number; lv: number; sh: number; shDone: boolean; rage: boolean; dmg: Record<string, number> }
-export interface SMon { /** 🌋 the world boss (systems/worldBoss.ts): its HP is the event's; it runs to a new spot now and then */ wbg?: boolean; runTo?: { x: number; y: number }; qT?: number;
+export interface SMon { /** 🕊 the Relax room's practice boss: the world boss in every way, but it never falls and pays / ranks nothing */ dummy?: boolean; /** 🌋 the world boss (systems/worldBoss.ts): its HP is the event's; it runs to a new spot now and then */ wbg?: boolean; runTo?: { x: number; y: number }; qT?: number;
   /** ⚔ (roaming boss) each hitter's damage a second, from their gear — it toughens to who fights it */ hd?: Record<string, number>;
   sid: number; mob: StageMon; boss: boolean; elite: boolean; animal: boolean; hp: number; max: number; dmg: Record<string, number>; alive: boolean;
   x: number; y: number; hx: number; hy: number; dir: number; mv: boolean; atT: number; last: number; hitT: number; tgt?: string;
@@ -70,6 +70,9 @@ export function wbStats(stageLv: number, lvs: number[], mob: StageMon, maxPlayer
 /** the room's map number from its name: m12 / m12-3 → 12, w / w-2 → the Deepwild, anything else 0 */
 export const mapOfRoom = (room: string) => room.startsWith('w') ? WILD : room.startsWith('m') ? parseInt(room.slice(1), 10) || 0 : 0;
 export function gridOk(g: Grid) { return g.w > 0 && g.h > 0 && g.w <= 400 && g.h <= 300 && g.c >= 4 && g.c <= 16 && g.bits.length === Math.ceil(g.w * g.h / 8) && g.clear.length <= 30; }
+
+/** 🕊 the practice boss's HP (the daily world boss's) and when it is full again (a share of its HP left) */
+export const DUMMY_HP = 1_000_000_000, DUMMY_REFILL = 0.02;
 
 export class MapSim {
   mons = new Map<number, SMon>(); n: number; wild: boolean; stage: Stage | null; last = 0; sid: number;
@@ -255,6 +258,7 @@ export class MapSim {
     if (isRaid(this.n)) return this.ev;   // (the raid map between raids: empty)
     if (isTeamDng(this.n)) { this.teamTick(now, players); for (const m of this.mons.values()) this.think(m, now, dt, players); return this.ev; }
     if (isWbMap(this.n)) { this.wbossTick(now, players); for (const m of this.mons.values()) this.think(m, now, dt, players); return this.ev; }
+    if (isRelax(this.n)) { this.dummyTick(now, players); for (const m of this.mons.values()) this.think(m, now, dt, players); return this.ev; }   // (🕊 only the practice boss)
     this.keepUp(now, players);
     if (isDivine(this.n)) this.divTick(now);
     for (const m of this.mons.values()) this.think(m, now, dt, players);
@@ -522,6 +526,14 @@ export class MapSim {
       }
     }
   }
+  /** 🕊 (director 15 Dec: "a boss in the Relax room so players can really test — the same as the world boss, it just never dies,
+   *  no points, no rewards") the world boss's own moves and blows; here only while someone is in, and it is full again when nearly down */
+  private dummyTick(now: number, players: SimPlayer[]) {
+    const b = [...this.mons.values()].find(m => m.dummy);
+    this.wbOn = players.length > 0; this.wbMax = DUMMY_HP; this.wbHp = b ? Math.max(1, b.hp) : DUMMY_HP;
+    this.wbossTick(now, players);
+    const nb = [...this.mons.values()].find(m => m.wbg); if (nb) { nb.dummy = true; if (nb.hp < nb.max * DUMMY_REFILL) nb.hp = nb.max; }
+  }
   /** a free open spot 260-650 px from the boss (or anywhere for the first one), away from the edges and the way in */
   private wbSpot(b: SMon | null) {
     const g = this.grid.gate;
@@ -553,6 +565,7 @@ export class MapSim {
   quietUntil(now: number) {
     if (isRaid(this.n)) return this.raid && !this.raid.done ? 0 : Infinity;
     if (isWbMap(this.n)) return this.wbOn ? 0 : Infinity;
+    if (isRelax(this.n)) return [...this.mons.values()].some(m => m.alive) ? 0 : Infinity;   // (🕊 the practice boss moves while someone is in; a hero's step wakes the room)
     if (isTeamDng(this.n)) return 0;   // (⚔ the run's clock and the start count need every beat)   // (🌋 the world boss: always moving while the event is on)
     if (this.regular || [...this.mons.values()].some(m => m.alive)) return 0;
     if (this.warned) return now < this.wbAt ? this.wbAt : 0;   // (warned: nothing to do until it arrives)

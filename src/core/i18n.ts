@@ -166,6 +166,12 @@ const EN: Record<string, string> = {
   'ยาเพิ่มพลัง': 'Strength Tonic', 'ยาเกราะเหล็ก': 'Ironhide Tonic', 'ยาปัญญา': 'Wisdom Tonic', 'นาน 30 นาที': 'for 30 min', 'วาร์ปกลับหมู่บ้าน...': 'Returning to the village...', 'ทำงานแล้ว': 'is active',
   'อาหารในคลัง': 'Food in store', 'วันนี้': 'today', 'ได้รับอาวุธเริ่มต้น:': 'Starter weapon received:',
   // ⚔ the team dungeon (director 11 Dec)
+  "⚔️ PvP: เลือดที่ลด = ตัวเลขดาเมจที่เห็น ตรงเป๊ะ • สนามรบแบบทีม เลขคริ/สกิลขึ้นสีชัดแล้ว": "⚔️ PvP: HP lost now equals the damage number shown exactly • team battles show crit / skill colours",
+  "🗡 นักฆ่า: หายตัวร่าง 2-4 ทำงานตามคำอธิบายสกิลแล้ว — คริต่อเนื่อง 1.5 วิหลังซุ่ม เป็นของร่าง 5 เท่านั้น (เดิมติดทุกร่าง ผิดจากที่เขียนไว้)": "🗡 Assassin: vanish (forms 2-4) now works as its description says — the 1.5 s of sure crits after the ambush belongs to form 5 only (it was wrongly on every form)",
+  "🕊 ห้องรีแลกซ์ ปิด PvP ไว้ก่อน (ตีกันไม่ได้ชั่วคราว)": "🕊 PvP in the Relax Room is off for now",
+  "🕊 ห้องรีแลกซ์: มีบอสซ้อมตีแล้ว! เหมือนบอสโลกทุกอย่าง (ท่า แรงตี วิ่งย้ายจุด เพดานดาเมจ) — ไม่ตาย ไม่มีแต้ม ไม่มีรางวัล ลองสายตัวเองได้เต็มที่ • ใช้ออโต้ได้": "🕊 Relax Room: a practice boss is here! Same as the world boss in every way (moves, hits, running, damage cap) — never dies, no points, no rewards. Test your build freely • AUTO allowed",
+  "บอสซ้อมตี เหมือนบอสโลก • ไม่ตาย ไม่มีแต้ม ไม่มีรางวัล • เปิดตลอด": "Practice boss, same as the world boss • never dies, no points, no rewards • always open",
+  "🕊 ห้องรีแลกซ์ • บอสซ้อมตี": "🕊 Relax Room • practice boss",
   "เลื่อนดูต่อ": "scroll for more",
   "✅ ต่อไปนี้มีตัวตรวจอัตโนมัติทุกครั้งก่อนอัพ: อาชีพเดียวกัน ใส่ของเหมือนกัน = เลขเท่ากันทุกไอดี • ตีบวกมากกว่า = แรงกว่าเสมอ • ทุกออปชั่นต้องมีผลจริง": "✅ From now on an automatic check runs before every update: same class + same gear = the same numbers on every ID • more upgrades = always stronger • every line must really work",
   "✅ พลังรบคิดใหม่ ทุกอาชีพน้ำหนักเท่ากัน (ตัวเลขพลังรบจะเปลี่ยน ดาเมจตีมอนไม่เปลี่ยน) • หลบใช้ได้จริงใน PvP แล้ว": "✅ Power recounted, every class weighted the same (the power number changes; damage on monsters does not) • dodge really works in PvP now",

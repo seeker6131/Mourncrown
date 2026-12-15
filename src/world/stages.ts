@@ -156,6 +156,8 @@ export const ARENA = 800;
  *  event, no score, no prizes, back in 5 s; nothing is lost */
 export const RELAX = 810;
 export const isRelax = (n: number) => n === RELAX;
+/** 🕊 (director 15 Dec: "turn PvP off in the Relax room for now") heroes cannot strike each other there — its practice boss only */
+export const RELAX_PVP = false;
 export const isArena = (n: number) => n === ARENA || n === RELAX;
 export const WB_LAND: Land = { id: 'wboss', name: 'บัลลังก์ราชันย์', ground: 'heaven', boss: M('bs7', 'mourncrown', 'ราชันย์มงกุฎไว้ทุกข์', 192), mobs: [] };
 export const ARENA_LAND: Land = { id: 'arena', name: 'วิหารทองคำ', ground: 'heaven', boss: M('bs7', 'mourncrown', 'ราชันย์มงกุฎไว้ทุกข์', 192), mobs: [] };

@@ -51,6 +51,7 @@ import type { SkillDef } from '../data/skills';
 import { CH, playAnim, setIdle, hasAnim, hitMs, animMs, preloadChars, createCharAnims, headH } from './chars';
 import { WB } from '../server/mapSim';
 import type { MonRow, RoomEvent } from '../net/room';
+import { WB_LAND } from './stages';
 import { STAGES, WILD, WILD_GAME, LANDS, wildStage, dungeonStage, DUNGEON_WAVES, DUNGEON_MINIONS, DUNGEON_WAVE_K, scaleStats, type Stage, type StageMon, isRaid } from './stages';
 import { isGearType } from '../data/items';
 /** ⚡ ธนูลูกโซ่: the strength of each bounce in a row (systems/passives.ts pa_chain) */
@@ -373,12 +374,12 @@ export class Combat {
     bus.emit(EV.TOAST, `👑 ${r.name} อยู่ในแผนที่นี้! (ค่าหัว)`, '#ffb04a');
   }
   spawn(m: StageMon, x: number, y: number, boss: boolean, forced?: { sid: number; hpMult: number }, mir?: { sid: number; elite: boolean }) {
-    const base = MONSTERS[m.kind]; const st = scaleStats(base, this.stage!.level, boss);
+    const base = MONSTERS[m.kind]; const st = scaleStats(base, this.stage?.level ?? 100, boss);   // (🕊 the arena keeps no stage: the room's boss sets its own numbers after)
     const online = isOnline() && !mir && !forced;
     const reg0 = mir ? (act('mirror', { sid: mir.sid, key: m.key, boss, elite: mir.elite }), mir) : forced ? { sid: forced.sid, elite: false } : spawnNote({ key: m.key, boss, animal: !!base.animal }, online ? r => { if (r.elite) this.makeGolden(r.sid); } : undefined);   // (📦 told to the server in a batch)
     const reg = { sid: reg0.sid, elite: online ? false : reg0.elite };   // online: the server says later whether it is golden   // the server names the spawn and decides golden monsters
     if (reg.elite) st.hp *= 5;
-    if (this.dungeon && !boss) st.hp = Math.round(st.hp * dungeonHpK(this.stage!.level));   // (timed waves: less of the gear HP)
+    if (this.dungeon && !boss && this.stage) st.hp = Math.round(st.hp * dungeonHpK(this.stage.level));   // (timed waves: less of the gear HP)
     if (this.dungeon?.sky) { const q = boss ? skyBoss(this.dungeon.sky) : skyMob(this.dungeon.sky); st.hp = q.hp; st.atk = q.atk; st.def = q.def; }   // (☁ the tier's numbers — the server checks the same)
     else if (this.dungeon?.tower) { const k = towerK(this.dungeon.tower) * (boss ? 1.15 : 1); st.hp = Math.round(st.hp * k); st.atk = Math.round(st.atk * k); }   // (🗼 the floor's own toughness)
     else if (this.dungeon) { const k = boss ? 1.15 : 1 + DUNGEON_WAVE_K * this.dungeon.wave; st.hp = Math.round(st.hp * k); st.atk = Math.round(st.atk * k); }   // (🕳 each wave down the tunnel is tougher — director 27 Nov)
@@ -1428,6 +1429,7 @@ export class Combat {
   private mobOf(key: string): { mob: StageMon; boss: boolean } | null {
     const L = this.stage?.land; if (L?.boss.key === key) return { mob: L.boss, boss: true };
     const rb = LANDS.find(l => l.boss.key === key); if (rb) return { mob: rb.boss, boss: true };   // (a roaming boss from any land)
+    if (key === WB_LAND.boss.key) return { mob: WB_LAND.boss, boss: true };   // (🕊 the Relax room's practice boss: the world boss — the arena keeps no stage)
     const m = L?.mobs.find(q => q.key === key) ?? GAME.find(q => q.key === key); return m ? { mob: m, boss: false } : null;
   }
   /** (mirror) the host's list: new ones appear, gone ones go, the rest move */

@@ -109,7 +109,7 @@ import { towerIntro, towerBanner, towerTrack, towerTrackOff, towerClearCard, tow
 import { VillagePodium } from '../world/villagePodium';
 import { FashionPlaza, plazaLamps, plazaLamp, plazaProp, type FRow } from '../world/fashionPlaza';
 import { Culler } from '../world/cull';
-import { ARENA, isArena, RELAX, isRelax, FPK, isFpk, FPK_LAND } from '../world/stages';
+import { ARENA, isArena, RELAX, isRelax, RELAX_PVP, FPK, isFpk, FPK_LAND } from '../world/stages';
 import { FPK_NO_PAY, FPK_GATE } from '../systems/fpk';
 import { fpkFlag, FPK_SHIELD_MS } from '../systems/fpk';
 import { fontText, preloadPixFont } from '../world/dmgFont';
@@ -606,7 +606,7 @@ export class TopDownScene extends Phaser.Scene {
     ensurePfx(this, pfxFor(currentSkills(S())));   // skill effects for the current form (loaded in the background)
     if (this.stageN && !this.wild) ensurePfx(this, MONSTER_PFX(this.st.land.id));   // monsters / boss attacking the hero
     this.placeProps();
-    if (isArena(this.stageN)) { const p = this.arenaSpot(); this.hero.setPosition(p.x, p.y); this.cameras.main.centerOn(p.x, p.y); if (S().auto) { S().auto = false; bus.emit(EV.STATE_CHANGED); } }   // (⚔ in at a random spot, away from the others; AUTO off — director: no AUTO here)
+    if (isArena(this.stageN)) { const p = this.arenaSpot(); this.hero.setPosition(p.x, p.y); this.cameras.main.centerOn(p.x, p.y); if (S().auto && !(isRelax(this.stageN) && !RELAX_PVP)) { S().auto = false; bus.emit(EV.STATE_CHANGED); } }   // (⚔ in at a random spot, away from the others; AUTO off — director: no AUTO here)
     // 🚀 (director 29 Nov: lighter on phones, nothing lost) map objects far outside the view are not drawn (world/cull.ts) —
     //  the map's static pictures and words, taken once it is built; the hero, labels on the minimap and the water's own ripples stay out
     this.culler = new Culler();
@@ -2541,7 +2541,7 @@ export class TopDownScene extends Phaser.Scene {
     if (this.tower) { const left = Math.max(0, Math.ceil((this.dEnd - this.time.now) / 1000)); return this.dDone ? `🗼 หอคอยชั้น ${TOWER_CUR.f} • ผ่านแล้ว!` : `🗼 หอคอยชั้น ${TOWER_CUR.f}${towerBossFloor(TOWER_CUR.f) ? ' 👑' : ''} • มอน Lv${this.st.level} • ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; }
     if (this.dungeon) { const left = Math.max(0, Math.ceil((this.dEnd - this.time.now) / 1000)); return this.dDone ? '⚔ ดันเจี้ยน • ผ่านแล้ว! ออกทางประตู' : `⚔ ดันเจี้ยน ${this.st.land.name} • คลื่น ${Math.min(this.dWave, DUNGEON_WAVES.length + 1)}/${DUNGEON_WAVES.length + 1} • ⏱ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; }
     if (isPvp(this.stageN)) return this.bv ? this.bv.title(Date.now()) : `⚔ สมรภูมิทีม • มอน Lv${this.st.level}`;
-    if (isRelax(this.stageN)) return '🕊 ห้องรีแลกซ์ • PvP ไม่มีของตก';
+    if (isRelax(this.stageN)) return RELAX_PVP ? '🕊 ห้องรีแลกซ์ • PvP ไม่มีของตก' : '🕊 ห้องรีแลกซ์ • บอสซ้อมตี';
     if (isArena(this.stageN)) return '👑 วิหารทองคำ • อีเวนต์ PvP';
     if (isFpk(this.stageN)) return `🩸 ${FPK_LAND.name}${FPK_NO_PAY.on ? ` • 🧪 ${tr('สำหรับเทสดาเมจ ไม่มีรางวัลใดๆ')}` : ''} • Lv${this.st.level}${this.time.now - this.fpkIn < FPK_SHIELD_MS ? ` • 🛡 ${tr('โล่')} ${Math.ceil((FPK_SHIELD_MS - (this.time.now - this.fpkIn)) / 1000)}s` : ''}`;   // (was the village's name)
     if (isSky(this.stageN)) { const left = Math.max(0, Math.ceil((this.dEnd - this.time.now) / 1000)); return this.dDone ? `☁ ${tr('บันไดสู่สรวง ขั้น')} ${SKY_CUR.t} • ✔` : `☁ ${tr('บันไดสู่สรวง ขั้น')} ${SKY_CUR.t} • ${Math.min(this.dWave, SKY_WAVES)}/${SKY_WAVES}${this.dWave > SKY_WAVES ? ' 👑' : ''} • ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; }
@@ -2962,7 +2962,7 @@ export class TopDownScene extends Phaser.Scene {
   toggleAuto() {
     if (this.pkAuto) { this.pkAuto = false; bus.emit('fpk:pkauto', false); }   // (🩸 one AUTO at a time)
     const s = S();
-    if (isArena(this.stageN) && !s.auto) { sfx.error(); bus.emit(EV.TOAST, '👑 วิหารทองคำห้ามใช้ออโต้ — สู้ด้วยมือเท่านั้น', '#ffb08a'); return; }   // (director 29 Nov: no AUTO in the PvP event)
+    if (isArena(this.stageN) && !(isRelax(this.stageN) && !RELAX_PVP) && !s.auto) { sfx.error(); bus.emit(EV.TOAST, '👑 วิหารทองคำห้ามใช้ออโต้ — สู้ด้วยมือเท่านั้น', '#ffb08a'); return; }   // (director 29 Nov: no AUTO in the PvP event)
     if (this.wild && !s.auto) {   // the Deepwild: VIP only (director) — choose what to gather first
       if (!vipActive(s)) { sfx.error(); bus.emit(EV.TOAST, '👑 ฟาร์มทรัพยากรออโต้ เฉพาะ VIP — ผู้เล่นทั่วไปเก็บเองด้วยมือ', '#ffd84a'); return; }
       this.ui?.panels.open('farm'); return;
@@ -3390,6 +3390,7 @@ export class TopDownScene extends Phaser.Scene {
   /** my swing / skill: the nearest other hero in reach (in front for melee) is struck — the room checks and works it out */
   pvpStrike(k: 'atk' | 'sk') {
     if ((!isPvp(this.stageN) && !isArena(this.stageN) && !isFpk(this.stageN)) || !this.link) return;
+    if (isRelax(this.stageN) && !RELAX_PVP) return;   // (🕊 PvP off in the Relax room — director 15 Dec)
     if (isFpk(this.stageN) && this.time.now - this.fpkIn < FPK_SHIELD_MS) return;   // (🩸 just arrived: the room refuses it anyway)
     if (isFpk(this.stageN)) {   // 🩸 (director 1 Dec) heroes are struck only in "hit people" mode (the ⚔ button / a tap on a hero), and then only the locked one
       if (!this.pkActive()) return;
@@ -3775,6 +3776,7 @@ export class TopDownScene extends Phaser.Scene {
   /** turn to the nearest standing hero in reach and remember it (the room still decides whether it hits) */
   arenaAim(reach = 260) {
     if ((!isArena(this.stageN) && !isFpk(this.stageN)) || !this.link) return;
+    if (isRelax(this.stageN) && !RELAX_PVP) return;   // (🕊 no aiming at heroes: PvP off)
     const h = this.hero; let best: { x: number; y: number; d: number } | null = null;
     for (const o of this.link.others.values()) { const d = Math.hypot(o.x - h.x, o.y - h.y); if (d <= reach && o.hp > 0 && (!best || d < best.d)) best = { x: o.x, y: o.y, d }; }
     if (!best) return;

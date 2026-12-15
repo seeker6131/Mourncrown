@@ -23,7 +23,7 @@ import { moveCheck } from '../src/server/moveCheck';
 import { ASN_EXTRA_DPS } from '../src/systems/assassin';
 import { STAGES, WILD, stageOf, scaleStats } from '../src/world/stages';
 import { MONSTERS, type MonsterKind } from '../src/data/monsters';
-import { MapSim, mapOfRoom, gridOk, WB, type Grid, type SimPlayer, type BossSnap } from '../src/server/mapSim';
+import { MapSim, mapOfRoom, gridOk, WB, DUMMY_REFILL, type Grid, type SimPlayer, type BossSnap } from '../src/server/mapSim';
 import { itemDef, ITEMS, maxUpgrade, GEAR_SLOTS } from '../src/data/items';
 import { isGear, makeGearFor, pickBase, makeGear, SSL } from '../src/systems/loot';
 import { cvTarget } from '../src/systems/wpnConvert';
@@ -62,7 +62,7 @@ import { XMAS, XMAS_ID, XMAS_STEPS, XMAS_UNTIL, xmasOpen, xmasGive, xmasMe, xmas
 import { towerMonth } from '../src/systems/tower';
 import { MOUNTS } from '../src/data/mounts';
 import { isTeamDng, tdTeamK, tdDmgK, TD_BUFF, tdPartyOfRoom, TD_WAVES, TD_SECS } from '../src/systems/teamDungeon';
-import { isRaid, isHeaven, heavenStage, isWbMap, isArena, isRelax, HEAVEN, HEAVEN_BANDS, HEAVEN_CH, isDivine, divStage } from '../src/world/stages';
+import { isRaid, isHeaven, heavenStage, isWbMap, isArena, isRelax, RELAX_PVP, HEAVEN, HEAVEN_BANDS, HEAVEN_CH, isDivine, divStage } from '../src/world/stages';
 import { divinePower, divMapOf, divK, GOD_WEAPON, GOD_PIECE, pullGodPay, pullGod, dvToSlots, SSL_SERVER_WEEK, SSL_SET, sslAllowed, sslWeekLeft, sslTake } from '../src/systems/divine';
 import { LAND_SET } from '../src/data/sets';
 import { setBlocked } from '../src/systems/luckySet';
@@ -2076,6 +2076,7 @@ export class Room {
     // (a fall is over after the respawn time even if the game's 'back in' was lost — never stuck unable to hit / be hit)
     if (me.dead && now - me.dead >= ARENA_RESPAWN_MS + 3000) { me.dead = 0; me.php = undefined; a.sp[me.id] = now - ARENA_SHIELD_MS + 1000; (ws as WSX).serializeAttachment(me); }
     if (m.t === 'ares') { if (me.dead && now - me.dead >= ARENA_RESPAWN_MS - 2000) { me.dead = 0; me.php = undefined; (ws as WSX).serializeAttachment(me); a.sp[me.id] = now; } return; }   // (back in after a fall)
+    if (relax && !RELAX_PVP) return;   // (🕊 PvP off in the Relax room — director 15 Dec)
     if (!relax && arenaPhase({ start: a.r }, now) !== 'fight') return;   // (the 5 minutes to get ready: no hits)
     const meP = me.p as { x: number; y: number; hp: number } | undefined; if (!meP || me.dead || now - (a.sp[me.id] ?? 0) < ARENA_SHIELD_MS) return;
     const tgtId = String(m.to ?? ''), tw = this.all().find(x => x.a.id === tgtId); if (!tw || tgtId === me.id) return;
@@ -2157,7 +2158,7 @@ export class Room {
       if (shared && !isPvp(mapOfRoom(room)) && !isFpk(mapOfRoom(room))) this.partyTick(room, now);   // (🩸 Free PK: no party here)   // (👥 the party EXP bonus: friends near each other)
       // a sleeping room wakes only for a reason: a boss is due (a missed alarm) or someone came near the standing boss
       // (not on every position — that kept the room awake all the time)
-      if (this.sim && !this.timer && ((!SOLO_MONSTERS) || (this.sim.quietUntil(now) === 0 && !this.sim.boss()) || this.sim.bossNear(now, this.players()))) this.start();
+      if (this.sim && !this.timer && ((!SOLO_MONSTERS) || isRelax(this.sim.n) || (this.sim.quietUntil(now) === 0 && !this.sim.boss()) || this.sim.bossNear(now, this.players()))) this.start();
     } else if (m.t === 'hit') {   // swing / skill (for the animation others see)
       const sk = typeof m.s === 'string' && /^[a-z0-9_]{1,16}$/.test(m.s) ? m.s : undefined;   // (⚔ the raid: the skill, for its effect + a softer sound on the others' screens)
       this.others(ws, JSON.stringify({ t: 'hit', id: me.id, k: String(m.k ?? 'attack').slice(0, 12), d: Math.max(0, Math.min(7, Number(m.d) || 0)), ...(sk ? { s: sk } : {}) }));
@@ -2209,6 +2210,12 @@ export class Room {
       me.hitN = (me.hitN ?? 0) + 1; if (want > pool + 1) me.clip = (me.clip ?? 0) + 1;
       if (!n) { (ws as WSX).serializeAttachment(me); return; }
       me.bud -= n; if (r.wb && me.wbud !== undefined) me.wbud -= n; (ws as WSX).serializeAttachment(me);
+      if (r.dummy) {   // 🕊 the Relax room's practice boss: held to the same caps as the world boss — it never falls, nothing is counted or paid
+        r.hp -= n; if (r.hp < r.max * DUMMY_REFILL) r.hp = r.max;
+        this.sim.hit(sid, me.id, now, this.players()); if (!this.timer) this.start();
+        const t = JSON.stringify({ t: 'mhp', sid, hp: Math.round(r.hp), by: me.id }); for (const w of this.state.getWebSockets()) { try { w.send(t); } catch { /* closing */ } }
+        return;
+      }
       if (r.wbg) { await this.wbHit(me, n, r.sid, now, lv); return; }   // 🌋 the world boss: its own totals (the room keeps them across days)
       // (director 3 Dec: a roaming boss no longer grows when more heroes join the fight — its HP jumped back up mid-fight)
       const all = this.state.getWebSockets();
