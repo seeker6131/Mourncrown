@@ -166,6 +166,8 @@ const EN: Record<string, string> = {
   'ยาเพิ่มพลัง': 'Strength Tonic', 'ยาเกราะเหล็ก': 'Ironhide Tonic', 'ยาปัญญา': 'Wisdom Tonic', 'นาน 30 นาที': 'for 30 min', 'วาร์ปกลับหมู่บ้าน...': 'Returning to the village...', 'ทำงานแล้ว': 'is active',
   'อาหารในคลัง': 'Food in store', 'วันนี้': 'today', 'ได้รับอาวุธเริ่มต้น:': 'Starter weapon received:',
   // ⚔ the team dungeon (director 11 Dec)
+  "โบนัสอาชีพ (ร่างนี้)": "Class bonus (this form)",
+  "โบนัสอาชีพ ร่าง2→ร่าง5": "Class bonus form 2→5",
   "⚔️ PvP: เลือดที่ลด = ตัวเลขดาเมจที่เห็น ตรงเป๊ะ • สนามรบแบบทีม เลขคริ/สกิลขึ้นสีชัดแล้ว": "⚔️ PvP: HP lost now equals the damage number shown exactly • team battles show crit / skill colours",
   "🗡 นักฆ่า: หายตัวร่าง 2-4 ทำงานตามคำอธิบายสกิลแล้ว — คริต่อเนื่อง 1.5 วิหลังซุ่ม เป็นของร่าง 5 เท่านั้น (เดิมติดทุกร่าง ผิดจากที่เขียนไว้)": "🗡 Assassin: vanish (forms 2-4) now works as its description says — the 1.5 s of sure crits after the ambush belongs to form 5 only (it was wrongly on every form)",
   "🕊 ห้องรีแลกซ์ ปิด PvP ไว้ก่อน (ตีกันไม่ได้ชั่วคราว)": "🕊 PvP in the Relax Room is off for now",

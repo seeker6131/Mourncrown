@@ -54,3 +54,12 @@ Lessons from real reports — check each one that the change touches:
 
 ## 6. Report (every answer)
 What changed (player words) · what was tested and how · what was NOT tested · risks · PixelLab balance · Discord text in a code block.
+
+## 7. Balance requests ("บัฟสายนี้หน่อย") — always from the base
+The director (15 Dec): every class has the base in `docs/hero_balance_15dec.png`; any later buff / nerf request is worked out from the
+LATEST base, with reasons. The base as numbers (vs the sword: boss damage, pack farming, HP, per form + real gear at Lv100) is
+`docs/hero_base.json`, guarded by `tests/heroBaseline.test.ts` (fails on any move > 3%).
+1. Run the test / read the JSON: where does the class stand now in that level band?
+2. Say what the request would change in those numbers (before → after) and why it is fair or not (a class leading already gets no more).
+3. Only after the director's OK: change, re-write the base (`BASE_WRITE=1 npx vitest run tests/heroBaseline.test.ts`), make a new picture,
+   note the reason in HANDOFF.

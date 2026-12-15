@@ -66,7 +66,7 @@ import { clampVitals, isEquipped, sellPrice, countItem } from '../systems/invent
 import { QUESTS, QUEST_BY_ID } from '../data/quests';
 import { activeQuest, nextAvailable, refreshCollect, questExp } from '../systems/quests';
 import { SKILL_BY_ID, skillInfo } from '../data/skills';
-import { CLASSES, FORM_LEVEL, formName, formCode, classSkills, ALL_FORMS, type ClassId } from '../data/classes';
+import { CLASSES, classBonusAt, FORM_LEVEL, formName, formCode, classSkills, ALL_FORMS, type ClassId } from '../data/classes';
 import { saveGame, loadGame, deleteSave } from '../core/save';
 import { MOUNTS, MOUNT_ORDER, type MountId } from '../data/mounts';
 import { DEV_TOOLS } from '../server/config';
@@ -1160,13 +1160,16 @@ export class Panels implements GuildHost {
         const d = CLASSES[id], cx = x + 14 + i * (cw + 6);
         g.fillStyle(0x2a1d12, 0.9).fillRoundedRect(cx, top, cw, H - 46, 4).lineStyle(1, GOLD_D, 1).strokeRoundedRect(cx, top, cw, H - 46, 4);
         c.add(k.text(cx + cw / 2, top + 6, d.forms[1], 12, '#ffd84a').setOrigin(0.5, 0));
-        c.add(k.text(cx + 6, top + 26, d.desc, 7.5, '#e8dcc0', { wordWrap: { width: cw - 12 }, lineSpacing: 2 }));
-        const b = d.bonus;
+        const b2 = classBonusAt(id, 1), b5 = classBonusAt(id, 4);   // (⚖ 15 Dec: the real bonus — the class's damage factor included)
         const sg = (v: number) => (v > 0 ? '+' : '') + v;   // (🗡 the assassin has minus HP / DEF)
-        const bt = [b.atk && `ATK ${sg(b.atk)}%`, b.matk && `MATK ${sg(b.matk)}%`, b.hp && `HP ${sg(b.hp)}%`, b.def && `DEF ${sg(b.def)}%`, b.crit && `คริ ${sg(b.crit)}%`, b.critDmg && `คริแรง ${sg(b.critDmg)}%`, b.aspd && `ตีเร็ว ${sg(b.aspd)}%`, b.evade && `หลบ ${sg(b.evade)}%`, b.exp && `EXP ${sg(b.exp)}%`].filter(Boolean).join('  ');
-        c.add(k.text(cx + 6, top + 74, `โบนัสต่อร่าง: ${bt}`, 7.5, '#9fffb0', { wordWrap: { width: cw - 12 } }));
-        c.add(k.text(cx + 6, top + 106, 'สกิล: ' + classSkills(id, 1).map(q => SKILL_BY_ID[q].name).join(', '), 7.5, '#9ad8ff', { wordWrap: { width: cw - 12 } }));
-        c.add(k.text(cx + 6, top + 146, 'ร่างถัดไป:\n' + d.forms.slice(2).map((f, j) => `Lv${FORM_LEVEL[j + 2]} ${f}`).join('\n'), 7.5, '#c8b898', { lineSpacing: 2 }));
+        const L: [string, string][] = [['atk', 'ATK'], ['matk', 'MATK'], ['hp', 'HP'], ['def', 'DEF'], ['crit', 'คริ'], ['critDmg', 'คริแรง'], ['aspd', 'ตีเร็ว'], ['evade', 'หลบ'], ['leech', 'ดูดเลือด'], ['exp', 'EXP']];
+        const bt = L.filter(([q]) => b5[q] && (id === 'mage' ? q !== 'atk' : q !== 'matk')).map(([q, n]) => `${n} ${sg(b2[q])}→${sg(b5[q])}%`).join('  ');
+        // (🧾 15 Dec: the texts follow each other and shrink together until they fit above the button — the assassin's long text overlapped)
+        const parts: [string, string, number][] = [[tr(d.desc).split(' • ')[0], '#e8dcc0', 0],   /* (the first part: the rest is in the wiki) */ [`โบนัสอาชีพ ร่าง2→ร่าง5: ${bt}`, '#9fffb0', 5], ['สกิล: ' + classSkills(id, 1).map(q => SKILL_BY_ID[q].name).join(', '), '#9ad8ff', 5], ['ร่างถัดไป:\n' + d.forms.slice(2).map((f, j) => `Lv${FORM_LEVEL[j + 2]} ${f}`).join('\n'), '#c8b898', 5]];
+        const ts = parts.map(([t, col]) => k.text(cx + 6, 0, t, 7.5, col, { wordWrap: { width: cw - 12 }, lineSpacing: 1 }));
+        const lay = () => { let y = top + 26; ts.forEach((t, i) => { y += parts[i][2]; t.setY(y); y += t.height; }); return y; };
+        for (let f = 7.5; lay() > top + H - 86 && f > 5; f -= 0.5) for (const t of ts) t.setFontSize(f);
+        for (const t of ts) c.add(t);
         c.add(k.button(cx + 6, top + H - 80, cw - 12, 24, 'เลือกสายนี้', () => doIt(id), { size: 9.5, color: 0x1f4a2a }));
       });
       return;

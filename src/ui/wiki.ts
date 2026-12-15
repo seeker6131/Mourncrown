@@ -4,7 +4,7 @@
 // skins, buildings), so it stays right when they change; the guide pages are short hand-written notes.
 import { S } from '../core/events';
 import { ITEMS, RARITY_NAMES, RARITY_COLORS, SLOT_TH, isGearType, type ItemDef } from '../data/items';
-import { CLASSES, FORM_LEVEL, type ClassId } from '../data/classes';
+import { CLASSES, classBonusAt, FORM_LEVEL, type ClassId } from '../data/classes';
 import { SKILL_BY_ID } from '../data/skills';
 import { MONSTERS } from '../data/monsters';
 import { LANDS, STAGES } from '../world/stages';
@@ -153,7 +153,7 @@ function build(): Entry[] {
     rows.push(['สกิลติดตัว', classPassives(id).map(p => `${p.icon} ${p.name}`).join(' • ')]);
     out.push({ cat: 'hero', id: 'c_' + id, name: CLS_TH[id], sub: c.forms.slice(1).join(' → '), emoji: { sword: '⚔', archer: '🏹', mage: '🔮', cleric: '🛡', assassin: '🗡' }[id as string], sheet: charSheet(formKeyOf(id, 4)) ?? charSheet(formKeyOf(id, 3)), rows: rows.filter(r => r[1]) });
     for (let t = 1; t < c.forms.length; t++) out.push({ cat: 'hero', id: `f_${id}_${t}`, name: c.forms[t], sub: `${tr('ร่าง')} ${t + 1} • ${CLS_TH[id]} • Lv${FORM_LEVEL[t]}`, sheet: charSheet(formKeyOf(id, t)),
-      rows: [['ได้ตอน', `Lv${FORM_LEVEL[t]}`], ['สกิล', c.skills[t].map(k => SKILL_BY_ID[k]?.name ?? k).join(' / ')], ['ค่าพลังเพิ่มทุกร่าง', Object.entries(c.bonus).map(([k, v]) => `${k.toUpperCase()} +${v}%`).join(' • ') || '-']] });
+      rows: [['ได้ตอน', `Lv${FORM_LEVEL[t]}`], ['สกิล', c.skills[t].map(k => SKILL_BY_ID[k]?.name ?? k).join(' / ')], ['โบนัสอาชีพ (ร่างนี้)', Object.entries(classBonusAt(id, t)).filter(([k]) => id === 'mage' ? k !== 'atk' : k !== 'matk').map(([k, v]) => `${k.toUpperCase()} ${v > 0 ? '+' : ''}${v}%`).join(' • ') || '-']] });
     for (let t = 1; t < c.forms.length; t++) for (const k of c.skills[t]) {
       const s = SKILL_BY_ID[k]; if (!s) continue;
       out.push({ cat: 'hero', id: 'sk_' + k, name: s.name, sub: `${c.forms[t]} • ${CLS_TH[id]}`, icon: () => tex('icon_' + s.icon), emoji: '✨',

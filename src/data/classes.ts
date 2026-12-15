@@ -24,6 +24,14 @@ export const CLS_DMG_K: Partial<Record<string, number[]>> = {
   mage: [1, 1.2, 1.31, 1.23, 1.15],   // (15 Dec: the class bonus 25 → 14 a form — forms 2-4 kept where they were, form 5 measured with real gear: tests/gearBalance.test.ts)
   cleric: [1, 1.58, 1.45, 1.25, 1.8],
 };   // (form 5, the god-like set, at Lv100 — director 22 Nov)
+/** ⚖ (director 15 Dec: "the numbers shown must be 100% true") a class's real bonus at a form (tf 1-4 = forms 2-5), as % — the
+ *  per-form bonus × the class's damage factor (CLS_DMG_K), so the picker / wiki show what derive() really gives */
+export function classBonusAt(cls: string, tf: number): Record<string, number> {
+  const b = (CLASSES as Record<string, { bonus: Record<string, number | undefined> }>)[cls]?.bonus ?? {}, ck = CLS_DMG_K[cls]?.[tf] ?? 1, o: Record<string, number> = {};
+  for (const [k, v] of Object.entries(b)) if (v) o[k] = k === 'atk' || k === 'matk' ? Math.round((ck * (1 + v * tf / 100) - 1) * 100) : Math.round(v * tf * 10) / 10;
+  for (const k of ['atk', 'matk']) if (o[k] === undefined && ck !== 1) o[k] = Math.round((ck - 1) * 100);
+  return o;
+}
 
 export const CLASSES: Record<ClassId, ClassDef> = {
   novice: { id: 'novice', forms: ['ชาวบ้าน'], codes: ['V0'], desc: 'ชาวบ้านธรรมดากับดาบไม้', ranged: false, bonus: {}, skills: [['v_bash']], cloth: { h: 0.08, s: 0.45, v: 0.85 } },

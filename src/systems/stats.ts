@@ -150,7 +150,7 @@ export function derive(s: GameState, paraK = 1): Derived {
     goldBonus: 1 + (tb.gold + tb.gold2) / 100,
     expBonus: (1 + g.exp / 100) * (starve < 1 ? 0.7 : 1),
     // (🌟 the form passives count in the power: each of their levels +0.25%, 40 levels = +10%)
-    power: Math.round(((s.cls === 'mage' ? matk : atk) * 2 + def * 3 + maxHp / 5 + crit * 400 + (1000 / attackInterval) * 40) * (1 + fpLevels(s) / 400)),
+    power: Math.round(((s.cls === 'mage' ? matk : atk) / ck * 2 +   /* (⚖ 15 Dec: the damage factor CLS_DMG_K makes up for weaker skills — it is no extra power: the hammer's bare ATK counted ×1.8 made its power +50% over the sword) */ def * 3 + maxHp / 5 + crit * 400 + (1000 / attackInterval) * 40) * (1 + fpLevels(s) / 400)),
   };
 }
 
