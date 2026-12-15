@@ -66,8 +66,8 @@ describe('🩸 Free PK — ดินแดนไร้กฎ (director 1 Dec)', 
     expect(fpkRepeatOk(log, 'C', 'B', t + 11)).toBe(true);
     expect(fpkRepeatOk(log, 'A', 'B', t + FPK_REPEAT_MS + 20)).toBe(true);
   });
-  it('📉 gear drops less often everywhere (DROP_K), bosses keep their sure drops', () => {
-    expect(DROP_K).toBeLessThan(1);
+  it('📈 gear drop rate follows DROP_K (15 Dec: raised — players asked), bosses keep their sure drops', () => {
+    expect(DROP_K).toBeGreaterThan(1);
     const s = startNewGame(); s.level = 40; let n = 0, b = 0; let seed = 3; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
     for (let i = 0; i < 20000; i++) n += applyKill(s, 20, STAGES[19].land.mobs[0], false, false, rnd, false, () => true).gear.length;
     const want = (0.04 + 20 * 0.0006) * KILL_PAY * DROP_K * 20000;

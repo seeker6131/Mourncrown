@@ -27,7 +27,8 @@ describe('🔥 gear fusion — the smelter (director 7 Dec): 10 → 1 at every s
     const r = fill(s, 2, 9); expect(go(s, r).refused).toBe('count');
     const sr = fill(s, 3, 1); expect(go(s, [...r, ...sr]).refused).toBe('mixed');
     const sl = fill(s, 5, 10); expect(go(s, sl).refused).toBe('count');   // (💠 SL: at most 6)
-    const sls = fill(s, 5, 3, { set: 'x' }); expect(go(s, sls).refused).toBe('rarity');   // (an SL set piece never goes in)
+    const sls = fill(s, 5, 3, { set: 'x' }); expect(go(s, sls).refused).toBe('count');   // (15 Dec: SL set pieces are their own fusion: exactly 10)
+    expect(go(s, [...sl.slice(0, 6), sls[0]]).refused).toBe('mixed');   // (never with plain SL)
     const bl = fill(s, 2, 1, { dv: 1 }); expect(go(s, [...r, ...bl]).refused).toBe('blessed');
     const one = fill(s, 2, 1); s.gold = 10; expect(go(s, [...r, ...one]).refused).toBe('gold');
     s.gold = 1e6; expect(go(s, [...r, ...one], 'wings').refused).toBe('slot');
@@ -62,5 +63,22 @@ d2('💠 SL → SL set', () => {
     const o = go(s, u, 'armor') as { rar?: number; id?: string; set?: string; refused?: string };
     ex2(o.refused).toBeUndefined(); ex2(o.rar).toBe(5); ex2(itemDef(o.id!).rarity).toBe(5); ex2(o.set).toBeTruthy();
     ex2(s.inventory.length).toBe(1); ex2(s.gold).toBe(1e6 - FUSE_GOLD[5]);
+  });
+});
+
+// 🌈 (players hyaii / Hizeds 15 Dec) 10 SL set pieces → one piece: random set, random slot, a small chance of SSL
+import { FUSE_SLSET, SLSET_SSL } from '../src/systems/gearFuse';
+d2('🌈 SL set → SL set / SSL', () => {
+  const run = (rv: number) => { useMem(newMem()); const s = startNewGame(); s.cls = 'mage' as never; s.gold = 1e6; s.inventory = []; const u = fill(s, 5, 10, { set: 'root' });
+    let i = 0; const c = { now: 1, admin: false, rnd: () => (i++ === 1 ? rv : 0.3) };   // (the 2nd roll is the SSL one)
+    const o = handlers.gearFuse(s, { uids: u, slot: 'nonsense' }, c as never) as { rar?: number; set?: string; refused?: string; slot?: string };
+    return { s, o }; };
+  it2('the rules: exactly 10, 500k gold, the slot asked does not matter', () => {
+    ex2(FUSE_NEED[FUSE_SLSET]).toBe(10); ex2(fuseMax(FUSE_SLSET)).toBe(10); ex2(SLSET_SSL).toBeLessThan(0.05);
+    useMem(newMem()); const s = startNewGame(); s.gold = 1e6; s.inventory = []; ex2(go(s, fill(s, 5, 9, { set: 'root' })).refused).toBe('count'); ex2(s.inventory.length).toBe(9); ex2(s.gold).toBe(1e6);
+  });
+  it2('a lost roll: an SL set piece; a won roll: SSL set piece — the pieces and the gold go', () => {
+    const a = run(0.9); ex2(a.o.refused).toBeUndefined(); ex2(a.o.rar).toBe(5); ex2(a.o.set).toBeTruthy(); ex2(a.s.inventory.length).toBe(1); ex2(a.s.gold).toBe(1e6 - FUSE_GOLD[FUSE_SLSET]);
+    const b = run(0.001); ex2(b.o.rar).toBe(6); ex2(b.s.inventory[0].rar).toBe(6); ex2(b.o.set).toBeTruthy(); ex2(b.s.inventory.length).toBe(1);
   });
 });

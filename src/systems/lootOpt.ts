@@ -50,8 +50,9 @@ export const lootDisSet = (s: GameState, now = Date.now()) => vipActive(s, now) 
  *  rarity counts as "not to be dismantled" unless set pieces are ticked too (player report 25 Nov: "keeps picking up everything":
  *  low set pieces were picked up, then kept because sets are not dismantled) */
 export const lootSkip = (s: GameState, gear: boolean, rar: number, now = Date.now(), set = false) => {
-  if (!gear || rar > 3 || !vipActive(s, now)) return false;
-  const o = lootOpt(s); return o.keep.length > 0 && !o.keep.includes(rar) && !((o.dis.includes(rar) || o.sell.includes(rar)) && (!set || o.disSet));
+  if (!gear || rar > 3) return false;   // (player request 15 Dec: "leave low gear on the ground" for everyone — VIP keeps dismantle / sell)
+  const o = lootOpt(s), ds = o.dis.includes(rar) || o.sell.includes(rar); if (ds && !vipActive(s, now)) return false;   // (a VIP dismantle / sell choice after VIP ran out: picked up and kept, as the panel shows)
+  return o.keep.length > 0 && !o.keep.includes(rar) && !(ds && (!set || o.disSet));
 };
 /** (device) the rarities to dismantle, sent with a pickup — undefined when not VIP / none ticked */
 export const lootDis = (s: GameState, now = Date.now()) => { const d = lootOpt(s).dis; return vipActive(s, now) && d.length ? d : undefined; };

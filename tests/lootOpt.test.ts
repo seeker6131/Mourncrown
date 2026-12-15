@@ -53,6 +53,7 @@ describe('👑 VIP loot settings: tick up to 3 rarities to pick up / to dismantl
     (s as unknown as { lootOpt: unknown }).lootOpt = { keep: [2, 3], dis: [0] };
     const n = startNewGame(); (n as unknown as { lootOpt: unknown }).lootOpt = { keep: [3], dis: [0, 1] };
     expect(lootSkip(n, true, 0, ctx.now)).toBe(false); expect(lootDis(n, ctx.now)).toBeUndefined();
+    expect(lootSkip(n, true, 2, ctx.now)).toBe(true);   // (15 Dec: leaving gear on the ground is for everyone now)
     expect(disMatch([0, 2], 2)).toBe(true); expect(disMatch([0, 2], 1)).toBe(false); expect(disMatch(1, 1)).toBe(true); expect(disMatch([4, 5], 4)).toBe(true); expect(disMatch([4, 5], 5)).toBe(false);   // (28 Nov: Legend may be ticked; SL never)
   });
   it('VIP pickup with a dismantle list: ticked rarities become mana shards (no bag slot); set / legend / unticked are kept', () => {

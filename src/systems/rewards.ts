@@ -36,7 +36,7 @@ export const POT_MATS: [string, number][] = [['slime_gel', 0.03], ['wolf_pelt', 
 export const payOf = (stageN: number, boss: boolean) => !boss && stageN >= 1 && stageN <= 50 ? KILL_PAY : !boss && isFpk(stageN) ? KILL_PAY * FPK_MULT : 1;   // (🩸 Free PK: more than a farming map of your level — systems/fpk.ts)
 /** 📉 (director 1 Dec: "items harder to get in the whole game, every map — lower the %") gear from ordinary and golden monsters
  *  drops this share as often as before (bosses keep their sure drops). Never shown in the game. */
-export const DROP_K = 0.85;
+export const DROP_K = 1.25;   // (players Hizeds 15 Dec: "nothing drops, nobody crafts" — director: do as asked; was 0.85)
 /** guaranteed SL after this many gear drops without one */
 export const SL_PITY = 7500;   // (director 5 Dec: halved with SL_K ×2)
 const between = (rnd: () => number, a: number, b: number) => a + Math.floor(rnd() * (b - a + 1));

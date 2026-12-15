@@ -10,7 +10,7 @@ import { openSkinChest, skinEventShown } from './skinChest';
 import { openPromoN } from './promoDom';
 import { cvCostOf, cvTarget, cvCheck, CV_LINES } from '../systems/wpnConvert';
 import { weekEvFuseK } from '../systems/weekEv';
-import { FUSE_NEED, fuseGold, fuseMax, fuseOut, fuseOk, fuseCheck, fuseLuck, fuseSetChance } from '../systems/gearFuse';
+import { FUSE_NEED, fuseGold, fuseMax, fuseOut, fuseOk, fuseCheck, fuseLuck, fuseSetChance, fuseKind, FUSE_SLSET } from '../systems/gearFuse';
 import { altarOk, altarPtsOf, ALTAR_SHOP } from '../systems/altar';
 import { AC, altarFetch, altarTake, altarLiveC, altarLeft } from './altarClient';
 import { EC, eggFetch, eggLiveC, eggsOf, eggLeft } from './eggClient';
@@ -323,7 +323,7 @@ export class Panels implements GuildHost {
     }
     const d = derive(s);
     c.add(k.text(ex + 6, ey + 146, `ATK ${gN(d.atk).toLocaleString('en-US')}${noMatk() ? '' : `   MATK ${gN(d.matk).toLocaleString('en-US')}`}\nDEF ${gN(d.def).toLocaleString('en-US')}   HP ${gN(d.maxHp).toLocaleString('en-US')}\nคริ ${(d.crit * 100).toFixed(1)}%`, 8, '#f3e6c4', { lineSpacing: 3 }));
-    c.add(k.button(ex + 4, ey + 204, 104, 20, '👑 ตั้งค่าเก็บของ', () => this.open('lootopt'), { size: 8, color: 0x4a2a6a }));   // (VIP: pick-up filter + auto-dismantle)
+    c.add(k.button(ex + 4, ey + 204, 104, 20, '📦 ตั้งค่าเก็บของ', () => this.open('lootopt'), { size: 8, color: 0x4a2a6a }));   // (everyone: pick-up filter · VIP: auto-dismantle / sell)
     c.add(k.button(ex + 4, ey + 228, 104, 20, '📦 คลังเก็บของ', () => this.open('stash'), { size: 8, color: 0x4a3a10 }));
     c.add(k.button(ex + 4, ey + 251, 104, 18, sortLabel(), () => { cycleSort(); sfx.click(); this.rebuild(); }, { size: 7.5, color: 0x2a3a4a }));   // (↕ player request 24 Nov: sort by colour / value)   // (player feedback: the shared chest was hidden in the characters window)
     c.add(ui.add.image(ex + 10, ey + H - 66, 'icon_gold').setScale(0.4));
@@ -1360,13 +1360,8 @@ export class Panels implements GuildHost {
     //  woke to a bag full of SR they had never set to dismantle, and gear already in the bag is never dismantled afterwards)
     const s = S(), ui = this.ui, k = this.k, vip = vipActive(s);
     const W = Math.min(580, ui.VW - 16), H = 338;
-    const { x, y, g } = this.window(c, W, H, '👑 ตั้งค่าเก็บของ (VIP)');
+    const { x, y, g } = this.window(c, W, H, '📦 ตั้งค่าเก็บของ');   // (player request 15 Dec: keep / leave for everyone — ♻ dismantle / 💰 sell stay VIP)
     const top = y + 30, names = RARITY_NAMES, col = (r: number) => '#' + RARITY_COLORS[r].toString(16).padStart(6, '0');
-    if (!vip) {
-      c.add(k.text(x + W / 2, top + 50, '🔒 เฉพาะ VIP\nเลือกเก็บเฉพาะอุปกรณ์ระดับที่ต้องการ + ย่อยอุปกรณ์ระดับต่ำเป็นเศษมานาอัตโนมัติ', 11, '#ffe7a0', { align: 'center' }).setOrigin(0.5, 0));
-      c.add(k.button(x + W / 2 - 70, top + 120, 140, 26, '👑 ดู VIP', () => this.open('premium'), { size: 10, color: 0x4a2a6a }));
-      return;
-    }
     c.add(k.text(x + 14, top, 'เลือกว่าอุปกรณ์ (อาวุธ / ชุด / เครื่องประดับ) ที่ดรอปแต่ละระดับ จะให้ทำอะไร', 8.5, '#f3e6c4', { wordWrap: { width: W - 28 } }));
     c.add(k.text(x + 14, top + 13, 'ใช้ทุกที่: เล่นเอง • ออโต้ • ฟาร์มออฟไลน์ • หีบดันเจี้ยน / หอคอย  —  วัตถุดิบ ยา และของอื่นเก็บเสมอ', 7.5, '#c8b898', { wordWrap: { width: W - 28 } }));
     // the table: rarity | 📦 keep | ♻ dismantle | 🚫 leave | what one dismantle gives
@@ -1378,14 +1373,15 @@ export class Panels implements GuildHost {
     const shardN = itemDef('mana_shard').name, coreN = itemDef('ancient_core').name;
     const RH = 23;
     for (let r = 0; r <= 5; r++) {
-      const ry = hy + 14 + r * RH, st = lootState(s, r);
+      const ry = hy + 14 + r * RH, st0 = lootState(s, r), st = !vip && (st0 === 'dis' || st0 === 'sell') ? 'keep' : st0;   // (VIP over: a dismantle / sell choice works as keep)
       g.fillStyle(r % 2 ? 0x241a10 : 0x2c2014, 0.9).fillRoundedRect(x + 10, ry - 1, W - 20, RH - 2, 3);
       c.add(k.text(x + 16, ry + 5, names[r], 9, r ? col(r) : '#f3e6c4'));
       if (r === 5) { c.add(k.text(bx0 + 4, ry + 5, '📦 เก็บเสมอ — SL ไม่มีวันถูกย่อย ขาย หรือทิ้ง', 8, '#9ad8ff')); continue; }
       CH.forEach(([v, , tint, short], i) => {
-        const bx = bx0 + i * (bw + gap), on = st === v, off = r === 4 && v === 'skip';
+        const bx = bx0 + i * (bw + gap), on = st === v, lock = !vip && (v === 'dis' || v === 'sell'), off = (r === 4 && v === 'skip') || lock;
         g.fillStyle(on ? tint : 0x1a120b, off ? 0.35 : 0.95).fillRoundedRect(bx, ry + 1, bw, RH - 6, 4).lineStyle(on ? 2 : 1, on ? GOLD : GOLD_D, off ? 0.4 : 1).strokeRoundedRect(bx, ry + 1, bw, RH - 6, 4);
-        c.add(k.text(bx + bw / 2, ry + 4, off ? '— (Legend เก็บเสมอ)' : `${on ? '● ' : ''}${short}`, 8.5, off ? '#7a6a58' : on ? '#ffffff' : '#bfae8a').setOrigin(0.5, 0));
+        c.add(k.text(bx + bw / 2, ry + 4, lock ? `🔒 ${short} (VIP)` : off ? '— (Legend เก็บเสมอ)' : `${on ? '● ' : ''}${short}`, 8.5, off ? '#7a6a58' : on ? '#ffffff' : '#bfae8a').setOrigin(0.5, 0));
+        if (lock) { const z = ui.add.zone(bx, ry + 1, bw, RH - 6).setOrigin(0).setInteractive(); z.on('pointerup', () => { sfx.click(); this.open('premium'); }); c.add(z); return; }
         if (off || on) return;
         const z = ui.add.zone(bx, ry + 1, bw, RH - 6).setOrigin(0).setInteractive();
         z.on('pointerup', () => {
@@ -1398,6 +1394,12 @@ export class Panels implements GuildHost {
       });
       const yd = dismantleYield(r);
       c.add(k.text(x + W - 14 - yieldW / 2, ry + (yd.cores ? 1 : 5), `${shardN} ×${yd.shards}${yd.cores ? `\n+ ${coreN} ×${yd.cores}` : ''}`, 6.5, '#c89aff', { align: 'center', lineSpacing: -1 }).setOrigin(0.5, 0));
+    }
+    if (!vip) {   // (not VIP: keep / leave only — what VIP adds)
+      const sy = hy + 14 + 6 * RH + 10;
+      c.add(k.text(x + W / 2, sy, '👑 VIP เพิ่ม: ♻ ย่อยเป็นเศษมานา / 💰 ขายเป็นทอง อัตโนมัติ ตอนเก็บของ • ย่อย / ขายของในกระเป๋าทีเดียว', 8.5, '#ffe7a0', { align: 'center', wordWrap: { width: W - 40 } }).setOrigin(0.5, 0));
+      c.add(k.button(x + W / 2 - 70, sy + 34, 140, 24, '👑 ดู VIP', () => this.open('premium'), { size: 9.5, color: 0x4a2a6a }));
+      return;
     }
     // set pieces of a "dismantle" rarity: dismantle them too, or keep them to finish a set
     const sy = hy + 14 + 6 * RH + 4, o = lootOpt(s), sw = (W - 28 - 150 - gap) / 2;
@@ -2056,7 +2058,7 @@ export class Panels implements GuildHost {
       rowA(10, '🎒 กระเป๋าเต็ม', pick('aBag', [['fight', 'สู้ต่อ'], ['stop', 'หยุดออโต้'], ['home', 'เดินกลับบ้าน']]));
       rowA(11, '▶ ตายแล้วกลับไปฟาร์ม', pick('aRes', [['down', 'แมพต่ำลง 1'], ['same', 'แมพเดิม'], ['off', 'ไม่กลับ']]));
       c.add(k.text(x + W / 2, y + 308, vip ? 'รัศมีนับจากจุดที่กดเปิด AUTO (มีวงบนพื้น) • มอนในวงหมด ฮีโร่กลับไปรอกลางวง • มีผลทันที' : '🔒 ตั้งค่าออโต้ละเอียด เฉพาะ VIP — ผู้เล่นทั่วไปใช้ออโต้แบบพื้นฐาน', 7.5, vip ? '#c8b898' : '#ffd84a', { align: 'center' }).setOrigin(0.5, 0));
-      c.add(k.button(x + W / 2 - 90, y + 324, 180, 22, vip ? '👑 ตั้งค่าเลือกเก็บของ (VIP)' : '👑 ดู VIP', () => { sfx.click(); this.open(vip ? 'lootopt' : 'premium'); }, { size: 8.5, color: 0x3a2a08 }));
+      c.add(k.button(x + W / 2 - 90, y + 324, 180, 22, '📦 ตั้งค่าเลือกเก็บของ', () => { sfx.click(); this.open('lootopt'); }, { size: 8.5, color: 0x3a2a08 }));
       return;
     }
     row(0, '❤ ดื่มยา HP อัตโนมัติ', [['เปิด', p.auto, () => set({ auto: true })], ['ปิด', !p.auto, () => set({ auto: false })]]);
@@ -2889,10 +2891,10 @@ export class Panels implements GuildHost {
         sfx.click(); this.fuseConfirm = false;
         if (cv) { this.selUid = it.uid; this.cvTo = null; this.rebuild(); return; }   // 🗡 the weapon to change
         if (fz) {   // 🔥 tap = in / out of the fusion
-          const f = fuseOk(s, it.uid), r = rarOf(it), f0 = this.fzSel.length ? s.inventory.find(q => q.uid === this.fzSel[0]) : undefined, r0 = f0 ? rarOf(f0) : r;
+          const f = fuseOk(s, it.uid), r = fuseKind(it), f0 = this.fzSel.length ? s.inventory.find(q => q.uid === this.fzSel[0]) : undefined, r0 = f0 ? fuseKind(f0) : r;
           if (this.fzSel.includes(it.uid)) this.fzSel = this.fzSel.filter(u => u !== it.uid);
-          else if (f) bus.emit(EV.TOAST, f === 'equipped' ? 'ถอดออกก่อน (สวมอยู่)' : f === 'blessed' ? 'ชิ้นที่ผนึกหัวใจเทพใส่ไม่ได้' : (r === 5 ? 'SL ชิ้นเซ็ตใส่ไม่ได้ (ใส่ได้เฉพาะ SL ธรรมดา)' : 'ใส่ได้เฉพาะ Rare / Super Rare / Legend / SL'), '#ff9a6a');
-          else if (r !== r0) bus.emit(EV.TOAST, 'ต้องเป็นระดับเดียวกันทั้งหมด', '#ff9a6a');
+          else if (f) bus.emit(EV.TOAST, f === 'equipped' ? 'ถอดออกก่อน (สวมอยู่)' : f === 'blessed' ? 'ชิ้นที่ผนึกหัวใจเทพใส่ไม่ได้' : 'ใส่ได้เฉพาะ Rare / Super Rare / Legend / SL', '#ff9a6a');
+          else if (r !== r0) bus.emit(EV.TOAST, r === FUSE_SLSET || r0 === FUSE_SLSET ? 'SL ชิ้นเซ็ต หลอมแยกกับ SL ธรรมดา' : 'ต้องเป็นระดับเดียวกันทั้งหมด', '#ff9a6a');
           else if (this.fzSel.length >= fuseMax(r0)) bus.emit(EV.TOAST, `ใส่ได้สูงสุด ${fuseMax(r0)} ชิ้น`, '#ff9a6a');
           else this.fzSel = [...this.fzSel, it.uid];
           this.rebuild(); return;
@@ -2927,40 +2929,42 @@ export class Panels implements GuildHost {
     const hex = (r: number) => '#' + RARITY_COLORS[r].toString(16).padStart(6, '0');
     c.add(k.text(x + 10, y + 24, `ใส่ ${FUSE_NEED[2]}-${fuseMax(2)} ชิ้นระดับเดียวกัน ➜ ขั้นถัดไป 1 ชิ้น • ชิ้นเซ็ตใส่ได้ • 💠 SL (ไม่ใช่เซ็ต) ครบ ${FUSE_NEED[5]} ชิ้น ➜ SL ชิ้นเซ็ต 100%`, 7.5, '#c8b898', { wordWrap: { width: w - 20 } }));
     // fill buttons: the spare pieces of that rarity — plain ones before set pieces, those with the lowest + first
-    const bw = (w - 20 - 12) / 4, spare = (r: number) => s.inventory.filter(i => rarOf(i) === r && !fuseOk(s, i.uid)).sort((a, b) => Number(!!a.set) - Number(!!b.set) || a.upg - b.upg || (a.aff ?? []).reduce((p, q) => p + q.v, 0) - (b.aff ?? []).reduce((p, q) => p + q.v, 0));
-    ([2, 3, 4, 5] as const).forEach((r, j) => {
+    const bw = (w - 20 - 16) / 5, spare = (r: number) => s.inventory.filter(i => fuseKind(i) === r && !fuseOk(s, i.uid)).sort((a, b) => Number(!!a.set) - Number(!!b.set) || a.upg - b.upg || (a.aff ?? []).reduce((p, q) => p + q.v, 0) - (b.aff ?? []).reduce((p, q) => p + q.v, 0));
+    ([2, 3, 4, 5, FUSE_SLSET] as const).forEach((r, j) => {
       const have = spare(r).length;
-      c.add(k.button(x + 10 + j * (bw + 4), y + 44, bw, 20, `${['Rare', 'SR', 'Legend', 'SL'][j]} ${have}/${FUSE_NEED[r]}`, () => {
+      c.add(k.button(x + 10 + j * (bw + 4), y + 44, bw, 20, `${['Rare', 'SR', 'Legend', 'SL', 'SL⚜'][j]} ${have}/${FUSE_NEED[r]}`, () => {
         sfx.click(); this.fzSel = spare(r).slice(0, FUSE_NEED[r]).map(i => i.uid); this.rebuild();
       }, { size: 8, color: 0x2a1d12 }));
     });
-    const first = this.fzSel.length ? s.inventory.find(i => i.uid === this.fzSel[0]) : undefined, r = first ? rarOf(first) : 0, need = r ? FUSE_NEED[r] : 0, n = this.fzSel.length;
+    const first = this.fzSel.length ? s.inventory.find(i => i.uid === this.fzSel[0]) : undefined, r = first ? fuseKind(first) : 0, rn = (q: number) => q === FUSE_SLSET ? 'SL ⚜' : RARITY_NAMES[q], need = r ? FUSE_NEED[r] : 0, n = this.fzSel.length;
     const sets = this.fzSel.filter(u => s.inventory.find(i => i.uid === u)?.set).length;
     g.fillStyle(0x1e1628, 1).fillRoundedRect(x + 10, y + 68, w - 20, 26, 6);
-    c.add(k.text(x + w / 2, y + 81, r ? `🔥 ${RARITY_NAMES[r]} ${n} ชิ้น${sets ? ` (เซ็ต ${sets})` : ''}  ➜  ${RARITY_NAMES[fuseOut(r)]}${r === 5 ? ' ⚜ ชิ้นเซ็ต' : ''} 1 ชิ้น` : 'แตะปุ่มด้านบน หรือแตะของทางซ้าย', 8.5, r ? hex(fuseOut(r)) : '#a89878').setOrigin(0.5));
+    c.add(k.text(x + w / 2, y + 81, r ? `🔥 ${rn(r)} ${n} ชิ้น${sets && r !== FUSE_SLSET ? ` (เซ็ต ${sets})` : ''}  ➜  ${r === FUSE_SLSET ? 'SL ⚜ สุ่มเซ็ต สุ่มชิ้น (ลุ้น 🌈 SSL)' : `${RARITY_NAMES[fuseOut(r)]}${r === 5 ? ' ⚜ ชิ้นเซ็ต' : ''}`} 1 ชิ้น` : 'แตะปุ่มด้านบน หรือแตะของทางซ้าย', 8.5, r ? hex(fuseOut(r)) : '#a89878').setOrigin(0.5));
     // ⚜ the set luck (director 7 Dec: "the more you put in, the higher the %" — then: "show the %")
     { const by = y + 100, bx = x + 10, bwid = w - 20 - 64, f = r ? fuseLuck(r, n) : 0;
-      c.add(k.text(bx, by, r === 5 ? 'โอกาสได้ชิ้นเซ็ต ⚜ (SL: ต้องใส่ครบ 6 ชิ้น = ได้เซ็ต 100%)' : 'โอกาสได้ชิ้นเซ็ต ⚜ (ใส่เกิน 10 ชิ้น ยิ่งเยอะยิ่งสูง)', 7, '#9fffb0'));
+      c.add(k.text(bx, by, r === FUSE_SLSET ? 'ได้ชิ้นเซ็ต ⚜ 100% • ลุ้น 🌈 SSL' : r === 5 ? 'โอกาสได้ชิ้นเซ็ต ⚜ (SL: ต้องใส่ครบ 6 ชิ้น = ได้เซ็ต 100%)' : 'โอกาสได้ชิ้นเซ็ต ⚜ (ใส่เกิน 10 ชิ้น ยิ่งเยอะยิ่งสูง)', 7, '#9fffb0'));
       if (r) c.add(k.text(bx + bwid / 2, by + 11.5, `${Math.round(fuseSetChance(r, Math.max(n, need)) * 100)}%${n < fuseMax(r) ? ` (${fuseMax(r)} ${tr('ชิ้น')} = ${Math.round(fuseSetChance(r, fuseMax(r)) * 100)}%)` : ''}`, 7, '#ffffff', { stroke: '#000000', strokeThickness: 2 }).setOrigin(0.5, 0));
       g.fillStyle(0x0b0805, 1).fillRoundedRect(bx, by + 12, bwid, 9, 3).fillStyle(0x4ade80, 1).fillRoundedRect(bx, by + 12, Math.max(4, bwid * (0.08 + 0.92 * f)), 9, 3);
       const more = r ? spare(r).filter(i => !this.fzSel.includes(i.uid)) : [];
       c.add(k.button(bx + bwid + 4, by + 6, 60, 18, '+ เติมเต็ม', () => { sfx.click(); this.fzSel = [...this.fzSel, ...more.slice(0, fuseMax(r) - n).map(i => i.uid)]; this.rebuild(); }, { size: 7, color: 0x1f4a2a, disabled: !r || n >= fuseMax(r) || !more.length })); }
     // the slot of the new piece
     const sw = (w - 20 - 16) / 5;
-    GEAR_SLOTS.forEach((sl, j) => c.add(k.button(x + 10 + j * (sw + 4), y + 128, sw, 20, SLOT_TH[sl], () => { sfx.click(); this.fzSlot = sl; this.rebuild(); }, { size: 7, color: this.fzSlot === sl ? 0x6a4a10 : 0x2a1d12 })));
-    c.add(k.text(x + 10, y + 154, `ราคา: 💰 ${(r ? fuseGold(r) : 0).toLocaleString()}${weekEvFuseK() < 1 ? ` (🎉 ${tr("ลด 50% สุดสัปดาห์")})` : ""}\nได้ของอาชีพตัวเอง ช่องที่เลือก ออฟสุ่มใหม่ +0\n⚠ ของที่ใส่หายถาวร (รวม + ของชิ้นนั้น) • ของที่สวมใส่ไม่ได้`, 7.5, '#a89878', { lineSpacing: 3, wordWrap: { width: w - 20 } }));
-    const f = this.fzSlot ? fuseCheck(s, this.fzSel, this.fzSlot) : null;
+    if (r === FUSE_SLSET) c.add(k.text(x + w / 2, y + 132, '🎲 ช่องของใหม่: สุ่ม', 8.5, '#ffd84a').setOrigin(0.5, 0));   // (players: "random set, random piece")
+    else GEAR_SLOTS.forEach((sl, j) => c.add(k.button(x + 10 + j * (sw + 4), y + 128, sw, 20, SLOT_TH[sl], () => { sfx.click(); this.fzSlot = sl; this.rebuild(); }, { size: 7, color: this.fzSlot === sl ? 0x6a4a10 : 0x2a1d12 })));
+    const slotOk = r === FUSE_SLSET ? 'weapon' as EquipSlot : this.fzSlot;
+    c.add(k.text(x + 10, y + 154, `ราคา: 💰 ${(r ? fuseGold(r) : 0).toLocaleString()}${weekEvFuseK() < 1 ? ` (🎉 ${tr("ลด 50% สุดสัปดาห์")})` : ""}\n${r === FUSE_SLSET ? tr('ได้ของอาชีพตัวเอง ช่องสุ่ม ออฟสุ่มใหม่ +0') : tr('ได้ของอาชีพตัวเอง ช่องที่เลือก ออฟสุ่มใหม่ +0')}\n⚠ ของที่ใส่หายถาวร (รวม + ของชิ้นนั้น) • ของที่สวมใส่ไม่ได้`, 7.5, '#a89878', { lineSpacing: 3, wordWrap: { width: w - 20 } }));
+    const f = slotOk ? fuseCheck(s, this.fzSel, slotOk) : null;
     const td = (this.ui as unknown as { td?: { stageN?: number; dungeon?: unknown } }).td, home = !!td && !td.stageN && !td.dungeon;
-    const why = !r ? 'เลือกของก่อน' : n < need ? `ต้องอย่างน้อย ${need} ชิ้น` : !this.fzSlot ? 'เลือกช่องของใหม่' : f === 'gold' ? 'ทองไม่พอ' : f ? 'หลอมไม่ได้' : !home ? 'ใช้ได้ในหมู่บ้านเท่านั้น' : '';
-    c.add(k.button(x + 10, y + h - 34, w - 20, 26, why || `🔥 หลอมรวม → ${RARITY_NAMES[fuseOut(r)]}`, () => {
-      if (why || this.busyAct || !this.fzSlot) return;
-      if (!confirm(tr(`🔥 ใส่ ${RARITY_NAMES[r]} ${n} ชิ้น${sets ? ` (ชิ้นเซ็ต ${sets})` : ''} + 💰 ${fuseGold(r).toLocaleString()}\nได้ ${RARITY_NAMES[fuseOut(r)]} 1 ชิ้น (${SLOT_TH[this.fzSlot]})\nของที่ใส่จะหายถาวร (รวม + และขั้นปลุกพลังเทพของชิ้นนั้น) — ยืนยัน?`))) return;
-      this.busyAct = true; const a = { uids: [...this.fzSel], slot: this.fzSlot };
+    const why = !r ? 'เลือกของก่อน' : n < need ? `ต้องอย่างน้อย ${need} ชิ้น` : !slotOk ? 'เลือกช่องของใหม่' : f === 'gold' ? 'ทองไม่พอ' : f ? 'หลอมไม่ได้' : !home ? 'ใช้ได้ในหมู่บ้านเท่านั้น' : '';
+    c.add(k.button(x + 10, y + h - 34, w - 20, 26, why || `🔥 หลอมรวม → ${r === FUSE_SLSET ? 'SL ⚜ / 🌈 SSL' : RARITY_NAMES[fuseOut(r)]}`, () => {
+      if (why || this.busyAct || !slotOk) return;
+      if (!confirm(tr(`🔥 ใส่ ${rn(r)} ${n} ชิ้น${sets && r !== FUSE_SLSET ? ` (ชิ้นเซ็ต ${sets})` : ''} + 💰 ${fuseGold(r).toLocaleString()}\nได้ ${r === FUSE_SLSET ? 'SL ⚜ ชิ้นเซ็ต (สุ่มเซ็ต สุ่มชิ้น ลุ้น 🌈 SSL)' : `${RARITY_NAMES[fuseOut(r)]} (${SLOT_TH[slotOk]})`} 1 ชิ้น\nของที่ใส่จะหายถาวร (รวม + และขั้นปลุกพลังเทพของชิ้นนั้น) — ยืนยัน?`))) return;
+      this.busyAct = true; const a = { uids: [...this.fzSel], slot: slotOk };
       const done = (res: unknown) => {
         this.busyAct = false;
         if (refused(res)) { sfx.error(); bus.emit(EV.TOAST, ({ away: 'ใช้ได้ในหมู่บ้านเท่านั้น', gold: 'ทองไม่พอ', equipped: 'ถอดออกก่อน (สวมอยู่)', blessed: 'ชิ้นที่ผนึกหัวใจเทพใส่ไม่ได้', closed: 'โรงหลอมรวมยังไม่เปิด', offline: 'ต่อเน็ตก่อน แล้วลองใหม่', timeout: 'เซิร์ฟเวอร์ไม่ตอบ — ลองใหม่อีกครั้ง' } as Record<string, string>)[(res as { refused: string }).refused] ?? 'หลอมไม่ได้', '#ff8a6a'); this.rebuild(); return; }
-        const o = res as { id: string; uid: number; set?: string };
-        sfx.upgradeOk(); bus.emit(EV.TOAST, `🔥 หลอมสำเร็จ! ได้ ${itemDef(o.id).name} [${RARITY_NAMES[fuseOut(r)]}]${o.set ? ` ⚜ ${SETS[o.set]?.name ?? ''}` : ''}`, hex(fuseOut(r)));
+        const o = res as { id: string; uid: number; set?: string; rar?: number }, or = o.rar ?? fuseOut(r);
+        sfx.upgradeOk(); bus.emit(EV.TOAST, `${or >= 6 ? '🌈 ' : ''}🔥 หลอมสำเร็จ! ได้ ${itemDef(o.id).name} [${RARITY_NAMES[or] ?? 'SSL'}]${o.set ? ` ⚜ ${SETS[o.set]?.name ?? ''}` : ''}`, hex(Math.min(or, RARITY_COLORS.length - 1)));
         this.fzSel = []; saveGame(s); bus.emit(EV.STATE_CHANGED); this.rebuild();
       };
       if (isOnline()) actServer('gearFuse', a).then(done); else done(act('gearFuse', a));
