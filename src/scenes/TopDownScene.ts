@@ -109,7 +109,7 @@ import { towerIntro, towerBanner, towerTrack, towerTrackOff, towerClearCard, tow
 import { VillagePodium } from '../world/villagePodium';
 import { FashionPlaza, plazaLamps, plazaLamp, plazaProp, type FRow } from '../world/fashionPlaza';
 import { Culler } from '../world/cull';
-import { ARENA, isArena, FPK, isFpk, FPK_LAND } from '../world/stages';
+import { ARENA, isArena, RELAX, isRelax, FPK, isFpk, FPK_LAND } from '../world/stages';
 import { FPK_NO_PAY, FPK_GATE } from '../systems/fpk';
 import { fpkFlag, FPK_SHIELD_MS } from '../systems/fpk';
 import { fontText, preloadPixFont } from '../world/dmgFont';
@@ -310,7 +310,7 @@ export function queueTd(sc: Phaser.Scene, o: { gv: boolean; room?: boolean; stag
   preloadFx2(sc, o.stageN || o.gv ? 'first' : 'village'); preloadPixFont(sc);   // guild village: raids / defence fight at once
   if (o.mount) preloadMounts(sc);
   if (!o.gv && !o.room && !o.stageN && !sc.textures.exists('monument')) { sc.load.image('monument', monumentPng); sc.load.image('temple_god', templePng); }   // (🗿 🏛 the village only)
-  if (o.stageN === ARENA) for (const [p, u] of Object.entries(DUEL_PNG)) { const k = 'duel_' + p.split('/').pop()!.replace('.webp', ''); if (!sc.textures.exists(k)) sc.load.image(k, u); }   // (⚔ the Golden Temple)
+  if (isArena(o.stageN)) for (const [p, u] of Object.entries(DUEL_PNG)) { const k = 'duel_' + p.split('/').pop()!.replace('.webp', ''); if (!sc.textures.exists(k)) sc.load.image(k, u); }   // (⚔ the Golden Temple)
   if (!o.gv && !o.room && !o.stageN) for (const [p, u] of Object.entries(PLZ_PNG)) { const k = 'plz_' + p.split('/').pop()!.replace('.webp', ''); if (!sc.textures.exists(k)) sc.load.image(k, u); }   // (👑 the plazas)
   if (o.gv || o.room) for (const [p, u] of Object.entries(ROOM_PNG)) if (!sc.textures.exists(baseName(p))) sc.load.image(baseName(p), u);
   const tiles: [string, string][] = [['td_tl1', tl1Wang], ['td_tl2', tl2Wang], ['td_tl3', tl3Wang], ['td_ft2', ft2Wang], ['td_ft3', ft3Wang], ['td_tl5', tl5Wang], ['td_tl6', tl6Wang], ['td_tl7', tl7Wang], ['td_tl8', tl8Wang], ['td_tl9', tl9Wang], ['td_tl10', tl10Wang], ['td_tl11', tl11Wang], ['td_tl12', tl12Wang], ['td_tl13', tl13Wang], ['td_tl14', tl14Wang], ['td_tl15', tl15Wang], ['td_tl16', tl16Wang], ['td_tl5w', tl5wWang], ['td_tl6w', tl6wWang]];
@@ -618,7 +618,7 @@ export class TopDownScene extends Phaser.Scene {
     // 🏳 (players 28 Nov: "there is no button to get out") a way out of the tower / the dungeon from anywhere in it
     if ((this.dungeon && this.inside < 0) || isArena(this.stageN) || isSky(this.stageN)) {
       document.getElementById('mc-exit')?.remove();
-      const b = document.createElement('button'); b.id = 'mc-exit'; b.textContent = `🏳 ${tr(isArena(this.stageN) ? 'ออกจากวิหาร' : this.tower ? 'ออกจากหอคอย' : 'ออกจากดันเจี้ยน')}`;
+      const b = document.createElement('button'); b.id = 'mc-exit'; b.textContent = `🏳 ${tr(isRelax(this.stageN) ? 'ออกจากห้อง' : isArena(this.stageN) ? 'ออกจากวิหาร' : this.tower ? 'ออกจากหอคอย' : 'ออกจากดันเจี้ยน')}`;
       b.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 54px);transform:translateX(-50%);z-index:7;border:1px solid #c8a04a;border-radius:10px;background:rgba(40,24,10,.85);color:#ffe7a0;font:700 12px system-ui;padding:4px 12px;cursor:pointer';
       b.onclick = () => {
         if (!this.sys.isActive() || this.portalCool > this.time.now + 9000) return;
@@ -2126,6 +2126,11 @@ export class TopDownScene extends Phaser.Scene {
       bus.emit(EV.TOAST, `🩸 ${tr('ดินแดนไร้กฎ: โหมดทดสอบดาเมจ PvP • ตีกันได้ทุกคน (ไม่มีปาร์ตี้) • มอนและบอสไม่ให้รางวัล • ออกได้ทางประตูเท่านั้น')}`, '#ff8a6a');
       saveGame(s); this.portalCool = this.time.now + 99999; this.cameras.main.fadeOut(250); this.time.delayedCall(260, () => showWait()); this.time.delayedCall(300, () => this.scene.restart({ stage: FPK })); return;
     }
+    if (isRelax(n)) {   // 🕊 the Relax room: open all the time, nothing drops
+      if (s.outfit === 'gather') s.outfit = 'hunt';
+      bus.emit(EV.TOAST, `🕊 ${tr('ห้องรีแลกซ์: ตีกันได้ทุกคน ตายแล้วไม่มีของตก เกิดใหม่ใน 5 วิ')}`, '#bfe8ff');
+      saveGame(s); this.portalCool = this.time.now + 99999; this.cameras.main.fadeOut(250); this.time.delayedCall(260, () => showWait()); this.time.delayedCall(300, () => this.scene.restart({ stage: RELAX })); return;
+    }
     if (isArena(n)) {   // 👑 the Golden Temple event: only while the back office has it open (the server checks too)
       void arenaStatus().then(st => {
         if (!st || st.phase === 'closed') { sfx.error(); bus.emit(EV.TOAST, '👑 อีเวนต์ PvP วิหารทองคำยังไม่เปิด — รอประกาศจากทีมงาน', '#ffb08a'); return; }
@@ -2536,6 +2541,7 @@ export class TopDownScene extends Phaser.Scene {
     if (this.tower) { const left = Math.max(0, Math.ceil((this.dEnd - this.time.now) / 1000)); return this.dDone ? `🗼 หอคอยชั้น ${TOWER_CUR.f} • ผ่านแล้ว!` : `🗼 หอคอยชั้น ${TOWER_CUR.f}${towerBossFloor(TOWER_CUR.f) ? ' 👑' : ''} • มอน Lv${this.st.level} • ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; }
     if (this.dungeon) { const left = Math.max(0, Math.ceil((this.dEnd - this.time.now) / 1000)); return this.dDone ? '⚔ ดันเจี้ยน • ผ่านแล้ว! ออกทางประตู' : `⚔ ดันเจี้ยน ${this.st.land.name} • คลื่น ${Math.min(this.dWave, DUNGEON_WAVES.length + 1)}/${DUNGEON_WAVES.length + 1} • ⏱ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; }
     if (isPvp(this.stageN)) return this.bv ? this.bv.title(Date.now()) : `⚔ สมรภูมิทีม • มอน Lv${this.st.level}`;
+    if (isRelax(this.stageN)) return '🕊 ห้องรีแลกซ์ • PvP ไม่มีของตก';
     if (isArena(this.stageN)) return '👑 วิหารทองคำ • อีเวนต์ PvP';
     if (isFpk(this.stageN)) return `🩸 ${FPK_LAND.name}${FPK_NO_PAY.on ? ` • 🧪 ${tr('สำหรับเทสดาเมจ ไม่มีรางวัลใดๆ')}` : ''} • Lv${this.st.level}${this.time.now - this.fpkIn < FPK_SHIELD_MS ? ` • 🛡 ${tr('โล่')} ${Math.ceil((FPK_SHIELD_MS - (this.time.now - this.fpkIn)) / 1000)}s` : ''}`;   // (was the village's name)
     if (isSky(this.stageN)) { const left = Math.max(0, Math.ceil((this.dEnd - this.time.now) / 1000)); return this.dDone ? `☁ ${tr('บันไดสู่สรวง ขั้น')} ${SKY_CUR.t} • ✔` : `☁ ${tr('บันไดสู่สรวง ขั้น')} ${SKY_CUR.t} • ${Math.min(this.dWave, SKY_WAVES)}/${SKY_WAVES}${this.dWave > SKY_WAVES ? ' 👑' : ''} • ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; }

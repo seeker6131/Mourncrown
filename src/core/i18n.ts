@@ -166,6 +166,12 @@ const EN: Record<string, string> = {
   'ยาเพิ่มพลัง': 'Strength Tonic', 'ยาเกราะเหล็ก': 'Ironhide Tonic', 'ยาปัญญา': 'Wisdom Tonic', 'นาน 30 นาที': 'for 30 min', 'วาร์ปกลับหมู่บ้าน...': 'Returning to the village...', 'ทำงานแล้ว': 'is active',
   'อาหารในคลัง': 'Food in store', 'วันนี้': 'today', 'ได้รับอาวุธเริ่มต้น:': 'Starter weapon received:',
   // ⚔ the team dungeon (director 11 Dec)
+  "🕊 PvP รีแลกซ์": "🕊 Relax PvP",
+  "🕊 ห้องรีแลกซ์ • PvP ไม่มีของตก": "🕊 Relax Room • PvP, nothing drops",
+  "ห้องรีแลกซ์": "Relax Room",
+  "🕊 ห้องรีแลกซ์": "🕊 Relax Room",
+  "ห้องรีแลกซ์: ตีกันได้ทุกคน ตายแล้วไม่มีของตก เกิดใหม่ใน 5 วิ": "Relax Room: fight anyone, nothing drops when you fall, back in 5 s",
+  "ตีกันได้ทุกคน • ตายแล้วไม่มีของตก • เปิดตลอด": "Fight anyone • nothing drops • always open",
   "15 ธ.ค.": "Dec 15",
   "บอสโลกประจำวัน": "Daily World Boss",
   "จบแล้ว — คุณได้อันดับ": "is over — you placed",

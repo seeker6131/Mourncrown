@@ -4,7 +4,7 @@ import { gN } from '../core/godScale';
 import { brRound, brNext } from '../systems/br';
 import { SKIN_BY_ID } from '../data/skins';
 import { claimMainQuest } from '../ui/questClaim';
-import { PVP, STAGES, ARENA, isArena, isFpk, FPK, mapName } from '../world/stages';
+import { PVP, STAGES, ARENA, RELAX, isArena, isFpk, FPK, mapName } from '../world/stages';
 import { fpkFlag, FPK_GATE } from '../systems/fpk';
 import { PVP_REQ, PVP_GATE } from '../systems/pvp';
 import { energyLeft, GATHER_FULL, GATHER_TAIL } from '../systems/economy';
@@ -1085,7 +1085,7 @@ ${tr('ตีกันได้ทุกคน')}`, 7.5, '#ffb0a0', { backgroundC
     let open = false;
     // (29 Nov: the HUD is rebuilt on a resize / map change — the old button's poll must stop, or it writes to a destroyed text)
     const gone = () => !t.scene || !t.active || !im.scene;
-    const poll = async () => { if (gone()) { ev.remove(); tw.remove(); g.destroy(); return; } const st = await arenaStatus(); if (gone()) return; const was = open; open = !!st && st.phase !== 'closed'; if (open && !was && !isArena((this.td as unknown as { stageN: number }).stageN)) this.arenaPopup(st?.pot ?? 0); t.setText(open ? (st!.phase === 'prep' ? tr('🟢 เข้าได้') : tr('⚔ สู้อยู่')) : 'Event PvP').setColor(open ? '#7aff8a' : '#ffe7a0'); tw.timeScale = open ? 2.2 : 1; g.setTint(open ? 0xffe07a : 0xffc84a); };
+    const poll = async () => { if (gone()) { ev.remove(); tw.remove(); g.destroy(); return; } const st = await arenaStatus(); if (gone()) return; const was = open; open = !!st && st.phase !== 'closed'; this.arenaOpen = open; if (open && !was && !isArena((this.td as unknown as { stageN: number }).stageN)) this.arenaPopup(st?.pot ?? 0); t.setText(open ? (st!.phase === 'prep' ? tr('🟢 เข้าได้') : tr('⚔ สู้อยู่')) : tr('🕊 PvP รีแลกซ์')).setColor(open ? '#7aff8a' : '#bfe8ff'); tw.timeScale = open ? 2.2 : 1; g.setTint(open ? 0xffe07a : 0xffc84a); };
     const ev = this.time.addEvent({ delay: 20000, loop: true, callback: () => void poll() }); void poll();
     t.once('destroy', () => { ev.remove(); tw.remove(); g.destroy(); });
   }
@@ -1120,7 +1120,9 @@ ${tr('ตีกันได้ทุกคน')}`, 7.5, '#ffb0a0', { backgroundC
       { title: '⚙ ระบบ', items: [{ key: 'wiki', label: 'Wiki', go: () => openWiki(), fb: 'ui_wiki' }, { key: 'full', label: 'เต็มจอ', go: () => this.toggleFullscreen(), fb: 'ui_fs' }, { key: 'gear', label: 'อื่นๆ', go: () => P.open('menu'), fb: 'ui_hud3' }] },
     ];
   }
-  arenaTap() { sfx.click(); (this.td as unknown as { enterStage(n: number): void }).enterStage(ARENA); }
+  /** (🕊 director 15 Dec) the event closed: the button takes the hero to the Relax room instead (open all the time) */
+  arenaOpen = false;
+  arenaTap() { sfx.click(); (this.td as unknown as { enterStage(n: number): void }).enterStage(this.arenaOpen ? ARENA : RELAX); }
   pvpTap() {
     const r = brRound(), td = this.td as unknown as { enterStage(n: number): void; stageN: number };
     if (r?.phase === 'lobby') { if (td.stageN !== PVP) td.enterStage(PVP); return; }

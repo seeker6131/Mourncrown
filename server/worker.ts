@@ -62,7 +62,7 @@ import { XMAS, XMAS_ID, XMAS_STEPS, XMAS_UNTIL, xmasOpen, xmasGive, xmasMe, xmas
 import { towerMonth } from '../src/systems/tower';
 import { MOUNTS } from '../src/data/mounts';
 import { isTeamDng, tdTeamK, tdDmgK, TD_BUFF, tdPartyOfRoom, TD_WAVES, TD_SECS } from '../src/systems/teamDungeon';
-import { isRaid, isHeaven, heavenStage, isWbMap, isArena, HEAVEN, HEAVEN_BANDS, HEAVEN_CH, isDivine, divStage } from '../src/world/stages';
+import { isRaid, isHeaven, heavenStage, isWbMap, isArena, isRelax, HEAVEN, HEAVEN_BANDS, HEAVEN_CH, isDivine, divStage } from '../src/world/stages';
 import { divinePower, divMapOf, divK, GOD_WEAPON, GOD_PIECE, pullGodPay, pullGod, dvToSlots, SSL_SERVER_WEEK, SSL_SET, sslAllowed, sslWeekLeft, sslTake } from '../src/systems/divine';
 import { LAND_SET } from '../src/data/sets';
 import { setBlocked } from '../src/systems/luckySet';
@@ -2066,17 +2066,20 @@ export class Room {
   }
   /** a hero is here (every position): in the list, its time counted; after the end: sent home */
   private async arenaSeen(ws: WebSocket, me: Who, now: number) {
+    if (isRelax(mapOfRoom(me.room))) { const a = this.relaxS; if (!a.names[me.id]) { a.names[me.id] = me.name; a.sp[me.id] = now; } return; }   // (🕊 the Relax room: no event, no score sent)
     const a = await this.arenaGet(now);
     if (!a) { try { ws.send(JSON.stringify({ t: 'aend', r: 0, champ: null, share: 0, n: 0, rows: [], home: 1 })); } catch { /* closing */ } return; }   // (closed: nobody stays)
     if (!a.names[me.id]) { a.names[me.id] = me.name; a.first[me.id] = now; a.sp[me.id] = now; await this.arenaOut(a, now, true); this.arenaSave(true); }
     a.last[me.id] = now; this.arenaSave(); await this.arenaOut(a, now);
   }
+  /** 🕊 the Relax room's own bookkeeping (in memory: nothing to pay, nothing to keep) */
+  relaxS: ArenaScore & { r: number; sp: Record<string, number> } = { r: -1, kills: {}, deaths: {}, names: {}, first: {}, last: {}, sp: {} };
   private async arenaMsg(ws: WebSocket, me: Who, m: Record<string, unknown>, now: number) {
-    const a = await this.arenaGet(now); if (!a) return;
+    const relax = isRelax(mapOfRoom(me.room)), a = relax ? this.relaxS : await this.arenaGet(now); if (!a) return;
     // (a fall is over after the respawn time even if the game's 'back in' was lost — never stuck unable to hit / be hit)
     if (me.dead && now - me.dead >= ARENA_RESPAWN_MS + 3000) { me.dead = 0; me.php = undefined; a.sp[me.id] = now - ARENA_SHIELD_MS + 1000; (ws as WSX).serializeAttachment(me); }
     if (m.t === 'ares') { if (me.dead && now - me.dead >= ARENA_RESPAWN_MS - 2000) { me.dead = 0; me.php = undefined; (ws as WSX).serializeAttachment(me); a.sp[me.id] = now; } return; }   // (back in after a fall)
-    if (arenaPhase({ start: a.r }, now) !== 'fight') return;   // (the 5 minutes to get ready: no hits)
+    if (!relax && arenaPhase({ start: a.r }, now) !== 'fight') return;   // (the 5 minutes to get ready: no hits)
     const meP = me.p as { x: number; y: number; hp: number } | undefined; if (!meP || me.dead || now - (a.sp[me.id] ?? 0) < ARENA_SHIELD_MS) return;
     const tgtId = String(m.to ?? ''), tw = this.all().find(x => x.a.id === tgtId); if (!tw || tgtId === me.id) return;
     const tg = tw.a, tp = tg.p as { x: number; y: number; hp: number } | undefined;
@@ -2095,6 +2098,7 @@ export class Room {
     tg.dead = now; tg.php = undefined; (tw.w as WSX).serializeAttachment(tg);
     a.kills[me.id] = (a.kills[me.id] ?? 0) + 1; a.deaths[tg.id] = (a.deaths[tg.id] ?? 0) + 1; a.names[me.id] ??= me.name; a.names[tg.id] ??= tg.name;
     this.send({ t: 'pkill', id: tg.id, name: tg.name, by: me.id, kname: me.name, arena: 1 });
+    if (relax) return;   // (🕊 nothing kept, nothing paid)
     this.arenaSave(true); await this.arenaOut(a, now, true);
   }
   /** the opening is over: the crown, the pot by mail (once each), everyone sent home */
@@ -2342,7 +2346,7 @@ export class Player {
     if (!fn) return { r: { refused: 'action' }, own: {} };
     // the test buttons (free VIP / diamonds / levels / kits / unlock-all) work only for the admin accounts (server/cf.json)
     if ((name === 'dev' || name === 'devTest') && !(this.env.ADMINS ?? '').split(',').includes(this.id)) return { r: { refused: 'dev' }, own: {} };
-    if (name === 'enterMap' && isArena(Number((args as { n?: number })?.n)) && this.arenaClosed) return { r: { refused: 'closed' }, own: {} };   // (⚔ the Golden Temple: only while the admin has it open — checked just before, run() is not async)
+    if (name === 'enterMap' && isArena(Number((args as { n?: number })?.n)) && !isRelax(Number((args as { n?: number })?.n)) && this.arenaClosed) return { r: { refused: 'closed' }, own: {} };   // (⚔ the Golden Temple: only while the admin has it open — checked just before, run() is not async)
     if (!(this.env.ADMINS ?? '').split(',').includes(this.id)) delete st.tdUnlockAll;
     // (going home — enterMap 0, also sent when the trip starts on a monster map and the hero recalls — is not playing again)
     if ((st as { off?: { end?: number } }).off?.end && OFF_STOP.has(name) && !(name === 'enterMap' && !Number((args as { n?: number } | null)?.n))) {
@@ -3373,7 +3377,7 @@ export class Player {
       : m.name.startsWith('party') ? { r: await this.party(m.name, (m.args ?? {}) as Record<string, unknown>), own: {} }
       : m.name === 'tdEnter' ? await this.tdEnter((m.args ?? {}) as Record<string, unknown>)
       : m.name === 'tdScroll' ? await this.tdScroll()
-      : gid && GUILD_ACTS.has(m.name) ? await this.guildAct(gid, m.name, m.args) : (this.arenaClosed = m.name === 'enterMap' && isArena(Number((m.args as { n?: number })?.n)) && !isAdminId(this.env, this.id) ? arenaPhase(await arenaOf(this.env), Date.now()) === 'closed' : false, this.run(m.name, m.args));
+      : gid && GUILD_ACTS.has(m.name) ? await this.guildAct(gid, m.name, m.args) : (this.arenaClosed = m.name === 'enterMap' && isArena(Number((m.args as { n?: number })?.n)) && !isRelax(Number((m.args as { n?: number })?.n)) && !isAdminId(this.env, this.id) ? arenaPhase(await arenaOf(this.env), Date.now()) === 'closed' : false, this.run(m.name, m.args));
     this.eAdd(m.name, eb);
     if (m.name === 'kill') { await this.sboxGrant(out); await this.sslGrant(out); }
     if (m.name === 'dungeonClear') await this.luckyGrant(out);

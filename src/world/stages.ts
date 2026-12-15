@@ -152,10 +152,15 @@ export const inWbArena = (x: number, y: number, W: number, H: number, k = 1) => 
 export const isWbMap = (n: number) => n === WBOSS_N;
 /** ⚔ the Golden Temple free-for-all (systems/arena.ts): open all the time, any level, no monsters */
 export const ARENA = 800;
-export const isArena = (n: number) => n === ARENA;
+/** 🕊 the Relax room (director 15 Dec: "kill each other freely, nothing drops"): the temple's free-for-all, open all the time — no
+ *  event, no score, no prizes, back in 5 s; nothing is lost */
+export const RELAX = 810;
+export const isRelax = (n: number) => n === RELAX;
+export const isArena = (n: number) => n === ARENA || n === RELAX;
 export const WB_LAND: Land = { id: 'wboss', name: 'บัลลังก์ราชันย์', ground: 'heaven', boss: M('bs7', 'mourncrown', 'ราชันย์มงกุฎไว้ทุกข์', 192), mobs: [] };
 export const ARENA_LAND: Land = { id: 'arena', name: 'วิหารทองคำ', ground: 'heaven', boss: M('bs7', 'mourncrown', 'ราชันย์มงกุฎไว้ทุกข์', 192), mobs: [] };
-export const arenaStage = (level: number): Stage => ({ n: ARENA, land: ARENA_LAND, level: Math.max(1, Math.min(100, level)), req: 1, count: 0, boss: false, minRar: 0, mf: 0 });
+export const RELAX_LAND: Land = { ...ARENA_LAND, id: 'relax', name: 'ห้องรีแลกซ์' };
+export const arenaStage = (level: number, n = ARENA): Stage => ({ n, land: n === RELAX ? RELAX_LAND : ARENA_LAND, level: Math.max(1, Math.min(100, level)), req: 1, count: 0, boss: false, minRar: 0, mf: 0 });
 export const wbossStage = (level: number): Stage => ({ n: WBOSS_N, land: WB_LAND, level: Math.max(1, Math.min(100, level)), req: 1, count: 0, boss: false, minRar: 0, mf: 0 });
 /** 🩸 Free PK (ดินแดนไร้กฎ — director 1 Dec, players Hizeds / BaNaNa: "a special map, better EXP / gold / drops, but free PK"):
  *  any level, open all the time, everyone may strike everyone (no party, no teams). The monsters are at the hero's own level
@@ -171,7 +176,7 @@ const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 /** a map as players read it (25 Nov: world chat said "map 500" for the Fallen Heaven; director 3 Dec: "a map name is never a
  *  number") — the special maps by name, a farming map by its land + I–X ("ป่าหมอก IV"), never "แผนที่ 500" */
 export function mapName(n: number) {
-  return isTeamMap(n) ? '⚔ ' + TD_LANDS[n - 561].name : isDivine(n) ? '🌑 ' + DIV_LANDS[divIdx(n)].name : isSky(n) ? `☁ บันไดสู่สรวง ขั้น ${SKY_CUR.t}` : n === HEAVEN ? HEAVEN_LAND.name : n === WILD ? 'ป่าดงดิบ' : n === 400 ? 'สนามรบ' : n === WBOSS_N ? '🌋 บอสโลก' : n === ARENA ? '⚔ วิหารทองคำ' : n === FPK ? '🩸 ดินแดนไร้กฎ' : n === TOWER ? `🗼 หอคอยชั้น ${TOWER_CUR.f}` : n === 300 ? 'ป้องกันหมู่บ้าน' : n >= 1 && n <= STAGES.length ? `${STAGES[n - 1].land.name} ${ROMAN[(n - 1) % 10]}` : 'ดินแดนลึกลับ';
+  return isTeamMap(n) ? '⚔ ' + TD_LANDS[n - 561].name : isDivine(n) ? '🌑 ' + DIV_LANDS[divIdx(n)].name : isSky(n) ? `☁ บันไดสู่สรวง ขั้น ${SKY_CUR.t}` : n === HEAVEN ? HEAVEN_LAND.name : n === WILD ? 'ป่าดงดิบ' : n === 400 ? 'สนามรบ' : n === WBOSS_N ? '🌋 บอสโลก' : n === RELAX ? '🕊 ห้องรีแลกซ์' : n === ARENA ? '⚔ วิหารทองคำ' : n === FPK ? '🩸 ดินแดนไร้กฎ' : n === TOWER ? `🗼 หอคอยชั้น ${TOWER_CUR.f}` : n === 300 ? 'ป้องกันหมู่บ้าน' : n >= 1 && n <= STAGES.length ? `${STAGES[n - 1].land.name} ${ROMAN[(n - 1) % 10]}` : 'ดินแดนลึกลับ';
 }
 /** 💪 harder than a normal map of the same level (director 23 Nov: "monsters strong"); its boss far harder */
 export const HEAVEN_MON = { hp: 1.35, atk: 1.25 }, HEAVEN_BOSS = { hp: 3, atk: 1.6 };
@@ -209,7 +214,7 @@ export function towerLand(f: number): Land {
 /** the monsters' level on a floor (1 → Lv4, 50 → Lv57, 100 → Lv110) */
 export const towerLevel = (f: number) => Math.round(3 + f * 1.07);
 export const towerStage = (f: number): Stage => ({ n: TOWER, land: towerLand(f), level: towerLevel(f), req: 1, count: 0, boss: towerBossFloor(f), minRar: f >= 60 ? 2 : f >= 30 ? 1 : 0, mf: 20 + f });
-export const stageOf = (n: number, level: number): Stage => isTeamMap(n) ? tdStage(n, level) : isDivine(n) ? divStage(n) : isSky(n) ? skyStage(SKY_CUR.t) : n === WILD ? wildStage(level) : isTower(n) ? towerStage(TOWER_CUR.f) : isDungeon(n) ? dungeonStage(n - DUNGEON, level) : isRaid(n) ? raidStage(level) : isPvp(n) ? pvpStage(level) : isWbMap(n) ? wbossStage(level) : isArena(n) ? arenaStage(level) : isFpk(n) ? fpkStage(level) : isHeaven(n) ? heavenStage(heavenLevel(heavenBand(level), [level])) : STAGES[n - 1];
+export const stageOf = (n: number, level: number): Stage => isTeamMap(n) ? tdStage(n, level) : isDivine(n) ? divStage(n) : isSky(n) ? skyStage(SKY_CUR.t) : n === WILD ? wildStage(level) : isTower(n) ? towerStage(TOWER_CUR.f) : isDungeon(n) ? dungeonStage(n - DUNGEON, level) : isRaid(n) ? raidStage(level) : isPvp(n) ? pvpStage(level) : isWbMap(n) ? wbossStage(level) : isArena(n) ? arenaStage(level, n) : isFpk(n) ? fpkStage(level) : isHeaven(n) ? heavenStage(heavenLevel(heavenBand(level), [level])) : STAGES[n - 1];
 /** mine pits of the Deepwild: each pit has its own ore, rare gem and the level needed to dig there */
 export const PITS = [
   { ore: 'ore_iron', gem: 'gem_emerald', req: 1, name: 'เหมืองเหล็ก' },
