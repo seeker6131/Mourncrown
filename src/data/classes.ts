@@ -21,7 +21,7 @@ export const FORM_LEVEL = [1, 10, 40, 80, 100];
  *  best of them, never above 92% of the assassin's — measured in tests/classBalance.test.ts */
 export const CLS_DMG_K: Partial<Record<string, number[]>> = {
   archer: [1, 1.1, 1.2, 1.18, 1],
-  mage: [1, 1.09, 1.12, 1.04, 1.15],
+  mage: [1, 1.09, 1.12, 1, 1],
   cleric: [1, 1.58, 1.45, 1.25, 1.8],
 };   // (form 5, the god-like set, at Lv100 — director 22 Nov)
 
