@@ -9,3 +9,4 @@ __pycache__/
 server/.build/
 handoff/
 handoff_out/
+vite.config.ts.timestamp-*.mjs
