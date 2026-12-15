@@ -55,7 +55,7 @@ import { applyKill, payOf } from '../systems/rewards';
 import { gatherReward, brew, type Vein, brewMany } from '../systems/alchemy';
 import { derive } from '../systems/stats';
 import { addItem, countItem, removeItem, sellUid, sellJunk, tryUpgrade, dismantle, disBag, sellBag, sellPrice, equip, unequipUid, useItem } from '../systems/inventory';
-import { dismantleYield, disMatch, autoDis, sellMatch } from '../systems/lootOpt';
+import { dismantleYield, disMatch, autoDis, sellMatch, lootOptFrom } from '../systems/lootOpt';
 import { luckyReady, setBlocked, LUCKY_TRY } from '../systems/luckySet';
 import { spinWheel, openPick, WHEEL_OPEN } from '../systems/wheel';
 import { spinDiamond, starTrade, DWHEEL_OPEN } from '../systems/diamondWheel';
@@ -567,8 +567,10 @@ export const handlers = {
   },
   dismantle: (s: GameState, a: { uid: number }) => (atStake(s, a.uid) ? null : dismantle(s, a.uid)),
   /** 👑 (VIP) dismantle every bag item the loot settings say to dismantle (systems/inventory.ts disBag) */
-  disBag: (s: GameState, _a: unknown, c: Ctx) => vipActive(s, c.now) ? disBag(s, c.now) : no('vip'),
-  sellBag: (s: GameState, _a: unknown, c: Ctx) => vipActive(s, c.now) ? sellBag(s, c.now) : no('vip'),   // (💰 VIP: sell the bag by the settings)
+  disBag: (s: GameState, a: { lo?: unknown } | undefined, c: Ctx) => { if (!vipActive(s, c.now)) return no('vip'); lootOptFrom(s, a?.lo); return disBag(s, c.now); },
+  /** 📦 the loot settings changed: the server has them now, not with the next save a minute later (player ผัดไข่เค็ม 15 Dec) */
+  lootSet: (s: GameState, a: { lo?: unknown } | undefined) => { lootOptFrom(s, a?.lo); return { ok: true }; },
+  sellBag: (s: GameState, a: { lo?: unknown } | undefined, c: Ctx) => { if (!vipActive(s, c.now)) return no('vip'); lootOptFrom(s, a?.lo); return sellBag(s, c.now); },   // (💰 VIP: sell the bag by the settings)
   equip: (s: GameState, a: { uid: number }) => equip(s, a.uid),
   unequip: (s: GameState, a: { uid: number }) => unequipUid(s, a.uid),
   useItem: (s: GameState, a: { uid: number }, c: Ctx) => {

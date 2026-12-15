@@ -1388,7 +1388,7 @@ export class Panels implements GuildHost {
           if (r === 4 && v === 'dis' && !confirm(tr('ย่อย Legend อัตโนมัติ? ของ Legend ที่เก็บได้จะกลายเป็นเศษมานาทันที เอาคืนไม่ได้ • SL ไม่ย่อยเสมอ'))) return;
           if (r === 4 && v === 'sell' && !confirm(tr('ขาย Legend อัตโนมัติ? ของ Legend ที่เก็บได้จะถูกขายร้านเป็นทองทันที เอาคืนไม่ได้ • SL ไม่ขายเสมอ'))) return;
           if (!setLootState(s, r, v)) { sfx.error(); return; }
-          sfx.click(); saveGame(s); this.rebuild();
+          sfx.click(); saveGame(s); act('lootSet', { lo: (s as { lootOpt?: unknown }).lootOpt }); this.rebuild();
         });
         c.add(z);
       });
@@ -1409,7 +1409,7 @@ export class Panels implements GuildHost {
       g.fillStyle(on ? (v ? 0x5a3a7a : 0x2a5a3a) : 0x1a120b, 0.95).fillRoundedRect(bx, sy, sw, 18, 4).lineStyle(on ? 2 : 1, on ? GOLD : GOLD_D, 1).strokeRoundedRect(bx, sy, sw, 18, 4);
       c.add(k.text(bx + sw / 2, sy + 3, `${on ? '● ' : ''}${t}`, 8.5, on ? '#ffffff' : '#bfae8a').setOrigin(0.5, 0));
       if (on) return;
-      const z = ui.add.zone(bx, sy, sw, 18).setOrigin(0).setInteractive(); z.on('pointerup', () => { toggleDisSet(s); sfx.click(); saveGame(s); this.rebuild(); }); c.add(z);
+      const z = ui.add.zone(bx, sy, sw, 18).setOrigin(0).setInteractive(); z.on('pointerup', () => { toggleDisSet(s); sfx.click(); saveGame(s); act('lootSet', { lo: (s as { lootOpt?: unknown }).lootOpt }); this.rebuild(); }); c.add(z);
     });
     // the bag now: how full, what fills it, and one button to dismantle what the settings say (gear picked up earlier stays otherwise)
     const by = sy + 26, used = s.inventory.length, cap = invSize(s), full = used >= cap * 0.85;
@@ -1422,14 +1422,14 @@ export class Panels implements GuildHost {
     c.add(k.button(x + W - 18 - bwid * 2 - 6, by + 8, bwid, 34, sl.length ? `💰 ขายในกระเป๋า ${sl.length} ชิ้น` : '💰 ไม่มีของให้ขาย', () => {   // (💰 director 13 Dec)
       const gold = sl.reduce((a, it) => a + sellPrice(it) * it.qty, 0);
       if (!confirm(tr(`ขายอุปกรณ์ในกระเป๋า ${sl.length} ชิ้น ตามที่ตั้งไว้? (ไม่รวมของที่ใส่อยู่ / ตีบวกแล้ว / SL) ได้ทอง ${gold.toLocaleString()} • ขายแล้วเอาคืนไม่ได้`))) return;
-      const r = act('sellBag', {}) as { n?: number; gold?: number } | null;
+      const r = act('sellBag', { lo: (s as { lootOpt?: unknown }).lootOpt }) as { n?: number; gold?: number } | null;
       if (r && r.n) { sfx.upgradeOk(); bus.emit(EV.TOAST, `💰 ขายแล้ว ${r.n} ชิ้น ได้ทอง ${(r.gold ?? 0).toLocaleString()}`, '#ffd84a'); saveGame(s); bus.emit(EV.STATE_CHANGED); this.rebuild(); }
       else { sfx.error(); }
     }, { size: 8.5, color: sl.length ? 0x6a5a1a : 0x3a3a3a, disabled: !sl.length }));
     c.add(k.button(x + W - 18 - bwid, by + 8, bwid, 34, list.length ? `♻ ย่อยในกระเป๋า ${list.length} ชิ้น` : '♻ ไม่มีของให้ย่อย', () => {
       const yd = list.reduce((a, it) => { const d = dismantleYield(itemDef(it.id).rarity); return { n: a.n + d.shards, c: a.c + d.cores }; }, { n: 0, c: 0 });
       if (!confirm(tr(`ย่อยอุปกรณ์ในกระเป๋า ${list.length} ชิ้น ตามที่ตั้งไว้? (ไม่รวมของที่ใส่อยู่ / ตีบวกแล้ว / SL) ได้เศษมานา ${yd.n}${yd.c ? ` แก่นโบราณ ${yd.c}` : ''} • ย่อยแล้วเอาคืนไม่ได้`))) return;
-      const r = act('disBag', {}) as { n?: number; shards?: number; cores?: number } | null;
+      const r = act('disBag', { lo: (s as { lootOpt?: unknown }).lootOpt }) as { n?: number; shards?: number; cores?: number } | null;
       if (r && r.n) { sfx.upgradeOk(); bus.emit(EV.TOAST, `♻ ย่อยแล้ว ${r.n} ชิ้น ได้เศษมานา x${r.shards}${r.cores ? ` แก่นโบราณ x${r.cores}` : ''}`, '#c89aff'); saveGame(s); bus.emit(EV.STATE_CHANGED); this.rebuild(); }
       else { sfx.error(); }
     }, { size: 9, color: list.length ? 0x5a3a7a : 0x3a3a3a, disabled: !list.length }));

@@ -20,6 +20,13 @@ export const lootOpt = (s: GameState): LootOpt => {
   return { keep: list(o.keep, k => k <= 0 ? [] : LOOT_RARS.filter(r => r >= k), [...LOOT_RARS, 5]), dis, sell: list(o.sell, () => [], DIS_RARS).filter(r => !dis.includes(r)), disSet: !!o.disSet };
 };
 /** 🧭 what happens to dropped gear of one rarity (director 29 Nov: one clear choice per rarity instead of two tick lists) */
+/** 🛡 (player ผัดไข่เค็ม 15 Dec: "pressed sell, nothing sold — only after reopening the game") the settings ride WITH the bag
+ *  sell / dismantle action: the save that carries them may reach the server after it. A player's own setting (lootOpt is one
+ *  of the save's client keys anyway), read back through lootOpt() so a junk value comes out clean. */
+export function lootOptFrom(s: GameState, lo: unknown) {
+  if (!lo || typeof lo !== 'object') return;
+  (s as GameState & { lootOpt?: LootOpt }).lootOpt = lootOpt({ lootOpt: lo } as unknown as GameState);
+}
 export type LootSt = 'keep' | 'dis' | 'sell' | 'skip';
 export function lootState(s: GameState, rar: number): LootSt {
   if (rar >= 5) return 'keep';

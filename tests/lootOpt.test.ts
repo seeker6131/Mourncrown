@@ -105,4 +105,14 @@ describe('💰 VIP auto-sell (director 13 Dec)', () => {
     expect(s.inventory.map(i => i.uid)).toEqual([902, 903, 904, 905, 906]);
     expect(sellBagList(startNewGame(), ctx.now)).toEqual([]);
   });
+  it('the settings ride with the button: the server sells by them even before the save arrives (ผัดไข่เค็ม 15 Dec)', () => {
+    const dev = vip(), srv = vip(); dev.inventory = []; srv.inventory = [];
+    for (const s of [dev, srv]) s.inventory.push({ uid: 911, id: gearId, qty: 1, upg: 0, rar: 2 } as never);
+    setLootState(dev, 2, 'sell');   // (changed on the device; the server still has "keep")
+    expect(sellBagList(srv, ctx.now)).toEqual([]);
+    const r = handlers.sellBag(srv as never, { lo: (dev as { lootOpt?: unknown }).lootOpt }, ctx as never) as { n: number };
+    expect(r.n).toBe(1); expect(srv.inventory.length).toBe(0);
+    handlers.lootSet(srv as never, { lo: { keep: 'junk', dis: [99, 'x'], sell: {}, disSet: 'yes' } }, ctx as never);   // (junk comes out clean)
+    expect(lootOpt(srv).sell).toEqual([]); expect(lootOpt(srv).dis).toEqual([]);
+  });
 });
