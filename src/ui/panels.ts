@@ -336,8 +336,8 @@ export class Panels implements GuildHost {
     const gx = ex + 122, gy = ey + 24;
     // tabs: items / mounts / followers (director: use and take off right from the bag)
     // (director 28 Nov: "an aura tab in the bag — wear and take off like the rest")
-    ([['items', '🎒 ไอเทม'], ['mounts', '🐎 พาหนะ'], ['pets', '⛈ ผู้ติดตาม'], ['auras', '💫 ออร่า']] as const).forEach(([id, label], i) => c.add(k.button(gx + i * 56, ey - 2, 54, 20, label, () => { this.bagTab = id; this.rideSel = ''; this.rebuild(); }, { size: 7, color: this.bagTab === id ? 0x6a4a10 : 0x2a1d12 })));
-    c.add(k.button(gx + 4 * 56, ey - 2, 54, 20, '💎 สกิน', () => { sfx.click(); this.close(); openSkinGacha(); }, { size: 7.5, color: 0x5a2a6a }));   // (💎 director 25 Nov: a skin tab by the bag — wear / take off)
+    ([['items', '🎒 ไอเทม'], ['mounts', '🐎 พาหนะ'], ['pets', '⛈ ผู้ติดตาม'], ['auras', '💫 ออร่า']] as const).forEach(([id, label], i) => c.add(k.button(gx + i * 50, ey - 2, 48, 20, label, () => { this.bagTab = id; this.rideSel = ''; this.rebuild(); }, { size: 6.5, color: this.bagTab === id ? 0x6a4a10 : 0x2a1d12 })));
+    c.add(k.button(gx + 4 * 50, ey - 2, 48, 20, '💎 สกิน', () => { sfx.click(); this.close(); openSkinGacha(); }, { size: 6.5, color: 0x5a2a6a }));   // (5 tabs = the grid's width: the 5th ran under the item card — director 15 Dec)   // (💎 director 25 Nov: a skin tab by the bag — wear / take off)
     if (this.bagTab !== 'items') { this.bagRides(c, g, gx, gy, x + W - 14 - gx, H - 44 - 24); return; }
     const view = sortItems(s.inventory);   // (↕ the chosen order — only how it is shown)
     for (let j = 0; j < Math.min(per, N - this.bagPage * per); j++) {
@@ -483,6 +483,7 @@ export class Panels implements GuildHost {
     const h = Math.min(VH - 30, txt.height + 66), x = (ui.VW - w) / 2, y = (VH - h) / 2, g = ui.add.graphics();
     g.fillStyle(0x16100a, 0.98).fillRoundedRect(x, y, w, h, 8).lineStyle(2, RARITY_COLORS[rr], 1).strokeRoundedRect(x, y, w, h, 8);
     cont.add([dim, g, this.ico(x + 24, y + 24, `icon_${def.icon}`, 32), k.text(x + 46, y + 10, `${def.name}${it.upg ? ' +' + it.upg : ''}${it.qty > 1 ? ' x' + it.qty : ''}`, 10.5, col, { wordWrap: { width: w - 56 } }), txt.setPosition(x + 12, y + 46), k.text(x + w / 2, y + h - 14, 'แตะเพื่อปิด', 7, '#8a7a60').setOrigin(0.5)]);
+    this.fitScroll(cont, txt, x + 12, y + 46, w - 24, y + h - 18);   // (a long card: scrolls inside, never past the screen — director 15 Dec)
     dim.on('pointerup', () => cont.destroy()); this.infoCard?.destroy(); this.infoCard = cont;
   }
   itemDetail(c: Phaser.GameObjects.Container, g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number, mode: 'bag' | 'sell' | 'smith') {
@@ -526,8 +527,8 @@ export class Panels implements GuildHost {
     }
     info += (info ? '\n' : '') + def.desc;
     if (mode === 'bag') info += '\n\n' + itemGuide(it).join('\n');   // (📖 what it is for / where it comes from / what the shop pays — director 22 Nov)
-    c.add(k.text(x + 6, y + (gearKind(it) ? 46 : 42), info, 8, '#e8dcc0', { wordWrap: { width: w - 12 }, lineSpacing: 2 }));
-    let by = y + h - 26;
+    const infoY = y + (gearKind(it) ? 46 : 42), infoT = k.text(x + 6, infoY, info, 8, '#e8dcc0', { wordWrap: { width: w - 12 }, lineSpacing: 2 }); c.add(infoT);
+    let by = y + h - 26, capY = 0;   // (capY: where the text must stop — the buttons / the forge's parts below)
     const bw = w - 12;
     const btn = (label: string, cb: () => void, color?: number, disabled = false) => {
       c.add(k.button(x + 6, by, bw, 22, label, cb, { size: 9, color, disabled }));
@@ -598,7 +599,7 @@ export class Panels implements GuildHost {
           // 🔥 fusion: spare gear sacrificed for luck (systems/fusion.ts) — slots by the forge's level; luck shown as a meter, never a number
           const awake = it.upg >= MAX_UPGRADE, slots = awake ? 0 : fuseSlots(s), sure = upgradeChance(it.upg) >= 1;   // (💠 awakening: no fusion)
           if (slots && !sure) {
-            const fy = y + h - 150, bonus = fuseBonus(s, this.fodder, it.uid), fz = 24;
+            const fy = y + h - 150; capY = fy - 2; const bonus = fuseBonus(s, this.fodder, it.uid), fz = 24;
             c.add(k.text(x + 6, fy, '🔥 สังเวยของ (เพิ่มโชค)', 8.5, '#ffb070'));
             for (let i = 0; i < slots; i++) {
               const sx = x + 6 + i * (fz + 4), sy = fy + 14, u = this.fodder[i], f = u !== undefined ? s.inventory.find(q => q.uid === u) : undefined;
@@ -611,7 +612,7 @@ export class Panels implements GuildHost {
             const mw = w - 12, my = fy + 44, r = bonus / FUSE_CAP;
             g.fillStyle(0x0a0705, 1).fillRoundedRect(x + 6, my, mw, 8, 3).fillStyle(r >= 1 ? 0xffd84a : 0x9fffb0, 1).fillRoundedRect(x + 6, my, Math.max(0, mw * r), 8, 3);
             c.add(k.text(x + 6, my + 10, `🍀 โชค: ${r <= 0 ? 'ปกติ' : r < 0.4 ? 'เพิ่มขึ้นเล็กน้อย' : r < 0.8 ? 'เพิ่มขึ้นมาก' : 'เต็มที่!'}`, 7.5, r > 0 ? '#9fffb0' : '#a89878'));
-          } else if (awake) c.add(k.text(x + 6, y + h - 120, '💠 ปลุกพลัง SL (+11 ถึง +15): ยากมาก — ล้มเหลวไม่ลดระดับ เสียแค่วัตถุดิบ', 7.5, '#c8a8ff', { wordWrap: { width: w - 12 } }));
+          } else if ((capY = y + h - 122) && awake) c.add(k.text(x + 6, y + h - 120, '💠 ปลุกพลัง SL (+11 ถึง +15): ยากมาก — ล้มเหลวไม่ลดระดับ เสียแค่วัตถุดิบ', 7.5, '#c8a8ff', { wordWrap: { width: w - 12 } }));
           else if (!slots) c.add(k.text(x + 6, y + h - 120, '🔥 สร้างโรงหลอมเพื่อสังเวยของเพิ่มโชค', 7.5, '#a89878', { wordWrap: { width: w - 12 } }));
           // (director 23 Nov) the chance is shown: the step's own + what earlier failures added + the fusion luck
           { const pc = Math.round(upgradeChanceOf(it, awake ? 0 : fuseBonus(s, this.fodder, it.uid)) * 100), extra = Math.round(upgradeChanceOf(it) * 100) - Math.round(upgradeChance(it.upg) * 100);
@@ -624,9 +625,29 @@ export class Panels implements GuildHost {
         }
       }
     }
+    this.fitScroll(c, infoT, x + 6, infoY, w - 12, Math.min(capY || Infinity, mode === 'sell' ? by + 1 : by + 23));   // (🐞 director 15 Dec: a long item's text ran under the buttons and out of the window)
   }
 
   fodder: number[] = []; fusePick = false; fuseConfirm = false;
+  /** (director 15 Dec: "no text out of any window") a text taller than its room: a size smaller, then it scrolls — drag or
+   *  the wheel, ▲▼ shows there is more */
+  fitScroll(c: Phaser.GameObjects.Container, t: Phaser.GameObjects.Text, x: number, top: number, w: number, limit: number) {
+    const avail = limit - top; if (!(avail > 10) || t.height <= avail) return;
+    t.setFontSize('7.5px'); if (t.height <= avail) return;
+    const lines = t.getWrappedText(), lh = t.height / Math.max(1, lines.length), n = Math.max(1, Math.floor((avail - 10) / lh)), max = Math.max(0, lines.length - n);
+    t.setWordWrapWidth(null as unknown as number);
+    let off = 0;
+    const more = this.k.text(x + w, limit, '', 7, '#ffd84a').setOrigin(1, 1); c.add(more);
+    const show = () => { t.setText(lines.slice(off, off + n).join('\n')); more.setText(`${off > 0 ? '▲' : ''}${off < max ? '▼' : ''} ${tr('เลื่อนดูต่อ')}`); };
+    const z = this.ui.add.zone(x, top, w, avail).setOrigin(0).setInteractive(); c.add(z);
+    let y0: number | null = null, o0 = 0;
+    const go = (v: number) => { const nv = Math.max(0, Math.min(max, v)); if (nv !== off) { off = nv; show(); } };
+    z.on('pointerdown', (p: Phaser.Input.Pointer) => { y0 = p.y; o0 = off; });
+    z.on('pointermove', (p: Phaser.Input.Pointer) => { if (y0 !== null && p.isDown) go(o0 + Math.round((y0 - p.y) / 12)); });
+    z.on('pointerup', () => { y0 = null; }); z.on('pointerout', () => { y0 = null; });
+    z.on('wheel', (_p: unknown, _dx: number, dy: number) => go(off + Math.sign(dy) * 2));
+    show();
+  }
   doUpgrade(uid: number) {
     const it = S().inventory.find(i => i.uid === uid), fodder = it && upgradeChance(it.upg) < 1 ? [...this.fodder] : [];
     if (it && it.upg >= MAX_UPGRADE) {   // (director 4 Dec: every step past +10 says what it costs and gives)

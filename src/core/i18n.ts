@@ -166,6 +166,7 @@ const EN: Record<string, string> = {
   'ยาเพิ่มพลัง': 'Strength Tonic', 'ยาเกราะเหล็ก': 'Ironhide Tonic', 'ยาปัญญา': 'Wisdom Tonic', 'นาน 30 นาที': 'for 30 min', 'วาร์ปกลับหมู่บ้าน...': 'Returning to the village...', 'ทำงานแล้ว': 'is active',
   'อาหารในคลัง': 'Food in store', 'วันนี้': 'today', 'ได้รับอาวุธเริ่มต้น:': 'Starter weapon received:',
   // ⚔ the team dungeon (director 11 Dec)
+  "เลื่อนดูต่อ": "scroll for more",
   "✅ ต่อไปนี้มีตัวตรวจอัตโนมัติทุกครั้งก่อนอัพ: อาชีพเดียวกัน ใส่ของเหมือนกัน = เลขเท่ากันทุกไอดี • ตีบวกมากกว่า = แรงกว่าเสมอ • ทุกออปชั่นต้องมีผลจริง": "✅ From now on an automatic check runs before every update: same class + same gear = the same numbers on every ID • more upgrades = always stronger • every line must really work",
   "✅ พลังรบคิดใหม่ ทุกอาชีพน้ำหนักเท่ากัน (ตัวเลขพลังรบจะเปลี่ยน ดาเมจตีมอนไม่เปลี่ยน) • หลบใช้ได้จริงใน PvP แล้ว": "✅ Power recounted, every class weighted the same (the power number changes; damage on monsters does not) • dodge really works in PvP now",
   "✅ แก้แล้ว: ค่าโจมตีทุกตัวบนของ (ค่าของ + ออปชั่น) เข้าค่าที่อาชีพใช้จริง — สายเวท = MATK อาชีพอื่น = ATK • หน้าสเตตัสโชว์เฉพาะค่าที่ใช้": "✅ Fixed: every attack number on gear (its own + rolled lines) now goes to the stat the class really uses — magic line = MATK, every other class = ATK • the stats window shows only that one",
