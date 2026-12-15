@@ -166,6 +166,11 @@ const EN: Record<string, string> = {
   'ยาเพิ่มพลัง': 'Strength Tonic', 'ยาเกราะเหล็ก': 'Ironhide Tonic', 'ยาปัญญา': 'Wisdom Tonic', 'นาน 30 นาที': 'for 30 min', 'วาร์ปกลับหมู่บ้าน...': 'Returning to the village...', 'ทำงานแล้ว': 'is active',
   'อาหารในคลัง': 'Food in store', 'วันนี้': 'today', 'ได้รับอาวุธเริ่มต้น:': 'Starter weapon received:',
   // ⚔ the team dungeon (director 11 Dec)
+  "🗡 นินจายังเป็นสายตีบอสแรงที่สุด • สายอื่นตีบอสใกล้เคียงกันแล้วเมื่อใส่ของเท่ากัน": "🗡 The ninja is still the strongest at bosses • the other classes now hit bosses about the same with the same gear",
+  "🔨 สายค้อน: ค้อนพลังโจมตีเท่าอาวุธสายอื่น • ค้อนพิพากษา ตีบอส 30% → 50%": "🔨 Hammer line: hammers now as strong as other weapons • Hammer of Judgement boss damage 30% → 50%",
+  "🔮 สายเวท: โบนัสพลังเวทต่อร่าง +25% → +14% (เท่าสายดาบ) • คทาค่าพลังเท่าอาวุธสายอื่น • ออปชั่น ATK บนคทาไม่นับเป็น MATK (แหวน/เกราะทุกสายยังนับ) • ทะลวงมิติ ตีบอส 30% → 10%": "🔮 Magic line: MATK per form +25% → +14% (the same as the sword line) • staffs now as strong as other weapons • ATK lines on staffs no longer count as MATK (rings / armour for every class still do) • Rift Breaker boss damage 30% → 10%",
+  "❌ ที่ผิด: สายเวทได้โบนัสพลังเวทต่อร่างสูงเกิน (+25% ต่อร่าง) • คทามีค่าพลังสูงกว่าอาวุธสายอื่น • ออปชั่น ATK บนคทานับซ้ำเป็น MATK • การคำนวณสมดุลไม่ได้นับของที่ใส่จริง": "❌ What was wrong: the magic line got too much MATK per form (+25% a form) • staffs had more power than other weapons • ATK lines on staffs counted again as MATK • the balance math did not count the gear players really wear",
+  "⚖️ แก้สมดุลอาชีพ — ขอโทษทุกคน ต้นเหตุส่วนใหญ่มาจากการคำนวณผิดของระบบ AI ที่ช่วยทีมพัฒนา": "⚖️ Class balance fix — sorry, everyone: most of the causes were miscalculations by the AI system that helps the dev team",
   "🕊 PvP รีแลกซ์": "🕊 Relax PvP",
   "🕊 ห้องรีแลกซ์ • PvP ไม่มีของตก": "🕊 Relax Room • PvP, nothing drops",
   "ห้องรีแลกซ์": "Relax Room",

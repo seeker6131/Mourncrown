@@ -69,7 +69,9 @@ export function equippedItems(s: GameState) {
 /** Character power = small level growth + equipment (rarity, upgrades, affixes). paraK: how much of the ⭐ glory stars
  *  counts (PvP: half — server/worker.ts /pvpstat) */
 /** which stat a rolled line really gives this class: MATK ↔ ATK — only the mage hits with MATK, everyone else with ATK */
-export const affKey = (k: string, cls?: string) => k === 'matk' && cls !== 'mage' ? 'atk' : k === 'atk' && cls === 'mage' ? 'matk' : k;
+/** (director 15 Dec: a staff rolls both ATK and MATK lines — with both counting the mage had twice the attack lines of a sword,
+ *  which never rolls MATK. Only lines on gear for every class (rings, armour…) turn ATK into MATK for the mage) */
+export const affKey = (k: string, cls?: string, itemCls?: string) => k === 'matk' && cls !== 'mage' ? 'atk' : k === 'atk' && cls === 'mage' && !itemCls ? 'matk' : k;
 export function derive(s: GameState, paraK = 1): Derived {
   const L = s.level;
   const g = { atk: 0, matk: 0, def: 0, hp: 0, mp: 0, crit: 0, aspd: 0, move: 0, leech: 0, mf: 0, exp: 0 } as Record<string, number>;
@@ -80,7 +82,7 @@ export function derive(s: GameState, paraK = 1): Derived {
     g.atk += (d.atk ?? 0) * m; g.matk += (d.matk ?? 0) * m; g.def += (d.def ?? 0) * m; g.hp += (d.hp ?? 0) * m;
     const rk = rarMult(it), rr = (v?: number) => Math.round((v ?? 0) * rk);   // (🌈 SSL ×1.2 on its own MP / crit / speed / luck too — player report 4 Dec: they read the same as SL; upgrades still don't raise these)
     g.mp += rr(d.mp); g.crit += rr(d.crit); g.aspd += rr(d.aspd); g.mf += rr(d.mf);
-    for (const a of it.aff ?? []) { const k = affKey(a.k, s.cls); g[k] = (g[k] ?? 0) + a.v; }   // (director 5 Dec, option ข: a rolled MATK line is ATK for every class but the mage — it was hidden and wasted a slot; player Prx 15 Dec: the mirror — a rolled ATK line is MATK for the mage, who never uses ATK)
+    for (const a of it.aff ?? []) { const k = affKey(a.k, s.cls, d.cls); g[k] = (g[k] ?? 0) + a.v; }   // (director 5 Dec, option ข: a rolled MATK line is ATK for every class but the mage — it was hidden and wasted a slot; player Prx 15 Dec: the mirror — a rolled ATK line is MATK for the mage, who never uses ATK)
   }
   const bl = (t: string) => { const b = s.buildings?.find(q => q.type === t); return b ? (b.done && Date.now() < b.done ? b.level - 1 : b.level) : 0; };
   // trophies displayed in the player's house: small permanent bonuses by rarity (docs/GUILD_WAR.md 5)

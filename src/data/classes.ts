@@ -21,7 +21,7 @@ export const FORM_LEVEL = [1, 10, 40, 80, 100];
  *  best of them, never above 92% of the assassin's — measured in tests/classBalance.test.ts */
 export const CLS_DMG_K: Partial<Record<string, number[]>> = {
   archer: [1, 1.1, 1.2, 1.18, 1],
-  mage: [1, 1.09, 1.12, 1, 1],
+  mage: [1, 1.2, 1.31, 1.23, 1.15],   // (15 Dec: the class bonus 25 → 14 a form — forms 2-4 kept where they were, form 5 measured with real gear: tests/gearBalance.test.ts)
   cleric: [1, 1.58, 1.45, 1.25, 1.8],
 };   // (form 5, the god-like set, at Lv100 — director 22 Nov)
 
@@ -31,7 +31,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     skills: [[], ['s2_cleave', 's2_whirl', 's2_guard'], ['s3_charge', 's3_crusade', 's3_valor', 's3_pounce'], ['s4_judgment', 's4_blades', 's4_aegis', 's4_execute'], ['s5_heaven', 's5_storm', 's5_wings', 's5_blades']], cloth: null },
   archer: { id: 'archer', forms: ['', 'นักธนู', 'พรานป่า', 'เรนเจอร์ราชันย์', 'เทพธนูนภา'], codes: ['V0', 'A2', 'A3', 'A4', 'A5'], desc: 'สายระยะไกล ยิงไว คริติคอลสูง', ranged: 'arrow', bonus: { atk: 10, crit: 6, aspd: 12 },
     skills: [[], ['a2_double', 'a2_fan', 'a2_focus'], ['a3_pierce', 'a3_rain', 'a3_trap', 'a3_snare'], ['a4_spirit', 'a4_storm', 'a4_wind', 'a4_leap'], ['a5_sky', 'a5_star', 'a5_gale', 'a5_hunt']], cloth: { h: 0.3, s: 0.6, v: 0.8 } },
-  mage: { id: 'mage', forms: ['', 'จอมเวท', 'ปราชญ์เวท', 'อาร์คเมจทมิฬ', 'เทพแห่งดวงดาว'], codes: ['V0', 'M2', 'M3', 'M4', 'M5'], desc: 'สายเวท ระเบิดวงกว้าง พลังเวทสูงมาก แต่ตัวบาง', ranged: 'orb', bonus: { matk: 25 },
+  mage: { id: 'mage', forms: ['', 'จอมเวท', 'ปราชญ์เวท', 'อาร์คเมจทมิฬ', 'เทพแห่งดวงดาว'], codes: ['V0', 'M2', 'M3', 'M4', 'M5'], desc: 'สายเวท ระเบิดวงกว้าง พลังเวทสูงมาก แต่ตัวบาง', ranged: 'orb', bonus: { matk: 14 },   // (director 15 Dec: 25 → 14 a form, as the sword's ATK — +100% at form 5 against the sword's +56%)
     skills: [[], ['m2_bolt', 'm2_fire', 'm2_heal'], ['m3_chain', 'm3_arcane', 'm3_volley', 'm3_frost'], ['m4_meteor', 'm4_void', 'm4_dread', 'm4_hole'], ['m5_comet', 'm5_galaxy', 'm5_nova', 'm5_freeze']], cloth: { h: 0.76, s: 0.55, v: 0.75 } },
   // id kept as 'cleric' for save compatibility; the class is the Tank line.
   cleric: { id: 'cleric', forms: ['', 'ผู้พิทักษ์', 'อัศวินเหล็กกล้า', 'ป้อมปราการมนุษย์', 'เทพผู้พิทักษ์'], codes: ['V0', 'T2', 'T3', 'T4', 'T5'], desc: 'สายแทงค์ เลือดหนามาก เกราะหนา ฟื้นตัวเองได้', ranged: false, bonus: { atk: 6, hp: 30, def: 20 },

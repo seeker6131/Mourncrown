@@ -67,9 +67,9 @@ type Prof = (r: number) => Partial<Record<'atk' | 'matk' | 'def' | 'hp' | 'mp' |
 const T = (r: number, k: number) => Math.round(GEAR_T[r] * k);
 const LINE: Record<string, Prof> = {
   sword: r => ({ atk: T(r, 1), crit: r ? 2 + r : 0 }),
-  mage: r => ({ matk: T(r, 1.15), atk: T(r, 0.15), mp: 20 + r * 20 }),
+  mage: r => ({ matk: T(r, 1), atk: T(r, 0.15), mp: 20 + r * 20 }),   // (director 15 Dec: 1.15 → 1, the same as the sword's ATK — the staff was the strongest weapon)
   archer: r => ({ atk: T(r, 0.95), crit: 3 + r * 2, aspd: r >= 2 ? r * 2 : 0 }),
-  cleric: r => ({ atk: T(r, 0.8), def: Math.round(GEAR_D[r] * 0.6), hp: Math.round(GEAR_H[r] * 0.5) }),
+  cleric: r => ({ atk: T(r, 1), def: Math.round(GEAR_D[r] * 0.6), hp: Math.round(GEAR_H[r] * 0.5) }),   // (director 15 Dec: ATK 0.8 → 1 — with real gear the hammer hit the boss at 0.6x the sword)
   assassin: r => ({ atk: T(r, 0.9), crit: 3 + r * 2, aspd: r >= 1 ? r + 1 : 0 }),   // (🗡 twin daggers: a little less ATK than the sword, more crit and speed)
   // (22 Nov rebalance: the body armour's defence is shared with the new helmet and boots — all three together give 15%
   //  more than the armour alone did, so the monsters' numbers stay right)
