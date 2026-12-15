@@ -71,6 +71,7 @@ const game = new Phaser.Game({
   fps: { target: 60 },
 });
 gameRef.g = game as unknown as typeof gameRef.g;
+setFpsCap(game, 60);   // (🐞 15 Dec: a 120 Hz phone drew 120 frames a second from the title on — capped at 60 from the start)
 // 🖥 GPU memory (player report 26 Nov: on a PC the whole screen kept flashing white, text / icons vanished, even outside the
 // browser = the graphics driver reset). Phaser makes ~105 square buffers for the sprite glows (skins, wings, VIP auras), up
 // to the screen's height: ~270 MB at 1080p, over 1 GB on a 2K / 4K screen. The glowing sprites are far under 512 px, so keep
@@ -102,6 +103,7 @@ window.addEventListener('orientationchange', () => setTimeout(resize, 300));
   document.addEventListener('focusout', () => { setTimeout(() => { const k = kb(); if (k && !typing(document.activeElement)) k.enabled = true; }, 0); }); }
 if (TEST_HOOKS) { (window as unknown as { __game: Phaser.Game }).__game = game; installDebug(game); }   // tests only (localhost) — never on the public site
 
+import { setFpsCap } from './core/uiOptions';
 import './ui/powerSave';   // (📲 listens for the browser's install offer from the first moment)
 // keep the built pictures / code on the phone between visits (public/sw.js): later starts skip the downloads
 if (import.meta.env.PROD && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost'))

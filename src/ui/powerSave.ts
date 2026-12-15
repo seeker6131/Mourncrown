@@ -65,7 +65,7 @@ export function enterSaver(game: Phaser.Game) {
 export function exitSaver(game: Phaser.Game) {
   if (!box) return;
   window.clearInterval(tick); box.remove(); box = null;
-  const s = runtime.state; if (s) applyGfx(game, uiOpt(s)); else setFpsCap(game, 0);
+  const s = runtime.state; if (s) applyGfx(game, uiOpt(s)); else setFpsCap(game, 60);
 }
 
 // 📲 Install as an app (a window of its own on a computer / an icon on the phone): the browser's own install prompt

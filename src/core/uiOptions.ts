@@ -21,12 +21,12 @@ export const gfx = { low: false };
 export function applyGfx(game: { loop: unknown }, o: UiOpt) {
   gfx.low = o.low;
   const L = game.loop as { fpsLimit: number; hasFpsLimit: boolean; _limitRate: number; sleep(): void; wake(seamless?: boolean): void };
-  setFpsCap(game, o.fps === 30 ? 30 : 0);
+  setFpsCap(game, o.fps === 30 ? 30 : 60);   // (🐞 15 Dec — director's S23 Ultra lagged, an iPhone 11 Pro ran smooth: "60" meant no cap, so a 120 Hz phone drew 120 frames a second — twice the work, hot, throttled)
 }
 /** cap the game loop's frames a second (0 = no cap); the loop is re-armed so it takes effect at once */
 export function setFpsCap(game: { loop: unknown }, want: number) {
   const L = game.loop as { fpsLimit: number; hasFpsLimit: boolean; _limitRate: number; sleep(): void; wake(seamless?: boolean): void };
   if (L.fpsLimit === want) return;
-  L.fpsLimit = want; L.hasFpsLimit = want > 0; L._limitRate = want > 0 ? 1000 / want : 0;
+  L.fpsLimit = want; L.hasFpsLimit = want > 0; L._limitRate = want > 0 ? 1000 / want - 2 : 0;   // (−2 ms: a frame a hair early is not skipped — on a 120 Hz screen every second frame passes, a 60 Hz screen loses none)
   L.sleep(); L.wake(true);
 }
