@@ -59,7 +59,7 @@ import { DWHEEL_SEGS, DWHEEL_PRICE, DWHEEL_PRICE10, DWHEEL_OPEN, DIAMOND_ODDS_SH
 import { SKILL_MAX, skillCap, currentSkills, nextForm, activeTier, SKILL_GROWTH, skillCd, FORM5_SK } from '../systems/stats';
 import { formKeyOf, loadIdle, setIdle, headH } from '../world/chars';
 import { ensureDaily, DAILY_NAMES, dayKey, dailyToasts } from '../systems/daily';
-import { derive, expToNext, MAX_LEVEL } from '../systems/stats';
+import { derive, expToNext, MAX_LEVEL, affKey } from '../systems/stats';
 import { rarOf, rarMult, affixText, isGear, GEAR_BASES } from '../systems/loot';
 import { SHOP_SHARD_DAILY, itemDef, RARITY_COLORS, RARITY_NAMES, SHOP_STOCK, upgradeCost, upgradeChance, upgradeChanceOf, upgradeMult, awakeK, MAX_UPGRADE, maxUpgrade, type ItemDef } from '../data/items';
 import { clampVitals, isEquipped, sellPrice, countItem } from '../systems/inventory';
@@ -3216,7 +3216,7 @@ export class Panels implements GuildHost {
 /** (director 29 Nov: "take MATK off — it does nothing") only the mage line uses MATK: other heroes don't see it on items or in their stats */
 const noMatk = () => S().cls !== 'mage';
 /** (director 5 Dec, option ข) a rolled MATK line counts as ATK for every class but the mage — shown that way too (stats.ts derive) */
-const affShown = (a: { k: string; v: number }) => a.k === 'matk' && noMatk() ? { ...a, k: 'atk' } : a;
+const affShown = (a: { k: string; v: number }) => ({ ...a, k: affKey(a.k, S().cls) });   // (and ATK → MATK for the mage — player Prx 15 Dec)
 function statLines(def: ItemDef, it?: InvItem): string[] {
   const m = (it ? upgradeMult(it.upg) * rarMult(it) * awakeK(itemDv(S(), it)) : 1) * godK();   // (✦ the divine awakening, as the stats count it; ×10 in the god form)
   const out: string[] = [];

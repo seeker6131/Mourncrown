@@ -65,6 +65,18 @@ describe('MATK line on gear (director 5 Dec, option ข)', () => {
     const w = gain('sword'); expect(w.atk).toBeGreaterThan(w.atk0);   // the line adds to ATK
     const m = gain('mage'); expect(m.atk).toBe(m.atk0);               // a mage keeps it as MATK
   });
+  it('the mirror (player Prx 15 Dec): an ATK line counts as MATK for a mage, stays ATK for others', async () => {
+    const { equip } = await import('../src/systems/inventory');
+    const { derive, affKey } = await import('../src/systems/stats');
+    const gain = (cls: string) => {
+      const s = newGameState(); s.inventory = []; (s as { cls: string }).cls = cls; addItem(s, 'eye_of_dawn', 1, 0);
+      const it = s.inventory[s.inventory.length - 1]; equip(s, it.uid); it.aff = []; const b = derive(s); it.aff = [{ k: 'atk', v: 100 }] as never; const d = derive(s);
+      return { atk: d.atk - b.atk, matk: d.matk - b.matk };
+    };
+    const m = gain('mage'); expect(m.matk).toBeGreaterThan(0); expect(m.atk).toBe(0);
+    const w = gain('sword'); expect(w.atk).toBeGreaterThan(0); expect(w.matk).toBe(0);
+    expect(affKey('atk', 'mage')).toBe('matk'); expect(affKey('matk', 'archer')).toBe('atk'); expect(affKey('crit', 'mage')).toBe('crit');
+  });
 });
 
 describe('🌈 SSL from common monsters (director 11 Dec)', () => {
