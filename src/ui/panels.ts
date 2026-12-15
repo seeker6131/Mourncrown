@@ -269,8 +269,16 @@ export class Panels implements GuildHost {
 
   /** Standard window, returns content origin. */
   window(c: Phaser.GameObjects.Container, w: number, h: number, title: string) {
-    const ui = this.ui;
-    const x = Math.round(ui.VW / 2 - w / 2), y = Math.max(10, Math.round(180 - h / 2));   // never above the screen top
+    const ui = this.ui, VH = (ui as unknown as { VH?: number }).VH ?? 360, f0 = c.scaleX || 1;
+    // (director 15 Dec: "no window bigger than the screen") a window taller / wider than the screen leaves: the whole
+    // window shrinks to fit, centred (the settings window was 390 high — its last row of buttons hung under the screen)
+    const big = (h + 8) * f0 > VH || (w + 8) * f0 > ui.VW;
+    if (big) {
+      const f2 = Math.min((VH - 6) / (h + 8), (ui.VW - 6) / (w + 8)), bd = c.list[0] as Phaser.GameObjects.Rectangle | undefined;
+      c.setScale(f2).setPosition(ui.VW / 2 * (1 - f2), VH / 2 - 180 * f2);
+      if (bd) bd.setPosition(-c.x / f2, -c.y / f2).setScale(f0 / f2 * (bd.scaleX || 1));
+    }
+    const x = Math.round(ui.VW / 2 - w / 2), y = big ? Math.round(180 - h / 2) : Math.max(Math.min(10, Math.round(-c.y / f0 + 4)), Math.round(180 - h / 2));   // never above the screen top (a tall window uses the room above the 360-high layout: centred)
     const g = ui.add.graphics();
     const blocker = ui.add.zone(x, y, w, h).setOrigin(0).setInteractive();
     if (hasSkin(ui)) {
@@ -1503,7 +1511,7 @@ export class Panels implements GuildHost {
     const W = Math.min(600, ui.VW - 16), H = 350;
     const { x, y } = this.window(c, W, H, '👑 แอดมิน: เปลี่ยนอาชีพ / ร่าง');
     c.add(k.button(x + W - 14 - 190, y + 32, 190, 44, '🧪 ห้องเทสสกิน', () => { this.close(); openSkinTest(); }, { size: 10, color: 0x2a6a3a }));
-    const cols = 4, bw = (W - 28 - (cols - 1) * 6) / cols;
+    const cols = Math.ceil((ALL_FORMS.length - 1) / 4), bw = (W - 28 - (cols - 1) * 6) / cols;   // (a column per class — the assassin's 5th column ran off the window)
     ALL_FORMS.forEach((f, i) => {
       const col = i === 0 ? 0 : Math.floor((i - 1) / 4), row = i === 0 ? 0 : 1 + ((i - 1) % 4);   // (a column per class, a row per form — 4 forms since form 5; it was laid out for 3 and the grid broke)
       const bx = x + 14 + col * (bw + 6), by = y + 32 + row * 52;
@@ -1896,10 +1904,10 @@ export class Panels implements GuildHost {
         const ry = top + 24 + i * 30, d = itemDef(l.item.id), rr = l.item.rar ?? d.rarity;
         g.fillStyle(this.mkSel === l.id ? 0x3a2a10 : 0x1a140e, 0.9).fillRoundedRect(x + 14, ry, W - 28, 27, 3).lineStyle(1, RARITY_COLORS[rr], 0.5).strokeRoundedRect(x + 14, ry, W - 28, 27, 3);
         c.add(this.ico(x + 28, ry + 13, `icon_${d.icon}`, 26));
-        { const nt = k.text(x + 44, ry + 3, `${d.name}${l.item.upg ? ' +' + l.item.upg : ''}${l.item.qty > 1 ? ' x' + l.item.qty : ''}`, 8.5, rcol(rr)); c.add(nt); const st = l.item.set ? SETS[l.item.set] : undefined; if (st) { const hx = '#' + st.col.toString(16).padStart(6, '0'); c.add(k.text(x + 50 + nt.displayWidth, ry + 2, `🛡 เซ็ต ${st.name}`, 8, '#140c04', { backgroundColor: hx, padding: { x: 4, y: 1 }, fontStyle: 'bold', strokeThickness: 0 })); c.add(k.text(x + 28, ry + 26, 'SET', 7, '#140c04', { backgroundColor: hx, padding: { x: 2, y: 0 }, fontStyle: 'bold', strokeThickness: 0 }).setOrigin(0.5, 1)); } }   // (director 27 Nov: the set must be easy to see — a coloured tag + SET on the icon)   // (◆ the set, in its colour — player request 26 Nov)
-        c.add(k.text(x + 44, ry + 15, [isGear(d) ? RARITY_NAMES[rr] : '', ...statLines(d, fakeInv(l.item)).slice(0, 2), (l.item.aff?.length ? `✦${l.item.aff.length} ค่าพิเศษ` : '')].filter(Boolean).join('  •  '), 6.8, '#c8b898'));
+        { const nt = k.text(x + 44, ry + 3, `${d.name}${l.item.upg ? ' +' + l.item.upg : ''}${l.item.qty > 1 ? ' x' + l.item.qty : ''}`, 8.5, rcol(rr)); k.fit(nt, W - 250); c.add(nt); const st = l.item.set ? SETS[l.item.set] : undefined; if (st) { const hx = '#' + st.col.toString(16).padStart(6, '0'); c.add(k.text(x + 50 + nt.displayWidth, ry + 2, `🛡 เซ็ต ${st.name}`, 8, '#140c04', { backgroundColor: hx, padding: { x: 4, y: 1 }, fontStyle: 'bold', strokeThickness: 0 })); c.add(k.text(x + 28, ry + 26, 'SET', 7, '#140c04', { backgroundColor: hx, padding: { x: 2, y: 0 }, fontStyle: 'bold', strokeThickness: 0 }).setOrigin(0.5, 1)); } }   // (director 27 Nov: the set must be easy to see — a coloured tag + SET on the icon)   // (◆ the set, in its colour — player request 26 Nov)
+        c.add(k.fit(k.text(x + 44, ry + 15, [isGear(d) ? RARITY_NAMES[rr] : '', ...statLines(d, fakeInv(l.item)).slice(0, 2), (l.item.aff?.length ? `✦${l.item.aff.length} ค่าพิเศษ` : '')].filter(Boolean).join('  •  '), 6.8, '#c8b898'), W - 250));
         { const z = ui.add.zone(x + 14, ry, W - 230, 27).setOrigin(0).setInteractive({ useHandCursor: true }); z.on('pointerup', () => { sfx.click(); this.showItemInfo(fakeInv(l.item)); }); c.add(z); }   // (🔍 tap to look inside)
-        c.add(k.text(x + W - 200, ry + 8, l.seller, 7.5, '#9ad8ff'));
+        c.add(k.fit(k.text(x + W - 200, ry + 8, l.seller, 7.5, '#9ad8ff'), 40, 0.8));   // (a long name ran into the price — director 15 Dec)
         c.add(k.text(x + W - 110, ry + 7, `💰 ${l.price.toLocaleString()}`, 9, '#ffd84a').setOrigin(1, 0));
         { const sure = this.mkSure?.id === l.id && Date.now() - this.mkSure.t < 5000;   // (player BaNaNa 2 Dec: "150k taken — I never pressed buy": one tap bought at once; now a 2nd tap confirms)
           c.add(k.button(x + W - 98, ry + 3, 78, 21, sure ? `ยืนยัน ${l.price.toLocaleString()}?` : 'ซื้อ', () => {
@@ -1949,8 +1957,8 @@ export class Panels implements GuildHost {
         const ry = top + 24 + i * 30, d = itemDef(l.item.id), rr = l.item.rar ?? d.rarity;
         g.fillStyle(0x1a140e, 0.9).fillRoundedRect(x + 14, ry, W - 28, 27, 3).lineStyle(1, RARITY_COLORS[rr], 0.5).strokeRoundedRect(x + 14, ry, W - 28, 27, 3);
         c.add(this.ico(x + 28, ry + 13, `icon_${d.icon}`, 26));
-        { const nt = k.text(x + 44, ry + 3, `${d.name}${l.item.upg ? ' +' + l.item.upg : ''}${l.item.qty > 1 ? ' x' + l.item.qty : ''}`, 8.5, rcol(rr)); c.add(nt); const st = l.item.set ? SETS[l.item.set] : undefined; if (st) { const hx = '#' + st.col.toString(16).padStart(6, '0'); c.add(k.text(x + 50 + nt.displayWidth, ry + 2, `🛡 เซ็ต ${st.name}`, 8, '#140c04', { backgroundColor: hx, padding: { x: 4, y: 1 }, fontStyle: 'bold', strokeThickness: 0 })); c.add(k.text(x + 28, ry + 26, 'SET', 7, '#140c04', { backgroundColor: hx, padding: { x: 2, y: 0 }, fontStyle: 'bold', strokeThickness: 0 }).setOrigin(0.5, 1)); } }   // (director 27 Nov: the set must be easy to see — a coloured tag + SET on the icon)   // (◆ the set, in its colour — player request 26 Nov)
-        c.add(k.text(x + 44, ry + 15, [isGear(d) ? RARITY_NAMES[rr] : '', ...statLines(d, fakeInv(l.item)).slice(0, 2), (l.item.aff?.length ? `✦${l.item.aff.length} ค่าพิเศษ` : '')].filter(Boolean).join('  •  '), 6.8, '#c8b898'));
+        { const nt = k.text(x + 44, ry + 3, `${d.name}${l.item.upg ? ' +' + l.item.upg : ''}${l.item.qty > 1 ? ' x' + l.item.qty : ''}`, 8.5, rcol(rr)); k.fit(nt, W - 250); c.add(nt); const st = l.item.set ? SETS[l.item.set] : undefined; if (st) { const hx = '#' + st.col.toString(16).padStart(6, '0'); c.add(k.text(x + 50 + nt.displayWidth, ry + 2, `🛡 เซ็ต ${st.name}`, 8, '#140c04', { backgroundColor: hx, padding: { x: 4, y: 1 }, fontStyle: 'bold', strokeThickness: 0 })); c.add(k.text(x + 28, ry + 26, 'SET', 7, '#140c04', { backgroundColor: hx, padding: { x: 2, y: 0 }, fontStyle: 'bold', strokeThickness: 0 }).setOrigin(0.5, 1)); } }   // (director 27 Nov: the set must be easy to see — a coloured tag + SET on the icon)   // (◆ the set, in its colour — player request 26 Nov)
+        c.add(k.fit(k.text(x + 44, ry + 15, [isGear(d) ? RARITY_NAMES[rr] : '', ...statLines(d, fakeInv(l.item)).slice(0, 2), (l.item.aff?.length ? `✦${l.item.aff.length} ค่าพิเศษ` : '')].filter(Boolean).join('  •  '), 6.8, '#c8b898'), W - 250));
         c.add(k.text(x + W - 150, ry + 8, ago(l.at), 7.5, '#9ad8ff').setOrigin(1, 0));
         c.add(k.text(x + W - 22, ry + 3, `💰 ${l.price.toLocaleString()}`, 9, '#ffd84a').setOrigin(1, 0));
         if (l.item.qty > 1) c.add(k.text(x + W - 22, ry + 15, `(${Math.round(l.price / l.item.qty).toLocaleString()}/ชิ้น)`, 6.8, '#c8b898').setOrigin(1, 0));
@@ -2160,14 +2168,15 @@ export class Panels implements GuildHost {
 
     // top row: the Deepwild and the daily dungeon on the left, the five lands as pills on the right
     const ty = y + 28;
-    c.add(k.button(x + 12, ty, 92, 20, '🌿 ป่าดงดิบ', () => go(WILD), { size: 8.5, color: 0x1f5a2a }));
-    if (!PVP_GATE.closed) { const br = brRound(), lob = br?.phase === 'lobby'; c.add(k.button(x + 216, ty, 96, 20, lob ? '⚔ สมรภูมิทีม' : br ? `⚔ รอบหน้า ${Math.ceil(brNext() / 60000)} น.` : `⚔ PvP ${PVP_HOURS.map(([a]) => a + ':00').join('/')}`, () => go(PVP), { size: 8.5, color: lob ? 0x8a1a1a : 0x3a2a2a })); }   // (⚔ the battlefield: Lv40+, open hours, entry fee — systems/pvp.ts)
-    c.add(k.button(x + 316, ty, 84, 20, '🗼 หอคอย', () => { sfx.click(); this.open('tower'); }, { size: 8.5, color: 0x3a2a6a }));   // 🗼 (director 27 Nov)
-    { const di = act('dungeonInfo', {}); c.add(k.button(x + 108, ty, 104, 20, `⚔ ดันเจี้ยน ${di.max - di.used}/${di.max}`, () => this.open('dungeon'), { size: 8.5, color: 0x6a2a10 })); }
+    // (director 15 Dec: buttons laid one after another — the tower and Fallen Heaven were drawn on the same spot)
     const pw = 22, px0 = x + W - 14 - LANDS.length * (pw + 5);
+    let cx = x + 12; const nx = (w: number) => { const at = cx; cx += w + 4; return at; };
+    c.add(k.button(nx(92), ty, 92, 20, '🌿 ป่าดงดิบ', () => go(WILD), { size: 8.5, color: 0x1f5a2a }));
+    { const di = act('dungeonInfo', {}); c.add(k.button(nx(104), ty, 104, 20, `⚔ ดันเจี้ยน ${di.max - di.used}/${di.max}`, () => this.open('dungeon'), { size: 8.5, color: 0x6a2a10 })); }
+    if (!PVP_GATE.closed) { const br = brRound(), lob = br?.phase === 'lobby'; c.add(k.button(nx(96), ty, 96, 20, lob ? '⚔ สมรภูมิทีม' : br ? `⚔ รอบหน้า ${Math.ceil(brNext() / 60000)} น.` : `⚔ PvP ${PVP_HOURS.map(([a]) => a + ':00').join('/')}`, () => go(PVP), { size: 8.5, color: lob ? 0x8a1a1a : 0x3a2a2a })); }   // (⚔ the battlefield: Lv40+, open hours, entry fee — systems/pvp.ts)
+    c.add(k.button(nx(84), ty, 84, 20, '🗼 หอคอย', () => { sfx.click(); this.open('tower'); }, { size: 8.5, color: 0x3a2a6a }));   // 🗼 (director 27 Nov)
     // 🪽 Fallen Heaven (director 22 Nov): one big map for the whole server, any level, Lv110 monsters, a boss every 10 minutes
-    { const hw = Math.min(124, px0 - (x + 316) - 4), at = hw >= 70 ? { x: x + 316, y: ty } : { x: x + 12, y: y + 50 };
-      c.add(k.button(at.x, at.y, hw >= 70 ? hw : 120, 20, '🪽 เทวาล่มสลาย', () => go(HEAVEN), { size: 8.5, color: 0x4a2a7a })); }
+    { const row = cx + 110 <= px0 - 4, hx = row ? nx(110) : x + W - 14 - 110; c.add(k.button(hx, row ? ty : y + 50, 110, 20, '🪽 เทวาล่มสลาย', () => go(HEAVEN), { size: 8.5, color: 0x4a2a7a })); }
     LANDS.forEach((_, i) => {
       const open = canEnter(STAGES[i * 10]), on = i === li, px = px0 + i * (pw + 5);
       g.fillStyle(open ? COL[i] : 0x1a1612, on ? 1 : 0.6).fillRoundedRect(px, ty + 2, pw, 16, 8);
@@ -2247,12 +2256,12 @@ export class Panels implements GuildHost {
     c.add(k.button(x + W - 12 - 118, by - 2, 114, 26, open ? '▶ เข้าแผนที่' : `🔒 ต้อง Lv${sel.req}`, () => go(sel.n), { size: 10, color: sb ? 0x7a2a14 : 0x1f4a2a, disabled: !open }));
     // where the roaming bosses are now: in the free space of the top row (between the dungeon button and the land pills),
     // clear of the cards — tap one to jump to that map (they come at random — nobody knows ahead)
-    const now = [...wb.values()].filter(b => b.n <= STAGES.length).sort((a, b2) => a.n - b2.n), mx0 = x + 218, mx1 = px0 - 6, mw = mx1 - mx0;
-    if (!now.length) c.add(k.text(mx0 + mw / 2, ty + 5, '👹 บอสเร่ร่อนสุ่มโผล่ — มีประกาศในแชตโลก', 7, '#c8a090').setOrigin(0.5, 0));
+    const now = [...wb.values()].filter(b => b.n <= STAGES.length).sort((a, b2) => a.n - b2.n), mx0 = x + 12, mx1 = x + W / 2 - 84, mw = mx1 - mx0, ry = y + 50;   // (the second row, left of the map's name — the top row is full)
+    if (!now.length) c.add(k.text(mx0, ry + 5, '👹 บอสเร่ร่อนสุ่มโผล่ — มีประกาศในแชตโลก', 7, '#c8a090', { wordWrap: { width: mw } }));
     const fit = Math.max(1, Math.min(now.length, Math.floor((mw + 4) / 64)));
     now.slice(0, fit).forEach((b, i, arr) => {
       const bw = Math.min(84, (mw - (arr.length - 1) * 4) / arr.length), bx0 = mx0 + (mw - (arr.length * (bw + 4) - 4)) / 2;
-      c.add(k.button(bx0 + i * (bw + 4), ty + 1, bw, 18, `👹 ${mapName(b.n)}`, () => step(b.n - this.stSel), { size: 7.5, color: 0x7a2a14 }));
+      c.add(k.button(bx0 + i * (bw + 4), ry + 1, bw, 18, `👹 ${mapName(b.n)}`, () => step(b.n - this.stSel), { size: 7.5, color: 0x7a2a14 }));
     });
   }
 
