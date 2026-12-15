@@ -13,7 +13,7 @@ import wBone from '../assets/wb/s_bone.png';
 import pl6 from '../assets/plates/plate6.png';
 import pl7 from '../assets/plates/plate7.png';
 import pl8 from '../assets/plates/plate8.png';
-import { WB_BANDS, WB_EV_FIRST, WB_RANKS, WB_MILES, WB_KILL, WB_LAST, WB_MIN, fmtDmg, type WbEv, type WbReward } from '../systems/worldBoss';
+import { WB_BANDS, WB_EV_FIRST, WB_RANKS, WB_MILES, WB_KILL, WB_LAST, WB_MIN, WBD_RANKS, WBD_KILL, WBD_LAST, isDaily, fmtDmg, type WbEv, type WbReward } from '../systems/worldBoss';
 import type { Gift } from '../systems/mail';
 import { itemDef } from '../data/items';
 import { iconUrl } from '../core/gameRef';
@@ -115,17 +115,20 @@ function render() {
   const w = document.createElement('div'); w.id = 'mc-wb'; w.setAttribute('data-notr-skip', '');
   const left = wbHpLeft(), pct = wb.max ? left / wb.max * 100 : 0, me = wb.me, myName = String((runtime.state as { name?: string } | null)?.name ?? '');
   const status = wb.done ? (wb.done.killed ? `👑 ${tr('ราชันย์ล้มแล้ว!')} ${wb.done.last ? `${tr('ปิดฉากโดย')} ${wb.done.last}` : ''}` : `⌛ ${tr('อีเวนต์จบแล้ว')}`) : '';
-  let body = '';
+  let body = ''; const dly = !!wb.ev && isDaily(wb.ev.id);
   if (tab === 'rank') {
     const list = board < 0 ? wb.top : wb.bands[board] ?? [], mineHere = !!me && (board < 0 || board === me.band), myRank = me ? (board < 0 ? me.orank : me.rank) : 0;
     const rows = list.map(([n, d, lv], i) => `<tr class="${i < 3 ? 'r' + (i + 1) : ''}${mineHere && myRank === i + 1 ? ' me' : ''}"><td>${i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1}</td><td data-notr>${esc(n)}</td><td class="dim">Lv${lv || '?'}</td><td style="text-align:right">${fmtDmg(d)}</td></tr>`).join('');
     const chips = `<div class="bd"><button class="bc${board < 0 ? ' on' : ''}" data-b="-1">🌐 ${tr('ทั้งเซิร์ฟ')}</button>${WB_BANDS.map((b, i) => `<button class="bc${board === i ? ' on' : ''}" data-b="${i}">🏆 ${b.label}${me?.band === i ? ' ★' : ''}</button>`).join('')}</div>`;
-    body = `${chips}<div class="dim">${board < 0 ? `👑 ${tr('ตารางทั้งเซิร์ฟ — อันดับ 1-30 ได้รางวัลใหญ่ (ปีก ฉายา ป้าย จรวด เพชร) เพิ่มจากรางวัลตารางช่วงเลเวล')}` : `🏆 ${tr('ตารางนี้ได้รางวัลจริง — ช่วงเลเวลนับจากเลเวลตอนตีครั้งล่าสุด')}`} • ⚔ ${tr('ผู้ร่วมตี')} ${wb.hitters.toLocaleString()} ${tr('คน')} • ${tr('ในห้องบอสตอนนี้')} ${wb.n} ${tr('คน')}</div>
+    body = `${chips}<div class="dim">${board < 0 ? (dly ? `🌐 ${tr('ตารางทั้งเซิร์ฟ (ดูเฉยๆ) — รางวัลบอสประจำวันแจกตามตารางช่วงเลเวล')}` : `👑 ${tr('ตารางทั้งเซิร์ฟ — อันดับ 1-30 ได้รางวัลใหญ่ (ปีก ฉายา ป้าย จรวด เพชร) เพิ่มจากรางวัลตารางช่วงเลเวล')}`) : `🏆 ${tr('ตารางนี้ได้รางวัลจริง — ช่วงเลเวลนับจากเลเวลตอนตีครั้งล่าสุด')}`} • ⚔ ${tr('ผู้ร่วมตี')} ${wb.hitters.toLocaleString()} ${tr('คน')} • ${tr('ในห้องบอสตอนนี้')} ${wb.n} ${tr('คน')}</div>
       ${me ? `<div class="rw"><span class="k">${tr('อันดับของคุณ')}</span><span><b style="font-size:15px;color:#ffe7a0">#${me.rank}</b> ${tr('ในตาราง')} ${WB_BANDS[me.band]?.label ?? ''} • ${tr('ทั้งเซิร์ฟ')} #${me.orank} • ${tr('ดาเมจรวม')} <b>${fmtDmg(me.d)}</b>${me.d < WB_MIN ? ` <span class="dim">(${tr('ตีให้ถึง')} ${fmtDmg(WB_MIN)} ${tr('เพื่อรับรางวัลอันดับ')})</span>` : ''}</span></div>` : `<div class="dim">${tr('คุณยังไม่ได้ตีบอส — เข้าไปตีเลย!')}</div>`}
       <table>${rows || `<tr><td class="dim">${tr('ยังไม่มีใครตี — เป็นคนแรกสิ!')}</td></tr>`}</table>`;
   } else {
     const myD = me?.d ?? 0;
-    body = `<div class="dim">👑 ${tr('รางวัลใหญ่ตามอันดับทั้งเซิร์ฟ (ปีก ป้าย ฉายา ไม่ซ้ำใคร ได้จากที่นี่เท่านั้น)')}</div>
+    body = dly ? `<div class="dim">🌅 ${tr('บอสโลกประจำวัน — ทุกวัน 20:00-00:00 • แต่ละตารางช่วงเลเวล (Lv1-29 / Lv30-59 / Lv60+) ได้รางวัลแยกกัน • ส่งเข้าจดหมายเมื่อจบ')}</div>
+      ${WBD_RANKS.map(x => `<div class="rw"><span class="k">🏆 ${tr(x.r.label)}</span>${giftHtml(x.r.gift, x.r)}</div>`).join('')}
+      <div class="rw"><span class="k">👑 ${tr(WBD_KILL.label)}</span>${giftHtml(WBD_KILL.gift)}</div>
+      <div class="rw"><span class="k">⚔ ${tr(WBD_LAST.label)}</span>${giftHtml(WBD_LAST.gift, WBD_LAST)}</div>` : `<div class="dim">👑 ${tr('รางวัลใหญ่ตามอันดับทั้งเซิร์ฟ (ปีก ป้าย ฉายา ไม่ซ้ำใคร ได้จากที่นี่เท่านั้น)')}</div>
       ${WB_TOP.map((x, i) => `<div class="rw top${i === 0 ? ' top1' : ''}"><span class="k">${['🥇', '🥈', '🥉'][i] ?? '👑'} ${tr(x.r.label)}</span><div>${topHtml(x.r)}</div></div>`).join('')}
       <div class="dim" style="margin-top:4px">🏆 ${tr('แต่ละตารางช่วงเลเวล (Lv1-29 / Lv30-59 / Lv60+) ได้รางวัลชุดนี้แยกกัน • อันดับตามดาเมจรวมตลอดอีเวนต์ • ส่งเข้าจดหมายทันทีเมื่อจบ')}</div>
       ${WB_RANKS.map(x => `<div class="rw"><span class="k">🏆 ${tr(x.r.label)}</span>${giftHtml(x.r.gift, x.r)}</div>`).join('')}
@@ -136,7 +139,7 @@ function render() {
   }
   w.innerHTML = `<div class="box">
     <div class="hd"><div class="boss" style="background-image:url(${bossUrl});background-size:${58 * 8}px 58px;background-position:0 0"></div>
-      <div style="flex:1;min-width:0"><div class="ttl">🌋 ${tr('บอสโลก')} — ${tr('ราชันย์มงกุฎไว้ทุกข์')}</div><div class="sub">${status || tr('บอสตัวเดียวทั้งเซิร์ฟ เปิดตลอดอีเวนต์ ใครว่างก็เข้าไปตี!')}</div></div>
+      <div style="flex:1;min-width:0"><div class="ttl">${dly ? '🌅' : '🌋'} ${tr(dly ? 'บอสโลกประจำวัน' : 'บอสโลก')} — ${tr('ราชันย์มงกุฎไว้ทุกข์')}</div><div class="sub">${status || tr(dly ? 'บอสตัวเดียวทั้งเซิร์ฟ ทุกวัน 20:00-00:00 มาตีพร้อมกัน!' : 'บอสตัวเดียวทั้งเซิร์ฟ เปิดตลอดอีเวนต์ ใครว่างก็เข้าไปตี!')}</div></div>
       <span class="cd">⏳ <span class="left">${wbLeft()}</span></span><button class="x">✕</button></div>
     <div class="hp"><b style="width:${pct.toFixed(3)}%"></b><span>${Math.round(left).toLocaleString()} / ${Math.round(wb.max).toLocaleString()} (${pct.toFixed(2)}%)</span></div>
     <div class="tabs"><button class="tb${tab === 'rank' ? ' on' : ''}" data-t="rank">🏆 ${tr('อันดับ')}</button><button class="tb${tab === 'gift' ? ' on' : ''}" data-t="gift">🎁 ${tr('รางวัล')}</button></div>

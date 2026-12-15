@@ -1562,21 +1562,17 @@ export class TopDownScene extends Phaser.Scene {
     ell(0.97, 3, 0x7a2aff, 0.22);   // (the arena's edge)
     this.tweens.add({ targets: g, alpha: { from: 0.55, to: 1 }, duration: 2200, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
   }
-  /** 🌋 the village's world boss gate: big, south of the village, a pillar of fire-violet light — gone when the event ends */
+  /** 🌋 the village's world boss gate (PixelLab art pp_wb_gate): north side of the plaza, between the monument and the well —
+   *  seen the moment the game opens (director 15 Dec: "a gate people see in the village as soon as they enter", "in proportion") */
   wbPortal() {
-    const x = Math.round(GATE_PLAZA.x), y = GATE_PLAZA.y + 4;   // (the middle of the south plaza)
-    this.addPortal(x, y, WBOSS_N, '');
-    const p = this.portals[this.portals.length - 1]; p.label.setText('🌋 บอสโลก').setFontSize(11).setColor('#ffd0a0').setStroke('#3a0808', 4).setY(y - 64);
-    this.tweens.add({ targets: p.label, scale: { from: 1, to: 1.12 }, duration: 600, yoyo: true, repeat: -1 });
-    const big = fx2(this, 'fx_warp2', x, y, 2.1, 1.7); big?.setBlendMode(Phaser.BlendModes.ADD).setTint(0xff6a8a);
-    const beam = this.add.rectangle(x, y - 70, 34, 140, 0xb05aff, 0.22).setBlendMode(Phaser.BlendModes.ADD).setDepth(y - 1);
-    const core = this.add.rectangle(x, y - 70, 10, 140, 0xffc08a, 0.35).setBlendMode(Phaser.BlendModes.ADD).setDepth(y - 1);
-    this.tweens.add({ targets: [beam, core], alpha: { from: 0.5, to: 1 }, scaleX: { from: 0.85, to: 1.15 }, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-    const r1 = this.add.ellipse(x, y, 110, 40).setStrokeStyle(2, 0xff7a4a, 0.9).setDepth(2.2).setBlendMode(Phaser.BlendModes.ADD), r2 = this.add.ellipse(x, y, 80, 28).setStrokeStyle(2, 0xc07aff, 0.9).setDepth(2.2).setBlendMode(Phaser.BlendModes.ADD);
-    this.tweens.add({ targets: r1, scale: { from: 0.8, to: 1.25 }, alpha: { from: 1, to: 0 }, duration: 1400, repeat: -1 });
-    this.tweens.add({ targets: r2, scale: { from: 0.7, to: 1.3 }, alpha: { from: 1, to: 0 }, duration: 1400, delay: 700, repeat: -1 });
-    if (this.textures.exists('td_glow')) this.add.particles(x, y - 6, 'td_glow', { lifespan: 1600, speedY: { min: -70, max: -30 }, speedX: { min: -14, max: 14 }, scale: { start: 0.35, end: 0 }, alpha: { start: 0.8, end: 0 }, tint: [0xff6a3a, 0xc07aff, 0xffd08a], blendMode: 'ADD', frequency: 90 }).setDepth(y + 1);
-    for (let dy = -6; dy <= 6; dy += 3) for (let dx = -40; dx <= 40; dx += 4) this.reserved.add(Math.round((x + dx) / 4) + ',' + Math.round((y + dy) / 4));
+    const x = GV.PLAZA.x + 22, y = GV.PLAZA.y - 46, k = 'pp_wb_gate', m = OM[k], S = 0.78;   // (y = the foot of the steps: the warp point)
+    if (m) this.add.image(x, y, this.okey(k)).setOrigin(0.5, m.foot / m.h).setScale(S).setDepth(y - 2);
+    this.addPortal(x, y + 4, WBOSS_N, '');
+    const p = this.portals[this.portals.length - 1]; p.label.setText('🌋 บอสโลก').setFontSize(10).setColor('#ffd0a0').setStroke('#3a0808', 4).setY(y - Math.round(((m?.foot ?? 116) - (m?.top ?? 2)) * S) - 8).setDepth(y + 30);   // (above the arch, like the monument's name)
+    this.tweens.add({ targets: p.label, scale: { from: 1, to: 1.08 }, duration: 700, yoyo: true, repeat: -1 });
+    const vort = fx2(this, 'fx_portal', x, y - 40, y - 1, 0.3); vort?.setBlendMode(Phaser.BlendModes.ADD).setTint(0xff5a6a).setAlpha(0.7);   // (the swirl inside the arch)
+    if (this.textures.exists('td_glow')) this.add.particles(x, y - 30, 'td_glow', { lifespan: 1400, speedY: { min: -40, max: -18 }, speedX: { min: -8, max: 8 }, scale: { start: 0.22, end: 0 }, alpha: { start: 0.7, end: 0 }, tint: [0xff6a3a, 0xc07aff, 0xffd08a], blendMode: 'ADD', frequency: 140 }).setDepth(y + 1);
+    for (let dy = -40; dy <= 0; dy += 4) for (let dx = -32; dx <= 32; dx += 4) this.reserved.add(Math.round((x + dx) / 4) + ',' + Math.round((y + dy) / 4));
   }
 
   // ---------- daily dungeon ----------

@@ -12,7 +12,7 @@ import { pickBase, makeGear } from './loot';
 import { titlesOf } from '../data/achievements';
 
 export { WBOSS_N as WBOSS, isWbMap as isWBoss } from '../world/stages';
-export interface WbEv { id: string; from: number; to: number; hp: number }
+export interface WbEv { id: string; from: number; to: number; hp: number; /** 🌅 the daily boss (smaller rewards) */ daily?: boolean }
 export const WB_DAYS = 5, WB_HP = 2_000_000_000;
 /** the first event: from 18:00 on the day it goes live, 5 days (the back office can move / stop it: kv 'wboss') */
 export const WB_EV_FIRST: WbEv = { id: 'wb1', from: Date.parse('2026-11-26T18:00:00+07:00'), to: Date.parse('2026-12-01T18:00:00+07:00'), hp: WB_HP };
@@ -80,7 +80,38 @@ export const WB_TOP: { lo: number; hi: number; r: WbTop }[] = [
   { lo: 11, hi: 30, r: { label: 'อันดับ 11-30 ทั้งเซิร์ฟ', gift: { gold: 20000, items: [I('secret_box', 2), I('abyss_shard', 2)] } } },
 ];
 export const topReward = (rank: number) => WB_TOP.find(x => rank >= x.lo && rank <= x.hi)?.r ?? null;
-export const rankReward = (rank: number) => WB_RANKS.find(x => rank >= x.lo && rank <= x.hi)?.r ?? null;
+export const rankReward = (rank: number, daily = false) => (daily ? WBD_RANKS : WB_RANKS).find(x => rank >= x.lo && rank <= x.hi)?.r ?? null;
+
+// 🌅 THE DAILY WORLD BOSS (director 15 Dec, player Hizeds: "a boss at a fixed time every day — makes people log in — with a
+// board"): the same boss, map and room, every day 20:00-00:00 Bangkok, when no big round is open or ending (or would overlap).
+// Its board by level band like the big rounds; smaller rewards (no wings / titles / diamonds / SL), paid by mail at the end.
+export const WBD = { h: 20, mins: 240, hp: 1_000_000_000 } as const;   // (director 15 Dec: every day 20:00-00:00)
+export const isDaily = (id?: string | null) => !!id && id.startsWith('wbd');
+/** today's daily boss (Bangkok) until an hour after it ends (its rewards go out first), then tomorrow's */
+export function dailyEv(now = Date.now()): WbEv {
+  const day = Math.floor((now + 7 * 36e5) / 864e5);
+  let ev: WbEv | null = null;
+  for (const d of [day - 1, day, day + 1]) { const from = d * 864e5 - 7 * 36e5 + WBD.h * 36e5, to = from + WBD.mins * 6e4; if (now < to + 36e5) { ev = { id: 'wbd' + d, from, to, hp: WBD.hp, daily: true }; break; } }
+  return ev!;
+}
+/** which event the world boss's map runs: a big round while it is open (or in its hour of payouts, or when the daily would
+ *  overlap it), else the daily boss */
+export function pickWbEv(big: WbEv | null, now = Date.now()): WbEv | null {
+  if (!big) return null;   // (the back office switched the world boss off)
+  if (now >= big.from && now < big.to + 36e5) return big;
+  const d = dailyEv(now);
+  return d.from < big.to + 36e5 && d.to + 36e5 > big.from ? big : d;
+}
+const J = (id: string, qty: number) => ({ id, qty });
+export const WBD_RANKS: { lo: number; hi: number; r: WbReward }[] = [
+  { lo: 1, hi: 1, r: { label: 'อันดับ 1', gift: { gold: 50000, items: [J('pick_legend', 1), J('abyss_shard', 2), J('secret_box', 3)] } } },
+  { lo: 2, hi: 3, r: { label: 'อันดับ 2-3', gift: { gold: 30000, items: [J('pick_sr', 2), J('abyss_shard', 1), J('secret_box', 2)] } } },
+  { lo: 4, hi: 10, r: { label: 'อันดับ 4-10', gift: { gold: 20000, items: [J('pick_sr', 1), J('secret_box', 2)] } } },
+  { lo: 11, hi: 30, r: { label: 'อันดับ 11-30', gift: { gold: 10000, items: [J('secret_box', 1), J('mana_shard', 10)] } } },
+  { lo: 31, hi: 100, r: { label: 'อันดับ 31-100', gift: { gold: 5000, items: [J('hp_potion_l', 10), J('mana_shard', 5)] } } },
+];
+export const WBD_KILL: WbReward = { label: 'ปราบบอสสำเร็จ (ทุกคนที่ร่วมตี)', gift: { gold: 5000, items: [J('secret_box', 1)] } };
+export const WBD_LAST: WbReward = { label: 'ตีปิดบอส', gift: { items: [J('pick_legend', 1)] } };
 /** the goals crossed going from total `a` to total `b` (their indexes) */
 export const milesCrossed = (a: number, b: number) => WB_MILES.map((m, i) => (a < m.dmg && b >= m.dmg ? i : -1)).filter(i => i >= 0);
 /** 1.2K / 3.4M / 1.25B */
@@ -94,12 +125,14 @@ export function giveWb(s: GameState, evId: string, kind: 'rank' | 'mile' | 'kill
   const id = `${evId}-${kind}${kind === 'rank' ? '' : arg}`;   // ('rank': arg = band × 1000 + the rank in that band)
   if (((s as GameState & { mail?: { id: string }[] }).mail ?? []).some(m => m.id === id)) return false;
   let r: WbTop | null, title: string, text: string;
+  const daily = isDaily(evId), nm = daily ? 'บอสโลกประจำวัน' : 'บอสโลก';
+  if (daily && (kind === 'top' || kind === 'mile')) return false;   // (🌅 the daily boss: band ranks, the kill, the last hit only)
   if (kind === 'top') { r = topReward(arg); if (!r) return false; title = `👑 บอสโลก ${r.label}`; text = `อีเวนต์บอสโลกจบแล้ว — คุณได้อันดับ ${arg} ของทั้งเซิร์ฟ!${r.wing ? ' ปีก ฉายา และป้ายชื่อ ใส่ให้แล้ว' : ''}${r.mount ? ' + 🚀 จรวดซิ่งอวกาศ' : ''}`; }
   else if (kind === 'mile') { const m = WB_MILES[arg]; if (!m) return false; r = { label: '', gift: m.gift }; title = `🌋 ดาเมจสะสมครบ ${fmtDmg(m.dmg)}!`; text = `รางวัลเป้าดาเมจบอสโลก: ${fmtDmg(m.dmg)}`; }
-  else if (kind === 'rank') { const rank = arg % 1000, band = WB_BANDS[Math.floor(arg / 1000)] ?? WB_BANDS[0]; r = rankReward(rank); if (!r) return false; title = `🏆 บอสโลก ${band.label} อันดับ ${rank}`; text = `อีเวนต์บอสโลกจบแล้ว — คุณได้อันดับ ${rank} ของตาราง ${band.label}`; }
-  else if (kind === 'kill') { r = WB_KILL; title = '👑 ปราบบอสโลกสำเร็จ!'; text = 'ทั้งเซิร์ฟช่วยกันโค่นราชันย์มงกุฎไว้ทุกข์ได้แล้ว — รางวัลสำหรับทุกคนที่ร่วมตี'; }
-  else { r = WB_LAST; title = '⚔ ตีปิดบอสโลก!'; text = 'คุณคือคนที่ปิดฉากราชันย์มงกุฎไว้ทุกข์!'; }
-  if (!addMail(s, { id, from: 'บอสโลก', title, text, ...r.gift }, now)) return false;
+  else if (kind === 'rank') { const rank = arg % 1000, band = WB_BANDS[Math.floor(arg / 1000)] ?? WB_BANDS[0]; r = rankReward(rank, daily); if (!r) return false; title = `🏆 ${nm} ${band.label} อันดับ ${rank}`; text = `${nm}จบแล้ว — คุณได้อันดับ ${rank} ของตาราง ${band.label}`; }
+  else if (kind === 'kill') { r = daily ? WBD_KILL : WB_KILL; title = `👑 ปราบ${nm}สำเร็จ!`; text = 'ทั้งเซิร์ฟช่วยกันโค่นราชันย์มงกุฎไว้ทุกข์ได้แล้ว — รางวัลสำหรับทุกคนที่ร่วมตี'; }
+  else { r = daily ? WBD_LAST : WB_LAST; title = `⚔ ตีปิด${nm}!`; text = 'คุณคือคนที่ปิดฉากราชันย์มงกุฎไว้ทุกข์!'; }
+  if (!addMail(s, { id, from: nm, title, text, ...r.gift }, now)) return false;
   if (r.sl) {   // SL gear for the hero's own class (a loot letter: gear keeps its rolls)
     const rnd = Math.random, loot = Array.from({ length: r.sl }, () => { const b = pickBase(rnd, 5, (s as GameState & { cls?: string }).cls); return { ...makeGear(rnd, b.id, 5), qty: 1 }; });
     addLootMail(s, kind === 'top' ? { from: 'บอสโลก', title: '🎁 กล่องสุ่ม SL — บอสโลก', text: `เปิดกล่องสุ่ม SL ได้อุปกรณ์ SL ตามอาชีพ (อันดับ ${arg} ทั้งเซิร์ฟ)` } : { from: 'บอสโลก', title: '🌟 อุปกรณ์ SL — อันดับ 1 บอสโลก', text: 'ของรางวัลอันดับ 1 จากราชันย์มงกุฎไว้ทุกข์' }, loot as never, now);

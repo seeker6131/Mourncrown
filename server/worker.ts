@@ -69,7 +69,7 @@ import { setBlocked } from '../src/systems/luckySet';
 import { EGG_ID, EGG_START, EGG_END, EGG_SW, EGG_SHOP, EGG_SSL_MAX, eggOpen, eggMe, eggMelt, eggBuyCheck, eggPay, eggGive, eggSlPiece } from '../src/systems/eggEvent';
 import { grantComp, COMP_V } from '../src/systems/compGift';
 import { arenaEnds, arenaFightAt, arenaPhase, arenaRows, arenaResult, ARENA_RESPAWN_MS, ARENA_SHIELD_MS, type ArenaScore, type ArenaSession } from '../src/systems/arena';
-import { WB_EV_FIRST, WB_CHAIN, WB_DAYS, WB_HP, WB_MIN, WB_BANDS, wbBand, wbOpen, milesCrossed, giveWb, rankReward, topReward, fmtDmg, type WbEv } from '../src/systems/worldBoss';
+import { WB_EV_FIRST, WB_CHAIN, WB_DAYS, WB_HP, WB_MIN, WB_BANDS, wbBand, wbOpen, milesCrossed, giveWb, rankReward, topReward, fmtDmg, pickWbEv, isDaily, type WbEv } from '../src/systems/worldBoss';
 import { TOWN_BLDS, TOWN_NAME, setTown, repairNeed, repairPoints, repairProgress, isRepaired, type TownRow, type TownBld } from '../src/systems/town';
 import { RAID_SECS, RAID_MIN_KILLS, RAID_ON, raidChest, nextRaid, type RaidPlan } from '../src/systems/townRaid';
 import { gainExp, derive, extraPts } from '../src/systems/stats';
@@ -116,10 +116,13 @@ async function skinEvent(env: Env) {
   setSkinEv(skinEvC.z); return skinEvC.z;
 }
 /** 🌋 the world boss event (back office → kv 'wboss': 'off' / a JSON event; nothing set = the first event), kept a minute */
-let wbEvC: { at: number; z: WbEv | null } | null = null;
+let wbEvC: { at: number; z: WbEv | null; big: WbEv | null } | null = null;
 async function wbossEvent(env: Env) {
-  if (!wbEvC || Date.now() - wbEvC.at > 60000) { let z: WbEv | null = null; try { const v = await kvGet(env, 'wboss'); z = v === 'off' ? null : v ? JSON.parse(v) : WB_EV_FIRST; } catch { z = WB_EV_FIRST; } for (const nx of WB_CHAIN) if (z && z.to <= nx.from && Date.now() >= Math.max(nx.from - 3 * 864e5, z.to + 3600000)) z = nx; /* (an hour after the last one ended: its end-of-event rewards are paid first — the room starts over on a new id) */ wbEvC = { at: Date.now(), z }; }   // (🌋 the next event takes over 3 days before it starts, once the old one is over — the back office can still move / stop it)
+  if (!wbEvC || Date.now() - wbEvC.at > 60000) { let z: WbEv | null = null; try { const v = await kvGet(env, 'wboss'); z = v === 'off' ? null : v ? JSON.parse(v) : WB_EV_FIRST; } catch { z = WB_EV_FIRST; } for (const nx of WB_CHAIN) if (z && z.to <= nx.from && Date.now() >= Math.max(nx.from - 3 * 864e5, z.to + 3600000)) z = nx; /* (an hour after the last one ended: its end-of-event rewards are paid first — the room starts over on a new id) */ let dz = pickWbEv(z); if (dz?.daily) { const h = Number(await kvGet(env, 'wbd_hp').catch(() => null)); if (h > 0) dz = { ...dz, hp: Math.min(1e12, Math.floor(h)) }; } /* (back office kv 'wbd_hp' sizes the daily boss) */ wbEvC = { at: Date.now(), z: dz, big: z };   /* (🌅 the daily boss between the big rounds — director 15 Dec) */ }   // (🌋 the next event takes over 3 days before it starts, once the old one is over — the back office can still move / stop it)
   return wbEvC.z;
+}
+/** the big round only (the back office edits it — never the daily boss) */
+async function wbossBig(env: Env) { await wbossEvent(env); return wbEvC?.big ?? null;
 }
 /** 🛡 what a hero really owns / wears, for the map rooms (a hacked game can't show others wings, mounts, auras... it hasn't got) */
 type Looks = { /** 💎 the gacha skin worn (src/systems/skinGacha.ts) */ sko?: string; w: string[]; m: string[]; pe: number; fo: number; sn: number; fy: number; sq: number; nc: number; sk: number; wu: number; a: number; au: string };
@@ -1077,7 +1080,7 @@ export default {
         // 🌋 the world boss event (src/systems/worldBoss.ts): start (now / today 18:00) for N days, change its HP, stop
         if (path === '/admin/wboss') {
           if (req.method === 'POST') {
-            const b = await req.json().catch(() => ({})) as { off?: boolean; hp?: number; days?: number; start?: string }, cur = await wbossEvent(env);
+            const b = await req.json().catch(() => ({})) as { off?: boolean; hp?: number; days?: number; start?: string }, cur = await wbossBig(env);
             const days = Math.max(1, Math.min(30, Number(b.days) || WB_DAYS)), hp = Math.max(0, Math.min(1e13, Math.floor(Number(b.hp) || 0)));
             const bkk = new Date(now + 7 * 3600000), six = Date.UTC(bkk.getUTCFullYear(), bkk.getUTCMonth(), bkk.getUTCDate(), 11);
             const z = b.off ? 'off' : b.start ? JSON.stringify({ id: 'wb' + now.toString(36), from: b.start === 'now' ? now : six, to: (b.start === 'now' ? now : six) + days * 86400000, hp: hp || WB_HP })
@@ -1464,7 +1467,7 @@ export class Room {
     const cur: WbRow = w.d[me.id] ?? [me.name, 0, lv], prev = cur[1]; cur[0] = me.name || cur[0]; cur[1] = prev + n; cur[2] = lv; w.d[me.id] = cur; w.sum += n; w.dirty = true;
     this.sim.hit(sid, me.id, now, this.players()); if (!this.timer) this.start();
     if (cur[1] >= WB_MIN) w.lastOk = [me.id, me.name];
-    const goals = milesCrossed(prev, cur[1]).map(arg => ({ kind: 'mile', arg }));
+    const goals = isDaily(w.ev.id) ? [] : milesCrossed(prev, cur[1]).map(arg => ({ kind: 'mile', arg }));   // (🌅 the daily boss: no damage goals)
     if (goals.length) this.wbPay(me.id, goals);
     this.wbSync(now);
     if (w.sum >= w.ev.hp) { const ok = cur[1] >= WB_MIN ? [me.id, me.name] : w.lastOk; await this.wbEnd(now, true, ok?.[0], ok?.[1]); }   // (director: one stray hit never takes the last-hit reward — the latest real fighter gets it)
@@ -1481,7 +1484,7 @@ export class Room {
     const top = Object.values(w.d).sort((a, b) => b[1] - a[1]).slice(0, 3).map(v => v[0]);   // (the whole server's top 3)
     const msg = JSON.stringify({ t: 'wbend', killed: killed ? 1 : 0, last: lastName ?? '', top });
     for (const s of this.state.getWebSockets()) { try { s.send(msg); } catch { /* closing */ } }
-    const text = killed ? `👑🌋 ราชันย์มงกุฎไว้ทุกข์ล้มแล้ว! ${lastName ?? ''} ตีปิดฉาก • อันดับ 1-3: ${top.join(', ')} — รางวัลส่งเข้าจดหมายแล้ว` : `🌋 อีเวนต์บอสโลกจบแล้ว • อันดับ 1-3: ${top.join(', ')} — รางวัลส่งเข้าจดหมายแล้ว`;
+    const dn = isDaily(w.ev.id) ? 'บอสโลกประจำวัน' : 'บอสโลก', text = killed ? `👑🌋 ${dn}: ราชันย์มงกุฎไว้ทุกข์ล้มแล้ว! ${lastName ?? ''} ตีปิดฉาก • อันดับ 1-3: ${top.join(', ')} — รางวัลส่งเข้าจดหมายแล้ว` : `🌋 ${dn}จบแล้ว • อันดับ 1-3: ${top.join(', ')} — รางวัลส่งเข้าจดหมายแล้ว`;
     this.state.waitUntil?.(this.env.ROOM.get(this.env.ROOM.idFromName('chat-world')).fetch(new Request('https://r/say', { method: 'POST', body: JSON.stringify({ text }) })).catch(() => undefined));
     if (killed && lastName) this.state.waitUntil?.(this.env.ROOM.get(this.env.ROOM.idFromName('chat-world')).fetch(new Request('https://r/wbkill', { method: 'POST', body: JSON.stringify({ name: lastName }) })).catch(() => undefined));   // (a big banner on every screen)
     this.wbPayAll();
@@ -1491,9 +1494,9 @@ export class Room {
     const w = this.wb; if (!w?.done || !w.ev) return;
     const ranked = Object.entries(w.d).filter(([, v]) => v[1] >= WB_MIN).sort((a, b) => b[1][1] - a[1][1]), pays = new Map<string, { kind: string; arg: number }[]>(), seen = [0, 0, 0];
     ranked.forEach(([pid, v], oi) => {   // (🏆 rewards by the rank inside the hero's level band + 👑 the grand prizes by the rank on the whole server — director 10 Dec)
-      const band = wbBand(v[2] ?? 1), rank = ++seen[band], l: { kind: string; arg: number }[] = [];
-      if (rankReward(rank)) l.push({ kind: 'rank', arg: band * 1000 + rank });
-      if (topReward(oi + 1)) l.push({ kind: 'top', arg: oi + 1 }); if (w.done!.killed) l.push({ kind: 'kill', arg: 0 }); if (l.length) pays.set(pid, l);
+      const band = wbBand(v[2] ?? 1), rank = ++seen[band], l: { kind: string; arg: number }[] = [], dl = isDaily(w.ev!.id);
+      if (rankReward(rank, dl)) l.push({ kind: 'rank', arg: band * 1000 + rank });
+      if (!dl && topReward(oi + 1)) l.push({ kind: 'top', arg: oi + 1 }); if (w.done!.killed) l.push({ kind: 'kill', arg: 0 }); if (l.length) pays.set(pid, l);
     });
     if (w.done.killed && w.done.last) { const l = pays.get(w.done.last) ?? []; l.push({ kind: 'last', arg: 0 }); pays.set(w.done.last, l); }
     const all = [...pays];
