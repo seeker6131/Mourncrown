@@ -29,7 +29,7 @@ export interface RaidHost extends Phaser.Scene {
   hero: Phaser.GameObjects.Sprite; dead: boolean;
   obj(name: string, x: number, y: number, fw?: number, fd?: number, shadow?: boolean, sc?: number): Phaser.GameObjects.Image | null;
   canStand(x: number, y: number): boolean;
-  combat: { float(x: number, y: number, t: string, col: string, size: number): void; vfx: { bolt(x: number, y: number, tx: number, ty: number, col: number, size?: number, speed?: number, hit?: () => void, arrow?: boolean): void; impact(x: number, y: number, col: number, big?: boolean): void; dust(x: number, y: number, n: number, r: number): void } };
+  combat: { takeHit(m: null, dmg: number): number; float(x: number, y: number, t: string, col: string, size: number): void; vfx: { bolt(x: number, y: number, tx: number, ty: number, col: number, size?: number, speed?: number, hit?: () => void, arrow?: boolean): void; impact(x: number, y: number, col: number, big?: boolean): void; dust(x: number, y: number, n: number, r: number): void } };
 }
 interface Target { fk?: string; /** allies aiming at it now (they spread out) */ n?: number; fx?: Phaser.GameObjects.GameObject[]; id: string; name: string; kind: 'hall' | 'building' | 'defense' | 'house'; x: number; y: number; rx: number; ry: number; hp: number; max: number; alive: boolean; img: Phaser.GameObjects.Image | null; bar: Phaser.GameObjects.Graphics; def?: { id: DefenseId; dmg: number; range: number; rate: number; aoe?: number; slow?: number; spawn?: number; buff?: number; shot?: string; next: number; spawned?: boolean } }
 interface Guard { type: GuardType; sp: Phaser.GameObjects.Sprite; sh: Phaser.GameObjects.Image; bar: Phaser.GameObjects.Graphics; x: number; y: number; hp: number; max: number; atk: number; range: number; rate: number; last: number; dir: number; alive: boolean; post: { x: number; y: number }; busy: boolean }
@@ -243,8 +243,8 @@ export class RaidBattle {
   hurtHero(dmg: number, x: number, y: number) {
     const s = S(), d = derive(s), r = calcDamage(dmg, d.def, 1, 0.05, Math.random, d.evade);
     if (r.miss) { (this.sc.combat as unknown as { dodge(): void }).dodge(); return; }
-    s.hp = Math.max(0, s.hp - r.dmg); sfx.hurt();
-    this.sc.combat.float(this.sc.hero.x, this.sc.hero.y - 40, `-${r.dmg}`, '#ff6a5a', 10); this.sc.combat.vfx.impact(x, y, 0xff8a5a);
+    const lost = this.sc.combat.takeHit(null, r.dmg); sfx.hurt();   // (🐞 15 Dec: through the hero's guards — frost set, skill shield, mana shield)
+    if (lost > 0) this.sc.combat.float(this.sc.hero.x, this.sc.hero.y - 40, `-${lost.toLocaleString('en-US')}`, '#ff6a5a', 10); this.sc.combat.vfx.impact(x, y, 0xff8a5a);
     this.sc.hero.setTintFill(0xff8080); this.sc.time.delayedCall(70, () => this.sc.hero.clearTint());
     if (s.hp <= 0 && this.data.war) {   // in a war a fallen hero gets up again at the gate; the war goes on without them meanwhile
       if (this.sc.time.now < this.heroDownUntil) return;

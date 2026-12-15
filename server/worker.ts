@@ -3320,8 +3320,17 @@ export class Player {
     if (keepMap !== null) this.mem.map = keepMap;   // (back to the map the hero is really on)
     this.eAdd('roomKill', eb); await this.sboxGrant(out); await this.sslGrant(out); this.send({ t: 'pay', sid: p.sid, ...out });   // (🐞 12 Dec: the common monsters' SSL chance was only granted on the game's own kills, never the room's)
   }
-  async webSocketMessage(ws: WebSocket, data: string | ArrayBuffer) {
-    if (data === 'ping') { try { ws.send('pong'); } catch { /* closing */ } return; }   // (📶 normally Cloudflare answers this itself — autoPong)
+  /** (🐞 15 Dec: "killed it, server refused (spawn)" — 13 heroes, up to 10-15% of their dungeon / tower kills) every message
+   *  waits on the database (maintenance, town, events…) before its turn: a 'kill' could overtake the 'spawns' sent just before
+   *  it and was refused. One message at a time, in the order the game sent them. */
+  private mq: Promise<void> = Promise.resolve();
+  webSocketMessage(ws: WebSocket, data: string | ArrayBuffer) {
+    if (data === 'ping') { try { ws.send('pong'); } catch { /* closing */ } return Promise.resolve(); }
+    const p = this.mq.then(() => this.onMsg(ws, data));
+    this.mq = Promise.race([p.catch(() => undefined), new Promise<void>(r => setTimeout(r, 15000))]);   // (a stuck message never holds the rest more than 15 s)
+    return p;
+  }
+  private async onMsg(ws: WebSocket, data: string | ArrayBuffer) {
     if (typeof data !== 'string' || data.length > 20000) return;
     const me = (ws as WSX).deserializeAttachment() as { id: string };
     { const mt = await maintOf(this.env); if (mt && !isAdminId(this.env, me.id)) { try { ws.send(JSON.stringify({ t: 'full', why: 'maint', n: 0, max: 0, msg: mt.msg })); ws.close(4002, 'maint'); } catch { /* gone */ } return; } }   // (🔧 maintenance)

@@ -22,7 +22,7 @@ import { warHp, type War } from '../systems/war';
 
 export interface DefHost extends Phaser.Scene {
   hero: Phaser.GameObjects.Sprite; dead: boolean; canStand(x: number, y: number): boolean;
-  combat: { float(x: number, y: number, t: string, col: string, size: number): void; vfx: { bolt(x: number, y: number, tx: number, ty: number, col: number, size?: number, speed?: number, hit?: () => void, arrow?: boolean): void; dust(x: number, y: number, n: number, r: number): void } };
+  combat: { takeHit(m: null, dmg: number): number; float(x: number, y: number, t: string, col: string, size: number): void; vfx: { bolt(x: number, y: number, tx: number, ty: number, col: number, size?: number, speed?: number, hit?: () => void, arrow?: boolean): void; dust(x: number, y: number, n: number, r: number): void } };
 }
 interface Unit { role?: 'b' | 'u' | 'h'; tb?: Bld; tu?: Unit; side: 'atk' | 'def'; key: string; name: string; sp: Phaser.GameObjects.Sprite; sh: Phaser.GameObjects.Image; bar: Phaser.GameObjects.Graphics; tag: Phaser.GameObjects.Text;
   x: number; y: number; hp: number; max: number; atk: number; range: number; rate: number; speed: number; last: number; dir: number; alive: boolean; busy: boolean; ranged: boolean; magic: boolean }
@@ -200,7 +200,7 @@ export class DefenseBattle {
     const s = S(), d = derive(s), r = calcDamage(dmg, d.def, 1, 0.05, Math.random, d.evade), h = this.sc.hero;
     if (this.sc.time.now < this.heroDownUntil) return;
     if (r.miss) { (this.sc.combat as unknown as { dodge(): void }).dodge(); return; }
-    s.hp = Math.max(0, s.hp - r.dmg); sfx.hurt(); this.sc.combat.float(h.x, h.y - 40, `-${r.dmg}`, '#ff6a5a', 10);
+    const lost = this.sc.combat.takeHit(null, r.dmg); sfx.hurt(); if (lost > 0) this.sc.combat.float(h.x, h.y - 40, `-${lost.toLocaleString('en-US')}`, '#ff6a5a', 10);   // (🐞 15 Dec: through the hero's guards — frost set, skill shield, mana shield; the number shown = HP really lost)
     h.setTintFill(0xff8080); this.sc.time.delayedCall(70, () => h.clearTint());
     if (s.hp <= 0) {   // knocked out: back on your feet at the plaza a moment later, the fight goes on
       this.heroDownUntil = this.sc.time.now + 3000; h.setAlpha(0.3);

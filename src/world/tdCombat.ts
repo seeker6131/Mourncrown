@@ -1335,8 +1335,8 @@ export class Combat {
           this.s.tweens.add({ targets: boom, scale: 4, alpha: 0, duration: 450, onComplete: () => boom.destroy() });
           this.sparks(cx, cy - 6, 0xffa050, 14);
           if (!this.s.dead && Math.hypot((h.x - cx) / R, (h.y - cy) / (R * 0.6)) < 1) {
-            const r = calcDamage(m.atk * 2.2, d.def, 1, 0, Math.random, 0); this.takeHit(m, r.dmg);
-            this.float(h.x, h.y - 40, `-${gN(r.dmg).toLocaleString('en-US')}`, '#ff4a3a', 13); if (s.hp <= 0) this.s.heroDie();
+            const r = calcDamage(m.atk * 2.2, d.def, 1, 0, Math.random, 0); const lost = this.takeHit(m, r.dmg);
+            if (lost > 0) this.float(h.x, h.y - 40, `-${gN(lost).toLocaleString('en-US')}`, '#ff4a3a', 13); if (s.hp <= 0) this.s.heroDie();
           }
         });
       }
@@ -1355,8 +1355,8 @@ export class Combat {
             onComplete: () => {
               if (!m.alive) return; this.vfx.dust(m.x, m.y, 8, 22);
               if (!this.s.dead && Math.hypot(h.x - m.x, h.y - m.y) < reach + 18) {
-                const r = calcDamage(m.atk * 1.3, d.def, 1, 0, Math.random, d.evade); this.takeHit(m, r.dmg);
-                if (r.miss) this.dodge(); else this.float(h.x, h.y - 40, `-${gN(r.dmg).toLocaleString('en-US')}`, '#ff4a3a', 12);
+                const r = calcDamage(m.atk * 1.3, d.def, 1, 0, Math.random, d.evade); const lost = this.takeHit(m, r.dmg);
+                if (r.miss) this.dodge(); else if (lost > 0) this.float(h.x, h.y - 40, `-${gN(lost).toLocaleString('en-US')}`, '#ff4a3a', 12);
                 if (!r.miss) { sfx.hurt(); h.setTintFill(0xff8080); this.s.time.delayedCall(70, () => h.clearTint()); }
                 if (s.hp <= 0) this.s.heroDie();
               }
@@ -1372,14 +1372,14 @@ export class Combat {
           if (peer && tgt) { if (m.alive) net?.matk(tgt, m.sid); return; }   // it hits the other player: their game takes the damage
           if (!m.alive || this.s.dead || Math.hypot(h.x - m.x, h.y - m.y) > reach + 30) return;
           const r = calcDamage(m.atk, d.def, 1, 0.05, Math.random, d.evade);
-          this.takeHit(m, r.dmg);
+          const lost = this.takeHit(m, r.dmg);
           if (!r.miss) {
             sfx.hurt();
             const heavy = m.boss || HEAVY.has(m.m.kind), left = h.x < m.x;
             if (m.boss && hasFx2(`fx_${m.m.key}_hit`)) fx2(this.s, `fx_${m.m.key}_hit`, h.x, h.y - 14, 99953, 0.9)?.setFlipX(left);
             else { playPfx(this.s, m.boss ? 'crit-hit' : heavy ? 'blunt-hit' : base.ranged ? 'hit-spark' : 'claw-swipe', h.x, h.y - (m.boss ? 4 : 6), { scale: m.boss ? 0.6 : heavy ? 0.6 : 0.7, flip: left }); if (m.boss) this.vfx.impact(h.x, h.y - 16, 0xff6a3a, true); }
           }
-          if (r.miss) this.dodge(); else this.float(h.x, h.y - 40, `-${gN(r.dmg).toLocaleString('en-US')}`, '#ff6a5a', 10);
+          if (r.miss) this.dodge(); else if (lost > 0) this.float(h.x, h.y - 40, `-${gN(lost).toLocaleString('en-US')}`, '#ff6a5a', 10);
           if (!r.miss) { h.setTintFill(0xff8080); this.s.time.delayedCall(70, () => h.clearTint()); }
           if (s.hp <= 0) this.s.heroDie();
         };
@@ -1492,20 +1492,20 @@ export class Combat {
       if (e.k === 'stun') { m.dir = dirOf(h.x - m.x, h.y - m.y); if (hasAnim(m.m.key, 'attack')) playAnim(m.sp, m.m.key, 'attack', m.dir, false); this.s.stunHero(700, m.x, m.y); return; }
       const land = () => {
         if (!m.alive || this.s.dead) return;
-        if (e.k === 'blast') { const dmg = Math.round(d.maxHp * SHIELD_BLAST); this.takeHit(m, dmg); sfx.hurt(); this.s.cameras.main.shake(300, 0.012); this.float(h.x, h.y - 40, `-${gN(dmg).toLocaleString('en-US')}`, '#ff4a3a', 15); if (s.hp <= 0) this.s.heroDie(); return; }   // (🌑 the divine boss's shield was not broken in time)
+        if (e.k === 'blast') { const dmg = Math.round(d.maxHp * SHIELD_BLAST), lost = this.takeHit(m, dmg); sfx.hurt(); this.s.cameras.main.shake(300, 0.012); if (lost > 0) this.float(h.x, h.y - 40, `-${gN(lost).toLocaleString('en-US')}`, '#ff4a3a', 15); if (s.hp <= 0) this.s.heroDie(); return; }   // (🌑 the divine boss's shield was not broken in time)
         const tk = this.divNow()?.tk ?? 1;   // (🌑 below the map's divine power: up to ×2 damage taken)
         const mult = (e.k === 'special' ? 2.2 : e.k === 'charge' ? 1.3 : 1) * tk, crit = e.k === 'hit' || e.k === 'shot' ? 0.05 : 0;
         // 🌋 the world boss hits a share of the hero's max HP (director: potions and mana run out, heroes fall, go farm more)
         const r = m.wbg ? (e.k !== 'special' && Math.random() < d.evade * 0.5 ? { dmg: 0, crit: false, miss: true } : { dmg: Math.round(d.maxHp * (WB_HIT[e.k as keyof typeof WB_HIT] ?? 0.13) * (0.9 + Math.random() * 0.2)), crit: false, miss: false })
           : calcDamage(m.atk * mult, d.def, 1, crit, Math.random, e.k === 'special' ? 0 : d.evade);
-        this.takeHit(m, r.dmg);
+        const lost = this.takeHit(m, r.dmg);
         if (!r.miss) {
           sfx.hurt(); h.setTintFill(0xff8080); this.s.time.delayedCall(70, () => h.clearTint());
           const heavy = m.boss || HEAVY.has(m.m.kind), left = h.x < m.x;
           if (m.boss && hasFx2(`fx_${m.m.key}_hit`)) fx2(this.s, `fx_${m.m.key}_hit`, h.x, h.y - 14, 99953, 0.9)?.setFlipX(left);
           else if (e.k !== 'special') playPfx(this.s, m.boss ? 'crit-hit' : heavy ? 'blunt-hit' : e.k === 'shot' ? 'hit-spark' : 'claw-swipe', h.x, h.y - (m.boss ? 4 : 6), { scale: m.boss || heavy ? 0.6 : 0.7, flip: left });
         }
-        if (r.miss) this.dodge(); else this.float(h.x, h.y - 40, `-${gN(r.dmg).toLocaleString('en-US')}`, '#ff6a5a', e.k === 'special' ? 13 : 10);
+        if (r.miss) this.dodge(); else if (lost > 0) this.float(h.x, h.y - 40, `-${gN(lost).toLocaleString('en-US')}`, '#ff6a5a', e.k === 'special' ? 13 : 10);
         if (s.hp <= 0) this.s.heroDie();
       };
       // a shot flies from the monster first (the room already waited for it to arrive: a quick bolt)

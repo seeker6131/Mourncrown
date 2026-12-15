@@ -119,8 +119,9 @@ export const DIV_MAP: DivMap[] = [
   { n: 540, req: 400, lv: 145, hp: 1_300_000, atk: 7400, def: 131, feather: 0.10 },
 ];
 export const divMapOf = (n: number) => DIV_MAP.find(m => m.n === n);
-/** a Lv100 hero's real damage per second (measured on the live game, mage/archer about 20-30k) — the bosses' HP is set from it */
-export const REF_DPS = 25_000;
+/** a Lv100 hero's real damage per second (measured on the live game, mage/archer about 20-30k) — the bosses' HP is set from it
+ *  (15 Dec: the class balance took the mage's Lv100 damage −19% (archer the same) — the reference follows: −10%, boss HP −10%) */
+export const REF_DPS = 22_500;
 export const ELITE_K = { hp: 3, atk: 1.5 };
 /** a monster of a divine map (elite = the gold ones): HP / attack / defence the room spawns it with */
 export function divMob(n: number, elite = false) {
