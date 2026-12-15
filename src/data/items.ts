@@ -67,7 +67,7 @@ type Prof = (r: number) => Partial<Record<'atk' | 'matk' | 'def' | 'hp' | 'mp' |
 const T = (r: number, k: number) => Math.round(GEAR_T[r] * k);
 const LINE: Record<string, Prof> = {
   sword: r => ({ atk: T(r, 1), crit: r ? 2 + r : 0 }),
-  mage: r => ({ matk: T(r, 1), atk: T(r, 0.15), mp: 20 + r * 20 }),   // (director 15 Dec: 1.15 → 1, the same as the sword's ATK — the staff was the strongest weapon)
+  mage: r => ({ matk: T(r, 1), mp: 20 + r * 20 }),   // (director 15 Dec: 1.15 → 1 as the sword's ATK, and no ATK — the mage never used it)   // (director 15 Dec: 1.15 → 1, the same as the sword's ATK — the staff was the strongest weapon)
   archer: r => ({ atk: T(r, 0.95), crit: 3 + r * 2, aspd: r >= 2 ? r * 2 : 0 }),
   cleric: r => ({ atk: T(r, 1), def: Math.round(GEAR_D[r] * 0.6), hp: Math.round(GEAR_H[r] * 0.5) }),   // (director 15 Dec: ATK 0.8 → 1 — with real gear the hammer hit the boss at 0.6x the sword)
   assassin: r => ({ atk: T(r, 0.9), crit: 3 + r * 2, aspd: r >= 1 ? r + 1 : 0 }),   // (🗡 twin daggers: a little less ATK than the sword, more crit and speed)
@@ -76,12 +76,13 @@ const LINE: Record<string, Prof> = {
   armor: r => ({ def: Math.round(GEAR_D[r] * 0.6), hp: Math.round(GEAR_H[r] * 0.6), aspd: r >= 3 ? r : 0 }),
   helmet: r => ({ def: Math.round(GEAR_D[r] * 0.3), hp: Math.round(GEAR_H[r] * 0.35), crit: r >= 2 ? r : 0 }),
   boots: r => ({ def: Math.round(GEAR_D[r] * 0.25), hp: Math.round(GEAR_H[r] * 0.2), aspd: r >= 1 ? r + 1 : 0 }),
-  accessory: r => ({ atk: T(r, 0.25), matk: T(r, 0.25), hp: Math.round(GEAR_H[r] * 0.5), crit: 2 + r, mf: 5 + r * 5 }),
+  // (15 Dec: one attack number — it counts as ATK, or MATK for the mage: stats.ts mainAtk; it was ATK + MATK, half always wasted)
+  accessory: r => ({ atk: T(r, 0.25), hp: Math.round(GEAR_H[r] * 0.5), crit: 2 + r, mf: 5 + r * 5 }),
 };
 /** accessories with their own flavour */
 const ACC: Record<string, Prof> = {
   ruby_amulet: r => ({ atk: T(r, 0.4), hp: GEAR_H[r] }),
-  sage_pendant: r => ({ matk: T(r, 0.45), mp: 30 + r * 20 }),
+  sage_pendant: r => ({ matk: T(r, 0.4), mp: 30 + r * 20 }),
 };
 
 /** ⚜ (director 3 Dec: "GOD must be truly godly, clearly above SL") a GOD Set piece = the SL numbers ×GOD_K (crit / attack speed ×GOD_K2) */
@@ -93,11 +94,11 @@ export const ITEMS: Record<string, ItemDef> = {
   wood_sword: { id: 'wood_sword', cls: 'sword', name: 'ดาบไม้ฝึกหัด', type: 'weapon', icon: 'sword0', desc: 'ดาบไม้สำหรับนักผจญภัยมือใหม่', price: 20, rarity: 0, atk: 4, look: 0 },
   iron_sword: { id: 'iron_sword', cls: 'sword', name: 'ดาบเหล็กกล้า', type: 'weapon', icon: 'sword1', desc: 'ดาบเหล็กคมกริบจากช่างตีเหล็ก', price: 180, rarity: 1, atk: 12, look: 1 },
   knight_blade: { id: 'knight_blade', cls: 'sword', name: 'ดาบอัศวินเงิน', type: 'weapon', icon: 'sword2', desc: 'ดาบเงินของอัศวินแห่งเอลเดอร์โกรฟ', price: 650, rarity: 2, atk: 24, crit: 3, look: 2 },
-  flame_saber: { id: 'flame_saber', cls: 'sword', name: 'ดาบเพลิงอัคคี', type: 'weapon', icon: 'sword3', desc: 'ดาบที่ลุกโชนด้วยไฟนิรันดร์ เพิ่มพลังเวท', price: 2400, rarity: 3, atk: 40, matk: 20, crit: 5, look: 3 },
-  oak_staff: { id: 'oak_staff', cls: 'mage', name: 'คทาไม้โอ๊ค', type: 'weapon', icon: 'staff0', desc: 'คทาเวทที่ขยายพลังเวทมนตร์', price: 220, rarity: 1, atk: 5, matk: 18, look: 4 },
+  flame_saber: { id: 'flame_saber', cls: 'sword', name: 'ดาบเพลิงอัคคี', type: 'weapon', icon: 'sword3', desc: 'ดาบที่ลุกโชนด้วยไฟนิรันดร์ คมดาบร้อนแรง', price: 2400, rarity: 3, atk: 40, crit: 5, look: 3 },
+  oak_staff: { id: 'oak_staff', cls: 'mage', name: 'คทาไม้โอ๊ค', type: 'weapon', icon: 'staff0', desc: 'คทาเวทที่ขยายพลังเวทมนตร์', price: 220, rarity: 1, matk: 18, look: 4 },
   apprentice_wand: { id: 'apprentice_wand', cls: 'mage', name: 'ไม้กายสิทธิ์ฝึกหัด', type: 'weapon', icon: 'wand0', desc: 'ไม้กายสิทธิ์อันแรกของจอมเวท', price: 50, rarity: 0, matk: 8, look: 4 },
-  moon_staff: { id: 'moon_staff', cls: 'mage', name: 'คทาจันทราปราชญ์', type: 'weapon', icon: 'staff2', desc: 'คทาประดับจันทร์เสี้ยว เพิ่มพลังเวทและมานา', price: 720, rarity: 2, atk: 6, matk: 34, mp: 40, look: 4 },
-  void_staff: { id: 'void_staff', cls: 'mage', name: 'คทาหัวกะโหลกทมิฬ', type: 'weapon', icon: 'staff3', desc: 'คทาอัญมณีม่วงจากเหวลึก พลังเวทมหาศาล', price: 2600, rarity: 3, atk: 8, matk: 58, crit: 4, look: 4 },
+  moon_staff: { id: 'moon_staff', cls: 'mage', name: 'คทาจันทราปราชญ์', type: 'weapon', icon: 'staff2', desc: 'คทาประดับจันทร์เสี้ยว เพิ่มพลังเวทและมานา', price: 720, rarity: 2, matk: 34, mp: 40, look: 4 },
+  void_staff: { id: 'void_staff', cls: 'mage', name: 'คทาหัวกะโหลกทมิฬ', type: 'weapon', icon: 'staff3', desc: 'คทาอัญมณีม่วงจากเหวลึก พลังเวทมหาศาล', price: 2600, rarity: 3, matk: 58, crit: 4, look: 4 },
   short_bow: { id: 'short_bow', cls: 'archer', name: 'ธนูสั้นไม้ยู', type: 'weapon', icon: 'bow0', desc: 'ธนูเบาสำหรับนักธนูมือใหม่', price: 60, rarity: 0, atk: 5, crit: 3, look: 0 },
   hunter_bow: { id: 'hunter_bow', cls: 'archer', name: 'ธนูพรานโค้งกลับ', type: 'weapon', icon: 'bow1', desc: 'ธนูโค้งกลับของพรานป่า ยิงแรงและแม่น', price: 200, rarity: 1, atk: 13, crit: 5, look: 1 },
   elven_bow: { id: 'elven_bow', cls: 'archer', name: 'ธนูยาวเอลฟ์เงิน', type: 'weapon', icon: 'bow2', desc: 'ธนูยาวสีเงินของเอลฟ์ ยิงเร็วขึ้น', price: 700, rarity: 2, atk: 25, crit: 8, aspd: 6, look: 2 },
@@ -136,7 +137,7 @@ export const ITEMS: Record<string, ItemDef> = {
   copper_ring: { id: 'copper_ring', name: 'แหวนทองแดง', type: 'accessory', icon: 'ring0', desc: 'เพิ่มโชคเล็กน้อย', price: 120, rarity: 1, crit: 4, mf: 10 },
   ruby_amulet: { id: 'ruby_amulet', name: 'สร้อยทับทิม', type: 'accessory', icon: 'amulet0', desc: 'เพิ่มพลังโจมตีและพลังชีวิต', price: 600, rarity: 2, atk: 10, hp: 60 },
   sage_pendant: { id: 'sage_pendant', name: 'จี้ปราชญ์', type: 'accessory', icon: 'amulet1', desc: 'เพิ่มมานาและพลังเวท', price: 650, rarity: 2, matk: 16, mp: 40 },
-  heart_of_forest: { id: 'heart_of_forest', name: 'หัวใจแห่งพงไพร', type: 'accessory', icon: 'gem0', desc: 'อัญมณีจากผู้พิทักษ์ป่า', price: 3000, rarity: 3, atk: 12, matk: 12, hp: 190, crit: 4 },
+  heart_of_forest: { id: 'heart_of_forest', name: 'หัวใจแห่งพงไพร', type: 'accessory', icon: 'gem0', desc: 'อัญมณีจากผู้พิทักษ์ป่า', price: 3000, rarity: 3, atk: 12, hp: 190, crit: 4 },
   // ---- Legend / SL gear (one fixed rarity per item — the item IS its rarity) ----
   dawn_blade: { id: 'dawn_blade', cls: 'sword', name: 'ดาบรุ่งอรุณราชันย์', type: 'weapon', icon: 'sword4', desc: 'ดาบทองแห่งราชันย์ ส่องแสงอรุณไม่มีวันดับ', price: 9000, rarity: 4, look: 3 },
   oblivion_blade: { id: 'oblivion_blade', cls: 'sword', name: 'ดาบอวสานคำสาป', type: 'weapon', icon: 'sword5', desc: 'ดาบในตำนานที่ฟันคำสาปให้สิ้นสูญ', price: 40000, rarity: 5, look: 3 },

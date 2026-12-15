@@ -322,7 +322,7 @@ export class Panels implements GuildHost {
       }
     }
     const d = derive(s);
-    c.add(k.text(ex + 6, ey + 146, `ATK ${gN(d.atk).toLocaleString('en-US')}${noMatk() ? '' : `   MATK ${gN(d.matk).toLocaleString('en-US')}`}\nDEF ${gN(d.def).toLocaleString('en-US')}   HP ${gN(d.maxHp).toLocaleString('en-US')}\nคริ ${(d.crit * 100).toFixed(1)}%`, 8, '#f3e6c4', { lineSpacing: 3 }));
+    c.add(k.text(ex + 6, ey + 146, `${noMatk() ? `ATK ${gN(d.atk).toLocaleString('en-US')}` : `MATK ${gN(d.matk).toLocaleString('en-US')}`}\nDEF ${gN(d.def).toLocaleString('en-US')}   HP ${gN(d.maxHp).toLocaleString('en-US')}\nคริ ${(d.crit * 100).toFixed(1)}%`, 8, '#f3e6c4', { lineSpacing: 3 }));
     c.add(k.button(ex + 4, ey + 204, 104, 20, '📦 ตั้งค่าเก็บของ', () => this.open('lootopt'), { size: 8, color: 0x4a2a6a }));   // (everyone: pick-up filter · VIP: auto-dismantle / sell)
     c.add(k.button(ex + 4, ey + 228, 104, 20, '📦 คลังเก็บของ', () => this.open('stash'), { size: 8, color: 0x4a3a10 }));
     c.add(k.button(ex + 4, ey + 251, 104, 18, sortLabel(), () => { cycleSort(); sfx.click(); this.rebuild(); }, { size: 7.5, color: 0x2a3a4a }));   // (↕ player request 24 Nov: sort by colour / value)   // (player feedback: the shared chest was hidden in the characters window)
@@ -729,7 +729,7 @@ export class Panels implements GuildHost {
     { const dp = s.level >= 90 ? divinePower(s) : 0;   // (🌑 divine power: shown from Lv90 — it works only in the divine lands and the sky dungeon)
       c.add(k.text(lx + 125, ly + 27, dp ? `พลังรบ ${d.power.toLocaleString()}  •  ⚜ พลังเทพ ${dp}` : `พลังรบ  ${d.power.toLocaleString()}`, dp ? 12 : 15, '#ffd84a').setOrigin(0.5, 0)); }
     const rows: [string, string][] = [
-      ['HP', String(d.maxHp)], ['MP', String(d.maxMp)], ['ATK', String(d.atk)], ...(noMatk() ? [] : [['MATK', String(d.matk)] as [string, string]]), ['DEF', String(d.def)],
+      ['HP', String(d.maxHp)], ['MP', String(d.maxMp)], ...(noMatk() ? [['ATK', String(d.atk)]] : [['MATK', String(d.matk)]]) as [string, string][], ['DEF', String(d.def)],
       ['คริติคอล', (d.crit * 100).toFixed(1) + '%' + (d.critCap ? ' ' + tr('ตัน') : '') + ' (' + tr('คริแรง') + ' x' + d.critMul.toFixed(2) + ')'], ['ความเร็วโจมตี', (1000 / d.attackInterval).toFixed(2) + '/วิ' + (d.aspdCap ? ' ' + tr('ตัน') + (d.hitMul > 1.001 ? ' (' + tr('ตีแรง') + ' +' + Math.round((d.hitMul - 1) * 100) + '%)' : '') : '')],
       ['ความเร็วเดิน', String(Math.round(d.moveSpeed))], ...(S().cls === 'mage' ? [['🔮 ดูดMP / CD', (d.mleech * 100).toFixed(0) + '% / -' + d.aspdCdr.toFixed(0) + '%']] as [string, string][] : [['ดูดเลือด', (d.leech * 100).toFixed(0) + '%'] as [string, string]]), ['หลบ', (d.evade * 100).toFixed(1) + '%'],
       ['🍀 โชค', '+' + Math.round(d.mf)], ['EXP', '+' + Math.round((d.expBonus - 1) * 100) + '%'],
@@ -2271,7 +2271,7 @@ export class Panels implements GuildHost {
     const mx = sx + cw + 8, mw = 196;
     g.fillStyle(0x0a0705, 0.6).fillRoundedRect(mx, sy, mw, H - 44, 5);
     c.add(k.text(mx + 8, sy + 6, '📊 ค่าพลัง', 10, '#ffe7a0'));
-    const rows: [string, string][] = [['HP', d.maxHp.toLocaleString()], ['MP', d.maxMp.toLocaleString()], ['ATK', d.atk.toLocaleString()], ...(noMatk() ? [] : [['MATK', d.matk.toLocaleString()] as [string, string]]), ['DEF', d.def.toLocaleString()],
+    const rows: [string, string][] = [['HP', d.maxHp.toLocaleString()], ['MP', d.maxMp.toLocaleString()], ...(noMatk() ? [['ATK', d.atk.toLocaleString()]] : [['MATK', d.matk.toLocaleString()]]) as [string, string][], ['DEF', d.def.toLocaleString()],
       ['คริ', (d.crit * 100).toFixed(1) + '%' + (d.critCap ? ' ' + tr('ตัน') : '') + ' (' + tr('คริแรง') + ' x' + d.critMul.toFixed(2) + ')'], ['ตีเร็ว', (1000 / d.attackInterval).toFixed(2) + '/วิ' + (d.aspdCap ? ' ' + tr('ตัน') + (d.hitMul > 1.001 ? ' (' + tr('ตีแรง') + ' +' + Math.round((d.hitMul - 1) * 100) + '%)' : '') : '')], ...(S().cls === 'mage' ? [['🔮 ดูดMP / CD', Math.round(d.mleech * 100) + '% / -' + Math.round(d.aspdCdr) + '%']] as [string, string][] : [['ดูดเลือด', Math.round(d.leech * 100) + '%'] as [string, string]]), ['🍀 โชค', '+' + Math.round(d.mf)], ['EXP', '+' + Math.round((d.expBonus - 1) * 100) + '%']];
     rows.forEach(([a, b], i) => { const ry = sy + 26 + i * 18; c.add(k.text(mx + 12, ry, a, 9, '#c8b898')); c.add(k.text(mx + mw - 12, ry, b, 9, '#ffffff').setOrigin(1, 0)); });
     const sf = setBonus(GEAR_SLOTS.map(sl => s.inventory.find(q => q.uid === s.equip[sl])?.set));
@@ -3220,8 +3220,7 @@ const affShown = (a: { k: string; v: number }, ic?: string) => ({ ...a, k: affKe
 function statLines(def: ItemDef, it?: InvItem): string[] {
   const m = (it ? upgradeMult(it.upg) * rarMult(it) * awakeK(itemDv(S(), it)) : 1) * godK();   // (✦ the divine awakening, as the stats count it; ×10 in the god form)
   const out: string[] = [];
-  if (def.atk) out.push(`ATK +${Math.round(def.atk * m)}`);
-  if (def.matk && !noMatk()) out.push(`MATK +${Math.round(def.matk * m)}`);
+  { const a = (def.atk ?? 0) + (def.matk ?? 0); if (a) out.push(`${noMatk() ? 'ATK' : 'MATK'} +${Math.round(a * m)}`); }   // (15 Dec: one attack number — exactly what stats.ts gearAdds counts for this class)
   if (def.def) out.push(`DEF +${Math.round(def.def * m)}`);
   if (def.hp) out.push(`HP +${Math.round(def.hp * m)}`);
   const rk = it ? rarMult(it) : 1, rr = (v: number) => Math.round(v * rk);   // (🌈 SSL ×1.2, as stats.ts counts it)

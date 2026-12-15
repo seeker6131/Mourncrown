@@ -2,6 +2,7 @@
 // features; a Wiki button on the game screen; everything a player should know: potions, heroes, forms, items, materials,
 // boxes, wings, everything"). Built from the game's own tables (items, classes, skills, monsters, maps, wings, mounts, sets,
 // skins, buildings), so it stays right when they change; the guide pages are short hand-written notes.
+import { S } from '../core/events';
 import { ITEMS, RARITY_NAMES, RARITY_COLORS, SLOT_TH, isGearType, type ItemDef } from '../data/items';
 import { CLASSES, FORM_LEVEL, type ClassId } from '../data/classes';
 import { SKILL_BY_ID } from '../data/skills';
@@ -169,7 +170,7 @@ function build(): Entry[] {
   const kind = (d: ItemDef) => isGearType(d.type) ? 'gear' : d.pick !== undefined || /box|chest/.test(d.id) ? 'box' : d.type === 'consumable' ? 'use' : 'mat';
   for (const d of Object.values(ITEMS)) {
     const rows: Row[] = [['คืออะไร', d.desc]];
-    const st = [d.atk ? `ATK +${d.atk}` : '', d.matk ? `MATK +${d.matk}` : '', d.def ? `DEF +${d.def}` : ''].filter(Boolean).join(' • ');
+    const at = (d.atk ?? 0) + (d.matk ?? 0), st = [at ? `${S().cls === 'mage' ? 'MATK' : 'ATK'} +${at}` : '', d.def ? `DEF +${d.def}` : ''].filter(Boolean).join(' • ');
     if (st) rows.push(['ค่าพลังพื้นฐาน', st]);
     const src = itemSources(d), use = itemUses(d);
     if (src.length) rows.push(['หาได้จาก', src.join(' • ')]);

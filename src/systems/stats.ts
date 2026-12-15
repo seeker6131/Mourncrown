@@ -71,19 +71,26 @@ export function equippedItems(s: GameState) {
 /** which stat a rolled line really gives this class: MATK ↔ ATK — only the mage hits with MATK, everyone else with ATK */
 /** (director 15 Dec: a staff rolls both ATK and MATK lines — with both counting the mage had twice the attack lines of a sword,
  *  which never rolls MATK. Only lines on gear for every class (rings, armour…) turn ATK into MATK for the mage) */
-export const affKey = (k: string, cls?: string, itemCls?: string) => k === 'matk' && cls !== 'mage' ? 'atk' : k === 'atk' && cls === 'mage' && !itemCls ? 'matk' : k;
+export const affKey = (k: string, cls?: string, _itemCls?: string) => k === 'matk' || k === 'atk' ? mainAtk(cls) : k;
+/** (director 15 Dec: "everything in the game must really work — a player never wonders") the one attack stat a class hits
+ *  with: MATK for the mage, ATK for everyone else. Every ATK / MATK number on gear (the item's own, the rolled lines) goes into
+ *  it — nothing shown on an item is wasted */
+export const mainAtk = (cls?: string): 'atk' | 'matk' => cls === 'mage' ? 'matk' : 'atk';
+/** what one piece of gear adds, exactly as derive() counts it (the item window shows these same numbers) */
+export function gearAdds(s: GameState, it: InvItem): Record<string, number> {
+  const d = itemDef(it.id);
+  const off = d.cls && s.cls && s.cls !== 'novice' && d.cls !== s.cls ? OFF_CLASS_MULT : 1;   // wrong class line: wearable, weaker
+  const m = upgradeMult(it.upg) * rarMult(it) * off * awakeK(itemDv(s, it));   // (✦ divine awakening — the character's slot, 4 Dec: on top of the upgrades)
+  const rk = rarMult(it), rr = (v?: number) => Math.round((v ?? 0) * rk);   // (🌈 SSL ×1.2 on its own MP / crit / speed / luck too — upgrades still don't raise these)
+  const o: Record<string, number> = { atk: 0, matk: 0, def: (d.def ?? 0) * m, hp: (d.hp ?? 0) * m, mp: rr(d.mp), crit: rr(d.crit), aspd: rr(d.aspd), mf: rr(d.mf) };
+  o[mainAtk(s.cls)] += ((d.atk ?? 0) + (d.matk ?? 0)) * m;
+  for (const a of it.aff ?? []) { const k = affKey(a.k, s.cls); o[k] = (o[k] ?? 0) + a.v; }
+  return o;
+}
 export function derive(s: GameState, paraK = 1): Derived {
   const L = s.level;
   const g = { atk: 0, matk: 0, def: 0, hp: 0, mp: 0, crit: 0, aspd: 0, move: 0, leech: 0, mf: 0, exp: 0 } as Record<string, number>;
-  for (const it of equippedItems(s)) {
-    const d = itemDef(it.id);
-    const off = d.cls && s.cls && s.cls !== 'novice' && d.cls !== s.cls ? OFF_CLASS_MULT : 1;   // wrong class line: wearable, weaker
-    const m = upgradeMult(it.upg) * rarMult(it) * off * awakeK(itemDv(s, it));   // (✦ divine awakening — the character's slot, 4 Dec: on top of the upgrades)
-    g.atk += (d.atk ?? 0) * m; g.matk += (d.matk ?? 0) * m; g.def += (d.def ?? 0) * m; g.hp += (d.hp ?? 0) * m;
-    const rk = rarMult(it), rr = (v?: number) => Math.round((v ?? 0) * rk);   // (🌈 SSL ×1.2 on its own MP / crit / speed / luck too — player report 4 Dec: they read the same as SL; upgrades still don't raise these)
-    g.mp += rr(d.mp); g.crit += rr(d.crit); g.aspd += rr(d.aspd); g.mf += rr(d.mf);
-    for (const a of it.aff ?? []) { const k = affKey(a.k, s.cls, d.cls); g[k] = (g[k] ?? 0) + a.v; }   // (director 5 Dec, option ข: a rolled MATK line is ATK for every class but the mage — it was hidden and wasted a slot; player Prx 15 Dec: the mirror — a rolled ATK line is MATK for the mage, who never uses ATK)
-  }
+  for (const it of equippedItems(s)) for (const [k, v] of Object.entries(gearAdds(s, it))) g[k] = (g[k] ?? 0) + v;
   const bl = (t: string) => { const b = s.buildings?.find(q => q.type === t); return b ? (b.done && Date.now() < b.done ? b.level - 1 : b.level) : 0; };
   // trophies displayed in the player's house: small permanent bonuses by rarity (docs/GUILD_WAR.md 5)
   const tro = { atk: 0, def: 0, hp: 0 };
@@ -143,7 +150,7 @@ export function derive(s: GameState, paraK = 1): Derived {
     goldBonus: 1 + (tb.gold + tb.gold2) / 100,
     expBonus: (1 + g.exp / 100) * (starve < 1 ? 0.7 : 1),
     // (🌟 the form passives count in the power: each of their levels +0.25%, 40 levels = +10%)
-    power: Math.round((atk * 2 + matk * 1.5 + def * 3 + maxHp / 5 + crit * 400 + (1000 / attackInterval) * 40) * (1 + fpLevels(s) / 400)),
+    power: Math.round(((s.cls === 'mage' ? matk : atk) * 2 + def * 3 + maxHp / 5 + crit * 400 + (1000 / attackInterval) * 40) * (1 + fpLevels(s) / 400)),
   };
 }
 
