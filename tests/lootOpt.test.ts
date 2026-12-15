@@ -112,7 +112,7 @@ describe('💰 VIP auto-sell (director 13 Dec)', () => {
     expect(sellBagList(srv, ctx.now)).toEqual([]);
     const r = handlers.sellBag(srv as never, { lo: (dev as { lootOpt?: unknown }).lootOpt }, ctx as never) as { n: number };
     expect(r.n).toBe(1); expect(srv.inventory.length).toBe(0);
-    handlers.lootSet(srv as never, { lo: { keep: 'junk', dis: [99, 'x'], sell: {}, disSet: 'yes' } }, ctx as never);   // (junk comes out clean)
+    handlers.lootSet(srv as never, { lo: { keep: 'junk', dis: [99, 'x'], sell: {}, disSet: 'yes' } });   // (junk comes out clean)
     expect(lootOpt(srv).sell).toEqual([]); expect(lootOpt(srv).dis).toEqual([]);
   });
 });
