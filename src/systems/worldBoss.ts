@@ -103,15 +103,17 @@ export function pickWbEv(big: WbEv | null, now = Date.now()): WbEv | null {
   return d.from < big.to + 36e5 && d.to + 36e5 > big.from ? big : d;
 }
 const J = (id: string, qty: number) => ({ id, qty });
+// (director 15 Dec: "the daily boss's rewards should be very good — but still below the weekly boss") every rank just under
+// the weekly table (WB_RANKS) — still no wings / titles / diamonds / SL, those stay the weekly round's
 export const WBD_RANKS: { lo: number; hi: number; r: WbReward }[] = [
-  { lo: 1, hi: 1, r: { label: 'อันดับ 1', gift: { gold: 50000, items: [J('pick_legend', 1), J('abyss_shard', 2), J('secret_box', 3)] } } },
-  { lo: 2, hi: 3, r: { label: 'อันดับ 2-3', gift: { gold: 30000, items: [J('pick_sr', 2), J('abyss_shard', 1), J('secret_box', 2)] } } },
-  { lo: 4, hi: 10, r: { label: 'อันดับ 4-10', gift: { gold: 20000, items: [J('pick_sr', 1), J('secret_box', 2)] } } },
-  { lo: 11, hi: 30, r: { label: 'อันดับ 11-30', gift: { gold: 10000, items: [J('secret_box', 1), J('mana_shard', 10)] } } },
-  { lo: 31, hi: 100, r: { label: 'อันดับ 31-100', gift: { gold: 5000, items: [J('hp_potion_l', 10), J('mana_shard', 5)] } } },
+  { lo: 1, hi: 1, r: { label: 'อันดับ 1', gift: { gold: 80000, items: [J('pick_legend', 2), J('abyss_shard', 4), J('secret_box', 7)] } } },
+  { lo: 2, hi: 3, r: { label: 'อันดับ 2-3', gift: { gold: 45000, items: [J('pick_legend', 1), J('abyss_shard', 2), J('secret_box', 4)] } } },
+  { lo: 4, hi: 10, r: { label: 'อันดับ 4-10', gift: { gold: 25000, items: [J('pick_sr', 2), J('abyss_shard', 1), J('secret_box', 2)] } } },
+  { lo: 11, hi: 30, r: { label: 'อันดับ 11-30', gift: { gold: 12000, items: [J('pick_sr', 1), J('secret_box', 2)] } } },
+  { lo: 31, hi: 100, r: { label: 'อันดับ 31-100', gift: { gold: 6000, items: [J('secret_box', 1), J('mana_shard', 10)] } } },
 ];
-export const WBD_KILL: WbReward = { label: 'ปราบบอสสำเร็จ (ทุกคนที่ร่วมตี)', gift: { gold: 5000, items: [J('secret_box', 1)] } };
-export const WBD_LAST: WbReward = { label: 'ตีปิดบอส', gift: { items: [J('pick_legend', 1)] } };
+export const WBD_KILL: WbReward = { label: 'ปราบบอสสำเร็จ (ทุกคนที่ร่วมตี)', gift: { gold: 8000, items: [J('secret_box', 1), J('mana_shard', 10)] } };
+export const WBD_LAST: WbReward = { label: 'ตีปิดบอส', gift: { items: [J('pick_legend', 1), J('secret_box', 2)] } };
 /** the goals crossed going from total `a` to total `b` (their indexes) */
 export const milesCrossed = (a: number, b: number) => WB_MILES.map((m, i) => (a < m.dmg && b >= m.dmg ? i : -1)).filter(i => i >= 0);
 /** 1.2K / 3.4M / 1.25B */

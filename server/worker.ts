@@ -11,7 +11,7 @@ import { PROMO, PROMO_MAX, PROMO_PER_POST, PROMO_WAIT_MAX, PROMO_DAY_MAX, promoG
 const NEW_VIP_MS = 86400000;   // 👑 (director 9 Dec) a new player's free VIP
 const NEW_VIP_FROM = Date.UTC(2026, 11, 8, 17, 0);   // (9 Dec 00:00 Bangkok: the accounts made from then on)
 import { REF_ON, REF_STEPS, stepBit, refStep, refStepText, REF_WING, REF_MAX, REF_DAYS, REF_AGE, REF_KILLS, refCode } from '../src/systems/refer';
-import { loseWarBag, warBag, PVP_SHIELD_MS, pvpDamage } from '../src/systems/pvp';
+import { loseWarBag, warBag, PVP_SHIELD_MS, pvpDamage, pvpEvade } from '../src/systems/pvp';
 import { CHEST_LIFE, CHEST_OPEN_MS, CHEST_REACH, CHEST_SIGHT } from '../src/systems/pvpChest';
 import { brRoundById, brZone, brResult, brPay, brRoll, BR_CHESTS, BR_DC_MS, BR_MIN_TEAMS, BR_TEAM_MAX, BR_ZONE_DMG, type BrPrize } from '../src/systems/br';
 import { PVP_FEE } from '../src/systems/pvp';
@@ -1305,7 +1305,7 @@ const roomCap = (room: string) => room === 'chat-world' ? 5000 : room.startsWith
 // Positions are relayed as they come (the sender is rate-limited), chat is filtered. Uses the hibernation WebSocket
 // API so an idle room costs nothing. Monsters are still each player's own (step 3 moves combat here).
 interface Who { /** 🔨 the hero's class (Player /lv — the hammer's party aura) */ cls?: string; /** 📱 the game (page) this socket belongs to */ g?: string; /** 🌑 divine power (Player /lv) */ dp?: number; /** ⚔ the monsters hit lately [sid, ms] (src/server/hitCap.ts) */ tg?: [number, number][]; /** 🩸 Free PK: told who holds the throne; the last skill that struck a hero */ fkSeen?: boolean; psT?: number; /** 🏃 where the room trusts the hero to be, when, its store of distance, the last long jump, odd steps, held until, corrections (src/server/moveCheck.ts) */ tx?: number; ty?: number; tT?: number; bk?: number; jT?: number; sk?: number[]; hold?: number; fixN?: number; fixT0?: number; /** ⚔ real damage a second (Player /lv) and the hits held back by the cap in this minute */ dps?: number; wbud?: number; wbudT?: number; hitN?: number; clip?: number; clipT?: number; clipFlagT?: number; /** 🏃 speed watch: the last spot / when, the distance and time walked in this window, windows too fast in a row, last flag */ sx?: number; sy?: number; sT?: number; sD?: number; sMs?: number; sBad?: number; sFlagT?: number; id: string; room: string; name: string; lv?: number; lvT?: number; /** 👑 supporter tier (from the Player, every 10 min) */ sup?: number; supT?: number; /** 🎟 the season plate worn (5) */ pl?: number; /** 🛡 what the hero really owns (Player /lv) */ own?: Looks | null; p?: Record<string, unknown>; n: number; win: number; chatT: number; join: number; bud: number; budT: number;
-  /** ⚔ PvP: the hero's fighting numbers (from its Player), server-side HP, last hit sent, fallen at */ pv?: { pw: number; atk: number; matk: number; def: number; hp: number; crit: number; iv: number; cls: string; lv: number; dr?: number; t: number }; php?: number; phT?: number; paT?: number; dead?: number; /** 📦 the chest this game was shown / hinted about */ pcs?: number; pch?: number; /** ⚔ the round this game was sent the teams of */ brSeen?: number }
+  /** ⚔ PvP: the hero's fighting numbers (from its Player), server-side HP, last hit sent, fallen at */ pv?: { pw: number; atk: number; matk: number; def: number; hp: number; crit: number; iv: number; cls: string; lv: number; dr?: number; /** 🌀 dodge 0-1 */ ev?: number; t: number }; php?: number; phT?: number; paT?: number; dead?: number; /** 📦 the chest this game was shown / hinted about */ pcs?: number; pch?: number; /** ⚔ the round this game was sent the teams of */ brSeen?: number }
 const RUDE = ['fuck', 'shit', 'bitch', 'dick', 'เหี้ย', 'ควย', 'สัส', 'เย็ด', 'ระยำ', 'ชาติหมา', 'หี', 'แตด'];
 const cleanChat = (t: string) => { let o = t.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 90); for (const w of RUDE) o = o.split(w).join('*'.repeat(w.length)); return o; };
 type WbDone = { at: number; killed: boolean; last?: string; lastName?: string; paid?: boolean };
@@ -1963,6 +1963,7 @@ export class Room {
     if (now - (me.paT ?? 0) < Math.max(450, a.iv * 0.8) * (skill ? 0.5 : 1)) return;   // (as fast as the hero really swings)
     const dist = Math.hypot(tp.x - meP.x, tp.y - meP.y); if (dist > (ranged || skill ? 180 : 64)) return;
     me.paT = now;
+    if (Math.random() < pvpEvade(bb, skill)) { this.send({ t: 'php', id: tg.id, by: me.id, dmg: 0, hp: Math.max(0, Math.round(tp.hp)), m: 1 }); return; }   // (🌀 dodged)
     const dmg = pvpDamage(a, bb, { skill, dist, crit: Math.random() < Math.min(0.5, a.crit) }); b!.dmg[me.id] = (b!.dmg[me.id] ?? 0) + dmg;
     // (the server's count, never above what the game says; it climbs back by regen / potions / life steal at most 4% of max HP a second)
     const back = tg.php === undefined ? bb.hp : Math.min(bb.hp, tg.php + (now - (tg.phT ?? now)) / 1000 * bb.hp * 0.04);
@@ -2023,6 +2024,7 @@ export class Room {
     if (skill ? now - (me.psT ?? 0) < 300 : now - (me.paT ?? 0) < Math.max(270, a.iv * 0.85)) return;
     const dist = Math.hypot(tp.x - meP.x, tp.y - meP.y); if (dist > (ranged || skill ? 240 : 100)) return;
     if (skill) me.psT = now; else me.paT = now; (ws as WSX).serializeAttachment(me);
+    if (Math.random() < pvpEvade(bb, skill)) { this.send({ t: 'php', id: tg.id, by: me.id, dmg: 0, hp: Math.max(0, Math.round(tp.hp)), m: 1 }); return; }   // (🌀 dodged)
     const crit = Math.random() < Math.min(0.5, a.crit), dmg = pvpDamage(a, bb, { skill, dist, crit });
     // (the server's count, never above what the game says; it climbs back by regen / potions / life steal at most 4% of max HP a second)
     const back = tg.php === undefined ? bb.hp : Math.min(bb.hp, tg.php + (now - (tg.phT ?? now)) / 1000 * bb.hp * 0.04);
@@ -2090,6 +2092,7 @@ export class Room {
     if (now - (me.paT ?? 0) < Math.max(450, st.iv * 0.8) * (skill ? 0.5 : 1)) return;
     const dist = Math.hypot(tp.x - meP.x, tp.y - meP.y); if (dist > (ranged || skill ? 180 : 64)) return;
     me.paT = now; (ws as WSX).serializeAttachment(me);
+    if (Math.random() < pvpEvade(bb, skill)) { this.send({ t: 'php', id: tg.id, by: me.id, dmg: 0, hp: Math.max(0, Math.round(tp.hp)), m: 1 }); return; }   // (🌀 dodged)
     const crit = Math.random() < Math.min(0.5, st.crit), dmg = pvpDamage(st, bb, { skill, dist, crit });
     const back = tg.php === undefined ? bb.hp : Math.min(bb.hp, tg.php + (now - (tg.phT ?? now)) / 1000 * bb.hp * 0.04);
     const cur = Math.min(back, bb.hp * Math.max(1, tp.hp) / 100) - dmg; tg.phT = now; tg.php = Math.max(0, cur);
@@ -3087,7 +3090,7 @@ export class Player {
     if (u.pathname === '/gid') return new Response(JSON.stringify({ gid: (this.st as { guildId?: string } | null)?.guildId ?? null, lv: Number(this.st?.level) || 1 }));
     // ⚔ PvP (src/systems/pvp.ts): the map room asks for the hero's fighting numbers, takes the war bag of a fallen hero,
     // and hands loot picked up from the battlefield ground to whoever reached it
-    if (u.pathname === '/pvpstat') { const st = this.st as unknown as GameState | null; if (!st) return new Response('{}'); const d = derive(st, 0.5); return new Response(JSON.stringify({ pw: d.power, atk: d.atk, matk: d.matk, def: d.def, hp: d.maxHp, crit: d.crit, iv: d.attackInterval, cls: (st as { cls?: string }).cls ?? 'novice', lv: st.level, dr: d.dr })); }
+    if (u.pathname === '/pvpstat') { const st = this.st as unknown as GameState | null; if (!st) return new Response('{}'); const d = derive(st, 0.5); return new Response(JSON.stringify({ pw: d.power, atk: d.atk, matk: d.matk, def: d.def, hp: d.maxHp, crit: d.crit, iv: d.attackInterval, cls: (st as { cls?: string }).cls ?? 'novice', lv: st.level, dr: d.dr, ev: d.evade })); }
     if (u.pathname === '/pvpdie' && this.st) {
       const b = this.snap(), out = loseWarBag(this.st as unknown as GameState);
       this.dirty = true; await this.persist();

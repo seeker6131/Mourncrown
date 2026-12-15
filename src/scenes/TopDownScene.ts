@@ -3430,6 +3430,7 @@ export class TopDownScene extends Phaser.Scene {
   pvpEvent(e: Extract<RoomEvent, { t: 'php' | 'pkill' | 'pdrop' | 'pgone' }>, me: string) {
     const s = S(), h = this.hero;
     if (e.t === 'php') {
+      if (e.m) { const p = e.id === me ? h : this.link?.others.get(e.id); if (p) this.combat.float(p.x, p.y - 44, tr('หลบ!'), '#9ad8ff', 12); return; }   // (🌀 PvP dodge — director 15 Dec)
       if (e.id === me) {   // I was hit: the room's count is the truth (never more HP than it says)
         if (isFpk(this.stageN) && !this.pkAuto && e.by && this.link?.others.has(e.by) && (S().auto || this.pkOn || this.time.now - this.combat.fightT < 6000)) { this.fpkLock = e.by; this.pkAutoToggle(); bus.emit(EV.TOAST, `⚔ ${tr('โดนตี! ออโต้สวนกลับ')}`, '#ff8a6a'); }   // (🩸 director 2 Dec: farming (AUTO or by hand) and a hero strikes = AUTO vs players takes over at once, on the one who struck)
         const d = derive(s), hp = Math.round(d.maxHp * e.hp / 100); if (hp < s.hp) s.hp = Math.max(0, hp);

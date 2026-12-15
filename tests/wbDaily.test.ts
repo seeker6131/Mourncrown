@@ -41,3 +41,9 @@ describe('🌅 the daily world boss', () => {
     expect(giveWb(s, dailyEv(T('2026-12-17T10:00:00')).id, 'rank', 2)).toBe(true);   // (a new day: a new letter)
   });
 });
+
+// (director 15 Dec: "the daily boss pays very well — but under the weekly boss") every daily rank pays less gold than the weekly's
+import { WB_RANKS as WR, WBD_RANKS as DR } from '../src/systems/worldBoss';
+it('the daily boss pays under the weekly boss at every rank', () => {
+  for (const d of DR) for (let r = d.lo; r <= d.hi; r++) { const w = WR.find(x => r >= x.lo && r <= x.hi)!; expect(d.r.gift.gold ?? 0, `rank ${r}`).toBeLessThan(w.r.gift.gold ?? 0); expect(d.r.sl ?? 0).toBe(0); expect(d.r.title).toBeUndefined(); }
+});
