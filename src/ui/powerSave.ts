@@ -6,6 +6,9 @@ import { runtime } from '../core/events';
 import { tr } from '../core/i18n';
 import { uiOpt, applyGfx, setFpsCap } from '../core/uiOptions';
 import { expToNext } from '../systems/stats';
+import { paraExp } from '../systems/paragon';
+/** ⭐ (player Hizeds 15 Dec: "EXP shows 0 at Lv100") all the EXP that went into glory stars so far */
+const paraTot = (st: GameState) => { const p = (st as GameState & { para?: { lv?: number; exp?: number } }).para; return (p?.lv ?? 0) * paraExp() + (p?.exp ?? 0); };
 import { diamonds } from '../systems/premium';
 import { itemDef, RARITY_COLORS } from '../data/items';
 import type { GameState } from '../core/state';
@@ -20,7 +23,7 @@ export function enterSaver(game: Phaser.Game) {
   if (box) return;
   const s = runtime.state; if (!s) return;
   const kills = (st: GameState) => Object.values(st.kills ?? {}).reduce((a, b) => a + (Number(b) || 0), 0);
-  const start = { gold: s.gold, exp: s.exp, lv: s.level, at: Date.now(), dia: diamonds(s), kills: kills(s), res: { ...s.res }, inv: new Map(s.inventory.map(i => [i.uid, i.qty])) };
+  const start = { para: paraTot(s), gold: s.gold, exp: s.exp, lv: s.level, at: Date.now(), dia: diamonds(s), kills: kills(s), res: { ...s.res }, inv: new Map(s.inventory.map(i => [i.uid, i.qty])) };
   box = document.createElement('div');
   box.id = 'mc-saver';
   box.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#050403;color:#c8b898;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font:500 14px system-ui;cursor:pointer;user-select:none;text-align:center;padding:16px';
@@ -32,6 +35,8 @@ export function enterSaver(game: Phaser.Game) {
     const t = new Date();
     // (director 9 Dec: "show everything gained") — what changed since the screen went dark
     let exp = st.exp - start.exp; for (let l = start.lv; l < st.level; l++) exp += expToNext(l);
+    exp += paraTot(st) - start.para;   // (⭐ Lv100: the EXP goes into glory stars)
+    const hrs = (Date.now() - start.at) / 3600000, perH = hrs >= 1 / 30 ? exp / hrs : 0;   // (✨ per hour — players compare maps / buffs; after 2 minutes)
     const plus = (n: number) => n > 0 ? `<b style="color:#9fffb0">+${num(n)}</b>` : '<span style="opacity:.5">0</span>';
     const got = new Map<string, { qty: number; rar: number }>();
     for (const it of st.inventory) { const d = it.qty - (start.inv.get(it.uid) ?? 0); if (d <= 0) continue;
@@ -43,7 +48,7 @@ export function enterSaver(game: Phaser.Game) {
     body.innerHTML = `<div style="font-size:38px;color:#e8dcb8;letter-spacing:2px">${t.getHours().toString().padStart(2, '0')}:${t.getMinutes().toString().padStart(2, '0')}</div>`
       + `<div style="color:#ffd84a">🌙 ${tr('โหมดพักหน้าจอ')} • ${tr('พักมาแล้ว')} ${min} ${tr('นาที')}</div>`
       + `<div>Lv ${st.level}${st.level > start.lv ? ` <b style="color:#9fffb0">(+${st.level - start.lv})</b>` : ''} • ❤ ${num(st.hp)}</div>`
-      + `<div style="margin-top:6px;line-height:1.7">⚔ ${tr('ฆ่ามอน')} ${plus(kills(st) - start.kills)} • ✨ EXP ${plus(exp)} • 💰 ${plus(st.gold - start.gold)}`
+      + `<div style="margin-top:6px;line-height:1.7">⚔ ${tr('ฆ่ามอน')} ${plus(kills(st) - start.kills)} • ✨ EXP ${plus(exp)}${perH > 0 ? ` <span style="opacity:.75;font-size:12px">(≈${num(perH)}/${tr('ชม.')})</span>` : ''} • 💰 ${plus(st.gold - start.gold)}`
       + `${diamonds(st) - start.dia > 0 ? ` • 💎 ${plus(diamonds(st) - start.dia)}` : ''}${res.map(r => ` • ${r.ic} ${plus(r.n)}`).join('')}</div>`
       + `<div style="max-width:620px;max-height:38vh;overflow:auto;margin-top:4px">${items.length ? items.map(chip).join('') : `<span style="opacity:.5;font-size:12px">${tr('ยังไม่ได้ของ')}</span>`}</div>`
       + `<div style="font-size:12px;opacity:.7;margin-top:10px">${tr('ตัวละครยังเล่นต่อ (เปิด AUTO ไว้) • แตะหรือกดปุ่มใดก็ได้เพื่อกลับ')}<br>${tr('อย่าย่อหน้าต่างเกม — ถ้าย่อ เกมจะหยุด')}</div>`;
