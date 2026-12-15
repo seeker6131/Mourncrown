@@ -15,7 +15,15 @@ export interface ClassDef {
 
 /** Level needed for each form. */
 /** Level needed for each form (long-term game: level cap 100, then endless 'transcend' stars). */
-export const FORM_LEVEL = [1, 10, 40, 80, 100];   // (form 5, the god-like set, at Lv100 — director 22 Nov)
+export const FORM_LEVEL = [1, 10, 40, 80, 100];
+/** ⚖ (director 15 Dec: "buff every hero to hit the same — no one better than anyone; the assassin hits hardest but is the
+ *  thinnest") ×ATK/MATK by form (index = tier): sword / archer / mage / hammer even out on (one target + a pack of 5) / 2 to the
+ *  best of them, never above 92% of the assassin's — measured in tests/classBalance.test.ts */
+export const CLS_DMG_K: Partial<Record<string, number[]>> = {
+  archer: [1, 1.1, 1.2, 1.18, 1],
+  mage: [1, 1.09, 1.12, 1.04, 1.15],
+  cleric: [1, 1.58, 1.45, 1.25, 1.8],
+};   // (form 5, the god-like set, at Lv100 — director 22 Nov)
 
 export const CLASSES: Record<ClassId, ClassDef> = {
   novice: { id: 'novice', forms: ['ชาวบ้าน'], codes: ['V0'], desc: 'ชาวบ้านธรรมดากับดาบไม้', ranged: false, bonus: {}, skills: [['v_bash']], cloth: { h: 0.08, s: 0.45, v: 0.85 } },

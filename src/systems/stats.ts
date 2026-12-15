@@ -12,7 +12,7 @@ import { setBonus } from '../data/sets';
 import type { GameState, InvItem } from '../core/state';
 import { itemDef, upgradeMult, OFF_CLASS_MULT, awakeK } from '../data/items';
 import { rarMult } from './loot';
-import { CLASSES, FORM_LEVEL, classSkills, type ClassId } from '../data/classes';
+import { CLASSES, FORM_LEVEL, CLS_DMG_K, classSkills, type ClassId } from '../data/classes';
 import { GEAR_SLOTS } from '../data/items';
 import { paraBonus, paraGain, treeBonus } from './paragon';
 import { wkAdd } from './weekCount';
@@ -113,8 +113,9 @@ export function derive(s: GameState, paraK = 1): Derived {
   if (ham) g.exp += HAM_EXP;
   const tank = ham && s.cls === 'assassin' && tf > 0 ? ASN_TANK : null;   // (🗡+🛡 a tank near in the party: the assassin gets sturdier)
   g.crit += pb.crit; g.aspd += pb.aspd; g.leech += pb.leech;
-  const atk = Math.round((8 + L * 2.5 + g.atk) * ab * (1 + (cb.atk ?? 0) * tf / 100) * (1 + pa.atk / 100) * (1 + tb.atk2 / 100) * (1 + pb.atk / 100));
-  const matk = Math.round((6 + L * 2.5 + g.matk) * ab * (1 + (cb.matk ?? 0) * tf / 100) * (1 + pa.atk / 100) * (1 + tb.atk2 / 100) * (1 + pb.matk / 100));
+  const ck = CLS_DMG_K[s.cls ?? '']?.[tf] ?? 1;   // (⚖ classes even out — director 15 Dec)
+  const atk = Math.round(ck * (8 + L * 2.5 + g.atk) * ab * (1 + (cb.atk ?? 0) * tf / 100) * (1 + pa.atk / 100) * (1 + tb.atk2 / 100) * (1 + pb.atk / 100));
+  const matk = Math.round(ck * (6 + L * 2.5 + g.matk) * ab * (1 + (cb.matk ?? 0) * tf / 100) * (1 + pa.atk / 100) * (1 + tb.atk2 / 100) * (1 + pb.matk / 100));
   const def = Math.round((L * 1 + g.def) * hb * (1 + ((cb.def ?? 0) * tf + (sbOn?.def ?? 0) + tow * 3 + (buff?.stat === 'def' ? buff.pct : 0) + (el?.def ?? 0) + (sf.def ?? 0) + tro.def + pa.def + pb.def + (ham ? HAM_DEF : 0) + (tank?.def ?? 0)) / 100));
   const maxHp = Math.round((140 + L * 22 + g.hp) * hb * (1 + (el?.hp ?? 0) / 100) * (1 + (sf.hp ?? 0) / 100) * (1 + ((cb.hp ?? 0) * tf + tow * 2 + tro.hp + pa.hp + pb.hp + (tank?.hp ?? 0)) / 100));
   const fb = formBonus(s), rawCrit = 0.05 + (g.crit + pa.crit) / 100;
