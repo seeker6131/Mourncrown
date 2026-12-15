@@ -1,3 +1,4 @@
+import { ASN_AMB_MS } from '../systems/assassin';
 // Data-driven skills. Every class form has its OWN 3 skills (no repeats between forms or classes).
 // `kind` picks the behaviour in WorldScene.castSkill; parameters tune it.
 export type SkillKind =
@@ -43,7 +44,7 @@ export interface SkillDef {
   /** ✚ (heal) also heals the party friends this near (systems/partyHeal.ts) */
   party?: number;
   /** 🗡 (stealth) hidden this long (ms); the first hit after it is a sure crit, ×amb more */
-  stealth?: { dur: number; amb: number };
+  stealth?: { dur: number; amb: number; /** 🗡 after the ambush: this long of sure crits (+ASN_AMB_NEXT) — n5_vanish only */ next?: number };
 }
 
 /** director 15 Nov: mana potions are plentiful — every skill costs 20% more MP (40% was too much — director) */
@@ -135,7 +136,7 @@ export const SKILL_LIST: SkillDef[] = [
   S({ id: 'n5_reaper', name: 'เคียวเงามรณะ', icon: 'n5_reaper', desc: 'เคียวเงาฟาดลงพื้น 400% ATK วงกว้าง • ศัตรูเลือดต่ำกว่า 30% โดนแรงขึ้น ×1.5', mp: 20, cooldown: 6500, kind: 'leap', stat: 'atk', power: 4.0, radius: 60, range: 220, color: 0xd0a0ff }),
   S({ id: 'n5_lotus', name: 'มณฑลมีดเทวะ', icon: 'n5_lotus', desc: 'วงมีดเทพหมุนรอบตัว 5 ครั้ง ครั้งละ 180% ATK', mp: 24, cooldown: 8500, kind: 'spin', stat: 'atk', power: 1.8, count: 5, radius: 62, range: 54, color: 0xe0c0ff }),
   S({ id: 'n5_doom', name: 'ตราประทับมรณะ', icon: 'n5_doom', desc: 'ระเบิดตรามรณะใส่เป้าหมาย 380% ATK วงกว้าง • ติดตราเงา: ตีโดนอีก 5 ครั้งใน 8 วิ ตราระเบิด 350% ATK', mp: 22, cooldown: 7000, kind: 'nova', stat: 'atk', power: 3.8, radius: 64, range: 160, atTarget: true, color: 0xb080ff }),
-  S({ id: 'n5_vanish', name: 'ความว่างแห่งเทพเงา', icon: 'n5_vanish', desc: 'หายตัว 5 วินาที ตีครั้งแรกหลังโผล่ คริแน่นอน แรงขึ้น 120% • อีก 1.5 วินาทีหลังจากนั้น ทุกครั้งที่ตีคริแน่นอน แรงขึ้น 40%', mp: 14, cooldown: 14000, kind: 'stealth', stat: 'atk', power: 0, range: 0, stealth: { dur: 5000, amb: 1.2 }, color: 0xd0a0ff }),
+  S({ id: 'n5_vanish', name: 'ความว่างแห่งเทพเงา', icon: 'n5_vanish', desc: 'หายตัว 5 วินาที ตีครั้งแรกหลังโผล่ คริแน่นอน แรงขึ้น 120% • อีก 1.5 วินาทีหลังจากนั้น ทุกครั้งที่ตีคริแน่นอน แรงขึ้น 40%', mp: 14, cooldown: 14000, kind: 'stealth', stat: 'atk', power: 0, range: 0, stealth: { dur: 5000, amb: 1.2, next: ASN_AMB_MS }, color: 0xd0a0ff }),
 ];
 
 export type SkillId = string;

@@ -16,3 +16,17 @@ export function packK(tg: [number, number][], sid: number, now: number): { k: nu
 export function budAfter(bud: number, budT: number, now: number, cap: number, p: { k: number; fresh: boolean }) {
   return Math.min(cap * 4 * p.k, bud + (now - budT) / 1000 * cap * p.k + (p.fresh ? cap : 0));
 }
+import type { GameState } from '../core/state';
+import { derive } from '../systems/stats';
+import { formBonus, passiveBonus } from '../systems/passives';
+import { ASN_EXTRA_DPS } from '../systems/assassin';
+import { HAM_BOSS } from '../systems/party';
+/** the cap is this many times the hero's estimated damage a second */
+export const DPS_K = 3;
+/** ⚔ (moved here from server/worker.ts — 15 Dec, so a test checks the very rule the room uses) a hero's damage a second as
+ *  the room reckons it from the hero's own gear: the room lets through DPS_K × this */
+export function heroDps(s: GameState) { try { const d = derive(s), fb = formBonus(s);
+  // (🌟 the form passives: the cap allows what they can add — crit damage, DEF ignored, the boss extra (+ the 🔨 hammer's party aura), เลือดเดือด, the echo / chain / blast)
+  const fk = (1 + d.crit * (d.critMul - 1.8) / 1.8) * (1 + d.bossDmg + HAM_BOSS / 100) / (1 - d.pierce * 0.5) * (1 + fb.lowAtk / 100) * (1 + (fb.echo + fb.chain * 0.5 + fb.judge * 1.5) / 100) * (1 + (passiveBonus(s).dbl ?? 0) / 100);   // (🏹 ยิงเบิ้ล: a second arrow — 3 Dec, it was missing)
+  const ak = s.cls === 'assassin' ? 1 + ASN_EXTRA_DPS : 1;   // (🗡 backstab / bleed / mark burst / execute — src/systems/assassin.ts)
+  return Math.round(Math.max(d.atk, d.matk) * (1 + d.crit) * (1000 / d.attackInterval) * 2.5 * fk * d.hitMul * ak); } catch { return 0; } }

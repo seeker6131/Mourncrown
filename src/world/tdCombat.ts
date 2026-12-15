@@ -35,7 +35,7 @@ import { FOX_REACH } from '../systems/foxPet';
 import { isGear } from '../systems/loot';
 import { saveGame } from '../core/save';
 import { derive, gainExp, calcDamage, activeTier, type Derived } from '../systems/stats';
-import { ASN_BACK, ASN_BLEED, ASN_BLEED_TICKS, ASN_BLEED_MS, ASN_BLEED_LEECH, ASN_MARK, ASN_MARK_HITS, ASN_MARK_MS, ASN_MARK_R, ASN_MARK_SPLASH, ASN_EXEC, ASN_EXEC_HP, ASN_AMB_MS, ASN_AMB_NEXT } from '../systems/assassin';
+import { ASN_BACK, ASN_BLEED, ASN_BLEED_TICKS, ASN_BLEED_MS, ASN_BLEED_LEECH, ASN_MARK, ASN_MARK_HITS, ASN_MARK_MS, ASN_MARK_R, ASN_MARK_SPLASH, ASN_EXEC, ASN_EXEC_HP, ASN_AMB_NEXT } from '../systems/assassin';
 import { addItem } from '../systems/inventory';
 import { act, actServer, isOnline, refused, spawnNote, botKillNote } from '../net/client';
 import { sfx, atkLine } from '../audio/sfx';
@@ -729,7 +729,7 @@ export class Combat {
       }
       case 'stealth': {   // 🗡 vanish (its own PixelLab effect plays above, fx_sk_<id>)
         if (!designed) fx2(this.s, 'fx_mon_death', h.x, h.y - 6, h.y + 1, 1.2);
-        this.hide(sk.stealth?.dur ?? 3000, sk.stealth?.amb ?? 0.5); this.float(h.x, h.y - 44, 'หายตัว', '#c8a8ff', 11);
+        this.hide(sk.stealth?.dur ?? 3000, sk.stealth?.amb ?? 0.5, sk.stealth?.next ?? 0); this.float(h.x, h.y - 44, 'หายตัว', '#c8a8ff', 11);
         break;
       }
       case 'buff': case 'heal': case 'shield': {
@@ -939,7 +939,7 @@ export class Combat {
     if (asn && kind === '' && (m.mkT ?? 0) > this.s.time.now && (m.mkN = (m.mkN ?? 0) + 1) >= ASN_MARK_HITS) this.s.time.delayedCall(90, () => this.markBoom(m));
     if (this.hideUntil) {   // 🗡 the first blow out of stealth: an ambush (a sure crit, harder) — then the hero shows again
       const amb = this.ambush; this.unhide();
-      if (amb > 0) { const d0 = derive(S()); if (!crit) dmg *= d0.critMul; dmg = Math.round(dmg * (1 + amb)); crit = true; this.ambT = this.s.time.now + ASN_AMB_MS; fx2(this.s, 'fx_shadow_ambush', m.x, m.y - m.m.size * 0.45, 99990, 1.2); this.float(m.x, m.y - m.m.size - 22, 'ซุ่มโจมตี!', '#d0a0ff', 11); }
+      if (amb > 0) { const d0 = derive(S()); if (!crit) dmg *= d0.critMul; dmg = Math.round(dmg * (1 + amb)); crit = true; this.ambT = this.ambNext > 0 ? this.s.time.now + this.ambNext : 0;   /* (🗡 bug 15 Dec: the window was given by every vanish level — the desc and the director's choice say n5_vanish only) */ fx2(this.s, 'fx_shadow_ambush', m.x, m.y - m.m.size * 0.45, 99990, 1.2); this.float(m.x, m.y - m.m.size - 22, 'ซุ่มโจมตี!', '#d0a0ff', 11); }
     }
     else if (this.ambT > this.s.time.now) { if (!crit) dmg *= derive(S()).critMul; dmg = Math.round(dmg * (1 + ASN_AMB_NEXT)); crit = true; }   // (🗡 the 1.5 s after the ambush: sure crits, +40% — director 11 Dec)
     const dv = this.divNow(); if (dv) dmg = Math.max(1, Math.round(dmg * dv.k));   // (🌑 the one choke point: every hit, skill and auto alike)
@@ -1094,10 +1094,10 @@ export class Combat {
   /** 🗡 (assassin stealth) hidden until this time; the next hit is an ambush: a sure crit, ×(1 + ambush) more */
   hideUntil = 0; ambush = 0;
   /** 🗡 the ambush window: hits until then are sure crits, a little harder (ASN_AMB_MS) */
-  ambT = 0;
+  ambT = 0; ambNext = 0;
   /** 🗡 vanish: plain monsters forget the hero (bosses never), the hero goes see-through until the time runs out or it strikes */
-  hide(ms: number, amb: number) {
-    const h = this.s.hero; this.hideUntil = this.s.time.now + ms; this.ambush = amb; this.seeker = null;
+  hide(ms: number, amb: number, next = 0) {
+    const h = this.s.hero; this.hideUntil = this.s.time.now + ms; this.ambush = amb; this.ambNext = next; this.seeker = null;
     for (const m of this.mons) if (m.alive && !m.boss && !m.wb && !m.wbg && !m.tgt) m.hitT = 0;
     this.s.tweens.killTweensOf(h); h.setAlpha(0.32);
   }

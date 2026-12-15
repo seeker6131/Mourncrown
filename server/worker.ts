@@ -1,5 +1,5 @@
 // Mourncrown game server — Cloudflare Worker + D1 + Durable Objects (free plan). Deployed by tools/deploy_server.py.
-import { packK, budAfter } from '../src/server/hitCap';
+import { packK, budAfter, heroDps, DPS_K } from '../src/server/hitCap';
 import { comeback } from '../src/systems/comeback';
 import { weekId, weekEnd, wkPay, wkExpire, WK_BOARDS, type WkBoard } from '../src/systems/weekly';
 import { AT_BOARDS, AT_SHOW, AT_ADMIN, atBuild, atSnap, atRows, atMine, type AtLists, type AtSnap, type AtBoard } from '../src/systems/allTime';
@@ -1294,12 +1294,7 @@ function compMail(st: GameState, id: string) {
     got.push(c.key); any = true; }
   return any;
 }
-function heroDps(s: GameState) { try { const d = derive(s), fb = formBonus(s);
-  // (🌟 the form passives: the cap allows what they can add — crit damage, DEF ignored, the boss extra (+ the 🔨 hammer's party aura), เลือดเดือด, the echo / chain / blast)
-  const fk = (1 + d.crit * (d.critMul - 1.8) / 1.8) * (1 + d.bossDmg + HAM_BOSS / 100) / (1 - d.pierce * 0.5) * (1 + fb.lowAtk / 100) * (1 + (fb.echo + fb.chain * 0.5 + fb.judge * 1.5) / 100) * (1 + (passiveBonus(s).dbl ?? 0) / 100);   // (🏹 ยิงเบิ้ล: a second arrow — 3 Dec, it was missing)
-  const ak = s.cls === 'assassin' ? 1 + ASN_EXTRA_DPS : 1;   // (🗡 backstab / bleed / mark burst / execute — src/systems/assassin.ts)
-  return Math.round(Math.max(d.atk, d.matk) * (1 + d.crit) * (1000 / d.attackInterval) * 2.5 * fk * d.hitMul * ak); } catch { return 0; } }
-const DPS_K = 3;
+
 /** ⚔ a roaming boss lasts at least this many seconds of its hitters' damage (director: 1-2 minutes) */
 const roomCap = (room: string) => room === 'chat-world' ? 5000 : room.startsWith('m300') ? 50 : room.startsWith('m500') ? 200 : room.startsWith('m600') ? 300 : room.startsWith('chat') ? 60 : room.startsWith('w') ? 100 : room.startsWith('m') ? 30 : 50;
 // Positions are relayed as they come (the sender is rate-limited), chat is filtered. Uses the hibernation WebSocket
@@ -1964,13 +1959,13 @@ export class Room {
     const dist = Math.hypot(tp.x - meP.x, tp.y - meP.y); if (dist > (ranged || skill ? 180 : 64)) return;
     me.paT = now;
     if (Math.random() < pvpEvade(bb, skill)) { this.send({ t: 'php', id: tg.id, by: me.id, dmg: 0, hp: Math.max(0, Math.round(tp.hp)), m: 1 }); return; }   // (🌀 dodged)
-    const dmg = pvpDamage(a, bb, { skill, dist, crit: Math.random() < Math.min(0.5, a.crit) }); b!.dmg[me.id] = (b!.dmg[me.id] ?? 0) + dmg;
+    const crit = Math.random() < Math.min(0.5, a.crit), dmg = pvpDamage(a, bb, { skill, dist, crit }); b!.dmg[me.id] = (b!.dmg[me.id] ?? 0) + dmg;
     // (the server's count, never above what the game says; it climbs back by regen / potions / life steal at most 4% of max HP a second)
     const back = tg.php === undefined ? bb.hp : Math.min(bb.hp, tg.php + (now - (tg.phT ?? now)) / 1000 * bb.hp * 0.04);
     const cur = Math.min(back, bb.hp * Math.max(1, tp.hp) / 100) - dmg; tg.phT = now;
     tg.php = Math.max(0, cur); (tw.w as WSX).serializeAttachment(tg);
     if (this.chest?.opener === tg.id) { this.chest.opener = undefined; this.send({ t: 'pcstop', id: this.chest.id, by: tg.id }); }   // (📦 a hit stops the opening)
-    this.send({ t: 'php', id: tg.id, by: me.id, dmg, hp: Math.max(0, Math.round(100 * cur / bb.hp)) });
+    this.send({ t: 'php', id: tg.id, by: me.id, dmg, hp: Math.max(0, Math.round(100 * cur / bb.hp)), ...(skill ? { k: 1 } : {}), ...(crit ? { c: 1 } : {}) });   // (team rounds too: skill / critical colours like the other fights)
     if (cur > 0) return;
     this.brOut(tg.id, me);   // (out of the round — nothing farmed is lost)
   }
