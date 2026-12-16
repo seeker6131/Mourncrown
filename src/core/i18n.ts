@@ -166,9 +166,9 @@ const EN: Record<string, string> = {
   'ยาเพิ่มพลัง': 'Strength Tonic', 'ยาเกราะเหล็ก': 'Ironhide Tonic', 'ยาปัญญา': 'Wisdom Tonic', 'นาน 30 นาที': 'for 30 min', 'วาร์ปกลับหมู่บ้าน...': 'Returning to the village...', 'ทำงานแล้ว': 'is active',
   'อาหารในคลัง': 'Food in store', 'วันนี้': 'today', 'ได้รับอาวุธเริ่มต้น:': 'Starter weapon received:',
   // ⚔ the team dungeon (director 11 Dec)
-  "โอกาสได้ SSL ชิ้นเซ็ต ⚜ (ไม่ติดเซ็ต = ได้ SSL ธรรมดา)": "Chance of an SSL set piece \u269c (no set = a plain SSL)",
-  "ชิ้น ➜ SSL ชิ้นเซ็ต": "pieces \u279c an SSL set piece",
-  "ชิ้น ➜ SL ชิ้นเซ็ต 100% • 🌈 SSL (ไม่ใช่เซ็ต)": "pieces \u279c an SL set piece, 100% \u2022 \ud83c\udf08 SSL (not set)",
+  "ได้ SSL ชิ้นเซ็ต ⚜ 100% (สุ่มเซ็ต)": "An SSL set piece ⚜, 100% (random set)",
+  "ชิ้น ➜ SSL ชิ้นเซ็ต 100%": "pieces ➜ an SSL set piece, 100%",
+  "ชิ้น ➜ SL ชิ้นเซ็ต 100% • 🌈 SSL (ไม่ใช่เซ็ต) ครบ": "pieces ➜ an SL set piece, 100% • 🌈 SSL (not set): all",
   "SSL หลอมกับ SSL เท่านั้น": "SSL fuses with SSL only",
   "ใส่ได้เฉพาะ Rare / Super Rare / Legend / SL / SSL (ไม่ใช่เซ็ต)": "Only Rare / Super Rare / Legend / SL / SSL (not a set piece)",
   "(มอน บอส PvP) — หลบได้ขึ้นคำว่า หลบ! และไม่เสียเลือด": "(monsters, bosses, PvP) \u2014 a dodge shows Dodge! and takes no HP",

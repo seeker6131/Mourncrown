@@ -18,7 +18,7 @@ import { weekEvFuseK } from './weekEv';
 export const fuseGold = (r: number, now = Date.now()) => Math.round((FUSE_GOLD[r] ?? 0) * weekEvFuseK(now));
 
 /** pieces needed at least, by the rarity put in (Rare / Super Rare / Legend) */
-export const FUSE_NEED: Record<number, number> = { 2: 10, 3: 10, 4: 10, 5: 6, 7: 10, 6: 3 };
+export const FUSE_NEED: Record<number, number> = { 2: 10, 3: 10, 4: 10, 5: 6, 7: 10, 6: 5 };
 /** 🌈 (players hyaii / Hizeds 15 Dec, director: "do as asked") SL SET pieces are their own fusion kind: exactly 10 → one piece,
  *  random set, random slot — a small (secret) chance it comes out SSL, else an SL set piece */
 export const FUSE_SLSET = 7;
@@ -26,8 +26,8 @@ export const FUSE_SLSET = 7;
 export const SLSET_SSL = 0.01;
 /** the fusion kind of a piece: its rarity — an SL set piece is FUSE_SLSET */
 export const fuseKind = (it: InvItem) => rarOf(it) === 5 && it.set ? FUSE_SLSET : rarOf(it) === SSL && it.set ? FUSE_SSLSET : rarOf(it);
-/** 🌈 (player Hizeds 16 Dec, director: "as in the picture") 3–5 plain SSL pieces → ONE SSL piece of a random set, the slot the
- *  player picks: 3 pieces 60%, 4 → 80%, 5 → 100% (shown); a miss gives a plain SSL. SSL set pieces never go in (FUSE_SSLSET) */
+/** 🌈 (player Hizeds 16 Dec, director: "as in the picture", then "keep it simple: 5 pieces = 100%") exactly 5 plain SSL pieces →
+ *  ONE SSL piece of a random set, always; the slot the player picks. SSL set pieces never go in (FUSE_SSLSET) */
 export const FUSE_SSL = SSL;
 /** an SSL set piece: not a fusion kind (never goes in) */
 export const FUSE_SSLSET = 8;
@@ -43,7 +43,7 @@ export const fuseOut = (r: number) => r === FUSE_SL || r === FUSE_SLSET ? FUSE_S
 /** gold for one fusion, by the rarity put in */
 export const FUSE_GOLD: Record<number, number> = { 2: 5000, 3: 20000, 4: 100000, 5: 300000, 7: 500000, 6: 1000000 };
 /** (secret) the chance the new piece is a set piece: with the fewest pieces → with FUSE_MAX pieces, by the rarity put in */
-const SET_LO: Record<number, number> = { 2: 0.05, 3: 0.08, 4: 0.1, 5: 1, 7: 1, 6: 0.6 }, SET_HI: Record<number, number> = { 2: 0.4, 3: 0.5, 4: 0.6, 5: 1, 7: 1, 6: 1 };
+const SET_LO: Record<number, number> = { 2: 0.05, 3: 0.08, 4: 0.1, 5: 1, 7: 1, 6: 1 }, SET_HI: Record<number, number> = { 2: 0.4, 3: 0.5, 4: 0.6, 5: 1, 7: 1, 6: 1 };
 export const fuseSetChance = (r: number, n: number) => SET_LO[r] === undefined ? 0 : SET_LO[r] + (SET_HI[r] - SET_LO[r]) * Math.max(0, Math.min(1, (n - FUSE_NEED[r]) / Math.max(1, fuseMax(r) - FUSE_NEED[r])));
 /** the luck bar (0–1) shown in the smelter — how far from the fewest to the most pieces */
 export const fuseLuck = (r: number, n: number) => FUSE_NEED[r] ? (fuseMax(r) === FUSE_NEED[r] ? 1 : Math.max(0, Math.min(1, (n - FUSE_NEED[r]) / (fuseMax(r) - FUSE_NEED[r])))) : 0;

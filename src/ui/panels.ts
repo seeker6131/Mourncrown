@@ -2960,7 +2960,8 @@ export class Panels implements GuildHost {
     c.add(k.text(x + w / 2, y + 6, '🔥 หลอมรวมอุปกรณ์', 11, '#ffe7a0').setOrigin(0.5, 0));
     if (!fuseGate.on) { c.add(k.text(x + w / 2, y + h / 2, '🔥 โรงหลอมรวมยังไม่เปิด\nรอประกาศจากทีมงาน', 10, '#ff9a6a', { align: 'center' }).setOrigin(0.5)); return; }   // (the back office switch)
     const hex = (r: number) => '#' + RARITY_COLORS[r].toString(16).padStart(6, '0');
-    c.add(k.text(x + 10, y + 24, `ใส่ ${FUSE_NEED[2]}-${fuseMax(2)} ชิ้นระดับเดียวกัน ➜ ขั้นถัดไป 1 ชิ้น • ชิ้นเซ็ตใส่ได้ • 💠 SL (ไม่ใช่เซ็ต) ครบ ${FUSE_NEED[5]} ชิ้น ➜ SL ชิ้นเซ็ต 100% • 🌈 SSL (ไม่ใช่เซ็ต) ${FUSE_NEED[FUSE_SSL]}-${fuseMax(FUSE_SSL)} ชิ้น ➜ SSL ชิ้นเซ็ต`, 7.5, '#c8b898', { wordWrap: { width: w - 20 } }));
+    { const ht = k.text(x + 10, y + 24, `ใส่ ${FUSE_NEED[2]}-${fuseMax(2)} ชิ้นระดับเดียวกัน ➜ ขั้นถัดไป 1 ชิ้น • ชิ้นเซ็ตใส่ได้ • 💠 SL ${FUSE_NEED[5]} ➜ SL⚜ • 🌈 SSL ${FUSE_NEED[FUSE_SSL]} ➜ SSL⚜ (100%)`, 7.5, '#c8b898', { wordWrap: { width: w - 20 } }); c.add(ht);
+      for (let fs = 7; ht.height > 19 && fs >= 5.5; fs -= 0.5) ht.setFontSize(fs); }   // (16 Dec: never under the fill buttons — two lines at most)
     // fill buttons: the spare pieces of that rarity — plain ones before set pieces, those with the lowest + first
     const bw = (w - 20 - 20) / 6, spare = (r: number) => s.inventory.filter(i => fuseKind(i) === r && !fuseOk(s, i.uid)).sort((a, b) => Number(!!a.set) - Number(!!b.set) || a.upg - b.upg || (a.aff ?? []).reduce((p, q) => p + q.v, 0) - (b.aff ?? []).reduce((p, q) => p + q.v, 0));
     ([2, 3, 4, 5, FUSE_SLSET, FUSE_SSL] as const).forEach((r, j) => {
@@ -2975,7 +2976,7 @@ export class Panels implements GuildHost {
     c.add(k.text(x + w / 2, y + 81, r ? `🔥 ${rn(r)} ${n} ชิ้น${sets && r !== FUSE_SLSET ? ` (เซ็ต ${sets})` : ''}  ➜  ${r === FUSE_SLSET ? 'SL ⚜ สุ่มเซ็ต สุ่มชิ้น (ลุ้น 🌈 SSL)' : `${RARITY_NAMES[fuseOut(r)]}${r === 5 || r === FUSE_SSL ? ' ⚜ ชิ้นเซ็ต' : ''}`} 1 ชิ้น` : 'แตะปุ่มด้านบน หรือแตะของทางซ้าย', 8.5, r ? hex(fuseOut(r)) : '#a89878').setOrigin(0.5));
     // ⚜ the set luck (director 7 Dec: "the more you put in, the higher the %" — then: "show the %")
     { const by = y + 100, bx = x + 10, bwid = w - 20 - 64, f = r ? fuseLuck(r, n) : 0;
-      c.add(k.text(bx, by, r === FUSE_SLSET ? 'ได้ชิ้นเซ็ต ⚜ 100% • ลุ้น 🌈 SSL' : r === 5 ? 'โอกาสได้ชิ้นเซ็ต ⚜ (SL: ต้องใส่ครบ 6 ชิ้น = ได้เซ็ต 100%)' : r === FUSE_SSL ? 'โอกาสได้ SSL ชิ้นเซ็ต ⚜ (ไม่ติดเซ็ต = ได้ SSL ธรรมดา)' : 'โอกาสได้ชิ้นเซ็ต ⚜ (ใส่เกิน 10 ชิ้น ยิ่งเยอะยิ่งสูง)', 7, '#9fffb0'));
+      c.add(k.text(bx, by, r === FUSE_SLSET ? 'ได้ชิ้นเซ็ต ⚜ 100% • ลุ้น 🌈 SSL' : r === 5 ? 'โอกาสได้ชิ้นเซ็ต ⚜ (SL: ต้องใส่ครบ 6 ชิ้น = ได้เซ็ต 100%)' : r === FUSE_SSL ? 'ได้ SSL ชิ้นเซ็ต ⚜ 100% (สุ่มเซ็ต)' : 'โอกาสได้ชิ้นเซ็ต ⚜ (ใส่เกิน 10 ชิ้น ยิ่งเยอะยิ่งสูง)', 7, '#9fffb0'));
       if (r) c.add(k.text(bx + bwid / 2, by + 11.5, `${Math.round(fuseSetChance(r, Math.max(n, need)) * 100)}%${n < fuseMax(r) ? ` (${fuseMax(r)} ${tr('ชิ้น')} = ${Math.round(fuseSetChance(r, fuseMax(r)) * 100)}%)` : ''}`, 7, '#ffffff', { stroke: '#000000', strokeThickness: 2 }).setOrigin(0.5, 0));
       g.fillStyle(0x0b0805, 1).fillRoundedRect(bx, by + 12, bwid, 9, 3).fillStyle(0x4ade80, 1).fillRoundedRect(bx, by + 12, Math.max(4, bwid * (0.08 + 0.92 * f)), 9, 3);
       const more = r ? spare(r).filter(i => !this.fzSel.includes(i.uid)) : [];
