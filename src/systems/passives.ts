@@ -4,8 +4,9 @@
 // skills' points come back then, these do not need to). Only fighting stats: no gold / EXP / drop bonus (no inflation).
 import type { GameState } from '../core/state';
 import type { ClassId } from '../data/classes';
+import { UND_INV_MS, undCdMs } from './assassin';
 
-export type PStat = 'atk' | 'matk' | 'def' | 'hp' | 'mp' | 'crit' | 'aspd' | 'leech' | 'evade' | 'dbl';
+export type PStat = 'atk' | 'matk' | 'def' | 'hp' | 'mp' | 'crit' | 'aspd' | 'leech' | 'dbl';
 export interface PassiveDef { id: string; cls: ClassId; icon: string; name: string; stat: PStat; /** per level: % (atk/matk/def/hp/mp/aspd), points of % (crit/leech/evade/dbl) */ per: number; desc: string }
 export const PASSIVE_MAX = 10;
 /** points for the level after `lv` (lv 0 → 1 costs 1 … lv 9 → 10 costs 4) */
@@ -28,7 +29,7 @@ export const PASSIVES: PassiveDef[] = [
   { id: 'pn_blade', cls: 'assassin', icon: '🗡', name: 'คมมีดเงา', stat: 'atk', per: 1.4, desc: 'พลังโจมตี' },
   { id: 'pn_vital', cls: 'assassin', icon: '🎯', name: 'จุดตาย', stat: 'crit', per: 0.9, desc: 'โอกาสคริติคอล' },
   { id: 'pn_swift', cls: 'assassin', icon: '💨', name: 'ฝีมือว่องไว', stat: 'aspd', per: 1.5, desc: 'ความเร็วโจมตี' },
-  { id: 'pn_shadow', cls: 'assassin', icon: '👤', name: 'กายเงา', stat: 'evade', per: 0.5, desc: 'โอกาสหลบ' },
+  { id: 'pn_shadow', cls: 'assassin', icon: '👤', name: 'กายเงา', stat: 'hp', per: 1, desc: 'เลือดสูงสุด' },   // (director 16 Dec: dodge out of the game — the thinnest class gets HP)
   { id: 'pt_iron', cls: 'cleric', icon: '🛡', name: 'ผิวเหล็ก', stat: 'def', per: 2, desc: 'พลังป้องกัน' },
   { id: 'pt_vital', cls: 'cleric', icon: '❤', name: 'พลังชีวิต', stat: 'hp', per: 2.5, desc: 'เลือดสูงสุด' },
   { id: 'pt_wrath', cls: 'cleric', icon: '🔨', name: 'โทสะ', stat: 'atk', per: 1.5, desc: 'พลังโจมตี' },
@@ -38,7 +39,7 @@ export const PASSIVES: PassiveDef[] = [
 // the numbers, but the levels must not come fast"). One per form 2-5 (tier 1-4): unlocked with gold once the hero has
 // reached that form, then 10 levels with skill points. Each shows its numbers and a word over the hero when it fires.
 // Points: one extra point a level (stats.ts EXTRA_PTS) so every skill and passive can be full at Lv100, not before.
-export type FStat = 'lowAtk' | 'pierce' | 'killShield' | 'critDmg' | 'evade' | 'bossDmg' | 'chain' | 'cdr' | 'echo' | 'manaShield' | 'regen' | 'thorns' | 'guard' | 'judge';
+export type FStat = 'lowAtk' | 'pierce' | 'killShield' | 'critDmg' | 'dr' | 'undying' | 'bossDmg' | 'chain' | 'cdr' | 'echo' | 'manaShield' | 'regen' | 'thorns' | 'guard' | 'judge';
 export interface FormPassiveDef { id: string; cls: ClassId; tier: 1 | 2 | 3 | 4; icon: string; name: string; eff: [FStat, number][]; desc: (lv: number) => string; /** the key number at a level (the short next-level line) */ val: (lv: number) => string }
 const r1 = (v: number) => Math.round(v * 10) / 10;
 export const FORM_PASSIVES: FormPassiveDef[] = [
@@ -46,12 +47,12 @@ export const FORM_PASSIVES: FormPassiveDef[] = [
   { id: 'ps_pierce', cls: 'sword', tier: 2, icon: '🗡', name: 'ทะลวงเกราะ', eff: [['pierce', 3]], desc: lv => `ทุกการโจมตีทะลุเกราะมอน ${r1(lv * 3)}% (มอนเกราะหนา บอส ยิ่งเห็นผล)`, val: lv => `${r1(lv * 3)}%` },
   { id: 'ps_bshield', cls: 'sword', tier: 3, icon: '🩸', name: 'โล่โลหิต', eff: [['killShield', 1]], desc: lv => `ฆ่ามอน 1 ตัว ได้โล่กันดาเมจ ${r1(lv)}% ของเลือดสูงสุด อยู่ 5 วินาที`, val: lv => `${r1(lv)}%` },
   { id: 'ps_exec', cls: 'sword', tier: 4, icon: '💀', name: 'เพชฌฆาต', eff: [['critDmg', 4]], desc: lv => `ติดคริแล้วแรงขึ้นอีก ${r1(lv * 4)}%`, val: lv => `${r1(lv * 4)}%` },
-  { id: 'pa_windstep', cls: 'archer', tier: 1, icon: '🪶', name: 'ฝีเท้าลม', eff: [['evade', 1]], desc: lv => `โอกาสหลบการโจมตีของมอนเพิ่ม ${r1(lv)}% — หลบได้ขึ้นคำว่า หลบ! และไม่เสียเลือด`, val: lv => `${r1(lv)}%` },
+  { id: 'pa_windstep', cls: 'archer', tier: 1, icon: '🪶', name: 'ฝีเท้าลม', eff: [['dr', 1]], desc: lv => `โดนตีเบาลง ${r1(lv)}% ทุกการโจมตี (มอน บอส PvP)`, val: lv => `${r1(lv)}%` },   // (director 16 Dec: dodge out of the game — every hit lands softer instead)
   { id: 'pa_lock', cls: 'archer', tier: 2, icon: '🎯', name: 'ล็อกเป้า', eff: [['bossDmg', 3]], desc: lv => `ตีบอส บอสเร่ร่อน และมอนทอง แรงขึ้น ${r1(lv * 3)}%`, val: lv => `${r1(lv * 3)}%` },
   { id: 'pa_chain', cls: 'archer', tier: 3, icon: '⚡', name: 'ธนูลูกโซ่', eff: [['chain', 3]], desc: lv => `ยิงธรรมดา มีโอกาส ${r1(lv * 3)}% ที่ลูกธนูเด้งต่อไปโดนมอนข้างๆ ได้ถึง 3 ตัว (แรง 50% / 35% / 25%)`, val: lv => `${r1(lv * 3)}%` },   // (director 2 Dec: 20% → 30% at Lv10)
   { id: 'pa_deadly', cls: 'archer', tier: 4, icon: '☠', name: 'จุดตาย', eff: [['critDmg', 4]], desc: lv => `ติดคริแล้วแรงขึ้นอีก ${r1(lv * 4)}%`, val: lv => `${r1(lv * 4)}%` },
   // 🗡 the assassin (director 10 Dec): dodge → crit damage → armour piercing → the boss killer
-  { id: 'pn_step', cls: 'assassin', tier: 1, icon: '👣', name: 'ก้าวเงา', eff: [['evade', 1]], desc: lv => `โอกาสหลบการโจมตีของมอนเพิ่ม ${r1(lv)}% — หลบได้ขึ้นคำว่า หลบ! และไม่เสียเลือด`, val: lv => `${r1(lv)}%` },
+  { id: 'pn_step', cls: 'assassin', tier: 1, icon: '👣', name: 'เงาอมตะ', eff: [['undying', 1]], desc: lv => `โดนตีจนเลือดจะหมด: ไม่ตาย เหลือเลือด 1 อมตะ ${UND_INV_MS / 1000} วินาที แล้วหายตัวทันที • ใช้ได้ทุก ${undCdMs(lv) / 1000} วินาที (PvP นานเป็น 2 เท่า)`, val: lv => `${undCdMs(lv) / 1000} วิ` },   // (director 16 Dec: dodge out — a cheat-death that really saves)
   { id: 'pn_vein', cls: 'assassin', tier: 2, icon: '🩸', name: 'กรีดเส้นเลือด', eff: [['critDmg', 3]], desc: lv => `ติดคริแล้วแรงขึ้นอีก ${r1(lv * 3)}%`, val: lv => `${r1(lv * 3)}%` },
   { id: 'pn_pierce', cls: 'assassin', tier: 3, icon: '🔪', name: 'แทงทะลุเกราะ', eff: [['pierce', 3]], desc: lv => `ทุกการโจมตีทะลุเกราะมอน ${r1(lv * 3)}%`, val: lv => `${r1(lv * 3)}%` },
   { id: 'pn_reaper', cls: 'assassin', tier: 4, icon: '☠', name: 'นักล่าเทพ', eff: [['bossDmg', 3], ['critDmg', 2]], desc: lv => `ตีบอสแรงขึ้น ${r1(lv * 3)}% และติดคริแรงขึ้นอีก ${r1(lv * 2)}%`, val: lv => `${r1(lv * 3)}%` },
@@ -83,7 +84,7 @@ export const fpLevels = (s: GameState) => FORM_PASSIVES.reduce((a, p) => a + fpL
 export const classFormPassives = (cls: ClassId) => FORM_PASSIVES.filter(p => p.cls === cls);
 /** what the form passives add (per FStat: % / points of %) */
 export function formBonus(s: GameState): Record<FStat, number> {
-  const out = { lowAtk: 0, pierce: 0, killShield: 0, critDmg: 0, evade: 0, bossDmg: 0, chain: 0, cdr: 0, echo: 0, manaShield: 0, regen: 0, thorns: 0, guard: 0, judge: 0 } as Record<FStat, number>;
+  const out = { lowAtk: 0, pierce: 0, killShield: 0, critDmg: 0, dr: 0, undying: 0, bossDmg: 0, chain: 0, cdr: 0, echo: 0, manaShield: 0, regen: 0, thorns: 0, guard: 0, judge: 0 } as Record<FStat, number>;
   for (const p of classFormPassives(s.cls)) { const lv = fpLv(s, p.id); if (lv) for (const [k, v] of p.eff) out[k] += lv * v; }
   return out;
 }
@@ -103,7 +104,7 @@ type PS = GameState & { passive?: Record<string, number> };
 export const passiveLv = (s: GameState, id: string) => Math.max(0, Math.min(PASSIVE_MAX, Math.floor((s as PS).passive?.[id] ?? 0)));
 /** what the hero's passives add (only its own class's count) */
 export function passiveBonus(s: GameState): Record<PStat, number> {
-  const out: Record<PStat, number> = { atk: 0, matk: 0, def: 0, hp: 0, mp: 0, crit: 0, aspd: 0, leech: 0, evade: 0, dbl: 0 };
+  const out: Record<PStat, number> = { atk: 0, matk: 0, def: 0, hp: 0, mp: 0, crit: 0, aspd: 0, leech: 0, dbl: 0 };
   for (const p of classPassives(s.cls)) out[p.stat] += passiveLv(s, p.id) * p.per;
   return out;
 }

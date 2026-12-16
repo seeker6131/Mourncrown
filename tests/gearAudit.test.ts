@@ -55,7 +55,7 @@ describe('◆ every set gives every number it promises (2 pieces, then 3), in th
 import { TREE } from '../src/systems/paragon';
 import { PASSIVES } from '../src/systems/passives';
 describe('🌳 every star-tree node works, for every class', () => {
-  const f: Record<string, (d: ReturnType<typeof derive>, c: ClassId) => number> = { atk: (d, c) => d[mainAtk(c)], atk2: (d, c) => d[mainAtk(c)], crit: d => d.crit, critDmg: d => d.critMul, boss: d => d.bossDmg, aspd: d => -d.attackInterval, hp: d => d.maxHp, def: d => d.def, body: d => d.maxHp + d.def, leech: (d, c) => c === 'mage' ? d.mleech : d.leech, evade: d => d.evade, move: d => d.moveSpeed, gold: d => d.goldBonus, gold2: d => d.goldBonus, exp: d => d.expBonus, exp2: d => d.expBonus, mf: d => d.mf };
+  const f: Record<string, (d: ReturnType<typeof derive>, c: ClassId) => number> = { atk: (d, c) => d[mainAtk(c)], atk2: (d, c) => d[mainAtk(c)], crit: d => d.crit, critDmg: d => d.critMul, boss: d => d.bossDmg, aspd: d => -d.attackInterval, hp: d => d.maxHp, def: d => d.def, body: d => d.maxHp + d.def, leech: (d, c) => c === 'mage' ? d.mleech : d.leech, dr: d => d.dr, move: d => d.moveSpeed, gold: d => d.goldBonus, gold2: d => d.goldBonus, exp: d => d.expBonus, exp2: d => d.expBonus, mf: d => d.mf };
   for (const c of CLS) it(c, () => {
     const d0 = derive(hero(c));
     for (const n of TREE) { const s = hero(c); s.para = { lv: 300, exp: 0, pts: {}, tree: { [n.id]: n.max } }; expect(f[n.eff](derive(s), c), `${c} ${n.id} ${n.eff}`).toBeGreaterThan(f[n.eff](d0, c)); }

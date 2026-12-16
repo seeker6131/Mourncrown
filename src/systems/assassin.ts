@@ -27,3 +27,8 @@ export const ASN_EXEC_HP = 0.3;
 export const ASN_EXTRA_DPS = 0.55;   // (+0.1: the vanish's 1.5 s ambush window — director 11 Dec)
 /** 🗡 (director 11 Dec, BaNaNa's idea, choice A) after the ambush, every hit for ASN_AMB_MS more is a sure crit, ×(1 + ASN_AMB_NEXT) */
 export const ASN_AMB_MS = 1500, ASN_AMB_NEXT = 0.4;
+
+/** 🗡 เงาอมตะ (director 16 Dec: "take dodge out of the game — put in something that really helps"): a killing blow leaves the
+ *  assassin at 1 HP, untouchable UND_INV_MS, hidden at once; then it waits undCdMs(level) (90 s at Lv1 → 45 s at Lv10; PvP ×2) */
+export const UND_INV_MS = 2000, UND_PVP_K = 2;
+export const undCdMs = (lv: number) => Math.max(45, 90 - (Math.max(1, lv) - 1) * 5) * 1000;

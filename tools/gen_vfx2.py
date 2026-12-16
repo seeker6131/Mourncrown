@@ -140,6 +140,7 @@ JOBS = [   # key, description, sprite to build around (or None)
     ('fx_asn_mark', 'a floating shadow target sigil: a glowing violet rune ring with spiky crimson marks and a red eye in the middle, slowly spinning and pulsing bright then dim above a target, seamless loop, 1.2 seconds', None),
     ('fx_asn_markboom', 'a shadow mark explodes: a dark violet rune circle cracks and bursts into black and crimson shards with a sharp ring of violet light spreading out, 0.6 seconds, no loop', None),
     ('fx_asn_exec', 'an execution strike: a huge crimson crescent blade slash falls straight down with a red moon glow and blood-red sparks, 0.5 seconds, no loop', None),
+    ('fx_asn_undying', 'a cheat-death: a hero-sized dark violet shadow silhouette shatters into black smoke wisps and violet sparks while a pale lilac ring of light pulses outward from the ground, 0.7 seconds, no loop', None),   # (director 16 Dec: เงาอมตะ)
     ('fx_shadow_ambush', 'an ambush from the shadows: a sharp violet-black star burst with a crimson core flashes as a hidden blade strikes, 0.45 seconds, no loop', None),
 ]
 

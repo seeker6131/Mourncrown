@@ -56,10 +56,6 @@ export function loseWarBag(s: GameState, now = Date.now()): WarBag {
  *  - a skill x1.4, a critical x1.3. */
 export const PVP_CLASS: Record<string, number> = { sword: 1.1, cleric: 0.95, archer: 1.0, mage: 1.05, assassin: 1.1, novice: 0.8 };   // (🗡 the assassin hits like the sword but is the thinnest — its HP does the balancing)
 export const PVP_HITS = 12, PVP_MIN_HITS = 6, PVP_MAX_HITS = 30;
-/** 🌀 (director 15 Dec: "dodge must really work") PvP had no dodge at all — the target's dodge (derive().evade) now makes a
- *  swing miss, at most 40%; a skill is half as easy to dodge */
-export const PVP_EVADE_MAX = 0.4;
-export const pvpEvade = (b: { ev?: number }, skill: boolean) => Math.min(PVP_EVADE_MAX, Math.max(0, b.ev ?? 0)) * (skill ? 0.5 : 1);
 export function pvpDamage(a: { pw: number; cls: string }, b: { pw: number; hp: number; cls: string; /** ❄ the frost set: damage taken −% (0-1) */ dr?: number }, o: { skill: boolean; dist: number; crit: boolean }) {
   const ranged = a.cls === 'mage' || a.cls === 'archer', melee = b.cls === 'sword' || b.cls === 'cleric' || b.cls === 'assassin';
   let d = b.hp / PVP_HITS * Math.sqrt(Math.max(1, a.pw) / Math.max(1, b.pw)) * (PVP_CLASS[a.cls] ?? 0.8) * (o.skill ? 1.4 : 1) * (o.crit ? 1.3 : 1);

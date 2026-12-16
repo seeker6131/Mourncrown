@@ -35,7 +35,7 @@ import { FOX_REACH } from '../systems/foxPet';
 import { isGear } from '../systems/loot';
 import { saveGame } from '../core/save';
 import { derive, gainExp, calcDamage, activeTier, type Derived } from '../systems/stats';
-import { ASN_BACK, ASN_BLEED, ASN_BLEED_TICKS, ASN_BLEED_MS, ASN_BLEED_LEECH, ASN_MARK, ASN_MARK_HITS, ASN_MARK_MS, ASN_MARK_R, ASN_MARK_SPLASH, ASN_EXEC, ASN_EXEC_HP, ASN_AMB_NEXT } from '../systems/assassin';
+import { ASN_BACK, ASN_BLEED, ASN_BLEED_TICKS, ASN_BLEED_MS, ASN_BLEED_LEECH, ASN_MARK, ASN_MARK_HITS, ASN_MARK_MS, ASN_MARK_R, ASN_MARK_SPLASH, ASN_EXEC, ASN_EXEC_HP, ASN_AMB_NEXT, UND_INV_MS, undCdMs } from '../systems/assassin';
 import { addItem } from '../systems/inventory';
 import { act, actServer, isOnline, refused, spawnNote, botKillNote } from '../net/client';
 import { sfx, atkLine } from '../audio/sfx';
@@ -428,8 +428,11 @@ export class Combat {
   /** 🌟 one hit on the hero from monster `m` (null = no attacker): the skill shield, โล่มานา (MP pays a share), สะท้อนบาป
    *  (a share back at the attacker), then HP — and พรคุ้มภัย (a killing blow leaves the hero standing, once a minute) */
   guardT = -1e9; fightT = -1e9; thornT = 0; regenT = 0; wasLow = false;
+  /** 🗡 เงาอมตะ: ready again at / untouchable until */
+  undT = -1e9; invT = 0;
   takeHit(m: Mon | null, dmg: number) {
     const s = S(); if (dmg <= 0) return 0;
+    if (this.s.time.now < this.invT) return 0;   // (🗡 เงาอมตะ: untouchable a moment)
     if (m && isFpk(this.stage?.n ?? 0)) dmg = Math.max(dmg, Math.round(derive(s).maxHp * (m.boss || m.wb ? FPK_MON.bossChip : FPK_MON.chip)));   // (🩸 Free PK: even the best armour feels every hit)
     const dr = derive(s).dr; if (dr > 0) dmg = Math.max(1, Math.round(dmg * (1 - dr)));   // (❄ the frost set: hits land softer)
     const fb = formBonus(s), now = this.s.time.now, h = this.s.hero; this.fightT = now;
@@ -445,6 +448,7 @@ export class Combat {
       this.guardT = now; const heal = Math.max(1, Math.round(derive(s).maxHp * fb.guard / 100)); s.hp = heal;
       this.float(h.x, h.y - 60, `👼 พรคุ้มภัย! +${gN(heal)}`, '#fff3a0', 11); this.ring(h.x, h.y - 6, 46, 0xfff3a0, 520); this.sparks(h.x, h.y - 18, 0xffffff, 16);
     }
+    if (s.hp <= 0 && fb.undying > 0 && now >= this.undT) { this.undT = now + undCdMs(fb.undying); s.hp = 1; this.undying(); }   // (🗡 เงาอมตะ — director 16 Dec: dodge out, a cheat-death in)
     return left;
   }
   alive() { return this.mons.filter(m => m.alive); }
@@ -1092,6 +1096,11 @@ export class Combat {
    *  🫧 (director 10 Dec) the cute PixelLab digits pop in like a bubble (squash → overshoot), a soft pop sound, and a crit bursts
    *  into a little pastel firework (fx_pop_crit). The bursts are capped (phones: hundreds of numbers a minute with AUTO). */
   popFxT = 0;
+  /** 🗡 เงาอมตะ fired (here, or the room said so in PvP): 1 HP, untouchable, hidden at once */
+  undying() {
+    const h = this.s.hero; if (!h) return; this.invT = this.s.time.now + UND_INV_MS; this.hide(UND_INV_MS, 0.5);
+    fx2(this.s, 'fx_asn_undying', h.x, h.y - 22, 99993, 1.1); this.float(h.x, h.y - 62, 'เงาอมตะ!', '#d8b0ff', 13); this.ring(h.x, h.y - 6, 50, 0xb080ff, 600);
+  }
   /** 🗡 (assassin stealth) hidden until this time; the next hit is an ambush: a sure crit, ×(1 + ambush) more */
   hideUntil = 0; ambush = 0;
   /** 🗡 the ambush window: hits until then are sure crits, a little harder (ASN_AMB_MS) */

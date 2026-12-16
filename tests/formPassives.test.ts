@@ -49,8 +49,8 @@ describe('🌟 form passives (one per form 2-5, gold unlock, then skill points)'
     handlers.unlockPassive(s, { id: 'ps_fury' }); for (let i = 0; i < 10; i++) handlers.upPassive(s, { id: 'ps_fury' });
     const full = derive(s); s.hp = full.maxHp; const a1 = derive(s).atk; s.hp = Math.floor(full.maxHp * 0.3); const a2 = derive(s).atk;
     expect(a2 / a1).toBeCloseTo(1.2, 1);
-    const ar = hero('archer', 1); ar.skillPts = 99; const e0 = derive(ar).evade; handlers.unlockPassive(ar, { id: 'pa_windstep' }); for (let i = 0; i < 10; i++) handlers.upPassive(ar, { id: 'pa_windstep' });
-    expect(derive(ar).evade - e0).toBeCloseTo(0.1);
+    const ar = hero('archer', 1); ar.skillPts = 99; const e0 = derive(ar).dr; handlers.unlockPassive(ar, { id: 'pa_windstep' }); for (let i = 0; i < 10; i++) handlers.upPassive(ar, { id: 'pa_windstep' });
+    expect(derive(ar).dr - e0).toBeCloseTo(0.1);   // (16 Dec: dodge out — ฝีเท้าลม softens every hit)
   });
   it('another class / a lower form: nothing works', () => {
     const s = hero('cleric', 4); s.skillPts = 99; handlers.unlockPassive(s, { id: 'pt_judge' }); handlers.upPassive(s, { id: 'pt_judge' });

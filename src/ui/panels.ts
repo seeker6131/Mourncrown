@@ -528,7 +528,7 @@ export class Panels implements GuildHost {
       info += `\n${diff >= 0 ? '▲' : '▼'} พลังรบ ${diff >= 0 ? '+' : ''}${diff}`;
       {   // ⇄ (player Qoo 5 Dec: "compare the worn piece with the new one") every stat that changes if this one is worn instead
         const ow = old != null ? s.inventory.find(q => q.uid === old) : undefined;
-        const ST: [keyof typeof d0, string, number, boolean][] = [['atk', 'ATK', 1, false], ['matk', 'MATK', 1, false], ['def', 'DEF', 1, false], ['maxHp', 'HP', 1, false], ['maxMp', 'MP', 1, false], ['crit', 'คริ', 100, false], ['evade', 'หลบ', 100, false], ['attackInterval', 'ความเร็วตี', 1, true], ['moveSpeed', 'ความเร็วเดิน', 1, false], ['leech', 'ดูดเลือด', 100, false], ['mf', 'ดรอป', 1, false]];
+        const ST: [keyof typeof d0, string, number, boolean][] = [['atk', 'ATK', 1, false], ['matk', 'MATK', 1, false], ['def', 'DEF', 1, false], ['maxHp', 'HP', 1, false], ['maxMp', 'MP', 1, false], ['crit', 'คริ', 100, false], ['dr', 'ลดดาเมจที่ได้รับ', 100, false], ['attackInterval', 'ความเร็วตี', 1, true], ['moveSpeed', 'ความเร็วเดิน', 1, false], ['leech', 'ดูดเลือด', 100, false], ['mf', 'ดรอป', 1, false]];
         const parts = ST.flatMap(([key, nm, mul, low]) => { const v = ((d1[key] as number) - (d0[key] as number)) * mul; if (Math.abs(v) < (mul > 1 ? 0.05 : 0.5)) return []; const up = low ? v < 0 : v > 0, n = mul > 1 ? `${Math.abs(v).toFixed(1)}%` : low ? `${Math.round(Math.abs(v))}ms` : Math.round(Math.abs(v)).toLocaleString(); return [`${up ? '▲' : '▼'}${nm} ${low ? (v < 0 ? '-' : '+') : v > 0 ? '+' : '-'}${n}`]; });
         info += `\n⇄ ${tr('เทียบกับที่ใส่อยู่')}: ${ow ? `${tr(itemDef(ow.id).name)}${ow.upg ? ` +${ow.upg}` : ''}` : tr('ช่องนี้ว่าง')}\n   ${parts.length ? parts.join('  ') : tr('ค่าเท่าเดิม')}`;
       }
@@ -760,7 +760,7 @@ export class Panels implements GuildHost {
     const rows: [string, string][] = [
       ['HP', String(d.maxHp)], ['MP', String(d.maxMp)], ...(noMatk() ? [['ATK', String(d.atk)]] : [['MATK', String(d.matk)]]) as [string, string][], ['DEF', String(d.def)],
       ['คริติคอล', (d.crit * 100).toFixed(1) + '%' + (d.critCap ? ' ' + tr('ตัน') : '') + ' (' + tr('คริแรง') + ' x' + d.critMul.toFixed(2) + ')'], ['ความเร็วโจมตี', (1000 / d.attackInterval).toFixed(2) + '/วิ' + (d.aspdCap ? ' ' + tr('ตัน') + (d.hitMul > 1.001 ? ' (' + tr('ตีแรง') + ' +' + Math.round((d.hitMul - 1) * 100) + '%)' : '') : '')],
-      ['ความเร็วเดิน', String(Math.round(d.moveSpeed))], ...(S().cls === 'mage' ? [['🔮 ดูดMP / CD', (d.mleech * 100).toFixed(0) + '% / -' + d.aspdCdr.toFixed(0) + '%']] as [string, string][] : [['ดูดเลือด', (d.leech * 100).toFixed(0) + '%'] as [string, string]]), ['หลบ', (d.evade * 100).toFixed(1) + '%'],
+      ['ความเร็วเดิน', String(Math.round(d.moveSpeed))], ...(S().cls === 'mage' ? [['🔮 ดูดMP / CD', (d.mleech * 100).toFixed(0) + '% / -' + d.aspdCdr.toFixed(0) + '%']] as [string, string][] : [['ดูดเลือด', (d.leech * 100).toFixed(0) + '%'] as [string, string]]), ['ลดดาเมจที่ได้รับ', (d.dr * 100).toFixed(0) + '%'],
       ['🍀 โชค', '+' + Math.round(d.mf)], ['EXP', '+' + Math.round((d.expBonus - 1) * 100) + '%'],
     ];
     rows.forEach(([a, v], i) => {
@@ -1162,7 +1162,7 @@ export class Panels implements GuildHost {
         c.add(k.text(cx + cw / 2, top + 6, d.forms[1], 12, '#ffd84a').setOrigin(0.5, 0));
         const b2 = classBonusAt(id, 1), b5 = classBonusAt(id, 4);   // (⚖ 15 Dec: the real bonus — the class's damage factor included)
         const sg = (v: number) => (v > 0 ? '+' : '') + v;   // (🗡 the assassin has minus HP / DEF)
-        const L: [string, string][] = [['atk', 'ATK'], ['matk', 'MATK'], ['hp', 'HP'], ['def', 'DEF'], ['crit', 'คริ'], ['critDmg', 'คริแรง'], ['aspd', 'ตีเร็ว'], ['evade', 'หลบ'], ['leech', 'ดูดเลือด'], ['exp', 'EXP']];
+        const L: [string, string][] = [['atk', 'ATK'], ['matk', 'MATK'], ['hp', 'HP'], ['def', 'DEF'], ['crit', 'คริ'], ['critDmg', 'คริแรง'], ['aspd', 'ตีเร็ว'], ['leech', 'ดูดเลือด'], ['exp', 'EXP']];
         const bt = L.filter(([q]) => b5[q] && (id === 'mage' ? q !== 'atk' : q !== 'matk')).map(([q, n]) => `${n} ${sg(b2[q])}→${sg(b5[q])}%`).join('  ');
         // (🧾 15 Dec: the texts follow each other and shrink together until they fit above the button — the assassin's long text overlapped)
         const parts: [string, string, number][] = [[tr(d.desc).split(' • ')[0], '#e8dcc0', 0],   /* (the first part: the rest is in the wiki) */ [`โบนัสอาชีพ ร่าง2→ร่าง5: ${bt}`, '#9fffb0', 5], ['สกิล: ' + classSkills(id, 1).map(q => SKILL_BY_ID[q].name).join(', '), '#9ad8ff', 5], ['ร่างถัดไป:\n' + d.forms.slice(2).map((f, j) => `Lv${FORM_LEVEL[j + 2]} ${f}`).join('\n'), '#c8b898', 5]];

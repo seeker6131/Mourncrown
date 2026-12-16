@@ -22,7 +22,7 @@ export const TREE_RESET_DIA = 300;
 export const PARA_RESET_GOLD = 0;
 
 export type Branch = 'atk' | 'sur' | 'farm';
-export type Eff = 'atk' | 'crit' | 'critDmg' | 'boss' | 'aspd' | 'atk2' | 'hp' | 'def' | 'leech' | 'evade' | 'move' | 'body' | 'gold' | 'exp' | 'mf' | 'gold2' | 'exp2';
+export type Eff = 'atk' | 'crit' | 'critDmg' | 'boss' | 'aspd' | 'atk2' | 'hp' | 'def' | 'leech' | 'dr' | 'move' | 'body' | 'gold' | 'exp' | 'mf' | 'gold2' | 'exp2';
 export interface TNode { id: string; br: Branch; eff: Eff; max: number; per: number; req: number; icon: string; name: string; unit: string }
 /** req = stars already in this branch before the node opens */
 export const TREE: TNode[] = [
@@ -36,7 +36,7 @@ export const TREE: TNode[] = [
   { id: 's2', br: 'sur', eff: 'def', max: 50, per: 0.4, req: 0, icon: '🛡', name: 'ป้องกัน', unit: '%' },
   { id: 's3', br: 'sur', eff: 'move', max: 10, per: 1, req: 25, icon: '👟', name: 'ความเร็วเดิน', unit: '%' },
   { id: 's4', br: 'sur', eff: 'leech', max: 25, per: 0.1, req: 50, icon: '🩸', name: 'ดูดเลือด', unit: '%' },
-  { id: 's5', br: 'sur', eff: 'evade', max: 25, per: 0.2, req: 75, icon: '🌀', name: 'หลบหลีก', unit: '%' },
+  { id: 's5', br: 'sur', eff: 'dr', max: 25, per: 0.2, req: 75, icon: '🌀', name: 'ลดดาเมจที่ได้รับ', unit: '%' },   // (director 16 Dec: dodge out of the game — the same points now soften every hit)
   { id: 's6', br: 'sur', eff: 'body', max: 40, per: 0.5, req: 125, icon: '🌟', name: 'กายเทพ (HP+DEF)', unit: '%' },
   { id: 'f1', br: 'farm', eff: 'gold', max: 50, per: 1, req: 0, icon: '💰', name: 'ทองจากมอน', unit: '%' },
   { id: 'f2', br: 'farm', eff: 'exp', max: 50, per: 1, req: 0, icon: '📘', name: 'EXP', unit: '%' },
@@ -66,7 +66,7 @@ export function paraView(s: GameState) {
 }
 /** (stats) the bonus from the tree; k < 1 = PvP: nothing counts */
 export function treeBonus(s: GameState, k = 1) {
-  const o: Record<Eff, number> = { atk: 0, crit: 0, critDmg: 0, boss: 0, aspd: 0, atk2: 0, hp: 0, def: 0, leech: 0, evade: 0, move: 0, body: 0, gold: 0, exp: 0, mf: 0, gold2: 0, exp2: 0 };
+  const o: Record<Eff, number> = { atk: 0, crit: 0, critDmg: 0, boss: 0, aspd: 0, atk2: 0, hp: 0, def: 0, leech: 0, dr: 0, move: 0, body: 0, gold: 0, exp: 0, mf: 0, gold2: 0, exp2: 0 };
   if (k < 1) return o;
   for (const n of TREE) o[n.eff] += rankOf(s, n.id) * n.per;
   return o;
