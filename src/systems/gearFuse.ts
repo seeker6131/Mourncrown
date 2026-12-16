@@ -6,6 +6,7 @@
 // The pieces put in are gone (their +, rolls) — the game ends up with fewer pieces. The new one: the slot the player picks,
 // the hero's own class line, fresh rolls, +0. Not worn, not blessed; in the village; the server alone decides
 // (server/handlers.ts gearFuse; the back office switch kv 'fuse_on').
+import { fwOn } from './farewell';
 import type { GameState } from '../core/state';
 import { itemDef, isGearType, GEAR_SLOTS, type EquipSlot } from '../data/items';
 import { DROP_SETS } from '../data/sets';
@@ -44,7 +45,7 @@ export const fuseOut = (r: number) => r === FUSE_SL || r === FUSE_SLSET ? FUSE_S
 export const FUSE_GOLD: Record<number, number> = { 2: 5000, 3: 20000, 4: 100000, 5: 300000, 7: 500000, 6: 1000000 };
 /** (secret) the chance the new piece is a set piece: with the fewest pieces → with FUSE_MAX pieces, by the rarity put in */
 const SET_LO: Record<number, number> = { 2: 0.05, 3: 0.08, 4: 0.1, 5: 1, 7: 1, 6: 1 }, SET_HI: Record<number, number> = { 2: 0.4, 3: 0.5, 4: 0.6, 5: 1, 7: 1, 6: 1 };
-export const fuseSetChance = (r: number, n: number) => SET_LO[r] === undefined ? 0 : SET_LO[r] + (SET_HI[r] - SET_LO[r]) * Math.max(0, Math.min(1, (n - FUSE_NEED[r]) / Math.max(1, fuseMax(r) - FUSE_NEED[r])));
+export const fuseSetChance = (r: number, n: number) => SET_LO[r] === undefined ? 0 : fwOn() ? 1 : SET_LO[r] + (SET_HI[r] - SET_LO[r]) * Math.max(0, Math.min(1, (n - FUSE_NEED[r]) / Math.max(1, fuseMax(r) - FUSE_NEED[r])));
 /** the luck bar (0–1) shown in the smelter — how far from the fewest to the most pieces */
 export const fuseLuck = (r: number, n: number) => FUSE_NEED[r] ? (fuseMax(r) === FUSE_NEED[r] ? 1 : Math.max(0, Math.min(1, (n - FUSE_NEED[r]) / (fuseMax(r) - FUSE_NEED[r])))) : 0;
 export type FuseFail = 'count' | 'item' | 'equipped' | 'blessed' | 'rarity' | 'mixed' | 'slot' | 'gold';
@@ -75,7 +76,7 @@ export function gearFuse(s: GameState, uidsIn: unknown, slotIn: unknown, rnd: ()
   const f = fuseCheck(s, uids, slot); if (f) return { refused: f };
   const r = rOf(s, uids[0]), sl = r === FUSE_SLSET ? GEAR_SLOTS[Math.floor(rnd() * GEAR_SLOTS.length) % GEAR_SLOTS.length] : slot, pool = fusePool(r === FUSE_SSL ? FUSE_SL : fuseOut(r), sl, s.cls);   // (🌈 an SSL is an SL base made SSL)
   if (!pool.length) return { refused: 'slot' as FuseFail };
-  const ssl = r === FUSE_SSL || (r === FUSE_SLSET && rnd() < SLSET_SSL);   // (🌈 secret odds — never shown)
+  const ssl = r === FUSE_SSL || (r === FUSE_SLSET && (fwOn() || rnd() < SLSET_SSL));   // (🌈 secret odds — never shown)   // (🌅 the farewell: always)
   const b = pool[Math.floor(rnd() * pool.length)], g = makeGear(rnd, b.id, ssl ? SSL : undefined);
   const set = rnd() < fuseSetChance(r, uids.length) ? DROP_SETS[Math.floor(rnd() * DROP_SETS.length) % DROP_SETS.length] : undefined;
   s.inventory = s.inventory.filter(i => !uids.includes(i.uid)); const cost = fuseGold(r); s.gold -= cost;

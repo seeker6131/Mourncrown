@@ -19,6 +19,7 @@ import { isPvp, mapName, isFpk, FPK } from '../src/world/stages';
 import { FPK_SHIELD_MS, FPK_DROP_MS, fpkRepeatOk, FPK_GATE } from '../src/systems/fpk';
 import { blackHorseFix } from '../src/systems/diamondWheel';
 import { handlers, useMem, newMem, type Mem } from '../src/server/handlers';
+import { fwOn, fwClosed, fwGift, FW_BYE, FW_END } from '../src/systems/farewell';
 import { moveCheck } from '../src/server/moveCheck';
 import { ASN_EXTRA_DPS, UND_INV_MS, UND_PVP_K, undCdMs } from '../src/systems/assassin';
 import { STAGES, WILD, stageOf, scaleStats } from '../src/world/stages';
@@ -342,7 +343,7 @@ let arenaC: { at: number; v: ArenaSession | null } = { at: 0, v: null };
 /** (tests only) set the opening without the database */
 export function __arenaSet(v: ArenaSession | null) { arenaC = { at: Number.MAX_SAFE_INTEGER, v }; }
 async function arenaOf(env: Env): Promise<ArenaSession | null> { if (Date.now() - arenaC.at > 5000) { try { const v = await kvGet(env, 'arena'); arenaC = { at: Date.now(), v: v ? JSON.parse(v) : null }; } catch { arenaC.at = Date.now() - 3000; } } return arenaC.v; }
-async function maintOf(env: Env) { if (Date.now() - maintC.at > 10000) { try { const v = await kvGet(env, 'maint'); maintC = { at: Date.now(), v: v ? JSON.parse(v) : null }; } catch { maintC.at = Date.now() - 5000; } } return maintC.v?.on ? maintC.v : null; }
+async function maintOf(env: Env) { if (fwClosed()) return { on: true, msg: FW_BYE, since: FW_END };   /* (🌅 the game closed for good — systems/farewell.ts) */ if (Date.now() - maintC.at > 10000) { try { const v = await kvGet(env, 'maint'); maintC = { at: Date.now(), v: v ? JSON.parse(v) : null }; } catch { maintC.at = Date.now() - 5000; } } return maintC.v?.on ? maintC.v : null; }
 let wipeC = { at: 0, v: 0 };
 /** the Thai day of the OBT wipe ('' before any) */
 const obtDayOf = (t: number) => (t ? new Date(t + 7 * 3600000).toISOString().slice(0, 10) : '');
@@ -596,6 +597,7 @@ export default {
         const qr = await kvGet(env, 'pay_qr'); if (!qr || !env.THUNDER_API_KEY) return json(req, { error: 'noqr' }, 503);
         const first = !(await env.DB.prepare("SELECT 1 AS x FROM payments WHERE id = ? AND status = 'ok' AND pack LIKE 'd%' LIMIT 1").bind(me.id).first());   // (the first diamond top-up doubles; a VIP card does not use it up)
         if (path === '/pay/qr') {
+          if (!admin && (fwOn() || fwClosed())) return json(req, { error: 'closed' }, 403);   // (🌅 the farewell: no new real-money top-ups — a slip for a QR already paid is still honoured below)
           const p = packOf(String(url.searchParams.get('pack') ?? '')); if (!p) return json(req, { error: 'pack' }, 400);
           { const k = skinSaleOf(p.id); if (k) {   // (😈 a LIMITED skin: only in its window; never twice — server/worker.ts /topup gives it)
             if (!admin && !skinSaleOpen(k)) return json(req, { error: 'saleOff' }, 400);
@@ -3000,6 +3002,7 @@ export class Player {
       // 🌙 (24 Nov, director) back in the game: a trip that counted stops and waits to be claimed (the game shows a popup); away for
       //  less than a minute (a blip, an update) = it goes back to waiting for the player to leave
       if (this.st && offBack(this.st as unknown as GameState, Date.now())) await this.later();
+      if (this.st && fwGift(this.st as never)) await this.later();   // 🌅 the farewell: gold / diamonds / VIP for everyone (systems/farewell.ts)
       // on (re)connect the game gets the server's whole valuable state (anything edited on the device is put back)
       const own: St = {}; if (this.st) for (const k of Object.keys(this.st)) if (!CLIENT_KEYS.has(k)) own[k] = this.st[k];
       if (!(this.st as { off?: unknown } | null)?.off) own.off = null;   // (🌙 a trip already over is not left 'on' in the game)
@@ -3373,6 +3376,8 @@ export class Player {
     await xmasState(this.env);   // (🎄 the Christmas trees' EXP ladder: the rules read it)
     await passSeason(this.env);   // (🎟 the season pass's season: the rules read it)
     await skinEvent(this.env);   // (🎁 the skin chest event)
+    const fw0 = !!this.st && fwGift(this.st as never);   // (🌅 the farewell: gold / diamonds / VIP full before the action — systems/farewell.ts)
+    if (fw0) this.dirty = true;
     const eb = this.eSnap();
     const out = MARKET.has(m.name) ? await this.market(m.name, (m.args ?? {}) as Record<string, unknown>)
       : CBT.has(m.name) ? await this.cbt(m.name)
@@ -3394,7 +3399,7 @@ export class Player {
       : m.name === 'altarOffer' ? await this.altarDo('offer', (m.args ?? {}) as Record<string, unknown>)
       : m.name === 'altarBuy' ? await this.altarDo('buy', (m.args ?? {}) as Record<string, unknown>)
       : m.name === 'altarTop' ? { r: await altarTop(this.env), own: {} }
-      : m.name === 'gearFuse' && !(await fuseOn(this.env)) ? { r: { refused: 'closed' }, own: {} }
+      : m.name === 'gearFuse' && !fwOn() && !(await fuseOn(this.env)) ? { r: { refused: 'closed' }, own: {} }
       : m.name === 'townDonate' ? await this.townDonate((m.args ?? {}) as Record<string, unknown>)
       : m.name === 'townInfo' ? { r: await this.townView(), own: {} }
       : m.name.startsWith('party') ? { r: await this.party(m.name, (m.args ?? {}) as Record<string, unknown>), own: {} }
@@ -3402,6 +3407,7 @@ export class Player {
       : m.name === 'tdScroll' ? await this.tdScroll()
       : gid && GUILD_ACTS.has(m.name) ? await this.guildAct(gid, m.name, m.args) : (this.arenaClosed = m.name === 'enterMap' && isArena(Number((m.args as { n?: number })?.n)) && !isRelax(Number((m.args as { n?: number })?.n)) && !isAdminId(this.env, this.id) ? arenaPhase(await arenaOf(this.env), Date.now()) === 'closed' : false, this.run(m.name, m.args));
     this.eAdd(m.name, eb);
+    if (this.st && (fwGift(this.st as never) || fw0)) { const v = this.st as { gold?: number; diamonds?: number; vipUntil?: number; vipTier?: number }; Object.assign(out.own, { gold: v.gold, diamonds: v.diamonds, vipUntil: v.vipUntil, vipTier: v.vipTier }); this.dirty = true; }   // (🌅 refilled after it too)
     if (m.name === 'kill') { await this.sboxGrant(out); await this.sslGrant(out); }
     if (m.name === 'dungeonClear') await this.luckyGrant(out);
     if (Object.keys(out.own).length) { await this.later(); await this.eFlush(); if (SAVE_NOW.has(m.name)) await this.persist(); }   // (🐞 4 Dec: costly actions are written at once — a restart within 30 s lost nothing else, but could lose these)

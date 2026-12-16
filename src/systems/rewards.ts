@@ -1,6 +1,7 @@
 // Kill rewards for the top-down stages — pure (no Phaser), randomness comes in as rnd.
 // When the game goes online this runs on the SERVER: the client only reports "I killed monster X in stage N",
 // the server checks it and applies the result. Never trust reward numbers sent by the client.
+import { fwK, FW_SSL } from './farewell';
 import { weekEvGoldK } from './weekEv';   // (🎉 the weekend event)
 import { RAID_EXP_MULT } from './townRaid';
 import type { GameState } from '../core/state';
@@ -12,7 +13,7 @@ import { FPK_MULT, FPK_EXP_GOLD } from './fpk';
 import { derive, gainExp } from './stats';
 import { wkAdd } from './weekCount';
 import { addItem } from './inventory';
-import { pickBase, rollRarity, makeGear, isGear, SET_TOP } from './loot';
+import { pickBase, rollRarity, makeGear, isGear, SET_TOP, SSL } from './loot';
 import { LAND_SET } from '../data/sets';
 import { setBlocked } from './luckySet';
 
@@ -51,7 +52,7 @@ export const GOLD_CHANCE = 0.75;
 export const DIV_GOLD_K = 1.5;
 export function applyKill(s: GameState, stageN: number, mon: StageMon, boss: boolean, lastOfStage: boolean, rnd: () => number = Math.random, elite = false, give: Give = (id, q, g) => addItem(s, id, q, 0, g), lvOver = 0): KillResult {
   const st0 = stageOf(stageN, s.level), st = lvOver ? { ...st0, level: lvOver } : st0, base = MONSTERS[mon.kind], sc = scaleStats(base, st.level, boss), d = derive(s);   // (lvOver: 🪽 the heaven room's level)
-  const animal = !!base.animal;
+  const animal = !!base.animal, fw = fwK();   // (🌅 the farewell: drop chances x10 — systems/farewell.ts)
   const vip = ((s as GameState & { vipUntil?: number }).vipUntil ?? 0) > Date.now(), dsk = !animal && !boss && isDivine(stageN) ? divSpeedK(divinePower(s), stageN) : 1, pay = (animal ? 1 : payOf(stageN, boss)) * dsk;   // (🌑 dsk: the faster divine kills pay drops / gold per hour as before)
   const eg = !animal && !boss && isFpk(stageN) ? FPK_EXP_GOLD : !animal && !boss && (isDivine(stageN) || isSky(stageN)) ? DIV_EXP_K : pay;   // (🌑 divine maps: each kill is long — systems/divine.ts)   // (🩸 Free PK: more EXP and gold than the Fallen Heaven)
   // (💰 director 4 Dec "gold burns too fast — the new systems cost a lot": ordinary monsters drop gold 75% of the time (was 60%),
@@ -71,20 +72,20 @@ export function applyKill(s: GameState, stageN: number, mon: StageMon, boss: boo
   s.res.wood += wood; s.res.stone += stone; s.res.food += food;
   // crafting materials from the monster's drop table
   const mats: KillResult['mats'] = [];
-  if (animal && rnd() < 0.35 && give('wolf_pelt', 1)) mats.push({ id: 'wolf_pelt', qty: 1 });   // hides for building upgrades
+  if (animal && rnd() < 0.35 * fw && give('wolf_pelt', 1)) mats.push({ id: 'wolf_pelt', qty: 1 });   // hides for building upgrades
   // ⚡ the stamina tonic now and then from any monster (a golden one / a boss more often) — never shown as a rate
-  if (!animal && rnd() < (boss ? TONIC_DROP_BOSS : elite ? TONIC_DROP_ELITE : TONIC_DROP) * pay && give('tonic_stamina', 1)) mats.push({ id: 'tonic_stamina', qty: 1 });
+  if (!animal && rnd() < (boss ? TONIC_DROP_BOSS : elite ? TONIC_DROP_ELITE : TONIC_DROP) * pay * fw && give('tonic_stamina', 1)) mats.push({ id: 'tonic_stamina', qty: 1 });
   // 🧪 (player report 28 Nov: "not enough potions — the later maps drop nothing to brew them") potion materials now and
   //  then from any monster that does not drop them itself (rates never shown)
-  if (!animal) for (const [id, ch] of POT_MATS) if (!base.drops.some(dr => dr.id === id) && rnd() < ch * pay && give(id, 1)) mats.push({ id, qty: 1 });
+  if (!animal) for (const [id, ch] of POT_MATS) if (!base.drops.some(dr => dr.id === id) && rnd() < ch * pay * fw && give(id, 1)) mats.push({ id, qty: 1 });
   for (const dr of base.drops) {
-    if (isGear(itemDef(dr.id)) || rnd() >= dr.chance * pay) continue;
+    if (isGear(itemDef(dr.id)) || rnd() >= dr.chance * pay * fw) continue;
     const qty = dr.min ? between(rnd, dr.min, dr.max ?? dr.min) : 1;
     if (give(dr.id, qty)) mats.push({ id: dr.id, qty });
   }
   // gear: rarity floor and magic find grow with the stage
   const gear: KillResult['gear'] = [];
-  const n = animal ? 0 : boss ? 3 : elite ? (rnd() < pay * DROP_K ? 1 : 0) : rnd() < (0.04 + effN * 0.0006) * pay * DROP_K ? 1 : 0;
+  const n = animal ? 0 : boss ? 3 : elite ? (rnd() < pay * DROP_K * fw ? 1 : 0) : rnd() < (0.04 + effN * 0.0006) * pay * DROP_K * fw ? 1 : 0;
   const lsets = Object.values(LAND_SET), setId = setBlocked(s, Date.now()) ? undefined : isDivine(stageN) ? lsets[Math.floor(rnd() * lsets.length) % lsets.length] : LAND_SET[isFpk(stageN) ? LANDS[Math.floor((effN - 1) / 10)].id : st.land.id];   // (🌑 divine maps: any of the old land sets)   // (🩸 Free PK: the set of your level's land)   // (🍀 resting after a lucky set: no set pieces — never told)
   for (let i = 0; i < n; i++) {
     const set = (boss && i === 0) || (elite && rnd() < 0.2) ? setId : undefined;   // (decided first: a set piece rolls Legend / SL more often)
@@ -92,8 +93,11 @@ export function applyKill(s: GameState, stageN: number, mon: StageMon, boss: boo
     // SL pity: no SL in SL_PITY gear drops -> the next one is SL
     const pv = s as GameState & { slPity?: number }; pv.slPity = rar === 5 ? 0 : (pv.slPity ?? 0) + 1;
     if (pv.slPity >= SL_PITY) { rar = 5; pv.slPity = 0; }
-    const b = pickBase(rnd, rar, s.cls);
-    if (give(b.id, 1, { ...makeGear(rnd, b.id, rar), ...(set ? { set } : {}) })) gear.push({ id: b.id, rar, set });
+    // 🌅 (director 17 Dec, the farewell: "SSL everywhere, 99.99% — set and plain") nearly every gear drop is SSL, half of them set pieces
+    const fwSsl = fw > 1 && rnd() < FW_SSL, fset = fwSsl ? (rnd() < 0.5 ? setId : undefined) : set;
+    if (fwSsl) rar = SSL;
+    const b = pickBase(rnd, Math.min(5, rar), s.cls);
+    if (give(b.id, 1, { ...makeGear(rnd, b.id, rar), ...(fset ? { set: fset } : {}) })) gear.push({ id: b.id, rar, set: fset });
   }
   // ⚜ (director 3 Dec) a GOD Set piece now and then — plain monsters, elites (the map bosses: server/handlers.ts)
   if (!GOD_OFF && isDivine(stageN) && !animal && rnd() < (elite ? GOD_DROP.elite : GOD_DROP.mob) && godWeekTake(s)) { const id = godPiece(s, rnd), g = godGear(rnd, id); if (give(id, 1, g)) gear.push({ id, rar: 5, set: 'divine' }); }

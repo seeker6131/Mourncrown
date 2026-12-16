@@ -16,6 +16,7 @@ import { CLASSES, FORM_LEVEL, CLS_DMG_K, classSkills, type ClassId } from '../da
 import { GEAR_SLOTS } from '../data/items';
 import { paraBonus, paraGain, treeBonus } from './paragon';
 import { wkAdd } from './weekCount';
+import { fwK } from './farewell';
 
 export interface Derived {
   maxHp: number; maxMp: number;
@@ -138,8 +139,9 @@ export function derive(s: GameState, paraK = 1): Derived {
   // (director 29 Nov: "like the crit — tell them when it is capped and what the rest becomes") attack speed past the cap
   //  (300 ms, 3.33 hits a second) turns into normal-hit damage, point for point
   const hitMul = rawInt < 300 ? 300 / rawInt : 1;
+  const fw = fwK();   // (🌅 the farewell: ATK / MATK / HP / DEF x10 — systems/farewell.ts)
   return {
-    maxHp, maxMp: Math.round((60 + L * 5 + g.mp) * (1 + pb.mp / 100)), atk: Math.round(atk * low), matk: Math.round(matk * low), def, crit,
+    maxHp: maxHp * fw, maxMp: Math.round((60 + L * 5 + g.mp) * (1 + pb.mp / 100)), atk: Math.round(atk * low) * fw, matk: Math.round(matk * low) * fw, def: def * fw, crit,
     evade: (fb.evade + (cb.evade ?? 0) * tf) / 100,   // (director 16 Dec evening: dodge only for the assassin — class 2%/form + ก้าวเงา; nobody else dodges)
     critMul, pierce: Math.min(0.6, fb.pierce / 100), bossDmg: (fb.bossDmg + tb.boss + (ham ? HAM_BOSS : 0)) / 100, dr: Math.min(0.5, ((sf.dr ?? 0) + fb.dr + tb.dr) / 100), undying: fb.undying, hitMul, critCap: rawCrit >= 0.75, aspdCap: rawInt <= 300,
     attackInterval,
@@ -147,8 +149,8 @@ export function derive(s: GameState, paraK = 1): Derived {
     leech: s.cls === 'mage' ? 0 : Math.min(0.3, g.leech / 100), mleech: s.cls === 'mage' ? Math.min(0.3, g.leech / 100) : 0,
     aspdCdr: s.cls === 'mage' ? Math.min(30, Math.max(0, g.aspd)) : 0,
     mf: g.mf,
-    goldBonus: 1 + (tb.gold + tb.gold2) / 100,
-    expBonus: (1 + g.exp / 100) * (starve < 1 ? 0.7 : 1),
+    goldBonus: (1 + (tb.gold + tb.gold2) / 100) * fw,
+    expBonus: (1 + g.exp / 100) * (starve < 1 ? 0.7 : 1) * fw,
     // (🌟 the form passives count in the power: each of their levels +0.25%, 40 levels = +10%)
     power: Math.round(((s.cls === 'mage' ? matk : atk) / ck * 2 +   /* (⚖ 15 Dec: the damage factor CLS_DMG_K makes up for weaker skills — it is no extra power: the hammer's bare ATK counted ×1.8 made its power +50% over the sword) */ def * 3 + maxHp / 5 + crit * 400 + (1000 / attackInterval) * 40) * (1 + fpLevels(s) / 400)),
   };

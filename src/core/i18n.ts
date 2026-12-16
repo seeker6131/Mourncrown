@@ -166,6 +166,16 @@ const EN: Record<string, string> = {
   'ยาเพิ่มพลัง': 'Strength Tonic', 'ยาเกราะเหล็ก': 'Ironhide Tonic', 'ยาปัญญา': 'Wisdom Tonic', 'นาน 30 นาที': 'for 30 min', 'วาร์ปกลับหมู่บ้าน...': 'Returning to the village...', 'ทำงานแล้ว': 'is active',
   'อาหารในคลัง': 'Food in store', 'วันนี้': 'today', 'ได้รับอาวุธเริ่มต้น:': 'Starter weapon received:',
   // ⚔ the team dungeon (director 11 Dec)
+  // 🌅 the farewell (17 Dec)
+  "🌅 Mourncrown จะปิดให้บริการถาวร วันที่ 20 ธ.ค. 00:00 น. (เที่ยงคืนวันที่ 19 ต่อ 20)": "🌅 Mourncrown closes for good on 20 Dec, 00:00 (midnight between the 19th and the 20th, Bangkok time)",
+  "🎉 3 วันสุดท้าย ทุกอย่างฟรี: 💰 ทอง 999 ล้าน + 💎 เพชร 999,999 เติมเต็มให้ทุกครั้งที่ใช้ • 👑 VIP ทุกคน": "🎉 The last 3 days, everything is free: 💰 999 million gold + 💎 999,999 diamonds, refilled every time you spend • 👑 VIP for everyone",
+  "⚔ ATK / MATK / เลือด / ป้องกัน x10 • EXP / ทอง / ดรอป x10": "⚔ ATK / MATK / HP / DEF x10 • EXP / gold / drops x10",
+  "🌈 SSL ดรอปกระจาย ทั้งชิ้นเซ็ตและไม่เซ็ต • ⚒ ตีบวกสำเร็จ 100% ฟรี ไม่ใช้วัตถุดิบ • 🔥 โรงหลอมได้ชิ้นเซ็ต 100%": "🌈 SSL drops everywhere, set and plain pieces • ⚒ Enhancing always succeeds, free, no materials • 🔥 The smelter always gives a set piece",
+  "💳 ปิดการเติมเงินจริงแล้ว (ใครโอนไปแล้ว ส่งสลิปได้ตามปกติภายใน 24 ชม.)": "💳 Real-money top-ups are closed (already paid? send the slip as usual within 24 h)",
+  "🙏 ขอบคุณที่ร่วมเดินทางกันมา เล่นกันให้เต็มที่ อาจได้พบกันใหม่ในเวอร์ชันหน้า กราบขอบคุณ": "🙏 Thank you for travelling with us. Play to your heart's content — maybe we will meet again in the next version. Thank you, from the bottom of our hearts",
+  "🌅 ช่วงอำลา: ปิดการเติมเงินแล้ว — ทุกอย่างในเกมฟรี": "🌅 Farewell: real-money top-ups are closed — everything in the game is free",
+  "Mourncrown ปิดให้บริการแล้ว": "Mourncrown has closed",
+  "ขอบคุณที่ร่วมเดินทางกันมา อาจได้พบกันใหม่ในเวอร์ชันหน้า กราบขอบคุณ 🙏": "Thank you for travelling with us. Maybe we will meet again in the next version. Thank you, from the bottom of our hearts 🙏",
   "🔥 โรงหลอม: SSL ธรรมดา ครบ 5 ชิ้น ➜ SSL ชิ้นเซ็ต 100% (สุ่มเซ็ต เลือกช่องเอง • 💰 1,000,000) — ตามที่ผู้เล่นเสนอ": "🔥 Smelter: 5 plain SSL pieces ➜ an SSL set piece, 100% (random set, slot of your choice • 💰 1,000,000) — as players suggested",
   "🗡 นักฆ่า (แก้ข้อมูลจากป้อบที่แล้ว): หลบกลับมาแล้ว — โบนัสอาชีพหลบ +2% ทุกร่าง • ก้าวเงา → หลบ +1%/เลเวล (มอน บอสโลก PvP) • กายเงา → ติดคริแล้วแรงขึ้น +1%/เลเวล • เงาอมตะเอาออก • แต้มที่ลงไว้ไม่หาย": "🗡 Assassin (correcting the last popup): dodge is back — class bonus dodge +2% every form • Shadow Step → dodge +1%/level (monsters, world boss, PvP) • Shadow Body → crit damage +1%/level • Undying Shadow removed • points you spent stay",
   "🌋 บอสโลกประจำวันวันนี้ เริ่มใหม่หมด: เลือดเต็ม อันดับเริ่มนับใหม่ • ตีได้ถึงตี 3 (17 ธ.ค. 03:00)": "🌋 Today's daily world boss starts over: full HP, the ranking counts from zero • open until 3 a.m. (17 Dec 03:00)",

@@ -5,6 +5,7 @@ import { payQr, paySlip } from '../net/cloud';
 import { qrDataUrl } from '../core/qr';
 import { SLIP_WHY, packOf } from '../systems/topup';
 import { tr } from '../core/i18n';
+import { fwOn, fwClosed } from '../systems/farewell';
 
 const ID = 'mc-topup';
 /** the slip picture made smaller (keeps the QR in the corner readable) → base64 JPEG */
@@ -22,6 +23,7 @@ async function shrink(f: File): Promise<string> {
 export async function openTopup(packId: string, toast: (text: string, color?: string) => void, done?: () => void) {
   if (document.getElementById(ID)) return;
   const p = packOf(packId); if (!p) return;
+  if (fwOn() || fwClosed()) { toast(tr('🌅 ช่วงอำลา: ปิดการเติมเงินแล้ว — ทุกอย่างในเกมฟรี'), '#ffd84a'); return; }   // (🌅 the farewell: no real-money top-ups)
   const q = await payQr(packId);
   if ('error' in q) { toast(tr(SLIP_WHY[q.error] ?? SLIP_WHY.service), '#ff9a6a'); return; }
   const wrap = document.createElement('div'); wrap.id = ID;

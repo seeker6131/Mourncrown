@@ -1,3 +1,4 @@
+import { fwOn } from './farewell';
 import { energy, restoreEnergy, TONIC_DAY, TONIC_GATHER, TONIC_HUNT, GATHER_FULL, GATHER_TAIL } from './economy';
 // Inventory / Equipment / Upgrade — pure functions over GameState.
 import type { GameState, InvItem } from '../core/state';
@@ -118,14 +119,14 @@ export function tryUpgrade(s: GameState, uid: number, rnd: () => number = Math.r
   const d = itemDef(it.id);
   if (!isGearType(d.type)) return 'invalid';
   if (it.upg >= maxUpgrade(d.rarity, s.level)) return 'max';
-  const cost = upgradeCost(it.upg, d), awake = it.upg >= MAX_UPGRADE;   // (💠 past +10: abyss crystals; a failure never lowers it)
+  const fw = fwOn(), cost = fw ? { gold: 0, shards: 0, abyss: 0 } : upgradeCost(it.upg, d), awake = it.upg >= MAX_UPGRADE;   // (💠 past +10: abyss crystals; a failure never lowers it)   // (🌅 the farewell: free, always succeeds)
   if (s.gold < cost.gold) return 'no_gold';
   if (countItem(s, 'mana_shard') < cost.shards) return 'no_shard';
   if (countItem(s, 'abyss_shard') < cost.abyss) return 'no_abyss';
   s.gold -= cost.gold;
   if (cost.shards) removeItem(s, 'mana_shard', cost.shards);
   if (cost.abyss) removeItem(s, 'abyss_shard', cost.abyss);
-  if (rnd() < upgradeChanceOf(it, bonus)) { it.upg++; delete it.fl; return 'ok'; }   // (fusion luck: not for awakening)
+  if (fw || rnd() < upgradeChanceOf(it, bonus)) { it.upg++; delete it.fl; return 'ok'; }   // (fusion luck: not for awakening)
   it.fl = (it.fl ?? 0) + 1;   // (the next try at this + is easier)
   return 'fail';
 }

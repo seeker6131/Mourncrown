@@ -61,6 +61,7 @@ import { formKeyOf, loadIdle, setIdle, headH } from '../world/chars';
 import { ensureDaily, DAILY_NAMES, dayKey, dailyToasts } from '../systems/daily';
 import { derive, expToNext, MAX_LEVEL, affKey } from '../systems/stats';
 import { rarOf, rarMult, affixText, isGear, GEAR_BASES } from '../systems/loot';
+import { fwOn } from '../systems/farewell';
 import { SHOP_SHARD_DAILY, itemDef, RARITY_COLORS, RARITY_NAMES, SHOP_STOCK, upgradeCost, upgradeChance, upgradeChanceOf, upgradeMult, awakeK, MAX_UPGRADE, maxUpgrade, type ItemDef } from '../data/items';
 import { clampVitals, isEquipped, sellPrice, countItem } from '../systems/inventory';
 import { QUESTS, QUEST_BY_ID } from '../data/quests';
@@ -603,9 +604,9 @@ export class Panels implements GuildHost {
       if (isGearType(def.type)) {
         if (it.upg >= maxUpgrade(def.rarity, s.level)) btn(it.upg >= MAX_UPGRADE && def.rarity >= 5 && s.level < 100 ? '💠 ปลุกพลังเกิน +10 ได้เมื่อ Lv100' : 'ระดับสูงสุดแล้ว', () => undefined, undefined, true);
         else {
-          const cost = upgradeCost(it.upg, def);
+          const fwU = fwOn(), cost = fwU ? { gold: 0, shards: 0, abyss: 0 } : upgradeCost(it.upg, def);   // (🌅 the farewell: free, 100%)
           // 🔥 fusion: spare gear sacrificed for luck (systems/fusion.ts) — slots by the forge's level; luck shown as a meter, never a number
-          const awake = it.upg >= MAX_UPGRADE, slots = awake ? 0 : fuseSlots(s), sure = upgradeChance(it.upg) >= 1;   // (💠 awakening: no fusion)
+          const awake = it.upg >= MAX_UPGRADE, slots = awake ? 0 : fuseSlots(s), sure = fwU || upgradeChance(it.upg) >= 1;   // (💠 awakening: no fusion)
           if (slots && !sure) {
             const fy = y + h - 150; capY = fy - 2; const bonus = fuseBonus(s, this.fodder, it.uid), fz = 24;
             c.add(k.text(x + 6, fy, '🔥 สังเวยของ (เพิ่มโชค)', 8.5, '#ffb070'));
@@ -623,10 +624,10 @@ export class Panels implements GuildHost {
           } else if ((capY = y + h - 122) && awake) c.add(k.text(x + 6, y + h - 120, '💠 ปลุกพลัง SL (+11 ถึง +15): ยากมาก — ล้มเหลวไม่ลดระดับ เสียแค่วัตถุดิบ', 7.5, '#c8a8ff', { wordWrap: { width: w - 12 } }));
           else if (!slots) c.add(k.text(x + 6, y + h - 120, '🔥 สร้างโรงหลอมเพื่อสังเวยของเพิ่มโชค', 7.5, '#a89878', { wordWrap: { width: w - 12 } }));
           // (director 23 Nov) the chance is shown: the step's own + what earlier failures added + the fusion luck
-          { const pc = Math.round(upgradeChanceOf(it, awake ? 0 : fuseBonus(s, this.fodder, it.uid)) * 100), extra = Math.round(upgradeChanceOf(it) * 100) - Math.round(upgradeChance(it.upg) * 100);
+          { const pc = fwU ? 100 : Math.round(upgradeChanceOf(it, awake ? 0 : fuseBonus(s, this.fodder, it.uid)) * 100), extra = Math.round(upgradeChanceOf(it) * 100) - Math.round(upgradeChance(it.upg) * 100);
             c.add(k.text(x + w - 6, y + h - 74, `🎯 โอกาสสำเร็จ ${pc}%${extra > 0 ? `\n(+${extra}% จากที่พลาดมา)` : ''}`, 9, pc >= 100 ? '#9fffb0' : pc >= 50 ? '#ffe7a0' : '#ffb08a', { align: 'right' }).setOrigin(1, 0)); }
           c.add(k.text(x + 6, y + h - 74, awake ? `ค่าใช้จ่าย: ${cost.gold} G\n💠 ผลึกอเวจี: ${cost.abyss} (มี ${countItem(s, 'abyss_shard')})` : `ค่าใช้จ่าย: ${cost.gold} G\nผลึกมานา: ${cost.shards} (มี ${countItem(s, 'mana_shard')})\n${it.upg >= 3 ? 'พลาดไม่แตก ไม่ลดขั้น • พลาดแล้วครั้งหน้าง่ายขึ้น' : ''}`, 8, '#ffe7a0', { lineSpacing: 2 }));
-          const nf = upgradeChance(it.upg) >= 1 ? 0 : this.fodder.length;
+          const nf = sure ? 0 : this.fodder.length;
           if (nf && !this.fuseConfirm) btn(`ตีบวก +${it.upg + 1} (สังเวย ${nf} ชิ้น)`, () => { this.fuseConfirm = true; this.rebuild(); }, 0x6a3a10);
           else if (nf) btn(`⚠ ยืนยัน — ของที่สังเวยจะหายเสมอ`, () => { this.fuseConfirm = false; this.doUpgrade(it.uid); }, 0x8a2a10);
           else btn(awake ? `💠 ปลุกพลัง → +${it.upg + 1}` : `ตีบวก → +${it.upg + 1}`, () => this.doUpgrade(it.uid), awake ? 0x4a2a7a : 0x6a3a10);
@@ -657,8 +658,8 @@ export class Panels implements GuildHost {
     show();
   }
   doUpgrade(uid: number) {
-    const it = S().inventory.find(i => i.uid === uid), fodder = it && upgradeChance(it.upg) < 1 ? [...this.fodder] : [];
-    if (it && it.upg >= MAX_UPGRADE) {   // (director 4 Dec: every step past +10 says what it costs and gives)
+    const it = S().inventory.find(i => i.uid === uid), fodder = it && !fwOn() && upgradeChance(it.upg) < 1 ? [...this.fodder] : [];
+    if (it && it.upg >= MAX_UPGRADE && !fwOn()) {   // (director 4 Dec: every step past +10 says what it costs and gives)
       const d = itemDef(it.id), c = upgradeCost(it.upg, d);
       if (!confirm(`💠 ${tr('ตีบวก')} ${tr(d.name)} +${it.upg} → +${it.upg + 1}\n\n${tr('ย้าย + ไปชิ้น SL / GOD ชิ้นไหนก็ได้ถึง +15 (Lv100)')}\n\n`
         + `${tr('เสีย')}: 💰 ${c.gold.toLocaleString()} + 💠 ${tr('ผลึกอเวจี')} ${c.abyss}\n${tr('ได้รับ')}: ${tr('ค่าพลังชิ้นนี้')} +4% • ⚜ ${tr('พลังเทพ')} +${d.god ? 40 : 2}\n`

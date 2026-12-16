@@ -9,6 +9,8 @@ import { TdUIScene } from './scenes/TdUIScene';
 import { installDebug } from './core/debug';
 import { TEST_HOOKS } from './core/testHooks';
 import { tr, lang } from './core/i18n';
+import { byeWatch } from './ui/farewellDom';
+byeWatch();   // (🌅 the game closed for good after the farewell — systems/farewell.ts)
 catchRefLink();   // (🤝 opened through a friend's invite link)
 
 // ⚡ (26 Nov, stutter on a strong PC) Phaser redraws a Text — a new canvas picture uploaded to the graphics card — on EVERY
