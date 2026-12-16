@@ -6,7 +6,7 @@ import { pointsSpent, resetPoints, splitPassives } from '../src/systems/passives
 import { createChar, switchChar } from '../src/systems/chars';
 import type { GameState } from '../src/core/state';
 type S = GameState & { diamonds?: number; passive?: Record<string, number>; pUnl?: string[]; alts?: Record<string, Record<string, unknown>> };
-const T0 = Date.UTC(2026, 10, 30, 12);
+const T0 = Date.UTC(2026, 11, 20, 12);   // (after the 16 Dec cooldown reset — a change before it no longer waits)
 function hero(): S {
   const s = startNewGame() as S; s.level = 60; s.cls = 'sword'; s.tier = 3; s.useTier = 3; s.diamonds = 1000; s.skillPts = 2;
   s.skillLv = { s3_charge: 4, s3_valor: 3 }; s.passive = { ps_might: 3, ps_fury: 2 }; s.pUnl = ['ps_fury', 'ps_pierce'];

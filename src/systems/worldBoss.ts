@@ -88,10 +88,13 @@ export const rankReward = (rank: number, daily = false) => (daily ? WBD_RANKS : 
 export const WBD = { h: 20, mins: 240, hp: 1_000_000_000 } as const;   // (director 15 Dec: every day 20:00-00:00)
 export const isDaily = (id?: string | null) => !!id && id.startsWith('wbd');
 /** today's daily boss (Bangkok) until an hour after it ends (its rewards go out first), then tomorrow's */
+/** 🔄 (director 16 Dec 22:00: "reset today's boss, it ends at 3 a.m.") a day's daily boss started over: a new id (full HP, an
+ *  empty board — the room starts a new event when the id changes) and a later end */
+export const WBD_REDO: Record<number, { id: string; to: number }> = { 20803: { id: 'wbd20803r', to: Date.parse('2026-12-17T03:00:00+07:00') } };
 export function dailyEv(now = Date.now()): WbEv {
   const day = Math.floor((now + 7 * 36e5) / 864e5);
   let ev: WbEv | null = null;
-  for (const d of [day - 1, day, day + 1]) { const from = d * 864e5 - 7 * 36e5 + WBD.h * 36e5, to = from + WBD.mins * 6e4; if (now < to + 36e5) { ev = { id: 'wbd' + d, from, to, hp: WBD.hp, daily: true }; break; } }
+  for (const d of [day - 1, day, day + 1]) { const from = d * 864e5 - 7 * 36e5 + WBD.h * 36e5, re = WBD_REDO[d], to = re?.to ?? from + WBD.mins * 6e4; if (now < to + 36e5) { ev = { id: re?.id ?? 'wbd' + d, from, to, hp: WBD.hp, daily: true }; break; } }
   return ev!;
 }
 /** which event the world boss's map runs: a big round while it is open (or in its hour of payouts, or when the daily would

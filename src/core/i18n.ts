@@ -166,6 +166,10 @@ const EN: Record<string, string> = {
   'ยาเพิ่มพลัง': 'Strength Tonic', 'ยาเกราะเหล็ก': 'Ironhide Tonic', 'ยาปัญญา': 'Wisdom Tonic', 'นาน 30 นาที': 'for 30 min', 'วาร์ปกลับหมู่บ้าน...': 'Returning to the village...', 'ทำงานแล้ว': 'is active',
   'อาหารในคลัง': 'Food in store', 'วันนี้': 'today', 'ได้รับอาวุธเริ่มต้น:': 'Starter weapon received:',
   // ⚔ the team dungeon (director 11 Dec)
+  "🔥 โรงหลอม: SSL ธรรมดา ครบ 5 ชิ้น ➜ SSL ชิ้นเซ็ต 100% (สุ่มเซ็ต เลือกช่องเอง • 💰 1,000,000) — ตามที่ผู้เล่นเสนอ": "🔥 Smelter: 5 plain SSL pieces ➜ an SSL set piece, 100% (random set, slot of your choice • 💰 1,000,000) — as players suggested",
+  "🗡 นักฆ่า (แก้ข้อมูลจากป้อบที่แล้ว): หลบกลับมาแล้ว — โบนัสอาชีพหลบ +2% ทุกร่าง • ก้าวเงา → หลบ +1%/เลเวล (มอน บอสโลก PvP) • กายเงา → ติดคริแล้วแรงขึ้น +1%/เลเวล • เงาอมตะเอาออก • แต้มที่ลงไว้ไม่หาย": "🗡 Assassin (correcting the last popup): dodge is back — class bonus dodge +2% every form • Shadow Step → dodge +1%/level (monsters, world boss, PvP) • Shadow Body → crit damage +1%/level • Undying Shadow removed • points you spent stay",
+  "🌋 บอสโลกประจำวันวันนี้ เริ่มใหม่หมด: เลือดเต็ม อันดับเริ่มนับใหม่ • ตีได้ถึงตี 3 (17 ธ.ค. 03:00)": "🌋 Today's daily world boss starts over: full HP, the ranking counts from zero • open until 3 a.m. (17 Dec 03:00)",
+  "🔄 รีคูลดาวน์ใบเปลี่ยนอาชีพ: ทุกคนเปลี่ยนอาชีพได้ทันที ไม่ต้องรอ 7 วัน (ใบยังราคา 💎 300 • เปลี่ยนแล้วรอ 7 วันตามปกติ)": "🔄 Class change cooldown reset: everyone can change class right now, no 7-day wait (the ticket still costs 💎 300 • after a change, the usual 7-day wait)",
   "ได้ SSL ชิ้นเซ็ต ⚜ 100% (สุ่มเซ็ต)": "An SSL set piece ⚜, 100% (random set)",
   "ชิ้น ➜ SSL ชิ้นเซ็ต 100%": "pieces ➜ an SSL set piece, 100%",
   "ชิ้น ➜ SL ชิ้นเซ็ต 100% • 🌈 SSL (ไม่ใช่เซ็ต) ครบ": "pieces ➜ an SL set piece, 100% • 🌈 SSL (not set): all",

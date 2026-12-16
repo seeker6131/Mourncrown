@@ -8,7 +8,7 @@ import { hamAura } from '../src/systems/party';
 import { FORM_LEVEL, type ClassId } from '../src/data/classes';
 import type { GameState } from '../src/core/state';
 type S = GameState & { diamonds?: number; skins?: string[]; skinOn?: Record<string, string>; asnGift?: number };
-const T0 = Date.UTC(2026, 11, 10, 12);
+const T0 = Date.UTC(2026, 11, 16, 17);   // (17 Dec 00:00 Bangkok: after the 16 Dec cooldown reset, the one-time pass still open)
 
 // 🗡 director 10 Dec: "a free skin for whoever moves to the assassin" — once, worn at once, never a second copy
 it('🗡 the welcome skin: given once on the class ticket, worn, never twice', () => {

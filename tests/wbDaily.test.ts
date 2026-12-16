@@ -9,11 +9,11 @@ const T = (s: string) => Date.parse(s + '+07:00');
 
 describe('🌅 the daily world boss', () => {
   it('opens 20:00-00:00 Bangkok every day, stays today\'s until an hour after it ends', () => {
-    const e = dailyEv(T('2026-12-16T10:00:00'));
-    expect(e.from).toBe(T('2026-12-16T20:00:00')); expect(e.to).toBe(T('2026-12-17T00:00:00')); expect(e.daily).toBe(true); expect(isDaily(e.id)).toBe(true);
-    expect(dailyEv(T('2026-12-17T00:59:00')).id).toBe(e.id);
-    const n = dailyEv(T('2026-12-17T01:01:00')); expect(n.from).toBe(T('2026-12-17T20:00:00')); expect(n.id).not.toBe(e.id);
-    expect(wbOpen(e, T('2026-12-16T20:10:00'))).toBe(true); expect(wbOpen(e, T('2026-12-17T00:01:00'))).toBe(false);
+    const e = dailyEv(T('2026-12-14T10:00:00'));
+    expect(e.from).toBe(T('2026-12-14T20:00:00')); expect(e.to).toBe(T('2026-12-15T00:00:00')); expect(e.daily).toBe(true); expect(isDaily(e.id)).toBe(true);
+    expect(dailyEv(T('2026-12-15T00:59:00')).id).toBe(e.id);
+    const n = dailyEv(T('2026-12-15T01:01:00')); expect(n.from).toBe(T('2026-12-15T20:00:00')); expect(n.id).not.toBe(e.id);
+    expect(wbOpen(e, T('2026-12-14T20:10:00'))).toBe(true); expect(wbOpen(e, T('2026-12-15T00:01:00'))).toBe(false);
     expect(WBD.h).toBe(20);
   });
   it('the big rounds come first: running, paying out, or when the daily would overlap them', () => {

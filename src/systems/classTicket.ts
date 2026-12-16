@@ -18,6 +18,9 @@ type CS = GameState & { diamonds?: number; pUnl?: string[]; clsT?: ClsT | null; 
 /** 🗡 (director 10 Dec: "lift the week limit — this once only, tell the whole server") until this time every character may
  *  skip the one-a-week wait ONCE (the ticket still costs its diamonds) — 17 Dec 23:59 Bangkok */
 export const CT_PASS_UNTIL = Date.UTC(2026, 11, 17, 16, 59, 59);
+/** 🔄 (director 16 Dec 22:00: "reset the class change cooldown") a change made before this time no longer makes anyone wait —
+ *  everyone may change now (the ticket still costs its diamonds); a change after it waits the usual week */
+export const CT_RESET_AT = Date.parse('2026-12-16T21:57:00+07:00');
 const passOpen = (p: CS, now: number) => now < CT_PASS_UNTIL && !p.ctPass;
 /** (director 4 Dec: one free class change for everyone — systems/compGift.ts) a free ticket skips the diamonds and the week wait */
 export const ctFree = (s: GameState) => ((s as CS).freeCt ?? 0) > 0;
@@ -25,7 +28,7 @@ export const ctFree = (s: GameState) => ((s as CS).freeCt ?? 0) > 0;
 export interface CtView { price: number; can: boolean; why?: string; nextAt: number; /** 🗡 the one-time week pass lets this one through */ pass?: boolean }
 /** what the window shows: can a ticket be used now, and when the next one */
 export function ctView(s: GameState, now = Date.now()): CtView {
-  const p = s as CS, t = p.clsT, nextAt = t ? t.at + CT_WEEK : 0;
+  const p = s as CS, t = p.clsT, nextAt = t && t.at >= CT_RESET_AT ? t.at + CT_WEEK : 0;
   const free = ctFree(s), pass = nextAt > now && passOpen(p, now), why = (s.tier ?? 0) < 1 || !CT_LINES.includes(s.cls as ClassLine) ? 'novice' : free ? undefined : nextAt > now && !pass ? 'week' : (p.diamonds ?? 0) < CT_PRICE ? 'diamonds' : undefined;
   return { price: free ? 0 : CT_PRICE, can: !why, why, nextAt: free || pass ? 0 : nextAt, ...(pass ? { pass: true } : {}) };
 }
