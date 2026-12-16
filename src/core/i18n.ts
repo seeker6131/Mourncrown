@@ -166,6 +166,9 @@ const EN: Record<string, string> = {
   'ยาเพิ่มพลัง': 'Strength Tonic', 'ยาเกราะเหล็ก': 'Ironhide Tonic', 'ยาปัญญา': 'Wisdom Tonic', 'นาน 30 นาที': 'for 30 min', 'วาร์ปกลับหมู่บ้าน...': 'Returning to the village...', 'ทำงานแล้ว': 'is active',
   'อาหารในคลัง': 'Food in store', 'วันนี้': 'today', 'ได้รับอาวุธเริ่มต้น:': 'Starter weapon received:',
   // ⚔ the team dungeon (director 11 Dec)
+  "(มอน บอส PvP) — หลบได้ขึ้นคำว่า หลบ! และไม่เสียเลือด": "(monsters, bosses, PvP) \u2014 a dodge shows Dodge! and takes no HP",
+  "โอกาสหลบการโจมตีเพิ่ม": "Dodge chance +",
+  "สายนักฆ่า ดาเมจเป้าเดียวแรงที่สุด คริโหด หลบเก่ง หายตัวได้ ฟาร์มไว EXP ไว • แทงข้างหลังแรงขึ้น เลือดไหลดูดเลือดกลับ ตราเงาระเบิด ประหารศัตรูเลือดต่ำ แต่ตัวบางที่สุด (ปาร์ตี้กับสายแทงค์จะถึกขึ้น)": "Assassin: the hardest single-target damage, brutal crits, dodges well, can vanish, fast farming and EXP \u2022 backstabs hit harder, bleeds drain life back, shadow marks burst, executes low-HP foes \u2014 but the frailest body (tougher when partied with a tank)",
   "ติดคริแล้วแรงขึ้น": "Crit damage",
   "🌳 ต้นดาว: หลบหลีก → ลดดาเมจที่ได้รับ • แต้มที่ลงไว้ย้ายไปเป็นผลใหม่ให้อัตโนมัติ ไม่ต้องลงใหม่": "🌳 Star tree: Evasion → damage taken down • points already spent move to the new effects by themselves",
   "🏹 ธนู: ฝีเท้าลม → โดนตีเบาลง 10% ทุกการโจมตี (มอน บอส PvP)": "🏹 Archer: Wind Step → every hit lands 10% softer (monsters, bosses, PvP)",

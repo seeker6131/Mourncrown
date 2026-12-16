@@ -33,6 +33,10 @@ export const warBag = (s: GameState): WarBag => ((s as PS).warBag ??= { gold: 0,
 export const clearWarBag = (s: GameState) => { (s as PS).warBag = { gold: 0, items: [] }; };
 export const pvpOutLeft = (s: GameState, now = Date.now()) => Math.max(0, ((s as PS).pvpOut ?? 0) - now);
 /** fell to a player: what was farmed here leaves the hero (what is still in the bag); returned for the ground */
+/** 🌀 the target's dodge (derive().evade — only the assassin has one) makes a swing miss, at most 40%; a skill is half as
+ *  easy to dodge (director 16 Dec evening: dodge back for the assassin) */
+export const PVP_EVADE_MAX = 0.4;
+export const pvpEvade = (b: { ev?: number }, skill: boolean) => Math.min(PVP_EVADE_MAX, Math.max(0, b.ev ?? 0)) * (skill ? 0.5 : 1);
 export function loseWarBag(s: GameState, now = Date.now()): WarBag {
   const b = warBag(s), out: WarBag = { gold: Math.min(b.gold, s.gold), items: [] };
   s.gold -= out.gold;

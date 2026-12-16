@@ -47,7 +47,7 @@ it('🗡 assassin passives apply in derive (ATK, crit, speed, evade, crit dmg, p
   expect(w({ pn_vital: 5 }).crit).toBeGreaterThan(base.crit);
   expect(w({ pn_swift: 5 }).attackInterval).toBeLessThan(base.attackInterval);
   expect(w({ pn_shadow: 5 }).critMul).toBeGreaterThan(base.critMul);   // (16 Dec: dodge out — กายเงา gives crit damage, ก้าวเงา became เงาอมตะ)
-  expect(w({ pn_step: 5 }).undying).toBe(5);
+  expect(w({ pn_step: 5 }).evade).toBeGreaterThan(base.evade);   // (16 Dec evening: dodge back in place of เงาอมตะ)
   expect(w({ pn_vein: 5 }).critMul).toBeGreaterThan(base.critMul);
   expect(w({ pn_pierce: 5 }).pierce).toBeGreaterThan(base.pierce);
   expect(w({ pn_reaper: 5 }).bossDmg).toBeGreaterThan(base.bossDmg);

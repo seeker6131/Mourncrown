@@ -140,7 +140,7 @@ export function derive(s: GameState, paraK = 1): Derived {
   const hitMul = rawInt < 300 ? 300 / rawInt : 1;
   return {
     maxHp, maxMp: Math.round((60 + L * 5 + g.mp) * (1 + pb.mp / 100)), atk: Math.round(atk * low), matk: Math.round(matk * low), def, crit,
-    evade: 0,   // (director 16 Dec: dodge is out of the game — the field stays 0 so old paths never roll a miss)
+    evade: (fb.evade + (cb.evade ?? 0) * tf) / 100,   // (director 16 Dec evening: dodge only for the assassin — class 2%/form + ก้าวเงา; nobody else dodges)
     critMul, pierce: Math.min(0.6, fb.pierce / 100), bossDmg: (fb.bossDmg + tb.boss + (ham ? HAM_BOSS : 0)) / 100, dr: Math.min(0.5, ((sf.dr ?? 0) + fb.dr + tb.dr) / 100), undying: fb.undying, hitMul, critCap: rawCrit >= 0.75, aspdCap: rawInt <= 300,
     attackInterval,
     moveSpeed: Math.min(140, 92 * (1 + g.move / 100)),
