@@ -7,16 +7,16 @@ import { undCdMs, UND_INV_MS } from '../src/systems/assassin';
 import { pvpDamage } from '../src/systems/pvp';
 
 // (director 16 Dec: "take dodge out of the game — put in something that really helps, that shows") no hero ever dodges now;
-// กายเงา → HP, ฝีเท้าลม → hits land softer, ก้าวเงา → เงาอมตะ (a cheat-death), the star tree's หลบหลีก → damage taken −%
+// กายเงา → crit damage, ฝีเท้าลม → hits land softer, ก้าวเงา → เงาอมตะ (a cheat-death), the star tree's หลบหลีก → damage taken −%
 const full = (cls: any) => { const s = newGameState() as ReturnType<typeof newGameState> & Record<string, any>;
   s.level = 100; s.cls = cls; s.tier = 4; s.useTier = 4; s.passive = {}; s.pUnl = [];
   for (const p of PASSIVES) if (p.cls === cls) s.passive[p.id] = 10;
   for (const p of FORM_PASSIVES) if (p.cls === cls) { s.passive[p.id] = 10; s.pUnl.push(p.id); }
   return s; };
 it('nobody dodges any more', () => { for (const c of ['novice', 'sword', 'archer', 'mage', 'cleric', 'assassin']) expect(derive(full(c)).evade).toBe(0); });
-it('กายเงา gives HP', () => {
-  const s = full('assassin'), a = derive(s).maxHp; s.passive.pn_shadow = 0; expect(a / derive(s).maxHp).toBeCloseTo(1 + 0.15 / (1 + 0 + 0), 1);
-  expect(PASSIVE_BY_ID.pn_shadow.stat).toBe('hp');
+it('กายเงา gives crit damage +10% at Lv10 (director 16 Dec: damage only)', () => {
+  const s = full('assassin'), a = derive(s).critMul; s.passive.pn_shadow = 0; expect(a - derive(s).critMul).toBeCloseTo(0.1, 5);
+  expect(PASSIVE_BY_ID.pn_shadow.stat).toBe('critDmg');
 });
 it('ฝีเท้าลม: hits land 10% softer at Lv10 — in PvP too', () => {
   const s = full('archer'); expect(derive(s).dr).toBeCloseTo(0.1); s.passive.pa_windstep = 0; expect(derive(s).dr).toBe(0);

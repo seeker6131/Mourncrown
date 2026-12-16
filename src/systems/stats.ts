@@ -131,7 +131,7 @@ export function derive(s: GameState, paraK = 1): Derived {
   const crit = Math.min(0.75, rawCrit);
   // (KXZ's idea, director 29 Nov "nobody is form 5 yet — it is wasted": for EVERYONE now) crit past the 75% cap turns into
   //  crit damage, point for point; เพชฌฆาต / จุดตาย add their own crit damage on top
-  const critMul = 1.8 + (fb.critDmg + tb.critDmg + (cb.critDmg ?? 0) * tf) / 100 + Math.max(0, rawCrit - 0.75);
+  const critMul = 1.8 + (fb.critDmg + tb.critDmg + pb.critDmg + (cb.critDmg ?? 0) * tf) / 100 + Math.max(0, rawCrit - 0.75);
   // (🌟 เลือดเดือด: below half HP the hero hits harder — shown in the stats too)
   const low = fb.lowAtk > 0 && (s.hp ?? maxHp) > 0 && (s.hp ?? maxHp) < maxHp * 0.5 ? 1 + fb.lowAtk / 100 : 1;
   const rawInt = 700 / (1 + g.aspd / 100), attackInterval = Math.max(300, Math.round(rawInt));

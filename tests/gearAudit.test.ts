@@ -62,7 +62,7 @@ describe('🌳 every star-tree node works, for every class', () => {
   });
 });
 describe('⭐ every class passive works', () => {
-  const f: Record<string, (d: ReturnType<typeof derive>, c: ClassId) => number> = { atk: (d, c) => d[mainAtk(c)], matk: (d, c) => d[mainAtk(c)], def: d => d.def, hp: d => d.maxHp, mp: d => d.maxMp, crit: d => d.crit, aspd: d => -d.attackInterval, leech: (d, c) => c === 'mage' ? d.mleech : d.leech, evade: d => d.evade, dbl: () => 0 };
+  const f: Record<string, (d: ReturnType<typeof derive>, c: ClassId) => number> = { atk: (d, c) => d[mainAtk(c)], matk: (d, c) => d[mainAtk(c)], def: d => d.def, hp: d => d.maxHp, mp: d => d.maxMp, crit: d => d.crit, aspd: d => -d.attackInterval, leech: (d, c) => c === 'mage' ? d.mleech : d.leech, evade: d => d.evade, dbl: () => 0, critDmg: d => d.critMul };
   for (const p of PASSIVES) it(p.id, () => {
     if (p.stat === 'dbl') return;   // (🏹 a second arrow: in the combat, not a number — tdCombat)
     const c = p.cls as ClassId, d0 = derive(hero(c)), s = hero(c); s.passive = { [p.id]: 10 };

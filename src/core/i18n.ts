@@ -166,6 +166,7 @@ const EN: Record<string, string> = {
   'ยาเพิ่มพลัง': 'Strength Tonic', 'ยาเกราะเหล็ก': 'Ironhide Tonic', 'ยาปัญญา': 'Wisdom Tonic', 'นาน 30 นาที': 'for 30 min', 'วาร์ปกลับหมู่บ้าน...': 'Returning to the village...', 'ทำงานแล้ว': 'is active',
   'อาหารในคลัง': 'Food in store', 'วันนี้': 'today', 'ได้รับอาวุธเริ่มต้น:': 'Starter weapon received:',
   // ⚔ the team dungeon (director 11 Dec)
+  "ติดคริแล้วแรงขึ้น": "Crit damage",
   "🌳 ต้นดาว: หลบหลีก → ลดดาเมจที่ได้รับ • แต้มที่ลงไว้ย้ายไปเป็นผลใหม่ให้อัตโนมัติ ไม่ต้องลงใหม่": "🌳 Star tree: Evasion → damage taken down • points already spent move to the new effects by themselves",
   "🏹 ธนู: ฝีเท้าลม → โดนตีเบาลง 10% ทุกการโจมตี (มอน บอส PvP)": "🏹 Archer: Wind Step → every hit lands 10% softer (monsters, bosses, PvP)",
   "🗡 นักฆ่า: กายเงา → เลือดสูงสุด +10% • ก้าวเงา → 🆕 เงาอมตะ: โดนตีตายจะเหลือเลือด 1 อมตะ 2 วิ แล้วหายตัวทันที (ทุก 90→45 วิ • PvP นานเป็น 2 เท่า)": "🗡 Assassin: Shadow Body → max HP +10% • Shadow Step → 🆕 Undying Shadow: a killing blow leaves you at 1 HP, untouchable 2 s, then you vanish (every 90→45 s • twice as long in PvP)",
