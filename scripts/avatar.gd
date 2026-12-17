@@ -5,7 +5,7 @@ extends Node2D
 ## The node's origin is the point at the feet (pivot 24,54 of the 48x64 frame)
 
 const LAYERS := ["back_b", "base", "bottom", "shoes", "top", "hair", "glasses", "hat", "back_f", "fx"]
-const WALK_FPS := 10.0
+const WALK_FPS := 13.0  # 8 walk frames; keeps the stride cycle about as quick as the old 6-frame one
 
 var sex := "male"
 var outfit := {}
