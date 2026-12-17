@@ -105,3 +105,33 @@ Layer order: base → bottom → shoes → top → hair → face fx.
 
 - The pigtails made PixelLab grow the female canvas to 68x68 (rotations) and 80x80 (walk). Every file was re-centred back to 48x64, with the feet at y=54 and the body's centre at x=24, the same as the male; the alpha pixel counts were checked and no file lost a pixel.
 - The female idle files from the previous commit were replaced with ones aligned to the new canvas.
+
+## Fixes (round 3)
+
+- Female walk south: the left eye was smudged in frames 1 and 6. Fixed by copying the eye area (x 16..34, y 22..30) from frame 4, whose head sits at the same height. Free, done by hand.
+- hair_pigtails_brown: the bangs had stray teal pixels (#2fa89a, #16463a) that landed on the eyes. Recoloured them to brown (#6a4630, #42291f).
+- fx_face_bump_south: removed 19 bald-head skin pixels that covered the hair (y < 21).
+- Female shoes: `make_item(slot="shoes", description="cute red mary jane shoes with white ankle socks")` = 6 generations, item `4756aa0c-fc28-44a8-9e78-f68aad2e710f`, then `dress_animation` on walk = 10
+- Side-facing faces: `edit_image_pro_flash(image_url=<male base west rotation>, seed=77)`, 5 each × 3, using the same prompts as the front-facing ones with "side view facing left … in profile" added. Cut out with the same method → `fx/fx_face_{angry,bump,nosebleed}_west.png`. The face layers work on both the male and the female (the head sits in the same place).
+
+## street (main street scene, 3 parallax layers)
+
+Every piece uses `create_image_pro_flash`, palette, max_colors 32, seed 2024, style_image = the dressed male prototype (south). Afterwards it is snapped to the palette, alpha set to 0/255, and cropped to its bbox.
+
+| file | size | no_background | description |
+|---|---|---|---|
+| street_far_skyline_tile | 192x128 → cut to 157x81 | yes | distant city skyline for a side-scrolling game background: a row of simple pale blue and lavender silhouettes of tall office towers and apartment blocks with tiny lit windows, soft and low contrast so it sits far behind the main street, flat front view, the buildings run off both the left and right edges, cute bright pixel art |
+| street_ground_tile | 192x96 → 192x84 | no | side view street ground strip for a side-scrolling town game, flat front view: top part is a light beige-grey paved sidewalk with a simple brick tile pattern, then a grey curb line, then a dark grey asphalt road with a dashed white center lane line at the bottom, the pattern continues off the left and right edges, cute bright pixel art |
+| street_obj_shop_clothes | 176x160 | yes | front view of a small cute two-storey clothing boutique … pastel pink walls, big glass display window with two mannequins … striped awning, hanger-shaped sign with no text … |
+| street_obj_shop_hair | 176x160 | yes | front view of a small cute hair salon building … mint green walls … barber pole … scissors and comb shaped sign with no text … |
+| street_obj_atm | 48x80 | yes | a standalone street ATM cash machine kiosk, front view, sky blue casing, small screen, keypad, card slot and a small canopy on top, no text |
+| street_obj_bus_stop | 112x80 | yes | a city bus stop shelter, front view … curved glass roof, wooden bench, round bus stop sign with a simple bus icon and no text |
+
+Making the ground tile seamless:
+1. Wrap (offset) the image by 96 px, then `inpaint_image_pro_flash(mask x=64 y=12 w=64 h=84, seed=11)`, prompt: "continue the paved beige brick sidewalk, grey curb and dark asphalt road with dashed white lane line seamlessly across this area, plain pavement only, no lamp post, no planter, no objects" (6)
+2. Remove the lamp post that got cut off at the top edge: `inpaint_image_pro_flash(mask x=32 y=0 w=36 h=48, seed=12)`, prompt: "plain beige brick paved sidewalk continuing the same brick pattern, white sky above, no lamp post, no objects" (6; my parsing broke so it was sent twice, 6 generations wasted)
+3. Make the white strip at the top (y 0..11) transparent, then crop away 12 rows
+
+The far skyline is cropped to its bbox, so the buildings touch both edges and tile side by side.
+street_main_layer.png = a transparent 640 px wide strip with the 4 objects placed in it (positions in manifest `objects`); the edges are empty, so it tiles seamlessly.
+Suggested placement in Godot (640x360 landscape): ground at y = 276 (the bottom of the screen), characters' feet on the sidewalk at y ≈ 290-300, skyline and buildings standing on the ground line, sky colour #a8e4ff.

@@ -315,7 +315,7 @@
     },
     {
       "id": "fx_face_angry",
-      "layer_of": "characters_base_male",
+      "layer_of": "any_character",
       "slot": "face_fx",
       "frame_size": [
         48,
@@ -329,12 +329,20 @@
         "south": {
           "path": "assets/sprites/fx/fx_face_angry_south.png",
           "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/fx/fx_face_angry_west.png",
+          "frames": 1
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
         }
       }
     },
     {
       "id": "fx_face_bump",
-      "layer_of": "characters_base_male",
+      "layer_of": "any_character",
       "slot": "face_fx",
       "frame_size": [
         48,
@@ -348,12 +356,20 @@
         "south": {
           "path": "assets/sprites/fx/fx_face_bump_south.png",
           "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/fx/fx_face_bump_west.png",
+          "frames": 1
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
         }
       }
     },
     {
       "id": "fx_face_nosebleed",
-      "layer_of": "characters_base_male",
+      "layer_of": "any_character",
       "slot": "face_fx",
       "frame_size": [
         48,
@@ -367,6 +383,14 @@
         "south": {
           "path": "assets/sprites/fx/fx_face_nosebleed_south.png",
           "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/fx/fx_face_nosebleed_west.png",
+          "frames": 1
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
         }
       }
     },
@@ -869,6 +893,208 @@
         "east": {
           "mirror_of": "west",
           "flip_h": true
+        }
+      }
+    },
+    {
+      "id": "shoes_maryjane_red_idle",
+      "layer_of": "characters_base_female",
+      "slot": "shoes",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/shoes_maryjane_red_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/shoes_maryjane_red_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/shoes_maryjane_red_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "path": "assets/sprites/outfit/shoes_maryjane_red_idle_east.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "shoes_maryjane_red_walk",
+      "layer_of": "characters_base_female_walk",
+      "slot": "shoes",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "fps": 10,
+      "loop": true,
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/shoes_maryjane_red_walk_south.png",
+          "frames": 6
+        },
+        "west": {
+          "path": "assets/sprites/outfit/shoes_maryjane_red_walk_west.png",
+          "frames": 6
+        },
+        "north": {
+          "path": "assets/sprites/outfit/shoes_maryjane_red_walk_north.png",
+          "frames": 6
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      }
+    },
+    {
+      "id": "street_far_skyline",
+      "layer": "parallax_far",
+      "scroll": 0.3,
+      "tile_x": true,
+      "frame_size": [
+        157,
+        81
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/street/street_far_skyline_tile.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "street_main_layer",
+      "layer": "parallax_main",
+      "scroll": 1.0,
+      "tile_x": true,
+      "frame_size": [
+        640,
+        118
+      ],
+      "objects": {
+        "shop_clothes": [
+          30,
+          0
+        ],
+        "atm": [
+          200,
+          75
+        ],
+        "shop_hair": [
+          300,
+          19
+        ],
+        "bus_stop": [
+          500,
+          57
+        ]
+      },
+      "files": {
+        "default": {
+          "path": "assets/sprites/street/street_main_layer.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "street_ground",
+      "layer": "ground",
+      "scroll": 1.0,
+      "tile_x": true,
+      "frame_size": [
+        192,
+        84
+      ],
+      "walk_band_y": [
+        0,
+        28
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/street/street_ground_tile.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "street_obj_shop_clothes",
+      "frame_size": [
+        129,
+        118
+      ],
+      "pivot": [
+        64,
+        118
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/street/street_obj_shop_clothes.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "street_obj_shop_hair",
+      "frame_size": [
+        131,
+        99
+      ],
+      "pivot": [
+        65,
+        99
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/street/street_obj_shop_hair.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "street_obj_atm",
+      "frame_size": [
+        30,
+        43
+      ],
+      "pivot": [
+        15,
+        43
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/street/street_obj_atm.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "street_obj_bus_stop",
+      "frame_size": [
+        101,
+        61
+      ],
+      "pivot": [
+        50,
+        61
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/street/street_obj_bus_stop.png",
+          "frames": 1
         }
       }
     }
