@@ -927,12 +927,7 @@ func _build_jail_box() -> void:
 func _make_theme() -> Theme:
 	var th := Theme.new()
 	# Noto Sans Thai (OFL) bundled in assets/fonts: latin subset first, thai subset as fallback
-	var f: FontFile = load("res://assets/fonts/noto-sans-thai-latin-400-normal.woff")
-	var f_th: FontFile = load("res://assets/fonts/noto-sans-thai-thai-400-normal.woff")
-	f.fallbacks = [f_th]
-	ThemeDB.fallback_font = f
-	ThemeDB.fallback_font_size = 10
-	th.default_font = f
+	th.default_font = Catalog.font
 	th.default_font_size = 10
 	# compact buttons for rows and tools
 	th.set_type_variation("SmallButton", "Button")

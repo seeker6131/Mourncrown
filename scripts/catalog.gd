@@ -31,7 +31,18 @@ const HAIR_TINTS := [Color(1, 1, 1), Color(1.0, 0.72, 0.72), Color(0.7, 0.8, 1.0
 var items := {"male": {}, "female": {}}  # sex -> slot -> Array[String]
 var _tex_cache := {}
 
+var font: FontFile
+
 func _ready() -> void:
+	# Noto Sans Thai (OFL): latin subset + thai subset as fallback. Set as the global fallback font
+	# before any Label exists (web builds have no system font to fall back on)
+	font = load("res://assets/fonts/noto-sans-thai-latin-400-normal.woff")
+	font.fallbacks = [load("res://assets/fonts/noto-sans-thai-thai-400-normal.woff")]
+	ThemeDB.fallback_font = font
+	ThemeDB.fallback_font_size = 10
+	ThemeDB.get_default_theme().default_font = font
+	if ThemeDB.get_project_theme():
+		ThemeDB.get_project_theme().default_font = font
 	for sex in items:
 		for s in SLOTS:
 			items[sex][s] = []
