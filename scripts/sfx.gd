@@ -45,7 +45,7 @@ func _stream(name: String) -> AudioStream:
 
 ## play a sound by name; db is added to the master volume, pitch gets a small random wobble
 func play(name: String, db := 0.0, wobble := 0.04) -> void:
-	if not enabled or volume <= 0.0:
+	if not enabled or volume <= 0.0 or _players.is_empty():   # (the game can fire sounds before this autoload is ready)
 		return
 	var now := Time.get_ticks_msec()
 	if now - int(_last.get(name, -1000)) < 40:

@@ -514,35 +514,42 @@ func _unhandled_input(e: InputEvent) -> void:
 		hud.use_spot()
 		return
 	var pressed: bool = (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT) or (e is InputEventScreenTouch and e.pressed)
-	if not pressed or fishing or hud.joystick.held():
+	if not pressed or hud.joystick.held():
 		return
-	var p: Vector2 = get_canvas_transform().affine_inverse() * e.position
+	if tap_at(e.position):
+		get_viewport().set_input_as_handled()
+
+## a tap on the world at a screen position: yourself (ID card), another character (menu), farm,
+## or the ground (walk there). Also called by the walk stick for a quick tap in the left half.
+func tap_at(screen_pos: Vector2) -> bool:
+	if brawling or fishing:
+		return false
+	var p: Vector2 = get_canvas_transform().affine_inverse() * screen_pos
 	if player.visible and Rect2(player.position.x - 13, player.position.y - 50, 26, 52).has_point(p):
 		hud.open_id_card()
-		get_viewport().set_input_as_handled()
-		return
+		return true
 	var who := _npc_at(p)
 	if who:
 		hud.open_person_menu(who)
-		get_viewport().set_input_as_handled()
-		return
+		return true
 	hud.close_person_menu()
 	if zone == "farm":
 		for i in Game.plots.size():
 			var pp := plot_pos(i)
 			if Rect2(pp.x - 22, pp.y - 28, 44, 38).has_point(p):
 				hud.farm_tap(i)
-				return
+				return true
 		if Game.plots.size() < Game.PLOTS_MAX:
 			var lp := plot_pos(Game.plots.size())
 			if Rect2(lp.x - 22, lp.y - 11, 44, 22).has_point(p):
 				hud.ask_buy_plot()
-				return
+				return true
 		for n: Node2D in _animal_nodes.values():
 			if p.distance_to(n.position + Vector2(0, -10)) < 18.0:
 				hud.open_animal(n.get_meta("data"))
-				return
+				return true
 	target = Vector2(clamp(p.x, 16, WORLD_W - 16), clamp(p.y, WALK_MIN_Y, walk_max))
+	return true
 
 # ================================================================ actions called from the HUD
 
@@ -655,7 +662,7 @@ func start_brawl(foe: Avatar = null) -> void:
 	brawling = false
 	if jailed:
 		await get_tree().create_timer(1.5).timeout
-		hud.show_toast("ก้าวร้าวเกินไป ถูกส่งเข้าห้องกรง! เก็บขยะเพื่อลดความก้าวร้าว หรือประกันตัวด้วยทอง")
+		hud.show_toast("ก้าวร้าวเกินไป ถูกส่งเข้าห้องกรง!")
 		travel("jail")
 		Sfx.play("jail")
 

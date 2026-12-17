@@ -14,7 +14,8 @@ var id_card: Control
 var clock_lbl: Label
 var toast_lbl: Label
 var emote_box: HBoxContainer
-var action_box: HBoxContainer
+var action_box: VBoxContainer
+var _bail_btn: Button
 var spot_btn: Button
 var bar: HBoxContainer
 var wardrobe: Control
@@ -90,27 +91,32 @@ func _ready() -> void:
 	bar.add_child(_icon_button("map", _open_map))
 	bar.add_child(_icon_button("settings", open_settings))
 
-	# --- walk stick (bottom left) ---
+	# --- floating walk stick: the whole left half of the screen, behind every other control ---
 	joystick = Joystick.new()
-	joystick.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	joystick.offset_left = 6
-	joystick.offset_top = -62
-	joystick.offset_right = 62
-	joystick.offset_bottom = -6
+	joystick.anchor_right = 0.5
+	joystick.anchor_bottom = 1.0
 	root.add_child(joystick)
+	root.move_child(joystick, 0)
+	joystick.tapped.connect(func(p): main.tap_at(p))
 
-	# --- action buttons (right of the stick): dress up, place button ---
+	# --- activity buttons: always on the right, stacked above the icon bar, one per thing you can do ---
 	# fighting is in the menu that pops up when you tap another character
-	action_box = HBoxContainer.new()
-	action_box.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	action_box = VBoxContainer.new()
+	action_box.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	action_box.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	action_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	action_box.offset_left = 68
-	action_box.offset_bottom = -10
-	action_box.add_theme_constant_override("separation", 2)
+	action_box.offset_right = -6
+	action_box.offset_bottom = -56
+	action_box.alignment = BoxContainer.ALIGNMENT_END
+	action_box.add_theme_constant_override("separation", 3)
 	root.add_child(action_box)
-	action_box.add_child(_text_button("แต่งตัว", _open_wardrobe))
+	var dress := _text_button("แต่งตัว", _open_wardrobe)
+	dress.size_flags_horizontal = Control.SIZE_SHRINK_END
+	action_box.add_child(dress)
 	spot_btn = _text_button("", use_spot)
 	spot_btn.add_theme_color_override("font_color", Color("#a8304a"))
+	spot_btn.add_theme_font_size_override("font_size", 13)
+	spot_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
 	spot_btn.visible = false
 	action_box.add_child(spot_btn)
 
@@ -177,9 +183,8 @@ func _process(delta: float) -> void:
 func _layout() -> void:
 	var portrait: bool = get_window().size.y > get_window().size.x
 	# portrait: action buttons go one row above the icon bar
-	action_box.offset_bottom = -66 if portrait else -10
-	action_box.offset_left = 4 if portrait else 68
 	chat_edit.offset_bottom = -96 if portrait else -54
+	farm_bar.offset_top = 58 if portrait else 34      # portrait: below the money row, which is wider than the screen half
 	emote_box.offset_bottom = -54 if not portrait else -96
 
 func typing() -> bool:
@@ -214,6 +219,8 @@ func on_zone_changed() -> void:
 	farm_bar.visible = main.zone == "farm"
 	jail_box.visible = main.zone == "jail"
 	fish_box.visible = false
+	_fish_btn.visible = false
+	_bail_btn.visible = main.zone == "jail" and Game.is_jailed()
 	_fish_state = ""
 	if main.zone == "farm":
 		_update_farm_info()
@@ -777,11 +784,16 @@ const TOOLS := [["look", "ดู", ""], ["plant", "ปลูก", "seed_spinach"
 
 func _build_farm_bar() -> void:
 	farm_bar = VBoxContainer.new()
-	farm_bar.position = Vector2(4, 52)
+	farm_bar.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	farm_bar.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	farm_bar.offset_right = -6
+	farm_bar.offset_top = 34
+	farm_bar.alignment = BoxContainer.ALIGNMENT_BEGIN
 	farm_bar.visible = false
 	root.add_child(farm_bar)
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 1)
+	h.alignment = BoxContainer.ALIGNMENT_END
 	farm_bar.add_child(h)
 	for t in TOOLS:
 		var id: String = t[0]
@@ -795,6 +807,7 @@ func _build_farm_bar() -> void:
 		_tool_btns[id] = b
 	var h2 := HBoxContainer.new()
 	h2.add_theme_constant_override("separation", 1)
+	h2.alignment = BoxContainer.ALIGNMENT_END
 	farm_bar.add_child(h2)
 	var crop_btn := Button.new()
 	crop_btn.theme_type_variation = "SmallButton"
@@ -818,7 +831,8 @@ func _build_farm_bar() -> void:
 	buy.pressed.connect(ask_buy_plot)
 	h2.add_child(buy)
 	farm_info = _outlined(Label.new(), 10, "#ffffff")
-	farm_info.custom_minimum_size.x = 330
+	farm_info.custom_minimum_size.x = 300
+	farm_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	farm_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	farm_bar.add_child(farm_info)
 	_set_tool("look")
@@ -992,8 +1006,11 @@ func _build_fish_box() -> void:
 	_fish_mark.texture = Catalog.ui("ui_fish_marker_normal")
 	_fish_bar.add_child(_fish_mark)
 	_fish_btn = _text_button("ดึง!", _fish_pull)
-	_fish_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	fish_box.add_child(_fish_btn)
+	_fish_btn.add_theme_font_size_override("font_size", 14)
+	_fish_btn.custom_minimum_size = Vector2(72, 30)
+	_fish_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_fish_btn.visible = false
+	action_box.add_child(_fish_btn)       # on the right with the other activity buttons
 
 func _fish_cast() -> void:
 	if _fish_state != "":
@@ -1004,6 +1021,7 @@ func _fish_cast() -> void:
 	Sfx.play("cast")
 	_fish_t = randf_range(2.0, 5.0)
 	fish_box.visible = true
+	_fish_btn.visible = true
 	_fish_bar.get_parent().visible = false
 	_fish_label.text = "รอปลากินเบ็ด... (เหยื่อเหลือ %d)" % Game.count("bait")
 	spot_btn.disabled = true
@@ -1063,30 +1081,27 @@ func _fish_end(msg: String) -> void:
 	_fish_state = ""
 	show_toast(msg)
 	fish_box.visible = false
+	_fish_btn.visible = false
 	spot_btn.disabled = false
 	main.stop_fishing()
 
 # ================================================================ jail
 
 func _build_jail_box() -> void:
-	jail_box = VBoxContainer.new()
-	jail_box.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	jail_box.offset_top = 84
-	jail_box.offset_left = -130
-	jail_box.offset_right = 130
+	jail_box = VBoxContainer.new()       # short status under the money; the bail button is on the right
+	jail_box.position = Vector2(6, 48)
+	jail_box.custom_minimum_size.x = 250
 	jail_box.visible = false
 	root.add_child(jail_box)
 	var l := _outlined(Label.new(), 12, "#ff7b8a")
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	jail_box.add_child(l)
 	var note := _outlined(Label.new(), 10, "#ffffff")
-	note.text = "บำเพ็ญประโยชน์: เดินไปเก็บขยะในกรง ชิ้นละ -%d  (ต่อยกันในกรงได้ แต่ไม่ช่วยให้ออก)" % int(Game.AGGRO_PER_TRASH)
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	note.text = "เดินไปเก็บขยะ ชิ้นละ -%d\nต่อยกันในกรงได้ แต่ไม่ช่วยให้ออก" % int(Game.AGGRO_PER_TRASH)
 	jail_box.add_child(note)
-	var b := _text_button("ประกันตัว %d ทอง" % Game.BAIL_GOLD, Game.pay_bail)
-	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	jail_box.add_child(b)
+	_bail_btn = _text_button("ประกันตัว %d ทอง" % Game.BAIL_GOLD, Game.pay_bail)
+	_bail_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_bail_btn.visible = false
+	action_box.add_child(_bail_btn)       # on the right with the other activity buttons
 
 # ================================================================ helpers
 

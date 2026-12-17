@@ -49,19 +49,30 @@ func _run() -> void:
 	n0.position = main.player.position + Vector2(80, 0)
 	await wait(0.1)
 	_touch(main.get_viewport().get_canvas_transform() * (n0.position + Vector2(0, -20)), true)
+	_touch(main.get_viewport().get_canvas_transform() * (n0.position + Vector2(0, -20)), false)
 	await wait(0.3)
 	print("menu open: ", hud.person_menu.visible)
 	await shot("01b_person_menu")
 	hud.close_person_menu()
 	# walk stick: hold right
-	var c: Vector2 = hud.joystick.get_global_rect().get_center()
+	var c: Vector2 = Vector2(120, 260)      # anywhere in the left half
 	var x0: float = main.player.position.x
+	print("stick hidden before touch: ", not hud.joystick.shown(), " rect ", hud.joystick.get_global_rect(), " at ", get_viewport().gui_find_control(c) if get_viewport().has_method("gui_find_control") else "")
 	_touch(c, true)
 	_drag(c + Vector2(30, 0))
 	await wait(0.6)
 	await shot("01c_joystick")
+	print("stick shown while held: ", hud.joystick.shown())
 	_touch(c + Vector2(30, 0), false)
-	print("stick moved player by ", main.player.position.x - x0, " target ", main.target)
+	print("stick moved player by ", main.player.position.x - x0, " target ", main.target, " hidden after: ", not hud.joystick.shown())
+	# a quick tap in the left half (no drag) walks there instead
+	await wait(0.1)
+	_touch(Vector2(60, 300), true)
+	await wait(0.05)
+	_touch(Vector2(60, 300), false)
+	await wait(0.1)
+	print("quick tap set walk target: ", main.target)
+	main.target = null
 	# clothes shop
 	main.player.position.x = 96
 	await wait(0.2)
