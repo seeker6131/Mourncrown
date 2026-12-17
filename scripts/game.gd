@@ -1,0 +1,682 @@
+extends Node
+## Game state and rules (autoload "Game"): money, charm, friends, shops, farm, animals,
+## fishing, lottery, jail and the game clock. Saved to user://save_v2.dat.
+## Every number lives here so it is easy to tune.
+
+signal changed                    # money / storage / anything shown in the HUD changed
+signal toast(text: String)        # short message for the player
+signal farm_log(text: String)     # something happened at the farm (thief, animal...)
+signal jail_changed
+
+const SAVE_PATH := "user://save_v2.dat"
+
+# ---------------------------------------------------------------- time
+## game minutes per real second. 1.0 means 1 game hour = 1 real minute, 1 game day = 24 real minutes
+var time_scale := 1.0
+var minutes := 8.0 * 60.0          # game clock since day 1, 00:00
+
+func day() -> int:
+	return int(minutes / 1440.0) + 1
+
+func clock_text() -> String:
+	var m := int(minutes) % 1440
+	return "วันที่ %d  %02d:%02d" % [day(), m / 60, m % 60]
+
+# ---------------------------------------------------------------- items
+## kind: seed / crop / tool / feed / med / product / fish / ticket
+const ITEMS := {
+	"seed_spinach": {"name": "เมล็ดผักบุ้ง", "kind": "seed", "buy": 10},
+	"seed_tomato": {"name": "เมล็ดมะเขือเทศ", "kind": "seed", "buy": 25},
+	"seed_carrot": {"name": "เมล็ดแครอท", "kind": "seed", "buy": 18},
+	"seed_corn": {"name": "เมล็ดข้าวโพด", "kind": "seed", "buy": 35},
+	"crop_spinach": {"name": "ผักบุ้ง", "kind": "crop", "sell": 3},
+	"crop_tomato": {"name": "มะเขือเทศ", "kind": "crop", "sell": 6},
+	"crop_carrot": {"name": "แครอท", "kind": "crop", "sell": 5},
+	"crop_corn": {"name": "ข้าวโพด", "kind": "crop", "sell": 9},
+	"pesticide": {"name": "ยาฆ่าแมลง", "kind": "tool", "buy": 12},
+	"cleaner": {"name": "น้ำยาล้างสารพิษ/คอก", "kind": "tool", "buy": 15},
+	"fertilizer": {"name": "ปุ๋ย (โตเร็วขึ้น)", "kind": "tool", "buy": 20},
+	"feed_chicken": {"name": "อาหารไก่", "kind": "feed", "buy": 8},
+	"feed_pig": {"name": "อาหารหมู", "kind": "feed", "buy": 15},
+	"feed_cow": {"name": "หญ้าวัว", "kind": "feed", "buy": 20},
+	"feed_dog": {"name": "อาหารสุนัข", "kind": "feed", "buy": 12},
+	"medicine": {"name": "ยารักษาสัตว์", "kind": "med", "buy": 40},
+	"egg": {"name": "ไข่ไก่", "kind": "product", "sell": 8},
+	"milk": {"name": "นมวัว", "kind": "product", "sell": 18},
+	"bait": {"name": "เหยื่อตกปลา", "kind": "tool", "buy": 3},
+	"fish_tilapia": {"name": "ปลานิล", "kind": "fish", "sell": 15},
+	"fish_mackerel": {"name": "ปลาทู", "kind": "fish", "sell": 25},
+	"fish_catfish": {"name": "ปลาดุก", "kind": "fish", "sell": 30},
+	"fish_snapper": {"name": "ปลากะพงแดง", "kind": "fish", "sell": 60},
+	"fish_goldfish": {"name": "ปลาทองยักษ์ (หายาก)", "kind": "fish", "sell": 220},
+	"fish_junk_boot": {"name": "รองเท้าเก่า", "kind": "fish", "sell": 1},
+}
+
+func item_icon(id: String) -> Texture2D:
+	return Catalog.tex("res://assets/sprites/items/item_%s.png" % id)
+
+func item_name(id: String) -> String:
+	return ITEMS.get(id, {}).get("name", id)
+
+# ---------------------------------------------------------------- crops
+## hours = game hours from seed to ready (with water), yield = harvest at 100% quality
+const CROPS := {
+	"spinach": {"name": "ผักบุ้ง", "hours": 2.0, "yield": 12},
+	"tomato": {"name": "มะเขือเทศ", "hours": 4.0, "yield": 10},
+	"carrot": {"name": "แครอท", "hours": 3.0, "yield": 10},
+	"corn": {"name": "ข้าวโพด", "hours": 5.0, "yield": 9},
+}
+const PLOTS_START := 6
+const PLOTS_MAX := 48
+const STORAGE_MAX := 32000
+const QUALITY_MIN_FULL := 10.0      # below this the harvest is only 1
+
+# ---------------------------------------------------------------- animals
+const ANIMALS := {
+	"chicken": {"name": "ไก่", "slots": 1, "days": 7, "buy": 50, "sell": 30, "product": "egg", "per_hours": 6.0, "feed": "feed_chicken"},
+	"pig": {"name": "หมู", "slots": 2, "days": 20, "buy": 200, "sell": 380, "product": "", "per_hours": 0.0, "feed": "feed_pig"},
+	"cow": {"name": "วัว", "slots": 3, "days": 30, "buy": 500, "sell": 420, "product": "milk", "per_hours": 8.0, "feed": "feed_cow"},
+	"dog": {"name": "สุนัขเฝ้าฟาร์ม", "slots": 1, "days": 30, "buy": 300, "sell": 120, "product": "", "per_hours": 0.0, "feed": "feed_dog"},
+}
+const PEN_SLOTS := 10
+
+# ---------------------------------------------------------------- fishing
+const FISH_TABLE := [["fish_tilapia", 45], ["fish_mackerel", 22], ["fish_catfish", 15], ["fish_snapper", 9], ["fish_goldfish", 3], ["fish_junk_boot", 6]]
+
+# ---------------------------------------------------------------- clothes prices
+## premium pieces are sold for gold in the VIP shop, everything else for coins in the clothes shop / hair salon
+const PREMIUM := ["top_tuxedo_black", "bottom_suit_black", "shoes_dress_black", "top_eveningdress_red", "top_varsity_white", "top_frilly_pink", "shoes_boots_black", "hair_silver_emo", "hair_bob_pink"]
+const TINT_PRICE := 60
+const VIP_PASS_GOLD := 20
+const VIP_CHARM := 60
+
+func item_price(id: String) -> Dictionary:
+	if id in PREMIUM:
+		return {"cur": "gold", "amount": 5 + (id.hash() % 4) * 3}
+	return {"cur": "coins", "amount": 80 + (abs(id.hash()) % 9) * 30}
+
+## fashion points of one piece (more expensive = more charm)
+func item_fashion(id: String) -> int:
+	if id == "":
+		return 0
+	var p := item_price(id)
+	return p.amount * 3 if p.cur == "gold" else p.amount / 30
+
+# ---------------------------------------------------------------- jail
+const BRAWL_LIMIT := 3              # brawls...
+const BRAWL_WINDOW := 180.0         # ...inside this many real seconds = jail
+const JAIL_SECS := 60.0
+const BAIL := 300
+
+# ---------------------------------------------------------------- lottery (in-game coins only)
+const LOTTO_PRICE := 20
+const LOTTO_EVERY := 120.0          # game minutes between draws
+const LOTTO_MAX_TICKETS := 5
+const LOTTO_PRIZE_2 := 1500         # both digits
+const LOTTO_PRIZE_1 := 40           # last digit
+
+# ================================================================ state
+var coins := 1000
+var gold := 0
+var social := 0                     # charm from talking, compliments and games
+var owned := []                     # clothes the player owns
+var tints := [0]                    # hair colour indexes the player owns
+var vip_pass := false
+var friends := {}                   # npc name -> friendship points (a friend once >= FRIEND_AT and added)
+var acquaint := {}                  # npc name -> points before becoming friends
+var storage := {}                   # item id -> count
+var plots := []                     # Array of Dictionary
+var pen_dirt := 70.0
+var animals := []                   # Array of Dictionary
+var lotto_tickets := []             # Array[int]
+var lotto_next := 0.0
+var lotto_last := -1
+var jail_until := 0.0               # unix time
+var brawl_times := []
+var steal_cd := {}                  # friend name -> game minute when you may steal again
+var player := {"sex": "male", "outfit": {}, "name": "ผู้เล่น", "tint": 0}
+var log_lines := []
+
+const FRIEND_AT := 3
+
+var _acc := 0.0
+
+func _ready() -> void:
+	load_game()
+
+func _process(delta: float) -> void:
+	var m := delta * time_scale
+	minutes += m
+	_acc += m
+	if _acc >= 1.0:          # simulate in whole game minutes
+		var step := floorf(_acc)
+		_acc -= step
+		simulate(step)
+	if is_jailed() == false and jail_until > 0.0:
+		jail_until = 0.0
+		jail_changed.emit()
+
+# ================================================================ money
+func can_pay(cur: String, amount: int) -> bool:
+	return (coins if cur == "coins" else gold) >= amount
+
+func pay(cur: String, amount: int) -> bool:
+	if not can_pay(cur, amount):
+		toast.emit("เหรียญไม่พอ" if cur == "coins" else "โกลด์ไม่พอ")
+		return false
+	if cur == "coins":
+		coins -= amount
+	else:
+		gold -= amount
+	changed.emit()
+	return true
+
+func earn(amount: int) -> void:
+	coins += amount
+	changed.emit()
+
+## ATM (phase 0: top-up is free, for testing only; no real money)
+func atm_topup() -> void:
+	gold += 10
+	changed.emit()
+	toast.emit("เติมโกลด์ +10 (ทดลองฟรีในเฟส 0)")
+
+func atm_exchange() -> void:
+	if pay("gold", 1):
+		earn(100)
+		toast.emit("แลก 1 โกลด์ = 100 เหรียญ")
+
+# ================================================================ storage
+func storage_total() -> int:
+	var t := 0
+	for k in storage:
+		t += storage[k]
+	return t
+
+func count(id: String) -> int:
+	return storage.get(id, 0)
+
+func add_item(id: String, n: int) -> int:
+	var room := STORAGE_MAX - storage_total()
+	n = mini(n, room)
+	if n <= 0:
+		toast.emit("โกดังเต็มแล้ว (%d ชิ้น)" % STORAGE_MAX)
+		return 0
+	storage[id] = count(id) + n
+	changed.emit()
+	return n
+
+func use_item(id: String, n := 1) -> bool:
+	if count(id) < n:
+		toast.emit("ไม่มี%s ซื้อได้ที่ร้าน" % item_name(id))
+		return false
+	storage[id] = count(id) - n
+	if storage[id] <= 0:
+		storage.erase(id)
+	changed.emit()
+	return true
+
+func buy_item(id: String, n := 1) -> void:
+	var price: int = ITEMS[id].get("buy", 0) * n
+	if pay("coins", price):
+		var got := add_item(id, n)
+		if got < n:
+			earn(ITEMS[id]["buy"] * (n - got))
+		toast.emit("ซื้อ%s x%d" % [item_name(id), got])
+
+## selling price depends on how many you sell (price x amount)
+func sell_item(id: String, n: int) -> void:
+	n = mini(n, count(id))
+	if n <= 0:
+		return
+	var price: int = ITEMS[id].get("sell", 0) * n
+	use_item(id, n)
+	earn(price)
+	toast.emit("ขาย%s x%d ได้ %d เหรียญ" % [item_name(id), n, price])
+
+# ================================================================ clothes / charm
+func owns(id: String) -> bool:
+	return id in owned
+
+func buy_clothes(id: String) -> void:
+	if owns(id):
+		return
+	var p := item_price(id)
+	if pay(p.cur, p.amount):
+		owned.append(id)
+		toast.emit("ได้%sแล้ว! ไปเปลี่ยนที่ปุ่มแต่งตัว" % Catalog.item_name(id))
+		changed.emit()
+		save_game()
+
+func buy_tint(i: int) -> void:
+	if i in tints:
+		return
+	if pay("coins", TINT_PRICE):
+		tints.append(i)
+		changed.emit()
+
+func fashion() -> int:
+	var f := 0
+	for s in player.outfit:
+		f += item_fashion(player.outfit[s])
+	return f
+
+func charm() -> int:
+	return fashion() + social + friends.size() * 2
+
+func add_social(n: int) -> void:
+	social += n
+	changed.emit()
+
+# ================================================================ friends
+func talk_to(npc: String) -> void:
+	if friends.has(npc):
+		friends[npc] += 1
+	else:
+		acquaint[npc] = acquaint.get(npc, 0) + 1
+	changed.emit()
+
+func add_friend(npc: String) -> bool:
+	if friends.has(npc):
+		return true
+	if acquaint.get(npc, 0) < FRIEND_AT:
+		return false
+	friends[npc] = acquaint[npc]
+	acquaint.erase(npc)
+	changed.emit()
+	return true
+
+func npc_has_dog(npc: String) -> bool:
+	return abs(npc.hash()) % 3 == 0
+
+## sneak into a friend's farm and pick some of their crops
+func steal_from(npc: String) -> void:
+	if steal_cd.get(npc, 0.0) > minutes:
+		toast.emit("ผักของ%sยังไม่โต รออีก %d นาที" % [npc, int(steal_cd[npc] - minutes)])
+		return
+	steal_cd[npc] = minutes + 180.0
+	if npc_has_dog(npc) and randf() < 0.5:
+		toast.emit("โดนหมาของ%sไล่กัด! วิ่งหนีมือเปล่า" % npc)
+		return
+	var c: String = CROPS.keys().pick_random()
+	var n := randi_range(1, 4)
+	n = add_item("crop_" + c, n)
+	toast.emit("แอบเก็บ%sจากไร่%sได้ %d" % [CROPS[c].name, npc, n])
+
+# ================================================================ farm: plots
+func new_plot() -> Dictionary:
+	return {"crop": "", "growth": 0.0, "quality": 100.0, "water": 100.0, "pests": false, "toxin": false, "fert": false, "stolen": 0}
+
+func plot_price() -> int:
+	return 100 + (plots.size() - PLOTS_START) * 25
+
+func buy_plot() -> void:
+	if plots.size() >= PLOTS_MAX:
+		toast.emit("ครบ %d แปลงแล้ว" % PLOTS_MAX)
+		return
+	if pay("coins", plot_price()):
+		plots.append(new_plot())
+		toast.emit("ได้แปลงที่ %d แล้ว" % plots.size())
+
+func plot_ready(p: Dictionary) -> bool:
+	return p.crop != "" and p.growth >= 100.0
+
+func plot_stage(p: Dictionary) -> int:
+	## 0 seed, 1 sprout, 2 growing, 3 ready, 4 wilted
+	if p.crop == "":
+		return -1
+	if p.water <= 0.0 and p.growth < 100.0:
+		return 4
+	if p.growth >= 100.0:
+		return 3
+	if p.growth >= 50.0:
+		return 2
+	if p.growth >= 15.0:
+		return 1
+	return 0
+
+func plot_yield(p: Dictionary) -> int:
+	if not plot_ready(p):
+		return 0
+	var base: int = CROPS[p.crop].yield
+	if p.quality < QUALITY_MIN_FULL:
+		return 1
+	return maxi(1, int(round(base * (0.5 + 0.5 * p.quality / 100.0))) - p.stolen)
+
+func plant(i: int, crop: String) -> void:
+	var p: Dictionary = plots[i]
+	if p.crop != "":
+		return
+	if not use_item("seed_" + crop):
+		return
+	plots[i] = new_plot()
+	plots[i].crop = crop
+
+func water(i: int) -> void:
+	var p: Dictionary = plots[i]
+	if p.crop != "":
+		p.water = 100.0
+
+func spray(i: int) -> void:
+	var p: Dictionary = plots[i]
+	if p.pests and use_item("pesticide"):
+		p.pests = false
+
+func clean_plot(i: int) -> void:
+	var p: Dictionary = plots[i]
+	if p.toxin and use_item("cleaner"):
+		p.toxin = false
+
+func fertilize(i: int) -> void:
+	var p: Dictionary = plots[i]
+	if p.crop != "" and not p.fert and not plot_ready(p) and use_item("fertilizer"):
+		p.fert = true
+
+func harvest(i: int) -> int:
+	var p: Dictionary = plots[i]
+	if not plot_ready(p):
+		return 0
+	var n := add_item("crop_" + p.crop, plot_yield(p))
+	if n > 0:
+		plots[i] = new_plot()
+	return n
+
+func clear_plot(i: int) -> void:
+	plots[i] = new_plot()
+
+# ================================================================ farm: animals
+func slots_used() -> int:
+	var u := 0
+	for a in animals:
+		u += ANIMALS[a.kind].slots
+	return u
+
+## the 9-slot rule: you may always buy when the animal fits, and once more when exactly 9 are used
+func can_buy_animal(kind: String) -> String:
+	if pen_dirt >= 30.0:
+		return "ต้องทำความสะอาดคอกก่อน"
+	if kind == "dog":
+		for a in animals:
+			if a.kind == "dog":
+				return "มีสุนัขเฝ้าฟาร์มได้ 1 ตัว"
+	var used := slots_used()
+	if used + ANIMALS[kind].slots <= PEN_SLOTS or used == PEN_SLOTS - 1:
+		return ""
+	return "คอกเต็ม (ใช้ %d/%d ช่อง)" % [used, PEN_SLOTS]
+
+func buy_animal(kind: String) -> void:
+	var why := can_buy_animal(kind)
+	if why != "":
+		toast.emit(why)
+		return
+	if pay("coins", ANIMALS[kind].buy):
+		animals.append({"kind": kind, "age": 0.0, "health": 100.0, "food": 100.0, "sick": false, "product": 0.0, "id": randi()})
+		farm_log.emit("ได้%sตัวใหม่" % ANIMALS[kind].name)
+		changed.emit()
+
+func clean_pen() -> void:
+	if pen_dirt < 5.0:
+		toast.emit("คอกสะอาดอยู่แล้ว")
+		return
+	if use_item("cleaner"):
+		pen_dirt = 0.0
+		toast.emit("คอกสะอาดแล้ว")
+		changed.emit()
+
+func feed(a: Dictionary) -> void:
+	if use_item(ANIMALS[a.kind].feed):
+		a.food = 100.0
+
+func cure(a: Dictionary) -> void:
+	if a.sick and use_item("medicine"):
+		a.sick = false
+		toast.emit("รักษา%sหายแล้ว" % ANIMALS[a.kind].name)
+
+func collect(a: Dictionary) -> void:
+	var prod: String = ANIMALS[a.kind].product
+	var n := int(a.product)
+	if prod == "" or n <= 0:
+		return
+	n = add_item(prod, n)
+	a.product -= n
+
+func animal_price(a: Dictionary) -> int:
+	var d: Dictionary = ANIMALS[a.kind]
+	var grown := clampf(a.age / (d.days * 1440.0) * 3.0, 0.3, 1.0)   # grows up in the first third of its life
+	return int(d.sell * grown * (0.5 + a.health / 200.0))
+
+func sell_animal(a: Dictionary) -> void:
+	var p := animal_price(a)
+	animals.erase(a)
+	earn(p)
+	toast.emit("ขาย%sได้ %d เหรียญ" % [ANIMALS[a.kind].name, p])
+
+func has_dog() -> bool:
+	for a in animals:
+		if a.kind == "dog":
+			return true
+	return false
+
+# ================================================================ fishing
+func roll_fish() -> String:
+	var total := 0
+	for f in FISH_TABLE:
+		total += f[1]
+	var r := randi() % total
+	for f in FISH_TABLE:
+		r -= f[1]
+		if r < 0:
+			return f[0]
+	return FISH_TABLE[0][0]
+
+# ================================================================ lottery
+func buy_ticket(n: int) -> void:
+	if lotto_tickets.size() >= LOTTO_MAX_TICKETS:
+		toast.emit("ซื้อได้งวดละ %d ใบ" % LOTTO_MAX_TICKETS)
+		return
+	if pay("coins", LOTTO_PRICE):
+		lotto_tickets.append(n)
+		toast.emit("ซื้อเลข %02d แล้ว" % n)
+
+func _draw_lotto() -> void:
+	lotto_last = randi() % 100
+	var won := 0
+	for t in lotto_tickets:
+		if t == lotto_last:
+			won += LOTTO_PRIZE_2
+		elif t % 10 == lotto_last % 10:
+			won += LOTTO_PRIZE_1
+	if lotto_tickets.size() > 0:
+		if won > 0:
+			earn(won)
+			toast.emit("หวยออก %02d ถูกรางวัล %d เหรียญ!" % [lotto_last, won])
+		else:
+			toast.emit("หวยออก %02d ไม่ถูกรางวัล" % lotto_last)
+	lotto_tickets.clear()
+	changed.emit()
+
+# ================================================================ jail
+func is_jailed() -> bool:
+	return Time.get_unix_time_from_system() < jail_until
+
+func jail_left() -> int:
+	return int(ceil(jail_until - Time.get_unix_time_from_system()))
+
+## called every time the player starts a fight. Returns true if the system sends them to jail.
+## Only the system can jail (no player can jail another one), and it always ends by itself.
+func record_brawl() -> bool:
+	var now := Time.get_unix_time_from_system()
+	brawl_times.append(now)
+	brawl_times = brawl_times.filter(func(t): return now - t < BRAWL_WINDOW)
+	if brawl_times.size() >= BRAWL_LIMIT:
+		brawl_times.clear()
+		jail_until = now + JAIL_SECS
+		jail_changed.emit()
+		return true
+	return false
+
+func pay_bail() -> void:
+	if is_jailed() and pay("coins", BAIL):
+		jail_until = 0.0
+		jail_changed.emit()
+
+# ================================================================ simulation (whole game minutes)
+func simulate(m: float) -> void:
+	# crops
+	for p in plots:
+		if p.crop == "" or p.growth >= 100.0:
+			continue
+		p.water = maxf(0.0, p.water - 0.5 * m)
+		if p.water > 0.0:
+			var speed: float = 100.0 / (CROPS[p.crop].hours * 60.0) * (1.5 if p.fert else 1.0)
+			p.growth = minf(100.0, p.growth + speed * m)
+		else:
+			p.quality -= 0.15 * m
+		if not p.pests and randf() < 0.002 * m:
+			p.pests = true
+		if not p.toxin and randf() < 0.001 * m:
+			p.toxin = true
+		if p.pests:
+			p.quality -= 0.1 * m
+		if p.toxin:
+			p.quality -= 0.07 * m
+		p.quality = clampf(p.quality, 0.0, 100.0)
+	# animals
+	pen_dirt = minf(100.0, pen_dirt + 0.004 * slots_used() * m)
+	for a in animals.duplicate():
+		var d: Dictionary = ANIMALS[a.kind]
+		a.age += m
+		a.food = maxf(0.0, a.food - 0.12 * m)
+		if a.food <= 0.0:
+			a.health -= 0.08 * m
+		if not a.sick and randf() < 0.0005 * m:
+			a.sick = true
+			farm_log.emit("%sป่วย ต้องใช้ยารักษา" % d.name)
+		if a.sick:
+			a.health -= 0.06 * m
+		if pen_dirt > 60.0:
+			a.health -= 0.02 * m
+		a.health = clampf(a.health, 0.0, 100.0)   # never dies from health, only from old age
+		if d.per_hours > 0.0:
+			a.product = minf(5.0, a.product + m / (d.per_hours * 60.0) * (a.health / 100.0))
+		if a.age >= d.days * 1440.0:
+			animals.erase(a)
+			farm_log.emit("%sหมดอายุขัยแล้ว (%d วัน)" % [d.name, d.days])
+	# thieves: friends sneak in about once every few hours
+	if friends.size() > 0 and randf() < 0.004 * m:
+		_thief_visit()
+	# lottery
+	if minutes >= lotto_next:
+		if lotto_next > 0.0:
+			_draw_lotto()
+		lotto_next = (floorf(minutes / LOTTO_EVERY) + 1.0) * LOTTO_EVERY
+
+func _thief_visit() -> void:
+	var who: String = friends.keys().pick_random()
+	if has_dog():
+		farm_log.emit("สุนัขเฝ้าฟาร์มไล่%sออกไปแล้ว!" % who)
+		return
+	var ready := []
+	for p in plots:
+		if plot_ready(p) and plot_yield(p) > 1:
+			ready.append(p)
+	if ready.size() > 0:
+		var p: Dictionary = ready.pick_random()
+		var n := maxi(1, plot_yield(p) / 4)
+		p.stolen += n
+		farm_log.emit("%sแอบขโมย%s %d (ซื้อสุนัขไว้เฝ้าสิ)" % [who, CROPS[p.crop].name, n])
+		return
+	for a in animals:
+		if a.product >= 1.0:
+			a.product -= 1.0
+			farm_log.emit("%sแอบเก็บ%sไป 1 (ซื้อสุนัขไว้เฝ้าสิ)" % [who, item_name(ANIMALS[a.kind].product)])
+			return
+
+func _on_farm_log(t: String) -> void:
+	log_lines.push_front("[%s] %s" % [clock_text().substr(clock_text().find(" ") + 2), t])
+	log_lines.resize(mini(log_lines.size(), 8))
+
+# ================================================================ save / load
+func save_game() -> void:
+	var d := {
+		"v": 2, "time": minutes, "real": Time.get_unix_time_from_system(),
+		"coins": coins, "gold": gold, "social": social, "owned": owned, "tints": tints, "vip": vip_pass,
+		"friends": friends, "acquaint": acquaint, "storage": storage, "plots": plots, "pen_dirt": pen_dirt,
+		"animals": animals, "lotto": lotto_tickets, "lotto_next": lotto_next, "jail": jail_until,
+		"player": player, "log": log_lines, "scale": time_scale, "steal": steal_cd,
+	}
+	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if f:
+		f.store_var(d)
+
+func load_game() -> void:
+	if not farm_log.is_connected(_on_farm_log):
+		farm_log.connect(_on_farm_log)
+	_defaults()
+	var f := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	if f == null:
+		return
+	var d = f.get_var()
+	if typeof(d) != TYPE_DICTIONARY:
+		return
+	minutes = d.get("time", minutes)
+	coins = d.get("coins", coins)
+	gold = d.get("gold", gold)
+	social = d.get("social", 0)
+	owned = d.get("owned", owned)
+	tints = d.get("tints", tints)
+	vip_pass = d.get("vip", false)
+	friends = d.get("friends", {})
+	acquaint = d.get("acquaint", {})
+	storage = d.get("storage", storage)
+	plots = d.get("plots", plots)
+	pen_dirt = d.get("pen_dirt", pen_dirt)
+	animals = d.get("animals", [])
+	lotto_tickets = d.get("lotto", [])
+	lotto_next = d.get("lotto_next", 0.0)
+	jail_until = d.get("jail", 0.0)
+	player = d.get("player", player)
+	log_lines = d.get("log", [])
+	time_scale = d.get("scale", 1.0)
+	steal_cd = d.get("steal", {})
+	# catch up for the time the game was closed (at most one game day)
+	var away := Time.get_unix_time_from_system() - float(d.get("real", Time.get_unix_time_from_system()))
+	var catch_up := clampf(away * time_scale, 0.0, 1440.0)
+	minutes += catch_up
+	var left := catch_up
+	while left > 0.0:
+		var step := minf(10.0, left)
+		simulate(step)
+		left -= step
+
+func _defaults() -> void:
+	coins = 1000
+	gold = 0
+	social = 0
+	minutes = 8.0 * 60.0
+	plots = []
+	for i in PLOTS_START:
+		plots.append(new_plot())
+	storage = {"seed_spinach": 6, "bait": 10, "cleaner": 1}
+	animals = []
+	pen_dirt = 70.0
+	friends = {}
+	acquaint = {}
+	owned = []
+	for sex in ["male", "female"]:
+		for s in Catalog.SLOTS:
+			var it: String = Catalog.default_outfit(sex).get(s, "")
+			if it != "":
+				owned.append(it)
+	tints = [0]
+	player = {"sex": "male", "outfit": Catalog.default_outfit("male"), "name": "ผู้เล่น", "tint": 0}
+	log_lines = []
+
+func reset_game() -> void:
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+	_defaults()
+	jail_until = 0.0
+	lotto_tickets = []
+	lotto_next = 0.0
+	vip_pass = false
+	changed.emit()

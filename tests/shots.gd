@@ -1,12 +1,16 @@
 extends Node
-## Plays the game automatically and saves screenshots to user://shots/ (for automated checks)
+## Plays every system automatically and saves screenshots to user://shots/ (for automated checks)
 
 var main
+var hud
 
 func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(OS.get_user_data_dir() + "/shots")
+	Game.reset_game()
+	seed(3)
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
+	hud = main.hud
 	_run()
 
 func shot(n: String) -> void:
@@ -18,40 +22,161 @@ func shot(n: String) -> void:
 func wait(s: float) -> void:
 	await get_tree().create_timer(s).timeout
 
+func goto(z: String) -> void:
+	main.travel(z)
+	await wait(0.8)
+
 func _run() -> void:
 	await wait(1.0)
-	await shot("01_start")
-	Input.action_press("ui_right")
-	await wait(0.45)
-	await shot("02_walk")
-	Input.action_release("ui_right")
-	main.player_say("สวัสดีทุกคน มาแต่งตัวกัน!")
-	main.player_emote("angry")
-	await wait(0.4)
-	await shot("03_chat_emote")
-	main.hud._open_wardrobe()
-	main.hud._cycle("top", 3)
-	main.hud._cycle("hair", 2)
+	await shot("01_downtown")
+	# clothes shop
+	main.player.position.x = 94
+	await wait(0.2)
+	hud.use_spot()
 	await wait(0.3)
-	await shot("04_wardrobe")
-	main.hud._open_wardrobe()
-	main.hud._open_map()
+	await shot("02_clothes_shop")
+	Game.buy_clothes(Catalog.items.male.top[2])
+	hud._wear(Catalog.items.male.top[2])
+	hud.refresh_sheet()
 	await wait(0.3)
-	await shot("05_map_city")
-	main.hud._map_mode = "country"
-	main.hud._show_map()
+	await shot("03_bought")
+	# ATM
+	main.player.position.x = 215
+	await wait(0.2)
+	hud.use_spot()
+	Game.atm_topup()
 	await wait(0.3)
-	await shot("06_map_country")
-	main.hud._open_map()
-	var foe = main.npcs[0]
-	foe.position = main.player.position + Vector2(30, 0)
-	foe.set_meta("wait", 99.0)
-	main.start_brawl()
-	await wait(1.4)
-	await shot("07_brawl")
-	await wait(2.0)
-	await shot("08_after_brawl")
-	get_window().size = Vector2i(720, 1280)
+	await shot("04_atm")
+	hud.close_panels()
+	# park: lottery + OX
+	await goto("park")
+	await shot("05_park")
+	main.player.position.x = 188
+	await wait(0.2)
+	hud.use_spot()
+	Game.buy_ticket(42)
+	hud.refresh_sheet()
+	await wait(0.3)
+	await shot("06_lotto")
+	hud._ox_reset()
+	hud.open_sheet("เกม OX", hud._build_ox)
+	hud._ox_move(0)
+	hud._ox_move(8)
+	await wait(0.3)
+	await shot("07_ox")
+	hud.close_panels()
+	# fishing
+	await goto("fishing")
+	main.player.position.x = 400
+	await wait(0.3)
+	hud.use_spot()
+	hud._fish_t = 0.01
+	await wait(0.2)
+	hud._fish_pull()
+	await wait(0.3)
+	await shot("08_fishing")
+	hud._fish_pos = hud._fish_zone + 0.05
+	hud._fish_dir = 0.0
+	hud._fish_pull()
+	await wait(0.3)
+	await shot("09_fish_caught")
+	# farm
+	Game.coins += 5000
+	Game.add_item("seed_tomato", 5)
+	Game.add_item("seed_corn", 5)
+	Game.add_item("seed_carrot", 5)
+	Game.add_item("cleaner", 3)
+	Game.add_item("feed_chicken", 5)
+	for i in 6:
+		Game.buy_plot()
+	var crops := ["spinach", "tomato", "carrot", "corn", "spinach", "tomato", "carrot", "corn", "spinach", "tomato", "spinach", "corn"]
+	for i in 12:
+		Game.plots[i] = Game.new_plot()
+		Game.plots[i].crop = crops[i]
+		Game.plots[i].growth = [0.0, 20.0, 60.0, 100.0][i % 4]
+	Game.plots[5].water = 0.0
+	Game.plots[6].pests = true
+	Game.plots[9].toxin = true
+	Game.clean_pen()
+	Game.buy_animal("chicken")
+	Game.buy_animal("cow")
+	Game.buy_animal("pig")
+	Game.buy_animal("dog")
+	await goto("farm")
+	main.player.position.x = 240
 	await wait(0.6)
-	await shot("09_portrait")
+	main.refresh_farm()
+	hud._set_tool("look")
+	hud.farm_tap(3)
+	await wait(0.3)
+	await shot("10_farm")
+	main.player.position.x = 900
+	await wait(0.8)
+	await shot("11_farm_animals")
+	main.player.position.x = 425
+	await wait(0.2)
+	hud.use_spot()
+	await wait(0.3)
+	await shot("12_pen")
+	hud.close_panels()
+	hud._set_tool("harvest")
+	hud._farm_all()
+	hud.open_bag()
+	await wait(0.3)
+	await shot("13_bag")
+	# friends
+	hud.close_panels()
+	await goto("downtown")
+	var n = main.npcs[0]
+	n.position = main.player.position + Vector2(30, 0)
+	n.set_meta("wait", 99.0)
+	for i in 3:
+		Game.talk_to(n.display_name)
+	hud.open_friends()
+	await wait(0.3)
+	await shot("14_friends")
+	hud._ask_friend(n)
+	hud.refresh_sheet()
+	await wait(0.3)
+	await shot("15_friend_added")
+	hud.close_panels()
+	# VIP gate
+	main.travel("vip")
+	await wait(0.3)
+	await shot("16_vip_gate")
+	Game.vip_pass = true
+	hud.close_panels()
+	await goto("vip")
+	await shot("17_vip")
+	await goto("suburb")
+	await shot("18_suburb")
+	# jail: brawl three times
+	await goto("downtown")
+	for i in 3:
+		var foe = main.npcs[i]
+		foe.position = main.player.position + Vector2(30, 0)
+		foe.set_meta("wait", 99.0)
+		main.start_brawl()
+		await wait(3.3)
+	await wait(2.5)
+	await shot("19_jail")
+	# map + settings
+	hud._open_map()
+	await wait(0.3)
+	await shot("20_map")
+	hud.close_panels()
+	hud.open_settings()
+	await wait(0.3)
+	await shot("21_settings")
+	hud.close_panels()
+	Game.jail_until = 0.0
+	await wait(1.5)
+	await goto("farm")
+	get_window().size = Vector2i(720, 1280)
+	main.player.position.x = 200
+	await wait(0.8)
+	await shot("22_portrait_farm")
+	hud.open_sheet("ร้านเสื้อผ้า (เหรียญ)", hud._build_clothes_shop.bind(["top", "bottom", "shoes"], false))
+	await wait(0.3)
+	await shot("23_portrait_shop")
 	get_tree().quit()

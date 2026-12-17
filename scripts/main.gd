@@ -1,87 +1,363 @@
 extends Node2D
-## Main scene: the downtown street gathering plaza (offline phase 0)
+## Main scene: one zone of the city at a time (downtown plaza, park, fishing pier, farm, VIP, suburb, jail).
+## Rules and numbers live in game.gd (autoload Game); panels live in hud.gd.
 
-const S := "res://assets/sprites/street/"
-const GROUND_TOP := 213          # top of the plaza (ground tile 147 px tall, at the bottom of a 360 px screen)
-const WALK_MIN_Y := 222          # feet may walk between these y values
+const S := "res://assets/sprites/"
+const GROUND_TOP := 213          # top of the walkable ground (ground tiles are 147 px tall, bottom of a 360 px screen)
+const WALK_MIN_Y := 222
 const WALK_MAX_Y := 302
+const WORLD_W := 1280            # each zone is two 640 px screens wide
 const SPEED := 70.0
-const SKY := Color("#a8e4ff")
 
-const NPC_NAMES := ["มะปราง", "ต้นกล้า", "ข้าวปั้น", "น้ำหวาน", "บอส", "ใบเตย", "ฟ้าใส", "โอ๊ต"]
-const NPC_LINES := ["สวัสดีจ้า", "ชุดสวยจัง ซื้อที่ไหน", "ใครไปตกปลาบ้าง", "ร้อนจัง", "รอรถเมล์อยู่", "แอดเพื่อนกันมั้ย", "วันนี้ผักบุ้งราคาดี", "555+", "หิวข้าว", "ไปร้านทำผมกัน"]
+const NPC_NAMES := ["มะปราง", "ต้นกล้า", "ข้าวปั้น", "น้ำหวาน", "บอส", "ใบเตย", "ฟ้าใส", "โอ๊ต", "ขนมจีน", "ปลาทู", "แพรวา", "ภูผา"]
+const LINES := {
+	"downtown": ["สวัสดีจ้า", "ชุดใหม่ซื้อที่ไหน", "ใครไปตกปลาบ้าง", "ร้อนจัง", "รอรถเมล์อยู่", "แอดเพื่อนกันมั้ย", "วันนี้ผักบุ้งราคาดี", "555+", "ไปร้านทำผมกัน"],
+	"park": ["อากาศดีจัง", "มาเล่น OX กัน", "ซื้อหวยยัง", "นั่งคุยกันมั้ย", "ดอกไม้บานแล้ว"],
+	"fishing": ["วันนี้ปลากินเบ็ดดี", "ได้ปลาทองยักษ์มาแล้ว!", "เหยื่อหมดอีกแล้ว", "ชู่ว เดี๋ยวปลาตกใจ"],
+	"farm": ["ผักบุ้งงามมาก", "อย่าลืมรดน้ำนะ", "หมาเฝ้าฟาร์มเก่งจัง", "ไก่ไข่วันละฟอง"],
+	"vip": ["ชุดนี้ลิมิเต็ด", "ที่นี่คนรวยทั้งนั้น", "โกลด์หมดอีกแล้ว", "ถ่ายรูปกันมั้ย"],
+	"suburb": ["รถไฟมาแล้ว", "บ้านหลังนั้นขายอยู่นะ", "เดินเล่นแถวบ้าน"],
+	"jail": ["อดทนนะ เดี๋ยวก็ได้ออก", "ทะเลาะบ่อยเลยโดนจับ", "สำนึกแล้วครับ"],
+}
 
+## each zone: textures, sky colour, NPC count and the spots the player can use (x positions inside one 640 screen)
+const ZONES := {
+	"downtown": {"name": "ใจกลางเมือง", "main": "street/street_main_layer.png", "ground": "street/street_plaza_ground_tile.png", "sky": "#a8e4ff", "far": true, "npcs": 6,
+		"spots": [[94, "shop_clothes", "ร้านเสื้อผ้า"], [215, "atm", "ตู้ ATM"], [365, "salon", "ร้านทำผม"], [550, "bus", "ป้ายรถเมล์"]]},
+	"park": {"name": "สวนสาธารณะ", "main": "zones/zone_park_main.png", "ground": "zones/zone_park_ground.png", "sky": "#a8e4ff", "far": true, "npcs": 4,
+		"spots": [[188, "lotto", "ร้านหวย"], [324, "ox", "โต๊ะ OX"], [97, "bench", "ม้านั่ง"]]},
+	"fishing": {"name": "เขตตกปลา", "main": "zones/zone_fishing_main.png", "ground": "zones/zone_fishing_ground.png", "sky": "#a8e4ff", "far": true, "npcs": 2,
+		"spots": [[100, "bait_shop", "ร้านเหยื่อ"]]},
+	"farm": {"name": "ฟาร์ม", "main": "zones/zone_farm_main.png", "ground": "zones/zone_farm_ground.png", "sky": "#c8f0ff", "far": false, "npcs": 1,
+		"spots": [[255, "farm_shop", "ร้านเมล็ดพันธุ์"], [425, "pen", "คอกสัตว์"]]},
+	"vip": {"name": "ย่านหรู VIP", "main": "zones/zone_vip_main.png", "ground": "zones/zone_vip_ground.png", "sky": "#ffe0c8", "far": true, "npcs": 2,
+		"spots": [[225, "vip_shop", "บูติก VIP"]]},
+	"suburb": {"name": "ชานเมือง", "main": "zones/zone_suburb_main.png", "ground": "zones/zone_suburb_ground.png", "sky": "#a8e4ff", "far": true, "npcs": 2,
+		"spots": [[523, "house", "บ้านของฉัน"], [85, "bus", "ป้ายรถเมล์"]]},
+	"jail": {"name": "ห้องกรง", "main": "zones/zone_jail_main.png", "ground": "zones/zone_jail_ground.png", "sky": "#8a7f8a", "far": false, "npcs": 1,
+		"spots": []},
+}
+const MAP_ZONE := {"zone_downtown": "downtown", "zone_park": "park", "zone_fishing": "fishing", "zone_farm": "farm", "zone_vip": "vip", "zone_suburb": "suburb"}
+
+# farm layout
+const PLOT_X0 := 40
+const PLOT_Y0 := 234
+const PLOT_DX := 32
+const PLOT_DY := 19
+const PLOT_COLS := 12
+const PEN_RECT := Rect2(780, 238, 440, 58)
+
+var zone := "downtown"
 var player: Avatar
 var npcs: Array[Avatar] = []
-var world: Node2D
+var world: Node2D           # y-sorted: people, crops, animals
+var bg: Node2D              # backgrounds of the current zone
+var floor_layer: Node2D     # flat things on the ground (plots, fence, dirt)
+var front: Node2D           # in front of everything (jail bars)
 var cam: Camera2D
-var target = null               # walk target from a tap (Vector2 or null)
+var target = null
 var hud: Node
-var coins := 1000
-var gold := 0
 var brawling := false
+var fishing := false
+var spot := []              # the spot the player stands next to: [x, action, label] or []
+
+var _plot_nodes := []       # [{soil, crop, pests, toxin, water}]
+var _animal_nodes := {}     # animal id -> Node2D
+var _dirt_nodes := []
+var _farm_refresh := 0.0
+var _compliment_cd := 0.0
+var _chat_cd := 0.0
+var _fade: ColorRect
 
 func _ready() -> void:
-	RenderingServer.set_default_clear_color(SKY)
-	_build_background()
+	bg = Node2D.new()
+	add_child(bg)
+	floor_layer = Node2D.new()
+	add_child(floor_layer)
 	world = Node2D.new()
 	world.y_sort_enabled = true
 	add_child(world)
+	front = Node2D.new()
+	add_child(front)
 	cam = Camera2D.new()
+	cam.limit_left = 0
+	cam.limit_right = WORLD_W
 	add_child(cam)
 	cam.make_current()
 	get_window().size_changed.connect(_on_window_resized)
 	_on_window_resized()
 
-	var save := _load_save()
 	player = Avatar.new()
 	world.add_child(player)
-	player.setup(save.sex, save.outfit, save.name, save.tint)
-	player.position = Vector2(320, 262)
-
-	for i in 6:
-		var n := Avatar.new()
-		world.add_child(n)
-		var sx: String = ["male", "female"].pick_random()
-		n.setup(sx, Catalog.random_outfit(sx), NPC_NAMES[i])
-		n.position = Vector2(randf_range(-200, 900), randf_range(WALK_MIN_Y, WALK_MAX_Y))
-		n.set_meta("target", n.position)
-		n.set_meta("wait", randf_range(0.5, 3.0))
-		npcs.append(n)
+	var pd: Dictionary = Game.player
+	player.setup(pd.sex, pd.outfit, pd.name, Catalog.HAIR_TINTS[pd.get("tint", 0)])
+	player.position = Vector2(330, 262)
 
 	hud = preload("res://scripts/hud.gd").new()
 	hud.main = self
 	add_child(hud)
 
-func _build_background() -> void:
-	# far skyline: moves slowly (0.3)
-	_add_layer(Catalog.tex(S + "street_far_skyline_tile.png"), Vector2(0.3, 1.0), GROUND_TOP + 4, 0.0)
-	# main buildings: the same speed as the world
-	_add_layer(Catalog.tex(S + "street_main_layer.png"), Vector2(1, 1), GROUND_TOP + 4, 0.0)
-	# plaza floor + road
-	var g := Catalog.tex(S + "street_plaza_ground_tile.png")
-	_add_layer(g, Vector2(1, 1), GROUND_TOP + g.get_height(), 0.0)
+	var fl := CanvasLayer.new()
+	fl.layer = 50
+	add_child(fl)
+	_fade = ColorRect.new()
+	_fade.color = Color("#1a1423")
+	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fade.modulate.a = 0.0
+	fl.add_child(_fade)
 
-func _add_layer(t: Texture2D, scroll: Vector2, bottom_y: int, x0: float) -> void:
+	Game.jail_changed.connect(_on_jail_changed)
+	_build_zone("jail" if Game.is_jailed() else "downtown")
+
+# ================================================================ zones
+
+func travel(to: String) -> void:
+	if to == zone or brawling:
+		return
+	if Game.is_jailed() and to != "jail":
+		hud.show_toast("ติดกรงอยู่ ออกไม่ได้อีก %d วินาที" % Game.jail_left())
+		return
+	if to == "vip" and not Game.vip_pass and Game.charm() < Game.VIP_CHARM:
+		hud.open_vip_gate()
+		return
+	stop_fishing()
+	hud.close_panels()
+	var tw := create_tween()
+	tw.tween_property(_fade, "modulate:a", 1.0, 0.25)
+	await tw.finished
+	_build_zone(to)
+	tw = create_tween()
+	tw.tween_property(_fade, "modulate:a", 0.0, 0.25)
+	Game.save_game()
+
+func _build_zone(z: String) -> void:
+	zone = z
+	var d: Dictionary = ZONES[z]
+	for n in bg.get_children() + floor_layer.get_children() + front.get_children():
+		n.queue_free()
+	for n in npcs:
+		n.queue_free()
+	npcs.clear()
+	for n in _animal_nodes.values():
+		n.queue_free()
+	_animal_nodes.clear()
+	for pn in _plot_nodes:
+		pn.crop.queue_free()
+	_plot_nodes.clear()
+	_dirt_nodes.clear()
+	RenderingServer.set_default_clear_color(Color(d.sky))
+
+	if d.far:
+		_add_layer(Catalog.tex(S + "street/street_far_skyline_tile.png"), Vector2(0.3, 1.0), GROUND_TOP + 4)
+	_add_layer(Catalog.tex(S + d.main), Vector2(1, 1), GROUND_TOP + 4)
+	var g := Catalog.tex(S + d.ground)
+	_add_layer(g, Vector2(1, 1), GROUND_TOP + g.get_height())
+
+	if z == "farm":
+		_build_farm()
+	if z == "jail":
+		var bars := Catalog.tex(S + "zones/zone_jail_bars.png")
+		var p := Parallax2D.new()
+		p.repeat_size = Vector2(bars.get_width(), 0)
+		p.repeat_times = 30
+		var s := Sprite2D.new()
+		s.texture = bars
+		s.centered = false
+		s.position = Vector2(0, 360 - bars.get_height())
+		s.modulate.a = 0.85
+		p.add_child(s)
+		front.add_child(p)
+
+	player.position = Vector2(330, 262)
+	player.tag = "ผู้ต้องหา" if z == "jail" else ""
+	target = null
+	for i in d.npcs:
+		var n := Avatar.new()
+		world.add_child(n)
+		var sx: String = ["male", "female"].pick_random()
+		n.setup(sx, Catalog.random_outfit(sx), NPC_NAMES.pick_random(), Catalog.HAIR_TINTS.pick_random() if randf() < 0.3 else Color.WHITE)
+		n.position = Vector2(randf_range(60, WORLD_W - 60), randf_range(WALK_MIN_Y, WALK_MAX_Y))
+		if z == "farm":
+			n.position.x = randf_range(500, 760)
+		if z == "jail":
+			n.position.x = player.position.x + 50
+		n.set_meta("target", n.position)
+		n.set_meta("wait", randf_range(0.5, 3.0))
+		npcs.append(n)
+	hud.on_zone_changed()
+
+func _add_layer(t: Texture2D, scroll: Vector2, bottom_y: int) -> void:
 	var p := Parallax2D.new()
 	p.scroll_scale = scroll
 	p.repeat_size = Vector2(t.get_width(), 0)
-	p.repeat_times = int(ceil(1400.0 / t.get_width())) + 2
+	p.repeat_times = int(ceil(1600.0 / t.get_width())) + 2
 	var s := Sprite2D.new()
 	s.texture = t
 	s.centered = false
-	s.position = Vector2(x0, bottom_y - t.get_height())
+	s.position = Vector2(0, bottom_y - t.get_height())
 	p.add_child(s)
-	add_child(p)
+	bg.add_child(p)
+
+func zone_name() -> String:
+	return ZONES[zone].name
+
+# ================================================================ farm (plots + animals in the world)
+
+func plot_pos(i: int) -> Vector2:
+	return Vector2(PLOT_X0 + (i % PLOT_COLS) * PLOT_DX + 15, PLOT_Y0 + (i / PLOT_COLS) * PLOT_DY)
+
+func _build_farm() -> void:
+	var fence := Catalog.tex(S + "farm/farm_fence.png")
+	for x in range(int(PEN_RECT.position.x) - 20, int(PEN_RECT.end.x) + 20, 32):
+		var f := Sprite2D.new()
+		f.texture = fence
+		f.centered = false
+		f.position = Vector2(x, PEN_RECT.position.y - 22)
+		floor_layer.add_child(f)
+	for i in Game.PLOTS_MAX:
+		var soil := Sprite2D.new()
+		soil.position = plot_pos(i)
+		floor_layer.add_child(soil)
+		var crop := Sprite2D.new()
+		crop.hframes = 5
+		crop.offset = Vector2(0, -12)
+		crop.position = plot_pos(i) + Vector2(0, 2)
+		world.add_child(crop)
+		var pests := Sprite2D.new()
+		pests.texture = Catalog.tex(S + "farm/farm_fx_pests.png")
+		pests.position = Vector2(6, -20)
+		crop.add_child(pests)
+		var toxin := Sprite2D.new()
+		toxin.texture = Catalog.tex(S + "farm/farm_fx_toxin.png")
+		toxin.position = Vector2(-7, -6)
+		crop.add_child(toxin)
+		var drop := Sprite2D.new()
+		drop.texture = Catalog.tex(S + "farm/farm_fx_water.png")
+		drop.position = Vector2(0, -32)
+		crop.add_child(drop)
+		_plot_nodes.append({"soil": soil, "crop": crop, "pests": pests, "toxin": toxin, "water": drop})
+	refresh_farm()
+
+func refresh_farm() -> void:
+	if zone != "farm":
+		return
+	var owned: int = Game.plots.size()
+	for i in _plot_nodes.size():
+		var pn: Dictionary = _plot_nodes[i]
+		var soil: Sprite2D = pn.soil
+		var crop: Sprite2D = pn.crop
+		soil.visible = i <= owned
+		crop.visible = i < owned
+		if i >= owned:
+			soil.texture = Catalog.tex(S + "farm/farm_plot_locked.png")
+			continue
+		var p: Dictionary = Game.plots[i]
+		soil.texture = Catalog.tex(S + ("farm/farm_plot_wet.png" if p.crop != "" and p.water > 30.0 else "farm/farm_plot_dry.png"))
+		var st := Game.plot_stage(p)
+		crop.texture = Catalog.tex(S + "farm/farm_crop_%s.png" % p.crop) if st >= 0 else null
+		crop.frame = maxi(st, 0)
+		pn.pests.visible = p.pests and st >= 0
+		pn.toxin.visible = p.toxin and st >= 0
+		pn.water.visible = st >= 0 and st < 3 and p.water < 30.0
+	# animals
+	var alive := {}
+	for a in Game.animals:
+		alive[a.id] = true
+		if not _animal_nodes.has(a.id):
+			var n := Node2D.new()
+			var s := Sprite2D.new()
+			s.texture = Catalog.tex(S + "animals/animal_%s_walk.png" % a.kind)
+			s.hframes = 2
+			s.offset = Vector2(0, -s.texture.get_height() / 2.0)
+			n.add_child(s)
+			var lbl := Label.new()
+			lbl.add_theme_font_size_override("font_size", 8)
+			lbl.add_theme_color_override("font_outline_color", Color("#1a1423"))
+			lbl.add_theme_constant_override("outline_size", 3)
+			lbl.add_theme_color_override("font_color", Color("#ffe066"))
+			lbl.position = Vector2(-20, -s.texture.get_height() - 14.0)
+			lbl.size = Vector2(40, 12)
+			lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			n.add_child(lbl)
+			n.position = Vector2(randf_range(PEN_RECT.position.x, PEN_RECT.end.x), randf_range(PEN_RECT.position.y, PEN_RECT.end.y))
+			n.set_meta("target", n.position)
+			world.add_child(n)
+			_animal_nodes[a.id] = n
+		var node: Node2D = _animal_nodes[a.id]
+		node.set_meta("data", a)
+		var mark := ""
+		if a.sick:
+			mark = "ป่วย"
+		elif a.food < 20.0:
+			mark = "หิว"
+		elif a.product >= 1.0:
+			mark = "มีของ"
+		(node.get_child(1) as Label).text = mark
+	for id in _animal_nodes.keys():
+		if not alive.has(id):
+			_animal_nodes[id].queue_free()
+			_animal_nodes.erase(id)
+	# dirt in the pen
+	var want := int(Game.pen_dirt / 8.0)
+	while _dirt_nodes.size() < want:
+		var dn := Sprite2D.new()
+		dn.texture = Catalog.tex(S + "farm/farm_fx_dirt.png")
+		dn.position = Vector2(randf_range(PEN_RECT.position.x, PEN_RECT.end.x), randf_range(PEN_RECT.position.y, PEN_RECT.end.y))
+		floor_layer.add_child(dn)
+		_dirt_nodes.append(dn)
+	while _dirt_nodes.size() > want:
+		_dirt_nodes.pop_back().queue_free()
+
+func _update_animals(delta: float) -> void:
+	for n: Node2D in _animal_nodes.values():
+		var t: Vector2 = n.get_meta("target")
+		var d := t - n.position
+		var s: Sprite2D = n.get_child(0)
+		if d.length() < 2.0:
+			if randf() < delta * 0.5:
+				n.set_meta("target", Vector2(randf_range(PEN_RECT.position.x, PEN_RECT.end.x), randf_range(PEN_RECT.position.y, PEN_RECT.end.y)))
+			s.frame = 0
+			continue
+		n.position += d.normalized() * 18.0 * delta
+		s.flip_h = d.x > 0
+		s.frame = int(Time.get_ticks_msec() / 200) % 2
+
+# ================================================================ update
 
 func _physics_process(delta: float) -> void:
 	_update_player(delta)
 	_update_npcs(delta)
+	if zone == "farm":
+		_update_animals(delta)
+		_farm_refresh -= delta
+		if _farm_refresh <= 0.0:
+			_farm_refresh = 0.5
+			refresh_farm()
 	var vs := get_viewport().get_visible_rect().size
 	cam.position = Vector2(round(player.position.x), round(360.0 - vs.y / (2.0 * cam.zoom.y)))
+	_check_spot()
+	_compliment_cd -= delta
+	_chat_cd -= delta
+
+func _check_spot() -> void:
+	var best := []
+	var bd := 56.0
+	for sp in ZONES[zone].spots:
+		for k in 2:
+			var x: float = sp[0] + k * 640
+			var dd: float = abs(player.position.x - x)
+			if dd < bd:
+				bd = dd
+				best = sp
+	if zone == "fishing" and best.is_empty():
+		best = [0, "fish", "ตกปลา"]
+	if best != spot:
+		spot = best
+		hud.on_spot_changed(spot)
 
 func _update_player(delta: float) -> void:
-	if brawling:
+	if brawling or fishing:
 		return
 	var v := Vector2.ZERO
 	if not hud.typing():
@@ -102,6 +378,7 @@ func _update_player(delta: float) -> void:
 		v = v.normalized()
 		player.position += v * SPEED * delta
 		player.position.y = clamp(player.position.y, WALK_MIN_Y, WALK_MAX_Y)
+		player.position.x = clamp(player.position.x, 16, WORLD_W - 16)
 		player.set_motion(_dir_of(v), true)
 	else:
 		player.set_motion(player.dir, false)
@@ -120,44 +397,87 @@ func _update_npcs(delta: float) -> void:
 			n.set_meta("wait", w - delta)
 			n.set_motion(n.dir, false)
 			if w - delta <= 0:
-				# pick a new point to walk to, near the player
-				n.set_meta("target", Vector2(player.position.x + randf_range(-300, 300), randf_range(WALK_MIN_Y, WALK_MAX_Y)))
+				var tx := player.position.x + randf_range(-260, 260)
+				if zone == "farm":
+					tx = randf_range(470, 760)
+				n.set_meta("target", Vector2(clamp(tx, 20, WORLD_W - 20), randf_range(WALK_MIN_Y, WALK_MAX_Y)))
 				if randf() < 0.3:
-					n.say(NPC_LINES.pick_random())
+					n.say(LINES[zone].pick_random())
 			continue
 		var t: Vector2 = n.get_meta("target")
 		var d := t - n.position
 		if d.length() < 2.0:
 			n.set_meta("wait", randf_range(1.5, 5.0))
 			n.set_motion("south" if randf() < 0.6 else n.dir, false)
+			_maybe_compliment(n)
 			continue
 		var v := d.normalized()
 		n.position += v * SPEED * 0.6 * delta
 		n.set_motion(_dir_of(v), true)
 
+## NPCs notice good outfits: the more fashion points you wear, the more often they say so (+charm)
+func _maybe_compliment(n: Avatar) -> void:
+	if _compliment_cd > 0.0 or n.position.distance_to(player.position) > 110.0:
+		return
+	if randf() < clampf(Game.fashion() / 60.0, 0.05, 0.6):
+		n.say(["ชุดสวยจัง!", "แต่งตัวเก่งมาก", "ซื้อชุดนี้ที่ไหน", "ว้าว ดูดีอะ"].pick_random())
+		Game.add_social(1)
+		_compliment_cd = 20.0
+
 func _unhandled_input(e: InputEvent) -> void:
 	if brawling:
 		return
+	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_E and not hud.typing():
+		hud.use_spot()
+		return
 	var pressed: bool = (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT) or (e is InputEventScreenTouch and e.pressed)
-	if pressed:
-		var p := get_global_mouse_position()
-		target = Vector2(p.x, clamp(p.y, WALK_MIN_Y, WALK_MAX_Y))
+	if not pressed or fishing:
+		return
+	var p := get_global_mouse_position()
+	if zone == "farm":
+		for i in Game.plots.size():
+			var pp := plot_pos(i)
+			if Rect2(pp.x - 15, pp.y - 26, 30, 34).has_point(p):
+				hud.farm_tap(i)
+				return
+		if Game.plots.size() < Game.PLOTS_MAX:
+			var lp := plot_pos(Game.plots.size())
+			if Rect2(lp.x - 15, lp.y - 9, 30, 18).has_point(p):
+				hud.ask_buy_plot()
+				return
+		for n: Node2D in _animal_nodes.values():
+			if p.distance_to(n.position + Vector2(0, -10)) < 18.0:
+				hud.open_animal(n.get_meta("data"))
+				return
+	target = Vector2(clamp(p.x, 16, WORLD_W - 16), clamp(p.y, WALK_MIN_Y, WALK_MAX_Y))
 
-# ---------- actions called from the HUD ----------
+# ================================================================ actions called from the HUD
 
 func player_say(text: String) -> void:
 	text = text.strip_edges()
 	if text == "":
 		return
 	player.say(text)
-	# an NPC close by may answer
 	var near := _nearest_npc(120.0)
-	if near and randf() < 0.7:
-		await get_tree().create_timer(1.2).timeout
-		near.say(["จริงดิ", "555", "เห็นด้วย!", "อะไรนะ?", "ใช่ๆ", "ว้าว"].pick_random())
+	if near:
+		Game.talk_to(near.display_name)
+		if _chat_cd <= 0.0:
+			Game.add_social(1)
+			_chat_cd = 8.0
+		if randf() < 0.75:
+			await get_tree().create_timer(1.2).timeout
+			if is_instance_valid(near):
+				near.say(["จริงดิ", "555", "เห็นด้วย!", "อะไรนะ?", "ใช่ๆ", "ว้าว", "ยินดีที่ได้รู้จักนะ"].pick_random())
 
 func player_emote(kind: String) -> void:
 	player.show_fx(kind)
+
+func near_npcs(max_d: float) -> Array:
+	var out := []
+	for n in npcs:
+		if n.visible and n.position.distance_to(player.position) < max_d:
+			out.append(n)
+	return out
 
 func _nearest_npc(max_d: float) -> Avatar:
 	var best: Avatar = null
@@ -170,7 +490,10 @@ func _nearest_npc(max_d: float) -> Avatar:
 	return best
 
 func start_brawl() -> void:
-	if brawling:
+	if brawling or fishing:
+		return
+	if zone == "jail":
+		hud.show_toast("อยู่ในกรงแล้ว ใจเย็นๆ")
 		return
 	var foe := _nearest_npc(60.0)
 	if foe == null:
@@ -178,6 +501,7 @@ func start_brawl() -> void:
 		return
 	brawling = true
 	target = null
+	var jailed := Game.record_brawl()
 	foe.say("มาดิ!", 1.0)
 	await get_tree().create_timer(0.6).timeout
 	var mid := (player.position + foe.position) / 2.0
@@ -185,7 +509,7 @@ func start_brawl() -> void:
 	foe.visible = false
 	var cloud := AnimatedSprite2D.new()
 	var frames := SpriteFrames.new()
-	var sheet := Catalog.tex("res://assets/sprites/fx/fx_brawl_cloud_loop.png")
+	var sheet := Catalog.tex(S + "fx/fx_brawl_cloud_loop.png")
 	frames.set_animation_speed("default", 12)
 	for i in 8:
 		var at := AtlasTexture.new()
@@ -211,30 +535,58 @@ func start_brawl() -> void:
 	(player if win else foe).say("ชนะแล้ว!")
 	foe.set_meta("wait", 4.0)
 	brawling = false
+	if jailed:
+		await get_tree().create_timer(1.5).timeout
+		hud.show_toast("ทะเลาะวิวาทบ่อยเกินไป ถูกส่งเข้าห้องกรง %d วินาที" % int(Game.JAIL_SECS))
+		travel("jail")
 
-# ---------- save / outfit ----------
-
-func _load_save() -> Dictionary:
-	var c := ConfigFile.new()
-	var sex := "male"
-	var outfit := Catalog.default_outfit("male")
-	var nm := "ผู้เล่น"
-	var tint := Color.WHITE
-	if c.load("user://save.cfg") == OK:
-		sex = c.get_value("player", "sex", sex)
-		outfit = c.get_value("player", "outfit", Catalog.default_outfit(sex))
-		nm = c.get_value("player", "name", nm)
-		tint = c.get_value("player", "tint", tint)
-	return {"sex": sex, "outfit": outfit, "name": nm, "tint": tint}
+func _on_jail_changed() -> void:
+	if not Game.is_jailed() and zone == "jail":
+		hud.show_toast("พ้นโทษแล้ว อย่าทะเลาะอีกนะ")
+		travel("downtown")
 
 func save_player() -> void:
-	var c := ConfigFile.new()
-	c.set_value("player", "sex", player.sex)
-	c.set_value("player", "outfit", player.outfit)
-	c.set_value("player", "name", player.display_name)
-	c.set_value("player", "tint", player.hair_tint)
-	c.save("user://save.cfg")
+	Game.player = {"sex": player.sex, "outfit": player.outfit.duplicate(), "name": player.display_name, "tint": maxi(0, Catalog.HAIR_TINTS.find(player.hair_tint))}
+	Game.save_game()
 
+# ================================================================ fishing
+
+var _bobber: Sprite2D
+var _line: Line2D
+
+func start_fishing() -> bool:
+	if fishing or zone != "fishing":
+		return false
+	if not Game.use_item("bait"):
+		return false
+	fishing = true
+	target = null
+	player.set_motion("south", false)
+	_bobber = Sprite2D.new()
+	_bobber.texture = Catalog.tex(S + "fish/fish_bobber.png")
+	_bobber.position = Vector2(player.position.x + 12, 336)
+	add_child(_bobber)
+	_line = Line2D.new()
+	_line.width = 1
+	_line.default_color = Color("#f2ece8")
+	_line.points = [player.position + Vector2(12, -40), _bobber.position + Vector2(0, -3)]
+	add_child(_line)
+	return true
+
+func bobber_bite(on: bool) -> void:
+	if _bobber:
+		_bobber.position.y = 340 if on else 336
+
+func stop_fishing() -> void:
+	fishing = false
+	if _bobber:
+		_bobber.queue_free()
+		_bobber = null
+	if _line:
+		_line.queue_free()
+		_line = null
+
+# ================================================================ screen
 
 ## Portrait phone -> 360x640 base, landscape -> 640x360 base (integer scaled)
 func _on_window_resized() -> void:

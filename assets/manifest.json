@@ -2577,6 +2577,1158 @@
           "frames": 1
         }
       }
+    },
+    {
+      "id": "farm_crop_carrot",
+      "category": "farm",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        24,
+        28
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/farm/farm_crop_carrot.png",
+          "frames": 5
+        }
+      },
+      "frame_order": [
+        "seed",
+        "sprout",
+        "growing",
+        "ready",
+        "wilted"
+      ],
+      "pivot": [
+        12,
+        27
+      ]
+    },
+    {
+      "id": "farm_crop_corn",
+      "category": "farm",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        24,
+        28
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/farm/farm_crop_corn.png",
+          "frames": 5
+        }
+      },
+      "frame_order": [
+        "seed",
+        "sprout",
+        "growing",
+        "ready",
+        "wilted"
+      ],
+      "pivot": [
+        12,
+        27
+      ]
+    },
+    {
+      "id": "farm_crop_spinach",
+      "category": "farm",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        24,
+        28
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/farm/farm_crop_spinach.png",
+          "frames": 5
+        }
+      },
+      "frame_order": [
+        "seed",
+        "sprout",
+        "growing",
+        "ready",
+        "wilted"
+      ],
+      "pivot": [
+        12,
+        27
+      ]
+    },
+    {
+      "id": "farm_crop_tomato",
+      "category": "farm",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        24,
+        28
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/farm/farm_crop_tomato.png",
+          "frames": 5
+        }
+      },
+      "frame_order": [
+        "seed",
+        "sprout",
+        "growing",
+        "ready",
+        "wilted"
+      ],
+      "pivot": [
+        12,
+        27
+      ]
+    },
+    {
+      "id": "farm_fence",
+      "category": "farm",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        32,
+        24
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/farm/farm_fence.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "farm_fx_dirt",
+      "category": "farm",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        16,
+        8
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/farm/farm_fx_dirt.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "farm_fx_pests",
+      "category": "farm",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        12,
+        8
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/farm/farm_fx_pests.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "farm_fx_toxin",
+      "category": "farm",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        12,
+        10
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/farm/farm_fx_toxin.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "farm_fx_water",
+      "category": "farm",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        8,
+        10
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/farm/farm_fx_water.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "farm_plot_dry",
+      "category": "farm",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        30,
+        16
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/farm/farm_plot_dry.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "farm_plot_locked",
+      "category": "farm",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        30,
+        16
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/farm/farm_plot_locked.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "farm_plot_wet",
+      "category": "farm",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        30,
+        16
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/farm/farm_plot_wet.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "animal_chicken_walk",
+      "category": "animals",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        22,
+        20
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/animals/animal_chicken_walk.png",
+          "frames": 2
+        }
+      },
+      "pivot": [
+        11,
+        19
+      ],
+      "facing": "west (flip for east)"
+    },
+    {
+      "id": "animal_cow_walk",
+      "category": "animals",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        42,
+        32
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/animals/animal_cow_walk.png",
+          "frames": 2
+        }
+      },
+      "pivot": [
+        21,
+        31
+      ],
+      "facing": "west (flip for east)"
+    },
+    {
+      "id": "animal_dog_walk",
+      "category": "animals",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        28,
+        24
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/animals/animal_dog_walk.png",
+          "frames": 2
+        }
+      },
+      "pivot": [
+        14,
+        23
+      ],
+      "facing": "west (flip for east)"
+    },
+    {
+      "id": "animal_pig_walk",
+      "category": "animals",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        32,
+        24
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/animals/animal_pig_walk.png",
+          "frames": 2
+        }
+      },
+      "pivot": [
+        16,
+        23
+      ],
+      "facing": "west (flip for east)"
+    },
+    {
+      "id": "fish_bobber",
+      "category": "fish",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        6,
+        8
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/fish/fish_bobber.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "fish_catfish",
+      "category": "fish",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        20,
+        12
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/fish/fish_catfish.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "fish_goldfish",
+      "category": "fish",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        20,
+        12
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/fish/fish_goldfish.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "fish_junk_boot",
+      "category": "fish",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        20,
+        12
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/fish/fish_junk_boot.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "fish_mackerel",
+      "category": "fish",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        20,
+        12
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/fish/fish_mackerel.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "fish_snapper",
+      "category": "fish",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        20,
+        12
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/fish/fish_snapper.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "fish_tilapia",
+      "category": "fish",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        20,
+        12
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/fish/fish_tilapia.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "item_animal_chicken",
+      "category": "items",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        16,
+        16
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/items/item_animal_chicken.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "item_animal_cow",
+      "category": "items",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        16,
+        16
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/items/item_animal_cow.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "item_animal_dog",
+      "category": "items",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        16,
+        16
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/items/item_animal_dog.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "item_animal_pig",
+      "category": "items",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        16,
+        16
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/items/item_animal_pig.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "item_bait",
+      "category": "items",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        16,
+        16
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/items/item_bait.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "item_cleaner",
+      "category": "items",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        16,
+        16
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/items/item_cleaner.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "item_crop_carrot",
+      "category": "items",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        16,
+        16
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/items/item_crop_carrot.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "item_crop_corn",
+      "category": "items",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        16,
+        16
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/items/item_crop_corn.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "item_crop_spinach",
+      "category": "items",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        16,
+        16
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/items/item_crop_spinach.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "item_crop_tomato",
+      "category": "items",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        16,
+        16
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/items/item_crop_tomato.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "item_egg",
+      "category": "items",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        16,
+        16
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/items/item_egg.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "item_feed_chicken",
+      "category": "items",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        16,
+        16
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/items/item_feed_chicken.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "item_feed_cow",
+      "category": "items",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        16,
+        16
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/items/item_feed_cow.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "item_feed_dog",
+      "category": "items",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        16,
+        16
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/items/item_feed_dog.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "item_feed_pig",
+      "category": "items",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        16,
+        16
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/items/item_feed_pig.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "item_fertilizer",
+      "category": "items",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        16,
+        16
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/items/item_fertilizer.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "item_fish_catfish",
+      "category": "items",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        16,
+        16
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/items/item_fish_catfish.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "item_fish_goldfish",
+      "category": "items",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        16,
+        16
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/items/item_fish_goldfish.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "item_fish_junk_boot",
+      "category": "items",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        16,
+        16
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/items/item_fish_junk_boot.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "item_fish_mackerel",
+      "category": "items",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        16,
+        16
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/items/item_fish_mackerel.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "item_fish_snapper",
+      "category": "items",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        16,
+        16
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/items/item_fish_snapper.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "item_fish_tilapia",
+      "category": "items",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        16,
+        16
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/items/item_fish_tilapia.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "item_fishing_rod",
+      "category": "items",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        16,
+        16
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/items/item_fishing_rod.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "item_lottery",
+      "category": "items",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        16,
+        16
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/items/item_lottery.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "item_medicine",
+      "category": "items",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        16,
+        16
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/items/item_medicine.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "item_milk",
+      "category": "items",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        16,
+        16
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/items/item_milk.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "item_pesticide",
+      "category": "items",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        16,
+        16
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/items/item_pesticide.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "item_seed_carrot",
+      "category": "items",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        16,
+        16
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/items/item_seed_carrot.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "item_seed_corn",
+      "category": "items",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        16,
+        16
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/items/item_seed_corn.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "item_seed_spinach",
+      "category": "items",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        16,
+        16
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/items/item_seed_spinach.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "item_seed_tomato",
+      "category": "items",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        16,
+        16
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/items/item_seed_tomato.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "item_vip_pass",
+      "category": "items",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        16,
+        16
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/items/item_vip_pass.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "zone_farm_ground",
+      "category": "zones",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        192,
+        147
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/zones/zone_farm_ground.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "zone_farm_main",
+      "category": "zones",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        640,
+        118
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/zones/zone_farm_main.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "zone_fishing_ground",
+      "category": "zones",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        192,
+        147
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/zones/zone_fishing_ground.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "zone_fishing_main",
+      "category": "zones",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        640,
+        118
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/zones/zone_fishing_main.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "zone_jail_bars",
+      "category": "zones",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        96,
+        180
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/zones/zone_jail_bars.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "zone_jail_ground",
+      "category": "zones",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        192,
+        147
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/zones/zone_jail_ground.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "zone_jail_main",
+      "category": "zones",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        640,
+        118
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/zones/zone_jail_main.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "zone_park_ground",
+      "category": "zones",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        192,
+        147
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/zones/zone_park_ground.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "zone_park_main",
+      "category": "zones",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        640,
+        118
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/zones/zone_park_main.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "zone_suburb_ground",
+      "category": "zones",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        192,
+        147
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/zones/zone_suburb_ground.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "zone_suburb_main",
+      "category": "zones",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        640,
+        118
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/zones/zone_suburb_main.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "zone_vip_ground",
+      "category": "zones",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        192,
+        147
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/zones/zone_vip_ground.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "zone_vip_main",
+      "category": "zones",
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
+      "frame_size": [
+        640,
+        118
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/zones/zone_vip_main.png",
+          "frames": 1
+        }
+      }
     }
   ],
   "layer_order": [

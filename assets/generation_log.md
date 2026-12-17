@@ -204,3 +204,14 @@ Actual cost: the 36 pieces took $1.82 → about $0.0084 per generation (more tha
 | shoes_sneakers_white_f | female | shoes | white sneakers | 510da74a-7757-44aa-bc36-3cd13a63a743 |
 | shoes_boots_black | female | shoes | black knee-high boots | 02814792-cb4a-4d2e-8627-51e6d1b1c94b |
 | shoes_flats_pink | female | shoes | pink ballet flats | 64b310dd-a246-4b02-a3dc-1fce683e1efb |
+
+## ภาพชั่วคราววาดด้วยโค้ด (ไม่ใช้เครดิต)
+
+เครดิต PixelLab เหลือไม่พอ จึงวาดภาพของระบบใหม่ด้วย `tools/gen_placeholder_art.py` (Pillow) ใช้สีจาก `assets/palette.json` ทุกพิกเซล และมีเส้นขอบเข้ม 1 px
+- `farm/`: แปลงดิน (แห้ง/เปียก/ล็อก), ผัก 4 ชนิด x 5 ระยะ (เมล็ด, งอก, โต, พร้อมเก็บ, เหี่ยว), แมลง, สารพิษ, หยดน้ำ, รั้ว, คราบสกปรก
+- `animals/`: ไก่ หมู วัว สุนัข ท่าเดิน 2 เฟรม หันซ้าย
+- `fish/`: ปลา 5 ชนิด + รองเท้าเก่า + ทุ่นตกปลา
+- `items/`: ไอคอน 16x16 ของในกระเป๋าทั้งหมด
+- `zones/`: พื้นและฉากหลังของสวนสาธารณะ ท่าเรือตกปลา ฟาร์ม ย่าน VIP ชานเมือง และห้องกรง (+ ลูกกรง)
+
+ทุกชิ้นติดป้าย `"placeholder": true` ใน manifest เมื่อมีเครดิตแล้วให้เจนด้วย PixelLab ขนาดเท่าเดิมมาแทนได้เลย โค้ดไม่ต้องแก้

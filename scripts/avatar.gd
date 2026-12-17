@@ -17,7 +17,16 @@ var display_name := "":
 		if _name_label:
 			_name_label.text = v
 
+## red label above the name (e.g. "ผู้ต้องหา" in jail)
+var tag := "":
+	set(v):
+		tag = v
+		if _tag_label:
+			_tag_label.text = v
+			_tag_label.visible = v != ""
+
 var _sprites := {}
+var _tag_label: Label
 var _anim_t := 0.0
 var _fx := ""
 var _fx_timer: SceneTreeTimer
@@ -41,6 +50,17 @@ func _ready() -> void:
 	_name_label.size = Vector2(120, 14)
 	_name_label.position = Vector2(-60, -60)
 	add_child(_name_label)
+	_tag_label = Label.new()
+	_tag_label.text = tag
+	_tag_label.visible = tag != ""
+	_tag_label.add_theme_color_override("font_color", Color("#ffffff"))
+	_tag_label.add_theme_color_override("font_outline_color", Color("#a8304a"))
+	_tag_label.add_theme_constant_override("outline_size", 4)
+	_tag_label.add_theme_font_size_override("font_size", 10)
+	_tag_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_tag_label.size = Vector2(120, 14)
+	_tag_label.position = Vector2(-60, -74)
+	add_child(_tag_label)
 	refresh()
 
 func setup(p_sex: String, p_outfit: Dictionary, p_name: String, p_tint := Color.WHITE) -> void:

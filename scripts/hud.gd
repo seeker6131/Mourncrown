@@ -1,50 +1,108 @@
 extends CanvasLayer
-## HUD and every panel: money, chat, emotes, wardrobe, map, brawl
+## HUD and every panel: money, charm, clock, chat, emotes, wardrobe, map, shops, ATM, bag, friends,
+## farm tools, animal pen, fishing, lottery, OX, jail, settings.
+## Most panels are one shared "sheet" (title + scrolling rows) rebuilt by a builder function.
+
+const S := "res://assets/sprites/"
 
 var main  # main.gd
+var root: Control
 var chat_edit: LineEdit
 var coin_lbl: Label
 var gold_lbl: Label
+var charm_lbl: Label
+var clock_lbl: Label
+var toast_lbl: Label
 var emote_box: HBoxContainer
+var action_box: HBoxContainer
+var spot_btn: Button
+var bar: HBoxContainer
 var wardrobe: Control
 var map_panel: Control
+var sheet: NinePatchRect
+var farm_bar: Control
+var farm_info: Label
+var fish_box: Control
+var jail_box: Control
 var _preview: Avatar
 var _ward_labels := {}
 var _name_edit: LineEdit
+var _sheet_title: Label
+var _sheet_rows: VBoxContainer
+var _sheet_scroll: ScrollContainer
+var _sheet_builder: Callable
+var _toast_tw: Tween
 
 func _ready() -> void:
-	var root := Control.new()
+	root = Control.new()
 	root.theme = _make_theme()   # CanvasLayer breaks theme inheritance from the window, so set it here
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 
-	# --- money (top left) ---
+	# --- money + charm (top left) ---
 	var money := HBoxContainer.new()
 	money.position = Vector2(4, 4)
 	money.add_theme_constant_override("separation", 2)
 	root.add_child(money)
 	coin_lbl = _money(money, "ui_icon_coin_normal")
 	gold_lbl = _money(money, "ui_icon_gold_normal")
-	refresh_money()
+	charm_lbl = _outlined(Label.new(), 11, "#ff7b8a")
+	charm_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	money.add_child(charm_lbl)
 
-	# --- bottom right buttons ---
-	var bar := HBoxContainer.new()
+	# --- zone + clock (top right) ---
+	clock_lbl = _outlined(Label.new(), 10, "#ffffff")
+	clock_lbl.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	clock_lbl.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	clock_lbl.offset_right = -6
+	clock_lbl.offset_top = 4
+	clock_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	root.add_child(clock_lbl)
+
+	# --- toast (top centre) ---
+	toast_lbl = _outlined(Label.new(), 11, "#ffe066")
+	toast_lbl.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	toast_lbl.offset_top = 56
+	toast_lbl.offset_left = -170
+	toast_lbl.offset_right = 170
+	toast_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	toast_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	toast_lbl.modulate.a = 0.0
+	toast_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(toast_lbl)
+
+	# --- icon bar (bottom right) ---
+	bar = HBoxContainer.new()
 	bar.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	bar.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	bar.offset_right = -4
 	bar.offset_bottom = -4
-	bar.add_theme_constant_override("separation", 2)
+	bar.add_theme_constant_override("separation", 1)
 	root.add_child(bar)
-	var fight := _text_button("ต่อย!", main.start_brawl)
-	fight.custom_minimum_size = Vector2(56, 34)
-	fight.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	bar.add_child(fight)
 	bar.add_child(_icon_button("chat", _open_chat))
 	bar.add_child(_icon_button("emote", _toggle_emotes))
-	bar.add_child(_icon_button("bag", _open_wardrobe))
+	bar.add_child(_icon_button("friends", open_friends))
+	bar.add_child(_icon_button("bag", open_bag))
 	bar.add_child(_icon_button("map", _open_map))
+	bar.add_child(_icon_button("settings", open_settings))
+
+	# --- action buttons (bottom left): place button, fight, dress up ---
+	action_box = HBoxContainer.new()
+	action_box.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	action_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	action_box.offset_left = 4
+	action_box.offset_bottom = -10
+	action_box.add_theme_constant_override("separation", 2)
+	root.add_child(action_box)
+	var fight := _text_button("ต่อย!", main.start_brawl)
+	action_box.add_child(fight)
+	action_box.add_child(_text_button("แต่งตัว", _open_wardrobe))
+	spot_btn = _text_button("", use_spot)
+	spot_btn.add_theme_color_override("font_color", Color("#a8304a"))
+	spot_btn.visible = false
+	action_box.add_child(spot_btn)
 
 	# --- emote choices ---
 	emote_box = HBoxContainer.new()
@@ -60,7 +118,7 @@ func _ready() -> void:
 		var b := _text_button(e[0], func(): main.player_emote(k); emote_box.visible = false)
 		emote_box.add_child(b)
 
-	# --- chat input box ---
+	# --- chat input ---
 	chat_edit = LineEdit.new()
 	chat_edit.placeholder_text = "พิมพ์ข้อความแล้วกด Enter"
 	chat_edit.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
@@ -73,19 +131,798 @@ func _ready() -> void:
 	chat_edit.text_submitted.connect(_send_chat)
 	root.add_child(chat_edit)
 
+	_build_farm_bar()
+	_build_fish_box()
+	_build_jail_box()
+
 	wardrobe = _build_wardrobe()
 	root.add_child(wardrobe)
 	map_panel = _build_map()
 	root.add_child(map_panel)
+	sheet = _build_sheet()
+	root.add_child(sheet)
+
+	Game.changed.connect(refresh_money)
+	Game.toast.connect(show_toast)
+	Game.farm_log.connect(func(t): show_toast(t))
+	get_window().size_changed.connect(_layout)
+	_layout()
+	refresh_money()
+
+func _process(delta: float) -> void:
+	clock_lbl.text = "%s\n%s" % [main.zone_name(), Game.clock_text()]
+	if jail_box.visible:
+		jail_box.get_child(0).text = "อยู่ในห้องกรง เหลือ %d วินาที" % maxi(0, Game.jail_left())
+	_fish_process(delta)
+	if sheet.visible and _sheet_auto > 0.0:
+		_sheet_auto -= delta
+		if _sheet_auto <= 0.0:
+			_sheet_auto = 1.0
+			refresh_sheet()
+
+func _layout() -> void:
+	var portrait: bool = get_window().size.y > get_window().size.x
+	# portrait: action buttons go one row above the icon bar
+	action_box.offset_bottom = -56 if portrait else -10
+	chat_edit.offset_bottom = -96 if portrait else -54
+	emote_box.offset_bottom = -54 if not portrait else -96
 
 func typing() -> bool:
-	return chat_edit.has_focus() or (_name_edit != null and _name_edit.has_focus())
+	return chat_edit.has_focus() or (_name_edit and _name_edit.has_focus())
 
 func refresh_money() -> void:
-	coin_lbl.text = str(main.coins)
-	gold_lbl.text = str(main.gold)
+	coin_lbl.text = str(Game.coins)
+	gold_lbl.text = str(Game.gold)
+	charm_lbl.text = "เสน่ห์ %d" % Game.charm()
 
-# ---------- helpers ----------
+func show_toast(t: String) -> void:
+	toast_lbl.text = t
+	toast_lbl.modulate.a = 1.0
+	if _toast_tw:
+		_toast_tw.kill()
+	_toast_tw = create_tween()
+	_toast_tw.tween_interval(2.2)
+	_toast_tw.tween_property(toast_lbl, "modulate:a", 0.0, 0.6)
+
+func close_panels() -> void:
+	wardrobe.visible = false
+	map_panel.visible = false
+	sheet.visible = false
+	emote_box.visible = false
+
+func on_zone_changed() -> void:
+	close_panels()
+	farm_bar.visible = main.zone == "farm"
+	jail_box.visible = main.zone == "jail"
+	fish_box.visible = false
+	_fish_state = ""
+	if main.zone == "farm":
+		_update_farm_info()
+
+# ================================================================ places (spots)
+
+func on_spot_changed(sp: Array) -> void:
+	spot_btn.visible = not sp.is_empty()
+	if not sp.is_empty():
+		spot_btn.text = sp[2] + " (E)"
+
+func use_spot() -> void:
+	var sp: Array = main.spot
+	if sp.is_empty():
+		return
+	match sp[1]:
+		"shop_clothes": open_sheet("ร้านเสื้อผ้า (เหรียญ)", _build_clothes_shop.bind(["top", "bottom", "shoes"], false))
+		"salon": open_sheet("ร้านทำผม", _build_salon)
+		"vip_shop": open_sheet("บูติก VIP (โกลด์)", _build_clothes_shop.bind(["hair", "top", "bottom", "shoes"], true))
+		"atm": open_sheet("ตู้ ATM", _build_atm)
+		"bus": _open_map()
+		"lotto": open_sheet("ร้านหวย (ใช้เหรียญในเกมเท่านั้น)", _build_lotto, true)
+		"ox":
+			_ox_reset()
+			open_sheet("เกม OX", _build_ox)
+		"bench": _bench()
+		"bait_shop": open_sheet("ร้านเหยื่อ", _build_shop_items.bind(["bait"]))
+		"fish": _fish_cast()
+		"farm_shop": open_sheet("ร้านเมล็ดพันธุ์และอาหารสัตว์", _build_shop_items.bind(["seed_spinach", "seed_tomato", "seed_carrot", "seed_corn", "fertilizer", "pesticide", "cleaner", "feed_chicken", "feed_pig", "feed_cow", "feed_dog", "medicine"]))
+		"pen": open_sheet("คอกสัตว์", _build_pen, true)
+		"house": open_sheet("บ้านของฉัน", _build_house)
+
+func _bench() -> void:
+	# sit and chat: people nearby come over to talk
+	main.player.say("มานั่งคุยกันมั้ย")
+	for n in main.npcs:
+		n.set_meta("target", main.player.position + Vector2(randf_range(-50, 50), randf_range(-8, 8)))
+		n.set_meta("wait", 0.0)
+
+# ================================================================ generic sheet panel
+
+var _sheet_auto := 0.0
+
+func _build_sheet() -> NinePatchRect:
+	var p := _panel(330, 290)
+	_sheet_title = Label.new()
+	_sheet_title.add_theme_font_size_override("font_size", 12)
+	_sheet_title.position = Vector2(16, 10)
+	p.add_child(_sheet_title)
+	_sheet_scroll = ScrollContainer.new()
+	_sheet_scroll.position = Vector2(14, 32)
+	_sheet_scroll.size = Vector2(302, 244)
+	_sheet_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	p.add_child(_sheet_scroll)
+	_sheet_rows = VBoxContainer.new()
+	_sheet_rows.custom_minimum_size.x = 296
+	_sheet_rows.add_theme_constant_override("separation", 2)
+	_sheet_scroll.add_child(_sheet_rows)
+	return p
+
+## open the shared panel; builder(vbox) fills it. live = rebuild every second (timers, growing values)
+func open_sheet(title: String, builder: Callable, live := false) -> void:
+	wardrobe.visible = false
+	map_panel.visible = false
+	_sheet_title.text = title
+	_sheet_builder = builder
+	_sheet_auto = 1.0 if live else 0.0
+	sheet.visible = true
+	_sheet_scroll.scroll_vertical = 0
+	refresh_sheet()
+
+func refresh_sheet() -> void:
+	if not sheet.visible or not _sheet_builder.is_valid():
+		return
+	var keep := _sheet_scroll.scroll_vertical
+	for c in _sheet_rows.get_children():
+		_sheet_rows.remove_child(c)
+		c.queue_free()
+	_sheet_builder.call(_sheet_rows)
+	await get_tree().process_frame
+	_sheet_scroll.scroll_vertical = keep
+
+## one row: icon, text, then buttons [[text, callable, enabled], ...]
+func _row(box: Control, icon: Texture2D, text: String, buttons := []) -> HBoxContainer:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 4)
+	var t := TextureRect.new()
+	t.custom_minimum_size = Vector2(32, 24)
+	t.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	t.texture = icon
+	h.add_child(t)
+	var l := Label.new()
+	l.text = text
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	h.add_child(l)
+	for b in buttons:
+		var btn := Button.new()
+		btn.text = b[0]
+		btn.theme_type_variation = "SmallButton"
+		btn.focus_mode = Control.FOCUS_NONE
+		btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		btn.disabled = b.size() > 2 and not b[2]
+		var cb: Callable = b[1]
+		btn.pressed.connect(func(): cb.call(); refresh_sheet())
+		h.add_child(btn)
+	box.add_child(h)
+	return h
+
+func _note(box: Control, text: String, color := "#5a4e5e") -> void:
+	var l := Label.new()
+	l.text = text
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.add_theme_color_override("font_color", Color(color))
+	l.custom_minimum_size.x = 290
+	box.add_child(l)
+
+func _header(box: Control, text: String) -> void:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_color_override("font_color", Color("#a8304a"))
+	box.add_child(l)
+
+# ================================================================ shops
+
+func clothes_icon(id: String, sex := "") -> Texture2D:
+	if sex == "":
+		sex = "female" if id in Catalog.items.female.get(id.get_slice("_", 0), []) else "male"
+	var t := Catalog.tex("%soutfit/%s_idle_south.png" % [S, id])
+	if t == null:
+		return null
+	var at := AtlasTexture.new()
+	at.atlas = t
+	var slot := id.get_slice("_", 0)
+	var y: int = {"hair": 2, "top": 22, "bottom": 34, "shoes": 42}.get(slot, 0)
+	at.region = Rect2(8, y, 32, 24)
+	return at
+
+func _price_text(id: String) -> String:
+	var p := Game.item_price(id)
+	return "%d %s" % [p.amount, "เหรียญ" if p.cur == "coins" else "โกลด์"]
+
+func _build_clothes_shop(box: Control, slots: Array, premium: bool) -> void:
+	var pl: Avatar = main.player
+	_note(box, "สินค้าสำหรับตัวละคร%s (เปลี่ยนเพศได้ที่ปุ่มแต่งตัว)  ชุดแพงเพิ่มเสน่ห์มากกว่า" % ("ชาย" if pl.sex == "male" else "หญิง"))
+	for slot in slots:
+		_header(box, Catalog.SLOT_TH[slot])
+		for id in Catalog.items[pl.sex][slot]:
+			if (id in Game.PREMIUM) != premium:
+				continue
+			var item: String = id
+			var wearing: bool = pl.outfit.get(slot, "") == id
+			var btns := []
+			if Game.owns(id):
+				btns.append(["ใส่อยู่" if wearing else "ใส่", func(): _wear(item), not wearing])
+			else:
+				btns.append(["ซื้อ", func(): Game.buy_clothes(item)])
+			_row(box, clothes_icon(id, pl.sex), "%s\n%s  เสน่ห์ +%d" % [Catalog.item_name(id), _price_text(id) if not Game.owns(id) else "มีแล้ว", Game.item_fashion(id)], btns)
+
+func _wear(id: String) -> void:
+	var pl: Avatar = main.player
+	pl.outfit[id.get_slice("_", 0)] = id
+	pl.refresh()
+	main.save_player()
+	refresh_money()
+
+func _build_salon(box: Control) -> void:
+	_build_clothes_shop(box, ["hair"], false)
+	_header(box, "สีผม (%d เหรียญ)" % Game.TINT_PRICE)
+	var pl: Avatar = main.player
+	for i in Catalog.HAIR_TINTS.size():
+		var idx := i
+		var img := Image.create(20, 14, false, Image.FORMAT_RGBA8)
+		img.fill(Catalog.HAIR_TINTS[i] * Color(0.8, 0.6, 0.4))
+		var sw := ImageTexture.create_from_image(img)
+		var cur := Catalog.HAIR_TINTS.find(pl.hair_tint) == i
+		var btn: Array
+		if i in Game.tints:
+			btn = ["ใช้อยู่" if cur else "ใช้", _use_tint.bind(idx), not cur]
+		else:
+			btn = ["ซื้อ", Game.buy_tint.bind(idx)]
+		_row(box, sw, "สีแบบที่ %d" % (i + 1), [btn])
+
+func _use_tint(idx: int) -> void:
+	main.player.hair_tint = Catalog.HAIR_TINTS[idx]
+	main.player.refresh()
+	main.save_player()
+
+func _build_shop_items(box: Control, ids: Array) -> void:
+	_note(box, "โกดัง %d / %d ชิ้น" % [Game.storage_total(), Game.STORAGE_MAX])
+	for id in ids:
+		var it: String = id
+		var price: int = Game.ITEMS[id].buy
+		_row(box, Game.item_icon(id), "%s\n%d เหรียญ  (มี %d)" % [Game.item_name(id), price, Game.count(id)],
+			[["x1", func(): Game.buy_item(it, 1)], ["x10", func(): Game.buy_item(it, 10)]])
+
+func _build_atm(box: Control) -> void:
+	_note(box, "เฟส 0 ยังไม่มีการเติมเงินจริง ปุ่มเติมโกลด์เป็นแบบทดลองฟรี")
+	_row(box, Catalog.ui("ui_icon_gold_normal"), "เติมโกลด์ +10", [["เติม", Game.atm_topup]])
+	_row(box, Catalog.ui("ui_icon_coin_normal"), "แลก 1 โกลด์ เป็น 100 เหรียญ", [["แลก", Game.atm_exchange, Game.gold >= 1]])
+	_row(box, Game.item_icon("vip_pass"), "บัตรผ่านย่าน VIP (ถาวร)\n%d โกลด์" % Game.VIP_PASS_GOLD, [["มีแล้ว" if Game.vip_pass else "ซื้อ", _buy_vip_pass, not Game.vip_pass]])
+
+func _buy_vip_pass() -> void:
+	if Game.pay("gold", Game.VIP_PASS_GOLD):
+		Game.vip_pass = true
+		show_toast("ได้บัตร VIP แล้ว เข้าย่านหรูได้เลย")
+
+func open_vip_gate() -> void:
+	open_sheet("ย่านหรู VIP", _build_vip_gate)
+
+func _build_vip_gate(box: Control) -> void:
+	_note(box, "เข้าได้เมื่อเสน่ห์ถึง %d (ตอนนี้ %d) หรือมีบัตร VIP" % [Game.VIP_CHARM, Game.charm()])
+	_note(box, "เพิ่มเสน่ห์: ใส่ชุดแพง, คุยกับคนอื่น, มีเพื่อน, ชนะเกม OX")
+	_row(box, Game.item_icon("vip_pass"), "บัตร VIP %d โกลด์ (เติมโกลด์ที่ตู้ ATM)" % Game.VIP_PASS_GOLD, [["ซื้อ", _buy_vip_pass, Game.gold >= Game.VIP_PASS_GOLD and not Game.vip_pass]])
+	_row(box, null, "", [["ไปย่าน VIP", main.travel.bind("vip"), Game.vip_pass or Game.charm() >= Game.VIP_CHARM]])
+
+func _build_house(box: Control) -> void:
+	_note(box, "ระบบบ้านและตกแต่งบ้านจะเปิดในอนาคต")
+	_note(box, "ตอนนี้เก็บของได้ที่โกดัง (ปุ่มกระเป๋า) จุได้ %d ชิ้น" % Game.STORAGE_MAX)
+
+# ================================================================ bag (storage)
+
+func open_bag() -> void:
+	open_sheet("กระเป๋า / โกดัง", _build_bag)
+
+func _build_bag(box: Control) -> void:
+	_note(box, "โกดัง %d / %d ชิ้น   ราคาขาย = ราคาต่อชิ้น x จำนวน" % [Game.storage_total(), Game.STORAGE_MAX])
+	if Game.storage.is_empty():
+		_note(box, "ยังไม่มีของ ไปปลูกผัก ตกปลา หรือเลี้ยงสัตว์ดูสิ")
+	var ids := Game.storage.keys()
+	ids.sort()
+	for id in ids:
+		var it: String = id
+		var d: Dictionary = Game.ITEMS.get(id, {})
+		var n := Game.count(id)
+		if d.has("sell"):
+			_row(box, Game.item_icon(id), "%s x%d\nชิ้นละ %d เหรียญ" % [Game.item_name(id), n, d.sell],
+				[["ขาย 1", func(): Game.sell_item(it, 1)], ["ขายหมด", func(): Game.sell_item(it, Game.count(it))]])
+		else:
+			_row(box, Game.item_icon(id), "%s x%d" % [Game.item_name(id), n])
+
+# ================================================================ friends
+
+func open_friends() -> void:
+	open_sheet("เพื่อน", _build_friends)
+
+func _build_friends(box: Control) -> void:
+	_header(box, "คนที่อยู่ใกล้ๆ")
+	var near: Array = main.near_npcs(160.0)
+	if near.is_empty():
+		_note(box, "ไม่มีใครอยู่ใกล้ เดินไปหาคนอื่นก่อนนะ")
+	for n in near:
+		var nm: String = n.display_name
+		var npc: Avatar = n
+		if Game.friends.has(nm):
+			_row(box, null, "%s (เพื่อนแล้ว)" % nm, [["ทักทาย", func(): _greet(npc)]])
+		else:
+			var pts: int = Game.acquaint.get(nm, 0)
+			_row(box, null, "%s  คุยกันแล้ว %d/%d ครั้ง" % [nm, pts, Game.FRIEND_AT],
+				[["ทักทาย", func(): _greet(npc)], ["ขอเป็นเพื่อน", func(): _ask_friend(npc), pts >= Game.FRIEND_AT]])
+	_header(box, "รายชื่อเพื่อน (%d)" % Game.friends.size())
+	if Game.friends.is_empty():
+		_note(box, "คุยกับใครครบ %d ครั้งแล้วขอเป็นเพื่อนได้ เพื่อนเพิ่มเสน่ห์ และแอบเก็บผักไร่เพื่อนได้" % Game.FRIEND_AT)
+	for nm in Game.friends:
+		var f: String = nm
+		_row(box, null, "%s  ความสนิท %d%s" % [nm, Game.friends[nm], "  (มีหมาเฝ้าไร่)" if Game.npc_has_dog(nm) else ""],
+			[["แอบเก็บผัก", func(): Game.steal_from(f)]])
+
+func _greet(n: Avatar) -> void:
+	main.player.say("หวัดดี %s!" % n.display_name)
+	Game.talk_to(n.display_name)
+	n.say(["หวัดดีจ้า", "ว่าไง", "ดีใจที่เจอนะ"].pick_random())
+
+func _ask_friend(n: Avatar) -> void:
+	if Game.add_friend(n.display_name):
+		n.say("ได้เลย เป็นเพื่อนกันนะ!")
+		show_toast("%s เป็นเพื่อนแล้ว" % n.display_name)
+
+# ================================================================ settings
+
+func open_settings() -> void:
+	open_sheet("ตั้งค่า", _build_settings)
+
+func _build_settings(box: Control) -> void:
+	_note(box, "ความเร็วเวลาในเกม (ตอนนี้ 1 ชั่วโมงในเกม = %s)" % ("1 นาทีจริง" if Game.time_scale == 1.0 else "%.0f วินาทีจริง" % (60.0 / Game.time_scale)))
+	var sp := HBoxContainer.new()
+	for v in [1.0, 10.0, 60.0]:
+		var val: float = v
+		var b := _text_button("x%d" % int(v), func(): Game.time_scale = val; refresh_sheet())
+		b.disabled = Game.time_scale == v
+		sp.add_child(b)
+	box.add_child(sp)
+	_row(box, null, "บันทึกเกม", [["บันทึก", func(): main.save_player(); show_toast("บันทึกแล้ว")]])
+	_row(box, null, "เริ่มเกมใหม่ (ลบเซฟ)", [["ลบเซฟ", _confirm_reset]])
+	_note(box, "เฟส 0: เล่นออฟไลน์คนเดียว ตัวละครอื่นเป็น NPC  ภาพฟาร์ม สัตว์ ปลา และฉากใหม่เป็นภาพชั่วคราว")
+
+func _confirm_reset() -> void:
+	open_sheet("ลบเซฟจริงไหม", _build_reset)
+
+func _build_reset(box: Control) -> void:
+	_note(box, "เงิน ชุด ฟาร์ม สัตว์ เพื่อน จะหายหมด")
+	_row(box, null, "", [["ลบเลย", _do_reset], ["ยกเลิก", open_settings]])
+
+func _do_reset() -> void:
+	Game.reset_game()
+	var pd: Dictionary = Game.player
+	main.player.setup(pd.sex, pd.outfit, pd.name, Catalog.HAIR_TINTS[0])
+	main.player.refresh()
+	close_panels()
+	main.travel("downtown")
+	refresh_money()
+
+# ================================================================ lottery
+
+var _lotto_pick := 7
+
+func _build_lotto(box: Control) -> void:
+	var left := int(Game.lotto_next - Game.minutes)
+	_note(box, "ออกรางวัลทุก %d ชั่วโมงในเกม  งวดหน้าอีก %d นาทีในเกม" % [int(Game.LOTTO_EVERY / 60.0), maxi(0, left)])
+	_note(box, "ถูก 2 ตัว: %d เหรียญ   ถูกเลขท้าย: %d เหรียญ   ใบละ %d เหรียญ" % [Game.LOTTO_PRIZE_2, Game.LOTTO_PRIZE_1, Game.LOTTO_PRICE])
+	if Game.lotto_last >= 0:
+		_note(box, "งวดที่แล้วออก %02d" % Game.lotto_last, "#a8304a")
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 4)
+	h.add_child(_text_button("-", func(): _lotto_pick = (_lotto_pick + 99) % 100; refresh_sheet()))
+	var l := Label.new()
+	l.text = "%02d" % _lotto_pick
+	l.add_theme_font_size_override("font_size", 16)
+	h.add_child(l)
+	h.add_child(_text_button("+", func(): _lotto_pick = (_lotto_pick + 1) % 100; refresh_sheet()))
+	h.add_child(_text_button("สุ่ม", func(): _lotto_pick = randi() % 100; refresh_sheet()))
+	h.add_child(_text_button("ซื้อ", func(): Game.buy_ticket(_lotto_pick); refresh_sheet()))
+	box.add_child(h)
+	var mine := ", ".join(Game.lotto_tickets.map(func(t): return "%02d" % t))
+	_row(box, Game.item_icon("lottery"), "สลากของฉันงวดนี้: %s" % (mine if mine != "" else "-"))
+	_note(box, "ใช้เหรียญในเกมเท่านั้น ไม่ใช้เงินจริง")
+
+# ================================================================ OX (tic-tac-toe vs NPC)
+
+var _ox := []
+var _ox_bet := 20
+var _ox_over := ""
+
+func _ox_reset() -> void:
+	_ox = ["", "", "", "", "", "", "", "", ""]
+	_ox_over = ""
+
+func _build_ox(box: Control) -> void:
+	_note(box, "คุณคือ X  เดิมพัน %d เหรียญ  ชนะได้ x2 และเสน่ห์ +2  เสมอได้คืน" % _ox_bet)
+	var bets := HBoxContainer.new()
+	for v in [0, 20, 50, 100]:
+		var val: int = v
+		var b := _text_button("%d" % v, func(): _ox_bet = val; refresh_sheet())
+		b.disabled = _ox_bet == v or _ox.has("X")
+		bets.add_child(b)
+	box.add_child(bets)
+	var g := GridContainer.new()
+	g.columns = 3
+	g.add_theme_constant_override("h_separation", 2)
+	g.add_theme_constant_override("v_separation", 2)
+	for i in 9:
+		var idx := i
+		var b := Button.new()
+		b.text = _ox[i] if _ox[i] != "" else " "
+		b.custom_minimum_size = Vector2(40, 34)
+		b.focus_mode = Control.FOCUS_NONE
+		b.add_theme_font_size_override("font_size", 16)
+		b.add_theme_color_override("font_disabled_color", Color("#e84a5f") if _ox[i] == "O" else Color("#2a4e9a"))
+		b.disabled = _ox[i] != "" or _ox_over != ""
+		b.pressed.connect(func(): _ox_move(idx))
+		g.add_child(b)
+	box.add_child(g)
+	if _ox_over != "":
+		_note(box, _ox_over, "#a8304a")
+		box.add_child(_text_button("เล่นอีกตา", func(): _ox_reset(); refresh_sheet()))
+
+func _ox_move(i: int) -> void:
+	if _ox[i] != "" or _ox_over != "":
+		return
+	if not _ox.has("X") and _ox_bet > 0 and not Game.pay("coins", _ox_bet):
+		return
+	_ox[i] = "X"
+	if not _ox_check():
+		_ox[_ox_ai()] = "O"
+		_ox_check()
+	refresh_sheet()
+
+func _ox_ai() -> int:
+	var lines := [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]]
+	for who in ["O", "X"]:      # win if possible, otherwise block
+		for l in lines:
+			var marks: Array = l.map(func(k): return _ox[k])
+			if marks.count(who) == 2 and marks.count("") == 1:
+				return l[marks.find("")]
+	if _ox[4] == "" and randf() < 0.7:
+		return 4
+	var free := []
+	for k in 9:
+		if _ox[k] == "":
+			free.append(k)
+	return free.pick_random()
+
+func _ox_check() -> bool:
+	var lines := [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]]
+	for l in lines:
+		var a: String = _ox[l[0]]
+		if a != "" and a == _ox[l[1]] and a == _ox[l[2]]:
+			if a == "X":
+				_ox_over = "ชนะ! ได้ %d เหรียญ" % (_ox_bet * 2)
+				Game.earn(_ox_bet * 2)
+				Game.add_social(2)
+			else:
+				_ox_over = "แพ้แล้ว ลองใหม่นะ"
+			return true
+	if not _ox.has(""):
+		_ox_over = "เสมอ ได้เงินเดิมพันคืน"
+		Game.earn(_ox_bet)
+		return true
+	return false
+
+# ================================================================ farm
+
+var farm_tool := "look"
+var seed_crop := "spinach"
+var _farm_sel := -1
+var _tool_btns := {}
+
+const TOOLS := [["look", "ดู", ""], ["plant", "ปลูก", "seed_spinach"], ["water", "รดน้ำ", ""], ["spray", "ฆ่าแมลง", "pesticide"],
+	["clean", "ล้างพิษ", "cleaner"], ["fert", "ใส่ปุ๋ย", "fertilizer"], ["harvest", "เก็บ", ""]]
+
+func _build_farm_bar() -> void:
+	farm_bar = VBoxContainer.new()
+	farm_bar.position = Vector2(4, 52)
+	farm_bar.visible = false
+	root.add_child(farm_bar)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 1)
+	farm_bar.add_child(h)
+	for t in TOOLS:
+		var id: String = t[0]
+		var b := Button.new()
+		b.text = t[1]
+		b.toggle_mode = true
+		b.theme_type_variation = "SmallButton"
+		b.focus_mode = Control.FOCUS_NONE
+		b.pressed.connect(func(): _set_tool(id))
+		h.add_child(b)
+		_tool_btns[id] = b
+	var h2 := HBoxContainer.new()
+	h2.add_theme_constant_override("separation", 1)
+	farm_bar.add_child(h2)
+	var crop_btn := Button.new()
+	crop_btn.theme_type_variation = "SmallButton"
+	crop_btn.focus_mode = Control.FOCUS_NONE
+	crop_btn.pressed.connect(func():
+		var ks := Game.CROPS.keys()
+		seed_crop = ks[(ks.find(seed_crop) + 1) % ks.size()]
+		_set_tool("plant"))
+	h2.add_child(crop_btn)
+	_tool_btns["crop"] = crop_btn
+	var all := Button.new()
+	all.text = "ทำทุกแปลง"
+	all.theme_type_variation = "SmallButton"
+	all.focus_mode = Control.FOCUS_NONE
+	all.pressed.connect(_farm_all)
+	h2.add_child(all)
+	var buy := Button.new()
+	buy.text = "ซื้อแปลง"
+	buy.theme_type_variation = "SmallButton"
+	buy.focus_mode = Control.FOCUS_NONE
+	buy.pressed.connect(ask_buy_plot)
+	h2.add_child(buy)
+	farm_info = _outlined(Label.new(), 10, "#ffffff")
+	farm_info.custom_minimum_size.x = 330
+	farm_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	farm_bar.add_child(farm_info)
+	_set_tool("look")
+
+func _set_tool(id: String) -> void:
+	farm_tool = id
+	for k in _tool_btns:
+		if k != "crop":
+			_tool_btns[k].button_pressed = k == id
+	_tool_btns["crop"].text = "เมล็ด: %s (%d)" % [Game.CROPS[seed_crop].name, Game.count("seed_" + seed_crop)]
+	_update_farm_info()
+
+func farm_tap(i: int) -> void:
+	_farm_sel = i
+	_apply_tool(i)
+	main.refresh_farm()
+	_update_farm_info()
+
+func _apply_tool(i: int) -> void:
+	match farm_tool:
+		"plant": Game.plant(i, seed_crop)
+		"water": Game.water(i)
+		"spray": Game.spray(i)
+		"clean": Game.clean_plot(i)
+		"fert": Game.fertilize(i)
+		"harvest":
+			var p: Dictionary = Game.plots[i]
+			if Game.plot_ready(p):
+				var name: String = Game.CROPS[p.crop].name
+				var n := Game.harvest(i)
+				show_toast("เก็บ%sได้ %d" % [name, n])
+			elif p.crop != "" and Game.plot_stage(p) == 4 and p.quality <= 0.0:
+				Game.clear_plot(i)
+				show_toast("ถอนผักที่ตายแล้วออก")
+
+func _farm_all() -> void:
+	if farm_tool == "look":
+		show_toast("เลือกเครื่องมือก่อน แล้วกดทำทุกแปลง")
+		return
+	var total := 0
+	for i in Game.plots.size():
+		if farm_tool == "harvest":
+			var p: Dictionary = Game.plots[i]
+			if Game.plot_ready(p):
+				total += Game.harvest(i)
+		elif farm_tool == "plant":
+			if Game.plots[i].crop == "" and Game.count("seed_" + seed_crop) > 0:
+				Game.plant(i, seed_crop)
+		else:
+			_apply_tool(i)
+	if farm_tool == "harvest":
+		show_toast("เก็บเกี่ยวได้ทั้งหมด %d" % total)
+	main.refresh_farm()
+	_set_tool(farm_tool)
+
+func ask_buy_plot() -> void:
+	open_sheet("ซื้อแปลงปลูกผัก", _build_buy_plot)
+
+func _build_buy_plot(box: Control) -> void:
+	_note(box, "ตอนนี้มี %d แปลง (สูงสุด %d)" % [Game.plots.size(), Game.PLOTS_MAX])
+	if Game.plots.size() < Game.PLOTS_MAX:
+		_row(box, Catalog.tex(S + "farm/farm_plot_dry.png"), "แปลงที่ %d ราคา %d เหรียญ" % [Game.plots.size() + 1, Game.plot_price()], [["ซื้อ", Game.buy_plot]])
+
+func _update_farm_info() -> void:
+	if farm_info == null:
+		return
+	var tips := {"look": "แตะแปลงเพื่อดูข้อมูล", "plant": "แตะแปลงว่างเพื่อปลูก", "water": "แตะแปลงเพื่อรดน้ำ (ฟรี)",
+		"spray": "แตะแปลงที่มีแมลง (ใช้ยาฆ่าแมลง)", "clean": "แตะแปลงที่มีสารพิษสีม่วง", "fert": "ใส่ปุ๋ยให้โตเร็วขึ้น 1.5 เท่า", "harvest": "แตะผักที่โตเต็มที่"}
+	var t: String = tips.get(farm_tool, "")
+	if _farm_sel >= 0 and _farm_sel < Game.plots.size():
+		var p: Dictionary = Game.plots[_farm_sel]
+		if p.crop == "":
+			t += "\nแปลง %d: ว่าง" % (_farm_sel + 1)
+		else:
+			t += "\nแปลง %d: %s โต %d%%  คุณภาพ %d%%  น้ำ %d%%%s%s%s" % [_farm_sel + 1, Game.CROPS[p.crop].name, int(p.growth), int(p.quality), int(p.water),
+				"  มีแมลง!" if p.pests else "", "  มีสารพิษ!" if p.toxin else "", ("  เก็บได้ %d" % Game.plot_yield(p)) if Game.plot_ready(p) else ""]
+			if p.quality < Game.QUALITY_MIN_FULL:
+				t += "  (คุณภาพต่ำกว่า 10% ได้แค่ 1)"
+	farm_info.text = t
+
+# ================================================================ animal pen
+
+func _build_pen(box: Control) -> void:
+	_note(box, "ใช้ %d/%d ช่อง   ความสกปรก %d%%   สัตว์ไม่ตายจนกว่าจะหมดอายุขัย" % [Game.slots_used(), Game.PEN_SLOTS, int(Game.pen_dirt)])
+	_row(box, Game.item_icon("cleaner"), "ทำความสะอาดคอก (ใช้น้ำยา 1, มี %d)\nต้องสะอาดก่อนซื้อสัตว์" % Game.count("cleaner"), [["ทำความสะอาด", Game.clean_pen]])
+	_header(box, "ซื้อสัตว์")
+	for k in Game.ANIMALS:
+		var kind: String = k
+		var d: Dictionary = Game.ANIMALS[k]
+		var why := Game.can_buy_animal(k)
+		_row(box, Game.item_icon("animal_" + k), "%s %d เหรียญ  ใช้ %d ช่อง  อายุ %d วัน%s" % [d.name, d.buy, d.slots, d.days, ("\n" + why) if why != "" else ""],
+			[["ซื้อ", Game.buy_animal.bind(kind), why == ""]])
+	_header(box, "สัตว์ของฉัน (%d)" % Game.animals.size())
+	for a in Game.animals:
+		_animal_row(box, a)
+	if Game.log_lines.size() > 0:
+		_header(box, "เหตุการณ์ในฟาร์ม")
+		for l in Game.log_lines:
+			_note(box, l)
+
+func _animal_row(box: Control, a: Dictionary) -> void:
+	var d: Dictionary = Game.ANIMALS[a.kind]
+	var days_left := int((d.days * 1440.0 - a.age) / 1440.0) + 1
+	var txt := "%s  สุขภาพ %d%%  อิ่ม %d%%  เหลืออายุ %d วัน%s" % [d.name, int(a.health), int(a.food), days_left, "  ป่วย!" if a.sick else ""]
+	if d.product != "":
+		txt += "\n%s รอเก็บ %d" % [Game.item_name(d.product), int(a.product)]
+	var btns := [["ให้อาหาร", func(): Game.feed(a)]]
+	if a.sick:
+		btns.append(["รักษา", func(): Game.cure(a)])
+	if d.product != "":
+		btns.append(["เก็บ", func(): Game.collect(a), a.product >= 1.0])
+	btns.append(["ขาย %d" % Game.animal_price(a), Game.sell_animal.bind(a)])
+	_row(box, Game.item_icon("animal_" + a.kind), txt, btns)
+
+func open_animal(a: Dictionary) -> void:
+	open_sheet(Game.ANIMALS[a.kind].name, _build_animal.bind(a), true)
+
+func _build_animal(box: Control, a: Dictionary) -> void:
+	if not a in Game.animals:
+		_note(box, "ตัวนี้ไม่อยู่แล้ว")
+		return
+	_animal_row(box, a)
+	var feed: String = Game.ANIMALS[a.kind].feed
+	_note(box, "อาหาร: %s (มี %d)   ยารักษา (มี %d)  ซื้อได้ที่ร้านเมล็ดพันธุ์" % [Game.item_name(feed), Game.count(feed), Game.count("medicine")])
+
+# ================================================================ fishing
+
+var _fish_state := ""     # "" / wait / bite / reel
+var _fish_t := 0.0
+var _fish_pos := 0.0
+var _fish_dir := 1.0
+var _fish_zone := 0.4
+var _fish_label: Label
+var _fish_bar: Control
+var _fish_green: ColorRect
+var _fish_mark: ColorRect
+var _fish_btn: Button
+
+func _build_fish_box() -> void:
+	fish_box = VBoxContainer.new()
+	fish_box.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	fish_box.offset_top = 80
+	fish_box.offset_left = -110
+	fish_box.offset_right = 110
+	fish_box.visible = false
+	root.add_child(fish_box)
+	_fish_label = _outlined(Label.new(), 11, "#ffffff")
+	_fish_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	fish_box.add_child(_fish_label)
+	_fish_bar = ColorRect.new()
+	_fish_bar.color = Color("#1e2e5e")
+	_fish_bar.custom_minimum_size = Vector2(220, 12)
+	fish_box.add_child(_fish_bar)
+	_fish_green = ColorRect.new()
+	_fish_green.color = Color("#7fd860")
+	_fish_bar.add_child(_fish_green)
+	_fish_mark = ColorRect.new()
+	_fish_mark.color = Color("#ffe066")
+	_fish_mark.size = Vector2(3, 16)
+	_fish_bar.add_child(_fish_mark)
+	_fish_btn = _text_button("ดึง!", _fish_pull)
+	_fish_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	fish_box.add_child(_fish_btn)
+
+func _fish_cast() -> void:
+	if _fish_state != "":
+		return
+	if not main.start_fishing():
+		return
+	_fish_state = "wait"
+	_fish_t = randf_range(2.0, 5.0)
+	fish_box.visible = true
+	_fish_bar.visible = false
+	_fish_label.text = "รอปลากินเบ็ด... (เหยื่อเหลือ %d)" % Game.count("bait")
+	spot_btn.disabled = true
+
+func _fish_process(delta: float) -> void:
+	if _fish_state == "":
+		return
+	_fish_t -= delta
+	match _fish_state:
+		"wait":
+			if _fish_t <= 0.0:
+				_fish_state = "bite"
+				_fish_t = 1.2
+				_fish_label.text = "ปลากินเบ็ด! กดดึงเร็ว!"
+				main.bobber_bite(true)
+		"bite":
+			if _fish_t <= 0.0:
+				_fish_end("ปลาหลุดไปแล้ว ช้าไปนิด")
+		"reel":
+			_fish_pos += _fish_dir * delta * 1.1
+			if _fish_pos > 1.0 or _fish_pos < 0.0:
+				_fish_dir = -_fish_dir
+				_fish_pos = clampf(_fish_pos, 0.0, 1.0)
+			_fish_mark.position = Vector2(_fish_pos * 217.0, -2)
+			if _fish_t <= 0.0:
+				_fish_end("สายขาด! ปลาหนีไปแล้ว")
+
+func _fish_pull() -> void:
+	match _fish_state:
+		"bite":
+			_fish_state = "reel"
+			_fish_t = 4.0
+			_fish_pos = 0.0
+			_fish_dir = 1.0
+			_fish_zone = randf_range(0.15, 0.7)
+			_fish_green.position = Vector2(_fish_zone * 220.0, 0)
+			_fish_green.size = Vector2(0.18 * 220.0, 12)
+			_fish_bar.visible = true
+			_fish_label.text = "กดดึงตอนแถบเหลืองอยู่ในช่องเขียว"
+			main.bobber_bite(false)
+		"reel":
+			if _fish_pos >= _fish_zone and _fish_pos <= _fish_zone + 0.18:
+				var f := Game.roll_fish()
+				Game.add_item(f, 1)
+				_fish_end("ได้%s! (ขายได้ %d)" % [Game.item_name(f), Game.ITEMS[f].sell])
+				main.player.say("ได้%sแล้ว!" % Game.item_name(f))
+			else:
+				_fish_end("พลาด ปลาหนีไปแล้ว")
+		"wait":
+			_fish_end("ดึงเร็วไป ปลาตกใจหนี")
+
+func _fish_end(msg: String) -> void:
+	_fish_state = ""
+	show_toast(msg)
+	fish_box.visible = false
+	spot_btn.disabled = false
+	main.stop_fishing()
+
+# ================================================================ jail
+
+func _build_jail_box() -> void:
+	jail_box = VBoxContainer.new()
+	jail_box.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	jail_box.offset_top = 84
+	jail_box.offset_left = -130
+	jail_box.offset_right = 130
+	jail_box.visible = false
+	root.add_child(jail_box)
+	var l := _outlined(Label.new(), 12, "#ff7b8a")
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	jail_box.add_child(l)
+	var note := _outlined(Label.new(), 10, "#ffffff")
+	note.text = "ระบบส่งเข้ากรงอัตโนมัติเมื่อต่อยกันบ่อย และปล่อยเองเมื่อครบเวลา"
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	jail_box.add_child(note)
+	var b := _text_button("ประกันตัว %d เหรียญ" % Game.BAIL, Game.pay_bail)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	jail_box.add_child(b)
+
+# ================================================================ helpers
 
 func _make_theme() -> Theme:
 	var th := Theme.new()
@@ -97,18 +934,18 @@ func _make_theme() -> Theme:
 	ThemeDB.fallback_font_size = 10
 	th.default_font = f
 	th.default_font_size = 10
-	# compact arrow buttons for wardrobe rows
+	# compact buttons for rows and tools
 	th.set_type_variation("SmallButton", "Button")
-	for st in ["normal", "hover", "pressed", "focus"]:
+	for st in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
 		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color("#8fe3b8") if st != "pressed" else Color("#5fc796")
+		sb.bg_color = {"pressed": Color("#5fc796"), "hover_pressed": Color("#5fc796"), "disabled": Color("#c2b8bf")}.get(st, Color("#8fe3b8"))
 		sb.border_color = Color("#3b2d3f")
 		sb.set_border_width_all(1)
 		sb.set_corner_radius_all(3)
 		sb.content_margin_left = 5
 		sb.content_margin_right = 5
-		sb.content_margin_top = 0
-		sb.content_margin_bottom = 1
+		sb.content_margin_top = 1
+		sb.content_margin_bottom = 2
 		if st == "focus":
 			sb.draw_center = false
 			sb.border_color = Color(0, 0, 0, 0)
@@ -119,9 +956,14 @@ func _make_theme() -> Theme:
 	th.set_stylebox("hover", "Button", n)
 	th.set_stylebox("focus", "Button", StyleBoxEmpty.new())
 	th.set_stylebox("pressed", "Button", p)
+	var dis := _style("ui_button_mint_normal")
+	dis.modulate_color = Color(0.75, 0.75, 0.75)
+	th.set_stylebox("disabled", "Button", dis)
 	th.set_color("font_color", "Button", Color("#3b2d3f"))
 	th.set_color("font_hover_color", "Button", Color("#3b2d3f"))
 	th.set_color("font_pressed_color", "Button", Color("#3b2d3f"))
+	th.set_color("font_hover_pressed_color", "Button", Color("#3b2d3f"))
+	th.set_color("font_disabled_color", "Button", Color("#5a4e5e"))
 	th.set_color("font_color", "Label", Color("#3b2d3f"))
 	var le := StyleBoxFlat.new()
 	le.bg_color = Color("#f2ece8")
@@ -133,13 +975,27 @@ func _make_theme() -> Theme:
 	th.set_stylebox("normal", "LineEdit", le)
 	th.set_stylebox("focus", "LineEdit", le)
 	th.set_color("font_color", "LineEdit", Color("#3b2d3f"))
+	# scrollbar
+	var grab := StyleBoxFlat.new()
+	grab.bg_color = Color("#ff7b8a")
+	grab.set_corner_radius_all(3)
+	grab.content_margin_left = 3
+	grab.content_margin_right = 3
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color("#f6bfa0")
+	track.set_corner_radius_all(3)
+	track.content_margin_left = 3
+	track.content_margin_right = 3
+	for st in ["grabber", "grabber_highlight", "grabber_pressed"]:
+		th.set_stylebox(st, "VScrollBar", grab)
+	th.set_stylebox("scroll", "VScrollBar", track)
 	return th
 
 func _style(tex: String) -> StyleBoxTexture:
 	var s := StyleBoxTexture.new()
 	s.texture = Catalog.ui(tex)
-	s.texture_margin_left = 12
-	s.texture_margin_right = 12
+	s.texture_margin_left = 10
+	s.texture_margin_right = 10
 	s.texture_margin_top = 10
 	s.texture_margin_bottom = 12
 	s.content_margin_left = 8
@@ -148,16 +1004,19 @@ func _style(tex: String) -> StyleBoxTexture:
 	s.content_margin_bottom = 6
 	return s
 
+func _outlined(l: Label, size: int, color: String) -> Label:
+	l.add_theme_color_override("font_color", Color(color))
+	l.add_theme_color_override("font_outline_color", Color("#3b2d3f"))
+	l.add_theme_constant_override("outline_size", 3)
+	l.add_theme_font_size_override("font_size", size)
+	return l
+
 func _money(parent: Control, icon: String) -> Label:
 	var t := TextureRect.new()
 	t.texture = Catalog.ui(icon)
 	t.stretch_mode = TextureRect.STRETCH_KEEP
 	parent.add_child(t)
-	var l := Label.new()
-	l.add_theme_color_override("font_color", Color("#ffffff"))
-	l.add_theme_color_override("font_outline_color", Color("#3b2d3f"))
-	l.add_theme_constant_override("outline_size", 3)
-	l.add_theme_font_size_override("font_size", 12)
+	var l := _outlined(Label.new(), 12, "#ffffff")
 	l.custom_minimum_size.x = 40
 	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	parent.add_child(l)
@@ -199,7 +1058,7 @@ func _panel(w: int, h: int) -> NinePatchRect:
 	p.add_child(close)
 	return p
 
-# ---------- chat / emote ----------
+# ================================================================ chat / emote
 
 func _open_chat() -> void:
 	chat_edit.visible = not chat_edit.visible
@@ -215,16 +1074,20 @@ func _send_chat(t: String) -> void:
 func _toggle_emotes() -> void:
 	emote_box.visible = not emote_box.visible
 
-# ---------- wardrobe ----------
+func _unhandled_key_input(e: InputEvent) -> void:
+	if e.pressed and not e.echo and (e as InputEventKey).physical_keycode == KEY_ENTER and not chat_edit.visible:
+		_open_chat()
+		get_viewport().set_input_as_handled()
+
+# ================================================================ wardrobe (only clothes you own)
 
 func _build_wardrobe() -> Control:
 	var p := _panel(330, 250)
 	var title := Label.new()
-	title.text = "ตู้เสื้อผ้า"
+	title.text = "ตู้เสื้อผ้า (ชุดที่มี)"
 	title.add_theme_font_size_override("font_size", 12)
 	title.position = Vector2(16, 10)
 	p.add_child(title)
-	# preview area (character drawn 2x)
 	var holder := Control.new()
 	holder.position = Vector2(68, 180)
 	holder.scale = Vector2(2, 2)
@@ -246,13 +1109,19 @@ func _build_wardrobe() -> Control:
 	_name_edit.max_length = 16
 	_name_edit.text_changed.connect(func(t): main.player.display_name = t; _preview.display_name = t)
 	box.add_child(_name_edit)
-	_row(box, "เพศ", "sex")
+	_ward_row(box, "เพศ", "sex")
 	for s in Catalog.SLOTS:
-		_row(box, Catalog.SLOT_TH[s], s)
-	_row(box, "สีผม", "tint")
+		_ward_row(box, Catalog.SLOT_TH[s], s)
+	_ward_row(box, "สีผม", "tint")
+	var hint := Label.new()
+	hint.text = "ซื้อชุดเพิ่มที่ร้านเสื้อผ้า ร้านทำผม และบูติก VIP"
+	hint.add_theme_color_override("font_color", Color("#5a4e5e"))
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.custom_minimum_size.x = 176
+	box.add_child(hint)
 	return p
 
-func _row(box: VBoxContainer, title: String, key: String) -> void:
+func _ward_row(box: VBoxContainer, title: String, key: String) -> void:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 2)
 	var t := Label.new()
@@ -279,10 +1148,10 @@ func _cycle(key: String, d: int) -> void:
 		pl.sex = "female" if pl.sex == "male" else "male"
 		pl.outfit = Catalog.default_outfit(pl.sex)
 	elif key == "tint":
-		var i := Catalog.HAIR_TINTS.find(pl.hair_tint)
-		pl.hair_tint = Catalog.HAIR_TINTS[(i + d + Catalog.HAIR_TINTS.size()) % Catalog.HAIR_TINTS.size()]
+		var i: int = Game.tints.find(Catalog.HAIR_TINTS.find(pl.hair_tint))
+		pl.hair_tint = Catalog.HAIR_TINTS[Game.tints[(i + d + Game.tints.size()) % Game.tints.size()]]
 	else:
-		var lst: Array = Catalog.items[pl.sex][key]
+		var lst: Array = Catalog.items[pl.sex][key].filter(func(x): return Game.owns(x))
 		if lst.is_empty():
 			return
 		var cur: String = pl.outfit.get(key, "")
@@ -299,15 +1168,18 @@ func _sync_wardrobe() -> void:
 	for s in Catalog.SLOTS:
 		_ward_labels[s].text = Catalog.item_name(pl.outfit.get(s, ""))
 	_ward_labels["tint"].text = "แบบที่ %d" % (Catalog.HAIR_TINTS.find(pl.hair_tint) + 1)
+	main.save_player()
+	refresh_money()
 
 func _open_wardrobe() -> void:
 	map_panel.visible = false
+	sheet.visible = false
 	wardrobe.visible = not wardrobe.visible
 	if wardrobe.visible:
 		_name_edit.text = main.player.display_name
 		_sync_wardrobe()
 
-# ---------- map ----------
+# ================================================================ map (travel)
 
 var _map_tex: TextureRect
 var _map_spots: Control
@@ -329,7 +1201,7 @@ func _build_map() -> Control:
 	p.add_child(_map_spots)
 	_map_info = Label.new()
 	_map_info.position = Vector2(22, 288)
-	_map_info.size = Vector2(256, 30)
+	_map_info.size = Vector2(170, 30)
 	_map_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	p.add_child(_map_info)
 	var sw := _text_button("ประเทศ / เมือง", func():
@@ -363,19 +1235,32 @@ func _show_map() -> void:
 		var spot: Dictionary = s
 		b.pressed.connect(func(): _pick_spot(spot))
 		_map_spots.add_child(b)
+		# mark where the player is
+		if main.MAP_ZONE.get(s.get("id", ""), "") == main.zone or (_map_mode == "country" and s.get("id", "") == "city_metropolis"):
+			var mk := _outlined(Label.new(), 10, "#ffe066")
+			mk.text = "คุณอยู่ที่นี่"
+			mk.position = Vector2(r[0] + 2, r[1] + 2)
+			mk.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_map_spots.add_child(mk)
 	_map_info.text = "แตะโซนเพื่อเดินทาง" if _map_mode == "city" else "แตะเมืองเพื่อดูข้อมูล"
 
 func _pick_spot(s: Dictionary) -> void:
 	var nm: String = s.get("name_th", "")
+	var id: String = s.get("id", "")
 	if s.get("status", "") == "locked":
 		_map_info.text = "%s: ยังไม่เปิด" % nm
-	elif s.get("id", "") in ["zone_downtown", "city_metropolis"]:
+	elif id == "city_metropolis":
 		_map_info.text = "%s: คุณอยู่ที่นี่" % nm
-	else:
-		_map_info.text = "%s: เปิดเร็วๆ นี้" % nm
+	elif main.MAP_ZONE.has(id):
+		if main.MAP_ZONE[id] == main.zone:
+			_map_info.text = "%s: คุณอยู่ที่นี่" % nm
+		else:
+			map_panel.visible = false
+			main.travel(main.MAP_ZONE[id])
 
 func _open_map() -> void:
 	wardrobe.visible = false
+	sheet.visible = false
 	map_panel.visible = not map_panel.visible
 	if map_panel.visible:
 		_show_map()

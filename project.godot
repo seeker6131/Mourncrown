@@ -27,6 +27,7 @@ textures/canvas_textures/default_texture_filter=0
 [autoload]
 
 Catalog="*res://scripts/catalog.gd"
+Game="*res://scripts/game.gd"
 
 [input_devices]
 
