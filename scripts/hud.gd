@@ -220,15 +220,15 @@ func on_zone_changed() -> void:
 
 func _build_person_menu() -> void:
 	person_menu = PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color("#fff4e8")
-	sb.border_color = Color("#3b2d3f")
-	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(4)
-	sb.content_margin_left = 4
-	sb.content_margin_right = 4
-	sb.content_margin_top = 2
-	sb.content_margin_bottom = 3
+	var sb := _style("ui_panel_window_normal")
+	sb.texture_margin_left = 14
+	sb.texture_margin_right = 14
+	sb.texture_margin_top = 14
+	sb.texture_margin_bottom = 14
+	sb.content_margin_left = 8
+	sb.content_margin_right = 8
+	sb.content_margin_top = 6
+	sb.content_margin_bottom = 7
 	person_menu.add_theme_stylebox_override("panel", sb)
 	person_menu.visible = false
 	var v := VBoxContainer.new()
@@ -322,9 +322,9 @@ func use_spot() -> void:
 	if sp.is_empty():
 		return
 	match sp[1]:
-		"shop_clothes": open_sheet("ร้านเสื้อผ้า (เหรียญ)", _build_clothes_shop.bind(["top", "bottom", "shoes"], false))
+		"shop_clothes": open_sheet("ร้านเสื้อผ้า (เหรียญ)", _build_clothes_shop.bind(["top", "bottom", "shoes", "hat", "glasses", "back", "bubble"], false))
 		"salon": open_sheet("ร้านทำผม", _build_salon)
-		"vip_shop": open_sheet("บูติก VIP (โกลด์)", _build_clothes_shop.bind(["hair", "top", "bottom", "shoes"], true))
+		"vip_shop": open_sheet("บูติก VIP (โกลด์)", _build_clothes_shop.bind(["hair", "top", "bottom", "shoes", "hat", "glasses", "back", "bubble"], true))
 		"atm": open_sheet("ตู้ ATM", _build_atm)
 		"bus": _open_map()
 		"lotto": open_sheet("ร้านหวย (ใช้เหรียญในเกมเท่านั้น)", _build_lotto, true)
@@ -394,7 +394,9 @@ func _row(box: Control, icon: Texture2D, text: String, buttons := []) -> HBoxCon
 	h.add_theme_constant_override("separation", 4)
 	var t := TextureRect.new()
 	t.custom_minimum_size = Vector2(32, 24)
-	t.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	# small icons stay pixel-sharp, big ones (wings, chat bubbles) shrink to fit
+	t.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED if icon and icon.get_width() <= 32 and icon.get_height() <= 24 else TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	t.texture = icon
 	h.add_child(t)
 	var l := Label.new()
@@ -433,16 +435,19 @@ func _header(box: Control, text: String) -> void:
 # ================================================================ shops
 
 func clothes_icon(id: String, sex := "") -> Texture2D:
+	if Catalog.bubbles.has(id):
+		return Catalog.tex(S + "ui/bubbles/%s.png" % id)
 	if sex == "":
-		sex = "female" if id in Catalog.items.female.get(id.get_slice("_", 0), []) else "male"
+		sex = "female" if id in Catalog.items.female.get(Catalog.slot_of(id), []) else "male"
 	var t := Catalog.tex("%soutfit/%s_idle_south.png" % [S, id])
 	if t == null:
 		return null
 	var at := AtlasTexture.new()
 	at.atlas = t
-	var slot := id.get_slice("_", 0)
-	var y: int = {"hair": 2, "top": 22, "bottom": 34, "shoes": 42}.get(slot, 0)
-	at.region = Rect2(8, y, 32, 24)
+	var slot := Catalog.slot_of(id)
+	var y: int = {"hair": 2, "top": 22, "bottom": 34, "shoes": 42, "hat": 0, "glasses": 8, "back": 16}.get(slot, 0)
+	var bb := t.get_image().get_used_rect() if slot in Catalog.OPTIONAL else Rect2i(8, y, 32, 24)
+	at.region = Rect2(bb) if slot in Catalog.OPTIONAL else Rect2(8, y, 32, 24)
 	return at
 
 func _price_text(id: String) -> String:
@@ -453,14 +458,17 @@ func _build_clothes_shop(box: Control, slots: Array, premium: bool) -> void:
 	var pl: Avatar = main.player
 	_note(box, "สินค้าสำหรับตัวละคร%s (เปลี่ยนเพศได้ที่ปุ่มแต่งตัว)  ชุดแพงเพิ่มเสน่ห์มากกว่า" % ("ชาย" if pl.sex == "male" else "หญิง"))
 	for slot in slots:
+		var here: Array = Catalog.items[pl.sex][slot].filter(func(x): return (x in Game.PREMIUM) == premium)
+		if here.is_empty():
+			continue
 		_header(box, Catalog.SLOT_TH[slot])
-		for id in Catalog.items[pl.sex][slot]:
-			if (id in Game.PREMIUM) != premium:
-				continue
+		for id in here:
 			var item: String = id
 			var wearing: bool = pl.outfit.get(slot, "") == id
 			var btns := []
-			if Game.owns(id):
+			if Game.owns(id) and wearing and slot in Catalog.OPTIONAL:
+				btns.append(["ถอด", func(): _take_off(slot)])
+			elif Game.owns(id):
 				btns.append(["ใส่อยู่" if wearing else "ใส่", func(): _wear(item), not wearing])
 			else:
 				btns.append(["ซื้อ", func(): Game.buy_clothes(item)])
@@ -468,8 +476,14 @@ func _build_clothes_shop(box: Control, slots: Array, premium: bool) -> void:
 
 func _wear(id: String) -> void:
 	var pl: Avatar = main.player
-	pl.outfit[id.get_slice("_", 0)] = id
+	pl.outfit[Catalog.slot_of(id)] = id
 	pl.refresh()
+	main.save_player()
+	refresh_money()
+
+func _take_off(slot: String) -> void:
+	main.player.outfit.erase(slot)
+	main.player.refresh()
 	main.save_player()
 	refresh_money()
 
@@ -915,8 +929,8 @@ var _fish_dir := 1.0
 var _fish_zone := 0.4
 var _fish_label: Label
 var _fish_bar: Control
-var _fish_green: ColorRect
-var _fish_mark: ColorRect
+var _fish_green: NinePatchRect
+var _fish_mark: TextureRect
 var _fish_btn: Button
 
 func _build_fish_box() -> void:
@@ -930,16 +944,27 @@ func _build_fish_box() -> void:
 	_fish_label = _outlined(Label.new(), 11, "#ffffff")
 	_fish_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	fish_box.add_child(_fish_label)
-	_fish_bar = ColorRect.new()
-	_fish_bar.color = Color("#1e2e5e")
-	_fish_bar.custom_minimum_size = Vector2(220, 12)
-	fish_box.add_child(_fish_bar)
-	_fish_green = ColorRect.new()
-	_fish_green.color = Color("#7fd860")
+	var meter := NinePatchRect.new()
+	meter.texture = Catalog.ui("ui_fish_meter_normal")
+	meter.patch_margin_left = 10
+	meter.patch_margin_right = 10
+	meter.patch_margin_top = 8
+	meter.patch_margin_bottom = 8
+	meter.custom_minimum_size = Vector2(232, 22)
+	fish_box.add_child(meter)
+	_fish_bar = Control.new()     # the 220x12 play area inside the meter frame
+	_fish_bar.position = Vector2(6, 5)
+	_fish_bar.size = Vector2(220, 12)
+	meter.add_child(_fish_bar)
+	_fish_green = NinePatchRect.new()
+	_fish_green.texture = Catalog.ui("ui_fish_zone_normal")
+	_fish_green.patch_margin_left = 4
+	_fish_green.patch_margin_right = 4
+	_fish_green.patch_margin_top = 3
+	_fish_green.patch_margin_bottom = 3
 	_fish_bar.add_child(_fish_green)
-	_fish_mark = ColorRect.new()
-	_fish_mark.color = Color("#ffe066")
-	_fish_mark.size = Vector2(3, 16)
+	_fish_mark = TextureRect.new()
+	_fish_mark.texture = Catalog.ui("ui_fish_marker_normal")
 	_fish_bar.add_child(_fish_mark)
 	_fish_btn = _text_button("ดึง!", _fish_pull)
 	_fish_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -953,7 +978,7 @@ func _fish_cast() -> void:
 	_fish_state = "wait"
 	_fish_t = randf_range(2.0, 5.0)
 	fish_box.visible = true
-	_fish_bar.visible = false
+	_fish_bar.get_parent().visible = false
 	_fish_label.text = "รอปลากินเบ็ด... (เหยื่อเหลือ %d)" % Game.count("bait")
 	spot_btn.disabled = true
 
@@ -976,7 +1001,7 @@ func _fish_process(delta: float) -> void:
 			if _fish_pos > 1.0 or _fish_pos < 0.0:
 				_fish_dir = -_fish_dir
 				_fish_pos = clampf(_fish_pos, 0.0, 1.0)
-			_fish_mark.position = Vector2(_fish_pos * 217.0, -2)
+			_fish_mark.position = Vector2(_fish_pos * 220.0 - _fish_mark.size.x / 2, -12)
 			if _fish_t <= 0.0:
 				_fish_end("สายขาด! ปลาหนีไปแล้ว")
 
@@ -990,7 +1015,7 @@ func _fish_pull() -> void:
 			_fish_zone = randf_range(0.15, 0.7)
 			_fish_green.position = Vector2(_fish_zone * 220.0, 0)
 			_fish_green.size = Vector2(0.18 * 220.0, 12)
-			_fish_bar.visible = true
+			_fish_bar.get_parent().visible = true
 			_fish_label.text = "กดดึงตอนแถบเหลืองอยู่ในช่องเขียว"
 			main.bobber_bite(false)
 		"reel":
@@ -1043,18 +1068,20 @@ func _make_theme() -> Theme:
 	# compact buttons for rows and tools
 	th.set_type_variation("SmallButton", "Button")
 	for st in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = {"pressed": Color("#5fc796"), "hover_pressed": Color("#5fc796"), "disabled": Color("#c2b8bf")}.get(st, Color("#8fe3b8"))
-		sb.border_color = Color("#3b2d3f")
-		sb.set_border_width_all(1)
-		sb.set_corner_radius_all(3)
-		sb.content_margin_left = 5
-		sb.content_margin_right = 5
-		sb.content_margin_top = 1
-		sb.content_margin_bottom = 2
 		if st == "focus":
-			sb.draw_center = false
-			sb.border_color = Color(0, 0, 0, 0)
+			th.set_stylebox(st, "SmallButton", StyleBoxEmpty.new())
+			continue
+		var sb := _style("ui_button_mint_pressed" if st in ["pressed", "hover_pressed"] else "ui_button_mint_normal")
+		sb.texture_margin_left = 8
+		sb.texture_margin_right = 8
+		sb.texture_margin_top = 8
+		sb.texture_margin_bottom = 9
+		sb.content_margin_left = 6
+		sb.content_margin_right = 6
+		sb.content_margin_top = 2
+		sb.content_margin_bottom = 4
+		if st == "disabled":
+			sb.modulate_color = Color(0.7, 0.68, 0.7)
 		th.set_stylebox(st, "SmallButton", sb)
 	var n := _style("ui_button_mint_normal")
 	var p := _style("ui_button_mint_pressed")
@@ -1071,25 +1098,25 @@ func _make_theme() -> Theme:
 	th.set_color("font_hover_pressed_color", "Button", Color("#3b2d3f"))
 	th.set_color("font_disabled_color", "Button", Color("#5a4e5e"))
 	th.set_color("font_color", "Label", Color("#3b2d3f"))
-	var le := StyleBoxFlat.new()
-	le.bg_color = Color("#f2ece8")
-	le.border_color = Color("#3b2d3f")
-	le.set_border_width_all(1)
-	le.set_corner_radius_all(4)
-	le.content_margin_left = 6
-	le.content_margin_right = 6
+	var le := _style("ui_nametag_pink_normal")
+	le.texture_margin_left = 10
+	le.texture_margin_right = 10
+	le.texture_margin_top = 8
+	le.texture_margin_bottom = 8
+	le.content_margin_left = 8
+	le.content_margin_right = 8
 	th.set_stylebox("normal", "LineEdit", le)
 	th.set_stylebox("focus", "LineEdit", le)
 	th.set_color("font_color", "LineEdit", Color("#3b2d3f"))
 	# scrollbar
-	var grab := StyleBoxFlat.new()
-	grab.bg_color = Color("#ff7b8a")
-	grab.set_corner_radius_all(3)
+	var grab := _style("ui_bar_green_normal")
+	grab.texture_margin_left = 4
+	grab.texture_margin_right = 4
+	grab.texture_margin_top = 6
+	grab.texture_margin_bottom = 6
 	grab.content_margin_left = 3
 	grab.content_margin_right = 3
-	var track := StyleBoxFlat.new()
-	track.bg_color = Color("#f6bfa0")
-	track.set_corner_radius_all(3)
+	var track := StyleBoxEmpty.new()
 	track.content_margin_left = 3
 	track.content_margin_right = 3
 	for st in ["grabber", "grabber_highlight", "grabber_pressed"]:
@@ -1258,11 +1285,17 @@ func _cycle(key: String, d: int) -> void:
 		pl.hair_tint = Catalog.HAIR_TINTS[Game.tints[(i + d + Game.tints.size()) % Game.tints.size()]]
 	else:
 		var lst: Array = Catalog.items[pl.sex][key].filter(func(x): return Game.owns(x))
+		if key in Catalog.OPTIONAL:
+			lst.push_front("")   # "" = not wearing anything there
 		if lst.is_empty():
 			return
 		var cur: String = pl.outfit.get(key, "")
 		var i := lst.find(cur)
-		pl.outfit[key] = lst[(i + d + lst.size()) % lst.size()]
+		var pick: String = lst[(i + d + lst.size()) % lst.size()]
+		if pick == "":
+			pl.outfit.erase(key)
+		else:
+			pl.outfit[key] = pick
 	pl.refresh()
 	_sync_wardrobe()
 
@@ -1272,7 +1305,8 @@ func _sync_wardrobe() -> void:
 	_preview.refresh()
 	_ward_labels["sex"].text = "ชาย" if pl.sex == "male" else "หญิง"
 	for s in Catalog.SLOTS:
-		_ward_labels[s].text = Catalog.item_name(pl.outfit.get(s, ""))
+		var it: String = pl.outfit.get(s, "")
+		_ward_labels[s].text = Catalog.item_name(it) if it != "" else "ไม่ใส่"
 	_ward_labels["tint"].text = "แบบที่ %d" % (Catalog.HAIR_TINTS.find(pl.hair_tint) + 1)
 	main.save_player()
 	refresh_money()
@@ -1330,10 +1364,8 @@ func _show_map() -> void:
 		b.position = Vector2(r[0], r[1])
 		b.size = Vector2(r[2], r[3])
 		var empty := StyleBoxEmpty.new()
-		var hl := StyleBoxFlat.new()
-		hl.bg_color = Color(1, 1, 1, 0.18)
-		hl.border_color = Color("#ffe066")
-		hl.set_border_width_all(2)
+		var hl := _style("ui_nametag_pink_normal")
+		hl.modulate_color = Color(1, 1, 1, 0.45)
 		for st in ["normal", "focus"]:
 			b.add_theme_stylebox_override(st, empty)
 		b.add_theme_stylebox_override("hover", hl)

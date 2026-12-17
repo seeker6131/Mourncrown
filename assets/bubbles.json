@@ -1,0 +1,212 @@
+{
+ "bubble_cloud": {
+  "name": "ฟองเมฆปุย",
+  "margins": {
+   "left": 52,
+   "right": 23,
+   "top": 15,
+   "bottom": 24
+  },
+  "size": [
+   96,
+   62
+  ],
+  "inside": [
+   17,
+   13,
+   74,
+   39
+  ],
+  "text": "#453b2f",
+  "particle": "puff"
+ },
+ "bubble_heart": {
+  "name": "ฟองหัวใจ",
+  "margins": {
+   "left": 27,
+   "right": 10,
+   "top": 16,
+   "bottom": 19
+  },
+  "size": [
+   70,
+   57
+  ],
+  "inside": [
+   8,
+   14,
+   61,
+   39
+  ],
+  "text": "#3b3526",
+  "particle": "heart"
+ },
+ "bubble_star": {
+  "name": "ฟองดาวทอง",
+  "margins": {
+   "left": 50,
+   "right": 10,
+   "top": 12,
+   "bottom": 19
+  },
+  "size": [
+   90,
+   62
+  ],
+  "inside": [
+   8,
+   10,
+   81,
+   44
+  ],
+  "text": "#4c4334",
+  "particle": "star"
+ },
+ "bubble_candy": {
+  "name": "ฟองลูกกวาด",
+  "margins": {
+   "left": 32,
+   "right": 9,
+   "top": 10,
+   "bottom": 15
+  },
+  "size": [
+   68,
+   49
+  ],
+  "inside": [
+   7,
+   8,
+   60,
+   35
+  ],
+  "text": "#44443b",
+  "particle": "candy"
+ },
+ "bubble_flower": {
+  "name": "ฟองดอกไม้",
+  "margins": {
+   "left": 33,
+   "right": 11,
+   "top": 12,
+   "bottom": 18
+  },
+  "size": [
+   86,
+   62
+  ],
+  "inside": [
+   9,
+   10,
+   76,
+   45
+  ],
+  "text": "#433b3b",
+  "particle": "petal"
+ },
+ "bubble_ice": {
+  "name": "ฟองน้ำแข็ง",
+  "margins": {
+   "left": 53,
+   "right": 16,
+   "top": 13,
+   "bottom": 19
+  },
+  "size": [
+   96,
+   63
+  ],
+  "inside": [
+   11,
+   11,
+   81,
+   45
+  ],
+  "text": "#454240",
+  "particle": "snow"
+ },
+ "bubble_flame": {
+  "name": "ฟองไฟลุก",
+  "margins": {
+   "left": 17,
+   "right": 12,
+   "top": 17,
+   "bottom": 15
+  },
+  "size": [
+   73,
+   61
+  ],
+  "inside": [
+   10,
+   15,
+   62,
+   47
+  ],
+  "text": "#3c372c",
+  "particle": "ember"
+ },
+ "bubble_night": {
+  "name": "ฟองราตรี",
+  "margins": {
+   "left": 29,
+   "right": 19,
+   "top": 14,
+   "bottom": 14
+  },
+  "size": [
+   94,
+   62
+  ],
+  "inside": [
+   17,
+   12,
+   76,
+   49
+  ],
+  "text": "#494343",
+  "particle": "star"
+ },
+ "bubble_vip": {
+  "name": "ฟองมงกุฎ VIP",
+  "margins": {
+   "left": 23,
+   "right": 10,
+   "top": 17,
+   "bottom": 16
+  },
+  "size": [
+   65,
+   57
+  ],
+  "inside": [
+   8,
+   15,
+   56,
+   42
+  ],
+  "text": "#3b3530",
+  "particle": "star"
+ },
+ "bubble_ocean": {
+  "name": "ฟองทะเล",
+  "margins": {
+   "left": 31,
+   "right": 13,
+   "top": 11,
+   "bottom": 16
+  },
+  "size": [
+   96,
+   64
+  ],
+  "inside": [
+   11,
+   9,
+   84,
+   49
+  ],
+  "text": "#493d2a",
+  "particle": "bubble"
+ }
+}

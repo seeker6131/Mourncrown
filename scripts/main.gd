@@ -5,7 +5,8 @@ extends Node2D
 const S := "res://assets/sprites/"
 const GROUND_TOP := 213          # top of the walkable ground (ground tiles are 147 px tall, bottom of a 360 px screen)
 const WALK_MIN_Y := 222
-const WALK_MAX_Y := 302
+const WALK_MAX_Y := 302         # default; each zone sets its own walk_max (the back of the kerb)
+var walk_max := WALK_MAX_Y
 const WORLD_W := 1280            # each zone is two 640 px screens wide
 const SPEED := 70.0
 
@@ -22,20 +23,26 @@ const LINES := {
 
 ## each zone: textures, sky colour, NPC count and the spots the player can use (x positions inside one 640 screen)
 const ZONES := {
-	"downtown": {"name": "ใจกลางเมือง", "main": "street/street_main_layer.png", "ground": "street/street_plaza_ground_tile.png", "sky": "#a8e4ff", "far": true, "npcs": 6,
-		"spots": [[94, "shop_clothes", "ร้านเสื้อผ้า"], [215, "atm", "ตู้ ATM"], [365, "salon", "ร้านทำผม"], [550, "bus", "ป้ายรถเมล์"]]},
+	"downtown": {"name": "ใจกลางเมือง", "main": "zones/zone_downtown_main.png", "ground": "zones/zone_downtown_ground.png", "sky": "#a8e4ff", "far": true, "npcs": 6,
+		"walk_max": 312, "fore_y": 322,
+		"spots": [[96, "shop_clothes", "ร้านเสื้อผ้า"], [280, "atm", "ธนาคาร (ATM)"], [446, "salon", "ร้านทำผม"], [548, "bus", "ป้ายรถเมล์"]]},
 	"park": {"name": "สวนสาธารณะ", "main": "zones/zone_park_main.png", "ground": "zones/zone_park_ground.png", "sky": "#a8e4ff", "far": true, "npcs": 4,
+		"walk_max": 310, "fore_y": 342,
 		"spots": [[188, "lotto", "ร้านหวย"], [324, "ox", "โต๊ะ OX"], [97, "bench", "ม้านั่ง"]]},
 	"fishing": {"name": "เขตตกปลา", "main": "zones/zone_fishing_main.png", "ground": "zones/zone_fishing_ground.png", "sky": "#a8e4ff", "far": true, "npcs": 2,
+		"walk_max": 300, "fore_y": 305,
 		"spots": [[100, "bait_shop", "ร้านเหยื่อ"]]},
 	"farm": {"name": "ฟาร์ม", "main": "zones/zone_farm_main.png", "ground": "zones/zone_farm_ground.png", "sky": "#c8f0ff", "far": false, "npcs": 1,
+		"walk_max": 302,
 		"spots": [[255, "farm_shop", "ร้านเมล็ดพันธุ์"], [425, "pen", "คอกสัตว์"]]},
 	"vip": {"name": "ย่านหรู VIP", "main": "zones/zone_vip_main.png", "ground": "zones/zone_vip_ground.png", "sky": "#ffe0c8", "far": true, "npcs": 2,
-		"spots": [[225, "vip_shop", "บูติก VIP"]]},
+		"walk_max": 312, "fore_y": 325,
+		"spots": [[190, "vip_shop", "บูติก VIP"]]},
 	"suburb": {"name": "ชานเมือง", "main": "zones/zone_suburb_main.png", "ground": "zones/zone_suburb_ground.png", "sky": "#a8e4ff", "far": true, "npcs": 2,
-		"spots": [[565, "house", "บ้านของฉัน"], [85, "bus", "ป้ายรถเมล์"]]},
+		"walk_max": 318, "fore_y": 332,
+		"spots": [[480, "house", "บ้านของฉัน"], [76, "bus", "ป้ายรถเมล์"]]},
 	"jail": {"name": "ห้องกรง", "main": "zones/zone_jail_main.png", "ground": "zones/zone_jail_ground.png", "sky": "#8a7f8a", "far": false, "npcs": 1,
-		"spots": []},
+		"walk_max": 302, "spots": []},
 }
 const MAP_ZONE := {"zone_downtown": "downtown", "zone_park": "park", "zone_fishing": "fishing", "zone_farm": "farm", "zone_vip": "vip", "zone_suburb": "suburb"}
 
@@ -150,19 +157,30 @@ func _build_zone(z: String) -> void:
 	_dirt_nodes.clear()
 	RenderingServer.set_default_clear_color(Color(d.sky))
 
+	walk_max = d.get("walk_max", WALK_MAX_Y)
+	# depth, back to front: far skyline → mid row (back buildings, tree line, sea) → main row → floor
+	# → foreground at the kerb, drawn over the characters
 	if d.far:
 		_add_layer(Catalog.tex(S + "street/street_far_skyline_tile.png"), Vector2(0.3, 1.0), GROUND_TOP + 4)
+	var mid := Catalog.tex(S + "zones/zone_%s_mid.png" % z)
+	if mid:
+		_add_layer(mid, Vector2(0.6, 1.0), GROUND_TOP + 4)
 	_add_layer(Catalog.tex(S + d.main), Vector2(1, 1), GROUND_TOP + 4)
+	if z == "fishing":
+		_add_fish_jumper()
 	var g := Catalog.tex(S + d.ground)
 	_add_layer(g, Vector2(1, 1), GROUND_TOP + g.get_height())
+	var fore := Catalog.tex(S + "zones/zone_%s_fore.png" % z)
+	if fore and d.has("fore_y"):
+		_add_layer(fore, Vector2(1, 1), d.fore_y, front)
 
 	if z == "farm":
 		_build_farm()
 	if z == "jail":
 		var bars := Catalog.tex(S + "zones/zone_jail_bars.png")
 		var p := Parallax2D.new()
-		p.repeat_size = Vector2(bars.get_width(), 0)
-		p.repeat_times = 30
+		p.repeat_size = Vector2(bars.get_width() * 3, 0)   # a pair of bars every 144 px, room to see between
+		p.repeat_times = 14
 		var s := Sprite2D.new()
 		s.texture = bars
 		s.centered = false
@@ -179,7 +197,7 @@ func _build_zone(z: String) -> void:
 		world.add_child(n)
 		var sx: String = ["male", "female"].pick_random()
 		n.setup(sx, Catalog.random_outfit(sx), NPC_NAMES.pick_random(), Catalog.HAIR_TINTS.pick_random() if randf() < 0.3 else Color.WHITE)
-		n.position = Vector2(randf_range(60, WORLD_W - 60), randf_range(WALK_MIN_Y, WALK_MAX_Y))
+		n.position = Vector2(randf_range(60, WORLD_W - 60), randf_range(WALK_MIN_Y, walk_max))
 		if z == "farm":
 			n.position.x = randf_range(630, 770)
 		if z == "jail":
@@ -189,7 +207,43 @@ func _build_zone(z: String) -> void:
 		npcs.append(n)
 	hud.on_zone_changed()
 
-func _add_layer(t: Texture2D, scroll: Vector2, bottom_y: int) -> void:
+## a fish that leaps out of the sea now and then (generated 9-frame jump, played once per leap)
+func _add_fish_jumper() -> void:
+	var sheet := Catalog.tex(S + "fish/fish_jump.png")
+	if not sheet:
+		return
+	var frames := SpriteFrames.new()
+	frames.add_animation("jump")
+	frames.set_animation_loop("jump", false)
+	frames.set_animation_speed("jump", 10)
+	for i in sheet.get_width() / 64:
+		var a := AtlasTexture.new()
+		a.atlas = sheet
+		a.region = Rect2(i * 64, 0, 64, 64)
+		frames.add_frame("jump", a)
+	var fish := AnimatedSprite2D.new()
+	fish.sprite_frames = frames
+	fish.centered = false
+	fish.visible = false
+	bg.add_child(fish)
+	fish.animation_finished.connect(func(): fish.visible = false)
+	var t := Timer.new()
+	t.one_shot = false
+	t.wait_time = 2.5
+	bg.add_child(t)
+	t.timeout.connect(func():
+		t.wait_time = randf_range(2.0, 5.0)
+		if fish.visible:
+			return
+		# open water only: between the bait shop and the boats of each 640 px tile
+		var x: float = [200.0, 420.0, 480.0, 620.0].pick_random() + 640.0 * randi_range(0, 1) + randf_range(-20, 20)
+		fish.position = Vector2(x - 32, GROUND_TOP - 12 - 64 + randf_range(-4, 6))
+		fish.flip_h = randf() < 0.5
+		fish.visible = true
+		fish.play("jump"))
+	t.start()
+
+func _add_layer(t: Texture2D, scroll: Vector2, bottom_y: int, parent: Node = null) -> void:
 	var p := Parallax2D.new()
 	p.scroll_scale = scroll
 	p.repeat_size = Vector2(t.get_width(), 0)
@@ -199,7 +253,7 @@ func _add_layer(t: Texture2D, scroll: Vector2, bottom_y: int) -> void:
 	s.centered = false
 	s.position = Vector2(0, bottom_y - t.get_height())
 	p.add_child(s)
-	bg.add_child(p)
+	(parent if parent else bg).add_child(p)
 
 func zone_name() -> String:
 	return ZONES[zone].name
@@ -386,7 +440,7 @@ func _update_player(delta: float) -> void:
 	if v.length() > 0.0:
 		v = v.limit_length(1.0) if target == null else v.normalized()   # a half-pushed stick walks slower
 		player.position += v * SPEED * delta
-		player.position.y = clamp(player.position.y, WALK_MIN_Y, WALK_MAX_Y)
+		player.position.y = clamp(player.position.y, WALK_MIN_Y, walk_max)
 		player.position.x = clamp(player.position.x, 16, WORLD_W - 16)
 		player.set_motion(_dir_of(v), true)
 	else:
@@ -409,7 +463,7 @@ func _update_npcs(delta: float) -> void:
 				var tx := player.position.x + randf_range(-260, 260)
 				if zone == "farm":
 					tx = randf_range(630, 770)
-				n.set_meta("target", Vector2(clamp(tx, 20, WORLD_W - 20), randf_range(WALK_MIN_Y, WALK_MAX_Y)))
+				n.set_meta("target", Vector2(clamp(tx, 20, WORLD_W - 20), randf_range(WALK_MIN_Y, walk_max)))
 				if randf() < 0.3:
 					n.say(LINES[zone].pick_random())
 			continue
@@ -464,7 +518,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			if p.distance_to(n.position + Vector2(0, -10)) < 18.0:
 				hud.open_animal(n.get_meta("data"))
 				return
-	target = Vector2(clamp(p.x, 16, WORLD_W - 16), clamp(p.y, WALK_MIN_Y, WALK_MAX_Y))
+	target = Vector2(clamp(p.x, 16, WORLD_W - 16), clamp(p.y, WALK_MIN_Y, walk_max))
 
 # ================================================================ actions called from the HUD
 
@@ -593,6 +647,7 @@ func save_player() -> void:
 
 var _bobber: Sprite2D
 var _line: Line2D
+var _rod: Sprite2D
 
 func start_fishing() -> bool:
 	if fishing or zone != "fishing":
@@ -606,10 +661,17 @@ func start_fishing() -> bool:
 	_bobber.texture = Catalog.tex(S + "fish/fish_bobber.png")
 	_bobber.position = Vector2(player.position.x + 12, 336)
 	add_child(_bobber)
+	# the rod in the player's hand, the line from its tip to the bobber
+	_rod = Sprite2D.new()
+	_rod.texture = Catalog.tex(S + "items/item_fishing_rod.png")
+	_rod.position = Vector2(10, -26)
+	player.add_child(_rod)
 	_line = Line2D.new()
-	_line.width = 1
-	_line.default_color = Color("#f2ece8")
-	_line.points = [player.position + Vector2(12, -40), _bobber.position + Vector2(0, -3)]
+	var lt := Catalog.tex(S + "fish/fish_line.png")
+	_line.texture = lt
+	_line.texture_mode = Line2D.LINE_TEXTURE_TILE
+	_line.width = lt.get_height()
+	_line.points = [player.position + Vector2(17, -33), _bobber.position + Vector2(0, -3)]
 	add_child(_line)
 	return true
 
@@ -625,6 +687,9 @@ func stop_fishing() -> void:
 	if _line:
 		_line.queue_free()
 		_line = null
+	if _rod:
+		_rod.queue_free()
+		_rod = null
 
 # ================================================================ screen
 

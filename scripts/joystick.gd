@@ -28,7 +28,7 @@ func _centre() -> Vector2:
 	return get_global_rect().get_center()
 
 func _place_knob(off: Vector2) -> void:
-	_knob.position = size / 2 - Vector2(12, 12) + off
+	_knob.position = size / 2 - _knob.texture.get_size() / 2 + off
 
 func _grab(id: int, p: Vector2) -> bool:
 	if _finger != -2 or not is_visible_in_tree():
@@ -37,7 +37,7 @@ func _grab(id: int, p: Vector2) -> bool:
 	if p.distance_to(_centre()) > 34.0:
 		return false
 	_finger = id
-	_knob.texture = Catalog.ui("ui_joystick_knob_pressed")
+	_knob.modulate = Color(0.8, 0.8, 0.8)
 	_move(p)
 	return true
 
@@ -53,7 +53,7 @@ func held() -> bool:
 func release() -> void:
 	_finger = -2
 	vector = Vector2.ZERO
-	_knob.texture = Catalog.ui("ui_joystick_knob_normal")
+	_knob.modulate = Color.WHITE
 	_place_knob(Vector2.ZERO)
 
 func _input(e: InputEvent) -> void:

@@ -63,7 +63,7 @@ func _run() -> void:
 	_touch(c + Vector2(30, 0), false)
 	print("stick moved player by ", main.player.position.x - x0, " target ", main.target)
 	# clothes shop
-	main.player.position.x = 94
+	main.player.position.x = 96
 	await wait(0.2)
 	hud.use_spot()
 	await wait(0.3)
@@ -73,8 +73,24 @@ func _run() -> void:
 	hud.refresh_sheet()
 	await wait(0.3)
 	await shot("03_bought")
+	# accessories (hat, glasses, wings) and a fancy chat bubble with its sparkles
+	hud.close_panels()
+	for id in ["hat_crown_gold", "glasses_sun_black", "wings_angel_white", "bubble_heart"]:
+		Game.owned.append(id)
+		hud._wear(id)
+	main.player.say("ปีกใหม่สวยมั้ย!")
+	main.npcs[1].outfit["bubble"] = "bubble_flame"
+	main.npcs[1].position = main.player.position + Vector2(-90, 10)
+	main.npcs[1].set_meta("wait", 99.0)
+	main.npcs[1].say("ร้อนแรงมาก!")
+	await wait(1.0)
+	await shot("03b_accessories")
+	hud.open_sheet("บูติก VIP (โกลด์)", hud._build_clothes_shop.bind(["hair", "top", "bottom", "shoes", "hat", "glasses", "back", "bubble"], true))
+	await wait(0.3)
+	await shot("03c_vip_items")
+	hud.close_panels()
 	# ATM
-	main.player.position.x = 215
+	main.player.position.x = 280
 	await wait(0.2)
 	hud.use_spot()
 	Game.atm_topup()
@@ -102,6 +118,14 @@ func _run() -> void:
 	await goto("fishing")
 	main.player.position.x = 400
 	await wait(0.3)
+	for fj in main.bg.get_children():
+		if fj is AnimatedSprite2D:
+			fj.position = Vector2(main.player.position.x + 60, main.GROUND_TOP - 76)
+			fj.visible = true
+			fj.play("jump")
+			fj.pause()
+			fj.frame = 4
+	await shot("07b_fish_jump")
 	hud.use_spot()
 	hud._fish_t = 0.01
 	await wait(0.2)

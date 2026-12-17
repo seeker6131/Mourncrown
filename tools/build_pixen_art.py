@@ -108,61 +108,14 @@ for f in sorted(os.listdir(SRC)):
         if name.startswith("item_fish_"):
             save(img, "fish/%s.png" % name[5:])
 
-# ---------------------------------------------------------------- objects (trimmed, kept for reuse)
-OBJ = {}
-for f in sorted(os.listdir(SRC)):
-    if f.startswith("obj_") and f.endswith(".png"):
-        OBJ[f[4:-4]] = load(f[:-4])
-        save(OBJ[f[4:-4]], "objects/%s" % f)
-OBJ["bus_stop"] = Image.open(os.path.join(SPR, "street", "street_obj_bus_stop.png")).convert("RGBA")
-OBJ["bus_stop"] = OBJ["bus_stop"].crop(OBJ["bus_stop"].getbbox())
+# objects, zone layers and zone floors: see tools/build_scenes.py (front-view set)
 
 
-# ---------------------------------------------------------------- zone layers 640x118, objects stand on the bottom row
 def c(h):
     return tuple(int(h[i:i + 2], 16) for i in (1, 3, 5)) + (255,)
 
 
-def layer(items, under=None):
-    img = Image.new("RGBA", (640, 118), (0, 0, 0, 0))
-    if under:
-        under(ImageDraw.Draw(img))
-    for name, cx in items:
-        o = OBJ[name]
-        if o.height > 118:
-            o = o.resize((o.width * 118 // o.height, 118), Image.NEAREST)
-        img.paste(o, (cx - o.width // 2, 118 - o.height), o)
-    return img
-
-
-def fence(col):
-    def f(d):
-        for x in range(0, 640, 10):
-            d.rectangle([x, 104, x + 2, 117], fill=c(col))
-        d.line([(0, 108), (639, 108)], fill=c(col))
-        d.line([(0, 113), (639, 113)], fill=c(col))
-    return f
-
-
-def river(d):
-    d.rectangle([0, 88, 639, 117], fill=c("#5cbcf0"))
-    for x in range(0, 640, 23):
-        d.line([(x, 96 + (x * 7) % 18), (x + 7, 96 + (x * 7) % 18)], fill=c("#a8e4ff"))
-    for x in range(0, 640, 40):
-        d.rectangle([x, 98, x + 3, 117], fill=c("#6a4630"))
-    d.line([(0, 100), (639, 100)], fill=c("#6a4630"))
-
-
-save(layer([("tree", 40), ("bench", 97), ("lamp", 140), ("lotto", 188), ("bush", 232), ("tree", 262), ("ox_table", 324), ("lamp", 382),
-            ("tree", 432), ("bench", 480), ("bush", 540), ("tree", 600)]), "zones/zone_park_main.png")
-save(layer([("tree", 22), ("greenhouse", 120), ("farmstand", 255), ("barn", 425), ("silo", 497), ("tree", 580)], fence("#f2ece8")), "zones/zone_farm_main.png")
-save(layer([("baitshop", 100), ("sailboat", 300), ("lamp", 470), ("sailboat", 560)], river), "zones/zone_fishing_main.png")
-save(layer([("palm", 60), ("boutique", 225), ("rope", 420), ("lamp", 500), ("palm", 580)]), "zones/zone_vip_main.png")
-save(layer([("bus_stop", 85), ("house1", 205), ("tree", 285), ("house2", 365), ("house3", 480), ("sale_sign", 565), ("tree", 620)], fence("#ffffff")), "zones/zone_suburb_main.png")
-save(layer([("jail_window", 145), ("bench", 340), ("clock", 493)]), "zones/zone_jail_main.png")
-
-
-# ---------------------------------------------------------------- farm plots: dry / wet (darker) / locked (grey + padlock)
+# ---------------------------------------------------------------- farm plots: dry / wet (darker) / locked (grey)
 soil = load("plot_soil")
 save(soil, "farm/farm_plot_dry.png")
 wet = soil.copy()
@@ -173,14 +126,7 @@ for y in range(wet.height):
         if a:
             px[x, y] = (int(r * 0.7), int(g * 0.65), int(b * 0.65), 255)
 save(snap(wet), "farm/farm_plot_wet.png")
-lock = soil.convert("LA").convert("RGBA")
-d = ImageDraw.Draw(lock)
-cx, cy = lock.width // 2, lock.height // 2
-d.rectangle([cx - 4, cy - 1, cx + 4, cy + 5], fill=c("#f4c430"), outline=c("#1a1423"))
-d.line([(cx - 2, cy - 1), (cx - 2, cy - 4), (cx + 2, cy - 4), (cx + 2, cy - 1)], fill=c("#1a1423"))
+lock = soil.convert("LA").convert("RGBA")   # a plot not bought yet: the same soil in grey
 save(snap(lock), "farm/farm_plot_locked.png")
 
 
-# ---------------------------------------------------------------- zone floors (640x148, repeat every 640 px)
-for z in ("farm", "fishing"):
-    save(snap(Image.open(os.path.join(SRC, "ground_%s.png" % z))), "zones/zone_%s_ground.png" % z)

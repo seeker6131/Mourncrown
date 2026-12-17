@@ -85,7 +85,7 @@ const FISH_TABLE := [["fish_tilapia", 45], ["fish_mackerel", 22], ["fish_catfish
 
 # ---------------------------------------------------------------- clothes prices
 ## premium pieces are sold for gold in the VIP shop, everything else for coins in the clothes shop / hair salon
-const PREMIUM := ["top_tuxedo_black", "bottom_suit_black", "shoes_dress_black", "top_eveningdress_red", "top_varsity_white", "top_frilly_pink", "shoes_boots_black", "hair_silver_emo", "hair_bob_pink"]
+const PREMIUM := ["bubble_vip", "bubble_flame", "bubble_night", "bubble_star", "hat_crown_gold", "wings_angel_white", "wings_angel_white_f", "wings_devil_black", "wings_devil_purple", "wings_fairy_blue", "wings_fairy_pink", "cape_wizard_blue", "top_tuxedo_black", "bottom_suit_black", "shoes_dress_black", "top_eveningdress_red", "top_varsity_white", "top_frilly_pink", "shoes_boots_black", "hair_silver_emo", "hair_bob_pink"]
 const TINT_PRICE := 60
 const VIP_PASS_GOLD := 20
 const VIP_CHARM := 60

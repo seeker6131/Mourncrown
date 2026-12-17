@@ -3,8 +3,10 @@ extends Node
 ## Registered as an autoload named Catalog
 
 const SPRITES := "res://assets/sprites/"
-const SLOTS := ["hair", "top", "bottom", "shoes"]
-const SLOT_TH := {"hair": "ผม", "top": "เสื้อ", "bottom": "ท่อนล่าง", "shoes": "รองเท้า"}
+const SLOTS := ["hair", "top", "bottom", "shoes", "hat", "glasses", "back", "bubble"]
+const SLOT_TH := {"hair": "ผม", "top": "เสื้อ", "bottom": "ท่อนล่าง", "shoes": "รองเท้า", "hat": "หมวก", "glasses": "แว่นตา", "back": "ผ้าคลุม/ปีก", "bubble": "ฟองแชท"}
+## slots that can be left empty
+const OPTIONAL := ["hat", "glasses", "back", "bubble"]
 
 ## Thai names for each piece of clothing (anything missing falls back to the file name)
 const ITEM_TH := {
@@ -24,11 +26,25 @@ const ITEM_TH := {
 	"bottom_plaid_brown": "กระโปรงสก็อต", "shoes_sneakers_red": "ผ้าใบแดง", "shoes_sneakers_white": "ผ้าใบขาว",
 	"shoes_dress_black": "รองเท้าหนัง", "shoes_maryjane_red": "แมรี่เจนแดง", "shoes_sneakers_white_f": "ผ้าใบขาว",
 	"shoes_boots_black": "บูทยาวดำ", "shoes_flats_pink": "บัลเลต์แฟลตชมพู",
+	"hat_cap_red": "หมวกแก๊ปแดง", "hat_beanie_black": "บีนนี่ดำ", "hat_cowboy_brown": "หมวกคาวบอย", "hat_crown_gold": "มงกุฎทอง",
+	"hat_beret_pink": "เบเร่ต์ชมพู", "hat_sunhat_straw": "หมวกสานริบบิ้น", "hat_catears_white": "ที่คาดหูแมว", "hat_flowercrown": "มงกุฎดอกไม้",
+	"glasses_round_black": "แว่นกลมดำ", "glasses_sun_black": "แว่นกันแดดเท่", "glasses_star_yellow": "แว่นดาวปาร์ตี้",
+	"glasses_round_gold": "แว่นกลมทอง", "glasses_heart_pink": "แว่นหัวใจชมพู", "glasses_cateye_white": "แว่นแคทอายขาว",
+	"cape_hero_red": "ผ้าคลุมฮีโร่", "cape_wizard_blue": "เสื้อคลุมพ่อมด", "cape_princess_pink": "ผ้าคลุมเจ้าหญิง", "cape_fluffy_white": "เสื้อคลุมขนฟู",
+	"wings_angel_white": "ปีกนางฟ้า", "wings_angel_white_f": "ปีกนางฟ้า", "wings_devil_black": "ปีกปีศาจดำ", "wings_devil_purple": "ปีกปีศาจม่วง",
+	"wings_fairy_blue": "ปีกภูตฟ้า", "wings_fairy_pink": "ปีกภูตชมพู",
 }
+
+## which slot a piece goes in, from its id (cape_* and wings_* share the back slot)
+static func slot_of(id: String) -> String:
+	var p := id.get_slice("_", 0)
+	return "back" if p in ["cape", "wings"] else p   # bubble_* -> "bubble"
 
 const HAIR_TINTS := [Color(1, 1, 1), Color(1.0, 0.72, 0.72), Color(0.7, 0.8, 1.0), Color(0.75, 1.0, 0.75), Color(1.0, 0.9, 0.55), Color(0.55, 0.5, 0.55)]
 
 var items := {"male": {}, "female": {}}  # sex -> slot -> Array[String]
+## chat bubble styles (a fashion item too): id -> {name, margins, size, inside, particle}
+var bubbles := {}
 var _tex_cache := {}
 
 var font: FontFile
@@ -60,11 +76,17 @@ func _ready() -> void:
 		var slot: String = a.get("slot", "")
 		if slot in SLOTS:
 			items[sex][slot].append(id.trim_suffix("_idle"))
+	var bf := FileAccess.open("res://assets/bubbles.json", FileAccess.READ)
+	if bf:
+		bubbles = JSON.parse_string(bf.get_as_text())
 	for sex in items:
+		items[sex]["bubble"] = bubbles.keys()
 		for s in SLOTS:
 			items[sex][s].sort()
 
 func item_name(id: String) -> String:
+	if bubbles.has(id):
+		return bubbles[id].name
 	return ITEM_TH.get(id, id)
 
 func default_outfit(sex: String) -> Dictionary:
@@ -76,7 +98,7 @@ func random_outfit(sex: String) -> Dictionary:
 	var o := {}
 	for s in SLOTS:
 		var lst: Array = items[sex][s]
-		if lst.size() > 0:
+		if lst.size() > 0 and (not s in OPTIONAL or randf() < 0.3):
 			o[s] = lst.pick_random()
 	return o
 
