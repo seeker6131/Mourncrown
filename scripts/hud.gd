@@ -1470,133 +1470,91 @@ func open_id_card() -> void:
 	_card_opened = Time.get_ticks_msec()
 	id_card.visible = true
 
-# ================================================================ zone picker (walk to a screen edge)
+# ================================================================ travel (map button, bus stop, walking into a screen edge)
 
 const ZONE_ORDER := ["downtown", "park", "fishing", "farm", "suburb", "vip"]
-const ZONE_BLURB := {
-	"downtown": "ร้านเสื้อผ้า ร้านทำผม ธนาคาร",
-	"park": "ม้านั่ง ร้านหวย เกม OX",
-	"fishing": "ตกปลา ร้านเหยื่อ",
-	"farm": "ปลูกผัก เลี้ยงสัตว์",
-	"suburb": "บ้านของฉัน",
-	"vip": "บูติก VIP (ต้องมีเสน่ห์หรือบัตร VIP)",
-}
-
-func open_zone_picker() -> void:
-	if Game.is_jailed():
-		show_toast("ติดกรงอยู่ ออกไม่ได้")
-		return
-	open_sheet("ไปที่ไหนดี?", _build_zone_picker)
-
-func _build_zone_picker(box: Control) -> void:
-	_note(box, "เลื่อนหาแมพ แล้วกดวาร์ปได้เลย")
-	for z in ZONE_ORDER:
-		var zz: String = z
-		var d: Dictionary = main.ZONES[z]
-		var h := HBoxContainer.new()
-		h.add_theme_constant_override("separation", 6)
-		# thumbnail: the zone's own main row (buildings) cut to a wide strip
-		var at := AtlasTexture.new()
-		at.atlas = Catalog.tex(main.S + d.main)
-		at.region = Rect2(0, 40, 640, 170)
-		var t := TextureRect.new()
-		t.texture = at
-		t.custom_minimum_size = Vector2(96, 26)
-		t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		h.add_child(t)
-		var l := Label.new()
-		l.text = "%s\n%s" % [d.name, ZONE_BLURB.get(z, "")]
-		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		h.add_child(l)
-		var b := _text_button("อยู่ที่นี่" if z == main.zone else "วาร์ป", func(): close_panels(); main.travel(zz))
-		b.theme_type_variation = "SmallButton"
-		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		b.disabled = z == main.zone
-		h.add_child(b)
-		box.add_child(h)
-
-# ================================================================ map (travel)
-
-var _map_tex: TextureRect
-var _map_spots: Control
-var _map_info: Label
-var _map_mode := "city"
-var _zones := {}
+const THUMB := Vector2(160, 90)     # zone_thumb_*.png, made by tools/build_thumbs.py from the scene layers
+const THUMB_SMALL := Vector2(144, 81)   # zone_thumb_*_small.png, so two columns fit a portrait screen
 
 func _build_map() -> Control:
-	var p := _panel(300, 330)
-	var f := FileAccess.open("res://assets/map_zones.json", FileAccess.READ)
-	if f:
-		_zones = JSON.parse_string(f.get_as_text())
-	_map_tex = TextureRect.new()
-	_map_tex.position = Vector2(22, 28)
-	_map_tex.stretch_mode = TextureRect.STRETCH_KEEP
-	p.add_child(_map_tex)
-	_map_spots = Control.new()
-	_map_spots.position = _map_tex.position
-	p.add_child(_map_spots)
-	_map_info = Label.new()
-	_map_info.position = Vector2(22, 288)
-	_map_info.size = Vector2(170, 30)
-	_map_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	p.add_child(_map_info)
-	var sw := _text_button("ประเทศ / เมือง", func():
-		_map_mode = "country" if _map_mode == "city" else "city"
-		_show_map())
-	sw.position = Vector2(196, 284)
-	p.add_child(sw)
-	return p
+	var c := Control.new()          # replaced by _open_map with a window laid out for the current orientation
+	c.visible = false
+	return c
 
-func _show_map() -> void:
-	var z: Dictionary = _zones.get(_map_mode, {})
-	_map_tex.texture = Catalog.tex("res://" + z.get("image", ""))
-	for c in _map_spots.get_children():
-		c.queue_free()
-	for s in z.get("spots", []):
-		var r: Array = s["rect"]
-		var b := Button.new()
-		b.flat = true
-		b.focus_mode = Control.FOCUS_NONE
-		b.position = Vector2(r[0], r[1])
-		b.size = Vector2(r[2], r[3])
-		var empty := StyleBoxEmpty.new()
-		var hl := _style("ui_nametag_pink_normal")
-		hl.modulate_color = Color(1, 1, 1, 0.45)
-		for st in ["normal", "focus"]:
-			b.add_theme_stylebox_override(st, empty)
-		b.add_theme_stylebox_override("hover", hl)
-		b.add_theme_stylebox_override("pressed", hl)
-		var spot: Dictionary = s
-		b.pressed.connect(func(): _pick_spot(spot))
-		_map_spots.add_child(b)
-		# mark where the player is
-		if main.MAP_ZONE.get(s.get("id", ""), "") == main.zone or (_map_mode == "country" and s.get("id", "") == "city_metropolis"):
-			var mk := _outlined(Label.new(), 10, "#ffe066")
-			mk.text = "คุณอยู่ที่นี่"
-			mk.position = Vector2(r[0] + 2, r[1] + 2)
-			mk.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			_map_spots.add_child(mk)
-	_map_info.text = "แตะโซนเพื่อเดินทาง" if _map_mode == "city" else "แตะเมืองเพื่อดูข้อมูล"
-
-func _pick_spot(s: Dictionary) -> void:
-	var nm: String = s.get("name_th", "")
-	var id: String = s.get("id", "")
-	if s.get("status", "") == "locked":
-		_map_info.text = "%s: ยังไม่เปิด" % nm
-	elif id == "city_metropolis":
-		_map_info.text = "%s: คุณอยู่ที่นี่" % nm
-	elif main.MAP_ZONE.has(id):
-		if main.MAP_ZONE[id] == main.zone:
-			_map_info.text = "%s: คุณอยู่ที่นี่" % nm
-		else:
-			map_panel.visible = false
-			main.travel(main.MAP_ZONE[id])
+func open_zone_picker() -> void:
+	if not map_panel.visible:
+		_open_map()
 
 func _open_map() -> void:
 	wardrobe.visible = false
 	sheet.visible = false
-	map_panel.visible = not map_panel.visible
 	if map_panel.visible:
-		_show_map()
+		map_panel.visible = false
+		return
+	if Game.is_jailed():
+		show_toast("ติดกรงอยู่ เก็บขยะให้ครบหรือประกันตัวก่อน")
+		return
+	var portrait: bool = get_window().size.y > get_window().size.x
+	var cols := 2 if portrait else 3
+	var rows := ceili(ZONE_ORDER.size() / float(cols))
+	var thumb := THUMB_SMALL if portrait else THUMB
+	var card := Vector2(thumb.x + 8, thumb.y + 30)
+	var w := int(cols * (card.x + 6) + 18)
+	var h := int(mini(rows, 3) * (card.y + 6) + 50)
+	var old := map_panel           # swap in a fresh window (replace_by would carry the old cards over)
+	map_panel = _panel(w, h)
+	old.add_sibling(map_panel)
+	old.queue_free()
+	var title := _outlined(Label.new(), 12, "#ffffff")
+	title.text = "ไปที่ไหนดี?  แตะเพื่อวาร์ป"
+	title.position = Vector2(16, 10)
+	map_panel.add_child(title)
+	var scroll := ScrollContainer.new()
+	scroll.position = Vector2(12, 34)
+	scroll.size = Vector2(w - 20, h - 44)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	map_panel.add_child(scroll)
+	var grid := GridContainer.new()
+	grid.columns = cols
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 6)
+	scroll.add_child(grid)
+	for z in ZONE_ORDER:
+		grid.add_child(_zone_card(z, thumb, "_small" if portrait else ""))
+	map_panel.visible = true
+
+func _zone_card(z: String, tsize: Vector2, suffix: String) -> Button:
+	var d: Dictionary = main.ZONES[z]
+	var here: bool = z == main.zone
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(tsize.x + 8, tsize.y + 30)
+	for st in ["normal", "hover", "focus", "disabled"]:
+		b.add_theme_stylebox_override(st, _style("ui_button_mint_normal"))
+	b.add_theme_stylebox_override("pressed", _style("ui_button_mint_pressed"))
+	var thumb := TextureRect.new()
+	thumb.texture = Catalog.ui("zone_thumbs/zone_thumb_" + z + suffix)
+	thumb.position = Vector2(4, 4)
+	thumb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(thumb)
+	var name := _outlined(Label.new(), 11, "#ffffff")
+	name.text = d.name
+	name.position = Vector2(4, tsize.y + 5)
+	name.size = Vector2(tsize.x, 18)
+	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(name)
+	var badge := ""
+	if here:
+		badge = "คุณอยู่ที่นี่"
+	elif z == "vip" and not Game.vip_pass and Game.charm() < Game.VIP_CHARM:
+		badge = "ต้องมีบัตร VIP"
+	if badge != "":
+		var t := _outlined(Label.new(), 10, "#ffe066" if here else "#ff7b8a")
+		t.text = badge
+		t.position = Vector2(8, 6)
+		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(t)
+	b.disabled = here
+	b.pressed.connect(func(): map_panel.visible = false; main.travel(z))
+	return b
