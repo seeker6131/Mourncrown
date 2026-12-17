@@ -148,7 +148,7 @@ func _ready() -> void:
 	emote_box.offset_bottom = -54
 	emote_box.visible = false
 	chrome.add_child(emote_box)
-	for e in [["โกรธ", "angry"], ["หัวปูด", "bump"], ["เลือดกำเดา", "nosebleed"]]:
+	for e in [["โบกมือ", "wave"], ["โกรธ", "angry"], ["หัวปูด", "bump"], ["เลือดกำเดา", "nosebleed"]]:
 		var k: String = e[1]
 		var b := _text_button(e[0], func(): main.player_emote(k); emote_box.visible = false)
 		emote_box.add_child(b)
@@ -406,6 +406,8 @@ func use_spot() -> void:
 
 func _bench() -> void:
 	# sit and chat: people nearby come over to talk
+	main.player.play_action("sit")
+	Net.emote("sit")
 	main.player.say("มานั่งคุยกันมั้ย")
 	for n in main.npcs:
 		n.set_meta("target", main.player.position + Vector2(randf_range(-50, 50), randf_range(-8, 8)))
@@ -563,16 +565,15 @@ func _build_salon(box: Control) -> void:
 	var pl: Avatar = main.player
 	for i in Catalog.HAIR_TINTS.size():
 		var idx := i
-		var img := Image.create(20, 14, false, Image.FORMAT_RGBA8)
-		img.fill(Catalog.HAIR_TINTS[i] * Color(0.8, 0.6, 0.4))
-		var sw := ImageTexture.create_from_image(img)
+		var sw := Catalog.ui("ui_swatch_normal")   # the generated colour token, shown in this colour
 		var cur := Catalog.HAIR_TINTS.find(pl.hair_tint) == i
 		var btn: Array
 		if i in Game.tints:
 			btn = ["ใช้อยู่" if cur else "ใช้", _use_tint.bind(idx), not cur]
 		else:
 			btn = ["ซื้อ", Game.buy_tint.bind(idx)]
-		_row(box, sw, "สีแบบที่ %d" % (i + 1), [btn])
+		var r := _row(box, sw, "สีแบบที่ %d" % (i + 1), [btn])
+		r.get_child(0).self_modulate = Catalog.HAIR_TINTS[i] if i > 0 else Color("#b08060")
 
 func _use_tint(idx: int) -> void:
 	main.player.hair_tint = Catalog.HAIR_TINTS[idx]
@@ -663,6 +664,8 @@ func _build_friends(box: Control) -> void:
 			[["แอบเก็บผัก", func(): Game.steal_from(f)]])
 
 func _greet(n: Avatar) -> void:
+	main.player.play_action("wave", 1.4)
+	Net.emote("wave")
 	main.player.say("หวัดดี %s!" % n.display_name)
 	Game.talk_to(n.display_name)
 	n.say(["หวัดดีจ้า", "ว่าไง", "ดีใจที่เจอนะ"].pick_random())
@@ -1503,7 +1506,7 @@ func _build_id_card() -> Control:
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	shade.add_child(card)
 	var title := _outlined(Label.new(), 10, "#ffffff")
-	title.text = "บัตรประชาชน เมือง Mourncrown"
+	title.text = "บัตรประชาชน เมือง City Life"
 	title.position = Vector2(10, 17)
 	title.size = Vector2(sz.x - 20, 20)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Closed beta deploy: the web build + server/worker.js on <WORKER>.<subdomain>.workers.dev.
 
-Uses its own D1 database, KV namespace and worker (created on the first run, reused after), so the old
-mourncrown.com game and its data are never touched. Cloudflare API credentials come from the environment
-(CF_API_TOKEN, or a proxy that adds them).
+Uses its own D1 database, KV namespace and worker (created on the first run, reused after). Cloudflare API
+credentials come from the environment (CF_API_TOKEN, or a proxy that adds them). Google sign-in needs this
+game's own OAuth client id in GOOGLE_CLIENT_ID (none yet: the beta uses guest accounts).
 
     python3 tools/deploy_cbt.py build/cbt        # after exporting the "Web" preset to build/cbt/index.html
+    python3 tools/deploy_cbt.py --worker-only    # only server/worker.js changed
 """
 import gzip
 import json
@@ -14,10 +15,10 @@ import subprocess
 import sys
 
 ACCOUNT = os.environ.get("CF_ACCOUNT", "2a23c3f4cabf7dee140f122ac5876004")
-WORKER = "mourncrown-cbt"
-D1_NAME = "mourncrown-cbt"
-KV_NAME = "mourncrown-cbt-web"
-GOOGLE_CLIENT_ID = "481032367362-eu2jvusbdcecpppgnb5gf2bp8a46664b.apps.googleusercontent.com"
+WORKER = "citylife"
+D1_NAME = "citylife"
+KV_NAME = "citylife-web"
+GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "")
 API = "https://api.cloudflare.com/client/v4/accounts/" + ACCOUNT
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -55,7 +56,7 @@ def kv_id():
     return cf("POST", "/storage/kv/namespaces", json.dumps({"title": KV_NAME}))["id"]
 
 
-def main(build):
+def main(build, worker_only=False):
     db, new_db = d1_id()
     print("D1", db, "(new)" if new_db else "")
     schema = open(os.path.join(ROOT, "server", "schema.sql")).read()
@@ -66,7 +67,7 @@ def main(build):
 
     # web files: the login script goes into index.html, big files are stored gzipped
     head = open(os.path.join(ROOT, "server", "web_head.html")).read()
-    for f in sorted(os.listdir(build)):
+    for f in ([] if worker_only else sorted(os.listdir(build))):
         p = os.path.join(build, f)
         body = open(p, "rb").read()
         key = f
@@ -103,4 +104,5 @@ def main(build):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "build", "cbt"))
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    main(args[0] if args else os.path.join(ROOT, "build", "cbt"), "--worker-only" in sys.argv)

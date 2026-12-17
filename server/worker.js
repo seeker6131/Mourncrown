@@ -1,5 +1,5 @@
-// Mourncrown online server (Cloudflare Worker): for the closed beta on <name>.workers.dev (mourncrown.com later)
-//  - serves the web build from KV (WEB): index.wasm is stored gzipped and sent as-is with content-encoding gzip
+// City Life online server (Cloudflare Worker): closed beta on citylife.<subdomain>.workers.dev
+//  - serves the web build from KV (WEB): big files are stored gzipped and unzipped on the way out
 //  - /api/auth/google: Google sign-in (ID token checked with Google), gives a session token
 //  - /api/auth/guest: a beta account without Google (only this browser keeps its token); off when GUEST = "off"
 //  - /api/me, /api/save, /api/name: the account's character name and save (opaque Godot blob)
@@ -62,7 +62,7 @@ async function account(env, req, url) {
 
 async function api(req, env, url) {
   const p = url.pathname;
-  if (p === '/api/health') return json({ ok: true, game: 'mourncrown', google: !!env.GOOGLE_CLIENT_ID });
+  if (p === '/api/health') return json({ ok: true, game: 'citylife', google: !!env.GOOGLE_CLIENT_ID });
   if (p === '/api/config') return json({ google_client_id: env.GOOGLE_CLIENT_ID || '' });
 
   if (p === '/api/auth/google' && req.method === 'POST') {
@@ -131,11 +131,13 @@ async function serveStatic(req, env, ctx, url) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('method', { status: 405 });
   let key = decodeURIComponent(url.pathname).replace(/^\/+/, '');
   if (key === '' || key.endsWith('/')) key += 'index.html';
-  const cache = caches.default, ck = new Request(url.origin + '/' + key);
-  if (!FRESH.test(key)) { const hit = await cache.match(ck); if (hit) return hit; }
-  let gz = false;
-  let body = await env.WEB.get(key, 'arrayBuffer');
-  if (!body) { body = await env.WEB.get(key + '.gz', 'arrayBuffer'); gz = !!body; }
+  // big files are kept gzipped in KV (a KV value is at most 25 MB): unzip here and let Cloudflare
+  // compress for the browser as usual (sending the gzip through as-is got it compressed twice)
+  let body = await env.WEB.get(key, 'stream');
+  if (!body) {
+    const gz = await env.WEB.get(key + '.gz', 'stream');
+    if (gz) body = gz.pipeThrough(new DecompressionStream('gzip'));
+  }
   if (!body) return new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain' } });
   const headers = {
     'content-type': typeOf(key),
@@ -143,16 +145,12 @@ async function serveStatic(req, env, ctx, url) {
     'x-content-type-options': 'nosniff',
     'cross-origin-opener-policy': 'same-origin-allow-popups',
   };
-  if (gz) headers['content-encoding'] = 'gzip';
-  const res = new Response(req.method === 'HEAD' ? null : body, { headers, encodeBody: gz ? 'manual' : 'automatic' });
-  if (!FRESH.test(key) && req.method === 'GET') ctx.waitUntil(cache.put(ck, res.clone()));
-  return res;
+  return new Response(req.method === 'HEAD' ? null : body, { headers });
 }
 
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
-    if (url.hostname === 'www.mourncrown.com') { url.hostname = 'mourncrown.com'; return Response.redirect(url.toString(), 301); }
     try {
       if (url.pathname.startsWith('/api/')) return await api(req, env, url);
       return await serveStatic(req, env, ctx, url);
@@ -235,7 +233,7 @@ export class Zone {
       a.lastSay = now; ws.serializeAttachment(a);
       this.others(ws, { t: 'say', id: a.id, text });
     } else if (m.t === 'emo') {
-      if (['angry', 'bump', 'nosebleed', 'happy', 'love', 'wave'].includes(m.k)) this.others(ws, { t: 'emo', id: a.id, k: m.k });
+      if (['angry', 'bump', 'nosebleed', 'happy', 'love', 'wave', 'sit'].includes(m.k)) this.others(ws, { t: 'emo', id: a.id, k: m.k });
     } else if (m.t === 'feed') {
       const now = Date.now();
       if (now - a.lastFeed < 2000) return;

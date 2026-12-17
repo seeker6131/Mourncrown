@@ -34,7 +34,7 @@ const ZONES := {
 		"spots": [[86, "shop_clothes", "ร้านเสื้อผ้า"], [246, "atm", "ธนาคาร (ATM)"], [356, "salon", "ร้านทำผม"], [548, "bus", "ป้ายรถเมล์"]]},
 	"park": {"name": "สวนสาธารณะ", "main": "zones/zone_park_main.png", "ground": "zones/zone_park_ground.png", "sky": "#7ba3da", "far": false, "npcs": 4,
 		"walk_max": 310, "fore_y": 342,
-		"spots": [[146, "lotto", "ร้านหวย"], [525, "ox", "โต๊ะ OX"], [418, "bench", "ม้านั่ง"]]},
+		"spots": [[146, "lotto", "ร้านหวย"], [515, "ox", "โต๊ะ OX"], [590, "bench", "ม้านั่ง"]]},
 	"fishing": {"name": "เขตตกปลา", "main": "zones/zone_fishing_main.png", "ground": "zones/zone_fishing_ground.png", "sky": "#7fb6e0", "far": false, "npcs": 2,
 		"walk_max": 300, "fore_y": 305,
 		"spots": [[134, "bait_shop", "ร้านเหยื่อ"]]},
@@ -55,8 +55,8 @@ const ZONES := {
 		"spots": []},
 	# the big meeting place: four screens wide so a crowd of 100 has room
 	"plaza": {"name": "ลานกลางเมือง", "main": "zones/zone_plaza_main.png", "ground": "zones/zone_plaza_ground.png", "sky": "#74aae0", "far": false, "npcs": 8,
-		"walk_max": 312, "fore_y": 325, "w": 2560,
-		"spots": []},
+		"walk_max": 312, "fore_y": 325, "w": 2560, "period": 1280,
+		"spots": [[70, "bench", "โต๊ะนั่งเล่น"], [238, "bench", "โต๊ะนั่งเล่น"], [455, "bench", "นั่งริมน้ำพุ"], [756, "bench", "ดูเวที"]]},
 }
 const MAP_ZONE := {"zone_downtown": "downtown", "zone_park": "park", "zone_fishing": "fishing", "zone_farm": "farm", "zone_vip": "vip", "zone_suburb": "suburb"}
 
@@ -146,7 +146,7 @@ func _ready() -> void:
 	Net.peer_join.connect(_on_peer_join)
 	Net.peer_move.connect(_on_peer_move)
 	Net.peer_say.connect(func(id, t): if peers.has(id): peers[id].say(t))
-	Net.peer_emo.connect(func(id, k): if peers.has(id): peers[id].show_fx(k))
+	Net.peer_emo.connect(_on_peer_emo)
 	Net.peer_look.connect(_on_peer_look)
 	Net.peer_leave.connect(_remove_peer)
 	Net.fed.connect(func(who, food): Game.revive("friend", food, who))
@@ -570,9 +570,10 @@ func _update_names() -> void:
 func _check_spot() -> void:
 	var best := []
 	var bd := 56.0
+	var period: int = ZONES[zone].get("period", 640)
 	for sp in ZONES[zone].spots:
-		for k in 2:
-			var x: float = sp[0] + k * 640
+		for k in world_w / period:
+			var x: float = sp[0] + k * period
 			var dd: float = abs(player.position.x - x)
 			if dd < bd:
 				bd = dd
@@ -730,7 +731,10 @@ func player_say(text: String) -> void:
 				near.say(["จริงดิ", "555", "เห็นด้วย!", "อะไรนะ?", "ใช่ๆ", "ว้าว", "ยินดีที่ได้รู้จักนะ"].pick_random())
 
 func player_emote(kind: String) -> void:
-	player.show_fx(kind)
+	if kind == "wave":
+		player.play_action("wave", 1.4)
+	else:
+		player.show_fx(kind)
 	Net.emote(kind)
 	Sfx.play("emote")
 
@@ -1000,6 +1004,16 @@ func _on_peer_join(p: Dictionary) -> void:
 	peers[id] = a
 	_peer_target[id] = a.position
 	_on_peer_look(id, p.get("look", {}))
+
+func _on_peer_emo(id: String, k: String) -> void:
+	if not peers.has(id):
+		return
+	if k == "wave":
+		peers[id].play_action("wave", 1.4)
+	elif k == "sit":
+		peers[id].play_action("sit")
+	else:
+		peers[id].show_fx(k)
 
 func _on_peer_look(id: String, l: Dictionary) -> void:
 	if not peers.has(id):

@@ -38,6 +38,9 @@ var _zzz: Sprite2D
 const RECOLOR := preload("res://assets/shaders/recolor.gdshader")
 var _tag_label: Label
 var _anim_t := 0.0
+var action := ""            # "wave" (plays once) or "sit" (holds its last frame) instead of idle
+var _action_hold := false
+const ACTION_FPS := 8.0
 var _fx := ""
 var _fx_timer: SceneTreeTimer
 var _bubble: Node2D
@@ -96,11 +99,16 @@ func setup(p_sex: String, p_outfit: Dictionary, p_name: String, p_tint := Color.
 func refresh() -> void:
 	if _sprites.is_empty():
 		return
-	var anim := "walk" if walking else "idle"
+	var anim := "walk" if walking else ("idle" if action == "" else action)
 	var fdir := "west" if dir == "east" else dir
 	var flip := dir == "east"
 	var base_path := "%scharacters/characters_base_%s_%s_%s.png" % [Catalog.SPRITES, sex, anim, fdir]
-	_apply(_sprites["base"], Catalog.tex(base_path), flip)
+	var bt := Catalog.tex(base_path)
+	if bt == null and action != "":     # no such pose for this direction: stand
+		action = ""
+		anim = "idle"
+		bt = Catalog.tex("%scharacters/characters_base_%s_idle_%s.png" % [Catalog.SPRITES, sex, fdir])
+	_apply(_sprites["base"], bt, flip)
 	for slot in ["bottom", "shoes", "top", "hair", "glasses", "hat", "back"]:
 		var item: String = outfit.get(slot, "")
 		var t: Texture2D = null
@@ -133,10 +141,31 @@ func _apply(s: Sprite2D, t: Texture2D, flip: bool) -> void:
 	s.frame = 0
 
 func _update_frames() -> void:
-	var f := int(_anim_t * WALK_FPS)
+	var f := int(_anim_t * (WALK_FPS if walking else ACTION_FPS))
 	for l in LAYERS:
 		var s: Sprite2D = _sprites[l]
-		s.frame = f % s.hframes if s.hframes > 1 else 0
+		if s.hframes <= 1:
+			s.frame = 0
+		elif action != "" and not walking:
+			s.frame = mini(f, s.hframes - 1) if _action_hold else f % s.hframes
+		else:
+			s.frame = f % s.hframes
+
+## wave hello (once, about a second) or sit down (stays seated until the character walks)
+func play_action(a: String, secs := 0.0) -> void:
+	if fainted or walking:
+		return
+	action = a
+	_action_hold = a == "sit"
+	_anim_t = 0.0
+	dir = "south"
+	refresh()
+	if secs > 0.0:
+		var my := a
+		await get_tree().create_timer(secs).timeout
+		if action == my:
+			action = ""
+			refresh()
 
 ## fainted: the whole body on its side on the ground, a "zzz" bobbing over it
 func _apply_faint() -> void:
@@ -175,12 +204,14 @@ func set_motion(p_dir: String, p_walking: bool) -> void:
 		return
 	if p_walking != walking:
 		_anim_t = 0.0
+	if p_walking:
+		action = ""
 	dir = p_dir
 	walking = p_walking
 	refresh()
 
 func _process(delta: float) -> void:
-	if walking:
+	if walking or action != "":
 		_anim_t += delta
 		_update_frames()
 

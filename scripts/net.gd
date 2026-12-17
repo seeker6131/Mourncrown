@@ -1,6 +1,6 @@
 extends Node
 ## Online play (autoload Net). Only switched on in the web build served by the game server (a *.workers.dev
-## address, mourncrown.com, or any page opened with ?online=1); everywhere else the game stays offline as before.
+## address, or any page opened with ?online=1); everywhere else the game stays offline as before.
 ##  - Google sign-in through the page's Google button (index.html: window.mcLogin), or a guest account for the
 ##    closed beta; the session token is kept in localStorage
 ##  - the save lives on the server (/api/save), pushed a few seconds after each local save
@@ -19,7 +19,6 @@ signal peer_look(id: String, look: Dictionary)
 signal peer_leave(id: String)
 signal fed(who: String, food: float)    # someone gave us food while we were fainted
 
-const HOSTS := ["mourncrown.com", "www.mourncrown.com"]
 const HOST_SUFFIX := ".workers.dev"
 const SAVE_DELAY := 4.0
 
@@ -46,7 +45,7 @@ func _ready() -> void:
 		return
 	var host := str(JavaScriptBridge.eval("location.hostname"))
 	var forced := str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('online') || ''")) == "1"
-	enabled = host in HOSTS or host.ends_with(HOST_SUFFIX) or forced
+	enabled = host.ends_with(HOST_SUFFIX) or forced
 	if not enabled:
 		return
 	origin = str(JavaScriptBridge.eval("location.origin"))
