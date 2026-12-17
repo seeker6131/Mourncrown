@@ -6,6 +6,7 @@ const S := "res://assets/sprites/"
 const GROUND_TOP := 213          # top of the walkable ground (ground tiles are 147 px tall, bottom of a 360 px screen)
 const WALK_MIN_Y := 222
 const WALK_MAX_Y := 302         # default; each zone sets its own walk_max (the back of the kerb)
+var _edge_armed := true      # walking into the left/right edge opens the map picker once
 var walk_max := WALK_MAX_Y
 const WORLD_W := 1280            # each zone is two 640 px screens wide
 const SPEED := 70.0
@@ -100,6 +101,7 @@ func _ready() -> void:
 	var pd: Dictionary = Game.player
 	player.setup(pd.sex, pd.outfit, pd.name, Catalog.HAIR_TINTS[pd.get("tint", 0)])
 	player.position = Vector2(330, 262)
+	_edge_armed = true
 
 	hud = preload("res://scripts/hud.gd").new()
 	hud.main = self
@@ -447,6 +449,14 @@ func _update_player(delta: float) -> void:
 		player.position.y = clamp(player.position.y, WALK_MIN_Y, walk_max)
 		player.position.x = clamp(player.position.x, 16, WORLD_W - 16)
 		player.set_motion(_dir_of(v), true)
+		# walk into the left or right edge of the zone: pick where to go
+		var at_edge := (player.position.x <= 16 and v.x < 0) or (player.position.x >= WORLD_W - 16 and v.x > 0)
+		if at_edge and _edge_armed and zone != "jail":
+			_edge_armed = false
+			target = null
+			hud.open_zone_picker()
+	if not _edge_armed and player.position.x > 60 and player.position.x < WORLD_W - 60:
+		_edge_armed = true
 	else:
 		player.set_motion(player.dir, false)
 

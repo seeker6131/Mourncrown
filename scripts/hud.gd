@@ -1422,6 +1422,53 @@ func open_id_card() -> void:
 	_card_opened = Time.get_ticks_msec()
 	id_card.visible = true
 
+# ================================================================ zone picker (walk to a screen edge)
+
+const ZONE_ORDER := ["downtown", "park", "fishing", "farm", "suburb", "vip"]
+const ZONE_BLURB := {
+	"downtown": "ร้านเสื้อผ้า ร้านทำผม ธนาคาร",
+	"park": "ม้านั่ง ร้านหวย เกม OX",
+	"fishing": "ตกปลา ร้านเหยื่อ",
+	"farm": "ปลูกผัก เลี้ยงสัตว์",
+	"suburb": "บ้านของฉัน",
+	"vip": "บูติก VIP (ต้องมีเสน่ห์หรือบัตร VIP)",
+}
+
+func open_zone_picker() -> void:
+	if Game.is_jailed():
+		show_toast("ติดกรงอยู่ ออกไม่ได้")
+		return
+	open_sheet("ไปที่ไหนดี?", _build_zone_picker)
+
+func _build_zone_picker(box: Control) -> void:
+	_note(box, "เลื่อนหาแมพ แล้วกดวาร์ปได้เลย")
+	for z in ZONE_ORDER:
+		var zz: String = z
+		var d: Dictionary = main.ZONES[z]
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 6)
+		# thumbnail: the zone's own main row (buildings) cut to a wide strip
+		var at := AtlasTexture.new()
+		at.atlas = Catalog.tex(main.S + d.main)
+		at.region = Rect2(0, 40, 640, 170)
+		var t := TextureRect.new()
+		t.texture = at
+		t.custom_minimum_size = Vector2(96, 26)
+		t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		h.add_child(t)
+		var l := Label.new()
+		l.text = "%s\n%s" % [d.name, ZONE_BLURB.get(z, "")]
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		h.add_child(l)
+		var b := _text_button("อยู่ที่นี่" if z == main.zone else "วาร์ป", func(): close_panels(); main.travel(zz))
+		b.theme_type_variation = "SmallButton"
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		b.disabled = z == main.zone
+		h.add_child(b)
+		box.add_child(h)
+
 # ================================================================ map (travel)
 
 var _map_tex: TextureRect

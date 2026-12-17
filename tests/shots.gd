@@ -251,6 +251,17 @@ func _run() -> void:
 	await wait(0.3)
 	print("id card open: ", hud.id_card.visible)
 	await shot("26_id_card")
+	hud.close_panels()
+	# walk into the right edge → zone picker
+	main.player.position.x = main.WORLD_W - 40
+	main.target = Vector2(main.WORLD_W + 50, main.player.position.y)
+	await wait(0.8)
+	print("zone picker open: ", hud.sheet.visible)
+	await shot("27_zone_picker")
+	get_window().size = Vector2i(720, 1280)
+	await wait(0.4)
+	await shot("28_zone_picker_portrait")
+	get_window().size = Vector2i(1280, 720)
 	var btns: Array = hud.find_children("*", "BaseButton", true, false)
 	print("buttons with tap sound: ", btns.filter(func(b): return b.pressed.get_connections().size() > 1).size(), "/", btns.size())
 	print("sfx played: ", Sfx.played)
