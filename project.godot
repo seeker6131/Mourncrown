@@ -30,6 +30,7 @@ Catalog="*res://scripts/catalog.gd"
 Game="*res://scripts/game.gd"
 Sfx="*res://scripts/sfx.gd"
 Prefs="*res://scripts/prefs.gd"
+Net="*res://scripts/net.gd"
 
 [input_devices]
 

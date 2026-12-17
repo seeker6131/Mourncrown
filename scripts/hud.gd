@@ -170,6 +170,7 @@ func _ready() -> void:
 	_build_farm_bar()
 	_build_fish_box()
 	_build_jail_box()
+	_build_faint_box()
 
 	wardrobe = _build_wardrobe()
 	root.add_child(wardrobe)
@@ -193,6 +194,11 @@ func _process(delta: float) -> void:
 		jail_box.get_child(0).text = "ความก้าวร้าว %d  (ออกได้เมื่อเหลือ %d)" % [int(Game.aggression), int(Game.AGGRO_RELEASE)]
 	_fish_process(delta)
 	_person_menu_process()
+	faint_box.visible = Game.fainted
+	_amb_btn.visible = Game.fainted and not main._ambulance
+	if Game.fainted:
+		var left := maxi(0, int(ceil(Game.faint_left)))
+		faint_box.get_child(0).text = "เป็นลมเพราะหิว!  ฟื้นเองใน %d:%02d" % [left / 60, left % 60]
 	if sheet.visible and _sheet_auto > 0.0:
 		_sheet_auto -= delta
 		if _sheet_auto <= 0.0:
@@ -298,6 +304,13 @@ func _refresh_person_menu() -> void:
 	var friend: bool = Game.friends.has(nm)
 	var pts: int = Game.acquaint.get(nm, 0)
 	_menu_name.text = nm + ("  (เพื่อน)" if friend else "  คุยแล้ว %d/%d" % [pts, Game.FRIEND_AT])
+	if n.fainted:
+		_menu_name.text = nm + "  (เป็นลมอยู่)"
+		var fb := _menu_button("ให้ของกิน", _menu_feed)
+		fb.disabled = not n.has_meta("peer")
+		_menu_btns.add_child(fb)
+		_menu_btns.add_child(_menu_button("ปิด", close_person_menu))
+		return
 	_menu_btns.add_child(_menu_button("ทักทาย", _menu_greet))
 	if not friend:
 		var b := _menu_button("ขอเป็นเพื่อน", _menu_friend)
@@ -312,6 +325,23 @@ func _menu_button(text: String, cb: Callable) -> Button:
 	var b := _text_button(text, cb)
 	b.theme_type_variation = "SmallButton"
 	return b
+
+func _menu_feed() -> void:
+	var n := _menu_npc
+	close_person_menu()
+	if n:
+		open_sheet("ให้ของกินกับ " + n.display_name, _build_feed.bind(n))
+
+func _build_feed(box: Control, n: Avatar) -> void:
+	var any := false
+	for id in Game.storage:
+		if Game.is_food(id) and Game.storage[id] > 0:
+			any = true
+			var it: String = id
+			_row(box, Game.item_icon(id), "%s (มี %d)\nอิ่ม +%d" % [Game.item_name(id), Game.storage[id], Game.ITEMS[id].food],
+				[["ให้", func(): main.feed_peer(n, it); close_panels()]])
+	if not any:
+		_note(box, "ในกระเป๋าไม่มีของกิน ลองตกปลาหรือปลูกผักก่อน")
 
 func _menu_greet() -> void:
 	if _menu_npc:
@@ -368,7 +398,7 @@ func use_spot() -> void:
 			_ox_reset()
 			open_sheet("เกม OX", _build_ox)
 		"bench": _bench()
-		"bait_shop": open_sheet("ร้านเหยื่อ", _build_shop_items.bind(["bait"]))
+		"bait_shop": open_sheet("ร้านเหยื่อ", _build_shop_items.bind(["bait", "rod"]))
 		"fish": _fish_cast()
 		"farm_shop": open_sheet("ร้านเมล็ดพันธุ์และอาหารสัตว์", _build_shop_items.bind(["seed_spinach", "seed_tomato", "seed_carrot", "seed_corn", "fertilizer", "pesticide", "cleaner", "feed_chicken", "feed_pig", "feed_cow", "feed_dog", "medicine"]))
 		"pen": open_sheet("คอกสัตว์", _build_pen, true)
@@ -1155,6 +1185,24 @@ func _build_jail_box() -> void:
 	_bail_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_bail_btn.visible = false
 	action_box.add_child(_bail_btn)       # on the right with the other activity buttons
+
+var faint_box: VBoxContainer
+var _amb_btn: Button
+
+func _build_faint_box() -> void:
+	faint_box = VBoxContainer.new()
+	faint_box.position = Vector2(6, 48)
+	faint_box.custom_minimum_size.x = 260
+	faint_box.visible = false
+	chrome.add_child(faint_box)
+	faint_box.add_child(_outlined(Label.new(), 12, "#ff7b8a"))
+	var note := _outlined(Label.new(), 10, "#ffffff")
+	note.text = "รอเพื่อนเอาของกินมาให้ เรียกรถพยาบาล\nหรือรอจนฟื้นเอง (ฟื้นเองจะยังหิวอยู่)"
+	faint_box.add_child(note)
+	_amb_btn = _text_button("เรียกรถพยาบาล %d เหรียญ" % Game.AMBULANCE_PRICE, func(): main.call_ambulance())
+	_amb_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_amb_btn.visible = false
+	action_box.add_child(_amb_btn)
 
 # ================================================================ helpers
 

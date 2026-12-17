@@ -7,6 +7,8 @@ signal changed                    # money / storage / anything shown in the HUD 
 signal toast(text: String)        # short message for the player
 signal farm_log(text: String)     # something happened at the farm (thief, animal...)
 signal jail_changed
+signal saved(d: Dictionary)       # after every save (the online save follows it)
+signal faint_changed              # fainted from hunger / woke up
 
 const SAVE_PATH := "user://save_v2.dat"
 
@@ -44,6 +46,7 @@ const ITEMS := {
 	"egg": {"name": "ไข่ไก่", "kind": "product", "sell": 8, "food": 12},
 	"milk": {"name": "นมวัว", "kind": "product", "sell": 18, "food": 15},
 	"bait": {"name": "เหยื่อตกปลา", "kind": "tool", "buy": 3},
+	"rod": {"name": "เบ็ดตกปลา", "kind": "tool", "buy": 150},
 	"fish_tilapia": {"name": "ปลานิล", "kind": "fish", "sell": 15, "food": 20},
 	"fish_mackerel": {"name": "ปลาทู", "kind": "fish", "sell": 25, "food": 25},
 	"fish_catfish": {"name": "ปลาดุก", "kind": "fish", "sell": 30, "food": 25},
@@ -53,6 +56,8 @@ const ITEMS := {
 }
 
 func item_icon(id: String) -> Texture2D:
+	if id == "rod":
+		return Catalog.tex("res://assets/sprites/items/item_fishing_rod.png")
 	return Catalog.tex("res://assets/sprites/items/item_%s.png" % id)
 
 func item_name(id: String) -> String:
@@ -110,6 +115,17 @@ const AGGRO_PER_TRASH := 6.0        # one piece of trash picked up in jail
 const AGGRO_FADE_PER_HOUR := 2.0    # calms down slowly outside jail
 const BAIL_GOLD := 5
 const HUNGER_PER_DAY := 100.0       # a full belly is empty after one game day
+## hunger 0 = faint on the ground. Wake up by: a friend's snack, the ambulance (coins), or waiting
+const FAINT_WAIT := 300.0           # real seconds lying down before waking up alone
+const FAINT_WAKE_HUNGER := 15.0     # waking up alone: still hungry, go and eat
+const AMBULANCE_PRICE := 30
+const AMBULANCE_HUNGER := 45.0
+## new players pick one free way to earn money at the immigration checkpoint
+const STARTERS := {
+	"rod": {"name": "เบ็ดตกปลา + เหยื่อ 15", "items": {"rod": 1, "bait": 15}},
+	"seeds": {"name": "เมล็ดผักบุ้ง 10 + แครอท 4", "items": {"seed_spinach": 10, "seed_carrot": 4}},
+}
+const AUTOSAVE_EVERY := 30.0        # real seconds
 
 # ---------------------------------------------------------------- lottery (in-game coins only)
 const LOTTO_PRICE := 20
@@ -140,6 +156,10 @@ var hunger := 100.0                 # 100 = full, 0 = starving (walks slower)
 var steal_cd := {}                  # friend name -> game minute when you may steal again
 var player := {"sex": "male", "outfit": {}, "name": "ผู้เล่น", "tint": 0}
 var log_lines := []
+var onboarded := false            # finished the immigration checkpoint (dressed, named, took a starter)
+var fainted := false
+var faint_left := 0.0               # real seconds until waking up alone
+var _autosave := 0.0
 var citizen := {}                 # game ID card: {"no": "MC-1234-5678", "day": day the card was issued}
 
 const FRIEND_AT := 3
@@ -150,6 +170,14 @@ func _ready() -> void:
 	load_game()
 
 func _process(delta: float) -> void:
+	if fainted:
+		faint_left -= delta
+		if faint_left <= 0.0:
+			revive("wait")
+	_autosave += delta
+	if _autosave >= AUTOSAVE_EVERY:
+		_autosave = 0.0
+		save_game()
 	var m := delta * time_scale
 	minutes += m
 	_acc += m
@@ -537,17 +565,66 @@ func pay_bail() -> void:
 
 ## eat something from the bag
 func eat(id: String) -> void:
+	if fainted:
+		return
 	var f: int = ITEMS.get(id, {}).get("food", 0)
 	if f > 0 and use_item(id, 1):
 		hunger = minf(100.0, hunger + f)
 		changed.emit()
 
+func is_food(id: String) -> bool:
+	return ITEMS.get(id, {}).get("food", 0) > 0
+
+# ================================================================ fainting
+func faint() -> void:
+	fainted = true
+	faint_left = FAINT_WAIT
+	toast.emit("หิวจนเป็นลม! รอเพื่อนเอาขนมมาให้ เรียกรถพยาบาล หรือรอ 5 นาที")
+	faint_changed.emit()
+	changed.emit()
+
+## how: "wait" (alone, still hungry), "ambulance" (paid), "friend" (fed by someone: food = what they gave)
+func revive(how: String, food := 0.0, who := "") -> bool:
+	if not fainted:
+		return false
+	match how:
+		"ambulance":
+			if not pay("coins", AMBULANCE_PRICE):
+				return false
+			hunger = maxf(hunger, AMBULANCE_HUNGER)
+			toast.emit("รถพยาบาลมารับแล้ว ฟื้นแล้ว!")
+		"friend":
+			hunger = minf(100.0, maxf(hunger, 0.0) + maxf(food, 20.0))
+			toast.emit("%sเอาของกินมาให้ ฟื้นแล้ว!" % who if who != "" else "มีคนเอาของกินมาให้ ฟื้นแล้ว!")
+		_:
+			hunger = maxf(hunger, FAINT_WAKE_HUNGER)
+			toast.emit("ฟื้นแล้ว แต่ยังหิวอยู่ รีบหาอะไรกินนะ")
+	fainted = false
+	faint_left = 0.0
+	faint_changed.emit()
+	changed.emit()
+	save_game()
+	return true
+
+# ================================================================ new player
+func take_starter(kind: String) -> void:
+	for id in STARTERS[kind].items:
+		add_item(id, STARTERS[kind].items[id])
+	onboarded = true
+	changed.emit()
+	save_game()
+
 # ================================================================ simulation (whole game minutes)
 func simulate(m: float) -> void:
 	var was_hungry := hunger <= 25.0
-	hunger = maxf(0.0, hunger - HUNGER_PER_DAY / 1440.0 * m)
+	if not fainted:
+		hunger = maxf(0.0, hunger - HUNGER_PER_DAY / 1440.0 * m)
 	if hunger <= 25.0 and not was_hungry:
 		toast.emit("เริ่มหิวแล้ว เปิดกระเป๋าแล้วกินอะไรหน่อย")
+	if hunger <= 10.0 and hunger + HUNGER_PER_DAY / 1440.0 * m > 10.0:
+		toast.emit("หิวมาก! ถ้าไม่กินจะเป็นลม")
+	if hunger <= 0.0 and not fainted and onboarded and not jailed:
+		faint()
 	if not jailed:
 		aggression = maxf(0.0, aggression - AGGRO_FADE_PER_HOUR / 60.0 * m)
 	# crops
@@ -625,17 +702,23 @@ func _on_farm_log(t: String) -> void:
 	log_lines.resize(mini(log_lines.size(), 8))
 
 # ================================================================ save / load
-func save_game() -> void:
-	var d := {
+func save_dict() -> Dictionary:
+	return {
 		"v": 2, "time": minutes, "real": Time.get_unix_time_from_system(),
 		"coins": coins, "gold": gold, "social": social, "owned": owned, "tints": tints, "vip": vip_pass,
 		"friends": friends, "acquaint": acquaint, "storage": storage, "plots": plots, "pen_dirt": pen_dirt,
 		"animals": animals, "lotto": lotto_tickets, "lotto_next": lotto_next, "jailed": jailed, "aggro": aggression, "hunger": hunger,
 		"player": player, "log": log_lines, "citizen": citizen, "scale": time_scale, "steal": steal_cd,
+		"onboarded": onboarded, "fainted": fainted, "faint_left": faint_left,
 	}
+
+func save_game() -> void:
+	var d := save_dict()
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
 		f.store_var(d)
+		f.close()
+	saved.emit(d)
 
 func load_game() -> void:
 	if not farm_log.is_connected(_on_farm_log):
@@ -647,6 +730,11 @@ func load_game() -> void:
 	var d = f.get_var()
 	if typeof(d) != TYPE_DICTIONARY:
 		return
+	apply_save(d)
+
+## put a saved game in place (from the local file or from the server), then catch up on the time away
+func apply_save(d: Dictionary) -> void:
+	_defaults()
 	minutes = d.get("time", minutes)
 	coins = d.get("coins", coins)
 	gold = d.get("gold", gold)
@@ -670,8 +758,13 @@ func load_game() -> void:
 	citizen = d.get("citizen", citizen)
 	time_scale = d.get("scale", 1.0)
 	steal_cd = d.get("steal", {})
+	onboarded = d.get("onboarded", true)     # saves from before the checkpoint existed: already playing
+	fainted = d.get("fainted", false)
+	faint_left = d.get("faint_left", 0.0)
 	# catch up for the time the game was closed (at most one game day)
 	var away := Time.get_unix_time_from_system() - float(d.get("real", Time.get_unix_time_from_system()))
+	if fainted:
+		faint_left -= away
 	var catch_up := clampf(away * time_scale, 0.0, 1440.0)
 	minutes += catch_up
 	var left := catch_up
@@ -679,16 +772,21 @@ func load_game() -> void:
 		var step := minf(10.0, left)
 		simulate(step)
 		left -= step
+	changed.emit()
 
 func _defaults() -> void:
-	coins = 1000
+	coins = 0                    # everyone arrives with nothing and earns their first coins
+	onboarded = false
+	fainted = false
+	faint_left = 0.0
+	hunger = 100.0
 	gold = 0
 	social = 0
 	minutes = 8.0 * 60.0
 	plots = []
 	for i in PLOTS_START:
 		plots.append(new_plot())
-	storage = {"seed_spinach": 6, "bait": 10, "cleaner": 1}
+	storage = {}
 	animals = []
 	pen_dirt = 70.0
 	friends = {}

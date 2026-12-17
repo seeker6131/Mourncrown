@@ -1,6 +1,7 @@
-// Mourncrown online server (Cloudflare Worker) on mourncrown.com
+// Mourncrown online server (Cloudflare Worker): for the closed beta on <name>.workers.dev (mourncrown.com later)
 //  - serves the web build from KV (WEB): index.wasm is stored gzipped and sent as-is with content-encoding gzip
 //  - /api/auth/google: Google sign-in (ID token checked with Google), gives a session token
+//  - /api/auth/guest: a beta account without Google (only this browser keeps its token); off when GUEST = "off"
 //  - /api/me, /api/save, /api/name: the account's character name and save (opaque Godot blob)
 //  - /api/ws?zone=..: one Durable Object per zone relays positions, looks, chat and emotes between players
 // Bindings: WEB (KV), DB (D1), ZONE (Durable Object class Zone), GOOGLE_CLIENT_ID (text)
@@ -8,7 +9,8 @@
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', json: 'application/json; charset=utf-8', png: 'image/png', wasm: 'application/wasm', pck: 'application/octet-stream', ico: 'image/x-icon', webmanifest: 'application/manifest+json', txt: 'text/plain; charset=utf-8' };
 const typeOf = k => TYPES[(k.split('.').pop() || '').toLowerCase()] || 'application/octet-stream';
 const FRESH = /(^|\/)(index\.html|version\.json|manifest\.webmanifest)$/;
-const ZONES = ['downtown', 'park', 'fishing', 'farm', 'vip', 'suburb', 'jail'];
+const ZONES = ['downtown', 'park', 'fishing', 'farm', 'vip', 'suburb', 'jail', 'immigration', 'plaza'];
+const WORLD_MAX_X = 2560;   // the plaza is four screens wide
 const SAVE_MAX = 256 * 1024;
 const ZONE_CAP = 150;
 
@@ -76,6 +78,15 @@ async function api(req, env, url) {
     const tok = randomHex(32);
     await env.DB.prepare('INSERT INTO sessions (token, account, expires) VALUES (?, ?, ?)').bind(await sha256(tok), acc.id, Date.now() + 60 * 864e5).run();
     return json({ token: tok, name: acc.name || '' });
+  }
+
+  if (p === '/api/auth/guest' && req.method === 'POST') {
+    if (env.GUEST === 'off') return json({ error: 'guest_off' }, 403);
+    const gid = await sha256('guest:' + randomHex(16));
+    const r = await env.DB.prepare('INSERT INTO accounts (google, created, seen) VALUES (?, ?, ?) RETURNING id').bind(gid, Date.now(), Date.now()).first();
+    const tok = randomHex(32);
+    await env.DB.prepare('INSERT INTO sessions (token, account, expires) VALUES (?, ?, ?)').bind(await sha256(tok), r.id, Date.now() + 60 * 864e5).run();
+    return json({ token: tok, name: '' });
   }
 
   const acc = await account(env, req, url);
@@ -153,7 +164,9 @@ export default {
 
 // One zone: everyone in it, relayed with the hibernation WebSocket API.
 // Client -> server: {t:"hi", look, x, y, dir}  {t:"mv", x, y, dir, w}  {t:"say", text}  {t:"emo", k}  {t:"look", look}
+//                   {t:"feed", to, food}  (give food to a fainted player)
 // Server -> client: {t:"welcome", you, peers:[...]}  {t:"join", p}  {t:"mv", id, x, y, dir, w}  {t:"say", id, text}  {t:"emo", id, k}  {t:"look", id, look}  {t:"leave", id}
+//                   {t:"fed", from, food}
 export class Zone {
   constructor(state, env) { this.state = state; this.env = env; }
 
@@ -167,7 +180,7 @@ export class Zone {
     }
     const [client, server] = Object.values(new WebSocketPair());
     this.state.acceptWebSocket(server);
-    server.serializeAttachment({ uid, name, id: randomHex(4), hi: false, x: 330, y: 262, dir: 'south', w: false, look: null, lastSay: 0 });
+    server.serializeAttachment({ uid, name, id: randomHex(4), hi: false, x: 330, y: 262, dir: 'south', w: false, look: null, lastSay: 0, lastFeed: 0 });
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -195,10 +208,10 @@ export class Zone {
       if (!l || typeof l !== 'object') return null;
       const o = {};
       for (const [k, v] of Object.entries(l.outfit || {}).slice(0, 10)) if (/^[a-z]{2,8}$/.test(k) && /^[a-z0-9_]{0,40}$/.test(String(v))) o[k] = String(v);
-      return { sex: l.sex === 'female' ? 'female' : 'male', outfit: o, tint: num(l.tint, 0, 9, 0) | 0 };
+      return { sex: l.sex === 'female' ? 'female' : 'male', outfit: o, name: a.name, tint: num(l.tint, 0, 11, 0) | 0, top_tint: num(l.top_tint, 0, 8, 0) | 0, faint: !!l.faint };
     };
     if (m.t === 'hi') {
-      a.hi = true; a.x = num(m.x, 0, 1280, 330); a.y = num(m.y, 0, 360, 262); a.dir = dir(m.dir); a.look = look(m.look);
+      a.hi = true; a.x = num(m.x, 0, WORLD_MAX_X, 330); a.y = num(m.y, 0, 360, 262); a.dir = dir(m.dir); a.look = look(m.look);
       ws.serializeAttachment(a);
       const peers = [];
       for (const o of this.state.getWebSockets()) {
@@ -211,7 +224,7 @@ export class Zone {
     } else if (!a.hi) {
       return;
     } else if (m.t === 'mv') {
-      a.x = num(m.x, 0, 1280, a.x); a.y = num(m.y, 0, 360, a.y); a.dir = dir(m.dir); a.w = !!m.w;
+      a.x = num(m.x, 0, WORLD_MAX_X, a.x); a.y = num(m.y, 0, 360, a.y); a.dir = dir(m.dir); a.w = !!m.w;
       ws.serializeAttachment(a);
       this.others(ws, { t: 'mv', id: a.id, x: Math.round(a.x), y: Math.round(a.y), dir: a.dir, w: a.w });
     } else if (m.t === 'say') {
@@ -223,6 +236,17 @@ export class Zone {
       this.others(ws, { t: 'say', id: a.id, text });
     } else if (m.t === 'emo') {
       if (['angry', 'bump', 'nosebleed', 'happy', 'love', 'wave'].includes(m.k)) this.others(ws, { t: 'emo', id: a.id, k: m.k });
+    } else if (m.t === 'feed') {
+      const now = Date.now();
+      if (now - a.lastFeed < 2000) return;
+      a.lastFeed = now; ws.serializeAttachment(a);
+      for (const o of this.state.getWebSockets()) {
+        const b = o.deserializeAttachment();
+        if (b && b.hi && b.id === String(m.to) && b.look && b.look.faint) {
+          this.send(o, { t: 'fed', from: a.name, food: num(m.food, 0, 60, 20) });
+          break;
+        }
+      }
     } else if (m.t === 'look') {
       a.look = look(m.look); ws.serializeAttachment(a);
       this.others(ws, { t: 'look', id: a.id, look: a.look });

@@ -23,6 +23,8 @@ const LINES := {
 	"vip": ["ชุดนี้ลิมิเต็ด", "ที่นี่คนรวยทั้งนั้น", "โกลด์หมดอีกแล้ว", "ถ่ายรูปกันมั้ย"],
 	"suburb": ["รถไฟมาแล้ว", "บ้านหลังนั้นขายอยู่นะ", "เดินเล่นแถวบ้าน"],
 	"jail": ["อดทนนะ เดี๋ยวก็ได้ออก", "ทะเลาะบ่อยเลยโดนจับ", "สำนึกแล้วครับ"],
+	"immigration": ["ยินดีต้อนรับนะ", "มาใหม่เหรอ", "ไปตกปลาก่อนเลย ได้เงินไว", "ฟาร์มก็ดีนะ ปลูกผักขาย"],
+	"plaza": ["มาเจอกันที่น้ำพุนะ", "ใครขึ้นเวทีบ้าง", "ชุดนี้สวยมั้ย", "นัดเพื่อนไว้ตรงนี้", "วันนี้คนเยอะจัง"],
 }
 
 ## each zone: textures, sky colour, NPC count and the spots the player can use (x positions inside one 640 screen)
@@ -89,6 +91,11 @@ var _compliment_cd := 0.0
 var _chat_cd := 0.0
 var _names_cd := 0.0
 var _fade: ColorRect
+var guide := ""             # the zone a new player was told to go to: the exit arrows say so until they get there
+var peers := {}             # online players in this zone: id -> Avatar
+var _peer_target := {}      # id -> Vector2 they are walking to
+var _net_cd := 0.0
+var _ambulance: Sprite2D
 
 func _ready() -> void:
 	bg = Node2D.new()
@@ -111,7 +118,8 @@ func _ready() -> void:
 	player = Avatar.new()
 	world.add_child(player)
 	var pd: Dictionary = Game.player
-	player.setup(pd.sex, pd.outfit, pd.name, Catalog.HAIR_TINTS[pd.get("tint", 0)])
+	player.setup(pd.sex, pd.outfit, pd.name, Catalog.HAIR_TINTS[clampi(pd.get("tint", 0), 0, Catalog.HAIR_TINTS.size() - 1)],
+		Catalog.TOP_TINTS[clampi(pd.get("top_tint", 0), 0, Catalog.TOP_TINTS.size() - 1)])
 	player.position = Vector2(330, 262)
 	Avatar.focus = player
 	_edge_armed = true
@@ -131,7 +139,17 @@ func _ready() -> void:
 	fl.add_child(_fade)
 
 	Game.jail_changed.connect(_on_jail_changed)
-	_build_zone("jail" if Game.is_jailed() else "downtown")
+	Game.faint_changed.connect(_on_faint_changed)
+	_build_zone("jail" if Game.is_jailed() else ("downtown" if Game.onboarded else "immigration"))
+	player.fainted = Game.fainted
+	Net.zone_welcome.connect(_on_peers_welcome)
+	Net.peer_join.connect(_on_peer_join)
+	Net.peer_move.connect(_on_peer_move)
+	Net.peer_say.connect(func(id, t): if peers.has(id): peers[id].say(t))
+	Net.peer_emo.connect(func(id, k): if peers.has(id): peers[id].show_fx(k))
+	Net.peer_look.connect(_on_peer_look)
+	Net.peer_leave.connect(_remove_peer)
+	Net.fed.connect(func(who, food): Game.revive("friend", food, who))
 
 	hud.visible = false
 	start_screen = preload("res://scripts/start_screen.gd").new()
@@ -142,6 +160,29 @@ func start_game() -> void:
 	started = true
 	hud.visible = true
 	Sfx.play("open")
+	if Net.ready_to_play:
+		Net.join(zone, _net_hi())
+	if not Game.onboarded:
+		if zone != "immigration":
+			_build_zone("immigration")
+		player.position = Vector2(200, 262)
+		var ob := preload("res://scripts/onboarding.gd").new()
+		ob.main = self
+		add_child(ob)
+
+## after signing in: the server's save replaced the local one, so dress the player and pick the zone again
+func reload_from_game() -> void:
+	var pd: Dictionary = Game.player
+	player.setup(pd.sex, pd.outfit, pd.name, Catalog.HAIR_TINTS[clampi(pd.get("tint", 0), 0, Catalog.HAIR_TINTS.size() - 1)],
+		Catalog.TOP_TINTS[clampi(pd.get("top_tint", 0), 0, Catalog.TOP_TINTS.size() - 1)])
+	player.fainted = Game.fainted
+	_build_zone("jail" if Game.is_jailed() else ("downtown" if Game.onboarded else "immigration"))
+	hud.refresh_money()
+
+## the checkpoint is done: arrows lead out of the zone
+func onboarding_done() -> void:
+	_add_exit_arrows()
+	hud.refresh_money()
 
 ## screen orientation / zoom changed in the settings
 func apply_display() -> void:
@@ -169,6 +210,12 @@ func rebuild_hud() -> void:
 func travel(to: String) -> void:
 	if to == zone or brawling:
 		return
+	if not Game.onboarded:
+		hud.show_toast("ทำเรื่องที่ด่าน ตม. ให้เสร็จก่อนนะ")
+		return
+	if Game.fainted:
+		hud.show_toast("เป็นลมอยู่ ไปไหนไม่ได้")
+		return
 	_pending_foe = null
 	if Game.is_jailed() and to != "jail":
 		hud.show_toast("ติดกรงอยู่ เก็บขยะให้ครบหรือประกันตัวก่อน")
@@ -195,6 +242,8 @@ func _build_zone(z: String) -> void:
 	for n in npcs:
 		n.queue_free()
 	npcs.clear()
+	for id in peers.keys():
+		_remove_peer(id)
 	for n in _animal_nodes.values():
 		n.queue_free()
 	_animal_nodes.clear()
@@ -257,7 +306,44 @@ func _build_zone(z: String) -> void:
 		n.set_meta("target", n.position)
 		n.set_meta("wait", randf_range(0.5, 3.0))
 		npcs.append(n)
+	if z == guide:
+		guide = ""
+	_add_exit_arrows()
+	if started and Net.ready_to_play:
+		Net.join(z, _net_hi())
 	hud.on_zone_changed()
+
+## small bobbing arrows at both ends of the zone: walk that way to pick another map
+## (only the right one at the checkpoint, and none until a new player has finished there)
+func _add_exit_arrows() -> void:
+	for n in front.get_children():
+		if n.has_meta("exit_arrow"):
+			n.queue_free()
+	if zone == "jail" or not Game.onboarded:
+		return
+	var tex := Catalog.ui("ui_arrow_normal")
+	for right in ([true] if zone == "immigration" else [false, true]):
+		var a := Node2D.new()
+		a.set_meta("exit_arrow", true)
+		var x := world_w - 22.0 if right else 22.0
+		a.position = Vector2(x, 244)
+		front.add_child(a)
+		var s := Sprite2D.new()
+		s.texture = tex
+		s.flip_h = not right
+		s.modulate.a = 0.9
+		a.add_child(s)
+		var lbl := Label.new()
+		lbl.text = ("ไป" + ZONES[guide].name) if guide != "" else "ไปที่อื่น"
+		Catalog.world_label(lbl, 8, "#ffffff", "#7a3a10", 3)
+		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lbl.size = Vector2(90, 12)
+		lbl.position = Vector2(-45 + (-16 if right else 16), -24)
+		a.add_child(lbl)
+		var dx := 4.0 if right else -4.0
+		var tw := s.create_tween().set_loops()
+		tw.tween_property(s, "position:x", dx, 0.45).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(s, "position:x", 0.0, 0.45).set_trans(Tween.TRANS_SINE)
 
 ## a fish that leaps out of the sea now and then (generated 9-frame jump, played once per leap)
 func _add_fish_jumper() -> void:
@@ -450,6 +536,7 @@ func _physics_process(delta: float) -> void:
 	var half := vs.y / (2.0 * cam.zoom.y)
 	cam.position = Vector2(round(player.position.x), round(minf(360.0 - half, maxf(half, player.position.y - 40.0)) if half < 180.0 else 360.0 - half))
 	_check_spot()
+	_update_peers(delta)
 	if zone == "jail":
 		_check_trash()
 	_compliment_cd -= delta
@@ -463,7 +550,7 @@ const NAMES_SHOWN := 6    # in a crowd only the nearest few show their names
 const NAME_BOX := Vector2(56, 11)
 
 func _update_names() -> void:
-	var by_d := npcs.duplicate()
+	var by_d: Array = npcs + peers.values()
 	by_d.sort_custom(func(a, b): return a.position.distance_squared_to(player.position) < b.position.distance_squared_to(player.position))
 	var taken: Array = [Rect2(player.position + Vector2(-NAME_BOX.x / 2, -57), NAME_BOX)]
 	var shown := 0
@@ -497,7 +584,7 @@ func _check_spot() -> void:
 		hud.on_spot_changed(spot)
 
 func _update_player(delta: float) -> void:
-	if brawling or fishing or not started:
+	if brawling or fishing or not started or Game.fainted:
 		return
 	var v := Vector2.ZERO
 	if not hud.typing():
@@ -594,7 +681,7 @@ func _unhandled_input(e: InputEvent) -> void:
 ## a tap on the world at a screen position: yourself (ID card), another character (menu), farm,
 ## or the ground (walk there). Also called by the walk stick for a quick tap in the left half.
 func tap_at(screen_pos: Vector2) -> bool:
-	if brawling or fishing:
+	if brawling or fishing or Game.fainted:
 		return false
 	var p: Vector2 = get_canvas_transform().affine_inverse() * screen_pos
 	if player.visible and Rect2(player.position.x - 13, player.position.y - 50, 26, 52).has_point(p):
@@ -630,6 +717,7 @@ func player_say(text: String) -> void:
 	if text == "":
 		return
 	player.say(text)
+	Net.say(text)
 	var near := _nearest_npc(120.0)
 	if near:
 		Game.talk_to(near.display_name)
@@ -643,6 +731,7 @@ func player_say(text: String) -> void:
 
 func player_emote(kind: String) -> void:
 	player.show_fx(kind)
+	Net.emote(kind)
 	Sfx.play("emote")
 
 func near_npcs(max_d: float) -> Array:
@@ -665,7 +754,7 @@ func _nearest_npc(max_d: float) -> Avatar:
 ## the character under a tap (front-most first), or null
 func _npc_at(p: Vector2) -> Avatar:
 	var best: Avatar = null
-	for n in npcs:
+	for n in npcs + peers.values():
 		if n.visible and Rect2(n.position.x - 13, n.position.y - 50, 26, 52).has_point(p):
 			if best == null or n.position.y > best.position.y:
 				best = n
@@ -766,8 +855,10 @@ func _on_jail_changed() -> void:
 		travel("downtown")
 
 func save_player() -> void:
-	Game.player = {"sex": player.sex, "outfit": player.outfit.duplicate(), "name": player.display_name, "tint": maxi(0, Catalog.HAIR_TINTS.find(player.hair_tint))}
+	Game.player = {"sex": player.sex, "outfit": player.outfit.duplicate(), "name": player.display_name,
+		"tint": maxi(0, Catalog.HAIR_TINTS.find(player.hair_tint)), "top_tint": maxi(0, Catalog.TOP_TINTS.find(player.top_tint))}
 	Game.save_game()
+	Net.look(_net_look())
 
 # ================================================================ fishing
 
@@ -777,6 +868,9 @@ var _rod: Sprite2D
 
 func start_fishing() -> bool:
 	if fishing or zone != "fishing":
+		return false
+	if Game.count("rod") <= 0:
+		hud.show_toast("ต้องมีเบ็ดก่อน ซื้อได้ที่ร้านเหยื่อ")
 		return false
 	if not Game.use_item("bait"):
 		return false
@@ -839,3 +933,123 @@ func _on_window_resized() -> void:
 	# zoom: auto draws the world 2x in portrait so the street fills the tall screen (pixels stay square)
 	var z := Prefs.zoom if Prefs.zoom > 0 else (2 if portrait else 1)
 	cam.zoom = Vector2(z, z)
+
+# ================================================================ fainting (hunger 0)
+
+func _on_faint_changed() -> void:
+	player.fainted = Game.fainted
+	if Game.fainted:
+		stop_fishing()
+		target = null
+		hud.close_panels()
+	if Net.ready_to_play:
+		Net.update_hi(_net_hi())
+		Net.look(_net_look())
+
+## the ambulance drives in along the road, stops by the player, wakes them up and drives off
+func call_ambulance() -> void:
+	if not Game.fainted or _ambulance:
+		return
+	if not Game.can_pay("coins", Game.AMBULANCE_PRICE):
+		hud.show_toast("เหรียญไม่พอเรียกรถพยาบาล (%d เหรียญ)" % Game.AMBULANCE_PRICE)
+		Sfx.play("error")
+		return
+	_ambulance = Sprite2D.new()
+	_ambulance.texture = Catalog.tex(S + "objects/obj_ambulance.png")
+	_ambulance.centered = false
+	_ambulance.offset = Vector2(-64, -70)
+	var cam_r := cam.get_screen_center_position().x + 360.0
+	_ambulance.position = Vector2(cam_r + 80, 350)
+	_ambulance.z_index = 20
+	add_child(_ambulance)
+	Sfx.play("travel")
+	var tw := create_tween()
+	tw.tween_property(_ambulance, "position:x", player.position.x + 40.0, 1.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(0.6)
+	tw.tween_callback(func(): Game.revive("ambulance"))
+	tw.tween_interval(0.5)
+	tw.tween_property(_ambulance, "position:x", player.position.x - 520.0, 1.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func(): _ambulance.queue_free(); _ambulance = null)
+
+# ================================================================ online players
+
+func _net_look() -> Dictionary:
+	return {"sex": player.sex, "outfit": player.outfit, "name": player.display_name,
+		"tint": maxi(0, Catalog.HAIR_TINTS.find(player.hair_tint)), "top_tint": maxi(0, Catalog.TOP_TINTS.find(player.top_tint)),
+		"faint": Game.fainted}
+
+func _net_hi() -> Dictionary:
+	return {"x": player.position.x, "y": player.position.y, "dir": player.dir, "look": _net_look()}
+
+func _on_peers_welcome(list: Array) -> void:
+	for id in peers.keys():
+		_remove_peer(id)
+	for p in list:
+		_on_peer_join(p)
+
+func _on_peer_join(p: Dictionary) -> void:
+	var id := str(p.get("id", ""))
+	if id == "" or id == Net.my_id:
+		return
+	if peers.has(id):
+		_remove_peer(id)
+	var a := Avatar.new()
+	world.add_child(a)
+	a.set_meta("peer", id)
+	a.position = Vector2(float(p.get("x", 330)), float(p.get("y", 262)))
+	peers[id] = a
+	_peer_target[id] = a.position
+	_on_peer_look(id, p.get("look", {}))
+
+func _on_peer_look(id: String, l: Dictionary) -> void:
+	if not peers.has(id):
+		return
+	var a: Avatar = peers[id]
+	var sx := "female" if str(l.get("sex", "male")) == "female" else "male"
+	var o: Dictionary = l.get("outfit", {}) if typeof(l.get("outfit")) == TYPE_DICTIONARY else {}
+	a.setup(sx, o if not o.is_empty() else Catalog.default_outfit(sx), str(l.get("name", "?")).substr(0, 16),
+		Catalog.HAIR_TINTS[clampi(int(l.get("tint", 0)), 0, Catalog.HAIR_TINTS.size() - 1)],
+		Catalog.TOP_TINTS[clampi(int(l.get("top_tint", 0)), 0, Catalog.TOP_TINTS.size() - 1)])
+	a.fainted = bool(l.get("faint", false))
+
+func _on_peer_move(id: String, x: float, y: float, dir: String, walking: bool) -> void:
+	if not peers.has(id):
+		return
+	_peer_target[id] = Vector2(x, y)
+	if not walking:
+		peers[id].set_motion(dir, false)
+
+func _remove_peer(id: String) -> void:
+	if peers.has(id):
+		peers[id].queue_free()
+		peers.erase(id)
+		_peer_target.erase(id)
+
+## other players glide toward their last reported spot; we report ours about 8 times a second
+func _update_peers(delta: float) -> void:
+	for id in peers:
+		var a: Avatar = peers[id]
+		var t: Vector2 = _peer_target.get(id, a.position)
+		var d := t - a.position
+		if d.length() > 160.0:
+			a.position = t
+		elif d.length() > 1.5:
+			a.position += d.normalized() * minf(d.length(), SPEED * 1.15 * delta)
+			a.set_motion(_dir_of(d), true)
+		elif a.walking:
+			a.set_motion(a.dir, false)
+	if not Net.in_zone():
+		return
+	_net_cd -= delta
+	if _net_cd <= 0.0:
+		_net_cd = 0.125
+		Net.move(player.position.x, player.position.y, player.dir, player.walking)
+
+## give food from the bag to a fainted player (online)
+func feed_peer(a: Avatar, item: String) -> void:
+	if not a.has_meta("peer") or not Game.is_food(item):
+		return
+	if Game.use_item(item, 1):
+		Net.feed(a.get_meta("peer"), item, Game.ITEMS[item].food)
+		player.say("เอานี่ไปกินนะ")
+		a.fainted = false

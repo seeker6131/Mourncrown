@@ -1,0 +1,26 @@
+<script src="https://accounts.google.com/gsi/client" async></script>
+<script>
+// Google sign-in for the game (scripts/net.gd): Godot calls mcLogin.show(clientId) and polls mcLogin.state
+window.mcLogin = { state: '', cred: '', show(clientId) {
+  let box = document.getElementById('mc-login');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'mc-login';
+    box.style.cssText = 'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(26,20,35,.6);z-index:99';
+    const p = document.createElement('div');
+    p.style.cssText = 'background:#fff5ea;border:3px solid #7fd6c0;border-radius:14px;padding:18px 22px;display:flex;flex-direction:column;gap:12px;align-items:center;font:16px sans-serif;color:#3a3040';
+    const t = document.createElement('div'); t.textContent = 'เข้าสู่ระบบ Mourncrown';
+    const b = document.createElement('div'); b.id = 'mc-gbtn';
+    const c = document.createElement('button'); c.textContent = 'ยกเลิก';
+    c.style.cssText = 'font:14px sans-serif;padding:4px 14px;border-radius:8px;border:2px solid #c8b8c8;background:#fff';
+    c.onclick = () => { box.remove(); mcLogin.state = 'cancel'; };
+    p.append(t, b, c); box.append(p); document.body.append(box);
+  }
+  const go = () => {
+    if (!window.google || !google.accounts) { setTimeout(go, 200); return; }
+    google.accounts.id.initialize({ client_id: clientId, callback: r => { mcLogin.cred = r.credential; mcLogin.state = 'ok'; box.remove(); } });
+    google.accounts.id.renderButton(document.getElementById('mc-gbtn'), { theme: 'outline', size: 'large', text: 'signin_with' });
+  };
+  go();
+} };
+</script>

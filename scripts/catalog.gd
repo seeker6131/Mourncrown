@@ -40,7 +40,16 @@ static func slot_of(id: String) -> String:
 	var p := id.get_slice("_", 0)
 	return "back" if p in ["cape", "wings"] else p   # bubble_* -> "bubble"
 
-const HAIR_TINTS := [Color(1, 1, 1), Color(1.0, 0.72, 0.72), Color(0.7, 0.8, 1.0), Color(0.75, 1.0, 0.75), Color(1.0, 0.9, 0.55), Color(0.55, 0.5, 0.55)]
+## recolour targets for hair and the starter top (index 0 = as drawn). Free at the checkpoint, sold in the salon later
+const HAIR_TINTS := [Color(1, 1, 1), Color("#ff9ab4"), Color("#6f9ff0"), Color("#6fd6a0"), Color("#ffd85a"), Color("#8a8296"),
+	Color("#3a3040"), Color("#c0603a"), Color("#e84a4a"), Color("#a070e0"), Color("#e8e4f0"), Color("#ff9a4a")]
+const TOP_TINTS := [Color(1, 1, 1), Color("#ff9ab4"), Color("#6f9ff0"), Color("#6fd6a0"), Color("#ffd85a"), Color("#a070e0"),
+	Color("#e84a4a"), Color("#ff9a4a"), Color("#4a4a5a")]
+## the pieces a new player can choose from at the checkpoint (free, not sold)
+const STARTER := {
+	"male": {"hair": ["hair_messy_brown", "hair_bowlcut", "hair_slick_black", "hair_spiky_blonde"], "top": ["top_tshirt_white", "top_hoodie_yellow", "top_flannel_red"]},
+	"female": {"hair": ["hair_pigtails_brown", "hair_long_black", "hair_ponytail_blonde"], "top": ["top_blouse_pink", "top_sundress_yellow", "top_sailor_white"]},
+}
 
 var items := {"male": {}, "female": {}}  # sex -> slot -> Array[String]
 ## chat bubble styles (a fashion item too): id -> {name, margins, size, inside, particle}

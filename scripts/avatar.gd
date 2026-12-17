@@ -9,7 +9,13 @@ const WALK_FPS := 13.0  # 8 walk frames; keeps the stride cycle about as quick a
 
 var sex := "male"
 var outfit := {}
-var hair_tint := Color.WHITE
+var hair_tint := Color.WHITE     # WHITE = the colour it was drawn in
+var top_tint := Color.WHITE
+## lying on the ground (fainted from hunger)
+var fainted := false:
+	set(v):
+		fainted = v
+		_apply_faint()
 var dir := "south"          # south / north / west / east
 var walking := false
 var display_name := "":
@@ -27,6 +33,9 @@ var tag := "":
 			_tag_label.visible = v != ""
 
 var _sprites := {}
+var _body: Node2D              # all the layers; turned on its side when fainted
+var _zzz: Sprite2D
+const RECOLOR := preload("res://assets/shaders/recolor.gdshader")
 var _tag_label: Label
 var _anim_t := 0.0
 var _fx := ""
@@ -43,11 +52,17 @@ static var focus: Node2D        # the local player: bubbles near them win
 static var chat_feed: Callable  # (name, text) -> void, the HUD's chat feed (every message, shown or not)
 
 func _ready() -> void:
+	_body = Node2D.new()
+	add_child(_body)
 	for l in LAYERS:
 		var s := Sprite2D.new()
 		s.centered = false
 		s.offset = Vector2(-24, -54)
-		add_child(s)
+		if l in ["hair", "top"]:
+			var m := ShaderMaterial.new()
+			m.shader = RECOLOR
+			s.material = m
+		_body.add_child(s)
 		_sprites[l] = s
 	_name_label = Label.new()
 	_name_label.text = display_name
@@ -67,12 +82,14 @@ func _ready() -> void:
 	_tag_label.z_index = 40
 	add_child(_tag_label)
 	refresh()
+	_apply_faint()
 
-func setup(p_sex: String, p_outfit: Dictionary, p_name: String, p_tint := Color.WHITE) -> void:
+func setup(p_sex: String, p_outfit: Dictionary, p_name: String, p_tint := Color.WHITE, p_top_tint := Color.WHITE) -> void:
 	sex = p_sex
 	outfit = p_outfit.duplicate()
 	display_name = p_name
 	hair_tint = p_tint
+	top_tint = p_top_tint
 	if is_inside_tree():
 		refresh()
 
@@ -97,7 +114,12 @@ func refresh() -> void:
 			_apply(_sprites["back_b"], null if dir == "north" else t, flip)
 		else:
 			_apply(_sprites[slot], t, flip)
-	_sprites["hair"].modulate = hair_tint
+	# the top colour belongs to the starter tops (chosen at the checkpoint); shop tops keep their own colours
+	var tt := top_tint if outfit.get("top", "") in Catalog.STARTER.get(sex, {}).get("top", []) else Color.WHITE
+	for pair in [["hair", hair_tint], ["top", tt]]:
+		var m: ShaderMaterial = _sprites[pair[0]].material
+		m.set_shader_parameter("on", pair[1] != Color.WHITE)
+		m.set_shader_parameter("tint", pair[1])
 	var fx_t: Texture2D = null
 	if _fx != "" and dir != "north":
 		fx_t = Catalog.tex("%sfx/fx_face_%s_%s.png" % [Catalog.SPRITES, _fx, "south" if dir == "south" else "west"])
@@ -116,7 +138,39 @@ func _update_frames() -> void:
 		var s: Sprite2D = _sprites[l]
 		s.frame = f % s.hframes if s.hframes > 1 else 0
 
+## fainted: the whole body on its side on the ground, a "zzz" bobbing over it
+func _apply_faint() -> void:
+	if _body == null:
+		return
+	if fainted:
+		dir = "south"
+		walking = false
+		refresh()
+		_body.rotation = -PI / 2
+		_body.position = Vector2(26, -10)
+		if _zzz == null:
+			_zzz = Sprite2D.new()
+			_zzz.texture = Catalog.tex(Catalog.SPRITES + "fx/fx_zzz.png")
+			_zzz.position = Vector2(-18, -34)
+			_zzz.z_index = 30
+			add_child(_zzz)
+			var tw := _zzz.create_tween().set_loops()
+			tw.tween_property(_zzz, "position:y", -40.0, 0.8).set_trans(Tween.TRANS_SINE)
+			tw.tween_property(_zzz, "position:y", -34.0, 0.8).set_trans(Tween.TRANS_SINE)
+		if _name_label:
+			_name_label.position.y = -36
+	else:
+		_body.rotation = 0.0
+		_body.position = Vector2.ZERO
+		if _zzz:
+			_zzz.queue_free()
+			_zzz = null
+		if _name_label:
+			_name_label.position.y = -57
+
 func set_motion(p_dir: String, p_walking: bool) -> void:
+	if fainted:
+		return
 	if p_dir == dir and p_walking == walking:
 		return
 	if p_walking != walking:

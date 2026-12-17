@@ -7,6 +7,10 @@ var hud
 func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(OS.get_user_data_dir() + "/shots")
 	Game.reset_game()
+	# an established player (the checkpoint has its own test: tests/onboard.gd)
+	Game.onboarded = true
+	Game.coins = 1000
+	Game.storage = {"seed_spinach": 6, "bait": 10, "cleaner": 1, "rod": 1}
 	seed(3)
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)

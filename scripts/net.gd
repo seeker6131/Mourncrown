@@ -1,7 +1,8 @@
 extends Node
-## Online play (autoload Net). Only switched on in the web build served from mourncrown.com (or a page opened
-## with ?online=1); everywhere else the game stays offline exactly as before.
-##  - Google sign-in through the page's Google button (index.html: window.mcLogin), session token kept in localStorage
+## Online play (autoload Net). Only switched on in the web build served by the game server (a *.workers.dev
+## address, mourncrown.com, or any page opened with ?online=1); everywhere else the game stays offline as before.
+##  - Google sign-in through the page's Google button (index.html: window.mcLogin), or a guest account for the
+##    closed beta; the session token is kept in localStorage
 ##  - the save lives on the server (/api/save), pushed a few seconds after each local save
 ##  - one WebSocket per zone: other players' position, look, chat and emotes
 
@@ -16,8 +17,10 @@ signal peer_say(id: String, text: String)
 signal peer_emo(id: String, kind: String)
 signal peer_look(id: String, look: Dictionary)
 signal peer_leave(id: String)
+signal fed(who: String, food: float)    # someone gave us food while we were fainted
 
 const HOSTS := ["mourncrown.com", "www.mourncrown.com"]
+const HOST_SUFFIX := ".workers.dev"
 const SAVE_DELAY := 4.0
 
 var enabled := false
@@ -25,6 +28,7 @@ var origin := ""
 var token := ""
 var account_name := ""
 var ready_to_play := false
+var my_id := ""
 
 var _waiting_google := false
 var _client_id := ""
@@ -42,7 +46,7 @@ func _ready() -> void:
 		return
 	var host := str(JavaScriptBridge.eval("location.hostname"))
 	var forced := str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('online') || ''")) == "1"
-	enabled = host in HOSTS or forced
+	enabled = host in HOSTS or host.ends_with(HOST_SUFFIX) or forced
 	if not enabled:
 		return
 	origin = str(JavaScriptBridge.eval("location.origin"))
@@ -60,7 +64,21 @@ func start_login() -> void:
 			_got_account(r.data)
 			return
 		_set_token("")
-	await google_login()
+	status.emit("")
+
+## closed beta: play without Google (an account kept by this browser only)
+func guest_login() -> void:
+	status.emit("กำลังสร้างบัญชีทดลอง...")
+	var r := await _request("/api/auth/guest", HTTPClient.METHOD_POST, "{}")
+	if r.code != 200:
+		login_failed.emit("เข้าแบบทดลองไม่สำเร็จ ลองใหม่อีกครั้ง")
+		return
+	_set_token(str(r.data.get("token", "")))
+	var me := await _request("/api/me", HTTPClient.METHOD_GET)
+	if me.code != 200:
+		login_failed.emit("โหลดข้อมูลตัวละครไม่สำเร็จ")
+		return
+	_got_account(me.data)
 
 func google_login() -> void:
 	if _client_id == "":
@@ -94,17 +112,20 @@ func _poll_google() -> void:
 			return
 		_got_account(me.data)
 
+## the server's save is the real one: a new account starts fresh at the checkpoint (names are chosen there)
 func _got_account(d: Dictionary) -> void:
 	account_name = str(d.get("name", ""))
+	my_id = str(d.get("id", ""))
 	var blob := str(d.get("save", ""))
-	if blob != "":
-		var v = Marshalls.base64_to_variant(blob)
-		if typeof(v) == TYPE_DICTIONARY:
-			Game.apply_save(v)
-	if account_name == "":
-		need_name.emit()
-		return
-	_finish()
+	var v = Marshalls.base64_to_variant(blob) if blob != "" else null
+	if typeof(v) == TYPE_DICTIONARY:
+		Game.apply_save(v)
+	else:
+		Game.reset_game()
+	if account_name != "":
+		Game.player["name"] = account_name
+	ready_to_play = true
+	logged_in.emit()
 
 ## first time: pick a character name (unique)
 func choose_name(n: String) -> String:
@@ -122,9 +143,6 @@ func choose_name(n: String) -> String:
 
 func _finish() -> void:
 	Game.player["name"] = account_name
-	ready_to_play = true
-	Game.save_game()
-	logged_in.emit()
 
 func logout() -> void:
 	_set_token("")
@@ -205,6 +223,9 @@ func look(l: Dictionary) -> void:
 	_ws_hi["look"] = l
 	send({"t": "look", "look": l})
 
+func feed(to_id: String, item: String, food: float) -> void:
+	send({"t": "feed", "to": to_id, "item": item, "food": food})
+
 func in_zone() -> bool:
 	return _ws_open
 
@@ -246,7 +267,11 @@ func _handle(raw: String) -> void:
 		return
 	match str(m.get("t", "")):
 		"welcome":
+			if m.has("you"):
+				my_id = str(m.you)
 			zone_welcome.emit(m.get("peers", []))
+		"fed":
+			fed.emit(str(m.get("from", "")), float(m.get("food", 20)))
 		"join":
 			peer_join.emit(m.get("p", {}))
 		"mv":

@@ -6,9 +6,25 @@ var main
 var _root: Control
 var _gear_view := false
 
+var _status := ""
+var _busy := false
+
 func _ready() -> void:
 	layer = 30
 	get_window().size_changed.connect(build)
+	if Net.enabled:
+		Net.status.connect(func(t): _status = t; build())
+		Net.login_failed.connect(func(t): _status = t; _busy = false; build())
+		Net.logged_in.connect(_on_logged_in)
+		if Net.token != "":
+			_busy = true
+			Net.start_login()
+	build()
+
+func _on_logged_in() -> void:
+	_busy = false
+	_status = "เข้าสู่ระบบแล้ว: " + (Net.account_name if Net.account_name != "" else "ผู้เล่นใหม่")
+	main.reload_from_game()
 	build()
 
 ## (re)build everything: called again when the UI or text size changes (the HUD theme is remade)
@@ -66,11 +82,29 @@ func build() -> void:
 			Prefs.orientation = ori[i]; Prefs.save(); main.apply_display(); build())
 		hud._choice_row(box, "ซูม", ["อัตโนมัติ", "1x", "2x", "3x"], Prefs.zoom, func(i):
 			Prefs.zoom = i; Prefs.save(); main.apply_display(); build())
-		var go: Button = hud._text_button("เข้าเกม", enter)
-		go.add_theme_font_size_override("font_size", Prefs.fs(16))
-		go.custom_minimum_size = Vector2(140, 34)
-		go.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		box.add_child(go)
+		if Net.enabled and not Net.ready_to_play:
+			# online: sign in first (Google, or a guest account for the closed beta)
+			var g: Button = hud._text_button("เข้าสู่ระบบด้วย Google", func(): _busy = true; Net.google_login())
+			g.custom_minimum_size = Vector2(180, 30)
+			g.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			g.disabled = _busy
+			box.add_child(g)
+			var gu: Button = hud._text_button("เล่นแบบทดลอง (ไม่ใช้ Google)", func(): _busy = true; build(); Net.guest_login())
+			gu.theme_type_variation = "SmallButton"
+			gu.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			gu.disabled = _busy
+			box.add_child(gu)
+		else:
+			var go: Button = hud._text_button("เข้าเกม", enter)
+			go.add_theme_font_size_override("font_size", Prefs.fs(16))
+			go.custom_minimum_size = Vector2(140, 34)
+			go.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			box.add_child(go)
+		if _status != "":
+			var st: Label = hud._outlined(Label.new(), 10, "#ffffff")
+			st.text = _status
+			st.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			box.add_child(st)
 
 	# gear (top right): sound, UI size, text size
 	var gear: TextureButton = hud._icon_button("settings", func(): _gear_view = not _gear_view; build())
