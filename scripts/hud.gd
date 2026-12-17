@@ -1242,14 +1242,14 @@ func _unhandled_key_input(e: InputEvent) -> void:
 # ================================================================ wardrobe (only clothes you own)
 
 func _build_wardrobe() -> Control:
-	var p := _panel(330, 250)
+	var p := _panel(340, 304)
 	var title := Label.new()
 	title.text = "ตู้เสื้อผ้า (ชุดที่มี)"
 	title.add_theme_font_size_override("font_size", 12)
 	title.position = Vector2(16, 10)
 	p.add_child(title)
 	var holder := Control.new()
-	holder.position = Vector2(68, 180)
+	holder.position = Vector2(64, 190)
 	holder.scale = Vector2(2, 2)
 	p.add_child(holder)
 	_preview = Avatar.new()
@@ -1257,15 +1257,20 @@ func _build_wardrobe() -> Control:
 	var rot := _text_button("หมุน", func():
 		var order := ["south", "west", "north", "east"]
 		_preview.set_motion(order[(order.find(_preview.dir) + 1) % 4], false))
-	rot.position = Vector2(40, 190)
+	rot.position = Vector2(36, 204)
 	p.add_child(rot)
 
+	# the rows scroll inside the window, so new slots never spill out of it
+	var scroll := ScrollContainer.new()
+	scroll.position = Vector2(124, 30)
+	scroll.size = Vector2(p.size.x - 134, p.size.y - 42)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	p.add_child(scroll)
 	var box := VBoxContainer.new()
-	box.position = Vector2(132, 30)
 	box.add_theme_constant_override("separation", 0)
-	p.add_child(box)
+	scroll.add_child(box)
 	_name_edit = LineEdit.new()
-	_name_edit.custom_minimum_size = Vector2(176, 20)
+	_name_edit.custom_minimum_size = Vector2(196, 20)
 	_name_edit.max_length = 16
 	_name_edit.text_changed.connect(func(t): main.player.display_name = t; _preview.display_name = t)
 	box.add_child(_name_edit)
@@ -1277,7 +1282,7 @@ func _build_wardrobe() -> Control:
 	hint.text = "ซื้อชุดเพิ่มที่ร้านเสื้อผ้า ร้านทำผม และบูติก VIP"
 	hint.add_theme_color_override("font_color", Color("#5a4e5e"))
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint.custom_minimum_size.x = 176
+	hint.custom_minimum_size.x = 196
 	box.add_child(hint)
 	return p
 
@@ -1286,13 +1291,14 @@ func _ward_row(box: VBoxContainer, title: String, key: String) -> void:
 	h.add_theme_constant_override("separation", 2)
 	var t := Label.new()
 	t.text = title
-	t.custom_minimum_size.x = 40
+	t.custom_minimum_size.x = 58      # wide enough for the longest slot name (ผ้าคลุม/ปีก), arrows stay in one column
+	t.clip_text = true
 	h.add_child(t)
 	var lb := _text_button("<", func(): _cycle(key, -1))
 	lb.theme_type_variation = "SmallButton"
 	h.add_child(lb)
 	var v := Label.new()
-	v.custom_minimum_size.x = 100
+	v.custom_minimum_size.x = 92
 	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.clip_text = true
 	h.add_child(v)
