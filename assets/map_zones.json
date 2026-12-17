@@ -1,0 +1,163 @@
+{
+  "country": {
+    "image": "assets/sprites/map/map_country_full.png",
+    "size": [
+      256,
+      256
+    ],
+    "spots": [
+      {
+        "id": "city_metropolis",
+        "name_th": "มหานคร (เมืองหลัก)",
+        "rect": [
+          45,
+          62,
+          120,
+          98
+        ],
+        "status": "open"
+      },
+      {
+        "id": "city_northwest",
+        "name_th": "เมืองตะวันตกเฉียงเหนือ",
+        "rect": [
+          4,
+          18,
+          72,
+          52
+        ],
+        "status": "locked"
+      },
+      {
+        "id": "city_northeast",
+        "name_th": "เมืองตะวันออกเฉียงเหนือ",
+        "rect": [
+          150,
+          4,
+          62,
+          50
+        ],
+        "status": "locked"
+      },
+      {
+        "id": "city_harbor",
+        "name_th": "เมืองท่าเรือ",
+        "rect": [
+          176,
+          84,
+          62,
+          66
+        ],
+        "status": "locked"
+      },
+      {
+        "id": "city_southwest",
+        "name_th": "เมืองตะวันตกเฉียงใต้",
+        "rect": [
+          4,
+          134,
+          62,
+          54
+        ],
+        "status": "locked"
+      },
+      {
+        "id": "city_beach",
+        "name_th": "เมืองชายหาด",
+        "rect": [
+          56,
+          176,
+          120,
+          56
+        ],
+        "status": "locked"
+      }
+    ]
+  },
+  "city": {
+    "image": "assets/sprites/map/map_city_full.png",
+    "size": [
+      256,
+      256
+    ],
+    "spots": [
+      {
+        "id": "zone_house",
+        "name_th": "ย่านที่พัก (อนาคต)",
+        "rect": [
+          0,
+          0,
+          116,
+          55
+        ],
+        "status": "locked"
+      },
+      {
+        "id": "zone_fishing",
+        "name_th": "เขตตกปลา",
+        "rect": [
+          126,
+          0,
+          130,
+          55
+        ],
+        "status": "open"
+      },
+      {
+        "id": "zone_park",
+        "name_th": "สวนสาธารณะ",
+        "rect": [
+          0,
+          60,
+          56,
+          100
+        ],
+        "status": "open"
+      },
+      {
+        "id": "zone_downtown",
+        "name_th": "ใจกลางเมือง (ลานรวมพล)",
+        "rect": [
+          61,
+          55,
+          105,
+          105
+        ],
+        "status": "open"
+      },
+      {
+        "id": "zone_vip",
+        "name_th": "ย่านหรู VIP",
+        "rect": [
+          171,
+          60,
+          85,
+          95
+        ],
+        "status": "open"
+      },
+      {
+        "id": "zone_suburb",
+        "name_th": "ชานเมือง (สถานีรถไฟ/รถเมล์)",
+        "rect": [
+          0,
+          190,
+          131,
+          66
+        ],
+        "status": "open"
+      },
+      {
+        "id": "zone_farm",
+        "name_th": "ฟาร์ม",
+        "rect": [
+          131,
+          190,
+          125,
+          66
+        ],
+        "status": "open"
+      }
+    ]
+  }
+}

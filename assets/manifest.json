@@ -1011,26 +1011,6 @@
       }
     },
     {
-      "id": "street_ground",
-      "layer": "ground",
-      "scroll": 1.0,
-      "tile_x": true,
-      "frame_size": [
-        192,
-        84
-      ],
-      "walk_band_y": [
-        0,
-        28
-      ],
-      "files": {
-        "default": {
-          "path": "assets/sprites/street/street_ground_tile.png",
-          "frames": 1
-        }
-      }
-    },
-    {
       "id": "street_obj_shop_clothes",
       "frame_size": [
         129,
@@ -1097,6 +1077,390 @@
           "frames": 1
         }
       }
+    },
+    {
+      "id": "street_plaza_ground",
+      "layer": "ground",
+      "scroll": 1.0,
+      "tile_x": true,
+      "frame_size": [
+        192,
+        147
+      ],
+      "walk_band_y": [
+        4,
+        92
+      ],
+      "note": "wide plaza (96 px) + curb + road; replaces the narrow ground strip in the main scene",
+      "files": {
+        "default": {
+          "path": "assets/sprites/street/street_plaza_ground_tile.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "street_plaza_floor",
+      "tile_x": true,
+      "tile_y": true,
+      "frame_size": [
+        64,
+        48
+      ],
+      "note": "tiles both ways; use it to make the plaza deeper in portrait mode",
+      "files": {
+        "default": {
+          "path": "assets/sprites/street/street_plaza_floor_tile.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "street_ground_narrow",
+      "layer": "ground",
+      "tile_x": true,
+      "frame_size": [
+        192,
+        84
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/street/street_ground_tile.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "map_country",
+      "frame_size": [
+        256,
+        256
+      ],
+      "hotspots": "assets/map_zones.json#country",
+      "files": {
+        "default": {
+          "path": "assets/sprites/map/map_country_full.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "map_city",
+      "frame_size": [
+        256,
+        256
+      ],
+      "hotspots": "assets/map_zones.json#city",
+      "files": {
+        "default": {
+          "path": "assets/sprites/map/map_city_full.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "ui_bar_green",
+      "frame_size": [
+        86,
+        26
+      ],
+      "files": {
+        "normal": {
+          "path": "assets/sprites/ui/ui_bar_green_normal.png",
+          "frames": 1
+        }
+      },
+      "nine_slice_lrtb": [
+        10,
+        10,
+        8,
+        8
+      ]
+    },
+    {
+      "id": "ui_button_mint2",
+      "frame_size": [
+        84,
+        34
+      ],
+      "files": {
+        "normal": {
+          "path": "assets/sprites/ui/ui_button_mint2_normal.png",
+          "frames": 1
+        },
+        "pressed": {
+          "path": "assets/sprites/ui/ui_button_mint2_pressed.png",
+          "frames": 1,
+          "godot_modulate": 0.85
+        }
+      },
+      "nine_slice_lrtb": [
+        12,
+        12,
+        10,
+        12
+      ]
+    },
+    {
+      "id": "ui_button_mint",
+      "frame_size": [
+        84,
+        34
+      ],
+      "files": {
+        "normal": {
+          "path": "assets/sprites/ui/ui_button_mint_normal.png",
+          "frames": 1
+        },
+        "pressed": {
+          "path": "assets/sprites/ui/ui_button_mint_pressed.png",
+          "frames": 1,
+          "godot_modulate": 0.85
+        }
+      },
+      "nine_slice_lrtb": [
+        12,
+        12,
+        10,
+        12
+      ]
+    },
+    {
+      "id": "ui_chat_bubble",
+      "frame_size": [
+        84,
+        48
+      ],
+      "files": {
+        "normal": {
+          "path": "assets/sprites/ui/ui_chat_bubble_normal.png",
+          "frames": 1
+        }
+      },
+      "nine_slice_lrtb": [
+        12,
+        12,
+        10,
+        18
+      ]
+    },
+    {
+      "id": "ui_icon_bag",
+      "frame_size": [
+        46,
+        46
+      ],
+      "files": {
+        "normal": {
+          "path": "assets/sprites/ui/ui_icon_bag_normal.png",
+          "frames": 1
+        },
+        "pressed": {
+          "path": "assets/sprites/ui/ui_icon_bag_pressed.png",
+          "frames": 1,
+          "godot_modulate": 0.85
+        }
+      }
+    },
+    {
+      "id": "ui_icon_chat",
+      "frame_size": [
+        46,
+        46
+      ],
+      "files": {
+        "normal": {
+          "path": "assets/sprites/ui/ui_icon_chat_normal.png",
+          "frames": 1
+        },
+        "pressed": {
+          "path": "assets/sprites/ui/ui_icon_chat_pressed.png",
+          "frames": 1,
+          "godot_modulate": 0.85
+        }
+      }
+    },
+    {
+      "id": "ui_icon_close",
+      "frame_size": [
+        46,
+        46
+      ],
+      "files": {
+        "normal": {
+          "path": "assets/sprites/ui/ui_icon_close_normal.png",
+          "frames": 1
+        },
+        "pressed": {
+          "path": "assets/sprites/ui/ui_icon_close_pressed.png",
+          "frames": 1,
+          "godot_modulate": 0.85
+        }
+      }
+    },
+    {
+      "id": "ui_icon_coin",
+      "frame_size": [
+        46,
+        46
+      ],
+      "files": {
+        "normal": {
+          "path": "assets/sprites/ui/ui_icon_coin_normal.png",
+          "frames": 1
+        },
+        "pressed": {
+          "path": "assets/sprites/ui/ui_icon_coin_pressed.png",
+          "frames": 1,
+          "godot_modulate": 0.85
+        }
+      }
+    },
+    {
+      "id": "ui_icon_emote",
+      "frame_size": [
+        46,
+        46
+      ],
+      "files": {
+        "normal": {
+          "path": "assets/sprites/ui/ui_icon_emote_normal.png",
+          "frames": 1
+        },
+        "pressed": {
+          "path": "assets/sprites/ui/ui_icon_emote_pressed.png",
+          "frames": 1,
+          "godot_modulate": 0.85
+        }
+      }
+    },
+    {
+      "id": "ui_icon_friends",
+      "frame_size": [
+        46,
+        46
+      ],
+      "files": {
+        "normal": {
+          "path": "assets/sprites/ui/ui_icon_friends_normal.png",
+          "frames": 1
+        },
+        "pressed": {
+          "path": "assets/sprites/ui/ui_icon_friends_pressed.png",
+          "frames": 1,
+          "godot_modulate": 0.85
+        }
+      }
+    },
+    {
+      "id": "ui_icon_gold",
+      "frame_size": [
+        46,
+        46
+      ],
+      "files": {
+        "normal": {
+          "path": "assets/sprites/ui/ui_icon_gold_normal.png",
+          "frames": 1
+        },
+        "pressed": {
+          "path": "assets/sprites/ui/ui_icon_gold_pressed.png",
+          "frames": 1,
+          "godot_modulate": 0.85
+        }
+      }
+    },
+    {
+      "id": "ui_icon_map",
+      "frame_size": [
+        46,
+        46
+      ],
+      "files": {
+        "normal": {
+          "path": "assets/sprites/ui/ui_icon_map_normal.png",
+          "frames": 1
+        },
+        "pressed": {
+          "path": "assets/sprites/ui/ui_icon_map_pressed.png",
+          "frames": 1,
+          "godot_modulate": 0.85
+        }
+      }
+    },
+    {
+      "id": "ui_icon_settings",
+      "frame_size": [
+        46,
+        46
+      ],
+      "files": {
+        "normal": {
+          "path": "assets/sprites/ui/ui_icon_settings_normal.png",
+          "frames": 1
+        },
+        "pressed": {
+          "path": "assets/sprites/ui/ui_icon_settings_pressed.png",
+          "frames": 1,
+          "godot_modulate": 0.85
+        }
+      }
+    },
+    {
+      "id": "ui_icon_shop",
+      "frame_size": [
+        46,
+        46
+      ],
+      "files": {
+        "normal": {
+          "path": "assets/sprites/ui/ui_icon_shop_normal.png",
+          "frames": 1
+        },
+        "pressed": {
+          "path": "assets/sprites/ui/ui_icon_shop_pressed.png",
+          "frames": 1,
+          "godot_modulate": 0.85
+        }
+      }
+    },
+    {
+      "id": "ui_nametag_pink",
+      "frame_size": [
+        66,
+        26
+      ],
+      "files": {
+        "normal": {
+          "path": "assets/sprites/ui/ui_nametag_pink_normal.png",
+          "frames": 1
+        }
+      },
+      "nine_slice_lrtb": [
+        10,
+        10,
+        8,
+        8
+      ]
+    },
+    {
+      "id": "ui_panel_window",
+      "frame_size": [
+        164,
+        112
+      ],
+      "files": {
+        "normal": {
+          "path": "assets/sprites/ui/ui_panel_window_normal.png",
+          "frames": 1
+        }
+      },
+      "nine_slice_lrtb": [
+        14,
+        14,
+        14,
+        14
+      ]
     }
   ],
   "layer_order": [

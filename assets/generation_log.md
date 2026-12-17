@@ -135,3 +135,27 @@ Making the ground tile seamless:
 The far skyline is cropped to its bbox, so the buildings touch both edges and tile side by side.
 street_main_layer.png = a transparent 640 px wide strip with the 4 objects placed in it (positions in manifest `objects`); the edges are empty, so it tiles seamlessly.
 Suggested placement in Godot (640x360 landscape): ground at y = 276 (the bottom of the screen), characters' feet on the sidewalk at y ≈ 290-300, skyline and buildings standing on the ground line, sky colour #a8e4ff.
+
+## Wide plaza (round 4)
+
+- An AI plaza tile (`create_image_pro_flash` 64x64, seed 31) came out with crooked grout lines and stray dots, so it was dropped
+- `street_plaza_floor_tile.png` (64x48) was drawn by hand in code instead: 16x16 stones laid in a running bond, base #ffe0c8 with about 25% of stones in #f2ece8, grout #f6bfa0, a white highlight along the top edge of each stone, random seed 3. Seamless both ways
+- `street_plaza_ground_tile.png` (192x147) = 3x2 plaza floor tiles (96 px tall) + rows 33..84 of the old ground tile (curb + road)
+
+## Maps
+
+`create_image_pro_flash` 256x256, no_background=false, palette, max_colors 32, seed 2024, style anchor = the prototype character, 9 each.
+- v1 (dropped, the user said it had too much forest and mountain and should be a metropolis): fantasy island / small town
+- map_country (v2): "cute pixel art overview map of a modern fictional country seen from above, mostly urban: a huge bright metropolis in the centre packed with tall glass skyscrapers, office towers, a big TV tower and neon colourful rooftops, wide highways and a ring road around it, four smaller modern cities around it with apartment blocks and shops, connected by grey highways and a railway line, a harbour city with container port and ferries on the east coast, a beach resort town on the south coast, only small parks and a little green between cities, blue sea around the coast, no castles, no medieval buildings, no text, no labels, cheerful bright game world map"
+- map_city (v2): "cute pixel art top-down map of a busy modern metropolis district for a social game, seen from above: a dense downtown in the middle with tall glass skyscrapers, colourful shopping malls and a big open plaza with a fountain, a luxury VIP district of shiny towers and a rooftop helipad on the right, a green public park with a pond on the left, a lake with a wooden fishing pier in the top right, apartment towers and townhouses in the top left, a bus terminal and train station in the bottom left, a city farm with neat crop fields and greenhouses in the bottom right, wide grey avenues with crosswalks and cars connecting every district, a canal crossing the city with bridges, no text, no labels, bright cheerful game map"
+- Clickable spots for every zone and city: `assets/map_zones.json` (rect = x,y,w,h in 256 px map coordinates). Names are drawn as text in Godot, not baked into the image.
+
+## UI kit
+
+- `create_ui_asset(256x256, palette, style_image = the clothes shop + the prototype character, seed 8, name "mourncrown_ui_kit")` = 10 generations
+- description: "cute bright pastel game UI kit for a cozy social town game: cream panels with soft pink and mint trim, rounded chunky shapes, 1px dark plum outline, round icon buttons with simple clear pictograms, no text"
+- pieces: window, 2 long buttons, speech bubble, name tag, bar, 10 round icons (coin, gold bar, chat, friends, bag, map, shop, emote, settings, close)
+- `update_ui_asset(split=true)` → 16 elements
+- `create_ui_states(pressed)` = 25 generations → **not used**: it came out the wrong size and changed the art (the coin warped, the bag gained a $), with white fringes
+- Replaced with free, code-made pressed states: the face inside the outline is shifted down 1 px with the original colours. Godot should modulate it to 0.85 while pressed
+- The icons are 46x46 (round button plus a frame), not 32x32 as the spec said; the pictogram inside is about 26-30 px
