@@ -1,0 +1,235 @@
+{
+ "frames": [
+  {
+   "filename": "fx-sk-n2-stab 0.png",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 114
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 114
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 114
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5175438596491229
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fx-sk-n2-stab 1.png",
+   "frame": {
+    "x": 160,
+    "y": 0,
+    "w": 160,
+    "h": 114
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 114
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 114
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5175438596491229
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fx-sk-n2-stab 2.png",
+   "frame": {
+    "x": 320,
+    "y": 0,
+    "w": 160,
+    "h": 114
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 114
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 114
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5175438596491229
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fx-sk-n2-stab 3.png",
+   "frame": {
+    "x": 0,
+    "y": 114,
+    "w": 160,
+    "h": 114
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 114
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 114
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5175438596491229
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fx-sk-n2-stab 4.png",
+   "frame": {
+    "x": 160,
+    "y": 114,
+    "w": 160,
+    "h": 114
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 114
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 114
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5175438596491229
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fx-sk-n2-stab 5.png",
+   "frame": {
+    "x": 320,
+    "y": 114,
+    "w": 160,
+    "h": 114
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 114
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 114
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5175438596491229
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fx-sk-n2-stab 6.png",
+   "frame": {
+    "x": 0,
+    "y": 228,
+    "w": 160,
+    "h": 114
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 114
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 114
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5175438596491229
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fx-sk-n2-stab 7.png",
+   "frame": {
+    "x": 160,
+    "y": 228,
+    "w": 160,
+    "h": 114
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 114
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 114
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5175438596491229
+   },
+   "duration": 63
+  }
+ ],
+ "meta": {
+  "app": "PixelLab VFX Creator",
+  "image": "fx-sk-n2-stab.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 480,
+   "h": 342
+  },
+  "scale": "1",
+  "anchor": {
+   "kind": "origin",
+   "x": 80,
+   "y": 59
+  },
+  "frameTags": [
+   {
+    "name": "fx-sk-n2-stab",
+    "from": 0,
+    "to": 7,
+    "direction": "forward"
+   }
+  ]
+ }
+}

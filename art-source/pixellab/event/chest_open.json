@@ -1,0 +1,807 @@
+{
+ "frames": [
+  {
+   "filename": "chest-open 0.png",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 139,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 139,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 139,
+    "h": 216
+   },
+   "pivot": {
+    "x": 0.5035971223021583,
+    "y": 0.9166666666666666
+   },
+   "duration": 40
+  },
+  {
+   "filename": "chest-open 1.png",
+   "frame": {
+    "x": 139,
+    "y": 0,
+    "w": 139,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 139,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 139,
+    "h": 216
+   },
+   "pivot": {
+    "x": 0.5035971223021583,
+    "y": 0.9166666666666666
+   },
+   "duration": 40
+  },
+  {
+   "filename": "chest-open 2.png",
+   "frame": {
+    "x": 278,
+    "y": 0,
+    "w": 139,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 139,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 139,
+    "h": 216
+   },
+   "pivot": {
+    "x": 0.5035971223021583,
+    "y": 0.9166666666666666
+   },
+   "duration": 40
+  },
+  {
+   "filename": "chest-open 3.png",
+   "frame": {
+    "x": 417,
+    "y": 0,
+    "w": 139,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 139,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 139,
+    "h": 216
+   },
+   "pivot": {
+    "x": 0.5035971223021583,
+    "y": 0.9166666666666666
+   },
+   "duration": 40
+  },
+  {
+   "filename": "chest-open 4.png",
+   "frame": {
+    "x": 556,
+    "y": 0,
+    "w": 139,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 139,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 139,
+    "h": 216
+   },
+   "pivot": {
+    "x": 0.5035971223021583,
+    "y": 0.9166666666666666
+   },
+   "duration": 40
+  },
+  {
+   "filename": "chest-open 5.png",
+   "frame": {
+    "x": 695,
+    "y": 0,
+    "w": 139,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 139,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 139,
+    "h": 216
+   },
+   "pivot": {
+    "x": 0.5035971223021583,
+    "y": 0.9166666666666666
+   },
+   "duration": 40
+  },
+  {
+   "filename": "chest-open 6.png",
+   "frame": {
+    "x": 0,
+    "y": 216,
+    "w": 139,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 139,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 139,
+    "h": 216
+   },
+   "pivot": {
+    "x": 0.5035971223021583,
+    "y": 0.9166666666666666
+   },
+   "duration": 40
+  },
+  {
+   "filename": "chest-open 7.png",
+   "frame": {
+    "x": 139,
+    "y": 216,
+    "w": 139,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 139,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 139,
+    "h": 216
+   },
+   "pivot": {
+    "x": 0.5035971223021583,
+    "y": 0.9166666666666666
+   },
+   "duration": 40
+  },
+  {
+   "filename": "chest-open 8.png",
+   "frame": {
+    "x": 278,
+    "y": 216,
+    "w": 139,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 139,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 139,
+    "h": 216
+   },
+   "pivot": {
+    "x": 0.5035971223021583,
+    "y": 0.9166666666666666
+   },
+   "duration": 40
+  },
+  {
+   "filename": "chest-open 9.png",
+   "frame": {
+    "x": 417,
+    "y": 216,
+    "w": 139,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 139,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 139,
+    "h": 216
+   },
+   "pivot": {
+    "x": 0.5035971223021583,
+    "y": 0.9166666666666666
+   },
+   "duration": 40
+  },
+  {
+   "filename": "chest-open 10.png",
+   "frame": {
+    "x": 556,
+    "y": 216,
+    "w": 139,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 139,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 139,
+    "h": 216
+   },
+   "pivot": {
+    "x": 0.5035971223021583,
+    "y": 0.9166666666666666
+   },
+   "duration": 40
+  },
+  {
+   "filename": "chest-open 11.png",
+   "frame": {
+    "x": 695,
+    "y": 216,
+    "w": 139,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 139,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 139,
+    "h": 216
+   },
+   "pivot": {
+    "x": 0.5035971223021583,
+    "y": 0.9166666666666666
+   },
+   "duration": 40
+  },
+  {
+   "filename": "chest-open 12.png",
+   "frame": {
+    "x": 0,
+    "y": 432,
+    "w": 139,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 139,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 139,
+    "h": 216
+   },
+   "pivot": {
+    "x": 0.5035971223021583,
+    "y": 0.9166666666666666
+   },
+   "duration": 40
+  },
+  {
+   "filename": "chest-open 13.png",
+   "frame": {
+    "x": 139,
+    "y": 432,
+    "w": 139,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 139,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 139,
+    "h": 216
+   },
+   "pivot": {
+    "x": 0.5035971223021583,
+    "y": 0.9166666666666666
+   },
+   "duration": 40
+  },
+  {
+   "filename": "chest-open 14.png",
+   "frame": {
+    "x": 278,
+    "y": 432,
+    "w": 139,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 139,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 139,
+    "h": 216
+   },
+   "pivot": {
+    "x": 0.5035971223021583,
+    "y": 0.9166666666666666
+   },
+   "duration": 40
+  },
+  {
+   "filename": "chest-open 15.png",
+   "frame": {
+    "x": 417,
+    "y": 432,
+    "w": 139,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 139,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 139,
+    "h": 216
+   },
+   "pivot": {
+    "x": 0.5035971223021583,
+    "y": 0.9166666666666666
+   },
+   "duration": 40
+  },
+  {
+   "filename": "chest-open 16.png",
+   "frame": {
+    "x": 556,
+    "y": 432,
+    "w": 139,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 139,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 139,
+    "h": 216
+   },
+   "pivot": {
+    "x": 0.5035971223021583,
+    "y": 0.9166666666666666
+   },
+   "duration": 40
+  },
+  {
+   "filename": "chest-open 17.png",
+   "frame": {
+    "x": 695,
+    "y": 432,
+    "w": 139,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 139,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 139,
+    "h": 216
+   },
+   "pivot": {
+    "x": 0.5035971223021583,
+    "y": 0.9166666666666666
+   },
+   "duration": 40
+  },
+  {
+   "filename": "chest-open 18.png",
+   "frame": {
+    "x": 0,
+    "y": 648,
+    "w": 139,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 139,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 139,
+    "h": 216
+   },
+   "pivot": {
+    "x": 0.5035971223021583,
+    "y": 0.9166666666666666
+   },
+   "duration": 40
+  },
+  {
+   "filename": "chest-open 19.png",
+   "frame": {
+    "x": 139,
+    "y": 648,
+    "w": 139,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 139,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 139,
+    "h": 216
+   },
+   "pivot": {
+    "x": 0.5035971223021583,
+    "y": 0.9166666666666666
+   },
+   "duration": 40
+  },
+  {
+   "filename": "chest-open 20.png",
+   "frame": {
+    "x": 278,
+    "y": 648,
+    "w": 139,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 139,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 139,
+    "h": 216
+   },
+   "pivot": {
+    "x": 0.5035971223021583,
+    "y": 0.9166666666666666
+   },
+   "duration": 40
+  },
+  {
+   "filename": "chest-open 21.png",
+   "frame": {
+    "x": 417,
+    "y": 648,
+    "w": 139,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 139,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 139,
+    "h": 216
+   },
+   "pivot": {
+    "x": 0.5035971223021583,
+    "y": 0.9166666666666666
+   },
+   "duration": 40
+  },
+  {
+   "filename": "chest-open 22.png",
+   "frame": {
+    "x": 556,
+    "y": 648,
+    "w": 139,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 139,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 139,
+    "h": 216
+   },
+   "pivot": {
+    "x": 0.5035971223021583,
+    "y": 0.9166666666666666
+   },
+   "duration": 40
+  },
+  {
+   "filename": "chest-open 23.png",
+   "frame": {
+    "x": 695,
+    "y": 648,
+    "w": 139,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 139,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 139,
+    "h": 216
+   },
+   "pivot": {
+    "x": 0.5035971223021583,
+    "y": 0.9166666666666666
+   },
+   "duration": 40
+  },
+  {
+   "filename": "chest-open 24.png",
+   "frame": {
+    "x": 0,
+    "y": 864,
+    "w": 139,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 139,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 139,
+    "h": 216
+   },
+   "pivot": {
+    "x": 0.5035971223021583,
+    "y": 0.9166666666666666
+   },
+   "duration": 40
+  },
+  {
+   "filename": "chest-open 25.png",
+   "frame": {
+    "x": 139,
+    "y": 864,
+    "w": 139,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 139,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 139,
+    "h": 216
+   },
+   "pivot": {
+    "x": 0.5035971223021583,
+    "y": 0.9166666666666666
+   },
+   "duration": 40
+  },
+  {
+   "filename": "chest-open 26.png",
+   "frame": {
+    "x": 278,
+    "y": 864,
+    "w": 139,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 139,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 139,
+    "h": 216
+   },
+   "pivot": {
+    "x": 0.5035971223021583,
+    "y": 0.9166666666666666
+   },
+   "duration": 40
+  },
+  {
+   "filename": "chest-open 27.png",
+   "frame": {
+    "x": 417,
+    "y": 864,
+    "w": 139,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 139,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 139,
+    "h": 216
+   },
+   "pivot": {
+    "x": 0.5035971223021583,
+    "y": 0.9166666666666666
+   },
+   "duration": 40
+  },
+  {
+   "filename": "chest-open 28.png",
+   "frame": {
+    "x": 556,
+    "y": 864,
+    "w": 139,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 139,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 139,
+    "h": 216
+   },
+   "pivot": {
+    "x": 0.5035971223021583,
+    "y": 0.9166666666666666
+   },
+   "duration": 40
+  },
+  {
+   "filename": "chest-open 29.png",
+   "frame": {
+    "x": 695,
+    "y": 864,
+    "w": 139,
+    "h": 216
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 139,
+    "h": 216
+   },
+   "sourceSize": {
+    "w": 139,
+    "h": 216
+   },
+   "pivot": {
+    "x": 0.5035971223021583,
+    "y": 0.9166666666666666
+   },
+   "duration": 40
+  }
+ ],
+ "meta": {
+  "app": "PixelLab VFX Creator",
+  "image": "chest-open.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 834,
+   "h": 1080
+  },
+  "scale": "1",
+  "anchor": {
+   "kind": "feet",
+   "x": 70,
+   "y": 198
+  },
+  "frameTags": [
+   {
+    "name": "chest-open",
+    "from": 0,
+    "to": 29,
+    "direction": "forward"
+   }
+  ]
+ }
+}

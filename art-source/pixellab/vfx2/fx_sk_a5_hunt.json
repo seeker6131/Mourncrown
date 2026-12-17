@@ -1,0 +1,443 @@
+{
+ "frames": [
+  {
+   "filename": "fx-sk-a5-hunt 0.png",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 272,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 272,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 272,
+    "h": 104
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fx-sk-a5-hunt 1.png",
+   "frame": {
+    "x": 272,
+    "y": 0,
+    "w": 272,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 272,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 272,
+    "h": 104
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fx-sk-a5-hunt 2.png",
+   "frame": {
+    "x": 544,
+    "y": 0,
+    "w": 272,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 272,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 272,
+    "h": 104
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fx-sk-a5-hunt 3.png",
+   "frame": {
+    "x": 816,
+    "y": 0,
+    "w": 272,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 272,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 272,
+    "h": 104
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fx-sk-a5-hunt 4.png",
+   "frame": {
+    "x": 0,
+    "y": 104,
+    "w": 272,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 272,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 272,
+    "h": 104
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fx-sk-a5-hunt 5.png",
+   "frame": {
+    "x": 272,
+    "y": 104,
+    "w": 272,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 272,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 272,
+    "h": 104
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fx-sk-a5-hunt 6.png",
+   "frame": {
+    "x": 544,
+    "y": 104,
+    "w": 272,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 272,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 272,
+    "h": 104
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fx-sk-a5-hunt 7.png",
+   "frame": {
+    "x": 816,
+    "y": 104,
+    "w": 272,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 272,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 272,
+    "h": 104
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fx-sk-a5-hunt 8.png",
+   "frame": {
+    "x": 0,
+    "y": 208,
+    "w": 272,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 272,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 272,
+    "h": 104
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fx-sk-a5-hunt 9.png",
+   "frame": {
+    "x": 272,
+    "y": 208,
+    "w": 272,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 272,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 272,
+    "h": 104
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fx-sk-a5-hunt 10.png",
+   "frame": {
+    "x": 544,
+    "y": 208,
+    "w": 272,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 272,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 272,
+    "h": 104
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fx-sk-a5-hunt 11.png",
+   "frame": {
+    "x": 816,
+    "y": 208,
+    "w": 272,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 272,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 272,
+    "h": 104
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fx-sk-a5-hunt 12.png",
+   "frame": {
+    "x": 0,
+    "y": 312,
+    "w": 272,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 272,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 272,
+    "h": 104
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fx-sk-a5-hunt 13.png",
+   "frame": {
+    "x": 272,
+    "y": 312,
+    "w": 272,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 272,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 272,
+    "h": 104
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fx-sk-a5-hunt 14.png",
+   "frame": {
+    "x": 544,
+    "y": 312,
+    "w": 272,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 272,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 272,
+    "h": 104
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fx-sk-a5-hunt 15.png",
+   "frame": {
+    "x": 816,
+    "y": 312,
+    "w": 272,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 272,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 272,
+    "h": 104
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "duration": 50
+  }
+ ],
+ "meta": {
+  "app": "PixelLab VFX Creator",
+  "image": "fx-sk-a5-hunt.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 1088,
+   "h": 416
+  },
+  "scale": "1",
+  "anchor": {
+   "kind": "origin",
+   "x": 136,
+   "y": 52
+  },
+  "frameTags": [
+   {
+    "name": "fx-sk-a5-hunt",
+    "from": 0,
+    "to": 15,
+    "direction": "forward"
+   }
+  ]
+ }
+}

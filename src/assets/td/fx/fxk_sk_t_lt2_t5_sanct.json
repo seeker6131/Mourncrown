@@ -1,0 +1,547 @@
+{
+ "frames": [
+  {
+   "filename": "fxk-sk-t-lt2-t5-sanct 0.png",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 235,
+    "h": 173
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 235,
+    "h": 173
+   },
+   "sourceSize": {
+    "w": 235,
+    "h": 173
+   },
+   "pivot": {
+    "x": 0.4978723404255319,
+    "y": 0.47398843930635837
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-lt2-t5-sanct 1.png",
+   "frame": {
+    "x": 235,
+    "y": 0,
+    "w": 235,
+    "h": 173
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 235,
+    "h": 173
+   },
+   "sourceSize": {
+    "w": 235,
+    "h": 173
+   },
+   "pivot": {
+    "x": 0.4978723404255319,
+    "y": 0.47398843930635837
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-lt2-t5-sanct 2.png",
+   "frame": {
+    "x": 470,
+    "y": 0,
+    "w": 235,
+    "h": 173
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 235,
+    "h": 173
+   },
+   "sourceSize": {
+    "w": 235,
+    "h": 173
+   },
+   "pivot": {
+    "x": 0.4978723404255319,
+    "y": 0.47398843930635837
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-lt2-t5-sanct 3.png",
+   "frame": {
+    "x": 705,
+    "y": 0,
+    "w": 235,
+    "h": 173
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 235,
+    "h": 173
+   },
+   "sourceSize": {
+    "w": 235,
+    "h": 173
+   },
+   "pivot": {
+    "x": 0.4978723404255319,
+    "y": 0.47398843930635837
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-lt2-t5-sanct 4.png",
+   "frame": {
+    "x": 940,
+    "y": 0,
+    "w": 235,
+    "h": 173
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 235,
+    "h": 173
+   },
+   "sourceSize": {
+    "w": 235,
+    "h": 173
+   },
+   "pivot": {
+    "x": 0.4978723404255319,
+    "y": 0.47398843930635837
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-lt2-t5-sanct 5.png",
+   "frame": {
+    "x": 0,
+    "y": 173,
+    "w": 235,
+    "h": 173
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 235,
+    "h": 173
+   },
+   "sourceSize": {
+    "w": 235,
+    "h": 173
+   },
+   "pivot": {
+    "x": 0.4978723404255319,
+    "y": 0.47398843930635837
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-lt2-t5-sanct 6.png",
+   "frame": {
+    "x": 235,
+    "y": 173,
+    "w": 235,
+    "h": 173
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 235,
+    "h": 173
+   },
+   "sourceSize": {
+    "w": 235,
+    "h": 173
+   },
+   "pivot": {
+    "x": 0.4978723404255319,
+    "y": 0.47398843930635837
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-lt2-t5-sanct 7.png",
+   "frame": {
+    "x": 470,
+    "y": 173,
+    "w": 235,
+    "h": 173
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 235,
+    "h": 173
+   },
+   "sourceSize": {
+    "w": 235,
+    "h": 173
+   },
+   "pivot": {
+    "x": 0.4978723404255319,
+    "y": 0.47398843930635837
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-lt2-t5-sanct 8.png",
+   "frame": {
+    "x": 705,
+    "y": 173,
+    "w": 235,
+    "h": 173
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 235,
+    "h": 173
+   },
+   "sourceSize": {
+    "w": 235,
+    "h": 173
+   },
+   "pivot": {
+    "x": 0.4978723404255319,
+    "y": 0.47398843930635837
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-lt2-t5-sanct 9.png",
+   "frame": {
+    "x": 940,
+    "y": 173,
+    "w": 235,
+    "h": 173
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 235,
+    "h": 173
+   },
+   "sourceSize": {
+    "w": 235,
+    "h": 173
+   },
+   "pivot": {
+    "x": 0.4978723404255319,
+    "y": 0.47398843930635837
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-lt2-t5-sanct 10.png",
+   "frame": {
+    "x": 0,
+    "y": 346,
+    "w": 235,
+    "h": 173
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 235,
+    "h": 173
+   },
+   "sourceSize": {
+    "w": 235,
+    "h": 173
+   },
+   "pivot": {
+    "x": 0.4978723404255319,
+    "y": 0.47398843930635837
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-lt2-t5-sanct 11.png",
+   "frame": {
+    "x": 235,
+    "y": 346,
+    "w": 235,
+    "h": 173
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 235,
+    "h": 173
+   },
+   "sourceSize": {
+    "w": 235,
+    "h": 173
+   },
+   "pivot": {
+    "x": 0.4978723404255319,
+    "y": 0.47398843930635837
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-lt2-t5-sanct 12.png",
+   "frame": {
+    "x": 470,
+    "y": 346,
+    "w": 235,
+    "h": 173
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 235,
+    "h": 173
+   },
+   "sourceSize": {
+    "w": 235,
+    "h": 173
+   },
+   "pivot": {
+    "x": 0.4978723404255319,
+    "y": 0.47398843930635837
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-lt2-t5-sanct 13.png",
+   "frame": {
+    "x": 705,
+    "y": 346,
+    "w": 235,
+    "h": 173
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 235,
+    "h": 173
+   },
+   "sourceSize": {
+    "w": 235,
+    "h": 173
+   },
+   "pivot": {
+    "x": 0.4978723404255319,
+    "y": 0.47398843930635837
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-lt2-t5-sanct 14.png",
+   "frame": {
+    "x": 940,
+    "y": 346,
+    "w": 235,
+    "h": 173
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 235,
+    "h": 173
+   },
+   "sourceSize": {
+    "w": 235,
+    "h": 173
+   },
+   "pivot": {
+    "x": 0.4978723404255319,
+    "y": 0.47398843930635837
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-lt2-t5-sanct 15.png",
+   "frame": {
+    "x": 0,
+    "y": 519,
+    "w": 235,
+    "h": 173
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 235,
+    "h": 173
+   },
+   "sourceSize": {
+    "w": 235,
+    "h": 173
+   },
+   "pivot": {
+    "x": 0.4978723404255319,
+    "y": 0.47398843930635837
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-lt2-t5-sanct 16.png",
+   "frame": {
+    "x": 235,
+    "y": 519,
+    "w": 235,
+    "h": 173
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 235,
+    "h": 173
+   },
+   "sourceSize": {
+    "w": 235,
+    "h": 173
+   },
+   "pivot": {
+    "x": 0.4978723404255319,
+    "y": 0.47398843930635837
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-lt2-t5-sanct 17.png",
+   "frame": {
+    "x": 470,
+    "y": 519,
+    "w": 235,
+    "h": 173
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 235,
+    "h": 173
+   },
+   "sourceSize": {
+    "w": 235,
+    "h": 173
+   },
+   "pivot": {
+    "x": 0.4978723404255319,
+    "y": 0.47398843930635837
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-lt2-t5-sanct 18.png",
+   "frame": {
+    "x": 705,
+    "y": 519,
+    "w": 235,
+    "h": 173
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 235,
+    "h": 173
+   },
+   "sourceSize": {
+    "w": 235,
+    "h": 173
+   },
+   "pivot": {
+    "x": 0.4978723404255319,
+    "y": 0.47398843930635837
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-lt2-t5-sanct 19.png",
+   "frame": {
+    "x": 940,
+    "y": 519,
+    "w": 235,
+    "h": 173
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 235,
+    "h": 173
+   },
+   "sourceSize": {
+    "w": 235,
+    "h": 173
+   },
+   "pivot": {
+    "x": 0.4978723404255319,
+    "y": 0.47398843930635837
+   },
+   "duration": 50
+  }
+ ],
+ "meta": {
+  "app": "PixelLab VFX Creator",
+  "image": "fxk-sk-t-lt2-t5-sanct.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 1175,
+   "h": 692
+  },
+  "scale": "1",
+  "anchor": {
+   "kind": "origin",
+   "x": 117,
+   "y": 82
+  },
+  "frameTags": [
+   {
+    "name": "fxk-sk-t-lt2-t5-sanct",
+    "from": 0,
+    "to": 19,
+    "direction": "forward"
+   }
+  ]
+ }
+}

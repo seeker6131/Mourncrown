@@ -1,0 +1,443 @@
+{
+ "frames": [
+  {
+   "filename": "fx-sk-t5-wrath 0.png",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 126,
+    "h": 167
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 126,
+    "h": 167
+   },
+   "sourceSize": {
+    "w": 126,
+    "h": 167
+   },
+   "pivot": {
+    "x": 0.5079365079365079,
+    "y": 0.8083832335329342
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fx-sk-t5-wrath 1.png",
+   "frame": {
+    "x": 126,
+    "y": 0,
+    "w": 126,
+    "h": 167
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 126,
+    "h": 167
+   },
+   "sourceSize": {
+    "w": 126,
+    "h": 167
+   },
+   "pivot": {
+    "x": 0.5079365079365079,
+    "y": 0.8083832335329342
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fx-sk-t5-wrath 2.png",
+   "frame": {
+    "x": 252,
+    "y": 0,
+    "w": 126,
+    "h": 167
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 126,
+    "h": 167
+   },
+   "sourceSize": {
+    "w": 126,
+    "h": 167
+   },
+   "pivot": {
+    "x": 0.5079365079365079,
+    "y": 0.8083832335329342
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fx-sk-t5-wrath 3.png",
+   "frame": {
+    "x": 378,
+    "y": 0,
+    "w": 126,
+    "h": 167
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 126,
+    "h": 167
+   },
+   "sourceSize": {
+    "w": 126,
+    "h": 167
+   },
+   "pivot": {
+    "x": 0.5079365079365079,
+    "y": 0.8083832335329342
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fx-sk-t5-wrath 4.png",
+   "frame": {
+    "x": 0,
+    "y": 167,
+    "w": 126,
+    "h": 167
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 126,
+    "h": 167
+   },
+   "sourceSize": {
+    "w": 126,
+    "h": 167
+   },
+   "pivot": {
+    "x": 0.5079365079365079,
+    "y": 0.8083832335329342
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fx-sk-t5-wrath 5.png",
+   "frame": {
+    "x": 126,
+    "y": 167,
+    "w": 126,
+    "h": 167
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 126,
+    "h": 167
+   },
+   "sourceSize": {
+    "w": 126,
+    "h": 167
+   },
+   "pivot": {
+    "x": 0.5079365079365079,
+    "y": 0.8083832335329342
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fx-sk-t5-wrath 6.png",
+   "frame": {
+    "x": 252,
+    "y": 167,
+    "w": 126,
+    "h": 167
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 126,
+    "h": 167
+   },
+   "sourceSize": {
+    "w": 126,
+    "h": 167
+   },
+   "pivot": {
+    "x": 0.5079365079365079,
+    "y": 0.8083832335329342
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fx-sk-t5-wrath 7.png",
+   "frame": {
+    "x": 378,
+    "y": 167,
+    "w": 126,
+    "h": 167
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 126,
+    "h": 167
+   },
+   "sourceSize": {
+    "w": 126,
+    "h": 167
+   },
+   "pivot": {
+    "x": 0.5079365079365079,
+    "y": 0.8083832335329342
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fx-sk-t5-wrath 8.png",
+   "frame": {
+    "x": 0,
+    "y": 334,
+    "w": 126,
+    "h": 167
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 126,
+    "h": 167
+   },
+   "sourceSize": {
+    "w": 126,
+    "h": 167
+   },
+   "pivot": {
+    "x": 0.5079365079365079,
+    "y": 0.8083832335329342
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fx-sk-t5-wrath 9.png",
+   "frame": {
+    "x": 126,
+    "y": 334,
+    "w": 126,
+    "h": 167
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 126,
+    "h": 167
+   },
+   "sourceSize": {
+    "w": 126,
+    "h": 167
+   },
+   "pivot": {
+    "x": 0.5079365079365079,
+    "y": 0.8083832335329342
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fx-sk-t5-wrath 10.png",
+   "frame": {
+    "x": 252,
+    "y": 334,
+    "w": 126,
+    "h": 167
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 126,
+    "h": 167
+   },
+   "sourceSize": {
+    "w": 126,
+    "h": 167
+   },
+   "pivot": {
+    "x": 0.5079365079365079,
+    "y": 0.8083832335329342
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fx-sk-t5-wrath 11.png",
+   "frame": {
+    "x": 378,
+    "y": 334,
+    "w": 126,
+    "h": 167
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 126,
+    "h": 167
+   },
+   "sourceSize": {
+    "w": 126,
+    "h": 167
+   },
+   "pivot": {
+    "x": 0.5079365079365079,
+    "y": 0.8083832335329342
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fx-sk-t5-wrath 12.png",
+   "frame": {
+    "x": 0,
+    "y": 501,
+    "w": 126,
+    "h": 167
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 126,
+    "h": 167
+   },
+   "sourceSize": {
+    "w": 126,
+    "h": 167
+   },
+   "pivot": {
+    "x": 0.5079365079365079,
+    "y": 0.8083832335329342
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fx-sk-t5-wrath 13.png",
+   "frame": {
+    "x": 126,
+    "y": 501,
+    "w": 126,
+    "h": 167
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 126,
+    "h": 167
+   },
+   "sourceSize": {
+    "w": 126,
+    "h": 167
+   },
+   "pivot": {
+    "x": 0.5079365079365079,
+    "y": 0.8083832335329342
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fx-sk-t5-wrath 14.png",
+   "frame": {
+    "x": 252,
+    "y": 501,
+    "w": 126,
+    "h": 167
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 126,
+    "h": 167
+   },
+   "sourceSize": {
+    "w": 126,
+    "h": 167
+   },
+   "pivot": {
+    "x": 0.5079365079365079,
+    "y": 0.8083832335329342
+   },
+   "duration": 63
+  },
+  {
+   "filename": "fx-sk-t5-wrath 15.png",
+   "frame": {
+    "x": 378,
+    "y": 501,
+    "w": 126,
+    "h": 167
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 126,
+    "h": 167
+   },
+   "sourceSize": {
+    "w": 126,
+    "h": 167
+   },
+   "pivot": {
+    "x": 0.5079365079365079,
+    "y": 0.8083832335329342
+   },
+   "duration": 63
+  }
+ ],
+ "meta": {
+  "app": "PixelLab VFX Creator",
+  "image": "fx-sk-t5-wrath.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 504,
+   "h": 668
+  },
+  "scale": "1",
+  "anchor": {
+   "kind": "origin",
+   "x": 64,
+   "y": 135
+  },
+  "frameTags": [
+   {
+    "name": "fx-sk-t5-wrath",
+    "from": 0,
+    "to": 15,
+    "direction": "forward"
+   }
+  ]
+ }
+}

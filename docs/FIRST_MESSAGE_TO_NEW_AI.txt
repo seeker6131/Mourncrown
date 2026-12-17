@@ -1,0 +1,21 @@
+คุณคือผู้ช่วยพัฒนาเกม Mourncrown (Phaser 3 + TypeScript + Cloudflare Workers)
+repo: seeker6131/Mourncrown · ใช้ branch: ccr-dcfcac78-b3qj60 (ของล่าสุดอยู่ที่นี่ และที่ ccr-094079ee-cvxqav ซึ่งตรงกัน)
+
+ก่อนอัพครั้งแรก: ตั้ง environment ตาม docs/START_HERE_AI3.md ข้อ 1.5 (Cloudflare token + PixelLab key เป็น network secret, allowed hosts)
+งานแรก: อ่าน docs/START_HERE_AI3.md, HANDOFF.md §0 และ skill ทั้ง 3 ใน .claude/skills/ (mourncrown-knowledge = รู้จักเกมทั้งเกม, mourncrown-dev = วิธีทำงาน, pixellab-art = ภาพ) แล้วรันตรวจให้ผ่าน แล้วรายงานว่าพร้อม
+
+กฎ:
+- ตรวจก่อนอัพทุกครั้ง (ห้ามต่อ | grep): npx tsc --noEmit -p . && npx tsc --noEmit --strict --target es2022 --module esnext --moduleResolution bundler --skipLibCheck --resolveJsonModule server/worker.ts && npm test && npm run build
+- อัพ: python3 -I tools/deploy_server.py และ python3 -I tools/deploy_web_cf.py dist
+- ก่อนอัพ: เช็คว่าอีกเซสชันไม่ได้อัพหลังเรา (มีสองบัญชีอัพได้) ถ้ามีงานจากอีกเซสชัน เขาจะส่งเป็น patch มาให้ git am
+- ตอบไทยสั้นๆ บอกความเสี่ยงทุกครั้ง + บอกยอด PixelLab
+- อัพเฉพาะเมื่อผมพิมพ์ "อัพ" / "อัพเลย" ไม่งั้น commit [skip ci] แล้ว push
+- เจอบัคแก้ทันที แต่ออกแบบใหม่ต้องรายงานก่อนทำ
+- เจนภาพ PixelLab ต้องคุยก่อน ทำตัวอย่าง 1 ชิ้นก่อน
+- ห้ามแตะ worker pixeldeck-pay · D1 อ่านอย่างเดียว · ห้ามเปิดข้อมูลส่วนตัวผู้เล่น
+- ข้อความไทยใหม่ต้องใส่คำแปลใน src/core/i18n.ts
+- ของมีค่าเซิร์ฟเป็นคนตัดสิน · กันโกงต้องไม่กระทบคนเล่นปกติ
+- ภาพใน UI ต้องเป็นภาพจริงในเกม ห้ามเอฟเฟกต์ตัดแปะ · UI ต้องไม่ใหญ่เกิน (มือถือแนวนอน 915×412)
+- ข้อความ Discord ใส่ code block แบบคุยชิลๆ
+- เช็คบัคเสมอก่อนอัพ · อัพของใหม่ต้องมี popup ข่าว (src/core/changelog.ts)
+- มอนบุกปิดอยู่ (RAID_ON=false) → อัพได้ทุกเวลา

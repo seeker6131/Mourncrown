@@ -1,0 +1,651 @@
+{
+ "frames": [
+  {
+   "filename": "fx-sk-a4-storm 0.png",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 84,
+    "h": 121
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 84,
+    "h": 121
+   },
+   "sourceSize": {
+    "w": 84,
+    "h": 121
+   },
+   "pivot": {
+    "x": 0.5238095238095238,
+    "y": 0.8181818181818182
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fx-sk-a4-storm 1.png",
+   "frame": {
+    "x": 84,
+    "y": 0,
+    "w": 84,
+    "h": 121
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 84,
+    "h": 121
+   },
+   "sourceSize": {
+    "w": 84,
+    "h": 121
+   },
+   "pivot": {
+    "x": 0.5238095238095238,
+    "y": 0.8181818181818182
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fx-sk-a4-storm 2.png",
+   "frame": {
+    "x": 168,
+    "y": 0,
+    "w": 84,
+    "h": 121
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 84,
+    "h": 121
+   },
+   "sourceSize": {
+    "w": 84,
+    "h": 121
+   },
+   "pivot": {
+    "x": 0.5238095238095238,
+    "y": 0.8181818181818182
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fx-sk-a4-storm 3.png",
+   "frame": {
+    "x": 252,
+    "y": 0,
+    "w": 84,
+    "h": 121
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 84,
+    "h": 121
+   },
+   "sourceSize": {
+    "w": 84,
+    "h": 121
+   },
+   "pivot": {
+    "x": 0.5238095238095238,
+    "y": 0.8181818181818182
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fx-sk-a4-storm 4.png",
+   "frame": {
+    "x": 336,
+    "y": 0,
+    "w": 84,
+    "h": 121
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 84,
+    "h": 121
+   },
+   "sourceSize": {
+    "w": 84,
+    "h": 121
+   },
+   "pivot": {
+    "x": 0.5238095238095238,
+    "y": 0.8181818181818182
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fx-sk-a4-storm 5.png",
+   "frame": {
+    "x": 0,
+    "y": 121,
+    "w": 84,
+    "h": 121
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 84,
+    "h": 121
+   },
+   "sourceSize": {
+    "w": 84,
+    "h": 121
+   },
+   "pivot": {
+    "x": 0.5238095238095238,
+    "y": 0.8181818181818182
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fx-sk-a4-storm 6.png",
+   "frame": {
+    "x": 84,
+    "y": 121,
+    "w": 84,
+    "h": 121
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 84,
+    "h": 121
+   },
+   "sourceSize": {
+    "w": 84,
+    "h": 121
+   },
+   "pivot": {
+    "x": 0.5238095238095238,
+    "y": 0.8181818181818182
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fx-sk-a4-storm 7.png",
+   "frame": {
+    "x": 168,
+    "y": 121,
+    "w": 84,
+    "h": 121
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 84,
+    "h": 121
+   },
+   "sourceSize": {
+    "w": 84,
+    "h": 121
+   },
+   "pivot": {
+    "x": 0.5238095238095238,
+    "y": 0.8181818181818182
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fx-sk-a4-storm 8.png",
+   "frame": {
+    "x": 252,
+    "y": 121,
+    "w": 84,
+    "h": 121
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 84,
+    "h": 121
+   },
+   "sourceSize": {
+    "w": 84,
+    "h": 121
+   },
+   "pivot": {
+    "x": 0.5238095238095238,
+    "y": 0.8181818181818182
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fx-sk-a4-storm 9.png",
+   "frame": {
+    "x": 336,
+    "y": 121,
+    "w": 84,
+    "h": 121
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 84,
+    "h": 121
+   },
+   "sourceSize": {
+    "w": 84,
+    "h": 121
+   },
+   "pivot": {
+    "x": 0.5238095238095238,
+    "y": 0.8181818181818182
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fx-sk-a4-storm 10.png",
+   "frame": {
+    "x": 0,
+    "y": 242,
+    "w": 84,
+    "h": 121
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 84,
+    "h": 121
+   },
+   "sourceSize": {
+    "w": 84,
+    "h": 121
+   },
+   "pivot": {
+    "x": 0.5238095238095238,
+    "y": 0.8181818181818182
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fx-sk-a4-storm 11.png",
+   "frame": {
+    "x": 84,
+    "y": 242,
+    "w": 84,
+    "h": 121
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 84,
+    "h": 121
+   },
+   "sourceSize": {
+    "w": 84,
+    "h": 121
+   },
+   "pivot": {
+    "x": 0.5238095238095238,
+    "y": 0.8181818181818182
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fx-sk-a4-storm 12.png",
+   "frame": {
+    "x": 168,
+    "y": 242,
+    "w": 84,
+    "h": 121
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 84,
+    "h": 121
+   },
+   "sourceSize": {
+    "w": 84,
+    "h": 121
+   },
+   "pivot": {
+    "x": 0.5238095238095238,
+    "y": 0.8181818181818182
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fx-sk-a4-storm 13.png",
+   "frame": {
+    "x": 252,
+    "y": 242,
+    "w": 84,
+    "h": 121
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 84,
+    "h": 121
+   },
+   "sourceSize": {
+    "w": 84,
+    "h": 121
+   },
+   "pivot": {
+    "x": 0.5238095238095238,
+    "y": 0.8181818181818182
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fx-sk-a4-storm 14.png",
+   "frame": {
+    "x": 336,
+    "y": 242,
+    "w": 84,
+    "h": 121
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 84,
+    "h": 121
+   },
+   "sourceSize": {
+    "w": 84,
+    "h": 121
+   },
+   "pivot": {
+    "x": 0.5238095238095238,
+    "y": 0.8181818181818182
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fx-sk-a4-storm 15.png",
+   "frame": {
+    "x": 0,
+    "y": 363,
+    "w": 84,
+    "h": 121
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 84,
+    "h": 121
+   },
+   "sourceSize": {
+    "w": 84,
+    "h": 121
+   },
+   "pivot": {
+    "x": 0.5238095238095238,
+    "y": 0.8181818181818182
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fx-sk-a4-storm 16.png",
+   "frame": {
+    "x": 84,
+    "y": 363,
+    "w": 84,
+    "h": 121
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 84,
+    "h": 121
+   },
+   "sourceSize": {
+    "w": 84,
+    "h": 121
+   },
+   "pivot": {
+    "x": 0.5238095238095238,
+    "y": 0.8181818181818182
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fx-sk-a4-storm 17.png",
+   "frame": {
+    "x": 168,
+    "y": 363,
+    "w": 84,
+    "h": 121
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 84,
+    "h": 121
+   },
+   "sourceSize": {
+    "w": 84,
+    "h": 121
+   },
+   "pivot": {
+    "x": 0.5238095238095238,
+    "y": 0.8181818181818182
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fx-sk-a4-storm 18.png",
+   "frame": {
+    "x": 252,
+    "y": 363,
+    "w": 84,
+    "h": 121
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 84,
+    "h": 121
+   },
+   "sourceSize": {
+    "w": 84,
+    "h": 121
+   },
+   "pivot": {
+    "x": 0.5238095238095238,
+    "y": 0.8181818181818182
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fx-sk-a4-storm 19.png",
+   "frame": {
+    "x": 336,
+    "y": 363,
+    "w": 84,
+    "h": 121
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 84,
+    "h": 121
+   },
+   "sourceSize": {
+    "w": 84,
+    "h": 121
+   },
+   "pivot": {
+    "x": 0.5238095238095238,
+    "y": 0.8181818181818182
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fx-sk-a4-storm 20.png",
+   "frame": {
+    "x": 0,
+    "y": 484,
+    "w": 84,
+    "h": 121
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 84,
+    "h": 121
+   },
+   "sourceSize": {
+    "w": 84,
+    "h": 121
+   },
+   "pivot": {
+    "x": 0.5238095238095238,
+    "y": 0.8181818181818182
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fx-sk-a4-storm 21.png",
+   "frame": {
+    "x": 84,
+    "y": 484,
+    "w": 84,
+    "h": 121
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 84,
+    "h": 121
+   },
+   "sourceSize": {
+    "w": 84,
+    "h": 121
+   },
+   "pivot": {
+    "x": 0.5238095238095238,
+    "y": 0.8181818181818182
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fx-sk-a4-storm 22.png",
+   "frame": {
+    "x": 168,
+    "y": 484,
+    "w": 84,
+    "h": 121
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 84,
+    "h": 121
+   },
+   "sourceSize": {
+    "w": 84,
+    "h": 121
+   },
+   "pivot": {
+    "x": 0.5238095238095238,
+    "y": 0.8181818181818182
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fx-sk-a4-storm 23.png",
+   "frame": {
+    "x": 252,
+    "y": 484,
+    "w": 84,
+    "h": 121
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 84,
+    "h": 121
+   },
+   "sourceSize": {
+    "w": 84,
+    "h": 121
+   },
+   "pivot": {
+    "x": 0.5238095238095238,
+    "y": 0.8181818181818182
+   },
+   "duration": 42
+  }
+ ],
+ "meta": {
+  "app": "PixelLab VFX Creator",
+  "image": "fx-sk-a4-storm.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 420,
+   "h": 605
+  },
+  "scale": "1",
+  "anchor": {
+   "kind": "origin",
+   "x": 44,
+   "y": 99
+  },
+  "frameTags": [
+   {
+    "name": "fx-sk-a4-storm",
+    "from": 0,
+    "to": 23,
+    "direction": "forward"
+   }
+  ]
+ }
+}

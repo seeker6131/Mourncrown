@@ -1,0 +1,261 @@
+{
+ "frames": [
+  {
+   "filename": "fxk-sk-s-sl2-hit 0.png",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 115,
+    "h": 133
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 115,
+    "h": 133
+   },
+   "sourceSize": {
+    "w": 115,
+    "h": 133
+   },
+   "pivot": {
+    "x": 0.34782608695652173,
+    "y": 0.44360902255639095
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-s-sl2-hit 1.png",
+   "frame": {
+    "x": 115,
+    "y": 0,
+    "w": 115,
+    "h": 133
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 115,
+    "h": 133
+   },
+   "sourceSize": {
+    "w": 115,
+    "h": 133
+   },
+   "pivot": {
+    "x": 0.34782608695652173,
+    "y": 0.44360902255639095
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-s-sl2-hit 2.png",
+   "frame": {
+    "x": 230,
+    "y": 0,
+    "w": 115,
+    "h": 133
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 115,
+    "h": 133
+   },
+   "sourceSize": {
+    "w": 115,
+    "h": 133
+   },
+   "pivot": {
+    "x": 0.34782608695652173,
+    "y": 0.44360902255639095
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-s-sl2-hit 3.png",
+   "frame": {
+    "x": 0,
+    "y": 133,
+    "w": 115,
+    "h": 133
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 115,
+    "h": 133
+   },
+   "sourceSize": {
+    "w": 115,
+    "h": 133
+   },
+   "pivot": {
+    "x": 0.34782608695652173,
+    "y": 0.44360902255639095
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-s-sl2-hit 4.png",
+   "frame": {
+    "x": 115,
+    "y": 133,
+    "w": 115,
+    "h": 133
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 115,
+    "h": 133
+   },
+   "sourceSize": {
+    "w": 115,
+    "h": 133
+   },
+   "pivot": {
+    "x": 0.34782608695652173,
+    "y": 0.44360902255639095
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-s-sl2-hit 5.png",
+   "frame": {
+    "x": 230,
+    "y": 133,
+    "w": 115,
+    "h": 133
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 115,
+    "h": 133
+   },
+   "sourceSize": {
+    "w": 115,
+    "h": 133
+   },
+   "pivot": {
+    "x": 0.34782608695652173,
+    "y": 0.44360902255639095
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-s-sl2-hit 6.png",
+   "frame": {
+    "x": 0,
+    "y": 266,
+    "w": 115,
+    "h": 133
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 115,
+    "h": 133
+   },
+   "sourceSize": {
+    "w": 115,
+    "h": 133
+   },
+   "pivot": {
+    "x": 0.34782608695652173,
+    "y": 0.44360902255639095
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-s-sl2-hit 7.png",
+   "frame": {
+    "x": 115,
+    "y": 266,
+    "w": 115,
+    "h": 133
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 115,
+    "h": 133
+   },
+   "sourceSize": {
+    "w": 115,
+    "h": 133
+   },
+   "pivot": {
+    "x": 0.34782608695652173,
+    "y": 0.44360902255639095
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-s-sl2-hit 8.png",
+   "frame": {
+    "x": 230,
+    "y": 266,
+    "w": 115,
+    "h": 133
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 115,
+    "h": 133
+   },
+   "sourceSize": {
+    "w": 115,
+    "h": 133
+   },
+   "pivot": {
+    "x": 0.34782608695652173,
+    "y": 0.44360902255639095
+   },
+   "duration": 50
+  }
+ ],
+ "meta": {
+  "app": "PixelLab VFX Creator",
+  "image": "fxk-sk-s-sl2-hit.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 345,
+   "h": 399
+  },
+  "scale": "1",
+  "anchor": {
+   "kind": "origin",
+   "x": 40,
+   "y": 59
+  },
+  "frameTags": [
+   {
+    "name": "fxk-sk-s-sl2-hit",
+    "from": 0,
+    "to": 8,
+    "direction": "forward"
+   }
+  ]
+ }
+}

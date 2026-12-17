@@ -1,0 +1,495 @@
+{
+ "frames": [
+  {
+   "filename": "fxk-sk-m-sl2-m4-meteor 0.png",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 168,
+    "h": 237
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 168,
+    "h": 237
+   },
+   "sourceSize": {
+    "w": 168,
+    "h": 237
+   },
+   "pivot": {
+    "x": 0.4166666666666667,
+    "y": 0.6919831223628692
+   },
+   "duration": 56
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m4-meteor 1.png",
+   "frame": {
+    "x": 168,
+    "y": 0,
+    "w": 168,
+    "h": 237
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 168,
+    "h": 237
+   },
+   "sourceSize": {
+    "w": 168,
+    "h": 237
+   },
+   "pivot": {
+    "x": 0.4166666666666667,
+    "y": 0.6919831223628692
+   },
+   "duration": 56
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m4-meteor 2.png",
+   "frame": {
+    "x": 336,
+    "y": 0,
+    "w": 168,
+    "h": 237
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 168,
+    "h": 237
+   },
+   "sourceSize": {
+    "w": 168,
+    "h": 237
+   },
+   "pivot": {
+    "x": 0.4166666666666667,
+    "y": 0.6919831223628692
+   },
+   "duration": 56
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m4-meteor 3.png",
+   "frame": {
+    "x": 504,
+    "y": 0,
+    "w": 168,
+    "h": 237
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 168,
+    "h": 237
+   },
+   "sourceSize": {
+    "w": 168,
+    "h": 237
+   },
+   "pivot": {
+    "x": 0.4166666666666667,
+    "y": 0.6919831223628692
+   },
+   "duration": 56
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m4-meteor 4.png",
+   "frame": {
+    "x": 672,
+    "y": 0,
+    "w": 168,
+    "h": 237
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 168,
+    "h": 237
+   },
+   "sourceSize": {
+    "w": 168,
+    "h": 237
+   },
+   "pivot": {
+    "x": 0.4166666666666667,
+    "y": 0.6919831223628692
+   },
+   "duration": 56
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m4-meteor 5.png",
+   "frame": {
+    "x": 0,
+    "y": 237,
+    "w": 168,
+    "h": 237
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 168,
+    "h": 237
+   },
+   "sourceSize": {
+    "w": 168,
+    "h": 237
+   },
+   "pivot": {
+    "x": 0.4166666666666667,
+    "y": 0.6919831223628692
+   },
+   "duration": 56
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m4-meteor 6.png",
+   "frame": {
+    "x": 168,
+    "y": 237,
+    "w": 168,
+    "h": 237
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 168,
+    "h": 237
+   },
+   "sourceSize": {
+    "w": 168,
+    "h": 237
+   },
+   "pivot": {
+    "x": 0.4166666666666667,
+    "y": 0.6919831223628692
+   },
+   "duration": 56
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m4-meteor 7.png",
+   "frame": {
+    "x": 336,
+    "y": 237,
+    "w": 168,
+    "h": 237
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 168,
+    "h": 237
+   },
+   "sourceSize": {
+    "w": 168,
+    "h": 237
+   },
+   "pivot": {
+    "x": 0.4166666666666667,
+    "y": 0.6919831223628692
+   },
+   "duration": 56
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m4-meteor 8.png",
+   "frame": {
+    "x": 504,
+    "y": 237,
+    "w": 168,
+    "h": 237
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 168,
+    "h": 237
+   },
+   "sourceSize": {
+    "w": 168,
+    "h": 237
+   },
+   "pivot": {
+    "x": 0.4166666666666667,
+    "y": 0.6919831223628692
+   },
+   "duration": 56
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m4-meteor 9.png",
+   "frame": {
+    "x": 672,
+    "y": 237,
+    "w": 168,
+    "h": 237
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 168,
+    "h": 237
+   },
+   "sourceSize": {
+    "w": 168,
+    "h": 237
+   },
+   "pivot": {
+    "x": 0.4166666666666667,
+    "y": 0.6919831223628692
+   },
+   "duration": 56
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m4-meteor 10.png",
+   "frame": {
+    "x": 0,
+    "y": 474,
+    "w": 168,
+    "h": 237
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 168,
+    "h": 237
+   },
+   "sourceSize": {
+    "w": 168,
+    "h": 237
+   },
+   "pivot": {
+    "x": 0.4166666666666667,
+    "y": 0.6919831223628692
+   },
+   "duration": 56
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m4-meteor 11.png",
+   "frame": {
+    "x": 168,
+    "y": 474,
+    "w": 168,
+    "h": 237
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 168,
+    "h": 237
+   },
+   "sourceSize": {
+    "w": 168,
+    "h": 237
+   },
+   "pivot": {
+    "x": 0.4166666666666667,
+    "y": 0.6919831223628692
+   },
+   "duration": 56
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m4-meteor 12.png",
+   "frame": {
+    "x": 336,
+    "y": 474,
+    "w": 168,
+    "h": 237
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 168,
+    "h": 237
+   },
+   "sourceSize": {
+    "w": 168,
+    "h": 237
+   },
+   "pivot": {
+    "x": 0.4166666666666667,
+    "y": 0.6919831223628692
+   },
+   "duration": 56
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m4-meteor 13.png",
+   "frame": {
+    "x": 504,
+    "y": 474,
+    "w": 168,
+    "h": 237
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 168,
+    "h": 237
+   },
+   "sourceSize": {
+    "w": 168,
+    "h": 237
+   },
+   "pivot": {
+    "x": 0.4166666666666667,
+    "y": 0.6919831223628692
+   },
+   "duration": 56
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m4-meteor 14.png",
+   "frame": {
+    "x": 672,
+    "y": 474,
+    "w": 168,
+    "h": 237
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 168,
+    "h": 237
+   },
+   "sourceSize": {
+    "w": 168,
+    "h": 237
+   },
+   "pivot": {
+    "x": 0.4166666666666667,
+    "y": 0.6919831223628692
+   },
+   "duration": 56
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m4-meteor 15.png",
+   "frame": {
+    "x": 0,
+    "y": 711,
+    "w": 168,
+    "h": 237
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 168,
+    "h": 237
+   },
+   "sourceSize": {
+    "w": 168,
+    "h": 237
+   },
+   "pivot": {
+    "x": 0.4166666666666667,
+    "y": 0.6919831223628692
+   },
+   "duration": 56
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m4-meteor 16.png",
+   "frame": {
+    "x": 168,
+    "y": 711,
+    "w": 168,
+    "h": 237
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 168,
+    "h": 237
+   },
+   "sourceSize": {
+    "w": 168,
+    "h": 237
+   },
+   "pivot": {
+    "x": 0.4166666666666667,
+    "y": 0.6919831223628692
+   },
+   "duration": 56
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m4-meteor 17.png",
+   "frame": {
+    "x": 336,
+    "y": 711,
+    "w": 168,
+    "h": 237
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 168,
+    "h": 237
+   },
+   "sourceSize": {
+    "w": 168,
+    "h": 237
+   },
+   "pivot": {
+    "x": 0.4166666666666667,
+    "y": 0.6919831223628692
+   },
+   "duration": 56
+  }
+ ],
+ "meta": {
+  "app": "PixelLab VFX Creator",
+  "image": "fxk-sk-m-sl2-m4-meteor.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 840,
+   "h": 948
+  },
+  "scale": "1",
+  "anchor": {
+   "kind": "origin",
+   "x": 70,
+   "y": 164
+  },
+  "frameTags": [
+   {
+    "name": "fxk-sk-m-sl2-m4-meteor",
+    "from": 0,
+    "to": 17,
+    "direction": "forward"
+   }
+  ]
+ }
+}

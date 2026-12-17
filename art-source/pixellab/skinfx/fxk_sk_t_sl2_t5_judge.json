@@ -1,0 +1,547 @@
+{
+ "frames": [
+  {
+   "filename": "fxk-sk-t-sl2-t5-judge 0.png",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 224,
+    "h": 160
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 224,
+    "h": 160
+   },
+   "sourceSize": {
+    "w": 224,
+    "h": 160
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.55
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-sl2-t5-judge 1.png",
+   "frame": {
+    "x": 224,
+    "y": 0,
+    "w": 224,
+    "h": 160
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 224,
+    "h": 160
+   },
+   "sourceSize": {
+    "w": 224,
+    "h": 160
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.55
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-sl2-t5-judge 2.png",
+   "frame": {
+    "x": 448,
+    "y": 0,
+    "w": 224,
+    "h": 160
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 224,
+    "h": 160
+   },
+   "sourceSize": {
+    "w": 224,
+    "h": 160
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.55
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-sl2-t5-judge 3.png",
+   "frame": {
+    "x": 672,
+    "y": 0,
+    "w": 224,
+    "h": 160
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 224,
+    "h": 160
+   },
+   "sourceSize": {
+    "w": 224,
+    "h": 160
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.55
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-sl2-t5-judge 4.png",
+   "frame": {
+    "x": 896,
+    "y": 0,
+    "w": 224,
+    "h": 160
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 224,
+    "h": 160
+   },
+   "sourceSize": {
+    "w": 224,
+    "h": 160
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.55
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-sl2-t5-judge 5.png",
+   "frame": {
+    "x": 0,
+    "y": 160,
+    "w": 224,
+    "h": 160
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 224,
+    "h": 160
+   },
+   "sourceSize": {
+    "w": 224,
+    "h": 160
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.55
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-sl2-t5-judge 6.png",
+   "frame": {
+    "x": 224,
+    "y": 160,
+    "w": 224,
+    "h": 160
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 224,
+    "h": 160
+   },
+   "sourceSize": {
+    "w": 224,
+    "h": 160
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.55
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-sl2-t5-judge 7.png",
+   "frame": {
+    "x": 448,
+    "y": 160,
+    "w": 224,
+    "h": 160
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 224,
+    "h": 160
+   },
+   "sourceSize": {
+    "w": 224,
+    "h": 160
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.55
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-sl2-t5-judge 8.png",
+   "frame": {
+    "x": 672,
+    "y": 160,
+    "w": 224,
+    "h": 160
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 224,
+    "h": 160
+   },
+   "sourceSize": {
+    "w": 224,
+    "h": 160
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.55
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-sl2-t5-judge 9.png",
+   "frame": {
+    "x": 896,
+    "y": 160,
+    "w": 224,
+    "h": 160
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 224,
+    "h": 160
+   },
+   "sourceSize": {
+    "w": 224,
+    "h": 160
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.55
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-sl2-t5-judge 10.png",
+   "frame": {
+    "x": 0,
+    "y": 320,
+    "w": 224,
+    "h": 160
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 224,
+    "h": 160
+   },
+   "sourceSize": {
+    "w": 224,
+    "h": 160
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.55
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-sl2-t5-judge 11.png",
+   "frame": {
+    "x": 224,
+    "y": 320,
+    "w": 224,
+    "h": 160
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 224,
+    "h": 160
+   },
+   "sourceSize": {
+    "w": 224,
+    "h": 160
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.55
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-sl2-t5-judge 12.png",
+   "frame": {
+    "x": 448,
+    "y": 320,
+    "w": 224,
+    "h": 160
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 224,
+    "h": 160
+   },
+   "sourceSize": {
+    "w": 224,
+    "h": 160
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.55
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-sl2-t5-judge 13.png",
+   "frame": {
+    "x": 672,
+    "y": 320,
+    "w": 224,
+    "h": 160
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 224,
+    "h": 160
+   },
+   "sourceSize": {
+    "w": 224,
+    "h": 160
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.55
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-sl2-t5-judge 14.png",
+   "frame": {
+    "x": 896,
+    "y": 320,
+    "w": 224,
+    "h": 160
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 224,
+    "h": 160
+   },
+   "sourceSize": {
+    "w": 224,
+    "h": 160
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.55
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-sl2-t5-judge 15.png",
+   "frame": {
+    "x": 0,
+    "y": 480,
+    "w": 224,
+    "h": 160
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 224,
+    "h": 160
+   },
+   "sourceSize": {
+    "w": 224,
+    "h": 160
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.55
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-sl2-t5-judge 16.png",
+   "frame": {
+    "x": 224,
+    "y": 480,
+    "w": 224,
+    "h": 160
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 224,
+    "h": 160
+   },
+   "sourceSize": {
+    "w": 224,
+    "h": 160
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.55
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-sl2-t5-judge 17.png",
+   "frame": {
+    "x": 448,
+    "y": 480,
+    "w": 224,
+    "h": 160
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 224,
+    "h": 160
+   },
+   "sourceSize": {
+    "w": 224,
+    "h": 160
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.55
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-sl2-t5-judge 18.png",
+   "frame": {
+    "x": 672,
+    "y": 480,
+    "w": 224,
+    "h": 160
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 224,
+    "h": 160
+   },
+   "sourceSize": {
+    "w": 224,
+    "h": 160
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.55
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-t-sl2-t5-judge 19.png",
+   "frame": {
+    "x": 896,
+    "y": 480,
+    "w": 224,
+    "h": 160
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 224,
+    "h": 160
+   },
+   "sourceSize": {
+    "w": 224,
+    "h": 160
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.55
+   },
+   "duration": 50
+  }
+ ],
+ "meta": {
+  "app": "PixelLab VFX Creator",
+  "image": "fxk-sk-t-sl2-t5-judge.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 1120,
+   "h": 640
+  },
+  "scale": "1",
+  "anchor": {
+   "kind": "origin",
+   "x": 112,
+   "y": 88
+  },
+  "frameTags": [
+   {
+    "name": "fxk-sk-t-sl2-t5-judge",
+    "from": 0,
+    "to": 19,
+    "direction": "forward"
+   }
+  ]
+ }
+}

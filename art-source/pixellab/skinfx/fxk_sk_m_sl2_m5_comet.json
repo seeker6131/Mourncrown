@@ -1,0 +1,651 @@
+{
+ "frames": [
+  {
+   "filename": "fxk-sk-m-sl2-m5-comet 0.png",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 210,
+    "h": 226
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 210,
+    "h": 226
+   },
+   "sourceSize": {
+    "w": 210,
+    "h": 226
+   },
+   "pivot": {
+    "x": 0.5190476190476191,
+    "y": 0.4778761061946903
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m5-comet 1.png",
+   "frame": {
+    "x": 210,
+    "y": 0,
+    "w": 210,
+    "h": 226
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 210,
+    "h": 226
+   },
+   "sourceSize": {
+    "w": 210,
+    "h": 226
+   },
+   "pivot": {
+    "x": 0.5190476190476191,
+    "y": 0.4778761061946903
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m5-comet 2.png",
+   "frame": {
+    "x": 420,
+    "y": 0,
+    "w": 210,
+    "h": 226
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 210,
+    "h": 226
+   },
+   "sourceSize": {
+    "w": 210,
+    "h": 226
+   },
+   "pivot": {
+    "x": 0.5190476190476191,
+    "y": 0.4778761061946903
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m5-comet 3.png",
+   "frame": {
+    "x": 630,
+    "y": 0,
+    "w": 210,
+    "h": 226
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 210,
+    "h": 226
+   },
+   "sourceSize": {
+    "w": 210,
+    "h": 226
+   },
+   "pivot": {
+    "x": 0.5190476190476191,
+    "y": 0.4778761061946903
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m5-comet 4.png",
+   "frame": {
+    "x": 840,
+    "y": 0,
+    "w": 210,
+    "h": 226
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 210,
+    "h": 226
+   },
+   "sourceSize": {
+    "w": 210,
+    "h": 226
+   },
+   "pivot": {
+    "x": 0.5190476190476191,
+    "y": 0.4778761061946903
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m5-comet 5.png",
+   "frame": {
+    "x": 0,
+    "y": 226,
+    "w": 210,
+    "h": 226
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 210,
+    "h": 226
+   },
+   "sourceSize": {
+    "w": 210,
+    "h": 226
+   },
+   "pivot": {
+    "x": 0.5190476190476191,
+    "y": 0.4778761061946903
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m5-comet 6.png",
+   "frame": {
+    "x": 210,
+    "y": 226,
+    "w": 210,
+    "h": 226
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 210,
+    "h": 226
+   },
+   "sourceSize": {
+    "w": 210,
+    "h": 226
+   },
+   "pivot": {
+    "x": 0.5190476190476191,
+    "y": 0.4778761061946903
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m5-comet 7.png",
+   "frame": {
+    "x": 420,
+    "y": 226,
+    "w": 210,
+    "h": 226
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 210,
+    "h": 226
+   },
+   "sourceSize": {
+    "w": 210,
+    "h": 226
+   },
+   "pivot": {
+    "x": 0.5190476190476191,
+    "y": 0.4778761061946903
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m5-comet 8.png",
+   "frame": {
+    "x": 630,
+    "y": 226,
+    "w": 210,
+    "h": 226
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 210,
+    "h": 226
+   },
+   "sourceSize": {
+    "w": 210,
+    "h": 226
+   },
+   "pivot": {
+    "x": 0.5190476190476191,
+    "y": 0.4778761061946903
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m5-comet 9.png",
+   "frame": {
+    "x": 840,
+    "y": 226,
+    "w": 210,
+    "h": 226
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 210,
+    "h": 226
+   },
+   "sourceSize": {
+    "w": 210,
+    "h": 226
+   },
+   "pivot": {
+    "x": 0.5190476190476191,
+    "y": 0.4778761061946903
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m5-comet 10.png",
+   "frame": {
+    "x": 0,
+    "y": 452,
+    "w": 210,
+    "h": 226
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 210,
+    "h": 226
+   },
+   "sourceSize": {
+    "w": 210,
+    "h": 226
+   },
+   "pivot": {
+    "x": 0.5190476190476191,
+    "y": 0.4778761061946903
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m5-comet 11.png",
+   "frame": {
+    "x": 210,
+    "y": 452,
+    "w": 210,
+    "h": 226
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 210,
+    "h": 226
+   },
+   "sourceSize": {
+    "w": 210,
+    "h": 226
+   },
+   "pivot": {
+    "x": 0.5190476190476191,
+    "y": 0.4778761061946903
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m5-comet 12.png",
+   "frame": {
+    "x": 420,
+    "y": 452,
+    "w": 210,
+    "h": 226
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 210,
+    "h": 226
+   },
+   "sourceSize": {
+    "w": 210,
+    "h": 226
+   },
+   "pivot": {
+    "x": 0.5190476190476191,
+    "y": 0.4778761061946903
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m5-comet 13.png",
+   "frame": {
+    "x": 630,
+    "y": 452,
+    "w": 210,
+    "h": 226
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 210,
+    "h": 226
+   },
+   "sourceSize": {
+    "w": 210,
+    "h": 226
+   },
+   "pivot": {
+    "x": 0.5190476190476191,
+    "y": 0.4778761061946903
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m5-comet 14.png",
+   "frame": {
+    "x": 840,
+    "y": 452,
+    "w": 210,
+    "h": 226
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 210,
+    "h": 226
+   },
+   "sourceSize": {
+    "w": 210,
+    "h": 226
+   },
+   "pivot": {
+    "x": 0.5190476190476191,
+    "y": 0.4778761061946903
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m5-comet 15.png",
+   "frame": {
+    "x": 0,
+    "y": 678,
+    "w": 210,
+    "h": 226
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 210,
+    "h": 226
+   },
+   "sourceSize": {
+    "w": 210,
+    "h": 226
+   },
+   "pivot": {
+    "x": 0.5190476190476191,
+    "y": 0.4778761061946903
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m5-comet 16.png",
+   "frame": {
+    "x": 210,
+    "y": 678,
+    "w": 210,
+    "h": 226
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 210,
+    "h": 226
+   },
+   "sourceSize": {
+    "w": 210,
+    "h": 226
+   },
+   "pivot": {
+    "x": 0.5190476190476191,
+    "y": 0.4778761061946903
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m5-comet 17.png",
+   "frame": {
+    "x": 420,
+    "y": 678,
+    "w": 210,
+    "h": 226
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 210,
+    "h": 226
+   },
+   "sourceSize": {
+    "w": 210,
+    "h": 226
+   },
+   "pivot": {
+    "x": 0.5190476190476191,
+    "y": 0.4778761061946903
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m5-comet 18.png",
+   "frame": {
+    "x": 630,
+    "y": 678,
+    "w": 210,
+    "h": 226
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 210,
+    "h": 226
+   },
+   "sourceSize": {
+    "w": 210,
+    "h": 226
+   },
+   "pivot": {
+    "x": 0.5190476190476191,
+    "y": 0.4778761061946903
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m5-comet 19.png",
+   "frame": {
+    "x": 840,
+    "y": 678,
+    "w": 210,
+    "h": 226
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 210,
+    "h": 226
+   },
+   "sourceSize": {
+    "w": 210,
+    "h": 226
+   },
+   "pivot": {
+    "x": 0.5190476190476191,
+    "y": 0.4778761061946903
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m5-comet 20.png",
+   "frame": {
+    "x": 0,
+    "y": 904,
+    "w": 210,
+    "h": 226
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 210,
+    "h": 226
+   },
+   "sourceSize": {
+    "w": 210,
+    "h": 226
+   },
+   "pivot": {
+    "x": 0.5190476190476191,
+    "y": 0.4778761061946903
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m5-comet 21.png",
+   "frame": {
+    "x": 210,
+    "y": 904,
+    "w": 210,
+    "h": 226
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 210,
+    "h": 226
+   },
+   "sourceSize": {
+    "w": 210,
+    "h": 226
+   },
+   "pivot": {
+    "x": 0.5190476190476191,
+    "y": 0.4778761061946903
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m5-comet 22.png",
+   "frame": {
+    "x": 420,
+    "y": 904,
+    "w": 210,
+    "h": 226
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 210,
+    "h": 226
+   },
+   "sourceSize": {
+    "w": 210,
+    "h": 226
+   },
+   "pivot": {
+    "x": 0.5190476190476191,
+    "y": 0.4778761061946903
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m5-comet 23.png",
+   "frame": {
+    "x": 630,
+    "y": 904,
+    "w": 210,
+    "h": 226
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 210,
+    "h": 226
+   },
+   "sourceSize": {
+    "w": 210,
+    "h": 226
+   },
+   "pivot": {
+    "x": 0.5190476190476191,
+    "y": 0.4778761061946903
+   },
+   "duration": 42
+  }
+ ],
+ "meta": {
+  "app": "PixelLab VFX Creator",
+  "image": "fxk-sk-m-sl2-m5-comet.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 1050,
+   "h": 1130
+  },
+  "scale": "1",
+  "anchor": {
+   "kind": "origin",
+   "x": 109,
+   "y": 108
+  },
+  "frameTags": [
+   {
+    "name": "fxk-sk-m-sl2-m5-comet",
+    "from": 0,
+    "to": 23,
+    "direction": "forward"
+   }
+  ]
+ }
+}

@@ -1,0 +1,339 @@
+{
+ "frames": [
+  {
+   "filename": "fxk-sk-m-sl2-m3-volley 0.png",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 119,
+    "h": 108
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 119,
+    "h": 108
+   },
+   "sourceSize": {
+    "w": 119,
+    "h": 108
+   },
+   "pivot": {
+    "x": 0.5294117647058824,
+    "y": 0.39814814814814814
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m3-volley 1.png",
+   "frame": {
+    "x": 119,
+    "y": 0,
+    "w": 119,
+    "h": 108
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 119,
+    "h": 108
+   },
+   "sourceSize": {
+    "w": 119,
+    "h": 108
+   },
+   "pivot": {
+    "x": 0.5294117647058824,
+    "y": 0.39814814814814814
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m3-volley 2.png",
+   "frame": {
+    "x": 238,
+    "y": 0,
+    "w": 119,
+    "h": 108
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 119,
+    "h": 108
+   },
+   "sourceSize": {
+    "w": 119,
+    "h": 108
+   },
+   "pivot": {
+    "x": 0.5294117647058824,
+    "y": 0.39814814814814814
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m3-volley 3.png",
+   "frame": {
+    "x": 357,
+    "y": 0,
+    "w": 119,
+    "h": 108
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 119,
+    "h": 108
+   },
+   "sourceSize": {
+    "w": 119,
+    "h": 108
+   },
+   "pivot": {
+    "x": 0.5294117647058824,
+    "y": 0.39814814814814814
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m3-volley 4.png",
+   "frame": {
+    "x": 0,
+    "y": 108,
+    "w": 119,
+    "h": 108
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 119,
+    "h": 108
+   },
+   "sourceSize": {
+    "w": 119,
+    "h": 108
+   },
+   "pivot": {
+    "x": 0.5294117647058824,
+    "y": 0.39814814814814814
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m3-volley 5.png",
+   "frame": {
+    "x": 119,
+    "y": 108,
+    "w": 119,
+    "h": 108
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 119,
+    "h": 108
+   },
+   "sourceSize": {
+    "w": 119,
+    "h": 108
+   },
+   "pivot": {
+    "x": 0.5294117647058824,
+    "y": 0.39814814814814814
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m3-volley 6.png",
+   "frame": {
+    "x": 238,
+    "y": 108,
+    "w": 119,
+    "h": 108
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 119,
+    "h": 108
+   },
+   "sourceSize": {
+    "w": 119,
+    "h": 108
+   },
+   "pivot": {
+    "x": 0.5294117647058824,
+    "y": 0.39814814814814814
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m3-volley 7.png",
+   "frame": {
+    "x": 357,
+    "y": 108,
+    "w": 119,
+    "h": 108
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 119,
+    "h": 108
+   },
+   "sourceSize": {
+    "w": 119,
+    "h": 108
+   },
+   "pivot": {
+    "x": 0.5294117647058824,
+    "y": 0.39814814814814814
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m3-volley 8.png",
+   "frame": {
+    "x": 0,
+    "y": 216,
+    "w": 119,
+    "h": 108
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 119,
+    "h": 108
+   },
+   "sourceSize": {
+    "w": 119,
+    "h": 108
+   },
+   "pivot": {
+    "x": 0.5294117647058824,
+    "y": 0.39814814814814814
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m3-volley 9.png",
+   "frame": {
+    "x": 119,
+    "y": 216,
+    "w": 119,
+    "h": 108
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 119,
+    "h": 108
+   },
+   "sourceSize": {
+    "w": 119,
+    "h": 108
+   },
+   "pivot": {
+    "x": 0.5294117647058824,
+    "y": 0.39814814814814814
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m3-volley 10.png",
+   "frame": {
+    "x": 238,
+    "y": 216,
+    "w": 119,
+    "h": 108
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 119,
+    "h": 108
+   },
+   "sourceSize": {
+    "w": 119,
+    "h": 108
+   },
+   "pivot": {
+    "x": 0.5294117647058824,
+    "y": 0.39814814814814814
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m3-volley 11.png",
+   "frame": {
+    "x": 357,
+    "y": 216,
+    "w": 119,
+    "h": 108
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 119,
+    "h": 108
+   },
+   "sourceSize": {
+    "w": 119,
+    "h": 108
+   },
+   "pivot": {
+    "x": 0.5294117647058824,
+    "y": 0.39814814814814814
+   },
+   "duration": 83
+  }
+ ],
+ "meta": {
+  "app": "PixelLab VFX Creator",
+  "image": "fxk-sk-m-sl2-m3-volley.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 476,
+   "h": 324
+  },
+  "scale": "1",
+  "anchor": {
+   "kind": "origin",
+   "x": 63,
+   "y": 43
+  },
+  "frameTags": [
+   {
+    "name": "fxk-sk-m-sl2-m3-volley",
+    "from": 0,
+    "to": 11,
+    "direction": "forward"
+   }
+  ]
+ }
+}

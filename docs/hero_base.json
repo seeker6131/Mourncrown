@@ -1,0 +1,110 @@
+{
+ "form2_lv10": {
+  "sword": {
+   "boss": 1,
+   "aoe": 1,
+   "hp": 1
+  },
+  "archer": {
+   "boss": 1.01,
+   "aoe": 0.92,
+   "hp": 0.82
+  },
+  "mage": {
+   "boss": 1.17,
+   "aoe": 1.06,
+   "hp": 0.82
+  },
+  "cleric": {
+   "boss": 0.93,
+   "aoe": 0.86,
+   "hp": 1.19
+  },
+  "assassin": {
+   "boss": 2.03,
+   "aoe": 1.52,
+   "hp": 0.77
+  }
+ },
+ "form3_lv40": {
+  "sword": {
+   "boss": 1,
+   "aoe": 1,
+   "hp": 1
+  },
+  "archer": {
+   "boss": 1.43,
+   "aoe": 1.51,
+   "hp": 0.75
+  },
+  "mage": {
+   "boss": 1.06,
+   "aoe": 1.57,
+   "hp": 0.75
+  },
+  "cleric": {
+   "boss": 0.86,
+   "aoe": 0.92,
+   "hp": 1.3
+  },
+  "assassin": {
+   "boss": 1.91,
+   "aoe": 1.28,
+   "hp": 0.66
+  }
+ },
+ "form4_lv80": {
+  "sword": {
+   "boss": 1,
+   "aoe": 1,
+   "hp": 1
+  },
+  "archer": {
+   "boss": 1.26,
+   "aoe": 1.73,
+   "hp": 0.68
+  },
+  "mage": {
+   "boss": 1.1,
+   "aoe": 2.16,
+   "hp": 0.68
+  },
+  "cleric": {
+   "boss": 0.87,
+   "aoe": 0.81,
+   "hp": 1.39
+  },
+  "assassin": {
+   "boss": 2.22,
+   "aoe": 1.39,
+   "hp": 0.56
+  }
+ },
+ "form5_lv100_gear": {
+  "sword": {
+   "boss": 1,
+   "aoe": 0,
+   "hp": 1
+  },
+  "archer": {
+   "boss": 1.09,
+   "aoe": 0,
+   "hp": 0.6
+  },
+  "mage": {
+   "boss": 0.98,
+   "aoe": 0,
+   "hp": 0.6
+  },
+  "cleric": {
+   "boss": 0.73,
+   "aoe": 0,
+   "hp": 2.49
+  },
+  "assassin": {
+   "boss": 2.26,
+   "aoe": 0,
+   "hp": 0.45
+  }
+ }
+}

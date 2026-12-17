@@ -1,0 +1,287 @@
+{
+ "frames": [
+  {
+   "filename": "fx-pop-crit 0.png",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 77,
+    "h": 90
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 77,
+    "h": 90
+   },
+   "sourceSize": {
+    "w": 77,
+    "h": 90
+   },
+   "pivot": {
+    "x": 0.5064935064935064,
+    "y": 0.4888888888888889
+   },
+   "duration": 67
+  },
+  {
+   "filename": "fx-pop-crit 1.png",
+   "frame": {
+    "x": 77,
+    "y": 0,
+    "w": 77,
+    "h": 90
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 77,
+    "h": 90
+   },
+   "sourceSize": {
+    "w": 77,
+    "h": 90
+   },
+   "pivot": {
+    "x": 0.5064935064935064,
+    "y": 0.4888888888888889
+   },
+   "duration": 67
+  },
+  {
+   "filename": "fx-pop-crit 2.png",
+   "frame": {
+    "x": 154,
+    "y": 0,
+    "w": 77,
+    "h": 90
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 77,
+    "h": 90
+   },
+   "sourceSize": {
+    "w": 77,
+    "h": 90
+   },
+   "pivot": {
+    "x": 0.5064935064935064,
+    "y": 0.4888888888888889
+   },
+   "duration": 67
+  },
+  {
+   "filename": "fx-pop-crit 3.png",
+   "frame": {
+    "x": 231,
+    "y": 0,
+    "w": 77,
+    "h": 90
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 77,
+    "h": 90
+   },
+   "sourceSize": {
+    "w": 77,
+    "h": 90
+   },
+   "pivot": {
+    "x": 0.5064935064935064,
+    "y": 0.4888888888888889
+   },
+   "duration": 67
+  },
+  {
+   "filename": "fx-pop-crit 4.png",
+   "frame": {
+    "x": 0,
+    "y": 90,
+    "w": 77,
+    "h": 90
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 77,
+    "h": 90
+   },
+   "sourceSize": {
+    "w": 77,
+    "h": 90
+   },
+   "pivot": {
+    "x": 0.5064935064935064,
+    "y": 0.4888888888888889
+   },
+   "duration": 67
+  },
+  {
+   "filename": "fx-pop-crit 5.png",
+   "frame": {
+    "x": 77,
+    "y": 90,
+    "w": 77,
+    "h": 90
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 77,
+    "h": 90
+   },
+   "sourceSize": {
+    "w": 77,
+    "h": 90
+   },
+   "pivot": {
+    "x": 0.5064935064935064,
+    "y": 0.4888888888888889
+   },
+   "duration": 67
+  },
+  {
+   "filename": "fx-pop-crit 6.png",
+   "frame": {
+    "x": 154,
+    "y": 90,
+    "w": 77,
+    "h": 90
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 77,
+    "h": 90
+   },
+   "sourceSize": {
+    "w": 77,
+    "h": 90
+   },
+   "pivot": {
+    "x": 0.5064935064935064,
+    "y": 0.4888888888888889
+   },
+   "duration": 67
+  },
+  {
+   "filename": "fx-pop-crit 7.png",
+   "frame": {
+    "x": 231,
+    "y": 90,
+    "w": 77,
+    "h": 90
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 77,
+    "h": 90
+   },
+   "sourceSize": {
+    "w": 77,
+    "h": 90
+   },
+   "pivot": {
+    "x": 0.5064935064935064,
+    "y": 0.4888888888888889
+   },
+   "duration": 67
+  },
+  {
+   "filename": "fx-pop-crit 8.png",
+   "frame": {
+    "x": 0,
+    "y": 180,
+    "w": 77,
+    "h": 90
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 77,
+    "h": 90
+   },
+   "sourceSize": {
+    "w": 77,
+    "h": 90
+   },
+   "pivot": {
+    "x": 0.5064935064935064,
+    "y": 0.4888888888888889
+   },
+   "duration": 67
+  },
+  {
+   "filename": "fx-pop-crit 9.png",
+   "frame": {
+    "x": 77,
+    "y": 180,
+    "w": 77,
+    "h": 90
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 77,
+    "h": 90
+   },
+   "sourceSize": {
+    "w": 77,
+    "h": 90
+   },
+   "pivot": {
+    "x": 0.5064935064935064,
+    "y": 0.4888888888888889
+   },
+   "duration": 67
+  }
+ ],
+ "meta": {
+  "app": "PixelLab VFX Creator",
+  "image": "fx-pop-crit.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 308,
+   "h": 270
+  },
+  "scale": "1",
+  "anchor": {
+   "kind": "origin",
+   "x": 39,
+   "y": 44
+  },
+  "frameTags": [
+   {
+    "name": "fx-pop-crit",
+    "from": 0,
+    "to": 9,
+    "direction": "forward"
+   }
+  ]
+ }
+}

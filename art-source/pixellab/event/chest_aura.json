@@ -1,0 +1,807 @@
+{
+ "frames": [
+  {
+   "filename": "chest-aura 0.png",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 184,
+    "h": 176
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 184,
+    "h": 176
+   },
+   "sourceSize": {
+    "w": 184,
+    "h": 176
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7897727272727273
+   },
+   "duration": 50
+  },
+  {
+   "filename": "chest-aura 1.png",
+   "frame": {
+    "x": 184,
+    "y": 0,
+    "w": 184,
+    "h": 176
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 184,
+    "h": 176
+   },
+   "sourceSize": {
+    "w": 184,
+    "h": 176
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7897727272727273
+   },
+   "duration": 50
+  },
+  {
+   "filename": "chest-aura 2.png",
+   "frame": {
+    "x": 368,
+    "y": 0,
+    "w": 184,
+    "h": 176
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 184,
+    "h": 176
+   },
+   "sourceSize": {
+    "w": 184,
+    "h": 176
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7897727272727273
+   },
+   "duration": 50
+  },
+  {
+   "filename": "chest-aura 3.png",
+   "frame": {
+    "x": 552,
+    "y": 0,
+    "w": 184,
+    "h": 176
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 184,
+    "h": 176
+   },
+   "sourceSize": {
+    "w": 184,
+    "h": 176
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7897727272727273
+   },
+   "duration": 50
+  },
+  {
+   "filename": "chest-aura 4.png",
+   "frame": {
+    "x": 736,
+    "y": 0,
+    "w": 184,
+    "h": 176
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 184,
+    "h": 176
+   },
+   "sourceSize": {
+    "w": 184,
+    "h": 176
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7897727272727273
+   },
+   "duration": 50
+  },
+  {
+   "filename": "chest-aura 5.png",
+   "frame": {
+    "x": 920,
+    "y": 0,
+    "w": 184,
+    "h": 176
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 184,
+    "h": 176
+   },
+   "sourceSize": {
+    "w": 184,
+    "h": 176
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7897727272727273
+   },
+   "duration": 50
+  },
+  {
+   "filename": "chest-aura 6.png",
+   "frame": {
+    "x": 0,
+    "y": 176,
+    "w": 184,
+    "h": 176
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 184,
+    "h": 176
+   },
+   "sourceSize": {
+    "w": 184,
+    "h": 176
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7897727272727273
+   },
+   "duration": 50
+  },
+  {
+   "filename": "chest-aura 7.png",
+   "frame": {
+    "x": 184,
+    "y": 176,
+    "w": 184,
+    "h": 176
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 184,
+    "h": 176
+   },
+   "sourceSize": {
+    "w": 184,
+    "h": 176
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7897727272727273
+   },
+   "duration": 50
+  },
+  {
+   "filename": "chest-aura 8.png",
+   "frame": {
+    "x": 368,
+    "y": 176,
+    "w": 184,
+    "h": 176
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 184,
+    "h": 176
+   },
+   "sourceSize": {
+    "w": 184,
+    "h": 176
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7897727272727273
+   },
+   "duration": 50
+  },
+  {
+   "filename": "chest-aura 9.png",
+   "frame": {
+    "x": 552,
+    "y": 176,
+    "w": 184,
+    "h": 176
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 184,
+    "h": 176
+   },
+   "sourceSize": {
+    "w": 184,
+    "h": 176
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7897727272727273
+   },
+   "duration": 50
+  },
+  {
+   "filename": "chest-aura 10.png",
+   "frame": {
+    "x": 736,
+    "y": 176,
+    "w": 184,
+    "h": 176
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 184,
+    "h": 176
+   },
+   "sourceSize": {
+    "w": 184,
+    "h": 176
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7897727272727273
+   },
+   "duration": 50
+  },
+  {
+   "filename": "chest-aura 11.png",
+   "frame": {
+    "x": 920,
+    "y": 176,
+    "w": 184,
+    "h": 176
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 184,
+    "h": 176
+   },
+   "sourceSize": {
+    "w": 184,
+    "h": 176
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7897727272727273
+   },
+   "duration": 50
+  },
+  {
+   "filename": "chest-aura 12.png",
+   "frame": {
+    "x": 0,
+    "y": 352,
+    "w": 184,
+    "h": 176
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 184,
+    "h": 176
+   },
+   "sourceSize": {
+    "w": 184,
+    "h": 176
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7897727272727273
+   },
+   "duration": 50
+  },
+  {
+   "filename": "chest-aura 13.png",
+   "frame": {
+    "x": 184,
+    "y": 352,
+    "w": 184,
+    "h": 176
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 184,
+    "h": 176
+   },
+   "sourceSize": {
+    "w": 184,
+    "h": 176
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7897727272727273
+   },
+   "duration": 50
+  },
+  {
+   "filename": "chest-aura 14.png",
+   "frame": {
+    "x": 368,
+    "y": 352,
+    "w": 184,
+    "h": 176
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 184,
+    "h": 176
+   },
+   "sourceSize": {
+    "w": 184,
+    "h": 176
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7897727272727273
+   },
+   "duration": 50
+  },
+  {
+   "filename": "chest-aura 15.png",
+   "frame": {
+    "x": 552,
+    "y": 352,
+    "w": 184,
+    "h": 176
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 184,
+    "h": 176
+   },
+   "sourceSize": {
+    "w": 184,
+    "h": 176
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7897727272727273
+   },
+   "duration": 50
+  },
+  {
+   "filename": "chest-aura 16.png",
+   "frame": {
+    "x": 736,
+    "y": 352,
+    "w": 184,
+    "h": 176
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 184,
+    "h": 176
+   },
+   "sourceSize": {
+    "w": 184,
+    "h": 176
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7897727272727273
+   },
+   "duration": 50
+  },
+  {
+   "filename": "chest-aura 17.png",
+   "frame": {
+    "x": 920,
+    "y": 352,
+    "w": 184,
+    "h": 176
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 184,
+    "h": 176
+   },
+   "sourceSize": {
+    "w": 184,
+    "h": 176
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7897727272727273
+   },
+   "duration": 50
+  },
+  {
+   "filename": "chest-aura 18.png",
+   "frame": {
+    "x": 0,
+    "y": 528,
+    "w": 184,
+    "h": 176
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 184,
+    "h": 176
+   },
+   "sourceSize": {
+    "w": 184,
+    "h": 176
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7897727272727273
+   },
+   "duration": 50
+  },
+  {
+   "filename": "chest-aura 19.png",
+   "frame": {
+    "x": 184,
+    "y": 528,
+    "w": 184,
+    "h": 176
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 184,
+    "h": 176
+   },
+   "sourceSize": {
+    "w": 184,
+    "h": 176
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7897727272727273
+   },
+   "duration": 50
+  },
+  {
+   "filename": "chest-aura 20.png",
+   "frame": {
+    "x": 368,
+    "y": 528,
+    "w": 184,
+    "h": 176
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 184,
+    "h": 176
+   },
+   "sourceSize": {
+    "w": 184,
+    "h": 176
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7897727272727273
+   },
+   "duration": 50
+  },
+  {
+   "filename": "chest-aura 21.png",
+   "frame": {
+    "x": 552,
+    "y": 528,
+    "w": 184,
+    "h": 176
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 184,
+    "h": 176
+   },
+   "sourceSize": {
+    "w": 184,
+    "h": 176
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7897727272727273
+   },
+   "duration": 50
+  },
+  {
+   "filename": "chest-aura 22.png",
+   "frame": {
+    "x": 736,
+    "y": 528,
+    "w": 184,
+    "h": 176
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 184,
+    "h": 176
+   },
+   "sourceSize": {
+    "w": 184,
+    "h": 176
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7897727272727273
+   },
+   "duration": 50
+  },
+  {
+   "filename": "chest-aura 23.png",
+   "frame": {
+    "x": 920,
+    "y": 528,
+    "w": 184,
+    "h": 176
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 184,
+    "h": 176
+   },
+   "sourceSize": {
+    "w": 184,
+    "h": 176
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7897727272727273
+   },
+   "duration": 50
+  },
+  {
+   "filename": "chest-aura 24.png",
+   "frame": {
+    "x": 0,
+    "y": 704,
+    "w": 184,
+    "h": 176
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 184,
+    "h": 176
+   },
+   "sourceSize": {
+    "w": 184,
+    "h": 176
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7897727272727273
+   },
+   "duration": 50
+  },
+  {
+   "filename": "chest-aura 25.png",
+   "frame": {
+    "x": 184,
+    "y": 704,
+    "w": 184,
+    "h": 176
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 184,
+    "h": 176
+   },
+   "sourceSize": {
+    "w": 184,
+    "h": 176
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7897727272727273
+   },
+   "duration": 50
+  },
+  {
+   "filename": "chest-aura 26.png",
+   "frame": {
+    "x": 368,
+    "y": 704,
+    "w": 184,
+    "h": 176
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 184,
+    "h": 176
+   },
+   "sourceSize": {
+    "w": 184,
+    "h": 176
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7897727272727273
+   },
+   "duration": 50
+  },
+  {
+   "filename": "chest-aura 27.png",
+   "frame": {
+    "x": 552,
+    "y": 704,
+    "w": 184,
+    "h": 176
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 184,
+    "h": 176
+   },
+   "sourceSize": {
+    "w": 184,
+    "h": 176
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7897727272727273
+   },
+   "duration": 50
+  },
+  {
+   "filename": "chest-aura 28.png",
+   "frame": {
+    "x": 736,
+    "y": 704,
+    "w": 184,
+    "h": 176
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 184,
+    "h": 176
+   },
+   "sourceSize": {
+    "w": 184,
+    "h": 176
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7897727272727273
+   },
+   "duration": 50
+  },
+  {
+   "filename": "chest-aura 29.png",
+   "frame": {
+    "x": 920,
+    "y": 704,
+    "w": 184,
+    "h": 176
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 184,
+    "h": 176
+   },
+   "sourceSize": {
+    "w": 184,
+    "h": 176
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7897727272727273
+   },
+   "duration": 50
+  }
+ ],
+ "meta": {
+  "app": "PixelLab VFX Creator",
+  "image": "chest-aura.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 1104,
+   "h": 880
+  },
+  "scale": "1",
+  "anchor": {
+   "kind": "feet",
+   "x": 92,
+   "y": 139
+  },
+  "frameTags": [
+   {
+    "name": "chest-aura",
+    "from": 0,
+    "to": 29,
+    "direction": "forward"
+   }
+  ]
+ }
+}

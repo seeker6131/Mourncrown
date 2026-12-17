@@ -1,0 +1,547 @@
+{
+ "frames": [
+  {
+   "filename": "fxk-sk-m-sl2-m4-dread 0.png",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 189,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 189,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 189,
+    "h": 124
+   },
+   "pivot": {
+    "x": 0.4973544973544973,
+    "y": 0.4838709677419355
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m4-dread 1.png",
+   "frame": {
+    "x": 189,
+    "y": 0,
+    "w": 189,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 189,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 189,
+    "h": 124
+   },
+   "pivot": {
+    "x": 0.4973544973544973,
+    "y": 0.4838709677419355
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m4-dread 2.png",
+   "frame": {
+    "x": 378,
+    "y": 0,
+    "w": 189,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 189,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 189,
+    "h": 124
+   },
+   "pivot": {
+    "x": 0.4973544973544973,
+    "y": 0.4838709677419355
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m4-dread 3.png",
+   "frame": {
+    "x": 567,
+    "y": 0,
+    "w": 189,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 189,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 189,
+    "h": 124
+   },
+   "pivot": {
+    "x": 0.4973544973544973,
+    "y": 0.4838709677419355
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m4-dread 4.png",
+   "frame": {
+    "x": 756,
+    "y": 0,
+    "w": 189,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 189,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 189,
+    "h": 124
+   },
+   "pivot": {
+    "x": 0.4973544973544973,
+    "y": 0.4838709677419355
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m4-dread 5.png",
+   "frame": {
+    "x": 0,
+    "y": 124,
+    "w": 189,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 189,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 189,
+    "h": 124
+   },
+   "pivot": {
+    "x": 0.4973544973544973,
+    "y": 0.4838709677419355
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m4-dread 6.png",
+   "frame": {
+    "x": 189,
+    "y": 124,
+    "w": 189,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 189,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 189,
+    "h": 124
+   },
+   "pivot": {
+    "x": 0.4973544973544973,
+    "y": 0.4838709677419355
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m4-dread 7.png",
+   "frame": {
+    "x": 378,
+    "y": 124,
+    "w": 189,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 189,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 189,
+    "h": 124
+   },
+   "pivot": {
+    "x": 0.4973544973544973,
+    "y": 0.4838709677419355
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m4-dread 8.png",
+   "frame": {
+    "x": 567,
+    "y": 124,
+    "w": 189,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 189,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 189,
+    "h": 124
+   },
+   "pivot": {
+    "x": 0.4973544973544973,
+    "y": 0.4838709677419355
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m4-dread 9.png",
+   "frame": {
+    "x": 756,
+    "y": 124,
+    "w": 189,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 189,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 189,
+    "h": 124
+   },
+   "pivot": {
+    "x": 0.4973544973544973,
+    "y": 0.4838709677419355
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m4-dread 10.png",
+   "frame": {
+    "x": 0,
+    "y": 248,
+    "w": 189,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 189,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 189,
+    "h": 124
+   },
+   "pivot": {
+    "x": 0.4973544973544973,
+    "y": 0.4838709677419355
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m4-dread 11.png",
+   "frame": {
+    "x": 189,
+    "y": 248,
+    "w": 189,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 189,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 189,
+    "h": 124
+   },
+   "pivot": {
+    "x": 0.4973544973544973,
+    "y": 0.4838709677419355
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m4-dread 12.png",
+   "frame": {
+    "x": 378,
+    "y": 248,
+    "w": 189,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 189,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 189,
+    "h": 124
+   },
+   "pivot": {
+    "x": 0.4973544973544973,
+    "y": 0.4838709677419355
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m4-dread 13.png",
+   "frame": {
+    "x": 567,
+    "y": 248,
+    "w": 189,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 189,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 189,
+    "h": 124
+   },
+   "pivot": {
+    "x": 0.4973544973544973,
+    "y": 0.4838709677419355
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m4-dread 14.png",
+   "frame": {
+    "x": 756,
+    "y": 248,
+    "w": 189,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 189,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 189,
+    "h": 124
+   },
+   "pivot": {
+    "x": 0.4973544973544973,
+    "y": 0.4838709677419355
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m4-dread 15.png",
+   "frame": {
+    "x": 0,
+    "y": 372,
+    "w": 189,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 189,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 189,
+    "h": 124
+   },
+   "pivot": {
+    "x": 0.4973544973544973,
+    "y": 0.4838709677419355
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m4-dread 16.png",
+   "frame": {
+    "x": 189,
+    "y": 372,
+    "w": 189,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 189,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 189,
+    "h": 124
+   },
+   "pivot": {
+    "x": 0.4973544973544973,
+    "y": 0.4838709677419355
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m4-dread 17.png",
+   "frame": {
+    "x": 378,
+    "y": 372,
+    "w": 189,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 189,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 189,
+    "h": 124
+   },
+   "pivot": {
+    "x": 0.4973544973544973,
+    "y": 0.4838709677419355
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m4-dread 18.png",
+   "frame": {
+    "x": 567,
+    "y": 372,
+    "w": 189,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 189,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 189,
+    "h": 124
+   },
+   "pivot": {
+    "x": 0.4973544973544973,
+    "y": 0.4838709677419355
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fxk-sk-m-sl2-m4-dread 19.png",
+   "frame": {
+    "x": 756,
+    "y": 372,
+    "w": 189,
+    "h": 124
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 189,
+    "h": 124
+   },
+   "sourceSize": {
+    "w": 189,
+    "h": 124
+   },
+   "pivot": {
+    "x": 0.4973544973544973,
+    "y": 0.4838709677419355
+   },
+   "duration": 50
+  }
+ ],
+ "meta": {
+  "app": "PixelLab VFX Creator",
+  "image": "fxk-sk-m-sl2-m4-dread.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 945,
+   "h": 496
+  },
+  "scale": "1",
+  "anchor": {
+   "kind": "origin",
+   "x": 94,
+   "y": 60
+  },
+  "frameTags": [
+   {
+    "name": "fxk-sk-m-sl2-m4-dread",
+    "from": 0,
+    "to": 19,
+    "direction": "forward"
+   }
+  ]
+ }
+}

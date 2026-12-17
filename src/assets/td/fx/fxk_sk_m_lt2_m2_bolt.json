@@ -1,0 +1,625 @@
+{
+ "frames": [
+  {
+   "filename": "fxk-sk-m-lt2-m2-bolt 0.png",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 222,
+    "h": 187
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 222,
+    "h": 187
+   },
+   "sourceSize": {
+    "w": 222,
+    "h": 187
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5454545454545454
+   },
+   "duration": 43
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m2-bolt 1.png",
+   "frame": {
+    "x": 222,
+    "y": 0,
+    "w": 222,
+    "h": 187
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 222,
+    "h": 187
+   },
+   "sourceSize": {
+    "w": 222,
+    "h": 187
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5454545454545454
+   },
+   "duration": 43
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m2-bolt 2.png",
+   "frame": {
+    "x": 444,
+    "y": 0,
+    "w": 222,
+    "h": 187
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 222,
+    "h": 187
+   },
+   "sourceSize": {
+    "w": 222,
+    "h": 187
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5454545454545454
+   },
+   "duration": 43
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m2-bolt 3.png",
+   "frame": {
+    "x": 666,
+    "y": 0,
+    "w": 222,
+    "h": 187
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 222,
+    "h": 187
+   },
+   "sourceSize": {
+    "w": 222,
+    "h": 187
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5454545454545454
+   },
+   "duration": 43
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m2-bolt 4.png",
+   "frame": {
+    "x": 888,
+    "y": 0,
+    "w": 222,
+    "h": 187
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 222,
+    "h": 187
+   },
+   "sourceSize": {
+    "w": 222,
+    "h": 187
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5454545454545454
+   },
+   "duration": 43
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m2-bolt 5.png",
+   "frame": {
+    "x": 0,
+    "y": 187,
+    "w": 222,
+    "h": 187
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 222,
+    "h": 187
+   },
+   "sourceSize": {
+    "w": 222,
+    "h": 187
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5454545454545454
+   },
+   "duration": 43
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m2-bolt 6.png",
+   "frame": {
+    "x": 222,
+    "y": 187,
+    "w": 222,
+    "h": 187
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 222,
+    "h": 187
+   },
+   "sourceSize": {
+    "w": 222,
+    "h": 187
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5454545454545454
+   },
+   "duration": 43
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m2-bolt 7.png",
+   "frame": {
+    "x": 444,
+    "y": 187,
+    "w": 222,
+    "h": 187
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 222,
+    "h": 187
+   },
+   "sourceSize": {
+    "w": 222,
+    "h": 187
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5454545454545454
+   },
+   "duration": 43
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m2-bolt 8.png",
+   "frame": {
+    "x": 666,
+    "y": 187,
+    "w": 222,
+    "h": 187
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 222,
+    "h": 187
+   },
+   "sourceSize": {
+    "w": 222,
+    "h": 187
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5454545454545454
+   },
+   "duration": 43
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m2-bolt 9.png",
+   "frame": {
+    "x": 888,
+    "y": 187,
+    "w": 222,
+    "h": 187
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 222,
+    "h": 187
+   },
+   "sourceSize": {
+    "w": 222,
+    "h": 187
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5454545454545454
+   },
+   "duration": 43
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m2-bolt 10.png",
+   "frame": {
+    "x": 0,
+    "y": 374,
+    "w": 222,
+    "h": 187
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 222,
+    "h": 187
+   },
+   "sourceSize": {
+    "w": 222,
+    "h": 187
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5454545454545454
+   },
+   "duration": 43
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m2-bolt 11.png",
+   "frame": {
+    "x": 222,
+    "y": 374,
+    "w": 222,
+    "h": 187
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 222,
+    "h": 187
+   },
+   "sourceSize": {
+    "w": 222,
+    "h": 187
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5454545454545454
+   },
+   "duration": 43
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m2-bolt 12.png",
+   "frame": {
+    "x": 444,
+    "y": 374,
+    "w": 222,
+    "h": 187
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 222,
+    "h": 187
+   },
+   "sourceSize": {
+    "w": 222,
+    "h": 187
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5454545454545454
+   },
+   "duration": 43
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m2-bolt 13.png",
+   "frame": {
+    "x": 666,
+    "y": 374,
+    "w": 222,
+    "h": 187
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 222,
+    "h": 187
+   },
+   "sourceSize": {
+    "w": 222,
+    "h": 187
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5454545454545454
+   },
+   "duration": 43
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m2-bolt 14.png",
+   "frame": {
+    "x": 888,
+    "y": 374,
+    "w": 222,
+    "h": 187
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 222,
+    "h": 187
+   },
+   "sourceSize": {
+    "w": 222,
+    "h": 187
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5454545454545454
+   },
+   "duration": 43
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m2-bolt 15.png",
+   "frame": {
+    "x": 0,
+    "y": 561,
+    "w": 222,
+    "h": 187
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 222,
+    "h": 187
+   },
+   "sourceSize": {
+    "w": 222,
+    "h": 187
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5454545454545454
+   },
+   "duration": 43
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m2-bolt 16.png",
+   "frame": {
+    "x": 222,
+    "y": 561,
+    "w": 222,
+    "h": 187
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 222,
+    "h": 187
+   },
+   "sourceSize": {
+    "w": 222,
+    "h": 187
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5454545454545454
+   },
+   "duration": 43
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m2-bolt 17.png",
+   "frame": {
+    "x": 444,
+    "y": 561,
+    "w": 222,
+    "h": 187
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 222,
+    "h": 187
+   },
+   "sourceSize": {
+    "w": 222,
+    "h": 187
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5454545454545454
+   },
+   "duration": 43
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m2-bolt 18.png",
+   "frame": {
+    "x": 666,
+    "y": 561,
+    "w": 222,
+    "h": 187
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 222,
+    "h": 187
+   },
+   "sourceSize": {
+    "w": 222,
+    "h": 187
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5454545454545454
+   },
+   "duration": 43
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m2-bolt 19.png",
+   "frame": {
+    "x": 888,
+    "y": 561,
+    "w": 222,
+    "h": 187
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 222,
+    "h": 187
+   },
+   "sourceSize": {
+    "w": 222,
+    "h": 187
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5454545454545454
+   },
+   "duration": 43
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m2-bolt 20.png",
+   "frame": {
+    "x": 0,
+    "y": 748,
+    "w": 222,
+    "h": 187
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 222,
+    "h": 187
+   },
+   "sourceSize": {
+    "w": 222,
+    "h": 187
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5454545454545454
+   },
+   "duration": 43
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m2-bolt 21.png",
+   "frame": {
+    "x": 222,
+    "y": 748,
+    "w": 222,
+    "h": 187
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 222,
+    "h": 187
+   },
+   "sourceSize": {
+    "w": 222,
+    "h": 187
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5454545454545454
+   },
+   "duration": 43
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m2-bolt 22.png",
+   "frame": {
+    "x": 444,
+    "y": 748,
+    "w": 222,
+    "h": 187
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 222,
+    "h": 187
+   },
+   "sourceSize": {
+    "w": 222,
+    "h": 187
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5454545454545454
+   },
+   "duration": 43
+  }
+ ],
+ "meta": {
+  "app": "PixelLab VFX Creator",
+  "image": "fxk-sk-m-lt2-m2-bolt.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 1110,
+   "h": 935
+  },
+  "scale": "1",
+  "anchor": {
+   "kind": "origin",
+   "x": 111,
+   "y": 102
+  },
+  "frameTags": [
+   {
+    "name": "fxk-sk-m-lt2-m2-bolt",
+    "from": 0,
+    "to": 22,
+    "direction": "forward"
+   }
+  ]
+ }
+}

@@ -1,0 +1,651 @@
+{
+ "frames": [
+  {
+   "filename": "fxk-sk-m-lt2-m3-arcane 0.png",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 264,
+    "h": 195
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 264,
+    "h": 195
+   },
+   "sourceSize": {
+    "w": 264,
+    "h": 195
+   },
+   "pivot": {
+    "x": 0.5113636363636364,
+    "y": 0.46153846153846156
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m3-arcane 1.png",
+   "frame": {
+    "x": 264,
+    "y": 0,
+    "w": 264,
+    "h": 195
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 264,
+    "h": 195
+   },
+   "sourceSize": {
+    "w": 264,
+    "h": 195
+   },
+   "pivot": {
+    "x": 0.5113636363636364,
+    "y": 0.46153846153846156
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m3-arcane 2.png",
+   "frame": {
+    "x": 528,
+    "y": 0,
+    "w": 264,
+    "h": 195
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 264,
+    "h": 195
+   },
+   "sourceSize": {
+    "w": 264,
+    "h": 195
+   },
+   "pivot": {
+    "x": 0.5113636363636364,
+    "y": 0.46153846153846156
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m3-arcane 3.png",
+   "frame": {
+    "x": 792,
+    "y": 0,
+    "w": 264,
+    "h": 195
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 264,
+    "h": 195
+   },
+   "sourceSize": {
+    "w": 264,
+    "h": 195
+   },
+   "pivot": {
+    "x": 0.5113636363636364,
+    "y": 0.46153846153846156
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m3-arcane 4.png",
+   "frame": {
+    "x": 1056,
+    "y": 0,
+    "w": 264,
+    "h": 195
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 264,
+    "h": 195
+   },
+   "sourceSize": {
+    "w": 264,
+    "h": 195
+   },
+   "pivot": {
+    "x": 0.5113636363636364,
+    "y": 0.46153846153846156
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m3-arcane 5.png",
+   "frame": {
+    "x": 0,
+    "y": 195,
+    "w": 264,
+    "h": 195
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 264,
+    "h": 195
+   },
+   "sourceSize": {
+    "w": 264,
+    "h": 195
+   },
+   "pivot": {
+    "x": 0.5113636363636364,
+    "y": 0.46153846153846156
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m3-arcane 6.png",
+   "frame": {
+    "x": 264,
+    "y": 195,
+    "w": 264,
+    "h": 195
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 264,
+    "h": 195
+   },
+   "sourceSize": {
+    "w": 264,
+    "h": 195
+   },
+   "pivot": {
+    "x": 0.5113636363636364,
+    "y": 0.46153846153846156
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m3-arcane 7.png",
+   "frame": {
+    "x": 528,
+    "y": 195,
+    "w": 264,
+    "h": 195
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 264,
+    "h": 195
+   },
+   "sourceSize": {
+    "w": 264,
+    "h": 195
+   },
+   "pivot": {
+    "x": 0.5113636363636364,
+    "y": 0.46153846153846156
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m3-arcane 8.png",
+   "frame": {
+    "x": 792,
+    "y": 195,
+    "w": 264,
+    "h": 195
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 264,
+    "h": 195
+   },
+   "sourceSize": {
+    "w": 264,
+    "h": 195
+   },
+   "pivot": {
+    "x": 0.5113636363636364,
+    "y": 0.46153846153846156
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m3-arcane 9.png",
+   "frame": {
+    "x": 1056,
+    "y": 195,
+    "w": 264,
+    "h": 195
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 264,
+    "h": 195
+   },
+   "sourceSize": {
+    "w": 264,
+    "h": 195
+   },
+   "pivot": {
+    "x": 0.5113636363636364,
+    "y": 0.46153846153846156
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m3-arcane 10.png",
+   "frame": {
+    "x": 0,
+    "y": 390,
+    "w": 264,
+    "h": 195
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 264,
+    "h": 195
+   },
+   "sourceSize": {
+    "w": 264,
+    "h": 195
+   },
+   "pivot": {
+    "x": 0.5113636363636364,
+    "y": 0.46153846153846156
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m3-arcane 11.png",
+   "frame": {
+    "x": 264,
+    "y": 390,
+    "w": 264,
+    "h": 195
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 264,
+    "h": 195
+   },
+   "sourceSize": {
+    "w": 264,
+    "h": 195
+   },
+   "pivot": {
+    "x": 0.5113636363636364,
+    "y": 0.46153846153846156
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m3-arcane 12.png",
+   "frame": {
+    "x": 528,
+    "y": 390,
+    "w": 264,
+    "h": 195
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 264,
+    "h": 195
+   },
+   "sourceSize": {
+    "w": 264,
+    "h": 195
+   },
+   "pivot": {
+    "x": 0.5113636363636364,
+    "y": 0.46153846153846156
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m3-arcane 13.png",
+   "frame": {
+    "x": 792,
+    "y": 390,
+    "w": 264,
+    "h": 195
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 264,
+    "h": 195
+   },
+   "sourceSize": {
+    "w": 264,
+    "h": 195
+   },
+   "pivot": {
+    "x": 0.5113636363636364,
+    "y": 0.46153846153846156
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m3-arcane 14.png",
+   "frame": {
+    "x": 1056,
+    "y": 390,
+    "w": 264,
+    "h": 195
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 264,
+    "h": 195
+   },
+   "sourceSize": {
+    "w": 264,
+    "h": 195
+   },
+   "pivot": {
+    "x": 0.5113636363636364,
+    "y": 0.46153846153846156
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m3-arcane 15.png",
+   "frame": {
+    "x": 0,
+    "y": 585,
+    "w": 264,
+    "h": 195
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 264,
+    "h": 195
+   },
+   "sourceSize": {
+    "w": 264,
+    "h": 195
+   },
+   "pivot": {
+    "x": 0.5113636363636364,
+    "y": 0.46153846153846156
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m3-arcane 16.png",
+   "frame": {
+    "x": 264,
+    "y": 585,
+    "w": 264,
+    "h": 195
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 264,
+    "h": 195
+   },
+   "sourceSize": {
+    "w": 264,
+    "h": 195
+   },
+   "pivot": {
+    "x": 0.5113636363636364,
+    "y": 0.46153846153846156
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m3-arcane 17.png",
+   "frame": {
+    "x": 528,
+    "y": 585,
+    "w": 264,
+    "h": 195
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 264,
+    "h": 195
+   },
+   "sourceSize": {
+    "w": 264,
+    "h": 195
+   },
+   "pivot": {
+    "x": 0.5113636363636364,
+    "y": 0.46153846153846156
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m3-arcane 18.png",
+   "frame": {
+    "x": 792,
+    "y": 585,
+    "w": 264,
+    "h": 195
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 264,
+    "h": 195
+   },
+   "sourceSize": {
+    "w": 264,
+    "h": 195
+   },
+   "pivot": {
+    "x": 0.5113636363636364,
+    "y": 0.46153846153846156
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m3-arcane 19.png",
+   "frame": {
+    "x": 1056,
+    "y": 585,
+    "w": 264,
+    "h": 195
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 264,
+    "h": 195
+   },
+   "sourceSize": {
+    "w": 264,
+    "h": 195
+   },
+   "pivot": {
+    "x": 0.5113636363636364,
+    "y": 0.46153846153846156
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m3-arcane 20.png",
+   "frame": {
+    "x": 0,
+    "y": 780,
+    "w": 264,
+    "h": 195
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 264,
+    "h": 195
+   },
+   "sourceSize": {
+    "w": 264,
+    "h": 195
+   },
+   "pivot": {
+    "x": 0.5113636363636364,
+    "y": 0.46153846153846156
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m3-arcane 21.png",
+   "frame": {
+    "x": 264,
+    "y": 780,
+    "w": 264,
+    "h": 195
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 264,
+    "h": 195
+   },
+   "sourceSize": {
+    "w": 264,
+    "h": 195
+   },
+   "pivot": {
+    "x": 0.5113636363636364,
+    "y": 0.46153846153846156
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m3-arcane 22.png",
+   "frame": {
+    "x": 528,
+    "y": 780,
+    "w": 264,
+    "h": 195
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 264,
+    "h": 195
+   },
+   "sourceSize": {
+    "w": 264,
+    "h": 195
+   },
+   "pivot": {
+    "x": 0.5113636363636364,
+    "y": 0.46153846153846156
+   },
+   "duration": 42
+  },
+  {
+   "filename": "fxk-sk-m-lt2-m3-arcane 23.png",
+   "frame": {
+    "x": 792,
+    "y": 780,
+    "w": 264,
+    "h": 195
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 264,
+    "h": 195
+   },
+   "sourceSize": {
+    "w": 264,
+    "h": 195
+   },
+   "pivot": {
+    "x": 0.5113636363636364,
+    "y": 0.46153846153846156
+   },
+   "duration": 42
+  }
+ ],
+ "meta": {
+  "app": "PixelLab VFX Creator",
+  "image": "fxk-sk-m-lt2-m3-arcane.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 1320,
+   "h": 975
+  },
+  "scale": "1",
+  "anchor": {
+   "kind": "origin",
+   "x": 135,
+   "y": 90
+  },
+  "frameTags": [
+   {
+    "name": "fxk-sk-m-lt2-m3-arcane",
+    "from": 0,
+    "to": 23,
+    "direction": "forward"
+   }
+  ]
+ }
+}

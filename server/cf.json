@@ -1,0 +1,16 @@
+{
+  "account": "2a23c3f4cabf7dee140f122ac5876004",
+  "worker": "mourncrown",
+  "dbName": "mourncrown",
+  "db": "4c3dbe5c-4b7c-410d-87a9-818fd57400fb",
+  "googleClientId": "481032367362-eu2jvusbdcecpppgnb5gf2bp8a46664b.apps.googleusercontent.com",
+  "migrationTag": "v3",
+  "admins": [
+    "6d898d8003a7f618019b9345"
+  ],
+  "limits": {
+    "maxOnline": 100,
+    "dayHours": 700,
+    "_note": "money cap (director 23 Nov 2026: budget 1,500 THB/month). 28 Nov re-measure by Durable Object class (tools/cf_usage.py + namespace breakdown): incoming WebSocket messages ('hibernation' invocations) bill at 20:1 — 27 Nov: Player 5.3M + Room 3.8M msgs → ~0.46M billable + ~0.2M http/alarm per day; active time Player 160k s + Room 270k s/day ≈ 54k GB-s/day. ≈ $5 + $3 requests + $15 duration ≈ $23/month (~800 THB) at ~375 player-hours/day; 450 h/day ≈ $27 (~950 THB). Duration (the Room awake while players share a map: positions 5/s) is the biggest part. 28 Nov: spawns / bot kills batched (net/client.ts spawnNote) to cut the Player messages. 0 = no limit. Then python3 -I tools/deploy_server.py"
+  }
+}
