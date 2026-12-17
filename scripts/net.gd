@@ -1,0 +1,279 @@
+extends Node
+## Online play (autoload Net). Only switched on in the web build served from mourncrown.com (or a page opened
+## with ?online=1); everywhere else the game stays offline exactly as before.
+##  - Google sign-in through the page's Google button (index.html: window.mcLogin), session token kept in localStorage
+##  - the save lives on the server (/api/save), pushed a few seconds after each local save
+##  - one WebSocket per zone: other players' position, look, chat and emotes
+
+signal logged_in
+signal need_name
+signal login_failed(msg: String)
+signal status(text: String)
+signal zone_welcome(peers: Array)
+signal peer_join(p: Dictionary)
+signal peer_move(id: String, x: float, y: float, dir: String, walking: bool)
+signal peer_say(id: String, text: String)
+signal peer_emo(id: String, kind: String)
+signal peer_look(id: String, look: Dictionary)
+signal peer_leave(id: String)
+
+const HOSTS := ["mourncrown.com", "www.mourncrown.com"]
+const SAVE_DELAY := 4.0
+
+var enabled := false
+var origin := ""
+var token := ""
+var account_name := ""
+var ready_to_play := false
+
+var _waiting_google := false
+var _client_id := ""
+var _save_due := -1.0
+var _saving := false
+var _ws: WebSocketPeer
+var _ws_zone := ""
+var _ws_hi := {}
+var _ws_open := false
+var _retry_at := -1.0
+var _last_state := PackedByteArray()
+
+func _ready() -> void:
+	if not OS.has_feature("web"):
+		return
+	var host := str(JavaScriptBridge.eval("location.hostname"))
+	var forced := str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('online') || ''")) == "1"
+	enabled = host in HOSTS or forced
+	if not enabled:
+		return
+	origin = str(JavaScriptBridge.eval("location.origin"))
+	token = str(JavaScriptBridge.eval("localStorage.getItem('mc_token') || ''"))
+	Game.saved.connect(_on_local_save)
+
+# ================================================================ login
+
+## Start: use the stored session if it still works, else ask for Google sign-in
+func start_login() -> void:
+	if token != "":
+		status.emit("กำลังเชื่อมต่อ...")
+		var r := await _request("/api/me", HTTPClient.METHOD_GET)
+		if r.code == 200:
+			_got_account(r.data)
+			return
+		_set_token("")
+	await google_login()
+
+func google_login() -> void:
+	if _client_id == "":
+		var c := await _request("/api/config", HTTPClient.METHOD_GET)
+		_client_id = str(c.data.get("google_client_id", "")) if c.code == 200 else ""
+	if _client_id == "":
+		login_failed.emit("เซิร์ฟเวอร์ยังไม่พร้อม ลองใหม่อีกครั้ง")
+		return
+	JavaScriptBridge.eval("window.mcLogin && window.mcLogin.show(%s)" % JSON.stringify(_client_id))
+	_waiting_google = true
+	status.emit("กดปุ่ม Google เพื่อเข้าสู่ระบบ")
+
+func _poll_google() -> void:
+	var st := str(JavaScriptBridge.eval("window.mcLogin ? window.mcLogin.state : ''"))
+	if st == "cancel":
+		_waiting_google = false
+		JavaScriptBridge.eval("window.mcLogin.state = ''")
+		login_failed.emit("ยกเลิกการเข้าสู่ระบบ")
+	elif st == "ok":
+		_waiting_google = false
+		var cred := str(JavaScriptBridge.eval("(()=>{const c = window.mcLogin.cred; window.mcLogin.cred = ''; window.mcLogin.state = ''; return c;})()"))
+		status.emit("กำลังเข้าสู่ระบบ...")
+		var r := await _request("/api/auth/google", HTTPClient.METHOD_POST, JSON.stringify({"credential": cred}))
+		if r.code != 200:
+			login_failed.emit("เข้าสู่ระบบด้วย Google ไม่สำเร็จ")
+			return
+		_set_token(str(r.data.get("token", "")))
+		var me := await _request("/api/me", HTTPClient.METHOD_GET)
+		if me.code != 200:
+			login_failed.emit("โหลดข้อมูลตัวละครไม่สำเร็จ")
+			return
+		_got_account(me.data)
+
+func _got_account(d: Dictionary) -> void:
+	account_name = str(d.get("name", ""))
+	var blob := str(d.get("save", ""))
+	if blob != "":
+		var v = Marshalls.base64_to_variant(blob)
+		if typeof(v) == TYPE_DICTIONARY:
+			Game.apply_save(v)
+	if account_name == "":
+		need_name.emit()
+		return
+	_finish()
+
+## first time: pick a character name (unique)
+func choose_name(n: String) -> String:
+	var r := await _request("/api/name", HTTPClient.METHOD_POST, JSON.stringify({"name": n.strip_edges()}))
+	if r.code == 200:
+		account_name = str(r.data.get("name", n))
+		_finish()
+		return ""
+	match str(r.data.get("error", "")):
+		"name_taken":
+			return "ชื่อนี้มีคนใช้แล้ว"
+		"name_bad":
+			return "ชื่อต้องยาว 2-16 ตัว ใช้ได้แค่ตัวอักษรไทย/อังกฤษ ตัวเลข และ _"
+	return "ตั้งชื่อไม่สำเร็จ ลองใหม่อีกครั้ง"
+
+func _finish() -> void:
+	Game.player["name"] = account_name
+	ready_to_play = true
+	Game.save_game()
+	logged_in.emit()
+
+func logout() -> void:
+	_set_token("")
+	JavaScriptBridge.eval("location.reload()")
+
+func _set_token(t: String) -> void:
+	token = t
+	JavaScriptBridge.eval("localStorage.setItem('mc_token', %s)" % JSON.stringify(t) if t != "" else "localStorage.removeItem('mc_token')")
+
+# ================================================================ save
+
+func _on_local_save(_d: Dictionary) -> void:
+	if ready_to_play and _save_due < 0.0:
+		_save_due = SAVE_DELAY
+
+func _push_save() -> void:
+	if _saving:
+		_save_due = 1.0
+		return
+	_saving = true
+	var r := await _request("/api/save", HTTPClient.METHOD_PUT, Marshalls.variant_to_base64(Game.save_dict()), "text/plain")
+	_saving = false
+	if r.code == 401:
+		status.emit("หลุดจากระบบ กรุณาเข้าสู่ระบบใหม่")
+	elif r.code != 200:
+		_save_due = 15.0   # try again later
+
+# ================================================================ zone socket
+
+## enter a zone: drop the old socket, open one for the new zone; "hi" carries where we stand and what we wear
+func join(zone: String, hi: Dictionary) -> void:
+	if not ready_to_play:
+		return
+	leave()
+	_ws_zone = zone
+	_ws_hi = hi
+	_connect()
+
+func leave() -> void:
+	if _ws:
+		_ws.close()
+	_ws = null
+	_ws_open = false
+	_retry_at = -1.0
+
+func _connect() -> void:
+	_ws = WebSocketPeer.new()
+	_ws.inbound_buffer_size = 1 << 20
+	var url := origin.replace("https://", "wss://").replace("http://", "ws://") + "/api/ws?zone=%s&token=%s" % [_ws_zone, token]
+	if _ws.connect_to_url(url) != OK:
+		_retry_at = 3.0
+	_ws_open = false
+
+func update_hi(hi: Dictionary) -> void:
+	_ws_hi = hi
+
+func send(m: Dictionary) -> void:
+	if _ws and _ws_open:
+		_ws.send_text(JSON.stringify(m))
+
+func move(x: float, y: float, dir: String, walking: bool) -> void:
+	_ws_hi["x"] = x
+	_ws_hi["y"] = y
+	_ws_hi["dir"] = dir
+	var st := var_to_bytes([roundi(x), roundi(y), dir, walking])
+	if st == _last_state:
+		return
+	_last_state = st
+	send({"t": "mv", "x": roundi(x), "y": roundi(y), "dir": dir, "w": walking})
+
+func say(text: String) -> void:
+	send({"t": "say", "text": text})
+
+func emote(kind: String) -> void:
+	send({"t": "emo", "k": kind})
+
+func look(l: Dictionary) -> void:
+	_ws_hi["look"] = l
+	send({"t": "look", "look": l})
+
+func in_zone() -> bool:
+	return _ws_open
+
+# ================================================================ loop
+
+func _process(delta: float) -> void:
+	if not enabled:
+		return
+	if _waiting_google:
+		_poll_google()
+	if _save_due >= 0.0:
+		_save_due -= delta
+		if _save_due < 0.0:
+			_push_save()
+	if _retry_at >= 0.0:
+		_retry_at -= delta
+		if _retry_at < 0.0 and _ws_zone != "":
+			_connect()
+	if _ws == null:
+		return
+	_ws.poll()
+	var st := _ws.get_ready_state()
+	if st == WebSocketPeer.STATE_OPEN:
+		if not _ws_open:
+			_ws_open = true
+			_last_state = PackedByteArray()
+			_ws.send_text(JSON.stringify({"t": "hi", "x": _ws_hi.get("x", 330), "y": _ws_hi.get("y", 262), "dir": _ws_hi.get("dir", "south"), "look": _ws_hi.get("look", {})}))
+		while _ws.get_available_packet_count() > 0:
+			_handle(_ws.get_packet().get_string_from_utf8())
+	elif st == WebSocketPeer.STATE_CLOSED:
+		_ws_open = false
+		_ws = null
+		if _ws_zone != "" and ready_to_play:
+			_retry_at = 3.0   # dropped: reconnect (the server sends everyone again on welcome)
+
+func _handle(raw: String) -> void:
+	var m = JSON.parse_string(raw)
+	if typeof(m) != TYPE_DICTIONARY:
+		return
+	match str(m.get("t", "")):
+		"welcome":
+			zone_welcome.emit(m.get("peers", []))
+		"join":
+			peer_join.emit(m.get("p", {}))
+		"mv":
+			peer_move.emit(str(m.id), float(m.x), float(m.y), str(m.dir), bool(m.w))
+		"say":
+			peer_say.emit(str(m.id), str(m.text))
+		"emo":
+			peer_emo.emit(str(m.id), str(m.k))
+		"look":
+			peer_look.emit(str(m.id), m.get("look", {}))
+		"leave":
+			peer_leave.emit(str(m.id))
+
+# ================================================================ http
+
+func _request(path: String, method: int, body := "", ctype := "application/json") -> Dictionary:
+	var h := HTTPRequest.new()
+	h.timeout = 20.0
+	add_child(h)
+	var headers := PackedStringArray(["Content-Type: " + ctype])
+	if token != "":
+		headers.append("Authorization: Bearer " + token)
+	var err := h.request(origin + path, headers, method, body)
+	if err != OK:
+		h.queue_free()
+		return {"code": 0, "data": {}}
+	var res: Array = await h.request_completed
+	h.queue_free()
+	var data = JSON.parse_string((res[3] as PackedByteArray).get_string_from_utf8())
+	return {"code": int(res[1]), "data": data if typeof(data) == TYPE_DICTIONARY else {}}
