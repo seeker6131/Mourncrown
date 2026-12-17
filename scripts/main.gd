@@ -678,7 +678,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		hud.use_spot()
 		return
 	var pressed: bool = (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT) or (e is InputEventScreenTouch and e.pressed)
-	if not pressed or hud.joystick.held():
+	if not pressed or hud.joystick.held() or pinching:
 		return
 	if tap_at(e.position):
 		get_viewport().set_input_as_handled()
@@ -941,6 +941,55 @@ func _on_window_resized() -> void:
 	# zoom: auto draws the world 2x in portrait so the street fills the tall screen (pixels stay square)
 	var z := Prefs.zoom if Prefs.zoom > 0 else (2 if portrait else 1)
 	cam.zoom = Vector2(z, z)
+	if pinch_zoom > 0.0:
+		_set_zoom(pinch_zoom)
+
+# ================================================================ free zoom: two-finger pinch, mouse wheel, trackpad
+
+const ZOOM_MAX := 4.0
+var pinch_zoom := 0.0             # the zoom the player picked with their fingers (0 = the settings' zoom)
+var _touches := {}                # finger index -> screen position
+var _pinch_d0 := 0.0
+var _pinch_z0 := 1.0
+var pinching := false
+
+## the farthest out you may zoom: the whole street height still fills the screen
+func _zoom_min() -> float:
+	return get_viewport().get_visible_rect().size.y / 360.0
+
+func _set_zoom(z: float) -> void:
+	z = clampf(z, _zoom_min(), ZOOM_MAX)
+	pinch_zoom = z
+	cam.zoom = Vector2(z, z)
+
+func _input(e: InputEvent) -> void:
+	if not started:
+		return
+	if e is InputEventScreenTouch:
+		if e.pressed:
+			_touches[e.index] = e.position
+		else:
+			_touches.erase(e.index)
+		if _touches.size() == 2:
+			var pts: Array = _touches.values()
+			_pinch_d0 = maxf(8.0, pts[0].distance_to(pts[1]))
+			_pinch_z0 = cam.zoom.x
+			pinching = true
+			hud.joystick.release()       # the first finger was walking: stop, this is a zoom
+		elif _touches.is_empty():
+			pinching = false
+	elif e is InputEventScreenDrag and _touches.has(e.index):
+		_touches[e.index] = e.position
+		if pinching and _touches.size() >= 2:
+			var pts: Array = _touches.values()
+			_set_zoom(_pinch_z0 * pts[0].distance_to(pts[1]) / _pinch_d0)
+			get_viewport().set_input_as_handled()
+	elif e is InputEventMagnifyGesture:
+		_set_zoom(cam.zoom.x * e.factor)
+	elif e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		if hud.sheet.visible or hud.wardrobe.visible or hud.map_panel.visible:
+			return   # the wheel scrolls lists in open windows
+		_set_zoom(cam.zoom.x * (1.1 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.1))
 
 # ================================================================ fainting (hunger 0)
 

@@ -81,7 +81,7 @@ func build() -> void:
 		hud._choice_row(box, "หน้าจอ", ["อัตโนมัติ", "แนวนอน", "แนวตั้ง"], ori.find(Prefs.orientation), func(i):
 			Prefs.orientation = ori[i]; Prefs.save(); main.apply_display(); build())
 		hud._choice_row(box, "ซูม", ["อัตโนมัติ", "1x", "2x", "3x"], Prefs.zoom, func(i):
-			Prefs.zoom = i; Prefs.save(); main.apply_display(); build())
+			Prefs.zoom = i; main.pinch_zoom = 0.0; Prefs.save(); main.apply_display(); build())
 		if Net.enabled and not Net.ready_to_play:
 			# online: sign in first (Google, or a guest account for the closed beta)
 			var g: Button = hud._text_button("เข้าสู่ระบบด้วย Google", func(): _busy = true; Net.google_login())
@@ -114,6 +114,29 @@ func build() -> void:
 	gear.offset_right = -4
 	gear.offset_bottom = 50
 	_root.add_child(gear)
+	# fullscreen (top left): hides the browser's address bar and tabs on phones and PCs
+	var fs: TextureButton = full_screen_button(hud)
+	fs.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	fs.offset_left = 4
+	fs.offset_top = 4
+	_root.add_child(fs)
+
+## a round generated button that turns fullscreen on/off (shared with the in-game settings)
+static func full_screen_button(hud) -> TextureButton:
+	var b: TextureButton = hud._icon_button("fullscreen", toggle_full_screen)
+	b.tooltip_text = "เต็มจอ"
+	return b
+
+static func toggle_full_screen() -> void:
+	if OS.has_feature("web"):
+		# the browser only allows this right after a tap, which is when a button press runs
+		JavaScriptBridge.eval("""(function(){var d=document,e=d.documentElement;
+			if(d.fullscreenElement||d.webkitFullscreenElement){(d.exitFullscreen||d.webkitExitFullscreen).call(d);}
+			else{var r=e.requestFullscreen||e.webkitRequestFullscreen; if(r){var p=r.call(e,{navigationUI:'hide'}); if(p&&p.catch)p.catch(function(){});}
+			try{screen.orientation.lock&&screen.orientation.lock('any').catch(function(){});}catch(x){}}})()""", true)
+	else:
+		var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
 
 func _window_style() -> StyleBoxTexture:
 	var s := StyleBoxTexture.new()

@@ -720,7 +720,7 @@ func build_display_settings(box: Control, refresh: Callable, with_screen: bool) 
 		_choice_row(box, "หน้าจอ", ["อัตโนมัติ", "แนวนอน", "แนวตั้ง"], ori.find(Prefs.orientation), func(i):
 			Prefs.orientation = ori[i]; Prefs.save(); main.apply_display(); refresh.call())
 		_choice_row(box, "ซูม", ["อัตโนมัติ", "1x", "2x", "3x"], Prefs.zoom, func(i):
-			Prefs.zoom = i; Prefs.save(); main.apply_display(); refresh.call())
+			Prefs.zoom = i; main.pinch_zoom = 0.0; Prefs.save(); main.apply_display(); refresh.call())
 	_choice_row(box, "เสียง", ["เปิด", "ปิด"], 0 if Sfx.enabled else 1, func(i):
 		Sfx.enabled = i == 0; Sfx.save_settings(); Sfx.play("tap"); refresh.call())
 	var vols := [0.3, 0.6, 1.0]
@@ -734,6 +734,9 @@ func build_display_settings(box: Control, refresh: Callable, with_screen: bool) 
 		Prefs.ui_size = i; Prefs.save(); main.rebuild_hud())
 	_choice_row(box, "ตัวอักษร", Prefs.SIZE_TH, Prefs.font_size, func(i):
 		Prefs.font_size = i; Prefs.save(); main.rebuild_hud())
+	var fs := _text_button("เต็มจอ (ซ่อนแถบเว็บ)", preload("res://scripts/start_screen.gd").toggle_full_screen)
+	fs.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.add_child(fs)
 
 func _confirm_reset() -> void:
 	open_sheet("ลบเซฟจริงไหม", _build_reset)
