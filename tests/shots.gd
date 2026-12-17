@@ -141,25 +141,26 @@ func _run() -> void:
 	await goto("fishing")
 	main.player.position.x = 400
 	await wait(0.3)
-	for fj in main.bg.get_children():
+	for fj in main.front.get_children():
 		if fj is AnimatedSprite2D:
-			fj.position = Vector2(main.player.position.x + 60, main.GROUND_TOP - 76)
+			fj.position = Vector2(main.player.position.x + 60 - 32, 352 - 64)
 			fj.visible = true
 			fj.play("jump")
 			fj.pause()
 			fj.frame = 4
 	await shot("07b_fish_jump")
-	hud.use_spot()
+	await shot("07c_fish_buttons")
+	hud._fish_cast()
 	hud._fish_t = 0.01
-	await wait(0.2)
-	hud._fish_pull()
 	await wait(0.3)
 	await shot("08_fishing")
-	hud._fish_pos = hud._fish_zone + 0.05
-	hud._fish_dir = 0.0
 	hud._fish_pull()
-	await wait(0.3)
+	await wait(0.2)
 	await shot("09_fish_caught")
+	hud._open_fish_sell()
+	await wait(0.2)
+	await shot("09b_fish_sell")
+	hud.close_panels()
 	# farm
 	Game.coins += 5000
 	Game.add_item("seed_tomato", 5)

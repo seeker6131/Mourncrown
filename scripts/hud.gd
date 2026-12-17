@@ -249,9 +249,9 @@ func on_zone_changed() -> void:
 	farm_bar.visible = main.zone == "farm"
 	jail_box.visible = main.zone == "jail"
 	fish_box.visible = false
-	_fish_btn.visible = false
 	_bail_btn.visible = main.zone == "jail" and Game.is_jailed()
 	_fish_state = ""
+	_fish_sync()
 	if main.zone == "farm":
 		_update_farm_info()
 
@@ -377,7 +377,8 @@ func _person_menu_process() -> void:
 # ================================================================ places (spots)
 
 func on_spot_changed(sp: Array) -> void:
-	spot_btn.visible = not sp.is_empty()
+	# the fishing pier has its own big buttons (cast / pull / sell)
+	spot_btn.visible = not sp.is_empty() and sp[1] != "fish"
 	if not sp.is_empty():
 		spot_btn.text = sp[2] + " (E)"
 
@@ -1046,60 +1047,89 @@ func _build_animal(box: Control, a: Dictionary) -> void:
 	_note(box, "อาหาร: %s (มี %d)   ยารักษา (มี %d)  ซื้อได้ที่ร้านเมล็ดพันธุ์" % [Game.item_name(feed), Game.count(feed), Game.count("medicine")])
 
 # ================================================================ fishing
+# plain fishing like a fishing game: big clear buttons on the right — cast, pull when the bobber dips,
+# and sell the catch right here at the pier. No minigame.
 
-var _fish_state := ""     # "" / wait / bite / reel
+var _fish_state := ""     # "" / wait / bite
 var _fish_t := 0.0
-var _fish_pos := 0.0
-var _fish_dir := 1.0
-var _fish_zone := 0.4
 var _fish_label: Label
-var _fish_bar: Control
-var _fish_green: NinePatchRect
-var _fish_mark: TextureRect
-var _fish_btn: Button
+var _fish_bar: HBoxContainer      # the three big buttons (only in the fishing zone)
+var _fish_cast_btn: Control
+var _fish_pull_btn: Control
+var _fish_sell_btn: Control
+var _fish_bait: Label
+var _fish_btn: Control            # kept for older callers: the pull button
+var _key_hold := false
+const BITE_TIME := 1.6            # how long the bobber stays under before the fish gets away
 
 func _build_fish_box() -> void:
 	fish_box = VBoxContainer.new()
 	fish_box.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	fish_box.offset_top = 80
-	fish_box.offset_left = -110
-	fish_box.offset_right = 110
+	fish_box.offset_top = 70
+	fish_box.offset_left = -130
+	fish_box.offset_right = 130
 	fish_box.visible = false
 	chrome.add_child(fish_box)
-	_fish_label = _outlined(Label.new(), 11, "#ffffff")
+	_fish_label = _outlined(Label.new(), 14, "#ffffff")
 	_fish_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_fish_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	fish_box.add_child(_fish_label)
-	var meter := NinePatchRect.new()
-	meter.texture = Catalog.ui("ui_fish_meter_normal")
-	meter.patch_margin_left = 10
-	meter.patch_margin_right = 10
-	meter.patch_margin_top = 8
-	meter.patch_margin_bottom = 8
-	meter.custom_minimum_size = Vector2(232, 22)
-	fish_box.add_child(meter)
-	_fish_bar = Control.new()     # the 220x12 play area inside the meter frame
-	_fish_bar.position = Vector2(6, 5)
-	_fish_bar.size = Vector2(220, 12)
-	meter.add_child(_fish_bar)
-	_fish_green = NinePatchRect.new()
-	_fish_green.texture = Catalog.ui("ui_fish_zone_normal")
-	_fish_green.patch_margin_left = 4
-	_fish_green.patch_margin_right = 4
-	_fish_green.patch_margin_top = 3
-	_fish_green.patch_margin_bottom = 3
-	_fish_bar.add_child(_fish_green)
-	_fish_mark = TextureRect.new()
-	_fish_mark.texture = Catalog.ui("ui_fish_marker_normal")
-	_fish_bar.add_child(_fish_mark)
-	_fish_btn = _text_button("ดึง!", _fish_pull)
-	_fish_btn.add_theme_font_size_override("font_size", Prefs.fs(14))
-	_fish_btn.custom_minimum_size = Vector2(72, 30)
-	_fish_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
-	_fish_btn.visible = false
-	action_box.add_child(_fish_btn)       # on the right with the other activity buttons
+
+	_fish_bar = HBoxContainer.new()
+	_fish_bar.alignment = BoxContainer.ALIGNMENT_END
+	_fish_bar.add_theme_constant_override("separation", 6)
+	_fish_bar.visible = false
+	action_box.add_child(_fish_bar)       # on the right with the other activity buttons
+	_fish_sell_btn = _fish_button("sell", "ขายปลา", _open_fish_sell)
+	_fish_pull_btn = _fish_button("pull", "ดึง!", _fish_pull)
+	_fish_cast_btn = _fish_button("cast", "โยนเบ็ด", _fish_cast)
+	_fish_btn = _fish_pull_btn
+	_fish_bait = _outlined(Label.new(), 10, "#ffffff")
+	_fish_bait.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_fish_bait.visible = false
+	action_box.add_child(_fish_bait)
+
+## a big generated round button with its name under it
+func _fish_button(icon: String, text: String, cb: Callable) -> Control:
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 0)
+	var b := TextureButton.new()
+	b.texture_normal = Catalog.ui("ui_fish_%s_normal" % icon)
+	b.ignore_texture_size = true
+	b.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+	b.custom_minimum_size = Vector2(47, 47)
+	b.button_down.connect(func(): b.modulate = Color(0.8, 0.8, 0.8))
+	b.button_up.connect(func(): b.modulate = Color.WHITE)
+	b.pressed.connect(cb)
+	b.name = "btn"
+	v.add_child(b)
+	var l := _outlined(Label.new(), 11, "#ffffff")
+	l.text = text
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(l)
+	_fish_bar.add_child(v)
+	return v
+
+func _fish_enable(btn: Control, on: bool) -> void:
+	var b: TextureButton = btn.get_node("btn")
+	b.disabled = not on
+	btn.modulate = Color.WHITE if on else Color(1, 1, 1, 0.45)
+
+func _fish_sync() -> void:
+	var here: bool = main.zone == "fishing"
+	_fish_bar.visible = here
+	_fish_bait.visible = here
+	_fish_bait.text = "เหยื่อ %d   เบ็ด %s" % [Game.count("bait"), "มี" if Game.count("rod") > 0 else "ไม่มี"]
+	_fish_enable(_fish_cast_btn, _fish_state == "")
+	_fish_enable(_fish_pull_btn, _fish_state != "")
+	_fish_enable(_fish_sell_btn, _fish_state == "")
+	_fish_pull_btn.scale = Vector2.ONE
 
 func _fish_cast() -> void:
 	if _fish_state != "":
+		return
+	if Game.count("bait") <= 0:
+		show_toast("เหยื่อหมด ซื้อได้ที่ร้านเหยื่อ")
 		return
 	if not main.start_fishing():
 		return
@@ -1107,12 +1137,35 @@ func _fish_cast() -> void:
 	Sfx.play("cast")
 	_fish_t = randf_range(2.0, 5.0)
 	fish_box.visible = true
-	_fish_btn.visible = true
-	_fish_bar.get_parent().visible = false
-	_fish_label.text = "รอปลากินเบ็ด... (เหยื่อเหลือ %d)" % Game.count("bait")
-	spot_btn.disabled = true
+	_fish_label.text = "รอปลากินเบ็ด..."
+	_fish_sync()
+
+func _fish_pull() -> void:
+	match _fish_state:
+		"wait":
+			_fish_end("ดึงเร็วไป ปลาตกใจหนี")
+		"bite":
+			var f := Game.roll_fish()
+			Game.add_item(f, 1)
+			Sfx.play("catch")
+			main.player.say("ได้%sแล้ว!" % Game.item_name(f))
+			_fish_end("ได้%s! (ขายได้ %d เหรียญ)" % [Game.item_name(f), Game.ITEMS[f].sell])
+
+## kept so older callers still work: pressing down pulls
+func _fish_hold(on: bool) -> void:
+	if on:
+		_fish_pull()
 
 func _fish_process(delta: float) -> void:
+	if main.zone != "fishing":
+		return
+	var key := Input.is_physical_key_pressed(KEY_SPACE) and not typing()   # space: cast, then pull
+	if key and not _key_hold:
+		if _fish_state == "":
+			_fish_cast()
+		else:
+			_fish_pull()
+	_key_hold = key
 	if _fish_state == "":
 		return
 	_fish_t -= delta
@@ -1120,56 +1173,48 @@ func _fish_process(delta: float) -> void:
 		"wait":
 			if _fish_t <= 0.0:
 				_fish_state = "bite"
-				_fish_t = 1.2
-				_fish_label.text = "ปลากินเบ็ด! กดดึงเร็ว!"
+				_fish_t = BITE_TIME
+				_fish_label.text = "ปลากินเบ็ด! กด ดึง! เร็ว!"
 				Sfx.play("bite")
 				main.bobber_bite(true)
 		"bite":
+			# the pull button throbs while the fish is on
+			var k := 1.0 + 0.12 * absf(sin(_fish_t * 12.0))
+			_fish_pull_btn.pivot_offset = _fish_pull_btn.size / 2
+			_fish_pull_btn.scale = Vector2(k, k)
 			if _fish_t <= 0.0:
 				_fish_end("ปลาหลุดไปแล้ว ช้าไปนิด")
-		"reel":
-			_fish_pos += _fish_dir * delta * 1.1
-			if _fish_pos > 1.0 or _fish_pos < 0.0:
-				_fish_dir = -_fish_dir
-				_fish_pos = clampf(_fish_pos, 0.0, 1.0)
-			_fish_mark.position = Vector2(_fish_pos * 220.0 - _fish_mark.size.x / 2, -12)
-			if _fish_t <= 0.0:
-				_fish_end("สายขาด! ปลาหนีไปแล้ว")
-
-func _fish_pull() -> void:
-	match _fish_state:
-		"bite":
-			_fish_state = "reel"
-			_fish_t = 4.0
-			_fish_pos = 0.0
-			_fish_dir = 1.0
-			_fish_zone = randf_range(0.15, 0.7)
-			_fish_green.position = Vector2(_fish_zone * 220.0, 0)
-			_fish_green.size = Vector2(0.18 * 220.0, 12)
-			_fish_bar.get_parent().visible = true
-			_fish_label.text = "กดดึงตอนแถบเหลืองอยู่ในช่องเขียว"
-			main.bobber_bite(false)
-		"reel":
-			if _fish_pos >= _fish_zone and _fish_pos <= _fish_zone + 0.18:
-				var f := Game.roll_fish()
-				Game.add_item(f, 1)
-				Sfx.play("catch")
-				_fish_end("ได้%s! (ขายได้ %d)" % [Game.item_name(f), Game.ITEMS[f].sell])
-				main.player.say("ได้%sแล้ว!" % Game.item_name(f))
-			else:
-				_fish_end("พลาด ปลาหนีไปแล้ว")
-		"wait":
-			_fish_end("ดึงเร็วไป ปลาตกใจหนี")
 
 func _fish_end(msg: String) -> void:
 	if not msg.begins_with("ได้"):
 		Sfx.play("miss")
 	_fish_state = ""
+	_key_hold = Input.is_physical_key_pressed(KEY_SPACE)
 	show_toast(msg)
 	fish_box.visible = false
-	_fish_btn.visible = false
-	spot_btn.disabled = false
 	main.stop_fishing()
+	_fish_sync()
+
+## sell the catch at the pier: every fish in the bag, one by one or all at once
+func _open_fish_sell() -> void:
+	open_sheet("ขายปลา", _build_fish_sell)
+
+func _build_fish_sell(box: Control) -> void:
+	var ids: Array = Game.storage.keys().filter(func(id): return Game.ITEMS.get(id, {}).get("kind", "") == "fish")
+	ids.sort_custom(func(x, y): return Game.ITEMS[x].sell > Game.ITEMS[y].sell)
+	if ids.is_empty():
+		_note(box, "ยังไม่มีปลา กดโยนเบ็ดก่อนนะ")
+		return
+	var total := 0
+	for id in ids:
+		total += Game.ITEMS[id].sell * Game.count(id)
+	_row(box, Catalog.ui("ui_fish_sell_normal"), "ขายปลาทั้งหมด ได้ %d เหรียญ" % total, [["ขายหมดเลย", func():
+		for id in ids:
+			Game.sell_item(id, Game.count(id))]])
+	for id in ids:
+		var it: String = id
+		_row(box, Game.item_icon(id), "%s x%d\nตัวละ %d เหรียญ" % [Game.item_name(id), Game.count(id), Game.ITEMS[id].sell],
+			[["ขาย 1", func(): Game.sell_item(it, 1)], ["ขายหมด", func(): Game.sell_item(it, Game.count(it))]])
 
 # ================================================================ jail
 

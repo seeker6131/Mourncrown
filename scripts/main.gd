@@ -363,7 +363,8 @@ func _add_fish_jumper() -> void:
 	fish.sprite_frames = frames
 	fish.centered = false
 	fish.visible = false
-	bg.add_child(fish)
+	fish.z_index = 5
+	front.add_child(fish)          # in the water in front of the boardwalk, where the line goes
 	fish.animation_finished.connect(func(): fish.visible = false)
 	var t := Timer.new()
 	t.one_shot = false
@@ -373,9 +374,11 @@ func _add_fish_jumper() -> void:
 		t.wait_time = randf_range(2.0, 5.0)
 		if fish.visible:
 			return
-		# open water only: between the bait shop and the boats of each 640 px tile
-		var x: float = [200.0, 420.0, 480.0, 620.0].pick_random() + 640.0 * randi_range(0, 1) + randf_range(-20, 20)
-		fish.position = Vector2(x - 32, GROUND_TOP - 12 - 64 + randf_range(-4, 6))
+		# the strip of sea under the boardwalk (y 336-352), anywhere along the zone but not on the player's line
+		var x: float = randf_range(40.0, world_w - 40.0)
+		if absf(x - player.position.x) < 50.0:
+			x += 120.0 if x < world_w / 2.0 else -120.0
+		fish.position = Vector2(x - 32, 352 - 64 + randf_range(-3, 3))
 		fish.flip_h = randf() < 0.5
 		fish.visible = true
 		fish.play("jump")
@@ -621,10 +624,11 @@ func _update_player(delta: float) -> void:
 			_edge_armed = false
 			target = null
 			hud.open_zone_picker()
-	if not _edge_armed and player.position.x > 60 and player.position.x < world_w - 60:
-		_edge_armed = true
 	else:
 		player.set_motion(player.dir, false)
+	# walked back away from the edge: the next time it opens the map picker again
+	if not _edge_armed and player.position.x > 60 and player.position.x < world_w - 60:
+		_edge_armed = true
 
 func _dir_of(v: Vector2) -> String:
 	if abs(v.x) >= abs(v.y) * 0.8:

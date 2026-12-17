@@ -49,7 +49,7 @@ var _name_label: Label
 ## Crowd rules for chat bubbles, shared by every character on screen
 const MAX_BUBBLES := 8          # more than this on screen and nobody can read them
 const MAX_SPARKLE := 3          # fancy-bubble particles only on the nearest few
-const BUBBLE_RAISE := 64        # a bubble may move up this far to clear the ones already shown
+const HEAD_Y := -58             # where a bubble tail points: just above the head (and the name)
 static var _live: Array = []    # bubbles on screen now
 static var focus: Node2D        # the local player: bubbles near them win
 static var chat_feed: Callable  # (name, text) -> void, the HUD's chat feed (every message, shown or not)
@@ -259,9 +259,10 @@ func say(text: String, secs := 4.0) -> void:
 	var b := Node2D.new()
 	var panel := NinePatchRect.new()
 	var inside := Rect2i(8, 5, 0, 0)   # where the text goes: left/top inset, right/bottom inset
+	var tip_x := 21   # x of the tail's point in the texture; the tail sits in the fixed left margin so it never stretches
 	if style.is_empty():
 		panel.texture = Catalog.ui("ui_chat_bubble_normal")
-		panel.patch_margin_left = 12
+		panel.patch_margin_left = 30
 		panel.patch_margin_right = 12
 		panel.patch_margin_top = 10
 		panel.patch_margin_bottom = 18
@@ -275,6 +276,7 @@ func say(text: String, secs := 4.0) -> void:
 		panel.patch_margin_bottom = int(m.bottom)
 		var ins: Array = style.inside
 		var sz: Array = style.size
+		tip_x = int(style.get("tip", [12, 0])[0])
 		inside = Rect2i(int(ins[0]) + 2, int(ins[1]) + 1, int(sz[0]) - int(ins[2]) + 2, int(sz[1]) - int(ins[3]) + 1)
 	var lbl := Label.new()
 	lbl.text = text
@@ -301,27 +303,23 @@ func say(text: String, secs := 4.0) -> void:
 	panel.size = Vector2(w, h)
 	lbl.position = Vector2(inside.position.x, inside.position.y + (h - inside.position.y - inside.size.y - ls.y) / 2)
 	lbl.size = Vector2(w - inside.position.x - inside.size.x, ls.y)
-	b.position = Vector2(-w / 2, -60 - h)
+	# the tail's point sits right on the speaker's head, always: a bubble is never pushed up away from its owner
+	b.position = Vector2(-tip_x, HEAD_Y - h)
 	b.z_index = 50
-	# clear the bubbles already on screen: move up until free, or give up (the message stays in the feed)
+	# overlapping an older bubble: the nearer speaker keeps the spot, the other one stays in the chat feed only
 	var r := Rect2(global_position + b.position, Vector2(w, h))
-	var raised := 0
-	var moved := true
-	while moved:
-		moved = false
-		for x in _live:
-			if not is_instance_valid(x) or x == b:
-				continue
-			var xr: Rect2 = Rect2(x.global_position, x.get_meta("size", Vector2.ZERO))
-			if r.intersects(xr):
-				var up := int(r.end.y - xr.position.y) + 1
-				r.position.y -= up
-				raised += up
-				moved = true
-	if raised > BUBBLE_RAISE and not me:
-		b.queue_free()
-		return
-	b.position.y -= raised
+	for x in _live.duplicate():
+		if not is_instance_valid(x) or x == b:
+			continue
+		var xr: Rect2 = Rect2(x.global_position, x.get_meta("size", Vector2.ZERO))
+		if not r.intersects(xr):
+			continue
+		if me or (not x.get_meta("me", false) and x.get_meta("dist", 0.0) >= _focus_dist()):
+			x.queue_free()
+			_live.erase(x)
+		else:
+			b.queue_free()
+			return
 	b.set_meta("size", Vector2(w, h))
 	b.set_meta("me", me)
 	b.set_meta("dist", _focus_dist())

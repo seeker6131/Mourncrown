@@ -18,7 +18,11 @@
    39
   ],
   "text": "#453b2f",
-  "particle": "puff"
+  "particle": "puff",
+  "tip": [
+   19,
+   62
+  ]
  },
  "bubble_heart": {
   "name": "ฟองหัวใจ",
@@ -39,7 +43,11 @@
    39
   ],
   "text": "#3b3526",
-  "particle": "heart"
+  "particle": "heart",
+  "tip": [
+   11,
+   57
+  ]
  },
  "bubble_star": {
   "name": "ฟองดาวทอง",
@@ -60,7 +68,11 @@
    44
   ],
   "text": "#4c4334",
-  "particle": "star"
+  "particle": "star",
+  "tip": [
+   14,
+   62
+  ]
  },
  "bubble_candy": {
   "name": "ฟองลูกกวาด",
@@ -81,7 +93,11 @@
    35
   ],
   "text": "#44443b",
-  "particle": "candy"
+  "particle": "candy",
+  "tip": [
+   20,
+   49
+  ]
  },
  "bubble_flower": {
   "name": "ฟองดอกไม้",
@@ -102,7 +118,11 @@
    45
   ],
   "text": "#433b3b",
-  "particle": "petal"
+  "particle": "petal",
+  "tip": [
+   14,
+   62
+  ]
  },
  "bubble_ice": {
   "name": "ฟองน้ำแข็ง",
@@ -123,7 +143,11 @@
    45
   ],
   "text": "#454240",
-  "particle": "snow"
+  "particle": "snow",
+  "tip": [
+   35,
+   63
+  ]
  },
  "bubble_flame": {
   "name": "ฟองไฟลุก",
@@ -144,7 +168,11 @@
    47
   ],
   "text": "#3c372c",
-  "particle": "ember"
+  "particle": "ember",
+  "tip": [
+   3,
+   61
+  ]
  },
  "bubble_night": {
   "name": "ฟองราตรี",
@@ -165,7 +193,11 @@
    49
   ],
   "text": "#494343",
-  "particle": "star"
+  "particle": "star",
+  "tip": [
+   14,
+   62
+  ]
  },
  "bubble_vip": {
   "name": "ฟองมงกุฎ VIP",
@@ -186,7 +218,11 @@
    42
   ],
   "text": "#3b3530",
-  "particle": "star"
+  "particle": "star",
+  "tip": [
+   10,
+   57
+  ]
  },
  "bubble_ocean": {
   "name": "ฟองทะเล",
@@ -207,6 +243,10 @@
    49
   ],
   "text": "#493d2a",
-  "particle": "bubble"
+  "particle": "bubble",
+  "tip": [
+   16,
+   64
+  ]
  }
 }
