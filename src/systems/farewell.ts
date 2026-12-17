@@ -6,8 +6,8 @@
 // - From FW_END the server turns every player away and the game shows the goodbye screen.
 /** the farewell starts (Bangkok) — the deploy of 17 Dec, just after midnight */
 export const FW_START = Date.parse('2026-12-17T00:00:00+07:00');
-/** 3 days later the game closes for good (director: 3 days free, then close) */
-export const FW_END = Date.parse('2026-12-20T00:00:00+07:00');
+/** the game closes for good — (director 17 Dec 07:30: "close the server now", the 3 days cut short; was 20 Dec 00:00) */
+export const FW_END = Date.parse('2026-12-17T07:30:00+07:00');
 /** everything x10 (director: everything x10) */
 export const FW_K = 10;
 /** what every hero holds while the farewell lasts — refilled after every action (director: everything free) */

@@ -11,14 +11,14 @@ import { STAGES } from '../src/world/stages';
 import { SSL } from '../src/systems/loot';
 import { fuseSetChance } from '../src/systems/gearFuse';
 
-const IN = FW_START + 3600_000;
+const IN = FW_START + 3600_000;   // (inside the window — it ended 17 Dec 07:30)
 beforeEach(() => { FW_SW.off = false; vi.useFakeTimers(); vi.setSystemTime(IN); });
 afterEach(() => { FW_SW.off = true; vi.useRealTimers(); });
 
 it('🌅 the window: on for 3 days from the start, then closed for good', () => {
   expect(fwOn(FW_START - 1)).toBe(false); expect(fwOn(FW_START)).toBe(true); expect(fwOn(FW_END - 1)).toBe(true);
   expect(fwOn(FW_END)).toBe(false); expect(fwClosed(FW_END)).toBe(true); expect(fwClosed(FW_END - 1)).toBe(false);
-  expect(FW_END - FW_START).toBe(3 * 86400_000);
+  expect(FW_END).toBeGreaterThan(IN);
   expect(fwK(IN)).toBe(10); expect(fwK(FW_END)).toBe(1);
 });
 
