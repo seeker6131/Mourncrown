@@ -165,7 +165,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	clock_lbl.text = "%s\n%s" % [main.zone_name(), Game.clock_text()]
 	if jail_box.visible:
-		jail_box.get_child(0).text = "อยู่ในห้องกรง เหลือ %d วินาที" % maxi(0, Game.jail_left())
+		jail_box.get_child(0).text = "ความก้าวร้าว %d  (ออกได้เมื่อเหลือ %d)" % [int(Game.aggression), int(Game.AGGRO_RELEASE)]
 	_fish_process(delta)
 	_person_menu_process()
 	if sheet.visible and _sheet_auto > 0.0:
@@ -519,6 +519,7 @@ func _use_tint(idx: int) -> void:
 	main.save_player()
 
 func _build_shop_items(box: Control, ids: Array) -> void:
+	_note(box, "ความอิ่ม %d / 100" % int(Game.hunger), "#a8304a" if Game.hunger <= 25.0 else "#5a4e5e")
 	_note(box, "โกดัง %d / %d ชิ้น" % [Game.storage_total(), Game.STORAGE_MAX])
 	for id in ids:
 		var it: String = id
@@ -566,8 +567,10 @@ func _build_bag(box: Control) -> void:
 		var d: Dictionary = Game.ITEMS.get(id, {})
 		var n := Game.count(id)
 		if d.has("sell"):
-			_row(box, Game.item_icon(id), "%s x%d\nชิ้นละ %d เหรียญ" % [Game.item_name(id), n, d.sell],
-				[["ขาย 1", func(): Game.sell_item(it, 1)], ["ขายหมด", func(): Game.sell_item(it, Game.count(it))]])
+			var btns := [["ขาย 1", func(): Game.sell_item(it, 1)], ["ขายหมด", func(): Game.sell_item(it, Game.count(it))]]
+			if d.has("food"):
+				btns.push_front(["กิน", func(): Game.eat(it); Sfx.play("harvest")])
+			_row(box, Game.item_icon(id), "%s x%d\nชิ้นละ %d เหรียญ%s" % [Game.item_name(id), n, d.sell, "  อิ่ม +%d" % d.food if d.has("food") else ""], btns)
 		else:
 			_row(box, Game.item_icon(id), "%s x%d" % [Game.item_name(id), n])
 
@@ -1077,11 +1080,11 @@ func _build_jail_box() -> void:
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	jail_box.add_child(l)
 	var note := _outlined(Label.new(), 10, "#ffffff")
-	note.text = "ระบบส่งเข้ากรงอัตโนมัติเมื่อต่อยกันบ่อย และปล่อยเองเมื่อครบเวลา"
+	note.text = "บำเพ็ญประโยชน์: เดินไปเก็บขยะในกรง ชิ้นละ -%d  (ต่อยกันในกรงได้ แต่ไม่ช่วยให้ออก)" % int(Game.AGGRO_PER_TRASH)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	jail_box.add_child(note)
-	var b := _text_button("ประกันตัว %d เหรียญ" % Game.BAIL, Game.pay_bail)
+	var b := _text_button("ประกันตัว %d ทอง" % Game.BAIL_GOLD, Game.pay_bail)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	jail_box.add_child(b)
 
@@ -1354,10 +1357,12 @@ func _open_wardrobe() -> void:
 
 # ================================================================ ID card (tap yourself)
 
+const CARD_UP := 36                   # lift the card so the meters under it clear the bottom buttons
 const CARD_SCALE := 2                 # the generated card is 114x78, shown at 2x so pixels stay sharp
 var _card_photo: Avatar
 var _card_lines: Label
 var _card_opened := 0
+var _card_bars := {}           # "hunger" / "aggro" -> [fill NinePatchRect, label]
 
 func _build_id_card() -> Control:
 	var shade := Control.new()        # tap anywhere to close
@@ -1376,9 +1381,9 @@ func _build_id_card() -> Control:
 	card.stretch_mode = TextureRect.STRETCH_SCALE
 	card.set_anchors_preset(Control.PRESET_CENTER)
 	card.offset_left = -sz.x / 2
-	card.offset_top = -sz.y / 2
+	card.offset_top = -sz.y / 2 - CARD_UP
 	card.offset_right = sz.x / 2
-	card.offset_bottom = sz.y / 2
+	card.offset_bottom = sz.y / 2 - CARD_UP
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	shade.add_child(card)
 	var title := _outlined(Label.new(), 10, "#ffffff")
@@ -1405,6 +1410,43 @@ func _build_id_card() -> Control:
 	_card_lines.add_theme_constant_override("line_spacing", -2)
 	_card_lines.clip_text = true
 	card.add_child(_card_lines)
+	# meters under the card: fullness and aggression (generated meter frame + zone fill)
+	var stats := VBoxContainer.new()
+	stats.set_anchors_preset(Control.PRESET_CENTER)
+	stats.offset_left = -sz.x / 2
+	stats.offset_right = sz.x / 2
+	stats.offset_top = sz.y / 2 - CARD_UP + 2
+	stats.offset_bottom = sz.y / 2 - CARD_UP + 68
+	stats.add_theme_constant_override("separation", 0)
+	stats.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shade.add_child(stats)
+	for k in ["hunger", "aggro"]:
+		var l := _outlined(Label.new(), 10, "#ffffff")
+		stats.add_child(l)
+		var meter := NinePatchRect.new()
+		meter.texture = Catalog.ui("ui_fish_meter_normal")
+		meter.patch_margin_left = 10
+		meter.patch_margin_right = 10
+		meter.patch_margin_top = 8
+		meter.patch_margin_bottom = 8
+		meter.custom_minimum_size = Vector2(sz.x, 22)
+		stats.add_child(meter)
+		var fill := NinePatchRect.new()
+		fill.texture = Catalog.ui("ui_fish_zone_normal")
+		fill.patch_margin_left = 4
+		fill.patch_margin_right = 4
+		fill.patch_margin_top = 3
+		fill.patch_margin_bottom = 3
+		fill.position = Vector2(6, 5)
+		fill.size = Vector2(sz.x - 12, 12)
+		if k == "aggro":                   # generated red bar for aggression
+			fill.texture = Catalog.ui("ui_bar_red_normal")
+			fill.patch_margin_left = 7
+			fill.patch_margin_right = 7
+			fill.patch_margin_top = 6
+			fill.patch_margin_bottom = 6
+		meter.add_child(fill)
+		_card_bars[k] = [fill, l]
 	return shade
 
 func open_id_card() -> void:
@@ -1418,6 +1460,12 @@ func open_id_card() -> void:
 	_card_lines.text = "ชื่อ  %s\nเพศ  %s\nเลขที่  %s\nที่อยู่  ชานเมือง\nออกบัตร  วันที่ %d\nสถานะ  %s" % [
 		pl.display_name, "ชาย" if pl.sex == "male" else "หญิง", Game.citizen.no,
 		int(Game.citizen.day), "พลเมือง VIP" if Game.vip_pass else "พลเมือง"]
+	var w := Catalog.ui("ui_id_card_normal").get_width() * CARD_SCALE - 12.0
+	_card_bars.hunger[0].size.x = maxf(8.0, w * Game.hunger / 100.0)
+	_card_bars.hunger[1].text = "ความอิ่ม %d/100%s" % [int(Game.hunger), "  (หิวแล้ว!)" if Game.hunger <= 25.0 else ""]
+	_card_bars.aggro[0].size.x = maxf(8.0, w * Game.aggression / 100.0)
+	_card_bars.aggro[0].visible = Game.aggression > 0.5
+	_card_bars.aggro[1].text = "ความก้าวร้าว %d/100  (ถึง 100 ติดกรง)" % int(Game.aggression)
 	Sfx.play("open", -4.0)
 	_card_opened = Time.get_ticks_msec()
 	id_card.visible = true

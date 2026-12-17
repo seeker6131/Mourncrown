@@ -6,6 +6,7 @@ const S := "res://assets/sprites/"
 const GROUND_TOP := 213          # top of the walkable ground (ground tiles are 147 px tall, bottom of a 360 px screen)
 const WALK_MIN_Y := 222
 const WALK_MAX_Y := 302         # default; each zone sets its own walk_max (the back of the kerb)
+var _trash: Array[Sprite2D] = []   # community service in jail
 var _edge_armed := true      # walking into the left/right edge opens the map picker once
 var walk_max := WALK_MAX_Y
 const WORLD_W := 1280            # each zone is two 640 px screens wide
@@ -127,7 +128,7 @@ func travel(to: String) -> void:
 		return
 	_pending_foe = null
 	if Game.is_jailed() and to != "jail":
-		hud.show_toast("ติดกรงอยู่ ออกไม่ได้อีก %d วินาที" % Game.jail_left())
+		hud.show_toast("ติดกรงอยู่ เก็บขยะให้ครบหรือประกันตัวก่อน")
 		return
 	if to == "vip" and not Game.vip_pass and Game.charm() < Game.VIP_CHARM:
 		hud.open_vip_gate()
@@ -179,7 +180,10 @@ func _build_zone(z: String) -> void:
 
 	if z == "farm":
 		_build_farm()
+	_trash.clear()
 	if z == "jail":
+		for i in 4:
+			_spawn_trash()
 		var bars := Catalog.tex(S + "zones/zone_jail_bars.png")
 		var p := Parallax2D.new()
 		p.repeat_size = Vector2(bars.get_width() * 3, 0)   # a pair of bars every 144 px, room to see between
@@ -399,6 +403,8 @@ func _physics_process(delta: float) -> void:
 	var vs := get_viewport().get_visible_rect().size
 	cam.position = Vector2(round(player.position.x), round(360.0 - vs.y / (2.0 * cam.zoom.y)))
 	_check_spot()
+	if zone == "jail":
+		_check_trash()
 	_compliment_cd -= delta
 	_chat_cd -= delta
 
@@ -445,7 +451,7 @@ func _update_player(delta: float) -> void:
 			v = d
 	if v.length() > 0.0:
 		v = v.limit_length(1.0) if target == null else v.normalized()   # a half-pushed stick walks slower
-		player.position += v * SPEED * delta
+		player.position += v * SPEED * (0.6 if Game.hunger <= 0.0 else 1.0) * delta   # starving = slow
 		player.position.y = clamp(player.position.y, WALK_MIN_Y, walk_max)
 		player.position.x = clamp(player.position.x, 16, WORLD_W - 16)
 		player.set_motion(_dir_of(v), true)
@@ -590,9 +596,6 @@ func _npc_at(p: Vector2) -> Avatar:
 func brawl_with(foe: Avatar) -> void:
 	if brawling or fishing:
 		return
-	if zone == "jail":
-		hud.show_toast("อยู่ในกรงแล้ว ใจเย็นๆ")
-		return
 	if foe.position.distance_to(player.position) <= 50.0:
 		start_brawl(foe)
 		return
@@ -652,9 +655,31 @@ func start_brawl(foe: Avatar = null) -> void:
 	brawling = false
 	if jailed:
 		await get_tree().create_timer(1.5).timeout
-		hud.show_toast("ทะเลาะวิวาทบ่อยเกินไป ถูกส่งเข้าห้องกรง %d วินาที" % int(Game.JAIL_SECS))
+		hud.show_toast("ก้าวร้าวเกินไป ถูกส่งเข้าห้องกรง! เก็บขยะเพื่อลดความก้าวร้าว หรือประกันตัวด้วยทอง")
 		travel("jail")
 		Sfx.play("jail")
+
+const TRASH := ["trash_paper", "trash_can", "trash_bottle"]
+
+func _spawn_trash() -> void:
+	var s := Sprite2D.new()
+	s.texture = Catalog.tex(S + "items/item_%s.png" % TRASH.pick_random())
+	s.position = Vector2(randf_range(40, WORLD_W - 40), randf_range(WALK_MIN_Y + 6, walk_max))
+	s.offset = Vector2(0, -8)
+	floor_layer.add_child(s)
+	_trash.append(s)
+
+## community service: walk over a piece of trash to pick it up
+func _check_trash() -> void:
+	for t in _trash.duplicate():
+		if is_instance_valid(t) and t.position.distance_to(player.position) < 14.0:
+			_trash.erase(t)
+			t.queue_free()
+			Sfx.play("harvest")
+			Game.pick_trash()
+			if Game.is_jailed():
+				hud.show_toast("เก็บขยะแล้ว ความก้าวร้าวเหลือ %d (ออกได้ที่ %d)" % [int(Game.aggression), int(Game.AGGRO_RELEASE)])
+				get_tree().create_timer(1.5).timeout.connect(func(): if zone == "jail": _spawn_trash())
 
 func _on_jail_changed() -> void:
 	if not Game.is_jailed() and zone == "jail":

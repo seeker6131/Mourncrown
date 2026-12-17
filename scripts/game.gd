@@ -29,10 +29,10 @@ const ITEMS := {
 	"seed_tomato": {"name": "เมล็ดมะเขือเทศ", "kind": "seed", "buy": 25},
 	"seed_carrot": {"name": "เมล็ดแครอท", "kind": "seed", "buy": 18},
 	"seed_corn": {"name": "เมล็ดข้าวโพด", "kind": "seed", "buy": 35},
-	"crop_spinach": {"name": "ผักบุ้ง", "kind": "crop", "sell": 3},
-	"crop_tomato": {"name": "มะเขือเทศ", "kind": "crop", "sell": 6},
-	"crop_carrot": {"name": "แครอท", "kind": "crop", "sell": 5},
-	"crop_corn": {"name": "ข้าวโพด", "kind": "crop", "sell": 9},
+	"crop_spinach": {"name": "ผักบุ้ง", "kind": "crop", "sell": 3, "food": 8},
+	"crop_tomato": {"name": "มะเขือเทศ", "kind": "crop", "sell": 6, "food": 12},
+	"crop_carrot": {"name": "แครอท", "kind": "crop", "sell": 5, "food": 10},
+	"crop_corn": {"name": "ข้าวโพด", "kind": "crop", "sell": 9, "food": 15},
 	"pesticide": {"name": "ยาฆ่าแมลง", "kind": "tool", "buy": 12},
 	"cleaner": {"name": "น้ำยาล้างสารพิษ/คอก", "kind": "tool", "buy": 15},
 	"fertilizer": {"name": "ปุ๋ย (โตเร็วขึ้น)", "kind": "tool", "buy": 20},
@@ -41,14 +41,14 @@ const ITEMS := {
 	"feed_cow": {"name": "หญ้าวัว", "kind": "feed", "buy": 20},
 	"feed_dog": {"name": "อาหารสุนัข", "kind": "feed", "buy": 12},
 	"medicine": {"name": "ยารักษาสัตว์", "kind": "med", "buy": 40},
-	"egg": {"name": "ไข่ไก่", "kind": "product", "sell": 8},
-	"milk": {"name": "นมวัว", "kind": "product", "sell": 18},
+	"egg": {"name": "ไข่ไก่", "kind": "product", "sell": 8, "food": 12},
+	"milk": {"name": "นมวัว", "kind": "product", "sell": 18, "food": 15},
 	"bait": {"name": "เหยื่อตกปลา", "kind": "tool", "buy": 3},
-	"fish_tilapia": {"name": "ปลานิล", "kind": "fish", "sell": 15},
-	"fish_mackerel": {"name": "ปลาทู", "kind": "fish", "sell": 25},
-	"fish_catfish": {"name": "ปลาดุก", "kind": "fish", "sell": 30},
-	"fish_snapper": {"name": "ปลากะพงแดง", "kind": "fish", "sell": 60},
-	"fish_goldfish": {"name": "ปลาทองยักษ์ (หายาก)", "kind": "fish", "sell": 220},
+	"fish_tilapia": {"name": "ปลานิล", "kind": "fish", "sell": 15, "food": 20},
+	"fish_mackerel": {"name": "ปลาทู", "kind": "fish", "sell": 25, "food": 25},
+	"fish_catfish": {"name": "ปลาดุก", "kind": "fish", "sell": 30, "food": 25},
+	"fish_snapper": {"name": "ปลากะพงแดง", "kind": "fish", "sell": 60, "food": 35},
+	"fish_goldfish": {"name": "ปลาทองยักษ์ (หายาก)", "kind": "fish", "sell": 220, "food": 40},
 	"fish_junk_boot": {"name": "รองเท้าเก่า", "kind": "fish", "sell": 1},
 }
 
@@ -103,10 +103,13 @@ func item_fashion(id: String) -> int:
 	return p.amount * 3 if p.cur == "gold" else p.amount / 30
 
 # ---------------------------------------------------------------- jail
-const BRAWL_LIMIT := 3              # brawls...
-const BRAWL_WINDOW := 180.0         # ...inside this many real seconds = jail
-const JAIL_SECS := 60.0
-const BAIL := 300
+const AGGRO_PER_FIGHT := 30.0       # each fight outside jail (4 fights in a row = jail)
+const AGGRO_JAIL := 100.0           # reach this = sent to jail
+const AGGRO_RELEASE := 40.0         # community service down to this = free to go
+const AGGRO_PER_TRASH := 6.0        # one piece of trash picked up in jail
+const AGGRO_FADE_PER_HOUR := 2.0    # calms down slowly outside jail
+const BAIL_GOLD := 5
+const HUNGER_PER_DAY := 100.0       # a full belly is empty after one game day
 
 # ---------------------------------------------------------------- lottery (in-game coins only)
 const LOTTO_PRICE := 20
@@ -131,8 +134,9 @@ var animals := []                   # Array of Dictionary
 var lotto_tickets := []             # Array[int]
 var lotto_next := 0.0
 var lotto_last := -1
-var jail_until := 0.0               # unix time
-var brawl_times := []
+var jailed := false
+var aggression := 0.0               # 0..100, fights raise it, community service lowers it
+var hunger := 100.0                 # 100 = full, 0 = starving (walks slower)
 var steal_cd := {}                  # friend name -> game minute when you may steal again
 var player := {"sex": "male", "outfit": {}, "name": "ผู้เล่น", "tint": 0}
 var log_lines := []
@@ -153,9 +157,6 @@ func _process(delta: float) -> void:
 		var step := floorf(_acc)
 		_acc -= step
 		simulate(step)
-	if is_jailed() == false and jail_until > 0.0:
-		jail_until = 0.0
-		jail_changed.emit()
 
 # ================================================================ money
 func can_pay(cur: String, amount: int) -> bool:
@@ -503,31 +504,52 @@ func _draw_lotto() -> void:
 
 # ================================================================ jail
 func is_jailed() -> bool:
-	return Time.get_unix_time_from_system() < jail_until
-
-func jail_left() -> int:
-	return int(ceil(jail_until - Time.get_unix_time_from_system()))
+	return jailed
 
 ## called every time the player starts a fight. Returns true if the system sends them to jail.
-## Only the system can jail (no player can jail another one), and it always ends by itself.
+## Only the system can jail (no player can jail another one). Fights inside jail are allowed
+## but never count down: the only ways out are community service or bail.
 func record_brawl() -> bool:
-	var now := Time.get_unix_time_from_system()
-	brawl_times.append(now)
-	brawl_times = brawl_times.filter(func(t): return now - t < BRAWL_WINDOW)
-	if brawl_times.size() >= BRAWL_LIMIT:
-		brawl_times.clear()
-		jail_until = now + JAIL_SECS
+	if jailed:
+		return false
+	aggression = minf(AGGRO_JAIL, aggression + AGGRO_PER_FIGHT)
+	changed.emit()
+	if aggression >= AGGRO_JAIL:
+		jailed = true
 		jail_changed.emit()
 		return true
 	return false
 
-func pay_bail() -> void:
-	if is_jailed() and pay("coins", BAIL):
-		jail_until = 0.0
+## community service: one piece of trash picked up in jail
+func pick_trash() -> void:
+	aggression = maxf(0.0, aggression - AGGRO_PER_TRASH)
+	changed.emit()
+	if jailed and aggression <= AGGRO_RELEASE:
+		jailed = false
+		toast.emit("บำเพ็ญประโยชน์ครบแล้ว ได้ออกจากกรง!")
 		jail_changed.emit()
+
+func pay_bail() -> void:
+	if jailed and pay("gold", BAIL_GOLD):
+		jailed = false
+		aggression = AGGRO_RELEASE
+		jail_changed.emit()
+
+## eat something from the bag
+func eat(id: String) -> void:
+	var f: int = ITEMS.get(id, {}).get("food", 0)
+	if f > 0 and use_item(id, 1):
+		hunger = minf(100.0, hunger + f)
+		changed.emit()
 
 # ================================================================ simulation (whole game minutes)
 func simulate(m: float) -> void:
+	var was_hungry := hunger <= 25.0
+	hunger = maxf(0.0, hunger - HUNGER_PER_DAY / 1440.0 * m)
+	if hunger <= 25.0 and not was_hungry:
+		toast.emit("เริ่มหิวแล้ว เปิดกระเป๋าแล้วกินอะไรหน่อย")
+	if not jailed:
+		aggression = maxf(0.0, aggression - AGGRO_FADE_PER_HOUR / 60.0 * m)
 	# crops
 	for p in plots:
 		if p.crop == "" or p.growth >= 100.0:
@@ -608,7 +630,7 @@ func save_game() -> void:
 		"v": 2, "time": minutes, "real": Time.get_unix_time_from_system(),
 		"coins": coins, "gold": gold, "social": social, "owned": owned, "tints": tints, "vip": vip_pass,
 		"friends": friends, "acquaint": acquaint, "storage": storage, "plots": plots, "pen_dirt": pen_dirt,
-		"animals": animals, "lotto": lotto_tickets, "lotto_next": lotto_next, "jail": jail_until,
+		"animals": animals, "lotto": lotto_tickets, "lotto_next": lotto_next, "jailed": jailed, "aggro": aggression, "hunger": hunger,
 		"player": player, "log": log_lines, "citizen": citizen, "scale": time_scale, "steal": steal_cd,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
@@ -640,7 +662,9 @@ func load_game() -> void:
 	animals = d.get("animals", [])
 	lotto_tickets = d.get("lotto", [])
 	lotto_next = d.get("lotto_next", 0.0)
-	jail_until = d.get("jail", 0.0)
+	jailed = d.get("jailed", false)
+	aggression = d.get("aggro", 0.0)
+	hunger = d.get("hunger", 100.0)
 	player = d.get("player", player)
 	log_lines = d.get("log", [])
 	citizen = d.get("citizen", citizen)
@@ -683,7 +707,9 @@ func _defaults() -> void:
 func reset_game() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
 	_defaults()
-	jail_until = 0.0
+	jailed = false
+	aggression = 0.0
+	hunger = 100.0
 	lotto_tickets = []
 	lotto_next = 0.0
 	vip_pass = false

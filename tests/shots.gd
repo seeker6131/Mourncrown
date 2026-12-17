@@ -207,9 +207,9 @@ func _run() -> void:
 	await shot("17_vip")
 	await goto("suburb")
 	await shot("18_suburb")
-	# jail: brawl three times
+	# jail: four fights push aggression to 100
 	await goto("downtown")
-	for i in 3:
+	for i in 4:
 		var foe = main.npcs[i]
 		foe.position = main.player.position + Vector2(30, 0)
 		foe.set_meta("wait", 99.0)
@@ -217,6 +217,19 @@ func _run() -> void:
 		await wait(3.3)
 	await wait(2.5)
 	await shot("19_jail")
+	print("jailed: ", Game.jailed, " aggro: ", Game.aggression)
+	main.player.position = Vector2(330, 262)
+	await wait(0.2)
+	await shot("19b_jail_trash")
+	# community service: walk over trash until released
+	var guard := 0
+	while Game.jailed and guard < 80:
+		if main._trash.size() > 0:
+			main.player.position = main._trash[0].position
+		await wait(0.25)
+		guard += 1
+	await wait(0.8)
+	print("after service jailed: ", Game.jailed, " aggro: ", Game.aggression, " zone: ", main.zone)
 	# map + settings
 	hud._open_map()
 	await wait(0.3)
@@ -226,7 +239,7 @@ func _run() -> void:
 	await wait(0.3)
 	await shot("21_settings")
 	hud.close_panels()
-	Game.jail_until = 0.0
+	Game.jailed = false
 	await wait(1.5)
 	await goto("farm")
 	get_window().size = Vector2i(720, 1280)
@@ -250,6 +263,10 @@ func _run() -> void:
 	_touch(pp, false)
 	await wait(0.3)
 	print("id card open: ", hud.id_card.visible)
+	Game.hunger = 22.0
+	Game.aggression = 45.0
+	hud.open_id_card()
+	await wait(0.2)
 	await shot("26_id_card")
 	hud.close_panels()
 	# walk into the right edge → zone picker
