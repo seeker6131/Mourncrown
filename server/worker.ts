@@ -422,6 +422,7 @@ export default {
       if (path === '/' || path === '/health') return json(req, { ok: true, game: 'mourncrown', google: !!env.GOOGLE_CLIENT_ID });
 
       if (path === '/auth/guest' && req.method === 'POST') {
+        if (fwClosed()) return json(req, { error: 'maint', msg: FW_BYE }, 503);   // (🌅 closed for good: no new accounts — the players' data was deleted)
         const ip = req.headers.get('CF-Connecting-IP') ?? '', ipHash = await sha('mc:' + ip);
         const n = ip ? await env.DB.prepare('SELECT COUNT(*) AS n FROM accounts WHERE ip_hash = ? AND created > ?').bind(ipHash, Date.now() - 3600_000).first<{ n: number }>() : null;   // (Cloudflare always names the IP; only a local test copy has none)
         if ((n?.n ?? 0) >= NEW_PER_HOUR) return json(req, { error: 'rate' }, 429);
@@ -441,6 +442,7 @@ export default {
           await env.DB.prepare('UPDATE accounts SET seen = ? WHERE id = ?').bind(now, linked.id).run();
           return json(req, { id: linked.id, token, switched: true });
         }
+        if (fwClosed()) return json(req, { error: 'maint', msg: FW_BYE }, 503);   // (🌅 closed for good: no new accounts)
         const me = await who(req, env);
         if (me && !me.google_sub) {   // first Google login: the guest hero on this device becomes this Google account's hero
           await env.DB.prepare('UPDATE accounts SET google_sub = ? WHERE id = ?').bind(sub, me.id).run();
