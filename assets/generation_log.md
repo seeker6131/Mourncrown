@@ -78,3 +78,13 @@ Layer order: base → bottom → shoes → top → hair → face fx.
 - Step 2: `animate_image(first_frame=step 1, last_frame=step 1, frame_count=8, seed=6)`, action: "cartoon brawl loop: the dust cloud bounces and churns, fists and sneakers jab in and out, yellow stars spin and twinkle around the cloud the whole time" (the first try without last_frame lost its stars and did not loop, so it was dropped)
 - Post-processing: snap to the palette, set alpha to 0 or 255; use frames 0-7
 - File: `fx/fx_brawl_cloud_loop.png` (8 frames x 96x64)
+
+## characters_base_female (bare paperdoll base)
+
+- Tool: `create_character_pro_flash`, 6 generations
+- PixelLab character_id: `2eddd3ec-4acf-493d-ac7d-c74caf09fedd`
+- description: `cute chibi girl, big round head and small body, same proportions and art style as the reference boy, big friendly eyes, bright cheerful colors, clean 1px dark outline, game sprite`
+- view `side`, n_directions 8, template `mannequin`, seed 4321, 48x64, paperdoll_base=true, palette `assets/palette.json`, max_colors 40
+- style_image: base64 of `characters_base_male_idle_south.png`, usage: "match this exact chibi body proportions, outline, shading and colours"
+- PixelLab returned a 64x64 canvas; the centre 48x64 is cropped out (x 8..56)
+- On this character the east rotation really does face right, so it is saved as its own file

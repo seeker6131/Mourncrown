@@ -388,6 +388,35 @@
           "frames": 8
         }
       }
+    },
+    {
+      "id": "characters_base_female_idle",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/characters/characters_base_female_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/characters/characters_base_female_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/characters/characters_base_female_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "path": "assets/sprites/characters/characters_base_female_idle_east.png",
+          "frames": 1
+        }
+      }
     }
   ],
   "layer_order": [
