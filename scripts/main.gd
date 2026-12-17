@@ -209,11 +209,11 @@ func plot_pos(i: int) -> Vector2:
 
 func _build_farm() -> void:
 	var fence := Catalog.tex(S + "farm/farm_fence.png")
-	for x in range(int(PEN_RECT.position.x) - 20, int(PEN_RECT.end.x) + 20, 32):
+	for x in range(int(PEN_RECT.position.x) - 20, int(PEN_RECT.end.x) + 20, fence.get_width()):
 		var f := Sprite2D.new()
 		f.texture = fence
 		f.centered = false
-		f.position = Vector2(x, PEN_RECT.position.y - 22)
+		f.position = Vector2(x, PEN_RECT.position.y - fence.get_height() + 4)
 		floor_layer.add_child(f)
 	for i in Game.PLOTS_MAX:
 		var soil := Sprite2D.new()
@@ -226,7 +226,7 @@ func _build_farm() -> void:
 		world.add_child(crop)
 		var pests := Sprite2D.new()
 		pests.texture = Catalog.tex(S + "farm/farm_fx_pests.png")
-		pests.position = Vector2(6, -20)
+		pests.position = Vector2(7, -22)
 		crop.add_child(pests)
 		var toxin := Sprite2D.new()
 		toxin.texture = Catalog.tex(S + "farm/farm_fx_toxin.png")

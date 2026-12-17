@@ -2699,8 +2699,8 @@
           "frames": 1
         }
       },
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits)"
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits)",
+      "source": "pixellab_pixen"
     },
     {
       "id": "farm_fx_dirt",
@@ -2715,8 +2715,8 @@
           "frames": 1
         }
       },
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits)"
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits)",
+      "source": "drawn_tools_build_extra_art"
     },
     {
       "id": "farm_fx_pests",
@@ -2731,8 +2731,8 @@
           "frames": 1
         }
       },
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits)"
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits)",
+      "source": "pixellab_pixen"
     },
     {
       "id": "farm_fx_toxin",
@@ -2747,8 +2747,8 @@
           "frames": 1
         }
       },
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits)"
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits)",
+      "source": "drawn_tools_build_extra_art"
     },
     {
       "id": "farm_fx_water",
@@ -2763,8 +2763,8 @@
           "frames": 1
         }
       },
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits)"
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits)",
+      "source": "drawn_tools_build_extra_art"
     },
     {
       "id": "farm_plot_dry",
@@ -2911,8 +2911,8 @@
           "frames": 1
         }
       },
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits)"
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits)",
+      "source": "pixellab_pixen"
     },
     {
       "id": "fish_catfish",
@@ -3599,8 +3599,8 @@
           "frames": 1
         }
       },
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits)"
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits)",
+      "source": "drawn_tools_build_extra_art"
     },
     {
       "id": "zone_jail_ground",
@@ -3615,8 +3615,8 @@
           "frames": 1
         }
       },
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits)"
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits)",
+      "source": "drawn_tools_build_extra_art"
     },
     {
       "id": "zone_jail_main",
@@ -3647,8 +3647,8 @@
           "frames": 1
         }
       },
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits)"
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits)",
+      "source": "drawn_tools_build_extra_art"
     },
     {
       "id": "zone_park_main",
@@ -3679,8 +3679,8 @@
           "frames": 1
         }
       },
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits)"
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits)",
+      "source": "drawn_tools_build_extra_art"
     },
     {
       "id": "zone_suburb_main",
@@ -3711,8 +3711,8 @@
           "frames": 1
         }
       },
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits)"
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits)",
+      "source": "drawn_tools_build_extra_art"
     },
     {
       "id": "zone_vip_main",
@@ -4065,6 +4065,1194 @@
       },
       "source": "pixellab_pixen",
       "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
+    },
+    {
+      "id": "top_biker_black_walk",
+      "layer_of": "characters_base_male_walk",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_biker_black_walk_south.png",
+          "frames": 6
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_biker_black_walk_west.png",
+          "frames": 6
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_biker_black_walk_north.png",
+          "frames": 6
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 10,
+      "loop": true
+    },
+    {
+      "id": "top_flannel_red_walk",
+      "layer_of": "characters_base_male_walk",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_flannel_red_walk_south.png",
+          "frames": 6
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_flannel_red_walk_west.png",
+          "frames": 6
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_flannel_red_walk_north.png",
+          "frames": 6
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 10,
+      "loop": true
+    },
+    {
+      "id": "top_blazer_navy_walk",
+      "layer_of": "characters_base_male_walk",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_blazer_navy_walk_south.png",
+          "frames": 6
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_blazer_navy_walk_west.png",
+          "frames": 6
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_blazer_navy_walk_north.png",
+          "frames": 6
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 10,
+      "loop": true
+    },
+    {
+      "id": "top_varsity_white_walk",
+      "layer_of": "characters_base_male_walk",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_varsity_white_walk_south.png",
+          "frames": 6
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_varsity_white_walk_west.png",
+          "frames": 6
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_varsity_white_walk_north.png",
+          "frames": 6
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 10,
+      "loop": true
+    },
+    {
+      "id": "top_hoodie_camo_walk",
+      "layer_of": "characters_base_male_walk",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_hoodie_camo_walk_south.png",
+          "frames": 6
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_hoodie_camo_walk_west.png",
+          "frames": 6
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_hoodie_camo_walk_north.png",
+          "frames": 6
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 10,
+      "loop": true
+    },
+    {
+      "id": "top_sweater_lavender_walk",
+      "layer_of": "characters_base_male_walk",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_sweater_lavender_walk_south.png",
+          "frames": 6
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_sweater_lavender_walk_west.png",
+          "frames": 6
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_sweater_lavender_walk_north.png",
+          "frames": 6
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 10,
+      "loop": true
+    },
+    {
+      "id": "top_hawaii_orange_walk",
+      "layer_of": "characters_base_male_walk",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_hawaii_orange_walk_south.png",
+          "frames": 6
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_hawaii_orange_walk_west.png",
+          "frames": 6
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_hawaii_orange_walk_north.png",
+          "frames": 6
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 10,
+      "loop": true
+    },
+    {
+      "id": "top_tuxedo_black_walk",
+      "layer_of": "characters_base_male_walk",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_tuxedo_black_walk_south.png",
+          "frames": 6
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_tuxedo_black_walk_west.png",
+          "frames": 6
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_tuxedo_black_walk_north.png",
+          "frames": 6
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 10,
+      "loop": true
+    },
+    {
+      "id": "bottom_jeans_black_walk",
+      "layer_of": "characters_base_male_walk",
+      "slot": "bottom",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/bottom_jeans_black_walk_south.png",
+          "frames": 6
+        },
+        "west": {
+          "path": "assets/sprites/outfit/bottom_jeans_black_walk_west.png",
+          "frames": 6
+        },
+        "north": {
+          "path": "assets/sprites/outfit/bottom_jeans_black_walk_north.png",
+          "frames": 6
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 10,
+      "loop": true
+    },
+    {
+      "id": "bottom_chino_khaki_walk",
+      "layer_of": "characters_base_male_walk",
+      "slot": "bottom",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/bottom_chino_khaki_walk_south.png",
+          "frames": 6
+        },
+        "west": {
+          "path": "assets/sprites/outfit/bottom_chino_khaki_walk_west.png",
+          "frames": 6
+        },
+        "north": {
+          "path": "assets/sprites/outfit/bottom_chino_khaki_walk_north.png",
+          "frames": 6
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 10,
+      "loop": true
+    },
+    {
+      "id": "bottom_jogger_grey_walk",
+      "layer_of": "characters_base_male_walk",
+      "slot": "bottom",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/bottom_jogger_grey_walk_south.png",
+          "frames": 6
+        },
+        "west": {
+          "path": "assets/sprites/outfit/bottom_jogger_grey_walk_west.png",
+          "frames": 6
+        },
+        "north": {
+          "path": "assets/sprites/outfit/bottom_jogger_grey_walk_north.png",
+          "frames": 6
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 10,
+      "loop": true
+    },
+    {
+      "id": "bottom_jeans_ripped_walk",
+      "layer_of": "characters_base_male_walk",
+      "slot": "bottom",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/bottom_jeans_ripped_walk_south.png",
+          "frames": 6
+        },
+        "west": {
+          "path": "assets/sprites/outfit/bottom_jeans_ripped_walk_west.png",
+          "frames": 6
+        },
+        "north": {
+          "path": "assets/sprites/outfit/bottom_jeans_ripped_walk_north.png",
+          "frames": 6
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 10,
+      "loop": true
+    },
+    {
+      "id": "bottom_suit_black_walk",
+      "layer_of": "characters_base_male_walk",
+      "slot": "bottom",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/bottom_suit_black_walk_south.png",
+          "frames": 6
+        },
+        "west": {
+          "path": "assets/sprites/outfit/bottom_suit_black_walk_west.png",
+          "frames": 6
+        },
+        "north": {
+          "path": "assets/sprites/outfit/bottom_suit_black_walk_north.png",
+          "frames": 6
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 10,
+      "loop": true
+    },
+    {
+      "id": "hair_spiky_blonde_walk",
+      "layer_of": "characters_base_male_walk",
+      "slot": "hair",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/hair_spiky_blonde_walk_south.png",
+          "frames": 6
+        },
+        "west": {
+          "path": "assets/sprites/outfit/hair_spiky_blonde_walk_west.png",
+          "frames": 6
+        },
+        "north": {
+          "path": "assets/sprites/outfit/hair_spiky_blonde_walk_north.png",
+          "frames": 6
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 10,
+      "loop": true
+    },
+    {
+      "id": "hair_slick_black_walk",
+      "layer_of": "characters_base_male_walk",
+      "slot": "hair",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/hair_slick_black_walk_south.png",
+          "frames": 6
+        },
+        "west": {
+          "path": "assets/sprites/outfit/hair_slick_black_walk_west.png",
+          "frames": 6
+        },
+        "north": {
+          "path": "assets/sprites/outfit/hair_slick_black_walk_north.png",
+          "frames": 6
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 10,
+      "loop": true
+    },
+    {
+      "id": "hair_silver_emo_walk",
+      "layer_of": "characters_base_male_walk",
+      "slot": "hair",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/hair_silver_emo_walk_south.png",
+          "frames": 6
+        },
+        "west": {
+          "path": "assets/sprites/outfit/hair_silver_emo_walk_west.png",
+          "frames": 6
+        },
+        "north": {
+          "path": "assets/sprites/outfit/hair_silver_emo_walk_north.png",
+          "frames": 6
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 10,
+      "loop": true
+    },
+    {
+      "id": "shoes_sneakers_white_walk",
+      "layer_of": "characters_base_male_walk",
+      "slot": "shoes",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/shoes_sneakers_white_walk_south.png",
+          "frames": 6
+        },
+        "west": {
+          "path": "assets/sprites/outfit/shoes_sneakers_white_walk_west.png",
+          "frames": 6
+        },
+        "north": {
+          "path": "assets/sprites/outfit/shoes_sneakers_white_walk_north.png",
+          "frames": 6
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 10,
+      "loop": true
+    },
+    {
+      "id": "shoes_dress_black_walk",
+      "layer_of": "characters_base_male_walk",
+      "slot": "shoes",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/shoes_dress_black_walk_south.png",
+          "frames": 6
+        },
+        "west": {
+          "path": "assets/sprites/outfit/shoes_dress_black_walk_west.png",
+          "frames": 6
+        },
+        "north": {
+          "path": "assets/sprites/outfit/shoes_dress_black_walk_north.png",
+          "frames": 6
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 10,
+      "loop": true
+    },
+    {
+      "id": "bottom_jogger_pink_walk",
+      "layer_of": "characters_base_female_walk",
+      "slot": "bottom",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/bottom_jogger_pink_walk_south.png",
+          "frames": 6
+        },
+        "west": {
+          "path": "assets/sprites/outfit/bottom_jogger_pink_walk_west.png",
+          "frames": 6
+        },
+        "north": {
+          "path": "assets/sprites/outfit/bottom_jogger_pink_walk_north.png",
+          "frames": 6
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 10,
+      "loop": true
+    },
+    {
+      "id": "bottom_plaid_brown_walk",
+      "layer_of": "characters_base_female_walk",
+      "slot": "bottom",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/bottom_plaid_brown_walk_south.png",
+          "frames": 6
+        },
+        "west": {
+          "path": "assets/sprites/outfit/bottom_plaid_brown_walk_west.png",
+          "frames": 6
+        },
+        "north": {
+          "path": "assets/sprites/outfit/bottom_plaid_brown_walk_north.png",
+          "frames": 6
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 10,
+      "loop": true
+    },
+    {
+      "id": "hair_long_black_walk",
+      "layer_of": "characters_base_female_walk",
+      "slot": "hair",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/hair_long_black_walk_south.png",
+          "frames": 6
+        },
+        "west": {
+          "path": "assets/sprites/outfit/hair_long_black_walk_west.png",
+          "frames": 6
+        },
+        "north": {
+          "path": "assets/sprites/outfit/hair_long_black_walk_north.png",
+          "frames": 6
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 10,
+      "loop": true
+    },
+    {
+      "id": "hair_bob_pink_walk",
+      "layer_of": "characters_base_female_walk",
+      "slot": "hair",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/hair_bob_pink_walk_south.png",
+          "frames": 6
+        },
+        "west": {
+          "path": "assets/sprites/outfit/hair_bob_pink_walk_west.png",
+          "frames": 6
+        },
+        "north": {
+          "path": "assets/sprites/outfit/hair_bob_pink_walk_north.png",
+          "frames": 6
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 10,
+      "loop": true
+    },
+    {
+      "id": "hair_ponytail_blonde_walk",
+      "layer_of": "characters_base_female_walk",
+      "slot": "hair",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/hair_ponytail_blonde_walk_south.png",
+          "frames": 6
+        },
+        "west": {
+          "path": "assets/sprites/outfit/hair_ponytail_blonde_walk_west.png",
+          "frames": 6
+        },
+        "north": {
+          "path": "assets/sprites/outfit/hair_ponytail_blonde_walk_north.png",
+          "frames": 6
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 10,
+      "loop": true
+    },
+    {
+      "id": "top_sailor_white_walk",
+      "layer_of": "characters_base_female_walk",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_sailor_white_walk_south.png",
+          "frames": 6
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_sailor_white_walk_west.png",
+          "frames": 6
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_sailor_white_walk_north.png",
+          "frames": 6
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 10,
+      "loop": true
+    },
+    {
+      "id": "top_sundress_yellow_walk",
+      "layer_of": "characters_base_female_walk",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_sundress_yellow_walk_south.png",
+          "frames": 6
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_sundress_yellow_walk_west.png",
+          "frames": 6
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_sundress_yellow_walk_north.png",
+          "frames": 6
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 10,
+      "loop": true
+    },
+    {
+      "id": "top_crophoodie_black_walk",
+      "layer_of": "characters_base_female_walk",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_crophoodie_black_walk_south.png",
+          "frames": 6
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_crophoodie_black_walk_west.png",
+          "frames": 6
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_crophoodie_black_walk_north.png",
+          "frames": 6
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 10,
+      "loop": true
+    },
+    {
+      "id": "top_cardigan_lavender_walk",
+      "layer_of": "characters_base_female_walk",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_cardigan_lavender_walk_south.png",
+          "frames": 6
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_cardigan_lavender_walk_west.png",
+          "frames": 6
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_cardigan_lavender_walk_north.png",
+          "frames": 6
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 10,
+      "loop": true
+    },
+    {
+      "id": "top_eveningdress_red_walk",
+      "layer_of": "characters_base_female_walk",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_eveningdress_red_walk_south.png",
+          "frames": 6
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_eveningdress_red_walk_west.png",
+          "frames": 6
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_eveningdress_red_walk_north.png",
+          "frames": 6
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 10,
+      "loop": true
+    },
+    {
+      "id": "top_denimjacket_walk",
+      "layer_of": "characters_base_female_walk",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_denimjacket_walk_south.png",
+          "frames": 6
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_denimjacket_walk_west.png",
+          "frames": 6
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_denimjacket_walk_north.png",
+          "frames": 6
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 10,
+      "loop": true
+    },
+    {
+      "id": "top_frilly_pink_walk",
+      "layer_of": "characters_base_female_walk",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_frilly_pink_walk_south.png",
+          "frames": 6
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_frilly_pink_walk_west.png",
+          "frames": 6
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_frilly_pink_walk_north.png",
+          "frames": 6
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 10,
+      "loop": true
+    },
+    {
+      "id": "bottom_skirt_black_walk",
+      "layer_of": "characters_base_female_walk",
+      "slot": "bottom",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/bottom_skirt_black_walk_south.png",
+          "frames": 6
+        },
+        "west": {
+          "path": "assets/sprites/outfit/bottom_skirt_black_walk_west.png",
+          "frames": 6
+        },
+        "north": {
+          "path": "assets/sprites/outfit/bottom_skirt_black_walk_north.png",
+          "frames": 6
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 10,
+      "loop": true
+    },
+    {
+      "id": "bottom_jeans_blue_walk",
+      "layer_of": "characters_base_female_walk",
+      "slot": "bottom",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/bottom_jeans_blue_walk_south.png",
+          "frames": 6
+        },
+        "west": {
+          "path": "assets/sprites/outfit/bottom_jeans_blue_walk_west.png",
+          "frames": 6
+        },
+        "north": {
+          "path": "assets/sprites/outfit/bottom_jeans_blue_walk_north.png",
+          "frames": 6
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 10,
+      "loop": true
+    },
+    {
+      "id": "bottom_tennis_white_walk",
+      "layer_of": "characters_base_female_walk",
+      "slot": "bottom",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/bottom_tennis_white_walk_south.png",
+          "frames": 6
+        },
+        "west": {
+          "path": "assets/sprites/outfit/bottom_tennis_white_walk_west.png",
+          "frames": 6
+        },
+        "north": {
+          "path": "assets/sprites/outfit/bottom_tennis_white_walk_north.png",
+          "frames": 6
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 10,
+      "loop": true
+    },
+    {
+      "id": "shoes_sneakers_white_f_walk",
+      "layer_of": "characters_base_female_walk",
+      "slot": "shoes",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/shoes_sneakers_white_f_walk_south.png",
+          "frames": 6
+        },
+        "west": {
+          "path": "assets/sprites/outfit/shoes_sneakers_white_f_walk_west.png",
+          "frames": 6
+        },
+        "north": {
+          "path": "assets/sprites/outfit/shoes_sneakers_white_f_walk_north.png",
+          "frames": 6
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 10,
+      "loop": true
+    },
+    {
+      "id": "shoes_boots_black_walk",
+      "layer_of": "characters_base_female_walk",
+      "slot": "shoes",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/shoes_boots_black_walk_south.png",
+          "frames": 6
+        },
+        "west": {
+          "path": "assets/sprites/outfit/shoes_boots_black_walk_west.png",
+          "frames": 6
+        },
+        "north": {
+          "path": "assets/sprites/outfit/shoes_boots_black_walk_north.png",
+          "frames": 6
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 10,
+      "loop": true
+    },
+    {
+      "id": "shoes_flats_pink_walk",
+      "layer_of": "characters_base_female_walk",
+      "slot": "shoes",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/shoes_flats_pink_walk_south.png",
+          "frames": 6
+        },
+        "west": {
+          "path": "assets/sprites/outfit/shoes_flats_pink_walk_west.png",
+          "frames": 6
+        },
+        "north": {
+          "path": "assets/sprites/outfit/shoes_flats_pink_walk_north.png",
+          "frames": 6
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 10,
+      "loop": true
     }
   ],
   "layer_order": [
