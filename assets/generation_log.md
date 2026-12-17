@@ -88,3 +88,20 @@ Layer order: base → bottom → shoes → top → hair → face fx.
 - style_image: base64 of `characters_base_male_idle_south.png`, usage: "match this exact chibi body proportions, outline, shading and colours"
 - PixelLab returned a 64x64 canvas; the centre 48x64 is cropped out (x 8..56)
 - On this character the east rotation really does face right, so it is saved as its own file
+
+## outfit on walk (dress_animation)
+
+- Male: `character_equipment(character_id=52385f22-…, action="dress_animation", animation_group_id=d3e9b52b-…, item_ids=[all 7 items])` = 46 generations
+- Female: `animate_character(character_id=2eddd3ec-…, template_animation_id="walking-6-frames", directions=[south,west,north])` = 9 (group `0636246d-37d7-4926-aa6e-2d29d9bb89e5`), then `dress_animation` with 3 items = 20
+- Files: `outfit/<item>_walk_{south,west,north}.png` (6 frames x 48x64), from the `/mcp/characters/<id>/outfit` ZIP
+
+## female items (make_item, 6 generations each)
+
+| file | slot | description | item_id |
+|---|---|---|---|
+| hair_pigtails_brown | hair | long dark brown hair tied in two cute pigtails with small red hair ties | 5054a86b-6461-41ca-b927-7765a541bdae |
+| top_blouse_pink | top | a pastel pink short-sleeve blouse with a round white collar | d32a93b8-7969-41fe-af0b-7be733793757 |
+| bottom_skirt_blue | bottoms | a short pleated sky-blue skirt | a5e98e9b-3675-4f7b-8fe4-96ba3eca24f0 |
+
+- The pigtails made PixelLab grow the female canvas to 68x68 (rotations) and 80x80 (walk). Every file was re-centred back to 48x64, with the feet at y=54 and the body's centre at x=24, the same as the male; the alpha pixel counts were checked and no file lost a pixel.
+- The female idle files from the previous commit were replaced with ones aligned to the new canvas.
