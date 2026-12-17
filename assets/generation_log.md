@@ -159,3 +159,48 @@ Suggested placement in Godot (640x360 landscape): ground at y = 276 (the bottom 
 - `create_ui_states(pressed)` = 25 generations → **not used**: it came out the wrong size and changed the art (the coin warped, the bag gained a $), with white fringes
 - Replaced with free, code-made pressed states: the face inside the outline is shifted down 1 px with the original colours. Godot should modulate it to 0.85 while pressed
 - The icons are 46x46 (round button plus a frame), not 32x32 as the spec said; the pictogram inside is about 26-30 px
+
+## Big outfit batch (36 pieces, make_item 6 generations each)
+
+All of these use `character_equipment(action="make_item")` on the paperdoll base: they turn in all 8 directions and there are idle files for south/west/north (the female also has east).
+**They have no walk layers yet**: putting them on walk (`dress_animation`) costs 142 generations (male) + 150 (female), and the credit ran out ($0.68 left).
+Actual cost: the 36 pieces took $1.82 → about $0.0084 per generation (more than the earlier ~$0.0045 estimate).
+
+| file | sex | slot | description | item_id |
+|---|---|---|---|---|
+| top_biker_black | male | top | a black leather biker jacket over a white t-shirt | 8de83add-12db-44fa-b412-a577f4684f6c |
+| top_flannel_red | male | top | a red and black plaid flannel shirt | d1a3c8b6-c207-4e39-9e5e-3858822b575b |
+| top_blazer_navy | male | top | a navy blue school blazer with a white shirt and red tie | 422ad31c-14bd-4d41-b8ef-4e7aa3a78b44 |
+| top_varsity_white | male | top | a white varsity jacket with blue sleeves | 64c2ff5e-3c79-40b1-9ed5-8d97478d2147 |
+| top_hoodie_camo | male | top | a green camo hoodie | 85ad88df-28d8-4b0b-b884-b8722b9e4aa1 |
+| top_sweater_lavender | male | top | a pastel lavender oversized knit sweater | eee13926-8e3b-46b5-88e9-2dcefaf169ca |
+| top_hawaii_orange | male | top | an orange hawaiian shirt with white flowers | 89142877-9ff8-4613-8910-06da2ec03a17 |
+| top_tuxedo_black | male | top | a black tuxedo jacket with a white shirt and bow tie | 0e9852d5-38aa-4e21-b5e1-6d67433007fc |
+| bottom_jeans_black | male | bottoms | black skinny jeans | 7bbf31e3-65c0-458c-a652-28ecccc3dbaf |
+| bottom_chino_khaki | male | bottoms | khaki chino pants | d5db97dd-1ea1-4c1f-b0b2-2f4c3832c6b6 |
+| bottom_jogger_pink | female | bottoms | pink jogger sweatpants | 9559d378-6922-4ff4-9c6f-2227651bbb98 |
+| bottom_plaid_brown | female | bottoms | a brown plaid mini skirt | 4df17f53-357b-4b27-94d1-88b02bdd0a7a |
+| hair_long_black | female | hair | long straight black hair with blunt bangs | 82d46d97-146d-47b5-ac68-9b0117a09357 |
+| hair_bob_pink | female | hair | a short pastel pink bob | 92554906-52f1-4967-b1d2-ac1aac61b1ed |
+| hair_ponytail_blonde | female | hair | a high blonde ponytail | b09f1c53-eed9-42fd-9500-88342a956e07 |
+| bottom_jogger_grey | male | bottoms | grey jogger sweatpants | 562954db-18c2-4fc4-ad3b-b2faea2d97dd |
+| bottom_jeans_ripped | male | bottoms | light blue ripped jeans | 00aec5db-3e34-4117-a0a2-9b023786b787 |
+| bottom_suit_black | male | bottoms | black formal suit trousers | 0d3ab9e3-dd6b-4998-b82c-17a61e6856e3 |
+| hair_spiky_blonde | male | hair | spiky golden blonde hair | 1750a384-5cbe-4287-8dfb-e68d5dd4c1ba |
+| hair_slick_black | male | hair | neat slicked back black hair | e86608fc-256c-41d4-865c-e6a67d0b39b5 |
+| hair_silver_emo | male | hair | messy silver white hair covering one eye | 43a67089-6403-4132-b968-6c440de16b1a |
+| shoes_sneakers_white | male | shoes | white chunky sneakers | 831341b8-c368-49db-8312-23988e0d9e9b |
+| shoes_dress_black | male | shoes | black shiny leather dress shoes | 45ead463-9ad1-401a-87c1-8b927d4ceb71 |
+| top_sailor_white | female | top | a white sailor school uniform top with a red ribbon | c44687e4-966b-4099-b0a4-0ae2916e6d4f |
+| top_sundress_yellow | female | top | a yellow summer sundress with small white flowers | 137ba787-b377-4cde-b70a-d3f9a092d213 |
+| top_crophoodie_black | female | top | a black cropped hoodie | e67dbd9e-5e53-4daf-b2c5-8d3c0e9bafe4 |
+| top_cardigan_lavender | female | top | a lavender knit cardigan over a white blouse | 077500f7-c5d2-4fc0-b65c-8369e08c053d |
+| top_eveningdress_red | female | top | an elegant red evening dress | ed95fbc9-b65e-425a-992b-cbb8830c8877 |
+| top_denimjacket | female | top | a denim jacket over a striped t-shirt | dbe16d90-b4ad-44df-9918-3568c09a7a5d |
+| top_frilly_pink | female | top | a pink frilly dress with lace and a bow | 779a353a-ecff-4bc7-b9e6-bc236408ba1f |
+| bottom_skirt_black | female | bottoms | a black pleated school skirt | db2a3ac9-2456-42ae-a3a8-f062a44f50b1 |
+| bottom_jeans_blue | female | bottoms | high-waisted blue jeans | 2ade7817-2bff-463a-9b8a-1e3240b27c28 |
+| bottom_tennis_white | female | bottoms | a white tennis skirt | ebb826fc-263e-47ea-81c2-8e4e67c17453 |
+| shoes_sneakers_white_f | female | shoes | white sneakers | 510da74a-7757-44aa-bc36-3cd13a63a743 |
+| shoes_boots_black | female | shoes | black knee-high boots | 02814792-cb4a-4d2e-8627-51e6d1b1c94b |
+| shoes_flats_pink | female | shoes | pink ballet flats | 64b310dd-a246-4b02-a3dc-1fce683e1efb |

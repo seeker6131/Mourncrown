@@ -1461,6 +1461,1122 @@
         14,
         14
       ]
+    },
+    {
+      "id": "top_biker_black_idle",
+      "layer_of": "characters_base_male",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_biker_black_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_biker_black_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_biker_black_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      }
+    },
+    {
+      "id": "top_flannel_red_idle",
+      "layer_of": "characters_base_male",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_flannel_red_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_flannel_red_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_flannel_red_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      }
+    },
+    {
+      "id": "top_blazer_navy_idle",
+      "layer_of": "characters_base_male",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_blazer_navy_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_blazer_navy_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_blazer_navy_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      }
+    },
+    {
+      "id": "top_varsity_white_idle",
+      "layer_of": "characters_base_male",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_varsity_white_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_varsity_white_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_varsity_white_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      }
+    },
+    {
+      "id": "top_hoodie_camo_idle",
+      "layer_of": "characters_base_male",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_hoodie_camo_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_hoodie_camo_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_hoodie_camo_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      }
+    },
+    {
+      "id": "top_sweater_lavender_idle",
+      "layer_of": "characters_base_male",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_sweater_lavender_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_sweater_lavender_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_sweater_lavender_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      }
+    },
+    {
+      "id": "top_hawaii_orange_idle",
+      "layer_of": "characters_base_male",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_hawaii_orange_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_hawaii_orange_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_hawaii_orange_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      }
+    },
+    {
+      "id": "top_tuxedo_black_idle",
+      "layer_of": "characters_base_male",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_tuxedo_black_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_tuxedo_black_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_tuxedo_black_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      }
+    },
+    {
+      "id": "bottom_jeans_black_idle",
+      "layer_of": "characters_base_male",
+      "slot": "bottom",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/bottom_jeans_black_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/bottom_jeans_black_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/bottom_jeans_black_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      }
+    },
+    {
+      "id": "bottom_chino_khaki_idle",
+      "layer_of": "characters_base_male",
+      "slot": "bottom",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/bottom_chino_khaki_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/bottom_chino_khaki_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/bottom_chino_khaki_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      }
+    },
+    {
+      "id": "bottom_jogger_grey_idle",
+      "layer_of": "characters_base_male",
+      "slot": "bottom",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/bottom_jogger_grey_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/bottom_jogger_grey_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/bottom_jogger_grey_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      }
+    },
+    {
+      "id": "bottom_jeans_ripped_idle",
+      "layer_of": "characters_base_male",
+      "slot": "bottom",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/bottom_jeans_ripped_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/bottom_jeans_ripped_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/bottom_jeans_ripped_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      }
+    },
+    {
+      "id": "bottom_suit_black_idle",
+      "layer_of": "characters_base_male",
+      "slot": "bottom",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/bottom_suit_black_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/bottom_suit_black_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/bottom_suit_black_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      }
+    },
+    {
+      "id": "hair_spiky_blonde_idle",
+      "layer_of": "characters_base_male",
+      "slot": "hair",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/hair_spiky_blonde_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/hair_spiky_blonde_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/hair_spiky_blonde_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      }
+    },
+    {
+      "id": "hair_slick_black_idle",
+      "layer_of": "characters_base_male",
+      "slot": "hair",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/hair_slick_black_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/hair_slick_black_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/hair_slick_black_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      }
+    },
+    {
+      "id": "hair_silver_emo_idle",
+      "layer_of": "characters_base_male",
+      "slot": "hair",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/hair_silver_emo_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/hair_silver_emo_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/hair_silver_emo_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      }
+    },
+    {
+      "id": "shoes_sneakers_white_idle",
+      "layer_of": "characters_base_male",
+      "slot": "shoes",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/shoes_sneakers_white_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/shoes_sneakers_white_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/shoes_sneakers_white_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      }
+    },
+    {
+      "id": "shoes_dress_black_idle",
+      "layer_of": "characters_base_male",
+      "slot": "shoes",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/shoes_dress_black_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/shoes_dress_black_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/shoes_dress_black_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      }
+    },
+    {
+      "id": "bottom_jogger_pink_idle",
+      "layer_of": "characters_base_female",
+      "slot": "bottom",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/bottom_jogger_pink_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/bottom_jogger_pink_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/bottom_jogger_pink_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "path": "assets/sprites/outfit/bottom_jogger_pink_idle_east.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "bottom_plaid_brown_idle",
+      "layer_of": "characters_base_female",
+      "slot": "bottom",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/bottom_plaid_brown_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/bottom_plaid_brown_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/bottom_plaid_brown_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "path": "assets/sprites/outfit/bottom_plaid_brown_idle_east.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "hair_long_black_idle",
+      "layer_of": "characters_base_female",
+      "slot": "hair",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/hair_long_black_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/hair_long_black_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/hair_long_black_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "path": "assets/sprites/outfit/hair_long_black_idle_east.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "hair_bob_pink_idle",
+      "layer_of": "characters_base_female",
+      "slot": "hair",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/hair_bob_pink_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/hair_bob_pink_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/hair_bob_pink_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "path": "assets/sprites/outfit/hair_bob_pink_idle_east.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "hair_ponytail_blonde_idle",
+      "layer_of": "characters_base_female",
+      "slot": "hair",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/hair_ponytail_blonde_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/hair_ponytail_blonde_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/hair_ponytail_blonde_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "path": "assets/sprites/outfit/hair_ponytail_blonde_idle_east.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "top_sailor_white_idle",
+      "layer_of": "characters_base_female",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_sailor_white_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_sailor_white_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_sailor_white_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "path": "assets/sprites/outfit/top_sailor_white_idle_east.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "top_sundress_yellow_idle",
+      "layer_of": "characters_base_female",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_sundress_yellow_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_sundress_yellow_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_sundress_yellow_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "path": "assets/sprites/outfit/top_sundress_yellow_idle_east.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "top_crophoodie_black_idle",
+      "layer_of": "characters_base_female",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_crophoodie_black_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_crophoodie_black_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_crophoodie_black_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "path": "assets/sprites/outfit/top_crophoodie_black_idle_east.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "top_cardigan_lavender_idle",
+      "layer_of": "characters_base_female",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_cardigan_lavender_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_cardigan_lavender_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_cardigan_lavender_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "path": "assets/sprites/outfit/top_cardigan_lavender_idle_east.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "top_eveningdress_red_idle",
+      "layer_of": "characters_base_female",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_eveningdress_red_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_eveningdress_red_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_eveningdress_red_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "path": "assets/sprites/outfit/top_eveningdress_red_idle_east.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "top_denimjacket_idle",
+      "layer_of": "characters_base_female",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_denimjacket_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_denimjacket_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_denimjacket_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "path": "assets/sprites/outfit/top_denimjacket_idle_east.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "top_frilly_pink_idle",
+      "layer_of": "characters_base_female",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_frilly_pink_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_frilly_pink_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_frilly_pink_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "path": "assets/sprites/outfit/top_frilly_pink_idle_east.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "bottom_skirt_black_idle",
+      "layer_of": "characters_base_female",
+      "slot": "bottom",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/bottom_skirt_black_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/bottom_skirt_black_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/bottom_skirt_black_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "path": "assets/sprites/outfit/bottom_skirt_black_idle_east.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "bottom_jeans_blue_idle",
+      "layer_of": "characters_base_female",
+      "slot": "bottom",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/bottom_jeans_blue_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/bottom_jeans_blue_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/bottom_jeans_blue_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "path": "assets/sprites/outfit/bottom_jeans_blue_idle_east.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "bottom_tennis_white_idle",
+      "layer_of": "characters_base_female",
+      "slot": "bottom",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/bottom_tennis_white_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/bottom_tennis_white_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/bottom_tennis_white_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "path": "assets/sprites/outfit/bottom_tennis_white_idle_east.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "shoes_sneakers_white_f_idle",
+      "layer_of": "characters_base_female",
+      "slot": "shoes",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/shoes_sneakers_white_f_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/shoes_sneakers_white_f_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/shoes_sneakers_white_f_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "path": "assets/sprites/outfit/shoes_sneakers_white_f_idle_east.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "shoes_boots_black_idle",
+      "layer_of": "characters_base_female",
+      "slot": "shoes",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/shoes_boots_black_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/shoes_boots_black_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/shoes_boots_black_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "path": "assets/sprites/outfit/shoes_boots_black_idle_east.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "shoes_flats_pink_idle",
+      "layer_of": "characters_base_female",
+      "slot": "shoes",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/shoes_flats_pink_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/shoes_flats_pink_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/shoes_flats_pink_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "path": "assets/sprites/outfit/shoes_flats_pink_idle_east.png",
+          "frames": 1
+        }
+      }
     }
   ],
   "layer_order": [
