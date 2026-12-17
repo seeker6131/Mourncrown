@@ -64,5 +64,6 @@
  "ground_park": "fcc29ad6-e52a-43b6-b3e8-8685a4ecb766",
  "ground_farm": "36f520f8-1313-40f9-b319-4c956151dc77",
  "ground_fishing": "2bed5996-2890-4aba-ba36-d27e34734eb4",
- "scene/greenhouse": "74115dd6-39ea-4f0c-af51-ed2aaf1b9d0c"
+ "scene/greenhouse": "74115dd6-39ea-4f0c-af51-ed2aaf1b9d0c",
+ "ui/id_card": "d0ac4282-3fe1-47f3-9a38-0fff004c296a"
 }

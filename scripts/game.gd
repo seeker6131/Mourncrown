@@ -136,6 +136,7 @@ var brawl_times := []
 var steal_cd := {}                  # friend name -> game minute when you may steal again
 var player := {"sex": "male", "outfit": {}, "name": "ผู้เล่น", "tint": 0}
 var log_lines := []
+var citizen := {}                 # game ID card: {"no": "MC-1234-5678", "day": day the card was issued}
 
 const FRIEND_AT := 3
 
@@ -608,7 +609,7 @@ func save_game() -> void:
 		"coins": coins, "gold": gold, "social": social, "owned": owned, "tints": tints, "vip": vip_pass,
 		"friends": friends, "acquaint": acquaint, "storage": storage, "plots": plots, "pen_dirt": pen_dirt,
 		"animals": animals, "lotto": lotto_tickets, "lotto_next": lotto_next, "jail": jail_until,
-		"player": player, "log": log_lines, "scale": time_scale, "steal": steal_cd,
+		"player": player, "log": log_lines, "citizen": citizen, "scale": time_scale, "steal": steal_cd,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
@@ -642,6 +643,7 @@ func load_game() -> void:
 	jail_until = d.get("jail", 0.0)
 	player = d.get("player", player)
 	log_lines = d.get("log", [])
+	citizen = d.get("citizen", citizen)
 	time_scale = d.get("scale", 1.0)
 	steal_cd = d.get("steal", {})
 	# catch up for the time the game was closed (at most one game day)
@@ -676,6 +678,7 @@ func _defaults() -> void:
 	tints = [0]
 	player = {"sex": "male", "outfit": Catalog.default_outfit("male"), "name": "ผู้เล่น", "tint": 0}
 	log_lines = []
+	citizen = {"no": "MC-%04d-%04d" % [randi() % 10000, randi() % 10000], "day": day()}
 
 func reset_game() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))

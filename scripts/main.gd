@@ -501,6 +501,10 @@ func _unhandled_input(e: InputEvent) -> void:
 	if not pressed or fishing or hud.joystick.held():
 		return
 	var p: Vector2 = get_canvas_transform().affine_inverse() * e.position
+	if player.visible and Rect2(player.position.x - 13, player.position.y - 50, 26, 52).has_point(p):
+		hud.open_id_card()
+		get_viewport().set_input_as_handled()
+		return
 	var who := _npc_at(p)
 	if who:
 		hud.open_person_menu(who)

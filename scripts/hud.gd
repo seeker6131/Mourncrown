@@ -10,7 +10,7 @@ var root: Control
 var chat_edit: LineEdit
 var coin_lbl: Label
 var gold_lbl: Label
-var charm_lbl: Label
+var id_card: Control
 var clock_lbl: Label
 var toast_lbl: Label
 var emote_box: HBoxContainer
@@ -52,9 +52,6 @@ func _ready() -> void:
 	root.add_child(money)
 	coin_lbl = _money(money, "ui_icon_coin_normal")
 	gold_lbl = _money(money, "ui_icon_gold_normal")
-	charm_lbl = _outlined(Label.new(), 11, "#ff7b8a")
-	charm_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	money.add_child(charm_lbl)
 
 	# --- zone + clock (top right) ---
 	clock_lbl = _outlined(Label.new(), 10, "#ffffff")
@@ -151,6 +148,8 @@ func _ready() -> void:
 
 	wardrobe = _build_wardrobe()
 	root.add_child(wardrobe)
+	id_card = _build_id_card()
+	root.add_child(id_card)
 	map_panel = _build_map()
 	root.add_child(map_panel)
 	sheet = _build_sheet()
@@ -189,7 +188,6 @@ func typing() -> bool:
 func refresh_money() -> void:
 	coin_lbl.text = str(Game.coins)
 	gold_lbl.text = str(Game.gold)
-	charm_lbl.text = "เสน่ห์ %d" % Game.charm()
 
 func show_toast(t: String) -> void:
 	toast_lbl.text = t
@@ -201,6 +199,8 @@ func show_toast(t: String) -> void:
 	_toast_tw.tween_property(toast_lbl, "modulate:a", 0.0, 0.6)
 
 func close_panels() -> void:
+	if id_card:
+		id_card.visible = false
 	if sheet.visible or wardrobe.visible or map_panel.visible:
 		Sfx.play("close", -4.0)
 	close_person_menu()
@@ -1351,6 +1351,76 @@ func _open_wardrobe() -> void:
 	if wardrobe.visible:
 		_name_edit.text = main.player.display_name
 		_sync_wardrobe()
+
+# ================================================================ ID card (tap yourself)
+
+const CARD_SCALE := 2                 # the generated card is 114x78, shown at 2x so pixels stay sharp
+var _card_photo: Avatar
+var _card_lines: Label
+var _card_opened := 0
+
+func _build_id_card() -> Control:
+	var shade := Control.new()        # tap anywhere to close
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_STOP
+	shade.visible = false
+	shade.gui_input.connect(func(e):
+		# the tap that opened the card also arrives here as a mouse click: ignore the first moment
+		if (e is InputEventMouseButton or e is InputEventScreenTouch) and e.pressed and Time.get_ticks_msec() - _card_opened > 300:
+			Sfx.play("close", -4.0)
+			shade.visible = false)
+	var t := Catalog.ui("ui_id_card_normal")
+	var sz := t.get_size() * CARD_SCALE
+	var card := TextureRect.new()
+	card.texture = t
+	card.stretch_mode = TextureRect.STRETCH_SCALE
+	card.set_anchors_preset(Control.PRESET_CENTER)
+	card.offset_left = -sz.x / 2
+	card.offset_top = -sz.y / 2
+	card.offset_right = sz.x / 2
+	card.offset_bottom = sz.y / 2
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shade.add_child(card)
+	var title := _outlined(Label.new(), 10, "#ffffff")
+	title.text = "บัตรประชาชน เมือง Mourncrown"
+	title.position = Vector2(10, 17)
+	title.size = Vector2(sz.x - 20, 20)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	card.add_child(title)
+	# photo: the live character, head and shoulders inside the frame (inner frame 13..32, 26..44 in the source)
+	var photo := Control.new()
+	photo.position = Vector2(13, 26) * CARD_SCALE
+	photo.size = Vector2(20, 19) * CARD_SCALE
+	photo.clip_contents = true
+	card.add_child(photo)
+	_card_photo = Avatar.new()
+	_card_photo.position = Vector2(photo.size.x / 2, 60)
+	_card_photo.scale = Vector2(1.2, 1.2)
+	photo.add_child(_card_photo)
+	_card_lines = Label.new()
+	_card_lines.position = Vector2(46, 27) * CARD_SCALE
+	_card_lines.size = Vector2(58, 41) * CARD_SCALE
+	_card_lines.add_theme_font_size_override("font_size", 9)
+	_card_lines.add_theme_color_override("font_color", Color("#4a3e4e"))
+	_card_lines.add_theme_constant_override("line_spacing", -2)
+	_card_lines.clip_text = true
+	card.add_child(_card_lines)
+	return shade
+
+func open_id_card() -> void:
+	close_panels()
+	var pl: Avatar = main.player
+	_card_photo.setup(pl.sex, pl.outfit.duplicate(), "", pl.hair_tint)
+	_card_photo.tag = ""
+	_card_photo.set_motion("south", false)
+	if Game.citizen.is_empty():
+		Game.citizen = {"no": "MC-%04d-%04d" % [randi() % 10000, randi() % 10000], "day": Game.day()}
+	_card_lines.text = "ชื่อ  %s\nเพศ  %s\nเลขที่  %s\nที่อยู่  ชานเมือง\nออกบัตร  วันที่ %d\nสถานะ  %s" % [
+		pl.display_name, "ชาย" if pl.sex == "male" else "หญิง", Game.citizen.no,
+		int(Game.citizen.day), "พลเมือง VIP" if Game.vip_pass else "พลเมือง"]
+	Sfx.play("open", -4.0)
+	_card_opened = Time.get_ticks_msec()
+	id_card.visible = true
 
 # ================================================================ map (travel)
 
