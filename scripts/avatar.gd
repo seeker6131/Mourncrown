@@ -139,6 +139,11 @@ func show_fx(kind: String, secs := 3.0) -> void:
 
 ## Show a chat bubble above the head, in the style the character wears (outfit "bubble"), with its sparkles
 func say(text: String, secs := 4.0) -> void:
+	var me: bool = get_parent() != null and get_parent().get_parent() != null and get_parent().get_parent().get("player") == self
+	if me:
+		Sfx.play("send", -4.0)
+	elif is_inside_tree() and get_viewport().get_visible_rect().has_point(get_global_transform_with_canvas().origin):
+		Sfx.play("bubble", -8.0, 0.12)
 	if _bubble and is_instance_valid(_bubble):
 		_bubble.queue_free()
 	var style: Dictionary = Catalog.bubbles.get(outfit.get("bubble", ""), {})

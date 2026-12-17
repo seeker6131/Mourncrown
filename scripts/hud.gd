@@ -201,6 +201,8 @@ func show_toast(t: String) -> void:
 	_toast_tw.tween_property(toast_lbl, "modulate:a", 0.0, 0.6)
 
 func close_panels() -> void:
+	if sheet.visible or wardrobe.visible or map_panel.visible:
+		Sfx.play("close", -4.0)
 	close_person_menu()
 	wardrobe.visible = false
 	map_panel.visible = false
@@ -245,6 +247,7 @@ func _build_person_menu() -> void:
 
 func open_person_menu(n: Avatar) -> void:
 	close_panels()
+	Sfx.play("menu")
 	_menu_npc = n
 	_refresh_person_menu()
 	person_menu.visible = true
@@ -321,6 +324,8 @@ func use_spot() -> void:
 	var sp: Array = main.spot
 	if sp.is_empty():
 		return
+	if sp[1] in ["shop_clothes", "salon", "vip_shop", "bait_shop", "farm_shop"]:
+		Sfx.play("shop", -6.0)
 	match sp[1]:
 		"shop_clothes": open_sheet("ร้านเสื้อผ้า (เหรียญ)", _build_clothes_shop.bind(["top", "bottom", "shoes", "hat", "glasses", "back", "bubble"], false))
 		"salon": open_sheet("ร้านทำผม", _build_salon)
@@ -373,6 +378,8 @@ func open_sheet(title: String, builder: Callable, live := false) -> void:
 	_sheet_title.text = title
 	_sheet_builder = builder
 	_sheet_auto = 1.0 if live else 0.0
+	if not sheet.visible:
+		Sfx.play("open", -4.0)
 	sheet.visible = true
 	_sheet_scroll.scroll_vertical = 0
 	refresh_sheet()
@@ -478,12 +485,14 @@ func _wear(id: String) -> void:
 	var pl: Avatar = main.player
 	pl.outfit[Catalog.slot_of(id)] = id
 	pl.refresh()
+	Sfx.play("wear")
 	main.save_player()
 	refresh_money()
 
 func _take_off(slot: String) -> void:
 	main.player.outfit.erase(slot)
 	main.player.refresh()
+	Sfx.play("wear")
 	main.save_player()
 	refresh_money()
 
@@ -596,6 +605,7 @@ func _greet(n: Avatar) -> void:
 
 func _ask_friend(n: Avatar) -> void:
 	if Game.add_friend(n.display_name):
+		Sfx.play("friend")
 		n.say("ได้เลย เป็นเพื่อนกันนะ!")
 		show_toast("%s เป็นเพื่อนแล้ว" % n.display_name)
 
@@ -613,6 +623,17 @@ func _build_settings(box: Control) -> void:
 		b.disabled = Game.time_scale == v
 		sp.add_child(b)
 	box.add_child(sp)
+	_row(box, null, "เสียงเอฟเฟกต์: " + ("เปิด" if Sfx.enabled else "ปิด"), [["ปิดเสียง" if Sfx.enabled else "เปิดเสียง", func(): Sfx.enabled = not Sfx.enabled; Sfx.save_settings(); refresh_sheet()]])
+	var vol := HBoxContainer.new()
+	var vl := Label.new()
+	vl.text = "ความดัง %d%%" % int(Sfx.volume * 100)
+	vol.add_child(vl)
+	for v in [0.3, 0.6, 1.0]:
+		var val: float = v
+		var vb := _text_button("%d%%" % int(v * 100), func(): Sfx.volume = val; Sfx.save_settings(); Sfx.play("tap"); refresh_sheet())
+		vb.disabled = is_equal_approx(Sfx.volume, v)
+		vol.add_child(vb)
+	box.add_child(vol)
 	_row(box, null, "บันทึกเกม", [["บันทึก", func(): main.save_player(); show_toast("บันทึกแล้ว")]])
 	_row(box, null, "เริ่มเกมใหม่ (ลบเซฟ)", [["ลบเซฟ", _confirm_reset]])
 	_note(box, "เฟส 0: เล่นออฟไลน์คนเดียว ตัวละครอื่นเป็น NPC  ภาพฟาร์ม สัตว์ ปลา และฉากใหม่เป็นภาพชั่วคราว")
@@ -815,8 +836,8 @@ func farm_tap(i: int) -> void:
 
 func _apply_tool(i: int) -> void:
 	match farm_tool:
-		"plant": Game.plant(i, seed_crop)
-		"water": Game.water(i)
+		"plant": Game.plant(i, seed_crop); Sfx.play("plant")
+		"water": Game.water(i); Sfx.play("water", -4.0)
 		"spray": Game.spray(i)
 		"clean": Game.clean_plot(i)
 		"fert": Game.fertilize(i)
@@ -825,6 +846,7 @@ func _apply_tool(i: int) -> void:
 			if Game.plot_ready(p):
 				var name: String = Game.CROPS[p.crop].name
 				var n := Game.harvest(i)
+				Sfx.play("harvest")
 				show_toast("เก็บ%sได้ %d" % [name, n])
 			elif p.crop != "" and Game.plot_stage(p) == 4 and p.quality <= 0.0:
 				Game.clear_plot(i)
@@ -976,6 +998,7 @@ func _fish_cast() -> void:
 	if not main.start_fishing():
 		return
 	_fish_state = "wait"
+	Sfx.play("cast")
 	_fish_t = randf_range(2.0, 5.0)
 	fish_box.visible = true
 	_fish_bar.get_parent().visible = false
@@ -992,6 +1015,7 @@ func _fish_process(delta: float) -> void:
 				_fish_state = "bite"
 				_fish_t = 1.2
 				_fish_label.text = "ปลากินเบ็ด! กดดึงเร็ว!"
+				Sfx.play("bite")
 				main.bobber_bite(true)
 		"bite":
 			if _fish_t <= 0.0:
@@ -1022,6 +1046,7 @@ func _fish_pull() -> void:
 			if _fish_pos >= _fish_zone and _fish_pos <= _fish_zone + 0.18:
 				var f := Game.roll_fish()
 				Game.add_item(f, 1)
+				Sfx.play("catch")
 				_fish_end("ได้%s! (ขายได้ %d)" % [Game.item_name(f), Game.ITEMS[f].sell])
 				main.player.say("ได้%sแล้ว!" % Game.item_name(f))
 			else:
@@ -1030,6 +1055,8 @@ func _fish_pull() -> void:
 			_fish_end("ดึงเร็วไป ปลาตกใจหนี")
 
 func _fish_end(msg: String) -> void:
+	if not msg.begins_with("ได้"):
+		Sfx.play("miss")
 	_fish_state = ""
 	show_toast(msg)
 	fish_box.visible = false

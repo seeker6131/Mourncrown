@@ -7471,6 +7471,266 @@
      "path": "assets/sprites/zones/zone_vip_mid.png"
     }
    }
+  },
+  {
+   "id": "sfx_atm",
+   "type": "audio",
+   "source": "cc0 (see assets/audio/CREDITS.md)",
+   "files": {
+    "default": {
+     "path": "assets/audio/sfx/sfx_atm.ogg"
+    }
+   }
+  },
+  {
+   "id": "sfx_bite",
+   "type": "audio",
+   "source": "cc0 (see assets/audio/CREDITS.md)",
+   "files": {
+    "default": {
+     "path": "assets/audio/sfx/sfx_bite.ogg"
+    }
+   }
+  },
+  {
+   "id": "sfx_bubble",
+   "type": "audio",
+   "source": "cc0 (see assets/audio/CREDITS.md)",
+   "files": {
+    "default": {
+     "path": "assets/audio/sfx/sfx_bubble.ogg"
+    }
+   }
+  },
+  {
+   "id": "sfx_cast",
+   "type": "audio",
+   "source": "cc0 (see assets/audio/CREDITS.md)",
+   "files": {
+    "default": {
+     "path": "assets/audio/sfx/sfx_cast.ogg"
+    }
+   }
+  },
+  {
+   "id": "sfx_catch",
+   "type": "audio",
+   "source": "cc0 (see assets/audio/CREDITS.md)",
+   "files": {
+    "default": {
+     "path": "assets/audio/sfx/sfx_catch.ogg"
+    }
+   }
+  },
+  {
+   "id": "sfx_close",
+   "type": "audio",
+   "source": "cc0 (see assets/audio/CREDITS.md)",
+   "files": {
+    "default": {
+     "path": "assets/audio/sfx/sfx_close.ogg"
+    }
+   }
+  },
+  {
+   "id": "sfx_coin",
+   "type": "audio",
+   "source": "cc0 (see assets/audio/CREDITS.md)",
+   "files": {
+    "default": {
+     "path": "assets/audio/sfx/sfx_coin.ogg"
+    }
+   }
+  },
+  {
+   "id": "sfx_emote",
+   "type": "audio",
+   "source": "cc0 (see assets/audio/CREDITS.md)",
+   "files": {
+    "default": {
+     "path": "assets/audio/sfx/sfx_emote.ogg"
+    }
+   }
+  },
+  {
+   "id": "sfx_error",
+   "type": "audio",
+   "source": "cc0 (see assets/audio/CREDITS.md)",
+   "files": {
+    "default": {
+     "path": "assets/audio/sfx/sfx_error.ogg"
+    }
+   }
+  },
+  {
+   "id": "sfx_friend",
+   "type": "audio",
+   "source": "cc0 (see assets/audio/CREDITS.md)",
+   "files": {
+    "default": {
+     "path": "assets/audio/sfx/sfx_friend.ogg"
+    }
+   }
+  },
+  {
+   "id": "sfx_harvest",
+   "type": "audio",
+   "source": "cc0 (see assets/audio/CREDITS.md)",
+   "files": {
+    "default": {
+     "path": "assets/audio/sfx/sfx_harvest.ogg"
+    }
+   }
+  },
+  {
+   "id": "sfx_jail",
+   "type": "audio",
+   "source": "cc0 (see assets/audio/CREDITS.md)",
+   "files": {
+    "default": {
+     "path": "assets/audio/sfx/sfx_jail.ogg"
+    }
+   }
+  },
+  {
+   "id": "sfx_menu",
+   "type": "audio",
+   "source": "cc0 (see assets/audio/CREDITS.md)",
+   "files": {
+    "default": {
+     "path": "assets/audio/sfx/sfx_menu.ogg"
+    }
+   }
+  },
+  {
+   "id": "sfx_miss",
+   "type": "audio",
+   "source": "cc0 (see assets/audio/CREDITS.md)",
+   "files": {
+    "default": {
+     "path": "assets/audio/sfx/sfx_miss.ogg"
+    }
+   }
+  },
+  {
+   "id": "sfx_open",
+   "type": "audio",
+   "source": "cc0 (see assets/audio/CREDITS.md)",
+   "files": {
+    "default": {
+     "path": "assets/audio/sfx/sfx_open.ogg"
+    }
+   }
+  },
+  {
+   "id": "sfx_plant",
+   "type": "audio",
+   "source": "cc0 (see assets/audio/CREDITS.md)",
+   "files": {
+    "default": {
+     "path": "assets/audio/sfx/sfx_plant.ogg"
+    }
+   }
+  },
+  {
+   "id": "sfx_punch",
+   "type": "audio",
+   "source": "cc0 (see assets/audio/CREDITS.md)",
+   "files": {
+    "default": {
+     "path": "assets/audio/sfx/sfx_punch.ogg"
+    }
+   }
+  },
+  {
+   "id": "sfx_purchase",
+   "type": "audio",
+   "source": "cc0 (see assets/audio/CREDITS.md)",
+   "files": {
+    "default": {
+     "path": "assets/audio/sfx/sfx_purchase.ogg"
+    }
+   }
+  },
+  {
+   "id": "sfx_reward",
+   "type": "audio",
+   "source": "cc0 (see assets/audio/CREDITS.md)",
+   "files": {
+    "default": {
+     "path": "assets/audio/sfx/sfx_reward.ogg"
+    }
+   }
+  },
+  {
+   "id": "sfx_send",
+   "type": "audio",
+   "source": "cc0 (see assets/audio/CREDITS.md)",
+   "files": {
+    "default": {
+     "path": "assets/audio/sfx/sfx_send.ogg"
+    }
+   }
+  },
+  {
+   "id": "sfx_shop",
+   "type": "audio",
+   "source": "cc0 (see assets/audio/CREDITS.md)",
+   "files": {
+    "default": {
+     "path": "assets/audio/sfx/sfx_shop.ogg"
+    }
+   }
+  },
+  {
+   "id": "sfx_splash",
+   "type": "audio",
+   "source": "cc0 (see assets/audio/CREDITS.md)",
+   "files": {
+    "default": {
+     "path": "assets/audio/sfx/sfx_splash.ogg"
+    }
+   }
+  },
+  {
+   "id": "sfx_tap",
+   "type": "audio",
+   "source": "cc0 (see assets/audio/CREDITS.md)",
+   "files": {
+    "default": {
+     "path": "assets/audio/sfx/sfx_tap.ogg"
+    }
+   }
+  },
+  {
+   "id": "sfx_travel",
+   "type": "audio",
+   "source": "cc0 (see assets/audio/CREDITS.md)",
+   "files": {
+    "default": {
+     "path": "assets/audio/sfx/sfx_travel.ogg"
+    }
+   }
+  },
+  {
+   "id": "sfx_water",
+   "type": "audio",
+   "source": "cc0 (see assets/audio/CREDITS.md)",
+   "files": {
+    "default": {
+     "path": "assets/audio/sfx/sfx_water.ogg"
+    }
+   }
+  },
+  {
+   "id": "sfx_wear",
+   "type": "audio",
+   "source": "cc0 (see assets/audio/CREDITS.md)",
+   "files": {
+    "default": {
+     "path": "assets/audio/sfx/sfx_wear.ogg"
+    }
+   }
   }
  ],
  "layer_order": [

@@ -163,21 +163,25 @@ func can_pay(cur: String, amount: int) -> bool:
 func pay(cur: String, amount: int) -> bool:
 	if not can_pay(cur, amount):
 		toast.emit("เหรียญไม่พอ" if cur == "coins" else "โกลด์ไม่พอ")
+		Sfx.play("error")
 		return false
 	if cur == "coins":
 		coins -= amount
 	else:
 		gold -= amount
+	Sfx.play("purchase", -3.0)
 	changed.emit()
 	return true
 
 func earn(amount: int) -> void:
 	coins += amount
+	Sfx.play("coin")
 	changed.emit()
 
 ## ATM (phase 0: top-up is free, for testing only; no real money)
 func atm_topup() -> void:
 	gold += 10
+	Sfx.play("atm")
 	changed.emit()
 	toast.emit("เติมโกลด์ +10 (ทดลองฟรีในเฟส 0)")
 
@@ -489,6 +493,7 @@ func _draw_lotto() -> void:
 	if lotto_tickets.size() > 0:
 		if won > 0:
 			earn(won)
+			Sfx.play("reward")
 			toast.emit("หวยออก %02d ถูกรางวัล %d เหรียญ!" % [lotto_last, won])
 		else:
 			toast.emit("หวยออก %02d ไม่ถูกรางวัล" % lotto_last)

@@ -262,3 +262,11 @@ Actual cost: the 36 pieces took $1.82 → about $0.0084 per generation (more tha
 - **ฟองแชท** 10 แบบ + อนุภาคฟุ้งฟิ้ง 10 แบบ (`tools/build_bubbles.py` → `assets/bubbles.json`)
 - **ตกปลา**: เบ็ด (pixen) ถือติดตัวละคร, สายเบ็ด, แถบมิเตอร์/โซน/ตัวชี้ (pixen), ปลากระโดด `animate_image` 64x64 9 เฟรม (job c6ced41c) → `fish/fish_jump.png`
 - **เสียง**: ยังไม่มี — `create_sound_effect` ต้องใช้ tier 2, Kenney บล็อกการดาวน์โหลดอัตโนมัติ (403)
+
+## เสียง (2026-12-17)
+
+- PixelLab ทำเสียงไม่ได้ (ต้องใช้ Tier 2) และ kenney.nl บล็อกการดาวน์โหลดอัตโนมัติ (403)
+- ใช้แพ็กเสียง CC0 2 ชุดจาก npm แทน 26 เสียง (ดู `assets/audio/CREDITS.md`)
+- ระบบเสียงอยู่ที่ `scripts/sfx.gd` (autoload `Sfx`):
+  - ทุกปุ่มมีเสียงกดอัตโนมัติ
+  - เปิด/ปิดเสียงและปรับความดังได้ในหน้าตั้งค่า

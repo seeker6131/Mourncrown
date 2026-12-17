@@ -132,6 +132,7 @@ func travel(to: String) -> void:
 		return
 	stop_fishing()
 	hud.close_panels()
+	Sfx.play("travel", -2.0)
 	var tw := create_tween()
 	tw.tween_property(_fade, "modulate:a", 1.0, 0.25)
 	await tw.finished
@@ -240,7 +241,10 @@ func _add_fish_jumper() -> void:
 		fish.position = Vector2(x - 32, GROUND_TOP - 12 - 64 + randf_range(-4, 6))
 		fish.flip_h = randf() < 0.5
 		fish.visible = true
-		fish.play("jump"))
+		fish.play("jump")
+		var cam_x := get_viewport().get_canvas_transform().affine_inverse().origin.x
+		if absf(x - (cam_x + 320.0)) < 360.0:      # only when the leap is on screen
+			Sfx.play("splash", -10.0, 0.1))
 	t.start()
 
 func _add_layer(t: Texture2D, scroll: Vector2, bottom_y: int, parent: Node = null) -> void:
@@ -540,6 +544,7 @@ func player_say(text: String) -> void:
 
 func player_emote(kind: String) -> void:
 	player.show_fx(kind)
+	Sfx.play("emote")
 
 func near_npcs(max_d: float) -> Array:
 	var out := []
@@ -614,6 +619,8 @@ func start_brawl(foe: Avatar = null) -> void:
 	cloud.position = mid + Vector2(0, -28)
 	world.add_child(cloud)
 	cloud.play()
+	for k in 5:
+		get_tree().create_timer(0.15 + k * 0.45).timeout.connect(func(): Sfx.play("punch", -2.0, 0.15))
 	await get_tree().create_timer(2.4).timeout
 	cloud.queue_free()
 	player.visible = true
@@ -633,6 +640,7 @@ func start_brawl(foe: Avatar = null) -> void:
 		await get_tree().create_timer(1.5).timeout
 		hud.show_toast("ทะเลาะวิวาทบ่อยเกินไป ถูกส่งเข้าห้องกรง %d วินาที" % int(Game.JAIL_SECS))
 		travel("jail")
+		Sfx.play("jail")
 
 func _on_jail_changed() -> void:
 	if not Game.is_jailed() and zone == "jail":

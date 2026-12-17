@@ -40,3 +40,7 @@
 - `assets/generation_log.md` บันทึกการเจนภาพทุกชิ้น
 
 ฟอนต์ Noto Sans Thai ใช้สัญญาอนุญาต SIL OFL 1.1 (`assets/fonts/OFL.txt`)
+
+## เสียง
+
+เสียงเอฟเฟกต์เป็น CC0 ทั้งหมด (ที่มาอยู่ใน `assets/audio/CREDITS.md`) เล่นผ่าน autoload `Sfx` (`scripts/sfx.gd`) เปิด/ปิดและปรับความดังได้ในหน้าตั้งค่า

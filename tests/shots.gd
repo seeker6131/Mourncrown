@@ -236,4 +236,7 @@ func _run() -> void:
 	hud.open_sheet("ร้านเสื้อผ้า (เหรียญ)", hud._build_clothes_shop.bind(["top", "bottom", "shoes"], false))
 	await wait(0.3)
 	await shot("23_portrait_shop")
+	var btns: Array = hud.find_children("*", "BaseButton", true, false)
+	print("buttons with tap sound: ", btns.filter(func(b): return b.pressed.get_connections().size() > 1).size(), "/", btns.size())
+	print("sfx played: ", Sfx.played)
 	get_tree().quit()
