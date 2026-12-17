@@ -1540,7 +1540,7 @@ func open_id_card() -> void:
 
 # ================================================================ travel (map button, bus stop, walking into a screen edge)
 
-const ZONE_ORDER := ["downtown", "park", "fishing", "farm", "suburb", "vip"]
+const ZONE_ORDER := ["plaza", "downtown", "park", "fishing", "farm", "suburb", "vip", "immigration"]
 const THUMB := Vector2(160, 90)     # zone_thumb_*.png, made by tools/build_thumbs.py from the scene layers
 const THUMB_SMALL := Vector2(144, 81)   # zone_thumb_*_small.png, so two columns fit a portrait screen
 

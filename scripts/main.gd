@@ -11,7 +11,7 @@ var started := false          # false while the start screen is up
 var start_screen: CanvasLayer
 var _edge_armed := true      # walking into the left/right edge opens the map picker once
 var walk_max := WALK_MAX_Y
-const WORLD_W := 1280            # each zone is two 640 px screens wide
+var world_w := 1280            # most zones are two 640 px screens wide (the plaza is four)
 const SPEED := 70.0
 
 const NPC_NAMES := ["มะปราง", "ต้นกล้า", "ข้าวปั้น", "น้ำหวาน", "บอส", "ใบเตย", "ฟ้าใส", "โอ๊ต", "ขนมจีน", "ปลาทู", "แพรวา", "ภูผา"]
@@ -27,26 +27,34 @@ const LINES := {
 
 ## each zone: textures, sky colour, NPC count and the spots the player can use (x positions inside one 640 screen)
 const ZONES := {
-	"downtown": {"name": "ใจกลางเมือง", "main": "zones/zone_downtown_main.png", "ground": "zones/zone_downtown_ground.png", "sky": "#a8e4ff", "far": true, "npcs": 6,
+	"downtown": {"name": "ใจกลางเมือง", "main": "zones/zone_downtown_main.png", "ground": "zones/zone_downtown_ground.png", "sky": "#79a7d8", "far": false, "npcs": 6,
 		"walk_max": 312, "fore_y": 322,
-		"spots": [[96, "shop_clothes", "ร้านเสื้อผ้า"], [280, "atm", "ธนาคาร (ATM)"], [446, "salon", "ร้านทำผม"], [548, "bus", "ป้ายรถเมล์"]]},
-	"park": {"name": "สวนสาธารณะ", "main": "zones/zone_park_main.png", "ground": "zones/zone_park_ground.png", "sky": "#a8e4ff", "far": true, "npcs": 4,
+		"spots": [[86, "shop_clothes", "ร้านเสื้อผ้า"], [246, "atm", "ธนาคาร (ATM)"], [356, "salon", "ร้านทำผม"], [548, "bus", "ป้ายรถเมล์"]]},
+	"park": {"name": "สวนสาธารณะ", "main": "zones/zone_park_main.png", "ground": "zones/zone_park_ground.png", "sky": "#7ba3da", "far": false, "npcs": 4,
 		"walk_max": 310, "fore_y": 342,
-		"spots": [[188, "lotto", "ร้านหวย"], [324, "ox", "โต๊ะ OX"], [97, "bench", "ม้านั่ง"]]},
-	"fishing": {"name": "เขตตกปลา", "main": "zones/zone_fishing_main.png", "ground": "zones/zone_fishing_ground.png", "sky": "#a8e4ff", "far": true, "npcs": 2,
+		"spots": [[146, "lotto", "ร้านหวย"], [525, "ox", "โต๊ะ OX"], [418, "bench", "ม้านั่ง"]]},
+	"fishing": {"name": "เขตตกปลา", "main": "zones/zone_fishing_main.png", "ground": "zones/zone_fishing_ground.png", "sky": "#7fb6e0", "far": false, "npcs": 2,
 		"walk_max": 300, "fore_y": 305,
-		"spots": [[100, "bait_shop", "ร้านเหยื่อ"]]},
-	"farm": {"name": "ฟาร์ม", "main": "zones/zone_farm_main.png", "ground": "zones/zone_farm_ground.png", "sky": "#c8f0ff", "far": false, "npcs": 1,
+		"spots": [[134, "bait_shop", "ร้านเหยื่อ"]]},
+	"farm": {"name": "ฟาร์ม", "main": "zones/zone_farm_main.png", "ground": "zones/zone_farm_ground.png", "sky": "#7aa4df", "far": false, "npcs": 1,
 		"walk_max": 302,
-		"spots": [[255, "farm_shop", "ร้านเมล็ดพันธุ์"], [425, "pen", "คอกสัตว์"]]},
-	"vip": {"name": "ย่านหรู VIP", "main": "zones/zone_vip_main.png", "ground": "zones/zone_vip_ground.png", "sky": "#ffe0c8", "far": true, "npcs": 2,
+		"spots": [[552, "farm_shop", "ร้านเมล็ดพันธุ์"], [425, "pen", "คอกสัตว์"]]},
+	"vip": {"name": "ย่านหรู VIP", "main": "zones/zone_vip_main.png", "ground": "zones/zone_vip_ground.png", "sky": "#7fa2d5", "far": false, "npcs": 2,
 		"walk_max": 312, "fore_y": 325,
-		"spots": [[190, "vip_shop", "บูติก VIP"]]},
-	"suburb": {"name": "ชานเมือง", "main": "zones/zone_suburb_main.png", "ground": "zones/zone_suburb_ground.png", "sky": "#a8e4ff", "far": true, "npcs": 2,
+		"spots": [[138, "vip_shop", "บูติก VIP"]]},
+	"suburb": {"name": "ชานเมือง", "main": "zones/zone_suburb_main.png", "ground": "zones/zone_suburb_ground.png", "sky": "#74a3e0", "far": false, "npcs": 2,
 		"walk_max": 318, "fore_y": 332,
-		"spots": [[480, "house", "บ้านของฉัน"], [76, "bus", "ป้ายรถเมล์"]]},
-	"jail": {"name": "ห้องกรง", "main": "zones/zone_jail_main.png", "ground": "zones/zone_jail_ground.png", "sky": "#8a7f8a", "far": false, "npcs": 1,
+		"spots": [[548, "house", "บ้านของฉัน"], [76, "bus", "ป้ายรถเมล์"]]},
+	"jail": {"name": "ห้องกรง", "main": "zones/zone_jail_main.png", "ground": "zones/zone_jail_ground.png", "sky": "#1a1221", "far": false, "npcs": 1,
 		"walk_max": 302, "spots": []},
+	# new players arrive here (ด่านตรวจคนเข้าเมือง)
+	"immigration": {"name": "ด่าน ตม.", "main": "zones/zone_immigration_main.png", "ground": "zones/zone_immigration_ground.png", "sky": "#77a3e1", "far": false, "npcs": 2,
+		"walk_max": 312, "fore_y": 322,
+		"spots": []},
+	# the big meeting place: four screens wide so a crowd of 100 has room
+	"plaza": {"name": "ลานกลางเมือง", "main": "zones/zone_plaza_main.png", "ground": "zones/zone_plaza_ground.png", "sky": "#74aae0", "far": false, "npcs": 8,
+		"walk_max": 312, "fore_y": 325, "w": 2560,
+		"spots": []},
 }
 const MAP_ZONE := {"zone_downtown": "downtown", "zone_park": "park", "zone_fishing": "fishing", "zone_farm": "farm", "zone_vip": "vip", "zone_suburb": "suburb"}
 
@@ -94,7 +102,7 @@ func _ready() -> void:
 	add_child(front)
 	cam = Camera2D.new()
 	cam.limit_left = 0
-	cam.limit_right = WORLD_W
+	cam.limit_right = world_w
 	add_child(cam)
 	cam.make_current()
 	get_window().size_changed.connect(_on_window_resized)
@@ -197,6 +205,8 @@ func _build_zone(z: String) -> void:
 	RenderingServer.set_default_clear_color(Color(d.sky))
 
 	walk_max = d.get("walk_max", WALK_MAX_Y)
+	world_w = d.get("w", 1280)
+	cam.limit_right = world_w
 	# depth, back to front: far skyline → mid row (back buildings, tree line, sea) → main row → floor
 	# → foreground at the kerb, drawn over the characters
 	if d.far:
@@ -239,7 +249,7 @@ func _build_zone(z: String) -> void:
 		world.add_child(n)
 		var sx: String = ["male", "female"].pick_random()
 		n.setup(sx, Catalog.random_outfit(sx), NPC_NAMES.pick_random(), Catalog.HAIR_TINTS.pick_random() if randf() < 0.3 else Color.WHITE)
-		n.position = Vector2(randf_range(60, WORLD_W - 60), randf_range(WALK_MIN_Y, walk_max))
+		n.position = Vector2(randf_range(60, world_w - 60), randf_range(WALK_MIN_Y, walk_max))
 		if z == "farm":
 			n.position.x = randf_range(630, 770)
 		if z == "jail":
@@ -515,15 +525,15 @@ func _update_player(delta: float) -> void:
 		v = v.limit_length(1.0) if target == null else v.normalized()   # a half-pushed stick walks slower
 		player.position += v * SPEED * (0.6 if Game.hunger <= 0.0 else 1.0) * delta   # starving = slow
 		player.position.y = clamp(player.position.y, WALK_MIN_Y, walk_max)
-		player.position.x = clamp(player.position.x, 16, WORLD_W - 16)
+		player.position.x = clamp(player.position.x, 16, world_w - 16)
 		player.set_motion(_dir_of(v), true)
 		# walk into the left or right edge of the zone: pick where to go
-		var at_edge := (player.position.x <= 16 and v.x < 0) or (player.position.x >= WORLD_W - 16 and v.x > 0)
+		var at_edge := (player.position.x <= 16 and v.x < 0) or (player.position.x >= world_w - 16 and v.x > 0)
 		if at_edge and _edge_armed and zone != "jail":
 			_edge_armed = false
 			target = null
 			hud.open_zone_picker()
-	if not _edge_armed and player.position.x > 60 and player.position.x < WORLD_W - 60:
+	if not _edge_armed and player.position.x > 60 and player.position.x < world_w - 60:
 		_edge_armed = true
 	else:
 		player.set_motion(player.dir, false)
@@ -545,7 +555,7 @@ func _update_npcs(delta: float) -> void:
 				var tx := player.position.x + randf_range(-260, 260)
 				if zone == "farm":
 					tx = randf_range(630, 770)
-				n.set_meta("target", Vector2(clamp(tx, 20, WORLD_W - 20), randf_range(WALK_MIN_Y, walk_max)))
+				n.set_meta("target", Vector2(clamp(tx, 20, world_w - 20), randf_range(WALK_MIN_Y, walk_max)))
 				if randf() < 0.3:
 					n.say(LINES[zone].pick_random())
 			continue
@@ -610,7 +620,7 @@ func tap_at(screen_pos: Vector2) -> bool:
 			if p.distance_to(n.position + Vector2(0, -10)) < 18.0:
 				hud.open_animal(n.get_meta("data"))
 				return true
-	target = Vector2(clamp(p.x, 16, WORLD_W - 16), clamp(p.y, WALK_MIN_Y, walk_max))
+	target = Vector2(clamp(p.x, 16, world_w - 16), clamp(p.y, WALK_MIN_Y, walk_max))
 	return true
 
 # ================================================================ actions called from the HUD
@@ -669,7 +679,7 @@ func brawl_with(foe: Avatar) -> void:
 		start_brawl(foe)
 		return
 	var side := -24.0 if player.position.x < foe.position.x else 24.0
-	target = Vector2(clamp(foe.position.x + side, 16, WORLD_W - 16), foe.position.y)
+	target = Vector2(clamp(foe.position.x + side, 16, world_w - 16), foe.position.y)
 	foe.set_meta("wait", 4.0)
 	_pending_foe = foe
 
@@ -733,7 +743,7 @@ const TRASH := ["trash_paper", "trash_can", "trash_bottle"]
 func _spawn_trash() -> void:
 	var s := Sprite2D.new()
 	s.texture = Catalog.tex(S + "items/item_%s.png" % TRASH.pick_random())
-	s.position = Vector2(randf_range(40, WORLD_W - 40), randf_range(WALK_MIN_Y + 6, walk_max))
+	s.position = Vector2(randf_range(40, world_w - 40), randf_range(WALK_MIN_Y + 6, walk_max))
 	s.offset = Vector2(0, -8)
 	floor_layer.add_child(s)
 	_trash.append(s)

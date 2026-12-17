@@ -3556,7 +3556,11 @@
         }
       },
       "source": "pixellab_pixen",
-      "note": "composed from objects/ by tools/build_pixen_art.py"
+      "note": "composed from objects/ by tools/build_pixen_art.py",
+      "size": [
+        640,
+        216
+      ]
     },
     {
       "id": "zone_fishing_ground",
@@ -3588,7 +3592,11 @@
         }
       },
       "source": "pixellab_pixen",
-      "note": "composed from objects/ by tools/build_pixen_art.py"
+      "note": "composed from objects/ by tools/build_pixen_art.py",
+      "size": [
+        640,
+        216
+      ]
     },
     {
       "id": "zone_jail_bars",
@@ -3636,7 +3644,11 @@
         }
       },
       "source": "pixellab_pixen",
-      "note": "composed from objects/ by tools/build_pixen_art.py"
+      "note": "composed from objects/ by tools/build_pixen_art.py",
+      "size": [
+        640,
+        216
+      ]
     },
     {
       "id": "zone_park_ground",
@@ -3668,7 +3680,11 @@
         }
       },
       "source": "pixellab_pixen",
-      "note": "composed from objects/ by tools/build_pixen_art.py"
+      "note": "composed from objects/ by tools/build_pixen_art.py",
+      "size": [
+        640,
+        216
+      ]
     },
     {
       "id": "zone_suburb_ground",
@@ -3700,7 +3716,11 @@
         }
       },
       "source": "pixellab_pixen",
-      "note": "composed from objects/ by tools/build_pixen_art.py"
+      "note": "composed from objects/ by tools/build_pixen_art.py",
+      "size": [
+        640,
+        216
+      ]
     },
     {
       "id": "zone_vip_ground",
@@ -3732,7 +3752,11 @@
         }
       },
       "source": "pixellab_pixen",
-      "note": "composed from objects/ by tools/build_pixen_art.py"
+      "note": "composed from objects/ by tools/build_pixen_art.py",
+      "size": [
+        640,
+        216
+      ]
     },
     {
       "id": "obj_bench",
@@ -7338,37 +7362,11 @@
       "source": "pixellab",
       "size": [
         640,
-        210
+        216
       ],
       "files": {
         "default": {
           "path": "assets/sprites/zones/zone_downtown_main.png"
-        }
-      }
-    },
-    {
-      "id": "zone_downtown_mid",
-      "source": "pixellab",
-      "size": [
-        640,
-        60
-      ],
-      "files": {
-        "default": {
-          "path": "assets/sprites/zones/zone_downtown_mid.png"
-        }
-      }
-    },
-    {
-      "id": "zone_farm_mid",
-      "source": "pixellab",
-      "size": [
-        640,
-        100
-      ],
-      "files": {
-        "default": {
-          "path": "assets/sprites/zones/zone_farm_mid.png"
         }
       }
     },
@@ -7386,19 +7384,6 @@
       }
     },
     {
-      "id": "zone_fishing_mid",
-      "source": "pixellab",
-      "size": [
-        640,
-        78
-      ],
-      "files": {
-        "default": {
-          "path": "assets/sprites/zones/zone_fishing_mid.png"
-        }
-      }
-    },
-    {
       "id": "zone_park_fore",
       "source": "pixellab",
       "size": [
@@ -7408,19 +7393,6 @@
       "files": {
         "default": {
           "path": "assets/sprites/zones/zone_park_fore.png"
-        }
-      }
-    },
-    {
-      "id": "zone_park_mid",
-      "source": "pixellab",
-      "size": [
-        640,
-        100
-      ],
-      "files": {
-        "default": {
-          "path": "assets/sprites/zones/zone_park_mid.png"
         }
       }
     },
@@ -7438,19 +7410,6 @@
       }
     },
     {
-      "id": "zone_suburb_mid",
-      "source": "pixellab",
-      "size": [
-        640,
-        100
-      ],
-      "files": {
-        "default": {
-          "path": "assets/sprites/zones/zone_suburb_mid.png"
-        }
-      }
-    },
-    {
       "id": "zone_vip_fore",
       "source": "pixellab",
       "size": [
@@ -7460,19 +7419,6 @@
       "files": {
         "default": {
           "path": "assets/sprites/zones/zone_vip_fore.png"
-        }
-      }
-    },
-    {
-      "id": "zone_vip_mid",
-      "source": "pixellab",
-      "size": [
-        640,
-        100
-      ],
-      "files": {
-        "default": {
-          "path": "assets/sprites/zones/zone_vip_mid.png"
         }
       }
     },
@@ -7954,6 +7900,227 @@
       "files": {
         "default": {
           "path": "assets/sprites/ui/zone_thumbs/zone_thumb_vip_small.png"
+        }
+      }
+    },
+    {
+      "id": "zone_immigration_main",
+      "source": "pixellab",
+      "size": [
+        640,
+        216
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/zones/zone_immigration_main.png"
+        }
+      }
+    },
+    {
+      "id": "zone_plaza_main",
+      "source": "pixellab",
+      "size": [
+        1280,
+        216
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/zones/zone_plaza_main.png"
+        }
+      }
+    },
+    {
+      "id": "zone_immigration_ground",
+      "source": "pixellab",
+      "size": [
+        640,
+        148
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/zones/zone_immigration_ground.png"
+        }
+      }
+    },
+    {
+      "id": "zone_immigration_fore",
+      "source": "pixellab",
+      "size": [
+        640,
+        150
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/zones/zone_immigration_fore.png"
+        }
+      }
+    },
+    {
+      "id": "zone_plaza_ground",
+      "source": "pixellab",
+      "size": [
+        640,
+        148
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/zones/zone_plaza_ground.png"
+        }
+      }
+    },
+    {
+      "id": "zone_plaza_fore",
+      "source": "pixellab",
+      "size": [
+        640,
+        150
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/zones/zone_plaza_fore.png"
+        }
+      }
+    },
+    {
+      "id": "zone_thumb_immigration",
+      "source": "composed",
+      "size": [
+        160,
+        90
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/ui/zone_thumbs/zone_thumb_immigration.png"
+        }
+      }
+    },
+    {
+      "id": "zone_thumb_immigration_small",
+      "source": "composed",
+      "size": [
+        144,
+        81
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/ui/zone_thumbs/zone_thumb_immigration_small.png"
+        }
+      }
+    },
+    {
+      "id": "zone_thumb_plaza",
+      "source": "composed",
+      "size": [
+        160,
+        90
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/ui/zone_thumbs/zone_thumb_plaza.png"
+        }
+      }
+    },
+    {
+      "id": "zone_thumb_plaza_small",
+      "source": "composed",
+      "size": [
+        144,
+        81
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/ui/zone_thumbs/zone_thumb_plaza_small.png"
+        }
+      }
+    },
+    {
+      "id": "ui_arrow_normal",
+      "source": "pixellab",
+      "size": [
+        25,
+        26
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/ui/ui_arrow_normal.png"
+        }
+      }
+    },
+    {
+      "id": "obj_ambulance",
+      "source": "pixellab",
+      "size": [
+        128,
+        70
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/objects/obj_ambulance.png"
+        }
+      }
+    },
+    {
+      "id": "fx_zzz",
+      "source": "pixellab",
+      "size": [
+        32,
+        32
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/fx/fx_zzz.png"
+        }
+      }
+    },
+    {
+      "id": "obj_m_immigration",
+      "source": "pixellab",
+      "size": [
+        240,
+        176
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/objects/obj_m_immigration.png"
+        }
+      }
+    },
+    {
+      "id": "obj_f_welcome_arch",
+      "source": "pixellab",
+      "size": [
+        96,
+        96
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/objects/obj_f_welcome_arch.png"
+        }
+      }
+    },
+    {
+      "id": "obj_m_fountain",
+      "source": "pixellab",
+      "size": [
+        92,
+        118
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/objects/obj_m_fountain.png"
+        }
+      }
+    },
+    {
+      "id": "obj_m_stage",
+      "source": "pixellab",
+      "size": [
+        161,
+        134
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/objects/obj_m_stage.png"
         }
       }
     }

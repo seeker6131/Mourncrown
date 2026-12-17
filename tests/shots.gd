@@ -226,6 +226,12 @@ func _run() -> void:
 	await shot("17_vip")
 	await goto("suburb")
 	await shot("18_suburb")
+	await goto("immigration")
+	await shot("18b_immigration")
+	await goto("plaza")
+	main.player.position.x = 1500
+	await wait(0.5)
+	await shot("18c_plaza")
 	# jail: four fights push aggression to 100
 	await goto("downtown")
 	for i in 4:
@@ -289,8 +295,8 @@ func _run() -> void:
 	await shot("26_id_card")
 	hud.close_panels()
 	# walk into the right edge → zone picker
-	main.player.position.x = main.WORLD_W - 40
-	main.target = Vector2(main.WORLD_W + 50, main.player.position.y)
+	main.player.position.x = main.world_w - 40
+	main.target = Vector2(main.world_w + 50, main.player.position.y)
 	await wait(0.8)
 	print("zone picker open: ", hud.map_panel.visible)
 	await shot("27_zone_picker")

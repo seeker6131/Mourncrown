@@ -9,13 +9,15 @@ from PIL import Image
 
 S = "assets/sprites/"
 GROUND_TOP = 213
-ZONES = {  # zone: (sky colour, far skyline?, fore_y)
-    "downtown": ("#a8e4ff", True, 322),
-    "park": ("#a8e4ff", True, 342),
-    "fishing": ("#a8e4ff", True, 305),
-    "farm": ("#c8f0ff", False, None),
-    "vip": ("#ffe0c8", True, 325),
-    "suburb": ("#a8e4ff", True, 332),
+ZONES = {  # zone: (sky colour, far skyline?, fore_y)  -- the backdrops carry their own sky now
+    "downtown": ("#79a7d8", False, 322),
+    "park": ("#7ba3da", False, 342),
+    "fishing": ("#7fb6e0", False, 305),
+    "farm": ("#7aa4df", False, None),
+    "vip": ("#7fa2d5", False, 325),
+    "suburb": ("#74a3e0", False, 332),
+    "immigration": ("#77a3e1", False, 322),
+    "plaza": ("#74aae0", False, 325),
 }
 
 

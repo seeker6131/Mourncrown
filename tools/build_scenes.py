@@ -121,6 +121,10 @@ MAIN = {
     "vip": ([("palm", 36), ("m_boutique", 190), ("m_jewel", 400), ("rope", 500), ("palm", 604)], None),
     "suburb": ([("m_house1", 120), ("m_house2", 300), ("m_house3", 480), ("bush", 600)], "fence"),
     "jail": ([("jail_window", 145, 70), ("bench", 340), ("clock", 493, 90), ("jail_window", 590, 70)], "jailwall"),
+    # new players arrive here: the checkpoint building, a flower arch toward the road out
+    "immigration": ([("tree", 30), ("m_immigration", 230), ("bush", 400), ("f_welcome_arch", 520), ("tree", 610)], None),
+    # the big meeting place (4 screens wide): this 640 px row repeats along it
+    "plaza": ([("tree", 26), ("bench", 104), ("m_fountain", 230), ("bench", 352), ("m_stage", 500), ("tree", 614)], None),
 }
 FORE = {   # standing on the kerb line (bottom of the image)
     "downtown": [("f_streettree", 30), ("lamp", 200), ("f_hydrant", 232), ("lamp", 370), ("m_busstop", 548)],
@@ -128,9 +132,11 @@ FORE = {   # standing on the kerb line (bottom of the image)
     "fishing": [("f_barrels", 40), ("lamp", 250), ("f_barrels", 420), ("lamp", 600)],
     "vip": [("lamp", 80), ("f_planter", 300), ("lamp", 470), ("f_planter", 600)],
     "suburb": [("m_busstop", 76), ("lamp", 210), ("f_mailbox", 536), ("lamp", 380), ("f_streettree", 610)],
+    "immigration": [("lamp", 120), ("f_planter", 330), ("lamp", 560)],
+    "plaza": [("lamp", 60), ("f_hedge", 330), ("lamp", 600)],
 }
 MID = {"downtown": "b_city_mid", "park": "b_treeline", "farm": "b_treeline", "fishing": "b_sea",
-       "vip": "b_vip_mid", "suburb": "b_roofs"}
+       "vip": "b_vip_mid", "suburb": "b_roofs", "immigration": "b_city_mid", "plaza": "b_city_mid"}
 MID_CROP = {"b_city_mid": 40, "b_sea": 22}   # rows from the top to drop (stray letters the model added)
 
 
@@ -141,21 +147,30 @@ def sea_and_boats(img):
         img.alpha_composite(o, (cx - o.width // 2, LAYER_H - 48 + sink + 12 - o.height))
 
 
-for z, (items, under) in MAIN.items():
-    u = {"sea_and_boats": sea_and_boats, None: None}.get(under, None) if under in ("sea_and_boats", None) else strip(under)
-    save(layer(items, u), "zones/zone_%s_main.png" % z)
+# each zone's back row is one generated front-view street scene, made as 320x216 halves
+# (bd_<zone>_a.png, _b.png ...) placed side by side; the plaza has four (1280 px wide)
+BACKDROP_H = 216
+for z in ("downtown", "park", "fishing", "farm", "vip", "suburb", "jail", "immigration", "plaza"):
+    parts = [Image.open(os.path.join(SRC, "bd_%s_%s.png" % (z, k))).convert("RGBA")
+             for k in "abcd" if os.path.exists(os.path.join(SRC, "bd_%s_%s.png" % (z, k)))]
+    img = Image.new("RGBA", (sum(p.width for p in parts), BACKDROP_H))
+    x = 0
+    for p in parts:
+        img.alpha_composite(p, (x, 0))
+        x += p.width
+    save(img, "zones/zone_%s_main.png" % z)
 for z, items in FORE.items():
     img = Image.new("RGBA", (LAYER_W, 150), (0, 0, 0, 0))
     for name, cx in items:
         o = OBJ[name]
         img.alpha_composite(o, (max(0, min(LAYER_W - o.width, cx - o.width // 2)), 150 - o.height))
     save(img, "zones/zone_%s_fore.png" % z)
-for z, b in MID.items():
-    im = snap(Image.open(os.path.join(SRC, b + ".png")))
-    cut = MID_CROP.get(b, 0)
-    if cut:
-        im = im.crop((0, cut, im.width, im.height))
-    save(im, "zones/zone_%s_mid.png" % z)
+# the old mid layers (skyline / tree line behind the row) are gone: every backdrop has its own sky
+for z in MID:
+    f = os.path.join(SPR, "zones/zone_%s_mid.png" % z)
+    for g in (f, f + ".import"):
+        if os.path.exists(g):
+            os.remove(g)
 
 def widen(img, rows):
     """stack bands of a generated floor (y0, y1) top to bottom: used to make the sidewalk wider by
@@ -175,3 +190,7 @@ for z in ("downtown", "park", "farm", "fishing", "vip", "suburb", "jail"):
     if z == "suburb":     # sidewalk 0-75, kerb 75-90, road below
         g = widen(g, [(0, 75), (38, 75), (75, 90), (100, 121)])
     save(g, "zones/zone_%s_ground.png" % z)
+# the new zones reuse generated floors: the checkpoint sits on the city sidewalk, the plaza on the VIP paving
+import shutil
+shutil.copy(os.path.join(SPR, "zones/zone_downtown_ground.png"), os.path.join(SPR, "zones/zone_immigration_ground.png"))
+shutil.copy(os.path.join(SPR, "zones/zone_vip_ground.png"), os.path.join(SPR, "zones/zone_plaza_ground.png"))
