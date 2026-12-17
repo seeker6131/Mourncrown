@@ -110,3 +110,19 @@ for z, seed in (('vip', 1), ('suburb', 2), ('jail', 4)):
             d.line([(x0, y0), (x0 + 4, y0 + 3), (x0 + 3, y0 + 7), (x0 + 8, y0 + 9)], fill=dk)
     g.save(R + f'zones/zone_{z}_ground.png')
 print('ok')
+
+# --- virtual joystick (drawn: plain rings in the UI colours)
+def disc(size, r_out, fill, ring=None, hi=None):
+    im = Image.new('RGBA', (size, size)); d = ImageDraw.Draw(im); c = size / 2 - 0.5
+    d.ellipse((c - r_out, c - r_out, c + r_out, c + r_out), fill=OUT)
+    d.ellipse((c - r_out + 1, c - r_out + 1, c + r_out - 1, c + r_out - 1), fill=fill)
+    if ring:
+        r = r_out - 4
+        d.ellipse((c - r, c - r, c + r, c + r), outline=ring)
+    if hi:
+        r = r_out - 3
+        d.arc((c - r, c - r, c + r, c + r), 200, 260, fill=hi)
+    return im
+disc(56, 27, (255, 255, 255, 90), ring=(143, 227, 184, 200)).save(R + 'ui/ui_joystick_base_normal.png')
+disc(24, 11, (143, 227, 184, 255), hi=(225, 255, 238, 255)).save(R + 'ui/ui_joystick_knob_normal.png')
+disc(24, 11, (95, 199, 150, 255), hi=(190, 240, 210, 255)).save(R + 'ui/ui_joystick_knob_pressed.png')

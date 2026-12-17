@@ -58,6 +58,7 @@ var cam: Camera2D
 var target = null
 var hud: Node
 var brawling := false
+var _pending_foe: Avatar   # walking over to fight this one
 var fishing := false
 var spot := []              # the spot the player stands next to: [x, action, label] or []
 
@@ -115,6 +116,7 @@ func _ready() -> void:
 func travel(to: String) -> void:
 	if to == zone or brawling:
 		return
+	_pending_foe = null
 	if Game.is_jailed() and to != "jail":
 		hud.show_toast("ติดกรงอยู่ ออกไม่ได้อีก %d วินาที" % Game.jail_left())
 		return
@@ -366,16 +368,23 @@ func _update_player(delta: float) -> void:
 		if Input.is_physical_key_pressed(KEY_D): v.x += 1
 		if Input.is_physical_key_pressed(KEY_W): v.y -= 1
 		if Input.is_physical_key_pressed(KEY_S): v.y += 1
+		v += hud.joystick.vector
 	if v != Vector2.ZERO:
 		target = null
+		_pending_foe = null
 	elif target != null:
 		var d: Vector2 = target - player.position
 		if d.length() < 2.0:
 			target = null
+			if _pending_foe:
+				var f := _pending_foe
+				_pending_foe = null
+				start_brawl(f)
+				return
 		else:
 			v = d
 	if v.length() > 0.0:
-		v = v.normalized()
+		v = v.limit_length(1.0) if target == null else v.normalized()   # a half-pushed stick walks slower
 		player.position += v * SPEED * delta
 		player.position.y = clamp(player.position.y, WALK_MIN_Y, WALK_MAX_Y)
 		player.position.x = clamp(player.position.x, 16, WORLD_W - 16)
@@ -431,9 +440,15 @@ func _unhandled_input(e: InputEvent) -> void:
 		hud.use_spot()
 		return
 	var pressed: bool = (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT) or (e is InputEventScreenTouch and e.pressed)
-	if not pressed or fishing:
+	if not pressed or fishing or hud.joystick.held():
 		return
-	var p := get_global_mouse_position()
+	var p: Vector2 = get_canvas_transform().affine_inverse() * e.position
+	var who := _npc_at(p)
+	if who:
+		hud.open_person_menu(who)
+		get_viewport().set_input_as_handled()
+		return
+	hud.close_person_menu()
 	if zone == "farm":
 		for i in Game.plots.size():
 			var pp := plot_pos(i)
@@ -489,13 +504,38 @@ func _nearest_npc(max_d: float) -> Avatar:
 			best = n
 	return best
 
-func start_brawl() -> void:
+## the character under a tap (front-most first), or null
+func _npc_at(p: Vector2) -> Avatar:
+	var best: Avatar = null
+	for n in npcs:
+		if n.visible and Rect2(n.position.x - 13, n.position.y - 50, 26, 52).has_point(p):
+			if best == null or n.position.y > best.position.y:
+				best = n
+	return best
+
+## fight a tapped character: walk up to them first if they are not next to you
+func brawl_with(foe: Avatar) -> void:
 	if brawling or fishing:
 		return
 	if zone == "jail":
 		hud.show_toast("อยู่ในกรงแล้ว ใจเย็นๆ")
 		return
-	var foe := _nearest_npc(60.0)
+	if foe.position.distance_to(player.position) <= 50.0:
+		start_brawl(foe)
+		return
+	var side := -24.0 if player.position.x < foe.position.x else 24.0
+	target = Vector2(clamp(foe.position.x + side, 16, WORLD_W - 16), foe.position.y)
+	foe.set_meta("wait", 4.0)
+	_pending_foe = foe
+
+func start_brawl(foe: Avatar = null) -> void:
+	if brawling or fishing:
+		return
+	if zone == "jail":
+		hud.show_toast("อยู่ในกรงแล้ว ใจเย็นๆ")
+		return
+	if foe == null or not is_instance_valid(foe) or not foe.visible:
+		foe = _nearest_npc(60.0)
 	if foe == null:
 		player.say("ไม่มีใครอยู่ใกล้ๆ เลย")
 		return

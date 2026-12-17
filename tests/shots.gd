@@ -19,6 +19,20 @@ func shot(n: String) -> void:
 	img.save_png(OS.get_user_data_dir() + "/shots/" + n + ".png")
 	print("shot ", n, " ", img.get_size())
 
+## send a real touch at a point given in game (content) coordinates
+func _touch(p: Vector2, down: bool) -> void:
+	var e := InputEventScreenTouch.new()
+	e.index = 0
+	e.pressed = down
+	e.position = get_viewport().get_final_transform() * p
+	Input.parse_input_event(e)
+
+func _drag(p: Vector2) -> void:
+	var e := InputEventScreenDrag.new()
+	e.index = 0
+	e.position = get_viewport().get_final_transform() * p
+	Input.parse_input_event(e)
+
 func wait(s: float) -> void:
 	await get_tree().create_timer(s).timeout
 
@@ -29,6 +43,25 @@ func goto(z: String) -> void:
 func _run() -> void:
 	await wait(1.0)
 	await shot("01_downtown")
+	# tap another character (real touch event) → menu over their head
+	var n0 = main.npcs[0]
+	n0.set_meta("wait", 99.0)
+	n0.position = main.player.position + Vector2(80, 0)
+	await wait(0.1)
+	_touch(main.get_viewport().get_canvas_transform() * (n0.position + Vector2(0, -20)), true)
+	await wait(0.3)
+	print("menu open: ", hud.person_menu.visible)
+	await shot("01b_person_menu")
+	hud.close_person_menu()
+	# walk stick: hold right
+	var c: Vector2 = hud.joystick.get_global_rect().get_center()
+	var x0: float = main.player.position.x
+	_touch(c, true)
+	_drag(c + Vector2(30, 0))
+	await wait(0.6)
+	await shot("01c_joystick")
+	_touch(c + Vector2(30, 0), false)
+	print("stick moved player by ", main.player.position.x - x0, " target ", main.target)
 	# clothes shop
 	main.player.position.x = 94
 	await wait(0.2)

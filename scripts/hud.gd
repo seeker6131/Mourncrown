@@ -32,6 +32,11 @@ var _sheet_rows: VBoxContainer
 var _sheet_scroll: ScrollContainer
 var _sheet_builder: Callable
 var _toast_tw: Tween
+var joystick: Joystick
+var person_menu: PanelContainer   # pops up over another character's head when tapped
+var _menu_npc: Avatar
+var _menu_name: Label
+var _menu_btns: HBoxContainer
 
 func _ready() -> void:
 	root = Control.new()
@@ -88,16 +93,24 @@ func _ready() -> void:
 	bar.add_child(_icon_button("map", _open_map))
 	bar.add_child(_icon_button("settings", open_settings))
 
-	# --- action buttons (bottom left): place button, fight, dress up ---
+	# --- walk stick (bottom left) ---
+	joystick = Joystick.new()
+	joystick.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	joystick.offset_left = 6
+	joystick.offset_top = -62
+	joystick.offset_right = 62
+	joystick.offset_bottom = -6
+	root.add_child(joystick)
+
+	# --- action buttons (right of the stick): dress up, place button ---
+	# fighting is in the menu that pops up when you tap another character
 	action_box = HBoxContainer.new()
 	action_box.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	action_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	action_box.offset_left = 4
+	action_box.offset_left = 68
 	action_box.offset_bottom = -10
 	action_box.add_theme_constant_override("separation", 2)
 	root.add_child(action_box)
-	var fight := _text_button("ต่อย!", main.start_brawl)
-	action_box.add_child(fight)
 	action_box.add_child(_text_button("แต่งตัว", _open_wardrobe))
 	spot_btn = _text_button("", use_spot)
 	spot_btn.add_theme_color_override("font_color", Color("#a8304a"))
@@ -131,6 +144,7 @@ func _ready() -> void:
 	chat_edit.text_submitted.connect(_send_chat)
 	root.add_child(chat_edit)
 
+	_build_person_menu()
 	_build_farm_bar()
 	_build_fish_box()
 	_build_jail_box()
@@ -154,6 +168,7 @@ func _process(delta: float) -> void:
 	if jail_box.visible:
 		jail_box.get_child(0).text = "อยู่ในห้องกรง เหลือ %d วินาที" % maxi(0, Game.jail_left())
 	_fish_process(delta)
+	_person_menu_process()
 	if sheet.visible and _sheet_auto > 0.0:
 		_sheet_auto -= delta
 		if _sheet_auto <= 0.0:
@@ -163,7 +178,8 @@ func _process(delta: float) -> void:
 func _layout() -> void:
 	var portrait: bool = get_window().size.y > get_window().size.x
 	# portrait: action buttons go one row above the icon bar
-	action_box.offset_bottom = -56 if portrait else -10
+	action_box.offset_bottom = -66 if portrait else -10
+	action_box.offset_left = 4 if portrait else 68
 	chat_edit.offset_bottom = -96 if portrait else -54
 	emote_box.offset_bottom = -54 if not portrait else -96
 
@@ -185,6 +201,7 @@ func show_toast(t: String) -> void:
 	_toast_tw.tween_property(toast_lbl, "modulate:a", 0.0, 0.6)
 
 func close_panels() -> void:
+	close_person_menu()
 	wardrobe.visible = false
 	map_panel.visible = false
 	sheet.visible = false
@@ -198,6 +215,100 @@ func on_zone_changed() -> void:
 	_fish_state = ""
 	if main.zone == "farm":
 		_update_farm_info()
+
+# ================================================================ tap another character → menu over their head
+
+func _build_person_menu() -> void:
+	person_menu = PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("#fff4e8")
+	sb.border_color = Color("#3b2d3f")
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(4)
+	sb.content_margin_left = 4
+	sb.content_margin_right = 4
+	sb.content_margin_top = 2
+	sb.content_margin_bottom = 3
+	person_menu.add_theme_stylebox_override("panel", sb)
+	person_menu.visible = false
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 2)
+	person_menu.add_child(v)
+	_menu_name = Label.new()
+	_menu_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_menu_name.add_theme_color_override("font_color", Color("#5a4e5e"))
+	v.add_child(_menu_name)
+	_menu_btns = HBoxContainer.new()
+	_menu_btns.add_theme_constant_override("separation", 2)
+	v.add_child(_menu_btns)
+	root.add_child(person_menu)
+
+func open_person_menu(n: Avatar) -> void:
+	close_panels()
+	_menu_npc = n
+	_refresh_person_menu()
+	person_menu.visible = true
+	person_menu.reset_size()
+	_person_menu_process()
+
+func close_person_menu() -> void:
+	if person_menu:
+		person_menu.visible = false
+	_menu_npc = null
+
+func _refresh_person_menu() -> void:
+	var n := _menu_npc
+	var nm: String = n.display_name
+	for c in _menu_btns.get_children():
+		c.queue_free()
+	var friend: bool = Game.friends.has(nm)
+	var pts: int = Game.acquaint.get(nm, 0)
+	_menu_name.text = nm + ("  (เพื่อน)" if friend else "  คุยแล้ว %d/%d" % [pts, Game.FRIEND_AT])
+	_menu_btns.add_child(_menu_button("ทักทาย", _menu_greet))
+	if not friend:
+		var b := _menu_button("ขอเป็นเพื่อน", _menu_friend)
+		b.disabled = pts < Game.FRIEND_AT
+		_menu_btns.add_child(b)
+	var f := _menu_button("ต่อย!", _menu_fight)
+	f.add_theme_color_override("font_color", Color("#a8304a"))
+	_menu_btns.add_child(f)
+	_menu_btns.add_child(_menu_button("ปิด", close_person_menu))
+
+func _menu_button(text: String, cb: Callable) -> Button:
+	var b := _text_button(text, cb)
+	b.theme_type_variation = "SmallButton"
+	return b
+
+func _menu_greet() -> void:
+	if _menu_npc:
+		_greet(_menu_npc)
+		_refresh_person_menu()
+
+func _menu_friend() -> void:
+	if _menu_npc:
+		_ask_friend(_menu_npc)
+		_refresh_person_menu()
+
+func _menu_fight() -> void:
+	var n := _menu_npc
+	close_person_menu()
+	if n:
+		main.brawl_with(n)
+
+## keep the menu over the character's head; close it if they are gone
+func _person_menu_process() -> void:
+	if not person_menu.visible:
+		return
+	var n := _menu_npc
+	if n == null or not is_instance_valid(n) or not n.visible or main.brawling:
+		close_person_menu()
+		return
+	n.set_meta("wait", maxf(n.get_meta("wait", 0.0), 0.5))   # stand still while the menu is open
+	var head: Vector2 = main.get_viewport().get_canvas_transform() * (n.global_position + Vector2(0, -62))
+	var sz := person_menu.get_combined_minimum_size()
+	var vp := root.size
+	person_menu.size = sz
+	person_menu.position = Vector2(clampf(head.x - sz.x / 2, 2, vp.x - sz.x - 2), clampf(head.y - sz.y, 2, vp.y - sz.y - 2))
 
 # ================================================================ places (spots)
 
