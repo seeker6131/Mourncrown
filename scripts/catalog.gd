@@ -48,6 +48,7 @@ var bubbles := {}
 var _tex_cache := {}
 
 var font: FontFile
+var font_world: FontFile   # bold MSDF: names and chat bubbles stay sharp at any camera zoom and screen density
 
 func _ready() -> void:
 	# Noto Sans Thai (OFL): latin subset + thai subset as fallback. Set as the global fallback font
@@ -55,6 +56,8 @@ func _ready() -> void:
 	font = load("res://assets/fonts/noto-sans-thai-latin-400-normal.woff")
 	font.fallbacks = [load("res://assets/fonts/noto-sans-thai-thai-400-normal.woff")]
 	ThemeDB.fallback_font = font
+	font_world = load("res://assets/fonts/noto-sans-thai-latin-700-normal.woff")
+	font_world.fallbacks = [load("res://assets/fonts/noto-sans-thai-thai-700-normal.woff")]
 	ThemeDB.fallback_font_size = 10
 	ThemeDB.get_default_theme().default_font = font
 	if ThemeDB.get_project_theme():
@@ -113,3 +116,15 @@ func tex(path: String) -> Texture2D:
 
 func ui(name: String) -> Texture2D:
 	return tex(SPRITES + "ui/" + name + ".png")
+
+
+## A label over a character: bold MSDF font, smooth filtering (MSDF needs it), thick outline
+func world_label(l: Label, size: int, color: String, outline: String, outline_px := 5) -> Label:
+	l.add_theme_font_override("font", font_world)
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", Color(color))
+	if outline != "":
+		l.add_theme_color_override("font_outline_color", Color(outline))
+		l.add_theme_constant_override("outline_size", outline_px)
+	l.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	return l

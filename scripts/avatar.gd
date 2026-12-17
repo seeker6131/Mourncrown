@@ -34,6 +34,14 @@ var _fx_timer: SceneTreeTimer
 var _bubble: Node2D
 var _name_label: Label
 
+## Crowd rules for chat bubbles, shared by every character on screen
+const MAX_BUBBLES := 8          # more than this on screen and nobody can read them
+const MAX_SPARKLE := 3          # fancy-bubble particles only on the nearest few
+const BUBBLE_RAISE := 64        # a bubble may move up this far to clear the ones already shown
+static var _live: Array = []    # bubbles on screen now
+static var focus: Node2D        # the local player: bubbles near them win
+static var chat_feed: Callable  # (name, text) -> void, the HUD's chat feed (every message, shown or not)
+
 func _ready() -> void:
 	for l in LAYERS:
 		var s := Sprite2D.new()
@@ -43,24 +51,20 @@ func _ready() -> void:
 		_sprites[l] = s
 	_name_label = Label.new()
 	_name_label.text = display_name
-	_name_label.add_theme_color_override("font_color", Color("#ffffff"))
-	_name_label.add_theme_color_override("font_outline_color", Color("#3b2d3f"))
-	_name_label.add_theme_constant_override("outline_size", 3)
-	_name_label.add_theme_font_size_override("font_size", 10)
+	Catalog.world_label(_name_label, 8, "#ffffff", "#2a1f2e", 3)
 	_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_name_label.size = Vector2(120, 14)
-	_name_label.position = Vector2(-60, -60)
+	_name_label.size = Vector2(140, 12)
+	_name_label.position = Vector2(-70, -57)
+	_name_label.z_index = 40
 	add_child(_name_label)
 	_tag_label = Label.new()
 	_tag_label.text = tag
 	_tag_label.visible = tag != ""
-	_tag_label.add_theme_color_override("font_color", Color("#ffffff"))
-	_tag_label.add_theme_color_override("font_outline_color", Color("#a8304a"))
-	_tag_label.add_theme_constant_override("outline_size", 4)
-	_tag_label.add_theme_font_size_override("font_size", 10)
+	Catalog.world_label(_tag_label, 8, "#ffffff", "#a8304a", 3)
 	_tag_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_tag_label.size = Vector2(120, 14)
-	_tag_label.position = Vector2(-60, -74)
+	_tag_label.size = Vector2(140, 12)
+	_tag_label.position = Vector2(-70, -68)
+	_tag_label.z_index = 40
 	add_child(_tag_label)
 	refresh()
 
@@ -139,13 +143,33 @@ func show_fx(kind: String, secs := 3.0) -> void:
 
 ## Show a chat bubble above the head, in the style the character wears (outfit "bubble"), with its sparkles
 func say(text: String, secs := 4.0) -> void:
-	var me: bool = get_parent() != null and get_parent().get_parent() != null and get_parent().get_parent().get("player") == self
-	if me:
-		Sfx.play("send", -4.0)
-	elif is_inside_tree() and get_viewport().get_visible_rect().has_point(get_global_transform_with_canvas().origin):
-		Sfx.play("bubble", -8.0, 0.12)
+	var me: bool = focus == self
+	var on_screen := is_inside_tree() and get_viewport().get_visible_rect().grow(40).has_point(get_global_transform_with_canvas().origin)
+	if not me and not on_screen:
+		return   # too far away to hear
+	if chat_feed.is_valid():
+		chat_feed.call(display_name, text)
 	if _bubble and is_instance_valid(_bubble):
 		_bubble.queue_free()
+	_live = _live.filter(func(x): return is_instance_valid(x) and not x.is_queued_for_deletion())
+	if not me and _live.size() >= MAX_BUBBLES:
+		# full: take the place of the farthest bubble, or stay in the chat feed only
+		var worst: Node2D = null
+		for x in _live:
+			if x.get_meta("me", false):
+				continue
+			if worst == null or x.get_meta("dist", 0.0) > worst.get_meta("dist", 0.0):
+				worst = x
+		if worst == null or worst.get_meta("dist", 0.0) <= _focus_dist():
+			return
+		worst.queue_free()
+		_live.erase(worst)
+	if me:
+		Sfx.play("send", -4.0)
+	else:
+		Sfx.play("bubble", -8.0, 0.12)
+	if _live.size() > 4:
+		secs = minf(secs, 2.5)   # crowded: move along faster
 	var style: Dictionary = Catalog.bubbles.get(outfit.get("bubble", ""), {})
 	var b := Node2D.new()
 	var panel := NinePatchRect.new()
@@ -169,15 +193,17 @@ func say(text: String, secs := 4.0) -> void:
 		inside = Rect2i(int(ins[0]) + 2, int(ins[1]) + 1, int(sz[0]) - int(ins[2]) + 2, int(sz[1]) - int(ins[3]) + 1)
 	var lbl := Label.new()
 	lbl.text = text
-	lbl.add_theme_color_override("font_color", Color("#3b2d3f"))
-	lbl.add_theme_font_size_override("font_size", 10)
+	Catalog.world_label(lbl, 10, "#2a1f2e", "")
 	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	lbl.custom_minimum_size.x = min(140, 8 + text.length() * 6)
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	b.add_child(panel)
 	b.add_child(lbl)
+	b.visible = false   # hidden until it is sized and placed above the head
 	add_child(b)
 	await get_tree().process_frame
+	if not is_instance_valid(b):
+		return
 	var ls := lbl.get_combined_minimum_size()
 	var w := int(ls.x) + inside.position.x + inside.size.x
 	var h := int(ls.y) + inside.position.y + inside.size.y
@@ -190,13 +216,55 @@ func say(text: String, secs := 4.0) -> void:
 	panel.size = Vector2(w, h)
 	lbl.position = Vector2(inside.position.x, inside.position.y + (h - inside.position.y - inside.size.y - ls.y) / 2)
 	lbl.size = Vector2(w - inside.position.x - inside.size.x, ls.y)
-	b.position = Vector2(-w / 2, -64 - h)
-	if not style.is_empty():
-		b.add_child(_sparkles(style.particle, Vector2(w, h)))
+	b.position = Vector2(-w / 2, -60 - h)
+	b.z_index = 50
+	# clear the bubbles already on screen: move up until free, or give up (the message stays in the feed)
+	var r := Rect2(global_position + b.position, Vector2(w, h))
+	var raised := 0
+	var moved := true
+	while moved:
+		moved = false
+		for x in _live:
+			if not is_instance_valid(x) or x == b:
+				continue
+			var xr: Rect2 = Rect2(x.global_position, x.get_meta("size", Vector2.ZERO))
+			if r.intersects(xr):
+				var up := int(r.end.y - xr.position.y) + 1
+				r.position.y -= up
+				raised += up
+				moved = true
+	if raised > BUBBLE_RAISE and not me:
+		b.queue_free()
+		return
+	b.position.y -= raised
+	b.set_meta("size", Vector2(w, h))
+	b.set_meta("me", me)
+	b.set_meta("dist", _focus_dist())
+	if not style.is_empty() and _sparkle_count() < MAX_SPARKLE:
+		var sp := _sparkles(style.particle, Vector2(w, h))
+		sp.name = "sparkle"
+		b.add_child(sp)
+	b.visible = true
 	_bubble = b
+	_live.append(b)
 	await get_tree().create_timer(secs).timeout
 	if is_instance_valid(b):
 		b.queue_free()
+
+func _focus_dist() -> float:
+	return 0.0 if focus == null or focus == self else global_position.distance_to(focus.global_position)
+
+static func _sparkle_count() -> int:
+	var c := 0
+	for x in _live:
+		if is_instance_valid(x) and x.has_node("sparkle"):
+			c += 1
+	return c
+
+## names only on the people near you, so a crowd stays readable
+func show_name(on: bool) -> void:
+	if _name_label:
+		_name_label.visible = on
 
 ## little particles floating up around a fancy chat bubble
 func _sparkles(kind: String, sz: Vector2) -> CPUParticles2D:

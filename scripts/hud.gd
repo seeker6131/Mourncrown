@@ -8,6 +8,8 @@ const S := "res://assets/sprites/"
 var main  # main.gd
 var root: Control
 var chat_edit: LineEdit
+var chat_feed: VBoxContainer
+const FEED_LINES := 5
 var coin_lbl: Label
 var gold_lbl: Label
 var id_card: Control
@@ -67,6 +69,18 @@ func _ready() -> void:
 	clock_lbl.offset_top = 4
 	clock_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	chrome.add_child(clock_lbl)
+
+	# --- chat feed (left, above the chat box): every message heard, even when its bubble had no room ---
+	chat_feed = VBoxContainer.new()
+	chat_feed.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	chat_feed.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	chat_feed.offset_left = 6
+	chat_feed.offset_bottom = -84
+	chat_feed.custom_minimum_size = Vector2(230, 0)
+	chat_feed.add_theme_constant_override("separation", 0)
+	chat_feed.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chrome.add_child(chat_feed)
+	Avatar.chat_feed = add_feed_line
 
 	# --- toast (top centre) ---
 	toast_lbl = _outlined(Label.new(), 11, "#ffe066")
@@ -1612,3 +1626,26 @@ func _zone_card(z: String, tsize: Vector2, suffix: String) -> Button:
 	b.disabled = here
 	b.pressed.connect(func(): map_panel.visible = false; main.travel(z))
 	return b
+
+
+## one line in the chat feed: "name: text", fades out after a while
+func add_feed_line(who: String, text: String) -> void:
+	if not is_instance_valid(chat_feed):
+		return
+	var l := _outlined(Label.new(), 9, "#ffffff")
+	l.text = "%s: %s" % [who, text]
+	l.custom_minimum_size.x = 230
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.max_lines_visible = 2
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if main and main.player and who == main.player.display_name:
+		l.add_theme_color_override("font_color", Color("#ffe066"))
+	chat_feed.add_child(l)
+	while chat_feed.get_child_count() > FEED_LINES:
+		var old := chat_feed.get_child(0)
+		chat_feed.remove_child(old)
+		old.queue_free()
+	var tw := l.create_tween()
+	tw.tween_interval(9.0)
+	tw.tween_property(l, "modulate:a", 0.0, 1.0)
+	tw.tween_callback(l.queue_free)

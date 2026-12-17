@@ -79,6 +79,7 @@ var _dirt_nodes := []
 var _farm_refresh := 0.0
 var _compliment_cd := 0.0
 var _chat_cd := 0.0
+var _names_cd := 0.0
 var _fade: ColorRect
 
 func _ready() -> void:
@@ -104,6 +105,7 @@ func _ready() -> void:
 	var pd: Dictionary = Game.player
 	player.setup(pd.sex, pd.outfit, pd.name, Catalog.HAIR_TINTS[pd.get("tint", 0)])
 	player.position = Vector2(330, 262)
+	Avatar.focus = player
 	_edge_armed = true
 
 	hud = preload("res://scripts/hud.gd").new()
@@ -442,6 +444,31 @@ func _physics_process(delta: float) -> void:
 		_check_trash()
 	_compliment_cd -= delta
 	_chat_cd -= delta
+	_names_cd -= delta
+	if _names_cd <= 0.0:
+		_names_cd = 0.3
+		_update_names()
+
+const NAMES_SHOWN := 6    # in a crowd only the nearest few show their names
+const NAME_BOX := Vector2(56, 11)
+
+func _update_names() -> void:
+	var by_d := npcs.duplicate()
+	by_d.sort_custom(func(a, b): return a.position.distance_squared_to(player.position) < b.position.distance_squared_to(player.position))
+	var taken: Array = [Rect2(player.position + Vector2(-NAME_BOX.x / 2, -57), NAME_BOX)]
+	var shown := 0
+	for n in by_d:
+		var r := Rect2(n.position + Vector2(-NAME_BOX.x / 2, -57), NAME_BOX)
+		var free := shown < NAMES_SHOWN
+		if free:
+			for t in taken:
+				if r.intersects(t):
+					free = false
+					break
+		n.show_name(free)
+		if free:
+			taken.append(r)
+			shown += 1
 
 func _check_spot() -> void:
 	var best := []
