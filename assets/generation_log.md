@@ -21,3 +21,60 @@ Shared palette: `assets/palette.json` (40 colours, name "Mourncrown Bright 40").
 - Post-processing: `set_canvas_size(asset_id, 48, 64)` (free; only trims transparent margin, no scaling)
 - Files: `characters_male_proto_idle_{south,west,north}.png`
 - Note: the `east` rotation PixelLab returned also faces left, so it was not used; facing right = west flipped horizontally
+
+---
+
+## Prototype status
+
+The style prototype was approved by the user on 2026-12-17. Every later piece uses the same palette and size, and copies the style from the prototype character.
+
+Billing note: 1 generation costs about $0.0045 in credits (charged after the monthly quota runs out).
+
+## characters_base_male (bare paperdoll base)
+
+- Tool: `create_character_state(character_id=ef2b4f45-704f-48a7-998a-0e6050ffe600, edit_description="", paperdoll_base=true, state_name="Paperdoll", palette=assets/palette.json, palette_name="Mourncrown Bright 40")`
+- PixelLab character_id: `52385f22-778a-4910-9c0d-d4c1f48ecc85`
+- Cost: 10 (base) + ~26 (outfit split into items automatically)
+- Files: `characters/characters_base_male_idle_{south,west,north}.png`
+
+## characters_base_male_walk
+
+- Tool: `animate_character(character_id=52385f22-…, template_animation_id="walking-6-frames", animation_name="walk", directions=["south","west","north"])` (mode skeleton-v3)
+- animation_group_id: `d3e9b52b-dd76-4f84-8f2b-46bb3dd2dc25`
+- Cost: 9 (3 per direction)
+- PixelLab returns 64x64 frames; the centre 48x64 is cropped out (x 8..56) so it matches the idle rotation exactly
+- Files: `characters/characters_base_male_walk_{south,west,north}.png` (6 frames x 48x64 in one row)
+- Facing right = west flipped horizontally (the user chose 4 walk directions to save credits)
+
+## outfit (swappable layers, character_equipment on the male base)
+
+Items split from the prototype (take_apart, automatic): `hair_messy_brown`, `top_tshirt_white`, `bottom_shorts_jeans`, `shoes_sneakers_red`.
+
+New items, made with `character_equipment(action="make_item")`, 6 generations each:
+
+| file | slot | description |
+|---|---|---|
+| top_hoodie_yellow | top | a cozy pastel yellow hoodie with a small green leaf patch on the chest |
+| bottom_cargo_brown | bottoms | long loose brown cargo pants rolled up at the ankles |
+| hair_bowlcut | hair | fluffy rounded bowl cut hair with soft bangs |
+
+Item ids: hoodie `6287036b-83e4-450c-a43b-ae238e35f638`, cargo `6945d40e-8ea6-4818-93e8-ce64d81f4827`, bowlcut `2a7cf9d7-a013-4b7e-97df-b2033257bf81`, split items `e4e70384-7d3d-436b-a169-55a42be78877:{hair,top,bottoms,shoes}:item`.
+Hair colour can be changed for free with `character_equipment(action="recolour", item_id, colour)`.
+Files: `outfit/<item>_idle_{south,west,north}.png` (idle only; the walk layers are waiting on dress_animation).
+Layer order: base → bottom → shoes → top → hair → face fx.
+
+## fx_face_* (expression overlays, south only)
+
+- Tool: `edit_image_pro_flash(image_url=<base south rotation>, method="text", no_background=true, seed=77)`, 5 generations each
+- angry: "change only the face: furious cartoon angry face, sharp slanted eyebrows, narrowed glaring glowing green eyes, gritted teeth, red cross-shaped anger vein mark on the forehead. keep body, pose, size and outline exactly the same"
+- bump: "add only a big funny swollen pink-red bump sticking up from the top of the head with a small shine, dizzy swirly eyes, keep body, pose, size and outline exactly the same"
+- nosebleed: "change only the face: funny cartoon nosebleed, two thin red blood streams running down from the nose, flushed red cheeks, wide embarrassed eyes, keep body, pose, size and outline exactly the same"
+- Post-processing: compare against the base and keep only pixels that changed (y ≤ 36), snap them to the palette, and drop isolated stray pixels
+- Files: `fx/fx_face_{angry,bump,nosebleed}_south.png` (48x64, laid over the character directly)
+
+## fx_brawl_cloud_loop
+
+- Step 1: `create_image_pro_flash(96x64, no_background=true, seed=99, palette, max_colors=24)`, description: "funny cartoon brawl fight cloud effect: a big round puffy white-grey dust cloud with cartoon fists and sneaker feet poking out of it, small yellow stars and white impact sparks flying around, comic chaos, cute bright pixel art game effect, 1px dark outline"
+- Step 2: `animate_image(first_frame=step 1, last_frame=step 1, frame_count=8, seed=6)`, action: "cartoon brawl loop: the dust cloud bounces and churns, fists and sneakers jab in and out, yellow stars spin and twinkle around the cloud the whole time" (the first try without last_frame lost its stars and did not loop, so it was dropped)
+- Post-processing: snap to the palette, set alpha to 0 or 255; use frames 0-7
+- File: `fx/fx_brawl_cloud_loop.png` (8 frames x 96x64)

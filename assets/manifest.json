@@ -1,19 +1,401 @@
 {
-  "base_resolution": [640, 360],
+  "base_resolution": [
+    640,
+    360
+  ],
   "palette": "assets/palette.json",
   "pivot_convention": "pixel coords from the frame's top-left; the point between the feet on the bottom edge of the soles",
   "assets": [
     {
       "id": "characters_male_proto_idle",
-      "status": "prototype_pending_approval",
-      "frame_size": [48, 64],
-      "pivot": [24, 55],
+      "status": "approved_style_reference",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        55
+      ],
       "files": {
-        "south": {"path": "assets/sprites/characters/characters_male_proto_idle_south.png", "frames": 1},
-        "west":  {"path": "assets/sprites/characters/characters_male_proto_idle_west.png", "frames": 1},
-        "north": {"path": "assets/sprites/characters/characters_male_proto_idle_north.png", "frames": 1},
-        "east":  {"mirror_of": "west", "flip_h": true}
+        "south": {
+          "path": "assets/sprites/characters/characters_male_proto_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/characters/characters_male_proto_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/characters/characters_male_proto_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      }
+    },
+    {
+      "id": "characters_base_male_idle",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/characters/characters_base_male_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/characters/characters_base_male_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/characters/characters_base_male_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      }
+    },
+    {
+      "id": "characters_base_male_walk",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "fps": 10,
+      "loop": true,
+      "files": {
+        "south": {
+          "path": "assets/sprites/characters/characters_base_male_walk_south.png",
+          "frames": 6
+        },
+        "west": {
+          "path": "assets/sprites/characters/characters_base_male_walk_west.png",
+          "frames": 6
+        },
+        "north": {
+          "path": "assets/sprites/characters/characters_base_male_walk_north.png",
+          "frames": 6
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      }
+    },
+    {
+      "id": "hair_messy_brown_idle",
+      "layer_of": "characters_base_male",
+      "slot": "hair",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/hair_messy_brown_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/hair_messy_brown_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/hair_messy_brown_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      }
+    },
+    {
+      "id": "hair_bowlcut_idle",
+      "layer_of": "characters_base_male",
+      "slot": "hair",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/hair_bowlcut_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/hair_bowlcut_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/hair_bowlcut_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      }
+    },
+    {
+      "id": "top_tshirt_white_idle",
+      "layer_of": "characters_base_male",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_tshirt_white_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_tshirt_white_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_tshirt_white_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      }
+    },
+    {
+      "id": "top_hoodie_yellow_idle",
+      "layer_of": "characters_base_male",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_hoodie_yellow_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_hoodie_yellow_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_hoodie_yellow_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      }
+    },
+    {
+      "id": "bottom_shorts_jeans_idle",
+      "layer_of": "characters_base_male",
+      "slot": "bottom",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/bottom_shorts_jeans_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/bottom_shorts_jeans_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/bottom_shorts_jeans_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      }
+    },
+    {
+      "id": "bottom_cargo_brown_idle",
+      "layer_of": "characters_base_male",
+      "slot": "bottom",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/bottom_cargo_brown_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/bottom_cargo_brown_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/bottom_cargo_brown_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      }
+    },
+    {
+      "id": "shoes_sneakers_red_idle",
+      "layer_of": "characters_base_male",
+      "slot": "shoes",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/shoes_sneakers_red_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/shoes_sneakers_red_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/shoes_sneakers_red_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      }
+    },
+    {
+      "id": "fx_face_angry",
+      "layer_of": "characters_base_male",
+      "slot": "face_fx",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/fx/fx_face_angry_south.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "fx_face_bump",
+      "layer_of": "characters_base_male",
+      "slot": "face_fx",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/fx/fx_face_bump_south.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "fx_face_nosebleed",
+      "layer_of": "characters_base_male",
+      "slot": "face_fx",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/fx/fx_face_nosebleed_south.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "fx_brawl_cloud_loop",
+      "frame_size": [
+        96,
+        64
+      ],
+      "pivot": [
+        48,
+        60
+      ],
+      "fps": 12,
+      "loop": true,
+      "files": {
+        "default": {
+          "path": "assets/sprites/fx/fx_brawl_cloud_loop.png",
+          "frames": 8
+        }
       }
     }
+  ],
+  "layer_order": [
+    "base",
+    "bottom",
+    "shoes",
+    "top",
+    "hair",
+    "face_fx"
   ]
 }
