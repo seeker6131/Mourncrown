@@ -84,7 +84,7 @@ func google_login() -> void:
 		var c := await _request("/api/config", HTTPClient.METHOD_GET)
 		_client_id = str(c.data.get("google_client_id", "")) if c.code == 200 else ""
 	if _client_id == "":
-		login_failed.emit("เซิร์ฟเวอร์ยังไม่พร้อม ลองใหม่อีกครั้ง")
+		login_failed.emit("ยังไม่เปิดล็อกอิน Google ตอนนี้กด \"เล่นแบบทดลอง\" ไปก่อนนะ")
 		return
 	JavaScriptBridge.eval("window.mcLogin && window.mcLogin.show(%s)" % JSON.stringify(_client_id))
 	_waiting_google = true
