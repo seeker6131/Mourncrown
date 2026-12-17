@@ -29,6 +29,7 @@ textures/canvas_textures/default_texture_filter=0
 Catalog="*res://scripts/catalog.gd"
 Game="*res://scripts/game.gd"
 Sfx="*res://scripts/sfx.gd"
+Prefs="*res://scripts/prefs.gd"
 
 [input_devices]
 

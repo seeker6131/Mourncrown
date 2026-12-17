@@ -7731,6 +7731,227 @@
      "path": "assets/audio/sfx/sfx_wear.ogg"
     }
    }
+  },
+  {
+   "id": "item_trash_bottle",
+   "source": "pixellab",
+   "size": [
+    28,
+    28
+   ],
+   "files": {
+    "default": {
+     "path": "assets/sprites/items/item_trash_bottle.png"
+    }
+   }
+  },
+  {
+   "id": "item_trash_can",
+   "source": "pixellab",
+   "size": [
+    32,
+    29
+   ],
+   "files": {
+    "default": {
+     "path": "assets/sprites/items/item_trash_can.png"
+    }
+   }
+  },
+  {
+   "id": "item_trash_paper",
+   "source": "pixellab",
+   "size": [
+    30,
+    28
+   ],
+   "files": {
+    "default": {
+     "path": "assets/sprites/items/item_trash_paper.png"
+    }
+   }
+  },
+  {
+   "id": "ui_bar_red_normal",
+   "source": "pixellab",
+   "size": [
+    46,
+    20
+   ],
+   "files": {
+    "default": {
+     "path": "assets/sprites/ui/ui_bar_red_normal.png"
+    }
+   }
+  },
+  {
+   "id": "ui_id_card_normal",
+   "source": "pixellab",
+   "size": [
+    114,
+    78
+   ],
+   "files": {
+    "default": {
+     "path": "assets/sprites/ui/ui_id_card_normal.png"
+    }
+   }
+  },
+  {
+   "id": "zone_thumb_downtown",
+   "source": "composed from scene layers",
+   "size": [
+    160,
+    90
+   ],
+   "files": {
+    "default": {
+     "path": "assets/sprites/ui/zone_thumbs/zone_thumb_downtown.png"
+    }
+   }
+  },
+  {
+   "id": "zone_thumb_downtown_small",
+   "source": "composed from scene layers",
+   "size": [
+    144,
+    81
+   ],
+   "files": {
+    "default": {
+     "path": "assets/sprites/ui/zone_thumbs/zone_thumb_downtown_small.png"
+    }
+   }
+  },
+  {
+   "id": "zone_thumb_farm",
+   "source": "composed from scene layers",
+   "size": [
+    160,
+    90
+   ],
+   "files": {
+    "default": {
+     "path": "assets/sprites/ui/zone_thumbs/zone_thumb_farm.png"
+    }
+   }
+  },
+  {
+   "id": "zone_thumb_farm_small",
+   "source": "composed from scene layers",
+   "size": [
+    144,
+    81
+   ],
+   "files": {
+    "default": {
+     "path": "assets/sprites/ui/zone_thumbs/zone_thumb_farm_small.png"
+    }
+   }
+  },
+  {
+   "id": "zone_thumb_fishing",
+   "source": "composed from scene layers",
+   "size": [
+    160,
+    90
+   ],
+   "files": {
+    "default": {
+     "path": "assets/sprites/ui/zone_thumbs/zone_thumb_fishing.png"
+    }
+   }
+  },
+  {
+   "id": "zone_thumb_fishing_small",
+   "source": "composed from scene layers",
+   "size": [
+    144,
+    81
+   ],
+   "files": {
+    "default": {
+     "path": "assets/sprites/ui/zone_thumbs/zone_thumb_fishing_small.png"
+    }
+   }
+  },
+  {
+   "id": "zone_thumb_park",
+   "source": "composed from scene layers",
+   "size": [
+    160,
+    90
+   ],
+   "files": {
+    "default": {
+     "path": "assets/sprites/ui/zone_thumbs/zone_thumb_park.png"
+    }
+   }
+  },
+  {
+   "id": "zone_thumb_park_small",
+   "source": "composed from scene layers",
+   "size": [
+    144,
+    81
+   ],
+   "files": {
+    "default": {
+     "path": "assets/sprites/ui/zone_thumbs/zone_thumb_park_small.png"
+    }
+   }
+  },
+  {
+   "id": "zone_thumb_suburb",
+   "source": "composed from scene layers",
+   "size": [
+    160,
+    90
+   ],
+   "files": {
+    "default": {
+     "path": "assets/sprites/ui/zone_thumbs/zone_thumb_suburb.png"
+    }
+   }
+  },
+  {
+   "id": "zone_thumb_suburb_small",
+   "source": "composed from scene layers",
+   "size": [
+    144,
+    81
+   ],
+   "files": {
+    "default": {
+     "path": "assets/sprites/ui/zone_thumbs/zone_thumb_suburb_small.png"
+    }
+   }
+  },
+  {
+   "id": "zone_thumb_vip",
+   "source": "composed from scene layers",
+   "size": [
+    160,
+    90
+   ],
+   "files": {
+    "default": {
+     "path": "assets/sprites/ui/zone_thumbs/zone_thumb_vip.png"
+    }
+   }
+  },
+  {
+   "id": "zone_thumb_vip_small",
+   "source": "composed from scene layers",
+   "size": [
+    144,
+    81
+   ],
+   "files": {
+    "default": {
+     "path": "assets/sprites/ui/zone_thumbs/zone_thumb_vip_small.png"
+    }
+   }
   }
  ],
  "layer_order": [

@@ -53,12 +53,28 @@ def snap_to_palette(img):
     return img
 
 
+def drop_bottom_bits(im):
+    """the model sometimes adds small stray props under an object, separated by empty rows; they made the
+    crop taller than the object, so it stood above the floor (the bait shop floated on the sea).
+    Cut at the lowest empty-row gap when what lies below it is small."""
+    a = im.getchannel("A")
+    rows = [any(a.getpixel((x, y)) > 0 for x in range(im.width)) for y in range(im.height)]
+    for y in range(im.height - 1, 0, -1):
+        if not rows[y] and any(rows[:y]):
+            below = im.height - y
+            if below < 0.25 * im.height:
+                cut = im.crop((0, 0, im.width, y))
+                return cut.crop(cut.getbbox())
+            break
+    return im
+
+
 OBJ = {}
 for f in sorted(os.listdir(SRC)):
     if f.endswith(".png") and not f.startswith(("g_", "b_")):
         im = snap(Image.open(os.path.join(SRC, f)))
         if f not in ("jailwall.png", "sea.png"):      # these fill their image (no transparent border to trim)
-            im = im.crop(im.getbbox())
+            im = drop_bottom_bits(im.crop(im.getbbox()))
         OBJ[f[:-4]] = im
         im.save(os.path.join(SPR, "objects", "obj_" + f))
 

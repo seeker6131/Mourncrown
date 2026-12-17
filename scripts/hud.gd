@@ -11,6 +11,7 @@ var chat_edit: LineEdit
 var coin_lbl: Label
 var gold_lbl: Label
 var id_card: Control
+var chrome: Control            # scaled by the UI size setting
 var clock_lbl: Label
 var toast_lbl: Label
 var emote_box: HBoxContainer
@@ -42,15 +43,19 @@ var _menu_btns: HBoxContainer
 func _ready() -> void:
 	root = Control.new()
 	root.theme = _make_theme()   # CanvasLayer breaks theme inheritance from the window, so set it here
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE   # sized in _layout
 	add_child(root)
+	# always-on controls (money, icon bar, activity buttons, walk stick...) live in `chrome`, which the
+	# UI size setting scales; windows stay in `root` at normal size so they always fit the screen
+	chrome = Control.new()
+	chrome.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(chrome)
 
 	# --- money + charm (top left) ---
 	var money := HBoxContainer.new()
 	money.position = Vector2(4, 4)
 	money.add_theme_constant_override("separation", 2)
-	root.add_child(money)
+	chrome.add_child(money)
 	coin_lbl = _money(money, "ui_icon_coin_normal")
 	gold_lbl = _money(money, "ui_icon_gold_normal")
 
@@ -61,7 +66,7 @@ func _ready() -> void:
 	clock_lbl.offset_right = -6
 	clock_lbl.offset_top = 4
 	clock_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	root.add_child(clock_lbl)
+	chrome.add_child(clock_lbl)
 
 	# --- toast (top centre) ---
 	toast_lbl = _outlined(Label.new(), 11, "#ffe066")
@@ -73,7 +78,7 @@ func _ready() -> void:
 	toast_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	toast_lbl.modulate.a = 0.0
 	toast_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(toast_lbl)
+	chrome.add_child(toast_lbl)
 
 	# --- icon bar (bottom right) ---
 	bar = HBoxContainer.new()
@@ -83,7 +88,7 @@ func _ready() -> void:
 	bar.offset_right = -4
 	bar.offset_bottom = -4
 	bar.add_theme_constant_override("separation", 1)
-	root.add_child(bar)
+	chrome.add_child(bar)
 	bar.add_child(_icon_button("chat", _open_chat))
 	bar.add_child(_icon_button("emote", _toggle_emotes))
 	bar.add_child(_icon_button("friends", open_friends))
@@ -95,8 +100,8 @@ func _ready() -> void:
 	joystick = Joystick.new()
 	joystick.anchor_right = 0.5
 	joystick.anchor_bottom = 1.0
-	root.add_child(joystick)
-	root.move_child(joystick, 0)
+	chrome.add_child(joystick)
+	chrome.move_child(joystick, 0)
 	joystick.tapped.connect(func(p): main.tap_at(p))
 
 	# --- activity buttons: always on the right, stacked above the icon bar, one per thing you can do ---
@@ -109,13 +114,13 @@ func _ready() -> void:
 	action_box.offset_bottom = -56
 	action_box.alignment = BoxContainer.ALIGNMENT_END
 	action_box.add_theme_constant_override("separation", 3)
-	root.add_child(action_box)
+	chrome.add_child(action_box)
 	var dress := _text_button("แต่งตัว", _open_wardrobe)
 	dress.size_flags_horizontal = Control.SIZE_SHRINK_END
 	action_box.add_child(dress)
 	spot_btn = _text_button("", use_spot)
 	spot_btn.add_theme_color_override("font_color", Color("#a8304a"))
-	spot_btn.add_theme_font_size_override("font_size", 13)
+	spot_btn.add_theme_font_size_override("font_size", Prefs.fs(13))
 	spot_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
 	spot_btn.visible = false
 	action_box.add_child(spot_btn)
@@ -128,7 +133,7 @@ func _ready() -> void:
 	emote_box.offset_right = -4
 	emote_box.offset_bottom = -54
 	emote_box.visible = false
-	root.add_child(emote_box)
+	chrome.add_child(emote_box)
 	for e in [["โกรธ", "angry"], ["หัวปูด", "bump"], ["เลือดกำเดา", "nosebleed"]]:
 		var k: String = e[1]
 		var b := _text_button(e[0], func(): main.player_emote(k); emote_box.visible = false)
@@ -145,7 +150,7 @@ func _ready() -> void:
 	chat_edit.max_length = 60
 	chat_edit.visible = false
 	chat_edit.text_submitted.connect(_send_chat)
-	root.add_child(chat_edit)
+	chrome.add_child(chat_edit)
 
 	_build_person_menu()
 	_build_farm_bar()
@@ -181,7 +186,12 @@ func _process(delta: float) -> void:
 			refresh_sheet()
 
 func _layout() -> void:
-	var portrait: bool = get_window().size.y > get_window().size.x
+	var f := Prefs.ui_scale()
+	var vs := get_viewport().get_visible_rect().size
+	root.size = vs
+	chrome.scale = Vector2(f, f)
+	chrome.size = vs / f
+	var portrait: bool = main.is_portrait()
 	# portrait: action buttons go one row above the icon bar
 	chat_edit.offset_bottom = -96 if portrait else -54
 	farm_bar.offset_top = 58 if portrait else 34      # portrait: below the money row, which is wider than the screen half
@@ -364,7 +374,7 @@ var _sheet_auto := 0.0
 func _build_sheet() -> NinePatchRect:
 	var p := _panel(330, 290)
 	_sheet_title = Label.new()
-	_sheet_title.add_theme_font_size_override("font_size", 12)
+	_sheet_title.add_theme_font_size_override("font_size", Prefs.fs(12))
 	_sheet_title.position = Vector2(16, 10)
 	p.add_child(_sheet_title)
 	_sheet_scroll = ScrollContainer.new()
@@ -633,20 +643,49 @@ func _build_settings(box: Control) -> void:
 		b.disabled = Game.time_scale == v
 		sp.add_child(b)
 	box.add_child(sp)
-	_row(box, null, "เสียงเอฟเฟกต์: " + ("เปิด" if Sfx.enabled else "ปิด"), [["ปิดเสียง" if Sfx.enabled else "เปิดเสียง", func(): Sfx.enabled = not Sfx.enabled; Sfx.save_settings(); refresh_sheet()]])
-	var vol := HBoxContainer.new()
-	var vl := Label.new()
-	vl.text = "ความดัง %d%%" % int(Sfx.volume * 100)
-	vol.add_child(vl)
-	for v in [0.3, 0.6, 1.0]:
-		var val: float = v
-		var vb := _text_button("%d%%" % int(v * 100), func(): Sfx.volume = val; Sfx.save_settings(); Sfx.play("tap"); refresh_sheet())
-		vb.disabled = is_equal_approx(Sfx.volume, v)
-		vol.add_child(vb)
-	box.add_child(vol)
+	build_display_settings(box, refresh_sheet, true)
 	_row(box, null, "บันทึกเกม", [["บันทึก", func(): main.save_player(); show_toast("บันทึกแล้ว")]])
 	_row(box, null, "เริ่มเกมใหม่ (ลบเซฟ)", [["ลบเซฟ", _confirm_reset]])
 	_note(box, "เฟส 0: เล่นออฟไลน์คนเดียว ตัวละครอื่นเป็น NPC  ภาพฟาร์ม สัตว์ ปลา และฉากใหม่เป็นภาพชั่วคราว")
+
+## a row of choices: the current one is shown pressed (disabled), tapping another calls pick(i)
+func _choice_row(box: Control, title: String, names: Array, current: int, pick: Callable) -> void:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 2)
+	var l := Label.new()
+	l.text = title
+	l.custom_minimum_size.x = 64
+	h.add_child(l)
+	for i in names.size():
+		var idx: int = i
+		var b := _text_button(names[i], func(): pick.call(idx))
+		b.theme_type_variation = "SmallButton"
+		b.disabled = i == current
+		h.add_child(b)
+	box.add_child(h)
+
+## screen, zoom, sound, UI and text size. Shared by the settings window and the start screen.
+## `with_screen` adds the orientation and zoom rows.
+func build_display_settings(box: Control, refresh: Callable, with_screen: bool) -> void:
+	if with_screen:
+		var ori := ["auto", "landscape", "portrait"]
+		_choice_row(box, "หน้าจอ", ["อัตโนมัติ", "แนวนอน", "แนวตั้ง"], ori.find(Prefs.orientation), func(i):
+			Prefs.orientation = ori[i]; Prefs.save(); main.apply_display(); refresh.call())
+		_choice_row(box, "ซูม", ["อัตโนมัติ", "1x", "2x", "3x"], Prefs.zoom, func(i):
+			Prefs.zoom = i; Prefs.save(); main.apply_display(); refresh.call())
+	_choice_row(box, "เสียง", ["เปิด", "ปิด"], 0 if Sfx.enabled else 1, func(i):
+		Sfx.enabled = i == 0; Sfx.save_settings(); Sfx.play("tap"); refresh.call())
+	var vols := [0.3, 0.6, 1.0]
+	var cur := -1
+	for i in vols.size():
+		if is_equal_approx(Sfx.volume, vols[i]):
+			cur = i
+	_choice_row(box, "ความดัง", ["30%", "60%", "100%"], cur, func(i):
+		Sfx.volume = vols[i]; Sfx.save_settings(); Sfx.play("tap"); refresh.call())
+	_choice_row(box, "ขนาด UI", Prefs.SIZE_TH, Prefs.ui_size, func(i):
+		Prefs.ui_size = i; Prefs.save(); main.rebuild_hud())
+	_choice_row(box, "ตัวอักษร", Prefs.SIZE_TH, Prefs.font_size, func(i):
+		Prefs.font_size = i; Prefs.save(); main.rebuild_hud())
 
 func _confirm_reset() -> void:
 	open_sheet("ลบเซฟจริงไหม", _build_reset)
@@ -679,7 +718,7 @@ func _build_lotto(box: Control) -> void:
 	h.add_child(_text_button("-", func(): _lotto_pick = (_lotto_pick + 99) % 100; refresh_sheet()))
 	var l := Label.new()
 	l.text = "%02d" % _lotto_pick
-	l.add_theme_font_size_override("font_size", 16)
+	l.add_theme_font_size_override("font_size", Prefs.fs(16))
 	h.add_child(l)
 	h.add_child(_text_button("+", func(): _lotto_pick = (_lotto_pick + 1) % 100; refresh_sheet()))
 	h.add_child(_text_button("สุ่ม", func(): _lotto_pick = randi() % 100; refresh_sheet()))
@@ -718,7 +757,7 @@ func _build_ox(box: Control) -> void:
 		b.text = _ox[i] if _ox[i] != "" else " "
 		b.custom_minimum_size = Vector2(40, 34)
 		b.focus_mode = Control.FOCUS_NONE
-		b.add_theme_font_size_override("font_size", 16)
+		b.add_theme_font_size_override("font_size", Prefs.fs(16))
 		b.add_theme_color_override("font_disabled_color", Color("#e84a5f") if _ox[i] == "O" else Color("#2a4e9a"))
 		b.disabled = _ox[i] != "" or _ox_over != ""
 		b.pressed.connect(func(): _ox_move(idx))
@@ -790,7 +829,7 @@ func _build_farm_bar() -> void:
 	farm_bar.offset_top = 34
 	farm_bar.alignment = BoxContainer.ALIGNMENT_BEGIN
 	farm_bar.visible = false
-	root.add_child(farm_bar)
+	chrome.add_child(farm_bar)
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 1)
 	h.alignment = BoxContainer.ALIGNMENT_END
@@ -979,7 +1018,7 @@ func _build_fish_box() -> void:
 	fish_box.offset_left = -110
 	fish_box.offset_right = 110
 	fish_box.visible = false
-	root.add_child(fish_box)
+	chrome.add_child(fish_box)
 	_fish_label = _outlined(Label.new(), 11, "#ffffff")
 	_fish_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	fish_box.add_child(_fish_label)
@@ -1006,7 +1045,7 @@ func _build_fish_box() -> void:
 	_fish_mark.texture = Catalog.ui("ui_fish_marker_normal")
 	_fish_bar.add_child(_fish_mark)
 	_fish_btn = _text_button("ดึง!", _fish_pull)
-	_fish_btn.add_theme_font_size_override("font_size", 14)
+	_fish_btn.add_theme_font_size_override("font_size", Prefs.fs(14))
 	_fish_btn.custom_minimum_size = Vector2(72, 30)
 	_fish_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_fish_btn.visible = false
@@ -1092,7 +1131,7 @@ func _build_jail_box() -> void:
 	jail_box.position = Vector2(6, 48)
 	jail_box.custom_minimum_size.x = 250
 	jail_box.visible = false
-	root.add_child(jail_box)
+	chrome.add_child(jail_box)
 	var l := _outlined(Label.new(), 12, "#ff7b8a")
 	jail_box.add_child(l)
 	var note := _outlined(Label.new(), 10, "#ffffff")
@@ -1109,7 +1148,7 @@ func _make_theme() -> Theme:
 	var th := Theme.new()
 	# Noto Sans Thai (OFL) bundled in assets/fonts: latin subset first, thai subset as fallback
 	th.default_font = Catalog.font
-	th.default_font_size = 10
+	th.default_font_size = Prefs.fs(10)
 	# compact buttons for rows and tools
 	th.set_type_variation("SmallButton", "Button")
 	for st in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
@@ -1186,7 +1225,7 @@ func _outlined(l: Label, size: int, color: String) -> Label:
 	l.add_theme_color_override("font_color", Color(color))
 	l.add_theme_color_override("font_outline_color", Color("#3b2d3f"))
 	l.add_theme_constant_override("outline_size", 3)
-	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_font_size_override("font_size", Prefs.fs(size))
 	return l
 
 func _money(parent: Control, icon: String) -> Label:
@@ -1263,7 +1302,7 @@ func _build_wardrobe() -> Control:
 	var p := _panel(340, 304)
 	var title := Label.new()
 	title.text = "ตู้เสื้อผ้า (ชุดที่มี)"
-	title.add_theme_font_size_override("font_size", 12)
+	title.add_theme_font_size_override("font_size", Prefs.fs(12))
 	title.position = Vector2(16, 10)
 	p.add_child(title)
 	var holder := Control.new()
@@ -1420,7 +1459,7 @@ func _build_id_card() -> Control:
 	_card_lines = Label.new()
 	_card_lines.position = Vector2(46, 27) * CARD_SCALE
 	_card_lines.size = Vector2(58, 41) * CARD_SCALE
-	_card_lines.add_theme_font_size_override("font_size", 9)
+	_card_lines.add_theme_font_size_override("font_size", Prefs.fs(9))
 	_card_lines.add_theme_color_override("font_color", Color("#4a3e4e"))
 	_card_lines.add_theme_constant_override("line_spacing", -2)
 	_card_lines.clip_text = true
@@ -1509,7 +1548,7 @@ func _open_map() -> void:
 	if Game.is_jailed():
 		show_toast("ติดกรงอยู่ เก็บขยะให้ครบหรือประกันตัวก่อน")
 		return
-	var portrait: bool = get_window().size.y > get_window().size.x
+	var portrait: bool = main.is_portrait()
 	var cols := 2 if portrait else 3
 	var rows := ceili(ZONE_ORDER.size() / float(cols))
 	var thumb := THUMB_SMALL if portrait else THUMB

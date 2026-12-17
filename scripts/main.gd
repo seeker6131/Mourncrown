@@ -7,6 +7,8 @@ const GROUND_TOP := 213          # top of the walkable ground (ground tiles are 
 const WALK_MIN_Y := 222
 const WALK_MAX_Y := 302         # default; each zone sets its own walk_max (the back of the kerb)
 var _trash: Array[Sprite2D] = []   # community service in jail
+var started := false          # false while the start screen is up
+var start_screen: CanvasLayer
 var _edge_armed := true      # walking into the left/right edge opens the map picker once
 var walk_max := WALK_MAX_Y
 const WORLD_W := 1280            # each zone is two 640 px screens wide
@@ -120,6 +122,37 @@ func _ready() -> void:
 
 	Game.jail_changed.connect(_on_jail_changed)
 	_build_zone("jail" if Game.is_jailed() else "downtown")
+
+	hud.visible = false
+	start_screen = preload("res://scripts/start_screen.gd").new()
+	start_screen.main = self
+	add_child(start_screen)
+
+func start_game() -> void:
+	started = true
+	hud.visible = true
+	Sfx.play("open")
+
+## screen orientation / zoom changed in the settings
+func apply_display() -> void:
+	_on_window_resized()
+	hud._layout()
+
+## UI size or text size changed: make the HUD again with the new sizes
+func rebuild_hud() -> void:
+	var settings_open: bool = hud.sheet.visible
+	var old := hud
+	hud = preload("res://scripts/hud.gd").new()
+	hud.main = self
+	old.add_sibling(hud)
+	old.queue_free()
+	hud.visible = started
+	hud.on_zone_changed()
+	spot = []                       # the new HUD learns the current place button on the next frame
+	if settings_open:
+		hud.open_settings()
+	if is_instance_valid(start_screen):
+		start_screen.build()
 
 # ================================================================ zones
 
@@ -401,7 +434,9 @@ func _physics_process(delta: float) -> void:
 			_farm_refresh = 0.5
 			refresh_farm()
 	var vs := get_viewport().get_visible_rect().size
-	cam.position = Vector2(round(player.position.x), round(360.0 - vs.y / (2.0 * cam.zoom.y)))
+	# keep the ground at the bottom; zoomed in closer than the screen height, follow the player instead
+	var half := vs.y / (2.0 * cam.zoom.y)
+	cam.position = Vector2(round(player.position.x), round(minf(360.0 - half, maxf(half, player.position.y - 40.0)) if half < 180.0 else 360.0 - half))
 	_check_spot()
 	if zone == "jail":
 		_check_trash()
@@ -425,7 +460,7 @@ func _check_spot() -> void:
 		hud.on_spot_changed(spot)
 
 func _update_player(delta: float) -> void:
-	if brawling or fishing:
+	if brawling or fishing or not started:
 		return
 	var v := Vector2.ZERO
 	if not hud.typing():
@@ -508,7 +543,7 @@ func _maybe_compliment(n: Avatar) -> void:
 		_compliment_cd = 20.0
 
 func _unhandled_input(e: InputEvent) -> void:
-	if brawling:
+	if brawling or not started:
 		return
 	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_E and not hud.typing():
 		hud.use_spot()
@@ -748,9 +783,22 @@ func stop_fishing() -> void:
 # ================================================================ screen
 
 ## Portrait phone -> 360x640 base, landscape -> 640x360 base (integer scaled)
+## portrait or landscape layout: the player's choice, or the window's shape when set to auto
+func is_portrait() -> bool:
+	if Prefs.orientation != "auto":
+		return Prefs.orientation == "portrait"
+	var s := get_window().size
+	return s.y > s.x
+
 func _on_window_resized() -> void:
 	var w := get_window()
-	var portrait := w.size.y > w.size.x
+	var portrait := is_portrait()
 	w.content_scale_size = Vector2i(360, 640) if portrait else Vector2i(640, 360)
-	# portrait: draw the world 2x so the street fills the tall screen (pixels stay square)
-	cam.zoom = Vector2(2, 2) if portrait else Vector2(1, 1)
+	# a chosen orientation that does not match the window keeps its shape with bars at the sides
+	var matches := Prefs.orientation == "auto" or portrait == (w.size.y > w.size.x)
+	w.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND if matches else Window.CONTENT_SCALE_ASPECT_KEEP
+	if Prefs.orientation != "auto" and OS.has_feature("mobile"):
+		DisplayServer.screen_set_orientation(DisplayServer.SCREEN_SENSOR_PORTRAIT if portrait else DisplayServer.SCREEN_SENSOR_LANDSCAPE)
+	# zoom: auto draws the world 2x in portrait so the street fills the tall screen (pixels stay square)
+	var z := Prefs.zoom if Prefs.zoom > 0 else (2 if portrait else 1)
+	cam.zoom = Vector2(z, z)

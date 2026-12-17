@@ -69,5 +69,6 @@
  "items/trash_paper": "6ec0572c-b510-46e8-91ce-3d67d8ec0bcf",
  "items/trash_can": "b3247ec0-9310-4e0d-8280-2117a51cc620",
  "items/trash_bottle": "3254c44b-2d74-4ff2-a84f-2c42a523659b",
- "ui/bar_red": "0aa30396-3172-451f-9844-a59bd4b94478"
+ "ui/bar_red": "0aa30396-3172-451f-9844-a59bd4b94478",
+ "scene/m_baitshop": "1495bd01-905b-48bc-b996-461dc8a63eb5"
 }

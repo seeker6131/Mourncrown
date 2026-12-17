@@ -42,6 +42,14 @@ func goto(z: String) -> void:
 
 func _run() -> void:
 	await wait(1.0)
+	await shot("00_start")
+	main.start_screen._gear_view = true
+	main.start_screen.build()
+	await wait(0.2)
+	await shot("00b_start_settings")
+	main.start_screen._gear_view = false
+	main.start_screen.enter()
+	await wait(0.3)
 	await shot("01_downtown")
 	# tap another character (real touch event) → menu over their head
 	var n0 = main.npcs[0]
@@ -294,6 +302,34 @@ func _run() -> void:
 	await shot("28_zone_picker_portrait")
 	hud.close_panels()
 	get_window().size = Vector2i(1280, 720)
+	# display settings: zoom 2x, big UI + big text, forced portrait on a landscape window
+	await goto("downtown")
+	Prefs.zoom = 2
+	main.apply_display()
+	await wait(0.3)
+	await shot("29_zoom2x")
+	Prefs.zoom = 0
+	Prefs.ui_size = 2
+	Prefs.font_size = 2
+	main.rebuild_hud()
+	hud = main.hud
+	main.apply_display()
+	await wait(0.3)
+	await shot("30_big_ui")
+	hud.open_settings()
+	await wait(0.3)
+	await shot("30b_big_ui_settings")
+	hud.close_panels()
+	Prefs.ui_size = 0
+	Prefs.font_size = 0
+	main.rebuild_hud()
+	hud = main.hud
+	Prefs.orientation = "portrait"
+	main.apply_display()
+	await wait(0.4)
+	await shot("31_forced_portrait")
+	Prefs.orientation = "auto"
+	main.apply_display()
 	var btns: Array = hud.find_children("*", "BaseButton", true, false)
 	print("buttons with tap sound: ", btns.filter(func(b): return b.pressed.get_connections().size() > 1).size(), "/", btns.size())
 	print("sfx played: ", Sfx.played)

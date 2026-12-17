@@ -1,0 +1,94 @@
+extends CanvasLayer
+## Start screen, shown over the live town before play: choose landscape/portrait and zoom, a gear for
+## sound, UI size and text size, then enter the game. Uses the HUD's theme and window pieces.
+
+var main
+var _root: Control
+var _gear_view := false
+
+func _ready() -> void:
+	layer = 30
+	get_window().size_changed.connect(build)
+	build()
+
+## (re)build everything: called again when the UI or text size changes (the HUD theme is remade)
+func build() -> void:
+	if _root:
+		_root.queue_free()
+	var hud = main.hud
+	_root = Control.new()
+	_root.theme = hud.root.theme
+	_root.mouse_filter = Control.MOUSE_FILTER_STOP      # nothing behind reacts while this is up
+	add_child(_root)
+	_root.size = get_viewport().get_visible_rect().size
+	var dim := ColorRect.new()                           # darken the town behind a little
+	dim.color = Color(0.1, 0.08, 0.14, 0.35)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(dim)
+
+	var col := VBoxContainer.new()
+	col.set_anchors_preset(Control.PRESET_CENTER)
+	col.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	col.grow_vertical = Control.GROW_DIRECTION_BOTH
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_theme_constant_override("separation", 4)
+	_root.add_child(col)
+	var title: Label = hud._outlined(Label.new(), 30, "#ff7b8a")
+	title.text = "Mourncrown"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(title)
+	var sub: Label = hud._outlined(Label.new(), 11, "#ffffff")
+	sub.text = "แต่งตัว คุยกัน ตกปลา ปลูกผัก"
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(sub)
+
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", _window_style())
+	col.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 4)
+	panel.add_child(box)
+	if _gear_view:
+		var h: Label = hud._outlined(Label.new(), 12, "#ffffff")
+		h.text = "ตั้งค่า"
+		box.add_child(h)
+		hud.build_display_settings(box, build, false)
+		var back: Button = hud._text_button("กลับ", func(): _gear_view = false; build())
+		back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		box.add_child(back)
+	else:
+		var h: Label = hud._outlined(Label.new(), 12, "#ffffff")
+		h.text = "เลือกการแสดงผล"
+		box.add_child(h)
+		var ori := ["auto", "landscape", "portrait"]
+		hud._choice_row(box, "หน้าจอ", ["อัตโนมัติ", "แนวนอน", "แนวตั้ง"], ori.find(Prefs.orientation), func(i):
+			Prefs.orientation = ori[i]; Prefs.save(); main.apply_display(); build())
+		hud._choice_row(box, "ซูม", ["อัตโนมัติ", "1x", "2x", "3x"], Prefs.zoom, func(i):
+			Prefs.zoom = i; Prefs.save(); main.apply_display(); build())
+		var go: Button = hud._text_button("เข้าเกม", enter)
+		go.add_theme_font_size_override("font_size", Prefs.fs(16))
+		go.custom_minimum_size = Vector2(140, 34)
+		go.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		box.add_child(go)
+
+	# gear (top right): sound, UI size, text size
+	var gear: TextureButton = hud._icon_button("settings", func(): _gear_view = not _gear_view; build())
+	gear.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	gear.offset_left = -50
+	gear.offset_top = 4
+	gear.offset_right = -4
+	gear.offset_bottom = 50
+	_root.add_child(gear)
+
+func _window_style() -> StyleBoxTexture:
+	var s := StyleBoxTexture.new()
+	s.texture = Catalog.ui("ui_panel_window_normal")
+	for side in [SIDE_LEFT, SIDE_RIGHT, SIDE_TOP, SIDE_BOTTOM]:
+		s.set_texture_margin(side, 14)
+		s.set_content_margin(side, 14)
+	return s
+
+func enter() -> void:
+	main.start_game()
+	queue_free()
