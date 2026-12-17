@@ -1,0 +1,82 @@
+extends Node
+## Lists of characters and clothes, read from assets/manifest.json
+## Registered as an autoload named Catalog
+
+const SPRITES := "res://assets/sprites/"
+const SLOTS := ["hair", "top", "bottom", "shoes"]
+const SLOT_TH := {"hair": "ผม", "top": "เสื้อ", "bottom": "ท่อนล่าง", "shoes": "รองเท้า"}
+
+## Thai names for each piece of clothing (anything missing falls back to the file name)
+const ITEM_TH := {
+	"hair_messy_brown": "ผมยุ่งสีน้ำตาล", "hair_bowlcut": "ผมทรงกะลา", "hair_spiky_blonde": "ผมตั้งสีทอง",
+	"hair_slick_black": "ผมเสยดำ", "hair_silver_emo": "ผมเงินปิดตา", "hair_pigtails_brown": "ผมแกละ",
+	"hair_long_black": "ผมยาวดำหน้าม้า", "hair_bob_pink": "ผมบ๊อบชมพู", "hair_ponytail_blonde": "หางม้าสีทอง",
+	"top_tshirt_white": "เสื้อยืดขาว", "top_hoodie_yellow": "ฮู้ดเหลือง", "top_biker_black": "แจ็กเก็ตหนัง",
+	"top_flannel_red": "เชิ้ตสก็อตแดง", "top_blazer_navy": "เบลเซอร์นักเรียน", "top_varsity_white": "แจ็กเก็ตวาร์ซิตี้",
+	"top_hoodie_camo": "ฮู้ดลายพราง", "top_sweater_lavender": "สเวตเตอร์ม่วง", "top_hawaii_orange": "เชิ้ตฮาวาย",
+	"top_tuxedo_black": "ทักซิโด้", "top_blouse_pink": "เสื้อชมพูคอบัว", "top_sailor_white": "ชุดกะลาสี",
+	"top_sundress_yellow": "เดรสเหลือง", "top_crophoodie_black": "ฮู้ดครอปดำ", "top_cardigan_lavender": "คาร์ดิแกนม่วง",
+	"top_eveningdress_red": "ชุดราตรีแดง", "top_denimjacket": "แจ็กเก็ตยีนส์", "top_frilly_pink": "เดรสระบายชมพู",
+	"bottom_shorts_jeans": "ยีนส์ขาสั้น", "bottom_cargo_brown": "คาร์โก้น้ำตาล", "bottom_jeans_black": "ยีนส์ดำ",
+	"bottom_chino_khaki": "ชิโน่กากี", "bottom_jogger_grey": "จ๊อกเกอร์เทา", "bottom_jeans_ripped": "ยีนส์ขาด",
+	"bottom_suit_black": "กางเกงสูท", "bottom_skirt_blue": "กระโปรงจีบฟ้า", "bottom_skirt_black": "กระโปรงนักเรียน",
+	"bottom_jeans_blue": "ยีนส์เอวสูง", "bottom_tennis_white": "กระโปรงเทนนิส", "bottom_jogger_pink": "จ๊อกเกอร์ชมพู",
+	"bottom_plaid_brown": "กระโปรงสก็อต", "shoes_sneakers_red": "ผ้าใบแดง", "shoes_sneakers_white": "ผ้าใบขาว",
+	"shoes_dress_black": "รองเท้าหนัง", "shoes_maryjane_red": "แมรี่เจนแดง", "shoes_sneakers_white_f": "ผ้าใบขาว",
+	"shoes_boots_black": "บูทยาวดำ", "shoes_flats_pink": "บัลเลต์แฟลตชมพู",
+}
+
+const HAIR_TINTS := [Color(1, 1, 1), Color(1.0, 0.72, 0.72), Color(0.7, 0.8, 1.0), Color(0.75, 1.0, 0.75), Color(1.0, 0.9, 0.55), Color(0.55, 0.5, 0.55)]
+
+var items := {"male": {}, "female": {}}  # sex -> slot -> Array[String]
+var _tex_cache := {}
+
+func _ready() -> void:
+	for sex in items:
+		for s in SLOTS:
+			items[sex][s] = []
+	var f := FileAccess.open("res://assets/manifest.json", FileAccess.READ)
+	if f == null:
+		push_error("manifest.json not found")
+		return
+	var data = JSON.parse_string(f.get_as_text())
+	for a in data["assets"]:
+		var id: String = a.get("id", "")
+		var layer: String = a.get("layer_of", "")
+		if not id.ends_with("_idle") or not layer.begins_with("characters_base_"):
+			continue
+		var sex := "female" if layer.ends_with("female") else "male"
+		var slot: String = a.get("slot", "")
+		if slot in SLOTS:
+			items[sex][slot].append(id.trim_suffix("_idle"))
+	for sex in items:
+		for s in SLOTS:
+			items[sex][s].sort()
+
+func item_name(id: String) -> String:
+	return ITEM_TH.get(id, id)
+
+func default_outfit(sex: String) -> Dictionary:
+	if sex == "female":
+		return {"hair": "hair_pigtails_brown", "top": "top_blouse_pink", "bottom": "bottom_skirt_blue", "shoes": "shoes_maryjane_red"}
+	return {"hair": "hair_messy_brown", "top": "top_tshirt_white", "bottom": "bottom_shorts_jeans", "shoes": "shoes_sneakers_red"}
+
+func random_outfit(sex: String) -> Dictionary:
+	var o := {}
+	for s in SLOTS:
+		var lst: Array = items[sex][s]
+		if lst.size() > 0:
+			o[s] = lst.pick_random()
+	return o
+
+func tex(path: String) -> Texture2D:
+	if _tex_cache.has(path):
+		return _tex_cache[path]
+	var t: Texture2D = null
+	if ResourceLoader.exists(path):
+		t = load(path)
+	_tex_cache[path] = t
+	return t
+
+func ui(name: String) -> Texture2D:
+	return tex(SPRITES + "ui/" + name + ".png")
