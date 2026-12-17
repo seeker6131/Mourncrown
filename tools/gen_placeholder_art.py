@@ -5,7 +5,7 @@ farm, animals, fish, items, park / fishing / VIP / suburb / jail zones.
 Every colour comes from assets/palette.json and every sprite gets a 1 px dark outline,
 so the placeholders match the generated art. Replace them later with PixelLab art of the same size.
 
-Run:  python3 tools/gen_placeholder_art.py
+Run:  python3 tools/gen_placeholder_art.py [--force]   (then tools/build_pixen_art.py for the PixelLab art)
 """
 import json
 import os
@@ -67,6 +67,8 @@ def outline(img, col=INK):
 def save(img, rel):
     path = os.path.join(SPR, rel)
     os.makedirs(os.path.dirname(path), exist_ok=True)
+    if os.path.exists(path) and "--force" not in os.sys.argv:
+        return  # keep generated art; pass --force to redraw every placeholder
     # safety: snap every pixel to the palette, alpha 0/255
     px = img.load()
     for y in range(img.size[1]):

@@ -2581,11 +2581,9 @@
     {
       "id": "farm_crop_carrot",
       "category": "farm",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
-        24,
-        28
+        32,
+        32
       ],
       "files": {
         "default": {
@@ -2593,26 +2591,26 @@
           "frames": 5
         }
       },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen",
       "frame_order": [
         "seed",
         "sprout",
         "growing",
         "ready",
-        "wilted"
+        "wilted (recoloured)"
       ],
       "pivot": [
-        12,
-        27
+        16,
+        31
       ]
     },
     {
       "id": "farm_crop_corn",
       "category": "farm",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
-        24,
-        28
+        32,
+        32
       ],
       "files": {
         "default": {
@@ -2620,26 +2618,26 @@
           "frames": 5
         }
       },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen",
       "frame_order": [
         "seed",
         "sprout",
         "growing",
         "ready",
-        "wilted"
+        "wilted (recoloured)"
       ],
       "pivot": [
-        12,
-        27
+        16,
+        31
       ]
     },
     {
       "id": "farm_crop_spinach",
       "category": "farm",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
-        24,
-        28
+        32,
+        32
       ],
       "files": {
         "default": {
@@ -2647,26 +2645,26 @@
           "frames": 5
         }
       },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen",
       "frame_order": [
         "seed",
         "sprout",
         "growing",
         "ready",
-        "wilted"
+        "wilted (recoloured)"
       ],
       "pivot": [
-        12,
-        27
+        16,
+        31
       ]
     },
     {
       "id": "farm_crop_tomato",
       "category": "farm",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
-        24,
-        28
+        32,
+        32
       ],
       "files": {
         "default": {
@@ -2674,23 +2672,23 @@
           "frames": 5
         }
       },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen",
       "frame_order": [
         "seed",
         "sprout",
         "growing",
         "ready",
-        "wilted"
+        "wilted (recoloured)"
       ],
       "pivot": [
-        12,
-        27
+        16,
+        31
       ]
     },
     {
       "id": "farm_fence",
       "category": "farm",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
         32,
         24
@@ -2700,13 +2698,13 @@
           "path": "assets/sprites/farm/farm_fence.png",
           "frames": 1
         }
-      }
+      },
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits)"
     },
     {
       "id": "farm_fx_dirt",
       "category": "farm",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
         16,
         8
@@ -2716,13 +2714,13 @@
           "path": "assets/sprites/farm/farm_fx_dirt.png",
           "frames": 1
         }
-      }
+      },
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits)"
     },
     {
       "id": "farm_fx_pests",
       "category": "farm",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
         12,
         8
@@ -2732,13 +2730,13 @@
           "path": "assets/sprites/farm/farm_fx_pests.png",
           "frames": 1
         }
-      }
+      },
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits)"
     },
     {
       "id": "farm_fx_toxin",
       "category": "farm",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
         12,
         10
@@ -2748,13 +2746,13 @@
           "path": "assets/sprites/farm/farm_fx_toxin.png",
           "frames": 1
         }
-      }
+      },
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits)"
     },
     {
       "id": "farm_fx_water",
       "category": "farm",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
         8,
         10
@@ -2764,64 +2762,64 @@
           "path": "assets/sprites/farm/farm_fx_water.png",
           "frames": 1
         }
-      }
+      },
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits)"
     },
     {
       "id": "farm_plot_dry",
       "category": "farm",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
-        30,
-        16
+        48,
+        23
       ],
       "files": {
         "default": {
           "path": "assets/sprites/farm/farm_plot_dry.png",
           "frames": 1
         }
-      }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
     },
     {
       "id": "farm_plot_locked",
       "category": "farm",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
-        30,
-        16
+        48,
+        23
       ],
       "files": {
         "default": {
           "path": "assets/sprites/farm/farm_plot_locked.png",
           "frames": 1
         }
-      }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
     },
     {
       "id": "farm_plot_wet",
       "category": "farm",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
-        30,
-        16
+        48,
+        23
       ],
       "files": {
         "default": {
           "path": "assets/sprites/farm/farm_plot_wet.png",
           "frames": 1
         }
-      }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
     },
     {
       "id": "animal_chicken_walk",
       "category": "animals",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
-        22,
-        20
+        19,
+        23
       ],
       "files": {
         "default": {
@@ -2829,20 +2827,20 @@
           "frames": 2
         }
       },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen; frame 2 = 1 px bob",
       "pivot": [
-        11,
-        19
+        9,
+        22
       ],
       "facing": "west (flip for east)"
     },
     {
       "id": "animal_cow_walk",
       "category": "animals",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
-        42,
-        32
+        58,
+        47
       ],
       "files": {
         "default": {
@@ -2850,20 +2848,20 @@
           "frames": 2
         }
       },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen; frame 2 = 1 px bob",
       "pivot": [
-        21,
-        31
+        29,
+        46
       ],
       "facing": "west (flip for east)"
     },
     {
       "id": "animal_dog_walk",
       "category": "animals",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
-        28,
-        24
+        17,
+        19
       ],
       "files": {
         "default": {
@@ -2871,20 +2869,20 @@
           "frames": 2
         }
       },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen; frame 2 = 1 px bob",
       "pivot": [
-        14,
-        23
+        8,
+        18
       ],
       "facing": "west (flip for east)"
     },
     {
       "id": "animal_pig_walk",
       "category": "animals",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
-        32,
-        24
+        30,
+        23
       ],
       "files": {
         "default": {
@@ -2892,17 +2890,17 @@
           "frames": 2
         }
       },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen; frame 2 = 1 px bob",
       "pivot": [
-        16,
-        23
+        15,
+        22
       ],
       "facing": "west (flip for east)"
     },
     {
       "id": "fish_bobber",
       "category": "fish",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
         6,
         8
@@ -2912,461 +2910,461 @@
           "path": "assets/sprites/fish/fish_bobber.png",
           "frames": 1
         }
-      }
+      },
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits)"
     },
     {
       "id": "fish_catfish",
       "category": "fish",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
-        20,
-        12
+        24,
+        24
       ],
       "files": {
         "default": {
           "path": "assets/sprites/fish/fish_catfish.png",
           "frames": 1
         }
-      }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
     },
     {
       "id": "fish_goldfish",
       "category": "fish",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
-        20,
-        12
+        24,
+        24
       ],
       "files": {
         "default": {
           "path": "assets/sprites/fish/fish_goldfish.png",
           "frames": 1
         }
-      }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
     },
     {
       "id": "fish_junk_boot",
       "category": "fish",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
-        20,
-        12
+        24,
+        24
       ],
       "files": {
         "default": {
           "path": "assets/sprites/fish/fish_junk_boot.png",
           "frames": 1
         }
-      }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
     },
     {
       "id": "fish_mackerel",
       "category": "fish",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
-        20,
-        12
+        24,
+        24
       ],
       "files": {
         "default": {
           "path": "assets/sprites/fish/fish_mackerel.png",
           "frames": 1
         }
-      }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
     },
     {
       "id": "fish_snapper",
       "category": "fish",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
-        20,
-        12
+        24,
+        24
       ],
       "files": {
         "default": {
           "path": "assets/sprites/fish/fish_snapper.png",
           "frames": 1
         }
-      }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
     },
     {
       "id": "fish_tilapia",
       "category": "fish",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
-        20,
-        12
+        24,
+        24
       ],
       "files": {
         "default": {
           "path": "assets/sprites/fish/fish_tilapia.png",
           "frames": 1
         }
-      }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
     },
     {
       "id": "item_animal_chicken",
       "category": "items",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
-        16,
-        16
+        19,
+        22
       ],
       "files": {
         "default": {
           "path": "assets/sprites/items/item_animal_chicken.png",
           "frames": 1
         }
-      }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
     },
     {
       "id": "item_animal_cow",
       "category": "items",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
-        16,
-        16
+        29,
+        23
       ],
       "files": {
         "default": {
           "path": "assets/sprites/items/item_animal_cow.png",
           "frames": 1
         }
-      }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
     },
     {
       "id": "item_animal_dog",
       "category": "items",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
-        16,
-        16
+        17,
+        18
       ],
       "files": {
         "default": {
           "path": "assets/sprites/items/item_animal_dog.png",
           "frames": 1
         }
-      }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
     },
     {
       "id": "item_animal_pig",
       "category": "items",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
-        16,
-        16
+        30,
+        22
       ],
       "files": {
         "default": {
           "path": "assets/sprites/items/item_animal_pig.png",
           "frames": 1
         }
-      }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
     },
     {
       "id": "item_bait",
       "category": "items",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
-        16,
-        16
+        24,
+        24
       ],
       "files": {
         "default": {
           "path": "assets/sprites/items/item_bait.png",
           "frames": 1
         }
-      }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
     },
     {
       "id": "item_cleaner",
       "category": "items",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
-        16,
-        16
+        24,
+        24
       ],
       "files": {
         "default": {
           "path": "assets/sprites/items/item_cleaner.png",
           "frames": 1
         }
-      }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
     },
     {
       "id": "item_crop_carrot",
       "category": "items",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
-        16,
-        16
+        24,
+        24
       ],
       "files": {
         "default": {
           "path": "assets/sprites/items/item_crop_carrot.png",
           "frames": 1
         }
-      }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
     },
     {
       "id": "item_crop_corn",
       "category": "items",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
-        16,
-        16
+        24,
+        24
       ],
       "files": {
         "default": {
           "path": "assets/sprites/items/item_crop_corn.png",
           "frames": 1
         }
-      }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
     },
     {
       "id": "item_crop_spinach",
       "category": "items",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
-        16,
-        16
+        24,
+        24
       ],
       "files": {
         "default": {
           "path": "assets/sprites/items/item_crop_spinach.png",
           "frames": 1
         }
-      }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
     },
     {
       "id": "item_crop_tomato",
       "category": "items",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
-        16,
-        16
+        24,
+        24
       ],
       "files": {
         "default": {
           "path": "assets/sprites/items/item_crop_tomato.png",
           "frames": 1
         }
-      }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
     },
     {
       "id": "item_egg",
       "category": "items",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
-        16,
-        16
+        24,
+        24
       ],
       "files": {
         "default": {
           "path": "assets/sprites/items/item_egg.png",
           "frames": 1
         }
-      }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
     },
     {
       "id": "item_feed_chicken",
       "category": "items",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
-        16,
-        16
+        24,
+        24
       ],
       "files": {
         "default": {
           "path": "assets/sprites/items/item_feed_chicken.png",
           "frames": 1
         }
-      }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
     },
     {
       "id": "item_feed_cow",
       "category": "items",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
-        16,
-        16
+        24,
+        24
       ],
       "files": {
         "default": {
           "path": "assets/sprites/items/item_feed_cow.png",
           "frames": 1
         }
-      }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
     },
     {
       "id": "item_feed_dog",
       "category": "items",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
-        16,
-        16
+        24,
+        24
       ],
       "files": {
         "default": {
           "path": "assets/sprites/items/item_feed_dog.png",
           "frames": 1
         }
-      }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
     },
     {
       "id": "item_feed_pig",
       "category": "items",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
-        16,
-        16
+        24,
+        24
       ],
       "files": {
         "default": {
           "path": "assets/sprites/items/item_feed_pig.png",
           "frames": 1
         }
-      }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
     },
     {
       "id": "item_fertilizer",
       "category": "items",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
-        16,
-        16
+        24,
+        24
       ],
       "files": {
         "default": {
           "path": "assets/sprites/items/item_fertilizer.png",
           "frames": 1
         }
-      }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
     },
     {
       "id": "item_fish_catfish",
       "category": "items",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
-        16,
-        16
+        24,
+        24
       ],
       "files": {
         "default": {
           "path": "assets/sprites/items/item_fish_catfish.png",
           "frames": 1
         }
-      }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
     },
     {
       "id": "item_fish_goldfish",
       "category": "items",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
-        16,
-        16
+        24,
+        24
       ],
       "files": {
         "default": {
           "path": "assets/sprites/items/item_fish_goldfish.png",
           "frames": 1
         }
-      }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
     },
     {
       "id": "item_fish_junk_boot",
       "category": "items",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
-        16,
-        16
+        24,
+        24
       ],
       "files": {
         "default": {
           "path": "assets/sprites/items/item_fish_junk_boot.png",
           "frames": 1
         }
-      }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
     },
     {
       "id": "item_fish_mackerel",
       "category": "items",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
-        16,
-        16
+        24,
+        24
       ],
       "files": {
         "default": {
           "path": "assets/sprites/items/item_fish_mackerel.png",
           "frames": 1
         }
-      }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
     },
     {
       "id": "item_fish_snapper",
       "category": "items",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
-        16,
-        16
+        24,
+        24
       ],
       "files": {
         "default": {
           "path": "assets/sprites/items/item_fish_snapper.png",
           "frames": 1
         }
-      }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
     },
     {
       "id": "item_fish_tilapia",
       "category": "items",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
-        16,
-        16
+        24,
+        24
       ],
       "files": {
         "default": {
           "path": "assets/sprites/items/item_fish_tilapia.png",
           "frames": 1
         }
-      }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
     },
     {
       "id": "item_fishing_rod",
       "category": "items",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
         16,
         16
@@ -3376,173 +3374,173 @@
           "path": "assets/sprites/items/item_fishing_rod.png",
           "frames": 1
         }
-      }
+      },
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits)"
     },
     {
       "id": "item_lottery",
       "category": "items",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
-        16,
-        16
+        24,
+        24
       ],
       "files": {
         "default": {
           "path": "assets/sprites/items/item_lottery.png",
           "frames": 1
         }
-      }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
     },
     {
       "id": "item_medicine",
       "category": "items",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
-        16,
-        16
+        24,
+        24
       ],
       "files": {
         "default": {
           "path": "assets/sprites/items/item_medicine.png",
           "frames": 1
         }
-      }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
     },
     {
       "id": "item_milk",
       "category": "items",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
-        16,
-        16
+        24,
+        24
       ],
       "files": {
         "default": {
           "path": "assets/sprites/items/item_milk.png",
           "frames": 1
         }
-      }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
     },
     {
       "id": "item_pesticide",
       "category": "items",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
-        16,
-        16
+        24,
+        24
       ],
       "files": {
         "default": {
           "path": "assets/sprites/items/item_pesticide.png",
           "frames": 1
         }
-      }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
     },
     {
       "id": "item_seed_carrot",
       "category": "items",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
-        16,
-        16
+        24,
+        24
       ],
       "files": {
         "default": {
           "path": "assets/sprites/items/item_seed_carrot.png",
           "frames": 1
         }
-      }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
     },
     {
       "id": "item_seed_corn",
       "category": "items",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
-        16,
-        16
+        24,
+        24
       ],
       "files": {
         "default": {
           "path": "assets/sprites/items/item_seed_corn.png",
           "frames": 1
         }
-      }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
     },
     {
       "id": "item_seed_spinach",
       "category": "items",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
-        16,
-        16
+        24,
+        24
       ],
       "files": {
         "default": {
           "path": "assets/sprites/items/item_seed_spinach.png",
           "frames": 1
         }
-      }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
     },
     {
       "id": "item_seed_tomato",
       "category": "items",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
-        16,
-        16
+        24,
+        24
       ],
       "files": {
         "default": {
           "path": "assets/sprites/items/item_seed_tomato.png",
           "frames": 1
         }
-      }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
     },
     {
       "id": "item_vip_pass",
       "category": "items",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
-        16,
-        16
+        24,
+        24
       ],
       "files": {
         "default": {
           "path": "assets/sprites/items/item_vip_pass.png",
           "frames": 1
         }
-      }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
     },
     {
       "id": "zone_farm_ground",
       "category": "zones",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
-        192,
-        147
+        640,
+        148
       ],
       "files": {
         "default": {
           "path": "assets/sprites/zones/zone_farm_ground.png",
           "frames": 1
         }
-      }
+      },
+      "note": "PixelLab create_image_pixen 640x148, snapped to palette",
+      "source": "pixellab_pixen"
     },
     {
       "id": "zone_farm_main",
       "category": "zones",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
         640,
         118
@@ -3552,29 +3550,29 @@
           "path": "assets/sprites/zones/zone_farm_main.png",
           "frames": 1
         }
-      }
+      },
+      "source": "pixellab_pixen",
+      "note": "composed from objects/ by tools/build_pixen_art.py"
     },
     {
       "id": "zone_fishing_ground",
       "category": "zones",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
-        192,
-        147
+        640,
+        148
       ],
       "files": {
         "default": {
           "path": "assets/sprites/zones/zone_fishing_ground.png",
           "frames": 1
         }
-      }
+      },
+      "note": "PixelLab create_image_pixen 640x148, snapped to palette",
+      "source": "pixellab_pixen"
     },
     {
       "id": "zone_fishing_main",
       "category": "zones",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
         640,
         118
@@ -3584,13 +3582,13 @@
           "path": "assets/sprites/zones/zone_fishing_main.png",
           "frames": 1
         }
-      }
+      },
+      "source": "pixellab_pixen",
+      "note": "composed from objects/ by tools/build_pixen_art.py"
     },
     {
       "id": "zone_jail_bars",
       "category": "zones",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
         96,
         180
@@ -3600,13 +3598,13 @@
           "path": "assets/sprites/zones/zone_jail_bars.png",
           "frames": 1
         }
-      }
+      },
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits)"
     },
     {
       "id": "zone_jail_ground",
       "category": "zones",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
         192,
         147
@@ -3616,13 +3614,13 @@
           "path": "assets/sprites/zones/zone_jail_ground.png",
           "frames": 1
         }
-      }
+      },
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits)"
     },
     {
       "id": "zone_jail_main",
       "category": "zones",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
         640,
         118
@@ -3632,13 +3630,13 @@
           "path": "assets/sprites/zones/zone_jail_main.png",
           "frames": 1
         }
-      }
+      },
+      "source": "pixellab_pixen",
+      "note": "composed from objects/ by tools/build_pixen_art.py"
     },
     {
       "id": "zone_park_ground",
       "category": "zones",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
         192,
         147
@@ -3648,13 +3646,13 @@
           "path": "assets/sprites/zones/zone_park_ground.png",
           "frames": 1
         }
-      }
+      },
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits)"
     },
     {
       "id": "zone_park_main",
       "category": "zones",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
         640,
         118
@@ -3664,13 +3662,13 @@
           "path": "assets/sprites/zones/zone_park_main.png",
           "frames": 1
         }
-      }
+      },
+      "source": "pixellab_pixen",
+      "note": "composed from objects/ by tools/build_pixen_art.py"
     },
     {
       "id": "zone_suburb_ground",
       "category": "zones",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
         192,
         147
@@ -3680,13 +3678,13 @@
           "path": "assets/sprites/zones/zone_suburb_ground.png",
           "frames": 1
         }
-      }
+      },
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits)"
     },
     {
       "id": "zone_suburb_main",
       "category": "zones",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
         640,
         118
@@ -3696,13 +3694,13 @@
           "path": "assets/sprites/zones/zone_suburb_main.png",
           "frames": 1
         }
-      }
+      },
+      "source": "pixellab_pixen",
+      "note": "composed from objects/ by tools/build_pixen_art.py"
     },
     {
       "id": "zone_vip_ground",
       "category": "zones",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
         192,
         147
@@ -3712,13 +3710,13 @@
           "path": "assets/sprites/zones/zone_vip_ground.png",
           "frames": 1
         }
-      }
+      },
+      "placeholder": true,
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits)"
     },
     {
       "id": "zone_vip_main",
       "category": "zones",
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits); replace with PixelLab art of the same size",
       "frame_size": [
         640,
         118
@@ -3728,7 +3726,345 @@
           "path": "assets/sprites/zones/zone_vip_main.png",
           "frames": 1
         }
-      }
+      },
+      "source": "pixellab_pixen",
+      "note": "composed from objects/ by tools/build_pixen_art.py"
+    },
+    {
+      "id": "obj_baitshop",
+      "category": "objects",
+      "frame_size": [
+        61,
+        68
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/objects/obj_baitshop.png",
+          "frames": 1
+        }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
+    },
+    {
+      "id": "obj_barn",
+      "category": "objects",
+      "frame_size": [
+        92,
+        85
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/objects/obj_barn.png",
+          "frames": 1
+        }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
+    },
+    {
+      "id": "obj_bench",
+      "category": "objects",
+      "frame_size": [
+        42,
+        30
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/objects/obj_bench.png",
+          "frames": 1
+        }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
+    },
+    {
+      "id": "obj_boutique",
+      "category": "objects",
+      "frame_size": [
+        176,
+        71
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/objects/obj_boutique.png",
+          "frames": 1
+        }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
+    },
+    {
+      "id": "obj_bush",
+      "category": "objects",
+      "frame_size": [
+        26,
+        24
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/objects/obj_bush.png",
+          "frames": 1
+        }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
+    },
+    {
+      "id": "obj_clock",
+      "category": "objects",
+      "frame_size": [
+        30,
+        30
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/objects/obj_clock.png",
+          "frames": 1
+        }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
+    },
+    {
+      "id": "obj_farmstand",
+      "category": "objects",
+      "frame_size": [
+        66,
+        61
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/objects/obj_farmstand.png",
+          "frames": 1
+        }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
+    },
+    {
+      "id": "obj_greenhouse",
+      "category": "objects",
+      "frame_size": [
+        50,
+        53
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/objects/obj_greenhouse.png",
+          "frames": 1
+        }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
+    },
+    {
+      "id": "obj_house1",
+      "category": "objects",
+      "frame_size": [
+        74,
+        76
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/objects/obj_house1.png",
+          "frames": 1
+        }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
+    },
+    {
+      "id": "obj_house2",
+      "category": "objects",
+      "frame_size": [
+        92,
+        87
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/objects/obj_house2.png",
+          "frames": 1
+        }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
+    },
+    {
+      "id": "obj_house3",
+      "category": "objects",
+      "frame_size": [
+        85,
+        79
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/objects/obj_house3.png",
+          "frames": 1
+        }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
+    },
+    {
+      "id": "obj_jail_window",
+      "category": "objects",
+      "frame_size": [
+        28,
+        28
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/objects/obj_jail_window.png",
+          "frames": 1
+        }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
+    },
+    {
+      "id": "obj_lamp",
+      "category": "objects",
+      "frame_size": [
+        14,
+        62
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/objects/obj_lamp.png",
+          "frames": 1
+        }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
+    },
+    {
+      "id": "obj_lotto",
+      "category": "objects",
+      "frame_size": [
+        44,
+        49
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/objects/obj_lotto.png",
+          "frames": 1
+        }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
+    },
+    {
+      "id": "obj_ox_table",
+      "category": "objects",
+      "frame_size": [
+        50,
+        58
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/objects/obj_ox_table.png",
+          "frames": 1
+        }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
+    },
+    {
+      "id": "obj_palm",
+      "category": "objects",
+      "frame_size": [
+        32,
+        48
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/objects/obj_palm.png",
+          "frames": 1
+        }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
+    },
+    {
+      "id": "obj_rope",
+      "category": "objects",
+      "frame_size": [
+        64,
+        32
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/objects/obj_rope.png",
+          "frames": 1
+        }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
+    },
+    {
+      "id": "obj_sailboat",
+      "category": "objects",
+      "frame_size": [
+        48,
+        49
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/objects/obj_sailboat.png",
+          "frames": 1
+        }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
+    },
+    {
+      "id": "obj_sale_sign",
+      "category": "objects",
+      "frame_size": [
+        44,
+        48
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/objects/obj_sale_sign.png",
+          "frames": 1
+        }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
+    },
+    {
+      "id": "obj_silo",
+      "category": "objects",
+      "frame_size": [
+        48,
+        93
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/objects/obj_silo.png",
+          "frames": 1
+        }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
+    },
+    {
+      "id": "obj_tree",
+      "category": "objects",
+      "frame_size": [
+        54,
+        72
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/objects/obj_tree.png",
+          "frames": 1
+        }
+      },
+      "source": "pixellab_pixen",
+      "note": "PixelLab create_image_pixen, snapped to palette by tools/build_pixen_art.py; raw images in assets/sprites/_src_pixen"
     }
   ],
   "layer_order": [

@@ -33,17 +33,17 @@ const ZONES := {
 	"vip": {"name": "ย่านหรู VIP", "main": "zones/zone_vip_main.png", "ground": "zones/zone_vip_ground.png", "sky": "#ffe0c8", "far": true, "npcs": 2,
 		"spots": [[225, "vip_shop", "บูติก VIP"]]},
 	"suburb": {"name": "ชานเมือง", "main": "zones/zone_suburb_main.png", "ground": "zones/zone_suburb_ground.png", "sky": "#a8e4ff", "far": true, "npcs": 2,
-		"spots": [[523, "house", "บ้านของฉัน"], [85, "bus", "ป้ายรถเมล์"]]},
+		"spots": [[565, "house", "บ้านของฉัน"], [85, "bus", "ป้ายรถเมล์"]]},
 	"jail": {"name": "ห้องกรง", "main": "zones/zone_jail_main.png", "ground": "zones/zone_jail_ground.png", "sky": "#8a7f8a", "far": false, "npcs": 1,
 		"spots": []},
 }
 const MAP_ZONE := {"zone_downtown": "downtown", "zone_park": "park", "zone_fishing": "fishing", "zone_farm": "farm", "zone_vip": "vip", "zone_suburb": "suburb"}
 
 # farm layout
-const PLOT_X0 := 40
+const PLOT_X0 := 30
 const PLOT_Y0 := 234
-const PLOT_DX := 32
-const PLOT_DY := 19
+const PLOT_DX := 48
+const PLOT_DY := 20
 const PLOT_COLS := 12
 const PEN_RECT := Rect2(780, 238, 440, 58)
 
@@ -179,7 +179,7 @@ func _build_zone(z: String) -> void:
 		n.setup(sx, Catalog.random_outfit(sx), NPC_NAMES.pick_random(), Catalog.HAIR_TINTS.pick_random() if randf() < 0.3 else Color.WHITE)
 		n.position = Vector2(randf_range(60, WORLD_W - 60), randf_range(WALK_MIN_Y, WALK_MAX_Y))
 		if z == "farm":
-			n.position.x = randf_range(500, 760)
+			n.position.x = randf_range(630, 770)
 		if z == "jail":
 			n.position.x = player.position.x + 50
 		n.set_meta("target", n.position)
@@ -205,7 +205,7 @@ func zone_name() -> String:
 # ================================================================ farm (plots + animals in the world)
 
 func plot_pos(i: int) -> Vector2:
-	return Vector2(PLOT_X0 + (i % PLOT_COLS) * PLOT_DX + 15, PLOT_Y0 + (i / PLOT_COLS) * PLOT_DY)
+	return Vector2(PLOT_X0 + (i % PLOT_COLS) * PLOT_DX + PLOT_DX / 2, PLOT_Y0 + (i / PLOT_COLS) * PLOT_DY)
 
 func _build_farm() -> void:
 	var fence := Catalog.tex(S + "farm/farm_fence.png")
@@ -221,7 +221,7 @@ func _build_farm() -> void:
 		floor_layer.add_child(soil)
 		var crop := Sprite2D.new()
 		crop.hframes = 5
-		crop.offset = Vector2(0, -12)
+		crop.offset = Vector2(0, -15)   # 32x32 frames, plant base on the plot
 		crop.position = plot_pos(i) + Vector2(0, 2)
 		world.add_child(crop)
 		var pests := Sprite2D.new()
@@ -399,7 +399,7 @@ func _update_npcs(delta: float) -> void:
 			if w - delta <= 0:
 				var tx := player.position.x + randf_range(-260, 260)
 				if zone == "farm":
-					tx = randf_range(470, 760)
+					tx = randf_range(630, 770)
 				n.set_meta("target", Vector2(clamp(tx, 20, WORLD_W - 20), randf_range(WALK_MIN_Y, WALK_MAX_Y)))
 				if randf() < 0.3:
 					n.say(LINES[zone].pick_random())
@@ -437,12 +437,12 @@ func _unhandled_input(e: InputEvent) -> void:
 	if zone == "farm":
 		for i in Game.plots.size():
 			var pp := plot_pos(i)
-			if Rect2(pp.x - 15, pp.y - 26, 30, 34).has_point(p):
+			if Rect2(pp.x - 22, pp.y - 28, 44, 38).has_point(p):
 				hud.farm_tap(i)
 				return
 		if Game.plots.size() < Game.PLOTS_MAX:
 			var lp := plot_pos(Game.plots.size())
-			if Rect2(lp.x - 15, lp.y - 9, 30, 18).has_point(p):
+			if Rect2(lp.x - 22, lp.y - 11, 44, 22).has_point(p):
 				hud.ask_buy_plot()
 				return
 		for n: Node2D in _animal_nodes.values():
