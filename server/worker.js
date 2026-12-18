@@ -85,13 +85,18 @@ async function account(env, req, url) {
   // one trip to the database: the account, whether it is on the team or the whitelist, the gate, and its game state
   const row = await env.DB.prepare(`SELECT a.id, a.name, (SELECT 1 FROM devs d WHERE d.account = a.id) AS dev,
       (SELECT 1 FROM whitelist w WHERE w.account = a.id) AS wl, (SELECT v FROM settings WHERE k = 'gate') AS gate,
+      (SELECT v FROM settings WHERE k = 'open_at') AS open_at,
       g.ver AS gver, g.data AS gdata
     FROM sessions s JOIN accounts a ON a.id = s.account LEFT JOIN gstate g ON g.account = a.id WHERE s.token = ? AND s.expires > ?`)
     .bind(await sha256(tok), Date.now()).first();
   if (!row) return null;
   const { gver, gdata, ...acc } = row;
   acc.dev = !!acc.dev;
-  acc.allowed = acc.dev || !!acc.wl || acc.gate === 'off';
+  // the whitelist plays from the opening day only (the team plays any time)
+  const openAt = Number(acc.open_at) || CBT_OPEN;
+  acc.open_at = openAt;
+  acc.waiting = !acc.dev && !!acc.wl && acc.gate !== 'off' && Date.now() < openAt;
+  acc.allowed = acc.dev || acc.gate === 'off' || (!!acc.wl && !acc.waiting);
   acc.state = gdata ? { ver: gver, s: JSON.parse(gdata) } : null;   // used once by the first try of mutate()
   return acc;
 }
@@ -113,13 +118,18 @@ async function addLog(env, kind, msg, ctx, accountId, src) {
 // While the gate is on, only developer accounts and whitelisted accounts can play (every game call and the
 // zone sockets are refused for anyone else). A Google address can be invited before its account exists.
 const WL_MAX = 100;
+// CBT opens 25 Dec 2026 00:00 Thai time (UTC+7); settings 'open_at' (ms) can move it
+const CBT_OPEN = Date.UTC(2026, 11, 24, 17, 0, 0);
 async function gateOn(env) {
   const r = await env.DB.prepare("SELECT v FROM settings WHERE k = 'gate'").first();
   return !r || r.v !== 'off';
 }
 async function allowed(env, accId) {
   if (!(await gateOn(env))) return true;
-  return !!(await env.DB.prepare('SELECT 1 AS ok FROM whitelist WHERE account = ? UNION SELECT 1 FROM devs WHERE account = ?').bind(accId, accId).first());
+  if (await env.DB.prepare('SELECT 1 AS ok FROM devs WHERE account = ?').bind(accId).first()) return true;
+  const o = await env.DB.prepare("SELECT v FROM settings WHERE k = 'open_at'").first();
+  if (Date.now() < (Number(o && o.v) || CBT_OPEN)) return false;
+  return !!(await env.DB.prepare('SELECT 1 AS ok FROM whitelist WHERE account = ?').bind(accId).first());
 }
 // a Google sign-in whose address was invited: the account joins the whitelist
 async function claimInvite(env, accId, wl) {
@@ -479,7 +489,7 @@ async function api(req, env, url) {
   }
   // closed beta: apply with the Google account you are signed in with (one tap, no form)
   if (p === '/api/cbt/apply' && req.method === 'POST') {
-    if (acc.allowed) return json({ ok: true, approved: true });
+    if (acc.allowed || acc.waiting) return json({ ok: true, approved: true, waiting: acc.waiting, open_at: acc.open_at });
     if (!(await env.DB.prepare('SELECT 1 AS g FROM glinks WHERE account = ?').bind(acc.id).first())) return json({ error: 'google' }, 403);
     if (!(await applyOpen(env))) return json({ error: 'closed' }, 403);
     await env.DB.prepare('INSERT OR IGNORE INTO applications (account, at, platform) VALUES (?, ?, ?)').bind(acc.id, Date.now(), platformOf(req)).run();
@@ -489,7 +499,8 @@ async function api(req, env, url) {
   if (p !== '/api/auth/link' && !acc.allowed) {
     const ap = await env.DB.prepare('SELECT 1 AS a FROM applications WHERE account = ?').bind(acc.id).first();
     const gl = await env.DB.prepare('SELECT 1 AS g FROM glinks WHERE account = ?').bind(acc.id).first();
-    return json({ error: 'whitelist', id: acc.id, applied: !!ap, google: !!gl, apply_open: await applyOpen(env) }, 403);
+    return json({ error: 'whitelist', id: acc.id, applied: !!ap, google: !!gl, apply_open: await applyOpen(env),
+      approved: acc.waiting, open_at: acc.open_at }, 403);
   }
 
   if (p === '/api/me' && req.method === 'GET') {

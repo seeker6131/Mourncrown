@@ -158,7 +158,14 @@ func _build_apply(box: Control, hud) -> void:
 	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(h)
 	_note(box, "ช่วงทดสอบเปิดให้เฉพาะผู้ได้รับสิทธิ์ 100 คน")
-	if Net.cbt_applied:
+	if Net.cbt_approved:
+		_note(box, "✓ ได้รับสิทธิ์ทดสอบแล้ว!", "#2f8a6a")
+		_note(box, "เข้าเล่นได้ตั้งแต่ %s\nใช้บัญชี Google นี้เข้าเกมได้เลยในวันเปิด" % _open_text())
+		var again: Button = hud._text_button("เช็กอีกครั้ง", func(): _busy = true; build(); Net.start_login())
+		again.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		again.disabled = _busy
+		box.add_child(again)
+	elif Net.cbt_applied:
 		_note(box, "✓ สมัครเรียบร้อยแล้ว รอทีมงานอนุมัติ\nได้รับสิทธิ์แล้วกลับมาเข้าเกมได้ทันที", "#2f8a6a")
 		var again: Button = hud._text_button("เช็กสถานะอีกครั้ง", func(): _busy = true; build(); Net.start_login())
 		again.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -184,6 +191,14 @@ func _build_apply(box: Control, hud) -> void:
 	out.theme_type_variation = "SmallButton"
 	out.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(out)
+
+## the opening time in Thai time (UTC+7), e.g. "25 ธ.ค. 2026 เวลา 00:00 น."
+func _open_text() -> String:
+	if Net.cbt_open_at <= 0:
+		return "วันเปิด 25 ธ.ค. 2026"
+	var d := Time.get_datetime_dict_from_unix_time(int(Net.cbt_open_at / 1000) + 7 * 3600)
+	var months := ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."]
+	return "%d %s %d เวลา %02d:%02d น." % [d.day, months[d.month - 1], d.year, d.hour, d.minute]
 
 func _note(box: Control, text: String, color := "#5a4e5e") -> void:
 	var l := Label.new()

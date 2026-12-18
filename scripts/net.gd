@@ -47,6 +47,8 @@ var cbt_apply_open := true   # applications are taken
 var cbt_blocked := false     # signed in, but not (yet) on the whitelist
 var cbt_applied := false     # applied, waiting for the team
 var cbt_google := false      # this account signs in with Google (needed to apply)
+var cbt_approved := false    # on the whitelist, but the closed beta has not opened yet
+var cbt_open_at := 0         # when it opens (unix ms, from the server)
 
 var _waiting_google := false
 var _client_id := ""
@@ -127,6 +129,7 @@ func sign_out() -> void:
 	_set_token("")
 	cbt_blocked = false
 	cbt_applied = false
+	cbt_approved = false
 	status.emit("")
 	cbt_changed.emit()
 
@@ -155,6 +158,8 @@ func _whitelist_block(r: Dictionary) -> bool:
 	cbt_applied = bool(r.data.get("applied", false))
 	cbt_google = bool(r.data.get("google", false))
 	cbt_apply_open = bool(r.data.get("apply_open", true))
+	cbt_approved = bool(r.data.get("approved", false))
+	cbt_open_at = int(r.data.get("open_at", 0))
 	login_failed.emit("")      # the start screen shows the apply button
 	cbt_changed.emit()
 	return true
@@ -335,9 +340,11 @@ func _flush() -> void:
 	_tick_t = 0.0
 	for o in batch:
 		_queue.erase(o)
+	if r.code == 401 or (r.code == 403 and typeof(r.data) == TYPE_DICTIONARY and str(r.data.get("error", "")) == "whitelist"):
+		# signed out by the server, or no longer allowed to play: straight back to the sign-in screen
+		logout()
+		return
 	if r.code != 200:
-		if r.code == 401:
-			status.emit("หลุดจากระบบ กรุณาเข้าสู่ระบบใหม่")
 		Game.toast.emit("ติดต่อเซิร์ฟเวอร์ไม่ได้ ลองใหม่อีกครั้ง")
 		for o in batch:
 			_results[o.id] = {"ok": false, "err": "net", "msg": "ติดต่อเซิร์ฟเวอร์ไม่ได้"}
