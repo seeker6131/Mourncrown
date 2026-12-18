@@ -10,7 +10,8 @@ const ITEMS = D.items, CROPS = D.crops, ANIMALS = D.animals, CLOTHES = D.clothes
 const OX_BETS = [0, 20, 50, 100];
 const SCALES = [1, 10, 60];               // game minutes per real second (developers only change it)
 const GOLD_FREE_DAY = 100;                // CBT: free trial gold, at most this much a day
-const ONLINE_GAP = 75;                    // real seconds: a longer gap between requests = the game was closed
+const ONLINE_GAP = 600;                   // real seconds: a longer gap between requests = the game was closed
+                                          // (long, so spacing requests out cannot dodge hunger)
 const MAX_INT = 2000000000;
 
 const int = (v, lo, hi) => { const n = Math.floor(Number(v)); return Number.isFinite(n) && n >= lo && n <= hi ? n : null; };
@@ -609,7 +610,7 @@ export function act(s, op, a, ctx) {
 
 // what the game gets back (everything except the server's own bookkeeping)
 export function view(s, now) {
-  const { rl, fish, gp_day, gp_used, next_id, faint_until, ...rest } = s;
+  const { rl, fish, gp_day, gp_used, next_id, faint_until, rid, rres, rq_w, rq_n, ...rest } = s;
   return { ...rest, faint_left: s.fainted ? Math.max(0, (faint_until - now) / 1000) : 0, gold_free_left: s.gp_day === new Date(now).toISOString().slice(0, 10) ? GOLD_FREE_DAY - gp_used : GOLD_FREE_DAY };
 }
 

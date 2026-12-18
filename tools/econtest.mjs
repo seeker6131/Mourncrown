@@ -153,5 +153,10 @@ r = await call('Dev', 'POST', '/api/admin/player', { id: 1, release: true, reaso
 r = await call('A', 'GET', '/api/state');
 ok(!r.d.state.jailed, 'back office: let out of jail');
 
+// flooding: past 300 requests a minute the actions are refused
+let last;
+for (let i = 0; i < 305; i++) last = await act('B', [['tick']]);
+ok(last.res[0].err === 'busy', 'more than 300 requests a minute: refused');
+
 console.log(bad ? 'ECONTEST FAIL ' + bad : 'ECONTEST PASS');
 process.exit(bad ? 1 : 0);

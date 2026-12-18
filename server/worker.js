@@ -364,6 +364,10 @@ async function runActs(env, uid, dev, body) {
   const r = await mutate(env, uid, (s, now, ev) => {
     if (rid && s.rid === rid) { res = s.rres || []; return; }
     res = []; logs = [];
+    // at most 300 requests a minute per player (the game sends at most 4 a second)
+    const win = Math.floor(now / 60000);
+    if (s.rq_w !== win) { s.rq_w = win; s.rq_n = 0; }
+    if (++s.rq_n > 300 && ops.length) { res = ops.map(() => ({ ok: false, err: 'busy', msg: '' })); return; }
     for (const o of ops) {
       const x = E.act(s, String(o && o.op || ''), o && o.a, { now, dev, ev });
       if (x.log) { logs.push(x.log); delete x.log; }
@@ -424,7 +428,7 @@ async function api(req, env, url) {
   }
 
   if (p === '/api/auth/guest' && req.method === 'POST') {
-    if (env.GUEST === 'off') return json({ error: 'guest_off' }, 403);
+    if (env.GUEST === 'off' || await gateOn(env)) return json({ error: 'guest_off' }, 403);   // closed beta: Google only
     const gid = 'guest:' + await sha256('guest:' + randomHex(16));
     const r = await env.DB.prepare('INSERT INTO accounts (google, created, seen) VALUES (?, ?, ?) RETURNING id').bind(gid, Date.now(), Date.now()).first();
     const tok = randomHex(32);

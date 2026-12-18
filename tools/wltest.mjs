@@ -60,8 +60,7 @@ r = await call('', 'POST', '/api/auth/google', JSON.stringify({ credential: 'str
 r = await call(r.d.token, 'GET', '/api/me');
 ok(r.code === 403, 'an uninvited Google account is refused -> ' + r.code);
 r = await call('', 'POST', '/api/auth/guest', '{}');
-r = await call(r.d.token, 'GET', '/api/me');
-ok(r.code === 403, 'a guest account is refused -> ' + r.code);
+ok(r.code === 403 && !r.d.token, 'no new guest accounts while the gate is on -> ' + r.code);
 // one-tap application: a Google account applies, the team approves, it plays; a guest cannot apply
 r = await call('', 'POST', '/api/auth/google', JSON.stringify({ credential: 'applicant' }));
 const tokD = r.d.token;
@@ -81,8 +80,13 @@ r = await call(tokA, 'POST', '/api/admin/whitelist', JSON.stringify({ approve_id
 ok(r.d.ok, 'team approves');
 r = await call(tokD, 'GET', '/api/me');
 ok(r.code === 200, 'approved applicant plays -> ' + r.code);
-r = await call('', 'POST', '/api/auth/guest', '{}');
-const tokG = r.d.token;
+// a guest account made before the gate went on
+db.prepare('INSERT INTO accounts (google, created, seen) VALUES (?,?,?)').run('guest:old', 1, 1);
+const gid = db.prepare("SELECT id FROM accounts WHERE google = 'guest:old'").get().id;
+const tokG = 'f'.repeat(64);
+db.prepare('INSERT INTO sessions (token, account, expires) VALUES (?,?,?)').run(createHash('sha256').update(tokG).digest('hex'), gid, Date.now() + 1e9);
+r = await call(tokG, 'GET', '/api/me');
+ok(r.code === 403, 'an old guest account is refused -> ' + r.code);
 r = await call(tokG, 'POST', '/api/cbt/apply', '{}');
 ok(r.code === 403 && r.d.error === 'google', 'a guest cannot apply (Google only) -> ' + r.code);
 await call(tokA, 'POST', '/api/admin/whitelist', JSON.stringify({ apply: 'off' }));
