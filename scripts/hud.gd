@@ -21,6 +21,7 @@ var emote_box: HBoxContainer
 var action_box: VBoxContainer
 var _bail_btn: Button
 var _service_btn: Button
+var _farm_grid: GridContainer
 var spot_btn: Button
 var bar: HBoxContainer
 var wardrobe: Control
@@ -200,7 +201,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	clock_lbl.text = "%s\n%s" % [main.zone_name(), Game.clock_text()]
-	jail_box.visible = Game.is_jailed() and (main.zone == "jail" or main.serving)
+	jail_box.visible = Game.is_jailed() and (main.zone == "jail" or main.serving or main.release_at > 0)
 	if jail_box.visible:
 		var l: Label = jail_box.get_child(0)
 		var note: Label = jail_box.get_child(1)
@@ -239,6 +240,9 @@ func _layout() -> void:
 	farm_bar.offset_top = maxf(fh * 2.0 + 10.0, 58.0 if portrait else 0.0)
 	farm_bar.offset_bottom = farm_bar.offset_top          # the box grows down from there (else it is pushed up over the clock)
 	emote_box.offset_bottom = -54 if not portrait else -96
+	# the farm tools: as many per row as fit the screen width
+	if _farm_grid:
+		_farm_grid.columns = clampi(int((chrome.size.x - 12) / (TILE + 2)), 5, 10)
 
 func typing() -> bool:
 	return chat_edit.has_focus() or (_name_edit and _name_edit.has_focus()) or WebInput.is_open()
@@ -470,6 +474,7 @@ func open_sheet(title: String, builder: Callable, live := false) -> void:
 	map_panel.visible = false
 	_sheet_title.text = title
 	_sheet_builder = builder
+	WebInput.state("%s / %s" % [main.zone, title])
 	_sheet_auto = 1.0 if live else 0.0
 	if not sheet.visible:
 		Sfx.play("open", -4.0)
@@ -477,7 +482,18 @@ func open_sheet(title: String, builder: Callable, live := false) -> void:
 	_sheet_scroll.scroll_vertical = 0
 	refresh_sheet()
 
+## rebuilt one step later: this is usually called from a button in the sheet, and freeing
+## that button while it is still handling its own touch makes the engine complain (iPhone)
 func refresh_sheet() -> void:
+	if _sheet_pending:
+		return
+	_sheet_pending = true
+	_refresh_sheet_now.call_deferred()
+
+var _sheet_pending := false
+
+func _refresh_sheet_now() -> void:
+	_sheet_pending = false
 	if not sheet.visible or not _sheet_builder.is_valid():
 		return
 	var keep := _sheet_scroll.scroll_vertical
@@ -989,10 +1005,13 @@ func _build_farm_bar() -> void:
 	chrome.add_child(farm_bar)
 	# one row of tiles: the tools, then "do every plot" and "buy a plot"; the plant tile shows the seed
 	# that will be planted (tap it again to switch seed), the line under the row names the tool
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 2)
-	h.alignment = BoxContainer.ALIGNMENT_END
+	var h := GridContainer.new()          # one row on a wide screen, two rows in portrait (see _layout)
+	h.columns = 10
+	h.add_theme_constant_override("h_separation", 2)
+	h.add_theme_constant_override("v_separation", 2)
+	h.size_flags_horizontal = Control.SIZE_SHRINK_END
 	farm_bar.add_child(h)
+	_farm_grid = h
 	for t in TOOLS:
 		var id: String = t[0]
 		var icon = Game.item_icon(t[2]) if t[2] != "" else id
@@ -1713,6 +1732,15 @@ func _cycle(key: String, d: int) -> void:
 	_sync_wardrobe()
 
 func _sync_wardrobe() -> void:
+	if _ward_pending:
+		return
+	_ward_pending = true
+	_sync_wardrobe_now.call_deferred()
+
+var _ward_pending := false
+
+func _sync_wardrobe_now() -> void:
+	_ward_pending = false
 	var pl: Avatar = main.player
 	_preview.setup(pl.sex, pl.outfit, pl.display_name, pl.hair_tint)
 	_preview.refresh()
@@ -1987,9 +2015,12 @@ func add_feed_line(who: String, text: String) -> void:
 	chat_feed.add_child(l)
 	while chat_feed.get_child_count() > FEED_LINES:
 		var old := chat_feed.get_child(0)
+		if old.has_meta("tw"):
+			(old.get_meta("tw") as Tween).kill()   # its fade must not run on a line already taken out
 		chat_feed.remove_child(old)
 		old.queue_free()
 	var tw := l.create_tween()
+	l.set_meta("tw", tw)
 	tw.tween_interval(9.0)
 	tw.tween_property(l, "modulate:a", 0.0, 1.0)
 	tw.tween_callback(l.queue_free)

@@ -40,3 +40,8 @@ static func attach(le: LineEdit) -> void:
 			ask(le.text, le.max_length, "ตกลง", le.placeholder_text, false, func(t: String) -> void:
 				le.text = t
 				le.text_changed.emit(t)))
+
+## what the player is doing right now (zone, open window), sent along with error reports from the page
+static func state(text: String) -> void:
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.clState = %s" % JSON.stringify(text), true)

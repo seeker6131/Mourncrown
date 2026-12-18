@@ -74,11 +74,11 @@ document.addEventListener('DOMContentLoaded', () => {
   const send = (msg) => {
     msg = String(msg || '').slice(0, 800);
     if (!msg || seen.has(msg) || sent >= 15) return;
-    if (/favicon|ResizeObserver loop|gsi\/|accounts\.google/i.test(msg)) return;   // browser noise, not the game
+    if (/favicon|ResizeObserver loop|gsi\/|accounts\.google|run dependencies|^dependency:|^\(end of list\)|Failed to save IDB|^Script error\.?$/i.test(msg.trim())) return;   // browser / loader noise, not the game
     seen.add(msg); sent++;
     const tok = localStorage.getItem('mc_token') || '';
     fetch('/api/log', { method: 'POST', headers: Object.assign({ 'content-type': 'application/json' }, tok ? { authorization: 'Bearer ' + tok } : {}),
-      body: JSON.stringify({ kind: 'error', msg, ctx: location.pathname + ' | ' + innerWidth + 'x' + innerHeight }) }).catch(() => {});
+      body: JSON.stringify({ kind: 'error', msg, ctx: location.pathname + ' | ' + innerWidth + 'x' + innerHeight + ' | ' + (window.clState || '') }) }).catch(() => {});
   };
   const ce = console.error.bind(console);
   console.error = (...a) => { ce(...a); try { send(a.map(x => x && x.stack ? x.stack : String(x)).join(' ')); } catch (e) {} };

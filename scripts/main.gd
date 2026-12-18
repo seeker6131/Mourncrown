@@ -250,6 +250,7 @@ func travel(to: String) -> void:
 
 func _build_zone(z: String) -> void:
 	zone = z
+	WebInput.state(z)
 	var d: Dictionary = ZONES[z]
 	for n in bg.get_children() + floor_layer.get_children() + front.get_children():
 		n.queue_free()
@@ -650,7 +651,7 @@ func _physics_process(delta: float) -> void:
 	_update_peers(delta)
 	if serving:
 		_check_trash()
-	if release_at > 0 and zone == "jail" and Time.get_ticks_msec() >= release_at:
+	if release_at > 0 and Time.get_ticks_msec() >= release_at:   # wherever we are (fainted on the way back = still free)
 		release_at = 0
 		Game.try_release()
 	_compliment_cd -= delta
