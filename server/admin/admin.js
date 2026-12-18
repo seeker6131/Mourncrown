@@ -29,7 +29,7 @@ async function api(path, opt = {}) {
 
 // ---------------------------------------------------------------- login
 async function showLogin(err = '') {
-  $('#app').hidden = true; $('#login').hidden = false; $('#logout').hidden = true;
+  $('#app').hidden = true; $('#login').hidden = false; $('#logout').hidden = true; $('#refresh').hidden = true; $('.auto').hidden = true;
   $('#login-err').textContent = err;
   if (err) { token = ''; localStorage.removeItem(TOKEN_KEY); }
   const cfg = await fetch('/api/config').then(r => r.json()).catch(() => ({}));
@@ -49,7 +49,7 @@ async function showLogin(err = '') {
 async function start() {
   if (!token) return showLogin();
   try { await load(); } catch (e) { return; }
-  $('#login').hidden = true; $('#app').hidden = false; $('#logout').hidden = false;
+  $('#login').hidden = true; $('#app').hidden = false; $('#logout').hidden = false; $('#refresh').hidden = false; $('.auto').hidden = false;
   clearInterval(timer);
   timer = setInterval(() => { if ($('#auto').checked && !document.hidden) load().catch(() => {}); }, 10000);
 }
