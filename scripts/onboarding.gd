@@ -107,11 +107,11 @@ func _build_look_window(vs: Vector2) -> void:
 	_root.add_child(p)
 	var title: Label = hud._outlined(Label.new(), 12, "#ffffff")
 	title.text = "ด่าน ตม. · แต่งตัวฟรี ตั้งชื่อ"
-	title.position = Vector2(pad, 8)
+	title.position = Vector2(pad, 15)
 	title.size = Vector2(w - pad * 2, 18)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	p.add_child(title)
-	var top := pad + 14.0
+	var top := pad + 20.0
 	# ---- left: the model on its stage
 	var stage := Panel.new()
 	var sb := StyleBoxFlat.new()
@@ -166,13 +166,14 @@ func _build_look_window(vs: Vector2) -> void:
 	var rx := pad + 104.0 + 10.0
 	var rw := w - rx - pad + 6.0
 	_tabs = GridContainer.new()
-	_tabs.columns = 2
+	_tabs.columns = 4 if rw >= 250.0 else 2
+	var th := 34.0 if _tabs.columns == 4 else 68.0
 	_tabs.position = Vector2(rx, top)
 	_tabs.add_theme_constant_override("h_separation", 4)
 	_tabs.add_theme_constant_override("v_separation", 4)
 	p.add_child(_tabs)
 	_err = Label.new()
-	_err.position = Vector2(rx, top + 50)
+	_err.position = Vector2(rx, top + th + 4)
 	_err.size = Vector2(rw - 6, 14)
 	_err.clip_text = true
 	_err.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -181,8 +182,8 @@ func _build_look_window(vs: Vector2) -> void:
 	_err.text = "ทุกแบบฟรี แตะเพื่อลองได้เลย"
 	p.add_child(_err)
 	_scroll = ScrollContainer.new()
-	_scroll.position = Vector2(rx - 2, top + 66)
-	_scroll.size = Vector2(rw, h - top - 66 - pad + 4)
+	_scroll.position = Vector2(rx - 2, top + th + 22)
+	_scroll.size = Vector2(rw, h - top - th - 22 - pad + 4)
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	p.add_child(_scroll)
 	TouchScroll.attach(_scroll)
@@ -220,7 +221,7 @@ func _sync_now() -> void:
 		_sex_row.add_child(b)
 	for c in _tabs.get_children():
 		c.queue_free()
-	var tw: float = (_scroll.size.x - 10.0) / 2.0
+	var tw: float = (_scroll.size.x - 4.0 * (_tabs.columns + 1)) / _tabs.columns
 	for t in TABS:
 		var key: String = t[0]
 		var b: Button = hud._text_button(t[1], func(): _tab = key; _scroll.scroll_vertical = 0; Sfx.play("tap"); _sync())

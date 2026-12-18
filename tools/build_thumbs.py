@@ -18,6 +18,7 @@ ZONES = {  # zone: (sky colour, far skyline?, fore_y)  -- the backdrops carry th
     "suburb": ("#74a3e0", False, 332),
     "immigration": ("#77a3e1", False, 322),
     "plaza": ("#74aae0", False, 325),
+    "hospital": ("#79a7d8", False, None),
 }
 
 

@@ -35,7 +35,7 @@ export function fresh(now, rnd = Math.random) {
     coins: 0, gold: 0, bank_c: 0, bank_g: 0, social: 0, owned, tints: [0], vip: false,
     friends: {}, acquaint: {}, storage: {}, plots: Array.from({ length: K.PLOTS_START }, newPlot),
     pen_dirt: 70, animals: [], next_id: 1, lotto: [], lotto_next: 0, lotto_last: -1,
-    jailed: false, aggro: 0, hunger: 100, fainted: false, faint_until: 0, steal: {},
+    jailed: false, aggro: 0, bumps: 0, jail_fights: 0, hunger: 100, fainted: false, faint_until: 0, steal: {},
     player: { sex: 'male', outfit: { ...D.default_outfit.male }, name: 'ผู้เล่น', tint: 0, top_tint: 0 },
     log: [], citizen: { no: 'MC-' + d4() + '-' + d4(), day: 1 }, onboarded: false, dev_granted: false,
     gp_day: '', gp_used: 0, rl: {}, fish: null, ox: null,
@@ -93,6 +93,13 @@ export function fashion(s) {
 }
 export const charm = s => fashion(s) + s.social + Object.keys(s.friends).length * 2;
 // a per-action cooldown in real milliseconds: false = too soon
+// fights in jail: each one makes the community service count for less and the bail dearer
+export function trashStep(s) { return K.AGGRO_PER_TRASH / (1 + K.JAIL_FIGHT_SLOW * (s.jail_fights || 0)); }
+export function bailCost(s) { return Math.min(K.BAIL_MAX, K.BAIL_COINS * (1 + (s.jail_fights || 0))); }
+export function treatCost(s) { return Math.min(K.TREAT_MAX, K.TREAT_BASE + K.TREAT_STEP * Math.max(0, (s.bumps || 0) - 1)); }
+// hit by another player in a fight: a lump, but no aggression (being hit is not a crime)
+export function hitBy(s) { s.bumps = Math.min(K.BUMPS_MAX, (s.bumps || 0) + 1); }
+
 function cool(s, key, ms, now) {
   if ((s.rl[key] || 0) > now) return false;
   s.rl[key] = now + ms;
@@ -104,6 +111,7 @@ function cool(s, key, ms, now) {
 export function catchUp(s, now, rnd = Math.random) {
   const ev = [];
   for (const id of FREE) if (!s.owned.includes(id)) s.owned.push(id);   // states made before the free pieces were owned
+  if (s.bumps === undefined) { s.bumps = 0; s.jail_fights = 0; }
   const gap = Math.max(0, (now - s.real) / 1000);
   s.real = now;
   const away = gap > ONLINE_GAP;
@@ -540,28 +548,40 @@ export function act(s, op, a, ctx) {
 
     // ------------------------------------------------ fights, jail, hunger
     case 'brawl': {
-      if (s.jailed) return { ok: true, jailed: true };
+      // both fighters get a lump on the head (the other one through hitBy); fighting in jail is allowed but
+      // makes the stay worse: each piece of trash counts for less and bail costs more
       if (!cool(s, 'brawl', 1500, now)) return no('busy', '');
+      s.bumps = Math.min(K.BUMPS_MAX, s.bumps + 1);
       s.aggro = Math.min(K.AGGRO_JAIL, s.aggro + K.AGGRO_PER_FIGHT);
-      if (s.aggro >= K.AGGRO_JAIL) s.jailed = true;
+      if (s.jailed) { s.jail_fights += 1; return { ok: true, jailed: true }; }
+      if (s.aggro >= K.AGGRO_JAIL) { s.jailed = true; s.jail_fights = 0; }
       return { ok: true, jailed: s.jailed };
+    }
+    case 'treat': {
+      // only the doctor takes the lumps away
+      if (s.bumps <= 0) return no('none', 'ไม่มีอาการอะไร');
+      if (!pay(s, 'coins', treatCost(s))) return no('coins', 'เหรียญไม่พอ');
+      s.bumps = 0;
+      return { ok: true };
     }
     case 'trash': {
       if (!s.jailed) return no('free', '');
       if (!cool(s, 'trash', 700, now)) return no('busy', '');
-      s.aggro = Math.max(0, s.aggro - K.AGGRO_PER_TRASH);
+      s.aggro = Math.max(0, s.aggro - trashStep(s));
       return { ok: true };
     }
     case 'release': {
       if (!s.jailed) return { ok: true };
       if (s.aggro > K.AGGRO_RELEASE) return no('early', 'ยังบำเพ็ญประโยชน์ไม่ครบ');
       s.jailed = false;
+      s.jail_fights = 0;
       return { ok: true };
     }
     case 'bail': {
       if (!s.jailed) return { ok: true };
-      if (!pay(s, 'coins', K.BAIL_COINS)) return no('coins', 'เหรียญไม่พอ');
+      if (!pay(s, 'coins', bailCost(s))) return no('coins', 'เหรียญไม่พอ');
       s.jailed = false;
+      s.jail_fights = 0;
       s.aggro = K.AGGRO_RELEASE;
       return { ok: true };
     }

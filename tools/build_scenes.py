@@ -150,7 +150,7 @@ def sea_and_boats(img):
 # each zone's back row is one generated front-view street scene, made as 320x216 halves
 # (bd_<zone>_a.png, _b.png ...) placed side by side; the plaza has four (1280 px wide)
 BACKDROP_H = 216
-for z in ("downtown", "park", "fishing", "farm", "vip", "suburb", "jail", "immigration", "plaza"):
+for z in ("downtown", "park", "fishing", "farm", "vip", "suburb", "jail", "immigration", "plaza", "hospital"):
     parts = [Image.open(os.path.join(SRC, "bd_%s_%s.png" % (z, k))).convert("RGBA")
              for k in "abcd" if os.path.exists(os.path.join(SRC, "bd_%s_%s.png" % (z, k)))]
     img = Image.new("RGBA", (sum(p.width for p in parts), BACKDROP_H))
@@ -193,4 +193,5 @@ for z in ("downtown", "park", "farm", "fishing", "vip", "suburb", "jail"):
 # the new zones reuse generated floors: the checkpoint sits on the city sidewalk, the plaza on the VIP paving
 import shutil
 shutil.copy(os.path.join(SPR, "zones/zone_downtown_ground.png"), os.path.join(SPR, "zones/zone_immigration_ground.png"))
+shutil.copy(os.path.join(SPR, "zones/zone_downtown_ground.png"), os.path.join(SPR, "zones/zone_hospital_ground.png"))
 shutil.copy(os.path.join(SPR, "zones/zone_vip_ground.png"), os.path.join(SPR, "zones/zone_plaza_ground.png"))

@@ -8643,6 +8643,114 @@
           "path": "assets/sprites/ui/ui_tile_normal.png"
         }
       }
+    },
+    {
+      "id": "zone_hospital_main",
+      "files": {
+        "default": {
+          "path": "assets/sprites/zones/zone_hospital_main.png",
+          "frames": 1
+        }
+      },
+      "frame_size": [
+        640,
+        216
+      ]
+    },
+    {
+      "id": "zone_hospital_ground",
+      "files": {
+        "default": {
+          "path": "assets/sprites/zones/zone_hospital_ground.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "fx_face_lump",
+      "files": {
+        "south": {
+          "path": "assets/sprites/fx/fx_face_lump_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/fx/fx_face_lump_west.png",
+          "frames": 1
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "frame_size": [
+        48,
+        64
+      ]
+    },
+    {
+      "id": "ui_meter_frame",
+      "files": {
+        "default": {
+          "path": "assets/sprites/ui/ui_meter_frame_normal.png",
+          "frames": 1
+        }
+      },
+      "frame_size": [
+        128,
+        32
+      ]
+    },
+    {
+      "id": "ui_meter_fill_hunger",
+      "files": {
+        "default": {
+          "path": "assets/sprites/ui/ui_meter_fill_hunger_normal.png",
+          "frames": 1
+        }
+      },
+      "frame_size": [
+        124,
+        16
+      ]
+    },
+    {
+      "id": "ui_meter_fill_aggro",
+      "files": {
+        "default": {
+          "path": "assets/sprites/ui/ui_meter_fill_aggro_normal.png",
+          "frames": 1
+        }
+      },
+      "frame_size": [
+        124,
+        16
+      ]
+    },
+    {
+      "id": "ui_icon_hunger",
+      "files": {
+        "default": {
+          "path": "assets/sprites/ui/ui_icon_hunger_normal.png",
+          "frames": 1
+        }
+      },
+      "frame_size": [
+        32,
+        32
+      ]
+    },
+    {
+      "id": "ui_icon_aggro",
+      "files": {
+        "default": {
+          "path": "assets/sprites/ui/ui_icon_aggro_normal.png",
+          "frames": 1
+        }
+      },
+      "frame_size": [
+        32,
+        32
+      ]
     }
   ],
   "layer_order": [

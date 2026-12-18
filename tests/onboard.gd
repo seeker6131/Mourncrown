@@ -46,6 +46,28 @@ func _run() -> void:
 	main.player.refresh()
 	ob._build()
 	await wait(0.2)
+	# real taps on the tiles: hair colour tab, then the 4th colour; top tab, then the 2nd top (each rebuilds a step later)
+	var fails := 0
+	for round in 2:
+		ob._tabs.get_child(1).pressed.emit()
+		await wait(0.1)
+		ob._grid.get_child(3 + round).pressed.emit()
+		await wait(0.1)
+		if main.player.hair_tint != Catalog.HAIR_TINTS[3 + round]: fails += 1
+		ob._tabs.get_child(2).pressed.emit()
+		await wait(0.1)
+		var want: String = Catalog.STARTER.female.top[1 + round]
+		ob._grid.get_child(1 + round).pressed.emit()
+		await wait(0.1)
+		if main.player.outfit.top != want: fails += 1
+		if ob._model.outfit.top != want or ob._model.hair_tint != main.player.hair_tint: fails += 1
+	print("TILE TAPS ", "PASS" if fails == 0 else "FAIL %d" % fails)
+	await shot("50b_checkpoint_tint")
+	get_window().size = Vector2i(720, 1280)
+	await wait(0.4)
+	await shot("50c_checkpoint_portrait")
+	get_window().size = Vector2i(1280, 720)
+	await wait(0.4)
 	ob._name_edit.text = "x"
 	ob._confirm_look()
 	await wait(0.2)
@@ -71,7 +93,7 @@ func _run() -> void:
 	await wait(0.5)
 	print("fainted ", Game.fainted, " left ", Game.faint_left)
 	await shot("55_fainted")
-	Game.coins = 100
+	Game.coins = 1000
 	main.call_ambulance()
 	await wait(1.4)
 	await shot("56_ambulance")

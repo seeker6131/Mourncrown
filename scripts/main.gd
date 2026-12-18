@@ -27,6 +27,7 @@ const LINES := {
 	"suburb": ["รถไฟมาแล้ว", "บ้านหลังนั้นขายอยู่นะ", "เดินเล่นแถวบ้าน"],
 	"jail": ["อดทนนะ เดี๋ยวก็ได้ออก", "ทะเลาะบ่อยเลยโดนจับ", "สำนึกแล้วครับ"],
 	"immigration": ["ยินดีต้อนรับนะ", "มาใหม่เหรอ", "ไปตกปลาก่อนเลย ได้เงินไว", "ฟาร์มก็ดีนะ ปลูกผักขาย"],
+	"hospital": ["หัวปูดอีกแล้วเหรอ", "อย่าไปต่อยกับใครอีกนะ", "รอคิวหมออยู่", "หายไวๆ นะ"],
 	"plaza": ["มาเจอกันที่น้ำพุนะ", "ใครขึ้นเวทีบ้าง", "ชุดนี้สวยมั้ย", "นัดเพื่อนไว้ตรงนี้", "วันนี้คนเยอะจัง"],
 }
 
@@ -58,6 +59,10 @@ const ZONES := {
 	"immigration": {"name": "ด่าน ตม.", "main": "zones/zone_immigration_main.png", "ground": "zones/zone_immigration_ground.png", "sky": "#77a3e1", "far": false, "npcs": 2,
 		"walk_max": 312, "fore_y": 322,
 		"spots": []},
+	# the hospital: lumps from fights are treated here, and only here
+	"hospital": {"name": "โรงพยาบาล", "main": "zones/zone_hospital_main.png", "ground": "zones/zone_hospital_ground.png", "sky": "#79a7d8", "far": false, "npcs": 2,
+		"walk_max": 312,
+		"spots": [[136, "doctor", "โรงพยาบาล (หาหมอ)"]]},
 	# the big meeting place: four screens wide so a crowd of 100 has room
 	"plaza": {"name": "ลานกลางเมือง", "main": "zones/zone_plaza_main.png", "ground": "zones/zone_plaza_ground.png", "sky": "#74aae0", "far": false, "npcs": 8,
 		"walk_max": 312, "fore_y": 325, "w": 1280,
@@ -1030,9 +1035,6 @@ func brawl_with(foe: Avatar) -> void:
 func start_brawl(foe: Avatar = null) -> void:
 	if brawling or fishing:
 		return
-	if zone == "jail":
-		hud.show_toast("อยู่ในกรงแล้ว ใจเย็นๆ")
-		return
 	if foe == null or not is_instance_valid(foe) or not foe.visible:
 		foe = _nearest_npc(60.0)
 	if foe == null:
@@ -1040,14 +1042,17 @@ func start_brawl(foe: Avatar = null) -> void:
 		return
 	brawling = true
 	target = null
-	var jailed := Game.record_brawl()
+	var pvp := foe.has_meta("peer")
+	var jailed := Game.record_brawl(not pvp)    # a fight with a player is settled by the server for both
 	var win := randf() < 0.5
-	if foe.has_meta("peer"):
+	if pvp:
 		Net.brawl(str(foe.get_meta("peer")), win)     # the other player (and everyone near) sees the same fight
 	elif foe.has_meta("i"):
 		Net.brawl("npc:%d" % int(foe.get_meta("i")), win)   # a shared NPC: everyone here sees the fight too
 	await _brawl_show(player, foe, win)
 	brawling = false
+	if pvp:
+		Net.refresh()
 	if jailed:
 		await get_tree().create_timer(1.5).timeout
 		hud.show_toast("ก้าวร้าวเกินไป ถูกส่งเข้าห้องกรง!")
@@ -1118,6 +1123,7 @@ func _brawl_show(a: Avatar, b: Avatar, a_wins: bool) -> void:
 	(a if a_wins else b).say("ชนะแล้ว!")
 	for v in [a, b]:
 		npc_hold(v, 4.0, false)
+		v.lump = true     # both heads get a lump; the player's own stays until the doctor
 
 ## another player started a fight: with me (I take part, no aggression for being hit) or between two others
 func _on_peer_brawl(id: String, to: String, attacker_wins: bool) -> void:
@@ -1125,13 +1131,16 @@ func _on_peer_brawl(id: String, to: String, attacker_wins: bool) -> void:
 		return
 	var att: Avatar = peers[id]
 	if to == Net.my_id:
-		if brawling or fishing or Game.fainted or zone == "jail":
+		if brawling or fishing or Game.fainted:
 			return
 		brawling = true
 		target = null
 		hud.close_panels()
+		Game.bumps = mini(Game.BUMPS_MAX, Game.bumps + 1)   # the server gave me the lump too (synced below)
+		Game.changed.emit()
 		await _brawl_show(att, player, attacker_wins)
 		brawling = false
+		Net.refresh()
 	elif peers.has(to):
 		_brawl_show(att, peers[to], attacker_wins)
 	elif to.begins_with("npc:"):
@@ -1370,7 +1379,7 @@ func call_ambulance() -> void:
 func _net_look() -> Dictionary:
 	return {"sex": player.sex, "outfit": player.outfit, "name": player.display_name,
 		"tint": maxi(0, Catalog.HAIR_TINTS.find(player.hair_tint)), "top_tint": maxi(0, Catalog.TOP_TINTS.find(player.top_tint)),
-		"faint": Game.fainted}
+		"faint": Game.fainted, "bump": Game.bumps > 0}
 
 func _net_hi() -> Dictionary:
 	return {"x": player.position.x, "y": player.position.y, "dir": player.dir, "look": _net_look()}
@@ -1417,6 +1426,7 @@ func _on_peer_look(id: String, l: Dictionary) -> void:
 		Catalog.HAIR_TINTS[clampi(int(l.get("tint", 0)), 0, Catalog.HAIR_TINTS.size() - 1)],
 		Catalog.TOP_TINTS[clampi(int(l.get("top_tint", 0)), 0, Catalog.TOP_TINTS.size() - 1)])
 	a.fainted = bool(l.get("faint", false))
+	a.lump = bool(l.get("bump", false))
 
 func _on_peer_move(id: String, x: float, y: float, dir: String, walking: bool) -> void:
 	if not peers.has(id):

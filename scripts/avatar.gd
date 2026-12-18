@@ -42,6 +42,12 @@ var action := ""            # "wave" (plays once) or "sit" (holds its last frame
 var _action_hold := false
 const ACTION_FPS := 8.0
 var _fx := ""
+## a lump on the head from a fight: stays until the doctor treats it (shown when no other face effect is on)
+var lump := false:
+	set(v):
+		if lump != v:
+			lump = v
+			refresh()
 var _fx_timer: SceneTreeTimer
 var _bubble: Node2D
 var _name_label: Label
@@ -131,8 +137,9 @@ func refresh() -> void:
 		m.set_shader_parameter("on", pair[1] != Color.WHITE)
 		m.set_shader_parameter("tint", pair[1])
 	var fx_t: Texture2D = null
-	if _fx != "" and dir != "north":
-		fx_t = Catalog.tex("%sfx/fx_face_%s_%s.png" % [Catalog.SPRITES, _fx, "south" if dir == "south" else "west"])
+	var fx := _fx if _fx != "" else ("lump" if lump else "")
+	if fx != "" and dir != "north":
+		fx_t = Catalog.tex("%sfx/fx_face_%s_%s.png" % [Catalog.SPRITES, fx, "south" if dir == "south" else "west"])
 	_apply(_sprites["fx"], fx_t, flip)
 	_update_frames()
 

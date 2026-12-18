@@ -161,6 +161,35 @@ r = await call('Dev', 'POST', '/api/admin/player', { id: 1, release: true, reaso
 r = await call('A', 'GET', '/api/state');
 ok(!r.d.state.jailed, 'back office: let out of jail');
 
+// lumps: a fight gives a lump, only the doctor takes it away (500 + 100 per extra lump, at most 1000)
+setState(1, s => { s.jailed = false; s.aggro = 0; s.bumps = 0; s.jail_fights = 0; s.coins = 3000; s.rl = {}; });
+x = await act('A', [['treat']]);
+ok(!x.res[0].ok && x.state.coins === 3000, 'doctor with no lump: nothing to treat, nothing paid');
+x = await act('A', [['brawl']]); setState(1, s => { s.rl = {}; });
+x = await act('A', [['brawl']]);
+ok(x.state.bumps === 2 && Math.round(x.state.aggro) === 60, 'two fights: two lumps');
+x = await act('A', [['tick']]);
+ok(x.state.bumps === 2, 'lumps do not go away by themselves');
+x = await act('A', [['treat']]);
+ok(x.res[0].ok && x.state.bumps === 0 && x.state.coins === 3000 - 600, 'doctor: 2 lumps cost 600, all gone');
+// fighting in jail: allowed, but the trash counts for less and bail costs more
+setState(1, s => { s.jailed = true; s.aggro = 100; s.jail_fights = 0; s.coins = 50000; s.rl = {}; });
+x = await act('A', [['brawl']]);
+ok(x.res[0].ok && x.state.jailed && x.state.jail_fights === 1 && x.state.bumps === 1, 'fight in jail: allowed, counted');
+setState(1, s => { s.aggro = 70; s.rl = {}; });
+x = await act('A', [['trash']]);
+ok(Math.abs(x.state.aggro - 66) < 0.1, 'after a jail fight one piece of trash takes off 4 (not 6)');
+x = await act('A', [['bail']]);
+ok(x.res[0].ok && !x.state.jailed && x.state.coins === 40000 && x.state.jail_fights === 0, 'bail after a jail fight: 10,000');
+// a fight with another player (settled in the zone): the attacker gets aggression, both get a lump
+setState(1, s => { s.aggro = 0; s.bumps = 0; s.rl = {}; });
+setState(2, s => { s.aggro = 0; s.bumps = 0; s.fainted = false; });
+ok(await W.default._brawl(env, 1, 2), 'A fights B');
+r = await call('B', 'GET', '/api/state');
+x = await act('A', [['tick']]);
+ok(x.state.bumps === 1 && Math.round(x.state.aggro) === 30 && r.d.state.bumps === 1 && r.d.state.aggro === 0, 'both have a lump, only A is aggressive');
+ok(!(await W.default._brawl(env, 1, 2)), 'right away again: refused (one fight at a time)');
+
 // flooding: past 300 requests a minute the actions are refused
 let last;
 for (let i = 0; i < 305; i++) last = await act('B', [['tick']]);

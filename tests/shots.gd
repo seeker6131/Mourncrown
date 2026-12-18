@@ -173,6 +173,7 @@ func _run() -> void:
 	Game.add_item("seed_carrot", 5)
 	Game.add_item("cleaner", 3)
 	Game.add_item("feed_chicken", 5)
+	Game.coins = maxi(Game.coins, 100000)   # plots cost real prices now
 	for i in 6:
 		Game.buy_plot()
 	var crops := ["spinach", "tomato", "carrot", "corn", "spinach", "tomato", "carrot", "corn", "spinach", "tomato", "spinach", "corn"]

@@ -220,6 +220,13 @@ func _process(delta: float) -> void:
 			note.text = "เก็บขยะครบแล้ว ได้ออกในอีก %d วินาที" % ceili((main.release_at - Time.get_ticks_msec()) / 1000.0)
 		else:
 			note.text = "กดปุ่ม \"ไปบำเพ็ญประโยชน์\" ทางขวา\nไปเก็บขยะในสวน %d ชิ้น แล้วได้ออก" % Game.trash_needed()
+	if Game.jail_fights > 0 and jail_box.visible and not main.serving and main.release_at == 0:
+		jail_box.get_child(1).text += "\nต่อยในกรงมา %d ครั้ง: ขยะลดก้าวร้าวได้น้อยลง" % Game.jail_fights
+	_bail_btn.text = "ประกันตัว %s เหรียญ" % Game.comma(Game.bail_cost())
+	if main.player.lump != (Game.bumps > 0):
+		main.player.lump = Game.bumps > 0
+		if Net.ready_to_play:
+			Net.look(main._net_look())
 	_service_btn.visible = Game.is_jailed() and main.zone == "jail" and not main.serving and main.release_at == 0
 	_bail_btn.visible = Game.is_jailed() and main.zone == "jail" and main.release_at == 0
 	_fish_process(delta)
@@ -265,6 +272,10 @@ func refresh_money() -> void:
 
 # ---------------------------------------------------------------- fullness + aggression meters (top of the screen)
 const METER_W := 72
+const METER_FILL_X := 10     # where the frame's track starts (in the frame's own pixels)
+
+func _meter_track() -> float:
+	return METER_W * 2.0 - 20.0
 var _top_meters := {}          # "hunger" / "aggro" -> [fill, number label]
 var _meter_t := 0.0
 
@@ -278,37 +289,44 @@ func _build_top_meters(parent: Control) -> void:
 		if (e is InputEventMouseButton or e is InputEventScreenTouch) and e.pressed:
 			open_id_card())
 	parent.add_child(col)
+	# generated bar art (frame, fill, icon) drawn at half its size: one texel per screen pixel on a 2x screen
 	for k in ["hunger", "aggro"]:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 3)
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		col.add_child(row)
-		var name := _outlined(Label.new(), 8, "#ffffff")
-		name.text = "อิ่ม" if k == "hunger" else "ก้าวร้าว"
-		name.custom_minimum_size.x = 36
-		name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		name.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.add_child(name)
+		var icon := TextureRect.new()
+		icon.texture = Catalog.ui("ui_icon_%s_normal" % k)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.custom_minimum_size = Vector2(16, 16)
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(icon)
+		var holder := Control.new()
+		holder.custom_minimum_size = Vector2(METER_W, 16)
+		holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(holder)
+		var inner := Control.new()
+		inner.scale = Vector2(0.5, 0.5)
+		inner.size = Vector2(METER_W * 2, 32)
+		inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		holder.add_child(inner)
 		var meter := NinePatchRect.new()
-		meter.texture = Catalog.ui("ui_fish_meter_normal")
-		meter.patch_margin_left = 8
-		meter.patch_margin_right = 8
-		meter.patch_margin_top = 7
-		meter.patch_margin_bottom = 7
-		meter.custom_minimum_size = Vector2(METER_W, 16)
+		meter.texture = Catalog.ui("ui_meter_frame_normal")
+		meter.patch_margin_left = 14
+		meter.patch_margin_right = 14
+		meter.size = Vector2(METER_W * 2, 32)
 		meter.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.add_child(meter)
+		inner.add_child(meter)
+		# the fill lies on the frame's empty track
 		var fill := NinePatchRect.new()
-		fill.texture = Catalog.ui("ui_fish_zone_normal" if k == "hunger" else "ui_bar_red_normal")
-		var side := 3 if k == "hunger" else 6
-		fill.patch_margin_left = side
-		fill.patch_margin_right = side
-		fill.patch_margin_top = 3
-		fill.patch_margin_bottom = 3
-		fill.position = Vector2(4, 4)
-		fill.size = Vector2(METER_W - 8, 8)
+		fill.texture = Catalog.ui("ui_meter_fill_%s_normal" % k)
+		fill.patch_margin_left = 10
+		fill.patch_margin_right = 10
+		fill.position = Vector2(METER_FILL_X, 8)
+		fill.size = Vector2(_meter_track(), 16)
 		fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		meter.add_child(fill)
+		inner.add_child(fill)
 		var num := _outlined(Label.new(), 8, "#ffffff")
 		num.custom_minimum_size.x = 18
 		num.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -319,16 +337,16 @@ func _build_top_meters(parent: Control) -> void:
 func _sync_top_meters() -> void:
 	if _top_meters.is_empty():
 		return
-	var w := float(METER_W - 8)
+	var w := _meter_track()
 	var hunger: float = clampf(Game.hunger, 0.0, 100.0)
 	var aggro: float = clampf(Game.aggression, 0.0, 100.0)
-	_top_meters.hunger[0].size.x = maxf(6.0, w * hunger / 100.0)
+	_top_meters.hunger[0].size.x = maxf(20.0, w * hunger / 100.0)
 	_top_meters.hunger[0].visible = hunger > 0.5
 	_top_meters.hunger[1].text = str(int(hunger))
 	# hungry = the number turns red, so it is noticed before fainting
 	var low := hunger <= 25.0
 	_top_meters.hunger[1].add_theme_color_override("font_color", Color("#ff7b8a") if low else Color.WHITE)
-	_top_meters.aggro[0].size.x = maxf(6.0, w * aggro / 100.0)
+	_top_meters.aggro[0].size.x = maxf(20.0, w * aggro / 100.0)
 	_top_meters.aggro[0].visible = aggro > 0.5
 	_top_meters.aggro[1].text = str(int(aggro))
 	_top_meters.aggro[1].add_theme_color_override("font_color", Color("#ff7b8a") if aggro >= 70.0 else Color.WHITE)
@@ -520,6 +538,7 @@ func use_spot() -> void:
 		"bakery": open_sheet("ร้านขนมและของหวาน", _build_shop_items.bind(["food_candy", "food_bread", "food_banana_fried", "food_bubble_tea", "food_icecream", "food_croissant", "food_cake"]))
 		"restaurant": open_sheet("ร้านอาหาร", _build_shop_items.bind(["food_meatball", "food_sticky_pork", "food_chicken_rice", "food_pad_thai", "food_pizza", "food_steak"]))
 		"house": open_sheet("บ้านของฉัน", _build_house)
+		"doctor": open_sheet("โรงพยาบาล", _build_doctor)
 
 func _bench() -> void:
 	# sit and chat: people nearby come over to talk
@@ -1377,6 +1396,22 @@ func _build_vip_gate(box: Control) -> void:
 	_note(box, "เพิ่มเสน่ห์: ใส่ชุดแพง, คุยกับคนอื่น, มีเพื่อน, ชนะเกม OX")
 	_row(box, Game.item_icon("vip_pass"), "บัตร VIP %d โกลด์ (เติมโกลด์ที่ตู้ ATM)" % Game.VIP_PASS_GOLD, [["ซื้อ", _buy_vip_pass, Game.gold >= Game.VIP_PASS_GOLD and not Game.vip_pass]])
 	_row(box, null, "", [["ไปย่าน VIP", main.travel.bind("vip"), Game.vip_pass or Game.charm() >= Game.VIP_CHARM]])
+
+## the doctor: the only way to get rid of the lumps from fights
+func _build_doctor(box: Control) -> void:
+	if Game.bumps <= 0:
+		_note(box, "หมอตรวจแล้ว ไม่มีอาการอะไร สุขภาพดี")
+		return
+	_note(box, "หัวปูดจากการต่อยกัน %d ลูก" % Game.bumps, "#a8304a")
+	_note(box, "หัวปูดไม่หายเอง ต้องให้หมอรักษาเท่านั้น")
+	_note(box, "ค่ารักษา %s เหรียญ  (มีอยู่ %s)" % [Game.comma(Game.treat_cost()), Game.comma(Game.coins)])
+	var b := _text_button("ให้หมอรักษา %s เหรียญ" % Game.comma(Game.treat_cost()), func():
+		if Game.treat():
+			Sfx.play("reward")
+		refresh_sheet())
+	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	b.disabled = not Game.can_pay("coins", Game.treat_cost())
+	box.add_child(b)
 
 func _build_house(box: Control) -> void:
 	_note(box, "ระบบบ้านและตกแต่งบ้านจะเปิดในอนาคต")
@@ -2669,7 +2704,7 @@ func open_id_card() -> void:
 
 # ================================================================ travel (map button, bus stop, walking into a screen edge)
 
-const ZONE_ORDER := ["plaza", "downtown", "park", "fishing", "farm", "suburb", "vip", "immigration"]
+const ZONE_ORDER := ["plaza", "downtown", "park", "fishing", "farm", "suburb", "vip", "hospital", "immigration"]
 const THUMB := Vector2(160, 90)     # zone_thumb_*.png, made by tools/build_thumbs.py from the scene layers
 const THUMB_SMALL := Vector2(144, 81)   # zone_thumb_*_small.png, so two columns fit a portrait screen
 

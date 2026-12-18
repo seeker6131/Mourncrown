@@ -145,7 +145,7 @@ function summary(s) {
   return { coins: s.coins, gold: s.gold, bank_coins: s.bank_c, bank_gold: s.bank_g, hunger: Math.round(s.hunger), charm: E.charm(s),
     day: Math.floor(s.t / 1440) + 1, items: Object.values(s.storage).reduce((a, b) => a + b, 0), clothes: s.owned.length,
     friends: Object.keys(s.friends).length, vip: !!s.vip, jailed: !!s.jailed, fainted: !!s.fainted, aggro: Math.round(s.aggro),
-    plots: s.plots.length, animals: s.animals.length, onboarded: !!s.onboarded };
+    plots: s.plots.length, animals: s.animals.length, onboarded: !!s.onboarded, bumps: s.bumps || 0 };
 }
 
 async function isDev(env, accId) {
@@ -405,10 +405,18 @@ async function feedPlayer(env, fromUid, toUid, item, fromName) {
   if (!woke) await mutate(env, fromUid, s => { s.storage[item] = (s.storage[item] || 0) + 1; });   // too late: give it back
   return woke;
 }
+async function brawlPlayers(env, attUid, tgtUid) {
+  if (!attUid || !tgtUid || attUid === tgtUid) return false;
+  let ok = false;
+  await mutate(env, attUid, (s, now, ev) => { ok = !!E.act(s, 'brawl', {}, { now, ev }).ok; });
+  if (ok) await mutate(env, tgtUid, s => { E.hitBy(s); });
+  return ok;
+}
 // what a player may wear in front of others: only pieces they own (or the free starter ones)
 async function wearable(env, uid) {
   const t = await loadState(env, uid);
   const own = new Set(t ? t.s.owned : []);
+  own.bumps = t ? (t.s.bumps || 0) : 0;
   for (const sex of ['male', 'female']) {
     for (const id of Object.values(E.DATA.default_outfit[sex])) own.add(id);
     for (const l of Object.values(E.DATA.starter_pieces[sex])) for (const id of l) own.add(id);
@@ -579,6 +587,7 @@ async function serveStatic(req, env, ctx, url) {
 
 export default {
   _feed: feedPlayer,    // tests only
+  _brawl: brawlPlayers, // tests only
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
     try {
@@ -670,6 +679,7 @@ export class Zone {
       if (!own) return l;
       const def = E.DATA.default_outfit[l.sex];
       for (const [k, v] of Object.entries(l.outfit)) if (v && !own.has(v)) { if (def[k]) l.outfit[k] = def[k]; else delete l.outfit[k]; }
+      l.bump = own.bumps > 0;   // the lump on the head comes from the server too
       return l;
     };
     if (m.t === 'hi') {
@@ -721,7 +731,18 @@ export class Zone {
       const now = Date.now();
       if (now - (a.lastBrawl || 0) < 3000) return;    // one fight at a time
       a.lastBrawl = now; ws.serializeAttachment(a);
-      this.others(ws, { t: 'brawl', id: a.id, to: String(m.to || '').slice(0, 40), win: !!m.win });
+      const to = String(m.to || '').slice(0, 40);
+      // a fight with another player is settled here, for both of them: the attacker's aggression (and jail),
+      // a lump on each head. Fights with an NPC go through /api/act like everything else.
+      for (const o of this.state.getWebSockets()) {
+        const b = o.deserializeAttachment();
+        if (b && b.hi && b.id === to && o !== ws) {
+          const ok = await brawlPlayers(this.env, Number(a.uid), Number(b.uid)).catch(() => false);
+          if (!ok) return;
+          break;
+        }
+      }
+      this.others(ws, { t: 'brawl', id: a.id, to, win: !!m.win });
     } else if (m.t === 'npc') {
       // a shared NPC reacting to this player (the NPCs themselves walk by the clock on every client)
       const now = Date.now();

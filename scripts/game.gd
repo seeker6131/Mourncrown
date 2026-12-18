@@ -94,7 +94,7 @@ const PLOT_BASE := 500
 const PLOT_STEP := 250
 ## taxi fare by where you go (35-100, like a Bangkok meter from the city centre). Set by the destination only,
 ## so the fare does not depend on anything the player could fake
-const TAXI_FARES := {"downtown": 35, "plaza": 40, "park": 55, "vip": 60, "suburb": 80, "fishing": 85, "farm": 95, "immigration": 100, "jail": 100}
+const TAXI_FARES := {"downtown": 35, "plaza": 40, "park": 55, "vip": 60, "hospital": 50, "suburb": 80, "fishing": 85, "farm": 95, "immigration": 100, "jail": 100}
 const PLOTS_MAX := 28
 const STORAGE_MAX := 32000
 const QUALITY_MIN_FULL := 10.0      # below this the harvest is only 1
@@ -191,6 +191,13 @@ const AGGRO_RELEASE := 40.0         # community service down to this = free to g
 const AGGRO_PER_TRASH := 6.0        # one piece of trash picked up in jail
 const AGGRO_FADE_PER_HOUR := 2.0    # calms down slowly outside jail
 const BAIL_COINS := 5000
+const BAIL_MAX := 20000              # bail grows with each fight in jail, up to this
+const JAIL_FIGHT_SLOW := 0.5         # each fight in jail: trash counts 1 / (1 + 0.5 x fights)
+## a fight leaves a lump on both heads; only the doctor takes it away (500-1000)
+const BUMPS_MAX := 5
+const TREAT_BASE := 500
+const TREAT_STEP := 100
+const TREAT_MAX := 1000
 const HUNGER_PER_DAY := 100.0       # a full belly is empty after one game day
 ## hunger 0 = faint on the ground. Wake up by: a friend's snack, the ambulance (coins), or waiting
 const FAINT_WAIT := 300.0           # real seconds lying down before waking up alone
@@ -229,6 +236,8 @@ var lotto_next := 0.0
 var lotto_last := -1
 var jailed := false
 var aggression := 0.0               # 0..100, fights raise it, community service lowers it
+var bumps := 0                      # lumps on the head from fights (the doctor heals them)
+var jail_fights := 0                # fights during this stay in jail
 var hunger := 100.0                 # 100 = full, 0 = starving (walks slower)
 var steal_cd := {}                  # friend name -> game minute when you may steal again
 var player := {"sex": "male", "outfit": {}, "name": "ผู้เล่น", "tint": 0}
@@ -583,6 +592,28 @@ func steal_from(npc: String) -> void:
 func new_plot() -> Dictionary:
 	return {"crop": "", "growth": 0.0, "quality": 100.0, "water": 100.0, "pests": false, "toxin": false, "fert": false, "stolen": 0}
 
+func trash_step() -> float:
+	return AGGRO_PER_TRASH / (1.0 + JAIL_FIGHT_SLOW * jail_fights)
+
+func bail_cost() -> int:
+	return mini(BAIL_MAX, BAIL_COINS * (1 + jail_fights))
+
+func treat_cost() -> int:
+	return mini(TREAT_MAX, TREAT_BASE + TREAT_STEP * maxi(0, bumps - 1))
+
+## the doctor: all lumps gone
+func treat() -> bool:
+	if bumps <= 0:
+		toast.emit("ไม่มีอาการอะไร สุขภาพดี")
+		return false
+	if not pay("coins", treat_cost()):
+		return false
+	Net.act("treat")
+	bumps = 0
+	toast.emit("หมอรักษาให้แล้ว หัวไม่ปูดแล้ว")
+	changed.emit()
+	return true
+
 func taxi_fare(z: String) -> int:
 	return TAXI_FARES.get(z, 100)
 
@@ -797,13 +828,21 @@ func is_jailed() -> bool:
 ## called every time the player starts a fight. Returns true if the system sends them to jail.
 ## Only the system can jail (no player can jail another one). Fights inside jail are allowed
 ## but never count down: the only ways out are community service or bail.
-func record_brawl() -> bool:
-	if jailed:
-		return false
-	Net.act("brawl")
+## send = false: a fight with another player, which the server settles for both (no /api/act here)
+func record_brawl(send := true) -> bool:
+	if send:
+		Net.act("brawl")
+	bumps = mini(BUMPS_MAX, bumps + 1)
 	aggression = minf(AGGRO_JAIL, aggression + AGGRO_PER_FIGHT)
+	if jailed:
+		jail_fights += 1
+		toast.emit("ต่อยกันในกรง! บำเพ็ญประโยชน์ลดได้น้อยลง ประกันตัวแพงขึ้น (%s เหรียญ)" % comma(bail_cost()))
+		changed.emit()
+		jail_changed.emit()
+		return false
 	changed.emit()
 	if aggression >= AGGRO_JAIL:
+		jail_fights = 0
 		jailed = true
 		jail_changed.emit()
 		return true
@@ -812,26 +851,28 @@ func record_brawl() -> bool:
 ## community service: one piece of trash picked up in the park (the trip out of the cage)
 func pick_trash() -> void:
 	Net.act("trash")
-	aggression = maxf(0.0, aggression - AGGRO_PER_TRASH)
+	aggression = maxf(0.0, aggression - trash_step())
 	changed.emit()
 
 ## pieces of trash still needed to come down to the release level
 func trash_needed() -> int:
-	return maxi(0, ceili((aggression - AGGRO_RELEASE) / AGGRO_PER_TRASH))
+	return maxi(0, ceili((aggression - AGGRO_RELEASE) / trash_step() - 0.0001))
 
 ## back in the cage after the service and the 10 second wait: free if the aggression came down enough
 func try_release() -> bool:
 	if jailed and aggression <= AGGRO_RELEASE:
 		Net.act("release")
 		jailed = false
+		jail_fights = 0
 		toast.emit("บำเพ็ญประโยชน์ครบแล้ว ได้ออกจากกรง!")
 		jail_changed.emit()
 		return true
 	return false
 
 func pay_bail() -> void:
-	if jailed and pay("coins", BAIL_COINS):
+	if jailed and pay("coins", bail_cost()):
 		Net.act("bail")
+		jail_fights = 0
 		jailed = false
 		aggression = AGGRO_RELEASE
 		jail_changed.emit()
@@ -987,7 +1028,7 @@ func save_dict() -> Dictionary:
 		"v": 2, "time": minutes, "real": Time.get_unix_time_from_system(),
 		"coins": coins, "gold": gold, "social": social, "owned": owned, "tints": tints, "vip": vip_pass,
 		"friends": friends, "acquaint": acquaint, "storage": storage, "plots": plots, "pen_dirt": pen_dirt,
-		"animals": animals, "lotto": lotto_tickets, "lotto_next": lotto_next, "jailed": jailed, "aggro": aggression, "hunger": hunger,
+		"animals": animals, "lotto": lotto_tickets, "lotto_next": lotto_next, "jailed": jailed, "aggro": aggression, "bumps": bumps, "jail_fights": jail_fights, "hunger": hunger,
 		"player": player, "log": log_lines, "citizen": citizen, "scale": time_scale, "steal": steal_cd,
 		"onboarded": onboarded, "fainted": fainted, "faint_left": faint_left, "dev_granted": dev_granted,
 		"bank_coins": bank_coins, "bank_gold": bank_gold, "bank_outbox": bank_outbox, "bank_applied": bank_applied, "bank_history": bank_history,
@@ -1035,6 +1076,8 @@ func apply_save(d: Dictionary) -> void:
 	lotto_next = d.get("lotto_next", 0.0)
 	jailed = d.get("jailed", false)
 	aggression = d.get("aggro", 0.0)
+	bumps = int(d.get("bumps", 0))
+	jail_fights = int(d.get("jail_fights", 0))
 	hunger = d.get("hunger", 100.0)
 	player = d.get("player", player)
 	log_lines = d.get("log", [])
@@ -1096,6 +1139,8 @@ func apply_server(v: Dictionary, _full: bool) -> void:
 	lotto_last = int(v.get("lotto_last", -1))
 	jailed = bool(v.get("jailed", false))
 	aggression = float(v.get("aggro", 0.0))
+	bumps = int(v.get("bumps", 0))
+	jail_fights = int(v.get("jail_fights", 0))
 	hunger = float(v.get("hunger", 100.0))
 	fainted = bool(v.get("fainted", false))
 	faint_left = float(v.get("faint_left", 0.0))
@@ -1190,6 +1235,8 @@ func reset_game() -> void:
 	_defaults()
 	jailed = false
 	aggression = 0.0
+	bumps = 0
+	jail_fights = 0
 	hunger = 100.0
 	lotto_tickets = []
 	lotto_next = 0.0
