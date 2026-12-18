@@ -37,11 +37,15 @@ func build() -> void:
 	_root.mouse_filter = Control.MOUSE_FILTER_STOP      # nothing behind reacts while this is up
 	add_child(_root)
 	_root.size = get_viewport().get_visible_rect().size
-	var dim := ColorRect.new()                           # darken the town behind a little
-	dim.color = Color(0.1, 0.08, 0.14, 0.35)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_root.add_child(dim)
+	# the plaza picture behind the sign-in (generated art, a portrait crop for tall screens)
+	var bgp := TextureRect.new()
+	bgp.texture = load("res://assets/sprites/ui/title/login_%s.png" % ("port" if main.is_portrait() else "land"))
+	bgp.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bgp.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	bgp.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR    # a big painting shown smaller: smooth, not jagged
+	bgp.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bgp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(bgp)
 
 	var col := VBoxContainer.new()
 	col.set_anchors_preset(Control.PRESET_CENTER)

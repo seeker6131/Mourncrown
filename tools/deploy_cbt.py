@@ -67,8 +67,10 @@ def main(build, worker_only=False):
 
     # web files: the login script goes into index.html, big files are stored gzipped
     head = open(os.path.join(ROOT, "server", "web_head.html")).read()
-    for f in ([] if worker_only else sorted(os.listdir(build))):
-        p = os.path.join(build, f)
+    web_extra = os.path.join(ROOT, "server", "web")     # loading-screen art, served next to the game files
+    files = [] if worker_only else [os.path.join(build, f) for f in sorted(os.listdir(build))] + [os.path.join(web_extra, f) for f in sorted(os.listdir(web_extra))]
+    for p in files:
+        f = os.path.basename(p)
         body = open(p, "rb").read()
         key = f
         if f == "index.html":
