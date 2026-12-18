@@ -16,6 +16,8 @@ func _ready() -> void:
 		Net.status.connect(func(t): _status = t; build())
 		Net.login_failed.connect(func(t): _status = t; _busy = false; build())
 		Net.logged_in.connect(_on_logged_in)
+		Net.cbt_changed.connect(func(): _busy = false; build())
+		Net.fetch_config()
 		if Net.token != "":
 			_busy = true
 			Net.start_login()
@@ -86,8 +88,10 @@ func build() -> void:
 			Prefs.orientation = ori[i]; Prefs.save(); main.apply_display(); build())
 		hud._choice_row(box, "ซูม", ["อัตโนมัติ", "1x", "2x", "3x"], Prefs.zoom, func(i):
 			Prefs.zoom = i; main.pinch_zoom = 0.0; Prefs.save(); main.apply_display(); build())
-		if Net.enabled and not Net.ready_to_play:
-			# online: sign in first (Google, or a guest account for the closed beta)
+		if Net.enabled and not Net.ready_to_play and Net.cbt_blocked:
+			_build_apply(box, hud)
+		elif Net.enabled and not Net.ready_to_play:
+			# online: sign in first (Google, or a guest account when there is no whitelist)
 			var g: Button = hud._text_button("เข้าสู่ระบบด้วย Google", func(): _busy = true; Net.google_login())
 			g.custom_minimum_size = Vector2(180, 30)
 			g.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -97,7 +101,10 @@ func build() -> void:
 			gu.theme_type_variation = "SmallButton"
 			gu.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 			gu.disabled = _busy
+			gu.visible = not Net.cbt_gate      # closed beta: Google only, it is how players apply
 			box.add_child(gu)
+			if Net.cbt_gate:
+				_note(box, "ช่วง CBT: เข้าสู่ระบบด้วย Google แล้วกดสมัครได้เลย")
 		else:
 			var go: Button = hud._text_button("เข้าเกม", enter)
 			go.add_theme_font_size_override("font_size", Prefs.fs(16))
@@ -145,6 +152,52 @@ static func toggle_full_screen() -> void:
 	else:
 		var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
+
+## closed beta: signed in but not on the whitelist yet. One tap applies with this Google account
+func _build_apply(box: Control, hud) -> void:
+	var h := Label.new()
+	h.text = "CBT 25 – 30 ธ.ค. 2026"
+	h.add_theme_font_size_override("font_size", Prefs.fs(14))
+	h.add_theme_color_override("font_color", Color("#a8304a"))
+	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(h)
+	_note(box, "ช่วงทดสอบเปิดให้เฉพาะผู้ได้รับสิทธิ์ 100 คน")
+	if Net.cbt_applied:
+		_note(box, "✓ สมัครเรียบร้อยแล้ว รอทีมงานอนุมัติ\nได้รับสิทธิ์แล้วกลับมาเข้าเกมได้ทันที", "#2f8a6a")
+		var again: Button = hud._text_button("เช็กสถานะอีกครั้ง", func(): _busy = true; build(); Net.start_login())
+		again.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		again.disabled = _busy
+		box.add_child(again)
+	elif not Net.cbt_google:
+		_note(box, "สมัครได้ด้วยบัญชี Google")
+		var g: Button = hud._text_button("เข้าสู่ระบบด้วย Google", func(): _busy = true; Net.sign_out(); Net.google_login())
+		g.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		g.disabled = _busy
+		box.add_child(g)
+	elif Net.cbt_apply_open:
+		var ap: Button = hud._text_button("สมัคร CBT", func(): _busy = true; build(); Net.apply_cbt())
+		ap.add_theme_font_size_override("font_size", Prefs.fs(16))
+		ap.custom_minimum_size = Vector2(160, 34)
+		ap.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		ap.disabled = _busy
+		box.add_child(ap)
+		_note(box, "ใช้อีเมล Google ที่เข้าสู่ระบบอยู่ กดครั้งเดียวจบ")
+	else:
+		_note(box, "ปิดรับสมัครแล้ว ขอบคุณที่สนใจนะ เจอกันวันเปิด OBT 1 ม.ค. 2027")
+	var out: Button = hud._text_button("เปลี่ยนบัญชี Google", func(): Net.sign_out())
+	out.theme_type_variation = "SmallButton"
+	out.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.add_child(out)
+
+func _note(box: Control, text: String, color := "#5a4e5e") -> void:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", Prefs.fs(10))
+	l.add_theme_color_override("font_color", Color(color))
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size.x = 250
+	box.add_child(l)
 
 func _window_style() -> StyleBoxTexture:
 	var s := StyleBoxTexture.new()

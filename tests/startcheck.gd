@@ -17,6 +17,25 @@ func _run() -> void:
 		ss.build()
 		await wait(0.4)
 		_shot("start_%dx%d" % [shape.x, shape.y])
+	# a blocked Google player: one big "apply" button, then the applied state
+	ss._status = ""
+	Net.enabled = true; Net.ready_to_play = false
+	Net.cbt_gate = true; Net.cbt_blocked = true; Net.cbt_google = true; Net.cbt_apply_open = true; Net.cbt_applied = false
+	for shape in [Vector2i(1280, 720), Vector2i(720, 1280)]:
+		get_window().size = shape
+		await wait(0.5)
+		ss.build()
+		await wait(0.4)
+		_shot("apply_%dx%d" % [shape.x, shape.y])
+	Net.cbt_applied = true
+	ss.build()
+	await wait(0.4)
+	_shot("applied")
+	Net.cbt_blocked = false; Net.cbt_google = false
+	ss.build()
+	await wait(0.4)
+	_shot("gate_guest_hidden")
+	Net.enabled = false
 	print("STARTCHECK DONE")
 	get_tree().quit()
 func _ready() -> void:

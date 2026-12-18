@@ -38,6 +38,14 @@ var _linking := false
 var _link_cred := ""
 var is_dev := false        # a developer account (the server says so): everything unlocked
 
+## closed beta: the server only lets in whitelisted accounts; others apply with one tap and wait
+signal cbt_changed
+var cbt_gate := false        # the whitelist is on (no guest accounts then)
+var cbt_apply_open := true   # applications are taken
+var cbt_blocked := false     # signed in, but not (yet) on the whitelist
+var cbt_applied := false     # applied, waiting for the team
+var cbt_google := false      # this account signs in with Google (needed to apply)
+
 var _waiting_google := false
 var _client_id := ""
 var _save_due := -1.0
@@ -74,12 +82,48 @@ func start_login() -> void:
 		status.emit("กำลังเชื่อมต่อ...")
 		var r := await _request("/api/me", HTTPClient.METHOD_GET)
 		if r.code == 200:
+			cbt_blocked = false
 			_got_account(r.data)
 			return
-		_set_token("")
 		if _whitelist_block(r):
 			return
+		_set_token("")
 	status.emit("")
+
+## the server's switches (whitelist on, applications open) and the Google client id
+func fetch_config() -> void:
+	var c := await _request("/api/config", HTTPClient.METHOD_GET)
+	if c.code != 200:
+		return
+	_client_id = str(c.data.get("google_client_id", ""))
+	cbt_gate = bool(c.data.get("gate", false))
+	cbt_apply_open = bool(c.data.get("apply", true))
+	cbt_changed.emit()
+
+## apply for the closed beta with the Google account signed in now
+func apply_cbt() -> void:
+	status.emit("กำลังสมัคร...")
+	var r := await _request("/api/cbt/apply", HTTPClient.METHOD_POST, "{}")
+	if r.code == 200 and bool(r.data.get("approved", false)):
+		start_login()
+		return
+	if r.code == 200:
+		cbt_applied = true
+		status.emit("")
+	elif str(r.data.get("error", "")) == "closed":
+		cbt_apply_open = false
+		status.emit("ปิดรับสมัครแล้ว")
+	else:
+		status.emit("สมัครไม่สำเร็จ ลองใหม่อีกครั้ง")
+	cbt_changed.emit()
+
+## sign out (to apply with another Google account)
+func sign_out() -> void:
+	_set_token("")
+	cbt_blocked = false
+	cbt_applied = false
+	status.emit("")
+	cbt_changed.emit()
 
 ## closed beta: play without Google (an account kept by this browser only)
 func guest_login() -> void:
@@ -91,7 +135,6 @@ func guest_login() -> void:
 	_set_token(str(r.data.get("token", "")))
 	var me := await _request("/api/me", HTTPClient.METHOD_GET)
 	if _whitelist_block(me):
-		_set_token("")
 		return
 	if me.code != 200:
 		login_failed.emit("โหลดข้อมูลตัวละครไม่สำเร็จ")
@@ -102,7 +145,13 @@ func guest_login() -> void:
 func _whitelist_block(r: Dictionary) -> bool:
 	if r.code != 403 or typeof(r.data) != TYPE_DICTIONARY or str(r.data.get("error", "")) != "whitelist":
 		return false
-	login_failed.emit("ช่วง CBT เปิดให้เฉพาะผู้มีสิทธิ์ (Whitelist) เท่านั้น\nรหัสผู้เล่นของคุณ: #%s  แจ้งทีมงานเพื่อขอสิทธิ์\nถ้าได้รับเชิญด้วยอีเมล กดเข้าสู่ระบบด้วย Google" % str(r.data.get("id", "-")))
+	cbt_blocked = true
+	cbt_gate = true
+	cbt_applied = bool(r.data.get("applied", false))
+	cbt_google = bool(r.data.get("google", false))
+	cbt_apply_open = bool(r.data.get("apply_open", true))
+	login_failed.emit("")      # the start screen shows the apply button
+	cbt_changed.emit()
 	return true
 
 func google_login() -> void:
@@ -180,7 +229,6 @@ func _poll_google() -> void:
 		_set_token(str(r.data.get("token", "")))
 		var me := await _request("/api/me", HTTPClient.METHOD_GET)
 		if _whitelist_block(me):
-			_set_token("")
 			return
 		if me.code != 200:
 			login_failed.emit("โหลดข้อมูลตัวละครไม่สำเร็จ")

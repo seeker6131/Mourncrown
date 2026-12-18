@@ -73,6 +73,13 @@ async function loadWl() {
   $('#wl-table tbody').innerHTML = d.list.map(w => `<tr><td class="num">${w.account}</td><td><b>${esc(w.name || '-')}</b></td><td>${esc(w.note || '')}</td>
     <td>${w.google ? '<span class="tag">Google</span>' : '<span class="tag gray">บัญชีทดลอง</span>'}</td><td>${ago(w.seen)}</td><td title="${stamp(w.added)}">${ago(w.added)}</td>
     <td><button class="btn ghost tiny" data-wl-del="${w.account}">เอาออก</button></td></tr>`).join('') || '<tr><td colspan="7" class="small">ยังไม่มีใคร</td></tr>';
+  $('#wl-apply').className = 'pill ' + (d.apply ? 'good' : 'warn');
+  $('#wl-apply').innerHTML = d.apply ? 'รับสมัคร <i>✔ เปิดรับ</i>' : 'รับสมัคร <i>✖ ปิดรับแล้ว</i>';
+  $('#wl-apply-toggle').textContent = d.apply ? 'ปิดรับสมัคร' : 'เปิดรับสมัคร';
+  $('#wl-apply-toggle').dataset.to = d.apply ? 'off' : 'on';
+  $('#wl-apps-n').textContent = d.apps.length + ' คน';
+  $('#wl-apps tbody').innerHTML = d.apps.map(a => `<tr><td class="num">${a.account}</td><td>${esc(a.hint || '-')}</td><td>${esc(a.platform || '-')}</td><td title="${stamp(a.at)}">${ago(a.at)}</td>
+    <td><button class="btn tiny" data-app-ok="${a.account}">อนุมัติ</button> <button class="btn ghost tiny" data-app-no="${a.account}">ไม่อนุมัติ</button></td></tr>`).join('') || '<tr><td colspan="5" class="small">ยังไม่มีผู้สมัครใหม่</td></tr>';
   $('#wl-inv').innerHTML = d.invites.map(i => `<span class="tag pink">${esc(i.note || 'ไม่มีบันทึก')} · ${ago(i.added)} <button class="btn ghost tiny" data-inv-del="${i.id}">ยกเลิก</button></span>`).join(' ') || 'ไม่มี';
 }
 async function wlPost(body, okMsg) {
@@ -233,6 +240,12 @@ $('#wl-toggle').onclick = async e => {
   const to = e.target.dataset.to;
   if (!confirm(to === 'off' ? 'ปลดล็อกให้ทุกคนเข้าเล่นได้เลยไหม?' : 'ล็อกให้เข้าได้เฉพาะ Whitelist ไหม? คนที่ไม่มีสิทธิ์จะเข้าเกมไม่ได้ทันที')) return;
   wlPost({ gate: to }, to === 'off' ? 'ปลดล็อกแล้ว' : 'ล็อกแล้ว');
+};
+$('#wl-apply-toggle').onclick = e => { const to = e.target.dataset.to; wlPost({ apply: to }, to === 'off' ? 'ปิดรับสมัครแล้ว' : 'เปิดรับสมัครแล้ว'); };
+$('#wl-apps').onclick = e => {
+  const ds = e.target.dataset || {};
+  if (ds.appOk) wlPost({ approve_id: ds.appOk }, 'อนุมัติ #' + ds.appOk + ' แล้ว');
+  else if (ds.appNo && confirm('ไม่อนุมัติ #' + ds.appNo + '?')) wlPost({ reject_id: ds.appNo }, 'ไม่อนุมัติแล้ว');
 };
 $('#wl-table').onclick = e => { const id = e.target.dataset && e.target.dataset.wlDel; if (id && confirm('เอา #' + id + ' ออกจาก Whitelist?')) wlPost({ remove_id: id }, 'เอาออกแล้ว'); };
 $('#wl-inv').onclick = e => { const id = e.target.dataset && e.target.dataset.invDel; if (id) wlPost({ remove_invite: id }, 'ยกเลิกคำเชิญแล้ว'); };

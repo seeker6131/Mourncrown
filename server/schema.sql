@@ -74,3 +74,8 @@ CREATE TABLE IF NOT EXISTS whitelist (account INTEGER PRIMARY KEY, added INTEGER
 CREATE TABLE IF NOT EXISTS wl_emails (hash TEXT PRIMARY KEY, added INTEGER NOT NULL, note TEXT);
 -- switches the back office can flip (gate = on / off)
 CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT NOT NULL);
+
+-- CBT applications: a Google-signed-in player taps apply and the team approves them into the whitelist
+CREATE TABLE IF NOT EXISTS applications (account INTEGER PRIMARY KEY, at INTEGER NOT NULL, platform TEXT);
+-- a masked hint of the Google address (like ab***@gmail.com) so the team can tell applicants apart
+CREATE TABLE IF NOT EXISTS ahint (account INTEGER PRIMARY KEY, hint TEXT NOT NULL);

@@ -96,12 +96,15 @@
     <div class="panel">
       <div class="row"><h3 style="margin:0">Whitelist ช่วง CBT</h3><span class="spacer"></span><span id="wl-used" class="pill"></span></div>
       <div class="row gate"><span id="wl-gate" class="pill"></span><span class="spacer"></span><button class="btn ghost" id="wl-toggle"></button></div>
-      <p class="small">ล็อกอยู่ = เข้าเกมได้เฉพาะทีมงานกับคนในรายชื่อนี้ (ไม่นับทีมงาน สูงสุด 100 คน) คนนอกจะเห็นข้อความว่าช่วง CBT เปิดเฉพาะผู้มีสิทธิ์ พร้อมรหัสผู้เล่นของเขา</p>
+      <p class="small">ล็อกอยู่ = เข้าเกมได้เฉพาะทีมงานกับคนในรายชื่อนี้ (ไม่นับทีมงาน สูงสุด 100 คน) คนนอกเข้าสู่ระบบด้วย Google แล้วกด "สมัคร CBT" ในเกมได้เลย</p>
+      <div class="row gate"><span id="wl-apply" class="pill"></span><span class="spacer"></span><button class="btn ghost" id="wl-apply-toggle"></button></div>
+      <h4>ผู้สมัครรออนุมัติ <span id="wl-apps-n" class="tag pink"></span></h4>
+      <div class="tablewrap"><table id="wl-apps"><thead><tr><th>#</th><th>อีเมล (ซ่อนบางส่วน)</th><th>เครื่อง</th><th>สมัครเมื่อ</th><th></th></tr></thead><tbody></tbody></table></div>
       <div class="grid2">
         <div>
           <h4>เพิ่มด้วยรหัสผู้เล่น</h4>
           <div class="row"><input id="wl-id" placeholder="เช่น 25" maxlength="8" size="8"><input id="wl-id-note" placeholder="บันทึก (ไม่บังคับ)" maxlength="40"><button class="btn" id="wl-id-add">เพิ่ม</button></div>
-          <p class="small">ผู้เล่นที่ถูกกันจะเห็นรหัสของตัวเอง ให้เขาส่งรหัสมา</p>
+          <p class="small">ใช้เพิ่มบัญชีที่รู้รหัสอยู่แล้ว (เช่น ทีมทดสอบ)</p>
         </div>
         <div>
           <h4>เชิญด้วยอีเมล Google</h4>
