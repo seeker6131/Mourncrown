@@ -25,7 +25,7 @@ func clock_text() -> String:
 	return "วันที่ %d  %02d:%02d" % [day(), m / 60, m % 60]
 
 # ---------------------------------------------------------------- items
-## kind: seed / crop / tool / feed / med / product / fish / ticket
+## kind: seed / crop / tool / feed / med / product / fish / food / ticket
 const ITEMS := {
 	"seed_spinach": {"name": "เมล็ดผักบุ้ง", "kind": "seed", "buy": 10},
 	"seed_tomato": {"name": "เมล็ดมะเขือเทศ", "kind": "seed", "buy": 25},
@@ -53,6 +53,20 @@ const ITEMS := {
 	"fish_snapper": {"name": "ปลากะพงแดง", "kind": "fish", "sell": 60, "food": 35},
 	"fish_goldfish": {"name": "ปลาทองยักษ์ (หายาก)", "kind": "fish", "sell": 220, "food": 40},
 	"fish_junk_boot": {"name": "รองเท้าเก่า", "kind": "fish", "sell": 1},
+	# shop food: cheap = a little fuller, expensive = much fuller (bought into the bag, eaten from the bag)
+	"food_candy": {"name": "ลูกอม", "kind": "food", "buy": 5, "sell": 2, "food": 3},
+	"food_bread": {"name": "ขนมปังนุ่ม", "kind": "food", "buy": 10, "sell": 5, "food": 7},
+	"food_banana_fried": {"name": "กล้วยทอด", "kind": "food", "buy": 15, "sell": 7, "food": 10},
+	"food_meatball": {"name": "ลูกชิ้นปิ้ง", "kind": "food", "buy": 20, "sell": 10, "food": 13},
+	"food_bubble_tea": {"name": "ชานมไข่มุก", "kind": "food", "buy": 30, "sell": 15, "food": 16},
+	"food_icecream": {"name": "ไอศกรีมสองลูก", "kind": "food", "buy": 35, "sell": 17, "food": 18},
+	"food_croissant": {"name": "ครัวซองต์", "kind": "food", "buy": 45, "sell": 22, "food": 22},
+	"food_sticky_pork": {"name": "หมูปิ้งข้าวเหนียว", "kind": "food", "buy": 50, "sell": 25, "food": 28},
+	"food_chicken_rice": {"name": "ข้าวมันไก่", "kind": "food", "buy": 70, "sell": 35, "food": 38},
+	"food_pad_thai": {"name": "ผัดไทยกุ้งสด", "kind": "food", "buy": 90, "sell": 45, "food": 48},
+	"food_cake": {"name": "เค้กสตรอว์เบอร์รี", "kind": "food", "buy": 120, "sell": 60, "food": 55},
+	"food_pizza": {"name": "พิซซ่าถาด", "kind": "food", "buy": 160, "sell": 80, "food": 75},
+	"food_steak": {"name": "สเต๊กจานใหญ่", "kind": "food", "buy": 250, "sell": 125, "food": 100},
 }
 
 func item_icon(id: String) -> Texture2D:
@@ -570,6 +584,7 @@ func eat(id: String) -> void:
 	var f: int = ITEMS.get(id, {}).get("food", 0)
 	if f > 0 and use_item(id, 1):
 		hunger = minf(100.0, hunger + f)
+		toast.emit("กิน%s อิ่ม +%d (ตอนนี้ %d/100)" % [item_name(id), f, int(hunger)])
 		changed.emit()
 
 func is_food(id: String) -> bool:
@@ -620,7 +635,7 @@ func simulate(m: float) -> void:
 	if not fainted:
 		hunger = maxf(0.0, hunger - HUNGER_PER_DAY / 1440.0 * m)
 	if hunger <= 25.0 and not was_hungry:
-		toast.emit("เริ่มหิวแล้ว เปิดกระเป๋าแล้วกินอะไรหน่อย")
+		toast.emit("เริ่มหิวแล้ว เปิดกระเป๋ากินของ หรือไปซื้ออาหารที่ลานกลางเมือง")
 	if hunger <= 10.0 and hunger + HUNGER_PER_DAY / 1440.0 * m > 10.0:
 		toast.emit("หิวมาก! ถ้าไม่กินจะเป็นลม")
 	if hunger <= 0.0 and not fainted and onboarded and not jailed:

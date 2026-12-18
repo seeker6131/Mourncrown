@@ -344,7 +344,7 @@ func _build_feed(box: Control, n: Avatar) -> void:
 			_row(box, Game.item_icon(id), "%s (มี %d)\nอิ่ม +%d" % [Game.item_name(id), Game.storage[id], Game.ITEMS[id].food],
 				[["ให้", func(): main.feed_peer(n, it); close_panels()]])
 	if not any:
-		_note(box, "ในกระเป๋าไม่มีของกิน ลองตกปลาหรือปลูกผักก่อน")
+		_note(box, "ในกระเป๋าไม่มีของกิน ซื้อได้ที่ร้านอาหารในลานกลางเมือง")
 
 func _menu_greet() -> void:
 	if _menu_npc:
@@ -406,6 +406,9 @@ func use_spot() -> void:
 		"fish": _fish_cast()
 		"farm_shop": open_sheet("ร้านเมล็ดพันธุ์และอาหารสัตว์", _build_shop_items.bind(["seed_spinach", "seed_tomato", "seed_carrot", "seed_corn", "fertilizer", "pesticide", "cleaner", "feed_chicken", "feed_pig", "feed_cow", "feed_dog", "medicine"]))
 		"pen": open_sheet("คอกสัตว์", _build_pen, true)
+		"bakery": open_sheet("ร้านเบเกอรี่", _build_shop_items.bind(["food_candy", "food_bread", "food_banana_fried", "food_croissant", "food_cake"]))
+		"icecream": open_sheet("ร้านไอศกรีมและเครื่องดื่ม", _build_shop_items.bind(["food_meatball", "food_bubble_tea", "food_icecream"]))
+		"restaurant": open_sheet("ร้านอาหาร", _build_shop_items.bind(["food_sticky_pork", "food_chicken_rice", "food_pad_thai", "food_pizza", "food_steak"]))
 		"house": open_sheet("บ้านของฉัน", _build_house)
 
 func _bench() -> void:
@@ -467,10 +470,12 @@ func _row(box: Control, icon: Texture2D, text: String, buttons := []) -> HBoxCon
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 4)
 	var t := TextureRect.new()
-	t.custom_minimum_size = Vector2(32, 24)
+	# food icons are 32 tall: the row grows a little so they stay pixel-sharp
+	var tall: bool = icon != null and icon.get_width() <= 32 and icon.get_height() <= 32 and icon.get_height() > 24
+	t.custom_minimum_size = Vector2(32, 32 if tall else 24)
 	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	# small icons stay pixel-sharp, big ones (wings, chat bubbles) shrink to fit
-	t.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED if icon and icon.get_width() <= 32 and icon.get_height() <= 24 else TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED if icon and icon.get_width() <= 32 and icon.get_height() <= 32 else TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	t.texture = icon
 	h.add_child(t)
 	var l := Label.new()
@@ -590,7 +595,8 @@ func _build_shop_items(box: Control, ids: Array) -> void:
 	for id in ids:
 		var it: String = id
 		var price: int = Game.ITEMS[id].buy
-		_row(box, Game.item_icon(id), "%s\n%d เหรียญ  (มี %d)" % [Game.item_name(id), price, Game.count(id)],
+		var full := "  อิ่ม +%d" % Game.ITEMS[id].food if Game.is_food(id) else ""
+		_row(box, Game.item_icon(id), "%s\n%d เหรียญ%s  (มี %d)" % [Game.item_name(id), price, full, Game.count(id)],
 			[["x1", func(): Game.buy_item(it, 1)], ["x10", func(): Game.buy_item(it, 10)]])
 
 func _build_atm(box: Control) -> void:

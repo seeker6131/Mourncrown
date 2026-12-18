@@ -56,7 +56,7 @@ const ZONES := {
 	# the big meeting place: four screens wide so a crowd of 100 has room
 	"plaza": {"name": "ลานกลางเมือง", "main": "zones/zone_plaza_main.png", "ground": "zones/zone_plaza_ground.png", "sky": "#74aae0", "far": false, "npcs": 8,
 		"walk_max": 312, "fore_y": 325, "w": 2560, "period": 1280,
-		"spots": [[70, "bench", "โต๊ะนั่งเล่น"], [238, "bench", "โต๊ะนั่งเล่น"], [455, "bench", "นั่งริมน้ำพุ"], [756, "bench", "ดูเวที"]]},
+		"spots": [[70, "bench", "โต๊ะนั่งเล่น"], [238, "bench", "โต๊ะนั่งเล่น"], [455, "bench", "นั่งริมน้ำพุ"], [756, "bench", "ดูเวที"], [890, "bakery", "ร้านเบเกอรี่"], [1053, "icecream", "ร้านไอศกรีม"], [1170, "restaurant", "ร้านอาหาร"]]},
 }
 const MAP_ZONE := {"zone_downtown": "downtown", "zone_park": "park", "zone_fishing": "fishing", "zone_farm": "farm", "zone_vip": "vip", "zone_suburb": "suburb"}
 
