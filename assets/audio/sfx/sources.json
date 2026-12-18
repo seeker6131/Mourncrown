@@ -24,5 +24,7 @@
  "travel": "SFX Kit by Wyzowl — whoosh-slow-soft.flac",
  "wear": "SFX Kit by Wyzowl — foley-fabric-slide.flac",
  "jail": "SFX Kit by Wyzowl — mechanical-lock-heavy.flac",
- "shop": "SFX Kit by Wyzowl — props-shop-bell.flac"
+ "shop": "SFX Kit by Wyzowl — props-shop-bell.flac",
+ "waves": "earshot by Leon Lin (MIT, github.com/Leonxlnx/earshot) via npm @storytype/sounds-earshot 1.4.0 — waves-sand.mp3",
+ "waves2": "earshot by Leon Lin (MIT, github.com/Leonxlnx/earshot) via npm @storytype/sounds-earshot 1.4.0 — waves-pebbles.mp3"
 }

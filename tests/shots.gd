@@ -142,7 +142,7 @@ func _run() -> void:
 	main.player.position.x = 400
 	await wait(0.3)
 	for fj in main.front.get_children():
-		if fj is AnimatedSprite2D:
+		if fj is AnimatedSprite2D and fj.sprite_frames.has_animation("jump"):
 			fj.position = Vector2(main.player.position.x + 60 - 32, 352 - 64)
 			fj.visible = true
 			fj.play("jump")

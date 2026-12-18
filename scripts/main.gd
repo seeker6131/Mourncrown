@@ -266,8 +266,20 @@ func _build_zone(z: String) -> void:
 	_add_layer(Catalog.tex(S + d.main), Vector2(1, 1), GROUND_TOP + 4)
 	if z == "fishing":
 		_add_fish_jumper()
+		_add_sea_waves()
 	var g := Catalog.tex(S + d.ground)
 	_add_layer(g, Vector2(1, 1), GROUND_TOP + g.get_height())
+	if z == "fishing":
+		# the sea under the boardwalk sways (its own generated pixels, the pilings masked out and still)
+		var wt := Catalog.tex(S + "zones/zone_fishing_water.png")
+		if wt:
+			_add_layer(wt, Vector2(1, 1), GROUND_TOP + g.get_height())
+			var ws: Sprite2D = bg.get_child(bg.get_child_count() - 1).get_child(0)
+			var m := ShaderMaterial.new()
+			m.shader = load("res://assets/shaders/water.gdshader")
+			m.set_shader_parameter("px_w", float(wt.get_width()))
+			m.set_shader_parameter("px_h", float(wt.get_height()))
+			ws.material = m
 	var fore := Catalog.tex(S + "zones/zone_%s_fore.png" % z)
 	if fore and d.has("fore_y"):
 		_add_layer(fore, Vector2(1, 1), d.fore_y, front)
@@ -385,6 +397,54 @@ func _add_fish_jumper() -> void:
 		var cam_x := get_viewport().get_canvas_transform().affine_inverse().origin.x
 		if absf(x - (cam_x + 320.0)) < 360.0:      # only when the leap is on screen
 			Sfx.play("splash", -10.0, 0.1))
+	t.start()
+
+## waves rolling over the sea under the boardwalk (a generated 9-frame wave crest, many copies at
+## random spots and times), and the sound of the sea now and then
+const WAVES := 22
+func _add_sea_waves() -> void:
+	var sheet := Catalog.tex(S + "fish/sea_wave.png")
+	if sheet:
+		var frames := SpriteFrames.new()
+		frames.add_animation("roll")
+		frames.set_animation_loop("roll", false)
+		frames.set_animation_speed("roll", 7)
+		for i in sheet.get_width() / 64:
+			var a := AtlasTexture.new()
+			a.atlas = sheet
+			a.region = Rect2(i * 64, 0, 64, 32)
+			frames.add_frame("roll", a)
+		for i in WAVES:
+			var w := AnimatedSprite2D.new()
+			w.sprite_frames = frames
+			w.centered = false
+			w.z_index = 4                      # under the leaping fish, over the painted sea
+			w.modulate.a = 0.0
+			front.add_child(w)
+			var wait := Timer.new()            # owned by the wave, so it goes away with the zone
+			wait.one_shot = true
+			w.add_child(wait)
+			wait.timeout.connect(func():
+				# a fresh spot in the water strip each time, then fade in, roll and drift, fade out
+				w.position = Vector2(randf_range(-20.0, world_w - 44.0), randf_range(322.0, 334.0)).round()
+				w.flip_h = randf() < 0.5
+				w.frame = 0
+				w.play("roll")
+				var secs := 9.0 / 7.0
+				w.create_tween().tween_property(w, "position:x", w.position.x + (-14.0 if w.flip_h else 14.0), secs)
+				var tw := w.create_tween()
+				tw.tween_property(w, "modulate:a", 1.0, 0.3)
+				tw.tween_interval(secs - 0.6)
+				tw.tween_property(w, "modulate:a", 0.0, 0.3))
+			w.animation_finished.connect(func(): wait.start(randf_range(0.5, 3.5)))
+			wait.start(randf_range(0.05, 3.0))
+	# the sea: a wave sound every few seconds while you are here
+	var t := Timer.new()
+	t.wait_time = 1.0
+	bg.add_child(t)
+	t.timeout.connect(func():
+		t.wait_time = randf_range(5.0, 9.0)
+		Sfx.play("waves" if randf() < 0.6 else "waves2", -10.0, 0.06))
 	t.start()
 
 func _add_layer(t: Texture2D, scroll: Vector2, bottom_y: int, parent: Node = null) -> void:
