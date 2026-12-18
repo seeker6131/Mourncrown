@@ -29,6 +29,7 @@ var token := ""
 var account_name := ""
 var ready_to_play := false
 var my_id := ""
+var is_dev := false        # a developer account (the server says so): everything unlocked
 
 var _waiting_google := false
 var _client_id := ""
@@ -129,6 +130,10 @@ func _got_account(d: Dictionary) -> void:
 		Game.reset_game()
 	if account_name != "":
 		Game.player["name"] = account_name
+	is_dev = bool(d.get("dev", false))
+	if is_dev:
+		Game.grant_dev()
+		Game.save_game()
 	ready_to_play = true
 	logged_in.emit()
 

@@ -30,6 +30,12 @@ function cleanText(s) {
   return t;
 }
 
+// developer accounts: SHA-256 of "citylife-dev:" + their Google email (the addresses themselves are not kept here)
+const DEV_EMAIL_HASHES = [
+  'e23a8d57039c711f4b2a236a436d55d0affaf8367824b94e122ac9f94e6daa27',
+  '915d77f318f6a308486266eaca3c2bd1dad52bfc0a81a86a4e382cab70c42d27'
+];
+
 async function googleSub(env, credential) {
   if (!env.GOOGLE_CLIENT_ID || !credential || credential.length > 4096) return null;
   const r = await fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(credential));
@@ -38,7 +44,9 @@ async function googleSub(env, credential) {
   if (t.aud !== env.GOOGLE_CLIENT_ID) return null;
   if (!['accounts.google.com', 'https://accounts.google.com'].includes(t.iss ?? '')) return null;
   if (Number(t.exp) * 1000 < Date.now() || !t.sub) return null;
-  return String(t.sub);
+  const email = String(t.email_verified) === 'true' ? String(t.email || '').toLowerCase() : '';
+  const dev = email !== '' && DEV_EMAIL_HASHES.includes(await sha256('citylife-dev:' + email));
+  return { sub: String(t.sub), dev };
 }
 
 function randomHex(n) {
@@ -67,14 +75,15 @@ async function api(req, env, url) {
 
   if (p === '/api/auth/google' && req.method === 'POST') {
     const body = await req.json().catch(() => ({}));
-    const sub = await googleSub(env, body.credential);
-    if (!sub) return json({ error: 'google' }, 401);
-    const gid = await sha256('g:' + sub);   // the Google id itself is not stored
+    const g = await googleSub(env, body.credential);
+    if (!g) return json({ error: 'google' }, 401);
+    const gid = await sha256('g:' + g.sub);   // the Google id itself is not stored
     let acc = await env.DB.prepare('SELECT id, name FROM accounts WHERE google = ?').bind(gid).first();
     if (!acc) {
       await env.DB.prepare('INSERT INTO accounts (google, created, seen) VALUES (?, ?, ?)').bind(gid, Date.now(), Date.now()).run();
       acc = await env.DB.prepare('SELECT id, name FROM accounts WHERE google = ?').bind(gid).first();
     }
+    if (g.dev) await env.DB.prepare('INSERT OR IGNORE INTO devs (account) VALUES (?)').bind(acc.id).run();
     const tok = randomHex(32);
     await env.DB.prepare('INSERT INTO sessions (token, account, expires) VALUES (?, ?, ?)').bind(await sha256(tok), acc.id, Date.now() + 60 * 864e5).run();
     return json({ token: tok, name: acc.name || '' });
@@ -95,7 +104,8 @@ async function api(req, env, url) {
   if (p === '/api/me' && req.method === 'GET') {
     const s = await env.DB.prepare('SELECT data FROM saves WHERE account = ?').bind(acc.id).first();
     await env.DB.prepare('UPDATE accounts SET seen = ? WHERE id = ?').bind(Date.now(), acc.id).run();
-    return json({ id: acc.id, name: acc.name || '', save: s ? s.data : '' });
+    const dev = await env.DB.prepare('SELECT 1 AS d FROM devs WHERE account = ?').bind(acc.id).first();
+    return json({ id: acc.id, name: acc.name || '', save: s ? s.data : '', dev: !!dev });
   }
   if (p === '/api/save' && req.method === 'PUT') {
     const data = await req.text();
@@ -122,6 +132,8 @@ async function api(req, env, url) {
     const h = new Headers(req.headers);
     h.set('x-uid', String(acc.id));
     h.set('x-name', acc.name);
+    const dev = await env.DB.prepare('SELECT 1 AS d FROM devs WHERE account = ?').bind(acc.id).first();
+    h.set('x-dev', dev ? '1' : '');
     return stub.fetch(new Request('https://zone/' + zone, { headers: h }));
   }
   return json({ error: 'not_found' }, 404);
@@ -169,7 +181,7 @@ export class Zone {
   constructor(state, env) { this.state = state; this.env = env; }
 
   async fetch(req) {
-    const uid = req.headers.get('x-uid'), name = req.headers.get('x-name');
+    const uid = req.headers.get('x-uid'), name = req.headers.get('x-name'), dev = req.headers.get('x-dev') === '1';
     const socks = this.state.getWebSockets();
     if (socks.length >= ZONE_CAP) return new Response('full', { status: 503 });
     for (const ws of socks) {   // the same account opened a second tab: the old one goes
@@ -178,11 +190,11 @@ export class Zone {
     }
     const [client, server] = Object.values(new WebSocketPair());
     this.state.acceptWebSocket(server);
-    server.serializeAttachment({ uid, name, id: randomHex(4), hi: false, x: 330, y: 262, dir: 'south', w: false, look: null, lastSay: 0, lastFeed: 0 });
+    server.serializeAttachment({ uid, name, dev, id: randomHex(4), hi: false, x: 330, y: 262, dir: 'south', w: false, look: null, lastSay: 0, lastFeed: 0 });
     return new Response(null, { status: 101, webSocket: client });
   }
 
-  pub(a) { return { id: a.id, name: a.name, x: a.x, y: a.y, dir: a.dir, w: a.w, look: a.look }; }
+  pub(a) { return { id: a.id, name: a.name, dev: !!a.dev, x: a.x, y: a.y, dir: a.dir, w: a.w, look: a.look }; }
 
   send(ws, m) { try { ws.send(typeof m === 'string' ? m : JSON.stringify(m)); } catch (e) {} }
 

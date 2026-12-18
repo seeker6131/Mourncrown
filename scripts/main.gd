@@ -304,7 +304,7 @@ func _build_zone(z: String) -> void:
 		front.add_child(p)
 
 	player.position = Vector2(330, 262)
-	player.tag = "ผู้ต้องหา" if z == "jail" else ""
+	player.tag = "ผู้ต้องหา" if z == "jail" else ("ทีมงาน" if Net.is_dev else "")
 	target = null
 	for i in d.npcs:
 		var n := Avatar.new()
@@ -1151,6 +1151,8 @@ func _on_peer_join(p: Dictionary) -> void:
 	peers[id] = a
 	_peer_target[id] = a.position
 	_on_peer_look(id, p.get("look", {}))
+	if bool(p.get("dev", false)):
+		a.tag = "ทีมงาน"          # set by the server from the account, players cannot fake it
 
 func _on_peer_emo(id: String, k: String) -> void:
 	if not peers.has(id):

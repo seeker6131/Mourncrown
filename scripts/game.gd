@@ -709,7 +709,7 @@ func save_dict() -> Dictionary:
 		"friends": friends, "acquaint": acquaint, "storage": storage, "plots": plots, "pen_dirt": pen_dirt,
 		"animals": animals, "lotto": lotto_tickets, "lotto_next": lotto_next, "jailed": jailed, "aggro": aggression, "hunger": hunger,
 		"player": player, "log": log_lines, "citizen": citizen, "scale": time_scale, "steal": steal_cd,
-		"onboarded": onboarded, "fainted": fainted, "faint_left": faint_left,
+		"onboarded": onboarded, "fainted": fainted, "faint_left": faint_left, "dev_granted": dev_granted,
 	}
 
 func save_game() -> void:
@@ -758,6 +758,7 @@ func apply_save(d: Dictionary) -> void:
 	citizen = d.get("citizen", citizen)
 	time_scale = d.get("scale", 1.0)
 	steal_cd = d.get("steal", {})
+	dev_granted = d.get("dev_granted", false)
 	onboarded = d.get("onboarded", true)     # saves from before the checkpoint existed: already playing
 	fainted = d.get("fainted", false)
 	faint_left = d.get("faint_left", 0.0)
@@ -802,7 +803,28 @@ func _defaults() -> void:
 	log_lines = []
 	citizen = {"no": "MC-%04d-%04d" % [randi() % 10000, randi() % 10000], "day": day()}
 
+## developer account: 10 million coins and gold the first time, then every outfit, hair colour, the VIP pass, rod and bait
+const DEV_MONEY := 10_000_000
+var dev_granted := false
+func grant_dev() -> void:
+	if not dev_granted:
+		coins = DEV_MONEY
+		gold = DEV_MONEY
+		dev_granted = true
+	for sex in Catalog.items:
+		for slot in Catalog.items[sex]:
+			for id in Catalog.items[sex][slot]:
+				if not id in owned:
+					owned.append(id)
+	tints = range(Catalog.HAIR_TINTS.size())
+	vip_pass = true
+	if count("rod") <= 0:
+		add_item("rod", 1)
+	if count("bait") < 50:
+		add_item("bait", 50 - count("bait"))
+
 func reset_game() -> void:
+	dev_granted = false
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
 	_defaults()
 	jailed = false

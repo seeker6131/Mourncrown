@@ -18,3 +18,6 @@ CREATE TABLE IF NOT EXISTS saves (
   data TEXT NOT NULL,              -- Marshalls.variant_to_base64 of the game's save dictionary
   updated INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS devs (
+  account INTEGER PRIMARY KEY      -- developer accounts (set at Google sign-in from a hashed email list in worker.js)
+);
