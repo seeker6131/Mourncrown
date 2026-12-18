@@ -60,10 +60,6 @@ func build() -> void:
 	title.text = "Life City"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(title)
-	var sub: Label = hud._outlined(Label.new(), 11, "#ffffff")
-	sub.text = "แต่งตัว คุยกัน ตกปลา ปลูกผัก"
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	col.add_child(sub)
 
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", _window_style())
