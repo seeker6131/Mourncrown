@@ -220,6 +220,9 @@ func _process(delta: float) -> void:
 	faint_box.visible = Game.fainted
 	_amb_btn.visible = Game.fainted and not main._ambulance
 	if Game.fainted:
+		var broke := not Game.can_pay("coins", Game.AMBULANCE_PRICE)
+		_amb_btn.disabled = broke
+		_amb_btn.text = ("รถพยาบาล %d เหรียญ (เหรียญไม่พอ)" if broke else "เรียกรถพยาบาล %d เหรียญ") % Game.AMBULANCE_PRICE
 		var left := maxi(0, int(ceil(Game.faint_left)))
 		faint_box.get_child(0).text = "เป็นลมเพราะหิว!  ฟื้นเองใน %d:%02d" % [left / 60, left % 60]
 	if sheet.visible and _sheet_auto > 0.0:
