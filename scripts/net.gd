@@ -24,6 +24,7 @@ signal npc_event(n: int, kind: String, m: Dictionary)   # someone made a shared 
 signal link_done(ok: bool, msg: String, used_name: String)    # someone gave us food while we were fainted
 
 const HOST_SUFFIX := ".workers.dev"
+const HOME_DOMAIN := "lifecityth.com"    # the game's own address
 const SAVE_DELAY := 4.0
 
 var enabled := false
@@ -58,7 +59,7 @@ func _ready() -> void:
 		return
 	var host := str(JavaScriptBridge.eval("location.hostname"))
 	var forced := str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('online') || ''")) == "1"
-	enabled = host.ends_with(HOST_SUFFIX) or forced
+	enabled = host.ends_with(HOST_SUFFIX) or host == HOME_DOMAIN or host.ends_with("." + HOME_DOMAIN) or forced
 	if not enabled:
 		return
 	origin = str(JavaScriptBridge.eval("location.origin"))

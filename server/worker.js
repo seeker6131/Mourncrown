@@ -1,4 +1,4 @@
-// City Life online server (Cloudflare Worker): closed beta on citylife.<subdomain>.workers.dev
+// City Life online server (Cloudflare Worker): https://lifecityth.com (also citylife.<subdomain>.workers.dev, which sends players on)
 //  - serves the web build from KV (WEB): big files are stored gzipped and unzipped on the way out
 //  - /api/auth/google: Google sign-in (ID token checked with Google), gives a session token
 //  - /api/auth/guest: a beta account without Google (only this browser keeps its token); off when GUEST = "off"

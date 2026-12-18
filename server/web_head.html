@@ -1,3 +1,22 @@
+<script>
+// The game moved to its own domain: the old address sends players there, carrying their session (kept per
+// site by the browser) in the part of the address after # (never sent to any server), so nobody starts over
+(function () {
+  const HOME = 'lifecityth.com';
+  const h = location.hostname;
+  if ((h.endsWith('.workers.dev') || h === 'www.' + HOME) && !/[?&]stay=1/.test(location.search)) {
+    let tok = '';
+    try { tok = localStorage.getItem('mc_token') || ''; } catch (e) {}
+    location.replace('https://' + HOME + '/' + (tok ? '#mc=' + encodeURIComponent(tok) : ''));
+    return;
+  }
+  const m = /[#&]mc=([^&]+)/.exec(location.hash);
+  if (m) {
+    try { if (!localStorage.getItem('mc_token')) localStorage.setItem('mc_token', decodeURIComponent(m[1])); } catch (e) {}
+    history.replaceState(null, '', location.pathname + location.search);
+  }
+})();
+</script>
 <script src="https://accounts.google.com/gsi/client" async></script>
 <script>
 // Google sign-in for the game (scripts/net.gd): Godot calls mcLogin.show(clientId) and polls mcLogin.state
