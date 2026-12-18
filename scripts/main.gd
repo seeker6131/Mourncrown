@@ -71,7 +71,7 @@ const ZONES := {
 ## the generated sign shown over the place for each action (ui_sign_<id>); benches have none
 const SIGNS := {"shop_clothes": "clothes", "atm": "atm", "salon": "salon", "bakery": "bakery",
 	"icecream": "icecream", "restaurant": "restaurant", "lotto": "lotto", "ox": "ox", "bait_shop": "bait",
-	"farm_shop": "farmshop", "pen": "pen", "vip_shop": "vip", "house": "house", "bus": "bus"}
+	"farm_shop": "farmshop", "pen": "pen", "vip_shop": "vip", "house": "house", "bus": "bus", "doctor": "hospital"}
 const NO_HANGING_SIGN := ["bus"]   # the bus stops already have their own sign drawn on the shelter
 const SIGN_Y := 98            # signs hang at awning height, well above the heads of people in the street
 const SIGN_Y_AT := {"lotto": 146, "ox": 168, "pen": 196}   # places out in the open: just over the stall / table / fence

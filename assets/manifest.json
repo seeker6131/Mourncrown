@@ -8751,6 +8751,34 @@
         32,
         32
       ]
+    },
+    {
+      "id": "ui_sign_hospital",
+      "source": "pixellab",
+      "size": [
+        32,
+        32
+      ],
+      "note": "hospital floating sign: a first aid kit with a pink heart and a stethoscope (create_image_pixen seed 2, job a757e5d8)",
+      "files": {
+        "default": {
+          "path": "assets/sprites/ui/ui_sign_hospital.png"
+        }
+      }
+    },
+    {
+      "id": "ui_sign_taxi",
+      "source": "pixellab",
+      "size": [
+        32,
+        32
+      ],
+      "note": "taxi button icon: a small yellow taxi (create_image_pixen seed 1, job 0761c9c3)",
+      "files": {
+        "default": {
+          "path": "assets/sprites/ui/ui_sign_taxi.png"
+        }
+      }
     }
   ],
   "layer_order": [

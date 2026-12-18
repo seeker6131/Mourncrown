@@ -113,7 +113,7 @@ func _ready() -> void:
 	bar.add_child(_tile("wardrobe", _open_wardrobe, "แต่งตัว"))
 	bar.add_child(_tile("friends", open_friends, "เพื่อน"))
 	bar.add_child(_tile("bag", open_bag, "กระเป๋า"))
-	bar.add_child(_tile("map", call_taxi, "เรียกแท็กซี่"))
+	bar.add_child(_tile(Catalog.ui("ui_sign_taxi"), call_taxi, "เรียกแท็กซี่"))
 	bar.add_child(_tile("settings", open_settings, "ตั้งค่า"))
 
 	# --- floating walk stick: the whole left half of the screen, behind every other control ---

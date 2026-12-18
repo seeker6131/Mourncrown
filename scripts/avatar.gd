@@ -181,7 +181,12 @@ func play_action(a: String, secs := 0.0) -> void:
 	action = a
 	_action_hold = a == "sit"
 	_anim_t = 0.0
-	dir = "south"
+	# waving faces the camera; sitting down is drawn side-on (it reads as sitting only from the side):
+	# keep facing right if already facing right, otherwise face left
+	if a == "sit":
+		dir = "east" if dir == "east" else "west"
+	else:
+		dir = "south"
 	refresh()
 	if secs > 0.0:
 		var my := a
