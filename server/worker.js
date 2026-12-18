@@ -245,6 +245,11 @@ export class Zone {
           break;
         }
       }
+    } else if (m.t === 'brawl') {
+      const now = Date.now();
+      if (now - (a.lastBrawl || 0) < 3000) return;    // one fight at a time
+      a.lastBrawl = now; ws.serializeAttachment(a);
+      this.others(ws, { t: 'brawl', id: a.id, to: String(m.to || '').slice(0, 40), win: !!m.win });
     } else if (m.t === 'look') {
       a.look = look(m.look); ws.serializeAttachment(a);
       this.others(ws, { t: 'look', id: a.id, look: a.look });

@@ -74,7 +74,7 @@ func _ready() -> void:
 	chat_feed = VBoxContainer.new()
 	chat_feed.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	chat_feed.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	chat_feed.offset_left = 6
+	chat_feed.offset_left = 48        # clear of the "ไปที่อื่น" arrow at the left edge of the street
 	chat_feed.offset_bottom = -84
 	chat_feed.custom_minimum_size = Vector2(230, 0)
 	chat_feed.add_theme_constant_override("separation", 0)
@@ -214,7 +214,10 @@ func _layout() -> void:
 	var portrait: bool = main.is_portrait()
 	# portrait: action buttons go one row above the icon bar
 	chat_edit.offset_bottom = -96 if portrait else -54
-	farm_bar.offset_top = 58 if portrait else 34      # portrait: below the money row, which is wider than the screen half
+	# under the zone name and clock (two lines, their height follows the text size); portrait: also under the money row
+	var fh: float = clock_lbl.get_theme_font("font").get_height(clock_lbl.get_theme_font_size("font_size"))
+	farm_bar.offset_top = maxf(fh * 2.0 + 10.0, 58.0 if portrait else 0.0)
+	farm_bar.offset_bottom = farm_bar.offset_top          # the box grows down from there (else it is pushed up over the clock)
 	emote_box.offset_bottom = -54 if not portrait else -96
 
 func typing() -> bool:
@@ -878,6 +881,7 @@ func _build_farm_bar() -> void:
 	farm_bar.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	farm_bar.offset_right = -6
 	farm_bar.offset_top = 34
+	farm_bar.grow_vertical = Control.GROW_DIRECTION_END
 	farm_bar.alignment = BoxContainer.ALIGNMENT_BEGIN
 	farm_bar.visible = false
 	chrome.add_child(farm_bar)

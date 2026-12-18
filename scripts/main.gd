@@ -147,6 +147,7 @@ func _ready() -> void:
 	Net.peer_move.connect(_on_peer_move)
 	Net.peer_say.connect(func(id, t): if peers.has(id): peers[id].say(t))
 	Net.peer_emo.connect(_on_peer_emo)
+	Net.peer_brawl.connect(_on_peer_brawl)
 	Net.peer_look.connect(_on_peer_look)
 	Net.peer_leave.connect(_remove_peer)
 	Net.fed.connect(func(who, food): Game.revive("friend", food, who))
@@ -854,11 +855,26 @@ func start_brawl(foe: Avatar = null) -> void:
 	brawling = true
 	target = null
 	var jailed := Game.record_brawl()
-	foe.say("มาดิ!", 1.0)
+	var win := randf() < 0.5
+	if foe.has_meta("peer"):
+		Net.brawl(str(foe.get_meta("peer")), win)     # the other player (and everyone near) sees the same fight
+	await _brawl_show(player, foe, win)
+	brawling = false
+	if jailed:
+		await get_tree().create_timer(1.5).timeout
+		hud.show_toast("ก้าวร้าวเกินไป ถูกส่งเข้าห้องกรง!")
+		travel("jail")
+		Sfx.play("jail")
+
+## the fight itself, as everyone sees it: a dust cloud over the two, punches, then who won
+func _brawl_show(a: Avatar, b: Avatar, a_wins: bool) -> void:
+	b.say("มาดิ!", 1.0)
 	await get_tree().create_timer(0.6).timeout
-	var mid := (player.position + foe.position) / 2.0
-	player.visible = false
-	foe.visible = false
+	if not is_instance_valid(a) or not is_instance_valid(b):
+		return
+	var mid := (a.position + b.position) / 2.0
+	a.visible = false
+	b.visible = false
 	var cloud := AnimatedSprite2D.new()
 	var frames := SpriteFrames.new()
 	var sheet := Catalog.tex(S + "fx/fx_brawl_cloud_loop.png")
@@ -876,24 +892,35 @@ func start_brawl(foe: Avatar = null) -> void:
 		get_tree().create_timer(0.15 + k * 0.45).timeout.connect(func(): Sfx.play("punch", -2.0, 0.15))
 	await get_tree().create_timer(2.4).timeout
 	cloud.queue_free()
-	player.visible = true
-	foe.visible = true
-	player.position = mid + Vector2(-22, 0)
-	foe.position = mid + Vector2(22, 0)
-	player.set_motion("east", false)
-	foe.set_motion("west", false)
+	if not is_instance_valid(a) or not is_instance_valid(b):
+		return
+	a.visible = true
+	b.visible = true
+	a.position = mid + Vector2(-22, 0)
+	b.position = mid + Vector2(22, 0)
+	a.set_motion("east", false)
+	b.set_motion("west", false)
 	var hurt := ["bump", "nosebleed"]
-	var win := randf() < 0.5
-	(foe if win else player).show_fx(hurt.pick_random(), 3.5)
-	(player if win else foe).show_fx("angry", 3.5)
-	(player if win else foe).say("ชนะแล้ว!")
-	foe.set_meta("wait", 4.0)
-	brawling = false
-	if jailed:
-		await get_tree().create_timer(1.5).timeout
-		hud.show_toast("ก้าวร้าวเกินไป ถูกส่งเข้าห้องกรง!")
-		travel("jail")
-		Sfx.play("jail")
+	(b if a_wins else a).show_fx(hurt.pick_random(), 3.5)
+	(a if a_wins else b).show_fx("angry", 3.5)
+	(a if a_wins else b).say("ชนะแล้ว!")
+	b.set_meta("wait", 4.0)
+
+## another player started a fight: with me (I take part, no aggression for being hit) or between two others
+func _on_peer_brawl(id: String, to: String, attacker_wins: bool) -> void:
+	if not peers.has(id):
+		return
+	var att: Avatar = peers[id]
+	if to == Net.my_id:
+		if brawling or fishing or Game.fainted or zone == "jail":
+			return
+		brawling = true
+		target = null
+		hud.close_panels()
+		await _brawl_show(att, player, attacker_wins)
+		brawling = false
+	elif peers.has(to):
+		_brawl_show(att, peers[to], attacker_wins)
 
 const TRASH := ["trash_paper", "trash_can", "trash_bottle"]
 

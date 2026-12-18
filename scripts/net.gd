@@ -17,6 +17,7 @@ signal peer_say(id: String, text: String)
 signal peer_emo(id: String, kind: String)
 signal peer_look(id: String, look: Dictionary)
 signal peer_leave(id: String)
+signal peer_brawl(id: String, to: String, attacker_wins: bool)   # a fight started by `id` against `to`
 signal fed(who: String, food: float)    # someone gave us food while we were fainted
 
 const HOST_SUFFIX := ".workers.dev"
@@ -42,6 +43,11 @@ var _last_state := PackedByteArray()
 
 func _ready() -> void:
 	if not OS.has_feature("web"):
+		# tests only: a desktop build joins the server named in CITYLIFE_SERVER (e.g. a local `wrangler dev`)
+		origin = OS.get_environment("CITYLIFE_SERVER")
+		enabled = origin != ""
+		if enabled:
+			Game.saved.connect(_on_local_save)
 		return
 	var host := str(JavaScriptBridge.eval("location.hostname"))
 	var forced := str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('online') || ''")) == "1"
@@ -149,7 +155,8 @@ func logout() -> void:
 
 func _set_token(t: String) -> void:
 	token = t
-	JavaScriptBridge.eval("localStorage.setItem('mc_token', %s)" % JSON.stringify(t) if t != "" else "localStorage.removeItem('mc_token')")
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("localStorage.setItem('mc_token', %s)" % JSON.stringify(t) if t != "" else "localStorage.removeItem('mc_token')")
 
 # ================================================================ save
 
@@ -225,6 +232,9 @@ func look(l: Dictionary) -> void:
 func feed(to_id: String, item: String, food: float) -> void:
 	send({"t": "feed", "to": to_id, "item": item, "food": food})
 
+func brawl(to_id: String, win: bool) -> void:
+	send({"t": "brawl", "to": to_id, "win": win})
+
 func in_zone() -> bool:
 	return _ws_open
 
@@ -283,6 +293,8 @@ func _handle(raw: String) -> void:
 			peer_look.emit(str(m.id), m.get("look", {}))
 		"leave":
 			peer_leave.emit(str(m.id))
+		"brawl":
+			peer_brawl.emit(str(m.id), str(m.get("to", "")), bool(m.get("win", false)))
 
 # ================================================================ http
 
