@@ -174,6 +174,7 @@ var onboarded := false            # finished the immigration checkpoint (dressed
 var fainted := false
 var faint_left := 0.0               # real seconds until waking up alone
 var _autosave := 0.0
+var _away := false                  # catching up on time the game was closed
 var citizen := {}                 # game ID card: {"no": "MC-1234-5678", "day": day the card was issued}
 
 const FRIEND_AT := 3
@@ -198,7 +199,11 @@ func _process(delta: float) -> void:
 	if _acc >= 1.0:          # simulate in whole game minutes
 		var step := floorf(_acc)
 		_acc -= step
+		# a long gap between frames = the app was in the background (phone locked, another app):
+		# that counts as being away, so it does not make you hungry either
+		_away = delta > 5.0
 		simulate(step)
+		_away = false
 
 # ================================================================ money
 func can_pay(cur: String, amount: int) -> bool:
@@ -641,13 +646,15 @@ func take_starter(kind: String) -> void:
 # ================================================================ simulation (whole game minutes)
 func simulate(m: float) -> void:
 	var was_hungry := hunger <= 25.0
-	if not fainted:
+	if not fainted and not _away:       # time spent out of the game does not make you hungry
 		hunger = maxf(0.0, hunger - HUNGER_PER_DAY / 1440.0 * m)
-	if hunger <= 25.0 and not was_hungry:
+	if _away:
+		pass
+	elif hunger <= 25.0 and not was_hungry:
 		toast.emit("เริ่มหิวแล้ว เปิดกระเป๋ากินของ หรือไปซื้ออาหารที่ลานกลางเมือง")
-	if hunger <= 10.0 and hunger + HUNGER_PER_DAY / 1440.0 * m > 10.0:
+	if not _away and hunger <= 10.0 and hunger + HUNGER_PER_DAY / 1440.0 * m > 10.0:
 		toast.emit("หิวมาก! ถ้าไม่กินจะเป็นลม")
-	if hunger <= 0.0 and not fainted and onboarded and not jailed:
+	if hunger <= 0.0 and not fainted and onboarded and not jailed and not _away:
 		faint()
 	if not jailed:
 		aggression = maxf(0.0, aggression - AGGRO_FADE_PER_HOUR / 60.0 * m)
@@ -795,10 +802,12 @@ func apply_save(d: Dictionary) -> void:
 	var catch_up := clampf(away * time_scale, 0.0, 1440.0)
 	minutes += catch_up
 	var left := catch_up
+	_away = true
 	while left > 0.0:
 		var step := minf(10.0, left)
 		simulate(step)
 		left -= step
+	_away = false
 	changed.emit()
 
 func _defaults() -> void:

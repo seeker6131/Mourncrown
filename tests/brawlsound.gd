@@ -9,7 +9,7 @@ func _run() -> void:
 	main.start_screen.enter()
 	await get_tree().create_timer(0.5).timeout
 	var n: Avatar = main.npcs[0]
-	n.set_meta("wait", 99.0)
+	n.set_meta("hold", 1e12)
 	n.position = main.player.position + Vector2(30, 0)
 	Sfx.played.clear()
 	main.start_brawl(n)

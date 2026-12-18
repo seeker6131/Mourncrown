@@ -25,8 +25,10 @@ func _ready() -> void:
 			o["bubble"] = styles.pick_random()
 		n.setup(sx, o, "ผู้เล่น%d" % (i + 1))
 		n.position = Vector2(randf_range(40, 600), randf_range(main.WALK_MIN_Y, main.walk_max))
-		n.set_meta("target", n.position)
-		n.set_meta("wait", randf_range(0.5, 3.0))
+		n.set_meta("i", main.npcs.size())
+		n.set_meta("phase", randf() * main.NPC_LEG)
+		n.set_meta("ax", n.position.x)
+		n.set_meta("r", 200.0)
 		main.npcs.append(n)
 		crowd.append(n)
 	# everyone talks every 2-5 s for 12 s

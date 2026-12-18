@@ -10,7 +10,7 @@ func _run() -> void:
 	await get_tree().create_timer(0.5).timeout
 	main.player.position = Vector2(300, 270)
 	var n: Avatar = main.npcs[0]
-	n.set_meta("wait", 99.0)
+	n.set_meta("hold", 1e12)
 	n.position = Vector2(370, 270)
 	main.player.fainted = true
 	n.fainted = true

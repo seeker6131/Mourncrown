@@ -19,6 +19,7 @@ signal peer_look(id: String, look: Dictionary)
 signal peer_leave(id: String)
 signal peer_brawl(id: String, to: String, attacker_wins: bool)   # a fight started by `id` against `to`
 signal fed(who: String, food: float)
+signal npc_event(n: int, kind: String, m: Dictionary)   # someone made a shared NPC talk / come over / stop
 ## linking a guest account to Google finished: ok, or a message (used_name = the character already on that Google)
 signal link_done(ok: bool, msg: String, used_name: String)    # someone gave us food while we were fainted
 
@@ -305,6 +306,21 @@ func look(l: Dictionary) -> void:
 func feed(to_id: String, item: String, food: float) -> void:
 	send({"t": "feed", "to": to_id, "item": item, "food": food})
 
+## a shared NPC reacted to something you did: everyone in the zone sees the same
+## kind "say" {text}, "go" {x, y, s} (walk over and stay s seconds), "hold" {s} (stand still)
+func npc(n: int, kind: String, m := {}) -> void:
+	var d := m.duplicate()
+	d["t"] = "npc"
+	d["n"] = n
+	d["k"] = kind
+	send(d)
+
+## seconds since 1970 on the server's clock (this device's clock until a zone has said hello):
+## the shared NPCs walk by it, so every player sees them in the same place
+var _clock_off := 0.0
+func now() -> float:
+	return Time.get_unix_time_from_system() + _clock_off
+
 func brawl(to_id: String, win: bool) -> void:
 	send({"t": "brawl", "to": to_id, "win": win})
 
@@ -367,6 +383,8 @@ func _handle(raw: String) -> void:
 		"welcome":
 			if m.has("you"):
 				my_id = str(m.you)
+			if m.has("now"):
+				_clock_off = float(m.now) / 1000.0 - Time.get_unix_time_from_system()
 			zone_welcome.emit(m.get("peers", []))
 		"news":     # an announcement from the team
 			Game.toast.emit("ประกาศจากทีมงาน: " + str(m.get("text", "")))
@@ -384,6 +402,8 @@ func _handle(raw: String) -> void:
 			peer_look.emit(str(m.id), m.get("look", {}))
 		"leave":
 			peer_leave.emit(str(m.id))
+		"npc":
+			npc_event.emit(int(m.get("n", -1)), str(m.get("k", "")), m)
 		"brawl":
 			peer_brawl.emit(str(m.id), str(m.get("to", "")), bool(m.get("win", false)))
 

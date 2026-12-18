@@ -106,6 +106,16 @@ func default_outfit(sex: String) -> Dictionary:
 		return {"hair": "hair_pigtails_brown", "top": "top_blouse_pink", "bottom": "bottom_skirt_blue", "shoes": "shoes_maryjane_red"}
 	return {"hair": "hair_messy_brown", "top": "top_tshirt_white", "bottom": "bottom_shorts_jeans", "shoes": "shoes_sneakers_red"}
 
+## the same outfit on every device for the same rng seed (the shared NPCs)
+func seeded_outfit(sex: String, rng: RandomNumberGenerator) -> Dictionary:
+	var o := {}
+	for s in SLOTS:
+		var lst: Array = items[sex][s]
+		var pick := rng.randi_range(0, maxi(0, lst.size() - 1))
+		if lst.size() > 0 and (not s in OPTIONAL or rng.randf() < 0.3):
+			o[s] = lst[pick]
+	return o
+
 func random_outfit(sex: String) -> Dictionary:
 	var o := {}
 	for s in SLOTS:

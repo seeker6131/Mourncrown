@@ -159,6 +159,7 @@ func _ready() -> void:
 	Net.peer_join.connect(_on_peer_join)
 	Net.peer_move.connect(_on_peer_move)
 	Net.peer_say.connect(func(id, t): if peers.has(id): peers[id].say(t))
+	Net.npc_event.connect(_on_npc_event)
 	Net.peer_emo.connect(_on_peer_emo)
 	Net.peer_brawl.connect(_on_peer_brawl)
 	Net.peer_look.connect(_on_peer_look)
@@ -323,19 +324,7 @@ func _build_zone(z: String) -> void:
 	player.position = Vector2(330, 262)
 	player.tag = "ผู้ต้องหา" if (z == "jail" or serving) else ("ทีมงาน" if Net.is_dev else "")
 	target = null
-	for i in d.npcs:
-		var n := Avatar.new()
-		world.add_child(n)
-		var sx: String = ["male", "female"].pick_random()
-		n.setup(sx, Catalog.random_outfit(sx), NPC_NAMES.pick_random(), Catalog.HAIR_TINTS.pick_random() if randf() < 0.3 else Color.WHITE)
-		n.position = Vector2(randf_range(60, world_w - 60), randf_range(WALK_MIN_Y, walk_max))
-		if z == "farm":
-			n.position.x = randf_range(372, 392)
-		if z == "jail":
-			n.position.x = player.position.x + 50
-		n.set_meta("target", n.position)
-		n.set_meta("wait", randf_range(0.5, 3.0))
-		npcs.append(n)
+	_spawn_npcs(z, d.npcs)
 	if z == guide:
 		guide = ""
 	_add_exit_arrows()
@@ -748,39 +737,154 @@ func _dir_of(v: Vector2) -> String:
 		return "east" if v.x > 0 else "west"
 	return "south" if v.y > 0 else "north"
 
+# ================================================================ shared NPCs
+## The NPCs are the same for everyone in a zone: who they are comes from the zone and the day, where they
+## walk and what they say from a clock shared with the server (Net.now). Nothing about them is sent while
+## they wander; only their reactions to a player (a reply, coming over to a bench, a fight) go out (Net.npc).
+const NPC_LEG := 10.0                 # seconds per stretch: stand a while, then walk to the next point
+const NPC_SPEED := SPEED * 0.6
+
+## 0..1, the same on every device for the same text
+static func _h(key: String) -> float:
+	return float(posmod(key.hash(), 1000003)) / 1000003.0
+
+func _spawn_npcs(z: String, count: int) -> void:
+	var day := int(Net.now() / 86400.0)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = ("npcs|%s|%d" % [z, day]).hash()
+	var names: Array = NPC_NAMES.duplicate()
+	for i in range(names.size() - 1, 0, -1):          # a shuffle everyone agrees on: no name twice in a zone
+		var j := rng.randi_range(0, i)
+		var tmp = names[i]
+		names[i] = names[j]
+		names[j] = tmp
+	for i in count:
+		var n := Avatar.new()
+		world.add_child(n)
+		var sx: String = "female" if rng.randf() < 0.5 else "male"
+		var outfit := Catalog.seeded_outfit(sx, rng)
+		var tint: Color = Catalog.HAIR_TINTS[rng.randi_range(0, Catalog.HAIR_TINTS.size() - 1)] if rng.randf() < 0.3 else Color.WHITE
+		n.setup(sx, outfit, names[i % names.size()], tint)
+		n.set_meta("i", i)
+		n.set_meta("phase", rng.randf() * NPC_LEG)
+		# where each one hangs about
+		var ax := rng.randf_range(80.0, world_w - 80.0)
+		var r := 220.0
+		if z == "farm":
+			ax = 700.0
+			r = 60.0
+		elif z == "jail":
+			ax = 390.0
+			r = 12.0
+		n.set_meta("ax", ax)
+		n.set_meta("r", r)
+		var st := _npc_sched(n, Net.now())
+		n.position = st[0]
+		n.set_meta("leg", st[3])
+		npcs.append(n)
+
+func _npc_point(n: Avatar, k: int) -> Vector2:
+	var key := "%s|%d|%d" % [zone, n.get_meta("i"), k]
+	var ax: float = n.get_meta("ax")
+	var r: float = n.get_meta("r")
+	return Vector2(clampf(ax + (_h(key + "x") * 2.0 - 1.0) * r, 30.0, world_w - 30.0),
+		lerpf(WALK_MIN_Y, walk_max, _h(key + "y")))
+
+## where an NPC should be at time t: [position, walking, facing, stretch number]
+func _npc_sched(n: Avatar, t: float) -> Array:
+	var tt: float = t + float(n.get_meta("phase"))
+	var k := int(floor(tt / NPC_LEG))
+	var u := tt - k * NPC_LEG
+	var a := _npc_point(n, k)
+	var b := _npc_point(n, k + 1)
+	var walk := minf(a.distance_to(b) / NPC_SPEED, NPC_LEG - 1.0)
+	var stand := NPC_LEG - walk
+	if u < stand or walk <= 0.01:
+		var face := "south" if _h("%s|%d|%d|f" % [zone, n.get_meta("i"), k]) < 0.6 else ("west" if b.x < a.x else "east")
+		return [a, false, face, k]
+	return [a.lerp(b, (u - stand) / walk), true, _dir_of(b - a), k]
+
 func _update_npcs(delta: float) -> void:
+	var t := Net.now()
 	for n in npcs:
 		if not n.visible:
 			continue
-		var w: float = n.get_meta("wait")
-		if w > 0:
-			n.set_meta("wait", w - delta)
-			n.set_motion(n.dir, false)
-			if w - delta <= 0:
-				var tx := player.position.x + randf_range(-260, 260)
-				if zone == "farm":
-					tx = randf_range(630, 770)
-				n.set_meta("target", Vector2(clamp(tx, 20, world_w - 20), randf_range(WALK_MIN_Y, walk_max)))
-				if randf() < 0.3:
-					n.say(_npc_line())
-			continue
-		var t: Vector2 = n.get_meta("target")
-		var d := t - n.position
-		if d.length() < 2.0:
-			n.set_meta("wait", randf_range(1.5, 5.0))
-			n.set_motion("south" if randf() < 0.6 else n.dir, false)
+		var st := _npc_sched(n, t)
+		var leg: int = st[3]
+		if leg != int(n.get_meta("leg", leg)):
+			n.set_meta("leg", leg)
+			var key := "%s|%d|%d" % [zone, n.get_meta("i"), leg]
+			if _h(key + "say") < 0.3 and LINES.has(zone) and not LINES[zone].is_empty():
+				n.say(LINES[zone][int(_h(key + "line") * LINES[zone].size()) % LINES[zone].size()])
 			_maybe_compliment(n)
+		if t < float(n.get_meta("hold", 0.0)):
+			n.set_motion(n.dir, false)
 			continue
+		var goal: Vector2 = st[0]
+		var on_plan := true
+		if t < float(n.get_meta("go_until", 0.0)):
+			goal = n.get_meta("go")
+			on_plan = false
+		var d := goal - n.position
+		var step := NPC_SPEED * delta
+		if d.length() <= step * 1.5:
+			n.position = goal
+			if on_plan:
+				n.set_motion(st[2], st[1])
+			else:
+				n.set_motion(n.dir if d.length() < 0.5 else _dir_of(d), false)
+			continue
+		# off the plan (came over to someone, a fight moved them): walk back a little quicker
 		var v := d.normalized()
-		n.position += v * SPEED * 0.6 * delta
+		n.position += v * minf(step * (1.0 if on_plan and st[1] and d.length() < 12.0 else 1.5), d.length())
 		n.set_motion(_dir_of(v), true)
+
+## an NPC says something because of what you did: everyone here sees it
+func npc_say(n: Avatar, text: String, secs := 4.0) -> void:
+	if not is_instance_valid(n):
+		return
+	n.say(text, secs)
+	if n.has_meta("i") and not n.has_meta("peer"):
+		Net.npc(int(n.get_meta("i")), "say", {"text": text})
+
+## an NPC stands still for a while (a menu open on them, someone walking up for a fight)
+func npc_hold(n: Avatar, secs: float, share := true) -> void:
+	if not is_instance_valid(n) or not n.has_meta("i") or n.has_meta("peer"):
+		return
+	var until := Net.now() + secs
+	if until > float(n.get_meta("hold", 0.0)) + 0.3 and share:
+		Net.npc(int(n.get_meta("i")), "hold", {"s": secs})
+	n.set_meta("hold", maxf(until, float(n.get_meta("hold", 0.0))))
+
+## an NPC walks over to a place and stays there a while (sitting on a bench calls people over)
+func npc_go(n: Avatar, to: Vector2, secs: float, share := true) -> void:
+	if not is_instance_valid(n) or not n.has_meta("i"):
+		return
+	to = Vector2(clampf(to.x, 20.0, world_w - 20.0), clampf(to.y, WALK_MIN_Y, walk_max))
+	n.set_meta("go", to)
+	n.set_meta("go_until", Net.now() + secs)
+	n.set_meta("hold", 0.0)
+	if share:
+		Net.npc(int(n.get_meta("i")), "go", {"x": to.x, "y": to.y, "s": secs})
+
+func _on_npc_event(i: int, kind: String, m: Dictionary) -> void:
+	if i < 0 or i >= npcs.size():
+		return
+	var n: Avatar = npcs[i]
+	match kind:
+		"say":
+			n.say(str(m.get("text", "")))
+		"hold":
+			n.set_meta("hold", Net.now() + float(m.get("s", 2.0)))
+		"go":
+			npc_go(n, Vector2(float(m.get("x", n.position.x)), float(m.get("y", n.position.y))), float(m.get("s", 10.0)), false)
 
 ## NPCs notice good outfits: the more fashion points you wear, the more often they say so (+charm)
 func _maybe_compliment(n: Avatar) -> void:
 	if _compliment_cd > 0.0 or n.position.distance_to(player.position) > 110.0:
 		return
 	if randf() < clampf(Game.fashion() / 60.0, 0.05, 0.6):
-		n.say(["ชุดสวยจัง!", "แต่งตัวเก่งมาก", "ซื้อชุดนี้ที่ไหน", "ว้าว ดูดีอะ"].pick_random())
+		npc_say(n, ["ชุดสวยจัง!", "แต่งตัวเก่งมาก", "ซื้อชุดนี้ที่ไหน", "ว้าว ดูดีอะ"].pick_random())
 		Game.add_social(1)
 		_compliment_cd = 20.0
 
@@ -845,7 +949,7 @@ func player_say(text: String) -> void:
 		if randf() < 0.75:
 			await get_tree().create_timer(1.2).timeout
 			if is_instance_valid(near):
-				near.say(["จริงดิ", "555", "เห็นด้วย!", "อะไรนะ?", "ใช่ๆ", "ว้าว", "ยินดีที่ได้รู้จักนะ"].pick_random())
+				npc_say(near, ["จริงดิ", "555", "เห็นด้วย!", "อะไรนะ?", "ใช่ๆ", "ว้าว", "ยินดีที่ได้รู้จักนะ"].pick_random())
 
 ## a passer-by's line for this zone, never the same as the last one said here (twice in a row looks broken)
 var _last_line := ""
@@ -897,7 +1001,7 @@ func brawl_with(foe: Avatar) -> void:
 		return
 	var side := -24.0 if player.position.x < foe.position.x else 24.0
 	target = Vector2(clamp(foe.position.x + side, 16, world_w - 16), foe.position.y)
-	foe.set_meta("wait", 4.0)
+	npc_hold(foe, 4.0)
 	_pending_foe = foe
 
 func start_brawl(foe: Avatar = null) -> void:
@@ -917,6 +1021,8 @@ func start_brawl(foe: Avatar = null) -> void:
 	var win := randf() < 0.5
 	if foe.has_meta("peer"):
 		Net.brawl(str(foe.get_meta("peer")), win)     # the other player (and everyone near) sees the same fight
+	elif foe.has_meta("i"):
+		Net.brawl("npc:%d" % int(foe.get_meta("i")), win)   # a shared NPC: everyone here sees the fight too
 	await _brawl_show(player, foe, win)
 	brawling = false
 	if jailed:
@@ -987,7 +1093,8 @@ func _brawl_show(a: Avatar, b: Avatar, a_wins: bool) -> void:
 	(b if a_wins else a).show_fx(hurt.pick_random(), 3.5)
 	(a if a_wins else b).show_fx("angry", 3.5)
 	(a if a_wins else b).say("ชนะแล้ว!")
-	b.set_meta("wait", 4.0)
+	for v in [a, b]:
+		npc_hold(v, 4.0, false)
 
 ## another player started a fight: with me (I take part, no aggression for being hit) or between two others
 func _on_peer_brawl(id: String, to: String, attacker_wins: bool) -> void:
@@ -1004,6 +1111,10 @@ func _on_peer_brawl(id: String, to: String, attacker_wins: bool) -> void:
 		brawling = false
 	elif peers.has(to):
 		_brawl_show(att, peers[to], attacker_wins)
+	elif to.begins_with("npc:"):
+		var i := int(to.substr(4))
+		if i >= 0 and i < npcs.size() and npcs[i].visible:
+			_brawl_show(att, npcs[i], attacker_wins)
 
 const TRASH := ["trash_paper", "trash_can", "trash_bottle"]
 

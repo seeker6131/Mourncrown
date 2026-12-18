@@ -399,7 +399,8 @@ func _person_menu_process() -> void:
 	if n == null or not is_instance_valid(n) or not n.visible or main.brawling:
 		close_person_menu()
 		return
-	n.set_meta("wait", maxf(n.get_meta("wait", 0.0), 0.5))   # stand still while the menu is open
+	if Net.now() > float(n.get_meta("hold", 0.0)) - 0.5:
+		main.npc_hold(n, 2.0)   # stand still while the menu is open
 	var head: Vector2 = main.get_viewport().get_canvas_transform() * (n.global_position + Vector2(0, -62))
 	var sz := person_menu.get_combined_minimum_size()
 	var vp := root.size
@@ -447,8 +448,7 @@ func _bench() -> void:
 	Net.emote("sit")
 	main.player.say("มานั่งคุยกันมั้ย")
 	for n in main.npcs:
-		n.set_meta("target", main.player.position + Vector2(randf_range(-50, 50), randf_range(-8, 8)))
-		n.set_meta("wait", 0.0)
+		main.npc_go(n, main.player.position + Vector2(randf_range(-50, 50), randf_range(-8, 8)), 15.0)
 
 # ================================================================ generic sheet panel
 
@@ -783,12 +783,12 @@ func _greet(n: Avatar) -> void:
 	Net.emote("wave")
 	main.player.say("หวัดดี %s!" % n.display_name)
 	Game.talk_to(n.display_name)
-	n.say(["หวัดดีจ้า", "ว่าไง", "ดีใจที่เจอนะ"].pick_random())
+	main.npc_say(n, ["หวัดดีจ้า", "ว่าไง", "ดีใจที่เจอนะ"].pick_random())
 
 func _ask_friend(n: Avatar) -> void:
 	if Game.add_friend(n.display_name):
 		Sfx.play("friend")
-		n.say("ได้เลย เป็นเพื่อนกันนะ!")
+		main.npc_say(n, "ได้เลย เป็นเพื่อนกันนะ!")
 		show_toast("%s เป็นเพื่อนแล้ว" % n.display_name)
 
 # ================================================================ settings

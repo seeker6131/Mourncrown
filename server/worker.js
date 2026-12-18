@@ -330,6 +330,7 @@ export default {
 // One zone: everyone in it, relayed with the hibernation WebSocket API.
 // Client -> server: {t:"hi", look, x, y, dir}  {t:"mv", x, y, dir, w}  {t:"say", text}  {t:"emo", k}  {t:"look", look}
 //                   {t:"feed", to, food}  (give food to a fainted player)
+//                   {t:"npc", n, k:"say"|"go"|"hold", text, x, y, s}  (a shared NPC reacting to this player)
 // Server -> client: {t:"news", text} (announcement from the team)
 //                   {t:"welcome", you, peers:[...]}  {t:"join", p}  {t:"mv", id, x, y, dir, w}  {t:"say", id, text}  {t:"emo", id, k}  {t:"look", id, look}  {t:"leave", id}
 //                   {t:"fed", from, food}
@@ -405,7 +406,7 @@ export class Zone {
         const b = o.deserializeAttachment();
         if (b && b.hi) peers.push(this.pub(b));
       }
-      this.send(ws, { t: 'welcome', you: a.id, peers });
+      this.send(ws, { t: 'welcome', you: a.id, peers, now: Date.now() });
       this.others(ws, { t: 'join', p: this.pub(a) });
     } else if (!a.hi) {
       return;
@@ -442,6 +443,19 @@ export class Zone {
       if (now - (a.lastBrawl || 0) < 3000) return;    // one fight at a time
       a.lastBrawl = now; ws.serializeAttachment(a);
       this.others(ws, { t: 'brawl', id: a.id, to: String(m.to || '').slice(0, 40), win: !!m.win });
+    } else if (m.t === 'npc') {
+      // a shared NPC reacting to this player (the NPCs themselves walk by the clock on every client)
+      const now = Date.now();
+      if (now - (a.lastNpc || 0) < 400) return;
+      const n = num(m.n, -1, 15, -1) | 0;
+      if (n < 0) return;
+      const out = { t: 'npc', id: a.id, n, k: '' };
+      if (m.k === 'say') { out.k = 'say'; out.text = cleanText(m.text); if (!out.text) return; }
+      else if (m.k === 'go') { out.k = 'go'; out.x = Math.round(num(m.x, 0, WORLD_MAX_X, 0)); out.y = Math.round(num(m.y, 0, 360, 262)); out.s = num(m.s, 0, 30, 10); }
+      else if (m.k === 'hold') { out.k = 'hold'; out.s = num(m.s, 0, 10, 2); }
+      else return;
+      a.lastNpc = now; ws.serializeAttachment(a);
+      this.others(ws, out);
     } else if (m.t === 'look') {
       a.look = look(m.look); ws.serializeAttachment(a);
       this.others(ws, { t: 'look', id: a.id, look: a.look });

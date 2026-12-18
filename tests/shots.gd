@@ -57,7 +57,7 @@ func _run() -> void:
 	await shot("01_downtown")
 	# tap another character (real touch event) → menu over their head
 	var n0 = main.npcs[0]
-	n0.set_meta("wait", 99.0)
+	n0.set_meta("hold", 1e12)
 	n0.position = main.player.position + Vector2(80, 0)
 	await wait(0.1)
 	_touch(main.get_viewport().get_canvas_transform() * (n0.position + Vector2(0, -20)), true)
@@ -109,7 +109,7 @@ func _run() -> void:
 	main.player.say("ปีกใหม่สวยมั้ย!")
 	main.npcs[1].outfit["bubble"] = "bubble_flame"
 	main.npcs[1].position = main.player.position + Vector2(-90, 10)
-	main.npcs[1].set_meta("wait", 99.0)
+	main.npcs[1].set_meta("hold", 1e12)
 	main.npcs[1].say("ร้อนแรงมาก!")
 	await wait(1.0)
 	await shot("03b_accessories")
@@ -215,7 +215,7 @@ func _run() -> void:
 	await goto("downtown")
 	var n = main.npcs[0]
 	n.position = main.player.position + Vector2(30, 0)
-	n.set_meta("wait", 99.0)
+	n.set_meta("hold", 1e12)
 	for i in 3:
 		Game.talk_to(n.display_name)
 	hud.open_friends()
@@ -247,7 +247,7 @@ func _run() -> void:
 	for i in 4:
 		var foe = main.npcs[i]
 		foe.position = main.player.position + Vector2(30, 0)
-		foe.set_meta("wait", 99.0)
+		foe.set_meta("hold", 1e12)
 		main.start_brawl()
 		await wait(3.3)
 	await wait(2.5)
