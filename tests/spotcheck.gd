@@ -36,8 +36,9 @@ func _run() -> void:
 					if sp[1] not in ["bench", "bus", "ox"]:
 						main.hud.use_spot()
 						await get_tree().create_timer(0.2).timeout
-						var opened: bool = main.hud.sheet.visible
-						print("   opens: ", main.hud._sheet_title.text if opened else "(nothing)")
+						var in_bq: bool = main.hud.boutique.visible
+						var opened: bool = main.hud.sheet.visible or in_bq
+						print("   opens: ", (main.hud._bq_title.text if in_bq else main.hud._sheet_title.text) if opened else "(nothing)")
 						if not opened:
 							bad += 1
 						await _shot("%s_%s_open" % [z, sp[1]])

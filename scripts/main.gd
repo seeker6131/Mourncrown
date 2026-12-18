@@ -1322,7 +1322,7 @@ func _input(e: InputEvent) -> void:
 	elif e is InputEventMagnifyGesture:
 		_set_zoom(cam.zoom.x * e.factor)
 	elif e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
-		if hud.sheet.visible or hud.wardrobe.visible or hud.map_panel.visible:
+		if hud.sheet.visible or hud.wardrobe.visible or hud.map_panel.visible or hud.boutique.visible:
 			return   # the wheel scrolls lists in open windows
 		_set_zoom(cam.zoom.x * (1.1 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.1))
 

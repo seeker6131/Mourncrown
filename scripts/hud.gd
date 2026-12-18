@@ -63,6 +63,7 @@ func _ready() -> void:
 	chrome.add_child(money)
 	coin_lbl = _money(money, "ui_icon_coin_normal")
 	gold_lbl = _money(money, "ui_icon_gold_normal")
+	_build_top_meters(chrome)
 
 	# --- zone + clock (top right) ---
 	clock_lbl = _outlined(Label.new(), 10, "#ffffff")
@@ -186,6 +187,8 @@ func _ready() -> void:
 
 	wardrobe = _build_wardrobe()
 	root.add_child(wardrobe)
+	boutique = _build_boutique()
+	root.add_child(boutique)
 	id_card = _build_id_card()
 	root.add_child(id_card)
 	map_panel = _build_map()
@@ -201,6 +204,10 @@ func _ready() -> void:
 	refresh_money()
 
 func _process(delta: float) -> void:
+	_meter_t += delta
+	if _meter_t >= 0.5:          # fullness drops slowly: twice a second is plenty
+		_meter_t = 0.0
+		_sync_top_meters()
 	clock_lbl.text = "%s\n%s" % [main.zone_name(), Game.clock_text()]
 	jail_box.visible = Game.is_jailed() and (main.zone == "jail" or main.serving or main.release_at > 0)
 	if jail_box.visible:
@@ -241,7 +248,7 @@ func _layout() -> void:
 	# portrait: action buttons go one row above the icon bar
 	# under the zone name and clock (two lines, their height follows the text size); portrait: also under the money row
 	var fh: float = clock_lbl.get_theme_font("font").get_height(clock_lbl.get_theme_font_size("font_size"))
-	farm_bar.offset_top = maxf(fh * 2.0 + 10.0, 58.0 if portrait else 0.0)
+	farm_bar.offset_top = maxf(fh * 2.0 + 10.0, 80.0 if portrait else 0.0)   # portrait: under the meters too
 	farm_bar.offset_bottom = farm_bar.offset_top          # the box grows down from there (else it is pushed up over the clock)
 	emote_box.offset_bottom = -54 if not portrait else -96
 	# the farm tools: as many per row as fit the screen width
@@ -254,6 +261,77 @@ func typing() -> bool:
 func refresh_money() -> void:
 	coin_lbl.text = str(Game.coins)
 	gold_lbl.text = str(Game.gold)
+	_sync_top_meters()
+
+# ---------------------------------------------------------------- fullness + aggression meters (top of the screen)
+const METER_W := 72
+var _top_meters := {}          # "hunger" / "aggro" -> [fill, number label]
+var _meter_t := 0.0
+
+func _build_top_meters(parent: Control) -> void:
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 1)
+	col.position = Vector2(6, 42)        # under the money row, top left
+	col.mouse_filter = Control.MOUSE_FILTER_STOP
+	col.tooltip_text = "แตะดูบัตรประชาชน"
+	col.gui_input.connect(func(e):   # tap the meters: the ID card shows the details
+		if (e is InputEventMouseButton or e is InputEventScreenTouch) and e.pressed:
+			open_id_card())
+	parent.add_child(col)
+	for k in ["hunger", "aggro"]:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 3)
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.add_child(row)
+		var name := _outlined(Label.new(), 8, "#ffffff")
+		name.text = "อิ่ม" if k == "hunger" else "ก้าวร้าว"
+		name.custom_minimum_size.x = 36
+		name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		name.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(name)
+		var meter := NinePatchRect.new()
+		meter.texture = Catalog.ui("ui_fish_meter_normal")
+		meter.patch_margin_left = 8
+		meter.patch_margin_right = 8
+		meter.patch_margin_top = 7
+		meter.patch_margin_bottom = 7
+		meter.custom_minimum_size = Vector2(METER_W, 16)
+		meter.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(meter)
+		var fill := NinePatchRect.new()
+		fill.texture = Catalog.ui("ui_fish_zone_normal" if k == "hunger" else "ui_bar_red_normal")
+		var side := 3 if k == "hunger" else 6
+		fill.patch_margin_left = side
+		fill.patch_margin_right = side
+		fill.patch_margin_top = 3
+		fill.patch_margin_bottom = 3
+		fill.position = Vector2(4, 4)
+		fill.size = Vector2(METER_W - 8, 8)
+		fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		meter.add_child(fill)
+		var num := _outlined(Label.new(), 8, "#ffffff")
+		num.custom_minimum_size.x = 18
+		num.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(num)
+		_top_meters[k] = [fill, num]
+	_sync_top_meters()
+
+func _sync_top_meters() -> void:
+	if _top_meters.is_empty():
+		return
+	var w := float(METER_W - 8)
+	var hunger: float = clampf(Game.hunger, 0.0, 100.0)
+	var aggro: float = clampf(Game.aggression, 0.0, 100.0)
+	_top_meters.hunger[0].size.x = maxf(6.0, w * hunger / 100.0)
+	_top_meters.hunger[0].visible = hunger > 0.5
+	_top_meters.hunger[1].text = str(int(hunger))
+	# hungry = the number turns red, so it is noticed before fainting
+	var low := hunger <= 25.0
+	_top_meters.hunger[1].add_theme_color_override("font_color", Color("#ff7b8a") if low else Color.WHITE)
+	_top_meters.aggro[0].size.x = maxf(6.0, w * aggro / 100.0)
+	_top_meters.aggro[0].visible = aggro > 0.5
+	_top_meters.aggro[1].text = str(int(aggro))
+	_top_meters.aggro[1].add_theme_color_override("font_color", Color("#ff7b8a") if aggro >= 70.0 else Color.WHITE)
 
 func show_toast(t: String) -> void:
 	toast_lbl.text = t
@@ -267,10 +345,11 @@ func show_toast(t: String) -> void:
 func close_panels() -> void:
 	if id_card:
 		id_card.visible = false
-	if sheet.visible or wardrobe.visible or map_panel.visible:
+	if sheet.visible or wardrobe.visible or map_panel.visible or boutique.visible:
 		Sfx.play("close", -4.0)
 	close_person_menu()
 	wardrobe.visible = false
+	boutique.visible = false
 	map_panel.visible = false
 	sheet.visible = false
 	emote_box.visible = false
@@ -424,9 +503,9 @@ func use_spot() -> void:
 	if sp[1] in ["shop_clothes", "salon", "vip_shop", "bait_shop", "farm_shop", "cakeshop", "bakery", "icecream", "restaurant"]:
 		Sfx.play("shop", -6.0)
 	match sp[1]:
-		"shop_clothes": open_sheet("ร้านเสื้อผ้า (เหรียญ)", _build_clothes_shop.bind(["top", "bottom", "shoes", "hat", "glasses", "back", "bubble"], false))
-		"salon": open_sheet("ร้านทำผม", _build_salon)
-		"vip_shop": open_sheet("บูติก VIP (โกลด์)", _build_clothes_shop.bind(["hair", "top", "bottom", "shoes", "hat", "glasses", "back", "bubble"], true))
+		"shop_clothes": open_boutique("shop")
+		"salon": open_boutique("salon")
+		"vip_shop": open_boutique("vip")
 		"atm": open_bank()
 		"bus": _open_map()
 		"lotto": open_sheet("ร้านหวย (ใช้เหรียญในเกมเท่านั้น)", _build_lotto, true)
@@ -473,6 +552,7 @@ func _build_sheet() -> NinePatchRect:
 func open_sheet(title: String, builder: Callable, live := false) -> void:
 	wardrobe.visible = false
 	map_panel.visible = false
+	boutique.visible = false
 	_sheet_title.text = title
 	_sheet_builder = builder
 	WebInput.state("%s / %s" % [main.zone, title])
@@ -585,26 +665,6 @@ func _price_text(id: String) -> String:
 	var p := Game.item_price(id)
 	return "%d %s" % [p.amount, "เหรียญ" if p.cur == "coins" else "โกลด์"]
 
-func _build_clothes_shop(box: Control, slots: Array, premium: bool) -> void:
-	var pl: Avatar = main.player
-	_note(box, "สินค้าสำหรับตัวละคร%s (เปลี่ยนเพศได้ที่ปุ่มแต่งตัว)  ชุดแพงเพิ่มเสน่ห์มากกว่า" % ("ชาย" if pl.sex == "male" else "หญิง"))
-	for slot in slots:
-		var here: Array = Catalog.items[pl.sex][slot].filter(func(x): return (x in Game.PREMIUM) == premium)
-		if here.is_empty():
-			continue
-		_header(box, Catalog.SLOT_TH[slot])
-		for id in here:
-			var item: String = id
-			var wearing: bool = pl.outfit.get(slot, "") == id
-			var btns := []
-			if Game.owns(id) and wearing and slot in Catalog.OPTIONAL:
-				btns.append(["ถอด", func(): _take_off(slot)])
-			elif Game.owns(id):
-				btns.append(["ใส่อยู่" if wearing else "ใส่", func(): _wear(item), not wearing])
-			else:
-				btns.append(["ซื้อ", func(): Game.buy_clothes(item)])
-			_row(box, clothes_icon(id, pl.sex), "%s\n%s  เสน่ห์ +%d" % [Catalog.item_name(id), _price_text(id) if not Game.owns(id) else "มีแล้ว", Game.item_fashion(id)], btns)
-
 func _wear(id: String) -> void:
 	var pl: Avatar = main.player
 	pl.outfit[Catalog.slot_of(id)] = id
@@ -620,27 +680,6 @@ func _take_off(slot: String) -> void:
 	main.save_player()
 	refresh_money()
 
-func _build_salon(box: Control) -> void:
-	_build_clothes_shop(box, ["hair"], false)
-	_header(box, "สีผม (%d เหรียญ)" % Game.TINT_PRICE)
-	var pl: Avatar = main.player
-	for i in Catalog.HAIR_TINTS.size():
-		var idx := i
-		var sw := Catalog.ui("ui_swatch_normal")   # the generated colour token, shown in this colour
-		var cur := Catalog.HAIR_TINTS.find(pl.hair_tint) == i
-		var btn: Array
-		if i in Game.tints:
-			btn = ["ใช้อยู่" if cur else "ใช้", _use_tint.bind(idx), not cur]
-		else:
-			btn = ["ซื้อ", Game.buy_tint.bind(idx)]
-		var r := _row(box, sw, "สีแบบที่ %d" % (i + 1), [btn])
-		r.get_child(0).self_modulate = Catalog.HAIR_TINTS[i] if i > 0 else Color("#b08060")
-
-func _use_tint(idx: int) -> void:
-	main.player.hair_tint = Catalog.HAIR_TINTS[idx]
-	main.player.refresh()
-	main.save_player()
-
 func _build_shop_items(box: Control, ids: Array) -> void:
 	_note(box, "ความอิ่ม %d / 100" % int(Game.hunger), "#a8304a" if Game.hunger <= 25.0 else "#5a4e5e")
 	_note(box, "โกดัง %d / %d ชิ้น" % [Game.storage_total(), Game.STORAGE_MAX])
@@ -650,6 +689,376 @@ func _build_shop_items(box: Control, ids: Array) -> void:
 		var full := "  อิ่ม +%d" % Game.ITEMS[id].food if Game.is_food(id) else ""
 		_row(box, Game.item_icon(id), "%s\n%d เหรียญ%s  (มี %d)" % [Game.item_name(id), price, full, Game.count(id)],
 			[["x1", func(): Game.buy_item(it, 1)], ["x10", func(): Game.buy_item(it, 10)]])
+
+# ================================================================ dressing room (clothes shop, VIP boutique, hair salon)
+## like the wardrobe: a try-on model on the left (turn it around), tabs and an MMO-style grid of pieces on
+## the right. Tap a piece and the model wears it at once; the big button buys it, or puts it on if you own it.
+var boutique: NinePatchRect
+var _bq_mode := "shop"        # shop / vip / salon
+var _bq_tab := "basic"
+var _bq_pick := ""             # the piece tried on, or "tint:N" for a hair colour
+var _bq_try := {}              # the outfit on the model
+var _bq_tint := Color.WHITE
+var _bq_title: Label
+var _bq_model: Avatar
+var _bq_tabs: GridContainer
+var _bq_grid: GridContainer
+var _bq_scroll: ScrollContainer
+var _bq_name: Label
+var _bq_price: Label
+var _bq_note: Label
+var _bq_buy: Button
+var _bq_pending := false
+
+const BQ_SLOTS := ["top", "bottom", "shoes", "hat", "glasses", "back", "bubble"]
+
+func _build_boutique() -> NinePatchRect:
+	var p := _panel(356, 318)
+	_bq_title = _win_title(p, 356)
+	# the model stands on a soft round stage
+	var stage := Panel.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("#ffe9f0")
+	sb.border_color = Color("#e7a3bb")
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(12)
+	stage.add_theme_stylebox_override("panel", sb)
+	stage.position = Vector2(PAD, PAD + 20)
+	stage.size = Vector2(104, 140)
+	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(stage)
+	var holder := Control.new()
+	holder.position = Vector2(PAD + 52, PAD + 150)
+	holder.scale = Vector2(2, 2)
+	p.add_child(holder)
+	_bq_model = Avatar.new()
+	holder.add_child(_bq_model)
+	_bq_name = Label.new()
+	_bq_name.position = Vector2(PAD, PAD + 164)
+	_bq_name.size = Vector2(104, 16)
+	_bq_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_bq_name.clip_text = true
+	_bq_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_bq_name.add_theme_color_override("font_color", Color("#a8304a"))
+	p.add_child(_bq_name)
+	_bq_price = Label.new()
+	_bq_price.position = Vector2(PAD, PAD + 180)
+	_bq_price.size = Vector2(104, 16)
+	_bq_price.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_bq_price.add_theme_font_size_override("font_size", Prefs.fs(9))
+	_bq_price.add_theme_color_override("font_color", Color("#5a4e5e"))
+	p.add_child(_bq_price)
+	var row := HBoxContainer.new()
+	row.position = Vector2(PAD, PAD + 200)
+	row.custom_minimum_size.x = 104
+	row.add_theme_constant_override("separation", 4)
+	p.add_child(row)
+	var turn := _text_button("หมุน", func():
+		var order := ["south", "west", "north", "east"]
+		_bq_model.set_motion(order[(order.find(_bq_model.dir) + 1) % 4], false))
+	var back := _text_button("ชุดเดิม", func(): _bq_reset(); _sync_boutique())
+	for b in [turn, back]:
+		b.theme_type_variation = "SmallButton"
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(b)
+	_bq_buy = _text_button("", _bq_act)
+	_bq_buy.theme_type_variation = "SmallButton"
+	_bq_buy.position = Vector2(PAD, PAD + 228)
+	_bq_buy.size = Vector2(104, 26)
+	_bq_buy.add_theme_color_override("font_color", Color("#3b2d3f"))
+	p.add_child(_bq_buy)
+
+	_bq_tabs = GridContainer.new()
+	_bq_tabs.columns = 3
+	_bq_tabs.position = Vector2(136, PAD + 20)
+	_bq_tabs.add_theme_constant_override("h_separation", 4)
+	_bq_tabs.add_theme_constant_override("v_separation", 4)
+	p.add_child(_bq_tabs)
+	_bq_note = Label.new()
+	_bq_note.position = Vector2(136, PAD + 76)
+	_bq_note.size = Vector2(198, 14)
+	_bq_note.clip_text = true
+	_bq_note.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_bq_note.add_theme_font_size_override("font_size", Prefs.fs(8))
+	_bq_note.add_theme_color_override("font_color", Color("#8a7f88"))
+	p.add_child(_bq_note)
+	_bq_scroll = ScrollContainer.new()
+	_bq_scroll.position = Vector2(134, PAD + 94)
+	_bq_scroll.size = Vector2(356 - 134 - PAD + 6, 318 - PAD * 2 - 94 - 4)
+	_bq_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	p.add_child(_bq_scroll)
+	TouchScroll.attach(_bq_scroll)
+	_bq_grid = GridContainer.new()
+	_bq_grid.columns = 3
+	_bq_grid.add_theme_constant_override("h_separation", 3)
+	_bq_grid.add_theme_constant_override("v_separation", 3)
+	_bq_scroll.add_child(_bq_grid)
+	return p
+
+## mode: "shop" (every style, no hair), "vip" (the gold styles, hair too) or "salon" (hair styles and colours)
+func open_boutique(mode: String) -> void:
+	wardrobe.visible = false
+	map_panel.visible = false
+	sheet.visible = false
+	_bq_mode = mode
+	_bq_title.text = {"shop": "ร้านเสื้อผ้า · ลองก่อนซื้อ", "vip": "บูติก VIP", "salon": "ร้านทำผม · ลองก่อนทำ"}[mode]
+	_bq_tab = {"shop": "basic", "vip": "luxe", "salon": "hair"}[mode]
+	WebInput.state("%s / %s" % [main.zone, _bq_title.text])
+	_bq_reset()
+	if not boutique.visible:
+		Sfx.play("open", -4.0)
+	boutique.visible = true
+	_bq_scroll.scroll_vertical = 0
+	_bq_model.set_motion("south", false)
+	_sync_boutique()
+
+func _bq_reset() -> void:
+	_bq_try = main.player.outfit.duplicate()
+	_bq_tint = main.player.hair_tint
+	_bq_pick = ""
+
+func _bq_tab_list() -> Array:
+	match _bq_mode:
+		"salon": return [["hair", "ทรงผม"], ["tint", "สีผม"]]
+		"vip": return Game.GOLD_STYLES.map(func(t): return [t, Game.STYLE_TH[t]])
+	return Game.STYLE_ORDER.map(func(t): return [t, Game.STYLE_TH[t]])
+
+## the pieces in the open tab, cheapest first
+func _bq_items() -> Array:
+	var sex: String = main.player.sex
+	var out: Array = []
+	if _bq_tab == "hair":
+		out = Catalog.items[sex]["hair"].duplicate()
+	else:
+		var slots: Array = (["hair"] + BQ_SLOTS) if _bq_mode == "vip" else BQ_SLOTS
+		for sl in slots:
+			for id in Catalog.items[sex][sl]:
+				if Game.style_of(id) == _bq_tab:
+					out.append(id)
+	out.sort_custom(func(a, b):
+		var pa := Game.item_price(a)
+		var pb := Game.item_price(b)
+		var va: int = pa.amount * (100 if pa.cur == "gold" else 1)
+		var vb: int = pb.amount * (100 if pb.cur == "gold" else 1)
+		return va < vb if va != vb else a < b)
+	return out
+
+func _sync_boutique() -> void:
+	if _bq_pending:
+		return
+	_bq_pending = true
+	_sync_boutique_now.call_deferred()   # rebuilt one step later: the tapped tile is not freed while it handles its touch
+
+func _sync_boutique_now() -> void:
+	_bq_pending = false
+	if not boutique.visible:
+		return
+	var pl: Avatar = main.player
+	_bq_model.setup(pl.sex, _bq_try, "", _bq_tint)
+	_bq_model.refresh()
+	for c in _bq_tabs.get_children():
+		c.queue_free()
+	for t in _bq_tab_list():
+		var key: String = t[0]
+		var b := _text_button(t[1], func(): _bq_tab = key; _bq_scroll.scroll_vertical = 0; _sync_boutique())
+		b.theme_type_variation = "SmallButton"
+		b.custom_minimum_size = Vector2(62, 0)
+		if key == _bq_tab:
+			_pill_on(b)
+		_bq_tabs.add_child(b)
+	if _bq_mode == "salon":
+		_bq_note.text = "แตะเพื่อลองบนตัวละคร · สีผม %d เหรียญ" % Game.TINT_PRICE
+	elif Game.OBT:
+		_bq_note.text = "หรู · รวย · พรีเมี่ยม ต้องเติมเงินก่อนซื้อ"
+	else:
+		_bq_note.text = "ช่วง CBT ซื้อได้ด้วยเงินในเกมทุกชุด"
+	for c in _bq_grid.get_children():
+		c.queue_free()
+	if _bq_tab == "tint":
+		for i in Catalog.HAIR_TINTS.size():
+			_bq_grid.add_child(_bq_tint_tile(i))
+	else:
+		var lst := _bq_items()
+		if lst.is_empty():
+			var l := Label.new()
+			l.text = "ยังไม่มีแบบนี้สำหรับตัวละคร%s" % ("ชาย" if pl.sex == "male" else "หญิง")
+			l.add_theme_color_override("font_color", Color("#8a7f88"))
+			_bq_grid.add_child(l)
+		for id in lst:
+			_bq_grid.add_child(_bq_item_tile(id))
+	_bq_sync_action()
+
+func _bq_tile_base(icon: Texture2D, picked: bool, cb: Callable) -> Button:
+	var c := _tile(icon, cb, "", true)
+	c.custom_minimum_size = Vector2(62, 66)
+	c.add_theme_constant_override("icon_max_width", 38)
+	c.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	c.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER
+	# the icon sits in the top part, clear of the tile's frame; the price goes underneath
+	var box := _tile_box(Color.WHITE, 0)
+	box.content_margin_top = 4
+	box.content_margin_bottom = 18
+	var dn := _tile_box(Color(0.86, 0.8, 0.86), 1)
+	dn.content_margin_top = 5
+	dn.content_margin_bottom = 17
+	for st in ["normal", "hover", "focus", "disabled"]:
+		c.add_theme_stylebox_override(st, box)
+	c.add_theme_stylebox_override("pressed", dn)
+	c.add_theme_stylebox_override("hover_pressed", dn)
+	c.add_theme_constant_override("h_separation", 0)
+	c.set_pressed_no_signal(picked)
+	return c
+
+func _bq_tag(c: Button, text: String, color: String) -> void:
+	var l := _outlined(Label.new(), 8, color)
+	l.text = text
+	l.position = Vector2(4, 47)
+	l.size = Vector2(54, 14)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.add_child(l)
+
+func _bq_item_tile(id: String) -> Button:
+	var sex: String = main.player.sex
+	var c := _bq_tile_base(_x2(clothes_icon(id, sex)), id == _bq_pick, func(): _bq_try_on(id))
+	c.tooltip_text = Catalog.item_name(id)
+	if Game.owns(id):
+		var on: bool = main.player.outfit.get(Catalog.slot_of(id), "") == id
+		_bq_tag(c, "ใส่อยู่" if on else "มีแล้ว", "#7be0a8")
+	elif Game.needs_topup(id):
+		_bq_tag(c, "เติมเงิน", "#ff9ab4")
+	else:
+		_bq_tag(c, _price_short(id), "#ffe066")
+	return c
+
+func _bq_tint_tile(i: int) -> Button:
+	var key := "tint:%d" % i
+	var c := _bq_tile_base(_x2(_x2(Catalog.ui("ui_swatch_normal"))), key == _bq_pick, func(): _bq_try_tint(i))
+	c.add_theme_color_override("icon_normal_color", Catalog.HAIR_TINTS[i] if i > 0 else Color("#b08060"))
+	c.add_theme_color_override("icon_pressed_color", Catalog.HAIR_TINTS[i] if i > 0 else Color("#b08060"))
+	c.add_theme_color_override("icon_hover_color", Catalog.HAIR_TINTS[i] if i > 0 else Color("#b08060"))
+	c.add_theme_color_override("icon_hover_pressed_color", Catalog.HAIR_TINTS[i] if i > 0 else Color("#b08060"))
+	if i in Game.tints:
+		_bq_tag(c, "ใช้อยู่" if Catalog.HAIR_TINTS.find(main.player.hair_tint) == i else "มีแล้ว", "#7be0a8")
+	else:
+		_bq_tag(c, "%d เหรียญ" % Game.TINT_PRICE, "#ffe066")
+	return c
+
+## a round pill shown as the chosen one: pink, with dark pink text
+func _pill_on(b: Button) -> void:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("#ffb3c6")
+	sb.border_color = Color("#a8304a")
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(11)
+	sb.anti_aliasing = false
+	sb.content_margin_left = 12
+	sb.content_margin_right = 12
+	sb.content_margin_top = 3
+	sb.content_margin_bottom = 4
+	for st in ["normal", "hover", "pressed", "hover_pressed"]:
+		b.add_theme_stylebox_override(st, sb)
+	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
+		b.add_theme_color_override(k, Color("#a8304a"))
+
+func _price_short(id: String) -> String:
+	var p := Game.item_price(id)
+	return "%s %s" % [Game.comma(p.amount), "เหรียญ" if p.cur == "coins" else "โกลด์"]
+
+func _bq_try_on(id: String) -> void:
+	var slot := Catalog.slot_of(id)
+	if _bq_pick == id and slot in Catalog.OPTIONAL and _bq_try.get(slot, "") == id:
+		_bq_try.erase(slot)            # tap it again: take it off the model
+		_bq_pick = ""
+	else:
+		_bq_try[slot] = id
+		_bq_pick = id
+	Sfx.play("wear", -6.0)
+	_sync_boutique()
+
+func _bq_try_tint(i: int) -> void:
+	_bq_tint = Catalog.HAIR_TINTS[i]
+	_bq_pick = "tint:%d" % i
+	Sfx.play("wear", -6.0)
+	_sync_boutique()
+
+## name, price and the big button for the piece on the model
+func _bq_sync_action() -> void:
+	var pl: Avatar = main.player
+	_bq_buy.disabled = false
+	if _bq_pick == "":
+		_bq_name.text = "แตะชิ้นที่อยากลอง"
+		_bq_price.text = "เสน่ห์ตอนนี้ %d" % Game.charm()
+		_bq_buy.text = "เลือกก่อนนะ"
+		_bq_buy.disabled = true
+		return
+	if _bq_pick.begins_with("tint:"):
+		var i := int(_bq_pick.trim_prefix("tint:"))
+		_bq_name.text = "สีผมแบบที่ %d" % (i + 1)
+		if i in Game.tints:
+			var on: bool = Catalog.HAIR_TINTS.find(pl.hair_tint) == i
+			_bq_price.text = "มีแล้ว"
+			_bq_buy.text = "ใช้อยู่" if on else "ใช้สีนี้"
+			_bq_buy.disabled = on
+		else:
+			_bq_price.text = "%d เหรียญ" % Game.TINT_PRICE
+			_bq_buy.text = "ซื้อและใช้"
+			_bq_buy.disabled = not Game.can_pay("coins", Game.TINT_PRICE)
+		return
+	var id := _bq_pick
+	var slot := Catalog.slot_of(id)
+	_bq_name.text = Catalog.item_name(id)
+	var tier: String = Game.STYLE_TH[Game.style_of(id)]
+	if Game.owns(id):
+		var on: bool = pl.outfit.get(slot, "") == id
+		_bq_price.text = "%s · เสน่ห์ +%d" % [tier, Game.item_fashion(id)]
+		if on and slot in Catalog.OPTIONAL:
+			_bq_buy.text = "ถอดออก"
+		else:
+			_bq_buy.text = "ใส่อยู่" if on else "ใส่ชุดนี้"
+			_bq_buy.disabled = on
+	elif Game.needs_topup(id):
+		_bq_price.text = "%s · ต้องเติมเงิน" % tier
+		_bq_buy.text = "เติมเงิน"
+	else:
+		var p := Game.item_price(id)
+		_bq_price.text = "%s · เสน่ห์ +%d" % [_price_short(id), Game.item_fashion(id)]
+		_bq_buy.text = "ซื้อและใส่"
+		_bq_buy.disabled = not Game.can_pay(p.cur, p.amount)
+
+func _bq_act() -> void:
+	var pl: Avatar = main.player
+	if _bq_pick.begins_with("tint:"):
+		var i := int(_bq_pick.trim_prefix("tint:"))
+		if not i in Game.tints:
+			Game.buy_tint(i)
+		if i in Game.tints:
+			pl.hair_tint = Catalog.HAIR_TINTS[i]
+			_bq_after_wear()
+		return
+	var id := _bq_pick
+	if id == "":
+		return
+	var slot := Catalog.slot_of(id)
+	if Game.needs_topup(id):
+		open_bank()
+		return
+	if Game.owns(id) and pl.outfit.get(slot, "") == id and slot in Catalog.OPTIONAL:
+		pl.outfit.erase(slot)
+		_bq_try.erase(slot)
+		_bq_after_wear()
+		return
+	if not Game.owns(id) and not Game.buy_clothes(id):
+		return
+	pl.outfit[slot] = id
+	_bq_after_wear()
+
+func _bq_after_wear() -> void:
+	main.player.refresh()
+	Sfx.play("wear")
+	main.save_player()
+	refresh_money()
+	_sync_boutique()
 
 # ================================================================ bank
 ## The bank: balance card on top (in the bank / in the wallet), then tabs: deposit, withdraw, packs, history
@@ -1661,7 +2070,7 @@ func _build_fish_sell(box: Control) -> void:
 
 func _build_jail_box() -> void:
 	jail_box = VBoxContainer.new()       # short status under the money; the bail button is on the right
-	jail_box.position = Vector2(6, 48)
+	jail_box.position = Vector2(6, 80)      # under the fullness / aggression meters
 	jail_box.custom_minimum_size.x = 250
 	jail_box.visible = false
 	chrome.add_child(jail_box)
@@ -1687,7 +2096,7 @@ var _amb_btn: Button
 
 func _build_faint_box() -> void:
 	faint_box = VBoxContainer.new()
-	faint_box.position = Vector2(6, 48)
+	faint_box.position = Vector2(6, 80)
 	faint_box.custom_minimum_size.x = 260
 	faint_box.visible = false
 	chrome.add_child(faint_box)
@@ -2064,6 +2473,7 @@ func _sync_wardrobe_now() -> void:
 
 func _open_wardrobe() -> void:
 	map_panel.visible = false
+	boutique.visible = false
 	sheet.visible = false
 	wardrobe.visible = not wardrobe.visible
 	if wardrobe.visible:
@@ -2212,6 +2622,7 @@ func _open_map(taxi := false) -> void:
 		map_panel.visible = false      # switch straight from the free picker to the taxi (or back)
 	_taxi = taxi
 	wardrobe.visible = false
+	boutique.visible = false
 	sheet.visible = false
 	if map_panel.visible:
 		map_panel.visible = false

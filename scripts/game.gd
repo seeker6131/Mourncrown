@@ -103,16 +103,70 @@ const PEN_SLOTS := 10
 const FISH_TABLE := [["fish_tilapia", 45], ["fish_mackerel", 22], ["fish_catfish", 15], ["fish_snapper", 9], ["fish_goldfish", 3], ["fish_junk_boot", 6]]
 
 # ---------------------------------------------------------------- clothes prices
-## premium pieces are sold for gold in the VIP shop, everything else for coins in the clothes shop / hair salon
-const PREMIUM := ["bubble_vip", "bubble_flame", "bubble_night", "bubble_star", "hat_crown_gold", "wings_angel_white", "wings_angel_white_f", "wings_devil_black", "wings_devil_purple", "wings_fairy_blue", "wings_fairy_pink", "cape_wizard_blue", "top_tuxedo_black", "bottom_suit_black", "shoes_dress_black", "top_eveningdress_red", "top_varsity_white", "top_frilly_pink", "shoes_boots_black", "hair_silver_emo", "hair_bob_pink"]
+## every piece has a style tier; the shops show one tab per tier. Cheap tiers cost coins, the top three gold
+const STYLE_ORDER := ["basic", "nice", "fantasy", "luxe", "rich", "premium"]
+const STYLE_TH := {"basic": "ทั่วไป", "nice": "ดูดี", "fantasy": "แฟนตาซี", "luxe": "หรู", "rich": "รวย", "premium": "พรีเมี่ยม"}
+const GOLD_STYLES := ["luxe", "rich", "premium"]
+## closed beta: everything is bought with in-game money. In open beta most fashion (CASH_STYLES) needs a top-up
+const OBT := false
+const CASH_STYLES := ["luxe", "rich", "premium"]
+const STYLE := {
+	# ทั่วไป
+	"hair_messy_brown": "basic", "hair_bowlcut": "basic", "hair_pigtails_brown": "basic",
+	"top_tshirt_white": "basic", "top_hoodie_yellow": "basic", "top_hoodie_camo": "basic", "top_flannel_red": "basic",
+	"top_sweater_lavender": "basic", "top_cardigan_lavender": "basic", "top_crophoodie_black": "basic",
+	"bottom_jogger_grey": "basic", "bottom_jogger_pink": "basic", "bottom_shorts_jeans": "basic", "bottom_cargo_brown": "basic",
+	"bottom_jeans_blue": "basic", "bottom_jeans_black": "basic",
+	"shoes_sneakers_red": "basic", "shoes_sneakers_white": "basic", "shoes_sneakers_white_f": "basic", "shoes_flats_pink": "basic",
+	"hat_beanie_black": "basic", "hat_cap_red": "basic", "bubble_cloud": "basic",
+	# ดูดี
+	"hair_long_black": "nice", "hair_ponytail_blonde": "nice", "hair_spiky_blonde": "nice", "hair_slick_black": "nice",
+	"top_blouse_pink": "nice", "top_denimjacket": "nice", "top_sailor_white": "nice", "top_sundress_yellow": "nice",
+	"top_hawaii_orange": "nice", "top_biker_black": "nice",
+	"bottom_chino_khaki": "nice", "bottom_jeans_ripped": "nice", "bottom_plaid_brown": "nice", "bottom_skirt_black": "nice",
+	"bottom_skirt_blue": "nice", "bottom_tennis_white": "nice", "shoes_maryjane_red": "nice",
+	"hat_beret_pink": "nice", "hat_sunhat_straw": "nice", "hat_cowboy_brown": "nice",
+	"glasses_round_black": "nice", "glasses_sun_black": "nice", "glasses_cateye_white": "nice", "glasses_heart_pink": "nice",
+	"bubble_heart": "nice", "bubble_flower": "nice", "bubble_candy": "nice", "bubble_ocean": "nice", "bubble_ice": "nice",
+	# แฟนตาซี
+	"hat_catears_white": "fantasy", "hat_flowercrown": "fantasy", "glasses_star_yellow": "fantasy",
+	"cape_hero_red": "fantasy", "cape_princess_pink": "fantasy", "cape_fluffy_white": "fantasy", "cape_wizard_blue": "fantasy",
+	"bubble_star": "fantasy", "bubble_flame": "fantasy", "bubble_night": "fantasy",
+	# หรู
+	"hair_bob_pink": "luxe", "hair_silver_emo": "luxe", "top_blazer_navy": "luxe", "top_frilly_pink": "luxe",
+	"top_varsity_white": "luxe", "glasses_round_gold": "luxe", "shoes_boots_black": "luxe",
+	# รวย
+	"top_tuxedo_black": "rich", "bottom_suit_black": "rich", "shoes_dress_black": "rich", "top_eveningdress_red": "rich",
+	"hat_crown_gold": "rich", "bubble_vip": "rich",
+	# พรีเมี่ยม
+	"wings_angel_white": "premium", "wings_angel_white_f": "premium", "wings_devil_black": "premium",
+	"wings_devil_purple": "premium", "wings_fairy_blue": "premium", "wings_fairy_pink": "premium",
+}
+
+func style_of(id: String) -> String:
+	return STYLE.get(id, "basic")
+
+## sold for gold (the VIP boutique's tiers)
+func is_premium(id: String) -> bool:
+	return style_of(id) in GOLD_STYLES
+
+## open beta only: this piece needs real-money gold (a top-up)
+func needs_topup(id: String) -> bool:
+	return OBT and style_of(id) in CASH_STYLES
+
 const TINT_PRICE := 60
 const VIP_PASS_GOLD := 20
 const VIP_CHARM := 60
 
 func item_price(id: String) -> Dictionary:
-	if id in PREMIUM:
-		return {"cur": "gold", "amount": 5 + (id.hash() % 4) * 3}
-	return {"cur": "coins", "amount": 80 + (abs(id.hash()) % 9) * 30}
+	var k: int = abs(id.hash()) % 3
+	match style_of(id):
+		"nice": return {"cur": "coins", "amount": 180 + k * 40}
+		"fantasy": return {"cur": "coins", "amount": 320 + k * 60}
+		"luxe": return {"cur": "gold", "amount": 5 + k * 2}
+		"rich": return {"cur": "gold", "amount": 12 + k * 3}
+		"premium": return {"cur": "gold", "amount": 20 + k * 5}
+	return {"cur": "coins", "amount": 80 + k * 30}
 
 ## fashion points of one piece (more expensive = more charm)
 func item_fashion(id: String) -> int:
@@ -422,15 +476,20 @@ func sell_item(id: String, n: int) -> void:
 func owns(id: String) -> bool:
 	return id in owned
 
-func buy_clothes(id: String) -> void:
+func buy_clothes(id: String) -> bool:
 	if owns(id):
-		return
+		return true
+	if needs_topup(id):
+		toast.emit("ชุดนี้ต้องเติมเงินก่อน")
+		return false
 	var p := item_price(id)
 	if pay(p.cur, p.amount):
 		owned.append(id)
-		toast.emit("ได้%sแล้ว! ไปเปลี่ยนที่ปุ่มแต่งตัว" % Catalog.item_name(id))
+		toast.emit("ได้%sแล้ว!" % Catalog.item_name(id))
 		changed.emit()
 		save_game()
+		return true
+	return false
 
 func buy_tint(i: int) -> void:
 	if i in tints:
@@ -438,6 +497,7 @@ func buy_tint(i: int) -> void:
 	if pay("coins", TINT_PRICE):
 		tints.append(i)
 		changed.emit()
+		save_game()
 
 func fashion() -> int:
 	var f := 0

@@ -113,7 +113,7 @@ func _run() -> void:
 	main.npcs[1].say("ร้อนแรงมาก!")
 	await wait(1.0)
 	await shot("03b_accessories")
-	hud.open_sheet("บูติก VIP (โกลด์)", hud._build_clothes_shop.bind(["hair", "top", "bottom", "shoes", "hat", "glasses", "back", "bubble"], true))
+	hud.open_boutique("vip")
 	await wait(0.3)
 	await shot("03c_vip_items")
 	hud.close_panels()
@@ -281,7 +281,7 @@ func _run() -> void:
 	main.player.position.x = 200
 	await wait(0.8)
 	await shot("22_portrait_farm")
-	hud.open_sheet("ร้านเสื้อผ้า (เหรียญ)", hud._build_clothes_shop.bind(["top", "bottom", "shoes"], false))
+	hud.open_boutique("shop")
 	await wait(0.3)
 	await shot("23_portrait_shop")
 	hud.close_panels()
