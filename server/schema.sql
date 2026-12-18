@@ -21,3 +21,21 @@ CREATE TABLE IF NOT EXISTS saves (
 CREATE TABLE IF NOT EXISTS devs (
   account INTEGER PRIMARY KEY      -- developer accounts (set at Google sign-in from a hashed email list in worker.js)
 );
+-- back office (/admin): game errors sent by browsers, bug reports from players, server exceptions
+CREATE TABLE IF NOT EXISTS logs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  at INTEGER NOT NULL,
+  kind TEXT NOT NULL,              -- error / report / server
+  account INTEGER,
+  src TEXT,                        -- SHA-256 of the sender's IP and the day (not the IP itself), for flood limits
+  msg TEXT NOT NULL,
+  ctx TEXT
+);
+CREATE INDEX IF NOT EXISTS logs_at ON logs(at);
+CREATE INDEX IF NOT EXISTS logs_src ON logs(src, at);
+-- a small readable summary of each save (coins, hunger ...) for the back office; the save itself is a Godot blob
+CREATE TABLE IF NOT EXISTS stats (
+  account INTEGER PRIMARY KEY,
+  data TEXT NOT NULL,
+  updated INTEGER NOT NULL
+)

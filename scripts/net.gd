@@ -174,12 +174,27 @@ func _push_save() -> void:
 		_save_due = 1.0
 		return
 	_saving = true
-	var r := await _request("/api/save", HTTPClient.METHOD_PUT, Marshalls.variant_to_base64(Game.save_dict()), "text/plain")
+	var r := await _request("/api/save", HTTPClient.METHOD_PUT, Marshalls.variant_to_base64(Game.save_dict()), "text/plain",
+		PackedStringArray(["x-stats: " + JSON.stringify(_stats())]))
 	_saving = false
 	if r.code == 401:
 		status.emit("หลุดจากระบบ กรุณาเข้าสู่ระบบใหม่")
 	elif r.code != 200:
 		_save_due = 15.0   # try again later
+
+## a small readable summary of the save for the team's back office (the save itself is a Godot blob)
+func _stats() -> Dictionary:
+	return {"coins": Game.coins, "gold": Game.gold, "hunger": int(Game.hunger), "charm": Game.charm(), "day": Game.day(),
+		"items": Game.storage_total(), "clothes": Game.owned.size(), "friends": Game.friends.size(), "vip": Game.vip_pass,
+		"jailed": Game.jailed, "fainted": Game.fainted, "aggro": int(Game.aggression)}
+
+## a bug report written by the player (settings > แจ้งปัญหา); returns true when the server took it
+func report(text: String) -> bool:
+	if not enabled:
+		return false
+	var r := await _request("/api/log", HTTPClient.METHOD_POST, JSON.stringify({"kind": "report", "msg": text,
+		"ctx": "%s | %s | %dx%d" % [Engine.get_version_info().string, OS.get_name(), get_viewport().size.x, get_viewport().size.y]}))
+	return r.code == 200
 
 # ================================================================ zone socket
 
@@ -284,6 +299,8 @@ func _handle(raw: String) -> void:
 			if m.has("you"):
 				my_id = str(m.you)
 			zone_welcome.emit(m.get("peers", []))
+		"news":     # an announcement from the team
+			Game.toast.emit("ประกาศจากทีมงาน: " + str(m.get("text", "")))
 		"fed":
 			fed.emit(str(m.get("from", "")), float(m.get("food", 20)))
 		"join":
@@ -303,11 +320,12 @@ func _handle(raw: String) -> void:
 
 # ================================================================ http
 
-func _request(path: String, method: int, body := "", ctype := "application/json") -> Dictionary:
+func _request(path: String, method: int, body := "", ctype := "application/json", extra := PackedStringArray()) -> Dictionary:
 	var h := HTTPRequest.new()
 	h.timeout = 20.0
 	add_child(h)
 	var headers := PackedStringArray(["Content-Type: " + ctype])
+	headers.append_array(extra)
 	if token != "":
 		headers.append("Authorization: Bearer " + token)
 	var err := h.request(origin + path, headers, method, body)

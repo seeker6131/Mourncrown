@@ -4,11 +4,12 @@
 //  - /api/auth/guest: a beta account without Google (only this browser keeps its token); off when GUEST = "off"
 //  - /api/me, /api/save, /api/name: the account's character name and save (opaque Godot blob)
 //  - /api/ws?zone=..: one Durable Object per zone relays positions, looks, chat and emotes between players
+//  - /api/log: browsers send game errors and player bug reports; /admin + /api/admin/*: the back office (developer accounts only)
 // Bindings: WEB (KV), DB (D1), ZONE (Durable Object class Zone), GOOGLE_CLIENT_ID (text)
 
-const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', json: 'application/json; charset=utf-8', png: 'image/png', webp: 'image/webp', jpg: 'image/jpeg', wasm: 'application/wasm', pck: 'application/octet-stream', ico: 'image/x-icon', webmanifest: 'application/manifest+json', txt: 'text/plain; charset=utf-8' };
+const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', json: 'application/json; charset=utf-8', png: 'image/png', webp: 'image/webp', jpg: 'image/jpeg', wasm: 'application/wasm', pck: 'application/octet-stream', ico: 'image/x-icon', webmanifest: 'application/manifest+json', txt: 'text/plain; charset=utf-8', woff: 'font/woff', css: 'text/css; charset=utf-8' };
 const typeOf = k => TYPES[(k.split('.').pop() || '').toLowerCase()] || 'application/octet-stream';
-const FRESH = /(^|\/)(index\.html|version\.json|manifest\.webmanifest)$/;
+const FRESH = /(^|\/)(index\.html|version\.json|manifest\.webmanifest|admin\.js|admin\.css)$/;
 const ZONES = ['downtown', 'park', 'fishing', 'farm', 'vip', 'suburb', 'jail', 'immigration', 'plaza'];
 const WORLD_MAX_X = 2560;   // the plaza is four screens wide
 const SAVE_MAX = 256 * 1024;
@@ -68,6 +69,100 @@ async function account(env, req, url) {
   return row || null;
 }
 
+
+// ---------------------------------------------------------------- back office (/admin)
+const LOG_KINDS = ['error', 'report'];
+const clip = (v, n) => String(v ?? '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').slice(0, n);
+
+async function addLog(env, kind, msg, ctx, accountId, src) {
+  await env.DB.prepare('INSERT INTO logs (at, kind, account, src, msg, ctx) VALUES (?, ?, ?, ?, ?, ?)')
+    .bind(Date.now(), kind, accountId ?? null, src ?? null, clip(msg, 800), clip(ctx, 400)).run();
+  if (Math.random() < 0.02) {   // keep 30 days and at most 5000 lines
+    await env.DB.prepare('DELETE FROM logs WHERE at < ? OR id <= (SELECT MAX(id) FROM logs) - 5000').bind(Date.now() - 30 * 864e5).run();
+  }
+}
+
+async function isDev(env, accId) {
+  return !!(await env.DB.prepare('SELECT 1 AS d FROM devs WHERE account = ?').bind(accId).first());
+}
+
+// every zone's players and recent chat (asked from each zone's Durable Object)
+async function zonesLive(env) {
+  return Promise.all(ZONES.map(async z => {
+    try {
+      const r = await env.ZONE.get(env.ZONE.idFromName(z)).fetch(new Request('https://zone/' + z + '/stats', { headers: { 'x-admin': '1' } }));
+      const d = await r.json();
+      return { zone: z, players: d.players || [], chat: d.chat || [] };
+    } catch (e) { return { zone: z, players: [], chat: [], error: String(e.message || e) }; }
+  }));
+}
+
+async function adminApi(req, env, url, acc) {
+  const p = url.pathname;
+  const DB = env.DB;
+  const now = Date.now();
+  if (p === '/api/admin/overview') {
+    const t0 = Date.now();
+    const one = async (sql, ...b) => (await DB.prepare(sql).bind(...b).first()) || {};
+    const accounts = await one('SELECT COUNT(*) AS n, SUM(name IS NOT NULL) AS named FROM accounts');
+    const dbMs = Date.now() - t0;
+    const active24 = await one('SELECT COUNT(*) AS n FROM accounts WHERE seen > ?', now - 864e5);
+    const active7 = await one('SELECT COUNT(*) AS n FROM accounts WHERE seen > ?', now - 7 * 864e5);
+    const new24 = await one('SELECT COUNT(*) AS n FROM accounts WHERE created > ?', now - 864e5);
+    const saves = await one('SELECT COUNT(*) AS n, SUM(LENGTH(data)) AS bytes FROM saves');
+    const devs = await one('SELECT COUNT(*) AS n FROM devs');
+    const sessions = await one('SELECT COUNT(*) AS n FROM sessions WHERE expires > ?', now);
+    const logs = (await DB.prepare('SELECT kind, COUNT(*) AS n FROM logs WHERE at > ? GROUP BY kind').bind(now - 864e5).all()).results;
+    const days = (await DB.prepare("SELECT CAST((created - ?) / 86400000 AS INTEGER) AS d, COUNT(*) AS n FROM accounts WHERE created > ? GROUP BY d").bind(now - 14 * 864e5, now - 14 * 864e5).all()).results;
+    const t1 = Date.now();
+    const kvOk = !!(await env.WEB.get('index.html', 'stream').then(s => { if (s) s.cancel(); return s; }));
+    const kvMs = Date.now() - t1;
+    const zones = await zonesLive(env);
+    return json({ now, db_ms: dbMs, kv_ok: kvOk, kv_ms: kvMs, google: !!env.GOOGLE_CLIENT_ID, colo: (req.cf && req.cf.colo) || '',
+      accounts: accounts.n || 0, named: accounts.named || 0, active24: active24.n || 0, active7: active7.n || 0, new24: new24.n || 0,
+      saves: saves.n || 0, save_bytes: saves.bytes || 0, devs: devs.n || 0, sessions: sessions.n || 0,
+      logs24: Object.fromEntries(logs.map(r => [r.kind, r.n])), signups14: days,
+      zones: zones.map(z => ({ zone: z.zone, players: z.players, error: z.error })) });
+  }
+  if (p === '/api/admin/players') {
+    const q = clip(url.searchParams.get('q'), 20).trim().toLowerCase();
+    const rows = (await DB.prepare(
+      `SELECT a.id, a.name, a.created, a.seen, LENGTH(s.data) AS save_bytes, st.data AS stats, st.updated AS stats_at,
+              (SELECT 1 FROM devs d WHERE d.account = a.id) AS dev
+       FROM accounts a LEFT JOIN saves s ON s.account = a.id LEFT JOIN stats st ON st.account = a.id
+       WHERE (? = '' OR a.name_key LIKE ? OR CAST(a.id AS TEXT) = ?)
+       ORDER BY a.seen DESC LIMIT 200`).bind(q, '%' + q + '%', q).all()).results;
+    return json({ players: rows.map(r => ({ ...r, dev: !!r.dev, stats: r.stats ? JSON.parse(r.stats) : null })) });
+  }
+  if (p === '/api/admin/logs' && req.method === 'GET') {
+    const kind = url.searchParams.get('kind') || '';
+    const rows = (await DB.prepare(
+      `SELECT l.id, l.at, l.kind, l.msg, l.ctx, l.account, a.name FROM logs l LEFT JOIN accounts a ON a.id = l.account
+       WHERE (? = '' OR l.kind = ?) ORDER BY l.id DESC LIMIT 300`).bind(kind, kind).all()).results;
+    return json({ logs: rows });
+  }
+  if (p === '/api/admin/logs/delete' && req.method === 'POST') {
+    const body = await req.json().catch(() => ({}));
+    if (body.all) await DB.prepare('DELETE FROM logs WHERE (? = \'\' OR kind = ?)').bind(String(body.kind || ''), String(body.kind || '')).run();
+    else await DB.prepare('DELETE FROM logs WHERE id = ?').bind(Number(body.id) || 0).run();
+    return json({ ok: true });
+  }
+  if (p === '/api/admin/chat') {
+    const zones = await zonesLive(env);
+    return json({ zones: zones.map(z => ({ zone: z.zone, chat: z.chat })) });
+  }
+  if (p === '/api/admin/announce' && req.method === 'POST') {
+    const body = await req.json().catch(() => ({}));
+    const text = clip(body.text, 120).trim();
+    if (!text) return json({ error: 'text' }, 400);
+    await Promise.all(ZONES.map(z => env.ZONE.get(env.ZONE.idFromName(z)).fetch(new Request('https://zone/' + z + '/news', {
+      method: 'POST', headers: { 'x-admin': '1' }, body: JSON.stringify({ text }) })).catch(() => null)));
+    await addLog(env, 'news', text, '', acc.id, null);
+    return json({ ok: true });
+  }
+  return json({ error: 'not_found' }, 404);
+}
+
 async function api(req, env, url) {
   const p = url.pathname;
   if (p === '/api/health') return json({ ok: true, game: 'citylife', google: !!env.GOOGLE_CLIENT_ID });
@@ -98,8 +193,26 @@ async function api(req, env, url) {
     return json({ token: tok, name: '' });
   }
 
+  if (p === '/api/log' && req.method === 'POST') {
+    const body = await req.json().catch(() => ({}));
+    const kind = LOG_KINDS.includes(body.kind) ? body.kind : 'error';
+    if (!body.msg) return json({ error: 'msg' }, 400);
+    const ip = req.headers.get('cf-connecting-ip') || '';
+    const src = await sha256('log:' + ip + ':' + new Date().toISOString().slice(0, 10));
+    const recent = await env.DB.prepare('SELECT COUNT(*) AS n FROM logs WHERE src = ? AND at > ?').bind(src, Date.now() - 600e3).first();
+    if (recent && recent.n >= 30) return json({ ok: false, error: 'busy' }, 429);
+    const who = await account(env, req, url);
+    const ctx = clip(body.ctx, 300) + ' | ' + clip(req.headers.get('user-agent'), 120);
+    await addLog(env, kind, body.msg, ctx, who ? who.id : null, src);
+    return json({ ok: true });
+  }
+
   const acc = await account(env, req, url);
   if (!acc) return json({ error: 'auth' }, 401);
+  if (p.startsWith('/api/admin/')) {
+    if (!(await isDev(env, acc.id))) return json({ error: 'not_dev' }, 403);
+    return adminApi(req, env, url, acc);
+  }
 
   if (p === '/api/me' && req.method === 'GET') {
     const s = await env.DB.prepare('SELECT data FROM saves WHERE account = ?').bind(acc.id).first();
@@ -112,6 +225,14 @@ async function api(req, env, url) {
     if (data.length > SAVE_MAX || !/^[A-Za-z0-9+/=]*$/.test(data)) return json({ error: 'save' }, 400);
     await env.DB.prepare('INSERT INTO saves (account, data, updated) VALUES (?, ?, ?) ON CONFLICT(account) DO UPDATE SET data = excluded.data, updated = excluded.updated')
       .bind(acc.id, data, Date.now()).run();
+    const st = req.headers.get('x-stats');
+    if (st && st.length <= 1500) {
+      try {
+        const o = JSON.parse(st);
+        if (o && typeof o === 'object') await env.DB.prepare('INSERT INTO stats (account, data, updated) VALUES (?, ?, ?) ON CONFLICT(account) DO UPDATE SET data = excluded.data, updated = excluded.updated')
+          .bind(acc.id, JSON.stringify(o), Date.now()).run();
+      } catch (e) {}
+    }
     return json({ ok: true });
   }
   if (p === '/api/name' && req.method === 'POST') {
@@ -165,9 +286,12 @@ export default {
     const url = new URL(req.url);
     try {
       if (url.pathname.startsWith('/api/')) return await api(req, env, url);
+      if (url.pathname === '/admin') return Response.redirect(url.origin + '/admin/', 302);
       return await serveStatic(req, env, ctx, url);
     } catch (e) {
-      return json({ error: 'server', msg: String(e && e.message || e).slice(0, 200) }, 500);
+      const msg = String(e && e.message || e).slice(0, 200);
+      ctx.waitUntil(addLog(env, 'server', msg, req.method + ' ' + url.pathname + ' ' + String(e && e.stack || '').slice(0, 300), null, null).catch(() => {}));
+      return json({ error: 'server', msg }, 500);
     }
   },
 };
@@ -175,12 +299,28 @@ export default {
 // One zone: everyone in it, relayed with the hibernation WebSocket API.
 // Client -> server: {t:"hi", look, x, y, dir}  {t:"mv", x, y, dir, w}  {t:"say", text}  {t:"emo", k}  {t:"look", look}
 //                   {t:"feed", to, food}  (give food to a fainted player)
-// Server -> client: {t:"welcome", you, peers:[...]}  {t:"join", p}  {t:"mv", id, x, y, dir, w}  {t:"say", id, text}  {t:"emo", id, k}  {t:"look", id, look}  {t:"leave", id}
+// Server -> client: {t:"news", text} (announcement from the team)
+//                   {t:"welcome", you, peers:[...]}  {t:"join", p}  {t:"mv", id, x, y, dir, w}  {t:"say", id, text}  {t:"emo", id, k}  {t:"look", id, look}  {t:"leave", id}
 //                   {t:"fed", from, food}
 export class Zone {
   constructor(state, env) { this.state = state; this.env = env; }
 
   async fetch(req) {
+    const path = new URL(req.url).pathname;
+    if (req.headers.get('x-admin') === '1' && path.endsWith('/stats')) {   // the back office (only the worker can reach a DO)
+      const players = [];
+      for (const ws of this.state.getWebSockets()) {
+        const a = ws.deserializeAttachment();
+        if (a && a.hi) players.push({ id: a.id, uid: a.uid, name: a.name, dev: !!a.dev, x: Math.round(a.x), faint: !!(a.look && a.look.faint), sex: a.look ? a.look.sex : '' });
+      }
+      return Response.json({ players, chat: await this.chatLog() });
+    }
+    if (req.headers.get('x-admin') === '1' && path.endsWith('/news')) {    // an announcement from the team to everyone here
+      const { text } = await req.json();
+      const s = JSON.stringify({ t: 'news', text: String(text).slice(0, 120) });
+      for (const ws of this.state.getWebSockets()) { const a = ws.deserializeAttachment(); if (a && a.hi) this.send(ws, s); }
+      return Response.json({ ok: true });
+    }
     const uid = req.headers.get('x-uid'), name = req.headers.get('x-name'), dev = req.headers.get('x-dev') === '1';
     const socks = this.state.getWebSockets();
     if (socks.length >= ZONE_CAP) return new Response('full', { status: 503 });
@@ -192,6 +332,11 @@ export class Zone {
     this.state.acceptWebSocket(server);
     server.serializeAttachment({ uid, name, dev, id: randomHex(4), hi: false, x: 330, y: 262, dir: 'south', w: false, look: null, lastSay: 0, lastFeed: 0 });
     return new Response(null, { status: 101, webSocket: client });
+  }
+
+  async chatLog() {
+    if (!this.chat) this.chat = (await this.state.storage.get('chat')) || [];
+    return this.chat;
   }
 
   pub(a) { return { id: a.id, name: a.name, dev: !!a.dev, x: a.x, y: a.y, dir: a.dir, w: a.w, look: a.look }; }
@@ -244,6 +389,10 @@ export class Zone {
       if (!text) return;
       a.lastSay = now; ws.serializeAttachment(a);
       this.others(ws, { t: 'say', id: a.id, text });
+      const log = await this.chatLog();     // the last 60 lines of this zone, for the back office
+      log.push({ at: now, name: a.name, text });
+      if (log.length > 60) log.splice(0, log.length - 60);
+      await this.state.storage.put('chat', log);
     } else if (m.t === 'emo') {
       if (['angry', 'bump', 'nosebleed', 'happy', 'love', 'wave', 'sit'].includes(m.k)) this.others(ws, { t: 'emo', id: a.id, k: m.k });
     } else if (m.t === 'feed') {

@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>City Life · หลังบ้าน</title>
+<link rel="icon" href="img/coin.png">
+<link rel="stylesheet" href="admin.css">
+<script src="https://accounts.google.com/gsi/client" async></script>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <img class="mascot" src="/load_runner.png" alt=""><img class="mascot heart" src="/load_heart.png" alt="">
+    <div><h1>City Life</h1><p>ระบบหลังบ้านของทีมงาน</p></div>
+  </div>
+  <div class="who">
+    <label class="auto"><input type="checkbox" id="auto" checked> อัปเดตเองทุก 10 วิ</label>
+    <button class="btn" id="refresh">รีเฟรช</button>
+    <button class="btn ghost" id="logout" hidden>ออกจากระบบ</button>
+  </div>
+</header>
+
+<section id="login" class="panel login" hidden>
+  <img src="/load_runner.png" alt="" class="big-mascot">
+  <h2>เข้าสู่ระบบทีมงาน</h2>
+  <p>ใช้บัญชี Google ของทีมงานเท่านั้น</p>
+  <div id="gbtn"></div>
+  <p class="err" id="login-err"></p>
+</section>
+
+<main id="app" hidden>
+  <nav class="tabs" role="tablist">
+    <button data-tab="home" class="on"><img src="img/map.png" alt="">ภาพรวม</button>
+    <button data-tab="online"><img src="img/friends.png" alt="">คนออนไลน์</button>
+    <button data-tab="players"><img src="img/bag.png" alt="">ผู้เล่น</button>
+    <button data-tab="logs"><img src="img/settings.png" alt="">บัคและแจ้งปัญหา <b id="bug-badge" class="badge" hidden></b></button>
+    <button data-tab="chat"><img src="img/chat.png" alt="">แชท</button>
+    <button data-tab="news"><img src="img/emote.png" alt="">ประกาศ</button>
+  </nav>
+
+  <section data-page="home">
+    <div class="status" id="status"></div>
+    <div class="tiles" id="tiles"></div>
+    <div class="grid2">
+      <div class="panel"><h3>คนออนไลน์แต่ละโซน</h3><div id="zone-bars" class="hbars"></div></div>
+      <div class="panel"><h3>บัญชีใหม่ 14 วันล่าสุด</h3><div id="signups" class="vbars"></div><p class="small" id="signups-note"></p></div>
+    </div>
+  </section>
+
+  <section data-page="online" hidden>
+    <div class="zones" id="zones"></div>
+  </section>
+
+  <section data-page="players" hidden>
+    <div class="panel">
+      <div class="row"><input id="q" placeholder="ค้นหาชื่อ หรือเลขบัญชี" maxlength="20"><button class="btn" id="q-go">ค้นหา</button><span class="small" id="p-count"></span></div>
+      <div class="tablewrap"><table id="players"><thead><tr>
+        <th>#</th><th>ชื่อ</th><th>อยู่ที่</th><th><img src="img/coin.png" alt="">เหรียญ</th><th><img src="img/gold.png" alt="">โกลด์</th><th>อิ่ม</th><th>เสน่ห์</th><th>ของ</th><th>ชุด</th><th>เพื่อน</th><th>สถานะ</th><th>เห็นล่าสุด</th><th>สมัคร</th><th>เซฟ</th>
+      </tr></thead><tbody></tbody></table></div>
+      <p class="small">เหรียญ โกลด์ และอิ่ม มาจากการเซฟล่าสุดของผู้เล่น (ส่งมาทุกครั้งที่เกมเซฟ)</p>
+    </div>
+  </section>
+
+  <section data-page="logs" hidden>
+    <div class="panel">
+      <div class="row chips" id="log-kinds">
+        <button data-kind="" class="on">ทั้งหมด</button>
+        <button data-kind="error">บัคในเกม</button>
+        <button data-kind="report">ผู้เล่นแจ้ง</button>
+        <button data-kind="server">เซิร์ฟเวอร์พัง</button>
+        <button data-kind="news">ประกาศที่ส่ง</button>
+        <span class="spacer"></span>
+        <button class="btn ghost" id="log-clear">ลบที่แสดงอยู่ทั้งหมด</button>
+      </div>
+      <div id="logs" class="logs"></div>
+    </div>
+  </section>
+
+  <section data-page="chat" hidden>
+    <div class="zones" id="chat"></div>
+  </section>
+
+  <section data-page="news" hidden>
+    <div class="panel news">
+      <h3>ส่งประกาศถึงทุกคนที่ออนไลน์</h3>
+      <p class="small">ขึ้นเป็นข้อความเด้งในเกมของทุกคน ทุกโซน (ยาวได้ 120 ตัวอักษร)</p>
+      <textarea id="news-text" maxlength="120" rows="3" placeholder="เช่น อีก 10 นาทีปิดปรับปรุงเซิร์ฟเวอร์นะ"></textarea>
+      <div class="row"><span class="small" id="news-len">0/120</span><span class="spacer"></span><button class="btn" id="news-send">ส่งประกาศ</button></div>
+      <p class="ok" id="news-ok"></p>
+    </div>
+  </section>
+</main>
+<div id="tip" class="tip" hidden></div>
+<div id="toast" class="toast" hidden></div>
+<script src="admin.js"></script>
+</body>
+</html>

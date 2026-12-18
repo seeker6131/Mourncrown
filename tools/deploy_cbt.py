@@ -9,6 +9,7 @@ game's own OAuth client id (set below, override with GOOGLE_CLIENT_ID).
     python3 tools/deploy_cbt.py --worker-only    # only server/worker.js changed
 """
 import gzip
+import urllib.parse
 import json
 import os
 import subprocess
@@ -57,6 +58,22 @@ def kv_id():
     return cf("POST", "/storage/kv/namespaces", json.dumps({"title": KV_NAME}))["id"]
 
 
+def admin_files():
+    """(path on disk, KV key) for /admin/: server/admin/* and pictures taken from the game's assets."""
+    out = [(os.path.join(ROOT, "server", "admin", f), "admin/" + f) for f in sorted(os.listdir(os.path.join(ROOT, "server", "admin")))]
+    ui = os.path.join(ROOT, "assets", "sprites", "ui")
+    pics = {"coin": "ui_icon_coin_normal", "gold": "ui_icon_gold_normal", "map": "ui_icon_map_normal", "friends": "ui_icon_friends_normal",
+            "bag": "ui_icon_bag_normal", "settings": "ui_icon_settings_normal", "chat": "ui_icon_chat_normal", "emote": "ui_icon_emote_normal",
+            "id": "ui_id_card_normal", "panel": "ui_panel_window_normal", "btn": "ui_button_mint_normal", "btn_down": "ui_button_mint_pressed"}
+    out += [(os.path.join(ui, v + ".png"), "admin/img/%s.png" % k) for k, v in pics.items()]
+    for z in ["downtown", "park", "fishing", "farm", "vip", "suburb", "immigration", "plaza"]:
+        out.append((os.path.join(ui, "zone_thumbs", "zone_thumb_%s.png" % z), "admin/img/zone_%s.png" % z))
+    fonts = os.path.join(ROOT, "assets", "fonts")
+    for k, f in {"th400": "thai-400", "th700": "thai-700", "la400": "latin-400", "la700": "latin-700"}.items():
+        out.append((os.path.join(fonts, "noto-sans-thai-%s-normal.woff" % f), "admin/img/%s.woff" % k))
+    return out
+
+
 def main(build, worker_only=False):
     db, new_db = d1_id()
     print("D1", db, "(new)" if new_db else "")
@@ -70,16 +87,17 @@ def main(build, worker_only=False):
     head = open(os.path.join(ROOT, "server", "web_head.html")).read()
     web_extra = os.path.join(ROOT, "server", "web")     # loading-screen art, served next to the game files
     files = [] if worker_only else [os.path.join(build, f) for f in sorted(os.listdir(build))] + [os.path.join(web_extra, f) for f in sorted(os.listdir(web_extra)) if not f.endswith(".import")]
-    for p in files:
+    # the back office (/admin/): its page, plus the game's own icons, panel frame, zone pictures and font
+    admin = [] if worker_only else admin_files()
+    for p, key in [(p, os.path.basename(p)) for p in files] + admin:
         f = os.path.basename(p)
         body = open(p, "rb").read()
-        key = f
-        if f == "index.html":
+        if key == "index.html":       # the game page only, not /admin/
             body = body.decode().replace("</head>", head + "</head>", 1).encode()
         if f.endswith((".wasm", ".pck", ".js")):
             body = gzip.compress(body, 9)
-            key = f + ".gz"
-        cf("PUT", "/storage/kv/namespaces/%s/values/%s" % (kv, key), body, "application/octet-stream")
+            key = key + ".gz"
+        cf("PUT", "/storage/kv/namespaces/%s/values/%s" % (kv, urllib.parse.quote(key, safe="")), body, "application/octet-stream")
         print("  kv", key, len(body))
 
     meta = {

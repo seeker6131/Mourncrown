@@ -623,6 +623,34 @@ func _build_house(box: Control) -> void:
 	_note(box, "ระบบบ้านและตกแต่งบ้านจะเปิดในอนาคต")
 	_note(box, "ตอนนี้เก็บของได้ที่โกดัง (ปุ่มกระเป๋า) จุได้ %d ชิ้น" % Game.STORAGE_MAX)
 
+# ================================================================ bug report (goes to the team's back office)
+var _report_text := ""
+
+func _build_report(box: Control) -> void:
+	_note(box, "เล่าสั้นๆ ว่าเจออะไร อยู่ตรงไหน ทำอะไรอยู่ ทีมงานจะเห็นในระบบหลังบ้าน")
+	var e := LineEdit.new()
+	e.max_length = 200
+	e.placeholder_text = "เช่น เดินไปลานกลางเมืองแล้วตัวละครติดกำแพง"
+	e.text = _report_text
+	e.custom_minimum_size = Vector2(260, 24)
+	e.text_changed.connect(func(t): _report_text = t)
+	box.add_child(e)
+	var b := _text_button("ส่งให้ทีมงาน", _send_report)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.add_child(b)
+
+func _send_report() -> void:
+	var t := _report_text.strip_edges()
+	if t.length() < 4:
+		show_toast("พิมพ์รายละเอียดอีกนิดนะ")
+		return
+	if await Net.report(t):
+		_report_text = ""
+		close_panels()
+		show_toast("ส่งแล้ว ขอบคุณที่ช่วยแจ้งนะ")
+	else:
+		show_toast("ส่งไม่ได้ ลองใหม่อีกครั้ง")
+
 # ================================================================ bag (storage)
 
 func open_bag() -> void:
@@ -746,6 +774,10 @@ func build_display_settings(box: Control, refresh: Callable, with_screen: bool) 
 	var fs := _text_button("เต็มจอ (ซ่อนแถบเว็บ)", preload("res://scripts/start_screen.gd").toggle_full_screen)
 	fs.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(fs)
+	if Net.enabled:
+		var rp := _text_button("แจ้งปัญหา / เจอบัค", func(): open_sheet("แจ้งปัญหา", _build_report))
+		rp.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		box.add_child(rp)
 
 func _confirm_reset() -> void:
 	open_sheet("ลบเซฟจริงไหม", _build_reset)

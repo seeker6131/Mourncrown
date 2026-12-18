@@ -64,3 +64,22 @@ document.addEventListener('DOMContentLoaded', () => {
   tick();
 });
 </script>
+<script>
+// errors in the game page go to the team's back office (/admin): deduplicated, at most 15 per visit
+(() => {
+  const seen = new Set(); let sent = 0;
+  const send = (msg) => {
+    msg = String(msg || '').slice(0, 800);
+    if (!msg || seen.has(msg) || sent >= 15) return;
+    if (/favicon|ResizeObserver loop|gsi\/|accounts\.google/i.test(msg)) return;   // browser noise, not the game
+    seen.add(msg); sent++;
+    const tok = localStorage.getItem('mc_token') || '';
+    fetch('/api/log', { method: 'POST', headers: Object.assign({ 'content-type': 'application/json' }, tok ? { authorization: 'Bearer ' + tok } : {}),
+      body: JSON.stringify({ kind: 'error', msg, ctx: location.pathname + ' | ' + innerWidth + 'x' + innerHeight }) }).catch(() => {});
+  };
+  const ce = console.error.bind(console);
+  console.error = (...a) => { ce(...a); try { send(a.map(x => x && x.stack ? x.stack : String(x)).join(' ')); } catch (e) {} };
+  addEventListener('error', e => send((e.message || 'error') + (e.filename ? ' @ ' + e.filename.split('/').pop() + ':' + e.lineno : '')));
+  addEventListener('unhandledrejection', e => send('promise: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason)));
+})();
+</script>
