@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="th"><head><meta charset="utf-8"><title>Life City CBT</title>
+<style>
+@font-face { font-family: LC; src: url(../../assets/fonts/noto-sans-thai-latin-700-normal.woff); font-weight: 700; }
+@font-face { font-family: LC; src: url(../../assets/fonts/noto-sans-thai-latin-400-normal.woff); font-weight: 400; }
+@font-face { font-family: LCT; src: url(../../assets/fonts/noto-sans-thai-thai-700-normal.woff); font-weight: 700; }
+@font-face { font-family: LCT; src: url(../../assets/fonts/noto-sans-thai-thai-400-normal.woff); font-weight: 400; }
+* { margin: 0; padding: 0; box-sizing: border-box; }
+:root { --ink: #1a1423; --rose: #a8304a; --pink: #ffb3c6; --mint: #6ee0c8; --gold: #ffd85a; --paper: #fff4ea; }
+body { width: 1080px; height: 1350px; overflow: hidden; font-family: LC, LCT, sans-serif; color: var(--ink); position: relative;
+  background: linear-gradient(180deg, #ffd6e2 0%, #ffe9f0 45%, #c9ecff 100%); }
+img { image-rendering: pixelated; display: block; }
+.dots { position: absolute; inset: 0; background-image: radial-gradient(rgba(168,48,74,.10) 3px, transparent 3px); background-size: 34px 34px; }
+.head { position: absolute; top: 28px; width: 100%; text-align: center; }
+.logo { font-weight: 700; font-size: 100px; line-height: 1; color: #fff; letter-spacing: 5px; -webkit-text-stroke: 11px var(--ink); paint-order: stroke fill; text-shadow: 0 8px 0 var(--rose); }
+.logo span { color: var(--gold); }
+.open { margin-top: 18px; display: inline-block; background: var(--rose); color: #fff; font-weight: 700; font-size: 50px; padding: 4px 40px 12px;
+  border: 6px solid var(--ink); border-radius: 50px; box-shadow: 0 7px 0 var(--ink); }
+.limit { margin-top: 14px; font-size: 32px; font-weight: 700; }
+.plat { margin-top: 6px; font-size: 24px; color: #5a4e5e; }
+.limit b { background: var(--gold); padding: 0 14px 4px; border-radius: 12px; border: 3px solid var(--ink); }
+.shot { position: absolute; border: 6px solid var(--ink); border-radius: 22px; overflow: hidden; background: #000;
+  box-shadow: 0 9px 0 var(--ink), inset 0 0 0 4px var(--pink); }
+.shot img { width: 100%; height: 100%; object-fit: cover; }
+.cap { position: absolute; left: 14px; bottom: 12px; background: var(--ink); color: #fff; font-weight: 700; font-size: 25px; padding: 2px 18px 6px; border-radius: 22px; border: 3px solid var(--pink); }
+.big { left: 50px; top: 360px; width: 980px; height: 372px; }
+.big img { object-position: 50% 38%; }
+.s1 { left: 50px; top: 760px; width: 478px; height: 226px; transform: rotate(-1.5deg); }
+.s2 { left: 552px; top: 760px; width: 478px; height: 226px; transform: rotate(1.5deg); }
+.s3 { left: 50px; top: 1012px; width: 478px; height: 226px; transform: rotate(1deg); }
+.s4 { left: 552px; top: 1012px; width: 478px; height: 226px; transform: rotate(-1deg); }
+.foot { position: absolute; bottom: 0; left: 0; right: 0; height: 92px; background: var(--ink); color: #fff; display: flex; align-items: center; justify-content: center; gap: 26px; font-size: 31px; font-weight: 700; }
+.foot .d { color: var(--gold); }
+.foot .u { background: var(--mint); color: var(--ink); padding: 2px 22px 7px; border-radius: 30px; }
+</style></head>
+<body><div class="dots"></div>
+<div class="head">
+  <div class="logo">LIFE <span>CITY</span></div>
+  <div class="open">เปิดรับสมัคร CBT</div>
+  <div class="limit">ทดสอบก่อนใคร <b>จำกัดเพียง 100 คน</b></div>
+  <div class="plat">เล่นได้ทั้ง iPhone · Android · PC ผ่านเว็บ ไม่ต้องโหลดแอป</div>
+</div>
+<div class="shot big"><img src="shots/plaza.png"><div class="cap">เพื่อนเต็มเมือง คุยกันได้ทั้งวัน</div></div>
+<div class="shot s1"><img src="shots/shop.png"><div class="cap">ลองชุดก่อนซื้อ</div></div>
+<div class="shot s2"><img src="shots/farm.png" style="object-position:50% 70%"><div class="cap">ปลูกผัก ทำฟาร์ม</div></div>
+<div class="shot s3"><img src="shots/fishing.png" style="object-position:50% 60%"><div class="cap">ตกปลากับเพื่อน</div></div>
+<div class="shot s4"><img src="shots/vip.png" style="object-position:50% 60%"><div class="cap">ย่านหรู VIP</div></div>
+<div class="foot"><span class="d">CBT 25 – 30 ธ.ค. 2026</span><span>สมัครที่</span><span class="u">lifecityth.com</span></div>
+</body></html>
