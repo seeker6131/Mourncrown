@@ -72,6 +72,17 @@ const ZONES := {
 const SIGNS := {"shop_clothes": "clothes", "atm": "atm", "salon": "salon", "bakery": "bakery",
 	"icecream": "icecream", "restaurant": "restaurant", "lotto": "lotto", "ox": "ox", "bait_shop": "bait",
 	"farm_shop": "farmshop", "pen": "pen", "vip_shop": "vip", "house": "house", "bus": "bus", "doctor": "hospital"}
+## where each bench spot's seat is in the scene art: [x of the seat, y of the seat's top]. Sitting puts the
+## seated pose's thighs on it (they sit 13 px above the feet point), so nobody sits in the air in front of it
+const SEATS := {"park:590": [577, 199], "plaza:70": [86, 173], "plaza:238": [248, 173], "plaza:455": [455, 199], "plaza:756": [776, 179]}
+const SEAT_HIPS := 13
+func sit_down() -> void:
+	var seat: Array = SEATS.get("%s:%d" % [zone, int(spot[0])], []) if spot.size() > 1 else []
+	if not seat.is_empty() and not player.has_meta("stand_at"):
+		player.set_meta("stand_at", player.position)
+		player.position = Vector2(seat[0], seat[1] + SEAT_HIPS)
+		target = null
+	player.play_action("sit")
 const NO_HANGING_SIGN := ["bus"]   # the bus stops already have their own sign drawn on the shelter
 const SIGN_Y := 98            # signs hang at awning height, well above the heads of people in the street
 const SIGN_Y_AT := {"lotto": 146, "ox": 168, "pen": 196}   # places out in the open: just over the stall / table / fence
@@ -251,6 +262,8 @@ func travel(to: String) -> void:
 		hud.show_toast("เป็นลมอยู่ ไปไหนไม่ได้")
 		return
 	_pending_foe = null
+	if player.has_meta("stand_at"):
+		player.remove_meta("stand_at")
 	if Game.is_jailed() and to != "jail" and not (serving and to == SERVICE_ZONE):
 		hud.show_toast("ติดกรงอยู่ กดไปบำเพ็ญประโยชน์ หรือประกันตัวก่อน")
 		return
@@ -743,6 +756,9 @@ func _update_player(delta: float) -> void:
 		else:
 			v = d
 	if v.length() > 0.0:
+		if player.has_meta("stand_at"):     # getting up from a seat: back onto the pavement where they sat down
+			player.position = player.get_meta("stand_at")
+			player.remove_meta("stand_at")
 		v = v.limit_length(1.0) if target == null else v.normalized()   # a half-pushed stick walks slower
 		player.position += v * SPEED * (0.6 if Game.hunger <= 0.0 else 1.0) * delta   # starving = slow
 		player.position.y = clamp(player.position.y, WALK_MIN_Y, walk_max)

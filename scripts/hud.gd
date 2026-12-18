@@ -542,7 +542,7 @@ func use_spot() -> void:
 
 func _bench() -> void:
 	# sit and chat: people nearby come over to talk
-	main.player.play_action("sit")
+	main.sit_down()
 	Net.emote("sit")
 	main.player.say("มานั่งคุยกันมั้ย")
 	for n in main.npcs:
