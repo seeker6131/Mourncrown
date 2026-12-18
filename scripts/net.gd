@@ -77,6 +77,8 @@ func start_login() -> void:
 			_got_account(r.data)
 			return
 		_set_token("")
+		if _whitelist_block(r):
+			return
 	status.emit("")
 
 ## closed beta: play without Google (an account kept by this browser only)
@@ -88,10 +90,20 @@ func guest_login() -> void:
 		return
 	_set_token(str(r.data.get("token", "")))
 	var me := await _request("/api/me", HTTPClient.METHOD_GET)
+	if _whitelist_block(me):
+		_set_token("")
+		return
 	if me.code != 200:
 		login_failed.emit("โหลดข้อมูลตัวละครไม่สำเร็จ")
 		return
 	_got_account(me.data)
+
+## closed beta: the server lets in only whitelisted accounts. Say so, with the player number to give the team
+func _whitelist_block(r: Dictionary) -> bool:
+	if r.code != 403 or typeof(r.data) != TYPE_DICTIONARY or str(r.data.get("error", "")) != "whitelist":
+		return false
+	login_failed.emit("ช่วง CBT เปิดให้เฉพาะผู้มีสิทธิ์ (Whitelist) เท่านั้น\nรหัสผู้เล่นของคุณ: #%s  แจ้งทีมงานเพื่อขอสิทธิ์\nถ้าได้รับเชิญด้วยอีเมล กดเข้าสู่ระบบด้วย Google" % str(r.data.get("id", "-")))
+	return true
 
 func google_login() -> void:
 	if _client_id == "":
@@ -167,6 +179,9 @@ func _poll_google() -> void:
 			return
 		_set_token(str(r.data.get("token", "")))
 		var me := await _request("/api/me", HTTPClient.METHOD_GET)
+		if _whitelist_block(me):
+			_set_token("")
+			return
 		if me.code != 200:
 			login_failed.emit("โหลดข้อมูลตัวละครไม่สำเร็จ")
 			return

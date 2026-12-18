@@ -14,6 +14,7 @@ class Stmt { constructor(sql) { this.sql = sql; this.args = []; }
 const DB = { prepare: s => new Stmt(s),
   async batch(list) { db.exec('BEGIN'); try { const out = list.map(s => s._st().run(...s.args)); db.exec('COMMIT'); return out; } catch (e) { db.exec('ROLLBACK'); throw e; } } };
 const env = { DB, GOOGLE_CLIENT_ID: 'x', WEB: {}, ZONE: {} };
+db.exec("INSERT INTO settings (k, v) VALUES ('gate', 'off')");   // the whitelist is tested in wltest.mjs
 const sha = s => createHash('sha256').update(s).digest('hex');
 db.prepare('INSERT INTO accounts (google, name, name_key, created, seen) VALUES (?,?,?,?,?)').run('g1', 'A', 'a', 1, 1);
 db.prepare('INSERT INTO accounts (google, name, name_key, created, seen) VALUES (?,?,?,?,?)').run('g2', 'B', 'b', 1, 1);

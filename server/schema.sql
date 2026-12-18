@@ -66,4 +66,11 @@ CREATE TABLE IF NOT EXISTS bank_log (
   posted INTEGER NOT NULL DEFAULT 0,
   applied INTEGER NOT NULL DEFAULT 0
 );
-CREATE INDEX IF NOT EXISTS bank_log_account ON bank_log (account, at)
+CREATE INDEX IF NOT EXISTS bank_log_account ON bank_log (account, at);
+
+-- closed beta whitelist: accounts allowed in while the gate is on (developer accounts always are)
+CREATE TABLE IF NOT EXISTS whitelist (account INTEGER PRIMARY KEY, added INTEGER NOT NULL, note TEXT);
+-- Google addresses invited before they have an account: only SHA-256 of "citylife-wl:" + address is kept
+CREATE TABLE IF NOT EXISTS wl_emails (hash TEXT PRIMARY KEY, added INTEGER NOT NULL, note TEXT);
+-- switches the back office can flip (gate = on / off)
+CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT NOT NULL);

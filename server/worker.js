@@ -49,7 +49,7 @@ async function googleSub(env, credential) {
   if (Number(t.exp) * 1000 < Date.now() || !t.sub) return null;
   const email = String(t.email_verified) === 'true' ? String(t.email || '').toLowerCase() : '';
   const dev = email !== '' && DEV_EMAIL_HASHES.includes(await sha256('citylife-dev:' + email));
-  return { sub: String(t.sub), dev };
+  return { sub: String(t.sub), dev, wl: email ? await sha256('citylife-wl:' + email) : '' };
 }
 
 function randomHex(n) {
@@ -82,6 +82,33 @@ async function addLog(env, kind, msg, ctx, accountId, src) {
   if (Math.random() < 0.02) {   // keep 30 days and at most 5000 lines
     await env.DB.prepare('DELETE FROM logs WHERE at < ? OR id <= (SELECT MAX(id) FROM logs) - 5000').bind(Date.now() - 30 * 864e5).run();
   }
+}
+
+// ---------------------------------------------------------------- closed beta whitelist
+// While the gate is on, only developer accounts and whitelisted accounts can play (every game call and the
+// zone sockets are refused for anyone else). A Google address can be invited before its account exists.
+const WL_MAX = 100;
+async function gateOn(env) {
+  const r = await env.DB.prepare("SELECT v FROM settings WHERE k = 'gate'").first();
+  return !r || r.v !== 'off';
+}
+async function allowed(env, accId) {
+  if (!(await gateOn(env))) return true;
+  return !!(await env.DB.prepare('SELECT 1 AS ok FROM whitelist WHERE account = ? UNION SELECT 1 FROM devs WHERE account = ?').bind(accId, accId).first());
+}
+// a Google sign-in whose address was invited: the account joins the whitelist
+async function claimInvite(env, accId, wl) {
+  if (!wl) return;
+  const inv = await env.DB.prepare('SELECT note FROM wl_emails WHERE hash = ?').bind(wl).first();
+  if (!inv) return;
+  await env.DB.batch([
+    env.DB.prepare('INSERT OR IGNORE INTO whitelist (account, added, note) VALUES (?, ?, ?)').bind(accId, Date.now(), inv.note || ''),
+    env.DB.prepare('DELETE FROM wl_emails WHERE hash = ?').bind(wl),
+  ]);
+}
+async function wlCount(env) {
+  const r = await env.DB.prepare('SELECT (SELECT COUNT(*) FROM whitelist WHERE account NOT IN (SELECT account FROM devs)) + (SELECT COUNT(*) FROM wl_emails) AS n').first();
+  return r ? r.n : 0;
 }
 
 async function isDev(env, accId) {
@@ -162,6 +189,40 @@ async function adminApi(req, env, url, acc) {
     await addLog(env, 'news', text, '', acc.id, null);
     return json({ ok: true });
   }
+  if (p === '/api/admin/whitelist' && req.method === 'GET') {
+    const list = (await DB.prepare(
+      `SELECT w.account, w.added, w.note, a.name, a.seen, (SELECT 1 FROM glinks g WHERE g.account = w.account) AS google
+       FROM whitelist w LEFT JOIN accounts a ON a.id = w.account WHERE w.account NOT IN (SELECT account FROM devs) ORDER BY w.added DESC`).all()).results;
+    const invites = (await DB.prepare('SELECT substr(hash, 1, 10) AS id, added, note FROM wl_emails ORDER BY added DESC').all()).results;
+    return json({ gate: await gateOn(env), max: WL_MAX, used: await wlCount(env), list, invites });
+  }
+  if (p === '/api/admin/whitelist' && req.method === 'POST') {
+    const b = await req.json().catch(() => ({}));
+    const note = clip(b.note, 40).trim();
+    if (b.gate === 'on' || b.gate === 'off') {
+      await DB.prepare("INSERT INTO settings (k, v) VALUES ('gate', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(b.gate).run();
+      await addLog(env, 'news', 'whitelist gate ' + b.gate, '', acc.id, null);
+      return json({ ok: true });
+    }
+    if (b.remove_id) { await DB.prepare('DELETE FROM whitelist WHERE account = ?').bind(Number(b.remove_id) || 0).run(); return json({ ok: true }); }
+    if (b.remove_invite) { await DB.prepare('DELETE FROM wl_emails WHERE substr(hash, 1, 10) = ?').bind(String(b.remove_invite).slice(0, 10)).run(); return json({ ok: true }); }
+    if ((await wlCount(env)) >= WL_MAX) return json({ error: 'full', max: WL_MAX }, 409);
+    if (b.add_id) {
+      const id = Number(b.add_id) || 0;
+      const a = await DB.prepare('SELECT id FROM accounts WHERE id = ?').bind(id).first();
+      if (!a) return json({ error: 'no_account' }, 404);
+      await DB.prepare('INSERT OR IGNORE INTO whitelist (account, added, note) VALUES (?, ?, ?)').bind(id, now, note).run();
+      return json({ ok: true });
+    }
+    if (b.add_email) {
+      const email = String(b.add_email).trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 120) return json({ error: 'email' }, 400);
+      const hash = await sha256('citylife-wl:' + email);   // the address itself is not stored
+      await DB.prepare('INSERT OR IGNORE INTO wl_emails (hash, added, note) VALUES (?, ?, ?)').bind(hash, now, note).run();
+      return json({ ok: true });
+    }
+    return json({ error: 'what' }, 400);
+  }
   return json({ error: 'not_found' }, 404);
 }
 
@@ -233,6 +294,7 @@ async function api(req, env, url) {
     }
     if (g.dev) await env.DB.prepare('INSERT OR IGNORE INTO devs (account) VALUES (?)').bind(acc.id).run();
     await env.DB.prepare('INSERT OR IGNORE INTO glinks (account) VALUES (?)').bind(acc.id).run();
+    await claimInvite(env, acc.id, g.wl);
     const tok = randomHex(32);
     await env.DB.prepare('INSERT INTO sessions (token, account, expires) VALUES (?, ?, ?)').bind(await sha256(tok), acc.id, Date.now() + 60 * 864e5).run();
     return json({ token: tok, name: acc.name || '' });
@@ -267,6 +329,8 @@ async function api(req, env, url) {
     if (!(await isDev(env, acc.id))) return json({ error: 'not_dev' }, 403);
     return adminApi(req, env, url, acc);
   }
+  // closed beta: not on the whitelist = no game at all (linking Google stays open: it may carry an invite)
+  if (p !== '/api/auth/link' && !(await allowed(env, acc.id))) return json({ error: 'whitelist', id: acc.id }, 403);
 
   if (p === '/api/me' && req.method === 'GET') {
     const s = await env.DB.prepare('SELECT data FROM saves WHERE account = ?').bind(acc.id).first();
@@ -286,6 +350,7 @@ async function api(req, env, url) {
     await env.DB.prepare('UPDATE accounts SET google = ? WHERE id = ?').bind(gid, acc.id).run();
     await env.DB.prepare('INSERT OR IGNORE INTO glinks (account) VALUES (?)').bind(acc.id).run();
     if (g.dev) await env.DB.prepare('INSERT OR IGNORE INTO devs (account) VALUES (?)').bind(acc.id).run();
+    await claimInvite(env, acc.id, g.wl);
     return json({ ok: true, dev: g.dev });
   }
   if (p === '/api/save' && req.method === 'PUT') {

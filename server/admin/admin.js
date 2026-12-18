@@ -60,6 +60,28 @@ async function load() {
   if (tab === 'players') await loadPlayers();
   if (tab === 'logs') await loadLogs();
   if (tab === 'chat') await loadChat();
+  if (tab === 'wl') await loadWl();
+}
+
+async function loadWl() {
+  const d = await api('/api/admin/whitelist');
+  $('#wl-used').innerHTML = `ใช้ไป <i>${d.used} / ${d.max}</i>`;
+  $('#wl-gate').className = 'pill ' + (d.gate ? 'warn' : 'good');
+  $('#wl-gate').innerHTML = d.gate ? 'สถานะ <i>🔒 ล็อก เฉพาะ Whitelist</i>' : 'สถานะ <i>🔓 เปิดให้ทุกคน</i>';
+  $('#wl-toggle').textContent = d.gate ? 'ปลดล็อก เปิดให้ทุกคน' : 'ล็อก เฉพาะ Whitelist';
+  $('#wl-toggle').dataset.to = d.gate ? 'off' : 'on';
+  $('#wl-table tbody').innerHTML = d.list.map(w => `<tr><td class="num">${w.account}</td><td><b>${esc(w.name || '-')}</b></td><td>${esc(w.note || '')}</td>
+    <td>${w.google ? '<span class="tag">Google</span>' : '<span class="tag gray">บัญชีทดลอง</span>'}</td><td>${ago(w.seen)}</td><td title="${stamp(w.added)}">${ago(w.added)}</td>
+    <td><button class="btn ghost tiny" data-wl-del="${w.account}">เอาออก</button></td></tr>`).join('') || '<tr><td colspan="7" class="small">ยังไม่มีใคร</td></tr>';
+  $('#wl-inv').innerHTML = d.invites.map(i => `<span class="tag pink">${esc(i.note || 'ไม่มีบันทึก')} · ${ago(i.added)} <button class="btn ghost tiny" data-inv-del="${i.id}">ยกเลิก</button></span>`).join(' ') || 'ไม่มี';
+}
+async function wlPost(body, okMsg) {
+  const r = await fetch('/api/admin/whitelist', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: JSON.stringify(body) });
+  const d = await r.json().catch(() => ({}));
+  if (d.ok) toast(okMsg);
+  else toast({ full: 'ครบ 100 คนแล้ว', no_account: 'ไม่มีรหัสผู้เล่นนี้', email: 'อีเมลไม่ถูกต้อง' }[d.error] || 'ทำไม่สำเร็จ');
+  loadWl();
+  return !!d.ok;
 }
 
 async function loadOverview() {
@@ -197,6 +219,23 @@ $('#news-send').onclick = async () => {
   $('#news-ok').textContent = d.ok ? 'ส่งแล้ว ' + new Date().toLocaleTimeString('th-TH') : 'ส่งไม่ได้';
   if (d.ok) $('#news-text').value = '';
 };
+$('#wl-id-add').onclick = async () => {
+  const id = $('#wl-id').value.trim().replace('#', '');
+  if (!/^\d+$/.test(id)) return toast('ใส่รหัสผู้เล่นเป็นตัวเลข');
+  if (await wlPost({ add_id: id, note: $('#wl-id-note').value }, 'เพิ่ม #' + id + ' แล้ว')) { $('#wl-id').value = ''; $('#wl-id-note').value = ''; }
+};
+$('#wl-mail-add').onclick = async () => {
+  const m = $('#wl-mail').value.trim();
+  if (!m) return toast('ใส่อีเมลก่อน');
+  if (await wlPost({ add_email: m, note: $('#wl-mail-note').value }, 'เชิญแล้ว')) { $('#wl-mail').value = ''; $('#wl-mail-note').value = ''; }
+};
+$('#wl-toggle').onclick = async e => {
+  const to = e.target.dataset.to;
+  if (!confirm(to === 'off' ? 'ปลดล็อกให้ทุกคนเข้าเล่นได้เลยไหม?' : 'ล็อกให้เข้าได้เฉพาะ Whitelist ไหม? คนที่ไม่มีสิทธิ์จะเข้าเกมไม่ได้ทันที')) return;
+  wlPost({ gate: to }, to === 'off' ? 'ปลดล็อกแล้ว' : 'ล็อกแล้ว');
+};
+$('#wl-table').onclick = e => { const id = e.target.dataset && e.target.dataset.wlDel; if (id && confirm('เอา #' + id + ' ออกจาก Whitelist?')) wlPost({ remove_id: id }, 'เอาออกแล้ว'); };
+$('#wl-inv').onclick = e => { const id = e.target.dataset && e.target.dataset.invDel; if (id) wlPost({ remove_invite: id }, 'ยกเลิกคำเชิญแล้ว'); };
 $('#refresh').onclick = () => load().then(() => toast('อัปเดตแล้ว')).catch(() => {});
 $('#logout').onclick = () => { token = ''; localStorage.removeItem(TOKEN_KEY); clearInterval(timer); showLogin(); };
 // hover tips for the bars

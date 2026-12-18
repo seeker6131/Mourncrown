@@ -38,6 +38,7 @@
     <button data-tab="logs"><img src="img/settings.png" alt="">บัคและแจ้งปัญหา <b id="bug-badge" class="badge" hidden></b></button>
     <button data-tab="chat"><img src="img/chat.png" alt="">แชท</button>
     <button data-tab="news"><img src="img/emote.png" alt="">ประกาศ</button>
+    <button data-tab="wl"><img src="img/id.png" alt="">Whitelist</button>
   </nav>
 
   <section data-page="home">
@@ -89,6 +90,28 @@
       <textarea id="news-text" maxlength="120" rows="3" placeholder="เช่น อีก 10 นาทีปิดปรับปรุงเซิร์ฟเวอร์นะ"></textarea>
       <div class="row"><span class="small" id="news-len">0/120</span><span class="spacer"></span><button class="btn" id="news-send">ส่งประกาศ</button></div>
       <p class="ok" id="news-ok"></p>
+    </div>
+  </section>
+  <section data-page="wl" hidden>
+    <div class="panel">
+      <div class="row"><h3 style="margin:0">Whitelist ช่วง CBT</h3><span class="spacer"></span><span id="wl-used" class="pill"></span></div>
+      <div class="row gate"><span id="wl-gate" class="pill"></span><span class="spacer"></span><button class="btn ghost" id="wl-toggle"></button></div>
+      <p class="small">ล็อกอยู่ = เข้าเกมได้เฉพาะทีมงานกับคนในรายชื่อนี้ (ไม่นับทีมงาน สูงสุด 100 คน) คนนอกจะเห็นข้อความว่าช่วง CBT เปิดเฉพาะผู้มีสิทธิ์ พร้อมรหัสผู้เล่นของเขา</p>
+      <div class="grid2">
+        <div>
+          <h4>เพิ่มด้วยรหัสผู้เล่น</h4>
+          <div class="row"><input id="wl-id" placeholder="เช่น 25" maxlength="8" size="8"><input id="wl-id-note" placeholder="บันทึก (ไม่บังคับ)" maxlength="40"><button class="btn" id="wl-id-add">เพิ่ม</button></div>
+          <p class="small">ผู้เล่นที่ถูกกันจะเห็นรหัสของตัวเอง ให้เขาส่งรหัสมา</p>
+        </div>
+        <div>
+          <h4>เชิญด้วยอีเมล Google</h4>
+          <div class="row"><input id="wl-mail" placeholder="name@gmail.com" maxlength="120"><input id="wl-mail-note" placeholder="บันทึก เช่น ชื่อเล่น" maxlength="40"><button class="btn" id="wl-mail-add">เชิญ</button></div>
+          <p class="small">ไม่เก็บอีเมลไว้ (เก็บแค่ค่าแฮช) เขาเข้าสู่ระบบด้วย Google อีเมลนี้เมื่อไหร่ก็ได้สิทธิ์ทันที</p>
+        </div>
+      </div>
+      <div class="tablewrap"><table id="wl-table"><thead><tr><th>#</th><th>ชื่อ</th><th>บันทึก</th><th>Google</th><th>เห็นล่าสุด</th><th>เพิ่มเมื่อ</th><th></th></tr></thead><tbody></tbody></table></div>
+      <h4>คำเชิญที่ยังไม่มีคนเข้า</h4>
+      <div id="wl-inv" class="small"></div>
     </div>
   </section>
 </main>
