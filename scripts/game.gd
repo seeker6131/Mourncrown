@@ -227,17 +227,148 @@ func earn(amount: int) -> void:
 	Sfx.play("coin")
 	changed.emit()
 
-## ATM (phase 0: top-up is free, for testing only; no real money)
-func atm_topup() -> void:
-	gold += 10
+## gold packs (phase 0: no real payment yet, the packs are a free trial) and coin packs bought with gold
+const GOLD_PACKS := [10, 50, 100]
+const COIN_PACKS := [[1, 100], [10, 1100], [50, 6000], [100, 13000]]   # [gold, coins]: bigger packs give a bonus
+
+func buy_gold_pack(n: int) -> void:
+	gold += n
 	Sfx.play("atm")
 	changed.emit()
-	toast.emit("เติมโกลด์ +10 (ทดลองฟรีในเฟส 0)")
+	toast.emit("ได้โกลด์ +%d (ทดลองฟรีในเฟส 0)" % n)
+	save_game()
 
-func atm_exchange() -> void:
-	if pay("gold", 1):
-		earn(100)
-		toast.emit("แลก 1 โกลด์ = 100 เหรียญ")
+func buy_coin_pack(g: int, c: int) -> void:
+	if pay("gold", g):
+		earn(c)
+		toast.emit("ได้ %s เหรียญ" % comma(c))
+		save_game()
+
+static func comma(n: int) -> String:
+	var t := str(absi(n))
+	var out := ""
+	while t.length() > 3:
+		out = "," + t.substr(t.length() - 3) + out
+		t = t.substr(0, t.length() - 3)
+	return ("-" if n < 0 else "") + t + out
+
+# ================================================================ bank
+## What a player keeps at the bank. Online, the server holds the balance (never only the save): a deposit
+## rides on the next save (bank_outbox, one transaction there), a withdrawal is taken by the server first and
+## comes back as "pending" until a save says the wallet has it (bank_applied, sent back as acks).
+## Offline (no server) the balance lives in the save.
+var bank_coins := 0
+var bank_gold := 0
+var bank_outbox := []        # deposits the server has not confirmed yet: {op, c, g}
+var bank_applied := []       # withdrawals already put in the wallet (their op ids, newest last)
+var bank_history := []       # offline only: {kind, coins, gold, fee_coins, fee_gold, at}
+signal bank_changed
+
+## withdrawal fee: 1% of coins (at least 1), 1% of gold rounded down (the server uses the same rule)
+static func bank_fee(c: int, g: int) -> Vector2i:
+	return Vector2i(maxi(1, ceili(c / 100.0)) if c > 0 else 0, g / 100)
+
+static func _bank_op() -> String:
+	return "%08x%08x" % [randi(), randi()]
+
+func bank_deposit(c: int, g: int) -> bool:
+	if c < 0 or g < 0 or c + g == 0:
+		return false
+	if coins < c or gold < g:
+		toast.emit("ในกระเป๋าไม่พอ")
+		Sfx.play("error")
+		return false
+	coins -= c
+	gold -= g
+	bank_coins += c
+	bank_gold += g
+	if Net.bank_online():
+		bank_outbox.append({"op": _bank_op(), "c": c, "g": g})
+	else:
+		bank_history.push_front({"kind": "in", "coins": c, "gold": g, "fee_coins": 0, "fee_gold": 0, "at": Time.get_unix_time_from_system() * 1000.0})
+		bank_history.resize(mini(bank_history.size(), 12))
+	Sfx.play("atm")
+	toast.emit("ฝากเข้าธนาคารแล้ว%s" % _amount_text(c, g))
+	changed.emit()
+	bank_changed.emit()
+	save_game()
+	Net.save_soon()
+	return true
+
+func bank_withdraw(c: int, g: int) -> bool:
+	if c < 0 or g < 0 or c + g == 0:
+		return false
+	if c > bank_coins or g > bank_gold:
+		toast.emit("ยอดในธนาคารไม่พอ")
+		Sfx.play("error")
+		return false
+	var fee := bank_fee(c, g)
+	if Net.bank_online():
+		var r: Dictionary = await Net.bank_withdraw(_bank_op(), c, g)
+		if r.get("code", 0) == 200:
+			bank_sync(r.data)
+			Sfx.play("atm")
+			toast.emit("ถอนแล้ว ได้รับ%s" % _amount_text(int(r.data.got.coins), int(r.data.got.gold)))
+			return true
+		if r.get("code", 0) == 409:
+			bank_sync(r.data)
+			toast.emit("ยอดในธนาคารไม่พอ")
+		else:
+			toast.emit("ติดต่อธนาคารไม่ได้ ลองใหม่อีกครั้ง (เงินในธนาคารไม่หาย)")
+		Sfx.play("error")
+		return false
+	bank_coins -= c
+	bank_gold -= g
+	coins += c - fee.x
+	gold += g - fee.y
+	bank_history.push_front({"kind": "out", "coins": c - fee.x, "gold": g - fee.y, "fee_coins": fee.x, "fee_gold": fee.y, "at": Time.get_unix_time_from_system() * 1000.0})
+	bank_history.resize(mini(bank_history.size(), 12))
+	Sfx.play("atm")
+	toast.emit("ถอนแล้ว ได้รับ%s" % _amount_text(c - fee.x, g - fee.y))
+	changed.emit()
+	bank_changed.emit()
+	save_game()
+	return true
+
+## the server's word on the bank: its balance (plus deposits still on their way) and withdrawals to put in the wallet
+func bank_sync(st: Dictionary) -> void:
+	if not st.has("coins"):
+		return
+	var wc := 0
+	var wg := 0
+	for d in bank_outbox:
+		wc += int(d.c)
+		wg += int(d.g)
+	bank_coins = int(st.coins) + wc
+	bank_gold = int(st.gold) + wg
+	var got := false
+	for p in st.get("pending", []):
+		var op := str(p.get("op", ""))
+		if op == "" or op in bank_applied:
+			continue
+		coins += int(p.get("coins", 0))
+		gold += int(p.get("gold", 0))
+		bank_applied.append(op)
+		got = true
+	while bank_applied.size() > 200:
+		bank_applied.pop_front()
+	if got:
+		changed.emit()
+		save_game()
+		Net.save_soon()
+	bank_changed.emit()
+
+## the server took these deposits (their save went through): they are in its balance now
+func bank_confirmed(ops: Array) -> void:
+	bank_outbox = bank_outbox.filter(func(d): return not str(d.op) in ops)
+
+func _amount_text(c: int, g: int) -> String:
+	var parts := []
+	if c > 0:
+		parts.append("%s เหรียญ" % comma(c))
+	if g > 0:
+		parts.append("%s โกลด์" % comma(g))
+	return " " + " + ".join(parts) if not parts.is_empty() else ""
 
 # ================================================================ storage
 func storage_total() -> int:
@@ -741,6 +872,7 @@ func save_dict() -> Dictionary:
 		"animals": animals, "lotto": lotto_tickets, "lotto_next": lotto_next, "jailed": jailed, "aggro": aggression, "hunger": hunger,
 		"player": player, "log": log_lines, "citizen": citizen, "scale": time_scale, "steal": steal_cd,
 		"onboarded": onboarded, "fainted": fainted, "faint_left": faint_left, "dev_granted": dev_granted,
+		"bank_coins": bank_coins, "bank_gold": bank_gold, "bank_outbox": bank_outbox, "bank_applied": bank_applied, "bank_history": bank_history,
 	}
 
 func save_game() -> void:
@@ -795,6 +927,11 @@ func apply_save(d: Dictionary) -> void:
 	onboarded = d.get("onboarded", true)     # saves from before the checkpoint existed: already playing
 	fainted = d.get("fainted", false)
 	faint_left = d.get("faint_left", 0.0)
+	bank_coins = int(d.get("bank_coins", 0))
+	bank_gold = int(d.get("bank_gold", 0))
+	bank_outbox = d.get("bank_outbox", [])
+	bank_applied = d.get("bank_applied", [])
+	bank_history = d.get("bank_history", [])
 	# catch up for the time the game was closed (at most one game day)
 	var away := Time.get_unix_time_from_system() - float(d.get("real", Time.get_unix_time_from_system()))
 	if fainted:
@@ -811,6 +948,11 @@ func apply_save(d: Dictionary) -> void:
 	changed.emit()
 
 func _defaults() -> void:
+	bank_coins = 0
+	bank_gold = 0
+	bank_outbox = []
+	bank_applied = []
+	bank_history = []
 	coins = 0                    # everyone arrives with nothing and earns their first coins
 	onboarded = false
 	fainted = false

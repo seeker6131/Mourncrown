@@ -190,6 +190,9 @@ func _got_account(d: Dictionary) -> void:
 		Game.grant_dev()
 		Game.save_game()
 	ready_to_play = true
+	if typeof(d.get("bank")) == TYPE_DICTIONARY:
+		Game.bank_sync(d.bank)       # also hands back any withdrawal the wallet did not get last time
+	save_soon()                      # deposits still on their way go now
 	logged_in.emit()
 
 ## first time: pick a character name (unique)
@@ -229,17 +232,48 @@ func _push_save() -> void:
 		_save_due = 1.0
 		return
 	_saving = true
-	var r := await _request("/api/save", HTTPClient.METHOD_PUT, Marshalls.variant_to_base64(Game.save_dict()), "text/plain",
-		PackedStringArray(["x-stats: " + JSON.stringify(_stats())]))
+	var headers := PackedStringArray(["x-stats: " + JSON.stringify(_stats())])
+	# bank moves ride on the save: deposits waiting for the server, and withdrawals the wallet now has
+	var deps: Array = Game.bank_outbox.duplicate(true).slice(0, 20)
+	var acks: Array = Game.bank_applied.slice(maxi(0, Game.bank_applied.size() - 20))
+	if not deps.is_empty() or not acks.is_empty():
+		headers.append("x-bank: " + JSON.stringify({"dep": deps, "ack": acks}))
+	var r := await _request("/api/save", HTTPClient.METHOD_PUT, Marshalls.variant_to_base64(Game.save_dict()), "text/plain", headers)
 	_saving = false
+	if r.code == 200 and not deps.is_empty():
+		Game.bank_confirmed(deps.map(func(d): return str(d.op)))
+	if r.code == 200 and r.data.has("bank"):
+		Game.bank_sync(r.data.bank)
 	if r.code == 401:
 		status.emit("หลุดจากระบบ กรุณาเข้าสู่ระบบใหม่")
 	elif r.code != 200:
 		_save_due = 15.0   # try again later
 
+## the bank is kept by the server (signed in and online)
+func bank_online() -> bool:
+	return enabled and ready_to_play and token != ""
+
+## save to the server in a moment (a bank move should not wait for the usual delay)
+func save_soon() -> void:
+	if bank_online():
+		_save_due = 0.3 if _save_due < 0.0 else minf(_save_due, 0.3)
+
+func bank_withdraw(op: String, c: int, g: int) -> Dictionary:
+	return await _request("/api/bank/withdraw", HTTPClient.METHOD_POST, JSON.stringify({"op": op, "coins": c, "gold": g}))
+
+## the bank's balance and recent moves (history) from the server
+func bank_fetch() -> Array:
+	if not bank_online():
+		return Game.bank_history
+	var r := await _request("/api/bank", HTTPClient.METHOD_GET)
+	if r.code != 200:
+		return []
+	Game.bank_sync(r.data)
+	return r.data.get("history", [])
+
 ## a small readable summary of the save for the team's back office (the save itself is a Godot blob)
 func _stats() -> Dictionary:
-	return {"coins": Game.coins, "gold": Game.gold, "hunger": int(Game.hunger), "charm": Game.charm(), "day": Game.day(),
+	return {"coins": Game.coins, "gold": Game.gold, "bank_coins": Game.bank_coins, "bank_gold": Game.bank_gold, "hunger": int(Game.hunger), "charm": Game.charm(), "day": Game.day(),
 		"items": Game.storage_total(), "clothes": Game.owned.size(), "friends": Game.friends.size(), "vip": Game.vip_pass,
 		"jailed": Game.jailed, "fainted": Game.fainted, "aggro": int(Game.aggression)}
 

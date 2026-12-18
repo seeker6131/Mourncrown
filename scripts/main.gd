@@ -36,7 +36,7 @@ const LINES := {
 const ZONES := {
 	"downtown": {"name": "ใจกลางเมือง", "main": "zones/zone_downtown_main.png", "ground": "zones/zone_downtown_ground.png", "sky": "#79a7d8", "far": false, "npcs": 6,
 		"walk_max": 312, "fore_y": 322,
-		"spots": [[100, "shop_clothes", "ร้านเสื้อผ้า"], [247, "atm", "ธนาคาร (ATM)"], [422, "salon", "ร้านทำผม"]]},
+		"spots": [[100, "shop_clothes", "ร้านเสื้อผ้า"], [247, "atm", "ธนาคาร"], [422, "salon", "ร้านทำผม"]]},
 	"park": {"name": "สวนสาธารณะ", "main": "zones/zone_park_main.png", "ground": "zones/zone_park_ground.png", "sky": "#7ba3da", "far": false, "npcs": 4,
 		"walk_max": 310, "fore_y": 342,
 		"spots": [[146, "lotto", "ร้านหวย"], [515, "ox", "โต๊ะ OX"], [590, "bench", "ม้านั่ง"]]},

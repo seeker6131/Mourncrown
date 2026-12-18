@@ -427,7 +427,7 @@ func use_spot() -> void:
 		"shop_clothes": open_sheet("ร้านเสื้อผ้า (เหรียญ)", _build_clothes_shop.bind(["top", "bottom", "shoes", "hat", "glasses", "back", "bubble"], false))
 		"salon": open_sheet("ร้านทำผม", _build_salon)
 		"vip_shop": open_sheet("บูติก VIP (โกลด์)", _build_clothes_shop.bind(["hair", "top", "bottom", "shoes", "hat", "glasses", "back", "bubble"], true))
-		"atm": open_sheet("ตู้ ATM", _build_atm)
+		"atm": open_bank()
 		"bus": _open_map()
 		"lotto": open_sheet("ร้านหวย (ใช้เหรียญในเกมเท่านั้น)", _build_lotto, true)
 		"ox":
@@ -455,19 +455,16 @@ func _bench() -> void:
 var _sheet_auto := 0.0
 
 func _build_sheet() -> NinePatchRect:
-	var p := _panel(330, 290)
-	_sheet_title = Label.new()
-	_sheet_title.add_theme_font_size_override("font_size", Prefs.fs(12))
-	_sheet_title.position = Vector2(16, 10)
-	p.add_child(_sheet_title)
+	var p := _panel(344, 294)
+	_sheet_title = _win_title(p, 344)
 	_sheet_scroll = ScrollContainer.new()
 	TouchScroll.attach(_sheet_scroll)   # drag the list even when the finger starts on a button
-	_sheet_scroll.position = Vector2(14, 32)
-	_sheet_scroll.size = Vector2(302, 244)
+	_sheet_scroll.position = Vector2(PAD, PAD + 20)
+	_sheet_scroll.size = Vector2(344 - PAD * 2, 294 - PAD * 2 - 22)
 	_sheet_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	p.add_child(_sheet_scroll)
 	_sheet_rows = VBoxContainer.new()
-	_sheet_rows.custom_minimum_size.x = 296
+	_sheet_rows.custom_minimum_size.x = 290
 	_sheet_rows.add_theme_constant_override("separation", 2)
 	_sheet_scroll.add_child(_sheet_rows)
 	return p
@@ -511,7 +508,7 @@ func _refresh_sheet_now() -> void:
 ## one row: icon, text, then buttons [[text, callable, enabled], ...]
 func _row(box: Control, icon: Texture2D, text: String, buttons := []) -> HBoxContainer:
 	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 4)
+	h.add_theme_constant_override("separation", 6)
 	var t := TextureRect.new()
 	# food icons are 32 tall: the row grows a little so they stay pixel-sharp
 	var tall: bool = icon != null and icon.get_width() <= 32 and icon.get_height() <= 32 and icon.get_height() > 24
@@ -654,11 +651,271 @@ func _build_shop_items(box: Control, ids: Array) -> void:
 		_row(box, Game.item_icon(id), "%s\n%d เหรียญ%s  (มี %d)" % [Game.item_name(id), price, full, Game.count(id)],
 			[["x1", func(): Game.buy_item(it, 1)], ["x10", func(): Game.buy_item(it, 10)]])
 
-func _build_atm(box: Control) -> void:
-	_note(box, "เฟส 0 ยังไม่มีการเติมเงินจริง ปุ่มเติมโกลด์เป็นแบบทดลองฟรี")
-	_row(box, Catalog.ui("ui_icon_gold_normal"), "เติมโกลด์ +10", [["เติม", Game.atm_topup]])
-	_row(box, Catalog.ui("ui_icon_coin_normal"), "แลก 1 โกลด์ เป็น 100 เหรียญ", [["แลก", Game.atm_exchange, Game.gold >= 1]])
-	_row(box, Game.item_icon("vip_pass"), "บัตรผ่านย่าน VIP (ถาวร)\n%d โกลด์" % Game.VIP_PASS_GOLD, [["มีแล้ว" if Game.vip_pass else "ซื้อ", _buy_vip_pass, not Game.vip_pass]])
+# ================================================================ bank
+## The bank: balance card on top (in the bank / in the wallet), then tabs: deposit, withdraw, packs, history
+var _bank_tab := "dep"
+var _bank_cur := "coins"
+var _bank_amt := 0
+var _bank_busy := false
+var _bank_hist: Array = []
+var _bank_amt_lbl: Label
+var _bank_go: Button
+var _bank_fee_lbl: Label
+
+func open_bank() -> void:
+	_bank_amt = 0
+	_bank_hist = Game.bank_history
+	open_sheet("ธนาคาร", _build_bank)
+	_bank_hist = await Net.bank_fetch()
+	refresh_sheet()
+
+func _bank_card(box: Control) -> void:
+	var card := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("#ffe9f0")
+	sb.border_color = Color("#e7a3bb")
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(10)
+	sb.content_margin_left = 10
+	sb.content_margin_right = 10
+	sb.content_margin_top = 6
+	sb.content_margin_bottom = 6
+	card.add_theme_stylebox_override("panel", sb)
+	card.custom_minimum_size.x = 290
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 2)
+	card.add_child(v)
+	var t := Label.new()
+	t.text = "ยอดเงินฝากรวมในธนาคาร"
+	t.add_theme_color_override("font_color", Color("#a8304a"))
+	v.add_child(t)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 6)
+	v.add_child(h)
+	for pair in [["ui_icon_coin_normal", Game.bank_coins], ["ui_icon_gold_normal", Game.bank_gold]]:
+		var ic := TextureRect.new()
+		ic.texture = Catalog.ui(pair[0])
+		ic.custom_minimum_size = Vector2(24, 24)
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		h.add_child(ic)
+		var n := Label.new()
+		n.text = Game.comma(pair[1])
+		n.add_theme_font_size_override("font_size", 18)
+		n.add_theme_color_override("font_color", Color("#3a3040"))
+		n.custom_minimum_size.x = 110
+		h.add_child(n)
+	var w := Label.new()
+	w.text = "ในกระเป๋า:  %s เหรียญ  ·  %s โกลด์" % [Game.comma(Game.coins), Game.comma(Game.gold)]
+	w.add_theme_color_override("font_color", Color("#6b5a6e"))
+	v.add_child(w)
+	if not Game.bank_outbox.is_empty():
+		var s2 := Label.new()
+		s2.text = "กำลังบันทึกยอดฝากกับธนาคาร..."
+		s2.add_theme_color_override("font_color", Color("#2f8a6e"))
+		v.add_child(s2)
+	box.add_child(card)
+
+func _bank_tabs(box: Control) -> void:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 4)
+	for tb in [["dep", "ฝาก"], ["wd", "ถอน"], ["pack", "แพ็ก"], ["log", "ประวัติ"]]:
+		var k: String = tb[0]
+		var b := Button.new()
+		b.text = tb[1]
+		b.toggle_mode = true
+		b.button_pressed = _bank_tab == k
+		b.focus_mode = Control.FOCUS_NONE
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size.y = 34
+		b.pressed.connect(func(): _bank_tab = k; _bank_amt = 0; Sfx.play("menu", -6.0); refresh_sheet())
+		_bank_mark(b, _bank_tab == k)
+		h.add_child(b)
+	box.add_child(h)
+
+## the chosen tab / money stands out: dark rose text on a pink tint, the others plain
+func _bank_mark(b: Button, on: bool) -> void:
+	if on:
+		b.self_modulate = Color(1.0, 0.82, 0.9)
+		for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+			b.add_theme_color_override(k, Color("#a8304a"))
+	else:
+		b.self_modulate = Color(0.92, 0.92, 0.92)
+
+func _bank_max() -> int:
+	if _bank_tab == "dep":
+		return Game.coins if _bank_cur == "coins" else Game.gold
+	return Game.bank_coins if _bank_cur == "coins" else Game.bank_gold
+
+## the amount line, the fee and the big button change without rebuilding the panel (typing keeps going)
+func _bank_update() -> void:
+	_bank_amt = clampi(_bank_amt, 0, _bank_max())
+	var unit := "เหรียญ" if _bank_cur == "coins" else "โกลด์"
+	if _bank_amt_lbl:
+		_bank_amt_lbl.text = "%s %s" % [Game.comma(_bank_amt), unit]
+	if _bank_fee_lbl:
+		var fee := Game.bank_fee(_bank_amt if _bank_cur == "coins" else 0, _bank_amt if _bank_cur == "gold" else 0)
+		var f := fee.x if _bank_cur == "coins" else fee.y
+		_bank_fee_lbl.text = "ค่าธรรมเนียมถอน 1%%: %s %s  ·  ได้รับ %s %s" % [Game.comma(f), unit, Game.comma(maxi(0, _bank_amt - f)), unit]
+	if _bank_go:
+		_bank_go.disabled = _bank_amt <= 0 or _bank_busy
+		_bank_go.text = ("ฝากเข้าธนาคาร" if _bank_tab == "dep" else "ถอนเงิน") + ("" if _bank_amt <= 0 else "  %s %s" % [Game.comma(_bank_amt), unit])
+
+func _bank_move(box: Control) -> void:
+	# which money
+	var cur := HBoxContainer.new()
+	cur.add_theme_constant_override("separation", 4)
+	for c in [["coins", "เหรียญ", "ui_icon_coin_normal"], ["gold", "โกลด์", "ui_icon_gold_normal"]]:
+		var k: String = c[0]
+		var b := Button.new()
+		b.text = c[1]
+		b.icon = Catalog.ui(c[2])
+		b.expand_icon = false
+		b.toggle_mode = true
+		b.button_pressed = _bank_cur == k
+		b.focus_mode = Control.FOCUS_NONE
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.pressed.connect(func(): _bank_cur = k; _bank_amt = 0; refresh_sheet())
+		b.add_theme_constant_override("icon_max_width", 18)
+		b.custom_minimum_size.y = 30
+		_bank_mark(b, _bank_cur == k)
+		cur.add_child(b)
+	box.add_child(cur)
+	_note(box, ("มีในกระเป๋า %s" if _bank_tab == "dep" else "มีในธนาคาร %s") % Game.comma(_bank_max()))
+	# how much: the amount, quick chips, or type it
+	var amt := Label.new()
+	amt.add_theme_font_size_override("font_size", 20)
+	amt.add_theme_color_override("font_color", Color("#3a3040"))
+	amt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(amt)
+	_bank_amt_lbl = amt
+	var chips := HFlowContainer.new()
+	chips.add_theme_constant_override("h_separation", 4)
+	chips.add_theme_constant_override("v_separation", 4)
+	var steps := [100, 1000, 10000, 100000] if _bank_cur == "coins" else [1, 10, 50, 100]
+	for st in steps:
+		var n: int = st
+		var b := Button.new()
+		b.text = "+" + Game.comma(n)
+		b.theme_type_variation = "SmallButton"
+		b.focus_mode = Control.FOCUS_NONE
+		b.pressed.connect(func(): _bank_amt += n; _bank_update())
+		chips.add_child(b)
+	for extra in [["ทั้งหมด", -1], ["ล้าง", 0]]:
+		var v: int = extra[1]
+		var b := Button.new()
+		b.text = extra[0]
+		b.theme_type_variation = "SmallButton"
+		b.focus_mode = Control.FOCUS_NONE
+		b.pressed.connect(func(): _bank_amt = _bank_max() if v < 0 else 0; _bank_update())
+		chips.add_child(b)
+	box.add_child(chips)
+	var le := LineEdit.new()
+	le.placeholder_text = "หรือพิมพ์จำนวน"
+	le.max_length = 10
+	le.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+	le.text_changed.connect(func(t: String):
+		var digits := ""
+		for ch in t:
+			if ch >= "0" and ch <= "9":
+				digits += ch
+		_bank_amt = int(digits) if digits != "" else 0
+		_bank_update())
+	WebInput.attach(le)
+	box.add_child(le)
+	if _bank_tab == "wd":
+		var fee := Label.new()
+		fee.add_theme_color_override("font_color", Color("#8a6a3a"))
+		fee.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		fee.custom_minimum_size.x = 290
+		box.add_child(fee)
+		_bank_fee_lbl = fee
+	var go := Button.new()
+	go.custom_minimum_size = Vector2(0, 42)
+	go.focus_mode = Control.FOCUS_NONE
+	go.pressed.connect(_bank_do)
+	box.add_child(go)
+	_bank_go = go
+	_bank_update()
+	if _bank_tab == "dep":
+		_note(box, "ฝากฟรี ไม่มีค่าธรรมเนียม เงินในธนาคารไม่หายแม้เป็นลม ติดคุก หรือเปลี่ยนเครื่อง", "#2f8a6e")
+
+func _bank_do() -> void:
+	if _bank_busy or _bank_amt <= 0:
+		return
+	var c := _bank_amt if _bank_cur == "coins" else 0
+	var g := _bank_amt if _bank_cur == "gold" else 0
+	_bank_busy = true
+	_bank_update()
+	var ok: bool
+	if _bank_tab == "dep":
+		ok = Game.bank_deposit(c, g)
+	else:
+		ok = await Game.bank_withdraw(c, g)
+	_bank_busy = false
+	if ok:
+		_bank_amt = 0
+		_bank_hist = await Net.bank_fetch()
+	refresh_sheet()
+
+func _bank_packs(box: Control) -> void:
+	_header(box, "แพ็กโกลด์")
+	_note(box, "เฟส 0 ยังไม่เปิดชำระเงินจริง แพ็กโกลด์รับได้ฟรีเพื่อทดลอง")
+	for n in Game.GOLD_PACKS:
+		var k: int = n
+		_row(box, Catalog.ui("ui_icon_gold_normal"), "โกลด์ %d" % k, [["รับฟรี", func(): Game.buy_gold_pack(k)]])
+	_header(box, "แพ็กเหรียญ (จ่ายด้วยโกลด์)")
+	for pk in Game.COIN_PACKS:
+		var g: int = pk[0]
+		var c: int = pk[1]
+		var bonus := (c - g * 100) * 100 / (g * 100)
+		_row(box, Catalog.ui("ui_icon_coin_normal"), "%s เหรียญ%s\n%d โกลด์" % [Game.comma(c), "  (แถม %d%%)" % bonus if bonus > 0 else "", g],
+			[["ซื้อ", func(): Game.buy_coin_pack(g, c), Game.gold >= g]])
+	_header(box, "บัตร")
+	_row(box, Game.item_icon("vip_pass"), "บัตรผ่านย่าน VIP (ถาวร)\n%d โกลด์" % Game.VIP_PASS_GOLD, [["มีแล้ว" if Game.vip_pass else "ซื้อ", _buy_vip_pass, not Game.vip_pass and Game.gold >= Game.VIP_PASS_GOLD]])
+
+func _bank_log(box: Control) -> void:
+	if _bank_hist.is_empty():
+		_note(box, "ยังไม่มีรายการฝากถอน")
+		return
+	for e in _bank_hist:
+		var into: bool = str(e.get("kind", "")) == "in"
+		var c := int(e.get("coins", 0))
+		var g := int(e.get("gold", 0))
+		var fc := int(e.get("fee_coins", 0))
+		var fg := int(e.get("fee_gold", 0))
+		var parts := []
+		if c > 0 or fc > 0:
+			parts.append("%s%s เหรียญ" % ["+" if into else "-", Game.comma(c + fc)])
+		if g > 0 or fg > 0:
+			parts.append("%s%s โกลด์" % ["+" if into else "-", Game.comma(g + fg)])
+		var when := Time.get_datetime_string_from_unix_time(int(float(e.get("at", 0)) / 1000.0) + _tz_offset(), true).substr(5, 11).replace("T", " ")
+		var fee_t := ""
+		if fc > 0 or fg > 0:
+			fee_t = "  (ค่าธรรมเนียม %s)" % (("%s เหรียญ" % Game.comma(fc)) if fc > 0 else ("%s โกลด์" % Game.comma(fg)))
+		var l := Label.new()
+		l.text = "%s  %s  %s%s" % [when, "ฝาก" if into else "ถอน", "  ".join(parts), fee_t]
+		l.add_theme_color_override("font_color", Color("#2f8a6e") if into else Color("#a8304a"))
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size.x = 290
+		box.add_child(l)
+
+func _tz_offset() -> int:
+	return int(Time.get_time_zone_from_system().get("bias", 0)) * 60
+
+func _build_bank(box: Control) -> void:
+	_bank_amt_lbl = null
+	_bank_go = null
+	_bank_fee_lbl = null
+	_bank_card(box)
+	_bank_tabs(box)
+	match _bank_tab:
+		"dep", "wd":
+			_bank_move(box)
+		"pack":
+			_bank_packs(box)
+		"log":
+			_bank_log(box)
 
 func _buy_vip_pass() -> void:
 	if Game.pay("gold", Game.VIP_PASS_GOLD):
@@ -1450,24 +1707,29 @@ func _make_theme() -> Theme:
 	# Noto Sans Thai (OFL) bundled in assets/fonts: latin subset first, thai subset as fallback
 	th.default_font = Catalog.font
 	th.default_font_size = Prefs.fs(10)
-	# compact buttons for rows and tools
+	# small buttons in rows (ซื้อ, x1, x10, ใช้ ...): a clean round pill with room around the text
 	th.set_type_variation("SmallButton", "Button")
+	var pill := {"normal": "#8fe3cf", "hover": "#a6ecdb", "pressed": "#5fc7b0", "hover_pressed": "#5fc7b0", "disabled": "#d9d2d6"}
 	for st in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
 		if st == "focus":
 			th.set_stylebox(st, "SmallButton", StyleBoxEmpty.new())
 			continue
-		var sb := _style("ui_button_mint_pressed" if st in ["pressed", "hover_pressed"] else "ui_button_mint_normal")
-		sb.texture_margin_left = 8
-		sb.texture_margin_right = 8
-		sb.texture_margin_top = 8
-		sb.texture_margin_bottom = 9
-		sb.content_margin_left = 6
-		sb.content_margin_right = 6
-		sb.content_margin_top = 2
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(pill[st])
+		sb.border_color = Color("#3b2d3f") if st != "disabled" else Color("#9a8f98")
+		sb.set_border_width_all(1)
+		sb.set_corner_radius_all(11)
+		sb.anti_aliasing = false   # crisp pixel edge like the rest of the art
+		sb.content_margin_left = 12
+		sb.content_margin_right = 12
+		sb.content_margin_top = 3
 		sb.content_margin_bottom = 4
-		if st == "disabled":
-			sb.modulate_color = Color(0.7, 0.68, 0.7)
+		if st in ["pressed", "hover_pressed"]:
+			sb.content_margin_top = 4      # the label sinks 1px when pressed
+			sb.content_margin_bottom = 3
 		th.set_stylebox(st, "SmallButton", sb)
+	th.set_constant("h_separation", "SmallButton", 4)
+	th.set_color("font_disabled_color", "SmallButton", Color("#8a7f88"))
 	var n := _style("ui_button_mint_normal")
 	var p := _style("ui_button_mint_pressed")
 	th.set_stylebox("normal", "Button", n)
@@ -1588,6 +1850,21 @@ func _text_button(text: String, cb: Callable) -> Button:
 	b.focus_mode = Control.FOCUS_NONE
 	return b
 
+## the pink window frame is 15px thick: everything inside starts PAD in, so text never touches it
+const PAD := 22
+
+## the window's heading, inside the frame and cut short (…) if it is ever too long
+func _win_title(p: Control, w: int) -> Label:
+	var t := Label.new()
+	t.add_theme_font_size_override("font_size", Prefs.fs(12))
+	t.add_theme_color_override("font_color", Color("#a8304a"))
+	t.position = Vector2(PAD + 2, PAD - 4)
+	t.size = Vector2(w - PAD * 2 - 4, 20)
+	t.clip_text = true
+	t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	p.add_child(t)
+	return t
+
 func _panel(w: int, h: int) -> NinePatchRect:
 	var p := NinePatchRect.new()
 	p.texture = Catalog.ui("ui_panel_window_normal")
@@ -1647,14 +1924,10 @@ var _ward_tint: Button
 func _build_wardrobe() -> Control:
 	# like the bag / a shop: the character on the left, category tabs (each shows what you wear there)
 	# and a grid of the real clothes you own on the right; tap a piece to put it on
-	var p := _panel(340, 304)
-	var title := Label.new()
-	title.text = "ตู้เสื้อผ้า"
-	title.add_theme_font_size_override("font_size", Prefs.fs(12))
-	title.position = Vector2(16, 10)
-	p.add_child(title)
+	var p := _panel(356, 318)
+	_win_title(p, 356).text = "ตู้เสื้อผ้า"
 	_name_edit = LineEdit.new()
-	_name_edit.position = Vector2(12, 32)
+	_name_edit.position = Vector2(PAD, PAD + 20)
 	_name_edit.size = Vector2(100, 20)
 	_name_edit.max_length = 16
 	_name_edit.placeholder_text = "ชื่อ"
@@ -1662,13 +1935,13 @@ func _build_wardrobe() -> Control:
 	WebInput.attach(_name_edit)
 	p.add_child(_name_edit)
 	var holder := Control.new()
-	holder.position = Vector2(62, 188)
+	holder.position = Vector2(72, 198)
 	holder.scale = Vector2(2, 2)
 	p.add_child(holder)
 	_preview = Avatar.new()
 	holder.add_child(_preview)
 	var col := VBoxContainer.new()
-	col.position = Vector2(12, 200)
+	col.position = Vector2(PAD, 210)
 	col.custom_minimum_size.x = 100
 	col.add_theme_constant_override("separation", 2)
 	p.add_child(col)
@@ -1682,7 +1955,7 @@ func _build_wardrobe() -> Control:
 
 	var tabs := GridContainer.new()
 	tabs.columns = 4
-	tabs.position = Vector2(124, 32)
+	tabs.position = Vector2(132, PAD + 20)
 	tabs.add_theme_constant_override("h_separation", 3)
 	tabs.add_theme_constant_override("v_separation", 3)
 	p.add_child(tabs)
@@ -1694,13 +1967,13 @@ func _build_wardrobe() -> Control:
 		tabs.add_child(t)
 		_ward_tabs[slot] = t
 	_ward_info = _outlined(Label.new(), 11, "#ffffff")
-	_ward_info.position = Vector2(126, 112)
+	_ward_info.position = Vector2(134, 122)
 	_ward_info.size = Vector2(200, 18)
 	_ward_info.clip_text = true
 	p.add_child(_ward_info)
 	var scroll := ScrollContainer.new()
-	scroll.position = Vector2(122, 132)
-	scroll.size = Vector2(208, 160)
+	scroll.position = Vector2(132, 142)
+	scroll.size = Vector2(356 - 132 - PAD + 6, 318 - 142 - PAD + 4)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	p.add_child(scroll)
 	TouchScroll.attach(scroll)   # drag the grid even when the finger starts on a piece of clothing
@@ -1939,23 +2212,20 @@ func _open_map() -> void:
 	var rows := ceili(ZONE_ORDER.size() / float(cols))
 	var thumb := THUMB_SMALL if portrait else THUMB
 	var card := Vector2(thumb.x + 8, thumb.y + 30)
-	var w := int(cols * (card.x + 6) + 18)
+	var w := int(cols * (card.x + 6) - 6 + PAD * 2 + 8)   # + room for the scroll bar
 	# never taller than the screen: rows that do not fit scroll inside the window
 	var vis_h: float = get_viewport().get_visible_rect().size.y
-	var fit := maxi(1, int((vis_h - 70.0) / (card.y + 6)))
-	var h := int(mini(rows, mini(3, fit)) * (card.y + 6) + 50)
+	var fit := maxi(1, int((vis_h - 90.0) / (card.y + 6)))
+	var h := int(mini(rows, mini(3, fit)) * (card.y + 6) - 6 + PAD * 2 + 22)
 	var old := map_panel           # swap in a fresh window (replace_by would carry the old cards over)
 	map_panel = _panel(w, h)
 	old.add_sibling(map_panel)
 	old.queue_free()
-	var title := _outlined(Label.new(), 12, "#ffffff")
-	title.text = "ไปที่ไหนดี?  แตะเพื่อวาร์ป"
-	title.position = Vector2(16, 10)
-	map_panel.add_child(title)
+	_win_title(map_panel, w).text = "ไปที่ไหนดี?  แตะเพื่อวาร์ป"
 	var scroll := ScrollContainer.new()
 	TouchScroll.attach(scroll)   # drag the list even when the finger starts on a button
-	scroll.position = Vector2(12, 34)
-	scroll.size = Vector2(w - 20, h - 44)
+	scroll.position = Vector2(PAD, PAD + 20)
+	scroll.size = Vector2(w - PAD * 2 + 4, h - PAD * 2 - 18)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	map_panel.add_child(scroll)
 	var grid := GridContainer.new()

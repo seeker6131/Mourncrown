@@ -165,6 +165,57 @@ async function adminApi(req, env, url, acc) {
   return json({ error: 'not_found' }, 404);
 }
 
+
+// ---------------------------------------------------------------- bank
+// The bank balance lives here, never in the game save. Every move has an op id (made by the game, kept
+// per account): the same op sent again changes nothing, so a retry after a lost answer is safe.
+// Deposit: rides on the save that takes the money out of the wallet, in one transaction (/api/save, x-bank).
+// Withdrawal: taken from the balance at once and held as "not yet applied" until a save says the wallet
+// has it (x-bank ack); until then /api/me hands it back to the game, so closing the game never loses it.
+const BANK_MAX = 2000000000;
+const bankOp = (accId, op) => (/^[a-f0-9]{8,32}$/.test(String(op || '')) ? accId + ':' + op : '');
+const bankInt = v => { const n = Math.floor(Number(v)); return Number.isFinite(n) && n >= 0 && n <= BANK_MAX ? n : -1; };
+// withdrawal fee: 1% of coins (at least 1), 1% of gold (rounded down, so small gold amounts are free)
+const bankFee = (c, g) => ({ c: c > 0 ? Math.max(1, Math.ceil(c / 100)) : 0, g: Math.floor(g / 100) });
+
+async function bankState(env, accId, history) {
+  const b = await env.DB.prepare('SELECT coins, gold FROM bank WHERE account = ?').bind(accId).first();
+  const pend = await env.DB.prepare("SELECT op, coins, gold FROM bank_log WHERE account = ? AND kind = 'out' AND posted = 1 AND applied = 0").bind(accId).all();
+  const out = {
+    coins: b ? b.coins : 0, gold: b ? b.gold : 0,
+    pending: (pend.results || []).map(r => ({ op: r.op.slice(r.op.indexOf(':') + 1), coins: r.coins, gold: r.gold })),
+  };
+  if (history) {
+    const h = await env.DB.prepare('SELECT kind, coins, gold, fee_coins, fee_gold, at FROM bank_log WHERE account = ? AND posted = 1 ORDER BY at DESC LIMIT 12').bind(accId).all();
+    out.history = h.results || [];
+  }
+  return out;
+}
+
+// the statements that post deposits and confirm withdrawals carried by a save (run in the save's transaction)
+function bankSaveStatements(env, accId, hdr) {
+  const st = [];
+  let o; try { o = JSON.parse(hdr || '{}'); } catch (e) { return st; }
+  if (!o || typeof o !== 'object') return st;
+  const now = Date.now();
+  const deps = Array.isArray(o.dep) ? o.dep.slice(0, 20) : [];
+  if (deps.length) st.push(env.DB.prepare('INSERT OR IGNORE INTO bank (account, coins, gold, updated) VALUES (?, 0, 0, ?)').bind(accId, now));
+  for (const d of deps) {
+    const op = bankOp(accId, d && d.op), c = bankInt(d && d.c), g = bankInt(d && d.g);
+    if (!op || c < 0 || g < 0 || c + g === 0) continue;
+    st.push(env.DB.prepare("INSERT OR IGNORE INTO bank_log (op, account, kind, coins, gold, at) VALUES (?, ?, 'in', ?, ?, ?)").bind(op, accId, c, g, now));
+    st.push(env.DB.prepare("UPDATE bank SET coins = MIN(?, coins + (SELECT coins FROM bank_log WHERE op = ?)), gold = MIN(?, gold + (SELECT gold FROM bank_log WHERE op = ?)), updated = ? WHERE account = ? AND EXISTS (SELECT 1 FROM bank_log WHERE op = ? AND account = ? AND kind = 'in' AND posted = 0)")
+      .bind(BANK_MAX, op, BANK_MAX, op, now, accId, op, accId));
+    st.push(env.DB.prepare("UPDATE bank_log SET posted = 1, applied = 1 WHERE op = ? AND account = ? AND kind = 'in'").bind(op, accId));
+  }
+  const acks = Array.isArray(o.ack) ? o.ack.slice(0, 50) : [];
+  for (const a of acks) {
+    const op = bankOp(accId, a);
+    if (op) st.push(env.DB.prepare("UPDATE bank_log SET applied = 1 WHERE op = ? AND account = ? AND kind = 'out'").bind(op, accId));
+  }
+  return st;
+}
+
 async function api(req, env, url) {
   const p = url.pathname;
   if (p === '/api/health') return json({ ok: true, game: 'citylife', google: !!env.GOOGLE_CLIENT_ID });
@@ -222,7 +273,7 @@ async function api(req, env, url) {
     await env.DB.prepare('UPDATE accounts SET seen = ? WHERE id = ?').bind(Date.now(), acc.id).run();
     const dev = await env.DB.prepare('SELECT 1 AS d FROM devs WHERE account = ?').bind(acc.id).first();
     const linked = await env.DB.prepare('SELECT 1 AS g FROM glinks WHERE account = ?').bind(acc.id).first();
-    return json({ id: acc.id, name: acc.name || '', save: s ? s.data : '', dev: !!dev, guest: !linked });
+    return json({ id: acc.id, name: acc.name || '', save: s ? s.data : '', dev: !!dev, guest: !linked, bank: await bankState(env, acc.id, false) });
   }
   // a guest account takes a Google sign-in and keeps its character and save
   if (p === '/api/auth/link' && req.method === 'POST') {
@@ -240,8 +291,11 @@ async function api(req, env, url) {
   if (p === '/api/save' && req.method === 'PUT') {
     const data = await req.text();
     if (data.length > SAVE_MAX || !/^[A-Za-z0-9+/=]*$/.test(data)) return json({ error: 'save' }, 400);
-    await env.DB.prepare('INSERT INTO saves (account, data, updated) VALUES (?, ?, ?) ON CONFLICT(account) DO UPDATE SET data = excluded.data, updated = excluded.updated')
-      .bind(acc.id, data, Date.now()).run();
+    await env.DB.batch([
+      env.DB.prepare('INSERT INTO saves (account, data, updated) VALUES (?, ?, ?) ON CONFLICT(account) DO UPDATE SET data = excluded.data, updated = excluded.updated')
+        .bind(acc.id, data, Date.now()),
+      ...bankSaveStatements(env, acc.id, req.headers.get('x-bank')),
+    ]);
     const st = req.headers.get('x-stats');
     if (st && st.length <= 1500) {
       try {
@@ -250,7 +304,26 @@ async function api(req, env, url) {
           .bind(acc.id, JSON.stringify(o), Date.now()).run();
       } catch (e) {}
     }
-    return json({ ok: true });
+    return json({ ok: true, bank: req.headers.get('x-bank') ? await bankState(env, acc.id, false) : undefined });
+  }
+  if (p === '/api/bank' && req.method === 'GET') return json(await bankState(env, acc.id, true));
+  if (p === '/api/bank/withdraw' && req.method === 'POST') {
+    const body = await req.json().catch(() => ({}));
+    const op = bankOp(acc.id, body.op), c = bankInt(body.coins), g = bankInt(body.gold);
+    if (!op || c < 0 || g < 0 || c + g === 0) return json({ error: 'amount' }, 400);
+    const fee = bankFee(c, g), now = Date.now();
+    // the record goes in only if the balance covers it; the balance drops only for a record not yet posted
+    await env.DB.batch([
+      env.DB.prepare("INSERT OR IGNORE INTO bank_log (op, account, kind, coins, gold, fee_coins, fee_gold, at) SELECT ?, ?, 'out', ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM bank WHERE account = ? AND coins >= ? AND gold >= ?)")
+        .bind(op, acc.id, c - fee.c, g - fee.g, fee.c, fee.g, now, acc.id, c, g),
+      env.DB.prepare("UPDATE bank SET coins = coins - ?, gold = gold - ?, updated = ? WHERE account = ? AND EXISTS (SELECT 1 FROM bank_log WHERE op = ? AND account = ? AND kind = 'out' AND posted = 0)")
+        .bind(c, g, now, acc.id, op, acc.id),
+      env.DB.prepare("UPDATE bank_log SET posted = 1 WHERE op = ? AND account = ? AND kind = 'out'").bind(op, acc.id),
+    ]);
+    const rec = await env.DB.prepare("SELECT coins, gold, fee_coins, fee_gold FROM bank_log WHERE op = ? AND account = ? AND kind = 'out' AND posted = 1").bind(op, acc.id).first();
+    const st = await bankState(env, acc.id, true);
+    if (!rec) return json({ error: 'not_enough', ...st }, 409);
+    return json({ ok: true, got: { coins: rec.coins, gold: rec.gold, fee_coins: rec.fee_coins, fee_gold: rec.fee_gold }, ...st });
   }
   if (p === '/api/name' && req.method === 'POST') {
     const body = await req.json().catch(() => ({}));

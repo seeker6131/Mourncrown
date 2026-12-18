@@ -43,4 +43,27 @@ CREATE TABLE IF NOT EXISTS stats (
 -- accounts that have a Google sign-in (the others are guest accounts that can still link one)
 CREATE TABLE IF NOT EXISTS glinks (
   account INTEGER PRIMARY KEY
-)
+);
+
+-- the bank: what each player keeps there (never part of the game save, so a lost or reset save does not lose it)
+CREATE TABLE IF NOT EXISTS bank (
+  account INTEGER PRIMARY KEY,
+  coins INTEGER NOT NULL DEFAULT 0,
+  gold INTEGER NOT NULL DEFAULT 0,
+  updated INTEGER NOT NULL
+);
+-- every deposit ("in") and withdrawal ("out"): op is unique, so sending one twice changes nothing.
+-- posted = taken into / out of the balance, applied (withdrawals) = the player's save has the money
+CREATE TABLE IF NOT EXISTS bank_log (
+  op TEXT PRIMARY KEY,
+  account INTEGER NOT NULL,
+  kind TEXT NOT NULL,
+  coins INTEGER NOT NULL,
+  gold INTEGER NOT NULL,
+  fee_coins INTEGER NOT NULL DEFAULT 0,
+  fee_gold INTEGER NOT NULL DEFAULT 0,
+  at INTEGER NOT NULL,
+  posted INTEGER NOT NULL DEFAULT 0,
+  applied INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS bank_log_account ON bank_log (account, at)
