@@ -176,7 +176,7 @@ func start_game() -> void:
 	hud.visible = true
 	Sfx.play("open")
 	if Net.ready_to_play:
-		Net.join(zone, _net_hi())
+		_net_enter(zone)
 	if not Game.onboarded:
 		if zone != "immigration":
 			_build_zone("immigration")
@@ -248,6 +248,15 @@ func travel(to: String) -> void:
 	tw = create_tween()
 	tw.tween_property(_fade, "modulate:a", 0.0, 0.25)
 	Game.save_game()
+
+## zones everyone shares, except these: each player has their own (your own farm, nobody else in it)
+const PRIVATE_ZONES := ["farm"]
+
+func _net_enter(z: String) -> void:
+	if z in PRIVATE_ZONES:
+		Net.alone()
+	else:
+		Net.join(z, _net_hi())
 
 func _build_zone(z: String) -> void:
 	zone = z
@@ -329,7 +338,7 @@ func _build_zone(z: String) -> void:
 		guide = ""
 	_add_exit_arrows()
 	if started and Net.ready_to_play:
-		Net.join(z, _net_hi())
+		_net_enter(z)
 	hud.on_zone_changed()
 
 ## small bobbing arrows at both ends of the zone: walk that way to pick another map

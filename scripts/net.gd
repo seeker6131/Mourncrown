@@ -261,6 +261,11 @@ func join(zone: String, hi: Dictionary) -> void:
 	_ws_hi = hi
 	_connect()
 
+## a zone of your own (your farm): no socket, nobody else comes in
+func alone() -> void:
+	leave()
+	_ws_zone = ""
+
 func leave() -> void:
 	if _ws:
 		_ws.close()

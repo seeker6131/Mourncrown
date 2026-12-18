@@ -11,7 +11,7 @@
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', json: 'application/json; charset=utf-8', png: 'image/png', webp: 'image/webp', jpg: 'image/jpeg', wasm: 'application/wasm', pck: 'application/octet-stream', ico: 'image/x-icon', webmanifest: 'application/manifest+json', txt: 'text/plain; charset=utf-8', woff: 'font/woff', css: 'text/css; charset=utf-8' };
 const typeOf = k => TYPES[(k.split('.').pop() || '').toLowerCase()] || 'application/octet-stream';
 const FRESH = /(^|\/)(index\.html|version\.json|manifest\.webmanifest|admin\.js|admin\.css)$/;
-const ZONES = ['downtown', 'park', 'fishing', 'farm', 'vip', 'suburb', 'jail', 'immigration', 'plaza'];
+const ZONES = ['downtown', 'park', 'fishing', 'vip', 'suburb', 'jail', 'immigration', 'plaza'];   // not the farm: everyone has their own
 const WORLD_MAX_X = 2560;   // the plaza is four screens wide
 const SAVE_MAX = 256 * 1024;
 const ZONE_CAP = 150;
