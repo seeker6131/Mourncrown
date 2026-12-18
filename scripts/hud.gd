@@ -1935,15 +1935,15 @@ func _build_wardrobe() -> Control:
 	WebInput.attach(_name_edit)
 	p.add_child(_name_edit)
 	var holder := Control.new()
-	holder.position = Vector2(72, 198)
+	holder.position = Vector2(72, 184)
 	holder.scale = Vector2(2, 2)
 	p.add_child(holder)
 	_preview = Avatar.new()
 	holder.add_child(_preview)
 	var col := VBoxContainer.new()
-	col.position = Vector2(PAD, 210)
+	col.position = Vector2(PAD, 194)
 	col.custom_minimum_size.x = 100
-	col.add_theme_constant_override("separation", 2)
+	col.add_theme_constant_override("separation", 4)
 	p.add_child(col)
 	col.add_child(_text_button("หมุนตัว", func():
 		var order := ["south", "west", "north", "east"]
@@ -1952,6 +1952,8 @@ func _build_wardrobe() -> Control:
 	col.add_child(_ward_sex)
 	_ward_tint = _text_button("", func(): _cycle("tint", 1))
 	col.add_child(_ward_tint)
+	for cb in col.get_children():
+		(cb as Button).theme_type_variation = "SmallButton"   # the round pills: three fit under the character
 
 	var tabs := GridContainer.new()
 	tabs.columns = 4
@@ -1973,7 +1975,7 @@ func _build_wardrobe() -> Control:
 	p.add_child(_ward_info)
 	var scroll := ScrollContainer.new()
 	scroll.position = Vector2(132, 142)
-	scroll.size = Vector2(356 - 132 - PAD + 6, 318 - 142 - PAD + 4)
+	scroll.size = Vector2(356 - 132 - PAD + 6, 318 - 142 - PAD - 4)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	p.add_child(scroll)
 	TouchScroll.attach(scroll)   # drag the grid even when the finger starts on a piece of clothing
