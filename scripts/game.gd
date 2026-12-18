@@ -150,6 +150,7 @@ const STYLE := {
 	# พรีเมี่ยม
 	"wings_angel_white": "premium", "wings_angel_white_f": "premium", "wings_devil_black": "premium",
 	"wings_devil_purple": "premium", "wings_fairy_blue": "premium", "wings_fairy_pink": "premium",
+	"top_royal_crimson": "premium", "top_starlight_navy": "premium", "top_crystal_gown": "premium", "top_phoenix_gown": "premium",
 }
 
 func style_of(id: String) -> String:

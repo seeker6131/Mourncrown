@@ -60,7 +60,17 @@ static var _live: Array = []    # bubbles on screen now
 static var focus: Node2D        # the local player: bubbles near them win
 static var chat_feed: Callable  # (name, text) -> void, the HUD's chat feed (every message, shown or not)
 
+var _aura: Sprite2D             # premium pieces: generated sparkles / embers behind the body, looping
+var _aura_t := 0.0
+const AURA_FPS := 7.0
+
 func _ready() -> void:
+	_aura = Sprite2D.new()
+	_aura.centered = false
+	_aura.offset = Vector2(-24, -54)
+	_aura.hframes = 8
+	_aura.visible = false
+	add_child(_aura)               # added first: drawn behind the body
 	_body = Node2D.new()
 	add_child(_body)
 	for l in LAYERS:
@@ -141,6 +151,13 @@ func refresh() -> void:
 	if fx != "" and dir != "north":
 		fx_t = Catalog.tex("%sfx/fx_face_%s_%s.png" % [Catalog.SPRITES, fx, "south" if dir == "south" else "west"])
 	_apply(_sprites["fx"], fx_t, flip)
+	var aura := ""
+	for slot in ["top", "hair", "back", "hat"]:
+		aura = Catalog.AURA.get(outfit.get(slot, ""), "")
+		if aura != "":
+			break
+	_aura.texture = Catalog.tex("%sfx/fx_aura_%s.png" % [Catalog.SPRITES, aura]) if aura != "" and not fainted else null
+	_aura.visible = _aura.texture != null
 	_update_frames()
 
 func _apply(s: Sprite2D, t: Texture2D, flip: bool) -> void:
@@ -244,6 +261,9 @@ func set_motion(p_dir: String, p_walking: bool) -> void:
 	refresh()
 
 func _process(delta: float) -> void:
+	if _aura and _aura.visible:
+		_aura_t += delta
+		_aura.frame = int(_aura_t * AURA_FPS) % 8
 	if walking or action != "":
 		_anim_t += delta
 		_update_frames()

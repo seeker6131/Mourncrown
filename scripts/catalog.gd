@@ -16,7 +16,8 @@ const ITEM_TH := {
 	"top_tshirt_white": "เสื้อยืดขาว", "top_hoodie_yellow": "ฮู้ดเหลือง", "top_biker_black": "แจ็กเก็ตหนัง",
 	"top_flannel_red": "เชิ้ตสก็อตแดง", "top_blazer_navy": "เบลเซอร์นักเรียน", "top_varsity_white": "แจ็กเก็ตวาร์ซิตี้",
 	"top_hoodie_camo": "ฮู้ดลายพราง", "top_sweater_lavender": "สเวตเตอร์ม่วง", "top_hawaii_orange": "เชิ้ตฮาวาย",
-	"top_tuxedo_black": "ทักซิโด้", "top_blouse_pink": "เสื้อชมพูคอบัว", "top_sailor_white": "ชุดกะลาสี",
+	"top_tuxedo_black": "ทักซิโด้", "top_royal_crimson": "เสื้อคลุมราชันย์แดงทอง", "top_starlight_navy": "ทักซิโด้ดวงดาว",
+	"top_crystal_gown": "ชุดราตรีคริสตัล", "top_phoenix_gown": "ชุดราตรีฟีนิกซ์", "top_blouse_pink": "เสื้อชมพูคอบัว", "top_sailor_white": "ชุดกะลาสี",
 	"top_sundress_yellow": "เดรสเหลือง", "top_crophoodie_black": "ฮู้ดครอปดำ", "top_cardigan_lavender": "คาร์ดิแกนม่วง",
 	"top_eveningdress_red": "ชุดราตรีแดง", "top_denimjacket": "แจ็กเก็ตยีนส์", "top_frilly_pink": "เดรสระบายชมพู",
 	"bottom_shorts_jeans": "ยีนส์ขาสั้น", "bottom_cargo_brown": "คาร์โก้น้ำตาล", "bottom_jeans_black": "ยีนส์ดำ",
@@ -46,6 +47,9 @@ const HAIR_TINTS := [Color(1, 1, 1), Color("#ff9ab4"), Color("#6f9ff0"), Color("
 const TOP_TINTS := [Color(1, 1, 1), Color("#ff9ab4"), Color("#6f9ff0"), Color("#6fd6a0"), Color("#ffd85a"), Color("#a070e0"),
 	Color("#e84a4a"), Color("#ff9a4a"), Color("#4a4a5a")]
 ## the pieces a new player can choose from at the checkpoint (free, not sold)
+## premium pieces with a generated effect around the wearer (fx/fx_aura_<kind>.png, 8 looping frames)
+const AURA := {"top_royal_crimson": "gold", "top_starlight_navy": "gold", "top_crystal_gown": "gold", "top_phoenix_gown": "flame"}
+
 const STARTER := {
 	"male": {"hair": ["hair_messy_brown", "hair_bowlcut", "hair_slick_black", "hair_spiky_blonde"], "top": ["top_tshirt_white", "top_hoodie_yellow", "top_flannel_red"]},
 	"female": {"hair": ["hair_pigtails_brown", "hair_long_black", "hair_ponytail_blonde"], "top": ["top_blouse_pink", "top_sundress_yellow", "top_sailor_white"]},

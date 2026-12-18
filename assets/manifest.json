@@ -8779,6 +8779,262 @@
           "path": "assets/sprites/ui/ui_sign_taxi.png"
         }
       }
+    },
+    {
+      "id": "top_royal_crimson_idle",
+      "layer_of": "characters_base_male",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_royal_crimson_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_royal_crimson_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_royal_crimson_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      }
+    },
+    {
+      "id": "top_royal_crimson_walk",
+      "layer_of": "characters_base_male_walk",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_royal_crimson_walk_south.png",
+          "frames": 8
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_royal_crimson_walk_west.png",
+          "frames": 8
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_royal_crimson_walk_north.png",
+          "frames": 8
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 10,
+      "loop": true
+    },
+    {
+      "id": "top_starlight_navy_idle",
+      "layer_of": "characters_base_male",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_starlight_navy_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_starlight_navy_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_starlight_navy_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      }
+    },
+    {
+      "id": "top_starlight_navy_walk",
+      "layer_of": "characters_base_male_walk",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_starlight_navy_walk_south.png",
+          "frames": 8
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_starlight_navy_walk_west.png",
+          "frames": 8
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_starlight_navy_walk_north.png",
+          "frames": 8
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 10,
+      "loop": true
+    },
+    {
+      "id": "top_crystal_gown_idle",
+      "layer_of": "characters_base_female",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_crystal_gown_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_crystal_gown_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_crystal_gown_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "path": "assets/sprites/outfit/top_crystal_gown_idle_east.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "top_crystal_gown_walk",
+      "layer_of": "characters_base_female_walk",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_crystal_gown_walk_south.png",
+          "frames": 8
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_crystal_gown_walk_west.png",
+          "frames": 8
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_crystal_gown_walk_north.png",
+          "frames": 8
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 10,
+      "loop": true
+    },
+    {
+      "id": "top_phoenix_gown_idle",
+      "layer_of": "characters_base_female",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_phoenix_gown_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_phoenix_gown_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_phoenix_gown_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "path": "assets/sprites/outfit/top_phoenix_gown_idle_east.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "top_phoenix_gown_walk",
+      "layer_of": "characters_base_female_walk",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_phoenix_gown_walk_south.png",
+          "frames": 8
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_phoenix_gown_walk_west.png",
+          "frames": 8
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_phoenix_gown_walk_north.png",
+          "frames": 8
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 10,
+      "loop": true
     }
   ],
   "layer_order": [
