@@ -82,9 +82,18 @@ async function account(env, req, url) {
   const h = req.headers.get('authorization') || '';
   const tok = h.startsWith('Bearer ') ? h.slice(7) : (url.searchParams.get('token') || '');
   if (!/^[0-9a-f]{64}$/.test(tok)) return null;
-  const row = await env.DB.prepare('SELECT a.id, a.name FROM sessions s JOIN accounts a ON a.id = s.account WHERE s.token = ? AND s.expires > ?')
+  // one trip to the database: the account, whether it is on the team or the whitelist, the gate, and its game state
+  const row = await env.DB.prepare(`SELECT a.id, a.name, (SELECT 1 FROM devs d WHERE d.account = a.id) AS dev,
+      (SELECT 1 FROM whitelist w WHERE w.account = a.id) AS wl, (SELECT v FROM settings WHERE k = 'gate') AS gate,
+      g.ver AS gver, g.data AS gdata
+    FROM sessions s JOIN accounts a ON a.id = s.account LEFT JOIN gstate g ON g.account = a.id WHERE s.token = ? AND s.expires > ?`)
     .bind(await sha256(tok), Date.now()).first();
-  return row || null;
+  if (!row) return null;
+  const { gver, gdata, ...acc } = row;
+  acc.dev = !!acc.dev;
+  acc.allowed = acc.dev || !!acc.wl || acc.gate === 'off';
+  acc.state = gdata ? { ver: gver, s: JSON.parse(gdata) } : null;   // used once by the first try of mutate()
+  return acc;
 }
 
 
@@ -327,9 +336,11 @@ async function loadState(env, uid) {
 const changes = r => (r && r.meta ? r.meta.changes : r && r.changes) || 0;
 // fn(s, now, ev) may return {stmts(ver) -> extra statements to run in the same transaction}
 async function mutate(env, uid, fn, opts = {}) {
+  let pre = opts.pre;            // the state already read with the account (saves a trip on the first try)
   for (let tries = 0; tries < 6; tries++) {
     const now = Date.now();
-    const row = await loadState(env, uid);
+    const row = pre !== undefined ? pre : await loadState(env, uid);
+    pre = undefined;
     const s = row ? row.s : E.fresh(now);
     const ev = E.catchUp(s, now);
     if (opts.dev) E.grantDev(s);
@@ -357,7 +368,7 @@ async function bankHistory(env, uid) {
 }
 const MAX_OPS = 30;
 // a batch of actions from the game. rid makes a resend (lost answer) safe: the same rid is answered from memory
-async function runActs(env, uid, dev, body) {
+async function runActs(env, uid, dev, body, pre) {
   const ops = Array.isArray(body.ops) ? body.ops.slice(0, MAX_OPS) : [];
   const rid = /^[a-z0-9]{6,32}$/.test(String(body.rid || '')) ? String(body.rid) : '';
   let res = [], logs = [];
@@ -374,8 +385,10 @@ async function runActs(env, uid, dev, body) {
       res.push(x);
     }
     if (rid) { s.rid = rid; s.rres = res; }
-    return { stmts: bankLogStmts(env, uid, logs, now) };
-  }, { dev });
+    const bank = bankLogStmts(env, uid, logs, now);
+    // "last seen" for the back office rides on the same write (no extra trip)
+    return { stmts: nv => [...bank(nv), env.DB.prepare('UPDATE accounts SET seen = ? WHERE id = ?').bind(now, uid)] };
+  }, { dev, pre });
   return { ok: true, res, ev: r.ev, state: E.view(r.s, r.now), now: r.now };
 }
 // one player gives food from their bag to a fainted player (asked by the zone, which knows both)
@@ -453,29 +466,28 @@ async function api(req, env, url) {
   const acc = await account(env, req, url);
   if (!acc) return json({ error: 'auth' }, 401);
   if (p.startsWith('/api/admin/')) {
-    if (!(await isDev(env, acc.id))) return json({ error: 'not_dev' }, 403);
+    if (!acc.dev) return json({ error: 'not_dev' }, 403);
     return adminApi(req, env, url, acc);
   }
   // closed beta: apply with the Google account you are signed in with (one tap, no form)
   if (p === '/api/cbt/apply' && req.method === 'POST') {
-    if (await allowed(env, acc.id)) return json({ ok: true, approved: true });
+    if (acc.allowed) return json({ ok: true, approved: true });
     if (!(await env.DB.prepare('SELECT 1 AS g FROM glinks WHERE account = ?').bind(acc.id).first())) return json({ error: 'google' }, 403);
     if (!(await applyOpen(env))) return json({ error: 'closed' }, 403);
     await env.DB.prepare('INSERT OR IGNORE INTO applications (account, at, platform) VALUES (?, ?, ?)').bind(acc.id, Date.now(), platformOf(req)).run();
     return json({ ok: true, applied: true });
   }
   // closed beta: not on the whitelist = no game at all (linking Google stays open: it may carry an invite)
-  if (p !== '/api/auth/link' && !(await allowed(env, acc.id))) {
+  if (p !== '/api/auth/link' && !acc.allowed) {
     const ap = await env.DB.prepare('SELECT 1 AS a FROM applications WHERE account = ?').bind(acc.id).first();
     const gl = await env.DB.prepare('SELECT 1 AS g FROM glinks WHERE account = ?').bind(acc.id).first();
     return json({ error: 'whitelist', id: acc.id, applied: !!ap, google: !!gl, apply_open: await applyOpen(env) }, 403);
   }
 
   if (p === '/api/me' && req.method === 'GET') {
-    await env.DB.prepare('UPDATE accounts SET seen = ? WHERE id = ?').bind(Date.now(), acc.id).run();
-    const dev = await isDev(env, acc.id);
+    const dev = acc.dev;
     const linked = await env.DB.prepare('SELECT 1 AS g FROM glinks WHERE account = ?').bind(acc.id).first();
-    const st = await runActs(env, acc.id, dev, {});
+    const st = await runActs(env, acc.id, dev, {}, acc.state);
     return json({ id: acc.id, name: acc.name || '', dev, guest: !linked, state: st.state, ev: st.ev, now: st.now });
   }
   // a guest account takes a Google sign-in and keeps its character and save
@@ -494,11 +506,11 @@ async function api(req, env, url) {
     return json({ ok: true, dev: g.dev });
   }
   // the game state: read it, or send actions (buy, sell, harvest, cast...) and get the server's answer
-  if (p === '/api/state' && req.method === 'GET') return json(await runActs(env, acc.id, await isDev(env, acc.id), {}));
+  if (p === '/api/state' && req.method === 'GET') return json(await runActs(env, acc.id, acc.dev, {}, acc.state));
   if (p === '/api/act' && req.method === 'POST') {
     const body = await req.json().catch(() => null);
     if (!body || typeof body !== 'object') return json({ error: 'body' }, 400);
-    return json(await runActs(env, acc.id, await isDev(env, acc.id), body));
+    return json(await runActs(env, acc.id, acc.dev, body, acc.state));
   }
   if (p === '/api/bank' && req.method === 'GET') {
     const t = await loadState(env, acc.id);

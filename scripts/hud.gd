@@ -854,7 +854,7 @@ func _sync_boutique_now() -> void:
 	if not boutique.visible:
 		return
 	var pl: Avatar = main.player
-	_bq_model.setup(pl.sex, _bq_try, "", _bq_tint)
+	_bq_model.setup(pl.sex, _bq_try, "", _bq_tint, pl.top_tint)
 	_bq_model.refresh()
 	for c in _bq_tabs.get_children():
 		c.queue_free()
@@ -866,7 +866,9 @@ func _sync_boutique_now() -> void:
 		if key == _bq_tab:
 			_pill_on(b)
 		_bq_tabs.add_child(b)
-	if _bq_mode == "salon":
+	if _bq_unbought() > 0:
+		_bq_note.text = "ชิ้นที่ยังไม่ได้ซื้อบนหุ่น จะยังไม่ถูกใส่ (%d ชิ้น)" % _bq_unbought()
+	elif _bq_mode == "salon":
 		_bq_note.text = "แตะเพื่อลองบนตัวละคร · สีผม %d เหรียญ" % Game.TINT_PRICE
 	elif Game.OBT:
 		_bq_note.text = "หรู · รวย · พรีเมี่ยม ต้องเติมเงินก่อนซื้อ"
@@ -998,8 +1000,8 @@ func _bq_sync_action() -> void:
 		if i in Game.tints:
 			var on: bool = Catalog.HAIR_TINTS.find(pl.hair_tint) == i
 			_bq_price.text = "มีแล้ว"
-			_bq_buy.text = "ใช้อยู่" if on else "ใช้สีนี้"
-			_bq_buy.disabled = on
+			_bq_buy.text = "ใส่ตามที่ลอง" if _bq_differs() else ("ใช้อยู่" if on else "ใช้สีนี้")
+			_bq_buy.disabled = on and not _bq_differs()
 		else:
 			_bq_price.text = "%d เหรียญ" % Game.TINT_PRICE
 			_bq_buy.text = "ซื้อและใช้"
@@ -1012,7 +1014,9 @@ func _bq_sync_action() -> void:
 	if Game.owns(id):
 		var on: bool = pl.outfit.get(slot, "") == id
 		_bq_price.text = "%s · เสน่ห์ +%d" % [tier, Game.item_fashion(id)]
-		if on and slot in Catalog.OPTIONAL:
+		if on and _bq_differs():
+			_bq_buy.text = "ใส่ตามที่ลอง"
+		elif on and slot in Catalog.OPTIONAL:
 			_bq_buy.text = "ถอดออก"
 		else:
 			_bq_buy.text = "ใส่อยู่" if on else "ใส่ชุดนี้"
@@ -1028,30 +1032,63 @@ func _bq_sync_action() -> void:
 
 func _bq_act() -> void:
 	var pl: Avatar = main.player
+	if _bq_pick == "":
+		return
 	if _bq_pick.begins_with("tint:"):
 		var i := int(_bq_pick.trim_prefix("tint:"))
 		if not i in Game.tints:
 			Game.buy_tint(i)
-		if i in Game.tints:
-			pl.hair_tint = Catalog.HAIR_TINTS[i]
+		if not i in Game.tints:
+			return
+	else:
+		var id := _bq_pick
+		var slot := Catalog.slot_of(id)
+		if Game.needs_topup(id):
+			open_bank()
+			return
+		if Game.owns(id) and pl.outfit.get(slot, "") == id and slot in Catalog.OPTIONAL and not _bq_differs():
+			pl.outfit.erase(slot)          # worn and nothing else changed: the button takes it off
+			_bq_try.erase(slot)
 			_bq_after_wear()
-		return
-	var id := _bq_pick
-	if id == "":
-		return
-	var slot := Catalog.slot_of(id)
-	if Game.needs_topup(id):
-		open_bank()
-		return
-	if Game.owns(id) and pl.outfit.get(slot, "") == id and slot in Catalog.OPTIONAL:
-		pl.outfit.erase(slot)
-		_bq_try.erase(slot)
-		_bq_after_wear()
-		return
-	if not Game.owns(id) and not Game.buy_clothes(id):
-		return
-	pl.outfit[slot] = id
+			return
+		if not Game.owns(id) and not Game.buy_clothes(id):
+			return
+	_bq_wear_tried()
 	_bq_after_wear()
+
+## everything on the model that the player owns goes on together (hair, top, hat... and the hair colour);
+## pieces not bought yet stay on the model only
+func _bq_wear_tried() -> void:
+	var pl: Avatar = main.player
+	for slot in Catalog.SLOTS:
+		var id: String = _bq_try.get(slot, "")
+		if id == "":
+			if slot in Catalog.OPTIONAL:
+				pl.outfit.erase(slot)
+		elif Game.owns(id):
+			pl.outfit[slot] = id
+	var ti := Catalog.HAIR_TINTS.find(_bq_tint)
+	if ti in Game.tints:
+		pl.hair_tint = _bq_tint
+
+## the model wears something the player owns but does not have on yet
+func _bq_differs() -> bool:
+	var pl: Avatar = main.player
+	for slot in Catalog.SLOTS:
+		var id: String = _bq_try.get(slot, "")
+		if id != pl.outfit.get(slot, "") and (id == "" or Game.owns(id)) and not (id == "" and not slot in Catalog.OPTIONAL):
+			return true
+	var ti := Catalog.HAIR_TINTS.find(_bq_tint)
+	return ti in Game.tints and _bq_tint != pl.hair_tint
+
+## pieces on the model that are not bought yet (they will not go on)
+func _bq_unbought() -> int:
+	var n := 0
+	for slot in _bq_try:
+		var id: String = _bq_try[slot]
+		if id != "" and id != _bq_pick and not Game.owns(id):
+			n += 1
+	return n
 
 func _bq_after_wear() -> void:
 	main.player.refresh()
@@ -2121,7 +2158,7 @@ func _build_jail_box() -> void:
 	_service_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_service_btn.visible = false
 	action_box.add_child(_service_btn)
-	_bail_btn = _text_button("ประกันตัว %d ทอง" % Game.BAIL_GOLD, Game.pay_bail)
+	_bail_btn = _text_button("ประกันตัว %s เหรียญ" % Game.comma(Game.BAIL_COINS), Game.pay_bail)
 	_bail_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_bail_btn.visible = false
 	action_box.add_child(_bail_btn)       # on the right with the other activity buttons
@@ -2465,7 +2502,7 @@ var _ward_pending := false
 func _sync_wardrobe_now() -> void:
 	_ward_pending = false
 	var pl: Avatar = main.player
-	_preview.setup(pl.sex, pl.outfit, pl.display_name, pl.hair_tint)
+	_preview.setup(pl.sex, pl.outfit, pl.display_name, pl.hair_tint, pl.top_tint)
 	_preview.refresh()
 	_ward_sex.text = "เพศ: " + ("ชาย" if pl.sex == "male" else "หญิง")
 	_ward_tint.text = "สีผม: แบบ %d" % (Catalog.HAIR_TINTS.find(pl.hair_tint) + 1)
@@ -2646,7 +2683,6 @@ func open_zone_picker() -> void:
 		_open_map()
 
 ## the taxi: go anywhere at once, for a fare. Walking off the edge of the street or the bus stop stay free
-const TAXI_FARE := 15
 var _taxi := false
 
 func call_taxi() -> void:
@@ -2679,7 +2715,7 @@ func _open_map(taxi := false) -> void:
 	map_panel = _panel(w, h)
 	old.add_sibling(map_panel)
 	old.queue_free()
-	_win_title(map_panel, w).text = ("เรียกแท็กซี่ · ค่ารถ %d เหรียญ  (มีอยู่ %s)" % [TAXI_FARE, Game.comma(Game.coins)]) if taxi else "ไปที่ไหนดี?  แตะเพื่อเดินทาง"
+	_win_title(map_panel, w).text = ("เรียกแท็กซี่ · ค่ารถ 35-100 เหรียญ  (มีอยู่ %s)" % Game.comma(Game.coins)) if taxi else "ไปที่ไหนดี?  แตะเพื่อเดินทาง"
 	var scroll := ScrollContainer.new()
 	TouchScroll.attach(scroll)   # drag the list even when the finger starts on a button
 	scroll.position = Vector2(PAD, PAD + 20)
@@ -2729,7 +2765,7 @@ func _zone_card(z: String, tsize: Vector2, suffix: String) -> Button:
 		b.add_child(t)
 	elif _taxi:
 		var fare := _outlined(Label.new(), 10, "#ffe066")
-		fare.text = "%d เหรียญ" % TAXI_FARE
+		fare.text = "%d เหรียญ" % Game.taxi_fare(z)
 		fare.position = Vector2(8, 6)
 		fare.size = Vector2(tsize.x - 8, 16)
 		fare.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -2752,12 +2788,12 @@ func _go_zone(z: String) -> void:
 	if why != "":
 		show_toast(why)
 		return
-	if not Game.pay("coins", TAXI_FARE):
-		show_toast("ค่าแท็กซี่ %d เหรียญ เหรียญไม่พอ เดินออกขอบถนนไปได้ฟรีนะ" % TAXI_FARE)
+	if not Game.pay("coins", Game.taxi_fare(z)):
+		show_toast("ค่าแท็กซี่ %d เหรียญ เหรียญไม่พอ เดินออกขอบถนนไปได้ฟรีนะ" % Game.taxi_fare(z))
 		return
-	Net.act("taxi")
+	Net.act("taxi", {"to": z})
 	map_panel.visible = false
-	show_toast("ขึ้นแท็กซี่ จ่าย %d เหรียญ" % TAXI_FARE)
+	show_toast("ขึ้นแท็กซี่ จ่าย %d เหรียญ" % Game.taxi_fare(z))
 	main.travel(z)
 
 

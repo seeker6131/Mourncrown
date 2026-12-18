@@ -22,7 +22,7 @@ func _run() -> void:
 	_card("park").pressed.emit()
 	await wait(1.2)
 	print("taxi to park: zone=", main.zone, " coins=", Game.coins)
-	ok = ok and main.zone == "park" and Game.coins == 100 - main.hud.TAXI_FARE
+	ok = ok and main.zone == "park" and Game.coins == 100 - Game.taxi_fare("park")
 	Game.coins = 3
 	main.hud.call_taxi()
 	await wait(0.4)

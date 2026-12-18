@@ -12,7 +12,6 @@ var _err: Label
 var _busy := false
 var _name := ""
 
-const SWATCH := 15
 
 func _ready() -> void:
 	layer = 25
@@ -21,10 +20,11 @@ func _ready() -> void:
 	_build()
 
 func _build() -> void:
-	if _name_edit:
+	if _name_edit and is_instance_valid(_name_edit):
 		_name = _name_edit.text
 	if _root:
 		_root.queue_free()
+	_name_edit = null
 	var hud = main.hud
 	_root = Control.new()
 	_root.theme = hud.root.theme
@@ -32,6 +32,9 @@ func _build() -> void:
 	add_child(_root)
 	var vs := get_viewport().get_visible_rect().size
 	_root.size = vs
+	if _step == "look":
+		_build_look_window(vs)
+		return
 	var portrait: bool = main.is_portrait()
 	_panel = PanelContainer.new()
 	_panel.add_theme_stylebox_override("panel", hud._style("ui_panel_window_normal"))
@@ -55,10 +58,7 @@ func _build() -> void:
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_theme_constant_override("separation", 2)
 	scroll.add_child(box)
-	if _step == "look":
-		_build_look(box)
-	else:
-		_build_starter(box)
+	_build_starter(box)
 
 func _title(box: Control, text: String, size := 13, color := "#ffffff") -> Label:
 	var l: Label = main.hud._outlined(Label.new(), size, color)
@@ -76,95 +76,207 @@ func _small(box: Control, text: String, color := "#5a4e5e") -> Label:
 	return l
 
 # ================================================================ step 1: look + name
+## Laid out like the dressing room: the model on a round stage on the left (turn it around), tabs and a
+## grid of big tiles on the right. Every piece and colour here is free; a tap dresses the model and the
+## player at once. Only the model, the tabs and the grid are rebuilt (one step later), never the name box.
 
-func _build_look(box: Control) -> void:
+var _model: Avatar
+var _tabs: GridContainer
+var _grid: GridContainer
+var _scroll: ScrollContainer
+var _sex_row: HBoxContainer
+var _tab := "hair"
+var _pending := false
+
+const TABS := [["hair", "ทรงผม"], ["tint", "สีผม"], ["top", "เสื้อ"], ["top_tint", "สีเสื้อ"]]
+
+func _build_look_window(vs: Vector2) -> void:
 	var hud = main.hud
-	var p: Avatar = main.player
-	_title(box, "ยินดีต้อนรับสู่เมือง!")
-	_small(box, "ด่าน ตม.: แต่งตัว ตั้งชื่อ รับของฟรี")
-	hud._choice_row(box, "เพศ", ["ชาย", "หญิง"], 0 if p.sex == "male" else 1, func(i):
-		var sx: String = ["male", "female"][i]
-		if sx != p.sex:
-			p.sex = sx
-			p.outfit = Catalog.default_outfit(sx)
-			p.refresh()
-		_build())
-	_cycle_row(box, "ทรงผม", "hair")
-	_swatches(box, "สีผม", Catalog.HAIR_TINTS, p.hair_tint, func(c): p.hair_tint = c; p.refresh())
-	_cycle_row(box, "เสื้อ", "top")
-	_swatches(box, "สีเสื้อ", Catalog.TOP_TINTS, p.top_tint, func(c): p.top_tint = c; p.refresh())
+	var portrait: bool = vs.y > vs.x
+	var pad := 14.0 if vs.x < 400.0 else 22.0
+	var w := minf(vs.x - 8.0, 400.0)
+	var h := minf(vs.y - 8.0, 340.0)
+	var p := NinePatchRect.new()
+	p.texture = Catalog.ui("ui_panel_window_normal")
+	for m in ["patch_margin_left", "patch_margin_right", "patch_margin_top", "patch_margin_bottom"]:
+		p.set(m, 14)
+	p.size = Vector2(w, h)
+	# portrait: low on the screen so the checkpoint shows above; landscape: in the middle
+	p.position = Vector2((vs.x - w) / 2.0, vs.y - h - 6.0 if portrait else (vs.y - h) / 2.0)
+	p.mouse_filter = Control.MOUSE_FILTER_STOP
+	_root.add_child(p)
+	var title: Label = hud._outlined(Label.new(), 12, "#ffffff")
+	title.text = "ด่าน ตม. · แต่งตัวฟรี ตั้งชื่อ"
+	title.position = Vector2(pad, 8)
+	title.size = Vector2(w - pad * 2, 18)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	p.add_child(title)
+	var top := pad + 14.0
+	# ---- left: the model on its stage
+	var stage := Panel.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("#ffe9f0")
+	sb.border_color = Color("#e7a3bb")
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(12)
+	stage.add_theme_stylebox_override("panel", sb)
+	stage.position = Vector2(pad, top)
+	stage.size = Vector2(104, 132)
+	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(stage)
+	var holder := Control.new()
+	holder.position = Vector2(pad + 52, top + 126)
+	holder.scale = Vector2(2, 2)
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(holder)
+	_model = Avatar.new()
+	holder.add_child(_model)
+	var turn: Button = hud._text_button("หมุน", func():
+		var order := ["south", "west", "north", "east"]
+		_model.set_motion(order[(order.find(_model.dir) + 1) % 4], false))
+	turn.theme_type_variation = "SmallButton"
+	turn.position = Vector2(pad + 4, top + 4)
+	turn.size = Vector2(40, 18)
+	p.add_child(turn)
+	_sex_row = HBoxContainer.new()
+	_sex_row.position = Vector2(pad, top + 136)
+	_sex_row.size = Vector2(104, 22)
+	_sex_row.add_theme_constant_override("separation", 4)
+	p.add_child(_sex_row)
 	var nl := Label.new()
 	nl.text = "ชื่อในเกม"
-	box.add_child(nl)
+	nl.position = Vector2(pad, top + 162)
+	nl.add_theme_font_size_override("font_size", Prefs.fs(9))
+	nl.add_theme_color_override("font_color", Color("#5a4e5e"))
+	p.add_child(nl)
 	_name_edit = LineEdit.new()
 	_name_edit.max_length = 16
-	_name_edit.placeholder_text = "2-16 ตัว ไทย/อังกฤษ/ตัวเลข"
+	_name_edit.placeholder_text = "2-16 ตัว"
 	_name_edit.text = _name
-	_name_edit.custom_minimum_size = Vector2(0, 24)
+	_name_edit.position = Vector2(pad, top + 178)
+	_name_edit.size = Vector2(104, 24)
 	_name_edit.text_submitted.connect(func(_t): _confirm_look())
 	WebInput.attach(_name_edit)
-	box.add_child(_name_edit)
-	_err = _small(box, "", "#a8304a")
-	_err.visible = false
+	p.add_child(_name_edit)
 	var ok: Button = hud._text_button("ยืนยัน", _confirm_look)
-	ok.custom_minimum_size = Vector2(120, 30)
-	ok.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	box.add_child(ok)
+	ok.position = Vector2(pad, top + 208)
+	ok.size = Vector2(104, 28)
+	p.add_child(ok)
+	# ---- right: tabs, a note, the grid
+	var rx := pad + 104.0 + 10.0
+	var rw := w - rx - pad + 6.0
+	_tabs = GridContainer.new()
+	_tabs.columns = 2
+	_tabs.position = Vector2(rx, top)
+	_tabs.add_theme_constant_override("h_separation", 4)
+	_tabs.add_theme_constant_override("v_separation", 4)
+	p.add_child(_tabs)
+	_err = Label.new()
+	_err.position = Vector2(rx, top + 50)
+	_err.size = Vector2(rw - 6, 14)
+	_err.clip_text = true
+	_err.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_err.add_theme_font_size_override("font_size", Prefs.fs(8))
+	_err.add_theme_color_override("font_color", Color("#8a7f88"))
+	_err.text = "ทุกแบบฟรี แตะเพื่อลองได้เลย"
+	p.add_child(_err)
+	_scroll = ScrollContainer.new()
+	_scroll.position = Vector2(rx - 2, top + 66)
+	_scroll.size = Vector2(rw, h - top - 66 - pad + 4)
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	p.add_child(_scroll)
+	TouchScroll.attach(_scroll)
+	_grid = GridContainer.new()
+	_grid.columns = maxi(2, int((rw - 8) / 65.0))
+	_grid.add_theme_constant_override("h_separation", 3)
+	_grid.add_theme_constant_override("v_separation", 3)
+	_scroll.add_child(_grid)
+	_sync_now()
 
-## "◀ name ▶" through the starter pieces of one slot
-func _cycle_row(box: Control, title: String, slot: String) -> void:
+## rebuild the changing parts one step later: the tapped tile is not freed while it handles its touch
+func _sync() -> void:
+	if _pending:
+		return
+	_pending = true
+	_sync_now.call_deferred()
+
+func _sync_now() -> void:
+	_pending = false
+	if _grid == null or not is_instance_valid(_grid):
+		return
 	var hud = main.hud
 	var p: Avatar = main.player
-	var lst: Array = Catalog.STARTER[p.sex][slot]
-	var cur: int = maxi(0, lst.find(p.outfit.get(slot, "")))
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 2)
-	var l := Label.new()
-	l.text = title
-	l.custom_minimum_size.x = 52
-	h.add_child(l)
-	var prev: Button = hud._text_button("<", func(): _set_piece(slot, lst[(cur + lst.size() - 1) % lst.size()]))
-	prev.theme_type_variation = "SmallButton"
-	h.add_child(prev)
-	var n := Label.new()
-	n.text = Catalog.item_name(lst[cur])
-	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	n.clip_text = true
-	h.add_child(n)
-	var next: Button = hud._text_button(">", func(): _set_piece(slot, lst[(cur + 1) % lst.size()]))
-	next.theme_type_variation = "SmallButton"
-	h.add_child(next)
-	box.add_child(h)
+	_model.setup(p.sex, p.outfit, "", p.hair_tint, p.top_tint)
+	_model.refresh()
+	for c in _sex_row.get_children():
+		c.queue_free()
+	for sx in ["male", "female"]:
+		var s: String = sx
+		var b: Button = hud._text_button("ชาย" if s == "male" else "หญิง", func(): _set_sex(s))
+		b.theme_type_variation = "SmallButton"
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if s == p.sex:
+			hud._pill_on(b)
+		_sex_row.add_child(b)
+	for c in _tabs.get_children():
+		c.queue_free()
+	var tw: float = (_scroll.size.x - 10.0) / 2.0
+	for t in TABS:
+		var key: String = t[0]
+		var b: Button = hud._text_button(t[1], func(): _tab = key; _scroll.scroll_vertical = 0; Sfx.play("tap"); _sync())
+		b.theme_type_variation = "SmallButton"
+		b.custom_minimum_size = Vector2(tw, 0)
+		if key == _tab:
+			hud._pill_on(b)
+		_tabs.add_child(b)
+	for c in _grid.get_children():
+		c.queue_free()
+	match _tab:
+		"tint":
+			for i in Catalog.HAIR_TINTS.size():
+				_grid.add_child(_tint_tile(Catalog.HAIR_TINTS[i], p.hair_tint, func(c): p.hair_tint = c))
+		"top_tint":
+			for i in Catalog.TOP_TINTS.size():
+				_grid.add_child(_tint_tile(Catalog.TOP_TINTS[i], p.top_tint, func(c): p.top_tint = c))
+		_:
+			for id in Catalog.STARTER[p.sex][_tab]:
+				var pid: String = id
+				var on: bool = p.outfit.get(_tab, "") == pid
+				var c: Button = hud._bq_tile_base(hud._x2(hud.clothes_icon(pid, p.sex)), on, func(): _set_piece(_tab, pid))
+				c.tooltip_text = Catalog.item_name(pid)
+				hud._bq_tag(c, "ใส่อยู่" if on else "ฟรี", "#7be0a8" if on else "#ffe066")
+				_grid.add_child(c)
+
+func _tint_tile(col: Color, current: Color, pick: Callable) -> Button:
+	var hud = main.hud
+	var on := col == current
+	var c: Button = hud._bq_tile_base(hud._x2(hud._x2(Catalog.ui("ui_swatch_normal"))), on, func():
+		pick.call(col)
+		main.player.refresh()
+		Sfx.play("tap")
+		_sync())
+	# the first token is "as drawn": show it in the piece's own brown
+	var show := col if col != Color.WHITE else Color("#b08060")
+	for k in ["icon_normal_color", "icon_pressed_color", "icon_hover_color", "icon_hover_pressed_color", "icon_focus_color"]:
+		c.add_theme_color_override(k, show)
+	hud._bq_tag(c, "ใช้อยู่" if on else ("สีเดิม" if col == Color.WHITE else "ฟรี"), "#7be0a8" if on else "#ffe066")
+	return c
+
+func _set_sex(sx: String) -> void:
+	var p: Avatar = main.player
+	if sx == p.sex:
+		return
+	p.sex = sx
+	p.outfit = Catalog.default_outfit(sx)
+	p.refresh()
+	Sfx.play("tap")
+	_sync()
 
 func _set_piece(slot: String, id: String) -> void:
 	main.player.outfit[slot] = id
 	main.player.refresh()
 	Sfx.play("tap")
-	_build()
-
-## a row of colour tokens (generated round button, tinted to each colour)
-func _swatches(box: Control, title: String, colors: Array, current: Color, pick: Callable) -> void:
-	var l := Label.new()
-	l.text = title
-	box.add_child(l)
-	var g := HFlowContainer.new()
-	g.add_theme_constant_override("h_separation", 2)
-	g.add_theme_constant_override("v_separation", 2)
-	box.add_child(g)
-	var tex := Catalog.ui("ui_swatch_normal")
-	for c in colors:
-		var col: Color = c
-		var b := TextureButton.new()
-		b.texture_normal = tex
-		b.ignore_texture_size = true
-		b.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-		b.custom_minimum_size = Vector2(SWATCH, SWATCH) * (1.3 if col == current else 1.0)
-		# the first token is "as drawn": show it in the piece's own brown/white
-		b.self_modulate = col if col != Color.WHITE else Color("#b08060")
-		b.focus_mode = Control.FOCUS_NONE
-		b.pressed.connect(func(): pick.call(col); Sfx.play("tap"); _build())
-		g.add_child(b)
+	_sync()
 
 func _confirm_look() -> void:
 	if _busy:
@@ -172,7 +284,7 @@ func _confirm_look() -> void:
 	var n := _name_edit.text.strip_edges()
 	var re := RegEx.create_from_string("^[\\x{0E00}-\\x{0E7F}A-Za-z0-9_]{2,16}$")
 	if re.search(n) == null:
-		_show_err("ชื่อต้องยาว 2-16 ตัว ใช้ได้แค่ตัวอักษรไทย/อังกฤษ ตัวเลข และ _")
+		_show_err("ชื่อ 2-16 ตัว ใช้ไทย อังกฤษ ตัวเลข _ ได้")
 		return
 	_name = n
 	if Net.enabled and Net.account_name != n:
@@ -190,7 +302,9 @@ func _confirm_look() -> void:
 
 func _show_err(t: String) -> void:
 	_err.text = t
+	_err.tooltip_text = t
 	_err.visible = true
+	_err.add_theme_color_override("font_color", Color("#a8304a"))
 	Sfx.play("error")
 
 # ================================================================ step 2: one free way to earn money

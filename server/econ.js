@@ -24,9 +24,11 @@ export function newPlot() {
   return { crop: '', growth: 0, quality: 100, water: 100, pests: false, toxin: false, fert: false, stolen: 0 };
 }
 
+// the pieces everyone has: the default outfit and the free ones chosen at the checkpoint
+export const FREE = [...new Set(['male', 'female'].flatMap(sex => [...Object.values(D.default_outfit[sex]), ...Object.values(D.starter_pieces[sex]).flat()]))];
+
 export function fresh(now, rnd = Math.random) {
-  const owned = [];
-  for (const sex of ['male', 'female']) for (const id of Object.values(D.default_outfit[sex])) if (!owned.includes(id)) owned.push(id);
+  const owned = [...FREE];
   const d4 = () => String(Math.floor(rnd() * 10000)).padStart(4, '0');
   return {
     v: 1, t: 8 * 60, real: now, scale: 1,
@@ -101,6 +103,7 @@ function cool(s, key, ms, now) {
 // bring the state up to "now": the game clock runs on the server's clock, not the browser's
 export function catchUp(s, now, rnd = Math.random) {
   const ev = [];
+  for (const id of FREE) if (!s.owned.includes(id)) s.owned.push(id);   // states made before the free pieces were owned
   const gap = Math.max(0, (now - s.real) / 1000);
   s.real = now;
   const away = gap > ONLINE_GAP;
@@ -343,7 +346,9 @@ export function act(s, op, a, ctx) {
     }
     case 'taxi': {
       if (!cool(s, 'taxi', 1500, now)) return no('busy', 'รอสักครู่');
-      if (!pay(s, 'coins', K.TAXI_FARE)) return no('coins', 'เหรียญไม่พอ');
+      const fare = K.TAXI_FARES[a.to];
+      if (!fare) return no('zone', 'ไม่มีที่นี้');
+      if (!pay(s, 'coins', fare)) return no('coins', 'เหรียญไม่พอ');
       return { ok: true };
     }
     case 'profile': {
@@ -366,7 +371,7 @@ export function act(s, op, a, ctx) {
     // ------------------------------------------------ farm plots
     case 'buy_plot': {
       if (s.plots.length >= K.PLOTS_MAX) return no('max', 'ครบ ' + K.PLOTS_MAX + ' แปลงแล้ว');
-      if (!pay(s, 'coins', 100 + (s.plots.length - K.PLOTS_START) * 25)) return no('coins', 'เหรียญไม่พอ');
+      if (!pay(s, 'coins', K.PLOT_BASE + (s.plots.length - K.PLOTS_START) * K.PLOT_STEP)) return no('coins', 'เหรียญไม่พอ');
       s.plots.push(newPlot());
       return { ok: true };
     }
@@ -555,7 +560,7 @@ export function act(s, op, a, ctx) {
     }
     case 'bail': {
       if (!s.jailed) return { ok: true };
-      if (!pay(s, 'gold', K.BAIL_GOLD)) return no('gold', 'โกลด์ไม่พอ');
+      if (!pay(s, 'coins', K.BAIL_COINS)) return no('coins', 'เหรียญไม่พอ');
       s.jailed = false;
       s.aggro = K.AGGRO_RELEASE;
       return { ok: true };

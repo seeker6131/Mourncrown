@@ -30,46 +30,46 @@ func clock_text() -> String:
 # ---------------------------------------------------------------- items
 ## kind: seed / crop / tool / feed / med / product / fish / food / ticket
 const ITEMS := {
-	"seed_spinach": {"name": "เมล็ดผักบุ้ง", "kind": "seed", "buy": 10},
-	"seed_tomato": {"name": "เมล็ดมะเขือเทศ", "kind": "seed", "buy": 25},
-	"seed_carrot": {"name": "เมล็ดแครอท", "kind": "seed", "buy": 18},
+	"seed_spinach": {"name": "เมล็ดผักบุ้ง", "kind": "seed", "buy": 15},
+	"seed_tomato": {"name": "เมล็ดมะเขือเทศ", "kind": "seed", "buy": 30},
+	"seed_carrot": {"name": "เมล็ดแครอท", "kind": "seed", "buy": 25},
 	"seed_corn": {"name": "เมล็ดข้าวโพด", "kind": "seed", "buy": 35},
-	"crop_spinach": {"name": "ผักบุ้ง", "kind": "crop", "sell": 3, "food": 8},
-	"crop_tomato": {"name": "มะเขือเทศ", "kind": "crop", "sell": 6, "food": 12},
-	"crop_carrot": {"name": "แครอท", "kind": "crop", "sell": 5, "food": 10},
-	"crop_corn": {"name": "ข้าวโพด", "kind": "crop", "sell": 9, "food": 15},
-	"pesticide": {"name": "ยาฆ่าแมลง", "kind": "tool", "buy": 12},
-	"cleaner": {"name": "น้ำยาล้างสารพิษ/คอก", "kind": "tool", "buy": 15},
-	"fertilizer": {"name": "ปุ๋ย (โตเร็วขึ้น)", "kind": "tool", "buy": 20},
-	"feed_chicken": {"name": "อาหารไก่", "kind": "feed", "buy": 8},
-	"feed_pig": {"name": "อาหารหมู", "kind": "feed", "buy": 15},
-	"feed_cow": {"name": "หญ้าวัว", "kind": "feed", "buy": 20},
-	"feed_dog": {"name": "อาหารสุนัข", "kind": "feed", "buy": 12},
-	"medicine": {"name": "ยารักษาสัตว์", "kind": "med", "buy": 40},
-	"egg": {"name": "ไข่ไก่", "kind": "product", "sell": 8, "food": 12},
-	"milk": {"name": "นมวัว", "kind": "product", "sell": 18, "food": 15},
-	"bait": {"name": "เหยื่อตกปลา", "kind": "tool", "buy": 3},
-	"rod": {"name": "เบ็ดตกปลา", "kind": "tool", "buy": 150},
-	"fish_tilapia": {"name": "ปลานิล", "kind": "fish", "sell": 15, "food": 20},
-	"fish_mackerel": {"name": "ปลาทู", "kind": "fish", "sell": 25, "food": 25},
-	"fish_catfish": {"name": "ปลาดุก", "kind": "fish", "sell": 30, "food": 25},
-	"fish_snapper": {"name": "ปลากะพงแดง", "kind": "fish", "sell": 60, "food": 35},
-	"fish_goldfish": {"name": "ปลาทองยักษ์ (หายาก)", "kind": "fish", "sell": 220, "food": 40},
+	"crop_spinach": {"name": "ผักบุ้ง (กก.)", "kind": "crop", "sell": 30, "food": 8},
+	"crop_tomato": {"name": "มะเขือเทศ (กก.)", "kind": "crop", "sell": 35, "food": 12},
+	"crop_carrot": {"name": "แครอท (กก.)", "kind": "crop", "sell": 35, "food": 10},
+	"crop_corn": {"name": "ข้าวโพด (กก.)", "kind": "crop", "sell": 25, "food": 15},
+	"pesticide": {"name": "ยาฆ่าแมลง", "kind": "tool", "buy": 89},
+	"cleaner": {"name": "น้ำยาล้างสารพิษ/คอก", "kind": "tool", "buy": 59},
+	"fertilizer": {"name": "ปุ๋ย (โตเร็วขึ้น)", "kind": "tool", "buy": 99},
+	"feed_chicken": {"name": "อาหารไก่", "kind": "feed", "buy": 5},
+	"feed_pig": {"name": "อาหารหมู", "kind": "feed", "buy": 60},
+	"feed_cow": {"name": "หญ้าวัว", "kind": "feed", "buy": 60},
+	"feed_dog": {"name": "อาหารสุนัข", "kind": "feed", "buy": 40},
+	"medicine": {"name": "ยารักษาสัตว์", "kind": "med", "buy": 150},
+	"egg": {"name": "ไข่ไก่", "kind": "product", "sell": 5, "food": 12},
+	"milk": {"name": "นมวัว (ลิตร)", "kind": "product", "sell": 30, "food": 15},
+	"bait": {"name": "เหยื่อตกปลา", "kind": "tool", "buy": 2},
+	"rod": {"name": "เบ็ดตกปลา", "kind": "tool", "buy": 290},
+	"fish_tilapia": {"name": "ปลานิล", "kind": "fish", "sell": 60, "food": 20},
+	"fish_mackerel": {"name": "ปลาทู", "kind": "fish", "sell": 30, "food": 25},
+	"fish_catfish": {"name": "ปลาดุก", "kind": "fish", "sell": 60, "food": 25},
+	"fish_snapper": {"name": "ปลากะพงแดง", "kind": "fish", "sell": 400, "food": 35},
+	"fish_goldfish": {"name": "ปลาทองยักษ์ (หายาก)", "kind": "fish", "sell": 1500, "food": 40},
 	"fish_junk_boot": {"name": "รองเท้าเก่า", "kind": "fish", "sell": 1},
 	# shop food: cheap = a little fuller, expensive = much fuller (bought into the bag, eaten from the bag)
 	"food_candy": {"name": "ลูกอม", "kind": "food", "buy": 5, "sell": 2, "food": 3},
-	"food_bread": {"name": "ขนมปังนุ่ม", "kind": "food", "buy": 10, "sell": 5, "food": 7},
-	"food_banana_fried": {"name": "กล้วยทอด", "kind": "food", "buy": 15, "sell": 7, "food": 10},
-	"food_meatball": {"name": "ลูกชิ้นปิ้ง", "kind": "food", "buy": 20, "sell": 10, "food": 13},
-	"food_bubble_tea": {"name": "ชานมไข่มุก", "kind": "food", "buy": 30, "sell": 15, "food": 16},
-	"food_icecream": {"name": "ไอศกรีมสองลูก", "kind": "food", "buy": 35, "sell": 17, "food": 18},
-	"food_croissant": {"name": "ครัวซองต์", "kind": "food", "buy": 45, "sell": 22, "food": 22},
-	"food_sticky_pork": {"name": "หมูปิ้งข้าวเหนียว", "kind": "food", "buy": 50, "sell": 25, "food": 28},
-	"food_chicken_rice": {"name": "ข้าวมันไก่", "kind": "food", "buy": 70, "sell": 35, "food": 38},
+	"food_bread": {"name": "ขนมปังนุ่ม", "kind": "food", "buy": 25, "sell": 12, "food": 10},
+	"food_banana_fried": {"name": "กล้วยทอด", "kind": "food", "buy": 20, "sell": 10, "food": 10},
+	"food_meatball": {"name": "ลูกชิ้นปิ้ง", "kind": "food", "buy": 30, "sell": 15, "food": 13},
+	"food_bubble_tea": {"name": "ชานมไข่มุก", "kind": "food", "buy": 45, "sell": 22, "food": 16},
+	"food_icecream": {"name": "ไอศกรีมสองลูก", "kind": "food", "buy": 59, "sell": 29, "food": 18},
+	"food_croissant": {"name": "ครัวซองต์", "kind": "food", "buy": 69, "sell": 34, "food": 22},
+	"food_sticky_pork": {"name": "หมูปิ้งข้าวเหนียว", "kind": "food", "buy": 40, "sell": 20, "food": 28},
+	"food_chicken_rice": {"name": "ข้าวมันไก่", "kind": "food", "buy": 55, "sell": 27, "food": 38},
 	"food_pad_thai": {"name": "ผัดไทยกุ้งสด", "kind": "food", "buy": 90, "sell": 45, "food": 48},
-	"food_cake": {"name": "เค้กสตรอว์เบอร์รี", "kind": "food", "buy": 120, "sell": 60, "food": 55},
-	"food_pizza": {"name": "พิซซ่าถาด", "kind": "food", "buy": 160, "sell": 80, "food": 75},
-	"food_steak": {"name": "สเต๊กจานใหญ่", "kind": "food", "buy": 250, "sell": 125, "food": 100},
+	"food_cake": {"name": "เค้กสตรอว์เบอร์รี", "kind": "food", "buy": 95, "sell": 47, "food": 30},
+	"food_pizza": {"name": "พิซซ่าถาด", "kind": "food", "buy": 299, "sell": 149, "food": 90},
+	"food_steak": {"name": "สเต๊กจานใหญ่", "kind": "food", "buy": 259, "sell": 129, "food": 90},
 }
 
 func item_icon(id: String) -> Texture2D:
@@ -88,17 +88,23 @@ const CROPS := {
 	"carrot": {"name": "แครอท", "hours": 3.0, "yield": 10},
 	"corn": {"name": "ข้าวโพด", "hours": 5.0, "yield": 9},
 }
+## prices: 1 coin is about 1 Thai baht (street food, market and shop prices in Thailand)
 const PLOTS_START := 6
+const PLOT_BASE := 500
+const PLOT_STEP := 250
+## taxi fare by where you go (35-100, like a Bangkok meter from the city centre). Set by the destination only,
+## so the fare does not depend on anything the player could fake
+const TAXI_FARES := {"downtown": 35, "plaza": 40, "park": 55, "vip": 60, "suburb": 80, "fishing": 85, "farm": 95, "immigration": 100, "jail": 100}
 const PLOTS_MAX := 28
 const STORAGE_MAX := 32000
 const QUALITY_MIN_FULL := 10.0      # below this the harvest is only 1
 
 # ---------------------------------------------------------------- animals
 const ANIMALS := {
-	"chicken": {"name": "ไก่", "slots": 1, "days": 7, "buy": 50, "sell": 30, "product": "egg", "per_hours": 6.0, "feed": "feed_chicken"},
-	"pig": {"name": "หมู", "slots": 2, "days": 20, "buy": 200, "sell": 380, "product": "", "per_hours": 0.0, "feed": "feed_pig"},
-	"cow": {"name": "วัว", "slots": 3, "days": 30, "buy": 500, "sell": 420, "product": "milk", "per_hours": 8.0, "feed": "feed_cow"},
-	"dog": {"name": "สุนัขเฝ้าฟาร์ม", "slots": 1, "days": 30, "buy": 300, "sell": 120, "product": "", "per_hours": 0.0, "feed": "feed_dog"},
+	"chicken": {"name": "ไก่", "slots": 1, "days": 7, "buy": 150, "sell": 120, "product": "egg", "per_hours": 6.0, "feed": "feed_chicken"},
+	"pig": {"name": "หมู", "slots": 2, "days": 20, "buy": 1800, "sell": 7000, "product": "", "per_hours": 0.0, "feed": "feed_pig"},
+	"cow": {"name": "วัว", "slots": 3, "days": 30, "buy": 15000, "sell": 25000, "product": "milk", "per_hours": 8.0, "feed": "feed_cow"},
+	"dog": {"name": "สุนัขเฝ้าฟาร์ม", "slots": 1, "days": 30, "buy": 3000, "sell": 1000, "product": "", "per_hours": 0.0, "feed": "feed_dog"},
 }
 const PEN_SLOTS := 10
 
@@ -157,26 +163,26 @@ func is_premium(id: String) -> bool:
 func needs_topup(id: String) -> bool:
 	return OBT and style_of(id) in CASH_STYLES
 
-const TINT_PRICE := 60
+const TINT_PRICE := 399
 const VIP_PASS_GOLD := 20
 const VIP_CHARM := 60
 
 func item_price(id: String) -> Dictionary:
 	var k: int = abs(id.hash()) % 3
 	match style_of(id):
-		"nice": return {"cur": "coins", "amount": 180 + k * 40}
-		"fantasy": return {"cur": "coins", "amount": 320 + k * 60}
+		"nice": return {"cur": "coins", "amount": [399, 499, 599][k]}
+		"fantasy": return {"cur": "coins", "amount": [999, 1999, 3999][k]}
 		"luxe": return {"cur": "gold", "amount": 5 + k * 2}
 		"rich": return {"cur": "gold", "amount": 12 + k * 3}
 		"premium": return {"cur": "gold", "amount": 20 + k * 5}
-	return {"cur": "coins", "amount": 80 + k * 30}
+	return {"cur": "coins", "amount": [199, 249, 299][k]}
 
 ## fashion points of one piece (more expensive = more charm)
 func item_fashion(id: String) -> int:
 	if id == "":
 		return 0
 	var p := item_price(id)
-	return p.amount * 3 if p.cur == "gold" else p.amount / 30
+	return p.amount * 3 if p.cur == "gold" else p.amount / 120
 
 # ---------------------------------------------------------------- jail
 const AGGRO_PER_FIGHT := 30.0       # each fight outside jail (4 fights in a row = jail)
@@ -184,12 +190,12 @@ const AGGRO_JAIL := 100.0           # reach this = sent to jail
 const AGGRO_RELEASE := 40.0         # community service down to this = free to go
 const AGGRO_PER_TRASH := 6.0        # one piece of trash picked up in jail
 const AGGRO_FADE_PER_HOUR := 2.0    # calms down slowly outside jail
-const BAIL_GOLD := 5
+const BAIL_COINS := 5000
 const HUNGER_PER_DAY := 100.0       # a full belly is empty after one game day
 ## hunger 0 = faint on the ground. Wake up by: a friend's snack, the ambulance (coins), or waiting
 const FAINT_WAIT := 300.0           # real seconds lying down before waking up alone
 const FAINT_WAKE_HUNGER := 15.0     # waking up alone: still hungry, go and eat
-const AMBULANCE_PRICE := 30
+const AMBULANCE_PRICE := 800
 const AMBULANCE_HUNGER := 45.0
 ## new players pick one free way to earn money at the immigration checkpoint
 const STARTERS := {
@@ -199,11 +205,11 @@ const STARTERS := {
 const AUTOSAVE_EVERY := 30.0        # real seconds
 
 # ---------------------------------------------------------------- lottery (in-game coins only)
-const LOTTO_PRICE := 20
+const LOTTO_PRICE := 80
 const LOTTO_EVERY := 120.0          # game minutes between draws
 const LOTTO_MAX_TICKETS := 5
-const LOTTO_PRIZE_2 := 1500         # both digits
-const LOTTO_PRIZE_1 := 40           # last digit
+const LOTTO_PRIZE_2 := 2000         # both digits
+const LOTTO_PRIZE_1 := 160           # last digit
 
 # ================================================================ state
 var coins := 1000
@@ -577,8 +583,11 @@ func steal_from(npc: String) -> void:
 func new_plot() -> Dictionary:
 	return {"crop": "", "growth": 0.0, "quality": 100.0, "water": 100.0, "pests": false, "toxin": false, "fert": false, "stolen": 0}
 
+func taxi_fare(z: String) -> int:
+	return TAXI_FARES.get(z, 100)
+
 func plot_price() -> int:
-	return 100 + (plots.size() - PLOTS_START) * 25
+	return PLOT_BASE + (plots.size() - PLOTS_START) * PLOT_STEP
 
 func buy_plot() -> void:
 	if plots.size() >= PLOTS_MAX:
@@ -821,7 +830,7 @@ func try_release() -> bool:
 	return false
 
 func pay_bail() -> void:
-	if jailed and pay("gold", BAIL_GOLD):
+	if jailed and pay("coins", BAIL_COINS):
 		Net.act("bail")
 		jailed = false
 		aggression = AGGRO_RELEASE
@@ -1144,6 +1153,10 @@ func _defaults() -> void:
 			var it: String = Catalog.default_outfit(sex).get(s, "")
 			if it != "":
 				owned.append(it)
+		for s in Catalog.STARTER[sex]:          # the free pieces at the checkpoint are yours too
+			for it in Catalog.STARTER[sex][s]:
+				if not it in owned:
+					owned.append(it)
 	tints = [0]
 	player = {"sex": "male", "outfit": Catalog.default_outfit("male"), "name": "ผู้เล่น", "tint": 0}
 	log_lines = []

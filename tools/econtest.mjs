@@ -117,7 +117,15 @@ ok(x.res[0].ok && x.res[0].ox.b[4] === 'X' && x.res[0].ox.b.filter(v => v === 'O
 x = await act('A', [['ox_move', { i: x.res[0].ox.b.indexOf('O') }]]);
 ok(!x.res[0].ok, 'O-X: cannot play on the house\'s square');
 
-// jail: you cannot walk out early, bail costs gold
+// taxi: the fare is set by the destination (35-100), never by the player
+setState(1, s => { s.coins = 1000; s.jailed = false; s.rl = {}; });
+x = await act('A', [['taxi', { to: 'farm' }]]);
+ok(x.res[0].ok && x.state.coins === 1000 - 95, 'taxi to the farm: 95');
+setState(1, s => { s.rl = {}; });
+x = await act('A', [['taxi', { to: 'moon' }]]);
+ok(!x.res[0].ok && x.state.coins === 905, 'taxi to a made-up place: refused');
+
+// jail: you cannot walk out early, bail costs coins
 x = await act('A', [['brawl']]); setState(1, s => { s.rl = {}; }); await act('A', [['brawl']]); setState(1, s => { s.rl = {}; }); await act('A', [['brawl']]); setState(1, s => { s.rl = {}; });
 x = await act('A', [['brawl']]);
 ok(x.state.jailed, 'four fights in a row: jailed');
