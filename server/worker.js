@@ -282,19 +282,34 @@ async function serveStatic(req, env, ctx, url) {
   if (key === '' || key.endsWith('/')) key += 'index.html';
   // big files are kept gzipped in KV (a KV value is at most 25 MB): unzip here and let Cloudflare
   // compress for the browser as usual (sending the gzip through as-is got it compressed twice)
-  let body = await env.WEB.get(key, 'stream');
+  let got = await env.WEB.getWithMetadata(key, { type: 'stream' });
+  let body = got.value, gz = false;
   if (!body) {
-    const gz = await env.WEB.get(key + '.gz', 'stream');
-    if (gz) body = gz.pipeThrough(new DecompressionStream('gzip'));
+    got = await env.WEB.getWithMetadata(key + '.gz', { type: 'stream' });
+    body = got.value; gz = !!body;
   }
   if (!body) return new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain' } });
+  // the game's own files are checked with the server on every visit (an unchanged file is not downloaded
+  // again: ETag + 304), so an update reaches everyone at once; pictures and fonts may be kept 10 minutes
+  const etag = got.metadata && got.metadata.etag ? '"' + got.metadata.etag + '"' : '';
+  const revalidate = FRESH.test(key) || /\.(pck|wasm|js|html|json)$/.test(key);
   const headers = {
     'content-type': typeOf(key),
-    'cache-control': FRESH.test(key) ? 'no-cache' : 'public, max-age=600',
+    'cache-control': revalidate ? 'no-cache' : 'public, max-age=600',
     'x-content-type-options': 'nosniff',
     'cross-origin-opener-policy': 'same-origin-allow-popups',
   };
-  return new Response(req.method === 'HEAD' ? null : body, { headers });
+  if (etag) {
+    headers.etag = etag;
+    // (Cloudflare may weaken the tag to W/"..." when it compresses the file: either form matches)
+    if ((req.headers.get('if-none-match') || '').split(/,\s*/).some(t => t.replace(/^W\//, '') === etag)) {
+      body.cancel();
+      return new Response(null, { status: 304, headers });
+    }
+  }
+  if (req.method === 'HEAD') { body.cancel(); return new Response(null, { headers }); }
+  if (gz) body = body.pipeThrough(new DecompressionStream('gzip'));
+  return new Response(body, { headers });
 }
 
 export default {

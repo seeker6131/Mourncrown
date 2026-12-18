@@ -45,6 +45,26 @@ def cf(method, path, data=None, ctype="application/json", files=None):
     return r["result"]
 
 
+def kv_put(kv, key, body):
+    """Store a file with its content hash as metadata: the worker sends it as an ETag, so browsers check
+    with the server before using a cached copy and only download again when the file really changed."""
+    import hashlib
+    import tempfile
+    etag = hashlib.sha256(body).hexdigest()[:24]
+    with tempfile.NamedTemporaryFile(delete=False) as t:
+        t.write(body)
+    try:
+        cmd = ["curl", "-s", "-X", "PUT", API + "/storage/kv/namespaces/%s/values/%s" % (kv, urllib.parse.quote(key, safe="")),
+               "-F", "value=@%s;type=application/octet-stream" % t.name, "-F", "metadata=" + json.dumps({"etag": etag})]
+        if os.environ.get("CF_API_TOKEN"):
+            cmd += ["-H", "Authorization: Bearer " + os.environ["CF_API_TOKEN"]]
+        r = json.loads(subprocess.run(cmd, capture_output=True).stdout or b"{}")
+        if not r.get("success"):
+            raise SystemExit("failed KV put %s: %s" % (key, r.get("errors")))
+    finally:
+        os.unlink(t.name)
+
+
 def d1_id():
     for d in cf("GET", "/d1/database"):
         if d["name"] == D1_NAME:
@@ -101,11 +121,11 @@ def main(build, worker_only=False):
         if f.endswith((".wasm", ".pck", ".js")):
             body = gzip.compress(body, 9)
             key = key + ".gz"
-        cf("PUT", "/storage/kv/namespaces/%s/values/%s" % (kv, urllib.parse.quote(key, safe="")), body, "application/octet-stream")
+        kv_put(kv, key, body)
         print("  kv", key, len(body))
 
     if not worker_only:
-        cf("PUT", "/storage/kv/namespaces/%s/values/version.json" % kv, json.dumps({"v": version}).encode(), "application/octet-stream")
+        kv_put(kv, "version.json", json.dumps({"v": version}).encode())
         print("  version", version)
 
     meta = {
