@@ -396,8 +396,9 @@ func _add_fish_jumper() -> void:
 		fish.visible = true
 		fish.play("jump")
 		var cam_x := get_viewport().get_canvas_transform().affine_inverse().origin.x
-		if absf(x - (cam_x + 320.0)) < 360.0:      # only when the leap is on screen
-			Sfx.play("splash", -10.0, 0.1))
+		if absf(x - (cam_x + 320.0)) < 360.0:      # only when the leap is on screen: a hop, then the splash
+			Sfx.play("jump", -14.0, 0.12)
+			get_tree().create_timer(0.45).timeout.connect(func(): Sfx.play("splash", -10.0, 0.1)))
 	t.start()
 
 ## waves rolling over the sea under the boardwalk (a generated 9-frame wave crest, many copies at
@@ -873,6 +874,27 @@ func start_brawl(foe: Avatar = null) -> void:
 		travel("jail")
 		Sfx.play("jail")
 
+## the fight's sound: the three hit sounds (punch / dam / slap) mixed in an uneven rhythm, some stacked on
+## top of each other, each a little higher or lower and louder or softer, coming from the left or the right of
+## the dust cloud, so it sounds like a real scuffle and not one sample on repeat
+const BRAWL_HITS := [
+	[0.10, ["punch"]], [0.34, ["punch3"]], [0.52, ["punch2"]], [0.80, ["punch", "punch3"]],
+	[1.06, ["punch2"]], [1.24, ["punch3"]], [1.50, ["punch2", "punch"]], [1.78, ["punch3"]],
+	[2.02, ["punch", "punch2"]],
+]
+
+func _brawl_sounds(mid: Vector2) -> void:
+	var side := 1.0 if randf() < 0.5 else -1.0
+	for hit in BRAWL_HITS:
+		var at: float = hit[0] + randf_range(-0.05, 0.05)
+		var names: Array = hit[1]
+		side = -side if randf() < 0.7 else side          # mostly trading blows left and right
+		for i in names.size():
+			var n: String = names[i]
+			var pos := mid + Vector2(side * randf_range(18.0, 40.0), -20.0)
+			var db := randf_range(-8.0, -3.0) - 3.0 * i    # a stacked hit: the second sound a bit softer
+			get_tree().create_timer(at + 0.025 * i).timeout.connect(func(): Sfx.play_at(n, world, pos, db, 0.14))
+
 ## the fight itself, as everyone sees it: a dust cloud over the two, punches, then who won
 func _brawl_show(a: Avatar, b: Avatar, a_wins: bool) -> void:
 	b.say("มาดิ!", 1.0)
@@ -895,8 +917,7 @@ func _brawl_show(a: Avatar, b: Avatar, a_wins: bool) -> void:
 	cloud.position = mid + Vector2(0, -28)
 	world.add_child(cloud)
 	cloud.play()
-	for k in 5:
-		get_tree().create_timer(0.15 + k * 0.45).timeout.connect(func(): Sfx.play("punch", -2.0, 0.15))
+	_brawl_sounds(mid)
 	await get_tree().create_timer(2.4).timeout
 	cloud.queue_free()
 	if not is_instance_valid(a) or not is_instance_valid(b):

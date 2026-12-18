@@ -11,13 +11,13 @@
  "emote": "UI SFX (romainsimon/uisfx, dreamy) — reaction.ogg",
  "bubble": "SFX Kit by Wyzowl — pop-small-bubble.flac",
  "menu": "SFX Kit by Wyzowl — pop-medium-in.flac",
- "coin": "SFX Kit by Wyzowl — money-coin-drop.flac",
+ "coin": "krnbeatz — 8-bit retro coin (krnbeatz-8-bit-retro-coin-584191.mp3), sent by the game's owner; Pixabay sound (judging by the file name), Pixabay Content License",
  "atm": "SFX Kit by Wyzowl — money-register.flac",
  "catch": "SFX Kit by Wyzowl — notification-success-sparkle.flac",
  "miss": "SFX Kit by Wyzowl — notification-failure-wobble.flac",
  "cast": "SFX Kit by Wyzowl — whoosh-fast-soft.flac",
  "splash": "SFX Kit by Wyzowl — props-splash.flac",
- "punch": "SFX Kit by Wyzowl — impact-light-firm.flac",
+ "punch": "Universfield — punch (universfield-punch-140236.mp3), sent by the game's owner; Pixabay sound (judging by the file name), Pixabay Content License",
  "plant": "SFX Kit by Wyzowl — pop-small-in.flac",
  "water": "SFX Kit by Wyzowl — props-drip.flac",
  "harvest": "SFX Kit by Wyzowl — pop-medium-out.flac",
@@ -26,5 +26,8 @@
  "jail": "SFX Kit by Wyzowl — mechanical-lock-heavy.flac",
  "shop": "SFX Kit by Wyzowl — props-shop-bell.flac",
  "waves": "earshot by Leon Lin (MIT, github.com/Leonxlnx/earshot) via npm @storytype/sounds-earshot 1.4.0 — waves-sand.mp3",
- "waves2": "earshot by Leon Lin (MIT, github.com/Leonxlnx/earshot) via npm @storytype/sounds-earshot 1.4.0 — waves-pebbles.mp3"
+ "waves2": "earshot by Leon Lin (MIT, github.com/Leonxlnx/earshot) via npm @storytype/sounds-earshot 1.4.0 — waves-pebbles.mp3",
+ "punch2": "khoamthanh — dam (khoamthanh-dam-566913.mp3), sent by the game's owner; Pixabay sound (judging by the file name), Pixabay Content License",
+ "punch3": "floraphonic — cartoon slap 1 (floraphonic-cartoon-slap-1-189830.mp3), sent by the game's owner; Pixabay sound (judging by the file name), Pixabay Content License",
+ "jump": "vadim_makes_sound — retro arcade player jump (vadim_makes_sound-retro-arcade-player-jump-622945.mp3), sent by the game's owner; Pixabay sound (judging by the file name), Pixabay Content License"
 }

@@ -37,11 +37,18 @@ func _on_node_added(n: Node) -> void:
 	if n is BaseButton and not n.has_meta("silent"):
 		n.pressed.connect(func(): play("tap", -6.0))
 
+## a name can have variants (sfx_punch.ogg, sfx_punch2.ogg, sfx_punch3.ogg ...): one is picked at random each time
 func _stream(name: String) -> AudioStream:
 	if not _streams.has(name):
-		var path := DIR + "sfx_%s.ogg" % name
-		_streams[name] = load(path) if ResourceLoader.exists(path) else null
-	return _streams[name]
+		var list := []
+		for i in range(1, 10):
+			var path := DIR + ("sfx_%s.ogg" % name if i == 1 else "sfx_%s%d.ogg" % [name, i])
+			if not ResourceLoader.exists(path):
+				break
+			list.append(load(path))
+		_streams[name] = list
+	var l: Array = _streams[name]
+	return l.pick_random() if not l.is_empty() else null
 
 ## play a sound by name; db is added to the master volume, pitch gets a small random wobble
 func play(name: String, db := 0.0, wobble := 0.04) -> void:
@@ -60,4 +67,24 @@ func play(name: String, db := 0.0, wobble := 0.04) -> void:
 	p.stream = s
 	p.volume_db = linear_to_db(volume) + db
 	p.pitch_scale = 1.0 + randf_range(-wobble, wobble)
+	p.play()
+
+## play a sound at a place in the world (left/right of the screen centre pans it), e.g. hits in a fight;
+## the player is freed when the sound ends
+func play_at(name: String, parent: Node, pos: Vector2, db := 0.0, wobble := 0.04) -> void:
+	if not enabled or volume <= 0.0 or not is_instance_valid(parent):
+		return
+	var s := _stream(name)
+	if s == null:
+		return
+	played[name] = played.get(name, 0) + 1
+	var p := AudioStreamPlayer2D.new()
+	p.stream = s
+	p.position = pos
+	p.max_distance = 1400.0
+	p.panning_strength = 1.6
+	p.volume_db = linear_to_db(volume) + db
+	p.pitch_scale = 1.0 + randf_range(-wobble, wobble)
+	p.finished.connect(p.queue_free)
+	parent.add_child(p)
 	p.play()
