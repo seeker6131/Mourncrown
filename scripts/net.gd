@@ -313,7 +313,23 @@ func in_zone() -> bool:
 
 # ================================================================ loop
 
+var _upd_t := 0.0
+
+## the page says a new version is up and it will reload soon (server/web_head.html): save now, here and on the server
+func _check_update(delta: float) -> void:
+	_upd_t -= delta
+	if _upd_t > 0.0 or not OS.has_feature("web"):
+		return
+	_upd_t = 0.5
+	if str(JavaScriptBridge.eval("(window.clUpdate && window.clUpdate.save) ? (window.clUpdate.save = false, '1') : ''")) == "1":
+		if Game.onboarded:
+			Game.save_game()
+		if enabled and ready_to_play:
+			_save_due = -1.0
+			_push_save()
+
 func _process(delta: float) -> void:
+	_check_update(delta)
 	if not enabled:
 		return
 	if _waiting_google:

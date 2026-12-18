@@ -9,6 +9,7 @@ game's own OAuth client id (set below, override with GOOGLE_CLIENT_ID).
     python3 tools/deploy_cbt.py --worker-only    # only server/worker.js changed
 """
 import gzip
+import time
 import urllib.parse
 import json
 import os
@@ -85,6 +86,9 @@ def main(build, worker_only=False):
 
     # web files: the login script goes into index.html, big files are stored gzipped
     head = open(os.path.join(ROOT, "server", "web_head.html")).read()
+    # the version of this deploy: the page knows its own, and /version.json tells open pages a newer one is up
+    version = "%s-%d" % (subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip(), int(time.time()))
+    head = "<script>window.CL_VERSION = %s;</script>\n" % json.dumps(version) + head
     web_extra = os.path.join(ROOT, "server", "web")     # loading-screen art, served next to the game files
     files = [] if worker_only else [os.path.join(build, f) for f in sorted(os.listdir(build))] + [os.path.join(web_extra, f) for f in sorted(os.listdir(web_extra)) if not f.endswith(".import")]
     # the back office (/admin/): its page, plus the game's own icons, panel frame, zone pictures and font
@@ -99,6 +103,10 @@ def main(build, worker_only=False):
             key = key + ".gz"
         cf("PUT", "/storage/kv/namespaces/%s/values/%s" % (kv, urllib.parse.quote(key, safe="")), body, "application/octet-stream")
         print("  kv", key, len(body))
+
+    if not worker_only:
+        cf("PUT", "/storage/kv/namespaces/%s/values/version.json" % kv, json.dumps({"v": version}).encode(), "application/octet-stream")
+        print("  version", version)
 
     meta = {
         "main_module": "worker.js",

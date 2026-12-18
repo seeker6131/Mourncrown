@@ -743,6 +743,12 @@ func open_settings() -> void:
 	open_sheet("ตั้งค่า", _build_settings)
 
 func _build_settings(box: Control) -> void:
+	# a guest sees this first: the character lives only in this browser until it is linked
+	if Net.enabled and Net.is_guest:
+		_note(box, "ตอนนี้เล่นแบบแขก ถ้าล้างเบราว์เซอร์หรือเปลี่ยนเครื่อง ตัวละครจะหาย ผูก Google ไว้ก่อนนะ", "#a8304a")
+		var lg := _text_button("ผูกบัญชี Google (เก็บตัวละครนี้ไว้)", Net.link_google)
+		lg.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		box.add_child(lg)
 	_note(box, "ความเร็วเวลาในเกม (ตอนนี้ 1 ชั่วโมงในเกม = %s)" % ("1 นาทีจริง" if Game.time_scale == 1.0 else "%.0f วินาทีจริง" % (60.0 / Game.time_scale)))
 	var sp := HBoxContainer.new()
 	for v in [1.0, 10.0, 60.0]:
@@ -797,11 +803,6 @@ func build_display_settings(box: Control, refresh: Callable, with_screen: bool) 
 	var fs := _text_button("เต็มจอ (ซ่อนแถบเว็บ)", preload("res://scripts/start_screen.gd").toggle_full_screen)
 	fs.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(fs)
-	if Net.enabled and Net.is_guest:
-		_note(box, "ตอนนี้เล่นแบบแขก ถ้าล้างเบราว์เซอร์หรือเปลี่ยนเครื่อง ตัวละครจะหาย ผูก Google ไว้ก่อนนะ", "#a8304a")
-		var lg := _text_button("ผูกบัญชี Google (เก็บตัวละครนี้ไว้)", Net.link_google)
-		lg.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		box.add_child(lg)
 	if Net.enabled:
 		var rp := _text_button("แจ้งปัญหา / เจอบัค", func(): open_sheet("แจ้งปัญหา", _build_report))
 		rp.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -1738,7 +1739,10 @@ func _open_map() -> void:
 	var thumb := THUMB_SMALL if portrait else THUMB
 	var card := Vector2(thumb.x + 8, thumb.y + 30)
 	var w := int(cols * (card.x + 6) + 18)
-	var h := int(mini(rows, 3) * (card.y + 6) + 50)
+	# never taller than the screen: rows that do not fit scroll inside the window
+	var vis_h: float = get_viewport().get_visible_rect().size.y
+	var fit := maxi(1, int((vis_h - 70.0) / (card.y + 6)))
+	var h := int(mini(rows, mini(3, fit)) * (card.y + 6) + 50)
 	var old := map_panel           # swap in a fresh window (replace_by would carry the old cards over)
 	map_panel = _panel(w, h)
 	old.add_sibling(map_panel)
