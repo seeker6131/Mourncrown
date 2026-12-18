@@ -3379,8 +3379,8 @@
           "frames": 1
         }
       },
-      "placeholder": true,
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits)"
+      "note": "drawn by tools/gen_placeholder_art.py (no AI credits)",
+      "source": "pixen (_src_pixen/fix_rod.png)"
     },
     {
       "id": "item_lottery",
