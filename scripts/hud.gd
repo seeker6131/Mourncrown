@@ -8,6 +8,7 @@ const S := "res://assets/sprites/"
 var main  # main.gd
 var root: Control
 var chat_edit: LineEdit
+var chat_bar: HBoxContainer
 var chat_feed: VBoxContainer
 const FEED_LINES := 5
 var coin_lbl: Label
@@ -19,6 +20,7 @@ var toast_lbl: Label
 var emote_box: HBoxContainer
 var action_box: VBoxContainer
 var _bail_btn: Button
+var _service_btn: Button
 var spot_btn: Button
 var bar: HBoxContainer
 var wardrobe: Control
@@ -156,18 +158,23 @@ func _ready() -> void:
 		var b := _text_button(e[0], func(): main.player_emote(k); emote_box.visible = false)
 		emote_box.add_child(b)
 
-	# --- chat input ---
+	# --- chat input: at the top of the screen (a phone keyboard comes up from the bottom) with a send button.
+	# In the browser the page's own text box is used instead (WebInput), so Thai typing works properly ---
+	chat_bar = HBoxContainer.new()
+	chat_bar.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	chat_bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	chat_bar.offset_top = 6
+	chat_bar.add_theme_constant_override("separation", 4)
+	chat_bar.visible = false
+	chrome.add_child(chat_bar)
 	chat_edit = LineEdit.new()
-	chat_edit.placeholder_text = "พิมพ์ข้อความแล้วกด Enter"
-	chat_edit.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	chat_edit.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	chat_edit.offset_left = 4
-	chat_edit.offset_bottom = -54
-	chat_edit.custom_minimum_size = Vector2(220, 24)
+	chat_edit.placeholder_text = "พิมพ์ข้อความ..."
+	chat_edit.custom_minimum_size = Vector2(240, 28)
 	chat_edit.max_length = 60
-	chat_edit.visible = false
 	chat_edit.text_submitted.connect(_send_chat)
-	chrome.add_child(chat_edit)
+	chat_bar.add_child(chat_edit)
+	chat_bar.add_child(_text_button("ส่ง", func(): _send_chat(chat_edit.text)))
+	chat_bar.add_child(_text_button("ปิด", func(): chat_bar.visible = false; chat_edit.release_focus()))
 
 	_build_person_menu()
 	_build_farm_bar()
@@ -193,8 +200,19 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	clock_lbl.text = "%s\n%s" % [main.zone_name(), Game.clock_text()]
+	jail_box.visible = Game.is_jailed() and (main.zone == "jail" or main.serving)
 	if jail_box.visible:
-		jail_box.get_child(0).text = "ความก้าวร้าว %d  (ออกได้เมื่อเหลือ %d)" % [int(Game.aggression), int(Game.AGGRO_RELEASE)]
+		var l: Label = jail_box.get_child(0)
+		var note: Label = jail_box.get_child(1)
+		l.text = "ความก้าวร้าว %d  (ออกได้เมื่อเหลือ %d)" % [int(Game.aggression), int(Game.AGGRO_RELEASE)]
+		if main.serving:
+			note.text = "บำเพ็ญประโยชน์: เก็บขยะอีก %d ชิ้น\nเดินไปทับขยะเพื่อเก็บ" % main._trash.size()
+		elif main.release_at > 0:
+			note.text = "เก็บขยะครบแล้ว ได้ออกในอีก %d วินาที" % ceili((main.release_at - Time.get_ticks_msec()) / 1000.0)
+		else:
+			note.text = "กดปุ่ม \"ไปบำเพ็ญประโยชน์\" ทางขวา\nไปเก็บขยะในสวน %d ชิ้น แล้วได้ออก" % Game.trash_needed()
+	_service_btn.visible = Game.is_jailed() and main.zone == "jail" and not main.serving and main.release_at == 0
+	_bail_btn.visible = Game.is_jailed() and main.zone == "jail" and main.release_at == 0
 	_fish_process(delta)
 	_person_menu_process()
 	faint_box.visible = Game.fainted
@@ -216,7 +234,6 @@ func _layout() -> void:
 	chrome.size = vs / f
 	var portrait: bool = main.is_portrait()
 	# portrait: action buttons go one row above the icon bar
-	chat_edit.offset_bottom = -96 if portrait else -54
 	# under the zone name and clock (two lines, their height follows the text size); portrait: also under the money row
 	var fh: float = clock_lbl.get_theme_font("font").get_height(clock_lbl.get_theme_font_size("font_size"))
 	farm_bar.offset_top = maxf(fh * 2.0 + 10.0, 58.0 if portrait else 0.0)
@@ -224,7 +241,7 @@ func _layout() -> void:
 	emote_box.offset_bottom = -54 if not portrait else -96
 
 func typing() -> bool:
-	return chat_edit.has_focus() or (_name_edit and _name_edit.has_focus())
+	return chat_edit.has_focus() or (_name_edit and _name_edit.has_focus()) or WebInput.is_open()
 
 func refresh_money() -> void:
 	coin_lbl.text = str(Game.coins)
@@ -253,13 +270,14 @@ func close_panels() -> void:
 func on_zone_changed() -> void:
 	close_panels()
 	farm_bar.visible = main.zone == "farm"
-	jail_box.visible = main.zone == "jail"
 	fish_box.visible = false
-	_bail_btn.visible = main.zone == "jail" and Game.is_jailed()
 	_fish_state = ""
 	_fish_sync()
 	if main.zone == "farm":
 		_update_farm_info()
+		if not _farm_help_seen:      # the first visit each time the game is opened: how farming works
+			_farm_help_seen = true
+			open_farm_help()
 
 # ================================================================ tap another character → menu over their head
 
@@ -411,10 +429,8 @@ func use_spot() -> void:
 		"fish": _fish_cast()
 		"farm_shop": open_sheet("ร้านเมล็ดพันธุ์และอาหารสัตว์", _build_shop_items.bind(["seed_spinach", "seed_tomato", "seed_carrot", "seed_corn", "fertilizer", "pesticide", "cleaner", "feed_chicken", "feed_pig", "feed_cow", "feed_dog", "medicine"]))
 		"pen": open_sheet("คอกสัตว์", _build_pen, true)
-		"cakeshop": open_sheet("ร้านเค้ก", _build_shop_items.bind(["food_candy", "food_croissant", "food_cake", "food_bubble_tea"]))
-		"bakery": open_sheet("ร้านเบเกอรี่", _build_shop_items.bind(["food_candy", "food_bread", "food_banana_fried", "food_croissant", "food_cake"]))
-		"icecream": open_sheet("ร้านไอศกรีมและเครื่องดื่ม", _build_shop_items.bind(["food_meatball", "food_bubble_tea", "food_icecream"]))
-		"restaurant": open_sheet("ร้านอาหาร", _build_shop_items.bind(["food_sticky_pork", "food_chicken_rice", "food_pad_thai", "food_pizza", "food_steak"]))
+		"bakery": open_sheet("ร้านขนมและของหวาน", _build_shop_items.bind(["food_candy", "food_bread", "food_banana_fried", "food_bubble_tea", "food_icecream", "food_croissant", "food_cake"]))
+		"restaurant": open_sheet("ร้านอาหาร", _build_shop_items.bind(["food_meatball", "food_sticky_pork", "food_chicken_rice", "food_pad_thai", "food_pizza", "food_steak"]))
 		"house": open_sheet("บ้านของฉัน", _build_house)
 
 func _bench() -> void:
@@ -674,6 +690,7 @@ func _build_report(box: Control) -> void:
 	e.text = _report_text
 	e.custom_minimum_size = Vector2(260, 24)
 	e.text_changed.connect(func(t): _report_text = t)
+	WebInput.attach(e)
 	box.add_child(e)
 	var b := _text_button("ส่งให้ทีมงาน", _send_report)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -957,7 +974,7 @@ var _farm_sel := -1
 var _tool_btns := {}
 
 ## [id, name, item whose icon the tile shows ("" = its own generated icon ui_glyph_<id>)]
-const TOOLS := [["look", "ดู", ""], ["plant", "ปลูก", "seed_spinach"], ["water", "รดน้ำ", ""], ["spray", "ฆ่าแมลง", "pesticide"],
+const TOOLS := [["look", "แตะอัตโนมัติ", ""], ["plant", "ปลูก", "seed_spinach"], ["water", "รดน้ำ", ""], ["spray", "ฆ่าแมลง", "pesticide"],
 	["clean", "ล้างพิษ", "cleaner"], ["fert", "ใส่ปุ๋ย", "fertilizer"], ["harvest", "เก็บ", ""]]
 
 func _build_farm_bar() -> void:
@@ -988,7 +1005,11 @@ func _build_farm_bar() -> void:
 		_tool_btns[id] = b
 	h.add_child(_tile("all", _farm_all, "ทำทุกแปลง"))
 	h.add_child(_tile("plot", ask_buy_plot, "ซื้อแปลง"))
-	farm_info = _outlined(Label.new(), 10, "#ffffff")
+	var help := _text_button("?", open_farm_help)       # how farming works, any time
+	help.custom_minimum_size = Vector2(30, TILE)
+	help.add_theme_font_size_override("font_size", Prefs.fs(15))
+	h.add_child(help)
+	farm_info = _outlined(Label.new(), 12, "#ffffff")
 	farm_info.custom_minimum_size.x = 300
 	farm_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	farm_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1010,6 +1031,7 @@ func farm_tap(i: int) -> void:
 
 func _apply_tool(i: int) -> void:
 	match farm_tool:
+		"look": _auto_tap(i)
 		"plant": Game.plant(i, seed_crop); Sfx.play("plant")
 		"water": Game.water(i); Sfx.play("water", -4.0)
 		"spray": Game.spray(i)
@@ -1026,9 +1048,78 @@ func _apply_tool(i: int) -> void:
 				Game.clear_plot(i)
 				show_toast("ถอนผักที่ตายแล้วออก")
 
+## the easy way (the default tool): tap a plot and the game does what that plot needs right now
+func _auto_tap(i: int) -> void:
+	var p: Dictionary = Game.plots[i]
+	if p.crop == "":
+		var sd := seed_crop if Game.count("seed_" + seed_crop) > 0 else _any_seed()
+		if sd == "":
+			_farm_need(Game.item_icon("seed_spinach"), "ยังไม่มีเมล็ดพันธุ์",
+				"เดินไปทางขวา ที่ร้านเมล็ดพันธุ์ (ป้ายถุงเมล็ด) กดปุ่มร้าน แล้วซื้อเมล็ด\nจากนั้นกลับมาแตะแปลงดินว่างเพื่อปลูก")
+			return
+		seed_crop = sd
+		Game.plant(i, sd)
+		Sfx.play("plant")
+		show_toast("ปลูก%sแล้ว! ผักจะโตเองตามเวลา คอยแตะรดน้ำเมื่อดินแห้ง" % Game.CROPS[sd].name)
+	elif Game.plot_ready(p):
+		var name: String = Game.CROPS[p.crop].name
+		var n := Game.harvest(i)
+		Sfx.play("harvest")
+		show_toast("เก็บ%sได้ %d (อยู่ในกระเป๋า)" % [name, n])
+	elif Game.plot_stage(p) == 4 and p.quality <= 0.0:
+		Game.clear_plot(i)
+		show_toast("ถอนผักที่ตายแล้วออก ปลูกใหม่ได้เลย")
+	elif p.toxin:
+		if Game.count("cleaner") > 0:
+			Game.clean_plot(i)
+			show_toast("ล้างสารพิษแล้ว")
+		else:
+			_farm_need(Game.item_icon("cleaner"), "แปลงนี้มีสารพิษ (สีม่วง)", "ซื้อน้ำยาล้างพิษที่ร้านเมล็ดพันธุ์ แล้วแตะแปลงนี้อีกครั้ง")
+	elif p.pests:
+		if Game.count("pesticide") > 0:
+			Game.spray(i)
+			show_toast("ฉีดยาฆ่าแมลงแล้ว")
+		else:
+			_farm_need(Game.item_icon("pesticide"), "แปลงนี้มีแมลง", "ซื้อยาฆ่าแมลงที่ร้านเมล็ดพันธุ์ แล้วแตะแปลงนี้อีกครั้ง")
+	elif p.water < 70.0:
+		Game.water(i)
+		Sfx.play("water", -4.0)
+		show_toast("รดน้ำแล้ว (ฟรี)")
+	else:
+		show_toast("%s โต %d%% รออีกหน่อยนะ" % [Game.CROPS[p.crop].name, int(p.growth)])
+
+func _any_seed() -> String:
+	for c in Game.CROPS:
+		if Game.count("seed_" + c) > 0:
+			return c
+	return ""
+
+## a clear popup that says what to do next
+func _farm_need(icon: Texture2D, title: String, what: String) -> void:
+	Sfx.play("error", -6.0)
+	open_sheet(title, func(box):
+		_row(box, _x2(icon), what)
+		var ok := _text_button("เข้าใจแล้ว", close_panels)
+		ok.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		box.add_child(ok))
+
+var _farm_help_seen := false
+func open_farm_help() -> void:
+	open_sheet("วิธีปลูกผัก", func(box):
+		_note(box, "ง่ายที่สุด: แค่แตะแปลงดิน เกมจะทำให้เองว่าต้อง ปลูก / รดน้ำ / เก็บ")
+		_row(box, Game.item_icon("seed_spinach"), "1. ซื้อเมล็ดที่ร้านเมล็ดพันธุ์ (เดินไปทางขวา ป้ายถุงเมล็ด)")
+		_row(box, Catalog.tex(S + "farm/farm_plot_dry.png"), "2. แตะแปลงดินว่าง = ปลูก")
+		_row(box, Catalog.ui("ui_glyph_water_normal"), "3. ดินแห้ง แตะแปลง = รดน้ำ (ฟรี)")
+		_row(box, Game.item_icon("pesticide"), "4. มีแมลง / สารพิษสีม่วง แตะแปลง = ใช้ยา (ซื้อที่ร้าน)")
+		_row(box, Catalog.ui("ui_glyph_harvest_normal"), "5. ผักโตเต็มที่ แตะ = เก็บ ผักไปอยู่ในกระเป๋า กินหรือขายได้")
+		_row(box, Catalog.ui("ui_glyph_all_normal"), "ปุ่มด้านบน: เลือกเครื่องมือเอง แล้วกดดาวเพื่อทำทุกแปลงทีเดียว")
+		var ok := _text_button("เข้าใจแล้ว เริ่มปลูก!", close_panels)
+		ok.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		box.add_child(ok))
+
 func _farm_all() -> void:
 	if farm_tool == "look":
-		show_toast("เลือกเครื่องมือก่อน แล้วกดทำทุกแปลง")
+		show_toast("เลือกเครื่องมือด้านบนก่อน (เช่น รดน้ำ) แล้วกดดาวเพื่อทำทุกแปลง")
 		return
 	var total := 0
 	for i in Game.plots.size():
@@ -1057,7 +1148,7 @@ func _build_buy_plot(box: Control) -> void:
 func _update_farm_info() -> void:
 	if farm_info == null:
 		return
-	var tips := {"look": "แตะแปลงเพื่อดูข้อมูล", "plant": "แตะแปลงว่างเพื่อปลูก", "water": "แตะแปลงเพื่อรดน้ำ (ฟรี)",
+	var tips := {"look": "แตะแปลงได้เลย เกมจะปลูก / รดน้ำ / เก็บให้เอง", "plant": "แตะแปลงว่างเพื่อปลูก", "water": "แตะแปลงเพื่อรดน้ำ (ฟรี)",
 		"spray": "แตะแปลงที่มีแมลง (ใช้ยาฆ่าแมลง)", "clean": "แตะแปลงที่มีสารพิษสีม่วง", "fert": "ใส่ปุ๋ยให้โตเร็วขึ้น 1.5 เท่า", "harvest": "แตะผักที่โตเต็มที่"}
 	var t: String = tips.get(farm_tool, "")
 	if _farm_sel >= 0 and _farm_sel < Game.plots.size():
@@ -1296,9 +1387,16 @@ func _build_jail_box() -> void:
 	chrome.add_child(jail_box)
 	var l := _outlined(Label.new(), 12, "#ff7b8a")
 	jail_box.add_child(l)
-	var note := _outlined(Label.new(), 10, "#ffffff")
-	note.text = "เดินไปเก็บขยะ ชิ้นละ -%d\nต่อยกันในกรงได้ แต่ไม่ช่วยให้ออก" % int(Game.AGGRO_PER_TRASH)
+	var note := _outlined(Label.new(), 11, "#ffffff")
 	jail_box.add_child(note)
+	# the way out: a big button to the park to pick up trash (back in the cage after, free 10 s later)
+	_service_btn = _text_button("ไปบำเพ็ญประโยชน์ (เก็บขยะ)", func(): main.start_service())
+	_service_btn.custom_minimum_size = Vector2(0, 44)
+	_service_btn.add_theme_font_size_override("font_size", Prefs.fs(14))
+	_service_btn.add_theme_color_override("font_color", Color("#a8304a"))
+	_service_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_service_btn.visible = false
+	action_box.add_child(_service_btn)
 	_bail_btn = _text_button("ประกันตัว %d ทอง" % Game.BAIL_GOLD, Game.pay_bail)
 	_bail_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_bail_btn.visible = false
@@ -1491,15 +1589,20 @@ func _panel(w: int, h: int) -> NinePatchRect:
 # ================================================================ chat / emote
 
 func _open_chat() -> void:
-	chat_edit.visible = not chat_edit.visible
-	if chat_edit.visible:
+	if WebInput.available():
+		if WebInput.is_open():
+			WebInput.close()
+		else:
+			WebInput.ask("", 60, "ส่ง", "พิมพ์ข้อความ...", true, func(t: String) -> void: main.player_say(t))
+		return
+	chat_bar.visible = not chat_bar.visible
+	if chat_bar.visible:
 		chat_edit.grab_focus()
 
 func _send_chat(t: String) -> void:
 	main.player_say(t)
 	chat_edit.text = ""
-	chat_edit.release_focus()
-	chat_edit.visible = false
+	chat_edit.grab_focus()            # stay open for the next line, like the chat of any big game
 
 func _toggle_emotes() -> void:
 	emote_box.visible = not emote_box.visible
@@ -1533,6 +1636,7 @@ func _build_wardrobe() -> Control:
 	_name_edit.max_length = 16
 	_name_edit.placeholder_text = "ชื่อ"
 	_name_edit.text_changed.connect(func(t): main.player.display_name = t; _preview.display_name = t)
+	WebInput.attach(_name_edit)
 	p.add_child(_name_edit)
 	var holder := Control.new()
 	holder.position = Vector2(62, 188)
@@ -1796,7 +1900,7 @@ func _open_map() -> void:
 		map_panel.visible = false
 		return
 	if Game.is_jailed():
-		show_toast("ติดกรงอยู่ เก็บขยะให้ครบหรือประกันตัวก่อน")
+		show_toast("ติดกรงอยู่ กดไปบำเพ็ญประโยชน์ หรือประกันตัวก่อน")
 		return
 	var portrait: bool = main.is_portrait()
 	var cols := 2 if portrait else 3

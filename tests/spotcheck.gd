@@ -16,7 +16,7 @@ func _run() -> void:
 	for z in ["downtown", "park", "fishing", "farm", "vip", "suburb", "plaza"]:
 		main.travel(z)
 		await get_tree().create_timer(1.0).timeout
-		var period: int = main.ZONES[z].get("period", 640)
+		var period: int = main.world_w
 		for sp in main.ZONES[z].spots:
 			for k in (1 if sp.size() > 3 else main.world_w / period):
 				main.hud.close_panels()

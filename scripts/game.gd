@@ -86,7 +86,7 @@ const CROPS := {
 	"corn": {"name": "ข้าวโพด", "hours": 5.0, "yield": 9},
 }
 const PLOTS_START := 6
-const PLOTS_MAX := 48
+const PLOTS_MAX := 28
 const STORAGE_MAX := 32000
 const QUALITY_MIN_FULL := 10.0      # below this the harvest is only 1
 
@@ -562,14 +562,23 @@ func record_brawl() -> bool:
 		return true
 	return false
 
-## community service: one piece of trash picked up in jail
+## community service: one piece of trash picked up in the park (the trip out of the cage)
 func pick_trash() -> void:
 	aggression = maxf(0.0, aggression - AGGRO_PER_TRASH)
 	changed.emit()
+
+## pieces of trash still needed to come down to the release level
+func trash_needed() -> int:
+	return maxi(0, ceili((aggression - AGGRO_RELEASE) / AGGRO_PER_TRASH))
+
+## back in the cage after the service and the 10 second wait: free if the aggression came down enough
+func try_release() -> bool:
 	if jailed and aggression <= AGGRO_RELEASE:
 		jailed = false
 		toast.emit("บำเพ็ญประโยชน์ครบแล้ว ได้ออกจากกรง!")
 		jail_changed.emit()
+		return true
+	return false
 
 func pay_bail() -> void:
 	if jailed and pay("gold", BAIL_GOLD):
@@ -761,6 +770,8 @@ func apply_save(d: Dictionary) -> void:
 	acquaint = d.get("acquaint", {})
 	storage = d.get("storage", storage)
 	plots = d.get("plots", plots)
+	if plots.size() > PLOTS_MAX:      # the farm got smaller (one screen wide): keep the first ones
+		plots.resize(PLOTS_MAX)
 	pen_dirt = d.get("pen_dirt", pen_dirt)
 	animals = d.get("animals", [])
 	lotto_tickets = d.get("lotto", [])

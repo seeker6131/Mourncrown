@@ -6,12 +6,15 @@ const S := "res://assets/sprites/"
 const GROUND_TOP := 213          # top of the walkable ground (ground tiles are 147 px tall, bottom of a 360 px screen)
 const WALK_MIN_Y := 222
 const WALK_MAX_Y := 302         # default; each zone sets its own walk_max (the back of the kerb)
-var _trash: Array[Sprite2D] = []   # community service in jail
+var _trash: Array[Sprite2D] = []   # community service: trash to pick up in the park
+var serving := false               # jailed, out on community service in the park
+var release_at := 0                # msec: back in the cage after service, free at this time (0 = not waiting)
+const RELEASE_WAIT := 10.0         # seconds in the cage after the service before the door opens
 var started := false          # false while the start screen is up
 var start_screen: CanvasLayer
 var _edge_armed := true      # walking into the left/right edge opens the map picker once
 var walk_max := WALK_MAX_Y
-var world_w := 1280            # most zones are two 640 px screens wide (the plaza is four)
+var world_w := 640             # a zone is exactly its backdrop: one 640 px picture, never repeated (the plaza is 1280)
 const SPEED := 70.0
 
 const NPC_NAMES := ["มะปราง", "ต้นกล้า", "ข้าวปั้น", "น้ำหวาน", "บอส", "ใบเตย", "ฟ้าใส", "โอ๊ต", "ขนมจีน", "ปลาทู", "แพรวา", "ภูผา"]
@@ -33,7 +36,7 @@ const LINES := {
 const ZONES := {
 	"downtown": {"name": "ใจกลางเมือง", "main": "zones/zone_downtown_main.png", "ground": "zones/zone_downtown_ground.png", "sky": "#79a7d8", "far": false, "npcs": 6,
 		"walk_max": 312, "fore_y": 322,
-		"spots": [[100, "shop_clothes", "ร้านเสื้อผ้า"], [247, "atm", "ธนาคาร (ATM)"], [422, "salon", "ร้านทำผม"], [515, "cakeshop", "ร้านเค้ก"], [592, "bus", "ป้ายรถเมล์"]]},
+		"spots": [[100, "shop_clothes", "ร้านเสื้อผ้า"], [247, "atm", "ธนาคาร (ATM)"], [422, "salon", "ร้านทำผม"]]},
 	"park": {"name": "สวนสาธารณะ", "main": "zones/zone_park_main.png", "ground": "zones/zone_park_ground.png", "sky": "#7ba3da", "far": false, "npcs": 4,
 		"walk_max": 310, "fore_y": 342,
 		"spots": [[146, "lotto", "ร้านหวย"], [515, "ox", "โต๊ะ OX"], [590, "bench", "ม้านั่ง"]]},
@@ -42,7 +45,7 @@ const ZONES := {
 		"spots": [[134, "bait_shop", "ร้านเหยื่อ"]]},
 	"farm": {"name": "ฟาร์ม", "main": "zones/zone_farm_main.png", "ground": "zones/zone_farm_ground.png", "sky": "#7aa4df", "far": false, "npcs": 1,
 		"walk_max": 302,
-		"spots": [[552, "farm_shop", "ร้านเมล็ดพันธุ์"], [1000, "pen", "คอกสัตว์", "once"]]},
+		"spots": [[592, "farm_shop", "ร้านเมล็ดพันธุ์"], [470, "pen", "คอกสัตว์"]]},
 	"vip": {"name": "ย่านหรู VIP", "main": "zones/zone_vip_main.png", "ground": "zones/zone_vip_ground.png", "sky": "#7fa2d5", "far": false, "npcs": 2,
 		"walk_max": 312, "fore_y": 325,
 		"spots": [[138, "vip_shop", "บูติก VIP"]]},
@@ -57,11 +60,11 @@ const ZONES := {
 		"spots": []},
 	# the big meeting place: four screens wide so a crowd of 100 has room
 	"plaza": {"name": "ลานกลางเมือง", "main": "zones/zone_plaza_main.png", "ground": "zones/zone_plaza_ground.png", "sky": "#74aae0", "far": false, "npcs": 8,
-		"walk_max": 312, "fore_y": 325, "w": 2560, "period": 1280,
-		"spots": [[70, "bench", "โต๊ะนั่งเล่น"], [238, "bench", "โต๊ะนั่งเล่น"], [455, "bench", "นั่งริมน้ำพุ"], [756, "bench", "ดูเวที"], [890, "bakery", "ร้านเบเกอรี่"], [1053, "icecream", "ร้านไอศกรีม"], [1170, "restaurant", "ร้านอาหาร"]]},
+		"walk_max": 312, "fore_y": 325, "w": 1280,
+		"spots": [[70, "bench", "โต๊ะนั่งเล่น"], [238, "bench", "โต๊ะนั่งเล่น"], [455, "bench", "นั่งริมน้ำพุ"], [756, "bench", "ดูเวที"], [890, "bakery", "ร้านขนมและของหวาน"], [1170, "restaurant", "ร้านอาหาร"]]},
 }
 ## the generated sign shown over the place for each action (ui_sign_<id>); benches have none
-const SIGNS := {"shop_clothes": "clothes", "atm": "atm", "salon": "salon", "cakeshop": "bakery", "bakery": "bakery",
+const SIGNS := {"shop_clothes": "clothes", "atm": "atm", "salon": "salon", "bakery": "bakery",
 	"icecream": "icecream", "restaurant": "restaurant", "lotto": "lotto", "ox": "ox", "bait_shop": "bait",
 	"farm_shop": "farmshop", "pen": "pen", "vip_shop": "vip", "house": "house", "bus": "bus"}
 const NO_HANGING_SIGN := ["bus"]   # the bus stops already have their own sign drawn on the shelter
@@ -75,8 +78,8 @@ const PLOT_X0 := 30
 const PLOT_Y0 := 234
 const PLOT_DX := 48
 const PLOT_DY := 20
-const PLOT_COLS := 12
-const PEN_RECT := Rect2(780, 238, 440, 58)
+const PLOT_COLS := 7                      # 7 x 4 plots on the left, the animal pen on the right
+const PEN_RECT := Rect2(398, 246, 140, 50)
 
 var zone := "downtown"
 var player: Avatar
@@ -228,8 +231,8 @@ func travel(to: String) -> void:
 		hud.show_toast("เป็นลมอยู่ ไปไหนไม่ได้")
 		return
 	_pending_foe = null
-	if Game.is_jailed() and to != "jail":
-		hud.show_toast("ติดกรงอยู่ เก็บขยะให้ครบหรือประกันตัวก่อน")
+	if Game.is_jailed() and to != "jail" and not (serving and to == SERVICE_ZONE):
+		hud.show_toast("ติดกรงอยู่ กดไปบำเพ็ญประโยชน์ หรือประกันตัวก่อน")
 		return
 	if to == "vip" and not Game.vip_pass and Game.charm() < Game.VIP_CHARM:
 		hud.open_vip_gate()
@@ -265,8 +268,9 @@ func _build_zone(z: String) -> void:
 	RenderingServer.set_default_clear_color(Color(d.sky))
 
 	walk_max = d.get("walk_max", WALK_MAX_Y)
-	world_w = d.get("w", 1280)
+	world_w = d.get("w", 640)
 	cam.limit_right = world_w
+	_fit_zoom()
 	# depth, back to front: far skyline → mid row (back buildings, tree line, sea) → main row → floor
 	# → foreground at the kerb, drawn over the characters
 	if d.far:
@@ -299,9 +303,10 @@ func _build_zone(z: String) -> void:
 	if z == "farm":
 		_build_farm()
 	_trash.clear()
-	if z == "jail":
-		for i in 4:
+	if serving and z == SERVICE_ZONE:
+		for i in maxi(1, Game.trash_needed()):
 			_spawn_trash()
+	if z == "jail":
 		var bars := Catalog.tex(S + "zones/zone_jail_bars.png")
 		var p := Parallax2D.new()
 		p.repeat_size = Vector2(bars.get_width() * 3, 0)   # a pair of bars every 144 px, room to see between
@@ -315,7 +320,7 @@ func _build_zone(z: String) -> void:
 		front.add_child(p)
 
 	player.position = Vector2(330, 262)
-	player.tag = "ผู้ต้องหา" if z == "jail" else ("ทีมงาน" if Net.is_dev else "")
+	player.tag = "ผู้ต้องหา" if (z == "jail" or serving) else ("ทีมงาน" if Net.is_dev else "")
 	target = null
 	for i in d.npcs:
 		var n := Avatar.new()
@@ -324,7 +329,7 @@ func _build_zone(z: String) -> void:
 		n.setup(sx, Catalog.random_outfit(sx), NPC_NAMES.pick_random(), Catalog.HAIR_TINTS.pick_random() if randf() < 0.3 else Color.WHITE)
 		n.position = Vector2(randf_range(60, world_w - 60), randf_range(WALK_MIN_Y, walk_max))
 		if z == "farm":
-			n.position.x = randf_range(630, 770)
+			n.position.x = randf_range(372, 392)
 		if z == "jail":
 			n.position.x = player.position.x + 50
 		n.set_meta("target", n.position)
@@ -343,7 +348,7 @@ func _add_exit_arrows() -> void:
 	for n in front.get_children():
 		if n.has_meta("exit_arrow"):
 			n.queue_free()
-	if zone == "jail" or not Game.onboarded:
+	if zone == "jail" or serving or not Game.onboarded:
 		return
 	var tex := Catalog.ui("ui_arrow_normal")
 	for right in ([true] if zone == "immigration" else [false, true]):
@@ -478,7 +483,7 @@ var _signs := []
 
 func _add_signs(d: Dictionary) -> void:
 	_signs.clear()
-	var period: int = d.get("period", 640)
+	var period: int = world_w
 	for sp in d.spots:
 		if not SIGNS.has(sp[1]) or sp[1] in NO_HANGING_SIGN:
 			continue
@@ -643,8 +648,11 @@ func _physics_process(delta: float) -> void:
 	cam.position = Vector2(round(player.position.x), round(minf(360.0 - half, maxf(half, player.position.y - 40.0)) if half < 180.0 else 360.0 - half))
 	_check_spot()
 	_update_peers(delta)
-	if zone == "jail":
+	if serving:
 		_check_trash()
+	if release_at > 0 and zone == "jail" and Time.get_ticks_msec() >= release_at:
+		release_at = 0
+		Game.try_release()
 	_compliment_cd -= delta
 	_chat_cd -= delta
 	_names_cd -= delta
@@ -676,7 +684,7 @@ func _update_names() -> void:
 func _check_spot() -> void:
 	var best := []
 	var bd := 56.0
-	var period: int = ZONES[zone].get("period", 640)
+	var period: int = world_w
 	for sp in ZONES[zone].spots:
 		for k in (1 if sp.size() > 3 else world_w / period):
 			var x: float = sp[0] + k * period
@@ -724,7 +732,7 @@ func _update_player(delta: float) -> void:
 		player.set_motion(_dir_of(v), true)
 		# walk into the left or right edge of the zone: pick where to go
 		var at_edge := (player.position.x <= 16 and v.x < 0) or (player.position.x >= world_w - 16 and v.x > 0)
-		if at_edge and _edge_armed and zone != "jail":
+		if at_edge and _edge_armed and zone != "jail" and not serving:
 			_edge_armed = false
 			target = null
 			hud.open_zone_picker()
@@ -1006,22 +1014,45 @@ func _spawn_trash() -> void:
 	floor_layer.add_child(s)
 	_trash.append(s)
 
+const SERVICE_ZONE := "park"
+
+## the jail's "community service" button: out to the park with a guard's list of trash to pick up
+func start_service() -> void:
+	if not Game.is_jailed() or serving or zone != "jail":
+		return
+	if Game.trash_needed() <= 0:
+		_wait_release()
+		return
+	serving = true
+	hud.show_toast("ไปเก็บขยะในสวน %d ชิ้น เดินไปทับขยะเพื่อเก็บ" % Game.trash_needed())
+	travel(SERVICE_ZONE)
+
 ## community service: walk over a piece of trash to pick it up
 func _check_trash() -> void:
 	for t in _trash.duplicate():
-		if is_instance_valid(t) and t.position.distance_to(player.position) < 14.0:
+		if is_instance_valid(t) and t.position.distance_to(player.position) < 16.0:
 			_trash.erase(t)
 			t.queue_free()
 			Sfx.play("harvest")
 			Game.pick_trash()
-			if Game.is_jailed():
-				hud.show_toast("เก็บขยะแล้ว ความก้าวร้าวเหลือ %d (ออกได้ที่ %d)" % [int(Game.aggression), int(Game.AGGRO_RELEASE)])
-				get_tree().create_timer(1.5).timeout.connect(func(): if zone == "jail": _spawn_trash())
+			if _trash.is_empty():
+				serving = false
+				hud.show_toast("เก็บครบแล้ว! กลับเข้ากรง รออีก %d วินาทีได้ออก" % int(RELEASE_WAIT))
+				await travel("jail")
+				_wait_release()
+			else:
+				hud.show_toast("เก็บขยะแล้ว เหลืออีก %d ชิ้น" % _trash.size())
+
+func _wait_release() -> void:
+	release_at = Time.get_ticks_msec() + int(RELEASE_WAIT * 1000.0)
 
 func _on_jail_changed() -> void:
-	if not Game.is_jailed() and zone == "jail":
-		hud.show_toast("พ้นโทษแล้ว อย่าทะเลาะอีกนะ")
-		travel("downtown")
+	if not Game.is_jailed():
+		serving = false
+		release_at = 0
+		if zone == "jail" or zone == SERVICE_ZONE:
+			hud.show_toast("พ้นโทษแล้ว อย่าทะเลาะอีกนะ")
+			travel("downtown")
 
 func save_player() -> void:
 	Game.player = {"sex": player.sex, "outfit": player.outfit.duplicate(), "name": player.display_name,
@@ -1104,6 +1135,7 @@ func _on_window_resized() -> void:
 	cam.zoom = Vector2(z, z)
 	if pinch_zoom > 0.0:
 		_set_zoom(pinch_zoom)
+	_fit_zoom()
 
 # ================================================================ free zoom: two-finger pinch, mouse wheel, trackpad
 
@@ -1116,7 +1148,14 @@ var pinching := false
 
 ## the farthest out you may zoom: the whole street height still fills the screen
 func _zoom_min() -> float:
-	return get_viewport().get_visible_rect().size.y / 360.0
+	# ... and the screen never shows more than the zone is wide (no repeated buildings, no empty sky)
+	var vs := get_viewport().get_visible_rect().size
+	return maxf(vs.y / 360.0, vs.x / float(world_w))
+
+## after a resize or a zone change: keep the zoom inside what this zone allows
+func _fit_zoom() -> void:
+	if cam.zoom.x < _zoom_min():
+		cam.zoom = Vector2(_zoom_min(), _zoom_min())
 
 func _set_zoom(z: float) -> void:
 	z = clampf(z, _zoom_min(), ZOOM_MAX)
