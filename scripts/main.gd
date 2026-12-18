@@ -27,11 +27,13 @@ const LINES := {
 	"plaza": ["มาเจอกันที่น้ำพุนะ", "ใครขึ้นเวทีบ้าง", "ชุดนี้สวยมั้ย", "นัดเพื่อนไว้ตรงนี้", "วันนี้คนเยอะจัง"],
 }
 
-## each zone: textures, sky colour, NPC count and the spots the player can use (x positions inside one 640 screen)
+## each zone: textures, sky colour, NPC count and the spots the player can use: [x, action, name] with x inside
+## one 640 screen (the backdrop repeats, so the spot does too), or [x, action, name, "once"] for one place only.
+## Each spot sits in front of the building drawn for it; its generated sign hangs there (SIGNS).
 const ZONES := {
 	"downtown": {"name": "ใจกลางเมือง", "main": "zones/zone_downtown_main.png", "ground": "zones/zone_downtown_ground.png", "sky": "#79a7d8", "far": false, "npcs": 6,
 		"walk_max": 312, "fore_y": 322,
-		"spots": [[86, "shop_clothes", "ร้านเสื้อผ้า"], [246, "atm", "ธนาคาร (ATM)"], [356, "salon", "ร้านทำผม"], [548, "bus", "ป้ายรถเมล์"]]},
+		"spots": [[100, "shop_clothes", "ร้านเสื้อผ้า"], [247, "atm", "ธนาคาร (ATM)"], [422, "salon", "ร้านทำผม"], [515, "cakeshop", "ร้านเค้ก"], [592, "bus", "ป้ายรถเมล์"]]},
 	"park": {"name": "สวนสาธารณะ", "main": "zones/zone_park_main.png", "ground": "zones/zone_park_ground.png", "sky": "#7ba3da", "far": false, "npcs": 4,
 		"walk_max": 310, "fore_y": 342,
 		"spots": [[146, "lotto", "ร้านหวย"], [515, "ox", "โต๊ะ OX"], [590, "bench", "ม้านั่ง"]]},
@@ -40,7 +42,7 @@ const ZONES := {
 		"spots": [[134, "bait_shop", "ร้านเหยื่อ"]]},
 	"farm": {"name": "ฟาร์ม", "main": "zones/zone_farm_main.png", "ground": "zones/zone_farm_ground.png", "sky": "#7aa4df", "far": false, "npcs": 1,
 		"walk_max": 302,
-		"spots": [[552, "farm_shop", "ร้านเมล็ดพันธุ์"], [425, "pen", "คอกสัตว์"]]},
+		"spots": [[552, "farm_shop", "ร้านเมล็ดพันธุ์"], [1000, "pen", "คอกสัตว์", "once"]]},
 	"vip": {"name": "ย่านหรู VIP", "main": "zones/zone_vip_main.png", "ground": "zones/zone_vip_ground.png", "sky": "#7fa2d5", "far": false, "npcs": 2,
 		"walk_max": 312, "fore_y": 325,
 		"spots": [[138, "vip_shop", "บูติก VIP"]]},
@@ -58,6 +60,14 @@ const ZONES := {
 		"walk_max": 312, "fore_y": 325, "w": 2560, "period": 1280,
 		"spots": [[70, "bench", "โต๊ะนั่งเล่น"], [238, "bench", "โต๊ะนั่งเล่น"], [455, "bench", "นั่งริมน้ำพุ"], [756, "bench", "ดูเวที"], [890, "bakery", "ร้านเบเกอรี่"], [1053, "icecream", "ร้านไอศกรีม"], [1170, "restaurant", "ร้านอาหาร"]]},
 }
+## the generated sign shown over the place for each action (ui_sign_<id>); benches have none
+const SIGNS := {"shop_clothes": "clothes", "atm": "atm", "salon": "salon", "cakeshop": "bakery", "bakery": "bakery",
+	"icecream": "icecream", "restaurant": "restaurant", "lotto": "lotto", "ox": "ox", "bait_shop": "bait",
+	"farm_shop": "farmshop", "pen": "pen", "vip_shop": "vip", "house": "house", "bus": "bus"}
+const NO_HANGING_SIGN := ["bus"]   # the bus stops already have their own sign drawn on the shelter
+const SIGN_Y := 98            # signs hang at awning height, well above the heads of people in the street
+const SIGN_Y_AT := {"lotto": 146, "ox": 168, "pen": 196}   # places out in the open: just over the stall / table / fence
+
 const MAP_ZONE := {"zone_downtown": "downtown", "zone_park": "park", "zone_fishing": "fishing", "zone_farm": "farm", "zone_vip": "vip", "zone_suburb": "suburb"}
 
 # farm layout
@@ -268,6 +278,7 @@ func _build_zone(z: String) -> void:
 	if z == "fishing":
 		_add_fish_jumper()
 		_add_sea_waves()
+	_add_signs(d)
 	var g := Catalog.tex(S + d.ground)
 	_add_layer(g, Vector2(1, 1), GROUND_TOP + g.get_height())
 	if z == "fishing":
@@ -461,6 +472,36 @@ func _add_layer(t: Texture2D, scroll: Vector2, bottom_y: int, parent: Node = nul
 	p.add_child(s)
 	(parent if parent else bg).add_child(p)
 
+## a small sign over every shop / place, so you can see from afar what each building is for;
+## it bobs gently and grows a little while you stand in front of it
+var _signs := []
+
+func _add_signs(d: Dictionary) -> void:
+	_signs.clear()
+	var period: int = d.get("period", 640)
+	for sp in d.spots:
+		if not SIGNS.has(sp[1]) or sp[1] in NO_HANGING_SIGN:
+			continue
+		var t: Texture2D = Catalog.ui("ui_sign_" + SIGNS[sp[1]])
+		if t == null:
+			continue
+		for k in (1 if sp.size() > 3 else world_w / period):
+			var s := Sprite2D.new()
+			s.texture = t
+			s.position = Vector2(sp[0] + k * period, SIGN_Y_AT.get(sp[1], SIGN_Y))
+			s.set_meta("spot", sp)
+			bg.add_child(s)
+			var tw := s.create_tween().set_loops()
+			tw.tween_property(s, "offset:y", -2.0, 0.9).set_trans(Tween.TRANS_SINE)
+			tw.tween_property(s, "offset:y", 0.0, 0.9).set_trans(Tween.TRANS_SINE)
+			_signs.append(s)
+
+func _light_signs() -> void:
+	for s: Sprite2D in _signs:
+		if is_instance_valid(s):
+			var near: bool = spot == s.get_meta("spot") and absf(player.position.x - s.position.x) < 60.0
+			s.scale = Vector2(1.25, 1.25) if near else Vector2.ONE
+
 func zone_name() -> String:
 	return ZONES[zone].name
 
@@ -637,7 +678,7 @@ func _check_spot() -> void:
 	var bd := 56.0
 	var period: int = ZONES[zone].get("period", 640)
 	for sp in ZONES[zone].spots:
-		for k in world_w / period:
+		for k in (1 if sp.size() > 3 else world_w / period):
 			var x: float = sp[0] + k * period
 			var dd: float = abs(player.position.x - x)
 			if dd < bd:
@@ -648,6 +689,7 @@ func _check_spot() -> void:
 	if best != spot:
 		spot = best
 		hud.on_spot_changed(spot)
+		_light_signs()
 
 func _update_player(delta: float) -> void:
 	if brawling or fishing or not started or Game.fainted:

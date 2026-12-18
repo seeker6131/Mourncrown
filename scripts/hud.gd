@@ -29,7 +29,6 @@ var farm_info: Label
 var fish_box: Control
 var jail_box: Control
 var _preview: Avatar
-var _ward_labels := {}
 var _name_edit: LineEdit
 var _sheet_title: Label
 var _sheet_rows: VBoxContainer
@@ -102,14 +101,16 @@ func _ready() -> void:
 	bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	bar.offset_right = -4
 	bar.offset_bottom = -4
-	bar.add_theme_constant_override("separation", 1)
+	bar.add_theme_constant_override("separation", 2)
 	chrome.add_child(bar)
-	bar.add_child(_icon_button("chat", _open_chat))
-	bar.add_child(_icon_button("emote", _toggle_emotes))
-	bar.add_child(_icon_button("friends", open_friends))
-	bar.add_child(_icon_button("bag", open_bag))
-	bar.add_child(_icon_button("map", _open_map))
-	bar.add_child(_icon_button("settings", open_settings))
+	# one matching tile per button (generated frame + generated icon), small so the street stays in view
+	bar.add_child(_tile("chat", _open_chat, "แชท"))
+	bar.add_child(_tile("emote", _toggle_emotes, "อีโมต"))
+	bar.add_child(_tile("wardrobe", _open_wardrobe, "แต่งตัว"))
+	bar.add_child(_tile("friends", open_friends, "เพื่อน"))
+	bar.add_child(_tile("bag", open_bag, "กระเป๋า"))
+	bar.add_child(_tile("map", _open_map, "แผนที่"))
+	bar.add_child(_tile("settings", open_settings, "ตั้งค่า"))
 
 	# --- floating walk stick: the whole left half of the screen, behind every other control ---
 	joystick = Joystick.new()
@@ -126,16 +127,17 @@ func _ready() -> void:
 	action_box.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	action_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	action_box.offset_right = -6
-	action_box.offset_bottom = -56
+	action_box.offset_bottom = -46
 	action_box.alignment = BoxContainer.ALIGNMENT_END
 	action_box.add_theme_constant_override("separation", 3)
 	chrome.add_child(action_box)
-	var dress := _text_button("แต่งตัว", _open_wardrobe)
-	dress.size_flags_horizontal = Control.SIZE_SHRINK_END
-	action_box.add_child(dress)
+	# the big place button: the place's own sign, its name, big enough to hit with a thumb
 	spot_btn = _text_button("", use_spot)
+	spot_btn.custom_minimum_size = Vector2(0, 44)
+	spot_btn.add_theme_font_size_override("font_size", Prefs.fs(14))
+	spot_btn.add_theme_constant_override("h_separation", 6)
+	spot_btn.add_theme_constant_override("icon_max_width", 32)
 	spot_btn.add_theme_color_override("font_color", Color("#a8304a"))
-	spot_btn.add_theme_font_size_override("font_size", Prefs.fs(13))
 	spot_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
 	spot_btn.visible = false
 	action_box.add_child(spot_btn)
@@ -384,13 +386,15 @@ func on_spot_changed(sp: Array) -> void:
 	# the fishing pier has its own big buttons (cast / pull / sell)
 	spot_btn.visible = not sp.is_empty() and sp[1] != "fish"
 	if not sp.is_empty():
-		spot_btn.text = sp[2] + " (E)"
+		# on a phone there is no E key: the hint only makes sense with a keyboard
+		spot_btn.text = sp[2] + ("" if DisplayServer.is_touchscreen_available() else " (E)")
+		spot_btn.icon = Catalog.ui("ui_sign_" + main.SIGNS[sp[1]]) if main.SIGNS.has(sp[1]) else null
 
 func use_spot() -> void:
 	var sp: Array = main.spot
 	if sp.is_empty():
 		return
-	if sp[1] in ["shop_clothes", "salon", "vip_shop", "bait_shop", "farm_shop"]:
+	if sp[1] in ["shop_clothes", "salon", "vip_shop", "bait_shop", "farm_shop", "cakeshop", "bakery", "icecream", "restaurant"]:
 		Sfx.play("shop", -6.0)
 	match sp[1]:
 		"shop_clothes": open_sheet("ร้านเสื้อผ้า (เหรียญ)", _build_clothes_shop.bind(["top", "bottom", "shoes", "hat", "glasses", "back", "bubble"], false))
@@ -407,6 +411,7 @@ func use_spot() -> void:
 		"fish": _fish_cast()
 		"farm_shop": open_sheet("ร้านเมล็ดพันธุ์และอาหารสัตว์", _build_shop_items.bind(["seed_spinach", "seed_tomato", "seed_carrot", "seed_corn", "fertilizer", "pesticide", "cleaner", "feed_chicken", "feed_pig", "feed_cow", "feed_dog", "medicine"]))
 		"pen": open_sheet("คอกสัตว์", _build_pen, true)
+		"cakeshop": open_sheet("ร้านเค้ก", _build_shop_items.bind(["food_candy", "food_croissant", "food_cake", "food_bubble_tea"]))
 		"bakery": open_sheet("ร้านเบเกอรี่", _build_shop_items.bind(["food_candy", "food_bread", "food_banana_fried", "food_croissant", "food_cake"]))
 		"icecream": open_sheet("ร้านไอศกรีมและเครื่องดื่ม", _build_shop_items.bind(["food_meatball", "food_bubble_tea", "food_icecream"]))
 		"restaurant": open_sheet("ร้านอาหาร", _build_shop_items.bind(["food_sticky_pork", "food_chicken_rice", "food_pad_thai", "food_pizza", "food_steak"]))
@@ -432,7 +437,7 @@ func _build_sheet() -> NinePatchRect:
 	_sheet_title.position = Vector2(16, 10)
 	p.add_child(_sheet_title)
 	_sheet_scroll = ScrollContainer.new()
-	_sheet_scroll.scroll_deadzone = 14   # a finger tap that moves a little is still a tap (iPhone)
+	TouchScroll.attach(_sheet_scroll)   # drag the list even when the finger starts on a button
 	_sheet_scroll.position = Vector2(14, 32)
 	_sheet_scroll.size = Vector2(302, 244)
 	_sheet_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -514,6 +519,18 @@ func _header(box: Control, text: String) -> void:
 	box.add_child(l)
 
 # ================================================================ shops
+
+## a generated icon shown at exactly twice its size (sharp pixels), for big cards
+var _x2_cache := {}
+func _x2(t: Texture2D) -> Texture2D:
+	if t == null:
+		return null
+	var key := t.get_rid().get_id() if not t is AtlasTexture else hash([t.atlas.resource_path, t.region])
+	if not _x2_cache.has(key):
+		var img := t.get_image()
+		img.resize(img.get_width() * 2, img.get_height() * 2, Image.INTERPOLATE_NEAREST)
+		_x2_cache[key] = ImageTexture.create_from_image(img)
+	return _x2_cache[key]
 
 func clothes_icon(id: String, sex := "") -> Texture2D:
 	if Catalog.bubbles.has(id):
@@ -939,6 +956,7 @@ var seed_crop := "spinach"
 var _farm_sel := -1
 var _tool_btns := {}
 
+## [id, name, item whose icon the tile shows ("" = its own generated icon ui_glyph_<id>)]
 const TOOLS := [["look", "ดู", ""], ["plant", "ปลูก", "seed_spinach"], ["water", "รดน้ำ", ""], ["spray", "ฆ่าแมลง", "pesticide"],
 	["clean", "ล้างพิษ", "cleaner"], ["fert", "ใส่ปุ๋ย", "fertilizer"], ["harvest", "เก็บ", ""]]
 
@@ -952,45 +970,24 @@ func _build_farm_bar() -> void:
 	farm_bar.alignment = BoxContainer.ALIGNMENT_BEGIN
 	farm_bar.visible = false
 	chrome.add_child(farm_bar)
+	# one row of tiles: the tools, then "do every plot" and "buy a plot"; the plant tile shows the seed
+	# that will be planted (tap it again to switch seed), the line under the row names the tool
 	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 1)
+	h.add_theme_constant_override("separation", 2)
 	h.alignment = BoxContainer.ALIGNMENT_END
 	farm_bar.add_child(h)
 	for t in TOOLS:
 		var id: String = t[0]
-		var b := Button.new()
-		b.text = t[1]
-		b.toggle_mode = true
-		b.theme_type_variation = "SmallButton"
-		b.focus_mode = Control.FOCUS_NONE
-		b.pressed.connect(func(): _set_tool(id))
+		var icon = Game.item_icon(t[2]) if t[2] != "" else id
+		var b := _tile(icon, func():
+			if id == "plant" and farm_tool == "plant":
+				var ks := Game.CROPS.keys()
+				seed_crop = ks[(ks.find(seed_crop) + 1) % ks.size()]
+			_set_tool(id), t[1], true)
 		h.add_child(b)
 		_tool_btns[id] = b
-	var h2 := HBoxContainer.new()
-	h2.add_theme_constant_override("separation", 1)
-	h2.alignment = BoxContainer.ALIGNMENT_END
-	farm_bar.add_child(h2)
-	var crop_btn := Button.new()
-	crop_btn.theme_type_variation = "SmallButton"
-	crop_btn.focus_mode = Control.FOCUS_NONE
-	crop_btn.pressed.connect(func():
-		var ks := Game.CROPS.keys()
-		seed_crop = ks[(ks.find(seed_crop) + 1) % ks.size()]
-		_set_tool("plant"))
-	h2.add_child(crop_btn)
-	_tool_btns["crop"] = crop_btn
-	var all := Button.new()
-	all.text = "ทำทุกแปลง"
-	all.theme_type_variation = "SmallButton"
-	all.focus_mode = Control.FOCUS_NONE
-	all.pressed.connect(_farm_all)
-	h2.add_child(all)
-	var buy := Button.new()
-	buy.text = "ซื้อแปลง"
-	buy.theme_type_variation = "SmallButton"
-	buy.focus_mode = Control.FOCUS_NONE
-	buy.pressed.connect(ask_buy_plot)
-	h2.add_child(buy)
+	h.add_child(_tile("all", _farm_all, "ทำทุกแปลง"))
+	h.add_child(_tile("plot", ask_buy_plot, "ซื้อแปลง"))
 	farm_info = _outlined(Label.new(), 10, "#ffffff")
 	farm_info.custom_minimum_size.x = 300
 	farm_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -1001,9 +998,8 @@ func _build_farm_bar() -> void:
 func _set_tool(id: String) -> void:
 	farm_tool = id
 	for k in _tool_btns:
-		if k != "crop":
-			_tool_btns[k].button_pressed = k == id
-	_tool_btns["crop"].text = "เมล็ด: %s (%d)" % [Game.CROPS[seed_crop].name, Game.count("seed_" + seed_crop)]
+		_tool_btns[k].set_pressed_no_signal(k == id)
+	_tool_btns["plant"].icon = Game.item_icon("seed_" + seed_crop)
 	_update_farm_info()
 
 func farm_tap(i: int) -> void:
@@ -1423,6 +1419,38 @@ func _money(parent: Control, icon: String) -> Label:
 	parent.add_child(l)
 	return l
 
+## a HUD tile: the generated button frame (9-sliced to TILE px) with a generated icon on it
+## (ui_glyph_<name>_normal, or any texture); a pressed / selected tile is the same frame a little darker
+const TILE := 36
+
+func _tile(glyph, cb: Callable, tip := "", toggle := false) -> Button:
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(TILE, TILE)
+	b.icon = glyph if glyph is Texture2D else Catalog.ui("ui_glyph_%s_normal" % glyph)
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.toggle_mode = toggle
+	b.tooltip_text = tip
+	b.focus_mode = Control.FOCUS_NONE
+	var up := _tile_box(Color.WHITE, 0)
+	var down := _tile_box(Color(0.86, 0.8, 0.86), 1)
+	for st in ["normal", "hover", "focus", "disabled"]:
+		b.add_theme_stylebox_override(st, up)
+	b.add_theme_stylebox_override("pressed", down)
+	b.add_theme_stylebox_override("hover_pressed", down)
+	b.pressed.connect(cb)
+	return b
+
+func _tile_box(tint: Color, sink: int) -> StyleBoxTexture:
+	var sb := StyleBoxTexture.new()
+	sb.texture = Catalog.ui("ui_tile_normal")
+	sb.modulate_color = tint
+	for side in [SIDE_LEFT, SIDE_RIGHT, SIDE_TOP, SIDE_BOTTOM]:
+		sb.set_texture_margin(side, 9)
+		sb.set_content_margin(side, 2)
+	sb.set_content_margin(SIDE_TOP, 2 + sink)        # the icon sinks a pixel while held
+	sb.set_content_margin(SIDE_BOTTOM, 2 - sink)
+	return sb
+
 func _icon_button(name: String, cb: Callable) -> TextureButton:
 	var b := TextureButton.new()
 	b.texture_normal = Catalog.ui("ui_icon_%s_normal" % name)
@@ -1454,6 +1482,7 @@ func _panel(w: int, h: int) -> NinePatchRect:
 	p.offset_top = -h / 2
 	p.offset_bottom = h / 2
 	p.visible = false
+	p.mouse_filter = Control.MOUSE_FILTER_STOP   # a finger on the window never reaches the walk stick or the street under it
 	var close := _icon_button("close", func(): p.visible = false; main.save_player())
 	close.position = Vector2(w - 40, -6)
 	p.add_child(close)
@@ -1482,73 +1511,78 @@ func _unhandled_key_input(e: InputEvent) -> void:
 
 # ================================================================ wardrobe (only clothes you own)
 
+var _ward_slot := "top"            # the category shown in the wardrobe grid
+var _ward_tabs := {}
+var _ward_grid: GridContainer
+var _ward_info: Label
+var _ward_sex: Button
+var _ward_tint: Button
+
 func _build_wardrobe() -> Control:
+	# like the bag / a shop: the character on the left, category tabs (each shows what you wear there)
+	# and a grid of the real clothes you own on the right; tap a piece to put it on
 	var p := _panel(340, 304)
 	var title := Label.new()
-	title.text = "ตู้เสื้อผ้า (ชุดที่มี)"
+	title.text = "ตู้เสื้อผ้า"
 	title.add_theme_font_size_override("font_size", Prefs.fs(12))
 	title.position = Vector2(16, 10)
 	p.add_child(title)
+	_name_edit = LineEdit.new()
+	_name_edit.position = Vector2(12, 32)
+	_name_edit.size = Vector2(100, 20)
+	_name_edit.max_length = 16
+	_name_edit.placeholder_text = "ชื่อ"
+	_name_edit.text_changed.connect(func(t): main.player.display_name = t; _preview.display_name = t)
+	p.add_child(_name_edit)
 	var holder := Control.new()
-	holder.position = Vector2(64, 190)
+	holder.position = Vector2(62, 188)
 	holder.scale = Vector2(2, 2)
 	p.add_child(holder)
 	_preview = Avatar.new()
 	holder.add_child(_preview)
-	var rot := _text_button("หมุน", func():
+	var col := VBoxContainer.new()
+	col.position = Vector2(12, 200)
+	col.custom_minimum_size.x = 100
+	col.add_theme_constant_override("separation", 2)
+	p.add_child(col)
+	col.add_child(_text_button("หมุนตัว", func():
 		var order := ["south", "west", "north", "east"]
-		_preview.set_motion(order[(order.find(_preview.dir) + 1) % 4], false))
-	rot.position = Vector2(36, 204)
-	p.add_child(rot)
+		_preview.set_motion(order[(order.find(_preview.dir) + 1) % 4], false)))
+	_ward_sex = _text_button("", func(): _cycle("sex", 1))
+	col.add_child(_ward_sex)
+	_ward_tint = _text_button("", func(): _cycle("tint", 1))
+	col.add_child(_ward_tint)
 
-	# the rows scroll inside the window, so new slots never spill out of it
+	var tabs := GridContainer.new()
+	tabs.columns = 4
+	tabs.position = Vector2(124, 32)
+	tabs.add_theme_constant_override("h_separation", 3)
+	tabs.add_theme_constant_override("v_separation", 3)
+	p.add_child(tabs)
+	for sl in Catalog.SLOTS:
+		var slot: String = sl
+		var t := _tile("bag", func(): _ward_slot = slot; _sync_wardrobe(), Catalog.SLOT_TH[slot], true)
+		t.custom_minimum_size = Vector2(48, 36)
+		t.add_theme_constant_override("icon_max_width", 30)
+		tabs.add_child(t)
+		_ward_tabs[slot] = t
+	_ward_info = _outlined(Label.new(), 11, "#ffffff")
+	_ward_info.position = Vector2(126, 112)
+	_ward_info.size = Vector2(200, 18)
+	_ward_info.clip_text = true
+	p.add_child(_ward_info)
 	var scroll := ScrollContainer.new()
-	scroll.scroll_deadzone = 14   # a finger tap that moves a little is still a tap (iPhone)
-	scroll.position = Vector2(124, 30)
-	scroll.size = Vector2(p.size.x - 134, p.size.y - 42)
+	scroll.position = Vector2(122, 132)
+	scroll.size = Vector2(208, 160)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	p.add_child(scroll)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 0)
-	scroll.add_child(box)
-	_name_edit = LineEdit.new()
-	_name_edit.custom_minimum_size = Vector2(196, 20)
-	_name_edit.max_length = 16
-	_name_edit.text_changed.connect(func(t): main.player.display_name = t; _preview.display_name = t)
-	box.add_child(_name_edit)
-	_ward_row(box, "เพศ", "sex")
-	for s in Catalog.SLOTS:
-		_ward_row(box, Catalog.SLOT_TH[s], s)
-	_ward_row(box, "สีผม", "tint")
-	var hint := Label.new()
-	hint.text = "ซื้อชุดเพิ่มที่ร้านเสื้อผ้า ร้านทำผม และบูติก VIP"
-	hint.add_theme_color_override("font_color", Color("#5a4e5e"))
-	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint.custom_minimum_size.x = 196
-	box.add_child(hint)
+	TouchScroll.attach(scroll)   # drag the grid even when the finger starts on a piece of clothing
+	_ward_grid = GridContainer.new()
+	_ward_grid.columns = 3
+	_ward_grid.add_theme_constant_override("h_separation", 3)
+	_ward_grid.add_theme_constant_override("v_separation", 3)
+	scroll.add_child(_ward_grid)
 	return p
-
-func _ward_row(box: VBoxContainer, title: String, key: String) -> void:
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 2)
-	var t := Label.new()
-	t.text = title
-	t.custom_minimum_size.x = 58      # wide enough for the longest slot name (ผ้าคลุม/ปีก), arrows stay in one column
-	t.clip_text = true
-	h.add_child(t)
-	var lb := _text_button("<", func(): _cycle(key, -1))
-	lb.theme_type_variation = "SmallButton"
-	h.add_child(lb)
-	var v := Label.new()
-	v.custom_minimum_size.x = 92
-	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.clip_text = true
-	h.add_child(v)
-	var rb := _text_button(">", func(): _cycle(key, 1))
-	rb.theme_type_variation = "SmallButton"
-	h.add_child(rb)
-	_ward_labels[key] = v
-	box.add_child(h)
 
 func _cycle(key: String, d: int) -> void:
 	var pl: Avatar = main.player
@@ -1578,11 +1612,42 @@ func _sync_wardrobe() -> void:
 	var pl: Avatar = main.player
 	_preview.setup(pl.sex, pl.outfit, pl.display_name, pl.hair_tint)
 	_preview.refresh()
-	_ward_labels["sex"].text = "ชาย" if pl.sex == "male" else "หญิง"
-	for s in Catalog.SLOTS:
-		var it: String = pl.outfit.get(s, "")
-		_ward_labels[s].text = Catalog.item_name(it) if it != "" else "ไม่ใส่"
-	_ward_labels["tint"].text = "แบบที่ %d" % (Catalog.HAIR_TINTS.find(pl.hair_tint) + 1)
+	_ward_sex.text = "เพศ: " + ("ชาย" if pl.sex == "male" else "หญิง")
+	_ward_tint.text = "สีผม: แบบ %d" % (Catalog.HAIR_TINTS.find(pl.hair_tint) + 1)
+	# each tab shows the piece worn there (or the first one you own)
+	for sl in Catalog.SLOTS:
+		var it: String = pl.outfit.get(sl, "")
+		if it == "":
+			var own: Array = Catalog.items[pl.sex][sl].filter(func(x): return Game.owns(x))
+			it = own[0] if not own.is_empty() else ""
+		var t: Button = _ward_tabs[sl]
+		t.icon = clothes_icon(it, pl.sex) if it != "" else Catalog.ui("ui_glyph_wardrobe_normal")
+		t.modulate.a = 1.0 if pl.outfit.has(sl) else 0.6
+		t.set_pressed_no_signal(sl == _ward_slot)
+	var cur: String = pl.outfit.get(_ward_slot, "")
+	_ward_info.text = "%s: %s" % [Catalog.SLOT_TH[_ward_slot], Catalog.item_name(cur) if cur != "" else "ไม่ใส่"]
+	for c in _ward_grid.get_children():
+		c.queue_free()
+	var lst: Array = Catalog.items[pl.sex][_ward_slot].filter(func(x): return Game.owns(x))
+	if lst.size() <= 1:
+		_ward_info.text += "  (ซื้อเพิ่มที่ร้าน)"
+	if _ward_slot in Catalog.OPTIONAL:
+		lst.push_front("")   # "" = take it off
+	for id in lst:
+		var item: String = id
+		var icon: Texture2D = _x2(clothes_icon(item, pl.sex)) if item != "" else Catalog.ui("ui_icon_close_normal")
+		var c := _tile(icon, func():
+			if item == "":
+				pl.outfit.erase(_ward_slot)
+			else:
+				pl.outfit[_ward_slot] = item
+			pl.refresh()
+			Sfx.play("wear")
+			_sync_wardrobe(), Catalog.item_name(item) if item != "" else "ไม่ใส่", true)
+		c.custom_minimum_size = Vector2(66, 56)
+		c.add_theme_constant_override("icon_max_width", 64)
+		c.set_pressed_no_signal(item == cur)
+		_ward_grid.add_child(c)
 	main.save_player()
 	refresh_money()
 
@@ -1752,7 +1817,7 @@ func _open_map() -> void:
 	title.position = Vector2(16, 10)
 	map_panel.add_child(title)
 	var scroll := ScrollContainer.new()
-	scroll.scroll_deadzone = 14   # a finger tap that moves a little is still a tap (iPhone)
+	TouchScroll.attach(scroll)   # drag the list even when the finger starts on a button
 	scroll.position = Vector2(12, 34)
 	scroll.size = Vector2(w - 20, h - 44)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED

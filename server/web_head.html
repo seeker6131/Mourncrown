@@ -27,6 +27,9 @@ window.mcLogin = { state: '', cred: '', show(clientId) {
 <style>
 /* City Life loading screen (art made with GPT image, cut and cropped; see assets/generation_log.md) */
 #status-splash, #status-progress { display: none !important; }
+/* phones: a finger drag in the game never scrolls, bounces or swipes the page itself (iOS rubber band, Android pull-to-refresh) */
+html, body { overscroll-behavior: none; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+#canvas { touch-action: none; }
 #cl-load { position: fixed; inset: 0; z-index: 5; background: #fbd1dc url(load_land.webp) center / cover no-repeat; overflow: hidden; font-family: 'Noto Sans Thai', 'Sarabun', system-ui, sans-serif; }
 @media (orientation: portrait) { #cl-load { background-image: url(load_port.webp); background-position: center bottom; } }
 #cl-bar { position: absolute; left: 50%; bottom: 7%; transform: translateX(-50%); width: min(72vw, 620px); aspect-ratio: 773 / 140; background: url(load_frame.png) center / 100% 100% no-repeat; }
