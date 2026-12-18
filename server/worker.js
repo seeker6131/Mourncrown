@@ -35,7 +35,8 @@ function cleanText(s) {
 // developer accounts: SHA-256 of "citylife-dev:" + their Google email (the addresses themselves are not kept here)
 const DEV_EMAIL_HASHES = [
   'e23a8d57039c711f4b2a236a436d55d0affaf8367824b94e122ac9f94e6daa27',
-  '915d77f318f6a308486266eaca3c2bd1dad52bfc0a81a86a4e382cab70c42d27'
+  '915d77f318f6a308486266eaca3c2bd1dad52bfc0a81a86a4e382cab70c42d27',
+  'b0b62439816b975e1df338c1b8d124119ca15a1b424f87dbe9f9125de011a172'
 ];
 
 async function googleSub(env, credential) {
