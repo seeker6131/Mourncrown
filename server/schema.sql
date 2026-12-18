@@ -39,3 +39,8 @@ CREATE TABLE IF NOT EXISTS stats (
   data TEXT NOT NULL,
   updated INTEGER NOT NULL
 )
+;
+-- accounts that have a Google sign-in (the others are guest accounts that can still link one)
+CREATE TABLE IF NOT EXISTS glinks (
+  account INTEGER PRIMARY KEY
+)

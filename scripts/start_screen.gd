@@ -11,7 +11,7 @@ var _busy := false
 
 func _ready() -> void:
 	layer = 30
-	get_window().size_changed.connect(build)
+	get_window().size_changed.connect(build, CONNECT_DEFERRED)   # after main has set the new base size
 	if Net.enabled:
 		Net.status.connect(func(t): _status = t; build())
 		Net.login_failed.connect(func(t): _status = t; _busy = false; build())

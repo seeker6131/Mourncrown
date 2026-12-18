@@ -2,6 +2,7 @@
 //  - serves the web build from KV (WEB): big files are stored gzipped and unzipped on the way out
 //  - /api/auth/google: Google sign-in (ID token checked with Google), gives a session token
 //  - /api/auth/guest: a beta account without Google (only this browser keeps its token); off when GUEST = "off"
+//  - /api/auth/link: a guest account links a Google sign-in and keeps its character
 //  - /api/me, /api/save, /api/name: the account's character name and save (opaque Godot blob)
 //  - /api/ws?zone=..: one Durable Object per zone relays positions, looks, chat and emotes between players
 //  - /api/log: browsers send game errors and player bug reports; /admin + /api/admin/*: the back office (developer accounts only)
@@ -179,6 +180,7 @@ async function api(req, env, url) {
       acc = await env.DB.prepare('SELECT id, name FROM accounts WHERE google = ?').bind(gid).first();
     }
     if (g.dev) await env.DB.prepare('INSERT OR IGNORE INTO devs (account) VALUES (?)').bind(acc.id).run();
+    await env.DB.prepare('INSERT OR IGNORE INTO glinks (account) VALUES (?)').bind(acc.id).run();
     const tok = randomHex(32);
     await env.DB.prepare('INSERT INTO sessions (token, account, expires) VALUES (?, ?, ?)').bind(await sha256(tok), acc.id, Date.now() + 60 * 864e5).run();
     return json({ token: tok, name: acc.name || '' });
@@ -186,7 +188,7 @@ async function api(req, env, url) {
 
   if (p === '/api/auth/guest' && req.method === 'POST') {
     if (env.GUEST === 'off') return json({ error: 'guest_off' }, 403);
-    const gid = await sha256('guest:' + randomHex(16));
+    const gid = 'guest:' + await sha256('guest:' + randomHex(16));
     const r = await env.DB.prepare('INSERT INTO accounts (google, created, seen) VALUES (?, ?, ?) RETURNING id').bind(gid, Date.now(), Date.now()).first();
     const tok = randomHex(32);
     await env.DB.prepare('INSERT INTO sessions (token, account, expires) VALUES (?, ?, ?)').bind(await sha256(tok), r.id, Date.now() + 60 * 864e5).run();
@@ -218,7 +220,21 @@ async function api(req, env, url) {
     const s = await env.DB.prepare('SELECT data FROM saves WHERE account = ?').bind(acc.id).first();
     await env.DB.prepare('UPDATE accounts SET seen = ? WHERE id = ?').bind(Date.now(), acc.id).run();
     const dev = await env.DB.prepare('SELECT 1 AS d FROM devs WHERE account = ?').bind(acc.id).first();
-    return json({ id: acc.id, name: acc.name || '', save: s ? s.data : '', dev: !!dev });
+    const linked = await env.DB.prepare('SELECT 1 AS g FROM glinks WHERE account = ?').bind(acc.id).first();
+    return json({ id: acc.id, name: acc.name || '', save: s ? s.data : '', dev: !!dev, guest: !linked });
+  }
+  // a guest account takes a Google sign-in and keeps its character and save
+  if (p === '/api/auth/link' && req.method === 'POST') {
+    const body = await req.json().catch(() => ({}));
+    const g = await googleSub(env, body.credential);
+    if (!g) return json({ error: 'google' }, 401);
+    const gid = await sha256('g:' + g.sub);
+    const other = await env.DB.prepare('SELECT id, name FROM accounts WHERE google = ?').bind(gid).first();
+    if (other && other.id !== acc.id) return json({ error: 'google_used', name: other.name || '' }, 409);
+    await env.DB.prepare('UPDATE accounts SET google = ? WHERE id = ?').bind(gid, acc.id).run();
+    await env.DB.prepare('INSERT OR IGNORE INTO glinks (account) VALUES (?)').bind(acc.id).run();
+    if (g.dev) await env.DB.prepare('INSERT OR IGNORE INTO devs (account) VALUES (?)').bind(acc.id).run();
+    return json({ ok: true, dev: g.dev });
   }
   if (p === '/api/save' && req.method === 'PUT') {
     const data = await req.text();

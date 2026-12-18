@@ -83,3 +83,12 @@ document.addEventListener('DOMContentLoaded', () => {
   addEventListener('unhandledrejection', e => send('promise: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason)));
 })();
 </script>
+<script>
+// phones: after fullscreen or turning the phone the browser settles its size late; tell the game again a few times
+(() => {
+  const nudge = () => [80, 300, 700, 1400].forEach(t => setTimeout(() => dispatchEvent(new Event('resize')), t));
+  ['fullscreenchange', 'webkitfullscreenchange'].forEach(e => document.addEventListener(e, nudge));
+  addEventListener('orientationchange', nudge);
+  if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', nudge);
+})();
+</script>

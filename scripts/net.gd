@@ -18,7 +18,9 @@ signal peer_emo(id: String, kind: String)
 signal peer_look(id: String, look: Dictionary)
 signal peer_leave(id: String)
 signal peer_brawl(id: String, to: String, attacker_wins: bool)   # a fight started by `id` against `to`
-signal fed(who: String, food: float)    # someone gave us food while we were fainted
+signal fed(who: String, food: float)
+## linking a guest account to Google finished: ok, or a message (used_name = the character already on that Google)
+signal link_done(ok: bool, msg: String, used_name: String)    # someone gave us food while we were fainted
 
 const HOST_SUFFIX := ".workers.dev"
 const SAVE_DELAY := 4.0
@@ -29,6 +31,9 @@ var token := ""
 var account_name := ""
 var ready_to_play := false
 var my_id := ""
+var is_guest := false      # a guest account (no Google yet): settings offer to link one
+var _linking := false
+var _link_cred := ""
 var is_dev := false        # a developer account (the server says so): everything unlocked
 
 var _waiting_google := false
@@ -97,15 +102,62 @@ func google_login() -> void:
 	_waiting_google = true
 	status.emit("กดปุ่ม Google เพื่อเข้าสู่ระบบ")
 
+## a guest links Google: same character, same save, and it can be opened from any device after that
+func link_google() -> void:
+	if _client_id == "":
+		var c := await _request("/api/config", HTTPClient.METHOD_GET)
+		_client_id = str(c.data.get("google_client_id", "")) if c.code == 200 else ""
+	if _client_id == "":
+		link_done.emit(false, "ตอนนี้ยังผูก Google ไม่ได้ ลองใหม่ภายหลังนะ", "")
+		return
+	_linking = true
+	JavaScriptBridge.eval("window.mcLogin && window.mcLogin.show(%s)" % JSON.stringify(_client_id))
+	_waiting_google = true
+
+func _finish_link(cred: String) -> void:
+	_linking = false
+	var r := await _request("/api/auth/link", HTTPClient.METHOD_POST, JSON.stringify({"credential": cred}))
+	if r.code == 200:
+		is_guest = false
+		if bool(r.data.get("dev", false)) and not is_dev:
+			is_dev = true
+			Game.grant_dev()
+			Game.save_game()
+		link_done.emit(true, "ผูก Google แล้ว ตัวละครนี้เข้าเล่นจากเครื่องไหนก็ได้", "")
+	elif r.code == 409:
+		_link_cred = cred
+		link_done.emit(false, "Google นี้มีตัวละครอยู่แล้ว", str(r.data.get("name", "")))
+	else:
+		link_done.emit(false, "ผูก Google ไม่สำเร็จ ลองใหม่อีกครั้ง", "")
+
+## the Google account already has a character: leave this guest one and play that one instead
+func switch_to_google_account() -> void:
+	if _link_cred == "":
+		return
+	var r := await _request("/api/auth/google", HTTPClient.METHOD_POST, JSON.stringify({"credential": _link_cred}))
+	_link_cred = ""
+	if r.code != 200:
+		link_done.emit(false, "เปลี่ยนตัวละครไม่สำเร็จ ลองผูกใหม่อีกครั้ง", "")
+		return
+	_set_token(str(r.data.get("token", "")))
+	JavaScriptBridge.eval("location.reload()")
+
 func _poll_google() -> void:
 	var st := str(JavaScriptBridge.eval("window.mcLogin ? window.mcLogin.state : ''"))
 	if st == "cancel":
 		_waiting_google = false
 		JavaScriptBridge.eval("window.mcLogin.state = ''")
+		if _linking:
+			_linking = false
+			link_done.emit(false, "ยกเลิกการผูก Google", "")
+			return
 		login_failed.emit("ยกเลิกการเข้าสู่ระบบ")
 	elif st == "ok":
 		_waiting_google = false
 		var cred := str(JavaScriptBridge.eval("(()=>{const c = window.mcLogin.cred; window.mcLogin.cred = ''; window.mcLogin.state = ''; return c;})()"))
+		if _linking:
+			_finish_link(cred)
+			return
 		status.emit("กำลังเข้าสู่ระบบ...")
 		var r := await _request("/api/auth/google", HTTPClient.METHOD_POST, JSON.stringify({"credential": cred}))
 		if r.code != 200:
@@ -130,6 +182,7 @@ func _got_account(d: Dictionary) -> void:
 		Game.reset_game()
 	if account_name != "":
 		Game.player["name"] = account_name
+	is_guest = bool(d.get("guest", false))
 	is_dev = bool(d.get("dev", false))
 	if is_dev:
 		Game.grant_dev()

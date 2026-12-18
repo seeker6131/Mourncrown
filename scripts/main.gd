@@ -900,6 +900,10 @@ func _brawl_show(a: Avatar, b: Avatar, a_wins: bool) -> void:
 	await get_tree().create_timer(2.4).timeout
 	cloud.queue_free()
 	if not is_instance_valid(a) or not is_instance_valid(b):
+		# the other player left mid-fight: whoever is still here shows up again
+		for v in [a, b]:
+			if is_instance_valid(v):
+				v.visible = true
 		return
 	a.visible = true
 	b.visible = true
@@ -1015,7 +1019,7 @@ func stop_fishing() -> void:
 
 # ================================================================ screen
 
-## Portrait phone -> 360x640 base, landscape -> 640x360 base (integer scaled)
+## Portrait phone -> 360x640 base, landscape -> 640x360 base, scaled to fill the whole screen (no black bars)
 ## portrait or landscape layout: the player's choice, or the window's shape when set to auto
 func is_portrait() -> bool:
 	if Prefs.orientation != "auto":

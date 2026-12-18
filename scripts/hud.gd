@@ -43,6 +43,7 @@ var _menu_name: Label
 var _menu_btns: HBoxContainer
 
 func _ready() -> void:
+	Net.link_done.connect(_on_link_done)
 	root = Control.new()
 	root.theme = _make_theme()   # CanvasLayer breaks theme inheritance from the window, so set it here
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE   # sized in _layout
@@ -184,7 +185,7 @@ func _ready() -> void:
 	Game.changed.connect(refresh_money)
 	Game.toast.connect(show_toast)
 	Game.farm_log.connect(func(t): show_toast(t))
-	get_window().size_changed.connect(_layout)
+	get_window().size_changed.connect(_layout, CONNECT_DEFERRED)   # after main has set the new base size
 	_layout()
 	refresh_money()
 
@@ -431,6 +432,7 @@ func _build_sheet() -> NinePatchRect:
 	_sheet_title.position = Vector2(16, 10)
 	p.add_child(_sheet_title)
 	_sheet_scroll = ScrollContainer.new()
+	_sheet_scroll.scroll_deadzone = 14   # a finger tap that moves a little is still a tap (iPhone)
 	_sheet_scroll.position = Vector2(14, 32)
 	_sheet_scroll.size = Vector2(302, 244)
 	_sheet_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -623,6 +625,27 @@ func _build_house(box: Control) -> void:
 	_note(box, "ระบบบ้านและตกแต่งบ้านจะเปิดในอนาคต")
 	_note(box, "ตอนนี้เก็บของได้ที่โกดัง (ปุ่มกระเป๋า) จุได้ %d ชิ้น" % Game.STORAGE_MAX)
 
+# ================================================================ guest -> Google
+func _on_link_done(ok: bool, msg: String, used_name: String) -> void:
+	if ok:
+		show_toast(msg)
+		Sfx.play("coin")
+		refresh_sheet()
+	elif used_name != "" or msg == "Google นี้มีตัวละครอยู่แล้ว":
+		open_sheet("Google นี้มีตัวละครแล้ว", _build_link_used.bind(used_name))
+	else:
+		show_toast(msg)
+
+func _build_link_used(box: Control, used_name: String) -> void:
+	_note(box, "บัญชี Google นี้มีตัวละคร \"%s\" อยู่แล้ว ผูกซ้ำกับตัวละครแขกนี้ไม่ได้" % (used_name if used_name != "" else "ไม่มีชื่อ"))
+	_note(box, "ถ้าไปเล่นตัวนั้น ตัวละครแขกนี้จะเข้าไม่ได้อีก", "#a8304a")
+	var b := _text_button("ไปเล่นตัว \"%s\"" % used_name if used_name != "" else "ไปเล่นตัวละครของ Google นี้", Net.switch_to_google_account)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.add_child(b)
+	var k := _text_button("เล่นตัวแขกนี้ต่อ (ผูก Google อื่นทีหลังได้)", close_panels)
+	k.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.add_child(k)
+
 # ================================================================ bug report (goes to the team's back office)
 var _report_text := ""
 
@@ -774,6 +797,11 @@ func build_display_settings(box: Control, refresh: Callable, with_screen: bool) 
 	var fs := _text_button("เต็มจอ (ซ่อนแถบเว็บ)", preload("res://scripts/start_screen.gd").toggle_full_screen)
 	fs.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(fs)
+	if Net.enabled and Net.is_guest:
+		_note(box, "ตอนนี้เล่นแบบแขก ถ้าล้างเบราว์เซอร์หรือเปลี่ยนเครื่อง ตัวละครจะหาย ผูก Google ไว้ก่อนนะ", "#a8304a")
+		var lg := _text_button("ผูกบัญชี Google (เก็บตัวละครนี้ไว้)", Net.link_google)
+		lg.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		box.add_child(lg)
 	if Net.enabled:
 		var rp := _text_button("แจ้งปัญหา / เจอบัค", func(): open_sheet("แจ้งปัญหา", _build_report))
 		rp.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -1474,6 +1502,7 @@ func _build_wardrobe() -> Control:
 
 	# the rows scroll inside the window, so new slots never spill out of it
 	var scroll := ScrollContainer.new()
+	scroll.scroll_deadzone = 14   # a finger tap that moves a little is still a tap (iPhone)
 	scroll.position = Vector2(124, 30)
 	scroll.size = Vector2(p.size.x - 134, p.size.y - 42)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -1719,6 +1748,7 @@ func _open_map() -> void:
 	title.position = Vector2(16, 10)
 	map_panel.add_child(title)
 	var scroll := ScrollContainer.new()
+	scroll.scroll_deadzone = 14   # a finger tap that moves a little is still a tap (iPhone)
 	scroll.position = Vector2(12, 34)
 	scroll.size = Vector2(w - 20, h - 44)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED

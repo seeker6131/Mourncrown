@@ -48,6 +48,7 @@ func _build() -> void:
 		_panel.size = Vector2(w, vs.y - 46)
 	_root.add_child(_panel)
 	var scroll := ScrollContainer.new()
+	scroll.scroll_deadzone = 14   # a finger tap that moves a little is still a tap (iPhone)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_panel.add_child(scroll)
 	var box := VBoxContainer.new()
