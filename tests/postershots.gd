@@ -76,7 +76,7 @@ func _run() -> void:
 	# 3. the clothes shop, trying something on
 	Game.coins = 12500
 	main.hud.open_boutique("shop")
-	main.hud._bq_tab = "fantasy"
+	main.hud._bq_tab = "SS"
 	main.hud._sync_boutique()
 	await wait(0.4)
 	var tiles: Array = main.hud._bq_grid.get_children().filter(func(c): return c is Button)

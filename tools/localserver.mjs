@@ -19,6 +19,8 @@ const DB = { prepare: s => new Stmt(s),
 const env = { DB, GOOGLE_CLIENT_ID: '', WEB: { async getWithMetadata() { return { value: null }; }, async get() { return null; } }, ZONE: { idFromName: () => 0, get: () => ({ fetch: async () => new Response('no', { status: 503 }) }) } };
 db.prepare('INSERT INTO accounts (google, name, name_key, created, seen) VALUES (?,?,?,?,?)').run('g1', 'Tester', 'tester', 1, 1);
 db.exec('INSERT INTO whitelist (account, added) VALUES (1, 1)');
+// the test player plays now: the CBT opening day is already past here (WAITING=1 keeps the real date)
+if (!process.env.WAITING) db.exec("INSERT INTO settings (k, v) VALUES ('open_at', '1')");
 const tok = 'c'.repeat(64);
 db.prepare('INSERT INTO sessions (token, account, expires) VALUES (?,?,?)').run(createHash('sha256').update(tok).digest('hex'), 1, Date.now() + 1e9);
 // a hook for tests: GET /__state reads account 1's state, POST /__state?k=v changes it (e.g. a grown plot)

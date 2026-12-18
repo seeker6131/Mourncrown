@@ -112,78 +112,128 @@ const PEN_SLOTS := 10
 const FISH_TABLE := [["fish_tilapia", 45], ["fish_mackerel", 22], ["fish_catfish", 15], ["fish_snapper", 9], ["fish_goldfish", 3], ["fish_junk_boot", 6]]
 
 # ---------------------------------------------------------------- clothes prices
-## every piece has a style tier; the shops show one tab per tier. Cheap tiers cost coins, the top three gold
-const STYLE_ORDER := ["basic", "nice", "fantasy", "luxe", "rich", "premium"]
-const STYLE_TH := {"basic": "ทั่วไป", "nice": "ดูดี", "fantasy": "แฟนตาซี", "luxe": "หรู", "rich": "รวย", "premium": "พรีเมี่ยม"}
-const GOLD_STYLES := ["luxe", "rich", "premium"]
-## closed beta: everything is bought with in-game money. In open beta most fashion (CASH_STYLES) needs a top-up
+## every piece's tier (SSS best .. D) and price, from the owner's tier list (2026-12-18).
+## "gold" is the top-up currency: 1 gold = 1 baht of real money once top-ups open (OBT); in CBT gold is a free trial
+const STYLE_ORDER := ["D", "C", "B", "A", "S", "SS", "SSS"]
+const STYLE_TH := {"D": "เทียร์ D", "C": "เทียร์ C", "B": "เทียร์ B", "A": "เทียร์ A", "S": "เทียร์ S", "SS": "เทียร์ SS", "SSS": "เทียร์ SSS"}
+const GOLD_STYLES := ["S", "SS", "SSS"]      # the VIP boutique's tabs
+## closed beta: everything is bought with in-game money and free trial gold. In open beta gold pieces need a top-up
 const OBT := false
-const CASH_STYLES := ["luxe", "rich", "premium"]
-const STYLE := {
-	# ทั่วไป
-	"hair_messy_brown": "basic", "hair_bowlcut": "basic", "hair_pigtails_brown": "basic",
-	"top_tshirt_white": "basic", "top_hoodie_yellow": "basic", "top_hoodie_camo": "basic", "top_flannel_red": "basic",
-	"top_sweater_lavender": "basic", "top_cardigan_lavender": "basic", "top_crophoodie_black": "basic",
-	"bottom_jogger_grey": "basic", "bottom_jogger_pink": "basic", "bottom_shorts_jeans": "basic", "bottom_cargo_brown": "basic",
-	"bottom_jeans_blue": "basic", "bottom_jeans_black": "basic",
-	"shoes_sneakers_red": "basic", "shoes_sneakers_white": "basic", "shoes_sneakers_white_f": "basic", "shoes_flats_pink": "basic",
-	"hat_beanie_black": "basic", "hat_cap_red": "basic", "bubble_cloud": "basic",
-	# ดูดี
-	"hair_long_black": "nice", "hair_ponytail_blonde": "nice", "hair_spiky_blonde": "nice", "hair_slick_black": "nice",
-	"top_blouse_pink": "nice", "top_denimjacket": "nice", "top_sailor_white": "nice", "top_sundress_yellow": "nice",
-	"top_hawaii_orange": "nice", "top_biker_black": "nice",
-	"bottom_chino_khaki": "nice", "bottom_jeans_ripped": "nice", "bottom_plaid_brown": "nice", "bottom_skirt_black": "nice",
-	"bottom_skirt_blue": "nice", "bottom_tennis_white": "nice", "shoes_maryjane_red": "nice",
-	"hat_beret_pink": "nice", "hat_sunhat_straw": "nice", "hat_cowboy_brown": "nice",
-	"glasses_round_black": "nice", "glasses_sun_black": "nice", "glasses_cateye_white": "nice", "glasses_heart_pink": "nice",
-	"bubble_heart": "nice", "bubble_flower": "nice", "bubble_candy": "nice", "bubble_ocean": "nice", "bubble_ice": "nice",
-	# แฟนตาซี
-	"hat_catears_white": "fantasy", "hat_flowercrown": "fantasy", "glasses_star_yellow": "fantasy",
-	"cape_hero_red": "fantasy", "cape_princess_pink": "fantasy", "cape_fluffy_white": "fantasy", "cape_wizard_blue": "fantasy",
-	"bubble_star": "fantasy", "bubble_flame": "fantasy", "bubble_night": "fantasy",
-	# หรู
-	"hair_bob_pink": "luxe", "hair_silver_emo": "luxe", "top_blazer_navy": "luxe", "top_frilly_pink": "luxe",
-	"top_varsity_white": "luxe", "glasses_round_gold": "luxe", "shoes_boots_black": "luxe",
-	# รวย
-	"top_tuxedo_black": "rich", "bottom_suit_black": "rich", "shoes_dress_black": "rich", "top_eveningdress_red": "rich",
-	"hat_crown_gold": "rich", "bubble_vip": "rich",
-	# พรีเมี่ยม
-	"wings_angel_white": "premium", "wings_angel_white_f": "premium", "wings_devil_black": "premium",
-	"wings_devil_purple": "premium", "wings_fairy_blue": "premium", "wings_fairy_pink": "premium",
-	"top_royal_crimson": "premium", "top_starlight_navy": "premium", "top_crystal_gown": "premium", "top_phoenix_gown": "premium",
+const TIER_FASHION := {"D": 1, "C": 2, "B": 4, "A": 8, "S": 16, "SS": 30, "SSS": 50}
+const PRICES := {
+	"hair_bowlcut": ["C", "coins", 120],
+	"hair_messy_brown": ["B", "coins", 200],
+	"hair_slick_black": ["A", "coins", 300],
+	"hair_spiky_blonde": ["S", "coins", 400],
+	"hair_silver_emo": ["S", "gold", 49],
+	"hair_pigtails_brown": ["A", "gold", 39],
+	"hair_ponytail_blonde": ["S", "gold", 49],
+	"hair_long_black": ["S", "gold", 49],
+	"hair_bob_pink": ["SS", "gold", 59],
+	"top_flannel_red": ["A", "gold", 39],
+	"top_tshirt_white": ["D", "coins", 10],
+	"top_hoodie_yellow": ["B", "coins", 199],
+	"top_sweater_lavender": ["A", "coins", 250],
+	"top_hoodie_camo": ["S", "gold", 49],
+	"top_biker_black": ["S", "gold", 49],
+	"top_hawaii_orange": ["A", "gold", 39],
+	"top_varsity_white": ["SS", "gold", 59],
+	"top_blazer_navy": ["SSS", "gold", 69],
+	"top_tuxedo_black": ["SS", "gold", 59],
+	"top_royal_crimson": ["SSS", "gold", 99],
+	"top_starlight_navy": ["SS", "gold", 69],
+	"top_crophoodie_black": ["A", "gold", 39],
+	"top_cardigan_lavender": ["A", "coins", 199],
+	"top_sundress_yellow": ["S", "gold", 39],
+	"top_blouse_pink": ["S", "coins", 499],
+	"top_denimjacket": ["S", "coins", 499],
+	"top_sailor_white": ["S", "coins", 599],
+	"top_frilly_pink": ["SS", "gold", 59],
+	"top_eveningdress_red": ["SSS", "gold", 69],
+	"top_crystal_gown": ["SSS", "gold", 99],
+	"top_phoenix_gown": ["SSS", "gold", 99],
+	"bottom_shorts_jeans": ["D", "coins", 10],
+	"bottom_jeans_black": ["D", "coins", 10],
+	"bottom_cargo_brown": ["D", "coins", 50],
+	"bottom_jogger_grey": ["D", "coins", 50],
+	"bottom_chino_khaki": ["D", "coins", 50],
+	"bottom_jeans_ripped": ["B", "coins", 199],
+	"bottom_suit_black": ["A", "coins", 499],
+	"bottom_jeans_blue": ["A", "coins", 199],
+	"bottom_jogger_pink": ["A", "gold", 39],
+	"bottom_skirt_blue": ["S", "gold", 49],
+	"bottom_plaid_brown": ["S", "gold", 49],
+	"bottom_skirt_black": ["S", "gold", 49],
+	"bottom_tennis_white": ["S", "gold", 49],
+	"shoes_sneakers_red": ["C", "coins", 299],
+	"shoes_sneakers_white": ["C", "coins", 299],
+	"shoes_dress_black": ["B", "coins", 299],
+	"shoes_flats_pink": ["A", "coins", 399],
+	"shoes_sneakers_white_f": ["C", "coins", 299],
+	"shoes_maryjane_red": ["S", "gold", 39],
+	"shoes_boots_black": ["S", "gold", 39],
+	"hat_beanie_black": ["B", "coins", 500],
+	"hat_cap_red": ["A", "coins", 500],
+	"hat_cowboy_brown": ["S", "gold", 39],
+	"hat_crown_gold": ["SS", "gold", 59],
+	"hat_beret_pink": ["S", "gold", 49],
+	"hat_sunhat_straw": ["S", "gold", 49],
+	"hat_catears_white": ["SS", "gold", 59],
+	"hat_flowercrown": ["SS", "gold", 59],
+	"glasses_round_black": ["A", "coins", 500],
+	"glasses_sun_black": ["S", "gold", 39],
+	"glasses_star_yellow": ["SS", "gold", 49],
+	"glasses_cateye_white": ["SS", "gold", 49],
+	"glasses_heart_pink": ["S", "gold", 39],
+	"glasses_round_gold": ["A", "coins", 399],
+	"cape_hero_red": ["SS", "gold", 59],
+	"cape_wizard_blue": ["SS", "gold", 59],
+	"wings_fairy_blue": ["SSS", "gold", 99],
+	"wings_angel_white": ["SSS", "gold", 99],
+	"wings_devil_black": ["SSS", "gold", 99],
+	"cape_fluffy_white": ["SSS", "gold", 99],
+	"cape_princess_pink": ["SSS", "gold", 99],
+	"wings_angel_white_f": ["SS", "gold", 69],
+	"wings_fairy_pink": ["SSS", "gold", 99],
+	"wings_devil_purple": ["SSS", "gold", 99],
+	"bubble_cloud": ["C", "coins", 249],
+	"bubble_flower": ["B", "coins", 399],
+	"bubble_ice": ["B", "coins", 399],
+	"bubble_candy": ["B", "coins", 499],
+	"bubble_heart": ["B", "coins", 599],
+	"bubble_ocean": ["B", "coins", 599],
+	"bubble_star": ["S", "coins", 999],
+	"bubble_flame": ["S", "coins", 3999],
+	"bubble_night": ["S", "coins", 3999],
+	"bubble_vip": ["SS", "gold", 18],
 }
+const STYLE := PRICES        # older callers iterate the pieces through STYLE
 
 func style_of(id: String) -> String:
-	return STYLE.get(id, "basic")
+	return PRICES[id][0] if PRICES.has(id) else "D"
 
-## sold for gold (the VIP boutique's tiers)
+## sold for gold (real money once top-ups open)
 func is_premium(id: String) -> bool:
-	return style_of(id) in GOLD_STYLES
+	return item_price(id).cur == "gold"
 
 ## open beta only: this piece needs real-money gold (a top-up)
 func needs_topup(id: String) -> bool:
-	return OBT and style_of(id) in CASH_STYLES
+	return OBT and is_premium(id)
 
 const TINT_PRICE := 399
 const VIP_PASS_GOLD := 20
 const VIP_CHARM := 60
 
 func item_price(id: String) -> Dictionary:
-	var k: int = abs(id.hash()) % 3
-	match style_of(id):
-		"nice": return {"cur": "coins", "amount": [399, 499, 599][k]}
-		"fantasy": return {"cur": "coins", "amount": [999, 1999, 3999][k]}
-		"luxe": return {"cur": "gold", "amount": 5 + k * 2}
-		"rich": return {"cur": "gold", "amount": 12 + k * 3}
-		"premium": return {"cur": "gold", "amount": 20 + k * 5}
-	return {"cur": "coins", "amount": [199, 249, 299][k]}
+	if PRICES.has(id):
+		return {"cur": PRICES[id][1], "amount": PRICES[id][2]}
+	return {"cur": "coins", "amount": 199}
 
-## fashion points of one piece (more expensive = more charm)
+## fashion points of one piece: by its tier
 func item_fashion(id: String) -> int:
 	if id == "":
 		return 0
-	var p := item_price(id)
-	return p.amount * 3 if p.cur == "gold" else p.amount / 120
+	return TIER_FASHION.get(style_of(id), 1)
 
 # ---------------------------------------------------------------- jail
 const AGGRO_PER_FIGHT := 30.0       # each fight outside jail (4 fights in a row = jail)

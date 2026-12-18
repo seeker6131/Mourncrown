@@ -714,7 +714,7 @@ func _build_shop_items(box: Control, ids: Array) -> void:
 ## the right. Tap a piece and the model wears it at once; the big button buys it, or puts it on if you own it.
 var boutique: NinePatchRect
 var _bq_mode := "shop"        # shop / vip / salon
-var _bq_tab := "basic"
+var _bq_tab := "D"
 var _bq_pick := ""             # the piece tried on, or "tint:N" for a hair colour
 var _bq_try := {}              # the outfit on the model
 var _bq_tint := Color.WHITE
@@ -821,7 +821,7 @@ func open_boutique(mode: String) -> void:
 	sheet.visible = false
 	_bq_mode = mode
 	_bq_title.text = {"shop": "ร้านเสื้อผ้า · ลองก่อนซื้อ", "vip": "บูติก VIP", "salon": "ร้านทำผม · ลองก่อนทำ"}[mode]
-	_bq_tab = {"shop": "basic", "vip": "luxe", "salon": "hair"}[mode]
+	_bq_tab = {"shop": "D", "vip": "S", "salon": "hair"}[mode]
 	WebInput.state("%s / %s" % [main.zone, _bq_title.text])
 	_bq_reset()
 	if not boutique.visible:

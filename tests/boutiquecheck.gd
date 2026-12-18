@@ -27,12 +27,14 @@ func _run() -> void:
 		hud._sync_boutique()
 		await wait(0.2)
 		print("tab ", t, " items=", _tiles().size())
-	hud._bq_tab = "nice"
+	hud._bq_tab = "B"
 	hud._sync_boutique()
 	await wait(0.3)
-	var tile: Button = _tiles()[1]
-	tile.pressed.emit()
-	await wait(0.3)
+	for t in _tiles():         # the first piece not owned yet (starter pieces are owned from the start)
+		t.pressed.emit()
+		await wait(0.3)
+		if not Game.owns(hud._bq_pick) and Game.item_price(hud._bq_pick).cur == "coins":
+			break
 	var pick: String = hud._bq_pick
 	print("tried ", pick, " model=", hud._bq_model.outfit.get(Catalog.slot_of(pick), ""), " player=", main.player.outfit.get(Catalog.slot_of(pick), ""))
 	ok = ok and hud._bq_model.outfit.get(Catalog.slot_of(pick), "") == pick and main.player.outfit == before
@@ -43,14 +45,14 @@ func _run() -> void:
 	print("bought: owns=", Game.owns(pick), " wearing=", main.player.outfit.get(Catalog.slot_of(pick), "") == pick, " coins ", c0, "->", Game.coins)
 	ok = ok and Game.owns(pick) and main.player.outfit.get(Catalog.slot_of(pick), "") == pick and Game.coins < c0
 	_shot("bq_shop_bought")
-	hud._bq_tab = "premium"
+	hud._bq_tab = "SSS"
 	hud._sync_boutique()
 	await wait(0.3)
 	_shot("bq_shop_premium")
 	# broke: the button is off
 	Game.coins = 0
 	Game.gold = 0
-	hud._bq_tab = "fantasy"
+	hud._bq_tab = "SS"
 	hud._sync_boutique()
 	await wait(0.3)
 	var ft: Array = _tiles()
