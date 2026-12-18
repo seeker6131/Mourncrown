@@ -167,25 +167,30 @@ func play_action(a: String, secs := 0.0) -> void:
 			action = ""
 			refresh()
 
-## fainted: the whole body on its side on the ground, a "zzz" bobbing over it
+## fainted: lying on the ground, a "zzz" bobbing over the head
+const FAINT_AT := Vector2(-22, -6)   # where the turned body sits so it rests on the ground, centred on the spot
+const ZZZ_AT := Vector2(30, -26)
 func _apply_faint() -> void:
 	if _body == null:
 		return
 	if fainted:
-		dir = "south"
+		# the side view turned a quarter clockwise: lying on the back, face up, head to the right
+		dir = "east"
 		walking = false
+		action = ""
 		refresh()
-		_body.rotation = -PI / 2
-		_body.position = Vector2(26, -10)
+		_body.rotation = PI / 2
+		_body.position = FAINT_AT
 		if _zzz == null:
 			_zzz = Sprite2D.new()
 			_zzz.texture = Catalog.tex(Catalog.SPRITES + "fx/fx_zzz.png")
-			_zzz.position = Vector2(-18, -34)
+			_zzz.scale = Vector2(0.6, 0.6)
+			_zzz.position = ZZZ_AT
 			_zzz.z_index = 30
 			add_child(_zzz)
 			var tw := _zzz.create_tween().set_loops()
-			tw.tween_property(_zzz, "position:y", -40.0, 0.8).set_trans(Tween.TRANS_SINE)
-			tw.tween_property(_zzz, "position:y", -34.0, 0.8).set_trans(Tween.TRANS_SINE)
+			tw.tween_property(_zzz, "position:y", ZZZ_AT.y - 5.0, 0.8).set_trans(Tween.TRANS_SINE)
+			tw.tween_property(_zzz, "position:y", ZZZ_AT.y, 0.8).set_trans(Tween.TRANS_SINE)
 		if _name_label:
 			_name_label.position.y = -36
 	else:

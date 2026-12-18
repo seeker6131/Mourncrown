@@ -710,7 +710,7 @@ func _update_npcs(delta: float) -> void:
 					tx = randf_range(630, 770)
 				n.set_meta("target", Vector2(clamp(tx, 20, world_w - 20), randf_range(WALK_MIN_Y, walk_max)))
 				if randf() < 0.3:
-					n.say(LINES[zone].pick_random())
+					n.say(_npc_line())
 			continue
 		var t: Vector2 = n.get_meta("target")
 		var d := t - n.position
@@ -794,6 +794,13 @@ func player_say(text: String) -> void:
 			await get_tree().create_timer(1.2).timeout
 			if is_instance_valid(near):
 				near.say(["จริงดิ", "555", "เห็นด้วย!", "อะไรนะ?", "ใช่ๆ", "ว้าว", "ยินดีที่ได้รู้จักนะ"].pick_random())
+
+## a passer-by's line for this zone, never the same as the last one said here (twice in a row looks broken)
+var _last_line := ""
+func _npc_line() -> String:
+	var lines: Array = LINES[zone].filter(func(x): return x != _last_line)
+	_last_line = lines.pick_random() if not lines.is_empty() else _last_line
+	return _last_line
 
 func player_emote(kind: String) -> void:
 	if kind == "wave":
