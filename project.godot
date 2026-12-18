@@ -3,7 +3,7 @@ config_version=5
 
 [application]
 
-config/name="City Life"
+config/name="Life City"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="citylife"
 run/main_scene="res://scenes/main.tscn"

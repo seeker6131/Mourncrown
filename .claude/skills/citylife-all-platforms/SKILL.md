@@ -1,9 +1,9 @@
 ---
 name: citylife-all-platforms
-description: City Life (Godot 4 web game) must work on iOS, Android and PC every time. Use whenever changing any City Life input, UI, layout, screen/fullscreen/orientation, sound, login, saving, networking or web page code, and before calling any City Life change done.
+description: Life City (Godot 4 web game) must work on iOS, Android and PC every time. Use whenever changing any Life City input, UI, layout, screen/fullscreen/orientation, sound, login, saving, networking or web page code, and before calling any Life City change done.
 ---
 
-# City Life: every change works on iOS, Android and PC
+# Life City: every change works on iOS, Android and PC
 
 The owner plays and tests on real phones: iPhone (Safari) and Android (Chrome), and on PC browsers.
 A change is done only when it has been thought through for **all three**. Say plainly which

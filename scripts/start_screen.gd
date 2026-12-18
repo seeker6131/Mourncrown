@@ -55,7 +55,7 @@ func build() -> void:
 	col.add_theme_constant_override("separation", 4)
 	_root.add_child(col)
 	var title: Label = hud._outlined(Label.new(), 30, "#ff7b8a")
-	title.text = "City Life"
+	title.text = "Life City"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(title)
 	var sub: Label = hud._outlined(Label.new(), 11, "#ffffff")

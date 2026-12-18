@@ -1,4 +1,4 @@
--- City Life online (D1). Google ids are stored only as a SHA-256 hash.
+-- Life City online (D1). Google ids are stored only as a SHA-256 hash.
 CREATE TABLE IF NOT EXISTS accounts (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   google TEXT NOT NULL UNIQUE,

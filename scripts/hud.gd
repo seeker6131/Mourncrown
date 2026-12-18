@@ -1827,7 +1827,7 @@ func _build_id_card() -> Control:
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	shade.add_child(card)
 	var title := _outlined(Label.new(), 10, "#ffffff")
-	title.text = "บัตรประชาชน เมือง City Life"
+	title.text = "บัตรประชาชน เมือง Life City"
 	title.position = Vector2(10, 17)
 	title.size = Vector2(sz.x - 20, 20)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
