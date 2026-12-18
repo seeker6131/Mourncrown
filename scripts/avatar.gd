@@ -104,7 +104,9 @@ func refresh() -> void:
 	var flip := dir == "east"
 	var base_path := "%scharacters/characters_base_%s_%s_%s.png" % [Catalog.SPRITES, sex, anim, fdir]
 	var bt := Catalog.tex(base_path)
-	if bt == null and action != "":     # no such pose for this direction: stand
+	if action != "" and not walking and not has_pose(action, fdir):
+		bt = null
+	if bt == null and action != "":     # no such pose for this direction (or for a piece worn): stand
 		action = ""
 		anim = "idle"
 		bt = Catalog.tex("%scharacters/characters_base_%s_idle_%s.png" % [Catalog.SPRITES, sex, fdir])
@@ -152,8 +154,22 @@ func _update_frames() -> void:
 			s.frame = f % s.hframes
 
 ## wave hello (once, about a second) or sit down (stays seated until the character walks)
+## every layer worn has frames for this pose: a piece without them would sit where the standing
+## frame is and come apart from the posed body (hair off the head, top off the chest)
+func has_pose(a: String, fdir := "south") -> bool:
+	if Catalog.tex("%scharacters/characters_base_%s_%s_%s.png" % [Catalog.SPRITES, sex, a, fdir]) == null:
+		return false
+	for slot in ["bottom", "shoes", "top", "hair", "glasses", "hat", "back"]:
+		var item: String = outfit.get(slot, "")
+		if item != "" and Catalog.tex("%soutfit/%s_%s_%s.png" % [Catalog.SPRITES, item, a, fdir]) == null:
+			return false
+	return true
+
 func play_action(a: String, secs := 0.0) -> void:
 	if fainted or walking:
+		return
+	if a == "wave" and not has_pose(a):
+		say("หวัดดี~", 2.0)   # this outfit has no waving frames yet: greet with words, keep standing whole
 		return
 	action = a
 	_action_hold = a == "sit"

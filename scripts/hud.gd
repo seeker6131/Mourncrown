@@ -154,7 +154,8 @@ func _ready() -> void:
 	emote_box.offset_bottom = -54
 	emote_box.visible = false
 	chrome.add_child(emote_box)
-	for e in [["โบกมือ", "wave"], ["โกรธ", "angry"], ["หัวปูด", "bump"], ["เลือดกำเดา", "nosebleed"]]:
+	# bump / nosebleed only come from fights
+	for e in [["โบกมือ", "wave"], ["โกรธ", "angry"]]:
 		var k: String = e[1]
 		var b := _text_button(e[0], func(): main.player_emote(k); emote_box.visible = false)
 		emote_box.add_child(b)
