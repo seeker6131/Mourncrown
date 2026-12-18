@@ -222,6 +222,20 @@ func rebuild_hud() -> void:
 
 # ================================================================ zones
 
+## why you cannot go there right now ("" = you can); "vip" = the VIP gate should open
+func travel_block(to: String) -> String:
+	if to == zone or brawling:
+		return "-"
+	if not Game.onboarded:
+		return "ทำเรื่องที่ด่าน ตม. ให้เสร็จก่อนนะ"
+	if Game.fainted:
+		return "เป็นลมอยู่ ไปไหนไม่ได้"
+	if Game.is_jailed() and to != "jail" and not (serving and to == SERVICE_ZONE):
+		return "ติดกรงอยู่ กดไปบำเพ็ญประโยชน์ หรือประกันตัวก่อน"
+	if to == "vip" and not Game.vip_pass and Game.charm() < Game.VIP_CHARM:
+		return "vip"
+	return ""
+
 func travel(to: String) -> void:
 	if to == zone or brawling:
 		return

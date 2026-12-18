@@ -112,7 +112,7 @@ func _ready() -> void:
 	bar.add_child(_tile("wardrobe", _open_wardrobe, "แต่งตัว"))
 	bar.add_child(_tile("friends", open_friends, "เพื่อน"))
 	bar.add_child(_tile("bag", open_bag, "กระเป๋า"))
-	bar.add_child(_tile("map", _open_map, "แผนที่"))
+	bar.add_child(_tile("map", call_taxi, "เรียกแท็กซี่"))
 	bar.add_child(_tile("settings", open_settings, "ตั้งค่า"))
 
 	# --- floating walk stick: the whole left half of the screen, behind every other control ---
@@ -2198,7 +2198,17 @@ func open_zone_picker() -> void:
 	if not map_panel.visible:
 		_open_map()
 
-func _open_map() -> void:
+## the taxi: go anywhere at once, for a fare. Walking off the edge of the street or the bus stop stay free
+const TAXI_FARE := 15
+var _taxi := false
+
+func call_taxi() -> void:
+	_open_map(true)
+
+func _open_map(taxi := false) -> void:
+	if map_panel.visible and _taxi != taxi:
+		map_panel.visible = false      # switch straight from the free picker to the taxi (or back)
+	_taxi = taxi
 	wardrobe.visible = false
 	sheet.visible = false
 	if map_panel.visible:
@@ -2221,7 +2231,7 @@ func _open_map() -> void:
 	map_panel = _panel(w, h)
 	old.add_sibling(map_panel)
 	old.queue_free()
-	_win_title(map_panel, w).text = "ไปที่ไหนดี?  แตะเพื่อวาร์ป"
+	_win_title(map_panel, w).text = ("เรียกแท็กซี่ · ค่ารถ %d เหรียญ  (มีอยู่ %s)" % [TAXI_FARE, Game.comma(Game.coins)]) if taxi else "ไปที่ไหนดี?  แตะเพื่อเดินทาง"
 	var scroll := ScrollContainer.new()
 	TouchScroll.attach(scroll)   # drag the list even when the finger starts on a button
 	scroll.position = Vector2(PAD, PAD + 20)
@@ -2269,9 +2279,37 @@ func _zone_card(z: String, tsize: Vector2, suffix: String) -> Button:
 		t.position = Vector2(8, 6)
 		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(t)
+	elif _taxi:
+		var fare := _outlined(Label.new(), 10, "#ffe066")
+		fare.text = "%d เหรียญ" % TAXI_FARE
+		fare.position = Vector2(8, 6)
+		fare.size = Vector2(tsize.x - 8, 16)
+		fare.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		fare.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(fare)
 	b.disabled = here
-	b.pressed.connect(func(): map_panel.visible = false; main.travel(z))
+	b.pressed.connect(_go_zone.bind(z))
 	return b
+
+func _go_zone(z: String) -> void:
+	if not _taxi:
+		map_panel.visible = false
+		main.travel(z)
+		return
+	var why: String = main.travel_block(z)
+	if why == "vip":
+		map_panel.visible = false
+		main.travel(z)              # opens the VIP gate, no fare
+		return
+	if why != "":
+		show_toast(why)
+		return
+	if not Game.pay("coins", TAXI_FARE):
+		show_toast("ค่าแท็กซี่ %d เหรียญ เหรียญไม่พอ เดินออกขอบถนนไปได้ฟรีนะ" % TAXI_FARE)
+		return
+	map_panel.visible = false
+	show_toast("ขึ้นแท็กซี่ จ่าย %d เหรียญ" % TAXI_FARE)
+	main.travel(z)
 
 
 ## one line in the chat feed: "name: text", fades out after a while
