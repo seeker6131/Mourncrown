@@ -3,7 +3,7 @@
 
 Uses its own D1 database, KV namespace and worker (created on the first run, reused after). Cloudflare API
 credentials come from the environment (CF_API_TOKEN, or a proxy that adds them). Google sign-in needs this
-game's own OAuth client id in GOOGLE_CLIENT_ID (none yet: the beta uses guest accounts).
+game's own OAuth client id (set below, override with GOOGLE_CLIENT_ID).
 
     python3 tools/deploy_cbt.py build/cbt        # after exporting the "Web" preset to build/cbt/index.html
     python3 tools/deploy_cbt.py --worker-only    # only server/worker.js changed
@@ -18,7 +18,8 @@ ACCOUNT = os.environ.get("CF_ACCOUNT", "2a23c3f4cabf7dee140f122ac5876004")
 WORKER = "citylife"
 D1_NAME = "citylife"
 KV_NAME = "citylife-web"
-GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "")
+# the game's own OAuth client (Web application, origin https://citylife.egowenit.workers.dev); public, not a secret
+GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "481032367362-ctan8lj2e2gqu70cdhqh9o5fht9ha7a4.apps.googleusercontent.com")
 API = "https://api.cloudflare.com/client/v4/accounts/" + ACCOUNT
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
