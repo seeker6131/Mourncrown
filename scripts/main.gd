@@ -164,7 +164,7 @@ func _ready() -> void:
 	Net.peer_brawl.connect(_on_peer_brawl)
 	Net.peer_look.connect(_on_peer_look)
 	Net.peer_leave.connect(_remove_peer)
-	Net.fed.connect(func(who, food): Game.revive("friend", food, who))
+	Net.fed.connect(func(who, food): if not Net.online(): Game.revive("friend", food, who))   # online: the server woke us
 
 	hud.visible = false
 	start_screen = preload("res://scripts/start_screen.gd").new()
@@ -908,7 +908,7 @@ func _maybe_compliment(n: Avatar) -> void:
 		return
 	if randf() < clampf(Game.fashion() / 60.0, 0.05, 0.6):
 		npc_say(n, ["ชุดสวยจัง!", "แต่งตัวเก่งมาก", "ซื้อชุดนี้ที่ไหน", "ว้าว ดูดีอะ"].pick_random())
-		Game.add_social(1)
+		Game.add_social(1, "compliment")
 		_compliment_cd = 20.0
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -967,7 +967,7 @@ func player_say(text: String) -> void:
 	if near:
 		Game.talk_to(near.display_name)
 		if _chat_cd <= 0.0:
-			Game.add_social(1)
+			Game.add_social(1, "chat")
 			_chat_cd = 8.0
 		if randf() < 0.75:
 			await get_tree().create_timer(1.2).timeout
@@ -1192,6 +1192,7 @@ func _on_jail_changed() -> void:
 func save_player() -> void:
 	Game.player = {"sex": player.sex, "outfit": player.outfit.duplicate(), "name": player.display_name,
 		"tint": maxi(0, Catalog.HAIR_TINTS.find(player.hair_tint)), "top_tint": maxi(0, Catalog.TOP_TINTS.find(player.top_tint))}
+	Net.act("profile", Game.player)
 	Game.save_game()
 	Net.look(_net_look())
 
@@ -1209,6 +1210,7 @@ func start_fishing() -> bool:
 		return false
 	if not Game.use_item("bait"):
 		return false
+	Net.act("fish_cast")
 	fishing = true
 	target = null
 	player.set_motion("south", false)

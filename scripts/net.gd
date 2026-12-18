@@ -3,7 +3,8 @@ extends Node
 ## address, or any page opened with ?online=1); everywhere else the game stays offline as before.
 ##  - Google sign-in through the page's Google button (index.html: window.mcLogin), or a guest account for the
 ##    closed beta; the session token is kept in localStorage
-##  - the save lives on the server (/api/save), pushed a few seconds after each local save
+##  - the game state lives on the server: every buy/sell/harvest/catch is sent as an action (act) and the
+##    server's answer is the truth (anti-cheat); the game only shows it sooner
 ##  - one WebSocket per zone: other players' position, look, chat and emotes
 
 signal logged_in
@@ -25,7 +26,8 @@ signal link_done(ok: bool, msg: String, used_name: String)    # someone gave us 
 
 const HOST_SUFFIX := ".workers.dev"
 const HOME_DOMAIN := "lifecityth.com"    # the game's own address
-const SAVE_DELAY := 4.0
+const ACT_EVERY := 0.25      # seconds between sends of queued actions
+const TICK_EVERY := 20.0     # ask for the state at least this often (keeps the server's clock 'online')
 
 var enabled := false
 var origin := ""
@@ -48,8 +50,14 @@ var cbt_google := false      # this account signs in with Google (needed to appl
 
 var _waiting_google := false
 var _client_id := ""
-var _save_due := -1.0
-var _saving := false
+var _queue := []            # actions waiting to be sent: {op, a, id}
+var _inflight := false
+var _act_t := 0.0
+var _tick_t := 0.0
+var _next_id := 0
+var _results := {}          # action id -> the server's answer (for callers that wait)
+signal _answered
+signal state_applied        # the server's state was just put in place
 var _ws: WebSocketPeer
 var _ws_zone := ""
 var _ws_hi := {}
@@ -62,8 +70,6 @@ func _ready() -> void:
 		# tests only: a desktop build joins the server named in CITYLIFE_SERVER (e.g. a local `wrangler dev`)
 		origin = OS.get_environment("CITYLIFE_SERVER")
 		enabled = origin != ""
-		if enabled:
-			Game.saved.connect(_on_local_save)
 		return
 	var host := str(JavaScriptBridge.eval("location.hostname"))
 	var forced := str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('online') || ''")) == "1"
@@ -72,7 +78,6 @@ func _ready() -> void:
 		return
 	origin = str(JavaScriptBridge.eval("location.origin"))
 	token = str(JavaScriptBridge.eval("localStorage.getItem('mc_token') || ''"))
-	Game.saved.connect(_on_local_save)
 
 # ================================================================ login
 
@@ -184,8 +189,7 @@ func _finish_link(cred: String) -> void:
 		is_guest = false
 		if bool(r.data.get("dev", false)) and not is_dev:
 			is_dev = true
-			Game.grant_dev()
-			Game.save_game()
+			refresh()            # the server gives the team grant
 		link_done.emit(true, "ผูก Google แล้ว ตัวละครนี้เข้าเล่นจากเครื่องไหนก็ได้", "")
 	elif r.code == 409:
 		_link_cred = cred
@@ -235,27 +239,21 @@ func _poll_google() -> void:
 			return
 		_got_account(me.data)
 
-## the server's save is the real one: a new account starts fresh at the checkpoint (names are chosen there)
+## the server's state is the real one: a new account starts fresh at the checkpoint (names are chosen there)
 func _got_account(d: Dictionary) -> void:
 	account_name = str(d.get("name", ""))
 	my_id = str(d.get("id", ""))
-	var blob := str(d.get("save", ""))
-	var v = Marshalls.base64_to_variant(blob) if blob != "" else null
-	if typeof(v) == TYPE_DICTIONARY:
-		Game.apply_save(v)
+	is_guest = bool(d.get("guest", false))
+	is_dev = bool(d.get("dev", false))
+	ready_to_play = true
+	_queue.clear()
+	if typeof(d.get("state")) == TYPE_DICTIONARY:
+		Game.apply_server(d.state, true)
 	else:
 		Game.reset_game()
 	if account_name != "":
 		Game.player["name"] = account_name
-	is_guest = bool(d.get("guest", false))
-	is_dev = bool(d.get("dev", false))
-	if is_dev:
-		Game.grant_dev()
-		Game.save_game()
-	ready_to_play = true
-	if typeof(d.get("bank")) == TYPE_DICTIONARY:
-		Game.bank_sync(d.bank)       # also hands back any withdrawal the wallet did not get last time
-	save_soon()                      # deposits still on their way go now
+	_events(d.get("ev", []))
 	logged_in.emit()
 
 ## first time: pick a character name (unique)
@@ -284,61 +282,115 @@ func _set_token(t: String) -> void:
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval("localStorage.setItem('mc_token', %s)" % JSON.stringify(t) if t != "" else "localStorage.removeItem('mc_token')")
 
-# ================================================================ save
+# ================================================================ actions (the server decides)
 
-func _on_local_save(_d: Dictionary) -> void:
-	if ready_to_play and _save_due < 0.0:
-		_save_due = SAVE_DELAY
-
-func _push_save() -> void:
-	if _saving:
-		_save_due = 1.0
-		return
-	_saving = true
-	var headers := PackedStringArray(["x-stats: " + JSON.stringify(_stats())])
-	# bank moves ride on the save: deposits waiting for the server, and withdrawals the wallet now has
-	var deps: Array = Game.bank_outbox.duplicate(true).slice(0, 20)
-	var acks: Array = Game.bank_applied.slice(maxi(0, Game.bank_applied.size() - 20))
-	if not deps.is_empty() or not acks.is_empty():
-		headers.append("x-bank: " + JSON.stringify({"dep": deps, "ack": acks}))
-	var r := await _request("/api/save", HTTPClient.METHOD_PUT, Marshalls.variant_to_base64(Game.save_dict()), "text/plain", headers)
-	_saving = false
-	if r.code == 200 and not deps.is_empty():
-		Game.bank_confirmed(deps.map(func(d): return str(d.op)))
-	if r.code == 200 and r.data.has("bank"):
-		Game.bank_sync(r.data.bank)
-	if r.code == 401:
-		status.emit("หลุดจากระบบ กรุณาเข้าสู่ระบบใหม่")
-	elif r.code != 200:
-		_save_due = 15.0   # try again later
-
-## the bank is kept by the server (signed in and online)
-func bank_online() -> bool:
+## signed in and playing online: everything of value goes through the server
+func online() -> bool:
 	return enabled and ready_to_play and token != ""
 
-## save to the server in a moment (a bank move should not wait for the usual delay)
-func save_soon() -> void:
-	if bank_online():
-		_save_due = 0.3 if _save_due < 0.0 else minf(_save_due, 0.3)
+## kept for older callers
+func bank_online() -> bool:
+	return online()
 
-func bank_withdraw(op: String, c: int, g: int) -> Dictionary:
-	return await _request("/api/bank/withdraw", HTTPClient.METHOD_POST, JSON.stringify({"op": op, "coins": c, "gold": g}))
+## send an action; the game has already shown it, the server's answer replaces the state when it comes
+func act(op: String, a := {}) -> int:
+	if not online():
+		return -1
+	_next_id += 1
+	_queue.append({"op": op, "a": a, "id": _next_id})
+	return _next_id
 
-## the bank's balance and recent moves (history) from the server
+## send an action and wait for the server's answer: {ok, msg, ...}
+func act_wait(op: String, a := {}) -> Dictionary:
+	var id := act(op, a)
+	if id < 0:
+		return {"ok": false, "err": "offline", "msg": "ไม่ได้เชื่อมต่อเซิร์ฟเวอร์"}
+	_act_t = 0.0       # send now
+	while not _results.has(id):
+		await _answered
+	var r: Dictionary = _results[id]
+	_results.erase(id)
+	return r
+
+## ask for the state now (after someone fed us, a lost answer...)
+func refresh() -> void:
+	if online():
+		act("tick")
+		_act_t = 0.0
+
+func _flush() -> void:
+	if _inflight or _queue.is_empty():
+		return
+	_inflight = true
+	var batch: Array = _queue.slice(0, 30)
+	var rid := "%08x%04x" % [randi(), randi() % 65536]
+	var body := JSON.stringify({"rid": rid, "ops": batch.map(func(o): return {"op": o.op, "a": o.a})})
+	var r := {}
+	for attempt in 4:      # a lost answer is resent with the same rid: the server never counts it twice
+		r = await _request("/api/act", HTTPClient.METHOD_POST, body)
+		if r.code == 200 or r.code == 401 or r.code == 403 or r.code == 400:
+			break
+		await get_tree().create_timer(1.0 + attempt * 2.0).timeout
+	_inflight = false
+	_tick_t = 0.0
+	for o in batch:
+		_queue.erase(o)
+	if r.code != 200:
+		if r.code == 401:
+			status.emit("หลุดจากระบบ กรุณาเข้าสู่ระบบใหม่")
+		Game.toast.emit("ติดต่อเซิร์ฟเวอร์ไม่ได้ ลองใหม่อีกครั้ง")
+		for o in batch:
+			_results[o.id] = {"ok": false, "err": "net", "msg": "ติดต่อเซิร์ฟเวอร์ไม่ได้"}
+		_answered.emit()
+		_queue.clear()
+		act("tick")        # take the server's state again as soon as it answers
+		return
+	var res: Array = r.data.get("res", [])
+	for i in batch.size():
+		var x: Dictionary = res[i] if i < res.size() and typeof(res[i]) == TYPE_DICTIONARY else {"ok": false}
+		_results[batch[i].id] = x
+		if not bool(x.get("ok", false)) and str(x.get("msg", "")) != "" and str(x.get("err", "")) != "busy":
+			Game.toast.emit(str(x.msg))
+	_answered.emit()
+	_events(r.data.get("ev", []))
+	# only when nothing newer is waiting: the queued actions already show on screen and the next answer has them
+	if _queue.is_empty() and typeof(r.data.get("state")) == TYPE_DICTIONARY:
+		Game.apply_server(r.data.state, false)
+		state_applied.emit()
+	# answers nobody waited for are dropped after a while
+	if _results.size() > 200:
+		_results.clear()
+
+## things that happened on the server: lottery results, farm news, waking up
+func _events(ev) -> void:
+	if typeof(ev) != TYPE_ARRAY:
+		return
+	for e in ev:
+		if typeof(e) != TYPE_DICTIONARY:
+			continue
+		match str(e.get("t", "")):
+			"farm":
+				Game.farm_log.emit(str(e.get("text", "")))
+			"lotto":
+				Sfx.play("reward")
+				Game.toast.emit(str(e.get("text", "")))
+			_:
+				Game.toast.emit(str(e.get("text", "")))
+
+func bank_withdraw(_op: String, c: int, g: int) -> Dictionary:
+	return await act_wait("bank_out", {"c": c, "g": g})
+
+## the bank's recent moves (history) from the server
 func bank_fetch() -> Array:
-	if not bank_online():
+	if not online():
 		return Game.bank_history
 	var r := await _request("/api/bank", HTTPClient.METHOD_GET)
 	if r.code != 200:
 		return []
-	Game.bank_sync(r.data)
+	Game.bank_coins = int(r.data.get("coins", Game.bank_coins))
+	Game.bank_gold = int(r.data.get("gold", Game.bank_gold))
+	Game.bank_changed.emit()
 	return r.data.get("history", [])
-
-## a small readable summary of the save for the team's back office (the save itself is a Godot blob)
-func _stats() -> Dictionary:
-	return {"coins": Game.coins, "gold": Game.gold, "bank_coins": Game.bank_coins, "bank_gold": Game.bank_gold, "hunger": int(Game.hunger), "charm": Game.charm(), "day": Game.day(),
-		"items": Game.storage_total(), "clothes": Game.owned.size(), "friends": Game.friends.size(), "vip": Game.vip_pass,
-		"jailed": Game.jailed, "fainted": Game.fainted, "aggro": int(Game.aggression)}
 
 ## a bug report written by the player (settings > แจ้งปัญหา); returns true when the server took it
 func report(text: String) -> bool:
@@ -443,9 +495,8 @@ func _check_update(delta: float) -> void:
 	if str(JavaScriptBridge.eval("(window.clUpdate && window.clUpdate.save) ? (window.clUpdate.save = false, '1') : ''")) == "1":
 		if Game.onboarded:
 			Game.save_game()
-		if enabled and ready_to_play:
-			_save_due = -1.0
-			_push_save()
+		if online():
+			_flush()
 
 func _process(delta: float) -> void:
 	_check_update(delta)
@@ -453,10 +504,14 @@ func _process(delta: float) -> void:
 		return
 	if _waiting_google:
 		_poll_google()
-	if _save_due >= 0.0:
-		_save_due -= delta
-		if _save_due < 0.0:
-			_push_save()
+	if online():
+		_act_t -= delta
+		_tick_t += delta
+		if _tick_t >= TICK_EVERY and _queue.is_empty() and not _inflight:
+			act("tick")
+		if _act_t <= 0.0 and not _queue.is_empty():
+			_act_t = ACT_EVERY
+			_flush()
 	if _retry_at >= 0.0:
 		_retry_at -= delta
 		if _retry_at < 0.0 and _ws_zone != "":
@@ -491,8 +546,11 @@ func _handle(raw: String) -> void:
 			zone_welcome.emit(m.get("peers", []))
 		"news":     # an announcement from the team
 			Game.toast.emit("ประกาศจากทีมงาน: " + str(m.get("text", "")))
-		"fed":
+		"fed":       # someone fed us: the server already woke us up, show it and take the new state
 			fed.emit(str(m.get("from", "")), float(m.get("food", 20)))
+			refresh()
+		"fed_done":  # our food went to someone (or not): the bag changed on the server
+			refresh()
 		"join":
 			peer_join.emit(m.get("p", {}))
 		"mv":

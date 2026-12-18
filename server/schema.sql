@@ -79,3 +79,8 @@ CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS applications (account INTEGER PRIMARY KEY, at INTEGER NOT NULL, platform TEXT);
 -- a masked hint of the Google address (like ab***@gmail.com) so the team can tell applicants apart
 CREATE TABLE IF NOT EXISTS ahint (account INTEGER PRIMARY KEY, hint TEXT NOT NULL);
+-- the game state of each account, kept and changed only by the server (econ.js): money, bank, bag, clothes, farm
+CREATE TABLE IF NOT EXISTS gstate (account INTEGER PRIMARY KEY, ver INTEGER NOT NULL, data TEXT NOT NULL, updated INTEGER NOT NULL);
+-- what the team changed by hand in a player's state (who, when, what and why)
+CREATE TABLE IF NOT EXISTS alog (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, account INTEGER NOT NULL, by INTEGER, what TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS alog_account ON alog (account, at);

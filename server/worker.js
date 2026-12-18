@@ -3,17 +3,19 @@
 //  - /api/auth/google: Google sign-in (ID token checked with Google), gives a session token
 //  - /api/auth/guest: a beta account without Google (only this browser keeps its token); off when GUEST = "off"
 //  - /api/auth/link: a guest account links a Google sign-in and keeps its character
-//  - /api/me, /api/save, /api/name: the account's character name and save (opaque Godot blob)
+//  - /api/me, /api/name: the account and its character name; /api/state, /api/act: the game state, kept and
+//    changed only here (econ.js): the game asks for every buy/sell/harvest/catch and shows what the server says
 //  - /api/ws?zone=..: one Durable Object per zone relays positions, looks, chat and emotes between players
 //  - /api/log: browsers send game errors and player bug reports; /admin + /api/admin/*: the back office (developer accounts only)
 // Bindings: WEB (KV), DB (D1), ZONE (Durable Object class Zone), GOOGLE_CLIENT_ID (text)
+
+import * as E from './econ.js';
 
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', json: 'application/json; charset=utf-8', png: 'image/png', webp: 'image/webp', jpg: 'image/jpeg', wasm: 'application/wasm', pck: 'application/octet-stream', ico: 'image/x-icon', webmanifest: 'application/manifest+json', txt: 'text/plain; charset=utf-8', woff: 'font/woff', css: 'text/css; charset=utf-8' };
 const typeOf = k => TYPES[(k.split('.').pop() || '').toLowerCase()] || 'application/octet-stream';
 const FRESH = /(^|\/)(index\.html|version\.json|manifest\.webmanifest|admin\.js|admin\.css)$/;
 const ZONES = ['downtown', 'park', 'fishing', 'vip', 'suburb', 'jail', 'immigration', 'plaza'];   // not the farm: everyone has their own
 const WORLD_MAX_X = 2560;   // the plaza is four screens wide
-const SAVE_MAX = 256 * 1024;
 const ZONE_CAP = 150;
 
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
@@ -129,6 +131,14 @@ async function wlCount(env) {
   return r ? r.n : 0;
 }
 
+// a short readable line about a player's state for the back office lists
+function summary(s) {
+  return { coins: s.coins, gold: s.gold, bank_coins: s.bank_c, bank_gold: s.bank_g, hunger: Math.round(s.hunger), charm: E.charm(s),
+    day: Math.floor(s.t / 1440) + 1, items: Object.values(s.storage).reduce((a, b) => a + b, 0), clothes: s.owned.length,
+    friends: Object.keys(s.friends).length, vip: !!s.vip, jailed: !!s.jailed, fainted: !!s.fainted, aggro: Math.round(s.aggro),
+    plots: s.plots.length, animals: s.animals.length, onboarded: !!s.onboarded };
+}
+
 async function isDev(env, accId) {
   return !!(await env.DB.prepare('SELECT 1 AS d FROM devs WHERE account = ?').bind(accId).first());
 }
@@ -156,7 +166,8 @@ async function adminApi(req, env, url, acc) {
     const active24 = await one('SELECT COUNT(*) AS n FROM accounts WHERE seen > ?', now - 864e5);
     const active7 = await one('SELECT COUNT(*) AS n FROM accounts WHERE seen > ?', now - 7 * 864e5);
     const new24 = await one('SELECT COUNT(*) AS n FROM accounts WHERE created > ?', now - 864e5);
-    const saves = await one('SELECT COUNT(*) AS n, SUM(LENGTH(data)) AS bytes FROM saves');
+    const saves = await one('SELECT COUNT(*) AS n, SUM(LENGTH(data)) AS bytes FROM gstate');
+    const money = await one("SELECT SUM(json_extract(data, '$.coins') + json_extract(data, '$.bank_c')) AS coins, SUM(json_extract(data, '$.gold') + json_extract(data, '$.bank_g')) AS gold, SUM(json_extract(data, '$.jailed')) AS jailed FROM gstate WHERE account NOT IN (SELECT account FROM devs)");
     const devs = await one('SELECT COUNT(*) AS n FROM devs');
     const sessions = await one('SELECT COUNT(*) AS n FROM sessions WHERE expires > ?', now);
     const logs = (await DB.prepare('SELECT kind, COUNT(*) AS n FROM logs WHERE at > ? GROUP BY kind').bind(now - 864e5).all()).results;
@@ -167,19 +178,59 @@ async function adminApi(req, env, url, acc) {
     const zones = await zonesLive(env);
     return json({ now, db_ms: dbMs, kv_ok: kvOk, kv_ms: kvMs, google: !!env.GOOGLE_CLIENT_ID, colo: (req.cf && req.cf.colo) || '',
       accounts: accounts.n || 0, named: accounts.named || 0, active24: active24.n || 0, active7: active7.n || 0, new24: new24.n || 0,
-      saves: saves.n || 0, save_bytes: saves.bytes || 0, devs: devs.n || 0, sessions: sessions.n || 0,
+      saves: saves.n || 0, save_bytes: saves.bytes || 0, coins_all: money.coins || 0, gold_all: money.gold || 0, jailed: money.jailed || 0, devs: devs.n || 0, sessions: sessions.n || 0,
       logs24: Object.fromEntries(logs.map(r => [r.kind, r.n])), signups14: days,
       zones: zones.map(z => ({ zone: z.zone, players: z.players, error: z.error })) });
   }
   if (p === '/api/admin/players') {
     const q = clip(url.searchParams.get('q'), 20).trim().toLowerCase();
     const rows = (await DB.prepare(
-      `SELECT a.id, a.name, a.created, a.seen, LENGTH(s.data) AS save_bytes, st.data AS stats, st.updated AS stats_at,
+      `SELECT a.id, a.name, a.created, a.seen, LENGTH(g.data) AS save_bytes, g.data AS st,
               (SELECT 1 FROM devs d WHERE d.account = a.id) AS dev
-       FROM accounts a LEFT JOIN saves s ON s.account = a.id LEFT JOIN stats st ON st.account = a.id
+       FROM accounts a LEFT JOIN gstate g ON g.account = a.id
        WHERE (? = '' OR a.name_key LIKE ? OR CAST(a.id AS TEXT) = ?)
        ORDER BY a.seen DESC LIMIT 200`).bind(q, '%' + q + '%', q).all()).results;
-    return json({ players: rows.map(r => ({ ...r, dev: !!r.dev, stats: r.stats ? JSON.parse(r.stats) : null })) });
+    return json({ players: rows.map(({ st, ...r }) => ({ ...r, dev: !!r.dev, stats: st ? summary(JSON.parse(st)) : null })) });
+  }
+  // one player's whole state, bank moves and what the team changed
+  if (p === '/api/admin/player' && req.method === 'GET') {
+    const id = Number(url.searchParams.get('id')) || 0;
+    const a = await DB.prepare('SELECT id, name, created, seen FROM accounts WHERE id = ?').bind(id).first();
+    if (!a) return json({ error: 'no_account' }, 404);
+    const t = await loadState(env, id);
+    const audit = (await DB.prepare('SELECT l.at, l.what, b.name AS by FROM alog l LEFT JOIN accounts b ON b.id = l.by WHERE l.account = ? ORDER BY l.at DESC LIMIT 30').bind(id).all()).results;
+    return json({ account: a, state: t ? E.view(t.s, now) : null, summary: t ? summary(t.s) : null, bank: await bankHistory(env, id), audit,
+      names: { items: Object.fromEntries(Object.entries(E.DATA.items).map(([k, v]) => [k, v.name])), crops: Object.fromEntries(Object.entries(E.DATA.crops).map(([k, v]) => [k, v.name])), animals: Object.fromEntries(Object.entries(E.DATA.animals).map(([k, v]) => [k, v.name])) } });
+  }
+  // the team fixes a player's state by hand: every change is written to alog with the reason
+  if (p === '/api/admin/player' && req.method === 'POST') {
+    const body = await req.json().catch(() => ({}));
+    const id = Number(body.id) || 0;
+    if (!(await DB.prepare('SELECT 1 AS a FROM accounts WHERE id = ?').bind(id).first())) return json({ error: 'no_account' }, 404);
+    const reason = clip(body.reason, 80).trim();
+    if (!reason) return json({ error: 'reason' }, 400);
+    const n = v => { const x = Math.trunc(Number(v)); return Number.isFinite(x) && Math.abs(x) <= 1e9 ? x : 0; };
+    const what = [];
+    await mutate(env, id, s => {
+      what.length = 0;
+      const dc = n(body.coins), dg = n(body.gold);
+      if (dc) { s.coins = Math.max(0, s.coins + dc); what.push('เหรียญ ' + (dc > 0 ? '+' : '') + dc); }
+      if (dg) { s.gold = Math.max(0, s.gold + dg); what.push('โกลด์ ' + (dg > 0 ? '+' : '') + dg); }
+      const item = String(body.item || ''), k = n(body.n);
+      if (item && k && E.DATA.items[item]) {
+        s.storage[item] = Math.max(0, (s.storage[item] || 0) + k);
+        if (!s.storage[item]) delete s.storage[item];
+        what.push(E.DATA.items[item].name + ' ' + (k > 0 ? '+' : '') + k);
+      }
+      const cl = String(body.clothes || '');
+      if (cl && E.DATA.clothes[cl] && !s.owned.includes(cl)) { s.owned.push(cl); what.push('ให้ชุด ' + cl); }
+      if (body.release && s.jailed) { s.jailed = false; s.aggro = E.K.AGGRO_RELEASE; what.push('ปล่อยออกจากคุก'); }
+      if (body.wake && s.fainted) { s.fainted = false; s.faint_until = 0; s.hunger = Math.max(s.hunger, 50); what.push('ให้ฟื้น'); }
+      if (body.feed) { s.hunger = 100; what.push('อิ่มเต็ม'); }
+    });
+    if (!what.length) return json({ error: 'nothing' }, 400);
+    await DB.prepare('INSERT INTO alog (at, account, by, what) VALUES (?, ?, ?, ?)').bind(now, id, acc.id, what.join(', ') + ' · ' + reason).run();
+    return json({ ok: true, what });
   }
   if (p === '/api/admin/logs' && req.method === 'GET') {
     const kind = url.searchParams.get('kind') || '';
@@ -265,54 +316,87 @@ async function adminApi(req, env, url, acc) {
 }
 
 
-// ---------------------------------------------------------------- bank
-// The bank balance lives here, never in the game save. Every move has an op id (made by the game, kept
-// per account): the same op sent again changes nothing, so a retry after a lost answer is safe.
-// Deposit: rides on the save that takes the money out of the wallet, in one transaction (/api/save, x-bank).
-// Withdrawal: taken from the balance at once and held as "not yet applied" until a save says the wallet
-// has it (x-bank ack); until then /api/me hands it back to the game, so closing the game never loses it.
-const BANK_MAX = 2000000000;
-const bankOp = (accId, op) => (/^[a-f0-9]{8,32}$/.test(String(op || '')) ? accId + ':' + op : '');
-const bankInt = v => { const n = Math.floor(Number(v)); return Number.isFinite(n) && n >= 0 && n <= BANK_MAX ? n : -1; };
-// withdrawal fee: 1% of coins (at least 1), 1% of gold (rounded down, so small gold amounts are free)
-const bankFee = (c, g) => ({ c: c > 0 ? Math.max(1, Math.ceil(c / 100)) : 0, g: Math.floor(g / 100) });
-
-async function bankState(env, accId, history) {
-  const b = await env.DB.prepare('SELECT coins, gold FROM bank WHERE account = ?').bind(accId).first();
-  const pend = await env.DB.prepare("SELECT op, coins, gold FROM bank_log WHERE account = ? AND kind = 'out' AND posted = 1 AND applied = 0").bind(accId).all();
-  const out = {
-    coins: b ? b.coins : 0, gold: b ? b.gold : 0,
-    pending: (pend.results || []).map(r => ({ op: r.op.slice(r.op.indexOf(':') + 1), coins: r.coins, gold: r.gold })),
-  };
-  if (history) {
-    const h = await env.DB.prepare('SELECT kind, coins, gold, fee_coins, fee_gold, at FROM bank_log WHERE account = ? AND posted = 1 ORDER BY at DESC LIMIT 12').bind(accId).all();
-    out.history = h.results || [];
-  }
-  return out;
+// ---------------------------------------------------------------- the game state (anti-cheat)
+// One JSON row per account (gstate). Every change goes through mutate(): read, bring the clock up to now,
+// apply the actions with econ.js, write back only if nobody wrote in between (ver), else try again.
+// The bank balance is part of the same row, so a deposit takes the wallet and fills the bank in one write.
+async function loadState(env, uid) {
+  const row = await env.DB.prepare('SELECT ver, data FROM gstate WHERE account = ?').bind(uid).first();
+  return row ? { ver: row.ver, s: JSON.parse(row.data) } : null;
 }
-
-// the statements that post deposits and confirm withdrawals carried by a save (run in the save's transaction)
-function bankSaveStatements(env, accId, hdr) {
-  const st = [];
-  let o; try { o = JSON.parse(hdr || '{}'); } catch (e) { return st; }
-  if (!o || typeof o !== 'object') return st;
-  const now = Date.now();
-  const deps = Array.isArray(o.dep) ? o.dep.slice(0, 20) : [];
-  if (deps.length) st.push(env.DB.prepare('INSERT OR IGNORE INTO bank (account, coins, gold, updated) VALUES (?, 0, 0, ?)').bind(accId, now));
-  for (const d of deps) {
-    const op = bankOp(accId, d && d.op), c = bankInt(d && d.c), g = bankInt(d && d.g);
-    if (!op || c < 0 || g < 0 || c + g === 0) continue;
-    st.push(env.DB.prepare("INSERT OR IGNORE INTO bank_log (op, account, kind, coins, gold, at) VALUES (?, ?, 'in', ?, ?, ?)").bind(op, accId, c, g, now));
-    st.push(env.DB.prepare("UPDATE bank SET coins = MIN(?, coins + (SELECT coins FROM bank_log WHERE op = ?)), gold = MIN(?, gold + (SELECT gold FROM bank_log WHERE op = ?)), updated = ? WHERE account = ? AND EXISTS (SELECT 1 FROM bank_log WHERE op = ? AND account = ? AND kind = 'in' AND posted = 0)")
-      .bind(BANK_MAX, op, BANK_MAX, op, now, accId, op, accId));
-    st.push(env.DB.prepare("UPDATE bank_log SET posted = 1, applied = 1 WHERE op = ? AND account = ? AND kind = 'in'").bind(op, accId));
+const changes = r => (r && r.meta ? r.meta.changes : r && r.changes) || 0;
+// fn(s, now, ev) may return {stmts(ver) -> extra statements to run in the same transaction}
+async function mutate(env, uid, fn, opts = {}) {
+  for (let tries = 0; tries < 6; tries++) {
+    const now = Date.now();
+    const row = await loadState(env, uid);
+    const s = row ? row.s : E.fresh(now);
+    const ev = E.catchUp(s, now);
+    if (opts.dev) E.grantDev(s);
+    const out = (await fn(s, now, ev)) || {};
+    const nv = row ? row.ver + 1 : 1;
+    const data = JSON.stringify(s);
+    const head = row
+      ? env.DB.prepare('UPDATE gstate SET ver = ?, data = ?, updated = ? WHERE account = ? AND ver = ?').bind(nv, data, now, uid, row.ver)
+      : env.DB.prepare('INSERT OR IGNORE INTO gstate (account, ver, data, updated) VALUES (?, 1, ?, ?)').bind(uid, data, now);
+    const r = await env.DB.batch([head, ...(out.stmts ? out.stmts(nv) : [])]);
+    if (changes(r[0]) === 1) return { s, ev, now, out };
+    await new Promise(res => setTimeout(res, 20 + Math.random() * 60));
   }
-  const acks = Array.isArray(o.ack) ? o.ack.slice(0, 50) : [];
-  for (const a of acks) {
-    const op = bankOp(accId, a);
-    if (op) st.push(env.DB.prepare("UPDATE bank_log SET applied = 1 WHERE op = ? AND account = ? AND kind = 'out'").bind(op, accId));
+  throw new Error('state busy ' + uid);
+}
+// a statement that only takes effect if the state row is at version nv (= our write went through)
+const guarded = (env, sql, uid, nv, ...binds) => env.DB.prepare(sql + ' AND (SELECT ver FROM gstate WHERE account = ?) = ?').bind(...binds, uid, nv);
+function bankLogStmts(env, uid, logs, now) {
+  return nv => logs.map(l => guarded(env,
+    'INSERT INTO bank_log (op, account, kind, coins, gold, fee_coins, fee_gold, at, posted, applied) SELECT ?, ?, ?, ?, ?, ?, ?, ?, 1, 1 WHERE 1',
+    uid, nv, uid + ':' + randomHex(8), uid, l.kind, l.coins, l.gold, l.fee_coins, l.fee_gold, now));
+}
+async function bankHistory(env, uid) {
+  return (await env.DB.prepare('SELECT kind, coins, gold, fee_coins, fee_gold, at FROM bank_log WHERE account = ? AND posted = 1 ORDER BY at DESC LIMIT 12').bind(uid).all()).results || [];
+}
+const MAX_OPS = 30;
+// a batch of actions from the game. rid makes a resend (lost answer) safe: the same rid is answered from memory
+async function runActs(env, uid, dev, body) {
+  const ops = Array.isArray(body.ops) ? body.ops.slice(0, MAX_OPS) : [];
+  const rid = /^[a-z0-9]{6,32}$/.test(String(body.rid || '')) ? String(body.rid) : '';
+  let res = [], logs = [];
+  const r = await mutate(env, uid, (s, now, ev) => {
+    if (rid && s.rid === rid) { res = s.rres || []; return; }
+    res = []; logs = [];
+    for (const o of ops) {
+      const x = E.act(s, String(o && o.op || ''), o && o.a, { now, dev, ev });
+      if (x.log) { logs.push(x.log); delete x.log; }
+      res.push(x);
+    }
+    if (rid) { s.rid = rid; s.rres = res; }
+    return { stmts: bankLogStmts(env, uid, logs, now) };
+  }, { dev });
+  return { ok: true, res, ev: r.ev, state: E.view(r.s, r.now), now: r.now };
+}
+// one player gives food from their bag to a fainted player (asked by the zone, which knows both)
+async function feedPlayer(env, fromUid, toUid, item, fromName) {
+  const food = ((E.DATA.items[item] || {}).food) || 0;
+  if (food <= 0 || fromUid === toUid) return false;
+  const t = await loadState(env, toUid);
+  if (!t || !t.s.fainted) return false;
+  let took = false;
+  await mutate(env, fromUid, s => { took = s.storage[item] > 0; if (took) { s.storage[item] -= 1; if (s.storage[item] <= 0) delete s.storage[item]; } });
+  if (!took) return false;
+  let woke = false;
+  await mutate(env, toUid, (s, now, ev) => { woke = E.fedBy(s, food, fromName, ev); });
+  if (!woke) await mutate(env, fromUid, s => { s.storage[item] = (s.storage[item] || 0) + 1; });   // too late: give it back
+  return woke;
+}
+// what a player may wear in front of others: only pieces they own (or the free starter ones)
+async function wearable(env, uid) {
+  const t = await loadState(env, uid);
+  const own = new Set(t ? t.s.owned : []);
+  for (const sex of ['male', 'female']) {
+    for (const id of Object.values(E.DATA.default_outfit[sex])) own.add(id);
+    for (const l of Object.values(E.DATA.starter_pieces[sex])) for (const id of l) own.add(id);
   }
-  return st;
+  return own;
 }
 
 async function api(req, env, url) {
@@ -384,11 +468,11 @@ async function api(req, env, url) {
   }
 
   if (p === '/api/me' && req.method === 'GET') {
-    const s = await env.DB.prepare('SELECT data FROM saves WHERE account = ?').bind(acc.id).first();
     await env.DB.prepare('UPDATE accounts SET seen = ? WHERE id = ?').bind(Date.now(), acc.id).run();
-    const dev = await env.DB.prepare('SELECT 1 AS d FROM devs WHERE account = ?').bind(acc.id).first();
+    const dev = await isDev(env, acc.id);
     const linked = await env.DB.prepare('SELECT 1 AS g FROM glinks WHERE account = ?').bind(acc.id).first();
-    return json({ id: acc.id, name: acc.name || '', save: s ? s.data : '', dev: !!dev, guest: !linked, bank: await bankState(env, acc.id, false) });
+    const st = await runActs(env, acc.id, dev, {});
+    return json({ id: acc.id, name: acc.name || '', dev, guest: !linked, state: st.state, ev: st.ev, now: st.now });
   }
   // a guest account takes a Google sign-in and keeps its character and save
   if (p === '/api/auth/link' && req.method === 'POST') {
@@ -405,42 +489,16 @@ async function api(req, env, url) {
     if (g.hint) await env.DB.prepare('INSERT INTO ahint (account, hint) VALUES (?, ?) ON CONFLICT(account) DO UPDATE SET hint = excluded.hint').bind(acc.id, g.hint).run();
     return json({ ok: true, dev: g.dev });
   }
-  if (p === '/api/save' && req.method === 'PUT') {
-    const data = await req.text();
-    if (data.length > SAVE_MAX || !/^[A-Za-z0-9+/=]*$/.test(data)) return json({ error: 'save' }, 400);
-    await env.DB.batch([
-      env.DB.prepare('INSERT INTO saves (account, data, updated) VALUES (?, ?, ?) ON CONFLICT(account) DO UPDATE SET data = excluded.data, updated = excluded.updated')
-        .bind(acc.id, data, Date.now()),
-      ...bankSaveStatements(env, acc.id, req.headers.get('x-bank')),
-    ]);
-    const st = req.headers.get('x-stats');
-    if (st && st.length <= 1500) {
-      try {
-        const o = JSON.parse(st);
-        if (o && typeof o === 'object') await env.DB.prepare('INSERT INTO stats (account, data, updated) VALUES (?, ?, ?) ON CONFLICT(account) DO UPDATE SET data = excluded.data, updated = excluded.updated')
-          .bind(acc.id, JSON.stringify(o), Date.now()).run();
-      } catch (e) {}
-    }
-    return json({ ok: true, bank: req.headers.get('x-bank') ? await bankState(env, acc.id, false) : undefined });
+  // the game state: read it, or send actions (buy, sell, harvest, cast...) and get the server's answer
+  if (p === '/api/state' && req.method === 'GET') return json(await runActs(env, acc.id, await isDev(env, acc.id), {}));
+  if (p === '/api/act' && req.method === 'POST') {
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== 'object') return json({ error: 'body' }, 400);
+    return json(await runActs(env, acc.id, await isDev(env, acc.id), body));
   }
-  if (p === '/api/bank' && req.method === 'GET') return json(await bankState(env, acc.id, true));
-  if (p === '/api/bank/withdraw' && req.method === 'POST') {
-    const body = await req.json().catch(() => ({}));
-    const op = bankOp(acc.id, body.op), c = bankInt(body.coins), g = bankInt(body.gold);
-    if (!op || c < 0 || g < 0 || c + g === 0) return json({ error: 'amount' }, 400);
-    const fee = bankFee(c, g), now = Date.now();
-    // the record goes in only if the balance covers it; the balance drops only for a record not yet posted
-    await env.DB.batch([
-      env.DB.prepare("INSERT OR IGNORE INTO bank_log (op, account, kind, coins, gold, fee_coins, fee_gold, at) SELECT ?, ?, 'out', ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM bank WHERE account = ? AND coins >= ? AND gold >= ?)")
-        .bind(op, acc.id, c - fee.c, g - fee.g, fee.c, fee.g, now, acc.id, c, g),
-      env.DB.prepare("UPDATE bank SET coins = coins - ?, gold = gold - ?, updated = ? WHERE account = ? AND EXISTS (SELECT 1 FROM bank_log WHERE op = ? AND account = ? AND kind = 'out' AND posted = 0)")
-        .bind(c, g, now, acc.id, op, acc.id),
-      env.DB.prepare("UPDATE bank_log SET posted = 1 WHERE op = ? AND account = ? AND kind = 'out'").bind(op, acc.id),
-    ]);
-    const rec = await env.DB.prepare("SELECT coins, gold, fee_coins, fee_gold FROM bank_log WHERE op = ? AND account = ? AND kind = 'out' AND posted = 1").bind(op, acc.id).first();
-    const st = await bankState(env, acc.id, true);
-    if (!rec) return json({ error: 'not_enough', ...st }, 409);
-    return json({ ok: true, got: { coins: rec.coins, gold: rec.gold, fee_coins: rec.fee_coins, fee_gold: rec.fee_gold }, ...st });
+  if (p === '/api/bank' && req.method === 'GET') {
+    const t = await loadState(env, acc.id);
+    return json({ coins: t ? t.s.bank_c : 0, gold: t ? t.s.bank_g : 0, history: await bankHistory(env, acc.id) });
   }
   if (p === '/api/name' && req.method === 'POST') {
     const body = await req.json().catch(() => ({}));
@@ -504,6 +562,7 @@ async function serveStatic(req, env, ctx, url) {
 }
 
 export default {
+  _feed: feedPlayer,    // tests only
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
     try {
@@ -588,8 +647,17 @@ export class Zone {
       for (const [k, v] of Object.entries(l.outfit || {}).slice(0, 10)) if (/^[a-z]{2,8}$/.test(k) && /^[a-z0-9_]{0,40}$/.test(String(v))) o[k] = String(v);
       return { sex: l.sex === 'female' ? 'female' : 'male', outfit: o, name: a.name, tint: num(l.tint, 0, 11, 0) | 0, top_tint: num(l.top_tint, 0, 8, 0) | 0, faint: !!l.faint };
     };
+    // clothes shown to others must be owned (checked against the server's state, not the game's word)
+    const honest = async l => {
+      if (!l) return l;
+      const own = await wearable(this.env, Number(a.uid)).catch(() => null);
+      if (!own) return l;
+      const def = E.DATA.default_outfit[l.sex];
+      for (const [k, v] of Object.entries(l.outfit)) if (v && !own.has(v)) { if (def[k]) l.outfit[k] = def[k]; else delete l.outfit[k]; }
+      return l;
+    };
     if (m.t === 'hi') {
-      a.hi = true; a.x = num(m.x, 0, WORLD_MAX_X, 330); a.y = num(m.y, 0, 360, 262); a.dir = dir(m.dir); a.look = look(m.look);
+      a.hi = true; a.x = num(m.x, 0, WORLD_MAX_X, 330); a.y = num(m.y, 0, 360, 262); a.dir = dir(m.dir); a.look = await honest(look(m.look));
       ws.serializeAttachment(a);
       const peers = [];
       for (const o of this.state.getWebSockets()) {
@@ -619,13 +687,17 @@ export class Zone {
     } else if (m.t === 'emo') {
       if (['angry', 'bump', 'nosebleed', 'happy', 'love', 'wave', 'sit'].includes(m.k)) this.others(ws, { t: 'emo', id: a.id, k: m.k });
     } else if (m.t === 'feed') {
+      // the food comes out of the giver's bag on the server and wakes the other player there too
       const now = Date.now();
       if (now - a.lastFeed < 2000) return;
       a.lastFeed = now; ws.serializeAttachment(a);
+      const item = String(m.item || '');
       for (const o of this.state.getWebSockets()) {
         const b = o.deserializeAttachment();
         if (b && b.hi && b.id === String(m.to) && b.look && b.look.faint) {
-          this.send(o, { t: 'fed', from: a.name, food: num(m.food, 0, 60, 20) });
+          const ok = await feedPlayer(this.env, Number(a.uid), Number(b.uid), item, a.name).catch(() => false);
+          this.send(ws, { t: 'fed_done', ok });
+          if (ok) this.send(o, { t: 'fed', from: a.name, food: (E.DATA.items[item] || {}).food || 0 });
           break;
         }
       }
@@ -648,7 +720,7 @@ export class Zone {
       a.lastNpc = now; ws.serializeAttachment(a);
       this.others(ws, out);
     } else if (m.t === 'look') {
-      a.look = look(m.look); ws.serializeAttachment(a);
+      a.look = await honest(look(m.look)); ws.serializeAttachment(a);
       this.others(ws, { t: 'look', id: a.id, look: a.look });
     }
   }

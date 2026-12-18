@@ -12,10 +12,10 @@ func _run() -> void:
 	await get_tree().create_timer(0.5).timeout
 	main.start_screen.enter()
 	var ok := true
-	ok = ok and Game.bank_deposit(3000, 10)
+	ok = ok and await Game.bank_deposit(3000, 10)
 	ok = ok and Game.coins == 2000 and Game.bank_coins == 3000 and Game.gold == 10 and Game.bank_gold == 10
 	print("after deposit wallet ", Game.coins, "/", Game.gold, " bank ", Game.bank_coins, "/", Game.bank_gold)
-	ok = ok and not Game.bank_deposit(999999, 0)            # more than the wallet
+	ok = ok and not (await Game.bank_deposit(999999, 0))            # more than the wallet
 	ok = ok and not (await Game.bank_withdraw(5000, 0))     # more than the bank
 	ok = ok and await Game.bank_withdraw(1000, 0)           # fee 10: gets 990
 	print("after withdraw wallet ", Game.coins, " bank ", Game.bank_coins)

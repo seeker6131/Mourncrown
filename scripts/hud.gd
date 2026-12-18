@@ -1258,7 +1258,7 @@ func _bank_do() -> void:
 	_bank_update()
 	var ok: bool
 	if _bank_tab == "dep":
-		ok = Game.bank_deposit(c, g)
+		ok = await Game.bank_deposit(c, g)
 	else:
 		ok = await Game.bank_withdraw(c, g)
 	_bank_busy = false
@@ -1328,6 +1328,7 @@ func _build_bank(box: Control) -> void:
 
 func _buy_vip_pass() -> void:
 	if Game.pay("gold", Game.VIP_PASS_GOLD):
+		Net.act("vip_pass")
 		Game.vip_pass = true
 		show_toast("ได้บัตร VIP แล้ว เข้าย่านหรูได้เลย")
 
@@ -1469,11 +1470,14 @@ func _build_settings(box: Control) -> void:
 		var lg := _text_button("ผูกบัญชี Google (เก็บตัวละครนี้ไว้)", Net.link_google)
 		lg.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		box.add_child(lg)
+	if Net.online() and not Net.is_dev:     # online the server keeps time (only the team may speed it up)
+		build_display_settings(box, refresh_sheet, true)
+		return
 	_note(box, "ความเร็วเวลาในเกม (ตอนนี้ 1 ชั่วโมงในเกม = %s)" % ("1 นาทีจริง" if Game.time_scale == 1.0 else "%.0f วินาทีจริง" % (60.0 / Game.time_scale)))
 	var sp := HBoxContainer.new()
 	for v in [1.0, 10.0, 60.0]:
 		var val: float = v
-		var b := _text_button("x%d" % int(v), func(): Game.time_scale = val; refresh_sheet())
+		var b := _text_button("x%d" % int(v), func(): Game.time_scale = val; Net.act("scale", {"v": val}); refresh_sheet())
 		b.disabled = Game.time_scale == v
 		sp.add_child(b)
 	box.add_child(sp)
@@ -1573,9 +1577,12 @@ func _build_lotto(box: Control) -> void:
 
 var _ox := []
 var _ox_bet := 20
+var _ox_busy := false
 var _ox_over := ""
 
 func _ox_reset() -> void:
+	if _ox.has("X") or _ox_over != "":
+		Net.act("ox_reset")
 	_ox = ["", "", "", "", "", "", "", "", ""]
 	_ox_over = ""
 
@@ -1610,6 +1617,25 @@ func _build_ox(box: Control) -> void:
 
 func _ox_move(i: int) -> void:
 	if _ox[i] != "" or _ox_over != "":
+		return
+	if Net.online():               # the board is played on the server: it answers with the house's move
+		if _ox_busy:
+			return
+		_ox_busy = true
+		var r: Dictionary = await Net.act_wait("ox_move", {"i": i, "bet": _ox_bet})
+		_ox_busy = false
+		if r.get("ok", false):
+			var o: Dictionary = r.ox
+			_ox = Array(o.b).map(func(x): return str(x))
+			match str(o.over):
+				"win":
+					_ox_over = "ชนะ! ได้ %d เหรียญ" % (int(o.bet) * 2)
+					Sfx.play("reward")
+				"lose":
+					_ox_over = "แพ้แล้ว ลองใหม่นะ"
+				"draw":
+					_ox_over = "เสมอ ได้เงินเดิมพันคืน"
+		refresh_sheet()
 		return
 	if not _ox.has("X") and _ox_bet > 0 and not Game.pay("coins", _ox_bet):
 		return
@@ -1995,7 +2021,16 @@ func _fish_pull() -> void:
 		"wait":
 			_fish_end("ดึงเร็วไป ปลาตกใจหนี")
 		"bite":
-			var f := Game.roll_fish()
+			var f := ""
+			if Net.online():          # the server says whether it bit and which fish it is
+				_fish_state = "reel"
+				var r: Dictionary = await Net.act_wait("fish_pull")
+				if not r.get("ok", false):
+					_fish_end("ปลาหลุดไปแล้ว")
+					return
+				f = str(r.fish)
+			else:
+				f = Game.roll_fish()
 			Game.add_item(f, 1)
 			Sfx.play("catch")
 			main.player.say("ได้%sแล้ว!" % Game.item_name(f))
@@ -2720,6 +2755,7 @@ func _go_zone(z: String) -> void:
 	if not Game.pay("coins", TAXI_FARE):
 		show_toast("ค่าแท็กซี่ %d เหรียญ เหรียญไม่พอ เดินออกขอบถนนไปได้ฟรีนะ" % TAXI_FARE)
 		return
+	Net.act("taxi")
 	map_panel.visible = false
 	show_toast("ขึ้นแท็กซี่ จ่าย %d เหรียญ" % TAXI_FARE)
 	main.travel(z)

@@ -146,6 +146,8 @@ def main(build, worker_only=False):
     cf("PUT", "/workers/scripts/" + WORKER, files={
         "metadata": ("metadata.json", mp, "application/json"),
         "worker.js": ("worker.js", os.path.join(ROOT, "server", "worker.js"), "application/javascript+module"),
+        "econ.js": ("econ.js", os.path.join(ROOT, "server", "econ.js"), "application/javascript+module"),
+        "econ_data.js": ("econ_data.js", os.path.join(ROOT, "server", "econ_data.js"), "application/javascript+module"),
     })
     cf("POST", "/workers/scripts/%s/subdomain" % WORKER, json.dumps({"enabled": True, "previews_enabled": False}))
     sub = cf("GET", "/workers/subdomain")["subdomain"]

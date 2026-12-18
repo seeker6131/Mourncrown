@@ -1,0 +1,616 @@
+// Life City economy on the server: everything that has value (money, gold, bank, bag, clothes, farm,
+// animals, lottery, jail, hunger) is decided here. The game only asks ("buy 10 bait", "harvest plot 3");
+// this module checks the request against the rules and the player's state, and changes the state.
+// The numbers come from the game's own tables (econ_data.js, made by tests/econexport.gd).
+import D from './econ_data.js';
+
+export const K = D.k;
+export const DATA = D;
+const ITEMS = D.items, CROPS = D.crops, ANIMALS = D.animals, CLOTHES = D.clothes;
+const OX_BETS = [0, 20, 50, 100];
+const SCALES = [1, 10, 60];               // game minutes per real second (developers only change it)
+const GOLD_FREE_DAY = 100;                // CBT: free trial gold, at most this much a day
+const ONLINE_GAP = 75;                    // real seconds: a longer gap between requests = the game was closed
+const MAX_INT = 2000000000;
+
+const int = (v, lo, hi) => { const n = Math.floor(Number(v)); return Number.isFinite(n) && n >= lo && n <= hi ? n : null; };
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const pick = (arr, rnd) => arr[Math.floor(rnd() * arr.length) % arr.length];
+const comma = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+
+// ---------------------------------------------------------------- a new player
+export function newPlot() {
+  return { crop: '', growth: 0, quality: 100, water: 100, pests: false, toxin: false, fert: false, stolen: 0 };
+}
+
+export function fresh(now, rnd = Math.random) {
+  const owned = [];
+  for (const sex of ['male', 'female']) for (const id of Object.values(D.default_outfit[sex])) if (!owned.includes(id)) owned.push(id);
+  const d4 = () => String(Math.floor(rnd() * 10000)).padStart(4, '0');
+  return {
+    v: 1, t: 8 * 60, real: now, scale: 1,
+    coins: 0, gold: 0, bank_c: 0, bank_g: 0, social: 0, owned, tints: [0], vip: false,
+    friends: {}, acquaint: {}, storage: {}, plots: Array.from({ length: K.PLOTS_START }, newPlot),
+    pen_dirt: 70, animals: [], next_id: 1, lotto: [], lotto_next: 0, lotto_last: -1,
+    jailed: false, aggro: 0, hunger: 100, fainted: false, faint_until: 0, steal: {},
+    player: { sex: 'male', outfit: { ...D.default_outfit.male }, name: 'ผู้เล่น', tint: 0, top_tint: 0 },
+    log: [], citizen: { no: 'MC-' + d4() + '-' + d4(), day: 1 }, onboarded: false, dev_granted: false,
+    gp_day: '', gp_used: 0, rl: {}, fish: null, ox: null,
+  };
+}
+
+// ---------------------------------------------------------------- helpers on a state
+const day = s => Math.floor(s.t / 1440) + 1;
+const total = s => Object.values(s.storage).reduce((a, b) => a + b, 0);
+const count = (s, id) => s.storage[id] || 0;
+function addItem(s, id, n) {
+  n = Math.min(n, K.STORAGE_MAX - total(s));
+  if (n <= 0) return 0;
+  s.storage[id] = count(s, id) + n;
+  return n;
+}
+function useItem(s, id, n = 1) {
+  if (count(s, id) < n) return false;
+  s.storage[id] -= n;
+  if (s.storage[id] <= 0) delete s.storage[id];
+  return true;
+}
+function pay(s, cur, amount) {
+  if (amount < 0) return false;
+  if (cur === 'coins') { if (s.coins < amount) return false; s.coins -= amount; return true; }
+  if (s.gold < amount) return false;
+  s.gold -= amount;
+  return true;
+}
+const earn = (s, c) => { s.coins = Math.min(MAX_INT, s.coins + c); };
+function farmLog(s, ev, text) {
+  const m = Math.floor(s.t) % 1440;
+  s.log.unshift('[' + String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0') + '] ' + text);
+  s.log.length = Math.min(s.log.length, 8);
+  ev.push({ t: 'farm', text });
+}
+const toast = (ev, text) => ev.push({ t: 'toast', text });
+const plotReady = p => p.crop !== '' && p.growth >= 100;
+function plotYield(p) {
+  if (!plotReady(p)) return 0;
+  if (p.quality < K.QUALITY_MIN_FULL) return 1;
+  return Math.max(1, Math.round(CROPS[p.crop].yield * (0.5 + 0.5 * p.quality / 100)) - p.stolen);
+}
+const slotsUsed = s => s.animals.reduce((a, x) => a + ANIMALS[x.kind].slots, 0);
+const hasDog = s => s.animals.some(a => a.kind === 'dog');
+export function animalPrice(a) {
+  const d = ANIMALS[a.kind];
+  const grown = clamp(a.age / (d.days * 1440) * 3, 0.3, 1);
+  return Math.floor(d.sell * grown * (0.5 + a.health / 200));
+}
+export function fashion(s) {
+  let f = 0;
+  for (const id of Object.values(s.player.outfit || {})) if (CLOTHES[id]) f += CLOTHES[id].fashion;
+  return f;
+}
+export const charm = s => fashion(s) + s.social + Object.keys(s.friends).length * 2;
+// a per-action cooldown in real milliseconds: false = too soon
+function cool(s, key, ms, now) {
+  if ((s.rl[key] || 0) > now) return false;
+  s.rl[key] = now + ms;
+  return true;
+}
+
+// ---------------------------------------------------------------- time
+// bring the state up to "now": the game clock runs on the server's clock, not the browser's
+export function catchUp(s, now, rnd = Math.random) {
+  const ev = [];
+  const gap = Math.max(0, (now - s.real) / 1000);
+  s.real = now;
+  const away = gap > ONLINE_GAP;
+  let m = gap * (s.scale || 1);
+  if (away) m = Math.min(m, 1440);           // a closed game catches up at most one game day (as before)
+  if (s.fainted && now >= s.faint_until) wake(s, 'wait', ev);
+  while (m > 0) {
+    const step = Math.min(10, m);
+    s.t += step;
+    simulate(s, step, away, now, ev, rnd);
+    m -= step;
+  }
+  return ev;
+}
+
+function simulate(s, m, away, now, ev, rnd) {
+  if (!s.fainted && !away) s.hunger = Math.max(0, s.hunger - K.HUNGER_PER_DAY / 1440 * m);
+  if (s.hunger <= 0 && !s.fainted && s.onboarded && !s.jailed && !away) {
+    s.fainted = true;
+    s.faint_until = now + K.FAINT_WAIT * 1000;
+    toast(ev, 'หิวจนเป็นลม! รอเพื่อนเอาขนมมาให้ เรียกรถพยาบาล หรือรอ 5 นาที');
+  }
+  if (!s.jailed) s.aggro = Math.max(0, s.aggro - K.AGGRO_FADE_PER_HOUR / 60 * m);
+  for (const p of s.plots) {
+    if (p.crop === '' || p.growth >= 100) continue;
+    p.water = Math.max(0, p.water - 0.5 * m);
+    if (p.water > 0) p.growth = Math.min(100, p.growth + 100 / (CROPS[p.crop].hours * 60) * (p.fert ? 1.5 : 1) * m);
+    else p.quality -= 0.15 * m;
+    if (!p.pests && rnd() < 0.002 * m) p.pests = true;
+    if (!p.toxin && rnd() < 0.001 * m) p.toxin = true;
+    if (p.pests) p.quality -= 0.1 * m;
+    if (p.toxin) p.quality -= 0.07 * m;
+    p.quality = clamp(p.quality, 0, 100);
+  }
+  s.pen_dirt = Math.min(100, s.pen_dirt + 0.004 * slotsUsed(s) * m);
+  for (const a of s.animals.slice()) {
+    const d = ANIMALS[a.kind];
+    a.age += m;
+    a.food = Math.max(0, a.food - 0.12 * m);
+    if (a.food <= 0) a.health -= 0.08 * m;
+    if (!a.sick && rnd() < 0.0005 * m) { a.sick = true; farmLog(s, ev, d.name + 'ป่วย ต้องใช้ยารักษา'); }
+    if (a.sick) a.health -= 0.06 * m;
+    if (s.pen_dirt > 60) a.health -= 0.02 * m;
+    a.health = clamp(a.health, 0, 100);
+    if (d.per_hours > 0) a.product = Math.min(5, a.product + m / (d.per_hours * 60) * (a.health / 100));
+    if (a.age >= d.days * 1440) {
+      s.animals.splice(s.animals.indexOf(a), 1);
+      farmLog(s, ev, d.name + 'หมดอายุขัยแล้ว (' + d.days + ' วัน)');
+    }
+  }
+  const fr = Object.keys(s.friends);
+  if (fr.length > 0 && rnd() < 0.004 * m) thief(s, pick(fr, rnd), ev, rnd);
+  if (s.t >= s.lotto_next) {
+    if (s.lotto_next > 0) drawLotto(s, ev, rnd);
+    s.lotto_next = (Math.floor(s.t / K.LOTTO_EVERY) + 1) * K.LOTTO_EVERY;
+  }
+}
+
+function thief(s, who, ev, rnd) {
+  if (hasDog(s)) { farmLog(s, ev, 'สุนัขเฝ้าฟาร์มไล่' + who + 'ออกไปแล้ว!'); return; }
+  const ready = s.plots.filter(p => plotReady(p) && plotYield(p) > 1);
+  if (ready.length) {
+    const p = pick(ready, rnd);
+    const n = Math.max(1, Math.floor(plotYield(p) / 4));
+    p.stolen += n;
+    farmLog(s, ev, who + 'แอบขโมย' + CROPS[p.crop].name + ' ' + n + ' (ซื้อสุนัขไว้เฝ้าสิ)');
+    return;
+  }
+  for (const a of s.animals) if (a.product >= 1) {
+    a.product -= 1;
+    farmLog(s, ev, who + 'แอบเก็บ' + ITEMS[ANIMALS[a.kind].product].name + 'ไป 1 (ซื้อสุนัขไว้เฝ้าสิ)');
+    return;
+  }
+}
+
+function drawLotto(s, ev, rnd) {
+  s.lotto_last = Math.floor(rnd() * 100);
+  let won = 0;
+  for (const t of s.lotto) won += t === s.lotto_last ? K.LOTTO_PRIZE_2 : (t % 10 === s.lotto_last % 10 ? K.LOTTO_PRIZE_1 : 0);
+  const two = String(s.lotto_last).padStart(2, '0');
+  if (s.lotto.length) {
+    if (won > 0) { earn(s, won); ev.push({ t: 'lotto', won, text: 'หวยออก ' + two + ' ถูกรางวัล ' + won + ' เหรียญ!' }); }
+    else toast(ev, 'หวยออก ' + two + ' ไม่ถูกรางวัล');
+  }
+  s.lotto = [];
+}
+
+function wake(s, how, ev) {
+  if (how === 'ambulance') { s.hunger = Math.max(s.hunger, K.AMBULANCE_HUNGER); toast(ev, 'รถพยาบาลมารับแล้ว ฟื้นแล้ว!'); }
+  else if (how === 'friend') { /* hunger set by the caller */ }
+  else { s.hunger = Math.max(s.hunger, K.FAINT_WAKE_HUNGER); toast(ev, 'ฟื้นแล้ว แต่ยังหิวอยู่ รีบหาอะไรกินนะ'); }
+  s.fainted = false;
+  s.faint_until = 0;
+}
+
+// fed by another player while fainted (the giver's food was taken from their own bag on the server)
+export function fedBy(s, food, who, ev) {
+  if (!s.fainted) return false;
+  s.hunger = Math.min(100, Math.max(s.hunger, 0) + Math.max(food, 20));
+  wake(s, 'friend', ev);
+  toast(ev, (who ? who : 'มีคน') + 'เอาของกินมาให้ ฟื้นแล้ว!');
+  return true;
+}
+
+// ---------------------------------------------------------------- developer accounts
+export function grantDev(s) {
+  if (!s.dev_granted) { s.coins = K.DEV_MONEY; s.gold = K.DEV_MONEY; s.dev_granted = true; }
+  for (const id of Object.keys(CLOTHES)) if (!s.owned.includes(id)) s.owned.push(id);
+  s.tints = Array.from({ length: D.hair_tints }, (_, i) => i);
+  s.vip = true;
+  if (count(s, 'rod') <= 0) addItem(s, 'rod', 1);
+  if (count(s, 'bait') < 50) addItem(s, 'bait', 50 - count(s, 'bait'));
+}
+
+// ---------------------------------------------------------------- the outfit worn
+function cleanPlayer(s, a) {
+  const sex = a && a.sex === 'female' ? 'female' : 'male';
+  const free = new Set([...Object.values(D.default_outfit[sex]), ...Object.values(D.starter_pieces[sex]).flat()]);
+  const outfit = {};
+  const src = a && typeof a.outfit === 'object' && a.outfit ? a.outfit : {};
+  for (const slot of D.slots) {
+    const id = String(src[slot] || '');
+    if (!id) continue;
+    const c = CLOTHES[id];
+    if (!c || c.slot !== slot || !c.sex.includes(sex)) return null;
+    if (!s.owned.includes(id) && !free.has(id)) return null;
+    outfit[slot] = id;
+  }
+  for (const slot of D.slots) if (!D.optional.includes(slot) && !outfit[slot]) outfit[slot] = D.default_outfit[sex][slot];
+  const tint = int(a.tint ?? 0, 0, D.hair_tints - 1);
+  const top = int(a.top_tint ?? 0, 0, D.top_tints - 1);
+  if (tint === null || top === null) return null;
+  // a hair colour must be bought, except the one chosen at the checkpoint before finishing it
+  if (!s.tints.includes(tint) && s.onboarded) return null;
+  if (!s.tints.includes(tint)) s.tints.push(tint);
+  const name = String(a.name ?? '').normalize('NFC').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 16) || 'ผู้เล่น';
+  return { sex, outfit, name, tint, top_tint: top };
+}
+
+// ---------------------------------------------------------------- O-X against the house
+const LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
+function oxWinner(b) {
+  for (const l of LINES) if (b[l[0]] && b[l[0]] === b[l[1]] && b[l[0]] === b[l[2]]) return b[l[0]];
+  return b.includes('') ? '' : '=';
+}
+function oxAi(b, rnd) {
+  for (const who of ['O', 'X']) for (const l of LINES) {
+    const marks = l.map(k => b[k]);
+    if (marks.filter(x => x === who).length === 2 && marks.filter(x => x === '').length === 1) return l[marks.indexOf('')];
+  }
+  if (b[4] === '' && rnd() < 0.7) return 4;
+  const free = [];
+  for (let k = 0; k < 9; k++) if (b[k] === '') free.push(k);
+  return pick(free, rnd);
+}
+
+// withdrawal fee: 1% of coins (at least 1), 1% of gold rounded down (small gold amounts are free)
+export const bankFee = (c, g) => ({ c: c > 0 ? Math.max(1, Math.ceil(c / 100)) : 0, g: Math.floor(g / 100) });
+
+// ---------------------------------------------------------------- the actions
+// returns {ok:true, ...extra} or {ok:false, err:'code', msg:'Thai text for the player'}
+const no = (err, msg) => ({ ok: false, err, msg });
+export function act(s, op, a, ctx) {
+  a = a && typeof a === 'object' ? a : {};
+  const { now, dev = false, ev = [], rnd = Math.random } = ctx;
+  switch (op) {
+    case 'tick': return { ok: true };
+
+    // ------------------------------------------------ shop and bag
+    case 'buy_item': {
+      const id = String(a.id || ''), n = int(a.n ?? 1, 1, 999);
+      const it = ITEMS[id];
+      if (!it || !it.buy || n === null) return no('item', 'ซื้อไม่ได้');
+      const room = K.STORAGE_MAX - total(s);
+      const got = Math.min(n, room);
+      if (got <= 0) return no('full', 'โกดังเต็มแล้ว (' + K.STORAGE_MAX + ' ชิ้น)');
+      if (!pay(s, 'coins', it.buy * got)) return no('coins', 'เหรียญไม่พอ');
+      addItem(s, id, got);
+      return { ok: true, got };
+    }
+    case 'sell_item': {
+      const id = String(a.id || ''), n0 = int(a.n ?? 1, 1, K.STORAGE_MAX);
+      if (!ITEMS[id] || n0 === null) return no('item', 'ขายไม่ได้');
+      const n = Math.min(n0, count(s, id));
+      if (n <= 0) return no('none', 'ไม่มีของชิ้นนี้');
+      useItem(s, id, n);
+      const price = (ITEMS[id].sell || 0) * n;
+      earn(s, price);
+      return { ok: true, n, price };
+    }
+    case 'eat': {
+      const id = String(a.id || '');
+      const f = (ITEMS[id] || {}).food || 0;
+      if (s.fainted) return no('fainted', 'เป็นลมอยู่');
+      if (f <= 0 || !useItem(s, id)) return no('none', 'ไม่มีของกิน');
+      s.hunger = Math.min(100, s.hunger + f);
+      return { ok: true, hunger: s.hunger };
+    }
+
+    // ------------------------------------------------ clothes, hair colour, passes, gold
+    case 'buy_clothes': {
+      const id = String(a.id || ''), c = CLOTHES[id];
+      if (!c) return no('item', 'ไม่มีชุดนี้');
+      if (s.owned.includes(id)) return { ok: true };
+      if (c.topup) return no('topup', 'ชุดนี้ต้องเติมเงินก่อน');
+      if (!pay(s, c.cur, c.amount)) return no(c.cur, c.cur === 'coins' ? 'เหรียญไม่พอ' : 'โกลด์ไม่พอ');
+      s.owned.push(id);
+      return { ok: true };
+    }
+    case 'buy_tint': {
+      const i = int(a.i, 0, D.hair_tints - 1);
+      if (i === null) return no('tint', 'ไม่มีสีนี้');
+      if (s.tints.includes(i)) return { ok: true };
+      if (!pay(s, 'coins', K.TINT_PRICE)) return no('coins', 'เหรียญไม่พอ');
+      s.tints.push(i);
+      return { ok: true };
+    }
+    case 'vip_pass': {
+      if (s.vip) return { ok: true };
+      if (!pay(s, 'gold', K.VIP_PASS_GOLD)) return no('gold', 'โกลด์ไม่พอ');
+      s.vip = true;
+      return { ok: true };
+    }
+    case 'gold_pack': {
+      const n = int(a.n, 1, 1000);
+      if (n === null || !D.gold_packs.includes(n)) return no('pack', 'ไม่มีแพ็กนี้');
+      const today = new Date(now).toISOString().slice(0, 10);
+      if (s.gp_day !== today) { s.gp_day = today; s.gp_used = 0; }
+      if (!dev && s.gp_used + n > GOLD_FREE_DAY) return no('limit', 'รับโกลด์ทดลองฟรีได้วันละ ' + GOLD_FREE_DAY + ' (วันนี้เหลือ ' + (GOLD_FREE_DAY - s.gp_used) + ')');
+      s.gp_used += n;
+      s.gold = Math.min(MAX_INT, s.gold + n);
+      return { ok: true };
+    }
+    case 'coin_pack': {
+      const pk = D.coin_packs.find(p => p[0] === int(a.g, 1, 100000));
+      if (!pk) return no('pack', 'ไม่มีแพ็กนี้');
+      if (!pay(s, 'gold', pk[0])) return no('gold', 'โกลด์ไม่พอ');
+      earn(s, pk[1]);
+      return { ok: true, coins: pk[1] };
+    }
+    case 'taxi': {
+      if (!cool(s, 'taxi', 1500, now)) return no('busy', 'รอสักครู่');
+      if (!pay(s, 'coins', K.TAXI_FARE)) return no('coins', 'เหรียญไม่พอ');
+      return { ok: true };
+    }
+    case 'profile': {
+      const p = cleanPlayer(s, a);
+      if (!p) return no('outfit', 'ชุดนี้ยังไม่ได้ซื้อ');
+      s.player = p;
+      return { ok: true };
+    }
+
+    // ------------------------------------------------ new player
+    case 'starter': {
+      const st = D.starters[String(a.kind || '')];
+      if (!st) return no('kind', 'ไม่มีของขวัญนี้');
+      if (s.onboarded) return no('done', 'รับของขวัญไปแล้ว');
+      for (const [id, n] of Object.entries(st.items)) addItem(s, id, n);
+      s.onboarded = true;
+      return { ok: true };
+    }
+
+    // ------------------------------------------------ farm plots
+    case 'buy_plot': {
+      if (s.plots.length >= K.PLOTS_MAX) return no('max', 'ครบ ' + K.PLOTS_MAX + ' แปลงแล้ว');
+      if (!pay(s, 'coins', 100 + (s.plots.length - K.PLOTS_START) * 25)) return no('coins', 'เหรียญไม่พอ');
+      s.plots.push(newPlot());
+      return { ok: true };
+    }
+    case 'plant': case 'water': case 'spray': case 'clean': case 'fert': case 'harvest': case 'clear': {
+      const i = int(a.i, 0, s.plots.length - 1);
+      if (i === null) return no('plot', 'ไม่มีแปลงนี้');
+      const p = s.plots[i];
+      if (op === 'plant') {
+        const crop = String(a.crop || '');
+        if (!CROPS[crop] || p.crop !== '') return no('plot', 'ปลูกไม่ได้');
+        if (!useItem(s, 'seed_' + crop)) return no('seed', 'ไม่มีเมล็ด');
+        s.plots[i] = { ...newPlot(), crop };
+      } else if (op === 'water') {
+        if (p.crop === '') return no('plot', 'ยังไม่ได้ปลูก');
+        p.water = 100;
+      } else if (op === 'spray') {
+        if (!p.pests) return no('plot', 'ไม่มีแมลง');
+        if (!useItem(s, 'pesticide')) return no('item', 'ไม่มียาฆ่าแมลง');
+        p.pests = false;
+      } else if (op === 'clean') {
+        if (!p.toxin) return no('plot', 'ไม่มีสารพิษ');
+        if (!useItem(s, 'cleaner')) return no('item', 'ไม่มีน้ำยา');
+        p.toxin = false;
+      } else if (op === 'fert') {
+        if (p.crop === '' || p.fert || plotReady(p)) return no('plot', 'ใส่ปุ๋ยไม่ได้');
+        if (!useItem(s, 'fertilizer')) return no('item', 'ไม่มีปุ๋ย');
+        p.fert = true;
+      } else if (op === 'harvest') {
+        if (!plotReady(p)) return no('plot', 'ยังไม่โต');
+        const n = addItem(s, 'crop_' + p.crop, plotYield(p));
+        if (n <= 0) return no('full', 'โกดังเต็มแล้ว');
+        s.plots[i] = newPlot();
+        return { ok: true, n };
+      } else s.plots[i] = newPlot();
+      return { ok: true };
+    }
+
+    // ------------------------------------------------ animals
+    case 'buy_animal': {
+      const kind = String(a.kind || ''), d = ANIMALS[kind];
+      if (!d) return no('kind', 'ไม่มีสัตว์นี้');
+      if (s.pen_dirt >= 30) return no('dirty', 'ต้องทำความสะอาดคอกก่อน');
+      if (kind === 'dog' && hasDog(s)) return no('dog', 'มีสุนัขเฝ้าฟาร์มได้ 1 ตัว');
+      const used = slotsUsed(s);
+      if (!(used + d.slots <= K.PEN_SLOTS || used === K.PEN_SLOTS - 1)) return no('full', 'คอกเต็ม');
+      if (!pay(s, 'coins', d.buy)) return no('coins', 'เหรียญไม่พอ');
+      s.animals.push({ kind, age: 0, health: 100, food: 100, sick: false, product: 0, id: s.next_id++ });
+      farmLog(s, ev, 'ได้' + d.name + 'ตัวใหม่');
+      return { ok: true };
+    }
+    case 'clean_pen': {
+      if (s.pen_dirt < 5) return no('clean', 'คอกสะอาดอยู่แล้ว');
+      if (!useItem(s, 'cleaner')) return no('item', 'ไม่มีน้ำยา');
+      s.pen_dirt = 0;
+      return { ok: true };
+    }
+    case 'feed': case 'cure': case 'collect': case 'sell_animal': {
+      const an = s.animals.find(x => x.id === int(a.id, 0, MAX_INT));
+      if (!an) return no('animal', 'ไม่พบสัตว์ตัวนี้');
+      const d = ANIMALS[an.kind];
+      if (op === 'feed') { if (!useItem(s, d.feed)) return no('item', 'ไม่มีอาหาร'); an.food = 100; }
+      else if (op === 'cure') { if (!an.sick) return no('ok', 'ไม่ได้ป่วย'); if (!useItem(s, 'medicine')) return no('item', 'ไม่มียา'); an.sick = false; }
+      else if (op === 'collect') {
+        const n = Math.floor(an.product);
+        if (!d.product || n <= 0) return no('none', 'ยังไม่มีผลผลิต');
+        const got = addItem(s, d.product, n);
+        an.product -= got;
+        return { ok: true, n: got };
+      } else {
+        const price = animalPrice(an);
+        s.animals.splice(s.animals.indexOf(an), 1);
+        earn(s, price);
+        return { ok: true, price };
+      }
+      return { ok: true };
+    }
+
+    // ------------------------------------------------ fishing: the server rolls the fish
+    case 'fish_cast': {
+      if (count(s, 'rod') <= 0) return no('rod', 'ต้องมีเบ็ดก่อน');
+      if (s.fish && now - s.fish.at < 1500) return no('busy', 'รอสักครู่');
+      if (!useItem(s, 'bait')) return no('bait', 'เหยื่อหมด');
+      s.fish = { at: now };
+      return { ok: true };
+    }
+    case 'fish_pull': {
+      const f = s.fish;
+      s.fish = null;
+      // a bite comes 2-5 s after the cast; pulling sooner than that is not a catch
+      if (!f || now - f.at < 1800 || now - f.at > 30000) return no('miss', 'ปลาหลุดไปแล้ว');
+      const tot = D.fish.reduce((x, r) => x + r[1], 0);
+      let r = Math.floor(rnd() * tot), id = D.fish[0][0];
+      for (const row of D.fish) { r -= row[1]; if (r < 0) { id = row[0]; break; } }
+      if (addItem(s, id, 1) <= 0) return no('full', 'โกดังเต็มแล้ว');
+      return { ok: true, fish: id };
+    }
+
+    // ------------------------------------------------ lottery
+    case 'lotto': {
+      const n = int(a.n, 0, 99);
+      if (n === null) return no('n', 'เลขไม่ถูกต้อง');
+      if (s.lotto.length >= K.LOTTO_MAX_TICKETS) return no('max', 'ซื้อได้งวดละ ' + K.LOTTO_MAX_TICKETS + ' ใบ');
+      if (!pay(s, 'coins', K.LOTTO_PRICE)) return no('coins', 'เหรียญไม่พอ');
+      s.lotto.push(n);
+      return { ok: true };
+    }
+
+    // ------------------------------------------------ O-X: the board lives here, the house plays O
+    case 'ox_move': {
+      const i = int(a.i, 0, 8);
+      if (i === null) return no('cell', 'ช่องไม่ถูกต้อง');
+      if (!s.ox || s.ox.over) {
+        const bet = int(a.bet ?? 0, 0, 100);
+        if (bet === null || !OX_BETS.includes(bet)) return no('bet', 'เดิมพันไม่ถูกต้อง');
+        if (!pay(s, 'coins', bet)) return no('coins', 'เหรียญไม่พอ');
+        s.ox = { b: ['', '', '', '', '', '', '', '', ''], bet, over: '' };
+      }
+      const o = s.ox;
+      if (o.b[i] !== '') return no('cell', 'ช่องนี้มีแล้ว');
+      o.b[i] = 'X';
+      let w = oxWinner(o.b);
+      if (w === '') { o.b[oxAi(o.b, rnd)] = 'O'; w = oxWinner(o.b); }
+      if (w === 'X') { o.over = 'win'; earn(s, o.bet * 2); s.social += 2; }
+      else if (w === 'O') o.over = 'lose';
+      else if (w === '=') { o.over = 'draw'; earn(s, o.bet); }
+      return { ok: true, ox: o };
+    }
+    case 'ox_reset': {
+      if (s.ox && !s.ox.over && s.ox.b.some(x => x !== '')) s.ox.over = 'lose';   // walking away mid-game loses the bet
+      s.ox = null;
+      return { ok: true };
+    }
+
+    // ------------------------------------------------ friends and charm
+    case 'talk': case 'add_friend': case 'steal': {
+      const npc = String(a.npc || '');
+      if (!D.npcs[npc]) return no('npc', 'ไม่รู้จักคนนี้');
+      if (op === 'talk') {
+        if (!cool(s, 'talk', 1500, now)) return no('busy', '');
+        if (s.friends[npc] !== undefined) s.friends[npc] += 1;
+        else s.acquaint[npc] = (s.acquaint[npc] || 0) + 1;
+        return { ok: true };
+      }
+      if (op === 'add_friend') {
+        if (s.friends[npc] !== undefined) return { ok: true };
+        if ((s.acquaint[npc] || 0) < K.FRIEND_AT) return no('early', 'คุยกันอีกหน่อยนะ');
+        s.friends[npc] = s.acquaint[npc];
+        delete s.acquaint[npc];
+        return { ok: true };
+      }
+      if (s.friends[npc] === undefined) return no('friend', 'ต้องเป็นเพื่อนกันก่อน');
+      if ((s.steal[npc] || 0) > s.t) return no('wait', 'ผักของ' + npc + 'ยังไม่โต รออีก ' + Math.ceil(s.steal[npc] - s.t) + ' นาที');
+      s.steal[npc] = s.t + 180;
+      if (D.npcs[npc].dog && rnd() < 0.5) return { ok: true, dog: true, msg: 'โดนหมาของ' + npc + 'ไล่กัด! วิ่งหนีมือเปล่า' };
+      const c = pick(Object.keys(CROPS), rnd);
+      const n = addItem(s, 'crop_' + c, 1 + Math.floor(rnd() * 4));
+      return { ok: true, crop: c, n, msg: 'แอบเก็บ' + CROPS[c].name + 'จากไร่' + npc + 'ได้ ' + n };
+    }
+    case 'social': {
+      // chatting near someone (every 8 s) or an NPC liking your outfit (every 20 s): +1 charm
+      const why = a.why === 'compliment' ? 'compliment' : 'chat';
+      if (!cool(s, 'soc_' + why, why === 'chat' ? 7500 : 19000, now)) return no('busy', '');
+      s.social += 1;
+      return { ok: true };
+    }
+
+    // ------------------------------------------------ fights, jail, hunger
+    case 'brawl': {
+      if (s.jailed) return { ok: true, jailed: true };
+      if (!cool(s, 'brawl', 1500, now)) return no('busy', '');
+      s.aggro = Math.min(K.AGGRO_JAIL, s.aggro + K.AGGRO_PER_FIGHT);
+      if (s.aggro >= K.AGGRO_JAIL) s.jailed = true;
+      return { ok: true, jailed: s.jailed };
+    }
+    case 'trash': {
+      if (!s.jailed) return no('free', '');
+      if (!cool(s, 'trash', 700, now)) return no('busy', '');
+      s.aggro = Math.max(0, s.aggro - K.AGGRO_PER_TRASH);
+      return { ok: true };
+    }
+    case 'release': {
+      if (!s.jailed) return { ok: true };
+      if (s.aggro > K.AGGRO_RELEASE) return no('early', 'ยังบำเพ็ญประโยชน์ไม่ครบ');
+      s.jailed = false;
+      return { ok: true };
+    }
+    case 'bail': {
+      if (!s.jailed) return { ok: true };
+      if (!pay(s, 'gold', K.BAIL_GOLD)) return no('gold', 'โกลด์ไม่พอ');
+      s.jailed = false;
+      s.aggro = K.AGGRO_RELEASE;
+      return { ok: true };
+    }
+    case 'ambulance': {
+      if (!s.fainted) return { ok: true };
+      if (!pay(s, 'coins', K.AMBULANCE_PRICE)) return no('coins', 'เหรียญไม่พอ');
+      wake(s, 'ambulance', ev);
+      return { ok: true };
+    }
+    case 'wake': {
+      if (!s.fainted) return { ok: true };
+      if (now < s.faint_until - 1500) return no('early', 'ยังฟื้นไม่ได้');
+      wake(s, 'wait', ev);
+      return { ok: true };
+    }
+
+    // ------------------------------------------------ bank: the wallet and the balance change together
+    case 'bank_in': case 'bank_out': {
+      const c = int(a.c ?? 0, 0, MAX_INT), g = int(a.g ?? 0, 0, MAX_INT);
+      if (c === null || g === null || c + g === 0) return no('amount', 'จำนวนไม่ถูกต้อง');
+      if (op === 'bank_in') {
+        if (s.coins < c || s.gold < g) return no('wallet', 'ในกระเป๋าไม่พอ');
+        s.coins -= c; s.gold -= g;
+        s.bank_c = Math.min(MAX_INT, s.bank_c + c); s.bank_g = Math.min(MAX_INT, s.bank_g + g);
+        return { ok: true, log: { kind: 'in', coins: c, gold: g, fee_coins: 0, fee_gold: 0 } };
+      }
+      if (s.bank_c < c || s.bank_g < g) return no('bank', 'ยอดในธนาคารไม่พอ');
+      const fee = bankFee(c, g);
+      s.bank_c -= c; s.bank_g -= g;
+      earn(s, c - fee.c); s.gold = Math.min(MAX_INT, s.gold + g - fee.g);
+      return { ok: true, got: { coins: c - fee.c, gold: g - fee.g, fee_coins: fee.c, fee_gold: fee.g },
+        log: { kind: 'out', coins: c - fee.c, gold: g - fee.g, fee_coins: fee.c, fee_gold: fee.g } };
+    }
+
+    // ------------------------------------------------ developers only
+    case 'scale': {
+      if (!dev) return no('dev', 'เฉพาะทีมงาน');
+      const v = Number(a.v);
+      if (!SCALES.includes(v)) return no('scale', '');
+      s.scale = v;
+      return { ok: true };
+    }
+    case 'dev_grant': {
+      if (!dev) return no('dev', 'เฉพาะทีมงาน');
+      grantDev(s);
+      return { ok: true };
+    }
+  }
+  return no('op', 'ไม่รู้จักคำสั่งนี้');
+}
+
+// what the game gets back (everything except the server's own bookkeeping)
+export function view(s, now) {
+  const { rl, fish, gp_day, gp_used, next_id, faint_until, ...rest } = s;
+  return { ...rest, faint_left: s.fainted ? Math.max(0, (faint_until - now) / 1000) : 0, gold_free_left: s.gp_day === new Date(now).toISOString().slice(0, 10) ? GOLD_FREE_DAY - gp_used : GOLD_FREE_DAY };
+}
+
+export { day, comma };

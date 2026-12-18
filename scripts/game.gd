@@ -1,6 +1,9 @@
 extends Node
 ## Game state and rules (autoload "Game"): money, charm, friends, shops, farm, animals,
 ## fishing, lottery, jail and the game clock. Saved to user://save_v2.dat.
+## Online (Net.online()) the server owns all of this: each change below is also sent as an action (Net.act)
+## and the server's state (apply_server) replaces ours. Random events (pests, thieves, the lottery) are rolled
+## on the server only.
 ## Every number lives here so it is easy to tune.
 
 signal changed                    # money / storage / anything shown in the HUD changed
@@ -286,6 +289,12 @@ const GOLD_PACKS := [10, 50, 100]
 const COIN_PACKS := [[1, 100], [10, 1100], [50, 6000], [100, 13000]]   # [gold, coins]: bigger packs give a bonus
 
 func buy_gold_pack(n: int) -> void:
+	if Net.online():
+		var r: Dictionary = await Net.act_wait("gold_pack", {"n": n})
+		if r.get("ok", false):
+			Sfx.play("atm")
+			toast.emit("ได้โกลด์ +%d (ทดลองฟรีวันละ 100)" % n)
+		return
 	gold += n
 	Sfx.play("atm")
 	changed.emit()
@@ -295,6 +304,7 @@ func buy_gold_pack(n: int) -> void:
 func buy_coin_pack(g: int, c: int) -> void:
 	if pay("gold", g):
 		earn(c)
+		Net.act("coin_pack", {"g": g})
 		toast.emit("ได้ %s เหรียญ" % comma(c))
 		save_game()
 
@@ -332,6 +342,15 @@ func bank_deposit(c: int, g: int) -> bool:
 		toast.emit("ในกระเป๋าไม่พอ")
 		Sfx.play("error")
 		return false
+	if Net.online():
+		var r: Dictionary = await Net.act_wait("bank_in", {"c": c, "g": g})
+		if not r.get("ok", false):
+			Sfx.play("error")
+			return false
+		Sfx.play("atm")
+		toast.emit("ฝากเข้าธนาคารแล้ว%s" % _amount_text(c, g))
+		bank_changed.emit()
+		return true
 	coins -= c
 	gold -= g
 	bank_coins += c
@@ -346,7 +365,6 @@ func bank_deposit(c: int, g: int) -> bool:
 	changed.emit()
 	bank_changed.emit()
 	save_game()
-	Net.save_soon()
 	return true
 
 func bank_withdraw(c: int, g: int) -> bool:
@@ -359,16 +377,11 @@ func bank_withdraw(c: int, g: int) -> bool:
 	var fee := bank_fee(c, g)
 	if Net.bank_online():
 		var r: Dictionary = await Net.bank_withdraw(_bank_op(), c, g)
-		if r.get("code", 0) == 200:
-			bank_sync(r.data)
+		if r.get("ok", false):
 			Sfx.play("atm")
-			toast.emit("ถอนแล้ว ได้รับ%s" % _amount_text(int(r.data.got.coins), int(r.data.got.gold)))
+			toast.emit("ถอนแล้ว ได้รับ%s" % _amount_text(int(r.got.coins), int(r.got.gold)))
+			bank_changed.emit()
 			return true
-		if r.get("code", 0) == 409:
-			bank_sync(r.data)
-			toast.emit("ยอดในธนาคารไม่พอ")
-		else:
-			toast.emit("ติดต่อธนาคารไม่ได้ ลองใหม่อีกครั้ง (เงินในธนาคารไม่หาย)")
 		Sfx.play("error")
 		return false
 	bank_coins -= c
@@ -409,7 +422,6 @@ func bank_sync(st: Dictionary) -> void:
 	if got:
 		changed.emit()
 		save_game()
-		Net.save_soon()
 	bank_changed.emit()
 
 ## the server took these deposits (their save went through): they are in its balance now
@@ -457,6 +469,7 @@ func use_item(id: String, n := 1) -> bool:
 func buy_item(id: String, n := 1) -> void:
 	var price: int = ITEMS[id].get("buy", 0) * n
 	if pay("coins", price):
+		Net.act("buy_item", {"id": id, "n": n})
 		var got := add_item(id, n)
 		if got < n:
 			earn(ITEMS[id]["buy"] * (n - got))
@@ -468,6 +481,7 @@ func sell_item(id: String, n: int) -> void:
 	if n <= 0:
 		return
 	var price: int = ITEMS[id].get("sell", 0) * n
+	Net.act("sell_item", {"id": id, "n": n})
 	use_item(id, n)
 	earn(price)
 	toast.emit("ขาย%s x%d ได้ %d เหรียญ" % [item_name(id), n, price])
@@ -484,6 +498,7 @@ func buy_clothes(id: String) -> bool:
 		return false
 	var p := item_price(id)
 	if pay(p.cur, p.amount):
+		Net.act("buy_clothes", {"id": id})
 		owned.append(id)
 		toast.emit("ได้%sแล้ว!" % Catalog.item_name(id))
 		changed.emit()
@@ -495,6 +510,7 @@ func buy_tint(i: int) -> void:
 	if i in tints:
 		return
 	if pay("coins", TINT_PRICE):
+		Net.act("buy_tint", {"i": i})
 		tints.append(i)
 		changed.emit()
 		save_game()
@@ -508,12 +524,16 @@ func fashion() -> int:
 func charm() -> int:
 	return fashion() + social + friends.size() * 2
 
-func add_social(n: int) -> void:
+## why: "chat" or "compliment" (the server allows one every few seconds); "" = already counted on the server
+func add_social(n: int, why := "") -> void:
+	if why != "":
+		Net.act("social", {"why": why})
 	social += n
 	changed.emit()
 
 # ================================================================ friends
 func talk_to(npc: String) -> void:
+	Net.act("talk", {"npc": npc})
 	if friends.has(npc):
 		friends[npc] += 1
 	else:
@@ -525,6 +545,7 @@ func add_friend(npc: String) -> bool:
 		return true
 	if acquaint.get(npc, 0) < FRIEND_AT:
 		return false
+	Net.act("add_friend", {"npc": npc})
 	friends[npc] = acquaint[npc]
 	acquaint.erase(npc)
 	changed.emit()
@@ -539,6 +560,11 @@ func steal_from(npc: String) -> void:
 		toast.emit("ผักของ%sยังไม่โต รออีก %d นาที" % [npc, int(steal_cd[npc] - minutes)])
 		return
 	steal_cd[npc] = minutes + 180.0
+	if Net.online():       # the server rolls what you get (and the dog)
+		var r: Dictionary = await Net.act_wait("steal", {"npc": npc})
+		if r.get("ok", false):
+			toast.emit(str(r.get("msg", "")))
+		return
 	if npc_has_dog(npc) and randf() < 0.5:
 		toast.emit("โดนหมาของ%sไล่กัด! วิ่งหนีมือเปล่า" % npc)
 		return
@@ -559,6 +585,7 @@ func buy_plot() -> void:
 		toast.emit("ครบ %d แปลงแล้ว" % PLOTS_MAX)
 		return
 	if pay("coins", plot_price()):
+		Net.act("buy_plot")
 		plots.append(new_plot())
 		toast.emit("ได้แปลงที่ %d แล้ว" % plots.size())
 
@@ -593,27 +620,32 @@ func plant(i: int, crop: String) -> void:
 		return
 	if not use_item("seed_" + crop):
 		return
+	Net.act("plant", {"i": i, "crop": crop})
 	plots[i] = new_plot()
 	plots[i].crop = crop
 
 func water(i: int) -> void:
 	var p: Dictionary = plots[i]
 	if p.crop != "":
+		Net.act("water", {"i": i})
 		p.water = 100.0
 
 func spray(i: int) -> void:
 	var p: Dictionary = plots[i]
 	if p.pests and use_item("pesticide"):
+		Net.act("spray", {"i": i})
 		p.pests = false
 
 func clean_plot(i: int) -> void:
 	var p: Dictionary = plots[i]
 	if p.toxin and use_item("cleaner"):
+		Net.act("clean", {"i": i})
 		p.toxin = false
 
 func fertilize(i: int) -> void:
 	var p: Dictionary = plots[i]
 	if p.crop != "" and not p.fert and not plot_ready(p) and use_item("fertilizer"):
+		Net.act("fert", {"i": i})
 		p.fert = true
 
 func harvest(i: int) -> int:
@@ -622,10 +654,12 @@ func harvest(i: int) -> int:
 		return 0
 	var n := add_item("crop_" + p.crop, plot_yield(p))
 	if n > 0:
+		Net.act("harvest", {"i": i})
 		plots[i] = new_plot()
 	return n
 
 func clear_plot(i: int) -> void:
+	Net.act("clear", {"i": i})
 	plots[i] = new_plot()
 
 # ================================================================ farm: animals
@@ -654,6 +688,7 @@ func buy_animal(kind: String) -> void:
 		toast.emit(why)
 		return
 	if pay("coins", ANIMALS[kind].buy):
+		Net.act("buy_animal", {"kind": kind})
 		animals.append({"kind": kind, "age": 0.0, "health": 100.0, "food": 100.0, "sick": false, "product": 0.0, "id": randi()})
 		farm_log.emit("ได้%sตัวใหม่" % ANIMALS[kind].name)
 		changed.emit()
@@ -663,16 +698,19 @@ func clean_pen() -> void:
 		toast.emit("คอกสะอาดอยู่แล้ว")
 		return
 	if use_item("cleaner"):
+		Net.act("clean_pen")
 		pen_dirt = 0.0
 		toast.emit("คอกสะอาดแล้ว")
 		changed.emit()
 
 func feed(a: Dictionary) -> void:
 	if use_item(ANIMALS[a.kind].feed):
+		Net.act("feed", {"id": a.id})
 		a.food = 100.0
 
 func cure(a: Dictionary) -> void:
 	if a.sick and use_item("medicine"):
+		Net.act("cure", {"id": a.id})
 		a.sick = false
 		toast.emit("รักษา%sหายแล้ว" % ANIMALS[a.kind].name)
 
@@ -682,6 +720,7 @@ func collect(a: Dictionary) -> void:
 	if prod == "" or n <= 0:
 		return
 	n = add_item(prod, n)
+	Net.act("collect", {"id": a.id})
 	a.product -= n
 
 func animal_price(a: Dictionary) -> int:
@@ -691,6 +730,7 @@ func animal_price(a: Dictionary) -> int:
 
 func sell_animal(a: Dictionary) -> void:
 	var p := animal_price(a)
+	Net.act("sell_animal", {"id": a.id})
 	animals.erase(a)
 	earn(p)
 	toast.emit("ขาย%sได้ %d เหรียญ" % [ANIMALS[a.kind].name, p])
@@ -719,6 +759,7 @@ func buy_ticket(n: int) -> void:
 		toast.emit("ซื้อได้งวดละ %d ใบ" % LOTTO_MAX_TICKETS)
 		return
 	if pay("coins", LOTTO_PRICE):
+		Net.act("lotto", {"n": n})
 		lotto_tickets.append(n)
 		toast.emit("ซื้อเลข %02d แล้ว" % n)
 
@@ -750,6 +791,7 @@ func is_jailed() -> bool:
 func record_brawl() -> bool:
 	if jailed:
 		return false
+	Net.act("brawl")
 	aggression = minf(AGGRO_JAIL, aggression + AGGRO_PER_FIGHT)
 	changed.emit()
 	if aggression >= AGGRO_JAIL:
@@ -760,6 +802,7 @@ func record_brawl() -> bool:
 
 ## community service: one piece of trash picked up in the park (the trip out of the cage)
 func pick_trash() -> void:
+	Net.act("trash")
 	aggression = maxf(0.0, aggression - AGGRO_PER_TRASH)
 	changed.emit()
 
@@ -770,6 +813,7 @@ func trash_needed() -> int:
 ## back in the cage after the service and the 10 second wait: free if the aggression came down enough
 func try_release() -> bool:
 	if jailed and aggression <= AGGRO_RELEASE:
+		Net.act("release")
 		jailed = false
 		toast.emit("บำเพ็ญประโยชน์ครบแล้ว ได้ออกจากกรง!")
 		jail_changed.emit()
@@ -778,6 +822,7 @@ func try_release() -> bool:
 
 func pay_bail() -> void:
 	if jailed and pay("gold", BAIL_GOLD):
+		Net.act("bail")
 		jailed = false
 		aggression = AGGRO_RELEASE
 		jail_changed.emit()
@@ -788,6 +833,7 @@ func eat(id: String) -> void:
 		return
 	var f: int = ITEMS.get(id, {}).get("food", 0)
 	if f > 0 and use_item(id, 1):
+		Net.act("eat", {"id": id})
 		hunger = minf(100.0, hunger + f)
 		toast.emit("กิน%s อิ่ม +%d (ตอนนี้ %d/100)" % [item_name(id), f, int(hunger)])
 		changed.emit()
@@ -811,12 +857,14 @@ func revive(how: String, food := 0.0, who := "") -> bool:
 		"ambulance":
 			if not pay("coins", AMBULANCE_PRICE):
 				return false
+			Net.act("ambulance")
 			hunger = maxf(hunger, AMBULANCE_HUNGER)
 			toast.emit("รถพยาบาลมารับแล้ว ฟื้นแล้ว!")
 		"friend":
 			hunger = minf(100.0, maxf(hunger, 0.0) + maxf(food, 20.0))
 			toast.emit("%sเอาของกินมาให้ ฟื้นแล้ว!" % who if who != "" else "มีคนเอาของกินมาให้ ฟื้นแล้ว!")
 		_:
+			Net.act("wake")
 			hunger = maxf(hunger, FAINT_WAKE_HUNGER)
 			toast.emit("ฟื้นแล้ว แต่ยังหิวอยู่ รีบหาอะไรกินนะ")
 	fainted = false
@@ -828,6 +876,7 @@ func revive(how: String, food := 0.0, who := "") -> bool:
 
 # ================================================================ new player
 func take_starter(kind: String) -> void:
+	Net.act("starter", {"kind": kind})
 	for id in STARTERS[kind].items:
 		add_item(id, STARTERS[kind].items[id])
 	onboarded = true
@@ -859,9 +908,9 @@ func simulate(m: float) -> void:
 			p.growth = minf(100.0, p.growth + speed * m)
 		else:
 			p.quality -= 0.15 * m
-		if not p.pests and randf() < 0.002 * m:
+		if not p.pests and not Net.online() and randf() < 0.002 * m:
 			p.pests = true
-		if not p.toxin and randf() < 0.001 * m:
+		if not p.toxin and not Net.online() and randf() < 0.001 * m:
 			p.toxin = true
 		if p.pests:
 			p.quality -= 0.1 * m
@@ -876,7 +925,7 @@ func simulate(m: float) -> void:
 		a.food = maxf(0.0, a.food - 0.12 * m)
 		if a.food <= 0.0:
 			a.health -= 0.08 * m
-		if not a.sick and randf() < 0.0005 * m:
+		if not a.sick and not Net.online() and randf() < 0.0005 * m:
 			a.sick = true
 			farm_log.emit("%sป่วย ต้องใช้ยารักษา" % d.name)
 		if a.sick:
@@ -886,14 +935,14 @@ func simulate(m: float) -> void:
 		a.health = clampf(a.health, 0.0, 100.0)   # never dies from health, only from old age
 		if d.per_hours > 0.0:
 			a.product = minf(5.0, a.product + m / (d.per_hours * 60.0) * (a.health / 100.0))
-		if a.age >= d.days * 1440.0:
+		if a.age >= d.days * 1440.0 and not Net.online():
 			animals.erase(a)
 			farm_log.emit("%sหมดอายุขัยแล้ว (%d วัน)" % [d.name, d.days])
 	# thieves: friends sneak in about once every few hours
-	if friends.size() > 0 and randf() < 0.004 * m:
+	if friends.size() > 0 and not Net.online() and randf() < 0.004 * m:
 		_thief_visit()
 	# lottery
-	if minutes >= lotto_next:
+	if minutes >= lotto_next and not Net.online():
 		if lotto_next > 0.0:
 			_draw_lotto()
 		lotto_next = (floorf(minutes / LOTTO_EVERY) + 1.0) * LOTTO_EVERY
@@ -1007,6 +1056,66 @@ func apply_save(d: Dictionary) -> void:
 	_away = false
 	changed.emit()
 
+## the server's state (online): it replaces everything of value here
+func apply_server(v: Dictionary, _full: bool) -> void:
+	var was_fainted := fainted
+	var was_jailed := jailed
+	minutes = float(v.get("t", minutes))
+	time_scale = float(v.get("scale", 1.0))
+	coins = int(v.get("coins", 0))
+	gold = int(v.get("gold", 0))
+	bank_coins = int(v.get("bank_c", 0))
+	bank_gold = int(v.get("bank_g", 0))
+	social = int(v.get("social", 0))
+	owned = Array(v.get("owned", [])).map(func(x): return str(x))
+	tints = Array(v.get("tints", [0])).map(func(x): return int(x))
+	vip_pass = bool(v.get("vip", false))
+	friends = _ints(v.get("friends", {}))
+	acquaint = _ints(v.get("acquaint", {}))
+	storage = _ints(v.get("storage", {}))
+	plots = []
+	for p in v.get("plots", []):
+		plots.append({"crop": str(p.crop), "growth": float(p.growth), "quality": float(p.quality), "water": float(p.water),
+			"pests": bool(p.pests), "toxin": bool(p.toxin), "fert": bool(p.fert), "stolen": int(p.stolen)})
+	pen_dirt = float(v.get("pen_dirt", 0.0))
+	animals = []
+	for a in v.get("animals", []):
+		animals.append({"kind": str(a.kind), "age": float(a.age), "health": float(a.health), "food": float(a.food),
+			"sick": bool(a.sick), "product": float(a.product), "id": int(a.id)})
+	lotto_tickets = Array(v.get("lotto", [])).map(func(x): return int(x))
+	lotto_next = float(v.get("lotto_next", 0.0))
+	lotto_last = int(v.get("lotto_last", -1))
+	jailed = bool(v.get("jailed", false))
+	aggression = float(v.get("aggro", 0.0))
+	hunger = float(v.get("hunger", 100.0))
+	fainted = bool(v.get("fainted", false))
+	faint_left = float(v.get("faint_left", 0.0))
+	steal_cd = {}
+	var st: Dictionary = v.get("steal", {})
+	for k in st:
+		steal_cd[str(k)] = float(st[k])
+	var pl: Dictionary = v.get("player", {})
+	player = {"sex": str(pl.get("sex", "male")), "outfit": pl.get("outfit", {}), "name": str(pl.get("name", "ผู้เล่น")),
+		"tint": int(pl.get("tint", 0)), "top_tint": int(pl.get("top_tint", 0))}
+	log_lines = Array(v.get("log", [])).map(func(x): return str(x))
+	var cz: Dictionary = v.get("citizen", {})
+	citizen = {"no": str(cz.get("no", "")), "day": int(cz.get("day", 1))}
+	onboarded = bool(v.get("onboarded", false))
+	dev_granted = bool(v.get("dev_granted", false))
+	if was_fainted != fainted:
+		faint_changed.emit()
+	if was_jailed != jailed:
+		jail_changed.emit()
+	changed.emit()
+	bank_changed.emit()
+
+static func _ints(d) -> Dictionary:
+	var o := {}
+	if typeof(d) == TYPE_DICTIONARY:
+		for k in d:
+			o[str(k)] = int(d[k])
+	return o
+
 func _defaults() -> void:
 	bank_coins = 0
 	bank_gold = 0
@@ -1044,6 +1153,8 @@ func _defaults() -> void:
 const DEV_MONEY := 10_000_000
 var dev_granted := false
 func grant_dev() -> void:
+	if Net.online():      # the server gives the team grant itself
+		return
 	if not dev_granted:
 		coins = DEV_MONEY
 		gold = DEV_MONEY
