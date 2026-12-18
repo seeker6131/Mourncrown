@@ -77,13 +77,18 @@ func _run() -> void:
 	print("stick shown while held: ", hud.joystick.shown())
 	_touch(c + Vector2(30, 0), false)
 	print("stick moved player by ", main.player.position.x - x0, " target ", main.target, " hidden after: ", not hud.joystick.shown())
-	# a quick tap in the left half (no drag) walks there instead
+	# a quick tap on the ground (no drag) does nothing: walking is only with the stick
 	await wait(0.1)
 	_touch(Vector2(60, 300), true)
 	await wait(0.05)
 	_touch(Vector2(60, 300), false)
 	await wait(0.1)
-	print("quick tap set walk target: ", main.target)
+	print("quick tap on the ground, walk target (want null): ", main.target)
+	_touch(Vector2(500, 300), true)
+	await wait(0.05)
+	_touch(Vector2(500, 300), false)
+	await wait(0.1)
+	print("tap on the right half, walk target (want null): ", main.target)
 	main.target = null
 	# clothes shop
 	main.player.position.x = 96

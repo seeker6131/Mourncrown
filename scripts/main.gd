@@ -744,8 +744,9 @@ func _unhandled_input(e: InputEvent) -> void:
 	if tap_at(e.position):
 		get_viewport().set_input_as_handled()
 
-## a tap on the world at a screen position: yourself (ID card), another character (menu), farm,
-## or the ground (walk there). Also called by the walk stick for a quick tap in the left half.
+## a tap on the world at a screen position: yourself (ID card), another character (menu) or the farm.
+## A tap on the ground does nothing: walking is only with the stick (or WASD / arrow keys on PC).
+## Also called by the walk stick for a quick tap in the left half.
 func tap_at(screen_pos: Vector2) -> bool:
 	if brawling or fishing or Game.fainted:
 		return false
@@ -773,8 +774,7 @@ func tap_at(screen_pos: Vector2) -> bool:
 			if p.distance_to(n.position + Vector2(0, -10)) < 18.0:
 				hud.open_animal(n.get_meta("data"))
 				return true
-	target = Vector2(clamp(p.x, 16, world_w - 16), clamp(p.y, WALK_MIN_Y, walk_max))
-	return true
+	return false
 
 # ================================================================ actions called from the HUD
 
