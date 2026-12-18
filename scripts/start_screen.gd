@@ -105,9 +105,13 @@ func build() -> void:
 			go.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 			box.add_child(go)
 		if _status != "":
-			var st: Label = hud._outlined(Label.new(), 10, "#ffffff")
+			var st := Label.new()
 			st.text = _status
+			st.add_theme_font_size_override("font_size", Prefs.fs(10))
+			st.add_theme_color_override("font_color", Color("#a8304a"))
 			st.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			st.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			st.custom_minimum_size.x = 250       # long notes wrap inside the window instead of widening it
 			box.add_child(st)
 
 	# gear (top right): sound, UI size, text size
@@ -147,7 +151,7 @@ func _window_style() -> StyleBoxTexture:
 	s.texture = Catalog.ui("ui_panel_window_normal")
 	for side in [SIDE_LEFT, SIDE_RIGHT, SIDE_TOP, SIDE_BOTTOM]:
 		s.set_texture_margin(side, 14)
-		s.set_content_margin(side, 14)
+		s.set_content_margin(side, 22)   # the frame itself is 15px: text and buttons stay clear of it
 	return s
 
 func enter() -> void:
