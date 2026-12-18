@@ -33,7 +33,7 @@ CREATE TABLE IF NOT EXISTS logs (
 );
 CREATE INDEX IF NOT EXISTS logs_at ON logs(at);
 CREATE INDEX IF NOT EXISTS logs_src ON logs(src, at);
--- a small readable summary of each save (coins, hunger ...) for the back office; the save itself is a Godot blob
+-- a small readable summary of each save (coins, hunger ...) for the back office (the save itself is a Godot blob)
 CREATE TABLE IF NOT EXISTS stats (
   account INTEGER PRIMARY KEY,
   data TEXT NOT NULL,
