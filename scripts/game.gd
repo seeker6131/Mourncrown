@@ -323,6 +323,47 @@ var citizen := {}                 # game ID card: {"no": "MC-1234-5678", "day": 
 
 const FRIEND_AT := 3
 
+## first steps in the city: each is marked done by the server when the player really does it, and its reward
+## is paid by the server when claimed (op guide_claim). Shown as a checklist by the HUD
+const GUIDE := [
+	{"id": "plaza", "text": "ไปลานกลางเมือง", "hint": "แตะปุ่มแท็กซี่ หรือเดินออกขอบถนน แล้วเลือก ลานกลางเมือง", "reward": 20, "zone": "plaza"},
+	{"id": "talk", "text": "ทักทายชาวเมือง 1 คน", "hint": "แตะตัวคนในเมือง แล้วกด ทักทาย", "reward": 20, "zone": ""},
+	{"id": "fish", "text": "ตกปลาให้ได้ 1 ตัว", "hint": "ไปเขตตกปลา เดินไปสุดท่าน้ำ แล้วกดเหวี่ยงเบ็ด", "reward": 30, "zone": "fishing"},
+	{"id": "plant", "text": "ปลูกผัก 1 แปลง", "hint": "ไปฟาร์ม ซื้อเมล็ดที่ร้านเมล็ดพันธุ์ แล้วแตะแปลงว่าง", "reward": 20, "zone": "farm"},
+	{"id": "sell", "text": "ขายของ 1 อย่าง", "hint": "เปิดกระเป๋า แล้วกด ขาย ปลาหรือผัก", "reward": 20, "zone": ""},
+	{"id": "eat", "text": "กินอะไรสักอย่าง", "hint": "ซื้อขนมหรืออาหารที่ลานกลางเมือง แล้วกด กิน ในกระเป๋า", "reward": 20, "zone": "plaza"},
+	{"id": "clothes", "text": "ซื้อเสื้อผ้าชิ้นแรก", "hint": "ร้านเสื้อผ้าอยู่ใจกลางเมือง ลองชุดก่อนซื้อได้", "reward": 50, "zone": "downtown"},
+	{"id": "like", "text": "กดชอบชุดของผู้เล่นคนอื่น", "hint": "แตะตัวผู้เล่นคนอื่น แล้วกด ชอบชุดนี้", "reward": 20, "zone": "plaza"},
+	{"id": "friend", "text": "มีเพื่อนเป็นผู้เล่น 1 คน", "hint": "แตะตัวผู้เล่นคนอื่น แล้วกด ขอเป็นเพื่อน", "reward": 50, "zone": "plaza"},
+]
+const GUIDE_BONUS := 200            # all steps claimed
+var guide := {}                     # step id -> 1 done / 2 reward taken ("all" = the bonus taken), from the server
+var star := {}                      # last week's fashion top 3: {"week": n, "rank": 1..3}, from the server
+
+## the week number the server uses (Monday to Sunday, Thai time)
+func thai_week() -> int:
+	return int(floor((Net.now() * 1000.0 + 25200000.0 + 259200000.0) / 604800000.0))
+
+## last week's fashion top 3 wear a title this week: the rank, or 0
+func star_rank() -> int:
+	if star.is_empty() or int(star.get("week", -9)) != thai_week() - 1:
+		return 0
+	return int(star.get("rank", 0))
+
+func guide_left() -> int:
+	var n := 0
+	for g in GUIDE:
+		if int(guide.get(g.id, 0)) < 2:
+			n += 1
+	return n
+
+func guide_ready() -> int:          # steps done whose reward is waiting
+	var n := 0
+	for g in GUIDE:
+		if int(guide.get(g.id, 0)) == 1:
+			n += 1
+	return n
+
 var _acc := 0.0
 
 func _ready() -> void:
@@ -1196,13 +1237,21 @@ func apply_server(v: Dictionary, _full: bool) -> void:
 	for k in st:
 		steal_cd[str(k)] = float(st[k])
 	var pl: Dictionary = v.get("player", {})
-	player = {"sex": str(pl.get("sex", "male")), "outfit": pl.get("outfit", {}), "name": str(pl.get("name", "ผู้เล่น")),
+	# the name over your head is your account's, the one everyone else sees (the zone server shows that one)
+	player = {"sex": str(pl.get("sex", "male")), "outfit": pl.get("outfit", {}),
+		"name": Net.account_name if Net.account_name != "" else str(pl.get("name", "ผู้เล่น")),
 		"tint": int(pl.get("tint", 0)), "top_tint": int(pl.get("top_tint", 0))}
 	log_lines = Array(v.get("log", [])).map(func(x): return str(x))
 	var cz: Dictionary = v.get("citizen", {})
 	citizen = {"no": str(cz.get("no", "")), "day": int(cz.get("day", 1))}
 	onboarded = bool(v.get("onboarded", false))
 	dev_granted = bool(v.get("dev_granted", false))
+	guide = {}
+	var gd = v.get("guide", {})
+	if typeof(gd) == TYPE_DICTIONARY:
+		for k in gd:
+			guide[str(k)] = int(gd[k])
+	star = v.get("star", {}) if typeof(v.get("star", {})) == TYPE_DICTIONARY else {}
 	if was_fainted != fainted:
 		faint_changed.emit()
 	if was_jailed != jailed:

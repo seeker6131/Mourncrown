@@ -42,6 +42,9 @@ var person_menu: PanelContainer   # pops up over another character's head when t
 var _menu_npc: Avatar
 var _menu_name: Label
 var _menu_btns: HBoxContainer
+var _menu_btns2: HBoxContainer      # players: a second row (O-X, fight, close) so the row stays thumb-sized
+var social_win: Control             # scripts/social.gd: friends between players, private chat, fashion board
+var _social_badge: Label
 
 func _ready() -> void:
 	Net.link_done.connect(_on_link_done)
@@ -110,7 +113,9 @@ func _ready() -> void:
 	bar.add_child(_tile("chat", _open_chat, "แชท"))
 	bar.add_child(_tile("emote", _toggle_emotes, "อีโมต"))
 	bar.add_child(_tile("wardrobe", _open_wardrobe, "แต่งตัว"))
-	bar.add_child(_tile("friends", open_friends, "เพื่อน"))
+	var ft := _tile("friends", open_friends, "เพื่อน")
+	bar.add_child(ft)
+	_social_badge = _count_badge(ft)
 	bar.add_child(_tile("bag", open_bag, "กระเป๋า"))
 	bar.add_child(_tile(Catalog.ui("ui_sign_taxi"), call_taxi, "เรียกแท็กซี่"))
 	bar.add_child(_tile("settings", open_settings, "ตั้งค่า"))
@@ -194,6 +199,13 @@ func _ready() -> void:
 	root.add_child(map_panel)
 	sheet = _build_sheet()
 	root.add_child(sheet)
+	social_win = preload("res://scripts/social.gd").new()
+	social_win.hud = self
+	social_win.main = main
+	root.add_child(social_win)
+	_build_guide_pill()
+	Net.social_changed.connect(_on_social_changed)
+	Game.changed.connect(_on_state_changed)
 
 	Game.changed.connect(refresh_money)
 	Game.toast.connect(show_toast)
@@ -208,6 +220,11 @@ func _process(delta: float) -> void:
 	if _meter_t >= 0.5:          # fullness drops slowly: twice a second is plenty
 		_meter_t = 0.0
 		_sync_top_meters()
+		_sync_guide()
+	if guide_pill.visible and _guide_hot:      # a reward is waiting: the button glows softly
+		_guide_t += delta
+		var k := (sin(_guide_t * 4.0) + 1.0) * 0.5
+		guide_pill.modulate = Color(1, 1, 1).lerp(Color(1.22, 1.22, 1.1), k)
 	clock_lbl.text = "%s\n%s" % [main.zone_name(), Game.clock_text()]
 	jail_box.visible = Game.is_jailed() and (main.zone == "jail" or main.serving or main.release_at > 0)
 	if jail_box.visible:
@@ -263,7 +280,8 @@ func _layout() -> void:
 		_farm_grid.columns = clampi(int((chrome.size.x - 12) / (TILE + 2)), 5, 10)
 
 func typing() -> bool:
-	return chat_edit.has_focus() or (_name_edit and _name_edit.has_focus()) or WebInput.is_open()
+	return chat_edit.has_focus() or (_name_edit and _name_edit.has_focus()) or WebInput.is_open() \
+		or (social_win != null and social_win.typing())
 
 func refresh_money() -> void:
 	coin_lbl.text = str(Game.coins)
@@ -362,8 +380,10 @@ func show_toast(t: String) -> void:
 func close_panels() -> void:
 	if id_card:
 		id_card.visible = false
-	if sheet.visible or wardrobe.visible or map_panel.visible or boutique.visible:
+	if sheet.visible or wardrobe.visible or map_panel.visible or boutique.visible or (social_win and social_win.is_open()):
 		Sfx.play("close", -4.0)
+	if social_win:
+		social_win.close()
 	close_person_menu()
 	wardrobe.visible = false
 	boutique.visible = false
@@ -394,8 +414,8 @@ func _build_person_menu() -> void:
 	sb.texture_margin_bottom = 14
 	sb.content_margin_left = 8
 	sb.content_margin_right = 8
-	sb.content_margin_top = 6
-	sb.content_margin_bottom = 7
+	sb.content_margin_top = 9          # the name sits inside the frame, not on it
+	sb.content_margin_bottom = 8
 	person_menu.add_theme_stylebox_override("panel", sb)
 	person_menu.visible = false
 	var v := VBoxContainer.new()
@@ -406,8 +426,13 @@ func _build_person_menu() -> void:
 	_menu_name.add_theme_color_override("font_color", Color("#5a4e5e"))
 	v.add_child(_menu_name)
 	_menu_btns = HBoxContainer.new()
-	_menu_btns.add_theme_constant_override("separation", 2)
+	_menu_btns.add_theme_constant_override("separation", 3)
+	_menu_btns.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_child(_menu_btns)
+	_menu_btns2 = HBoxContainer.new()
+	_menu_btns2.add_theme_constant_override("separation", 3)
+	_menu_btns2.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(_menu_btns2)
 	root.add_child(person_menu)
 
 func open_person_menu(n: Avatar) -> void:
@@ -427,8 +452,12 @@ func close_person_menu() -> void:
 func _refresh_person_menu() -> void:
 	var n := _menu_npc
 	var nm: String = n.display_name
-	for c in _menu_btns.get_children():
+	for c in _menu_btns.get_children() + _menu_btns2.get_children():
 		c.queue_free()
+	_menu_btns2.visible = false
+	if n.has_meta("peer") and not n.fainted:
+		_refresh_peer_menu(n)
+		return
 	var friend: bool = Game.friends.has(nm)
 	var pts: int = Game.acquaint.get(nm, 0)
 	_menu_name.text = nm + ("  (เพื่อน)" if friend else "  คุยแล้ว %d/%d" % [pts, Game.FRIEND_AT])
@@ -455,9 +484,68 @@ func _refresh_person_menu() -> void:
 	_menu_btns.add_child(f)
 	_menu_btns.add_child(_menu_button("ปิด", close_person_menu))
 
+## another player: say hi, like their outfit, be friends / chat; then O-X, fight, close on a second row
+func _refresh_peer_menu(n: Avatar) -> void:
+	var nm: String = n.display_name
+	var pf: bool = nm in Net.friend_names()
+	var asks_me := false
+	for q in Net.social.get("asks", []):
+		if str(q.get("name", "")) == nm:
+			asks_me = true
+	_menu_name.text = nm + ("  (เพื่อน)" if pf else "")
+	_menu_btns.add_child(_menu_button("ทักทาย", _menu_greet))
+	var like := _menu_button("ชอบชุดนี้", _menu_like)
+	like.icon = _x2(Catalog.tex(S + "fx/particles/particle_heart.png"))
+	_pill_on(like)
+	_menu_btns.add_child(like)
+	if pf:
+		_menu_btns.add_child(_menu_button("แชท", func():
+			close_person_menu()
+			social_win.open("chat", nm)))
+	elif asks_me:
+		_menu_btns.add_child(_menu_button("รับเป็นเพื่อน", func(): _menu_social("yes", nm)))
+	elif nm in Net.social.get("sent", []):
+		var w := _menu_button("รอตอบ", func(): pass)
+		w.disabled = true
+		_menu_btns.add_child(w)
+	else:
+		_menu_btns.add_child(_menu_button("ขอเป็นเพื่อน", func(): _menu_social("ask", nm)))
+	_menu_btns2.visible = true
+	_menu_btns2.add_child(_menu_button("ชวนเล่น OX", func():
+		var who := _menu_npc
+		close_person_menu()
+		if who:
+			ox_challenge(who)))
+	var f := _menu_button("ต่อย!", _menu_fight)
+	f.add_theme_color_override("font_color", Color("#a8304a"))
+	_menu_btns2.add_child(f)
+	_menu_btns2.add_child(_menu_button("ปิด", close_person_menu))
+
+func _menu_like() -> void:
+	var n := _menu_npc
+	close_person_menu()
+	if n == null or not n.has_meta("peer"):
+		return
+	if not Net.in_zone():
+		show_toast("ยังไม่ได้เชื่อมต่อ ลองใหม่อีกครั้ง")
+		return
+	Net.like(str(n.get_meta("peer")))
+
+func _menu_social(op: String, nm: String) -> void:
+	close_person_menu()
+	if op == "ask":
+		social_win.ask_friend(nm)
+		return
+	var r: Dictionary = await Net.social_do(op, nm)
+	show_toast(str(r.get("msg", "")))
+	if r.get("ok", false):
+		Sfx.play("friend")
+	Net.social_fetch()
+
 func _menu_button(text: String, cb: Callable) -> Button:
 	var b := _text_button(text, cb)
 	b.theme_type_variation = "SmallButton"
+	b.custom_minimum_size.y = 28       # a thumb, not a mouse pointer
 	return b
 
 func _menu_feed() -> void:
@@ -573,6 +661,8 @@ func _build_sheet() -> NinePatchRect:
 
 ## open the shared panel; builder(vbox) fills it. live = rebuild every second (timers, growing values)
 func open_sheet(title: String, builder: Callable, live := false) -> void:
+	if social_win:
+		social_win.close()
 	wardrobe.visible = false
 	map_panel.visible = false
 	boutique.visible = false
@@ -1468,7 +1558,47 @@ func _build_bag(box: Control) -> void:
 # ================================================================ friends
 
 func open_friends() -> void:
-	open_sheet("เพื่อน", _build_friends)
+	if social_win.is_open():
+		social_win.close()
+		Sfx.play("close", -4.0)
+		return
+	if not Net.online():
+		social_win.open("town")       # playing offline: only the townsfolk
+		return
+	social_win.open("asks" if not Net.social.get("asks", []).is_empty() else "friends")
+
+## the red number on the friends button: requests waiting + private messages not read
+func sync_social_badge() -> void:
+	var n := Net.social_badge()
+	_social_badge.text = str(n) if n < 100 else "99+"
+	_social_badge.visible = n > 0
+
+func _count_badge(parent: Control) -> Label:
+	var l := Label.new()
+	var sb := StyleBoxFlat.new()            # a UI pill, like the other small buttons
+	sb.bg_color = Color("#e8415a")
+	sb.border_color = Color("#3b2d3f")
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(7)
+	sb.anti_aliasing = false
+	sb.content_margin_left = 3
+	sb.content_margin_right = 3
+	l.add_theme_stylebox_override("normal", sb)
+	l.add_theme_font_size_override("font_size", Prefs.fs(8))
+	l.add_theme_color_override("font_color", Color.WHITE)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.custom_minimum_size = Vector2(14, 14)
+	l.position = Vector2(TILE - 13, -5)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.visible = false
+	parent.add_child(l)
+	return l
+
+func _on_social_changed() -> void:
+	sync_social_badge()
+	if map_panel.visible:
+		_zone_counts_update()
 
 func _build_friends(box: Control) -> void:
 	_header(box, "คนที่อยู่ใกล้ๆ")
@@ -1504,6 +1634,248 @@ func _ask_friend(n: Avatar) -> void:
 		Sfx.play("friend")
 		main.npc_say(n, "ได้เลย เป็นเพื่อนกันนะ!")
 		show_toast("%s เป็นเพื่อนแล้ว" % n.display_name)
+
+# ================================================================ first steps (the server marks each step and pays it)
+
+const GUIDE_ICONS := {"plaza": "ui/ui_glyph_map_normal", "talk": "ui/ui_glyph_chat_normal", "fish": "ui/ui_sign_bait",
+	"plant": "ui/ui_glyph_harvest_normal", "sell": "ui/ui_glyph_bag_normal", "eat": "ui/ui_sign_bakery",
+	"clothes": "ui/ui_sign_clothes", "like": "fx/particles/particle_heart", "friend": "ui/ui_glyph_friends_normal"}
+const GUIDE_W := 160            # the progress meter in the window
+var guide_pill: Button
+var _guide_hot := false
+var _guide_t := 0.0
+var _guide_prev := {}
+var _guide_seen := false
+var _guide_busy := false
+var _star_seen := -1
+
+## a small button under the meters: "ภารกิจมือใหม่ 3/9", glowing "รับรางวัล" when a reward waits
+func _build_guide_pill() -> void:
+	guide_pill = Button.new()
+	guide_pill.focus_mode = Control.FOCUS_NONE
+	guide_pill.position = Vector2(6, 79)        # under the fullness / aggression meters
+	guide_pill.custom_minimum_size = Vector2(0, 30)
+	guide_pill.add_theme_font_size_override("font_size", Prefs.fs(10))
+	guide_pill.add_theme_constant_override("h_separation", 3)
+	guide_pill.icon = _x2(Catalog.tex(S + "fx/particles/particle_star.png"))
+	guide_pill.visible = false
+	guide_pill.pressed.connect(open_guide)
+	chrome.add_child(guide_pill)
+	_guide_style(false)
+
+func _guide_style(hot: bool) -> void:
+	var sb := _style("ui_button_mint2_normal" if hot else "ui_nametag_pink_normal")
+	sb.texture_margin_left = 12
+	sb.texture_margin_right = 12
+	sb.texture_margin_top = 9
+	sb.texture_margin_bottom = 9
+	sb.content_margin_left = 7
+	sb.content_margin_right = 11
+	sb.content_margin_top = 3
+	sb.content_margin_bottom = 4
+	for st in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
+		guide_pill.add_theme_stylebox_override(st, sb)
+	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
+		guide_pill.add_theme_color_override(k, Color("#2f6e5c") if hot else Color("#a8304a"))
+
+func _sync_guide() -> void:
+	if guide_pill == null:
+		return
+	var show: bool = Net.online() and Game.onboarded and int(Game.guide.get("all", 0)) < 2 and main.zone != "immigration" \
+		and not jail_box.visible and not faint_box.visible and not fish_box.visible
+	guide_pill.visible = show
+	if not show:
+		return
+	var total := Game.GUIDE.size()
+	var done := 0
+	for g in Game.GUIDE:
+		if int(Game.guide.get(g.id, 0)) >= 1:
+			done += 1
+	var ready := Game.guide_ready()
+	var bonus := Game.guide_left() == 0
+	var hot := ready > 0 or bonus
+	var t := ("รับรางวัล %d อย่าง!" % ready) if ready > 0 else ("รับโบนัส %d!" % Game.GUIDE_BONUS if bonus else "ภารกิจมือใหม่ %d/%d" % [done, total])
+	if guide_pill.text != t or hot != _guide_hot:
+		guide_pill.text = t
+		_guide_hot = hot
+		_guide_style(hot)
+		guide_pill.reset_size()
+		if not hot:
+			guide_pill.modulate = Color.WHITE
+
+## the server's state came in: a step just done gets a word, last week's fashion title goes over our head
+func _on_state_changed() -> void:
+	if _guide_seen:
+		for g in Game.GUIDE:
+			if int(Game.guide.get(g.id, 0)) >= 1 and int(_guide_prev.get(g.id, 0)) == 0:
+				show_toast("ภารกิจสำเร็จ: %s  กดรับรางวัลที่ปุ่มภารกิจมุมซ้าย" % g.text)
+				Sfx.play("reward")
+				break
+	_guide_prev = Game.guide.duplicate()
+	_guide_seen = Net.online() and Game.onboarded
+	var sr := Game.star_rank()
+	if sr != _star_seen and is_instance_valid(main.player):
+		_star_seen = sr
+		main.refresh_my_tag()
+	_sync_guide()
+
+func open_guide() -> void:
+	open_sheet("ภารกิจมือใหม่", _build_guide)
+
+func _build_guide(box: Control) -> void:
+	var total := Game.GUIDE.size()
+	var done := 0
+	var sum := 0
+	for g in Game.GUIDE:
+		sum += int(g.reward)
+		if int(Game.guide.get(g.id, 0)) >= 1:
+			done += 1
+	# the progress: the generated meter frame with the generated gold fill
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 8)
+	box.add_child(top)
+	var holder := Control.new()
+	holder.custom_minimum_size = Vector2(GUIDE_W, 32)
+	holder.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top.add_child(holder)
+	var meter := NinePatchRect.new()
+	meter.texture = Catalog.ui("ui_meter_frame_normal")
+	meter.patch_margin_left = 14
+	meter.patch_margin_right = 14
+	meter.size = Vector2(GUIDE_W, 32)
+	holder.add_child(meter)
+	if done > 0:
+		var fill := NinePatchRect.new()
+		fill.texture = Catalog.ui("ui_meter_fill_hunger_normal")
+		fill.patch_margin_left = 10
+		fill.patch_margin_right = 10
+		fill.position = Vector2(METER_FILL_X, 8)
+		fill.size = Vector2(maxf(20.0, (GUIDE_W - 20.0) * done / total), 16)
+		holder.add_child(fill)
+	var num := _outlined(Label.new(), 10, "#ffffff")
+	num.text = "%d/%d" % [done, total]
+	num.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	num.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	num.size = Vector2(GUIDE_W, 32)
+	holder.add_child(num)
+	var info := VBoxContainer.new()
+	info.add_theme_constant_override("separation", -2)
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top.add_child(info)
+	var ready := Game.guide_ready()
+	var l1 := Label.new()
+	l1.text = ("รับรางวัลได้ %d ข้อ" % ready) if ready > 0 else "ได้เหรียญทุกข้อ"
+	l1.add_theme_color_override("font_color", Color("#a8304a") if ready > 0 else Color("#3b2d3f"))
+	info.add_child(l1)
+	var l2 := Label.new()
+	l2.text = "ครบ %d ข้อ โบนัส +%d" % [total, Game.GUIDE_BONUS]
+	l2.add_theme_font_size_override("font_size", Prefs.fs(9))
+	l2.add_theme_color_override("font_color", Color("#7a6a7e"))
+	info.add_child(l2)
+	for g in Game.GUIDE:
+		var st := int(Game.guide.get(g.id, 0))
+		var k: String = g.id
+		var z: String = g.zone
+		var btn := []
+		if st == 1:
+			btn = ["รับ +%d" % g.reward, func(): _guide_claim(k), true, true]
+		elif st == 0 and z != "" and z != main.zone:      # not done yet: take me there
+			btn = ["ไปเลย", func(): close_panels(); main.travel(z), true]
+		_guide_row(box, Catalog.tex(S + GUIDE_ICONS.get(k, "ui/ui_glyph_all_normal") + ".png"), g.text, g.hint, st, g.reward, btn)
+	# all of them: the bonus
+	var all := int(Game.guide.get("all", 0))
+	var left := Game.guide_left()
+	var bb := []
+	if all != 2 and left == 0:
+		bb = ["รับ +%d" % Game.GUIDE_BONUS, func(): _guide_claim("all"), true, true]
+	_guide_row(box, Catalog.ui("ui_glyph_all_normal"), "ทำครบทุกข้อ", "รับรางวัลครบ %d ข้อ แล้วรับโบนัสก้อนใหญ่ (รวมทั้งหมด %d เหรียญ)" % [total, sum + Game.GUIDE_BONUS],
+		2 if all == 2 else (1 if left == 0 else 0), Game.GUIDE_BONUS, bb)
+
+## one step: its icon, what to do and how (grey), the reward, and a button: รับ / ไปเลย / รับแล้ว
+func _guide_row(box: Control, icon: Texture2D, title: String, hint: String, st: int, reward: int, btn: Array) -> void:
+	var pc := PanelContainer.new()
+	var sb := _style("ui_button_mint2_normal" if st == 1 else "ui_nametag_pink_normal")
+	sb.texture_margin_left = 12
+	sb.texture_margin_right = 12
+	sb.texture_margin_top = 9
+	sb.texture_margin_bottom = 9
+	sb.content_margin_left = 6
+	sb.content_margin_right = 6
+	sb.content_margin_top = 4
+	sb.content_margin_bottom = 4
+	pc.add_theme_stylebox_override("panel", sb)
+	pc.custom_minimum_size.x = 290
+	if st == 2:
+		pc.modulate = Color(1, 1, 1, 0.6)          # done and paid: faded
+	box.add_child(pc)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 6)
+	pc.add_child(h)
+	var t := TextureRect.new()
+	t.texture = _x2(icon) if icon and icon.get_width() <= 12 else icon
+	t.custom_minimum_size = Vector2(32, 32)
+	t.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(t)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", -2)
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(col)
+	var l := Label.new()
+	l.text = title
+	l.add_theme_color_override("font_color", Color("#3b2d3f"))
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(l)
+	var hl := Label.new()            # how to do it / done, take the reward / paid
+	hl.text = [hint, "ทำสำเร็จแล้ว กดรับรางวัลได้เลย", "รับรางวัลแล้ว"][clampi(st, 0, 2)]
+	hl.add_theme_font_size_override("font_size", Prefs.fs(8))
+	hl.add_theme_color_override("font_color", Color("#2f6e5c") if st == 1 else Color("#7a6a7e"))
+	hl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(hl)
+	var right := VBoxContainer.new()
+	right.alignment = BoxContainer.ALIGNMENT_CENTER
+	right.add_theme_constant_override("separation", 0)
+	h.add_child(right)
+	if st == 0:
+		var rw := HBoxContainer.new()
+		rw.alignment = BoxContainer.ALIGNMENT_END
+		rw.add_theme_constant_override("separation", 1)
+		var ci := TextureRect.new()
+		ci.texture = Catalog.ui("ui_icon_coin_normal")
+		ci.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ci.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ci.custom_minimum_size = Vector2(14, 14)
+		rw.add_child(ci)
+		var rl := Label.new()
+		rl.text = "+%d" % reward
+		rl.add_theme_color_override("font_color", Color("#b07a12"))
+		rw.add_child(rl)
+		right.add_child(rw)
+	if not btn.is_empty():
+		var b := Button.new()
+		b.text = btn[0]
+		b.theme_type_variation = "SmallButton"
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(54, 26)
+		b.disabled = not btn[2]
+		if btn.size() > 3:
+			_pill_on(b)
+		var cb: Callable = btn[1]
+		if cb.is_valid():
+			b.pressed.connect(func(): cb.call(); refresh_sheet())
+		right.add_child(b)
+
+func _guide_claim(k: String) -> void:
+	if _guide_busy:
+		return
+	_guide_busy = true
+	var r: Dictionary = await Net.act_wait("guide_claim", {"k": k})
+	_guide_busy = false
+	if r.get("ok", false):
+		Sfx.play("reward")
+		show_toast("ได้รับ %s เหรียญ" % Game.comma(int(r.get("got", 0))))
+	refresh_sheet()
 
 # ================================================================ settings
 
@@ -2813,6 +3185,8 @@ func _open_map(taxi := false) -> void:
 	wardrobe.visible = false
 	boutique.visible = false
 	sheet.visible = false
+	if social_win:
+		social_win.close()
 	if map_panel.visible:
 		map_panel.visible = false
 		return
@@ -2845,9 +3219,38 @@ func _open_map(taxi := false) -> void:
 	grid.add_theme_constant_override("h_separation", 6)
 	grid.add_theme_constant_override("v_separation", 6)
 	scroll.add_child(grid)
+	_zone_count_lbls.clear()
 	for z in ZONE_ORDER:
 		grid.add_child(_zone_card(z, thumb, "_small" if portrait else ""))
 	map_panel.visible = true
+	_zone_counts_update()
+	if Net.online() and Time.get_ticks_msec() / 1000.0 - Net.social_at > 10.0:
+		Net.social_fetch()          # fresh head counts: the cards update when they come
+
+var _zone_count_lbls := {}     # zone -> [people label, friends label]
+
+## how many players are in each place right now, and how many of them are friends (from /api/social)
+func _zone_counts_update() -> void:
+	var counts: Dictionary = Net.social.get("counts", {})
+	var fr := {}
+	for f in Net.social.get("friends", []):
+		var fz := str(f.get("zone", ""))
+		if fz != "":
+			fr[fz] = int(fr.get(fz, 0)) + 1
+	var most := 0
+	for z in counts:
+		most = maxi(most, int(counts[z]))
+	for z in _zone_count_lbls:
+		var ls: Array = _zone_count_lbls[z]
+		if not is_instance_valid(ls[0]):
+			continue
+		var n := int(counts.get(z, -1))
+		ls[0].visible = n >= 0 and Net.online()
+		ls[0].text = "%d คน" % maxi(n, 0)
+		ls[0].add_theme_color_override("font_color", Color("#ffe066") if n > 0 and n == most else (Color.WHITE if n > 0 else Color("#d9d2d6")))
+		var f := int(fr.get(z, 0))
+		ls[1].visible = f > 0
+		ls[1].text = "เพื่อน %d" % f
 
 func _zone_card(z: String, tsize: Vector2, suffix: String) -> Button:
 	var d: Dictionary = main.ZONES[z]
@@ -2889,6 +3292,21 @@ func _zone_card(z: String, tsize: Vector2, suffix: String) -> Button:
 		fare.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		fare.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(fare)
+	if z != "farm":          # everyone's farm is their own: no head count there
+		var ppl := _outlined(Label.new(), 9, "#ffffff")
+		ppl.position = Vector2(4, tsize.y - 14)
+		ppl.size = Vector2(tsize.x - 4, 14)
+		ppl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		ppl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ppl.visible = false
+		b.add_child(ppl)
+		var fl := _outlined(Label.new(), 9, "#9ff5d6")
+		fl.position = Vector2(8, tsize.y - 14)
+		fl.size = Vector2(tsize.x / 2, 14)
+		fl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		fl.visible = false
+		b.add_child(fl)
+		_zone_count_lbls[z] = [ppl, fl]
 	b.disabled = here
 	b.pressed.connect(_go_zone.bind(z))
 	return b

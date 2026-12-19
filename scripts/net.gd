@@ -43,6 +43,8 @@ var is_dev := false        # a developer account (the server says so): everythin
 
 ## closed beta: the server only lets in whitelisted accounts; others apply with one tap and wait
 signal cbt_changed
+signal social_event(m: Dictionary)   # pushed to us: a friend request / accepted, a private message, a heart for our outfit
+signal social_changed                # Net.social was fetched again (friends, requests, head counts)
 var cbt_gate := false        # the whitelist is on (no guest accounts then)
 var cbt_apply_open := true   # applications are taken
 var cbt_blocked := false     # signed in, but not (yet) on the whitelist
@@ -67,6 +69,10 @@ var _ws_hi := {}
 var _ws_open := false
 var _retry_at := -1.0
 var _last_state := PackedByteArray()
+var social := {}            # the last /api/social: friends [{name, zone, online, unread, look}], asks, sent, counts
+var social_at := -100.0     # when it was fetched (seconds since start)
+var _social_busy := false
+const SOCIAL_EVERY := 60.0  # friends' places and unread messages are fetched again this often while playing
 
 func _ready() -> void:
 	if not OS.has_feature("web"):
@@ -409,6 +415,58 @@ func report(text: String) -> bool:
 		"ctx": "%s | %s | %dx%d" % [Engine.get_version_info().string, OS.get_name(), get_viewport().size.x, get_viewport().size.y]}))
 	return r.code == 200
 
+# ================================================================ friends, private messages, hearts for outfits
+
+## friends (online, where), requests, head counts per zone; also kept in `social`
+func social_fetch() -> Dictionary:
+	if not online() or _social_busy:
+		return social
+	_social_busy = true
+	var r := await _request("/api/social", HTTPClient.METHOD_GET)
+	_social_busy = false
+	if r.code == 200 and r.data.get("ok", false):
+		social = r.data
+		social_at = Time.get_ticks_msec() / 1000.0
+		social_changed.emit()
+	return social
+
+## ask / yes / no / cancel / remove / dm a player by name: {ok, msg, ...}
+func social_do(op: String, who: String, text := "") -> Dictionary:
+	if not online():
+		return {"ok": false, "msg": "ไม่ได้เชื่อมต่อเซิร์ฟเวอร์"}
+	var r := await _request("/api/social", HTTPClient.METHOD_POST, JSON.stringify({"op": op, "name": who, "text": text}))
+	if r.code != 200:
+		return {"ok": false, "msg": "ติดต่อเซิร์ฟเวอร์ไม่ได้ ลองใหม่อีกครั้ง"}
+	return r.data
+
+## the last private messages with a friend (marks them read): {ok, name, zone, friend, msgs: [{mine, text, at}]}
+func dm_fetch(who: String) -> Dictionary:
+	if not online():
+		return {"ok": false}
+	var r := await _request("/api/dm?with=" + who.uri_encode(), HTTPClient.METHOD_GET)
+	return r.data if r.code == 200 else {"ok": false}
+
+## this week's fashion board: {top, me {likes, rank, left}, last, ends, prizes, min, per_day}
+func fashion_fetch() -> Dictionary:
+	if not online():
+		return {"ok": false}
+	var r := await _request("/api/fashion", HTTPClient.METHOD_GET)
+	return r.data if r.code == 200 else {"ok": false}
+
+## a heart for the outfit of someone in this zone (the zone checks and counts it on the server)
+func like(to_id: String) -> void:
+	send({"t": "like", "to": to_id})
+
+## friend requests waiting + private messages not read yet (the badge on the friends button)
+func social_badge() -> int:
+	var n: int = social.get("asks", []).size()
+	for f in social.get("friends", []):
+		n += int(f.get("unread", 0))
+	return n
+
+func friend_names() -> Array:
+	return social.get("friends", []).map(func(f): return str(f.get("name", "")))
+
 # ================================================================ zone socket
 
 ## enter a zone: drop the old socket, open one for the new zone; "hi" carries where we stand and what we wear
@@ -518,6 +576,9 @@ func _process(delta: float) -> void:
 		_tick_t += delta
 		if _tick_t >= TICK_EVERY and _queue.is_empty() and not _inflight:
 			act("tick")
+		if ready_to_play and Time.get_ticks_msec() / 1000.0 - social_at > SOCIAL_EVERY:
+			social_at = Time.get_ticks_msec() / 1000.0
+			social_fetch()
 		if _act_t <= 0.0 and not _queue.is_empty():
 			_act_t = ACT_EVERY
 			_flush()
@@ -582,6 +643,8 @@ func _handle(raw: String) -> void:
 			peer_brawl.emit(str(m.id), str(m.get("to", "")), bool(m.get("win", false)))
 		"ox", "ox_ask", "ox_msg":
 			ox_event.emit(m)
+		"social", "dm", "like", "liked":
+			social_event.emit(m)
 
 # ================================================================ http
 

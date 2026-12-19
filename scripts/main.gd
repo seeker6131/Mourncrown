@@ -180,6 +180,7 @@ func _ready() -> void:
 	Net.peer_brawl.connect(_on_peer_brawl)
 	Net.peer_look.connect(_on_peer_look)
 	Net.peer_leave.connect(_remove_peer)
+	Net.social_changed.connect(_on_social_changed)
 	Net.fed.connect(func(who, food): if not Net.online(): Game.revive("friend", food, who))   # online: the server woke us
 
 	hud.visible = false
@@ -363,7 +364,7 @@ func _build_zone(z: String) -> void:
 		front.add_child(p)
 
 	player.position = Vector2(330, 262)
-	player.tag = "ผู้ต้องหา" if (z == "jail" or serving) else ("ทีมงาน" if Net.is_dev else "")
+	refresh_my_tag()
 	target = null
 	_spawn_npcs(z, d.npcs)
 	if z == guide:
@@ -1392,6 +1393,27 @@ func call_ambulance() -> void:
 
 # ================================================================ online players
 
+## the label over your own head: jail first, then the team, then last week's fashion title
+func refresh_my_tag() -> void:
+	var star := Game.star_rank()
+	if zone == "jail" or serving:
+		player.tag = "ผู้ต้องหา"
+	elif Net.is_dev:
+		player.tag = "ทีมงาน"
+	elif star > 0:
+		player.tag = STAR_TAGS[star - 1]
+	else:
+		player.tag = ""
+	player.tag_outline = "#b07a12" if player.tag in STAR_TAGS else "#a8304a"
+
+const STAR_TAGS := ["ดาวแฟชั่น อันดับ 1", "ดาวแฟชั่น อันดับ 2", "ดาวแฟชั่น อันดับ 3"]
+
+## friends' names in mint (after the friend list is fetched again)
+func _on_social_changed() -> void:
+	var names: Array = Net.friend_names()
+	for id in peers:
+		peers[id].friend = peers[id].display_name in names
+
 func _net_look() -> Dictionary:
 	return {"sex": player.sex, "outfit": player.outfit, "name": player.display_name,
 		"tint": maxi(0, Catalog.HAIR_TINTS.find(player.hair_tint)), "top_tint": maxi(0, Catalog.TOP_TINTS.find(player.top_tint)),
@@ -1405,6 +1427,12 @@ func _on_peers_welcome(list: Array) -> void:
 		_remove_peer(id)
 	for p in list:
 		_on_peer_join(p)
+	var here: Array = []
+	for id in peers:
+		if peers[id].friend:
+			here.append(peers[id].display_name)
+	if not here.is_empty():
+		hud.show_toast("เพื่อนอยู่ที่นี่: " + ", ".join(here.slice(0, 3)) + (" และอีก %d คน" % (here.size() - 3) if here.size() > 3 else ""))
 
 func _on_peer_join(p: Dictionary) -> void:
 	var id := str(p.get("id", ""))
@@ -1421,9 +1449,19 @@ func _on_peer_join(p: Dictionary) -> void:
 	_on_peer_look(id, p.get("look", {}))
 	if bool(p.get("dev", false)):
 		a.tag = "ทีมงาน"          # set by the server from the account, players cannot fake it
+	elif int(p.get("star", 0)) in [1, 2, 3]:
+		a.tag = STAR_TAGS[int(p.star) - 1]     # last week's fashion top 3 (from the server)
+		a.tag_outline = "#b07a12"
+	a.friend = str(p.get("name", "")) in Net.friend_names()
 
 func _on_peer_emo(id: String, k: String) -> void:
+	if k == "love" and id == Net.my_id:     # someone liked our outfit: everyone here sees the hearts
+		player.hearts()
+		return
 	if not peers.has(id):
+		return
+	if k == "love":
+		peers[id].hearts()
 		return
 	if k == "wave":
 		peers[id].play_action("wave", 1.4)

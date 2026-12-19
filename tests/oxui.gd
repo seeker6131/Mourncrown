@@ -35,7 +35,7 @@ func _run() -> void:
 	h.open_person_menu(p)
 	await wait(0.3)
 	var has_btn := false
-	for c in h._menu_btns.get_children():
+	for c in h._menu_btns.get_children() + h._menu_btns2.get_children():
 		if c is Button and c.text == "ชวนเล่น OX":
 			has_btn = true
 	print("menu has challenge: ", has_btn)

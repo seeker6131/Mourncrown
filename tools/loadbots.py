@@ -45,6 +45,8 @@ def cleanup():
         cols = [c["name"] for c in q(dbid, "PRAGMA table_info(%s)" % t)[0]["results"]]
         if "account" in cols:
             q(dbid, "DELETE FROM %s WHERE account IN %s" % (t, ids))
+        if "other" in cols:          # friends, requests, private messages, hearts: the other side too
+            q(dbid, "DELETE FROM %s WHERE other IN %s" % (t, ids))
     q(dbid, "DELETE FROM accounts WHERE google LIKE 'loadbot:%'")
     r = q(dbid, "SELECT COUNT(*) AS n FROM accounts WHERE google LIKE 'loadbot:%'")
     print("bots left:", r[0]["results"][0]["n"])

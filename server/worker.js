@@ -14,7 +14,7 @@ import * as E from './econ.js';
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', json: 'application/json; charset=utf-8', png: 'image/png', webp: 'image/webp', jpg: 'image/jpeg', wasm: 'application/wasm', pck: 'application/octet-stream', ico: 'image/x-icon', webmanifest: 'application/manifest+json', txt: 'text/plain; charset=utf-8', woff: 'font/woff', css: 'text/css; charset=utf-8' };
 const typeOf = k => TYPES[(k.split('.').pop() || '').toLowerCase()] || 'application/octet-stream';
 const FRESH = /(^|\/)(index\.html|version\.json|manifest\.webmanifest|admin\.js|admin\.css)$/;
-const ZONES = ['downtown', 'park', 'fishing', 'vip', 'suburb', 'jail', 'immigration', 'plaza'];   // not the farm: everyone has their own
+const ZONES = ['downtown', 'park', 'fishing', 'vip', 'suburb', 'jail', 'immigration', 'plaza', 'hospital'];   // not the farm: everyone has their own
 const WORLD_MAX_X = 2560;   // the plaza is four screens wide
 const ZONE_CAP = 150;
 
@@ -28,8 +28,8 @@ function cleanName(s) {
   const low = n.toLowerCase();
   return BAD.some(b => low.includes(b)) ? null : n;
 }
-function cleanText(s) {
-  let t = String(s ?? '').normalize('NFC').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 60);
+function cleanText(s, max = 60) {
+  let t = String(s ?? '').normalize('NFC').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);
   for (const b of BAD) if (b !== 'admin' && b !== 'แอดมิน') t = t.split(b).join('*'.repeat(b.length));
   return t;
 }
@@ -476,6 +476,218 @@ async function wearable(env, uid) {
   return own;
 }
 
+// ---------------------------------------------------------------- friends between players, private messages, fashion
+// Friends: a request (fask) becomes two pfriend rows when the other player accepts. Private messages (dm) only go
+// between friends. Who is where comes live from the zones (whoMap); a player not in any zone counts as online
+// while their game keeps talking to the server (accounts.seen). Pushes reach a player through their zone.
+// Fashion: players like the outfit of someone in the same zone (the zone checks that), 5 hearts a day, one per
+// person per day; the week's top 3 (Monday to Sunday, Thai time) get coins and a title for the next week.
+const FRIENDS_MAX = 100;
+const ASKS_OUT_MAX = 30, ASKS_IN_MAX = 50;
+const DM_MAX = 120;                       // characters in one private message
+const LIKES_PER_DAY = 5;
+export const FASHION_PRIZES = [2000, 1000, 500];
+const FASHION_MIN = 3;                    // likes needed to win a prize
+const ONLINE_MS = 150000;                 // the game asks the server at least every 20 s; seen is written once a minute
+const TH = 7 * 3600e3;                    // Thai time is UTC+7
+const DAY = 864e5, WEEK = 7 * DAY;
+export const thaiDay = t => Math.floor((t + TH) / DAY);
+export const thaiWeek = t => Math.floor((t + TH + 3 * DAY) / WEEK);     // weeks start on Monday 00:00 Thai time
+export const weekEnds = w => (w + 1) * WEEK - TH - 3 * DAY;
+
+// who is in which zone right now: asked from every zone and kept a few seconds in this worker (only the data
+// is shared between requests, never a request's own fetches)
+let whoCache = { at: 0, map: null };
+async function whoMap(env, maxAge = 8000) {
+  if (whoCache.map && Date.now() - whoCache.at < maxAge) return whoCache.map;
+  const map = new Map(), counts = {};
+  await Promise.all(ZONES.map(async z => {
+    counts[z] = 0;
+    try {
+      const r = await env.ZONE.get(env.ZONE.idFromName(z)).fetch(new Request('https://zone/' + z + '/who', { headers: { 'x-admin': '1' } }));
+      const d = await r.json();
+      for (const u of d.uids || []) { map.set(Number(u), z); counts[z]++; }
+    } catch (e) {}
+  }));
+  map.counts = counts;
+  whoCache = { at: Date.now(), map };
+  return map;
+}
+// a message to one player's game, through the zone they are in (nothing if they are not in one)
+async function pushTo(env, uid, m) {
+  for (const age of [5000, 0]) {          // not there any more: look again once, they may have just moved
+    const z = (await whoMap(env, age)).get(Number(uid));
+    if (!z) return false;
+    try {
+      const r = await env.ZONE.get(env.ZONE.idFromName(z)).fetch(new Request('https://zone/' + z + '/push',
+        { method: 'POST', headers: { 'x-admin': '1' }, body: JSON.stringify({ uid: String(uid), m }) }));
+      if ((await r.json()).sent > 0) return true;
+    } catch (e) {}
+  }
+  return false;
+}
+// a first step done outside the game state (zone, friend, like): marked in the state once
+async function guideMarkAcc(env, uid, k, pre) {
+  const t = pre !== undefined ? pre : await loadState(env, uid);
+  if (t && t.s.guide && t.s.guide[k]) return;
+  await mutate(env, uid, s => { E.guideMark(s, k); }, { pre: t });
+}
+const lookOf = pl => {
+  try { const p = typeof pl === 'string' ? JSON.parse(pl) : pl; return p ? { sex: p.sex, outfit: p.outfit, tint: p.tint, top_tint: p.top_tint } : null; } catch (e) { return null; }
+};
+
+async function socialList(env, acc) {
+  const uid = acc.id, now = Date.now();
+  const [fr, asks, sent] = await env.DB.batch([
+    env.DB.prepare(`SELECT a.id, a.name, a.seen, json_extract(g.data, '$.player') AS pl,
+        (SELECT COUNT(*) FROM dm WHERE dm.account = a.id AND dm.other = ?1 AND dm.seen = 0) AS unread
+      FROM pfriend f JOIN accounts a ON a.id = f.other LEFT JOIN gstate g ON g.account = a.id WHERE f.account = ?1 LIMIT 200`).bind(uid),
+    env.DB.prepare(`SELECT a.name, q.at, json_extract(g.data, '$.player') AS pl FROM fask q JOIN accounts a ON a.id = q.account
+      LEFT JOIN gstate g ON g.account = a.id WHERE q.other = ? ORDER BY q.at DESC LIMIT 50`).bind(uid),
+    env.DB.prepare('SELECT a.name FROM fask q JOIN accounts a ON a.id = q.other WHERE q.account = ? ORDER BY q.at DESC LIMIT 50').bind(uid),
+  ]);
+  const map = await whoMap(env);
+  const friends = (fr.results || []).filter(r => r.name).map(r => {
+    const zone = map.get(Number(r.id)) || '';
+    return { name: r.name, zone, online: !!zone || now - (r.seen || 0) < ONLINE_MS, unread: r.unread || 0, look: lookOf(r.pl) };
+  });
+  friends.sort((a, b) => (b.online - a.online) || (b.unread - a.unread) || (a.name < b.name ? -1 : 1));
+  return { ok: true, friends, asks: (asks.results || []).filter(r => r.name).map(r => ({ name: r.name, at: r.at, look: lookOf(r.pl) })), sent: (sent.results || []).map(r => r.name).filter(Boolean),
+    counts: map.counts || {}, max: FRIENDS_MAX };
+}
+
+async function socialDo(env, acc, b) {
+  const op = String(b.op || ''), uid = acc.id, now = Date.now(), DB = env.DB;
+  const nm = cleanName(b.name);
+  const other = nm ? await DB.prepare('SELECT id, name FROM accounts WHERE name_key = ?').bind(nm.toLowerCase()).first() : null;
+  if (!other) return { ok: false, msg: 'ไม่พบผู้เล่นชื่อนี้' };
+  if (other.id === uid) return { ok: false, msg: 'นี่คือตัวคุณเองนะ' };
+  const oid = other.id;
+  const friends = async () => !!(await DB.prepare('SELECT 1 AS f FROM pfriend WHERE account = ? AND other = ?').bind(uid, oid).first());
+  const count = async (sql, ...v) => ((await DB.prepare(sql).bind(...v).first()) || {}).n || 0;
+  const makeFriends = async () => {
+    if (await count('SELECT COUNT(*) AS n FROM pfriend WHERE account = ?', uid) >= FRIENDS_MAX) return { ok: false, msg: 'เพื่อนครบ ' + FRIENDS_MAX + ' คนแล้ว' };
+    if (await count('SELECT COUNT(*) AS n FROM pfriend WHERE account = ?', oid) >= FRIENDS_MAX) return { ok: false, msg: other.name + ' มีเพื่อนเต็มแล้ว' };
+    await DB.batch([
+      DB.prepare('INSERT OR IGNORE INTO pfriend (account, other, since) VALUES (?, ?, ?)').bind(uid, oid, now),
+      DB.prepare('INSERT OR IGNORE INTO pfriend (account, other, since) VALUES (?, ?, ?)').bind(oid, uid, now),
+      DB.prepare('DELETE FROM fask WHERE (account = ? AND other = ?) OR (account = ? AND other = ?)').bind(uid, oid, oid, uid),
+    ]);
+    await guideMarkAcc(env, uid, 'friend', acc.state).catch(() => {});
+    await guideMarkAcc(env, oid, 'friend').catch(() => {});
+    await pushTo(env, oid, { t: 'social', k: 'yes', name: acc.name }).catch(() => {});
+    return { ok: true, friends: true, msg: 'เป็นเพื่อนกับ ' + other.name + ' แล้ว' };
+  };
+  if (op === 'ask') {
+    if (await friends()) return { ok: true, friends: true, msg: other.name + ' เป็นเพื่อนกันอยู่แล้ว' };
+    // they asked first: asking back is a yes
+    if (await DB.prepare('SELECT 1 AS q FROM fask WHERE account = ? AND other = ?').bind(oid, uid).first()) return makeFriends();
+    if (await DB.prepare('SELECT 1 AS q FROM fask WHERE account = ? AND other = ?').bind(uid, oid).first()) return { ok: true, msg: 'ส่งคำขอไปแล้ว รอ ' + other.name + ' ตอบนะ' };
+    if (await count('SELECT COUNT(*) AS n FROM pfriend WHERE account = ?', uid) >= FRIENDS_MAX) return { ok: false, msg: 'เพื่อนครบ ' + FRIENDS_MAX + ' คนแล้ว' };
+    if (await count('SELECT COUNT(*) AS n FROM fask WHERE account = ?', uid) >= ASKS_OUT_MAX) return { ok: false, msg: 'ขอเป็นเพื่อนไว้หลายคนแล้ว รอเขาตอบก่อนนะ' };
+    if (await count('SELECT COUNT(*) AS n FROM fask WHERE account = ? AND at > ?', uid, now - 60000) >= 10) return { ok: false, msg: 'ช้าลงหน่อยนะ' };
+    if (await count('SELECT COUNT(*) AS n FROM fask WHERE other = ?', oid) >= ASKS_IN_MAX) return { ok: false, msg: other.name + ' มีคำขอค้างอยู่เยอะ ลองใหม่ทีหลังนะ' };
+    await DB.prepare('INSERT OR IGNORE INTO fask (account, other, at) VALUES (?, ?, ?)').bind(uid, oid, now).run();
+    await pushTo(env, oid, { t: 'social', k: 'ask', name: acc.name }).catch(() => {});
+    return { ok: true, msg: 'ส่งคำขอเป็นเพื่อนถึง ' + other.name + ' แล้ว' };
+  }
+  if (op === 'yes') {
+    if (await friends()) return { ok: true, friends: true, msg: other.name + ' เป็นเพื่อนกันอยู่แล้ว' };
+    if (!(await DB.prepare('SELECT 1 AS q FROM fask WHERE account = ? AND other = ?').bind(oid, uid).first())) return { ok: false, msg: 'คำขอนี้ไม่มีแล้ว' };
+    return makeFriends();
+  }
+  if (op === 'no') {
+    await DB.prepare('DELETE FROM fask WHERE account = ? AND other = ?').bind(oid, uid).run();
+    return { ok: true, msg: '' };
+  }
+  if (op === 'cancel') {
+    await DB.prepare('DELETE FROM fask WHERE account = ? AND other = ?').bind(uid, oid).run();
+    return { ok: true, msg: 'ยกเลิกคำขอแล้ว' };
+  }
+  if (op === 'remove') {
+    await DB.prepare('DELETE FROM pfriend WHERE (account = ? AND other = ?) OR (account = ? AND other = ?)').bind(uid, oid, oid, uid).run();
+    return { ok: true, msg: 'เลิกเป็นเพื่อนกับ ' + other.name + ' แล้ว' };
+  }
+  if (op === 'dm') {
+    if (!(await friends())) return { ok: false, msg: 'ส่งข้อความส่วนตัวได้เฉพาะเพื่อนนะ' };
+    const text = cleanText(b.text, DM_MAX);
+    if (!text) return { ok: false, msg: 'พิมพ์ข้อความก่อนนะ' };
+    const r = await DB.prepare('SELECT COUNT(*) AS n, MAX(at) AS last FROM dm WHERE account = ? AND at > ?').bind(uid, now - 60000).first();
+    if (r && (r.n >= 20 || now - (r.last || 0) < 700)) return { ok: false, msg: 'ส่งช้าลงหน่อยนะ' };
+    await DB.prepare('INSERT INTO dm (account, other, text, at) VALUES (?, ?, ?, ?)').bind(uid, oid, text, now).run();
+    if (Math.random() < 0.01) await DB.prepare('DELETE FROM dm WHERE at < ?').bind(now - 30 * DAY).run();
+    await pushTo(env, oid, { t: 'dm', name: acc.name, text, at: now }).catch(() => {});
+    return { ok: true, msg: '', text, at: now };
+  }
+  return { ok: false, msg: 'ทำไม่ได้' };
+}
+
+async function dmThread(env, acc, name) {
+  const nm = cleanName(name);
+  const other = nm ? await env.DB.prepare('SELECT id, name FROM accounts WHERE name_key = ?').bind(nm.toLowerCase()).first() : null;
+  if (!other) return { ok: false, msg: 'ไม่พบผู้เล่นชื่อนี้' };
+  const uid = acc.id, oid = other.id;
+  const [rows] = await env.DB.batch([
+    env.DB.prepare('SELECT account = ?1 AS mine, text, at FROM dm WHERE (account = ?1 AND other = ?2) OR (account = ?2 AND other = ?1) ORDER BY at DESC LIMIT 50').bind(uid, oid),
+    env.DB.prepare('UPDATE dm SET seen = 1 WHERE account = ? AND other = ? AND seen = 0').bind(oid, uid),
+  ]);
+  const zone = (await whoMap(env)).get(oid) || '';
+  const fr = !!(await env.DB.prepare('SELECT 1 AS f FROM pfriend WHERE account = ? AND other = ?').bind(uid, oid).first());
+  return { ok: true, name: other.name, zone, friend: fr, msgs: (rows.results || []).reverse().map(r => ({ mine: !!r.mine, text: r.text, at: r.at })) };
+}
+
+// a like for the outfit of a player in the same zone (asked by the zone, which knows both)
+async function likeOutfit(env, giver, target) {
+  if (!giver || !target || giver === target) return { ok: false, msg: 'กดชอบชุดตัวเองไม่ได้นะ' };
+  const now = Date.now(), day = thaiDay(now), week = thaiWeek(now);
+  const r = await env.DB.prepare('SELECT COUNT(*) AS n, SUM(other = ?) AS same FROM flike WHERE account = ? AND day = ?').bind(target, giver, day).first();
+  if (r && r.same) return { ok: false, msg: 'วันนี้กดชอบชุดคนนี้ไปแล้ว พรุ่งนี้กดได้อีกนะ' };
+  if (r && r.n >= LIKES_PER_DAY) return { ok: false, msg: 'วันนี้ใช้หัวใจครบ ' + LIKES_PER_DAY + ' ดวงแล้ว พรุ่งนี้มาใหม่นะ' };
+  await env.DB.prepare('INSERT OR IGNORE INTO flike (account, other, day, week, at) VALUES (?, ?, ?, ?, ?)').bind(giver, target, day, week, now).run();
+  await guideMarkAcc(env, giver, 'like').catch(() => {});
+  const tot = await env.DB.prepare('SELECT COUNT(*) AS n FROM flike WHERE other = ? AND week = ?').bind(target, week).first();
+  return { ok: true, left: LIKES_PER_DAY - ((r && r.n) || 0) - 1, total: (tot && tot.n) || 0 };
+}
+
+// the week before this one gets its top 3 once: the prize and the title go into the winner's state in the same
+// transaction as the fwin row, so two requests settling together can never pay twice
+async function settleWeek(env, w) {
+  if (w < 1 || await env.DB.prepare('SELECT 1 AS d FROM fwin WHERE week = ? AND rank = 0').bind(w).first()) return;
+  const top = (await env.DB.prepare('SELECT other AS id, COUNT(*) AS likes, MAX(at) AS last FROM flike WHERE week = ? GROUP BY other ORDER BY likes DESC, last ASC LIMIT 3').bind(w).all()).results || [];
+  for (let i = 0; i < top.length; i++) {
+    const t = top[i], prize = FASHION_PRIZES[i] || 0;
+    if (t.likes < FASHION_MIN) break;
+    await mutate(env, Number(t.id), s => {
+      s.coins = Math.min(2000000000, s.coins + prize);
+      s.star = { week: w, rank: i + 1 };
+      return { stmts: nv => [guarded(env, 'INSERT INTO fwin (week, rank, account, likes, prize) SELECT ?, ?, ?, ?, ? WHERE 1', Number(t.id), nv, w, i + 1, Number(t.id), t.likes, prize)] };
+    }).catch(() => {});      // already paid by another request (the fwin row exists): nothing changes
+  }
+  await env.DB.prepare('INSERT OR IGNORE INTO fwin (week, rank, account, likes, prize) VALUES (?, 0, 0, 0, 0)').bind(w).run();
+}
+
+async function fashionBoard(env, acc) {
+  const now = Date.now(), week = thaiWeek(now), day = thaiDay(now);
+  await settleWeek(env, week - 1).catch(() => {});
+  const [top, mine, used, last] = await env.DB.batch([
+    env.DB.prepare(`SELECT l.other AS id, a.name, COUNT(*) AS likes, MAX(l.at) AS last, json_extract(g.data, '$.player') AS pl
+      FROM flike l JOIN accounts a ON a.id = l.other LEFT JOIN gstate g ON g.account = l.other
+      WHERE l.week = ? GROUP BY l.other ORDER BY likes DESC, last ASC LIMIT 10`).bind(week),
+    env.DB.prepare('SELECT COUNT(*) AS n, MAX(at) AS last FROM flike WHERE other = ? AND week = ?').bind(acc.id, week),
+    env.DB.prepare('SELECT COUNT(*) AS n FROM flike WHERE account = ? AND day = ?').bind(acc.id, day),
+    env.DB.prepare(`SELECT w.rank, w.likes, w.prize, a.name, json_extract(g.data, '$.player') AS pl FROM fwin w
+      JOIN accounts a ON a.id = w.account LEFT JOIN gstate g ON g.account = w.account WHERE w.week = ? AND w.rank > 0 ORDER BY w.rank`).bind(week - 1),
+  ]);
+  const my = (mine.results || [])[0] || {}, likes = my.n || 0;
+  let rank = 0;      // the same order as the prizes: more hearts first, then whoever reached that many first
+  if (likes > 0) rank = 1 + (((await env.DB.prepare('SELECT COUNT(*) AS n FROM (SELECT other, COUNT(*) AS c, MAX(at) AS last FROM flike WHERE week = ?1 GROUP BY other) WHERE c > ?2 OR (c = ?2 AND last < ?3)').bind(week, likes, my.last || 0).first()) || {}).n || 0);
+  return { ok: true, week, ends: weekEnds(week), now,
+    top: (top.results || []).map(r => ({ name: r.name || '', likes: r.likes, look: lookOf(r.pl) })),
+    me: { likes, rank, left: Math.max(0, LIKES_PER_DAY - ((((used.results || [])[0]) || {}).n || 0)) },
+    last: (last.results || []).map(r => ({ rank: r.rank, name: r.name || '', likes: r.likes, prize: r.prize, look: lookOf(r.pl) })),
+    prizes: FASHION_PRIZES, min: FASHION_MIN, per_day: LIKES_PER_DAY };
+}
+
 async function api(req, env, url) {
   const p = url.pathname;
   if (p === '/api/health') return json({ ok: true, game: 'citylife', google: !!env.GOOGLE_CLIENT_ID });
@@ -586,6 +798,13 @@ async function api(req, env, url) {
     await env.DB.prepare('UPDATE accounts SET name = ?, name_key = ? WHERE id = ?').bind(n, n.toLowerCase(), acc.id).run();
     return json({ name: n });
   }
+  if (p === '/api/social' && req.method === 'GET') return json(await socialList(env, acc));
+  if (p === '/api/social' && req.method === 'POST') {
+    const body = await req.json().catch(() => ({}));
+    return json(await socialDo(env, acc, body || {}));
+  }
+  if (p === '/api/dm' && req.method === 'GET') return json(await dmThread(env, acc, url.searchParams.get('with') || ''));
+  if (p === '/api/fashion' && req.method === 'GET') return json(await fashionBoard(env, acc));
   if (p === '/api/ws') {
     if (req.headers.get('upgrade') !== 'websocket') return json({ error: 'ws' }, 426);
     if (!acc.name) return json({ error: 'name' }, 403);
@@ -593,10 +812,14 @@ async function api(req, env, url) {
     if (!ZONES.includes(zone)) return json({ error: 'zone' }, 400);
     const stub = env.ZONE.get(env.ZONE.idFromName(zone));
     const h = new Headers(req.headers);
+    h.delete('x-admin');                  // only the worker itself may ask a zone for its lists
     h.set('x-uid', String(acc.id));
-    h.set('x-name', acc.name);
-    const dev = await env.DB.prepare('SELECT 1 AS d FROM devs WHERE account = ?').bind(acc.id).first();
-    h.set('x-dev', dev ? '1' : '');
+    h.set('x-name', encodeURIComponent(acc.name));   // header values must be plain bytes: a Thai name is sent encoded
+    h.set('x-dev', acc.dev ? '1' : '');
+    // last week's fashion top 3 wear their title this week (from the state the server wrote, not the game's word)
+    const st = acc.state && acc.state.s;
+    h.set('x-star', String(st && st.star && st.star.week === thaiWeek(Date.now()) - 1 ? st.star.rank : 0));
+    if (zone === 'plaza' && st) await guideMarkAcc(env, acc.id, 'plaza', acc.state).catch(() => {});
     return stub.fetch(new Request('https://zone/' + zone, { headers: h }));
   }
   return json({ error: 'not_found' }, 404);
@@ -643,6 +866,8 @@ export default {
   _brawl: brawlPlayers, // tests only
   _oxStake: oxStake,    // tests only
   _oxSettle: oxSettle,  // tests only
+  _settleWeek: settleWeek,   // tests only
+  _likeOutfit: likeOutfit,   // tests only
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
     try {
@@ -668,7 +893,10 @@ export default {
 // Client -> server: {t:"hi", look, x, y, dir}  {t:"mv", x, y, dir, w}  {t:"say", text}  {t:"emo", k}  {t:"look", look}
 //                   {t:"feed", to, food}  (give food to a fainted player)
 //                   {t:"npc", n, k:"say"|"go"|"hold", text, x, y, s}  (a shared NPC reacting to this player)
+//                   {t:"like", to}  (a heart for the outfit of someone here)
 // Server -> client: {t:"news", text} (announcement from the team)
+//                   {t:"liked", ok, msg, left, name, to}  {t:"like", from, total}  (hearts for outfits)
+//                   {t:"social", k:"ask"|"yes", name}  {t:"dm", name, text, at}  (friends, pushed by the worker)
 //                   {t:"welcome", you, peers:[...]}  {t:"join", p}  {t:"mvs", l:[[id, x, y, dir, w], ...]}  {t:"say", id, text}  {t:"emo", id, k}  {t:"look", id, look}  {t:"leave", id}
 //                   {t:"fed", from, food}
 export class Zone {
@@ -684,13 +912,27 @@ export class Zone {
       }
       return Response.json({ players, chat: await this.chatLog() });
     }
+    if (req.headers.get('x-admin') === '1' && path.endsWith('/who')) {     // who is here (friends' places, head counts)
+      const uids = [];
+      for (const ws of this.state.getWebSockets()) { const a = ws.deserializeAttachment(); if (a && a.hi) uids.push(a.uid); }
+      return Response.json({ uids });
+    }
+    if (req.headers.get('x-admin') === '1' && path.endsWith('/push')) {    // a message for one player here (friend request, private message)
+      const { uid, m } = await req.json();
+      const s = JSON.stringify(m);
+      let sent = 0;
+      for (const ws of this.state.getWebSockets()) { const a = ws.deserializeAttachment(); if (a && a.hi && String(a.uid) === String(uid)) { this.send(ws, s); sent++; } }
+      return Response.json({ sent });
+    }
     if (req.headers.get('x-admin') === '1' && path.endsWith('/news')) {    // an announcement from the team to everyone here
       const { text } = await req.json();
       const s = JSON.stringify({ t: 'news', text: String(text).slice(0, 120) });
       for (const ws of this.state.getWebSockets()) { const a = ws.deserializeAttachment(); if (a && a.hi) this.send(ws, s); }
       return Response.json({ ok: true });
     }
-    const uid = req.headers.get('x-uid'), name = req.headers.get('x-name'), dev = req.headers.get('x-dev') === '1';
+    const uid = req.headers.get('x-uid'), dev = req.headers.get('x-dev') === '1';
+    let name = req.headers.get('x-name') || '';
+    try { name = decodeURIComponent(name); } catch (e) {}
     const socks = this.state.getWebSockets();
     if (socks.length >= ZONE_CAP) return new Response('full', { status: 503 });
     for (const ws of socks) {   // the same account opened a second tab: the old one goes
@@ -699,7 +941,8 @@ export class Zone {
     }
     const [client, server] = Object.values(new WebSocketPair());
     this.state.acceptWebSocket(server);
-    server.serializeAttachment({ uid, name, dev, id: randomHex(4), hi: false, x: 330, y: 262, dir: 'south', w: false, look: null, lastSay: 0, lastFeed: 0 });
+    const star = Math.min(3, Math.max(0, Number(req.headers.get('x-star')) || 0));
+    server.serializeAttachment({ uid, name, dev, star, id: randomHex(4), hi: false, x: 330, y: 262, dir: 'south', w: false, look: null, lastSay: 0, lastFeed: 0 });
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -708,7 +951,7 @@ export class Zone {
     return this.chat;
   }
 
-  pub(a) { return { id: a.id, name: a.name, dev: !!a.dev, x: a.x, y: a.y, dir: a.dir, w: a.w, look: a.look }; }
+  pub(a) { return { id: a.id, name: a.name, dev: !!a.dev, star: a.star || 0, x: a.x, y: a.y, dir: a.dir, w: a.w, look: a.look }; }
 
   send(ws, m) { try { ws.send(typeof m === 'string' ? m : JSON.stringify(m)); } catch (e) {} }
 
@@ -820,6 +1063,20 @@ export class Zone {
         }
       }
       this.others(ws, { t: 'brawl', id: a.id, to, win: !!m.win });
+    } else if (m.t === 'like') {
+      // a heart for the outfit of someone here: counted on the server, everyone here sees the hearts
+      const now = Date.now();
+      if (now - (a.lastLike || 0) < 1500) return;
+      a.lastLike = now; ws.serializeAttachment(a);
+      const [o, b] = this.sock(String(m.to || ''));
+      if (!o || o === ws) return;
+      const r = await likeOutfit(this.env, Number(a.uid), Number(b.uid)).catch(() => ({ ok: false, msg: 'กดชอบไม่ได้ ลองใหม่อีกครั้ง' }));
+      this.send(ws, { t: 'liked', ok: !!r.ok, msg: r.msg || '', left: r.left ?? -1, name: b.name, to: b.id });
+      if (r.ok) {
+        this.send(o, { t: 'like', from: a.name, total: r.total });
+        const s = JSON.stringify({ t: 'emo', id: b.id, k: 'love' });
+        for (const x of this.state.getWebSockets()) { const c = x.deserializeAttachment(); if (c && c.hi) this.send(x, s); }
+      }
     } else if (m.t.startsWith('ox_')) {
       await this.ox(ws, a, m);
     } else if (m.t === 'npc') {

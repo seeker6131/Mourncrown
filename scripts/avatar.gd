@@ -31,6 +31,18 @@ var tag := "":
 		if _tag_label:
 			_tag_label.text = v
 			_tag_label.visible = v != ""
+## the tag's outline colour: red for jail / the team, gold for last week's fashion stars
+var tag_outline := "#a8304a":
+	set(v):
+		tag_outline = v
+		if _tag_label:
+			_tag_label.add_theme_color_override("font_outline_color", Color(v))
+## a friend's name is drawn in mint, so friends stand out in a crowd
+var friend := false:
+	set(v):
+		friend = v
+		if _name_label:
+			_name_label.add_theme_color_override("font_color", Color("#9ff5d6") if v else Color.WHITE)
 
 var _sprites := {}
 var _body: Node2D              # all the layers; turned on its side when fainted
@@ -91,10 +103,12 @@ func _ready() -> void:
 	_name_label.position = Vector2(-70, -57)
 	_name_label.z_index = 40
 	add_child(_name_label)
+	if friend:
+		_name_label.add_theme_color_override("font_color", Color("#9ff5d6"))
 	_tag_label = Label.new()
 	_tag_label.text = tag
 	_tag_label.visible = tag != ""
-	Catalog.world_label(_tag_label, 8, "#ffffff", "#a8304a", 3)
+	Catalog.world_label(_tag_label, 8, "#ffffff", tag_outline, 3)
 	_tag_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_tag_label.size = Vector2(140, 12)
 	_tag_label.position = Vector2(-70, -68)
@@ -396,6 +410,34 @@ static func _sparkle_count() -> int:
 		if is_instance_valid(x) and x.has_node("sparkle"):
 			c += 1
 	return c
+
+## hearts float up from the head: someone liked this outfit (the generated heart particle)
+func hearts() -> void:
+	var p := CPUParticles2D.new()
+	p.texture = Catalog.tex(Catalog.SPRITES + "fx/particles/particle_heart.png")
+	p.position = Vector2(0, -50)
+	p.z_index = 41
+	p.amount = 10
+	p.lifetime = 1.6
+	p.one_shot = true
+	p.explosiveness = 0.75
+	p.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	p.emission_rect_extents = Vector2(12, 4)
+	p.direction = Vector2(0, -1)
+	p.spread = 35.0
+	p.gravity = Vector2(0, -18)
+	p.initial_velocity_min = 14.0
+	p.initial_velocity_max = 30.0
+	p.scale_amount_min = 1.0
+	p.scale_amount_max = 1.0
+	var fade := Gradient.new()
+	fade.set_color(0, Color(1, 1, 1, 1))
+	fade.add_point(0.7, Color(1, 1, 1, 1))
+	fade.set_color(fade.get_point_count() - 1, Color(1, 1, 1, 0))
+	p.color_ramp = fade
+	add_child(p)
+	p.emitting = true
+	get_tree().create_timer(2.2).timeout.connect(p.queue_free)
 
 ## names only on the people near you, so a crowd stays readable
 func show_name(on: bool) -> void:

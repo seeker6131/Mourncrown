@@ -84,3 +84,18 @@ CREATE TABLE IF NOT EXISTS gstate (account INTEGER PRIMARY KEY, ver INTEGER NOT 
 -- what the team changed by hand in a player's state (who, when, what and why)
 CREATE TABLE IF NOT EXISTS alog (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, account INTEGER NOT NULL, by INTEGER, what TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS alog_account ON alog (account, at);
+-- friends between players: one row each way (account's list has other), made when a request is accepted
+CREATE TABLE IF NOT EXISTS pfriend (account INTEGER NOT NULL, other INTEGER NOT NULL, since INTEGER NOT NULL, PRIMARY KEY (account, other));
+-- friend requests waiting for an answer: account asked other
+CREATE TABLE IF NOT EXISTS fask (account INTEGER NOT NULL, other INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (account, other));
+CREATE INDEX IF NOT EXISTS fask_other ON fask (other, at);
+-- private messages between friends (account wrote to other), kept 30 days
+CREATE TABLE IF NOT EXISTS dm (id INTEGER PRIMARY KEY AUTOINCREMENT, account INTEGER NOT NULL, other INTEGER NOT NULL, text TEXT NOT NULL, at INTEGER NOT NULL, seen INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS dm_pair ON dm (account, other, at);
+CREATE INDEX IF NOT EXISTS dm_unread ON dm (other, seen);
+-- a like for an outfit (account liked other's look), one per pair per Thai day, week = Monday-to-Sunday week number
+CREATE TABLE IF NOT EXISTS flike (account INTEGER NOT NULL, other INTEGER NOT NULL, day INTEGER NOT NULL, week INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (account, other, day));
+CREATE INDEX IF NOT EXISTS flike_week ON flike (week, other);
+CREATE INDEX IF NOT EXISTS flike_day ON flike (account, day);
+-- each finished week's fashion top 3 (rank 0 = the week was settled), written with the prize in one transaction
+CREATE TABLE IF NOT EXISTS fwin (week INTEGER NOT NULL, rank INTEGER NOT NULL, account INTEGER NOT NULL, likes INTEGER NOT NULL, prize INTEGER NOT NULL, PRIMARY KEY (week, rank));

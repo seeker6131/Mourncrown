@@ -36,7 +36,7 @@ export function fresh(now, rnd = Math.random) {
     jailed: false, aggro: 0, bumps: 0, jail_fights: 0, hunger: 100, fainted: false, faint_until: 0, steal: {},
     player: { sex: 'male', outfit: { ...D.default_outfit.male }, name: 'ผู้เล่น', tint: 0, top_tint: 0 },
     log: [], citizen: { no: 'MC-' + d4() + '-' + d4(), day: 1 }, onboarded: false, dev_granted: false,
-    gp_day: '', gp_used: 0, rl: {}, fish: null, ox: null,
+    gp_day: '', gp_used: 0, rl: {}, fish: null, ox: null, guide: {},
   };
 }
 
@@ -256,6 +256,14 @@ export const bankFee = (c, g) => ({ c: c > 0 ? Math.max(1, Math.ceil(c / 100)) :
 // ---------------------------------------------------------------- the actions
 // returns {ok:true, ...extra} or {ok:false, err:'code', msg:'Thai text for the player'}
 const no = (err, msg) => ({ ok: false, err, msg });
+// first steps in the city (D.guide): a step is marked done (1) here when the player really does it; its reward
+// is paid once when claimed (2). Steps that happen outside the state (zone, friends, likes) are marked by the worker
+export const GUIDE = D.guide || [];
+export function guideMark(s, k) {
+  if (!s.guide || typeof s.guide !== 'object') s.guide = {};
+  if (!s.guide[k] && GUIDE.some(g => g.id === k)) { s.guide[k] = 1; return true; }
+  return false;
+}
 export const FISH_MIN_MS = 6000;      // the client waits 8-18 s; 2 s of slack for a cast that left late on a slow phone
 export function act(s, op, a, ctx) {
   a = a && typeof a === 'object' ? a : {};
@@ -283,6 +291,7 @@ export function act(s, op, a, ctx) {
       useItem(s, id, n);
       const price = (ITEMS[id].sell || 0) * n;
       earn(s, price);
+      guideMark(s, 'sell');
       return { ok: true, n, price };
     }
     case 'eat': {
@@ -291,6 +300,7 @@ export function act(s, op, a, ctx) {
       if (s.fainted) return no('fainted', 'เป็นลมอยู่');
       if (f <= 0 || !useItem(s, id)) return no('none', 'ไม่มีของกิน');
       s.hunger = Math.min(100, s.hunger + f);
+      guideMark(s, 'eat');
       return { ok: true, hunger: s.hunger };
     }
 
@@ -302,6 +312,7 @@ export function act(s, op, a, ctx) {
       if (c.topup) return no('topup', 'ชุดนี้ต้องเติมเงินก่อน');
       if (!pay(s, c.cur, c.amount)) return no(c.cur, c.cur === 'coins' ? 'เหรียญไม่พอ' : 'โกลด์ไม่พอ');
       s.owned.push(id);
+      guideMark(s, 'clothes');
       return { ok: true };
     }
     case 'buy_tint': {
@@ -358,6 +369,7 @@ export function act(s, op, a, ctx) {
         if (!CROPS[crop] || p.crop !== '') return no('plot', 'ปลูกไม่ได้');
         if (!useItem(s, 'seed_' + crop)) return no('seed', 'ไม่มีเมล็ด');
         s.plots[i] = { ...newPlot(), crop };
+        guideMark(s, 'plant');
       } else if (op === 'water') {
         if (p.crop === '') return no('plot', 'ยังไม่ได้ปลูก');
         p.water = 100;
@@ -441,6 +453,7 @@ export function act(s, op, a, ctx) {
       for (const row of D.fish) { r -= row[1]; if (r < 0) { id = row[0]; break; } }
       if (id.startsWith('_')) return { ok: true, fish: '', miss: id.slice(1) };   // the line broke / the fish got away
       if (addItem(s, id, 1) <= 0) return no('full', 'โกดังเต็มแล้ว');
+      if (D.items[id] && String(id).startsWith('fish_') && !String(id).startsWith('fish_junk')) guideMark(s, 'fish');
       return { ok: true, fish: id };
     }
 
@@ -466,6 +479,7 @@ export function act(s, op, a, ctx) {
         if (!cool(s, 'talk', 1500, now)) return no('busy', '');
         if (s.friends[npc] !== undefined) s.friends[npc] += 1;
         else s.acquaint[npc] = (s.acquaint[npc] || 0) + 1;
+        guideMark(s, 'talk');
         return { ok: true };
       }
       if (op === 'add_friend') {
@@ -482,6 +496,24 @@ export function act(s, op, a, ctx) {
       const c = pick(Object.keys(CROPS), rnd);
       const n = addItem(s, 'crop_' + c, 1 + Math.floor(rnd() * 4));
       return { ok: true, crop: c, n, msg: 'แอบเก็บ' + CROPS[c].name + 'จากไร่' + npc + 'ได้ ' + n };
+    }
+    case 'guide_claim': {
+      if (!s.guide || typeof s.guide !== 'object') s.guide = {};
+      const k = String(a.k || '');
+      if (k === 'all') {
+        if (s.guide.all) return no('done', 'รับไปแล้ว');
+        if (!GUIDE.every(g => s.guide[g.id] === 2)) return no('early', 'ทำให้ครบทุกข้อก่อนนะ');
+        s.guide.all = 2;
+        earn(s, D.guide_bonus || 0);
+        return { ok: true, got: D.guide_bonus || 0 };
+      }
+      const g = GUIDE.find(x => x.id === k);
+      if (!g) return no('step', 'ไม่มีขั้นนี้');
+      if (s.guide[k] === 2) return no('done', 'รับไปแล้ว');
+      if (s.guide[k] !== 1) return no('early', 'ยังทำไม่สำเร็จ');
+      s.guide[k] = 2;
+      earn(s, g.reward);
+      return { ok: true, got: g.reward };
     }
     case 'social': {
       // chatting near someone (every 8 s) or an NPC liking your outfit (every 20 s): +1 charm

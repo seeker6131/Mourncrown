@@ -216,7 +216,7 @@ func _run() -> void:
 	n.set_meta("hold", 1e12)
 	for i in 3:
 		Game.talk_to(n.display_name)
-	hud.open_friends()
+	hud.social_win.open("town")      # offline: the townsfolk tab of the friends window
 	await wait(0.3)
 	await shot("14_friends")
 	hud._ask_friend(n)
