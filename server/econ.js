@@ -456,6 +456,7 @@ export function act(s, op, a, ctx) {
       const tot = D.fish.reduce((x, r) => x + r[1], 0);
       let r = Math.floor(rnd() * tot), id = D.fish[0][0];
       for (const row of D.fish) { r -= row[1]; if (r < 0) { id = row[0]; break; } }
+      if (id.startsWith('_')) return { ok: true, fish: '', miss: id.slice(1) };   // the line broke / the fish got away
       if (addItem(s, id, 1) <= 0) return no('full', 'โกดังเต็มแล้ว');
       return { ok: true, fish: id };
     }

@@ -9035,6 +9035,45 @@
       },
       "fps": 10,
       "loop": true
+    },
+    {
+      "id": "item_fish_junk_can",
+      "source": "pixellab (copy of item_trash_can)",
+      "size": [
+        32,
+        29
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/items/item_fish_junk_can.png"
+        }
+      }
+    },
+    {
+      "id": "item_fish_junk_bottle",
+      "source": "pixellab (copy of item_trash_bottle)",
+      "size": [
+        28,
+        28
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/items/item_fish_junk_bottle.png"
+        }
+      }
+    },
+    {
+      "id": "item_fish_junk_paper",
+      "source": "pixellab (copy of item_trash_paper)",
+      "size": [
+        30,
+        28
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/items/item_fish_junk_paper.png"
+        }
+      }
     }
   ],
   "layer_order": [

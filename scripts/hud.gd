@@ -2065,10 +2065,24 @@ func _fish_pull() -> void:
 				if not r.get("ok", false):
 					_fish_end("ปลาหลุดไปแล้ว")
 					return
-				f = str(r.fish)
+				f = str(r.get("fish", ""))
+				if f == "":
+					f = "_" + str(r.get("miss", "escape"))
 			else:
 				f = Game.roll_fish()
+			var lines: Array = Game.FISH_LINES.get(f, [])
+			if f.begins_with("_"):          # the line broke / the fish got away: nothing in the bag
+				var m: String = lines.pick_random() if not lines.is_empty() else "ปลาหลุดไปแล้ว"
+				main.player.say(m)
+				_fish_end(m)
+				return
 			Game.add_item(f, 1)
+			if f.begins_with("fish_junk"):
+				Sfx.play("miss")
+				var m2: String = lines.pick_random() if not lines.is_empty() else "ได้%s" % Game.item_name(f)
+				main.player.say(m2)
+				_fish_end("%s (ขายได้ %d เหรียญ)" % [m2, Game.ITEMS[f].sell])
+				return
 			Sfx.play("catch")
 			main.player.say("ได้%sแล้ว!" % Game.item_name(f))
 			_fish_end("ได้%s! (ขายได้ %d เหรียญ)" % [Game.item_name(f), Game.ITEMS[f].sell])

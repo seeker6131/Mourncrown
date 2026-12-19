@@ -50,10 +50,18 @@ ok(x.res[0].ok && !x.res[1].ok && x.state.storage.rod === 1 && x.state.storage.b
 // fishing: the server rolls the fish, a pull too soon is not a catch
 x = await act('A', [['fish_cast'], ['fish_pull']]);
 ok(x.res[0].ok && !x.res[1].ok && x.state.storage.bait === 29, 'pull right after the cast: no fish, bait gone');
-setState(1, s => { s.fish = { at: Date.now() - 8000 }; });
-x = await act('A', [['fish_pull']]);
+// some pulls snap the line or the fish gets away (nothing caught): pull until something is caught
+const misses = new Set();
+do {
+  setState(1, s => { s.fish = { at: Date.now() - 8000 }; });
+  x = await act('A', [['fish_pull']]);
+  if (x.res[0].ok && !x.res[0].fish) misses.add(x.res[0].miss);
+} while (x.res[0].ok && !x.res[0].fish);
 const fish = x.res[0].fish;
-ok(x.res[0].ok && fish && x.state.storage[fish] === 1, 'a pull after the bite: the server picks the fish -> ' + fish);
+ok(x.res[0].ok && fish && x.state.storage[fish] === 1, 'a pull after the bite: the server picks the catch -> ' + fish + (misses.size ? ' (before that: ' + [...misses].join(', ') + ')' : ''));
+let seen = new Set();
+for (let i = 0; i < 300; i++) { const o = E.act({ fish: { at: 0 }, storage: {} }, 'fish_pull', {}, { now: 9000 }); seen.add(o.fish || '_' + o.miss); }
+ok(['_snap', '_escape', 'fish_junk_can', 'fish_junk_bottle', 'fish_tilapia'].every(k => seen.has(k)), '300 pulls: line snaps, fish escape, cans, bottles and fish all happen');
 x = await act('A', [['fish_pull']]);
 ok(!x.res[0].ok, 'a second pull on the same cast catches nothing');
 // sell it: the price is the server's

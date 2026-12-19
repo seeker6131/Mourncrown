@@ -34,10 +34,10 @@ const ITEMS := {
 	"seed_tomato": {"name": "เมล็ดมะเขือเทศ", "kind": "seed", "buy": 30},
 	"seed_carrot": {"name": "เมล็ดแครอท", "kind": "seed", "buy": 25},
 	"seed_corn": {"name": "เมล็ดข้าวโพด", "kind": "seed", "buy": 35},
-	"crop_spinach": {"name": "ผักบุ้ง (กก.)", "kind": "crop", "sell": 12, "food": 8},
-	"crop_tomato": {"name": "มะเขือเทศ (กก.)", "kind": "crop", "sell": 22, "food": 12},
-	"crop_carrot": {"name": "แครอท (กก.)", "kind": "crop", "sell": 18, "food": 10},
-	"crop_corn": {"name": "ข้าวโพด (กก.)", "kind": "crop", "sell": 24, "food": 15},
+	"crop_spinach": {"name": "ผักบุ้ง (กก.)", "kind": "crop", "sell": 7, "food": 8},
+	"crop_tomato": {"name": "มะเขือเทศ (กก.)", "kind": "crop", "sell": 13, "food": 12},
+	"crop_carrot": {"name": "แครอท (กก.)", "kind": "crop", "sell": 11, "food": 10},
+	"crop_corn": {"name": "ข้าวโพด (กก.)", "kind": "crop", "sell": 14, "food": 15},
 	"pesticide": {"name": "ยาฆ่าแมลง", "kind": "tool", "buy": 89},
 	"cleaner": {"name": "น้ำยาล้างสารพิษ/คอก", "kind": "tool", "buy": 59},
 	"fertilizer": {"name": "ปุ๋ย (โตเร็วขึ้น)", "kind": "tool", "buy": 99},
@@ -48,14 +48,17 @@ const ITEMS := {
 	"medicine": {"name": "ยารักษาสัตว์", "kind": "med", "buy": 150},
 	"egg": {"name": "ไข่ไก่", "kind": "product", "sell": 8, "food": 12},
 	"milk": {"name": "นมวัว (ลิตร)", "kind": "product", "sell": 30, "food": 15},
-	"bait": {"name": "เหยื่อตกปลา", "kind": "tool", "buy": 3},
+	"bait": {"name": "เหยื่อตกปลา", "kind": "tool", "buy": 2},
 	"rod": {"name": "เบ็ดตกปลา", "kind": "tool", "buy": 290},
-	"fish_tilapia": {"name": "ปลานิล", "kind": "fish", "sell": 12, "food": 20},
-	"fish_mackerel": {"name": "ปลาทู", "kind": "fish", "sell": 8, "food": 25},
-	"fish_catfish": {"name": "ปลาดุก", "kind": "fish", "sell": 18, "food": 25},
-	"fish_snapper": {"name": "ปลากะพงแดง", "kind": "fish", "sell": 60, "food": 35},
-	"fish_goldfish": {"name": "ปลาทองยักษ์ (หายาก)", "kind": "fish", "sell": 400, "food": 40},
-	"fish_junk_boot": {"name": "รองเท้าเก่า", "kind": "fish", "sell": 1},
+	"fish_tilapia": {"name": "ปลานิล", "kind": "fish", "sell": 6, "food": 20},
+	"fish_mackerel": {"name": "ปลาทู", "kind": "fish", "sell": 4, "food": 25},
+	"fish_catfish": {"name": "ปลาดุก", "kind": "fish", "sell": 10, "food": 25},
+	"fish_snapper": {"name": "ปลากะพงแดง", "kind": "fish", "sell": 35, "food": 35},
+	"fish_goldfish": {"name": "ปลาทองยักษ์ (หายาก)", "kind": "fish", "sell": 250, "food": 40},
+	"fish_junk_boot": {"name": "รองเท้าเก่าข้างเดียว", "kind": "fish", "sell": 1},
+	"fish_junk_can": {"name": "กระป๋องน้ำอัดลม", "kind": "fish", "sell": 2},
+	"fish_junk_bottle": {"name": "ขวดพลาสติก", "kind": "fish", "sell": 2},
+	"fish_junk_paper": {"name": "ถุงขยะ", "kind": "fish", "sell": 1},
 	# shop food: cheap = a little fuller, expensive = much fuller (bought into the bag, eaten from the bag)
 	"food_candy": {"name": "ลูกอม", "kind": "food", "buy": 5, "sell": 2, "food": 3},
 	"food_bread": {"name": "ขนมปังนุ่ม", "kind": "food", "buy": 25, "sell": 12, "food": 10},
@@ -109,8 +112,20 @@ const ANIMALS := {
 const PEN_SLOTS := 10
 
 # ---------------------------------------------------------------- fishing
-## a cast is about 15 s (bite after 8-18 s): about 15 coins a cast, 2,500-3,000 an hour of fishing
-const FISH_TABLE := [["fish_tilapia", 40], ["fish_mackerel", 25], ["fish_catfish", 12], ["fish_snapper", 4], ["fish_goldfish", 1], ["fish_junk_boot", 18]]
+## a cast is about 15 s (bite after 8-18 s): about 8 coins a cast less 2 for bait, roughly 1,200-1,500 an hour of fishing
+## (owner: money must not come too easily, or everyone buys every outfit and gets bored).
+## "_snap" (the line breaks) and "_escape" (the fish wriggles off) catch nothing; the junk sells for next to nothing
+const FISH_TABLE := [["fish_tilapia", 30], ["fish_mackerel", 20], ["fish_catfish", 10], ["fish_snapper", 4], ["fish_goldfish", 1],
+	["fish_junk_boot", 5], ["fish_junk_can", 5], ["fish_junk_bottle", 4], ["fish_junk_paper", 3], ["_snap", 6], ["_escape", 12]]
+## what the player hears for each funny outcome (one picked at random)
+const FISH_LINES := {
+	"_snap": ["เปรี๊ยะ! สายเบ็ดขาด ปลาพาเหยื่อไปเที่ยวแล้ว", "สายขาด! ตัวนี้ต้องใหญ่แน่ๆ (ปลอบใจตัวเอง)", "ฟึ่บ! สายขาด ปลาคงเข้ายิมมา"],
+	"_escape": ["ปลาหลุด! ยังโบกครีบบ๊ายบายให้ด้วย", "เกือบได้แล้ว ปลาสะบัดหลุดแบบไม่เกรงใจ", "หลุดไปแล้ว... ปลาฉลาดกว่าเราอีก"],
+	"fish_junk_boot": ["ได้รองเท้าข้างเดียว อีกข้างอยู่ไหนเนี่ย", "รองเท้าเก่า! ใครเดินตกน้ำไปเนี่ย"],
+	"fish_junk_can": ["ได้กระป๋อง... อย่างน้อยก็รีไซเคิลได้", "กระป๋องน้ำอัดลม ไม่มีน้ำเหลือสักหยด"],
+	"fish_junk_bottle": ["ได้ขวดพลาสติก ข้างในไม่มีจดหมายรักด้วย", "ขวดเปล่า! ทะเลสะอาดขึ้นนิดนึงละ"],
+	"fish_junk_paper": ["ได้ถุงขยะ... ช่วยโลกไปหนึ่งถุง", "ถุงขยะ! ปลาคงไม่ชอบเลยเอามาคืน"],
+}
 
 # ---------------------------------------------------------------- clothes prices
 ## every piece's tier (SSS best .. D) and price, from the owner's tier list (2026-12-18).

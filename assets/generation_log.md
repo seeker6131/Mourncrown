@@ -399,3 +399,6 @@ Actual cost: the 36 pieces took $1.82 → about $0.0084 per generation (more tha
   - ใช้ pixen seed 8 (ประกายห่างๆ) + `animate_image` 8 เฟรม (ล็อกเฟรมแรก=เฟรมสุดท้ายให้วน) ลบพิกเซลสีดำที่ติดมา
   - ทอง: ราชันย์ ดวงดาว คริสตัล / ไฟ: ฟีนิกซ์ (`Catalog.AURA`)
 - เครดิตเหลือประมาณ $0.2 (ยังไม่ได้ทำทรงผมพรีเมียม)
+
+## 2026-12-19 fishing junk icons
+- item_fish_junk_can / _bottle / _paper: pixel copies of the generated item_trash_can / _bottle / _paper (no new generation)

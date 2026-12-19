@@ -36,9 +36,9 @@ func _ready() -> void:
 	await settle()
 	ok(Game.coins == 1000, "the server's coins show in the game")
 	Game.buy_item("bait", 10)
-	ok(Game.coins == 970, "buying shows at once (970)")
+	ok(Game.coins == 980, "buying shows at once (980)")
 	await settle()
-	ok(Game.coins == 970 and Game.count("bait") == 40 and int((await server()).coins) == 970, "and the server agrees")
+	ok(Game.coins == 980 and Game.count("bait") == 40 and int((await server()).coins) == 980, "and the server agrees")
 	# a cheat: money typed into memory buys nothing that sticks
 	Game.coins = 999999
 	var gold_piece := ""
@@ -49,24 +49,29 @@ func _ready() -> void:
 	Game.buy_clothes(gold_piece)
 	ok(Game.owns(gold_piece), "(the hacked game thinks it bought %s)" % gold_piece)
 	await settle()
-	ok(Game.coins == 970 and not Game.owns(gold_piece), "after the server answers: coins 970, no %s" % gold_piece)
+	ok(Game.coins == 980 and not Game.owns(gold_piece), "after the server answers: coins 980, no %s" % gold_piece)
 	# fishing: the server picks the fish
 	var c: Dictionary = await Net.act_wait("fish_cast")
 	var early: Dictionary = await Net.act_wait("fish_pull")
 	ok(c.ok and not early.ok, "a pull right after the cast catches nothing")
-	await Net.act_wait("fish_cast")
-	await wait(7.4)
-	var p: Dictionary = await Net.act_wait("fish_pull")
-	ok(p.ok and str(p.get("fish", "")).begins_with("fish_"), "after the bite: the server's fish " + str(p.get("fish", "")))
+	var p: Dictionary = {}
+	for i in 8:         # a pull can snap the line or let the fish get away: cast again until something is caught
+		await Net.act_wait("fish_cast")
+		await wait(7.4)
+		p = await Net.act_wait("fish_pull")
+		if not p.get("ok", false) or str(p.get("fish", "")) != "":
+			break
+		print("  pull %d: %s" % [i, p.get("miss", "")])
+	ok(p.ok and str(p.get("fish", "")).begins_with("fish_"), "after the bite: the server's catch " + str(p.get("fish", "")))
 	await settle()
 	ok(Game.count(str(p.fish)) == 1, "the fish is in the bag")
 	# bank
 	var d: bool = await Game.bank_deposit(100, 0)
 	await settle()
-	ok(d and Game.bank_coins == 100 and Game.coins == 870, "deposit 100: bank 100, wallet 870")
+	ok(d and Game.bank_coins == 100 and Game.coins == 880, "deposit 100: bank 100, wallet 880")
 	var w: bool = await Game.bank_withdraw(50, 0)
 	await settle()
-	ok(w and Game.bank_coins == 50 and Game.coins == 919, "withdraw 50: wallet +49 (fee 1)")
+	ok(w and Game.bank_coins == 50 and Game.coins == 929, "withdraw 50: wallet +49 (fee 1)")
 	var o: bool = await Game.bank_withdraw(5000, 0)
 	ok(not o and Game.bank_coins == 50, "overdraft refused")
 	# hunger and the clock come from the server
