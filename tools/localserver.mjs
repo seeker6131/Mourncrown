@@ -23,6 +23,12 @@ db.exec('INSERT INTO whitelist (account, added) VALUES (1, 1)');
 if (!process.env.WAITING) db.exec("INSERT INTO settings (k, v) VALUES ('open_at', '1')");
 const tok = 'c'.repeat(64);
 db.prepare('INSERT INTO sessions (token, account, expires) VALUES (?,?,?)').run(createHash('sha256').update(tok).digest('hex'), 1, Date.now() + 1e9);
+// BOTS=<tokens.json> (from tools/loadbots.py): those bot players exist here too, for the zone load test
+if (process.env.BOTS) for (const [i, b] of JSON.parse(readFileSync(process.env.BOTS, 'utf8')).entries()) {
+  const id = db.prepare('INSERT INTO accounts (google, name, name_key, created, seen) VALUES (?,?,?,?,?)').run('loadbot:' + i, b.name, b.name.toLowerCase(), 1, 1).lastInsertRowid;
+  db.prepare('INSERT INTO sessions (token, account, expires) VALUES (?,?,?)').run(createHash('sha256').update(b.token).digest('hex'), id, Date.now() + 1e9);
+  db.prepare('INSERT INTO whitelist (account, added) VALUES (?, 1)').run(id);
+}
 // a hook for tests: GET /__state reads account 1's state, POST /__state?k=v changes it (e.g. a grown plot)
 const port = Number(process.argv[2] || 8787);
 if (process.env.ADMIN) db.exec('INSERT INTO devs (account) VALUES (1)');   // to look at the back office

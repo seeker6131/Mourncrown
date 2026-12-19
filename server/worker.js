@@ -83,7 +83,7 @@ async function account(env, req, url) {
   const tok = h.startsWith('Bearer ') ? h.slice(7) : (url.searchParams.get('token') || '');
   if (!/^[0-9a-f]{64}$/.test(tok)) return null;
   // one trip to the database: the account, whether it is on the team or the whitelist, the gate, and its game state
-  const row = await env.DB.prepare(`SELECT a.id, a.name, (SELECT 1 FROM devs d WHERE d.account = a.id) AS dev,
+  const row = await env.DB.prepare(`SELECT a.id, a.name, a.seen, (SELECT 1 FROM devs d WHERE d.account = a.id) AS dev,
       (SELECT 1 FROM whitelist w WHERE w.account = a.id) AS wl, (SELECT v FROM settings WHERE k = 'gate') AS gate,
       (SELECT v FROM settings WHERE k = 'open_at') AS open_at,
       g.ver AS gver, g.data AS gdata
@@ -376,8 +376,10 @@ async function bankHistory(env, uid) {
   return (await env.DB.prepare('SELECT kind, coins, gold, fee_coins, fee_gold, at FROM bank_log WHERE account = ? AND posted = 1 ORDER BY at DESC LIMIT 12').bind(uid).all()).results || [];
 }
 const MAX_OPS = 30;
+const MOVE_EVERY_MS = 100;    // how often a zone sends everyone's steps
+let lastBusyLog = 0;     // see the 503 in fetch()
 // a batch of actions from the game. rid makes a resend (lost answer) safe: the same rid is answered from memory
-async function runActs(env, uid, dev, body, pre) {
+async function runActs(env, uid, dev, body, pre, seenAt = 0) {
   const ops = Array.isArray(body.ops) ? body.ops.slice(0, MAX_OPS) : [];
   const rid = /^[a-z0-9]{6,32}$/.test(String(body.rid || '')) ? String(body.rid) : '';
   let res = [], logs = [];
@@ -395,8 +397,9 @@ async function runActs(env, uid, dev, body, pre) {
     }
     if (rid) { s.rid = rid; s.rres = res; }
     const bank = bankLogStmts(env, uid, logs, now);
-    // "last seen" for the back office rides on the same write (no extra trip)
-    return { stmts: nv => [...bank(nv), env.DB.prepare('UPDATE accounts SET seen = ? WHERE id = ?').bind(now, uid)] };
+    // "last seen" for the back office rides on the same write, at most once a minute (fewer database writes)
+    const seen = now - (Number(seenAt) || 0) > 60000 ? [env.DB.prepare('UPDATE accounts SET seen = ? WHERE id = ?').bind(now, uid)] : [];
+    return { stmts: nv => [...bank(nv), ...seen] };
   }, { dev, pre });
   return { ok: true, res, ev: r.ev, state: E.view(r.s, r.now), now: r.now };
 }
@@ -564,11 +567,11 @@ async function api(req, env, url) {
     return json({ ok: true, dev: g.dev });
   }
   // the game state: read it, or send actions (buy, sell, harvest, cast...) and get the server's answer
-  if (p === '/api/state' && req.method === 'GET') return json(await runActs(env, acc.id, acc.dev, {}, acc.state));
+  if (p === '/api/state' && req.method === 'GET') return json(await runActs(env, acc.id, acc.dev, {}, acc.state, acc.seen));
   if (p === '/api/act' && req.method === 'POST') {
     const body = await req.json().catch(() => null);
     if (!body || typeof body !== 'object') return json({ error: 'body' }, 400);
-    return json(await runActs(env, acc.id, acc.dev, body, acc.state));
+    return json(await runActs(env, acc.id, acc.dev, body, acc.state, acc.seen));
   }
   if (p === '/api/bank' && req.method === 'GET') {
     const t = await loadState(env, acc.id);
@@ -648,6 +651,13 @@ export default {
       return await serveStatic(req, env, ctx, url);
     } catch (e) {
       const msg = String(e && e.message || e).slice(0, 200);
+      // the database is full of work for a few seconds: tell the game to try again (it resends with the same rid,
+      // never counted twice) and write one log line every 30 s, not one per refused request (that is more work)
+      if (/overloaded|Too many|busy/i.test(msg)) {
+        const t = Date.now();
+        if (t - lastBusyLog > 30000) { lastBusyLog = t; ctx.waitUntil(addLog(env, 'server', msg, req.method + ' ' + url.pathname, null, null).catch(() => {})); }
+        return new Response(JSON.stringify({ error: 'busy', msg: 'เซิร์ฟเวอร์ยุ่ง ลองใหม่อีกครั้ง' }), { status: 503, headers: { 'content-type': 'application/json', 'retry-after': '1' } });
+      }
       ctx.waitUntil(addLog(env, 'server', msg, req.method + ' ' + url.pathname + ' ' + String(e && e.stack || '').slice(0, 300), null, null).catch(() => {}));
       return json({ error: 'server', msg }, 500);
     }
@@ -659,7 +669,7 @@ export default {
 //                   {t:"feed", to, food}  (give food to a fainted player)
 //                   {t:"npc", n, k:"say"|"go"|"hold", text, x, y, s}  (a shared NPC reacting to this player)
 // Server -> client: {t:"news", text} (announcement from the team)
-//                   {t:"welcome", you, peers:[...]}  {t:"join", p}  {t:"mv", id, x, y, dir, w}  {t:"say", id, text}  {t:"emo", id, k}  {t:"look", id, look}  {t:"leave", id}
+//                   {t:"welcome", you, peers:[...]}  {t:"join", p}  {t:"mvs", l:[[id, x, y, dir, w], ...]}  {t:"say", id, text}  {t:"emo", id, k}  {t:"look", id, look}  {t:"leave", id}
 //                   {t:"fed", from, food}
 export class Zone {
   constructor(state, env) { this.state = state; this.env = env; }
@@ -711,6 +721,18 @@ export class Zone {
     }
   }
 
+  // {t:"mvs", l:[[id, x, y, dir, walking], ...]}: everyone's latest step since the last one (each phone skips its own)
+  flushMoves() {
+    this.moveTimer = null;
+    if (!this.moves || !this.moves.size) return;
+    const s = JSON.stringify({ t: 'mvs', l: [...this.moves.values()] });
+    this.moves.clear();
+    for (const ws of this.state.getWebSockets()) {
+      const a = ws.deserializeAttachment();
+      if (a && a.hi) this.send(ws, s);
+    }
+  }
+
   async webSocketMessage(ws, raw) {
     if (typeof raw !== 'string' || raw.length > 2048) return;
     let m; try { m = JSON.parse(raw); } catch (e) { return; }
@@ -750,7 +772,10 @@ export class Zone {
     } else if (m.t === 'mv') {
       a.x = num(m.x, 0, WORLD_MAX_X, a.x); a.y = num(m.y, 0, 360, a.y); a.dir = dir(m.dir); a.w = !!m.w;
       ws.serializeAttachment(a);
-      this.others(ws, { t: 'mv', id: a.id, x: Math.round(a.x), y: Math.round(a.y), dir: a.dir, w: a.w });
+      // steps are gathered and sent to everyone together 10 times a second: with 100 people walking in one zone
+      // that is 10 messages a second to each phone instead of about 300 (and a tenth of the work here)
+      (this.moves || (this.moves = new Map())).set(a.id, [a.id, Math.round(a.x), Math.round(a.y), a.dir, a.w ? 1 : 0]);
+      if (!this.moveTimer) this.moveTimer = setTimeout(() => this.flushMoves(), MOVE_EVERY_MS);
     } else if (m.t === 'say') {
       const now = Date.now();
       if (now - a.lastSay < 1200) return;   // flood guard
@@ -910,6 +935,7 @@ export class Zone {
       const g = await this.state.storage.get('ox:' + a.ox);
       if (g) await this.oxEnd(g, g.x.id === a.id ? 'O' : 'X', 'left');
     }
+    if (a && this.moves) this.moves.delete(a.id);
     if (a && a.hi) this.others(ws, { t: 'leave', id: a.id });
     try { ws.close(1000, 'bye'); } catch (e) {}
   }

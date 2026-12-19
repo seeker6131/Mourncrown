@@ -336,7 +336,8 @@ func _flush() -> void:
 		r = await _request("/api/act", HTTPClient.METHOD_POST, body)
 		if r.code == 200 or r.code == 401 or r.code == 403 or r.code == 400:
 			break
-		await get_tree().create_timer(1.0 + attempt * 2.0).timeout
+		# a random part so a crowd refused together does not come back together
+		await get_tree().create_timer(1.0 + attempt * 2.0 + randf() * 1.5).timeout
 	_inflight = false
 	_tick_t = 0.0
 	for o in batch:
@@ -561,6 +562,10 @@ func _handle(raw: String) -> void:
 			refresh()
 		"join":
 			peer_join.emit(m.get("p", {}))
+		"mvs":     # everyone's latest step, 10 times a second: [[id, x, y, dir, walking], ...]
+			for e in m.get("l", []):
+				if typeof(e) == TYPE_ARRAY and e.size() >= 5 and str(e[0]) != my_id:
+					peer_move.emit(str(e[0]), float(e[1]), float(e[2]), str(e[3]), bool(e[4]))
 		"mv":
 			peer_move.emit(str(m.id), float(m.x), float(m.y), str(m.dir), bool(m.w))
 		"say":

@@ -61,5 +61,20 @@ func _run() -> void:
 		await shot("2_fight")
 		await wait(3.0)
 		await shot("3_after")
+	# walking: B goes to x=480, A must see B arrive there (steps come in the zone's batched 'mvs' message)
+	if role == "b":
+		main.player.position.x = 480.0
+		await wait(3.0)
+	else:
+		var seen := 0.0
+		t = 0.0
+		while t < 6.0:
+			await wait(0.25)
+			t += 0.25
+			for v in main._peer_target.values():
+				seen = v.x
+			if absf(seen - 480.0) < 2.0:
+				break
+		print(role, " sees the other player at x=", seen, " ", "MOVE PASS" if absf(seen - 480.0) < 2.0 else "MOVE FAIL")
 	await wait(1.0)
 	get_tree().quit()
