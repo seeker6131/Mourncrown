@@ -27,17 +27,19 @@ db.prepare('INSERT INTO sessions (token, account, expires) VALUES (?,?,?)').run(
 const port = Number(process.argv[2] || 8787);
 if (process.env.ADMIN) db.exec('INSERT INTO devs (account) VALUES (1)');   // to look at the back office
 const ADMIN_TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', png: 'image/png', woff: 'font/woff' };
-http.createServer(async (req, res) => {
+const server = http.createServer(async (req, res) => {
   const chunks = []; for await (const c of req) chunks.push(c);
   const body = Buffer.concat(chunks);
-  if (req.url.startsWith('/__state')) {
-    const row = db.prepare('SELECT data FROM gstate WHERE account = 1').get();
+  if (req.url.startsWith('/__state')) {     // ?name=X picks another account by its character name
+    const nm = new URL(req.url, 'http://x').searchParams.get('name');
+    const acc = nm ? (db.prepare('SELECT id FROM accounts WHERE name = ?').get(nm) || { id: -1 }).id : 1;
+    const row = db.prepare('SELECT data FROM gstate WHERE account = ?').get(acc);
     if (req.method === 'POST' && row) {
       const s = JSON.parse(row.data); Object.assign(s, JSON.parse(body.toString() || '{}'));
-      db.prepare('UPDATE gstate SET data = ?, ver = ver + 1 WHERE account = 1').run(JSON.stringify(s));
+      db.prepare('UPDATE gstate SET data = ?, ver = ver + 1 WHERE account = ?').run(JSON.stringify(s), acc);
     }
     res.writeHead(200, { 'content-type': 'application/json' });
-    res.end(row ? db.prepare('SELECT data FROM gstate WHERE account = 1').get().data : '{}');
+    res.end(row ? db.prepare('SELECT data FROM gstate WHERE account = ?').get(acc).data : '{}');
     return;
   }
   if (req.url.startsWith('/admin/')) {     // the back office files straight from the repo
@@ -53,3 +55,36 @@ http.createServer(async (req, res) => {
   res.writeHead(r.status, Object.fromEntries(r.headers));
   res.end(Buffer.from(await r.arrayBuffer()));
 }).listen(port, () => console.log('LOCALSERVER ' + port + ' ' + tok));
+
+// zone sockets too when WS_MODULE points at the 'ws' package (npm i ws): each zone is the real Zone class
+// over stand-ins for Cloudflare's socket and storage, so two game clients can meet, chat and play O-X here
+if (process.env.GATE_OFF) db.exec("INSERT OR REPLACE INTO settings (k, v) VALUES ('gate', 'off')");
+if (process.env.WS_MODULE) {
+  const { WebSocketServer } = await import(process.env.WS_MODULE);
+  const wss = new WebSocketServer({ noServer: true });
+  const zones = new Map();
+  const zoneOf = name => {
+    if (!zones.has(name)) {
+      const socks = [], store = new Map();
+      const state = { getWebSockets: () => socks.filter(w => !w.closed), acceptWebSocket: () => {},
+        storage: { get: async k => store.get(k), put: async (k, v) => { store.set(k, JSON.parse(JSON.stringify(v))); }, delete: async k => { store.delete(k); } } };
+      zones.set(name, { z: new W.Zone(state, env), socks });
+    }
+    return zones.get(name);
+  };
+  server.on('upgrade', (req, sock, head) => {
+    const u = new URL(req.url, 'http://x');
+    const tok = u.searchParams.get('token') || '';
+    const row = db.prepare('SELECT a.id, a.name FROM sessions s JOIN accounts a ON a.id = s.account WHERE s.token = ?').get(createHash('sha256').update(tok).digest('hex'));
+    if (u.pathname !== '/api/ws' || !row || !row.name) { sock.destroy(); return; }
+    const zn = zoneOf(u.searchParams.get('zone') || 'plaza');
+    wss.handleUpgrade(req, sock, head, ws => {
+      const w = { att: { uid: String(row.id), name: row.name, dev: false, id: Math.random().toString(16).slice(2, 10), hi: false, x: 330, y: 262, dir: 'south', w: false, look: null, lastSay: 0, lastFeed: 0 },
+        serializeAttachment(v) { this.att = JSON.parse(JSON.stringify(v)); }, deserializeAttachment() { return this.att; },
+        send(t) { try { ws.send(t); } catch (e) {} }, close() { this.closed = true; try { ws.close(); } catch (e) {} } };
+      zn.socks.push(w);
+      ws.on('message', d => zn.z.webSocketMessage(w, d.toString()));
+      ws.on('close', () => { if (!w.closed) { w.closed = true; zn.z.webSocketClose(w); } });
+    });
+  });
+}

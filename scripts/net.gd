@@ -20,6 +20,7 @@ signal peer_look(id: String, look: Dictionary)
 signal peer_leave(id: String)
 signal peer_brawl(id: String, to: String, attacker_wins: bool)   # a fight started by `id` against `to`
 signal fed(who: String, food: float)
+signal ox_event(m: Dictionary)      # O-X between players: an invite, a message, or the game from the zone server
 signal npc_event(n: int, kind: String, m: Dictionary)   # someone made a shared NPC talk / come over / stop
 ## linking a guest account to Google finished: ok, or a message (used_name = the character already on that Google)
 signal link_done(ok: bool, msg: String, used_name: String)    # someone gave us food while we were fainted
@@ -574,6 +575,8 @@ func _handle(raw: String) -> void:
 			npc_event.emit(int(m.get("n", -1)), str(m.get("k", "")), m)
 		"brawl":
 			peer_brawl.emit(str(m.id), str(m.get("to", "")), bool(m.get("win", false)))
+		"ox", "ox_ask", "ox_msg":
+			ox_event.emit(m)
 
 # ================================================================ http
 

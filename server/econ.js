@@ -7,7 +7,6 @@ import D from './econ_data.js';
 export const K = D.k;
 export const DATA = D;
 const ITEMS = D.items, CROPS = D.crops, ANIMALS = D.animals, CLOTHES = D.clothes;
-const OX_BETS = [0, 20, 50, 100];
 const SCALES = [1, 10, 60];               // game minutes per real second (developers only change it)
 const ONLINE_GAP = 600;                   // real seconds: a longer gap between requests = the game was closed
                                           // (long, so spacing requests out cannot dodge hunger)
@@ -251,50 +250,6 @@ function cleanPlayer(s, a) {
 }
 
 // ---------------------------------------------------------------- O-X against the house
-const LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
-function oxWinner(b) {
-  for (const l of LINES) if (b[l[0]] && b[l[0]] === b[l[1]] && b[l[0]] === b[l[2]]) return b[l[0]];
-  return b.includes('') ? '' : '=';
-}
-// the house plays perfectly (minimax) but slips 6% of the time. With a win paying 2x and a draw giving 80% back,
-// even perfect play loses about 2% of the bets on average: the game is fun, not a money printer
-// (the old, beatable house let a good player make 80% of the bet every game)
-const OX_SLIP = 0.06, OX_DRAW_BACK = 0.8;
-function oxWin(b) {
-  for (const l of LINES) if (b[l[0]] && b[l[0]] === b[l[1]] && b[l[0]] === b[l[2]]) return b[l[0]];
-  return b.every(x => x) ? '=' : '';
-}
-const OX_MEMO = new Map();          // at most 5,478 boards: kept between requests so a move costs next to no CPU
-function oxScore(b, turn) {        // +1 the house (O) wins, -1 the player wins, with both playing their best
-  const key = b.map(x => x || '-').join('') + turn;
-  const hit = OX_MEMO.get(key);
-  if (hit !== undefined) return hit;
-  const w = oxWin(b);
-  if (w) { const r = w === 'O' ? 1 : w === 'X' ? -1 : 0; OX_MEMO.set(key, r); return r; }
-  let best = turn === 'O' ? -2 : 2;
-  for (let k = 0; k < 9; k++) if (!b[k]) {
-    b[k] = turn;
-    const v = oxScore(b, turn === 'O' ? 'X' : 'O');
-    b[k] = '';
-    best = turn === 'O' ? Math.max(best, v) : Math.min(best, v);
-  }
-  OX_MEMO.set(key, best);
-  return best;
-}
-function oxAi(b, rnd) {
-  const free = [];
-  for (let k = 0; k < 9; k++) if (b[k] === '') free.push(k);
-  if (rnd() < OX_SLIP) return pick(free, rnd);
-  let best = -2, moves = [];
-  for (const k of free) {
-    b[k] = 'O';
-    const v = oxScore(b, 'X');
-    b[k] = '';
-    if (v > best) { best = v; moves = [k]; } else if (v === best) moves.push(k);
-  }
-  return pick(moves, rnd);
-}
-
 // withdrawal fee: 1% of coins (at least 1)
 export const bankFee = (c, g) => ({ c: c > 0 ? Math.max(1, Math.ceil(c / 100)) : 0, g: Math.floor(g / 100) });
 
@@ -500,30 +455,8 @@ export function act(s, op, a, ctx) {
     }
 
     // ------------------------------------------------ O-X: the board lives here, the house plays O
-    case 'ox_move': {
-      const i = int(a.i, 0, 8);
-      if (i === null) return no('cell', 'ช่องไม่ถูกต้อง');
-      if (!s.ox || s.ox.over) {
-        const bet = int(a.bet ?? 0, 0, 100);
-        if (bet === null || !OX_BETS.includes(bet)) return no('bet', 'เดิมพันไม่ถูกต้อง');
-        if (!pay(s, 'coins', bet)) return no('coins', 'เหรียญไม่พอ');
-        s.ox = { b: ['', '', '', '', '', '', '', '', ''], bet, over: '' };
-      }
-      const o = s.ox;
-      if (o.b[i] !== '') return no('cell', 'ช่องนี้มีแล้ว');
-      o.b[i] = 'X';
-      let w = oxWinner(o.b);
-      if (w === '') { o.b[oxAi(o.b, rnd)] = 'O'; w = oxWinner(o.b); }
-      if (w === 'X') { o.over = 'win'; earn(s, o.bet * 2); s.social += 2; }
-      else if (w === 'O') o.over = 'lose';
-      else if (w === '=') { o.over = 'draw'; earn(s, Math.floor(o.bet * OX_DRAW_BACK)); }
-      return { ok: true, ox: o };
-    }
-    case 'ox_reset': {
-      if (s.ox && !s.ox.over && s.ox.b.some(x => x !== '')) s.ox.over = 'lose';   // walking away mid-game loses the bet
-      s.ox = null;
-      return { ok: true };
-    }
+    case 'ox_move': case 'ox_reset':      // O-X is played between two players now (the zone server), never against the house
+      return no('gone', 'เกม OX เล่นกับผู้เล่นคนอื่นเท่านั้น');
 
     // ------------------------------------------------ friends and charm
     case 'talk': case 'add_friend': case 'steal': {

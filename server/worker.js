@@ -421,6 +421,46 @@ async function brawlPlayers(env, attUid, tgtUid) {
   if (ok) await mutate(env, tgtUid, s => { E.hitBy(s); });
   return ok;
 }
+// ---------------------------------------------------------------- O-X between two players (no house)
+// both bets are taken from the players' saved money before the first move; the winner gets the pot less
+// OX_FEE (a small cut that leaves the game, so betting does not make money), a draw gives both bets back
+export const OX_BETS = [0, 20, 50, 100, 500];
+export const OX_FEE = 0.1;
+export const OX_TURN_MS = 30000;      // a player who does not move in time loses
+async function oxStake(env, uidX, uidO, bet) {
+  if (!uidX || !uidO || uidX === uidO) return 'self';
+  if (bet <= 0) return '';
+  const has = async uid => { const t = await loadState(env, uid); return t && t.s.coins >= bet; };
+  if (!(await has(uidX))) return 'x';
+  if (!(await has(uidO))) return 'o';
+  let tookX = false, tookO = false;
+  await mutate(env, uidX, s => { tookX = s.coins >= bet; if (tookX) s.coins -= bet; });
+  if (!tookX) return 'x';
+  await mutate(env, uidO, s => { tookO = s.coins >= bet; if (tookO) s.coins -= bet; });
+  if (!tookO) { await mutate(env, uidX, s => { s.coins += bet; }); return 'o'; }
+  return '';
+}
+// result: 'X' / 'O' (that side wins) or '=' (draw). Returns what each side got back.
+async function oxSettle(env, g, result) {
+  const pot = g.bet * 2;
+  const prize = pot - Math.floor(pot * OX_FEE);
+  const got = { X: 0, O: 0 };
+  if (result === '=') { got.X = g.bet; got.O = g.bet; } else got[result] = prize;
+  for (const side of ['X', 'O']) {
+    const pl = side === 'X' ? g.x : g.o;
+    if (got[side] > 0 || result === side) await mutate(env, Number(pl.uid), s => {
+      s.coins = Math.min(2000000000, s.coins + got[side]);
+      if (result === side) s.social = (s.social || 0) + 2;
+    });
+  }
+  return got;
+}
+const OX_LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
+function oxWinner(b) {
+  for (const l of OX_LINES) if (b[l[0]] && b[l[0]] === b[l[1]] && b[l[0]] === b[l[2]]) return b[l[0]];
+  return b.every(v => v) ? '=' : '';
+}
+
 // what a player may wear in front of others: only pieces they own (or the free starter ones)
 async function wearable(env, uid) {
   const t = await loadState(env, uid);
@@ -598,6 +638,8 @@ async function serveStatic(req, env, ctx, url) {
 export default {
   _feed: feedPlayer,    // tests only
   _brawl: brawlPlayers, // tests only
+  _oxStake: oxStake,    // tests only
+  _oxSettle: oxSettle,  // tests only
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
     try {
@@ -753,6 +795,8 @@ export class Zone {
         }
       }
       this.others(ws, { t: 'brawl', id: a.id, to, win: !!m.win });
+    } else if (m.t.startsWith('ox_')) {
+      await this.ox(ws, a, m);
     } else if (m.t === 'npc') {
       // a shared NPC reacting to this player (the NPCs themselves walk by the clock on every client)
       const now = Date.now();
@@ -772,10 +816,100 @@ export class Zone {
     }
   }
 
-  async webSocketClose(ws) { this.leave(ws); }
-  async webSocketError(ws) { this.leave(ws); }
-  leave(ws) {
+  // ---------------------------------------------------------------- O-X between two players here
+  // {t:"ox_ask", to, bet} -> the other gets {t:"ox_ask", from, name, bet}; {t:"ox_yes"|"ox_no", from};
+  // {t:"ox_move", i}; {t:"ox_claim"} (the other ran out of time); {t:"ox_quit"}.
+  // Both get {t:"ox", g:{b, turn, x:name, o:name, bet, you, over, win, left}} after every change.
+  sock(id) {
+    for (const o of this.state.getWebSockets()) { const b = o.deserializeAttachment(); if (b && b.hi && b.id === id) return [o, b]; }
+    return [null, null];
+  }
+  async oxSend(g, extra = {}) {
+    for (const side of ['X', 'O']) {
+      const pl = side === 'X' ? g.x : g.o;
+      const [o] = this.sock(pl.id);
+      if (o) this.send(o, { t: 'ox', g: { b: g.b, turn: g.turn, x: g.x.name, o: g.o.name, bet: g.bet, you: side, over: g.over || '',
+        left: Math.max(0, OX_TURN_MS - (Date.now() - g.at)), ...extra, got: extra.got ? extra.got[side] : 0 } });
+    }
+  }
+  async oxEnd(g, result, why) {
+    if (g.over) return;
+    g.over = result === '=' ? 'draw' : 'win';
+    await this.state.storage.delete('ox:' + g.id);
+    for (const pl of [g.x, g.o]) {
+      const [o, b] = this.sock(pl.id);
+      if (o && b.ox === g.id) { b.ox = ''; o.serializeAttachment(b); }
+    }
+    const got = await oxSettle(this.env, g, result).catch(() => ({ X: 0, O: 0 }));
+    await this.oxSend(g, { win: result, why, got });
+  }
+  async ox(ws, a, m) {
+    const now = Date.now();
+    if (m.t === 'ox_ask') {
+      if (now - (a.lastOx || 0) < 3000 || a.ox) return;
+      const bet = Number(m.bet);
+      if (!OX_BETS.includes(bet)) return;
+      const [o, b] = this.sock(String(m.to || ''));
+      if (!o || o === ws) return;
+      if (b.ox) { this.send(ws, { t: 'ox_msg', text: b.name + ' กำลังเล่นกับคนอื่นอยู่' }); return; }
+      if (Math.abs(b.x - a.x) > 160) { this.send(ws, { t: 'ox_msg', text: 'เดินเข้าไปใกล้ ' + b.name + ' อีกนิด' }); return; }
+      a.lastOx = now; ws.serializeAttachment(a);
+      b.inv = { from: a.id, bet, at: now }; o.serializeAttachment(b);
+      this.send(o, { t: 'ox_ask', from: a.id, name: a.name, bet });
+      this.send(ws, { t: 'ox_msg', text: 'ส่งคำชวนไปที่ ' + b.name + ' แล้ว รอตอบ...' });
+    } else if (m.t === 'ox_no') {
+      const inv = a.inv; a.inv = null; ws.serializeAttachment(a);
+      const [o] = inv ? this.sock(inv.from) : [null];
+      if (o) this.send(o, { t: 'ox_msg', text: a.name + ' ไม่รับคำชวน' });
+    } else if (m.t === 'ox_yes') {
+      const inv = a.inv; a.inv = null; ws.serializeAttachment(a);
+      if (!inv || inv.from !== String(m.from) || now - inv.at > 30000 || a.ox) { this.send(ws, { t: 'ox_msg', text: 'คำชวนหมดเวลาแล้ว' }); return; }
+      const [o, b] = this.sock(inv.from);
+      if (!o || b.ox) { this.send(ws, { t: 'ox_msg', text: 'อีกฝ่ายไม่อยู่แล้ว' }); return; }
+      const err = await oxStake(this.env, Number(b.uid), Number(a.uid), inv.bet).catch(() => 'net');
+      if (err) {
+        const who = err === 'x' ? b.name : err === 'o' ? a.name : '';
+        const text = who ? who + ' มีเหรียญไม่พอเดิมพัน ' + inv.bet : 'เริ่มเกมไม่ได้ ลองใหม่อีกครั้ง';
+        this.send(ws, { t: 'ox_msg', text }); this.send(o, { t: 'ox_msg', text });
+        return;
+      }
+      const g = { id: randomHex(6), x: { id: b.id, uid: b.uid, name: b.name }, o: { id: a.id, uid: a.uid, name: a.name },
+        b: ['', '', '', '', '', '', '', '', ''], turn: 'X', bet: inv.bet, at: now, over: '' };
+      await this.state.storage.put('ox:' + g.id, g);
+      b.ox = g.id; o.serializeAttachment(b);
+      a.ox = g.id; ws.serializeAttachment(a);
+      await this.oxSend(g);
+    } else if (a.ox) {
+      const g = await this.state.storage.get('ox:' + a.ox);
+      if (!g) { a.ox = ''; ws.serializeAttachment(a); return; }
+      const side = g.x.id === a.id ? 'X' : 'O';
+      const other = side === 'X' ? 'O' : 'X';
+      if (m.t === 'ox_quit') { await this.oxEnd(g, other, 'quit'); return; }
+      if (m.t === 'ox_claim') {
+        if (g.turn === other && now - g.at > OX_TURN_MS) await this.oxEnd(g, side, 'time');
+        return;
+      }
+      if (m.t !== 'ox_move' || g.turn !== side) return;
+      if (now - g.at > OX_TURN_MS + 3000) { await this.oxEnd(g, other, 'time'); return; }
+      const i = Number(m.i);
+      if (!Number.isInteger(i) || i < 0 || i > 8 || g.b[i]) return;
+      g.b[i] = side;
+      const w = oxWinner(g.b);
+      if (w) { await this.oxEnd(g, w, 'board'); return; }
+      g.turn = other; g.at = now;
+      await this.state.storage.put('ox:' + g.id, g);
+      await this.oxSend(g);
+    }
+  }
+
+  async webSocketClose(ws) { await this.leave(ws); }
+  async webSocketError(ws) { await this.leave(ws); }
+  async leave(ws) {
     const a = ws.deserializeAttachment();
+    if (a && a.ox) {      // walking away mid-game loses it
+      const g = await this.state.storage.get('ox:' + a.ox);
+      if (g) await this.oxEnd(g, g.x.id === a.id ? 'O' : 'X', 'left');
+    }
     if (a && a.hi) this.others(ws, { t: 'leave', id: a.id });
     try { ws.close(1000, 'bye'); } catch (e) {}
   }

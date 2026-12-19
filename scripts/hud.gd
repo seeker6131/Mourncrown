@@ -45,6 +45,7 @@ var _menu_btns: HBoxContainer
 
 func _ready() -> void:
 	Net.link_done.connect(_on_link_done)
+	Net.ox_event.connect(on_ox)
 	root = Control.new()
 	root.theme = _make_theme()   # CanvasLayer breaks theme inheritance from the window, so set it here
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE   # sized in _layout
@@ -202,6 +203,7 @@ func _ready() -> void:
 	refresh_money()
 
 func _process(delta: float) -> void:
+	_ox_process(delta)
 	_meter_t += delta
 	if _meter_t >= 0.5:          # fullness drops slowly: twice a second is plenty
 		_meter_t = 0.0
@@ -442,6 +444,12 @@ func _refresh_person_menu() -> void:
 		var b := _menu_button("ขอเป็นเพื่อน", _menu_friend)
 		b.disabled = pts < Game.FRIEND_AT
 		_menu_btns.add_child(b)
+	if n.has_meta("peer"):          # another player: challenge them to O-X
+		_menu_btns.add_child(_menu_button("ชวนเล่น OX", func():
+			var who := _menu_npc
+			close_person_menu()
+			if who:
+				ox_challenge(who)))
 	var f := _menu_button("ต่อย!", _menu_fight)
 	f.add_theme_color_override("font_color", Color("#a8304a"))
 	_menu_btns.add_child(f)
@@ -525,8 +533,7 @@ func use_spot() -> void:
 		"bus": _open_map()
 		"lotto": open_sheet("ร้านหวย (ใช้เหรียญในเกมเท่านั้น)", _build_lotto, true)
 		"ox":
-			_ox_reset()
-			open_sheet("เกม OX", _build_ox)
+			open_ox()
 		"bench": _bench()
 		"bait_shop": open_sheet("ร้านเหยื่อ", _build_shop_items.bind(["bait", "rod"]))
 		"fish": _fish_cast()
@@ -1613,133 +1620,204 @@ func _build_lotto(box: Control) -> void:
 	_row(box, Game.item_icon("lottery"), "สลากของฉันงวดนี้: %s" % (mine if mine != "" else "-"))
 	_note(box, "ใช้เหรียญในเกมเท่านั้น ไม่ใช้เงินจริง")
 
-# ================================================================ OX (tic-tac-toe vs NPC)
+# ================================================================ OX (tic-tac-toe between two players)
+## no house: you ask someone near you to play, both bets are held by the server, the winner takes the pot
+## less 10%, a draw gives both back. Everything (the board, the turns, the clock, the money) is the server's.
 
-var _ox := []
+const OX_BETS := [0, 20, 50, 100, 500]
+const OX_FEE := 0.1
 var _ox_bet := 20
-var _ox_busy := false
-var _ox_over := ""
+var _oxg := {}                 # the game from the server: {b, turn, x, o, bet, you, over, win, got, left}
+var _ox_left := 0.0            # seconds left for the player whose turn it is
+var _ox_claimed := false
+var _ox_invite := {}           # {from, name, bet, t}
 
-func _ox_reset() -> void:
-	if _ox.has("X") or _ox_over != "":
-		Net.act("ox_reset")
-	_ox = ["", "", "", "", "", "", "", "", ""]
-	_ox_over = ""
+func _ox_prize(bet: int) -> int:
+	return bet * 2 - int(bet * 2 * OX_FEE)
 
-func _build_ox(box: Control) -> void:
-	_note(box, "คุณคือ X  เดิมพัน %d เหรียญ  ชนะได้ x2 และเสน่ห์ +2  เสมอได้คืน 80%%" % _ox_bet)
+## the table / a player's menu: who is near enough to ask
+func open_ox() -> void:
+	if not _oxg.is_empty() and str(_oxg.get("over", "")) == "":
+		open_sheet("เกม OX", _build_ox_game, true)
+		return
+	open_sheet("เกม OX", _build_ox_lobby, true)
+
+func _ox_near() -> Array:
+	var out := []
+	for id in main.peers:
+		var a: Avatar = main.peers[id]
+		if is_instance_valid(a) and absf(a.position.x - main.player.position.x) <= 150:
+			out.append(a)
+	out.sort_custom(func(p, q): return absf(p.position.x - main.player.position.x) < absf(q.position.x - main.player.position.x))
+	return out
+
+func _ox_bet_row(box: Control) -> void:
 	var bets := HBoxContainer.new()
-	for v in [0, 20, 50, 100]:
+	bets.add_theme_constant_override("separation", 4)
+	for v in OX_BETS:
 		var val: int = v
-		var b := _text_button("%d" % v, func(): _ox_bet = val; refresh_sheet())
-		b.disabled = _ox_bet == v or _ox.has("X")
+		var b := _text_button(("%d" % v) if v > 0 else "ไม่เดิมพัน", func(): _ox_bet = val; refresh_sheet())
+		b.theme_type_variation = "SmallButton"
+		b.disabled = _ox_bet == v or Game.coins < v
 		bets.add_child(b)
 	box.add_child(bets)
-	var g := GridContainer.new()
-	g.columns = 3
-	g.add_theme_constant_override("h_separation", 2)
-	g.add_theme_constant_override("v_separation", 2)
+	if _ox_bet > 0:
+		_note(box, "เดิมพันคนละ %d เหรียญ ผู้ชนะได้ %d (หัก 10%%) เสมอได้คืนเต็ม" % [_ox_bet, _ox_prize(_ox_bet)])
+	else:
+		_note(box, "เล่นสนุกๆ ไม่เสียเหรียญ ผู้ชนะได้เสน่ห์ +2")
+
+func _build_ox_lobby(box: Control) -> void:
+	if not Net.online() or not Net.in_zone():
+		_note(box, "เกม OX เล่นกับผู้เล่นคนอื่นเท่านั้น ต้องออนไลน์อยู่")
+		return
+	_note(box, "ชวนคนที่อยู่แถวนี้มาแข่ง OX (ไม่มีบอท) ใครเดินไม่ทันใน 30 วินาทีแพ้")
+	_ox_bet_row(box)
+	var near := _ox_near()
+	if near.is_empty():
+		_note(box, "ยังไม่มีใครอยู่ใกล้ๆ เดินไปหาผู้เล่นคนอื่น แล้วกดชวนได้เลย", "#a8304a")
+		return
+	for a in near:
+		var who: Avatar = a
+		_row(box, null, who.display_name, [["ชวนเล่น", func(): _ox_ask(who), Game.coins >= _ox_bet]])
+
+func _ox_ask(a: Avatar) -> void:
+	if not a.has_meta("peer"):
+		return
+	Net.send({"t": "ox_ask", "to": str(a.get_meta("peer")), "bet": _ox_bet})
+	Sfx.play("menu")
+
+## from the person menu: pick a bet, then ask
+func ox_challenge(a: Avatar) -> void:
+	open_sheet("ชวน %s เล่น OX" % a.display_name, func(box):
+		_ox_bet_row(box)
+		var go := _text_button("ส่งคำชวน", func(): _ox_ask(a); close_panels())
+		go.disabled = Game.coins < _ox_bet
+		box.add_child(go))
+
+## messages from the zone server
+func on_ox(m: Dictionary) -> void:
+	match str(m.get("t", "")):
+		"ox_msg":
+			show_toast(str(m.get("text", "")))
+		"ox_ask":
+			_ox_invite = {"from": str(m.get("from", "")), "name": str(m.get("name", "")), "bet": int(m.get("bet", 0)), "t": 25.0}
+			Sfx.play("bite")
+			open_sheet("มีคนชวนเล่น OX", _build_ox_invite, true)
+		"ox":
+			var first := _oxg.is_empty() or str(_oxg.get("over", "")) != ""
+			_oxg = m.get("g", {})
+			_ox_left = float(_oxg.get("left", 30000)) / 1000.0
+			_ox_claimed = false
+			if str(_oxg.get("over", "")) != "":
+				var w := str(_oxg.get("win", ""))
+				if w == str(_oxg.get("you", "")):
+					Sfx.play("reward")
+				elif w != "=":
+					Sfx.play("miss")
+				Net.refresh()
+			elif first:
+				Net.refresh()          # the bet left the wallet on the server
+				Sfx.play("open", -4.0)
+			if first or sheet.visible:
+				open_sheet("เกม OX", _build_ox_game, true)
+
+func _build_ox_invite(box: Control) -> void:
+	var inv := _ox_invite
+	if inv.is_empty():
+		close_panels()
+		return
+	var bet: int = inv.bet
+	_note(box, "%s ชวนคุณเล่น OX" % inv.name)
+	_note(box, ("เดิมพันคนละ %d เหรียญ ผู้ชนะได้ %d" % [bet, _ox_prize(bet)]) if bet > 0 else "ไม่เดิมพัน เล่นสนุกๆ", "#a8304a")
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 8)
+	var yes := _text_button("รับคำท้า", func():
+		Net.send({"t": "ox_yes", "from": inv.from})
+		_ox_invite = {}
+		close_panels())
+	yes.disabled = Game.coins < bet
+	h.add_child(yes)
+	h.add_child(_text_button("ไม่รับ", func():
+		Net.send({"t": "ox_no", "from": inv.from})
+		_ox_invite = {}
+		close_panels()))
+	box.add_child(h)
+	if Game.coins < bet:
+		_note(box, "เหรียญไม่พอเดิมพัน")
+	_note(box, "ตอบภายใน %d วินาที" % int(ceilf(inv.t)))
+
+func _ox_process(delta: float) -> void:
+	if not _ox_invite.is_empty():
+		_ox_invite.t -= delta
+		if _ox_invite.t <= 0.0:
+			_ox_invite = {}
+			if sheet.visible and _sheet_title.text == "มีคนชวนเล่น OX":
+				close_panels()
+	if _oxg.is_empty() or str(_oxg.get("over", "")) != "":
+		return
+	_ox_left -= delta
+	# the other player's clock ran out: ask the server to end it (it checks the time itself)
+	if _ox_left < -1.0 and not _ox_claimed and str(_oxg.get("turn", "")) != str(_oxg.get("you", "")):
+		_ox_claimed = true
+		Net.send({"t": "ox_claim"})
+
+func _build_ox_game(box: Control) -> void:
+	var g := _oxg
+	if g.is_empty():
+		_build_ox_lobby(box)
+		return
+	var you := str(g.get("you", "X"))
+	var me_name := "คุณ"
+	var them := str(g.get("o", "")) if you == "X" else str(g.get("x", ""))
+	_note(box, "%s (%s)  vs  %s (%s)" % [me_name, you, them, "O" if you == "X" else "X"])
+	var bet := int(g.get("bet", 0))
+	if bet > 0:
+		_note(box, "เดิมพันคนละ %d  ผู้ชนะได้ %d" % [bet, _ox_prize(bet)])
+	var over := str(g.get("over", ""))
+	var my_turn := over == "" and str(g.get("turn", "")) == you
+	if over == "":
+		_note(box, ("ตาคุณ! เหลือ %d วินาที" if my_turn else "รอ " + them + " เดิน... %d วินาที") % maxi(0, int(ceilf(_ox_left))), "#2f8a6e" if my_turn else "#6b5a6e")
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 2)
+	grid.add_theme_constant_override("v_separation", 2)
+	var b: Array = g.get("b", [])
 	for i in 9:
 		var idx := i
-		var b := Button.new()
-		b.text = _ox[i] if _ox[i] != "" else " "
-		b.custom_minimum_size = Vector2(40, 34)
-		b.focus_mode = Control.FOCUS_NONE
-		b.add_theme_font_size_override("font_size", Prefs.fs(16))
-		b.add_theme_color_override("font_disabled_color", Color("#e84a5f") if _ox[i] == "O" else Color("#2a4e9a"))
-		b.disabled = _ox[i] != "" or _ox_over != ""
-		b.pressed.connect(func(): _ox_move(idx))
-		g.add_child(b)
-	box.add_child(g)
-	if _ox_over != "":
-		_note(box, _ox_over, "#a8304a")
-		box.add_child(_text_button("เล่นอีกตา", func(): _ox_reset(); refresh_sheet()))
-
-func _ox_move(i: int) -> void:
-	if _ox[i] != "" or _ox_over != "":
-		return
-	if Net.online():               # the board is played on the server: it answers with the house's move
-		if _ox_busy:
-			return
-		_ox_busy = true
-		var r: Dictionary = await Net.act_wait("ox_move", {"i": i, "bet": _ox_bet})
-		_ox_busy = false
-		if r.get("ok", false):
-			var o: Dictionary = r.ox
-			_ox = Array(o.b).map(func(x): return str(x))
-			match str(o.over):
-				"win":
-					_ox_over = "ชนะ! ได้ %d เหรียญ" % (int(o.bet) * 2)
-					Sfx.play("reward")
-				"lose":
-					_ox_over = "แพ้แล้ว ลองใหม่นะ"
-				"draw":
-					_ox_over = "เสมอ ได้คืน %d เหรียญ" % int(o.bet * 0.8)
-		refresh_sheet()
-		return
-	if not _ox.has("X") and _ox_bet > 0 and not Game.pay("coins", _ox_bet):
-		return
-	_ox[i] = "X"
-	if not _ox_check():
-		_ox[_ox_ai()] = "O"
-		_ox_check()
-	refresh_sheet()
-
-func _ox_ai() -> int:
-	var lines := [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]]
-	var free := []
-	for k in 9:
-		if _ox[k] == "":
-			free.append(k)
-	if randf() < 0.06:          # the same house as the server: perfect play, a slip now and then
-		return free.pick_random()
-	var best := -2
-	var moves := []
-	for k in free:
-		_ox[k] = "O"
-		var v := _ox_score(_ox, "X")
-		_ox[k] = ""
-		if v > best:
-			best = v
-			moves = [k]
-		elif v == best:
-			moves.append(k)
-	return moves.pick_random()
-
-## +1 the house (O) wins, -1 the player wins, with both playing their best
-func _ox_score(b: Array, turn: String) -> int:
-	var lines := [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]]
-	for l in lines:
-		if b[l[0]] != "" and b[l[0]] == b[l[1]] and b[l[0]] == b[l[2]]:
-			return 1 if b[l[0]] == "O" else -1
-	if not b.has(""):
-		return 0
-	var best := -2 if turn == "O" else 2
-	for k in 9:
-		if b[k] == "":
-			b[k] = turn
-			var v := _ox_score(b, "X" if turn == "O" else "O")
-			b[k] = ""
-			best = maxi(best, v) if turn == "O" else mini(best, v)
-	return best
-
-func _ox_check() -> bool:
-	var lines := [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]]
-	for l in lines:
-		var a: String = _ox[l[0]]
-		if a != "" and a == _ox[l[1]] and a == _ox[l[2]]:
-			if a == "X":
-				_ox_over = "ชนะ! ได้ %d เหรียญ" % (_ox_bet * 2)
-				Game.earn(_ox_bet * 2)
-				Game.add_social(2)
-			else:
-				_ox_over = "แพ้แล้ว ลองใหม่นะ"
-			return true
-	if not _ox.has(""):
-		_ox_over = "เสมอ ได้คืน %d เหรียญ" % int(_ox_bet * 0.8)
-		Game.earn(int(_ox_bet * 0.8))
-		return true
-	return false
+		var v := str(b[i]) if i < b.size() else ""
+		var c := Button.new()
+		c.text = v if v != "" else " "
+		c.custom_minimum_size = Vector2(44, 38)
+		c.focus_mode = Control.FOCUS_NONE
+		c.add_theme_font_size_override("font_size", Prefs.fs(18))
+		c.add_theme_color_override("font_disabled_color", Color("#2a4e9a") if v == you else Color("#e84a5f"))
+		c.disabled = v != "" or not my_turn
+		c.pressed.connect(func(): Net.send({"t": "ox_move", "i": idx}); Sfx.play("menu", -6.0))
+		grid.add_child(c)
+	var center := CenterContainer.new()
+	center.add_child(grid)
+	box.add_child(center)
+	if over != "":
+		var w := str(g.get("win", ""))
+		var why := str(g.get("why", ""))
+		var got := int(g.get("got", 0))
+		var text := ""
+		if w == "=":
+			text = "เสมอ!" + (" ได้เงินเดิมพันคืน %d" % got if got > 0 else "")
+		elif w == you:
+			text = "ชนะ! " + ("ได้ %d เหรียญ" % got if got > 0 else "เสน่ห์ +2")
+			if why == "time":
+				text += " (อีกฝ่ายเดินไม่ทัน)"
+			elif why == "left" or why == "quit":
+				text += " (อีกฝ่ายออกจากเกม)"
+		else:
+			text = "แพ้แล้ว ลองใหม่นะ" + (" (หมดเวลา)" if why == "time" else "")
+		_note(box, text, "#a8304a")
+		box.add_child(_text_button("ปิด", func(): _oxg = {}; close_panels()))
+	else:
+		var q := _text_button("ยอมแพ้", func(): Net.send({"t": "ox_quit"}))
+		q.theme_type_variation = "SmallButton"
+		box.add_child(q)
 
 # ================================================================ farm
 

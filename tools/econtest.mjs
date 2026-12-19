@@ -118,13 +118,9 @@ setState(1, s => { s.plots[0].growth = 100; });
 x = await act('A', [['harvest', { i: 0 }]]);
 ok(x.res[0].ok && x.state.storage.crop_corn === x.res[0].n && x.res[0].n > 0, 'harvest a grown plant: ' + x.res[0].n + ' corn');
 
-// O-X: the board is on the server; winning pays the server's way
-x = await act('A', [['ox_move', { i: 4, bet: 77 }]]);
-ok(!x.res[0].ok, 'a made-up bet refused');
+// O-X against the house is gone: the old action is refused
 x = await act('A', [['ox_move', { i: 4, bet: 20 }]]);
-ok(x.res[0].ok && x.res[0].ox.b[4] === 'X' && x.res[0].ox.b.filter(v => v === 'O').length === 1, 'O-X: my X and the house answers');
-x = await act('A', [['ox_move', { i: x.res[0].ox.b.indexOf('O') }]]);
-ok(!x.res[0].ok, 'O-X: cannot play on the house\'s square');
+ok(!x.res[0].ok, 'O-X against the house: gone');
 
 // taxi: the fare is set by the destination (35-100), never by the player
 setState(1, s => { s.coins = 1000; s.jailed = false; s.rl = {}; });
@@ -155,6 +151,71 @@ ok(!r.d.state.storage.food_bread, 'the bread left A\'s bag');
 ok(!(await W.default._feed(env, 1, 2, 'food_bread', 'A')), 'no bread, or B not fainted: nothing happens');
 r = await call('B', 'POST', '/api/act', { ops: [{ op: 'wake' }] });
 ok(r.d.res[0].ok, 'wake when not fainted: nothing to do');
+
+// O-X between two players in a zone (the zone server with stand-in sockets): bets held, winner paid less 10%
+{
+  const sockets = [];
+  const store = new Map();
+  const zstate = {
+    getWebSockets: () => sockets.filter(w => !w.closed),
+    acceptWebSocket: () => {},
+    storage: { get: async k => store.get(k), put: async (k, v) => { store.set(k, JSON.parse(JSON.stringify(v))); }, delete: async k => { store.delete(k); } },
+  };
+  const mk = (uid, id, name, x) => { const w = { att: { uid: String(uid), name, id, hi: true, x, y: 262, look: null }, inbox: [],
+    serializeAttachment(v) { this.att = JSON.parse(JSON.stringify(v)); }, deserializeAttachment() { return this.att; },
+    send(t) { this.inbox.push(JSON.parse(t)); }, close() { this.closed = true; } }; sockets.push(w); return w; };
+  const Z = new W.Zone(zstate, env);
+  const wa = mk(1, 'pa', 'A', 300), wb = mk(2, 'pb', 'B', 340), wc = mk(3, 'pc', 'C', 900);
+  const say = (w, m) => Z.webSocketMessage(w, JSON.stringify(m));
+  const last = (w, t) => [...w.inbox].reverse().find(m => m.t === t);
+  const coins = uid => JSON.parse(db.prepare('SELECT data FROM gstate WHERE account = ?').get(uid).data).coins;
+  setState(1, s => { s.coins = 1000; }); setState(2, s => { s.coins = 1000; });
+  await say(wa, { t: 'ox_ask', to: 'pb', bet: 77 });
+  ok(!last(wb, 'ox_ask'), 'O-X: a made-up bet is not sent');
+  await say(wa, { t: 'ox_ask', to: 'pc', bet: 100 });
+  ok(!last(wc, 'ox_ask') && /ใกล้/.test(last(wa, 'ox_msg').text), 'O-X: someone far away cannot be asked');
+  await say(wa, { t: 'ox_ask', to: 'pb', bet: 100 });
+  ok(last(wb, 'ox_ask') && last(wb, 'ox_ask').bet === 100 && last(wb, 'ox_ask').name === 'A', 'O-X: B is asked to play for 100');
+  await say(wc, { t: 'ox_yes', from: 'pa' });
+  ok(!last(wc, 'ox'), 'O-X: someone who was not asked cannot accept');
+  await say(wb, { t: 'ox_yes', from: 'pa' });
+  let ga = last(wa, 'ox'), gb = last(wb, 'ox');
+  ok(ga && gb && ga.g.you === 'X' && gb.g.you === 'O' && ga.g.turn === 'X' && coins(1) === 900 && coins(2) === 900, 'O-X: game on, both bets (100) held by the server');
+  await say(wb, { t: 'ox_move', i: 0 });
+  ok(last(wa, 'ox').g.b[0] === '', 'O-X: not your turn, nothing happens');
+  for (const [w, i] of [[wa, 0], [wb, 3], [wa, 1], [wb, 4], [wa, 1], [wa, 2]]) await say(w, { t: 'ox_move', i });
+  ga = last(wa, 'ox').g; gb = last(wb, 'ox').g;
+  ok(ga.over === 'win' && ga.win === 'X' && ga.got === 180 && gb.got === 0, 'O-X: A wins the top row and gets 180 (pot 200 less 10%)');
+  ok(coins(1) === 1080 && coins(2) === 900, 'O-X: money on the server: A 1,080, B 900');
+  await say(wa, { t: 'ox_move', i: 5 });
+  ok(coins(1) === 1080 && store.size === 0, 'O-X: the game is over, no more moves');
+  // a draw gives both back; walking away loses
+  wa.att.lastOx = 0; await say(wa, { t: 'ox_ask', to: 'pb', bet: 0 });
+  await say(wb, { t: 'ox_yes', from: 'pa' });
+  for (const [w, i] of [[wa, 0], [wb, 1], [wa, 2], [wb, 4], [wa, 3], [wb, 5], [wa, 7], [wb, 6], [wa, 8]]) await say(w, { t: 'ox_move', i });
+  ok(last(wa, 'ox').g.over === 'draw' && coins(1) === 1080 && coins(2) === 900, 'O-X: a draw for nothing, money unchanged');
+  wa.att.lastOx = 0;
+  await say(wa, { t: 'ox_ask', to: 'pb', bet: 50 });
+  await say(wb, { t: 'ox_yes', from: 'pa' });
+  ok(coins(1) === 1030 && coins(2) === 850, 'O-X: 50 each held');
+  await Z.webSocketClose(wb);
+  ok(last(wa, 'ox').g.win === 'X' && coins(1) === 1030 + 90 && coins(2) === 850, 'O-X: B walked away, A gets 90');
+  // not enough money: no game, nobody pays
+  wb.closed = false; wa.att.lastOx = 0; setState(2, s => { s.coins = 10; });
+  await say(wa, { t: 'ox_ask', to: 'pb', bet: 500 });
+  await say(wb, { t: 'ox_yes', from: 'pa' });
+  ok(/ไม่พอ/.test(last(wa, 'ox_msg').text) && coins(1) === 1120 && coins(2) === 10, 'O-X: B cannot cover 500: no game, nothing taken');
+  // the other player's clock runs out
+  wa.att.lastOx = 0; setState(2, s => { s.coins = 100; });
+  await say(wa, { t: 'ox_ask', to: 'pb', bet: 20 });
+  await say(wb, { t: 'ox_yes', from: 'pa' });
+  await say(wa, { t: 'ox_move', i: 4 });
+  await say(wa, { t: 'ox_claim' });
+  ok(coins(1) === 1100, 'O-X: claiming before the clock runs out does nothing');
+  for (const [k, g] of store) { g.at -= 31000; store.set(k, g); }
+  await say(wa, { t: 'ox_claim' });
+  ok(last(wa, 'ox').g.win === 'X' && coins(1) === 1100 + 36, 'O-X: B ran out of time, A gets 36');
+}
 
 // two writes at once do not lose either
 r = await call('B', 'GET', '/api/state');
