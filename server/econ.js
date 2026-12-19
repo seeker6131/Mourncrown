@@ -136,13 +136,13 @@ function simulate(s, m, away, now, ev, rnd) {
   if (!s.jailed) s.aggro = Math.max(0, s.aggro - K.AGGRO_FADE_PER_HOUR / 60 * m);
   for (const p of s.plots) {
     if (p.crop === '' || p.growth >= 100) continue;
-    p.water = Math.max(0, p.water - 0.5 * m);
+    p.water = Math.max(0, p.water - K.WATER_DRAIN * m);
     if (p.water > 0) p.growth = Math.min(100, p.growth + 100 / (CROPS[p.crop].hours * 60) * (p.fert ? 1.5 : 1) * m);
-    else p.quality -= 0.15 * m;
-    if (!p.pests && rnd() < 0.002 * m) p.pests = true;
-    if (!p.toxin && rnd() < 0.001 * m) p.toxin = true;
-    if (p.pests) p.quality -= 0.1 * m;
-    if (p.toxin) p.quality -= 0.07 * m;
+    else p.quality -= 0.05 * m;
+    if (!p.pests && rnd() < K.PEST_CHANCE * m) p.pests = true;
+    if (!p.toxin && rnd() < K.TOXIN_CHANCE * m) p.toxin = true;
+    if (p.pests) p.quality -= 0.03 * m;
+    if (p.toxin) p.quality -= 0.02 * m;
     p.quality = clamp(p.quality, 0, 100);
   }
   s.pen_dirt = Math.min(100, s.pen_dirt + 0.004 * slotsUsed(s) * m);
@@ -273,7 +273,7 @@ export const bankFee = (c, g) => ({ c: c > 0 ? Math.max(1, Math.ceil(c / 100)) :
 // ---------------------------------------------------------------- the actions
 // returns {ok:true, ...extra} or {ok:false, err:'code', msg:'Thai text for the player'}
 const no = (err, msg) => ({ ok: false, err, msg });
-export const FISH_MIN_MS = 7000;
+export const FISH_MIN_MS = 6000;      // the client waits 8-18 s; 2 s of slack for a cast that left late on a slow phone
 export function act(s, op, a, ctx) {
   a = a && typeof a === 'object' ? a : {};
   const { now, dev = false, ev = [], rnd = Math.random } = ctx;
@@ -451,7 +451,7 @@ export function act(s, op, a, ctx) {
     case 'fish_pull': {
       const f = s.fish;
       s.fish = null;
-      // a bite comes 8-18 s after the cast; pulling sooner than 7 s is not a catch
+      // a bite comes 8-18 s after the cast; pulling sooner than 6 s is not a catch
       if (!f || now - f.at < FISH_MIN_MS || now - f.at > 40000) return no('miss', 'ปลาหลุดไปแล้ว');
       const tot = D.fish.reduce((x, r) => x + r[1], 0);
       let r = Math.floor(rnd() * tot), id = D.fish[0][0];

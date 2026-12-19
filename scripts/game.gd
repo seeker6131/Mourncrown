@@ -38,9 +38,9 @@ const ITEMS := {
 	"crop_tomato": {"name": "มะเขือเทศ (กก.)", "kind": "crop", "sell": 13, "food": 12},
 	"crop_carrot": {"name": "แครอท (กก.)", "kind": "crop", "sell": 11, "food": 10},
 	"crop_corn": {"name": "ข้าวโพด (กก.)", "kind": "crop", "sell": 14, "food": 15},
-	"pesticide": {"name": "ยาฆ่าแมลง", "kind": "tool", "buy": 89},
-	"cleaner": {"name": "น้ำยาล้างสารพิษ/คอก", "kind": "tool", "buy": 59},
-	"fertilizer": {"name": "ปุ๋ย (โตเร็วขึ้น)", "kind": "tool", "buy": 99},
+	"pesticide": {"name": "ยาฆ่าแมลง", "kind": "tool", "buy": 15},
+	"cleaner": {"name": "น้ำยาล้างสารพิษ/คอก", "kind": "tool", "buy": 12},
+	"fertilizer": {"name": "ปุ๋ย (โตเร็วขึ้น)", "kind": "tool", "buy": 20},
 	"feed_chicken": {"name": "อาหารไก่", "kind": "feed", "buy": 5},
 	"feed_pig": {"name": "อาหารหมู", "kind": "feed", "buy": 60},
 	"feed_cow": {"name": "หญ้าวัว", "kind": "feed", "buy": 60},
@@ -93,6 +93,10 @@ const CROPS := {
 }
 ## prices: 1 coin is about 1 Thai baht (street food, market and shop prices in Thailand)
 const PLOTS_START := 6
+## crops grow 10-24 game hours: one watering lasts about 14 game hours, pests come to about 1 crop in 4
+const WATER_DRAIN := 0.12
+const PEST_CHANCE := 0.0003
+const TOXIN_CHANCE := 0.00015
 const PLOT_BASE := 1500
 const PLOT_STEP := 750
 ## taxi fare by where you go (35-100, like a Bangkok meter from the city centre). Set by the destination only,
@@ -993,20 +997,20 @@ func simulate(m: float) -> void:
 	for p in plots:
 		if p.crop == "" or p.growth >= 100.0:
 			continue
-		p.water = maxf(0.0, p.water - 0.5 * m)
+		p.water = maxf(0.0, p.water - WATER_DRAIN * m)
 		if p.water > 0.0:
 			var speed: float = 100.0 / (CROPS[p.crop].hours * 60.0) * (1.5 if p.fert else 1.0)
 			p.growth = minf(100.0, p.growth + speed * m)
 		else:
-			p.quality -= 0.15 * m
-		if not p.pests and not Net.online() and randf() < 0.002 * m:
+			p.quality -= 0.05 * m
+		if not p.pests and not Net.online() and randf() < PEST_CHANCE * m:
 			p.pests = true
-		if not p.toxin and not Net.online() and randf() < 0.001 * m:
+		if not p.toxin and not Net.online() and randf() < TOXIN_CHANCE * m:
 			p.toxin = true
 		if p.pests:
-			p.quality -= 0.1 * m
+			p.quality -= 0.03 * m
 		if p.toxin:
-			p.quality -= 0.07 * m
+			p.quality -= 0.02 * m
 		p.quality = clampf(p.quality, 0.0, 100.0)
 	# animals
 	pen_dirt = minf(100.0, pen_dirt + 0.004 * slots_used() * m)

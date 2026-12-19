@@ -703,6 +703,9 @@ func _build_shop_items(box: Control, ids: Array) -> void:
 		var it: String = id
 		var price: int = Game.ITEMS[id].buy
 		var full := "  อิ่ม +%d" % Game.ITEMS[id].food if Game.is_food(id) else ""
+		if it.begins_with("seed_") and Game.CROPS.has(it.substr(5)):     # seeds: how long it grows and what it sells for
+			var cr: Dictionary = Game.CROPS[it.substr(5)]
+			full = "  โต %d นาที · ได้ %d กก. ขาย กก.ละ %d" % [int(cr.hours), cr.yield, Game.ITEMS["crop_" + it.substr(5)].sell]
 		_row(box, Game.item_icon(id), "%s\n%d เหรียญ%s  (มี %d)" % [Game.item_name(id), price, full, Game.count(id)],
 			[["x1", func(): Game.buy_item(it, 1)], ["x10", func(): Game.buy_item(it, 10)]])
 
@@ -2048,7 +2051,7 @@ func _fish_cast() -> void:
 		return
 	_fish_state = "wait"
 	Sfx.play("cast")
-	_fish_t = randf_range(8.0, 18.0)     # the server refuses a pull sooner than 7 s after the cast
+	_fish_t = randf_range(8.0, 18.0)     # the server refuses a pull sooner than 6 s after the cast
 	fish_box.visible = true
 	_fish_label.text = "รอปลากินเบ็ด..."
 	_fish_sync()
