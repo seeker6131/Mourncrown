@@ -256,15 +256,43 @@ function oxWinner(b) {
   for (const l of LINES) if (b[l[0]] && b[l[0]] === b[l[1]] && b[l[0]] === b[l[2]]) return b[l[0]];
   return b.includes('') ? '' : '=';
 }
-function oxAi(b, rnd) {
-  for (const who of ['O', 'X']) for (const l of LINES) {
-    const marks = l.map(k => b[k]);
-    if (marks.filter(x => x === who).length === 2 && marks.filter(x => x === '').length === 1) return l[marks.indexOf('')];
+// the house plays perfectly (minimax) but slips 6% of the time. With a win paying 2x and a draw giving 80% back,
+// even perfect play loses about 2% of the bets on average: the game is fun, not a money printer
+// (the old, beatable house let a good player make 80% of the bet every game)
+const OX_SLIP = 0.06, OX_DRAW_BACK = 0.8;
+function oxWin(b) {
+  for (const l of LINES) if (b[l[0]] && b[l[0]] === b[l[1]] && b[l[0]] === b[l[2]]) return b[l[0]];
+  return b.every(x => x) ? '=' : '';
+}
+const OX_MEMO = new Map();          // at most 5,478 boards: kept between requests so a move costs next to no CPU
+function oxScore(b, turn) {        // +1 the house (O) wins, -1 the player wins, with both playing their best
+  const key = b.map(x => x || '-').join('') + turn;
+  const hit = OX_MEMO.get(key);
+  if (hit !== undefined) return hit;
+  const w = oxWin(b);
+  if (w) { const r = w === 'O' ? 1 : w === 'X' ? -1 : 0; OX_MEMO.set(key, r); return r; }
+  let best = turn === 'O' ? -2 : 2;
+  for (let k = 0; k < 9; k++) if (!b[k]) {
+    b[k] = turn;
+    const v = oxScore(b, turn === 'O' ? 'X' : 'O');
+    b[k] = '';
+    best = turn === 'O' ? Math.max(best, v) : Math.min(best, v);
   }
-  if (b[4] === '' && rnd() < 0.7) return 4;
+  OX_MEMO.set(key, best);
+  return best;
+}
+function oxAi(b, rnd) {
   const free = [];
   for (let k = 0; k < 9; k++) if (b[k] === '') free.push(k);
-  return pick(free, rnd);
+  if (rnd() < OX_SLIP) return pick(free, rnd);
+  let best = -2, moves = [];
+  for (const k of free) {
+    b[k] = 'O';
+    const v = oxScore(b, 'X');
+    b[k] = '';
+    if (v > best) { best = v; moves = [k]; } else if (v === best) moves.push(k);
+  }
+  return pick(moves, rnd);
 }
 
 // withdrawal fee: 1% of coins (at least 1)
@@ -488,7 +516,7 @@ export function act(s, op, a, ctx) {
       if (w === '') { o.b[oxAi(o.b, rnd)] = 'O'; w = oxWinner(o.b); }
       if (w === 'X') { o.over = 'win'; earn(s, o.bet * 2); s.social += 2; }
       else if (w === 'O') o.over = 'lose';
-      else if (w === '=') { o.over = 'draw'; earn(s, o.bet); }
+      else if (w === '=') { o.over = 'draw'; earn(s, Math.floor(o.bet * OX_DRAW_BACK)); }
       return { ok: true, ox: o };
     }
     case 'ox_reset': {

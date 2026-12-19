@@ -1627,7 +1627,7 @@ func _ox_reset() -> void:
 	_ox_over = ""
 
 func _build_ox(box: Control) -> void:
-	_note(box, "คุณคือ X  เดิมพัน %d เหรียญ  ชนะได้ x2 และเสน่ห์ +2  เสมอได้คืน" % _ox_bet)
+	_note(box, "คุณคือ X  เดิมพัน %d เหรียญ  ชนะได้ x2 และเสน่ห์ +2  เสมอได้คืน 80%%" % _ox_bet)
 	var bets := HBoxContainer.new()
 	for v in [0, 20, 50, 100]:
 		var val: int = v
@@ -1674,7 +1674,7 @@ func _ox_move(i: int) -> void:
 				"lose":
 					_ox_over = "แพ้แล้ว ลองใหม่นะ"
 				"draw":
-					_ox_over = "เสมอ ได้เงินเดิมพันคืน"
+					_ox_over = "เสมอ ได้คืน %d เหรียญ" % int(o.bet * 0.8)
 		refresh_sheet()
 		return
 	if not _ox.has("X") and _ox_bet > 0 and not Game.pay("coins", _ox_bet):
@@ -1687,18 +1687,41 @@ func _ox_move(i: int) -> void:
 
 func _ox_ai() -> int:
 	var lines := [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]]
-	for who in ["O", "X"]:      # win if possible, otherwise block
-		for l in lines:
-			var marks: Array = l.map(func(k): return _ox[k])
-			if marks.count(who) == 2 and marks.count("") == 1:
-				return l[marks.find("")]
-	if _ox[4] == "" and randf() < 0.7:
-		return 4
 	var free := []
 	for k in 9:
 		if _ox[k] == "":
 			free.append(k)
-	return free.pick_random()
+	if randf() < 0.06:          # the same house as the server: perfect play, a slip now and then
+		return free.pick_random()
+	var best := -2
+	var moves := []
+	for k in free:
+		_ox[k] = "O"
+		var v := _ox_score(_ox, "X")
+		_ox[k] = ""
+		if v > best:
+			best = v
+			moves = [k]
+		elif v == best:
+			moves.append(k)
+	return moves.pick_random()
+
+## +1 the house (O) wins, -1 the player wins, with both playing their best
+func _ox_score(b: Array, turn: String) -> int:
+	var lines := [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]]
+	for l in lines:
+		if b[l[0]] != "" and b[l[0]] == b[l[1]] and b[l[0]] == b[l[2]]:
+			return 1 if b[l[0]] == "O" else -1
+	if not b.has(""):
+		return 0
+	var best := -2 if turn == "O" else 2
+	for k in 9:
+		if b[k] == "":
+			b[k] = turn
+			var v := _ox_score(b, "X" if turn == "O" else "O")
+			b[k] = ""
+			best = maxi(best, v) if turn == "O" else mini(best, v)
+	return best
 
 func _ox_check() -> bool:
 	var lines := [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]]
@@ -1713,8 +1736,8 @@ func _ox_check() -> bool:
 				_ox_over = "แพ้แล้ว ลองใหม่นะ"
 			return true
 	if not _ox.has(""):
-		_ox_over = "เสมอ ได้เงินเดิมพันคืน"
-		Game.earn(_ox_bet)
+		_ox_over = "เสมอ ได้คืน %d เหรียญ" % int(_ox_bet * 0.8)
+		Game.earn(int(_ox_bet * 0.8))
 		return true
 	return false
 

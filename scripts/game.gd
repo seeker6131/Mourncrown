@@ -46,8 +46,8 @@ const ITEMS := {
 	"feed_cow": {"name": "หญ้าวัว", "kind": "feed", "buy": 60},
 	"feed_dog": {"name": "อาหารสุนัข", "kind": "feed", "buy": 40},
 	"medicine": {"name": "ยารักษาสัตว์", "kind": "med", "buy": 150},
-	"egg": {"name": "ไข่ไก่", "kind": "product", "sell": 8, "food": 12},
-	"milk": {"name": "นมวัว (ลิตร)", "kind": "product", "sell": 30, "food": 15},
+	"egg": {"name": "ไข่ไก่", "kind": "product", "sell": 4, "food": 12},
+	"milk": {"name": "นมวัว (ลิตร)", "kind": "product", "sell": 20, "food": 15},
 	"bait": {"name": "เหยื่อตกปลา", "kind": "tool", "buy": 2},
 	"rod": {"name": "เบ็ดตกปลา", "kind": "tool", "buy": 290},
 	"fish_tilapia": {"name": "ปลานิล", "kind": "fish", "sell": 6, "food": 20},
@@ -107,10 +107,12 @@ const STORAGE_MAX := 32000
 const QUALITY_MIN_FULL := 10.0      # below this the harvest is only 1
 
 # ---------------------------------------------------------------- animals
+## an animal is worth its full price at a third of its life (pig ~2.7 h, cow ~4 h real time). Profit per pen slot is
+## kept near a crop plot's (about 150 coins an hour) so a full pen is not an idle money printer
 const ANIMALS := {
 	"chicken": {"name": "ไก่", "slots": 1, "days": 7, "buy": 150, "sell": 120, "product": "egg", "per_hours": 4.0, "feed": "feed_chicken"},
-	"pig": {"name": "หมู", "slots": 2, "days": 20, "buy": 1800, "sell": 7000, "product": "", "per_hours": 0.0, "feed": "feed_pig"},
-	"cow": {"name": "วัว", "slots": 3, "days": 30, "buy": 15000, "sell": 25000, "product": "milk", "per_hours": 8.0, "feed": "feed_cow"},
+	"pig": {"name": "หมู", "slots": 2, "days": 20, "buy": 1800, "sell": 3200, "product": "", "per_hours": 0.0, "feed": "feed_pig"},
+	"cow": {"name": "วัว", "slots": 3, "days": 30, "buy": 15000, "sell": 17500, "product": "milk", "per_hours": 8.0, "feed": "feed_cow"},
 	"dog": {"name": "สุนัขเฝ้าฟาร์ม", "slots": 1, "days": 30, "buy": 3000, "sell": 1000, "product": "", "per_hours": 0.0, "feed": "feed_dog"},
 }
 const PEN_SLOTS := 10
