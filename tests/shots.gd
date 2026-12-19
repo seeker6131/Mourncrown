@@ -121,7 +121,7 @@ func _run() -> void:
 	main.player.position.x = 280
 	await wait(0.2)
 	hud.use_spot()
-	Game.buy_gold_pack(10)
+	pass
 	await wait(0.3)
 	await shot("04_atm")
 	hud.close_panels()

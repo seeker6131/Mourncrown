@@ -232,9 +232,8 @@ async function adminApi(req, env, url, acc) {
     const what = [];
     await mutate(env, id, s => {
       what.length = 0;
-      const dc = n(body.coins), dg = n(body.gold);
+      const dc = n(body.coins);
       if (dc) { s.coins = Math.max(0, s.coins + dc); what.push('เหรียญ ' + (dc > 0 ? '+' : '') + dc); }
-      if (dg) { s.gold = Math.max(0, s.gold + dg); what.push('โกลด์ ' + (dg > 0 ? '+' : '') + dg); }
       const item = String(body.item || ''), k = n(body.n);
       if (item && k && E.DATA.items[item]) {
         s.storage[item] = Math.max(0, (s.storage[item] || 0) + k);

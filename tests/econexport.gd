@@ -19,7 +19,6 @@ func _ready() -> void:
 		"clothes": clothes, "default_outfit": {"male": Catalog.default_outfit("male"), "female": Catalog.default_outfit("female")},
 		"starter_pieces": Catalog.STARTER, "hair_tints": Catalog.HAIR_TINTS.size(), "top_tints": Catalog.TOP_TINTS.size(),
 		"slots": Catalog.SLOTS, "optional": Catalog.OPTIONAL, "npcs": npcs,
-		"gold_packs": Game.GOLD_PACKS, "coin_packs": Game.COIN_PACKS,
 		"k": {"PLOTS_START": Game.PLOTS_START, "PLOTS_MAX": Game.PLOTS_MAX, "STORAGE_MAX": Game.STORAGE_MAX, "QUALITY_MIN_FULL": Game.QUALITY_MIN_FULL,
 			"PEN_SLOTS": Game.PEN_SLOTS, "TINT_PRICE": Game.TINT_PRICE, "VIP_PASS_COINS": Game.VIP_PASS_COINS, "VIP_CHARM": Game.VIP_CHARM,
 			"AGGRO_PER_FIGHT": Game.AGGRO_PER_FIGHT, "AGGRO_JAIL": Game.AGGRO_JAIL, "AGGRO_RELEASE": Game.AGGRO_RELEASE,

@@ -12,7 +12,6 @@ var chat_bar: HBoxContainer
 var chat_feed: VBoxContainer
 const FEED_LINES := 5
 var coin_lbl: Label
-var gold_lbl: Label
 var id_card: Control
 var chrome: Control            # scaled by the UI size setting
 var clock_lbl: Label
@@ -62,7 +61,6 @@ func _ready() -> void:
 	money.add_theme_constant_override("separation", 2)
 	chrome.add_child(money)
 	coin_lbl = _money(money, "ui_icon_coin_normal")
-	gold_lbl = _money(money, "ui_icon_gold_normal")
 	_build_top_meters(chrome)
 
 	# --- zone + clock (top right) ---
@@ -267,7 +265,6 @@ func typing() -> bool:
 
 func refresh_money() -> void:
 	coin_lbl.text = str(Game.coins)
-	gold_lbl.text = str(Game.gold)
 	_sync_top_meters()
 
 # ---------------------------------------------------------------- fullness + aggression meters (top of the screen)
@@ -682,7 +679,7 @@ func clothes_icon(id: String, sex := "") -> Texture2D:
 
 func _price_text(id: String) -> String:
 	var p := Game.item_price(id)
-	return "%d %s" % [p.amount, "เหรียญ" if p.cur == "coins" else "โกลด์"]
+	return "%s เหรียญ" % Game.comma(p.amount)
 
 func _wear(id: String) -> void:
 	var pl: Avatar = main.player
@@ -857,8 +854,8 @@ func _bq_items() -> Array:
 	out.sort_custom(func(a, b):
 		var pa := Game.item_price(a)
 		var pb := Game.item_price(b)
-		var va: int = pa.amount * (100 if pa.cur == "gold" else 1)
-		var vb: int = pb.amount * (100 if pb.cur == "gold" else 1)
+		var va: int = pa.amount
+		var vb: int = pb.amount
 		return va < vb if va != vb else a < b)
 	return out
 
@@ -892,7 +889,7 @@ func _sync_boutique_now() -> void:
 	elif Game.OBT:
 		_bq_note.text = "หรู · รวย · พรีเมี่ยม ต้องเติมเงินก่อนซื้อ"
 	else:
-		_bq_note.text = "ช่วง CBT ซื้อได้ด้วยเงินในเกมทุกชุด"
+		_bq_note.text = "แตะเพื่อลองบนตัวละคร · ราคาเป็นเหรียญ"
 	for c in _bq_grid.get_children():
 		c.queue_free()
 	if _bq_tab == "tint":
@@ -949,7 +946,7 @@ func _bq_item_tile(id: String) -> Button:
 	elif Game.needs_topup(id):
 		_bq_tag(c, "เติมเงิน", "#ff9ab4")
 	else:
-		_bq_tag(c, _price_short(id), "#ffe066")
+		_bq_tag(c, Game.comma(Game.item_price(id).amount), "#ffe066")      # coins: the number alone fits the tile
 	return c
 
 func _bq_tint_tile(i: int) -> Button:
@@ -962,7 +959,7 @@ func _bq_tint_tile(i: int) -> Button:
 	if i in Game.tints:
 		_bq_tag(c, "ใช้อยู่" if Catalog.HAIR_TINTS.find(main.player.hair_tint) == i else "มีแล้ว", "#7be0a8")
 	else:
-		_bq_tag(c, "%d เหรียญ" % Game.TINT_PRICE, "#ffe066")
+		_bq_tag(c, Game.comma(Game.TINT_PRICE), "#ffe066")
 	return c
 
 ## a round pill shown as the chosen one: pink, with dark pink text
@@ -984,7 +981,7 @@ func _pill_on(b: Button) -> void:
 
 func _price_short(id: String) -> String:
 	var p := Game.item_price(id)
-	return "%s %s" % [Game.comma(p.amount), "เหรียญ" if p.cur == "coins" else "โกลด์"]
+	return "%s เหรียญ" % Game.comma(p.amount)
 
 func _bq_try_on(id: String) -> void:
 	var slot := Catalog.slot_of(id)
@@ -1157,7 +1154,7 @@ func _bank_card(box: Control) -> void:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 6)
 	v.add_child(h)
-	for pair in [["ui_icon_coin_normal", Game.bank_coins], ["ui_icon_gold_normal", Game.bank_gold]]:
+	for pair in [["ui_icon_coin_normal", Game.bank_coins]]:
 		var ic := TextureRect.new()
 		ic.texture = Catalog.ui(pair[0])
 		ic.custom_minimum_size = Vector2(24, 24)
@@ -1171,7 +1168,7 @@ func _bank_card(box: Control) -> void:
 		n.custom_minimum_size.x = 110
 		h.add_child(n)
 	var w := Label.new()
-	w.text = "ในกระเป๋า:  %s เหรียญ  ·  %s โกลด์" % [Game.comma(Game.coins), Game.comma(Game.gold)]
+	w.text = "ในกระเป๋า:  %s เหรียญ" % Game.comma(Game.coins)
 	w.add_theme_color_override("font_color", Color("#6b5a6e"))
 	v.add_child(w)
 	if not Game.bank_outbox.is_empty():
@@ -1184,7 +1181,7 @@ func _bank_card(box: Control) -> void:
 func _bank_tabs(box: Control) -> void:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 4)
-	for tb in [["dep", "ฝาก"], ["wd", "ถอน"], ["pack", "แพ็ก"], ["log", "ประวัติ"]]:
+	for tb in [["dep", "ฝาก"], ["wd", "ถอน"], ["pack", "บัตร"], ["log", "ประวัติ"]]:
 		var k: String = tb[0]
 		var b := Button.new()
 		b.text = tb[1]
@@ -1209,43 +1206,23 @@ func _bank_mark(b: Button, on: bool) -> void:
 
 func _bank_max() -> int:
 	if _bank_tab == "dep":
-		return Game.coins if _bank_cur == "coins" else Game.gold
-	return Game.bank_coins if _bank_cur == "coins" else Game.bank_gold
+		return Game.coins
+	return Game.bank_coins
 
 ## the amount line, the fee and the big button change without rebuilding the panel (typing keeps going)
 func _bank_update() -> void:
 	_bank_amt = clampi(_bank_amt, 0, _bank_max())
-	var unit := "เหรียญ" if _bank_cur == "coins" else "โกลด์"
+	var unit := "เหรียญ"
 	if _bank_amt_lbl:
 		_bank_amt_lbl.text = "%s %s" % [Game.comma(_bank_amt), unit]
 	if _bank_fee_lbl:
-		var fee := Game.bank_fee(_bank_amt if _bank_cur == "coins" else 0, _bank_amt if _bank_cur == "gold" else 0)
-		var f := fee.x if _bank_cur == "coins" else fee.y
+		var f := Game.bank_fee(_bank_amt, 0).x
 		_bank_fee_lbl.text = "ค่าธรรมเนียมถอน 1%%: %s %s  ·  ได้รับ %s %s" % [Game.comma(f), unit, Game.comma(maxi(0, _bank_amt - f)), unit]
 	if _bank_go:
 		_bank_go.disabled = _bank_amt <= 0 or _bank_busy
 		_bank_go.text = ("ฝากเข้าธนาคาร" if _bank_tab == "dep" else "ถอนเงิน") + ("" if _bank_amt <= 0 else "  %s %s" % [Game.comma(_bank_amt), unit])
 
 func _bank_move(box: Control) -> void:
-	# which money
-	var cur := HBoxContainer.new()
-	cur.add_theme_constant_override("separation", 4)
-	for c in [["coins", "เหรียญ", "ui_icon_coin_normal"], ["gold", "โกลด์", "ui_icon_gold_normal"]]:
-		var k: String = c[0]
-		var b := Button.new()
-		b.text = c[1]
-		b.icon = Catalog.ui(c[2])
-		b.expand_icon = false
-		b.toggle_mode = true
-		b.button_pressed = _bank_cur == k
-		b.focus_mode = Control.FOCUS_NONE
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.pressed.connect(func(): _bank_cur = k; _bank_amt = 0; refresh_sheet())
-		b.add_theme_constant_override("icon_max_width", 18)
-		b.custom_minimum_size.y = 30
-		_bank_mark(b, _bank_cur == k)
-		cur.add_child(b)
-	box.add_child(cur)
 	_note(box, ("มีในกระเป๋า %s" if _bank_tab == "dep" else "มีในธนาคาร %s") % Game.comma(_bank_max()))
 	# how much: the amount, quick chips, or type it
 	var amt := Label.new()
@@ -1257,7 +1234,7 @@ func _bank_move(box: Control) -> void:
 	var chips := HFlowContainer.new()
 	chips.add_theme_constant_override("h_separation", 4)
 	chips.add_theme_constant_override("v_separation", 4)
-	var steps := [100, 1000, 10000, 100000] if _bank_cur == "coins" else [1, 10, 50, 100]
+	var steps := [100, 1000, 10000, 100000]
 	for st in steps:
 		var n: int = st
 		var b := Button.new()
@@ -1308,8 +1285,8 @@ func _bank_move(box: Control) -> void:
 func _bank_do() -> void:
 	if _bank_busy or _bank_amt <= 0:
 		return
-	var c := _bank_amt if _bank_cur == "coins" else 0
-	var g := _bank_amt if _bank_cur == "gold" else 0
+	var c := _bank_amt
+	var g := 0
 	_bank_busy = true
 	_bank_update()
 	var ok: bool
@@ -1324,18 +1301,6 @@ func _bank_do() -> void:
 	refresh_sheet()
 
 func _bank_packs(box: Control) -> void:
-	_header(box, "แพ็กโกลด์")
-	_note(box, "เฟส 0 ยังไม่เปิดชำระเงินจริง แพ็กโกลด์รับได้ฟรีเพื่อทดลอง")
-	for n in Game.GOLD_PACKS:
-		var k: int = n
-		_row(box, Catalog.ui("ui_icon_gold_normal"), "โกลด์ %d" % k, [["รับฟรี", func(): Game.buy_gold_pack(k)]])
-	_header(box, "แพ็กเหรียญ (จ่ายด้วยโกลด์)")
-	for pk in Game.COIN_PACKS:
-		var g: int = pk[0]
-		var c: int = pk[1]
-		var bonus := (c - g * 100) * 100 / (g * 100)
-		_row(box, Catalog.ui("ui_icon_coin_normal"), "%s เหรียญ%s\n%d โกลด์" % [Game.comma(c), "  (แถม %d%%)" % bonus if bonus > 0 else "", g],
-			[["ซื้อ", func(): Game.buy_coin_pack(g, c), Game.gold >= g]])
 	_header(box, "บัตร")
 	_row(box, Game.item_icon("vip_pass"), "บัตรผ่านย่าน VIP (ถาวร)\n%s เหรียญ" % Game.comma(Game.VIP_PASS_COINS), [["มีแล้ว" if Game.vip_pass else "ซื้อ", _buy_vip_pass, not Game.vip_pass and Game.coins >= Game.VIP_PASS_COINS]])
 
@@ -2083,7 +2048,7 @@ func _fish_cast() -> void:
 		return
 	_fish_state = "wait"
 	Sfx.play("cast")
-	_fish_t = randf_range(2.0, 5.0)
+	_fish_t = randf_range(8.0, 18.0)     # the server refuses a pull sooner than 7 s after the cast
 	fish_box.visible = true
 	_fish_label.text = "รอปลากินเบ็ด..."
 	_fish_sync()

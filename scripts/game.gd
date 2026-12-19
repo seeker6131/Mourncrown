@@ -34,10 +34,10 @@ const ITEMS := {
 	"seed_tomato": {"name": "เมล็ดมะเขือเทศ", "kind": "seed", "buy": 30},
 	"seed_carrot": {"name": "เมล็ดแครอท", "kind": "seed", "buy": 25},
 	"seed_corn": {"name": "เมล็ดข้าวโพด", "kind": "seed", "buy": 35},
-	"crop_spinach": {"name": "ผักบุ้ง (กก.)", "kind": "crop", "sell": 30, "food": 8},
-	"crop_tomato": {"name": "มะเขือเทศ (กก.)", "kind": "crop", "sell": 35, "food": 12},
-	"crop_carrot": {"name": "แครอท (กก.)", "kind": "crop", "sell": 35, "food": 10},
-	"crop_corn": {"name": "ข้าวโพด (กก.)", "kind": "crop", "sell": 25, "food": 15},
+	"crop_spinach": {"name": "ผักบุ้ง (กก.)", "kind": "crop", "sell": 12, "food": 8},
+	"crop_tomato": {"name": "มะเขือเทศ (กก.)", "kind": "crop", "sell": 22, "food": 12},
+	"crop_carrot": {"name": "แครอท (กก.)", "kind": "crop", "sell": 18, "food": 10},
+	"crop_corn": {"name": "ข้าวโพด (กก.)", "kind": "crop", "sell": 24, "food": 15},
 	"pesticide": {"name": "ยาฆ่าแมลง", "kind": "tool", "buy": 89},
 	"cleaner": {"name": "น้ำยาล้างสารพิษ/คอก", "kind": "tool", "buy": 59},
 	"fertilizer": {"name": "ปุ๋ย (โตเร็วขึ้น)", "kind": "tool", "buy": 99},
@@ -46,15 +46,15 @@ const ITEMS := {
 	"feed_cow": {"name": "หญ้าวัว", "kind": "feed", "buy": 60},
 	"feed_dog": {"name": "อาหารสุนัข", "kind": "feed", "buy": 40},
 	"medicine": {"name": "ยารักษาสัตว์", "kind": "med", "buy": 150},
-	"egg": {"name": "ไข่ไก่", "kind": "product", "sell": 5, "food": 12},
+	"egg": {"name": "ไข่ไก่", "kind": "product", "sell": 8, "food": 12},
 	"milk": {"name": "นมวัว (ลิตร)", "kind": "product", "sell": 30, "food": 15},
-	"bait": {"name": "เหยื่อตกปลา", "kind": "tool", "buy": 2},
+	"bait": {"name": "เหยื่อตกปลา", "kind": "tool", "buy": 3},
 	"rod": {"name": "เบ็ดตกปลา", "kind": "tool", "buy": 290},
-	"fish_tilapia": {"name": "ปลานิล", "kind": "fish", "sell": 60, "food": 20},
-	"fish_mackerel": {"name": "ปลาทู", "kind": "fish", "sell": 30, "food": 25},
-	"fish_catfish": {"name": "ปลาดุก", "kind": "fish", "sell": 60, "food": 25},
-	"fish_snapper": {"name": "ปลากะพงแดง", "kind": "fish", "sell": 400, "food": 35},
-	"fish_goldfish": {"name": "ปลาทองยักษ์ (หายาก)", "kind": "fish", "sell": 1500, "food": 40},
+	"fish_tilapia": {"name": "ปลานิล", "kind": "fish", "sell": 12, "food": 20},
+	"fish_mackerel": {"name": "ปลาทู", "kind": "fish", "sell": 8, "food": 25},
+	"fish_catfish": {"name": "ปลาดุก", "kind": "fish", "sell": 18, "food": 25},
+	"fish_snapper": {"name": "ปลากะพงแดง", "kind": "fish", "sell": 60, "food": 35},
+	"fish_goldfish": {"name": "ปลาทองยักษ์ (หายาก)", "kind": "fish", "sell": 400, "food": 40},
 	"fish_junk_boot": {"name": "รองเท้าเก่า", "kind": "fish", "sell": 1},
 	# shop food: cheap = a little fuller, expensive = much fuller (bought into the bag, eaten from the bag)
 	"food_candy": {"name": "ลูกอม", "kind": "food", "buy": 5, "sell": 2, "food": 3},
@@ -83,15 +83,15 @@ func item_name(id: String) -> String:
 # ---------------------------------------------------------------- crops
 ## hours = game hours from seed to ready (with water), yield = harvest at 100% quality
 const CROPS := {
-	"spinach": {"name": "ผักบุ้ง", "hours": 2.0, "yield": 12},
-	"tomato": {"name": "มะเขือเทศ", "hours": 4.0, "yield": 10},
-	"carrot": {"name": "แครอท", "hours": 3.0, "yield": 10},
-	"corn": {"name": "ข้าวโพด", "hours": 5.0, "yield": 9},
+	"spinach": {"name": "ผักบุ้ง", "hours": 10.0, "yield": 6},
+	"tomato": {"name": "มะเขือเทศ", "hours": 18.0, "yield": 6},
+	"carrot": {"name": "แครอท", "hours": 14.0, "yield": 6},
+	"corn": {"name": "ข้าวโพด", "hours": 24.0, "yield": 7},
 }
 ## prices: 1 coin is about 1 Thai baht (street food, market and shop prices in Thailand)
 const PLOTS_START := 6
-const PLOT_BASE := 500
-const PLOT_STEP := 250
+const PLOT_BASE := 1500
+const PLOT_STEP := 750
 ## taxi fare by where you go (35-100, like a Bangkok meter from the city centre). Set by the destination only,
 ## so the fare does not depend on anything the player could fake
 const TAXI_FARES := {"downtown": 35, "plaza": 40, "park": 55, "vip": 60, "hospital": 50, "suburb": 80, "fishing": 85, "farm": 95, "immigration": 100, "jail": 100}
@@ -101,7 +101,7 @@ const QUALITY_MIN_FULL := 10.0      # below this the harvest is only 1
 
 # ---------------------------------------------------------------- animals
 const ANIMALS := {
-	"chicken": {"name": "ไก่", "slots": 1, "days": 7, "buy": 150, "sell": 120, "product": "egg", "per_hours": 6.0, "feed": "feed_chicken"},
+	"chicken": {"name": "ไก่", "slots": 1, "days": 7, "buy": 150, "sell": 120, "product": "egg", "per_hours": 4.0, "feed": "feed_chicken"},
 	"pig": {"name": "หมู", "slots": 2, "days": 20, "buy": 1800, "sell": 7000, "product": "", "per_hours": 0.0, "feed": "feed_pig"},
 	"cow": {"name": "วัว", "slots": 3, "days": 30, "buy": 15000, "sell": 25000, "product": "milk", "per_hours": 8.0, "feed": "feed_cow"},
 	"dog": {"name": "สุนัขเฝ้าฟาร์ม", "slots": 1, "days": 30, "buy": 3000, "sell": 1000, "product": "", "per_hours": 0.0, "feed": "feed_dog"},
@@ -109,103 +109,103 @@ const ANIMALS := {
 const PEN_SLOTS := 10
 
 # ---------------------------------------------------------------- fishing
-const FISH_TABLE := [["fish_tilapia", 45], ["fish_mackerel", 22], ["fish_catfish", 15], ["fish_snapper", 9], ["fish_goldfish", 3], ["fish_junk_boot", 6]]
+## a cast is about 15 s (bite after 8-18 s): about 15 coins a cast, 2,500-3,000 an hour of fishing
+const FISH_TABLE := [["fish_tilapia", 40], ["fish_mackerel", 25], ["fish_catfish", 12], ["fish_snapper", 4], ["fish_goldfish", 1], ["fish_junk_boot", 18]]
 
 # ---------------------------------------------------------------- clothes prices
 ## every piece's tier (SSS best .. D) and price, from the owner's tier list (2026-12-18).
-## every piece is sold for in-game coins (owner, 2026-12-18: no gold prices). Gold only buys coin packs
+## every piece is sold for in-game coins (the game has no gold any more)
 const STYLE_ORDER := ["D", "C", "B", "A", "S", "SS", "SSS"]
 const STYLE_TH := {"D": "เทียร์ D", "C": "เทียร์ C", "B": "เทียร์ B", "A": "เทียร์ A", "S": "เทียร์ S", "SS": "เทียร์ SS", "SSS": "เทียร์ SSS"}
 const GOLD_STYLES := ["S", "SS", "SSS"]      # the VIP boutique's tabs
-## closed beta: everything is bought with in-game money and free trial gold. In open beta gold pieces need a top-up
 const OBT := false
 const TIER_FASHION := {"D": 1, "C": 2, "B": 4, "A": 8, "S": 16, "SS": 30, "SSS": 50}
 const PRICES := {
-	"hair_bowlcut": ["C", "coins", 120],
-	"hair_messy_brown": ["B", "coins", 200],
-	"hair_slick_black": ["A", "coins", 300],
-	"hair_spiky_blonde": ["S", "coins", 400],
-	"hair_silver_emo": ["S", "coins", 2490],
-	"hair_pigtails_brown": ["A", "coins", 1990],
-	"hair_ponytail_blonde": ["S", "coins", 2490],
-	"hair_long_black": ["S", "coins", 2490],
-	"hair_bob_pink": ["SS", "coins", 2990],
-	"top_flannel_red": ["A", "coins", 1990],
-	"top_tshirt_white": ["D", "coins", 10],
-	"top_hoodie_yellow": ["B", "coins", 199],
-	"top_sweater_lavender": ["A", "coins", 250],
-	"top_hoodie_camo": ["S", "coins", 2490],
-	"top_biker_black": ["S", "coins", 2490],
-	"top_hawaii_orange": ["A", "coins", 1990],
-	"top_varsity_white": ["SS", "coins", 2990],
-	"top_blazer_navy": ["SSS", "coins", 3490],
-	"top_tuxedo_black": ["SS", "coins", 2990],
-	"top_royal_crimson": ["SSS", "coins", 4990],
-	"top_starlight_navy": ["SS", "coins", 3490],
-	"top_crophoodie_black": ["A", "coins", 1990],
-	"top_cardigan_lavender": ["A", "coins", 199],
-	"top_sundress_yellow": ["S", "coins", 1990],
-	"top_blouse_pink": ["S", "coins", 499],
-	"top_denimjacket": ["S", "coins", 499],
-	"top_sailor_white": ["S", "coins", 599],
-	"top_frilly_pink": ["SS", "coins", 2990],
-	"top_eveningdress_red": ["SSS", "coins", 3490],
-	"top_crystal_gown": ["SSS", "coins", 4990],
-	"top_phoenix_gown": ["SSS", "coins", 4990],
-	"bottom_shorts_jeans": ["D", "coins", 10],
-	"bottom_jeans_black": ["D", "coins", 10],
-	"bottom_cargo_brown": ["D", "coins", 50],
-	"bottom_jogger_grey": ["D", "coins", 50],
-	"bottom_chino_khaki": ["D", "coins", 50],
-	"bottom_jeans_ripped": ["B", "coins", 199],
-	"bottom_suit_black": ["A", "coins", 499],
-	"bottom_jeans_blue": ["A", "coins", 199],
-	"bottom_jogger_pink": ["A", "coins", 1990],
-	"bottom_skirt_blue": ["S", "coins", 2490],
-	"bottom_plaid_brown": ["S", "coins", 2490],
-	"bottom_skirt_black": ["S", "coins", 2490],
-	"bottom_tennis_white": ["S", "coins", 2490],
-	"shoes_sneakers_red": ["C", "coins", 299],
-	"shoes_sneakers_white": ["C", "coins", 299],
-	"shoes_dress_black": ["B", "coins", 299],
-	"shoes_flats_pink": ["A", "coins", 399],
-	"shoes_sneakers_white_f": ["C", "coins", 299],
-	"shoes_maryjane_red": ["S", "coins", 1990],
-	"shoes_boots_black": ["S", "coins", 1990],
-	"hat_beanie_black": ["B", "coins", 500],
-	"hat_cap_red": ["A", "coins", 500],
-	"hat_cowboy_brown": ["S", "coins", 1990],
-	"hat_crown_gold": ["SS", "coins", 2990],
-	"hat_beret_pink": ["S", "coins", 2490],
-	"hat_sunhat_straw": ["S", "coins", 2490],
-	"hat_catears_white": ["SS", "coins", 2990],
-	"hat_flowercrown": ["SS", "coins", 2990],
-	"glasses_round_black": ["A", "coins", 500],
-	"glasses_sun_black": ["S", "coins", 1990],
-	"glasses_star_yellow": ["SS", "coins", 2490],
-	"glasses_cateye_white": ["SS", "coins", 2490],
-	"glasses_heart_pink": ["S", "coins", 1990],
-	"glasses_round_gold": ["A", "coins", 399],
-	"cape_hero_red": ["SS", "coins", 2990],
-	"cape_wizard_blue": ["SS", "coins", 2990],
-	"wings_fairy_blue": ["SSS", "coins", 4990],
-	"wings_angel_white": ["SSS", "coins", 4990],
-	"wings_devil_black": ["SSS", "coins", 4990],
-	"cape_fluffy_white": ["SSS", "coins", 4990],
-	"cape_princess_pink": ["SSS", "coins", 4990],
-	"wings_angel_white_f": ["SS", "coins", 3490],
-	"wings_fairy_pink": ["SSS", "coins", 4990],
-	"wings_devil_purple": ["SSS", "coins", 4990],
-	"bubble_cloud": ["C", "coins", 249],
-	"bubble_flower": ["B", "coins", 399],
-	"bubble_ice": ["B", "coins", 399],
-	"bubble_candy": ["B", "coins", 499],
-	"bubble_heart": ["B", "coins", 599],
-	"bubble_ocean": ["B", "coins", 599],
-	"bubble_star": ["S", "coins", 999],
-	"bubble_flame": ["S", "coins", 3999],
-	"bubble_night": ["S", "coins", 3999],
-	"bubble_vip": ["SS", "coins", 4990],
+	"hair_bowlcut": ["C", "coins", 290],
+	"hair_messy_brown": ["B", "coins", 890],
+	"hair_slick_black": ["A", "coins", 1790],
+	"hair_spiky_blonde": ["S", "coins", 2990],
+	"hair_silver_emo": ["S", "coins", 5490],
+	"hair_pigtails_brown": ["A", "coins", 2490],
+	"hair_ponytail_blonde": ["S", "coins", 5490],
+	"hair_long_black": ["S", "coins", 5490],
+	"hair_bob_pink": ["SS", "coins", 9290],
+	"top_flannel_red": ["A", "coins", 2490],
+	"top_tshirt_white": ["D", "coins", 49],
+	"top_hoodie_yellow": ["B", "coins", 790],
+	"top_sweater_lavender": ["A", "coins", 1690],
+	"top_hoodie_camo": ["S", "coins", 5490],
+	"top_biker_black": ["S", "coins", 5490],
+	"top_hawaii_orange": ["A", "coins", 2490],
+	"top_varsity_white": ["SS", "coins", 9290],
+	"top_blazer_navy": ["SSS", "coins", 14990],
+	"top_tuxedo_black": ["SS", "coins", 9290],
+	"top_royal_crimson": ["SSS", "coins", 24990],
+	"top_starlight_navy": ["SS", "coins", 10690],
+	"top_crophoodie_black": ["A", "coins", 2490],
+	"top_cardigan_lavender": ["A", "coins", 1490],
+	"top_sundress_yellow": ["S", "coins", 4990],
+	"top_blouse_pink": ["S", "coins", 3490],
+	"top_denimjacket": ["S", "coins", 3490],
+	"top_sailor_white": ["S", "coins", 3990],
+	"top_frilly_pink": ["SS", "coins", 9290],
+	"top_eveningdress_red": ["SSS", "coins", 14990],
+	"top_crystal_gown": ["SSS", "coins", 24990],
+	"top_phoenix_gown": ["SSS", "coins", 24990],
+	"bottom_shorts_jeans": ["D", "coins", 49],
+	"bottom_jeans_black": ["D", "coins", 49],
+	"bottom_cargo_brown": ["D", "coins", 149],
+	"bottom_jogger_grey": ["D", "coins", 149],
+	"bottom_chino_khaki": ["D", "coins", 149],
+	"bottom_jeans_ripped": ["B", "coins", 790],
+	"bottom_suit_black": ["A", "coins", 2190],
+	"bottom_jeans_blue": ["A", "coins", 1490],
+	"bottom_jogger_pink": ["A", "coins", 2490],
+	"bottom_skirt_blue": ["S", "coins", 5490],
+	"bottom_plaid_brown": ["S", "coins", 5490],
+	"bottom_skirt_black": ["S", "coins", 5490],
+	"bottom_tennis_white": ["S", "coins", 5490],
+	"shoes_sneakers_red": ["C", "coins", 490],
+	"shoes_sneakers_white": ["C", "coins", 490],
+	"shoes_dress_black": ["B", "coins", 890],
+	"shoes_flats_pink": ["A", "coins", 1990],
+	"shoes_sneakers_white_f": ["C", "coins", 490],
+	"shoes_maryjane_red": ["S", "coins", 4990],
+	"shoes_boots_black": ["S", "coins", 4990],
+	"hat_beanie_black": ["B", "coins", 1090],
+	"hat_cap_red": ["A", "coins", 2290],
+	"hat_cowboy_brown": ["S", "coins", 4990],
+	"hat_crown_gold": ["SS", "coins", 9290],
+	"hat_beret_pink": ["S", "coins", 5490],
+	"hat_sunhat_straw": ["S", "coins", 5490],
+	"hat_catears_white": ["SS", "coins", 9290],
+	"hat_flowercrown": ["SS", "coins", 9290],
+	"glasses_round_black": ["A", "coins", 2290],
+	"glasses_sun_black": ["S", "coins", 4990],
+	"glasses_star_yellow": ["SS", "coins", 7990],
+	"glasses_cateye_white": ["SS", "coins", 7990],
+	"glasses_heart_pink": ["S", "coins", 4990],
+	"glasses_round_gold": ["A", "coins", 1990],
+	"cape_hero_red": ["SS", "coins", 9290],
+	"cape_wizard_blue": ["SS", "coins", 9290],
+	"wings_fairy_blue": ["SSS", "coins", 24990],
+	"wings_angel_white": ["SSS", "coins", 24990],
+	"wings_devil_black": ["SSS", "coins", 24990],
+	"cape_fluffy_white": ["SSS", "coins", 24990],
+	"cape_princess_pink": ["SSS", "coins", 24990],
+	"wings_angel_white_f": ["SS", "coins", 10690],
+	"wings_fairy_pink": ["SSS", "coins", 24990],
+	"wings_devil_purple": ["SSS", "coins", 24990],
+	"bubble_cloud": ["C", "coins", 390],
+	"bubble_flower": ["B", "coins", 990],
+	"bubble_ice": ["B", "coins", 990],
+	"bubble_candy": ["B", "coins", 1090],
+	"bubble_heart": ["B", "coins", 1190],
+	"bubble_ocean": ["B", "coins", 1190],
+	"bubble_star": ["S", "coins", 4490],
+	"bubble_flame": ["S", "coins", 5990],
+	"bubble_night": ["S", "coins", 5990],
+	"bubble_vip": ["SS", "coins", 11990],
 }
 const STYLE := PRICES        # older callers iterate the pieces through STYLE
 
@@ -220,8 +220,8 @@ func is_premium(id: String) -> bool:
 func needs_topup(id: String) -> bool:
 	return OBT and is_premium(id)
 
-const TINT_PRICE := 399
-const VIP_PASS_COINS := 2990
+const TINT_PRICE := 499
+const VIP_PASS_COINS := 4990
 const VIP_CHARM := 60
 
 func item_price(id: String) -> Dictionary:
@@ -257,7 +257,7 @@ const AMBULANCE_PRICE := 800
 const AMBULANCE_HUNGER := 45.0
 ## new players pick one free way to earn money at the immigration checkpoint
 const STARTERS := {
-	"rod": {"name": "เบ็ดตกปลา + เหยื่อ 15", "items": {"rod": 1, "bait": 15}},
+	"rod": {"name": "เบ็ดตกปลา + เหยื่อ 30", "items": {"rod": 1, "bait": 30}},
 	"seeds": {"name": "เมล็ดผักบุ้ง 10 + แครอท 4", "items": {"seed_spinach": 10, "seed_carrot": 4}},
 }
 const AUTOSAVE_EVERY := 30.0        # real seconds
@@ -329,18 +329,16 @@ func _process(delta: float) -> void:
 		_away = false
 
 # ================================================================ money
+## the game has one money: coins (gold was taken out, 2026-12-19)
 func can_pay(cur: String, amount: int) -> bool:
-	return (coins if cur == "coins" else gold) >= amount
+	return cur == "coins" and coins >= amount
 
 func pay(cur: String, amount: int) -> bool:
 	if not can_pay(cur, amount):
-		toast.emit("เหรียญไม่พอ" if cur == "coins" else "โกลด์ไม่พอ")
+		toast.emit("เหรียญไม่พอ")
 		Sfx.play("error")
 		return false
-	if cur == "coins":
-		coins -= amount
-	else:
-		gold -= amount
+	coins -= amount
 	Sfx.play("purchase", -3.0)
 	changed.emit()
 	return true
@@ -349,30 +347,6 @@ func earn(amount: int) -> void:
 	coins += amount
 	Sfx.play("coin")
 	changed.emit()
-
-## gold packs (phase 0: no real payment yet, the packs are a free trial) and coin packs bought with gold
-const GOLD_PACKS := [10, 50, 100]
-const COIN_PACKS := [[1, 100], [10, 1100], [50, 6000], [100, 13000]]   # [gold, coins]: bigger packs give a bonus
-
-func buy_gold_pack(n: int) -> void:
-	if Net.online():
-		var r: Dictionary = await Net.act_wait("gold_pack", {"n": n})
-		if r.get("ok", false):
-			Sfx.play("atm")
-			toast.emit("ได้โกลด์ +%d (ทดลองฟรีวันละ 100)" % n)
-		return
-	gold += n
-	Sfx.play("atm")
-	changed.emit()
-	toast.emit("ได้โกลด์ +%d (ทดลองฟรีในเฟส 0)" % n)
-	save_game()
-
-func buy_coin_pack(g: int, c: int) -> void:
-	if pay("gold", g):
-		earn(c)
-		Net.act("coin_pack", {"g": g})
-		toast.emit("ได้ %s เหรียญ" % comma(c))
-		save_game()
 
 static func comma(n: int) -> String:
 	var t := str(absi(n))
@@ -402,6 +376,7 @@ static func _bank_op() -> String:
 	return "%08x%08x" % [randi(), randi()]
 
 func bank_deposit(c: int, g: int) -> bool:
+	g = 0      # coins only: the game has no gold
 	if c < 0 or g < 0 or c + g == 0:
 		return false
 	if coins < c or gold < g:
@@ -434,6 +409,7 @@ func bank_deposit(c: int, g: int) -> bool:
 	return true
 
 func bank_withdraw(c: int, g: int) -> bool:
+	g = 0      # coins only: the game has no gold
 	if c < 0 or g < 0 or c + g == 0:
 		return false
 	if c > bank_coins or g > bank_gold:
@@ -473,14 +449,13 @@ func bank_sync(st: Dictionary) -> void:
 		wc += int(d.c)
 		wg += int(d.g)
 	bank_coins = int(st.coins) + wc
-	bank_gold = int(st.gold) + wg
+	bank_gold = 0
 	var got := false
 	for p in st.get("pending", []):
 		var op := str(p.get("op", ""))
 		if op == "" or op in bank_applied:
 			continue
 		coins += int(p.get("coins", 0))
-		gold += int(p.get("gold", 0))
 		bank_applied.append(op)
 		got = true
 	while bank_applied.size() > 200:
@@ -1110,7 +1085,7 @@ func apply_save(d: Dictionary) -> void:
 	_defaults()
 	minutes = d.get("time", minutes)
 	coins = d.get("coins", coins)
-	gold = d.get("gold", gold)
+	gold = 0
 	social = d.get("social", 0)
 	owned = d.get("owned", owned)
 	tints = d.get("tints", tints)
@@ -1140,7 +1115,7 @@ func apply_save(d: Dictionary) -> void:
 	fainted = d.get("fainted", false)
 	faint_left = d.get("faint_left", 0.0)
 	bank_coins = int(d.get("bank_coins", 0))
-	bank_gold = int(d.get("bank_gold", 0))
+	bank_gold = 0
 	bank_outbox = d.get("bank_outbox", [])
 	bank_applied = d.get("bank_applied", [])
 	bank_history = d.get("bank_history", [])
@@ -1166,9 +1141,9 @@ func apply_server(v: Dictionary, _full: bool) -> void:
 	minutes = float(v.get("t", minutes))
 	time_scale = float(v.get("scale", 1.0))
 	coins = int(v.get("coins", 0))
-	gold = int(v.get("gold", 0))
+	gold = 0
 	bank_coins = int(v.get("bank_c", 0))
-	bank_gold = int(v.get("bank_g", 0))
+	bank_gold = 0
 	social = int(v.get("social", 0))
 	owned = Array(v.get("owned", [])).map(func(x): return str(x))
 	tints = Array(v.get("tints", [0])).map(func(x): return int(x))
@@ -1258,7 +1233,7 @@ func _defaults() -> void:
 	log_lines = []
 	citizen = {"no": "MC-%04d-%04d" % [randi() % 10000, randi() % 10000], "day": day()}
 
-## developer account: 10 million coins and gold the first time, then every outfit, hair colour, the VIP pass, rod and bait
+## developer account: 10 million coins the first time, then every outfit, hair colour, the VIP pass, rod and bait
 const DEV_MONEY := 10_000_000
 var dev_granted := false
 func grant_dev() -> void:
@@ -1266,7 +1241,6 @@ func grant_dev() -> void:
 		return
 	if not dev_granted:
 		coins = DEV_MONEY
-		gold = DEV_MONEY
 		dev_granted = true
 	for sex in Catalog.items:
 		for slot in Catalog.items[sex]:

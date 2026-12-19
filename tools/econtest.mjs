@@ -45,12 +45,12 @@ ok(x.res.every(v => !v.ok) && x.state.coins === 0 && !x.state.storage.bait, 'no 
 ok(x.res[0].msg === 'เหรียญไม่พอ', 'the refusal says why in Thai');
 // the starter gift once only
 x = await act('A', [['starter', { kind: 'rod' }], ['starter', { kind: 'seeds' }]]);
-ok(x.res[0].ok && !x.res[1].ok && x.state.storage.rod === 1 && x.state.storage.bait === 15 && !x.state.storage.seed_spinach, 'starter gift: one, once');
+ok(x.res[0].ok && !x.res[1].ok && x.state.storage.rod === 1 && x.state.storage.bait === 30 && !x.state.storage.seed_spinach, 'starter gift: one, once');
 
 // fishing: the server rolls the fish, a pull too soon is not a catch
 x = await act('A', [['fish_cast'], ['fish_pull']]);
-ok(x.res[0].ok && !x.res[1].ok && x.state.storage.bait === 14, 'pull right after the cast: no fish, bait gone');
-setState(1, s => { s.fish = { at: Date.now() - 2500 }; });
+ok(x.res[0].ok && !x.res[1].ok && x.state.storage.bait === 29, 'pull right after the cast: no fish, bait gone');
+setState(1, s => { s.fish = { at: Date.now() - 8000 }; });
 x = await act('A', [['fish_pull']]);
 const fish = x.res[0].fish;
 ok(x.res[0].ok && fish && x.state.storage[fish] === 1, 'a pull after the bite: the server picks the fish -> ' + fish);
@@ -62,8 +62,8 @@ x = await act('A', [['sell_item', { id: fish, n: 5 }]]);
 ok(x.res[0].ok && x.res[0].n === 1 && x.state.coins === price, 'sell 5 when you have 1: sells 1 for ' + price);
 
 // give A some money the honest way for the rest (the team in the back office, with a reason)
-r = await call('Dev', 'POST', '/api/admin/player', { id: 1, coins: 8000, gold: 30, reason: 'ทดสอบ' });
-ok(r.d.ok, 'back office: give 8000 coins 30 gold with a reason');
+r = await call('Dev', 'POST', '/api/admin/player', { id: 1, coins: 12000, gold: 30, reason: 'ทดสอบ' });
+ok(r.d.ok, 'back office: give 12000 coins (and 30 gold, ignored) with a reason');
 r = await call('Dev', 'POST', '/api/admin/player', { id: 1, coins: 5000 });
 ok(r.code === 400, 'back office: no reason, no change');
 r = await call('A', 'POST', '/api/admin/player', { id: 1, coins: 5000, reason: 'x' });
@@ -73,7 +73,7 @@ ok(r.code === 403, 'a player cannot use the back office');
 x = await act('A', [['buy_item', { id: 'bait', n: 10 }]], 'rid0001');
 const c1 = x.state.coins;
 x = await act('A', [['buy_item', { id: 'bait', n: 10 }]], 'rid0001');
-ok(x.state.coins === c1 && x.state.storage.bait === 24, 'same rid again: answered, not charged twice');
+ok(x.state.coins === c1 && x.state.storage.bait === 39, 'same rid again: answered, not charged twice');
 
 // clothes: price from the server, top-up pieces refused, wearing only what you own
 const cheap = Object.entries(E.DATA.clothes).find(([id, c]) => c.cur === 'coins' && c.sex.includes('male') && !E.DATA.default_outfit.male[c.slot] !== id && !Object.values(E.DATA.starter_pieces.male).flat().includes(id) && !Object.values(E.DATA.default_outfit.male).includes(id));
@@ -84,19 +84,20 @@ x = await act('A', [['buy_clothes', { id: cheap[0] }]]);
 ok(x.res[0].ok && x.state.owned.includes(cheap[0]) && x.state.coins === c1 - cheap[1].amount, 'buy ' + cheap[0] + ' for ' + cheap[1].amount);
 x = await act('A', [['profile', { sex: 'male', outfit: { [cheap[1].slot]: cheap[0] }, name: 'A', tint: 0 }]]);
 ok(x.res[0].ok && x.state.player.outfit[cheap[1].slot] === cheap[0], 'then wearing it is fine');
-if (gold) { x = await act('A', [['buy_clothes', { id: gold[0] }]]); ok(!x.res[0].ok && !x.state.owned.includes(gold[0]), 'a ' + gold[1].amount + ' gold piece with 30 gold: refused'); }
+ok(!gold && x.state.gold === 0, 'no gold in the game: no piece costs gold, and the back office gold is ignored');
+x = await act('A', [['buy_clothes', { id: 'top_royal_crimson' }]]); ok(!x.res[0].ok && !x.state.owned.includes('top_royal_crimson'), 'a ' + E.DATA.clothes.top_royal_crimson.amount + ' coin piece you cannot afford: refused');
 x = await act('A', [['buy_tint', { i: 99 }], ['vip_pass'], ['scale', { v: 60 }], ['dev_grant']]);
 ok(!x.res[0].ok && x.res[1].ok && !x.res[2].ok && !x.res[3].ok && x.state.scale === 1, 'bad hair colour refused, VIP pass bought, time speed and dev grant: team only');
 
-// free trial gold: at most 100 a day
-x = await act('A', [['gold_pack', { n: 100 }], ['gold_pack', { n: 10 }], ['gold_pack', { n: 7 }]]);
-ok(x.res[0].ok && !x.res[1].ok && !x.res[2].ok, 'free gold: 100 a day, then refused; a made-up pack refused');
+// gold is gone: the old gold actions do nothing
+x = await act('A', [['gold_pack', { n: 100 }], ['coin_pack', { g: 10 }], ['bank_in', { c: 0, g: 10 }]]);
+ok(x.res.every(v => !v.ok) && x.state.gold === 0, 'gold packs, coin packs for gold and banking gold: all refused');
 
 // bank: deposit takes the wallet, withdraw pays the fee, no overdraft
 const before = x.state.coins;
-x = await act('A', [['bank_in', { c: 1000, g: 10 }], ['bank_in', { c: 1e9 }], ['bank_out', { c: 5000 }], ['bank_out', { c: 500 }]]);
+x = await act('A', [['bank_in', { c: 1000 }], ['bank_in', { c: 1e9 }], ['bank_out', { c: 5000 }], ['bank_out', { c: 500 }]]);
 ok(x.res[0].ok && !x.res[1].ok && !x.res[2].ok && x.res[3].ok, 'deposit ok, deposit more than you have refused, overdraft refused, withdraw ok');
-ok(x.state.bank_c === 500 && x.state.bank_g === 10 && x.state.coins === before - 1000 + 495, 'balances: bank 500 / 10 gold, wallet got 495 (1% fee)');
+ok(x.state.bank_c === 500 && x.state.bank_g === 0 && x.state.coins === before - 1000 + 495, 'balances: bank 500, wallet got 495 (1% fee)');
 r = await call('A', 'GET', '/api/bank');
 ok(r.d.coins === 500 && r.d.history.length === 2, 'bank history kept by the server');
 r = await call('B', 'GET', '/api/bank');
@@ -148,9 +149,11 @@ r = await call('B', 'POST', '/api/act', { ops: [{ op: 'wake' }] });
 ok(r.d.res[0].ok, 'wake when not fainted: nothing to do');
 
 // two writes at once do not lose either
-await Promise.all([act('B', [['gold_pack', { n: 10 }]]), act('B', [['gold_pack', { n: 50 }]])]);
 r = await call('B', 'GET', '/api/state');
-ok(r.d.state.gold === 60, 'two requests at the same moment: both counted (' + r.d.state.gold + ')');
+const bc = r.d.state.coins;
+await Promise.all([call('Dev', 'POST', '/api/admin/player', { id: 2, coins: 10, reason: 'ทดสอบ' }), call('Dev', 'POST', '/api/admin/player', { id: 2, coins: 50, reason: 'ทดสอบ' })]);
+r = await call('B', 'GET', '/api/state');
+ok(r.d.state.coins === bc + 60, 'two requests at the same moment: both counted (+' + (r.d.state.coins - bc) + ')');
 
 // back office sees it all
 r = await call('Dev', 'GET', '/api/admin/player?id=1');

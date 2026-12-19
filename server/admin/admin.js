@@ -123,7 +123,6 @@ async function loadOverview() {
     tile(l.report || 0, 'ผู้เล่นแจ้งปัญหา 24 ชม.', '', l.report),
     tile(l.server || 0, 'เซิร์ฟเวอร์พัง 24 ชม.', '', l.server),
     tile(d.coins_all, 'เหรียญทั้งเกม (กระเป๋า+ธนาคาร ไม่นับทีมงาน)', 'coin'),
-    tile(d.gold_all, 'โกลด์ทั้งเกม (ไม่นับทีมงาน)', 'gold'),
     tile(d.jailed, 'ติดคุกอยู่', '', d.jailed),
     tile(d.saves, `ตัวละครในระบบ (${(d.save_bytes / 1024).toFixed(0)} KB)`, 'bag'),
     tile(d.devs, 'บัญชีทีมงาน', 'gold'),
@@ -161,12 +160,12 @@ async function loadPlayers() {
       s.fainted ? '<span class="tag red">สลบ</span>' : '', !p.name ? '<span class="tag gray">ยังไม่ตั้งชื่อ</span>' : '', p.stats && !s.onboarded ? '<span class="tag gray">ยังไม่ผ่าน ตม.</span>' : ''].join(' ');
     const where = online[p.id] ? `<span class="tag">${esc(ZONE_TH[online[p.id]])}</span>` : '<span class="small">ออฟไลน์</span>';
     const c = v => p.stats ? num(v) : '-';
-    return `<tr><td class="num">${p.id}</td><td><b>${esc(p.name || '-')}</b></td><td>${where}</td><td class="num">${c(s.coins)}</td><td class="num">${c(s.gold)}</td>
-      <td class="num">${p.stats ? num(s.bank_coins) + (s.bank_gold ? ' / ' + num(s.bank_gold) + 'G' : '') : '-'}</td>
+    return `<tr><td class="num">${p.id}</td><td><b>${esc(p.name || '-')}</b></td><td>${where}</td><td class="num">${c(s.coins)}</td>
+      <td class="num">${p.stats ? num(s.bank_coins) : '-'}</td>
       <td class="num">${p.stats ? s.hunger + '%' : '-'}</td><td class="num">${c(s.charm)}</td><td class="num">${c(s.items)}</td><td class="num">${c(s.clothes)}</td><td class="num">${p.stats ? s.plots + ' แปลง ' + s.animals + ' ตัว' : '-'}</td>
       <td>${st}</td><td title="${p.seen ? stamp(p.seen) : ''}">${ago(p.seen)}</td><td title="${stamp(p.created)}">${ago(p.created)}</td>
       <td>${p.stats ? `<button class="btn ghost tiny" data-pd="${p.id}">ดู</button>` : ''}</td></tr>`;
-  }).join('') || '<tr><td colspan="15" class="small">ไม่พบผู้เล่น</td></tr>';
+  }).join('') || '<tr><td colspan="14" class="small">ไม่พบผู้เล่น</td></tr>';
 }
 let pdId = 0;
 async function loadPlayer(id) {
@@ -177,7 +176,7 @@ async function loadPlayer(id) {
   $('#pd-title').textContent = `#${d.account.id} ${d.account.name || '(ยังไม่ตั้งชื่อ)'}`;
   if (!s) { $('#pd-pills').innerHTML = '<span class="small">ยังไม่เคยเข้าเกม</span>'; return; }
   const pill = (l, v, cls = '') => `<span class="pill ${cls}">${l} <i>${v}</i></span>`;
-  $('#pd-pills').innerHTML = [pill('เหรียญ', num(s.coins)), pill('โกลด์', num(s.gold)), pill('ธนาคาร', num(s.bank_c) + ' / ' + num(s.bank_g) + 'G'),
+  $('#pd-pills').innerHTML = [pill('เหรียญ', num(s.coins)), pill('ธนาคาร', num(s.bank_c)),
     pill('อิ่ม', m.hunger + '%', m.hunger <= 25 ? 'warn' : ''), pill('ก้าวร้าว', m.aggro, m.aggro >= 70 ? 'warn' : ''), pill('เสน่ห์', m.charm), pill('วันในเกม', m.day),
     s.jailed ? pill('สถานะ', 'ติดคุก', 'bad') : '', s.fainted ? pill('สถานะ', 'สลบ', 'bad') : '', s.vip ? pill('บัตร', 'VIP', 'good') : '',
     s.lotto.length ? pill('หวยงวดนี้', s.lotto.map(x => String(x).padStart(2, '0')).join(', ')) : ''].join('');
@@ -193,13 +192,13 @@ async function loadPlayer(id) {
 $('#players').onclick = e => { const id = e.target.dataset && e.target.dataset.pd; if (id) loadPlayer(Number(id)).then(() => $('#pd').scrollIntoView({ behavior: 'smooth' })); };
 $('#pd-close').onclick = () => { $('#pd').hidden = true; };
 $('#pd-save').onclick = async () => {
-  const body = { id: pdId, coins: Number($('#pd-c').value) || 0, gold: Number($('#pd-g').value) || 0, item: $('#pd-item').value, n: Number($('#pd-n').value) || 0,
+  const body = { id: pdId, coins: Number($('#pd-c').value) || 0, item: $('#pd-item').value, n: Number($('#pd-n').value) || 0,
     clothes: $('#pd-cl').value.trim(), release: $('#pd-rel').checked, wake: $('#pd-wake').checked, feed: $('#pd-feed').checked, reason: $('#pd-why').value.trim() };
   if (!body.reason) return toast('ใส่เหตุผลก่อน');
   if (!confirm('บันทึกการแก้ไขให้ผู้เล่น #' + pdId + '?')) return;
   const r = await fetch('/api/admin/player', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: JSON.stringify(body) });
   const d = await r.json().catch(() => ({}));
-  if (d.ok) { toast('แก้แล้ว: ' + d.what.join(', ')); for (const k of ['#pd-c', '#pd-g', '#pd-n', '#pd-cl', '#pd-why']) $(k).value = ''; for (const k of ['#pd-rel', '#pd-wake', '#pd-feed']) $(k).checked = false; }
+  if (d.ok) { toast('แก้แล้ว: ' + d.what.join(', ')); for (const k of ['#pd-c', '#pd-n', '#pd-cl', '#pd-why']) $(k).value = ''; for (const k of ['#pd-rel', '#pd-wake', '#pd-feed']) $(k).checked = false; }
   else toast(d.error === 'nothing' ? 'ไม่มีอะไรเปลี่ยน' : 'แก้ไม่สำเร็จ');
   loadPlayer(pdId); loadPlayers();
 };

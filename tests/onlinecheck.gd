@@ -31,32 +31,31 @@ func _ready() -> void:
 	ok(Net.online() and Game.coins == 0 and not Game.onboarded, "signed in: a fresh character from the server, 0 coins")
 	Game.take_starter("rod")
 	await settle()
-	ok(Game.count("bait") == 15 and Game.count("rod") == 1 and Game.onboarded, "starter gift taken on the server")
+	ok(Game.count("bait") == 30 and Game.count("rod") == 1 and Game.onboarded, "starter gift taken on the server")
 	await server({"coins": 1000})
 	await settle()
 	ok(Game.coins == 1000, "the server's coins show in the game")
 	Game.buy_item("bait", 10)
-	ok(Game.coins == 980, "buying shows at once (980)")
+	ok(Game.coins == 970, "buying shows at once (970)")
 	await settle()
-	ok(Game.coins == 980 and Game.count("bait") == 25 and int((await server()).coins) == 980, "and the server agrees")
-	# a cheat: money and gold typed into memory buy nothing that sticks
+	ok(Game.coins == 970 and Game.count("bait") == 40 and int((await server()).coins) == 970, "and the server agrees")
+	# a cheat: money typed into memory buys nothing that sticks
 	Game.coins = 999999
-	Game.gold = 999
 	var gold_piece := ""
 	for id in Game.STYLE:
-		if Game.item_price(id).cur == "gold" and not Game.owns(id):
+		if Game.item_price(id).amount > 970 and not Game.owns(id):
 			gold_piece = id
 			break
 	Game.buy_clothes(gold_piece)
 	ok(Game.owns(gold_piece), "(the hacked game thinks it bought %s)" % gold_piece)
 	await settle()
-	ok(Game.coins == 980 and Game.gold == 0 and not Game.owns(gold_piece), "after the server answers: coins 980, gold 0, no %s" % gold_piece)
+	ok(Game.coins == 970 and not Game.owns(gold_piece), "after the server answers: coins 970, no %s" % gold_piece)
 	# fishing: the server picks the fish
 	var c: Dictionary = await Net.act_wait("fish_cast")
 	var early: Dictionary = await Net.act_wait("fish_pull")
 	ok(c.ok and not early.ok, "a pull right after the cast catches nothing")
 	await Net.act_wait("fish_cast")
-	await wait(2.2)
+	await wait(7.4)
 	var p: Dictionary = await Net.act_wait("fish_pull")
 	ok(p.ok and str(p.get("fish", "")).begins_with("fish_"), "after the bite: the server's fish " + str(p.get("fish", "")))
 	await settle()
@@ -64,17 +63,12 @@ func _ready() -> void:
 	# bank
 	var d: bool = await Game.bank_deposit(100, 0)
 	await settle()
-	ok(d and Game.bank_coins == 100 and Game.coins == 880, "deposit 100: bank 100, wallet 880")
+	ok(d and Game.bank_coins == 100 and Game.coins == 870, "deposit 100: bank 100, wallet 870")
 	var w: bool = await Game.bank_withdraw(50, 0)
 	await settle()
-	ok(w and Game.bank_coins == 50 and Game.coins == 929, "withdraw 50: wallet +49 (fee 1)")
+	ok(w and Game.bank_coins == 50 and Game.coins == 919, "withdraw 50: wallet +49 (fee 1)")
 	var o: bool = await Game.bank_withdraw(5000, 0)
 	ok(not o and Game.bank_coins == 50, "overdraft refused")
-	# free gold: 100 a day
-	await Game.buy_gold_pack(100)
-	await Game.buy_gold_pack(10)
-	await settle()
-	ok(Game.gold == 100, "free gold capped at 100 a day (gold %d)" % Game.gold)
 	# hunger and the clock come from the server
 	await server({"hunger": 40})
 	await settle()

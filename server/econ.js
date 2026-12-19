@@ -9,7 +9,6 @@ export const DATA = D;
 const ITEMS = D.items, CROPS = D.crops, ANIMALS = D.animals, CLOTHES = D.clothes;
 const OX_BETS = [0, 20, 50, 100];
 const SCALES = [1, 10, 60];               // game minutes per real second (developers only change it)
-const GOLD_FREE_DAY = 100;                // CBT: free trial gold, at most this much a day
 const ONLINE_GAP = 600;                   // real seconds: a longer gap between requests = the game was closed
                                           // (long, so spacing requests out cannot dodge hunger)
 const MAX_INT = 2000000000;
@@ -60,9 +59,8 @@ function useItem(s, id, n = 1) {
 }
 function pay(s, cur, amount) {
   if (amount < 0) return false;
-  if (cur === 'coins') { if (s.coins < amount) return false; s.coins -= amount; return true; }
-  if (s.gold < amount) return false;
-  s.gold -= amount;
+  if (cur !== 'coins' || s.coins < amount) return false;   // one money only: gold was taken out of the game
+  s.coins -= amount;
   return true;
 }
 const earn = (s, c) => { s.coins = Math.min(MAX_INT, s.coins + c); };
@@ -109,6 +107,7 @@ function cool(s, key, ms, now) {
 // ---------------------------------------------------------------- time
 // bring the state up to "now": the game clock runs on the server's clock, not the browser's
 export function catchUp(s, now, rnd = Math.random) {
+  s.gold = 0; s.bank_g = 0;          // gold was taken out of the game (2026-12-19): any left from tests is gone
   const ev = [];
   for (const id of FREE) if (!s.owned.includes(id)) s.owned.push(id);   // states made before the free pieces were owned
   if (s.bumps === undefined) { s.bumps = 0; s.jail_fights = 0; }
@@ -218,7 +217,7 @@ export function fedBy(s, food, who, ev) {
 
 // ---------------------------------------------------------------- developer accounts
 export function grantDev(s) {
-  if (!s.dev_granted) { s.coins = K.DEV_MONEY; s.gold = K.DEV_MONEY; s.dev_granted = true; }
+  if (!s.dev_granted) { s.coins = K.DEV_MONEY; s.dev_granted = true; }
   for (const id of Object.keys(CLOTHES)) if (!s.owned.includes(id)) s.owned.push(id);
   s.tints = Array.from({ length: D.hair_tints }, (_, i) => i);
   s.vip = true;
@@ -268,12 +267,13 @@ function oxAi(b, rnd) {
   return pick(free, rnd);
 }
 
-// withdrawal fee: 1% of coins (at least 1), 1% of gold rounded down (small gold amounts are free)
+// withdrawal fee: 1% of coins (at least 1)
 export const bankFee = (c, g) => ({ c: c > 0 ? Math.max(1, Math.ceil(c / 100)) : 0, g: Math.floor(g / 100) });
 
 // ---------------------------------------------------------------- the actions
 // returns {ok:true, ...extra} or {ok:false, err:'code', msg:'Thai text for the player'}
 const no = (err, msg) => ({ ok: false, err, msg });
+export const FISH_MIN_MS = 7000;
 export function act(s, op, a, ctx) {
   a = a && typeof a === 'object' ? a : {};
   const { now, dev = false, ev = [], rnd = Math.random } = ctx;
@@ -334,23 +334,6 @@ export function act(s, op, a, ctx) {
       if (!pay(s, 'coins', K.VIP_PASS_COINS)) return no('coins', 'เหรียญไม่พอ');
       s.vip = true;
       return { ok: true };
-    }
-    case 'gold_pack': {
-      const n = int(a.n, 1, 1000);
-      if (n === null || !D.gold_packs.includes(n)) return no('pack', 'ไม่มีแพ็กนี้');
-      const today = new Date(now).toISOString().slice(0, 10);
-      if (s.gp_day !== today) { s.gp_day = today; s.gp_used = 0; }
-      if (!dev && s.gp_used + n > GOLD_FREE_DAY) return no('limit', 'รับโกลด์ทดลองฟรีได้วันละ ' + GOLD_FREE_DAY + ' (วันนี้เหลือ ' + (GOLD_FREE_DAY - s.gp_used) + ')');
-      s.gp_used += n;
-      s.gold = Math.min(MAX_INT, s.gold + n);
-      return { ok: true };
-    }
-    case 'coin_pack': {
-      const pk = D.coin_packs.find(p => p[0] === int(a.g, 1, 100000));
-      if (!pk) return no('pack', 'ไม่มีแพ็กนี้');
-      if (!pay(s, 'gold', pk[0])) return no('gold', 'โกลด์ไม่พอ');
-      earn(s, pk[1]);
-      return { ok: true, coins: pk[1] };
     }
     case 'taxi': {
       if (!cool(s, 'taxi', 1500, now)) return no('busy', 'รอสักครู่');
@@ -468,8 +451,8 @@ export function act(s, op, a, ctx) {
     case 'fish_pull': {
       const f = s.fish;
       s.fish = null;
-      // a bite comes 2-5 s after the cast; pulling sooner than that is not a catch
-      if (!f || now - f.at < 1800 || now - f.at > 30000) return no('miss', 'ปลาหลุดไปแล้ว');
+      // a bite comes 8-18 s after the cast; pulling sooner than 7 s is not a catch
+      if (!f || now - f.at < FISH_MIN_MS || now - f.at > 40000) return no('miss', 'ปลาหลุดไปแล้ว');
       const tot = D.fish.reduce((x, r) => x + r[1], 0);
       let r = Math.floor(rnd() * tot), id = D.fish[0][0];
       for (const row of D.fish) { r -= row[1]; if (r < 0) { id = row[0]; break; } }
@@ -600,8 +583,8 @@ export function act(s, op, a, ctx) {
 
     // ------------------------------------------------ bank: the wallet and the balance change together
     case 'bank_in': case 'bank_out': {
-      const c = int(a.c ?? 0, 0, MAX_INT), g = int(a.g ?? 0, 0, MAX_INT);
-      if (c === null || g === null || c + g === 0) return no('amount', 'จำนวนไม่ถูกต้อง');
+      const c = int(a.c ?? 0, 1, MAX_INT), g = 0;      // coins only (no gold in the game)
+      if (c === null) return no('amount', 'จำนวนไม่ถูกต้อง');
       if (op === 'bank_in') {
         if (s.coins < c || s.gold < g) return no('wallet', 'ในกระเป๋าไม่พอ');
         s.coins -= c; s.gold -= g;
@@ -636,7 +619,7 @@ export function act(s, op, a, ctx) {
 // what the game gets back (everything except the server's own bookkeeping)
 export function view(s, now) {
   const { rl, fish, gp_day, gp_used, next_id, faint_until, rid, rres, rq_w, rq_n, ...rest } = s;
-  return { ...rest, faint_left: s.fainted ? Math.max(0, (faint_until - now) / 1000) : 0, gold_free_left: s.gp_day === new Date(now).toISOString().slice(0, 10) ? GOLD_FREE_DAY - gp_used : GOLD_FREE_DAY };
+  return { ...rest, faint_left: s.fainted ? Math.max(0, (faint_until - now) / 1000) : 0 };
 }
 
 export { day, comma };

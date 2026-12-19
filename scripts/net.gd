@@ -395,7 +395,7 @@ func bank_fetch() -> Array:
 	if r.code != 200:
 		return []
 	Game.bank_coins = int(r.data.get("coins", Game.bank_coins))
-	Game.bank_gold = int(r.data.get("gold", Game.bank_gold))
+	Game.bank_gold = 0
 	Game.bank_changed.emit()
 	return r.data.get("history", [])
 
