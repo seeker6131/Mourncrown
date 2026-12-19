@@ -17,7 +17,7 @@ func _run() -> void:
 	var i := 0
 	for p in [["male", "top_royal_crimson"], ["male", "top_starlight_navy"], ["female", "top_crystal_gown"], ["female", "top_phoenix_gown"]]:
 		ok(p[1] in Catalog.items[p[0]]["top"], "%s in the %s catalog" % [p[1], p[0]])
-		ok(Game.is_premium(p[1]), "%s sold for gold" % p[1])
+		ok(Game.item_price(p[1]).cur == "coins" and Game.style_of(p[1]) in ["SS", "SSS"], "%s sold for coins, top tier" % p[1])
 		var a: Avatar = load("res://scripts/avatar.gd").new()
 		row.add_child(a)
 		var o: Dictionary = Catalog.default_outfit(p[0])

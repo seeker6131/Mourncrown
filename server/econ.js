@@ -331,7 +331,7 @@ export function act(s, op, a, ctx) {
     }
     case 'vip_pass': {
       if (s.vip) return { ok: true };
-      if (!pay(s, 'gold', K.VIP_PASS_GOLD)) return no('gold', 'โกลด์ไม่พอ');
+      if (!pay(s, 'coins', K.VIP_PASS_COINS)) return no('coins', 'เหรียญไม่พอ');
       s.vip = true;
       return { ok: true };
     }

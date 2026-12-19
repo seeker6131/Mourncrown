@@ -1337,7 +1337,7 @@ func _bank_packs(box: Control) -> void:
 		_row(box, Catalog.ui("ui_icon_coin_normal"), "%s เหรียญ%s\n%d โกลด์" % [Game.comma(c), "  (แถม %d%%)" % bonus if bonus > 0 else "", g],
 			[["ซื้อ", func(): Game.buy_coin_pack(g, c), Game.gold >= g]])
 	_header(box, "บัตร")
-	_row(box, Game.item_icon("vip_pass"), "บัตรผ่านย่าน VIP (ถาวร)\n%d โกลด์" % Game.VIP_PASS_GOLD, [["มีแล้ว" if Game.vip_pass else "ซื้อ", _buy_vip_pass, not Game.vip_pass and Game.gold >= Game.VIP_PASS_GOLD]])
+	_row(box, Game.item_icon("vip_pass"), "บัตรผ่านย่าน VIP (ถาวร)\n%s เหรียญ" % Game.comma(Game.VIP_PASS_COINS), [["มีแล้ว" if Game.vip_pass else "ซื้อ", _buy_vip_pass, not Game.vip_pass and Game.coins >= Game.VIP_PASS_COINS]])
 
 func _bank_log(box: Control) -> void:
 	if _bank_hist.is_empty():
@@ -1383,7 +1383,7 @@ func _build_bank(box: Control) -> void:
 			_bank_log(box)
 
 func _buy_vip_pass() -> void:
-	if Game.pay("gold", Game.VIP_PASS_GOLD):
+	if Game.pay("coins", Game.VIP_PASS_COINS):
 		Net.act("vip_pass")
 		Game.vip_pass = true
 		show_toast("ได้บัตร VIP แล้ว เข้าย่านหรูได้เลย")
@@ -1394,7 +1394,7 @@ func open_vip_gate() -> void:
 func _build_vip_gate(box: Control) -> void:
 	_note(box, "เข้าได้เมื่อเสน่ห์ถึง %d (ตอนนี้ %d) หรือมีบัตร VIP" % [Game.VIP_CHARM, Game.charm()])
 	_note(box, "เพิ่มเสน่ห์: ใส่ชุดแพง, คุยกับคนอื่น, มีเพื่อน, ชนะเกม OX")
-	_row(box, Game.item_icon("vip_pass"), "บัตร VIP %d โกลด์ (เติมโกลด์ที่ตู้ ATM)" % Game.VIP_PASS_GOLD, [["ซื้อ", _buy_vip_pass, Game.gold >= Game.VIP_PASS_GOLD and not Game.vip_pass]])
+	_row(box, Game.item_icon("vip_pass"), "บัตร VIP %s เหรียญ" % Game.comma(Game.VIP_PASS_COINS), [["ซื้อ", _buy_vip_pass, Game.coins >= Game.VIP_PASS_COINS and not Game.vip_pass]])
 	_row(box, null, "", [["ไปย่าน VIP", main.travel.bind("vip"), Game.vip_pass or Game.charm() >= Game.VIP_CHARM]])
 
 ## the doctor: the only way to get rid of the lumps from fights

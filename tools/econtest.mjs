@@ -62,8 +62,8 @@ x = await act('A', [['sell_item', { id: fish, n: 5 }]]);
 ok(x.res[0].ok && x.res[0].n === 1 && x.state.coins === price, 'sell 5 when you have 1: sells 1 for ' + price);
 
 // give A some money the honest way for the rest (the team in the back office, with a reason)
-r = await call('Dev', 'POST', '/api/admin/player', { id: 1, coins: 5000, gold: 30, reason: 'ทดสอบ' });
-ok(r.d.ok, 'back office: give 5000 coins 30 gold with a reason');
+r = await call('Dev', 'POST', '/api/admin/player', { id: 1, coins: 8000, gold: 30, reason: 'ทดสอบ' });
+ok(r.d.ok, 'back office: give 8000 coins 30 gold with a reason');
 r = await call('Dev', 'POST', '/api/admin/player', { id: 1, coins: 5000 });
 ok(r.code === 400, 'back office: no reason, no change');
 r = await call('A', 'POST', '/api/admin/player', { id: 1, coins: 5000, reason: 'x' });
