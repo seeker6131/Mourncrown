@@ -117,8 +117,14 @@ ok(!/player1@gmail\.com/.test(JSON.stringify(db.prepare('SELECT * FROM accounts'
 r = await go('https://lifecityth.com/api/auth/google', { method: 'POST', body: JSON.stringify({ credential: 'player2' }), headers: { 'content-type': 'application/json' } });
 const d = await r.json();
 ok(r.status === 200 && /^[0-9a-f]{64}$/.test(d.token), 'the pop-up sign-in still works as before');
+before = sessions();
 r = await go('https://lifecityth.com/api/auth/google/redirect');
-ok(r.status !== 200 || !(await r.text()).includes('setItem'), 'opening the address directly does nothing');
+page = await r.text();
+ok(!page.includes('setItem') && sessions() === before, 'opening the address directly signs nobody in');
+ok(r.status === 200 && /text\/html/.test(r.headers.get('content-type') || '') && page.includes('href="/"') && page.includes('ไปที่เกม'),
+  'and shows a page with the way into the game, not a bare error (' + r.status + ')');
+r = await go('https://lifecityth.com/api/auth/google/redirect', { headers: { cookie: 'cl_back=admin' } });
+ok((await r.text()).includes('href="/admin/"'), 'from the back office app: the way back to the back office');
 
 console.log('APPTEST', bad ? 'FAIL ' + bad : 'PASS');
 process.exit(bad ? 1 : 0);

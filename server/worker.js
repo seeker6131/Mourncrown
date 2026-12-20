@@ -112,16 +112,21 @@ function cookiesOf(req) {
   return out;
 }
 // the page Google's form lands on: keeps the session where the app looks for it, then opens the app again
-function googleBackPage(app, token) {
+// opened: someone opened the address itself (a link, a typed address): a way into the game, not a failed sign-in
+function googleBackPage(app, token, opened = false) {
   const key = app === 'admin' ? 'cl_admin_token' : 'mc_token';
   const home = app === 'admin' ? '/admin/?app=1' : '/?app=1';
+  const btn = (href, text) => '<p><a href="' + href + '" style="display:inline-block;padding:12px 28px;border-radius:12px;background:#9fe3cf;color:#1f3d36;font-weight:700;text-decoration:none">' + text + '</a></p>';
   const body = '<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
     '<title>Life City</title></head><body style="margin:0;padding:48px 16px;text-align:center;background:#ffd6e2;color:#3a3040;font:17px/1.5 system-ui,sans-serif">' +
     (token
       ? '<p>กำลังเข้าสู่ระบบ...</p><script>try{localStorage.setItem(' + JSON.stringify(key) + ',' + JSON.stringify(token) + ')}catch(e){}location.replace(' + JSON.stringify(home) + ')</script>'
-      : '<p><b>เข้าสู่ระบบไม่สำเร็จ</b></p><p>ลองกดเข้าสู่ระบบอีกครั้งนะ</p><p><a href="' + home + '" style="display:inline-block;padding:12px 28px;border-radius:12px;background:#9fe3cf;color:#1f3d36;font-weight:700;text-decoration:none">กลับ</a></p>') +
+      : opened
+        ? '<p><b>หน้านี้มีไว้รับการเข้าสู่ระบบที่ Google ส่งกลับมา</b></p><p>ไม่ต้องเปิดเอง กดเข้าสู่ระบบจากในเกมได้เลย</p>' +
+          btn(app === 'admin' ? '/admin/' : '/', app === 'admin' ? 'ไปหลังบ้าน' : 'ไปที่เกม Life City')
+        : '<p><b>เข้าสู่ระบบไม่สำเร็จ</b></p><p>ลองกดเข้าสู่ระบบอีกครั้งนะ</p>' + btn(home, 'กลับ')) +
     '</body></html>';
-  return new Response(body, { status: token ? 200 : 400, headers: {
+  return new Response(body, { status: token || opened ? 200 : 400, headers: {
     'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'x-content-type-options': 'nosniff',
     'set-cookie': 'cl_back=; Path=/api/auth/; Max-Age=0; Secure; SameSite=None' } });
 }
@@ -774,6 +779,8 @@ async function api(req, env, url) {
   // the iPhone Home Screen app: can it sign in by going to Google and back yet? (see googleBackReady)
   if (p === '/api/auth/redirect_ok' && req.method === 'GET') return json({ ok: await googleBackReady(env, url.origin) });
   // ...and here Google posts that sign-in back, as a form
+  // the address opened by itself (it only takes Google's form): a page with the way into the game, not a bare error
+  if (p === GOOGLE_BACK && req.method === 'GET') return googleBackPage(cookiesOf(req).cl_back === 'admin' ? 'admin' : 'game', '', true);
   if (p === GOOGLE_BACK && req.method === 'POST') {
     const c = cookiesOf(req);
     const app = c.cl_back === 'admin' ? 'admin' : 'game';
