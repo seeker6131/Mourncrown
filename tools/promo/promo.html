@@ -1,0 +1,247 @@
+<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><style>
+/* Promo pictures of the game's systems, 1080x1350 (4:5, for feeds). Every picture of the game is a real screen of
+   the game (tests/systemshots.tscn and the social test, user://shots); the backdrop is the owner's cover art,
+   blurred; the round icons are the game's own shop signs. Only the text and the layout are made here.
+   Render all:  NODE_PATH=$(npm root -g) node tools/promo/render.js        (one: ... render.js fashion) */
+@font-face { font-family: LC; font-weight: 700; src: url(../../assets/fonts/noto-sans-thai-latin-700-normal.woff); }
+@font-face { font-family: LCT; font-weight: 700; src: url(../../assets/fonts/noto-sans-thai-thai-700-normal.woff); }
+@font-face { font-family: LC; font-weight: 400; src: url(../../assets/fonts/noto-sans-thai-latin-400-normal.woff); }
+@font-face { font-family: LCT; font-weight: 400; src: url(../../assets/fonts/noto-sans-thai-thai-400-normal.woff); }
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 1080px; height: 1350px; overflow: hidden; }
+body { position: relative; font-family: LC, LCT; color: #3b2d3f; background: #fbe3e6; }
+.bg { position: absolute; inset: -60px; background: url(../../server/web/load_port.webp) center 62% / cover; filter: blur(16px); }
+.veil { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255,238,244,.50) 0%, rgba(255,244,236,.66) 34%, rgba(255,246,238,.80) 100%); }
+.wrap { position: absolute; inset: 0; padding: 36px 40px 0; }
+header { display: flex; align-items: center; justify-content: space-between; height: 108px; }
+.logo { height: 104px; display: block; }
+.kick { display: flex; align-items: center; gap: 12px; background: #fff; border: 4px solid #4a2040; border-radius: 48px;
+  padding: 6px 28px 8px 10px; box-shadow: 0 6px 0 #4a2040; font-size: 34px; font-weight: 700; color: #a8304a; white-space: nowrap; }
+.kick img { height: 60px; image-rendering: pixelated; display: block; }
+h1 { margin-top: 16px; font-size: 66px; line-height: 1.16; font-weight: 700; color: #4a2040; text-align: center; letter-spacing: -.5px;
+  text-shadow: 0 5px 0 #fff, 0 -3px 0 #fff, 4px 0 0 #fff, -4px 0 0 #fff, 3px 4px 0 #fff, -3px 4px 0 #fff, 3px -3px 0 #fff, -3px -3px 0 #fff; }
+h1 em { font-style: normal; color: #e0456e; }
+.roadmap h1 { margin-top: 10px; }
+.sub { margin-top: 10px; font-size: 33px; line-height: 1.3; text-align: center; color: #5e4058; font-weight: 400; }
+.stage { position: relative; margin-top: 22px; }
+.shot { position: relative; border: 6px solid #4a2040; border-radius: 22px; overflow: hidden; box-shadow: 0 9px 0 #4a2040; background: #4a2040; }
+.shot img { display: block; width: 100%; }
+.shot .crop { position: relative; overflow: hidden; }
+.shot .crop img { position: absolute; max-width: none; }
+.main { width: 1000px; }
+.inset { position: absolute; width: 420px; right: -14px; bottom: -66px; transform: rotate(2.4deg); border-width: 6px; border-color: #fff;
+  box-shadow: 0 0 0 5px #4a2040, 0 12px 0 5px #4a2040; }
+.inset.left { right: auto; left: -14px; transform: rotate(-2.4deg); }
+.tag.top { bottom: auto; top: 12px; }
+.tag { position: absolute; left: 14px; bottom: 12px; background: #ffd85a; color: #3b1f38; border: 3px solid #4a2040; border-radius: 30px;
+  padding: 2px 16px 4px; font-size: 26px; font-weight: 700; box-shadow: 0 4px 0 #4a2040; }
+.cards { display: flex; gap: 20px; margin-top: 34px; }
+.cards.lift { margin-top: 92px; }
+.card { flex: 1 1 0; min-width: 0; background: rgba(255,255,255,.92); border: 4px solid #4a2040; border-radius: 26px; box-shadow: 0 7px 0 #4a2040;
+  padding: 12px 14px 14px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.ct { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.card img { height: 56px; image-rendering: pixelated; display: block; flex: none; }
+.card b { display: block; font-size: 34px; line-height: 1.15; color: #a8304a; white-space: nowrap; }
+.card span { display: block; margin-top: 4px; font-size: 25px; line-height: 1.28; color: #4b3a4e; }
+.chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px 18px; margin-top: 30px; }
+.chip { display: flex; align-items: center; gap: 12px; background: rgba(255,255,255,.93); border: 4px solid #4a2040; border-radius: 22px;
+  box-shadow: 0 6px 0 #4a2040; padding: 10px 12px; }
+.chip img { height: 64px; image-rendering: pixelated; display: block; flex: none; }
+.chip b { display: block; font-size: 31px; line-height: 1.12; color: #a8304a; }
+.chip span { display: block; font-size: 23px; line-height: 1.2; color: #4b3a4e; }
+.grid4 { display: grid; grid-template-columns: 1fr 1fr; gap: 30px 24px; margin-top: 26px; }
+.cell { display: flex; flex-direction: column; }
+.cap2 { margin-top: 14px; text-align: center; }
+.cap2 b { display: block; font-size: 33px; line-height: 1.15; color: #a8304a; }
+.cap2 span { display: block; margin-top: 2px; font-size: 25px; line-height: 1.25; color: #4b3a4e; }
+.grid4 .shot { border-width: 5px; box-shadow: 0 7px 0 #4a2040; }
+.cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 8px 12px 10px; background: rgba(59,29,56,.86); color: #fff;
+  font-size: 27px; font-weight: 700; line-height: 1.2; text-align: center; }
+.cap small { display: block; font-size: 21px; font-weight: 400; color: #ffe3ec; }
+/* the roadmap page: three steps, each a real screen of the game and the systems that come with it */
+.rm { display: flex; flex-direction: column; gap: 34px; margin-top: 32px; }
+.step { position: relative; display: flex; gap: 20px; background: rgba(255,255,255,.93); border: 5px solid #4a2040; border-radius: 28px;
+  box-shadow: 0 8px 0 #4a2040; padding: 10px; }
+.step .shot { flex: none; width: 306px; border-width: 4px; border-radius: 18px; box-shadow: none; align-self: center; }
+.when { position: absolute; left: 22px; top: -27px; z-index: 2; background: #ffd85a; color: #3b1f38; border: 4px solid #4a2040; border-radius: 30px;
+  padding: 0 14px 4px; font-size: 27px; font-weight: 700; box-shadow: 0 4px 0 #4a2040; white-space: nowrap; }
+.phase { position: absolute; left: 10px; bottom: 10px; background: #4a2040; color: #fff; border: 3px solid #fff; border-radius: 26px;
+  padding: 0 13px 3px; font-size: 22px; font-weight: 700; white-space: nowrap; }
+.phase.now { background: #e0456e; }
+.txt { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; padding: 4px 4px 2px 0; }
+.txt h2 { font-size: 38px; line-height: 1.15; color: #a8304a; font-weight: 700; }
+.txt .lead { margin-top: 2px; font-size: 24px; line-height: 1.28; color: #5e4058; }
+.feats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: auto; padding-top: 10px; }
+.feat { display: flex; flex-direction: column; align-items: center; text-align: center; background: #fff4ea; border: 3px solid #e9c3cf;
+  border-radius: 18px; padding: 6px 4px 8px; }
+.feat img { height: 64px; image-rendering: pixelated; display: block; }
+.feat b { display: block; margin-top: 2px; font-size: 27px; line-height: 1.15; color: #4a2040; white-space: nowrap; }
+.feat span { display: block; font-size: 20px; line-height: 1.25; color: #6a5068; }
+.feat.new b::after { content: 'ใหม่'; display: inline-block; margin-left: 6px; padding: 0 8px 2px; border-radius: 10px; background: #e0456e;
+  color: #fff; font-size: 16px; line-height: 1.3; vertical-align: 5px; }
+.signs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-top: auto; padding-top: 8px; }
+.signs div { display: flex; flex-direction: column; align-items: center; }
+.signs img { height: 64px; image-rendering: pixelated; display: block; }
+.signs span { font-size: 20px; line-height: 1.2; color: #4a2040; font-weight: 700; white-space: nowrap; }
+footer { position: absolute; left: 0; right: 0; bottom: 30px; text-align: center; }
+footer b { display: inline-block; background: #ffd85a; color: #3b1f38; font-size: 34px; line-height: 1.25; padding: 4px 36px 8px;
+  border-radius: 44px; border: 4px solid #4a2040; box-shadow: 0 6px 0 #4a2040; letter-spacing: .3px; }
+</style></head><body>
+<div class="bg"></div><div class="veil"></div>
+<div class="wrap" id="w"></div>
+<footer><b id="foot">CBT 25–30 ธ.ค. 2026 · lifecityth.com</b></footer>
+<script>
+const Q = new URLSearchParams(location.search);
+const SHOTS = Q.get('shots') || '../../build/shots/';
+const UI = '../../assets/sprites/ui/';
+const ic = n => UI + n + '.png';
+const HEART = '../../server/web/load_heart.png';
+const PI = n => '../../promo/icons/' + n + '.png';   // generated for the roadmap (assets/generation_log.md)
+// every number here is the game's own (checked in the code, 2026-12-20): server/worker.js and scripts/game.gd
+const PAGES = {
+  overview: { kick: [ic('ui_icon_friends_normal'), 'เกมโซเชียลพิกเซล'],
+    title: 'ใช้ชีวิตในเมือง<br><em>กับเพื่อนๆ</em> ทุกวัน',
+    sub: 'เล่นบนเว็บ ไม่ต้องโหลด ทั้ง iPhone, Android และคอม',
+    main: 'promo_plaza.png', mainCrop: [240, 200, 1440, 810, 1920],
+    chips: [[ic('ui_sign_clothes'), 'แต่งตัว', 'ของแต่ง 75 ชิ้น'], [HEART, 'ประกวดชุด', 'รางวัลทุกสัปดาห์'], [ic('ui_icon_chat_normal'), 'เพื่อน + แชท', 'แชทส่วนตัวได้'],
+            [ic('ui_sign_bait'), 'ตกปลา', 'ปลา 5 ชนิด'], [ic('ui_sign_farmshop'), 'ทำฟาร์ม', 'ปลูกผัก เลี้ยงสัตว์'], [ic('ui_sign_ox'), 'เกม OX', 'ท้าเพื่อนได้'] ] },
+  fashion: { kick: [ic('ui_sign_clothes'), 'แฟชั่น'],
+    title: 'แต่งตัวได้<br><em>ไม่ซ้ำใคร</em>',
+    sub: 'ลองบนหุ่นก่อนซื้อ ชอบแล้วค่อยจ่าย',
+    main: 'sys_shop_SSS.png', inset: 'sys_salon_tint.png', insetCrop: [290, 60, 860, 484], insetTag: 'ร้านทำผม',
+    cards: [[ic('ui_glyph_wardrobe_normal'), '75 ชิ้น', 'เสื้อ กางเกง รองเท้า หมวก<br>แว่น ปีก ทรงผม'],
+            [ic('ui_sign_vip'), '7 เทียร์', 'ตั้งแต่ D ถึง SSS<br>ชุดหรูเพิ่มเสน่ห์'],
+            [ic('ui_icon_chat_normal'), 'กรอบแชท', 'มีให้เลือก 10 แบบ<br>ข้อความเด่นในเมือง']] },
+  contest: { kick: [HEART, 'ดาวแฟชั่นประจำสัปดาห์'],
+    title: 'แต่งสวย ได้หัวใจ<br><em>ได้รางวัล</em>ทุกสัปดาห์',
+    sub: 'ชอบชุดใคร กดหัวใจให้ได้วันละ 5 ดวง',
+    main: 'social_05_fashion_land.png', inset: 'sys_person_menu.png', insetCrop: [516, 90, 764, 430], insetTag: 'กด ชอบชุดนี้',
+    cards: [[ic('ui_icon_coin_normal'), 'ที่ 1 · 2,000', 'เหรียญ ทุกสัปดาห์'],
+            [ic('ui_icon_coin_normal'), 'ที่ 2 · 1,000', 'ที่ 3 ได้ 500 เหรียญ'],
+            [ic('ui_sign_vip'), 'ฉายาดาวแฟชั่น', 'โชว์เหนือหัวทั้งสัปดาห์']] },
+  friends: { kick: [ic('ui_icon_friends_normal'), 'เพื่อนและแชท'],
+    title: 'เจอเพื่อนใหม่<br><em>คุยกันได้</em>ทุกวัน',
+    sub: 'เห็นว่าเพื่อนออนไลน์อยู่ที่ไหน กดไปหาได้เลย',
+    main: 'social_03_friends_land.png', inset: 'social_04_chat_land.png', insetCrop: [200, 70, 960, 540], insetTag: 'แชทส่วนตัว',
+    cards: [[ic('ui_icon_friends_normal'), '100 คน', 'มีเพื่อนในเกม<br>ได้สูงสุด'],
+            [ic('ui_sign_taxi'), 'ไปหาเพื่อน', 'เห็นเพื่อนอยู่ไหน<br>กดไปหาได้เลย'],
+            [ic('ui_icon_chat_normal'), 'แชทได้ 2 แบบ', 'คุยกันในเมือง<br>หรือแชทส่วนตัวกับเพื่อน']] },
+  fishing: { kick: [ic('ui_sign_bait'), 'ตกปลา'],
+    title: 'ตกปลาชิลๆ<br><em>ริมท่าเรือ</em>',
+    sub: 'โยนเบ็ด รอปลากิน แล้วกดดึงให้ทัน!',
+    main: 'sys_fish_bite_z1.png', inset: 'sys_fish_junk_z2.png', insetCrop: [500, 20, 780, 439], insetTag: 'บางทีก็ได้ของแปลก',
+    cards: [[ic('ui_sign_bait'), 'ปลา 5 ชนิด', 'นิล ทู ดุก กะพงแดง<br>และปลาทองยักษ์'],
+            [ic('ui_icon_coin_normal'), 'ปลาทองยักษ์', 'หายากที่สุด<br>ขายได้ 250 เหรียญ'],
+            [ic('ui_fish_pull_normal'), 'ลุ้นทุกครั้ง', 'อาจได้รองเท้าเก่า กระป๋อง<br>หรือสายเบ็ดขาด!']] },
+  farm: { kick: [ic('ui_sign_farmshop'), 'ฟาร์ม'],
+    title: 'ปลูกผัก เลี้ยงสัตว์<br><em>ฟาร์มของเราเอง</em>',
+    sub: 'แตะที่แปลง เกมช่วยปลูก รดน้ำ เก็บให้เอง',
+    main: 'sys_farm_wide.png', inset: 'sys_farm_near.png', insetCrop: [0, 150, 960, 540], insetTag: 'ผักโตแล้ว',
+    cards: [[ic('ui_glyph_harvest_normal'), 'ผัก 4 ชนิด', 'ผักบุ้ง มะเขือเทศ<br>แครอท ข้าวโพด'],
+            [ic('ui_sign_pen'), 'คอกสัตว์', 'ไก่ให้ไข่ วัวให้นม<br>มีหมูและหมาเฝ้าฟาร์ม'],
+            [ic('ui_glyph_water_normal'), '28 แปลง', 'เริ่มที่ 6 แปลง<br>ซื้อเพิ่มได้เรื่อยๆ']] },
+  travel: { kick: [ic('ui_sign_taxi'), 'เที่ยวทั่วเมือง'],
+    title: 'เรียกแท็กซี่<br><em>ไปได้ทั่วเมือง</em>',
+    sub: 'ดูได้ว่าตอนนี้คนอยู่ที่ไหนเยอะ',
+    main: 'social_09_taxi_counts_land.png', inset: 'poster_downtown.png', insetTag: 'ใจกลางเมือง',
+    cards: [[ic('ui_icon_map_normal'), '9 ที่เที่ยว', 'ลานกลางเมือง สวน ฟาร์ม<br>เขตตกปลา ย่าน VIP ฯลฯ'],
+            [ic('ui_sign_taxi'), '35–100 เหรียญ', 'ค่าแท็กซี่<br>ตามที่ที่จะไป'],
+            [ic('ui_sign_bus'), 'เดินไปก็ได้', 'เดินออกขอบถนน<br>เลือกที่ไปได้ฟรี']] },
+  ox: { kick: [ic('ui_sign_ox'), 'เกม OX'],
+    title: 'ท้าเพื่อนเล่น OX<br><em>วัดกันตาต่อตา</em>',
+    sub: 'แตะตัวผู้เล่นที่อยู่ใกล้ๆ แล้วกด ชวนเล่น OX',
+    main: 'sys_ox_mid.png', inset: 'sys_ox_win.png', insetCrop: [300, 80, 747, 420], insetTag: 'ชนะได้เหรียญ', tagTop: true,
+    cards: [[ic('ui_icon_coin_normal'), 'เล่นฟรีก็ได้', 'หรือวางเดิมพัน<br>20 ถึง 500 เหรียญ'],
+            [ic('ui_sign_ox'), 'ตาละ 30 วิ', 'ไม่เดินในเวลา<br>ถือว่าแพ้'],
+            [ic('ui_sign_atm'), 'โกงไม่ได้', 'เซิร์ฟเวอร์ตัดสิน<br>และจ่ายเหรียญเอง']] },
+  life: { kick: [ic('ui_icon_hunger_normal'), 'ชีวิตในเมือง'],
+    title: 'ใช้ชีวิตจริงๆ<br><em>ในเมืองพิกเซล</em>',
+    sub: 'หิวต้องกิน มีเงินต้องเก็บ ต่อยกันระวังโดนจับ!',
+    grid: [['sys_food_restaurant.png', [160, 50, 980, 551], 'หิวแล้วไปกิน', 'ร้านอาหาร ร้านขนม'], ['sys_bank.png', [200, 80, 960, 540], 'ฝากเงินธนาคาร', 'ฝาก ถอน ดูประวัติ'],
+           ['sys_ambulance.png', [330, 280, 720, 405], 'หิวจนเป็นลม', 'เรียกรถพยาบาลมารับได้'], ['sys_jail.png', [400, 160, 860, 484], 'ต่อยกันบ่อย', 'โดนจับเข้ากรง!']] },
+  // the roadmap: what comes when (scripts/game.gd OPENS keeps the later ones out of the game until their day)
+  roadmap: { kick: [ic('ui_icon_map_normal'), 'ROADMAP'],
+    title: 'เส้นทางอัปเดต<br><em>ธ.ค. 2026 – ม.ค. 2027</em>',
+    sub: 'ทดสอบก่อนใคร แล้วเปิดเมืองพร้อมระบบใหม่',
+    foot: 'lifecityth.com · กำหนดการอาจเปลี่ยนแปลงได้',
+    steps: [
+      { when: '25–30 ธ.ค. 2026', phase: 'CBT ทดสอบแบบปิด', now: true, shot: 'promo_plaza.png', crop: [700, 330, 860, 625, 1920],
+        title: 'ทดสอบก่อนเปิดเมือง', lead: 'Whitelist 100 คน · เปิด 25 ธ.ค. 00:00 น.<br>ลองได้ทุกระบบที่มีในเมือง',
+        signs: [[ic('ui_sign_clothes'), 'แต่งตัว'], [ic('ui_sign_bait'), 'ตกปลา'], [ic('ui_sign_farmshop'), 'ฟาร์ม'],
+                [ic('ui_sign_ox'), 'OX'], [ic('ui_sign_taxi'), 'แท็กซี่'], [ic('ui_sign_atm'), 'ธนาคาร']] },
+      { when: '1 ม.ค. 2027', phase: 'OBT เปิดให้ทุกคน', shot: 'sys_rm_lotto.png', crop: [225, 150, 600, 436],
+        title: 'เปิดเมืองอย่างเป็นทางการ', lead: 'ทุกคนเข้าเล่นได้ พร้อมระบบใหม่ 3 อย่าง',
+        feats: [[ic('ui_sign_lotto'), 'หวย', 'ลุ้นด้วยเหรียญในเกม'], [PI('roadmap_stocks'), 'หุ้น', 'ซื้อขายหุ้นในเมือง'],
+                [PI('roadmap_mining'), 'ขุดเหมือง', 'ขุดแร่ไปขาย']] },
+      { when: 'ปลาย ม.ค. 2027', phase: 'อัปเดตหมู่บ้าน', shot: 'sys_rm_suburb.png', crop: [600, 130, 600, 436],
+        title: 'หมู่บ้าน &amp; แต่งงาน', lead: 'มีบ้านเป็นของตัวเอง ใช้ชีวิตคู่ในเมือง',
+        feats: [[ic('ui_sign_house'), 'ซื้อบ้าน', 'บ้านของเราเอง'], [PI('roadmap_decor'), 'แต่งบ้าน', 'จัดห้อง เชิญเพื่อนมา'],
+                [PI('roadmap_rings'), 'แต่งงาน', 'ใช้ชีวิตคู่ในเกม']] },
+    ] },
+};
+const id = location.hash.slice(1) || 'overview';
+const P = PAGES[id];
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+const img = src => { const i = new Image(); i.src = src; return i; };
+const w = document.getElementById('w');
+const head = el('header');
+head.append(img('../../promo/lifecity_logo.png'));
+head.firstChild.className = 'logo';
+const k = el('div', 'kick'); k.append(img(P.kick[0])); k.append(document.createTextNode(P.kick[1])); head.append(k);
+w.append(head, el('h1', '', P.title), el('div', 'sub', P.sub));
+// crop: [x, y, w, h, width of the whole screen] in the screen's own pixels (cut only, never redrawn)
+const shot = (src, cls, crop) => {
+  const f = el('div', 'shot ' + (cls || '')), i = img(SHOTS + src);
+  if (!crop) { f.append(i); return f; }
+  const [x, y, cw, ch, nw = 1280] = crop, box = el('div', 'crop');
+  box.style.aspectRatio = cw + ' / ' + ch;
+  i.style.width = (100 * nw / cw) + '%'; i.style.left = (-100 * x / cw) + '%'; i.style.top = (-100 * y / ch) + '%';
+  box.append(i); f.append(box); return f;
+};
+if (P.foot) document.getElementById('foot').textContent = P.foot;
+document.body.classList.add(id);
+if (P.steps) {
+  const r = el('div', 'rm');
+  for (const S of P.steps) {
+    const st = el('div', 'step'), pic = shot(S.shot, '', S.crop);
+    pic.append(el('div', 'phase' + (S.now ? ' now' : ''), S.phase));
+    st.append(el('div', 'when', S.when));        // a pin on the card's top edge: the date never covers the screen
+    const t = el('div', 'txt');
+    t.append(el('h2', '', S.title), el('div', 'lead', S.lead));
+    if (S.signs) {
+      const g = el('div', 'signs');
+      for (const [i, a] of S.signs) { const d = el('div'); d.append(img(i), el('span', '', a)); g.append(d); }
+      t.append(g);
+    }
+    if (S.feats) {
+      const g = el('div', 'feats');
+      for (const [i, a, b] of S.feats) { const d = el('div', 'feat new'); d.append(img(i), el('b', '', a), el('span', '', b)); g.append(d); }
+      t.append(g);
+    }
+    st.append(pic, t);
+    r.append(st);
+  }
+  w.append(r);
+} else if (P.grid) {
+  const g = el('div', 'grid4');
+  for (const [src, crop, a, b] of P.grid) { const c = el('div', 'cell'); c.append(shot(src, '', crop), el('div', 'cap2', '<b>' + a + '</b><span>' + b + '</span>')); g.append(c); }
+  w.append(g);
+} else {
+  const st = el('div', 'stage');
+  st.append(shot(P.main, 'main', P.mainCrop));
+  if (P.inset) { const s = shot(P.inset, 'inset', P.insetCrop); if (P.insetTag) s.append(el('div', 'tag' + (P.tagTop ? ' top' : ''), P.insetTag)); st.append(s); }
+  w.append(st);
+  if (P.cards) {
+    const c = el('div', 'cards' + (P.inset ? ' lift' : ''));
+    for (const [i, a, b] of P.cards) { const d = el('div', 'card'), t = el('div', 'ct'); t.append(img(i), el('b', '', a)); d.append(t, el('span', '', b)); c.append(d); }
+    w.append(c);
+  }
+  if (P.chips) {
+    const c = el('div', 'chips');
+    for (const [i, a, b] of P.chips) { const d = el('div', 'chip'); d.append(img(i)); const t = el('div'); t.append(el('b', '', a), el('span', '', b)); d.append(t); c.append(d); }
+    w.append(c);
+  }
+}
+window.PAGE_IDS = Object.keys(PAGES);
+</script>
+</body></html>

@@ -71,7 +71,7 @@ echo "2. every game script loads"
 scene loadall
 
 echo "3. game systems (offline)"
-SLOW="monkey shots postershots promoshot premiumshot"
+SLOW="monkey shots postershots promoshot premiumshot systemshots"
 for f in tests/*.tscn; do
   n=$(basename "$f" .tscn)
   case " loadall econexport online onlinecheck dressonline linkcheck oxonline socialui replaced keepalive " in *" $n "*) continue;; esac

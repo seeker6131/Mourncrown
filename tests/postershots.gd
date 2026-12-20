@@ -1,7 +1,8 @@
 extends Node
 ## clean landscape gameplay pictures for posters (user://shots/poster_*.png): busy plaza, shop, farm, fishing, VIP
 const LINES := ["หวัดดีทุกคน", "ชุดสวยมาก!", "ไปตกปลากัน", "มาเป็นเพื่อนกันนะ", "555", "เจอกันที่สวน", "ว้าว", "ขายผักจ้า", "ใครไปฟาร์มบ้าง"]
-const NAMES := ["มะปราง", "ต้นกล้า", "น้ำหวาน", "ภูผา", "แพรวา", "บอส", "ใบเตย", "ข้าวปั้น", "มินนี่", "ขนมปัง", "ฟ้าใส", "โอ๊ต", "ชมพู่", "ก้อง", "ปาย", "มิว"]
+## not the townsfolk's names (main.NPC_NAMES): they walk in the picture too, and two people with one name look like a bug
+const NAMES := ["มินท์", "ไข่มุก", "ปุยฝ้าย", "เอิร์น", "ตูน", "บัว", "เฟิร์น", "ปอนด์", "มินนี่", "ขนมปัง", "กาย", "แก้ม", "ชมพู่", "ก้อง", "ปาย", "มิว", "จูน", "เก่ง", "แพท", "ต้า", "นุ่น", "เบียร์", "ฝน", "ตาล", "อาร์ม", "พลอย"]
 var main
 var extra: Array = []
 func wait(s: float) -> void:
@@ -16,6 +17,10 @@ func _clear() -> void:
 func _shot(n: String) -> void:
 	for c in main.hud.chat_feed.get_children():   # the chat log on the left would cover the street
 		c.visible = false
+	for npc in main.npcs:          # the townsfolk's own chatter could sit at the picture's edge, cut in half
+		if is_instance_valid(npc) and npc._bubble and is_instance_valid(npc._bubble):
+			npc._bubble.visible = false     # freed only after this frame is drawn
+			npc._bubble.queue_free()
 	await RenderingServer.frame_post_draw
 	var d := OS.get_user_data_dir() + "/shots"
 	DirAccess.make_dir_recursive_absolute(d)
@@ -35,8 +40,21 @@ func _people(count: int, x0: float, x1: float, fancy := false) -> void:
 		a.set_motion(["south", "east", "west"].pick_random(), false)
 		extra.append(a)
 	await wait(0.3)
-	for i in mini(count, 6):
-		extra[i * 2 % count].say(LINES[i % LINES.size()], 3.0)
+	# up to six speakers, only those whose whole bubble is on screen: it grows to the right of the head (avatar.say)
+	var ct := get_viewport().get_canvas_transform()
+	var vw: float = get_viewport().get_visible_rect().size.x
+	var said := 0
+	for i in count:
+		if said >= 6:
+			break
+		var a: Avatar = extra[i * 2 % count] if i < (count + 1) / 2 else extra[(i - (count + 1) / 2) * 2 + 1]
+		var line: String = LINES[said % LINES.size()]
+		var w: float = minf(140.0, 8.0 + line.length() * 6.0) + 24.0
+		var sx: float = (ct * a.global_position).x
+		if sx - 24.0 * ct.get_scale().x < 6.0 or sx + (w - 24.0) * ct.get_scale().x > vw - 6.0:
+			continue
+		a.say(line, 3.0)
+		said += 1
 func _run() -> void:
 	await wait(0.6)
 	main.start_screen.enter()
@@ -122,7 +140,7 @@ func _run() -> void:
 	pl.outfit = {"hair": "hair_bob_pink", "top": "top_eveningdress_red", "shoes": "shoes_boots_black", "back": "wings_angel_white_f", "bubble": "bubble_vip"}
 	pl.refresh()
 	await _people(10, pl.position.x - 260, pl.position.x + 260, true)
-	pl.say("ย่านหรู VIP ✨", 3.0)
+	pl.say("ย่านหรู VIP", 3.0)
 	await wait(0.8)
 	await _shot("vip")
 	print("POSTERSHOTS DONE")
