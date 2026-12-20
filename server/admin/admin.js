@@ -479,7 +479,7 @@ async function loadTopup() {
   if (!d.ok) return;
   const c = d.cfg || {};
   const st = $('#tu-state'), tg = $('#tu-toggle');
-  const why = !d.has_key ? 'ใส่คีย์ Thunder ก่อน' : !(c.number || c.promptpay) ? 'ใส่บัญชีรับเงินก่อน' : '';
+  const why = !d.has_key ? 'ใส่คีย์ Thunder ก่อน' : !c.promptpay ? 'ใส่พร้อมเพย์ก่อน (ใช้สร้าง QR)' : '';
   st.className = 'pill ' + (d.open ? 'good' : 'warn');
   st.innerHTML = d.open ? '<i>เปิดให้เติมอยู่</i>' : c.on ? `<i>ยังเปิดไม่ได้</i> ${esc(why)}` : '<i>ปิดอยู่</i>' + (why ? ' ' + esc(why) : '');
   tg.hidden = false;
@@ -490,8 +490,11 @@ async function loadTopup() {
   // the form: not while the owner is typing in it
   if (!tuDirty && !$('#tu-form').contains(document.activeElement)) {
     $('#tu-bank').value = c.bank || ''; $('#tu-number').value = c.number || ''; $('#tu-name').value = c.name || ''; $('#tu-pp').value = c.promptpay || '';
-    $('#tu-save').textContent = c.number || c.promptpay ? 'บันทึกการแก้ไข' : 'บันทึกบัญชี';
+    $('#tu-save').textContent = c.promptpay ? 'บันทึกการแก้ไข' : 'บันทึกบัญชี';
   }
+  // the QR the players scan, without an amount: the owner scans it once with their bank app to see the right name
+  $('#tu-qr').hidden = !Array.isArray(d.preview);
+  if (Array.isArray(d.preview)) drawQr($('#tu-qr-c'), d.preview);
   const tile = (n, label, icon) => `<div class="tile">${icon ? `<img src="img/${icon}.png" alt="">` : ''}<div class="n">${n}</div><div class="l">${label}</div></div>`;
   const t = d.today || {}, a = d.all || {};
   $('#tu-tiles').innerHTML = tile(baht(t.satang), `บาท วันนี้ (${num(t.n)} สลิป)`, 'gold') + tile(baht(a.satang), `บาท ทั้งหมด (${num(a.n)} สลิป)`, 'gold')
@@ -508,6 +511,15 @@ async function loadTopup() {
     <td class="num">${r.satang === null || r.satang === undefined ? '-' : baht(r.satang)}</td><td>${r.ref ? '<code>' + esc(r.ref) + '</code>' : '-'}</td></tr>`).join('')
     || '<tr><td colspan="5" class="small">ไม่มี</td></tr>';
 }
+// the QR's squares (rows of 0/1 from the server) black on white, with the white edge of 4 squares scanners need
+function drawQr(cv, rows) {
+  const n = rows.length, px = 6, w = (n + 8) * px;
+  cv.width = w; cv.height = w;
+  const g = cv.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, w, w);
+  g.fillStyle = '#000';
+  rows.forEach((r, y) => { for (let x = 0; x < r.length; x++) if (r[x] === '1') g.fillRect((x + 4) * px, (y + 4) * px, px, px); });
+}
 async function topupPost(body, btn) {
   if (btn) btn.disabled = true;
   try { return await api('/api/admin/topup', { method: 'POST', body: JSON.stringify(body) }); }
@@ -518,15 +530,17 @@ $('#tu-form').oninput = () => { tuDirty = true; $('#tu-form-msg').textContent = 
 $('#tu-form').onsubmit = async e => {
   e.preventDefault();
   const to = { bank: $('#tu-bank').value.trim(), number: $('#tu-number').value.trim(), name: $('#tu-name').value.trim(), promptpay: $('#tu-pp').value.trim() };
-  if (!to.number && !to.promptpay) { $('#tu-form-msg').textContent = 'ใส่เลขบัญชี หรือพร้อมเพย์อย่างน้อยหนึ่งอย่าง'; $('#tu-form-msg').className = 'small bad'; return; }
+  const no = t => { $('#tu-form-msg').textContent = t; $('#tu-form-msg').className = 'small bad'; };
+  if (!to.promptpay) return no('ใส่พร้อมเพย์ ระบบใช้สร้าง QR ให้ผู้เล่นสแกนจ่าย');
+  if (!to.name) return no('ใส่ชื่อบัญชี ผู้เล่นจะได้เช็กก่อนจ่าย');
   const d = await topupPost({ to }, $('#tu-save'));
   const m = $('#tu-form-msg');
-  if (d.ok) { tuDirty = false; m.textContent = 'บันทึกแล้ว ผู้เล่นจะเห็นบัญชีนี้ในหน้าเติมโกลด์'; m.className = 'small good'; toast('บันทึกบัญชีรับเงินแล้ว'); loadTopup(); }
+  if (d.ok) { tuDirty = false; m.textContent = 'บันทึกแล้ว ลองสแกน QR ตัวอย่างด้านล่างว่าขึ้นชื่อถูก'; m.className = 'small good'; toast('บันทึกบัญชีรับเงินแล้ว'); loadTopup(); }
   else { m.textContent = d.msg || 'บันทึกไม่สำเร็จ'; m.className = 'small bad'; }
 };
 $('#tu-toggle').onclick = async e => {
   const on = e.target.dataset.to === 'on';
-  if (!confirm(on ? 'เปิดให้ผู้เล่นเติมโกลด์ด้วยสลิปเลยไหม?\nเช็กว่าบัญชีนี้เพิ่มไว้ในหน้า Thunder แล้ว' : 'ปิดการเติมโกลด์ไหม? ผู้เล่นจะส่งสลิปไม่ได้จนกว่าจะเปิดอีกครั้ง')) return;
+  if (!confirm(on ? 'เปิดให้ผู้เล่นเติมโกลด์เลยไหม?\nเช็กว่าสแกน QR ตัวอย่างแล้วขึ้นชื่อถูก และบัญชีนี้เพิ่มไว้ในหน้า Thunder แล้ว' : 'ปิดการเติมโกลด์ไหม? ผู้เล่นจะส่งสลิปไม่ได้จนกว่าจะเปิดอีกครั้ง')) return;
   const d = await topupPost({ on }, e.target);
   toast(d.ok ? (on ? 'เปิดให้เติมแล้ว' : 'ปิดการเติมแล้ว') : (d.msg || 'ทำไม่สำเร็จ'));
   loadTopup();

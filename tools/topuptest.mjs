@@ -69,6 +69,30 @@ globalThis.fetch = async (u, opt = {}) => {
       sender: { bank: { short: 'SCB' }, account: { name: { th: 'นาย ทดสอบ ผู้โอน' } } }, receiver: {} } } }));
 };
 const send = async (who, img) => (await call(who, 'POST', '/api/topup', { img }));
+// PromptPay text from the promptpay-qr package (npm), the bank apps' format
+const REF = {
+  '0812345678|99': '00020101021229370016A000000677010111011300668123456785802TH5303764540599.0063047551',
+  '0812345678|': '00020101021129370016A000000677010111011300668123456785802TH530376463045D82',
+  '1234567890123|29.5': '00020101021229370016A000000677010111021312345678901235802TH5303764540529.506304168F',
+  '123456789012345|1': '00020101021229390016A00000067701011103151234567890123455802TH530376454041.0063042142',
+};
+for (const [k, want] of Object.entries(REF)) {
+  const [id, b] = k.split('|');
+  ok(W.promptpayPayload(id, b ? Number(b) : null) === want, 'PromptPay text for ' + k);
+}
+// read a QR back from its squares (jsQR when it is there, a scratch tool; else only check the shape)
+let jsQR = null;
+try { jsQR = (await import(process.env.JSQR || 'jsqr')).default; } catch {}
+const scans = (rows, want) => {
+  const n = rows.length;
+  if (!(n >= 21 && (n - 17) % 4 === 0 && rows.every(x => x.length === n && /^[01]+$/.test(x)))) return false;
+  if (!jsQR) return true;
+  const px = 4, m = 4, w = (n + 2 * m) * px, data = new Uint8ClampedArray(w * w * 4).fill(255);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (rows[y][x] === '1')
+    for (let dy = 0; dy < px; dy++) for (let dx = 0; dx < px; dx++) { const i = (((y + m) * px + dy) * w + (x + m) * px + dx) * 4; data[i] = data[i + 1] = data[i + 2] = 0; }
+  const c = jsQR(data, w, w);
+  return !!c && c.data === want;
+};
 
 // ---- closed until the team sets it up
 let r = await call('A', 'GET', '/api/topup');
@@ -79,17 +103,44 @@ r = await call('Dev', 'POST', '/api/admin/topup', { on: true });
 ok(r.code === 400 && /คีย์/.test(r.d.msg), 'cannot switch on without a Thunder key');
 await call('Dev', 'POST', '/api/admin/thunder', { key: KEY });
 r = await call('Dev', 'POST', '/api/admin/topup', { on: true });
-ok(r.code === 400 && /บัญชี/.test(r.d.msg), 'cannot switch on without an account to pay into');
+ok(r.code === 400 && /พร้อมเพย์/.test(r.d.msg), 'cannot switch on without a PromptPay to make the QR from');
 r = await call('A', 'POST', '/api/admin/topup', { on: true });
 ok(r.code === 403, 'a player cannot open the top-up admin');
-r = await call('Dev', 'POST', '/api/admin/topup', { to: { bank: 'กสิกรไทย', number: '123-4-56789-0', name: '', promptpay: '' } });
+r = await call('Dev', 'POST', '/api/admin/topup', { to: { bank: 'กสิกรไทย', number: '123-4-56789-0', name: 'ร้าน ไลฟ์ซิตี้', promptpay: '' } });
+ok(r.code === 400 && /พร้อมเพย์/.test(r.d.msg), 'a bank account alone is not enough: PromptPay makes the QR');
+r = await call('Dev', 'POST', '/api/admin/topup', { to: { bank: 'กสิกรไทย', number: '123-4-56789-0', name: '', promptpay: '0812345678' } });
 ok(r.code === 400 && /ชื่อ/.test(r.d.msg), 'an account needs its name');
+r = await call('Dev', 'POST', '/api/admin/topup', { to: { bank: '', number: '', name: 'x', promptpay: '08123' } });
+ok(r.code === 400 && /10 หลัก/.test(r.d.msg), 'PromptPay of the wrong length: refused');
+r = await call('Dev', 'GET', '/api/admin/topup');
+ok(r.d.ok && r.d.preview === null, 'no PromptPay yet: no preview QR');
 r = await call('Dev', 'POST', '/api/admin/topup', { to: { bank: 'กสิกรไทย', number: '123-4-56789-0 <b>', name: 'ร้าน ไลฟ์ซิตี้', promptpay: '0812345678' } });
 ok(r.d.ok && r.d.cfg.number === '123-4-56789-0' && r.d.cfg.promptpay === '0812345678', 'account saved (only digits and dashes kept)');
+r = await call('Dev', 'GET', '/api/admin/topup');
+ok(r.d.ok && Array.isArray(r.d.preview) && scans(r.d.preview, W.promptpayPayload('0812345678', null)), 'back office: a preview QR without an amount, to scan for the name');
+r = await call('A', 'GET', '/api/topup/qr?baht=99');
+ok(r.code === 403 && r.d.code === 'closed', 'QR: refused while switched off');
 r = await call('Dev', 'POST', '/api/admin/topup', { on: true });
 ok(r.d.ok && r.d.open === true, 'switched on');
 r = await call('A', 'GET', '/api/topup');
 ok(r.d.open && r.d.number === '123-4-56789-0' && r.d.name === 'ร้าน ไลฟ์ซิตี้' && r.d.vip_pass === 99 && !r.text.includes(KEY) && r.d.guest === false, 'player sees where to transfer (no key)');
+ok(Array.isArray(r.d.amounts) && r.d.amounts.includes(99) && r.d.amounts.every(n => Number.isInteger(n) && n > 0), 'player gets the amounts to pick from');
+// the QR: PromptPay with the amount inside, made by the server
+r = await call('A', 'GET', '/api/topup/qr?baht=99');
+ok(r.d.ok && r.d.baht === 99 && r.d.payload === REF['0812345678|99'] && r.d.name === 'ร้าน ไลฟ์ซิตี้', 'QR for 99 baht: the right PromptPay text');
+ok(scans(r.d.rows, r.d.payload), 'QR squares scan back to the same text');
+for (const q of ['0', '-5', '10001', '9.5', 'abc', '']) {
+  r = await call('A', 'GET', '/api/topup/qr?baht=' + q);
+  ok(r.code === 400 && r.d.code === 'amount', 'QR for "' + q + '" baht: refused');
+}
+r = await call('A', 'GET', '/api/topup/qr?baht=any');
+ok(r.d.ok && r.d.baht === 0 && r.d.payload === W.promptpayPayload('0812345678', null) && scans(r.d.rows, r.d.payload), 'QR without an amount (the player types it in the bank app)');
+r = await call('A', 'GET', '/api/topup/qr?baht=10000');
+ok(r.d.ok && scans(r.d.rows, W.promptpayPayload('0812345678', 10000)), 'QR for 10,000 baht (the top)');
+r = await call('G', 'GET', '/api/topup/qr?baht=99');
+ok(r.code === 403 && r.d.code === 'GUEST', 'QR: a guest is told to link Google first');
+r = await call('', 'GET', '/api/topup/qr?baht=99');
+ok(r.code === 401, 'QR: not signed in: refused');
 // a guest account (no Google): real money could be lost with the browser's data, so Google first
 r = await call('G', 'GET', '/api/topup');
 ok(r.d.open && r.d.guest === true, 'a guest is told to link Google first');
@@ -234,5 +285,6 @@ ok(r.d.history.length === 2 && r.d.history[0].gold === 250, "player sees their o
 await call('Dev', 'POST', '/api/admin/topup', { on: false });
 r = await send('A', jpg('good99'));
 ok(r.code === 403 && r.d.code === 'closed', 'switched off: refused');
+console.log(jsQR ? 'QR squares read back with jsQR' : 'jsQR not found: QR squares only checked for shape (set JSQR to its path to read them back)');
 console.log(bad ? 'TOPUPTEST FAIL (' + bad + ')' : 'TOPUPTEST PASS');
 process.exit(bad ? 1 : 0);

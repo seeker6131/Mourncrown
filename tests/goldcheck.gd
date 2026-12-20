@@ -130,5 +130,52 @@ func _run() -> void:
 	h.close_panels()
 	Game.set_price_over({}, 3.0)
 	ok(Game.item_price(coin_top).cur == "coins", "back to the game's own table")
+	# the QR (the server makes it: here a small made-up one) drawn black on white with a white edge of 4 squares
+	var rows := []
+	for y in 21:
+		var line := ""
+		for x in 21:
+			line += "1" if (x + y) % 3 == 0 else "0"
+		rows.append(line)
+	var img: Image = h.qr_image(rows, 3)
+	ok(img.get_width() == (21 + 8) * 3 and img.get_height() == img.get_width(), "QR picture: 21 squares + white edge, 3 px a square (%d)" % img.get_width())
+	var right := true
+	for y in 21:
+		for x in 21:
+			var dark: bool = img.get_pixel((x + 4) * 3 + 1, (y + 4) * 3 + 1).r < 0.5
+			right = right and dark == (rows[y][x] == "1")
+	ok(right, "every square in its place")
+	ok(img.get_pixel(5, 5) == Color.WHITE and img.get_pixel(img.get_width() - 2, img.get_height() - 2) == Color.WHITE, "white edge around it")
+	# the QR part of the window: the picked amount, the QR, the account name to check in the bank app
+	h._tu_info = {"ok": true, "open": true, "name": "ร้าน ไลฟ์ซิตี้", "amounts": [29, 99]}
+	h._tu_amt = 99
+	h._tu_qr = {99: {"payload": "x", "rows": rows, "tex": ImageTexture.create_from_image(h.qr_image(rows, 1))}}
+	var vb := VBoxContainer.new()
+	h.add_child(vb)
+	h._topup_qr_view(vb)
+	await wait(0.2)
+	var qr: TextureRect = vb.find_child("TopupQR", true, false)
+	ok(qr != null and qr.texture != null and qr.size.x >= 170 and qr.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST, "QR shown big and sharp (%s)" % (qr.size if qr else Vector2.ZERO))
+	var all := " ".join(texts(vb))
+	ok("จ่าย 99 บาท ได้ 99 โกลด์" in all and "ร้าน ไลฟ์ซิตี้" in all, "says the amount, the gold and the name to check")
+	vb.queue_free()
+	h._tu_amt = 0
+	h._tu_qr = {}
+	vb = VBoxContainer.new()
+	h.add_child(vb)
+	h._topup_qr_view(vb)
+	await wait(0.1)
+	ok("กำลังสร้าง QR" in " ".join(texts(vb)), "another amount: waits for its QR (no amount inside, typed in the bank app)")
+	vb.queue_free()
+	h._tu_qr = {0: {"err": "สร้าง QR ไม่สำเร็จ"}}
+	vb = VBoxContainer.new()
+	h.add_child(vb)
+	h._topup_qr_view(vb)
+	await wait(0.1)
+	ok("ลองใหม่" in " ".join(texts(vb)), "a QR that failed: try again")
+	vb.queue_free()
+	h._tu_qr = {}
+	h._tu_info = {}
+	h._tu_amt = -1
 	print("GOLDCHECK %s" % ("PASS" if bad == 0 else "FAIL %d" % bad))
 	get_tree().quit()

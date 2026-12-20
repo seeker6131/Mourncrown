@@ -435,12 +435,24 @@ func _fetch_clothes() -> void:
 	if r.code == 200 and typeof(r.data.get("over")) == TYPE_DICTIONARY:
 		Game.set_price_over(r.data.over, float(r.data.get("v", 0)))
 
-## top-ups: where to transfer, the rate and my last top-ups {ok, open, bank, number, name, promptpay, vip_pass, history}
+## top-ups: where to transfer, the rate and my last top-ups {ok, open, guest, bank, number, name, promptpay, amounts, vip_pass, history}
 func topup_info() -> Dictionary:
 	if not online():
 		return {"ok": false, "open": false}
 	var r := await _request("/api/topup", HTTPClient.METHOD_GET)
 	return r.data if r.code == 200 and r.data.get("ok", false) else {"ok": false, "open": false, "net": r.code == 0}
+
+## the PromptPay QR to pay baht (0 = no amount, the player types it in the bank app), made by the server from the
+## game's own account: {ok, baht, name, payload, rows (one string of 0/1 a row)} or {ok: false, code, msg}
+func topup_qr(baht: int) -> Dictionary:
+	if not online():
+		return {"ok": false, "msg": "ไม่ได้เชื่อมต่อเซิร์ฟเวอร์"}
+	var r := await _request("/api/topup/qr?baht=%s" % ("any" if baht <= 0 else str(baht)), HTTPClient.METHOD_GET)
+	if r.code == 0:
+		return {"ok": false, "msg": "สร้าง QR ไม่สำเร็จ เน็ตหลุดหรือเปล่า"}
+	if not r.data.has("ok"):
+		return {"ok": false, "msg": "สร้าง QR ไม่สำเร็จ"}
+	return r.data
 
 ## a slip's picture (base64 JPEG) for the server to check: {ok, gold_added, gold, baht} or {ok: false, code, msg}.
 ## The gold itself arrives with the state (asked for right after)

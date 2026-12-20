@@ -128,6 +128,27 @@ static func close_pick() -> void:
 	if can_pick_image():
 		JavaScriptBridge.get_interface("clPickImage").close()
 
+# ---------------------------------------------------------------- a picture for the player to keep (the top-up QR)
+
+## the page can show a picture to save (window.clSaveImage in server/web_head.html)
+static func can_save_image() -> bool:
+	return OS.has_feature("web") and JavaScriptBridge.get_interface("clSaveImage") != null
+
+## show the PNG over the game with the browser's own ways to keep it: a long press on the picture (phones put it in
+## the photos, where a bank app can scan it from), a "save" button (share sheet on a phone, a download on a PC)
+static func save_image(png: PackedByteArray, file_name: String, caption: String) -> void:
+	if not can_save_image():
+		return
+	var o: JavaScriptObject = JavaScriptBridge.create_object("Object")
+	o.b64 = Marshalls.raw_to_base64(png)
+	o.name = file_name
+	o.caption = caption
+	JavaScriptBridge.get_interface("clSaveImage").open(o)
+
+static func close_save() -> void:
+	if can_save_image():
+		JavaScriptBridge.get_interface("clSaveImage").close()
+
 ## what the page knows that the game does not: the game's version, the browser window, the screen's pixel ratio,
 ## and the last errors of this visit (seconds ago, text). {} outside the browser
 static func page_info() -> Dictionary:

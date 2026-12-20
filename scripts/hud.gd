@@ -931,6 +931,28 @@ func _refresh_sheet_now() -> void:
 	_sheet_builder.call(_sheet_rows)
 	await get_tree().process_frame
 	_sheet_scroll.scroll_vertical = keep
+	if _sheet_show != "":
+		var n := _sheet_rows.find_child(_sheet_show, true, false) as Control
+		var top := _sheet_show_top
+		_sheet_show = ""
+		if n:
+			var y := 0.0               # where it sits in the list (its own boxes' positions, not the screen's)
+			var c: Control = n
+			while c and c != _sheet_rows:
+				y += c.position.y
+				c = c.get_parent() as Control
+			var view := _sheet_scroll.size.y
+			if top:
+				_sheet_scroll.scroll_vertical = int(y) - 2
+			elif y + n.size.y > keep + view or y < keep:
+				_sheet_scroll.scroll_vertical = int(y + n.size.y - view + 6)
+
+## after the next rebuild of the sheet, scroll so the node of this name is in view (top: at the top of the window)
+var _sheet_show := ""
+var _sheet_show_top := true
+func sheet_show(node_name: String, top := true) -> void:
+	_sheet_show = node_name
+	_sheet_show_top = top
 
 ## one row: icon, text, then buttons [[text, callable, enabled], ...]
 func _row(box: Control, icon: Texture2D, text: String, buttons := []) -> HBoxContainer:
@@ -1786,6 +1808,8 @@ var _tu_busy := false      # a slip is with the server (it asks the slip checker
 var _tu_msg := ""
 var _tu_ok := false
 var _tu_copied := ""       # which line was just copied (its button says so)
+var _tu_amt := -1          # the amount picked (baht = gold); 0 = another amount (a QR without one); -1 = not yet
+var _tu_qr := {}           # amount -> {busy} / {err} / {payload, rows, tex}: the QR the server made for it
 
 ## gold = real money: the player transfers to the game's account and sends the slip's picture. The server checks the
 ## slip with the bank-slip service and adds the gold itself (1 baht = 1 gold); the game never decides the amount
@@ -1796,6 +1820,7 @@ func open_topup() -> void:
 	_tu_copied = ""
 	if not _tu_busy:
 		_tu_info = {}
+		_tu_qr = {}            # made again: the team may have changed the account meanwhile
 	open_sheet("เติมโกลด์", _build_topup)
 	if Net.online() and not _tu_busy:
 		_load_topup()
@@ -1803,6 +1828,8 @@ func open_topup() -> void:
 func _load_topup() -> void:
 	var d: Dictionary = await Net.topup_info()
 	_tu_info = d if d.get("ok", false) else {"ok": false, "open": false, "net": d.get("net", false)}
+	if _tu_info.get("open", false) and not _tu_info.get("guest", false) and _tu_amt >= 0:    # the amount picked before
+		_topup_qr_load(_tu_amt)
 	if sheet.visible and _sheet_title.text == "เติมโกลด์":
 		refresh_sheet()
 
@@ -1834,19 +1861,30 @@ func _build_topup(box: Control) -> void:
 		box.add_child(lg)
 		_topup_history(box)
 		return
-	_header(box, "1. โอนเงินเข้าบัญชีนี้")
-	var bank := str(_tu_info.get("bank", ""))
-	var number := str(_tu_info.get("number", ""))
-	var pp := str(_tu_info.get("promptpay", ""))
-	if number != "":
-		_topup_copy_row(box, "%s\n%s" % [bank if bank != "" else "เลขบัญชี", number], number, "acc")
-	if pp != "":
-		_topup_copy_row(box, "พร้อมเพย์\n%s" % pp, pp, "pp")
-	if str(_tu_info.get("name", "")) != "":
-		_note(box, "ชื่อบัญชี: %s" % _tu_info.get("name", ""))
-	_note(box, "โอนกี่บาทก็ได้ ได้โกลด์เท่ากับยอดที่โอน (1 บาท = 1 โกลด์ เศษสตางค์ไม่นับ)")
-	_header(box, "2. ส่งรูปสลิป")
-	_note(box, "ใช้รูปสลิปจากแอปธนาคารที่เห็น QR ชัดๆ ส่งภายใน 3 วันหลังโอน ระบบตรวจกับธนาคารแล้วเพิ่มโกลด์ให้ทันที")
+	_header(box, "1. เลือกยอดเติม (1 บาท = 1 โกลด์)")
+	var chips := HFlowContainer.new()
+	chips.name = "TopupAmounts"
+	chips.custom_minimum_size.x = 290
+	chips.add_theme_constant_override("h_separation", 4)
+	chips.add_theme_constant_override("v_separation", 4)
+	var amts: Array = _tu_info.get("amounts", [])
+	for a in amts + [0]:
+		var n := int(a)
+		var b := _text_button("ยอดอื่น" if n == 0 else "%s บาท" % Game.comma(n), _topup_amount.bind(n))
+		b.theme_type_variation = "SmallButton"
+		b.custom_minimum_size = Vector2(66, 32)       # a finger can hit it
+		b.set_meta("baht", n)
+		if n == _tu_amt:                              # the picked one in pink, like the other choices of the game
+			_pill_on(b)
+			b.set_meta("picked", true)
+		chips.add_child(b)
+	box.add_child(chips)
+	_header(box, "2. สแกนจ่ายด้วยแอปธนาคาร")
+	box.get_child(box.get_child_count() - 1).name = "TopupStep2"
+	_topup_qr_view(box)
+	_header(box, "3. จ่ายแล้ว ส่งรูปสลิป")
+	box.get_child(box.get_child_count() - 1).name = "TopupStep3"
+	_note(box, "แนบรูปสลิปจากแอปธนาคาร (เห็น QR บนสลิปชัดๆ) ภายใน 3 วัน ระบบตรวจกับธนาคารแล้วเพิ่มโกลด์ให้ทันที")
 	if WebInput.can_pick_image():
 		var b := _text_button("กำลังตรวจสลิป..." if _tu_busy else "แนบรูปสลิป", _topup_pick)
 		b.name = "TopupPick"
@@ -1866,8 +1904,131 @@ func _build_topup(box: Control) -> void:
 		m.add_theme_color_override("font_color", Color("#2f8a5a") if _tu_ok else Color("#a8304a"))
 		box.add_child(m)
 	_note(box, "สลิปปลอม สลิปของคนอื่น หรือสลิปที่ใช้ไปแล้ว ระบบไม่รับ และอาจถูกระงับบัญชี", "#8a7f88")
-	_note(box, "โอนแล้วมีปัญหา แจ้งทีมงานพร้อมรูปสลิปได้ที่ ตั้งค่า > แจ้งปัญหา", "#8a7f88")
+	_note(box, "จ่ายแล้วมีปัญหา แจ้งทีมงานพร้อมรูปสลิปได้ที่ ตั้งค่า > แจ้งปัญหา", "#8a7f88")
+	var number := str(_tu_info.get("number", ""))
+	if number != "":
+		var bank := str(_tu_info.get("bank", ""))
+		_header(box, "หรือโอนเข้าบัญชีเอง")
+		_topup_copy_row(box, "%s\n%s" % [bank if bank != "" else "เลขบัญชี", number], number, "acc")
+		_note(box, "โอนกี่บาทก็ได้ ได้โกลด์เท่ายอดที่โอน (เศษสตางค์ไม่นับ) แล้วส่งรูปสลิปแบบเดียวกัน", "#8a7f88")
 	_topup_history(box)
+
+func _topup_amount(n: int) -> void:
+	Sfx.play("tap")
+	if _tu_amt != n:
+		_tu_amt = n
+		_topup_qr_load(n)
+	sheet_show("TopupStep2")          # the QR right in view (tapped again: back to it)
+	refresh_sheet()
+
+## ask the server for the QR of this amount (once; a failed one is asked again)
+func _topup_qr_load(n: int) -> void:
+	var q: Dictionary = _tu_qr.get(n, {})
+	if q.has("busy") or q.has("tex"):
+		return
+	_tu_qr[n] = {"busy": true}
+	var r: Dictionary = await Net.topup_qr(n)
+	var rows = r.get("rows")
+	if r.get("ok", false) and rows is Array and (rows as Array).size() >= 21:
+		var img := qr_image(rows, 1)
+		_tu_qr[n] = {"payload": str(r.get("payload", "")), "rows": rows, "tex": ImageTexture.create_from_image(img)}
+	else:
+		_tu_qr[n] = {"err": str(r.get("msg", "สร้าง QR ไม่สำเร็จ"))}
+		var code := str(r.get("code", ""))
+		if code == "closed":
+			_tu_info["open"] = false
+		elif code == "GUEST":
+			_tu_info["guest"] = true
+	if sheet.visible and _sheet_title.text == "เติมโกลด์":
+		refresh_sheet()
+
+## the QR's squares as a picture: black on white with the white edge of 4 squares around that scanners need,
+## px pixels a square. The squares are data from the server (a PromptPay payment), not art
+static func qr_image(rows: Array, px: int) -> Image:
+	var n := rows.size()
+	var w := (n + 8) * px
+	var img := Image.create_empty(w, w, false, Image.FORMAT_RGB8)
+	img.fill(Color.WHITE)
+	for y in n:
+		var line := str(rows[y])
+		for x in mini(n, line.length()):
+			if line[x] == "1":
+				img.fill_rect(Rect2i((x + 4) * px, (y + 4) * px, px, px), Color.BLACK)
+	return img
+
+func _topup_qr_view(box: Control) -> void:
+	var n := _tu_amt
+	if n < 0:
+		_note(box, "เลือกยอดก่อน ระบบจะสร้าง QR พร้อมเพย์ที่มียอดนี้ให้สแกนจ่าย", "#8a7f88")
+		return
+	var q: Dictionary = _tu_qr.get(n, {})
+	if q.has("err"):
+		_note(box, str(q.err), "#a8304a")
+		var again := _text_button("ลองใหม่", func(): _tu_qr.erase(n); _topup_qr_load(n); refresh_sheet())
+		again.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		box.add_child(again)
+		return
+	var cap := Label.new()
+	cap.name = "TopupQrCaption"
+	cap.text = "สแกนแล้วใส่ยอดเองในแอปธนาคาร ได้โกลด์เท่ายอดที่โอน" if n == 0 else "จ่าย %s บาท ได้ %s โกลด์" % [Game.comma(n), Game.comma(n)]
+	cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cap.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	cap.custom_minimum_size.x = 290
+	cap.add_theme_color_override("font_color", Color("#8a5a00"))
+	box.add_child(cap)
+	# the QR on a white card, big and pixel-sharp: a phone camera reads it off a PC screen as well
+	var frame := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color.WHITE
+	sb.border_color = Color("#e6b74a")
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(6)
+	sb.set_content_margin_all(2)
+	frame.add_theme_stylebox_override("panel", sb)
+	frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var t := TextureRect.new()
+	t.name = "TopupQR"
+	t.custom_minimum_size = Vector2(176, 176)
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	if q.has("tex"):
+		t.texture = q.tex
+		t.set_meta("payload", q.payload)
+	else:
+		var wait := Label.new()
+		wait.text = "กำลังสร้าง QR..."
+		wait.add_theme_color_override("font_color", Color("#8a7f88"))
+		wait.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+		wait.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		wait.grow_vertical = Control.GROW_DIRECTION_BOTH
+		t.add_child(wait)
+	frame.add_child(t)
+	box.add_child(frame)
+	if str(_tu_info.get("name", "")) != "":
+		_note(box, "ชื่อบัญชีที่ต้องขึ้นในแอปธนาคาร: %s" % _tu_info.get("name", ""))
+	if not q.has("tex"):
+		return
+	if WebInput.can_save_image():
+		var sv := _text_button("บันทึกรูป QR", _topup_save_qr)
+		sv.name = "TopupSaveQR"
+		sv.custom_minimum_size = Vector2(170, 34)
+		sv.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		box.add_child(sv)
+		_note(box, "เล่นบนมือถือ: กดบันทึกรูป QR แล้วเปิดแอปธนาคาร เลือกสแกนจากรูปภาพในเครื่อง\nเล่นบนคอม: ใช้แอปธนาคารในมือถือสแกน QR บนจอได้เลย", "#6b5a3a")
+	else:
+		_note(box, "ใช้แอปธนาคารในมือถือสแกน QR บนจอได้เลย", "#6b5a3a")
+
+## the QR as a big sharp PNG for the page to show with the browser's ways to keep it (scripts/web_input.gd)
+func _topup_save_qr() -> void:
+	var q: Dictionary = _tu_qr.get(_tu_amt, {})
+	if not q.has("rows"):
+		return
+	Sfx.play("tap")
+	var png := qr_image(q.rows, 10).save_png_to_buffer()
+	var cap := "QR พร้อมเพย์ จ่ายให้ %s" % _tu_info.get("name", "")
+	cap += "  (ใส่ยอดเองในแอปธนาคาร)" if _tu_amt == 0 else "  %s บาท = %s โกลด์" % [Game.comma(_tu_amt), Game.comma(_tu_amt)]
+	WebInput.save_image(png, "lifecity-qr-%s.png" % ("any" if _tu_amt == 0 else str(_tu_amt)), cap)
 
 ## the gold the player has, and what it is for
 func _topup_card(box: Control) -> void:
@@ -1948,6 +2109,7 @@ func _topup_send(b64: String) -> void:
 			_tu_info["open"] = false
 		if str(r.get("code", "")) == "GUEST":
 			_tu_info["guest"] = true
+	sheet_show("TopupMsg", false)     # what came of the slip, in view
 	refresh_sheet()
 
 func _topup_history(box: Control) -> void:

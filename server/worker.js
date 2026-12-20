@@ -11,6 +11,7 @@
 // Bindings: WEB (KV), DB (D1), ZONE (Durable Object class Zone), GOOGLE_CLIENT_ID (text)
 
 import * as E from './econ.js';
+import qrcode from './qrcode.js';
 
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', json: 'application/json; charset=utf-8', png: 'image/png', webp: 'image/webp', jpg: 'image/jpeg', wasm: 'application/wasm', pck: 'application/octet-stream', ico: 'image/x-icon', webmanifest: 'application/manifest+json', txt: 'text/plain; charset=utf-8', woff: 'font/woff', css: 'text/css; charset=utf-8' };
 const typeOf = k => TYPES[(k.split('.').pop() || '').toLowerCase()] || 'application/octet-stream';
@@ -578,7 +579,44 @@ async function topupCfg(env) {
 // open = switched on in the back office, a Thunder key is set and the game has an account to pay into
 async function topupOpen(env, c) {
   const k = await thunderKey(env);
-  return { open: !!(c.on && k && k.key && (c.number || c.promptpay)), key: k && k.key ? k.key : '' };
+  return { open: !!(c.on && k && k.key && c.promptpay), key: k && k.key ? k.key : '' };
+}
+
+// ---- the QR the player scans to pay: Thai PromptPay (EMVCo), the amount inside so nobody types it wrong
+// id: a phone number (10 digits), a national ID or tax number (13) or an e-wallet (15). baht: null = no amount
+export function promptpayPayload(id, baht) {
+  const f = (tag, v) => tag + String(v.length).padStart(2, '0') + v;
+  const acc = id.length === 10 ? f('01', ('0066' + id.slice(1)).slice(-13)) : id.length === 13 ? f('02', id) : f('03', id);
+  let s = f('00', '01') + f('01', baht ? '12' : '11') + f('29', f('00', 'A000000677010111') + acc) + f('58', 'TH') + f('53', '764')
+    + (baht ? f('54', Number(baht).toFixed(2)) : '') + '6304';
+  let crc = 0xffff;                       // CRC-16/CCITT-FALSE over everything up to and with "6304"
+  for (let i = 0; i < s.length; i++) {
+    crc ^= s.charCodeAt(i) << 8;
+    for (let b = 0; b < 8; b++) crc = crc & 0x8000 ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff;
+  }
+  return s + crc.toString(16).toUpperCase().padStart(4, '0');
+}
+// the QR's squares, one string of 0/1 a row (the game and the back office draw them, with a white edge around)
+export function qrRows(text) {
+  const q = qrcode(0, 'M');
+  q.addData(text);
+  q.make();
+  const n = q.getModuleCount(), rows = [];
+  for (let y = 0; y < n; y++) { let r = ''; for (let x = 0; x < n; x++) r += q.isDark(y, x) ? '1' : '0'; rows.push(r); }
+  return rows;
+}
+const TOPUP_AMOUNTS = [29, 49, 99, 199, 299, 499, 999];     // the choices in the game (baht = gold)
+const TOPUP_QR_MAX = 10000;
+async function topupQr(env, acc, url) {
+  const c = await topupCfg(env);
+  const o = await topupOpen(env, c);
+  if (!o.open) return json({ ok: false, code: 'closed', msg: TOPUP_MSG.closed }, 403);
+  if (!(await linkedGoogle(env, acc.id))) return json({ ok: false, code: 'GUEST', msg: TOPUP_MSG.GUEST }, 403);
+  // baht=any: a QR without an amount, the player types it in the bank app (gold = what the slip says)
+  const raw = url.searchParams.get('baht'), baht = raw === 'any' ? 0 : Number(raw);
+  if (raw !== 'any' && (!Number.isInteger(baht) || baht < 1 || baht > TOPUP_QR_MAX)) return json({ ok: false, code: 'amount', msg: 'ยอดเติมไม่ถูกต้อง' }, 400);
+  const payload = promptpayPayload(c.promptpay, baht || null);
+  return json({ ok: true, baht, name: c.name, payload, rows: qrRows(payload) });
 }
 async function topupTry(env, uid, img, code, asked, ref = null, satang = null) {
   await env.DB.prepare('INSERT INTO topup_tries (at, account, img, code, msg, ref, satang, asked) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
@@ -591,7 +629,8 @@ async function topupInfo(env, acc) {
   const o = await topupOpen(env, c);
   const history = (await env.DB.prepare('SELECT at, satang, gold, (ref LIKE \'team:%\') AS team, note FROM topups WHERE account = ? ORDER BY at DESC LIMIT 10').bind(acc.id).all()).results || [];
   const guest = !(await linkedGoogle(env, acc.id));
-  return json({ ok: true, open: o.open, guest, bank: c.bank, number: c.number, name: c.name, promptpay: c.promptpay, rate: 1, vip_pass: E.K.VIP_PASS_GOLD, history });
+  return json({ ok: true, open: o.open, guest, bank: c.bank, number: c.number, name: c.name, promptpay: c.promptpay, amounts: TOPUP_AMOUNTS,
+    rate: 1, vip_pass: E.K.VIP_PASS_GOLD, history });
 }
 async function topupSlip(req, env, acc) {
   const DB = env.DB, uid = acc.id, now = Date.now();
@@ -674,7 +713,8 @@ async function topupAdmin(req, env, acc) {
       const number = clip(t.number, 30).replace(/[^0-9-]/g, ''), promptpay = clip(t.promptpay, 20).replace(/[^0-9]/g, '');
       if (number && number.replace(/-/g, '').length < 6) return json({ ok: false, msg: 'เลขบัญชีสั้นเกินไป' }, 400);
       if (promptpay && ![10, 13, 15].includes(promptpay.length)) return json({ ok: false, msg: 'พร้อมเพย์ใช้เบอร์มือถือ 10 หลัก หรือเลขบัตร 13 หลัก' }, 400);
-      if ((number || promptpay) && !name) return json({ ok: false, msg: 'ใส่ชื่อบัญชีด้วย ผู้เล่นจะได้เช็กก่อนโอน' }, 400);
+      if (!promptpay) return json({ ok: false, msg: 'ใส่พร้อมเพย์ด้วย ระบบใช้สร้าง QR ให้ผู้เล่นสแกนจ่าย' }, 400);
+      if (!name) return json({ ok: false, msg: 'ใส่ชื่อบัญชีด้วย ผู้เล่นจะได้เช็กก่อนโอน' }, 400);
       Object.assign(c, { bank, number, name, promptpay, at: now, by: acc.id });
       await save(c);
       await addLog(env, 'news', 'ตั้งบัญชีรับเงินเติมโกลด์ใหม่', '', acc.id, null);
@@ -682,7 +722,7 @@ async function topupAdmin(req, env, acc) {
       if (b.on) {
         const k = await thunderKey(env);
         if (!k || !k.key) return json({ ok: false, msg: 'ใส่คีย์ Thunder ก่อน' }, 400);
-        if (!c.number && !c.promptpay) return json({ ok: false, msg: 'ใส่บัญชีรับเงินก่อน' }, 400);
+        if (!c.promptpay) return json({ ok: false, msg: 'ใส่พร้อมเพย์ก่อน (ใช้สร้าง QR)' }, 400);
       }
       c.on = b.on;
       await save(c);
@@ -715,8 +755,10 @@ async function topupAdmin(req, env, acc) {
   const tries = (await DB.prepare(`SELECT t.at, t.account, a.name, t.code, t.msg, t.ref, t.satang FROM topup_tries t LEFT JOIN accounts a ON a.id = t.account
     WHERE t.code != 'OK' ORDER BY t.at DESC LIMIT 60`).all()).results || [];
   const held = (await DB.prepare("SELECT COALESCE(SUM(json_extract(data, '$.gold')), 0) AS g FROM gstate WHERE account NOT IN (SELECT account FROM devs)").first()) || {};
+  // a QR without an amount for the team to scan with their own bank app: it must show the right name (no need to pay)
+  const preview = c.promptpay ? qrRows(promptpayPayload(c.promptpay, null)) : null;
   return json({ ok: true, cfg: { on: c.on, bank: c.bank, number: c.number, name: c.name, promptpay: c.promptpay, at: c.at },
-    open: o.open, has_key: !!o.key, today: await sum(day0), all: await sum(0), held: held.g || 0, list, tries });
+    open: o.open, has_key: !!o.key, preview, today: await sum(day0), all: await sum(0), held: held.g || 0, list, tries });
 }
 
 async function adminApi(req, env, url, acc) {
@@ -1345,6 +1387,7 @@ async function api(req, env, url) {
 
   // top-ups: where to transfer, my last top-ups; a slip's picture to check
   if (p === '/api/topup' && req.method === 'GET') return topupInfo(env, acc);
+  if (p === '/api/topup/qr' && req.method === 'GET') return topupQr(env, acc, url);
   if (p === '/api/topup' && req.method === 'POST') return topupSlip(req, env, acc);
   if (p === '/api/me' && req.method === 'GET') {
     const dev = acc.dev;

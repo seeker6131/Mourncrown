@@ -178,6 +178,10 @@ pre.raw { max-height: 320px; overflow: auto; font-size: 12px; background: var(--
 .tu-form input { min-height: 40px; }
 .tu-form .full { grid-column: 1 / -1; }
 .topup .btn, #tu-grant .btn { min-height: 40px; }
+.tu-qr { display: flex; gap: 12px; align-items: center; margin-top: 10px; padding: 10px; border: 1px dashed var(--line, #e3d3dc); border-radius: 10px; }
+.tu-qr canvas { width: 180px; height: 180px; flex: none; image-rendering: pixelated; background: #fff; }
+.tu-qr p { margin: 4px 0 0; }
+@media (max-width: 560px) { .tu-qr { flex-direction: column; text-align: center; } }
 #tu-form-msg.good { color: var(--good); } #tu-form-msg.bad { color: var(--bad); }
 #tu-grant input, #tu-grant select { min-height: 40px; }
 #tu-grant .grow { flex: 1 1 220px; min-width: 0; }

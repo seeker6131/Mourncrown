@@ -336,6 +336,91 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 })();
 </script>
+<style>
+/* the top-up QR to keep (scripts/hud.gd _topup_save_qr): over the game, the picture big (a long press keeps it on a
+   phone), a save button and a close. The card is .99 opaque: Chrome skips drawing the game under a fully opaque box
+   and, for the game's upside-down canvas, skips the wrong strip (see #cl-type) */
+#cl-save { position: fixed; inset: 0; z-index: 62; display: none; align-items: center; justify-content: center; background: rgba(48, 28, 44, .55); touch-action: manipulation; }
+#cl-save.on { display: flex; }
+#cl-save .card { display: flex; flex-direction: column; align-items: center; gap: 6px; box-sizing: border-box; max-width: 94vw; max-height: 96vh; overflow: auto; opacity: .99; padding: 4px 8px;
+  border: 14px solid transparent; border-image: url(cl_panel.png) 14 fill stretch; image-rendering: pixelated; text-align: center;
+  font: 700 15px/1.35 'CLB', 'Noto Sans Thai', system-ui, sans-serif; color: #3a3040; }
+#cl-save img { display: block; width: min(70vw, 52vh, 340px); height: auto; image-rendering: pixelated; background: #fff;
+  -webkit-touch-callout: default; -webkit-user-select: auto; user-select: auto; touch-action: manipulation; }
+#cl-save p { margin: 0; max-width: min(84vw, 420px); font-weight: 400; font-size: 14px; }
+#cl-save .hint { color: #6b5a3a; font-size: 13px; }
+#cl-save .row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+#cl-save button { font: inherit; color: #1f3d36; white-space: nowrap; cursor: pointer; background: none; min-height: 44px; padding: 1px 14px;
+  border-style: solid; border-width: 10px 10px 12px; border-color: transparent; border-image: url(cl_btn.png) 10 10 12 10 fill stretch; touch-action: manipulation; }
+#cl-save button:active { border-image-source: url(cl_btn_down.png); }
+#cl-save button.x { color: #a8304a; }
+@media (orientation: landscape) and (max-height: 500px) {
+  #cl-save .card { flex-direction: row; flex-wrap: wrap; justify-content: center; max-width: 96vw; }
+  #cl-save img { width: min(40vw, 70vh); }
+  #cl-save .side { display: flex; flex-direction: column; align-items: center; gap: 6px; flex: 1 1 0; min-width: 0; max-width: min(46vw, 330px); }
+  #cl-save .side p { max-width: 100%; } }
+</style>
+<script>
+// window.clSaveImage.open({b64, name, caption}): a PNG for the player to keep (the top-up QR, so a bank app on the same
+// phone can scan it from the photos). iPhone / iPad: the share sheet ("Save Image" puts it in Photos; a download would
+// go to Files, where bank apps do not look). Android and PCs: a download (Android shows it in the gallery). A long
+// press on the picture keeps it on any phone. close() takes it away
+(() => {
+  let box, img, cap, note, btn, file = null, url = '';
+  const ios = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const touch = () => !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
+  const hide = () => { if (!box) return; box.classList.remove('on'); if (url) { URL.revokeObjectURL(url); url = ''; }
+    const c = document.getElementById('canvas'); if (c) c.focus(); };
+  const download = () => {
+    const a = document.createElement('a'); a.href = url; a.download = file.name; document.body.append(a); a.click(); a.remove();
+    note.textContent = touch() ? 'บันทึกแล้ว (อยู่ในโฟลเดอร์ดาวน์โหลด / แกลเลอรี) เปิดแอปธนาคารแล้วเลือกสแกน QR จากรูปภาพ' : 'บันทึกรูปแล้ว';
+  };
+  const save = async () => {
+    if (!file) return;
+    if (ios() && navigator.canShare && navigator.share) {
+      try {
+        if (navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file] });
+          note.textContent = 'ถ้าเลือก "บันทึกรูปภาพ" แล้ว เปิดแอปธนาคารแล้วเลือกสแกน QR จากรูปภาพ';
+          return;
+        }
+      } catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    download();
+  };
+  const make = () => {
+    box = document.createElement('div'); box.id = 'cl-save';
+    const card = document.createElement('div'); card.className = 'card';
+    img = document.createElement('img'); img.alt = 'QR';
+    const side = document.createElement('div'); side.className = 'side';
+    cap = document.createElement('p');
+    note = document.createElement('p'); note.className = 'hint';
+    const row = document.createElement('div'); row.className = 'row';
+    btn = document.createElement('button'); btn.textContent = 'บันทึกรูป'; btn.onclick = save;
+    const x = document.createElement('button'); x.className = 'x'; x.textContent = 'ปิด'; x.onclick = hide;
+    row.append(btn, x); side.append(cap, row, note); card.append(img, side); box.append(card); document.body.append(box);
+    box.addEventListener('click', e => { if (e.target === box) hide(); });
+    addEventListener('keydown', e => { if (e.key === 'Escape' && box.classList.contains('on')) { e.stopPropagation(); hide(); } }, true);
+  };
+  window.clSaveImage = {
+    open(o) {
+      if (!box) make();
+      o = o || {};
+      const bin = atob(o.b64 || ''), bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      file = new File([bytes], o.name || 'qr.png', { type: 'image/png' });
+      if (url) URL.revokeObjectURL(url);
+      url = URL.createObjectURL(file);
+      img.src = 'data:image/png;base64,' + (o.b64 || '');     // a long press keeps a data picture on any phone
+      cap.textContent = o.caption || '';
+      note.textContent = touch() ? 'หรือกดค้างที่รูปแล้วเลือกบันทึกรูป' : 'ใช้แอปธนาคารในมือถือสแกนรูปนี้ได้เลย';
+      box.classList.add('on');
+    },
+    close: hide,
+    isOpen: () => !!box && box.classList.contains('on'),
+  };
+})();
+</script>
 <script>
 // The phone took the game's graphics away (iPhone Safari does this when memory runs low, often after another app or
 // tab was used). The engine cannot get them back and would only say so in an English alert, over a frozen game.
