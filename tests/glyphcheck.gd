@@ -31,6 +31,8 @@ func _ready() -> void:
 		for fn in DirAccess.get_files_at(dir):
 			if not (fn.ends_with(".gd") or fn.ends_with(".js")):
 				continue
+			if fn == "qrcode.js":     # the QR library as it came: its text is for a terminal and never reaches the game
+				continue
 			files += 1
 			var lines := FileAccess.get_file_as_string(dir + "/" + fn).split("\n")
 			for i in lines.size():
