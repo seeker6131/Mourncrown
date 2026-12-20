@@ -7,7 +7,7 @@ func _ready() -> void:
 			for id in Catalog.items[sex][slot]:
 				var p := Game.item_price(id)
 				var c: Dictionary = clothes.get(id, {"sex": [], "slot": slot, "cur": p.cur, "amount": p.amount,
-					"topup": Game.needs_topup(id), "fashion": Game.item_fashion(id)})
+					"tier": Game.style_of(id), "fashion": Game.item_fashion(id), "name": Catalog.item_name(id)})
 				if not sex in c.sex:
 					c.sex.append(sex)
 				clothes[id] = c
@@ -20,9 +20,9 @@ func _ready() -> void:
 		"starter_pieces": Catalog.STARTER, "hair_tints": Catalog.HAIR_TINTS.size(), "top_tints": Catalog.TOP_TINTS.size(),
 		"slots": Catalog.SLOTS, "optional": Catalog.OPTIONAL, "npcs": npcs,
 		"guide": Game.GUIDE.map(func(g): return {"id": g.id, "reward": g.reward}), "guide_bonus": Game.GUIDE_BONUS,
-		"opens": Game.OPENS,
+		"opens": Game.OPENS, "tiers": Game.STYLE_ORDER, "tier_fashion": Game.TIER_FASHION,
 		"k": {"PLOTS_START": Game.PLOTS_START, "PLOTS_MAX": Game.PLOTS_MAX, "STORAGE_MAX": Game.STORAGE_MAX, "QUALITY_MIN_FULL": Game.QUALITY_MIN_FULL,
-			"PEN_SLOTS": Game.PEN_SLOTS, "TINT_PRICE": Game.TINT_PRICE, "VIP_PASS_COINS": Game.VIP_PASS_COINS, "VIP_CHARM": Game.VIP_CHARM,
+			"PEN_SLOTS": Game.PEN_SLOTS, "TINT_PRICE": Game.TINT_PRICE, "VIP_PASS_GOLD": Game.VIP_PASS_GOLD,
 			"AGGRO_PER_FIGHT": Game.AGGRO_PER_FIGHT, "AGGRO_JAIL": Game.AGGRO_JAIL, "AGGRO_RELEASE": Game.AGGRO_RELEASE,
 			"AGGRO_PER_TRASH": Game.AGGRO_PER_TRASH, "AGGRO_FADE_PER_HOUR": Game.AGGRO_FADE_PER_HOUR, "BAIL_COINS": Game.BAIL_COINS, "BAIL_MAX": Game.BAIL_MAX, "JAIL_FIGHT_SLOW": Game.JAIL_FIGHT_SLOW, "BUMPS_MAX": Game.BUMPS_MAX, "TREAT_BASE": Game.TREAT_BASE, "TREAT_STEP": Game.TREAT_STEP, "TREAT_MAX": Game.TREAT_MAX,
 			"HUNGER_PER_DAY": Game.HUNGER_PER_DAY, "FAINT_WAIT": Game.FAINT_WAIT, "FAINT_WAKE_HUNGER": Game.FAINT_WAKE_HUNGER,

@@ -268,7 +268,7 @@ func travel_block(to: String) -> String:
 		return "เป็นลมอยู่ ไปไหนไม่ได้"
 	if Game.is_jailed() and to != "jail" and not (serving and to == SERVICE_ZONE):
 		return "ติดกรงอยู่ กดไปบำเพ็ญประโยชน์ หรือประกันตัวก่อน"
-	if to == "vip" and not Game.vip_pass and Game.charm() < Game.VIP_CHARM:
+	if to == "vip" and not Game.vip_pass:
 		return "vip"
 	return ""
 
@@ -289,7 +289,7 @@ func travel(to: String, side := 0) -> void:
 	if Game.is_jailed() and to != "jail" and not (serving and to == SERVICE_ZONE):
 		hud.show_toast("ติดกรงอยู่ กดไปบำเพ็ญประโยชน์ หรือประกันตัวก่อน")
 		return
-	if to == "vip" and not Game.vip_pass and Game.charm() < Game.VIP_CHARM:
+	if to == "vip" and not Game.vip_pass:
 		hud.open_vip_gate()
 		return
 	stop_fishing()

@@ -92,10 +92,15 @@ x = await act('A', [['buy_clothes', { id: cheap[0] }]]);
 ok(x.res[0].ok && x.state.owned.includes(cheap[0]) && x.state.coins === c1 - cheap[1].amount, 'buy ' + cheap[0] + ' for ' + cheap[1].amount);
 x = await act('A', [['profile', { sex: 'male', outfit: { [cheap[1].slot]: cheap[0] }, name: 'A', tint: 0 }]]);
 ok(x.res[0].ok && x.state.player.outfit[cheap[1].slot] === cheap[0], 'then wearing it is fine');
-ok(!gold && x.state.gold === 0, 'no gold in the game: no piece costs gold, and the back office gold is ignored');
-x = await act('A', [['buy_clothes', { id: 'top_royal_crimson' }]]); ok(!x.res[0].ok && !x.state.owned.includes('top_royal_crimson'), 'a ' + E.DATA.clothes.top_royal_crimson.amount + ' coin piece you cannot afford: refused');
+ok(gold && x.state.gold === 0, 'VIP boutique pieces cost gold; the player has none (the player edit in the back office does not give gold)');
+x = await act('A', [['buy_clothes', { id: 'top_royal_crimson' }]]); ok(!x.res[0].ok && x.res[0].err === 'vip' && !x.state.owned.includes('top_royal_crimson'), 'a gold piece without the VIP card: refused (' + x.res[0].err + ')');
+const other = Object.entries(E.DATA.clothes).find(([id, c]) => c.cur === 'coins' && c.sex.includes('male') && !x.state.owned.includes(id) && id !== cheap[0]);
+const cb = x.state.coins;
+x = await act('A', [['buy_clothes', { id: other[0], c: 'coins', p: other[1].amount - 1 }], ['buy_clothes', { id: other[0], c: 'gold', p: other[1].amount }]]);
+ok(x.res.every(v => !v.ok && v.err === 'price') && !x.state.owned.includes(other[0]) && x.state.coins === cb, 'bought at a price the game showed that is not the price now: refused, nothing charged');
+x = await act('A', [['buy_clothes', { id: cheap[0], c: 'coins', p: 1 }]]); ok(x.res[0].ok, 'already owned: fine whatever price was seen');
 x = await act('A', [['buy_tint', { i: 99 }], ['vip_pass'], ['scale', { v: 60 }], ['dev_grant']]);
-ok(!x.res[0].ok && x.res[1].ok && !x.res[2].ok && !x.res[3].ok && x.state.scale === 1, 'bad hair colour refused, VIP pass bought, time speed and dev grant: team only');
+ok(!x.res[0].ok && !x.res[1].ok && x.res[1].err === 'gold' && !x.state.vip && !x.res[2].ok && !x.res[3].ok && x.state.scale === 1, 'bad hair colour refused, VIP card needs ' + E.K.VIP_PASS_GOLD + ' gold, time speed and dev grant: team only');
 
 // gold is gone: the old gold actions do nothing
 x = await act('A', [['gold_pack', { n: 100 }], ['coin_pack', { g: 10 }], ['bank_in', { c: 0, g: 10 }]]);

@@ -110,3 +110,17 @@ CREATE INDEX IF NOT EXISTS reports_src ON reports (src, at);
 -- size = the length of data, kept so the server can hold all pictures under a budget without reading them
 CREATE TABLE IF NOT EXISTS report_imgs (report INTEGER NOT NULL, n INTEGER NOT NULL, mime TEXT NOT NULL, size INTEGER NOT NULL DEFAULT 0, data TEXT NOT NULL,
   PRIMARY KEY (report, n));
+-- top-ups: every gold credit, kept for good (not reset when the open beta starts). ref = the slip's transRef
+-- (unique, so one slip pays once) or 'team:..' for gold the team gave or took. Baht in satang. sender = the name and
+-- bank on the slip (for the team when a player asks). by = the team member for 'team:' rows
+CREATE TABLE IF NOT EXISTS topups (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, account INTEGER NOT NULL, ref TEXT NOT NULL UNIQUE,
+  satang INTEGER NOT NULL DEFAULT 0, gold INTEGER NOT NULL, slip_at TEXT, sender TEXT, bank TEXT, by INTEGER, note TEXT, img TEXT);
+CREATE INDEX IF NOT EXISTS topups_account ON topups (account, at);
+CREATE INDEX IF NOT EXISTS topups_at ON topups (at);
+-- slips that did not pay (and the ones that did), for the limits and for the team: code = why, img = SHA-256 of the
+-- picture (the same picture is not sent to Thunder twice), asked = Thunder was asked (it costs quota). Kept 60 days
+CREATE TABLE IF NOT EXISTS topup_tries (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, account INTEGER NOT NULL, img TEXT NOT NULL,
+  code TEXT NOT NULL, msg TEXT, ref TEXT, satang INTEGER, asked INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS topup_tries_account ON topup_tries (account, at);
+CREATE INDEX IF NOT EXISTS topup_tries_img ON topup_tries (img, at);
+CREATE INDEX IF NOT EXISTS topup_tries_at ON topup_tries (at)

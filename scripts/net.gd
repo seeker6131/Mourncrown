@@ -270,6 +270,8 @@ func _got_account(d: Dictionary) -> void:
 	is_dev = bool(d.get("dev", false))
 	ready_to_play = true
 	_queue.clear()
+	if typeof(d.get("clothes")) == TYPE_DICTIONARY and typeof(d.clothes.get("over")) == TYPE_DICTIONARY:
+		Game.set_price_over(d.clothes.over, float(d.clothes.get("v", 0)))
 	if typeof(d.get("state")) == TYPE_DICTIONARY:
 		Game.apply_server(d.state, true)
 	else:
@@ -379,6 +381,10 @@ func _flush() -> void:
 			Game.toast.emit(str(x.msg))
 	_answered.emit()
 	_events(r.data.get("ev", []))
+	# the team changed the clothes' tiers / shops / prices in the back office: take the new ones
+	var cv = r.data.get("cv")
+	if (cv is float or cv is int) and float(cv) != Game.price_ver:
+		_fetch_clothes()
 	# only when nothing newer is waiting: the queued actions already show on screen and the next answer has them
 	if _queue.is_empty() and typeof(r.data.get("state")) == TYPE_DICTIONARY:
 		Game.apply_server(r.data.state, false)
@@ -417,6 +423,37 @@ func bank_fetch() -> Array:
 	Game.bank_gold = 0
 	Game.bank_changed.emit()
 	return r.data.get("history", [])
+
+## the clothes as the team set them (tier, where sold, price)
+var _clothes_busy := false
+func _fetch_clothes() -> void:
+	if _clothes_busy:
+		return
+	_clothes_busy = true
+	var r := await _request("/api/clothes", HTTPClient.METHOD_GET)
+	_clothes_busy = false
+	if r.code == 200 and typeof(r.data.get("over")) == TYPE_DICTIONARY:
+		Game.set_price_over(r.data.over, float(r.data.get("v", 0)))
+
+## top-ups: where to transfer, the rate and my last top-ups {ok, open, bank, number, name, promptpay, vip_pass, history}
+func topup_info() -> Dictionary:
+	if not online():
+		return {"ok": false, "open": false}
+	var r := await _request("/api/topup", HTTPClient.METHOD_GET)
+	return r.data if r.code == 200 and r.data.get("ok", false) else {"ok": false, "open": false, "net": r.code == 0}
+
+## a slip's picture (base64 JPEG) for the server to check: {ok, gold_added, gold, baht} or {ok: false, code, msg}.
+## The gold itself arrives with the state (asked for right after)
+func topup_send(img: String) -> Dictionary:
+	if not online():
+		return {"ok": false, "msg": "ไม่ได้เชื่อมต่อเซิร์ฟเวอร์"}
+	var r := await _request("/api/topup", HTTPClient.METHOD_POST, JSON.stringify({"img": img}), "application/json", PackedStringArray(), 60.0)
+	refresh()
+	if r.code == 0:
+		return {"ok": false, "msg": "ส่งสลิปไม่สำเร็จ เน็ตหลุดหรือเปล่า ลองใหม่อีกครั้ง"}
+	if not r.data.has("ok"):
+		return {"ok": false, "msg": "ส่งสลิปไม่สำเร็จ ลองใหม่อีกครั้ง"}
+	return r.data
 
 ## a bug report written by the player (settings > แจ้งปัญหา); returns true when the server took it
 ## a bug report with up to 3 pictures (base64 JPEG / PNG) and what the game knows about itself (see hud.report_context):

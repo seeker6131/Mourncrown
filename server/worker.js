@@ -476,6 +476,249 @@ async function thunderAdmin(req, env, acc) {
   return json({ ...t, saved: true, thunder: view(k) });
 }
 
+// ---------------------------------------------------------------- the clothes as the team set them
+// settings 'clothes' = {v, over: {id: [tier, cur, amount]}}: only the pieces changed from the game's own table.
+// Kept in memory for a few seconds (every action asks for it); a save in the back office takes effect at once on
+// that server, within CLOTHES_CACHE_MS everywhere. The game is told the version (cv) with every answer.
+const CLOTHES_CACHE_MS = 15000;
+let clothesCache = { at: 0, v: -1, over: {} };
+async function clothesCfg(env, fresh = false) {
+  if (!fresh && Date.now() - clothesCache.at < CLOTHES_CACHE_MS) return clothesCache;
+  const r = await env.DB.prepare("SELECT v FROM settings WHERE k = 'clothes'").first();
+  let d = {};
+  try { d = r ? JSON.parse(r.v) : {}; } catch (e) { d = {}; }
+  const v = Number(d.v) || 0, over = d.over && typeof d.over === 'object' ? d.over : {};
+  if (v !== clothesCache.v) E.setClothes(over);
+  clothesCache = { at: Date.now(), v, over };
+  return clothesCache;
+}
+// one piece's setting from the form: [tier, cur, amount] or null (not valid)
+function cleanPiece(x) {
+  if (!Array.isArray(x) || x.length !== 3) return null;
+  const tier = String(x[0]), cur = String(x[1]);
+  if (!(E.DATA.tiers || []).includes(tier) || !E.CUR.includes(cur)) return null;
+  const n = Math.floor(Number(x[2]));
+  if (cur === 'none') return [tier, cur, 0];
+  const max = cur === 'gold' ? 100000 : 10000000;
+  return Number.isFinite(n) && n >= 1 && n <= max ? [tier, cur, n] : null;
+}
+async function clothesAdmin(req, env, acc) {
+  const DB = env.DB;
+  if (req.method === 'POST') {
+    const b = await req.json().catch(() => ({}));
+    const set = b.set && typeof b.set === 'object' ? b.set : {};
+    const cur = await clothesCfg(env, true);
+    const over = { ...cur.over };
+    const bad = [];
+    let n = 0;
+    for (const [id, x] of Object.entries(set).slice(0, 500)) {
+      const base = E.DATA.clothes[id];
+      if (!base) { bad.push(id); continue; }
+      if (x === null) { if (over[id]) { delete over[id]; n++; } continue; }
+      const c = cleanPiece(x);
+      if (!c) { bad.push(id); continue; }
+      // the same as the game's own table: no change kept
+      if (c[0] === base.tier && c[1] === base.cur && (c[1] === 'none' || c[2] === base.amount)) delete over[id];
+      else over[id] = c;
+      n++;
+    }
+    if (bad.length) return json({ error: 'bad', bad: bad.slice(0, 20) }, 400);
+    const v = Date.now();
+    await DB.prepare("INSERT INTO settings (k, v) VALUES ('clothes', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(JSON.stringify({ v, over })).run();
+    await addLog(env, 'news', 'จัดเทียร์/ราคาชุด ' + n + ' ชิ้น', '', acc.id, null);
+    await clothesCfg(env, true);
+  }
+  const cfg = await clothesCfg(env, true);
+  const now = E.clothesNow();
+  const owners = {};
+  for (const r of (await DB.prepare(`SELECT j.value AS id, COUNT(*) AS n FROM gstate g, json_each(g.data, '$.owned') j
+      WHERE g.account NOT IN (SELECT account FROM devs) GROUP BY j.value`).all()).results || []) owners[r.id] = r.n;
+  const free = new Set(E.FREE);
+  const pieces = Object.entries(E.DATA.clothes).map(([id, c]) => ({
+    id, name: c.name || id, slot: c.slot, sex: c.sex, base: [c.tier, c.cur, c.amount], now: [now[id].tier, now[id].cur, now[id].amount],
+    changed: !!cfg.over[id], free: free.has(id), owners: free.has(id) ? null : (owners[id] || 0),
+  }));
+  return json({ ok: true, v: cfg.v, tiers: E.DATA.tiers, tier_fashion: E.DATA.tier_fashion, vip_pass: E.K.VIP_PASS_GOLD, pieces });
+}
+
+// ---------------------------------------------------------------- top-ups: gold for a bank slip, checked by Thunder
+// The player transfers baht to the game's account and sends the slip's picture. Thunder reads the slip's QR with the
+// bank (POST /verify/bank: matchAccount = the receiver is an account registered in Thunder, checkDuplicate). 1 baht =
+// 1 gold. A slip pays once (topups.ref = its transRef, unique), only if it went to the game's account, and only if
+// it is at most TOPUP_MAX_AGE_MS old. Every gold credit is in `topups` for good (not reset at the open beta).
+const TOPUP_MAX_AGE_MS = 3 * 864e5;
+const TOPUP_TRIES_10MIN = 4, TOPUP_TRIES_DAY = 15;     // per player (each check uses the Thunder quota)
+const TOPUP_ASKS_HOUR = 120;                          // Thunder checks an hour for the whole game
+const TOPUP_IMG_MAX = 1400000;                        // base64 characters (the game sends a JPEG of ~650 KB)
+// a final answer: the same picture is not sent to Thunder again
+const TOPUP_FINAL = ['NOT_FOUND', 'WRONG_ACC', 'OLD', 'SMALL', 'DUP', 'USED', 'BAD_IMG'];
+const TOPUP_MSG = {
+  closed: 'ตอนนี้ยังเติมโกลด์ไม่ได้ ทีมงานกำลังเตรียมระบบ',
+  NOT_FOUND: 'อ่านสลิปไม่ได้ ใช้รูปสลิปจากแอปธนาคารตรงๆ ให้เห็น QR ชัดๆ (ไม่ครอป ไม่แคปหน้าจออื่น)',
+  PENDING: 'สลิปธนาคารกรุงเทพต้องรอประมาณ 5 นาทีหลังโอนถึงจะตรวจได้ รอแป๊บแล้วส่งใหม่นะ',
+  WRONG_ACC: 'สลิปนี้ไม่ได้โอนเข้าบัญชีของเกม ดูเลขบัญชีในหน้าเติมโกลด์อีกครั้ง',
+  OLD: 'สลิปเก่าเกิน 3 วัน ใช้เติมไม่ได้ ถ้าเพิ่งโอนจริงๆ แจ้งทีมงานพร้อมสลิปนะ',
+  SMALL: 'ยอดโอนน้อยกว่า 1 บาท ใช้เติมไม่ได้',
+  DUP: 'สลิปนี้เคยถูกตรวจไปแล้ว ถ้ายังไม่ได้โกลด์ แจ้งทีมงานพร้อมสลิปนะ',
+  USED: 'สลิปนี้ใช้เติมไปแล้ว',
+  BAD_IMG: 'รูปนี้เปิดไม่ได้ ลองเลือกรูปสลิปใหม่อีกครั้ง',
+  UNREACHABLE: 'ตรวจสลิปไม่ได้ตอนนี้ ลองใหม่อีกครั้งในอีกสักครู่',
+  TEAM: 'ระบบตรวจสลิปขัดข้อง ทีมงานได้รับแจ้งแล้ว ลองใหม่ภายหลังนะ',
+  LIMIT: 'ส่งสลิปถี่เกินไป รอสัก 10 นาทีแล้วลองใหม่นะ',
+  LIMIT_DAY: 'วันนี้ส่งสลิปครบจำนวนแล้ว ลองใหม่พรุ่งนี้ หรือแจ้งทีมงาน',
+  BUSY: 'มีคนส่งสลิปเยอะมาก ลองใหม่ในอีกสักครู่นะ',
+  GUEST: 'ผูกบัญชี Google ก่อนเติมโกลด์ (ตั้งค่า > ผูกบัญชี Google) ตัวละครและโกลด์จะได้ไม่หายถ้าล้างเบราว์เซอร์หรือเปลี่ยนเครื่อง',
+};
+async function topupCfg(env) {
+  const r = await env.DB.prepare("SELECT v FROM settings WHERE k = 'topup'").first();
+  let c = {};
+  try { c = r ? JSON.parse(r.v) : {}; } catch (e) { c = {}; }
+  return { on: !!c.on, bank: c.bank || '', number: c.number || '', name: c.name || '', promptpay: c.promptpay || '', at: c.at || 0, by: c.by || null };
+}
+// open = switched on in the back office, a Thunder key is set and the game has an account to pay into
+async function topupOpen(env, c) {
+  const k = await thunderKey(env);
+  return { open: !!(c.on && k && k.key && (c.number || c.promptpay)), key: k && k.key ? k.key : '' };
+}
+async function topupTry(env, uid, img, code, asked, ref = null, satang = null) {
+  await env.DB.prepare('INSERT INTO topup_tries (at, account, img, code, msg, ref, satang, asked) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(Date.now(), uid, img, code, TOPUP_MSG[code] || '', ref, satang, asked ? 1 : 0).run();
+  if (Math.random() < 0.05) await env.DB.prepare('DELETE FROM topup_tries WHERE at < ?').bind(Date.now() - 60 * 864e5).run();
+}
+const linkedGoogle = async (env, uid) => !!(await env.DB.prepare('SELECT 1 AS g FROM glinks WHERE account = ?').bind(uid).first());
+async function topupInfo(env, acc) {
+  const c = await topupCfg(env);
+  const o = await topupOpen(env, c);
+  const history = (await env.DB.prepare('SELECT at, satang, gold, (ref LIKE \'team:%\') AS team, note FROM topups WHERE account = ? ORDER BY at DESC LIMIT 10').bind(acc.id).all()).results || [];
+  const guest = !(await linkedGoogle(env, acc.id));
+  return json({ ok: true, open: o.open, guest, bank: c.bank, number: c.number, name: c.name, promptpay: c.promptpay, rate: 1, vip_pass: E.K.VIP_PASS_GOLD, history });
+}
+async function topupSlip(req, env, acc) {
+  const DB = env.DB, uid = acc.id, now = Date.now();
+  const say = (code, extra = {}, status = 200) => json({ ok: false, code, msg: TOPUP_MSG[code] || code, ...extra }, status);
+  const c = await topupCfg(env);
+  const o = await topupOpen(env, c);
+  if (!o.open) return say('closed', {}, 403);
+  // real money on a guest account (only this browser holds it) could be lost with the browser's data: Google first
+  if (!(await linkedGoogle(env, uid))) return say('GUEST', {}, 403);
+  const b = await req.json().catch(() => ({}));
+  const img = typeof b.img === 'string' ? b.img : '';
+  const bytes = img.length <= TOPUP_IMG_MAX ? b64bytes(img) : null;
+  const mime = bytes ? imageMime(bytes) : '';
+  if (!mime) return say('BAD_IMG', {}, 400);
+  // limits first (a refused try is not written down: it costs nothing)
+  const cnt = async (sql, ...a) => ((await DB.prepare(sql).bind(...a).first()) || {}).n || 0;
+  if (await cnt('SELECT COUNT(*) AS n FROM topup_tries WHERE account = ? AND at > ?', uid, now - 600e3) >= TOPUP_TRIES_10MIN) return say('LIMIT', {}, 429);
+  if (await cnt('SELECT COUNT(*) AS n FROM topup_tries WHERE account = ? AND at > ?', uid, now - 864e5) >= TOPUP_TRIES_DAY) return say('LIMIT_DAY', {}, 429);
+  if (await cnt('SELECT COUNT(*) AS n FROM topup_tries WHERE asked = 1 AND at > ?', now - 3600e3) >= TOPUP_ASKS_HOUR) return say('BUSY', {}, 503);
+  const h = await sha256(img);
+  // this very picture: already paid, or already turned down for good (no Thunder quota used again)
+  if (await DB.prepare('SELECT 1 AS a FROM topups WHERE img = ?').bind(h).first()) { await topupTry(env, uid, h, 'USED', false); return say('USED'); }
+  const before = await DB.prepare(`SELECT code FROM topup_tries WHERE img = ? AND asked = 1 AND at > ? ORDER BY at DESC LIMIT 1`).bind(h, now - 864e5).first();
+  if (before && TOPUP_FINAL.includes(before.code)) { await topupTry(env, uid, h, before.code, false); return say(before.code); }
+  // ask Thunder
+  let r, d;
+  try {
+    r = await fetch(thunderBase(env) + '/verify/bank', {
+      method: 'POST', headers: { authorization: 'Bearer ' + o.key, 'content-type': 'application/json' }, signal: AbortSignal.timeout(20000),
+      body: JSON.stringify({ base64: 'data:' + mime + ';base64,' + img, matchAccount: true, checkDuplicate: true, remark: 'lifecity #' + uid }),
+    });
+    d = await r.json().catch(() => null);
+  } catch (e) { await topupTry(env, uid, h, 'UNREACHABLE', true); return say('UNREACHABLE', {}, 502); }
+  if (!d || d.success !== true || !d.data) {
+    const ec = String((d && d.error && d.error.code) || 'HTTP_' + (r ? r.status : 0));
+    const code = ec === 'SLIP_NOT_FOUND' ? 'NOT_FOUND' : ec === 'SLIP_PENDING' ? 'PENDING'
+      : ['INVALID_IMAGE_FORMAT', 'IMAGE_SIZE_TOO_LARGE', 'VALIDATION_ERROR', 'INVALID_IMAGE_TYPE'].includes(ec) ? 'BAD_IMG'
+      : ec === 'RATE_LIMIT_EXCEEDED' ? 'BUSY' : 'TEAM';
+    if (code === 'TEAM') await addLog(env, 'server', 'ตรวจสลิปไม่ได้: Thunder ตอบ ' + ec, (THUNDER_ERR[ec] || '') + ' | ผู้เล่น #' + uid, uid, null);
+    await topupTry(env, uid, h, code, true);
+    return say(code);
+  }
+  const data = d.data, raw = data.rawSlip || {};
+  const ref = clip(raw.transRef, 80).trim();
+  const baht = Number(raw.amount && raw.amount.amount);
+  const satang = Number.isFinite(baht) ? Math.round(baht * 100) : 0;
+  const when = Date.parse(raw.date || '');
+  const sender = raw.sender || {}, sname = (sender.account && sender.account.name) || {};
+  if (!ref || !Number.isFinite(baht)) { await topupTry(env, uid, h, 'NOT_FOUND', true); return say('NOT_FOUND'); }
+  if (await DB.prepare('SELECT 1 AS a FROM topups WHERE ref = ?').bind(ref).first()) { await topupTry(env, uid, h, 'USED', true, ref, satang); return say('USED'); }
+  if (data.isDuplicate === true) { await topupTry(env, uid, h, 'DUP', true, ref, satang); return say('DUP'); }
+  if (!data.matchedAccount) { await topupTry(env, uid, h, 'WRONG_ACC', true, ref, satang); return say('WRONG_ACC'); }
+  if (!Number.isFinite(when) || now - when > TOPUP_MAX_AGE_MS || when - now > 600e3) { await topupTry(env, uid, h, 'OLD', true, ref, satang); return say('OLD'); }
+  const gold = Math.floor(satang / 100);
+  if (gold < 1) { await topupTry(env, uid, h, 'SMALL', true, ref, satang); return say('SMALL'); }
+  // the gold and the slip's row go in one transaction: a slip already there (two taps at once) undoes both
+  let total = 0;
+  try {
+    await mutate(env, uid, s => {
+      total = E.addGold(s, gold);
+      return { stmts: nv => [guarded(env, `INSERT INTO topups (at, account, ref, satang, gold, slip_at, sender, bank, img) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE 1`,
+        uid, nv, now, uid, ref, satang, gold, clip(raw.date, 40), clip(sname.th || sname.en, 80), clip(sender.bank && (sender.bank.short || sender.bank.name), 20), h)] };
+    });
+  } catch (e) {
+    if (await DB.prepare('SELECT 1 AS a FROM topups WHERE ref = ?').bind(ref).first()) { await topupTry(env, uid, h, 'USED', false, ref, satang); return say('USED'); }
+    throw e;
+  }
+  await topupTry(env, uid, h, 'OK', true, ref, satang);
+  return json({ ok: true, gold_added: gold, gold: total, baht: satang / 100 });
+}
+async function topupAdmin(req, env, acc) {
+  const DB = env.DB, now = Date.now();
+  if (req.method === 'POST') {
+    const b = await req.json().catch(() => ({}));
+    const c = await topupCfg(env);
+    const save = async x => DB.prepare("INSERT INTO settings (k, v) VALUES ('topup', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(JSON.stringify(x)).run();
+    if (b.to && typeof b.to === 'object') {
+      const t = b.to;
+      const bank = clip(t.bank, 40).trim(), name = clip(t.name, 60).trim();
+      const number = clip(t.number, 30).replace(/[^0-9-]/g, ''), promptpay = clip(t.promptpay, 20).replace(/[^0-9]/g, '');
+      if (number && number.replace(/-/g, '').length < 6) return json({ ok: false, msg: 'เลขบัญชีสั้นเกินไป' }, 400);
+      if (promptpay && ![10, 13, 15].includes(promptpay.length)) return json({ ok: false, msg: 'พร้อมเพย์ใช้เบอร์มือถือ 10 หลัก หรือเลขบัตร 13 หลัก' }, 400);
+      if ((number || promptpay) && !name) return json({ ok: false, msg: 'ใส่ชื่อบัญชีด้วย ผู้เล่นจะได้เช็กก่อนโอน' }, 400);
+      Object.assign(c, { bank, number, name, promptpay, at: now, by: acc.id });
+      await save(c);
+      await addLog(env, 'news', 'ตั้งบัญชีรับเงินเติมโกลด์ใหม่', '', acc.id, null);
+    } else if (b.on === true || b.on === false) {
+      if (b.on) {
+        const k = await thunderKey(env);
+        if (!k || !k.key) return json({ ok: false, msg: 'ใส่คีย์ Thunder ก่อน' }, 400);
+        if (!c.number && !c.promptpay) return json({ ok: false, msg: 'ใส่บัญชีรับเงินก่อน' }, 400);
+      }
+      c.on = b.on;
+      await save(c);
+      await addLog(env, 'news', 'เติมโกลด์ ' + (b.on ? 'เปิด' : 'ปิด'), '', acc.id, null);
+    } else if (b.grant && typeof b.grant === 'object') {
+      // the team gives (or takes back) gold by hand: always with a reason, in the top-up list and the player's log
+      const id = Math.floor(Number(b.grant.id)) || 0, g = Math.trunc(Number(b.grant.gold));
+      const note = clip(b.grant.note, 80).trim();
+      if (!(await DB.prepare('SELECT 1 AS a FROM accounts WHERE id = ?').bind(id).first())) return json({ ok: false, msg: 'ไม่มีผู้เล่นรหัสนี้' }, 404);
+      if (!Number.isFinite(g) || !g || Math.abs(g) > 100000) return json({ ok: false, msg: 'จำนวนโกลด์ไม่ถูกต้อง' }, 400);
+      if (!note) return json({ ok: false, msg: 'ใส่เหตุผลด้วย' }, 400);
+      let total = 0, given = 0;
+      await mutate(env, id, s => {
+        const was = s.gold || 0;
+        total = E.addGold(s, g);
+        given = total - was;
+        return { stmts: nv => [guarded(env, 'INSERT INTO topups (at, account, ref, satang, gold, by, note) SELECT ?, ?, ?, 0, ?, ?, ? WHERE 1',
+          id, nv, now, id, 'team:' + now + ':' + randomHex(4), given, acc.id, note)] };
+      });
+      await DB.prepare('INSERT INTO alog (at, account, by, what) VALUES (?, ?, ?, ?)').bind(now, id, acc.id, 'โกลด์ ' + (given > 0 ? '+' : '') + given + ' · ' + note).run();
+      return json({ ok: true, given, gold: total });
+    }
+  }
+  const c = await topupCfg(env);
+  const o = await topupOpen(env, c);
+  const day0 = (() => { const t = new Date(now + 7 * 3600e3); t.setUTCHours(0, 0, 0, 0); return t.getTime() - 7 * 3600e3; })();   // Thai midnight
+  const sum = async from => (await DB.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(satang), 0) AS satang, COALESCE(SUM(gold), 0) AS gold FROM topups WHERE ref NOT LIKE 'team:%' AND at >= ?").bind(from).first()) || {};
+  const list = (await DB.prepare(`SELECT t.id, t.at, t.account, a.name, t.ref, t.satang, t.gold, t.slip_at, t.sender, t.bank, t.by, t.note
+    FROM topups t LEFT JOIN accounts a ON a.id = t.account ORDER BY t.at DESC LIMIT 100`).all()).results || [];
+  const tries = (await DB.prepare(`SELECT t.at, t.account, a.name, t.code, t.msg, t.ref, t.satang FROM topup_tries t LEFT JOIN accounts a ON a.id = t.account
+    WHERE t.code != 'OK' ORDER BY t.at DESC LIMIT 60`).all()).results || [];
+  const held = (await DB.prepare("SELECT COALESCE(SUM(json_extract(data, '$.gold')), 0) AS g FROM gstate WHERE account NOT IN (SELECT account FROM devs)").first()) || {};
+  return json({ ok: true, cfg: { on: c.on, bank: c.bank, number: c.number, name: c.name, promptpay: c.promptpay, at: c.at },
+    open: o.open, has_key: !!o.key, today: await sum(day0), all: await sum(0), held: held.g || 0, list, tries });
+}
+
 async function adminApi(req, env, url, acc) {
   const p = url.pathname;
   const DB = env.DB;
@@ -485,6 +728,8 @@ async function adminApi(req, env, url, acc) {
     if (r) return r;
   }
   if (p === '/api/admin/thunder') return thunderAdmin(req, env, acc);
+  if (p === '/api/admin/clothes') return clothesAdmin(req, env, acc);
+  if (p === '/api/admin/topup') return topupAdmin(req, env, acc);
   if (p === '/api/admin/overview') {
     const t0 = Date.now();
     const one = async (sql, ...b) => (await DB.prepare(sql).bind(...b).first()) || {};
@@ -555,6 +800,7 @@ async function adminApi(req, env, url, acc) {
       if (body.release && s.jailed) { s.jailed = false; s.aggro = E.K.AGGRO_RELEASE; what.push('ปล่อยออกจากคุก'); }
       if (body.wake && s.fainted) { s.fainted = false; s.faint_until = 0; s.hunger = Math.max(s.hunger, 50); what.push('ให้ฟื้น'); }
       if (body.feed) { s.hunger = 100; what.push('อิ่มเต็ม'); }
+      if (body.vip && !s.vip) { s.vip = true; what.push('ให้บัตร VIP'); }
     });
     if (!what.length) return json({ error: 'nothing' }, 400);
     await DB.prepare('INSERT INTO alog (at, account, by, what) VALUES (?, ?, ?, ?)').bind(now, id, acc.id, what.join(', ') + ' · ' + reason).run();
@@ -703,6 +949,7 @@ const MOVE_EVERY_MS = 100;    // how often a zone sends everyone's steps
 let lastBusyLog = 0;     // see the 503 in fetch()
 // a batch of actions from the game. rid makes a resend (lost answer) safe: the same rid is answered from memory
 async function runActs(env, uid, dev, body, pre, seenAt = 0) {
+  const cv = (await clothesCfg(env)).v;     // the clothes as the team set them, for this request's buying
   const ops = Array.isArray(body.ops) ? body.ops.slice(0, MAX_OPS) : [];
   const rid = /^[a-z0-9]{6,32}$/.test(String(body.rid || '')) ? String(body.rid) : '';
   let res = [], logs = [];
@@ -724,7 +971,7 @@ async function runActs(env, uid, dev, body, pre, seenAt = 0) {
     const seen = now - (Number(seenAt) || 0) > 60000 ? [env.DB.prepare('UPDATE accounts SET seen = ? WHERE id = ?').bind(now, uid)] : [];
     return { stmts: nv => [...bank(nv), ...seen] };
   }, { dev, pre });
-  return { ok: true, res, ev: r.ev, state: E.view(r.s, r.now), now: r.now };
+  return { ok: true, res, ev: r.ev, state: E.view(r.s, r.now), now: r.now, cv };
 }
 // one player gives food from their bag to a fainted player (asked by the zone, which knows both)
 async function feedPlayer(env, fromUid, toUid, item, fromName) {
@@ -1014,6 +1261,8 @@ async function fashionBoard(env, acc) {
 async function api(req, env, url) {
   const p = url.pathname;
   if (p === '/api/health') return json({ ok: true, game: 'citylife', google: !!env.GOOGLE_CLIENT_ID });
+  // the clothes as the team set them (tier, where sold, price): the game's shops show these
+  if (p === '/api/clothes' && req.method === 'GET') { const cc = await clothesCfg(env); return json({ v: cc.v, over: cc.over }); }
   if (p === '/api/config') return json({ google_client_id: env.GOOGLE_CLIENT_ID || '', gate: await gateOn(env), apply: await applyOpen(env) });
 
   if (p === '/api/auth/google' && req.method === 'POST') {
@@ -1094,11 +1343,15 @@ async function api(req, env, url) {
     return json({ reports: rows });
   }
 
+  // top-ups: where to transfer, my last top-ups; a slip's picture to check
+  if (p === '/api/topup' && req.method === 'GET') return topupInfo(env, acc);
+  if (p === '/api/topup' && req.method === 'POST') return topupSlip(req, env, acc);
   if (p === '/api/me' && req.method === 'GET') {
     const dev = acc.dev;
     const linked = await env.DB.prepare('SELECT 1 AS g FROM glinks WHERE account = ?').bind(acc.id).first();
     const st = await runActs(env, acc.id, dev, {}, acc.state);
-    return json({ id: acc.id, name: acc.name || '', dev, guest: !linked, state: st.state, ev: st.ev, now: st.now });
+    const cc = await clothesCfg(env);
+    return json({ id: acc.id, name: acc.name || '', dev, guest: !linked, state: st.state, ev: st.ev, now: st.now, clothes: { v: cc.v, over: cc.over } });
   }
   // a guest account takes a Google sign-in and keeps its character and save
   if (p === '/api/auth/link' && req.method === 'POST') {
@@ -1147,6 +1400,9 @@ async function api(req, env, url) {
     if (!acc.name) return json({ error: 'name' }, 403);
     const zone = url.searchParams.get('zone') || '';
     if (!ZONES.includes(zone)) return json({ error: 'zone' }, 400);
+    // the VIP area: only with the VIP card (bought with gold, for life), whatever the game asks
+    const vs = acc.state && acc.state.s;
+    if (zone === 'vip' && !acc.dev && !(vs && vs.vip)) return json({ error: 'vip' }, 403);
     const stub = env.ZONE.get(env.ZONE.idFromName(zone));
     const h = new Headers(req.headers);
     h.delete('x-admin');                  // only the worker itself may ask a zone for its lists

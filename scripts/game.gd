@@ -134,45 +134,45 @@ const FISH_LINES := {
 }
 
 # ---------------------------------------------------------------- clothes prices
-## every piece's tier (SSS best .. D) and price, from the owner's tier list (2026-12-18).
-## every piece is sold for in-game coins (the game has no gold any more)
+## every piece's tier (SSS best .. D) and price, from the owner's tier list (2026-12-18). D to A are sold for coins
+## (the clothes shop, hair in the salon); S, SS and SSS for gold, the top-up money, only in the VIP boutique (2026-12-21:
+## the dearest 99 gold, the rest lower). These are the defaults: the team sets each piece's tier, shop and price in
+## the back office (price_over, from the server), and that is what the game and the server use.
 const STYLE_ORDER := ["D", "C", "B", "A", "S", "SS", "SSS"]
 const STYLE_TH := {"D": "เทียร์ D", "C": "เทียร์ C", "B": "เทียร์ B", "A": "เทียร์ A", "S": "เทียร์ S", "SS": "เทียร์ SS", "SSS": "เทียร์ SSS"}
-const GOLD_STYLES := ["S", "SS", "SSS"]      # the VIP boutique's tabs
-const OBT := false
 const TIER_FASHION := {"D": 1, "C": 2, "B": 4, "A": 8, "S": 16, "SS": 30, "SSS": 50}
 const PRICES := {
 	"hair_bowlcut": ["C", "coins", 290],
 	"hair_messy_brown": ["B", "coins", 890],
 	"hair_slick_black": ["A", "coins", 1790],
-	"hair_spiky_blonde": ["S", "coins", 2990],
-	"hair_silver_emo": ["S", "coins", 5490],
+	"hair_spiky_blonde": ["S", "gold", 29],
+	"hair_silver_emo": ["S", "gold", 39],
 	"hair_pigtails_brown": ["A", "coins", 2490],
-	"hair_ponytail_blonde": ["S", "coins", 5490],
-	"hair_long_black": ["S", "coins", 5490],
-	"hair_bob_pink": ["SS", "coins", 9290],
+	"hair_ponytail_blonde": ["S", "gold", 39],
+	"hair_long_black": ["S", "gold", 39],
+	"hair_bob_pink": ["SS", "gold", 59],
 	"top_flannel_red": ["A", "coins", 2490],
 	"top_tshirt_white": ["D", "coins", 49],
 	"top_hoodie_yellow": ["B", "coins", 790],
 	"top_sweater_lavender": ["A", "coins", 1690],
-	"top_hoodie_camo": ["S", "coins", 5490],
-	"top_biker_black": ["S", "coins", 5490],
+	"top_hoodie_camo": ["S", "gold", 39],
+	"top_biker_black": ["S", "gold", 39],
 	"top_hawaii_orange": ["A", "coins", 2490],
-	"top_varsity_white": ["SS", "coins", 9290],
-	"top_blazer_navy": ["SSS", "coins", 14990],
-	"top_tuxedo_black": ["SS", "coins", 9290],
-	"top_royal_crimson": ["SSS", "coins", 24990],
-	"top_starlight_navy": ["SS", "coins", 10690],
+	"top_varsity_white": ["SS", "gold", 59],
+	"top_blazer_navy": ["SSS", "gold", 89],
+	"top_tuxedo_black": ["SS", "gold", 59],
+	"top_royal_crimson": ["SSS", "gold", 99],
+	"top_starlight_navy": ["SS", "gold", 69],
 	"top_crophoodie_black": ["A", "coins", 2490],
 	"top_cardigan_lavender": ["A", "coins", 1490],
-	"top_sundress_yellow": ["S", "coins", 4990],
-	"top_blouse_pink": ["S", "coins", 3490],
-	"top_denimjacket": ["S", "coins", 3490],
-	"top_sailor_white": ["S", "coins", 3990],
-	"top_frilly_pink": ["SS", "coins", 9290],
-	"top_eveningdress_red": ["SSS", "coins", 14990],
-	"top_crystal_gown": ["SSS", "coins", 24990],
-	"top_phoenix_gown": ["SSS", "coins", 24990],
+	"top_sundress_yellow": ["S", "gold", 39],
+	"top_blouse_pink": ["S", "gold", 29],
+	"top_denimjacket": ["S", "gold", 29],
+	"top_sailor_white": ["S", "gold", 29],
+	"top_frilly_pink": ["SS", "gold", 59],
+	"top_eveningdress_red": ["SSS", "gold", 89],
+	"top_crystal_gown": ["SSS", "gold", 99],
+	"top_phoenix_gown": ["SSS", "gold", 99],
 	"bottom_shorts_jeans": ["D", "coins", 49],
 	"bottom_jeans_black": ["D", "coins", 49],
 	"bottom_cargo_brown": ["D", "coins", 149],
@@ -182,73 +182,103 @@ const PRICES := {
 	"bottom_suit_black": ["A", "coins", 2190],
 	"bottom_jeans_blue": ["A", "coins", 1490],
 	"bottom_jogger_pink": ["A", "coins", 2490],
-	"bottom_skirt_blue": ["S", "coins", 5490],
-	"bottom_plaid_brown": ["S", "coins", 5490],
-	"bottom_skirt_black": ["S", "coins", 5490],
-	"bottom_tennis_white": ["S", "coins", 5490],
+	"bottom_skirt_blue": ["S", "gold", 39],
+	"bottom_plaid_brown": ["S", "gold", 39],
+	"bottom_skirt_black": ["S", "gold", 39],
+	"bottom_tennis_white": ["S", "gold", 39],
 	"shoes_sneakers_red": ["C", "coins", 490],
 	"shoes_sneakers_white": ["C", "coins", 490],
 	"shoes_dress_black": ["B", "coins", 890],
 	"shoes_flats_pink": ["A", "coins", 1990],
 	"shoes_sneakers_white_f": ["C", "coins", 490],
-	"shoes_maryjane_red": ["S", "coins", 4990],
-	"shoes_boots_black": ["S", "coins", 4990],
+	"shoes_maryjane_red": ["S", "gold", 39],
+	"shoes_boots_black": ["S", "gold", 39],
 	"hat_beanie_black": ["B", "coins", 1090],
 	"hat_cap_red": ["A", "coins", 2290],
-	"hat_cowboy_brown": ["S", "coins", 4990],
-	"hat_crown_gold": ["SS", "coins", 9290],
-	"hat_beret_pink": ["S", "coins", 5490],
-	"hat_sunhat_straw": ["S", "coins", 5490],
-	"hat_catears_white": ["SS", "coins", 9290],
-	"hat_flowercrown": ["SS", "coins", 9290],
+	"hat_cowboy_brown": ["S", "gold", 39],
+	"hat_crown_gold": ["SS", "gold", 59],
+	"hat_beret_pink": ["S", "gold", 39],
+	"hat_sunhat_straw": ["S", "gold", 39],
+	"hat_catears_white": ["SS", "gold", 59],
+	"hat_flowercrown": ["SS", "gold", 59],
 	"glasses_round_black": ["A", "coins", 2290],
-	"glasses_sun_black": ["S", "coins", 4990],
-	"glasses_star_yellow": ["SS", "coins", 7990],
-	"glasses_cateye_white": ["SS", "coins", 7990],
-	"glasses_heart_pink": ["S", "coins", 4990],
+	"glasses_sun_black": ["S", "gold", 39],
+	"glasses_star_yellow": ["SS", "gold", 49],
+	"glasses_cateye_white": ["SS", "gold", 49],
+	"glasses_heart_pink": ["S", "gold", 39],
 	"glasses_round_gold": ["A", "coins", 1990],
-	"cape_hero_red": ["SS", "coins", 9290],
-	"cape_wizard_blue": ["SS", "coins", 9290],
-	"wings_fairy_blue": ["SSS", "coins", 24990],
-	"wings_angel_white": ["SSS", "coins", 24990],
-	"wings_devil_black": ["SSS", "coins", 24990],
-	"cape_fluffy_white": ["SSS", "coins", 24990],
-	"cape_princess_pink": ["SSS", "coins", 24990],
-	"wings_angel_white_f": ["SS", "coins", 10690],
-	"wings_fairy_pink": ["SSS", "coins", 24990],
-	"wings_devil_purple": ["SSS", "coins", 24990],
+	"cape_hero_red": ["SS", "gold", 59],
+	"cape_wizard_blue": ["SS", "gold", 59],
+	"wings_fairy_blue": ["SSS", "gold", 99],
+	"wings_angel_white": ["SSS", "gold", 99],
+	"wings_devil_black": ["SSS", "gold", 99],
+	"cape_fluffy_white": ["SSS", "gold", 99],
+	"cape_princess_pink": ["SSS", "gold", 99],
+	"wings_angel_white_f": ["SS", "gold", 69],
+	"wings_fairy_pink": ["SSS", "gold", 99],
+	"wings_devil_purple": ["SSS", "gold", 99],
 	"bubble_cloud": ["C", "coins", 390],
 	"bubble_flower": ["B", "coins", 990],
 	"bubble_ice": ["B", "coins", 990],
 	"bubble_candy": ["B", "coins", 1090],
 	"bubble_heart": ["B", "coins", 1190],
 	"bubble_ocean": ["B", "coins", 1190],
-	"bubble_star": ["S", "coins", 4490],
-	"bubble_flame": ["S", "coins", 5990],
-	"bubble_night": ["S", "coins", 5990],
-	"bubble_vip": ["SS", "coins", 11990],
+	"bubble_star": ["S", "gold", 39],
+	"bubble_flame": ["S", "gold", 39],
+	"bubble_night": ["S", "gold", 39],
+	"bubble_vip": ["SS", "gold", 69],
 }
 const STYLE := PRICES        # older callers iterate the pieces through STYLE
 
+## the team's settings from the back office, from the server (Net): id -> [tier, cur, amount].
+## cur: "coins" (the clothes shop, hair in the salon), "gold" (the VIP boutique) or "none" (not sold)
+var price_over := {}
+var price_ver := -1.0             # which settings these are (the server says when they change)
+
+func set_price_over(d: Dictionary, ver: float) -> void:
+	var out := {}
+	for id in d:
+		var e = d[id]
+		if e is Array and e.size() == 3 and str(e[0]) in STYLE_ORDER and str(e[1]) in ["coins", "gold", "none"]:
+			out[str(id)] = [str(e[0]), str(e[1]), int(e[2])]
+	price_over = out
+	price_ver = ver
+	changed.emit()
+
 func style_of(id: String) -> String:
+	if price_over.has(id):
+		return price_over[id][0]
 	return PRICES[id][0] if PRICES.has(id) else "D"
 
-## sold for gold (real money once top-ups open)
+## sold for gold, the top-up money: in the VIP boutique only
 func is_premium(id: String) -> bool:
 	return item_price(id).cur == "gold"
 
-## open beta only: this piece needs real-money gold (a top-up)
-func needs_topup(id: String) -> bool:
-	return OBT and is_premium(id)
+## sold somewhere at all (the team can take a piece off sale)
+func for_sale(id: String) -> bool:
+	return item_price(id).cur != "none"
 
 const TINT_PRICE := 499
-const VIP_PASS_COINS := 4990
-const VIP_CHARM := 60
+## the VIP card: the only way into the VIP area (and its boutique), for life. 99 baht = 99 gold
+const VIP_PASS_GOLD := 99
 
 func item_price(id: String) -> Dictionary:
+	if price_over.has(id):
+		return {"cur": price_over[id][1], "amount": price_over[id][2]}
 	if PRICES.has(id):
 		return {"cur": PRICES[id][1], "amount": PRICES[id][2]}
 	return {"cur": "coins", "amount": 199}
+
+## the tiers that have something for sale in this money (and slots), cheapest tier first
+func shop_tiers(cur: String, slots: Array) -> Array:
+	var out := []
+	for t in STYLE_ORDER:
+		for sex in Catalog.items:
+			for sl in slots:
+				for id in Catalog.items[sex].get(sl, []):
+					if style_of(id) == t and item_price(id).cur == cur and not t in out:
+						out.append(t)
+	return out
 
 ## fashion points of one piece: by its tier
 func item_fashion(id: String) -> int:
@@ -405,16 +435,21 @@ func _process(delta: float) -> void:
 		_away = false
 
 # ================================================================ money
-## the game has one money: coins (gold was taken out, 2026-12-19)
+## two moneys: coins (earned in the game) and gold (the top-up money: only a checked slip on the server adds it)
 func can_pay(cur: String, amount: int) -> bool:
+	if cur == "gold":
+		return gold >= amount
 	return cur == "coins" and coins >= amount
 
 func pay(cur: String, amount: int) -> bool:
 	if not can_pay(cur, amount):
-		toast.emit("เหรียญไม่พอ")
+		toast.emit("โกลด์ไม่พอ เติมโกลด์ก่อนนะ" if cur == "gold" else "เหรียญไม่พอ")
 		Sfx.play("error")
 		return false
-	coins -= amount
+	if cur == "gold":
+		gold -= amount
+	else:
+		coins -= amount
 	Sfx.play("purchase", -3.0)
 	changed.emit()
 	return true
@@ -610,12 +645,16 @@ func owns(id: String) -> bool:
 func buy_clothes(id: String) -> bool:
 	if owns(id):
 		return true
-	if needs_topup(id):
-		toast.emit("ชุดนี้ต้องเติมเงินก่อน")
-		return false
 	var p := item_price(id)
+	if p.cur == "none":
+		toast.emit("ชุดนี้ไม่ได้ขายแล้ว")
+		return false
+	if p.cur == "gold" and not vip_pass:
+		toast.emit("ชุดนี้ขายในย่าน VIP ต้องมีบัตร VIP ก่อน")
+		return false
 	if pay(p.cur, p.amount):
-		Net.act("buy_clothes", {"id": id})
+		# the price seen goes along: if the team changed it meanwhile, the server says so and charges nothing
+		Net.act("buy_clothes", {"id": id, "c": p.cur, "p": p.amount})
 		owned.append(id)
 		toast.emit("ได้%sแล้ว!" % Catalog.item_name(id))
 		changed.emit()
@@ -1220,7 +1259,7 @@ func apply_server(v: Dictionary, _full: bool) -> void:
 	minutes = float(v.get("t", minutes))
 	time_scale = float(v.get("scale", 1.0))
 	coins = int(v.get("coins", 0))
-	gold = 0
+	gold = int(v.get("gold", 0))
 	bank_coins = int(v.get("bank_c", 0))
 	bank_gold = 0
 	social = int(v.get("social", 0))

@@ -170,3 +170,51 @@ pre.raw { max-height: 320px; overflow: auto; font-size: 12px; background: var(--
 .thunder #th-key { flex: 1 1 260px; min-width: 0; min-height: 40px; font-family: ui-monospace, Menlo, Consolas, monospace; letter-spacing: .5px; }
 .thunder .btn { min-height: 40px; }
 .thunder #th-msg.good { color: var(--good); } .thunder #th-msg.bad { color: var(--bad); }
+
+/* top-up: the game's account form, the lists */
+.note-warn { background: #fff1d6; border: 2px solid #f0d08a; border-radius: 10px; padding: 6px 10px; color: #6b5110; }
+.tu-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px 12px; margin-top: 6px; }
+.tu-form label { display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--soft); }
+.tu-form input { min-height: 40px; }
+.tu-form .full { grid-column: 1 / -1; }
+.topup .btn, #tu-grant .btn { min-height: 40px; }
+#tu-form-msg.good { color: var(--good); } #tu-form-msg.bad { color: var(--bad); }
+#tu-grant input, #tu-grant select { min-height: 40px; }
+#tu-grant .grow { flex: 1 1 220px; min-width: 0; }
+select { font: inherit; color: var(--ink); border: 2px solid var(--line); border-radius: 10px; padding: 5px 8px; background: #fff; min-height: 36px; }
+select:focus { outline: none; border-color: var(--mint); }
+td.wrap { white-space: normal; word-break: break-all; min-width: 160px; }
+td code { font-size: 12px; }
+tr.team td { background: #f3fbf8; }
+
+/* clothes form: one card a piece (a grid on a PC, one column on a phone), unsaved ones in pink, the save bar stays at the bottom */
+.tabs button img[src*="/c/"] { object-fit: contain; }
+.cl-filters { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
+.cl-filters .chips { display: flex; gap: 4px; flex-wrap: wrap; }
+.cl-filters .chips button { min-height: 34px; }
+#cl-q { min-height: 36px; flex: 1 1 180px; min-width: 0; }
+.cl-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 8px; margin-top: 8px; padding-bottom: 70px; }
+@media (max-width: 520px) { .cl-list { grid-template-columns: 1fr; } }
+.pc { display: flex; gap: 10px; background: #fff; border: 2px solid var(--line); border-radius: 14px; padding: 8px 10px; align-items: flex-start; }
+.pc.vip { border-color: #f0d08a; background: #fffbef; }
+.pc.off { background: #f6f1f3; }
+.pc.off .pic-c img { opacity: .45; }
+.pc.edited { border-color: var(--pink); box-shadow: 0 0 0 2px var(--pink-l); }
+.pic-c { width: 72px; height: 60px; flex: none; display: flex; align-items: center; justify-content: center; background: #fbeff3; border-radius: 10px; }
+.pic-c img { max-width: 68px; max-height: 56px; }
+.pc .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.pc .tags { display: flex; gap: 4px; flex-wrap: wrap; }
+.pc .ctl { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.pc .price { display: inline-flex; align-items: center; gap: 4px; }
+.pc .price input { width: 96px; min-height: 36px; padding: 4px 8px; }
+.pc .price i { font-style: normal; font-size: 13px; color: var(--soft); min-width: 36px; }
+.pc .base { line-height: 1.6; }
+.pc .base .btn { margin-left: 4px; }
+.cl-bar { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 15; display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+  background: var(--paper); border: 3px solid var(--pink); border-radius: 16px; padding: 6px 12px; box-shadow: 0 6px 20px rgba(80, 40, 60, .25); width: min(560px, calc(100% - 20px)); }
+.cl-bar #cl-bar-n { font-weight: 700; color: var(--pink); }
+.cl-bar .spacer { flex: 1 1 0; }
+@media (max-width: 520px) { .cl-bar #cl-bar-n { flex: 1 1 100%; } .cl-bar .spacer { display: none; } .cl-bar .btn { flex: 1; } }
+#tu-tiles { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+#tu-tiles .tile .n { font-size: 24px; }
+body.has-bar .toast { bottom: 130px; }

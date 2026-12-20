@@ -91,6 +91,9 @@ def admin_files():
     out += [(os.path.join(ui, v + ".png"), "admin/img/%s.png" % k) for k, v in pics.items()]
     for z in ["downtown", "park", "fishing", "farm", "vip", "suburb", "immigration", "plaza"]:
         out.append((os.path.join(ui, "zone_thumbs", "zone_thumb_%s.png" % z), "admin/img/zone_%s.png" % z))
+    # each piece of clothing's picture, for the clothes form (made by tests/adminicons.tscn from the game's own art)
+    icons = os.path.join(ROOT, "server", "admin_icons")
+    out += [(os.path.join(icons, f), "admin/img/c/" + f) for f in sorted(os.listdir(icons)) if f.endswith(".png")]
     fonts = os.path.join(ROOT, "assets", "fonts")
     for k, f in {"th400": "thai-400", "th700": "thai-700", "la400": "latin-400", "la700": "latin-700"}.items():
         out.append((os.path.join(fonts, "noto-sans-thai-%s-normal.woff" % f), "admin/img/%s.woff" % k))

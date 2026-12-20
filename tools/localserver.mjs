@@ -92,7 +92,8 @@ for (let i = 0; i < Number(process.env.APPS || 0); i++) {
 }
 // a hook for tests: GET /__state reads account 1's state, POST /__state?k=v changes it (e.g. a grown plot)
 const port = Number(process.argv[2] || 8787);
-if (process.env.ADMIN) db.exec('INSERT INTO devs (account) VALUES (1)');   // to look at the back office
+if (process.env.ADMIN) db.exec('INSERT INTO devs (account) VALUES (1)');
+if (process.env.LINKED) db.exec('INSERT INTO glinks (account) VALUES (1)');      // Tester signed in with Google (top-ups need it)   // to look at the back office
 const ADMIN_TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', png: 'image/png', woff: 'font/woff', webmanifest: 'application/manifest+json' };
 const server = http.createServer(async (req, res) => {
   const chunks = []; for await (const c of req) chunks.push(c);
@@ -162,7 +163,8 @@ const server = http.createServer(async (req, res) => {
         id: 'ui_id_card_normal', panel: 'ui_panel_window_normal', btn: 'ui_button_mint_normal', btn_down: 'ui_button_mint_pressed', look: 'ui_glyph_look_normal' };
       const fonts = { th400: 'thai-400', th700: 'thai-700', la400: 'latin-400', la700: 'latin-700' };
       const m = f.match(/^img\/(\w+)\.(png|woff)$/);
-      const src = !m ? '../server/admin/' + f
+      const c = f.match(/^img\/c\/(\w+)\.png$/);
+      const src = c ? '../server/admin_icons/' + c[1] + '.png' : !m ? '../server/admin/' + f
         : m[2] === 'woff' ? `../assets/fonts/noto-sans-thai-${fonts[m[1]]}-normal.woff`
         : m[1].startsWith('zone_') ? `../assets/sprites/ui/zone_thumbs/zone_thumb_${m[1].slice(5)}.png` : `../assets/sprites/ui/${ui[m[1]]}.png`;
       const body = readFileSync(new URL(src, import.meta.url));

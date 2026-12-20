@@ -56,6 +56,7 @@
     <button data-tab="news"><img src="img/emote.png" alt="">ประกาศ</button>
     <button data-tab="wl"><img src="img/id.png" alt="">Whitelist</button>
     <button data-tab="topup"><img src="img/gold.png" alt="">เติมเงิน</button>
+    <button data-tab="clothes"><img src="img/c/top_royal_crimson.png" alt="">ชุดและราคา</button>
   </nav>
 
   <section data-page="home">
@@ -183,8 +184,67 @@
       <div class="row"><button class="btn ghost" id="th-test">ทดสอบการเชื่อมต่อ</button><span class="spacer"></span><button class="btn ghost" id="th-remove" hidden>ลบคีย์</button></div>
       <p id="th-msg" class="small" role="status"></p>
       <table id="th-info" class="kv" hidden><tbody></tbody></table>
-      <p class="small">ถ้าในหน้า Thunder ตั้งจำกัด IP ไว้ เซิร์ฟเวอร์เกมจะเรียกไม่ได้ (IP ของ Cloudflare เปลี่ยนไปเรื่อยๆ) ให้ปิดการจำกัด IP ไว้
-        ระบบเติมเงินในเกมจะเปิดวัน OBT 1 ม.ค. 2027 ตอนนี้ใส่คีย์เตรียมไว้ก่อนได้เลย</p>
+      <p class="small">ถ้าในหน้า Thunder ตั้งจำกัด IP ไว้ เซิร์ฟเวอร์เกมจะเรียกไม่ได้ (IP ของ Cloudflare เปลี่ยนไปเรื่อยๆ) ให้ปิดการจำกัด IP ไว้</p>
+    </div>
+    <div class="panel topup">
+      <div class="row"><h3 style="margin:0">เติมโกลด์ในเกม</h3><span class="spacer"></span><span id="tu-state" class="pill"></span><button class="btn" id="tu-toggle" hidden></button></div>
+      <p class="small">ผู้เล่นโอนเงินเข้าบัญชีนี้ แล้วส่งรูปสลิปในเกม (ตั้งค่า &gt; เติมโกลด์ หรือแตะโกลด์มุมซ้ายบน) เซิร์ฟเวอร์ตรวจกับ Thunder แล้วเพิ่มโกลด์ให้เอง
+        1 บาท = 1 โกลด์ สลิปใบหนึ่งใช้ได้ครั้งเดียว ต้องโอนเข้าบัญชีนี้ และส่งภายใน 3 วัน ประวัติการเติมเก็บไว้ตลอด ไม่รีเซ็ตตอน OBT</p>
+      <p class="small note-warn"><b>สำคัญ:</b> ต้องเพิ่มบัญชีรับเงินนี้ในหน้า Thunder ด้วย (เมนูบัญชีรับเงิน ผูกกับสาขาเดียวกับคีย์) ไม่งั้นทุกสลิปจะถูกปฏิเสธว่า "ไม่ได้โอนเข้าบัญชีของเกม"</p>
+      <form id="tu-form" class="tu-form" autocomplete="off">
+        <label>ธนาคาร<input id="tu-bank" list="tu-banks" maxlength="40" placeholder="เช่น กสิกรไทย"></label>
+        <label>เลขบัญชี<input id="tu-number" inputmode="numeric" maxlength="30" placeholder="เช่น 123-4-56789-0"></label>
+        <label>ชื่อบัญชี<input id="tu-name" maxlength="60" placeholder="ชื่อที่ผู้เล่นเห็นก่อนโอน"></label>
+        <label>พร้อมเพย์ (ไม่บังคับ)<input id="tu-pp" inputmode="numeric" maxlength="20" placeholder="เบอร์ 10 หลัก หรือเลขบัตร 13 หลัก"></label>
+        <div class="row full"><button type="submit" class="btn" id="tu-save">บันทึกบัญชี</button><span id="tu-form-msg" class="small" role="status"></span></div>
+      </form>
+      <datalist id="tu-banks"><option value="กสิกรไทย"><option value="ไทยพาณิชย์"><option value="กรุงเทพ"><option value="กรุงไทย"><option value="กรุงศรีอยุธยา">
+        <option value="ทหารไทยธนชาต (ttb)"><option value="ออมสิน"><option value="ธ.ก.ส."><option value="ยูโอบี"><option value="ซีไอเอ็มบี ไทย"><option value="เกียรตินาคินภัทร"><option value="แลนด์ แอนด์ เฮ้าส์"></datalist>
+    </div>
+    <div class="panel">
+      <div class="row"><h3 style="margin:0">ยอดเติมจากสลิป</h3><span class="spacer"></span><span class="small">ไม่นับที่ทีมงานเติมให้</span></div>
+      <div class="tiles" id="tu-tiles"></div>
+    </div>
+    <div class="panel">
+      <h3>เติม / หักโกลด์ให้ผู้เล่น (ทีมงาน)</h3>
+      <p class="small">ใช้ตอนผู้เล่นโอนจริงแต่ระบบตรวจไม่ผ่าน (เช่น สลิปเก่าเกิน 3 วัน) หรือคืนเงินแล้วหักโกลด์ออก ต้องใส่เหตุผลทุกครั้ง จะขึ้นในรายการด้านล่างและประวัติของผู้เล่น</p>
+      <form id="tu-grant" class="row" autocomplete="off">
+        <input id="tu-g-id" placeholder="รหัสผู้เล่น" inputmode="numeric" maxlength="8" size="9" aria-label="รหัสผู้เล่น">
+        <select id="tu-g-dir" aria-label="เติมหรือหัก"><option value="1">เติมให้</option><option value="-1">หักออก</option></select>
+        <input id="tu-g-gold" placeholder="โกลด์" inputmode="numeric" maxlength="6" size="7" aria-label="จำนวนโกลด์">
+        <input id="tu-g-note" class="grow" placeholder="เหตุผล เช่น สลิป 15 ธ.ค. ระบบอ่านไม่ได้" maxlength="80" aria-label="เหตุผล">
+        <button class="btn" type="submit" id="tu-g-go">ยืนยัน</button>
+      </form>
+    </div>
+    <div class="panel">
+      <h3>รายการเติมล่าสุด</h3>
+      <div class="tablewrap"><table id="tu-list"><thead><tr><th>เวลา</th><th>ผู้เล่น</th><th>โอน (บาท)</th><th>ได้โกลด์</th><th>ผู้โอน</th><th>เวลาในสลิป</th><th>เลขอ้างอิง / หมายเหตุ</th></tr></thead><tbody></tbody></table></div>
+      <h3 style="margin-top:14px">สลิปที่ไม่ผ่าน</h3>
+      <div class="tablewrap"><table id="tu-tries"><thead><tr><th>เวลา</th><th>ผู้เล่น</th><th>เหตุผล</th><th>ยอด (บาท)</th><th>เลขอ้างอิง</th></tr></thead><tbody></tbody></table></div>
+    </div>
+  </section>
+  <section data-page="clothes" hidden>
+    <div class="panel clothes">
+      <div class="row"><h3 style="margin:0">จัดเทียร์ ร้าน และราคาชุด</h3><span class="spacer"></span><span id="cl-count" class="pill"></span></div>
+      <p class="small">แต่ละชิ้นเลือกได้ว่าอยู่เทียร์ไหน (ได้คะแนนแฟชั่นตามเทียร์) ขายที่ไหน และราคาเท่าไหร่ ร้านเสื้อผ้า/ร้านทำผมขายด้วยเหรียญในเกม
+        บูติก VIP ขายด้วยโกลด์ (เงินจริง 1 บาท = 1 โกลด์ ต้องมีบัตร VIP <span id="cl-vip"></span> โกลด์ถึงจะเข้าได้) "ไม่ขาย" = ซื้อไม่ได้ แต่คนที่มีอยู่แล้วยังใส่ได้
+        กดบันทึกแล้วมีผลในเกมทันที คนที่เปิดร้านค้างไว้จะเห็นราคาใหม่ในไม่กี่วินาที</p>
+      <p class="small" id="cl-tiers"></p>
+      <div class="cl-filters">
+        <div class="chips" id="cl-slot"></div>
+        <div class="chips" id="cl-shop"></div>
+        <div class="row">
+          <div class="chips" id="cl-sex"></div>
+          <input id="cl-q" type="search" placeholder="ค้นหาชื่อชุด" maxlength="40" aria-label="ค้นหาชื่อชุด">
+          <label class="small"><input type="checkbox" id="cl-changed"> เฉพาะที่ต่างจากค่าเริ่มต้น</label>
+        </div>
+      </div>
+      <div id="cl-sum" class="small"></div>
+      <div id="cl-list" class="cl-list"></div>
+    </div>
+    <div class="cl-bar" id="cl-bar" hidden>
+      <span id="cl-bar-n"></span><span class="spacer"></span>
+      <button class="btn ghost" id="cl-undo">ยกเลิกที่แก้</button><button class="btn" id="cl-save">บันทึก</button>
     </div>
   </section>
 </main>

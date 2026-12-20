@@ -64,7 +64,7 @@ func _run() -> void:
 		steps += 1
 		var want: String = R[R.find(at) + 1]
 		var got := await _walk_off(1)
-		if want == "vip" and Game.charm() < Game.VIP_CHARM and not Game.vip_pass:
+		if want == "vip" and not Game.vip_pass:
 			ok(got == at and main.hud.sheet.visible, "walking right from %s: the VIP gate, still in %s" % [at, got])
 			main.hud.close_panels()
 			# still pushing at the end: the gate does not open again and again

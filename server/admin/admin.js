@@ -73,7 +73,8 @@ async function load() {
   if (tab === 'logs') await loadLogs();
   if (tab === 'chat') await loadChat();
   if (tab === 'wl') await loadWl();
-  if (tab === 'topup') await loadThunder();
+  if (tab === 'topup') await Promise.all([loadThunder(), loadTopup()]);
+  if (tab === 'clothes' && !clo) await loadClothes();
 }
 
 async function loadWl() {
@@ -466,11 +467,218 @@ $('#th-remove').onclick = async () => {
   if (d.ok) { thunderMsg('ลบคีย์แล้ว', true); thunderInfoRows(null); }
 };
 
+// ---------------------------------------------------------------- top-up: the game's account, on/off, the list
+// gold is real money: every number here comes from the server (the slips it checked with Thunder), the page only shows it
+const TRY_TH = { NOT_FOUND: 'อ่านสลิปไม่ได้', PENDING: 'รอธนาคาร (กรุงเทพ 5 นาที)', WRONG_ACC: 'ไม่ได้โอนเข้าบัญชีเกม', OLD: 'สลิปเก่าเกิน 3 วัน',
+  SMALL: 'ยอดน้อยกว่า 1 บาท', DUP: 'สลิปซ้ำ (เคยตรวจแล้ว)', USED: 'ใช้เติมไปแล้ว', BAD_IMG: 'รูปเปิดไม่ได้', UNREACHABLE: 'ติดต่อ Thunder ไม่ได้',
+  TEAM: 'Thunder ขัดข้อง (ดูบัคในเกม)', BUSY: 'คนส่งเยอะเกิน', LIMIT: 'ส่งถี่เกิน', LIMIT_DAY: 'ส่งครบวันละ 15' };
+const baht = satang => (Number(satang || 0) / 100).toLocaleString('th-TH', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+let tuDirty = false;
+async function loadTopup() {
+  const d = await api('/api/admin/topup');
+  if (!d.ok) return;
+  const c = d.cfg || {};
+  const st = $('#tu-state'), tg = $('#tu-toggle');
+  const why = !d.has_key ? 'ใส่คีย์ Thunder ก่อน' : !(c.number || c.promptpay) ? 'ใส่บัญชีรับเงินก่อน' : '';
+  st.className = 'pill ' + (d.open ? 'good' : 'warn');
+  st.innerHTML = d.open ? '<i>เปิดให้เติมอยู่</i>' : c.on ? `<i>ยังเปิดไม่ได้</i> ${esc(why)}` : '<i>ปิดอยู่</i>' + (why ? ' ' + esc(why) : '');
+  tg.hidden = false;
+  tg.textContent = c.on ? 'ปิดการเติม' : 'เปิดให้เติม';
+  tg.dataset.to = c.on ? 'off' : 'on';
+  tg.disabled = !c.on && !!why;
+  tg.title = tg.disabled ? why : '';
+  // the form: not while the owner is typing in it
+  if (!tuDirty && !$('#tu-form').contains(document.activeElement)) {
+    $('#tu-bank').value = c.bank || ''; $('#tu-number').value = c.number || ''; $('#tu-name').value = c.name || ''; $('#tu-pp').value = c.promptpay || '';
+    $('#tu-save').textContent = c.number || c.promptpay ? 'บันทึกการแก้ไข' : 'บันทึกบัญชี';
+  }
+  const tile = (n, label, icon) => `<div class="tile">${icon ? `<img src="img/${icon}.png" alt="">` : ''}<div class="n">${n}</div><div class="l">${label}</div></div>`;
+  const t = d.today || {}, a = d.all || {};
+  $('#tu-tiles').innerHTML = tile(baht(t.satang), `บาท วันนี้ (${num(t.n)} สลิป)`, 'gold') + tile(baht(a.satang), `บาท ทั้งหมด (${num(a.n)} สลิป)`, 'gold')
+    + tile(num(a.gold), 'โกลด์ที่ได้จากสลิปทั้งหมด', '') + tile(num(d.held), 'โกลด์ที่ผู้เล่นถืออยู่ตอนนี้', '');
+  const who = r => `<a href="#" data-player="${r.account}">#${r.account} ${esc(r.name || '')}</a>`;
+  $('#tu-list tbody').innerHTML = (d.list || []).map(r => {
+    const team = String(r.ref || '').startsWith('team:');
+    return `<tr${team ? ' class="team"' : ''}><td>${stamp(r.at)}</td><td>${who(r)}</td><td class="num">${team ? '-' : baht(r.satang)}</td>
+      <td class="num"><b>${r.gold > 0 ? '+' : ''}${num(r.gold)}</b></td><td>${team ? '<span class="tag">ทีมงาน #' + esc(r.by) + '</span>' : esc(r.sender || '-') + (r.bank ? ' <span class="tag gray">' + esc(r.bank) + '</span>' : '')}</td>
+      <td>${r.slip_at ? stamp(Date.parse(r.slip_at)) : '-'}</td><td class="wrap">${team ? esc(r.note || '') : '<code>' + esc(r.ref) + '</code>'}</td></tr>`;
+  }).join('') || '<tr><td colspan="7" class="small">ยังไม่มีใครเติม</td></tr>';
+  $('#tu-tries tbody').innerHTML = (d.tries || []).map(r => `<tr><td>${stamp(r.at)}</td><td>${who(r)}</td>
+    <td><span class="tag ${['TEAM', 'UNREACHABLE'].includes(r.code) ? 'red' : 'pink'}">${esc(TRY_TH[r.code] || r.code)}</span></td>
+    <td class="num">${r.satang === null || r.satang === undefined ? '-' : baht(r.satang)}</td><td>${r.ref ? '<code>' + esc(r.ref) + '</code>' : '-'}</td></tr>`).join('')
+    || '<tr><td colspan="5" class="small">ไม่มี</td></tr>';
+}
+async function topupPost(body, btn) {
+  if (btn) btn.disabled = true;
+  try { return await api('/api/admin/topup', { method: 'POST', body: JSON.stringify(body) }); }
+  catch (e) { return { ok: false, msg: e.message === 'auth' ? '' : 'ส่งไม่สำเร็จ ลองใหม่อีกครั้ง' }; }
+  finally { if (btn) btn.disabled = false; }
+}
+$('#tu-form').oninput = () => { tuDirty = true; $('#tu-form-msg').textContent = 'ยังไม่ได้บันทึก'; $('#tu-form-msg').className = 'small'; };
+$('#tu-form').onsubmit = async e => {
+  e.preventDefault();
+  const to = { bank: $('#tu-bank').value.trim(), number: $('#tu-number').value.trim(), name: $('#tu-name').value.trim(), promptpay: $('#tu-pp').value.trim() };
+  if (!to.number && !to.promptpay) { $('#tu-form-msg').textContent = 'ใส่เลขบัญชี หรือพร้อมเพย์อย่างน้อยหนึ่งอย่าง'; $('#tu-form-msg').className = 'small bad'; return; }
+  const d = await topupPost({ to }, $('#tu-save'));
+  const m = $('#tu-form-msg');
+  if (d.ok) { tuDirty = false; m.textContent = 'บันทึกแล้ว ผู้เล่นจะเห็นบัญชีนี้ในหน้าเติมโกลด์'; m.className = 'small good'; toast('บันทึกบัญชีรับเงินแล้ว'); loadTopup(); }
+  else { m.textContent = d.msg || 'บันทึกไม่สำเร็จ'; m.className = 'small bad'; }
+};
+$('#tu-toggle').onclick = async e => {
+  const on = e.target.dataset.to === 'on';
+  if (!confirm(on ? 'เปิดให้ผู้เล่นเติมโกลด์ด้วยสลิปเลยไหม?\nเช็กว่าบัญชีนี้เพิ่มไว้ในหน้า Thunder แล้ว' : 'ปิดการเติมโกลด์ไหม? ผู้เล่นจะส่งสลิปไม่ได้จนกว่าจะเปิดอีกครั้ง')) return;
+  const d = await topupPost({ on }, e.target);
+  toast(d.ok ? (on ? 'เปิดให้เติมแล้ว' : 'ปิดการเติมแล้ว') : (d.msg || 'ทำไม่สำเร็จ'));
+  loadTopup();
+};
+$('#tu-grant').onsubmit = async e => {
+  e.preventDefault();
+  const id = $('#tu-g-id').value.trim().replace('#', ''), g = Math.floor(Number($('#tu-g-gold').value.trim())), note = $('#tu-g-note').value.trim();
+  if (!/^\d+$/.test(id)) return toast('ใส่รหัสผู้เล่นเป็นตัวเลข');
+  if (!(g >= 1 && g <= 100000)) return toast('ใส่จำนวนโกลด์ 1 ถึง 100,000');
+  if (!note) return toast('ใส่เหตุผลด้วย');
+  const dir = Number($('#tu-g-dir').value);
+  if (!confirm(`${dir > 0 ? 'เติม' : 'หัก'} ${num(g)} โกลด์ ${dir > 0 ? 'ให้' : 'จาก'}ผู้เล่น #${id}?\nเหตุผล: ${note}`)) return;
+  const d = await topupPost({ grant: { id, gold: dir * g, note } }, $('#tu-g-go'));
+  if (d.ok) { toast(`${d.given >= 0 ? 'เติม' : 'หัก'}แล้ว ${num(Math.abs(d.given))} โกลด์ · ตอนนี้มี ${num(d.gold)} โกลด์`); $('#tu-g-gold').value = ''; $('#tu-g-note').value = ''; loadTopup(); }
+  else toast(d.msg || 'ทำไม่สำเร็จ');
+};
+document.querySelectorAll('#tu-list, #tu-tries').forEach(t => t.onclick = e => {
+  const a = e.target.closest('[data-player]');
+  if (!a) return;
+  e.preventDefault();
+  document.querySelector('.tabs [data-tab="players"]').click();
+  loadPlayer(a.dataset.player).catch(() => {});
+});
+
+// ---------------------------------------------------------------- clothes: tier, shop and price of every piece
+// the owner sets them here; the server keeps the changes (settings 'clothes') over the game's own table and charges
+// by them, the game shows them. Edits stay on the page until saved (the 10 s refresh does not touch this page)
+const SLOT_TH = { hair: 'ผม', top: 'เสื้อ', bottom: 'กางเกง/กระโปรง', shoes: 'รองเท้า', hat: 'หมวก', glasses: 'แว่น', back: 'ปีก/หลัง', bubble: 'กรอบแชท' };
+const SHOP_TH = { coins: 'ร้านค้า · เหรียญ', gold: 'บูติก VIP · โกลด์', none: 'ไม่ขาย' };
+const UNIT = { coins: 'เหรียญ', gold: 'โกลด์', none: '' };
+let clo = null, cloEdit = {}, cloF = { slot: '', shop: '', sex: '', q: '', changed: false };
+const shopOf = (slot, cur) => cur === 'none' ? 'ไม่ขาย' : cur === 'gold' ? 'บูติก VIP' : slot === 'hair' ? 'ร้านทำผม' : 'ร้านเสื้อผ้า';
+const same = (a, b) => a[0] === b[0] && a[1] === b[1] && (a[1] === 'none' || Number(a[2]) === Number(b[2]));
+const cloNow = p => cloEdit[p.id] || p.now;
+async function loadClothes() {
+  const d = await api('/api/admin/clothes');
+  if (!d.ok) return;
+  clo = d;
+  for (const id of Object.keys(cloEdit)) { const p = d.pieces.find(x => x.id === id); if (!p || same(cloEdit[id], p.now)) delete cloEdit[id]; }
+  $('#cl-vip').textContent = num(d.vip_pass);
+  $('#cl-tiers').innerHTML = 'คะแนนแฟชั่นต่อชิ้น: ' + d.tiers.map(t => `<b>${esc(t)}</b> ${num(d.tier_fashion[t])}`).join(' · ');
+  const chips = (el, key, list) => { el.innerHTML = list.map(([v, l]) => `<button data-v="${esc(v)}" class="${cloF[key] === v ? 'on' : ''}">${esc(l)}</button>`).join(''); };
+  chips($('#cl-slot'), 'slot', [['', 'ทุกช่อง'], ...Object.entries(SLOT_TH)]);
+  chips($('#cl-shop'), 'shop', [['', 'ทุกร้าน'], ['coins', 'ร้านค้า · เหรียญ'], ['gold', 'บูติก VIP · โกลด์'], ['none', 'ไม่ขาย']]);
+  chips($('#cl-sex'), 'sex', [['', 'ชาย+หญิง'], ['male', 'ชาย'], ['female', 'หญิง']]);
+  renderClothes();
+}
+function cloShown() {
+  const q = cloF.q.trim().toLowerCase();
+  return clo.pieces.filter(p => {
+    const n = cloNow(p);
+    return (!cloF.slot || p.slot === cloF.slot) && (!cloF.shop || n[1] === cloF.shop) && (!cloF.sex || p.sex.includes(cloF.sex))
+      && (!q || p.name.toLowerCase().includes(q) || p.id.includes(q)) && (!cloF.changed || !same(n, p.base) || cloEdit[p.id]);
+  });
+}
+function renderClothes() {
+  if (!clo) return;
+  const list = cloShown();
+  const order = clo.tiers;
+  list.sort((a, b) => (a.slot === b.slot ? 0 : Object.keys(SLOT_TH).indexOf(a.slot) - Object.keys(SLOT_TH).indexOf(b.slot))
+    || order.indexOf(cloNow(a)[0]) - order.indexOf(cloNow(b)[0]) || cloNow(a)[2] - cloNow(b)[2] || a.id.localeCompare(b.id));
+  const opt = (list, v) => list.map(([k, l]) => `<option value="${esc(k)}"${k === v ? ' selected' : ''}>${esc(l)}</option>`).join('');
+  $('#cl-list').innerHTML = list.map(p => {
+    const n = cloNow(p), ed = !!cloEdit[p.id], diff = !same(n, p.base);
+    const sex = p.sex.length > 1 ? 'ชาย/หญิง' : p.sex[0] === 'male' ? 'ชาย' : 'หญิง';
+    return `<div class="pc${ed ? ' edited' : ''}${n[1] === 'gold' ? ' vip' : ''}${n[1] === 'none' ? ' off' : ''}" data-id="${esc(p.id)}">
+      <div class="pic-c"><img src="img/c/${esc(p.id)}.png" alt="" loading="lazy"></div>
+      <div class="info"><b>${esc(p.name)}</b>
+        <div class="tags"><span class="tag gray">${esc(SLOT_TH[p.slot] || p.slot)}</span><span class="tag gray">${sex}</span>
+          ${p.free ? '<span class="tag">ของเริ่มต้นฟรี</span>' : `<span class="tag gray">มีคนซื้อ ${num(p.owners)}</span>`}
+          ${diff ? '<span class="tag pink">ปรับแล้ว</span>' : ''}</div>
+        <div class="ctl">
+          <select data-k="0" aria-label="เทียร์">${opt(clo.tiers.map(t => [t, 'เทียร์ ' + t]), n[0])}</select>
+          <select data-k="1" aria-label="ขายที่">${opt(Object.entries(SHOP_TH), n[1])}</select>
+          <span class="price"><input data-k="2" type="number" inputmode="numeric" min="1" max="${n[1] === 'gold' ? 100000 : 10000000}" value="${n[1] === 'none' ? '' : n[2]}"
+            ${n[1] === 'none' ? 'disabled placeholder="-"' : ''} aria-label="ราคา"><i>${UNIT[n[1]]}</i></span>
+        </div>
+        <div class="base small">ค่าเริ่มต้น: ${esc(p.base[0])} · ${esc(shopOf(p.slot, p.base[1]))}${p.base[1] === 'none' ? '' : ' · ' + num(p.base[2]) + ' ' + UNIT[p.base[1]]}
+          → ตอนนี้ขายที่ <b>${esc(shopOf(p.slot, n[1]))}</b>
+          ${diff ? `<button class="btn ghost tiny" data-reset="1">ใช้ค่าเริ่มต้น</button>` : ''}${ed ? `<button class="btn ghost tiny" data-undo="1">ยกเลิก</button>` : ''}</div>
+      </div></div>`;
+  }).join('') || '<p class="small">ไม่มีชุดตามที่เลือก</p>';
+  const cnt = { coins: 0, gold: 0, none: 0 };
+  for (const p of clo.pieces) cnt[cloNow(p)[1]]++;
+  $('#cl-sum').textContent = `แสดง ${list.length} จาก ${clo.pieces.length} ชิ้น · ร้านค้า (เหรียญ) ${cnt.coins} · บูติก VIP (โกลด์) ${cnt.gold} · ไม่ขาย ${cnt.none}`;
+  const changed = clo.pieces.filter(p => !same(p.now, p.base)).length;
+  $('#cl-count').innerHTML = `ปรับจากค่าเริ่มต้น <i>${changed} ชิ้น</i>`;
+  const ne = Object.keys(cloEdit).length;
+  $('#cl-bar').hidden = !ne;
+  document.body.classList.toggle('has-bar', ne > 0 && tab === 'clothes');
+  $('#cl-bar-n').textContent = `แก้ไว้ ${ne} ชิ้น ยังไม่ได้บันทึก`;
+}
+// one piece edited: kept on the page (not sent yet). A price that makes no sense is fixed to the nearest sane one
+function cloSet(id, k, v) {
+  const p = clo.pieces.find(x => x.id === id);
+  if (!p) return;
+  const n = cloNow(p).slice();
+  if (k === 0) n[0] = v;
+  if (k === 1) {
+    n[1] = v;
+    if (v === 'none') n[2] = 0;
+    else if (v !== cloNow(p)[1]) n[2] = v === p.base[1] ? p.base[2] : v === 'gold' ? Math.min(99, Math.max(1, Math.round(Number(p.base[2]) / 200) || 29)) : Math.max(100, (Number(p.base[2]) || 29) * 200);
+  }
+  if (k === 2) { const max = n[1] === 'gold' ? 100000 : 10000000; n[2] = Math.min(max, Math.max(1, Math.floor(Number(v)) || 1)); }
+  if (same(n, p.now)) delete cloEdit[id]; else cloEdit[id] = n;
+  renderClothes();
+}
+$('#cl-list').onchange = e => {
+  const el = e.target, card = el.closest('.pc');
+  if (!card || el.dataset.k === undefined) return;
+  cloSet(card.dataset.id, Number(el.dataset.k), el.value);
+};
+$('#cl-list').onclick = e => {
+  const card = e.target.closest('.pc');
+  if (!card) return;
+  const p = clo.pieces.find(x => x.id === card.dataset.id);
+  if (e.target.dataset.reset) { if (same(p.base, p.now)) delete cloEdit[p.id]; else cloEdit[p.id] = p.base.slice(); renderClothes(); }
+  if (e.target.dataset.undo) { delete cloEdit[p.id]; renderClothes(); }
+};
+['slot', 'shop', 'sex'].forEach(k => $('#cl-' + k).onclick = e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  cloF[k] = b.dataset.v;
+  $('#cl-' + k).querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+  renderClothes();
+});
+$('#cl-q').oninput = e => { cloF.q = e.target.value; renderClothes(); };
+$('#cl-changed').onchange = e => { cloF.changed = e.target.checked; renderClothes(); };
+$('#cl-undo').onclick = () => { cloEdit = {}; renderClothes(); };
+$('#cl-save').onclick = async e => {
+  const ids = Object.keys(cloEdit);
+  if (!ids.length) return;
+  const set = {};
+  for (const id of ids) { const p = clo.pieces.find(x => x.id === id); set[id] = same(cloEdit[id], p.base) ? null : cloEdit[id]; }
+  const vip = ids.filter(id => cloEdit[id][1] === 'gold').length, off = ids.filter(id => cloEdit[id][1] === 'none').length;
+  if (!confirm(`บันทึก ${ids.length} ชิ้น มีผลในเกมทันที` + (vip ? `\n· ${vip} ชิ้นขายในบูติก VIP (โกลด์)` : '') + (off ? `\n· ${off} ชิ้นเลิกขาย` : ''))) return;
+  e.target.disabled = true;
+  try {
+    const d = await api('/api/admin/clothes', { method: 'POST', body: JSON.stringify({ set }) });
+    if (d.ok) { cloEdit = {}; clo = null; await loadClothes(); toast(`บันทึกแล้ว ${ids.length} ชิ้น`); }
+    else toast('บันทึกไม่สำเร็จ' + (d.bad ? ': ' + d.bad.join(', ') : ''));
+  } catch (err) { if (err.message !== 'auth') toast('บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง'); }
+  finally { e.target.disabled = false; }
+};
+addEventListener('beforeunload', e => { if (Object.keys(cloEdit).length) { e.preventDefault(); e.returnValue = ''; } });
+
 // ---------------------------------------------------------------- events
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
   tab = b.dataset.tab;
   document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
   document.querySelectorAll('[data-page]').forEach(p => p.hidden = p.dataset.page !== tab);
+  document.body.classList.toggle('has-bar', tab === 'clothes' && Object.keys(cloEdit).length > 0);
   load().catch(() => {});
 });
 document.querySelectorAll('#log-kinds [data-kind]').forEach(b => b.onclick = () => {
@@ -533,7 +741,7 @@ $('#wl-apps').onclick = e => {
 };
 $('#wl-table').onclick = e => { const id = e.target.dataset && e.target.dataset.wlDel; if (id && confirm('เอา #' + id + ' ออกจาก Whitelist?')) wlPost({ remove_id: id }, 'เอาออกแล้ว'); };
 $('#wl-inv').onclick = e => { const id = e.target.dataset && e.target.dataset.invDel; if (id) wlPost({ remove_invite: id }, 'ยกเลิกคำเชิญแล้ว'); };
-$('#refresh').onclick = () => load().then(() => toast('อัปเดตแล้ว')).catch(() => {});
+$('#refresh').onclick = () => { if (tab === 'clothes') clo = null; return load().then(() => toast('อัปเดตแล้ว')).catch(() => {}); };
 // ---------------------------------------------------------------- install as an app
 // Android / PC Chrome and Edge: the browser's own install box (kept from its event for the button);
 // iPhone: Share > Add to Home Screen, shown as steps; already running as the app: no button

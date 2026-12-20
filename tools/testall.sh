@@ -58,7 +58,7 @@ node -e 'const n=["มะปราง","ต้นกล้า","Mint","Bank","�
   console.log(JSON.stringify(n.map((name,i)=>({name,token:String(i+1).padStart(2,"0").repeat(32)}))))' > "$OUT/bots.json"
 
 echo "1. server"
-for t in econtest wltest socialtest statictest apptest reporttest thundertest; do
+for t in econtest wltest socialtest statictest apptest reporttest thundertest topuptest; do
   timeout 300 node --no-warnings "tools/$t.mjs" > "$OUT/$t.log" 2>&1
   verdict "$t" $? "$OUT/$t.log"
 done
@@ -75,7 +75,7 @@ echo "3. game systems (offline)"
 SLOW="monkey shots postershots promoshot premiumshot systemshots"
 for f in tests/*.tscn; do
   n=$(basename "$f" .tscn)
-  case " loadall econexport online onlinecheck dressonline linkcheck oxonline socialui replaced keepalive reportform " in *" $n "*) continue;; esac
+  case " loadall econexport adminicons online onlinecheck dressonline linkcheck oxonline socialui replaced keepalive reportform " in *" $n "*) continue;; esac
   [ -n "$QUICK" ] && case " $SLOW " in *" $n "*) continue;; esac
   scene "$n"
 done

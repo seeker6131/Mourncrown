@@ -7,6 +7,20 @@ import D from './econ_data.js';
 export const K = D.k;
 export const DATA = D;
 const ITEMS = D.items, CROPS = D.crops, ANIMALS = D.animals, CLOTHES = D.clothes;
+// the clothes as the team set them in the back office (tier, where sold, price): the game's own table with the
+// team's changes on top (setClothes, from settings 'clothes'). cur: coins (clothes shop / salon), gold (the VIP
+// boutique, top-up money) or none (not sold). Buying and fashion points both go by this.
+let CL = CLOTHES;
+export const CUR = ['coins', 'gold', 'none'];
+export function setClothes(over) {
+  const out = {};
+  for (const [id, c] of Object.entries(CLOTHES)) {
+    const o = over && over[id];
+    out[id] = Array.isArray(o) ? { ...c, tier: o[0], cur: o[1], amount: o[2], fashion: (D.tier_fashion || {})[o[0]] ?? c.fashion } : c;
+  }
+  CL = out;
+}
+export const clothesNow = () => CL;
 const SCALES = [1, 10, 60];               // game minutes per real second (developers only change it)
 const ONLINE_GAP = 600;                   // real seconds: a longer gap between requests = the game was closed
                                           // (long, so spacing requests out cannot dodge hunger)
@@ -30,7 +44,7 @@ export function fresh(now, rnd = Math.random) {
   const d4 = () => String(Math.floor(rnd() * 10000)).padStart(4, '0');
   return {
     v: 1, t: 8 * 60, real: now, scale: 1,
-    coins: 0, gold: 0, bank_c: 0, bank_g: 0, social: 0, owned, tints: [0], vip: false,
+    coins: 0, gold: 0, g2: 1, bank_c: 0, bank_g: 0, social: 0, owned, tints: [0], vip: false,
     friends: {}, acquaint: {}, storage: {}, plots: Array.from({ length: K.PLOTS_START }, newPlot),
     pen_dirt: 70, animals: [], next_id: 1, lotto: [], lotto_next: 0, lotto_last: -1,
     jailed: false, aggro: 0, bumps: 0, jail_fights: 0, hunger: 100, fainted: false, faint_until: 0, steal: {},
@@ -64,12 +78,15 @@ function useItem(s, id, n = 1) {
   if (s.storage[id] <= 0) delete s.storage[id];
   return true;
 }
+// two moneys: coins (earned in the game) and gold (only from a checked top-up slip or the team, 1 baht = 1 gold)
 function pay(s, cur, amount) {
-  if (amount < 0) return false;
-  if (cur !== 'coins' || s.coins < amount) return false;   // one money only: gold was taken out of the game
-  s.coins -= amount;
-  return true;
+  if (!(amount >= 0)) return false;
+  if (cur === 'coins' && s.coins >= amount) { s.coins -= amount; return true; }
+  if (cur === 'gold' && (s.gold || 0) >= amount) { s.gold -= amount; return true; }
+  return false;
 }
+// a checked top-up (or the team): the only ways gold comes in. Never from anything the game asks for.
+export function addGold(s, n) { s.gold = Math.max(0, Math.min(MAX_INT, (s.gold || 0) + n)); return s.gold; }
 const earn = (s, c) => { s.coins = Math.min(MAX_INT, s.coins + c); };
 function farmLog(s, ev, text) {
   const m = Math.floor(s.t) % 1440;
@@ -93,7 +110,7 @@ export function animalPrice(a) {
 }
 export function fashion(s) {
   let f = 0;
-  for (const id of Object.values(s.player.outfit || {})) if (CLOTHES[id]) f += CLOTHES[id].fashion;
+  for (const id of Object.values(s.player.outfit || {})) if (CL[id]) f += CL[id].fashion;
   return f;
 }
 export const charm = s => fashion(s) + s.social + Object.keys(s.friends).length * 2;
@@ -114,7 +131,8 @@ function cool(s, key, ms, now) {
 // ---------------------------------------------------------------- time
 // bring the state up to "now": the game clock runs on the server's clock, not the browser's
 export function catchUp(s, now, rnd = Math.random) {
-  s.gold = 0; s.bank_g = 0;          // gold was taken out of the game (2026-12-19): any left from tests is gone
+  // gold came back as the top-up money (2026-12-21): whatever the earlier tests left is cleared once, never again
+  if (!s.g2) { s.gold = 0; s.bank_g = 0; s.g2 = 1; }
   const ev = [];
   for (const id of FREE) if (!s.owned.includes(id)) s.owned.push(id);   // states made before the free pieces were owned
   if (s.bumps === undefined) { s.bumps = 0; s.jail_fights = 0; }
@@ -314,11 +332,15 @@ export function act(s, op, a, ctx) {
 
     // ------------------------------------------------ clothes, hair colour, passes, gold
     case 'buy_clothes': {
-      const id = String(a.id || ''), c = CLOTHES[id];
+      const id = String(a.id || ''), c = CL[id];
       if (!c) return no('item', 'ไม่มีชุดนี้');
       if (s.owned.includes(id)) return { ok: true };
-      if (c.topup) return no('topup', 'ชุดนี้ต้องเติมเงินก่อน');
-      if (!pay(s, c.cur, c.amount)) return no(c.cur, c.cur === 'coins' ? 'เหรียญไม่พอ' : 'โกลด์ไม่พอ');
+      if (c.cur === 'none') return no('off', 'ชุดนี้ไม่ได้ขายแล้ว');
+      // the price the player saw: if the team changed it meanwhile, nothing is charged and the game shows the new one
+      if (a.c !== undefined && (String(a.c) !== c.cur || Number(a.p) !== c.amount)) return no('price', 'ราคาชุดนี้เพิ่งเปลี่ยน ดูราคาใหม่แล้วกดซื้ออีกครั้ง');
+      // top-up pieces are sold only in the VIP boutique: only a VIP card holder gets in there
+      if (c.cur === 'gold' && !s.vip) return no('vip', 'ชุดนี้ขายในย่าน VIP ต้องมีบัตร VIP ก่อน');
+      if (!pay(s, c.cur, c.amount)) return no(c.cur, c.cur === 'coins' ? 'เหรียญไม่พอ' : 'โกลด์ไม่พอ เติมโกลด์ก่อนนะ');
       s.owned.push(id);
       guideMark(s, 'clothes');
       return { ok: true };
@@ -333,7 +355,7 @@ export function act(s, op, a, ctx) {
     }
     case 'vip_pass': {
       if (s.vip) return { ok: true };
-      if (!pay(s, 'coins', K.VIP_PASS_COINS)) return no('coins', 'เหรียญไม่พอ');
+      if (!pay(s, 'gold', K.VIP_PASS_GOLD)) return no('gold', 'โกลด์ไม่พอ บัตร VIP ' + K.VIP_PASS_GOLD + ' โกลด์ เติมโกลด์ก่อนนะ');
       s.vip = true;
       return { ok: true };
     }

@@ -16,6 +16,7 @@ const FEED_W := 230.0
 const FEED_MIN_W := 120.0
 var _feed_w := FEED_W         # the log's width now: narrower when the screen is (portrait with the biggest UI size)
 var coin_lbl: Label
+var gold_lbl: Label             # gold, the top-up money (tap it: the top-up window)
 var id_card: Control
 var chrome: Control            # scaled by the UI size setting
 var clock_lbl: Label
@@ -69,6 +70,17 @@ func _ready() -> void:
 	money.add_theme_constant_override("separation", 2)
 	chrome.add_child(money)
 	coin_lbl = _money(money, "ui_icon_coin_normal")
+	var gold_box := HBoxContainer.new()
+	gold_box.add_theme_constant_override("separation", 2)
+	gold_box.mouse_filter = Control.MOUSE_FILTER_STOP
+	gold_box.tooltip_text = "แตะเพื่อเติมโกลด์"
+	gold_box.gui_input.connect(func(e):
+		if (e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and e.pressed) or (e is InputEventScreenTouch and e.pressed):
+			open_topup())
+	money.add_child(gold_box)
+	gold_lbl = _money(gold_box, "ui_icon_gold_normal")
+	for c in gold_box.get_children():
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build_top_meters(chrome)
 
 	# --- zone + clock (top right) ---
@@ -454,6 +466,7 @@ func typing() -> bool:
 
 func refresh_money() -> void:
 	coin_lbl.text = str(Game.coins)
+	gold_lbl.text = str(Game.gold)
 	_sync_top_meters()
 	if fs_box and _place_full_screen():     # more money, a longer row: the fullscreen button may have moved
 		_layout()
@@ -1025,7 +1038,7 @@ func clothes_icon_worn(id: String, sex: String, hair_tint: Color, top_tint: Colo
 
 func _price_text(id: String) -> String:
 	var p := Game.item_price(id)
-	return "%s เหรียญ" % Game.comma(p.amount)
+	return "%s %s" % [Game.comma(p.amount), "โกลด์" if p.cur == "gold" else "เหรียญ"]
 
 func _wear(id: String) -> void:
 	var pl: Avatar = main.player
@@ -1168,7 +1181,8 @@ func open_boutique(mode: String) -> void:
 	sheet.visible = false
 	_bq_mode = mode
 	_bq_title.text = {"shop": "ร้านเสื้อผ้า · ลองก่อนซื้อ", "vip": "บูติก VIP", "salon": "ร้านทำผม · ลองก่อนทำ"}[mode]
-	_bq_tab = {"shop": "D", "vip": "S", "salon": "hair"}[mode]
+	var tabs := _bq_tab_list()
+	_bq_tab = tabs[0][0] if not tabs.is_empty() else ""
 	WebInput.state("%s / %s" % [main.zone, _bq_title.text])
 	_bq_reset()
 	if not boutique.visible:
@@ -1186,20 +1200,25 @@ func _bq_reset() -> void:
 func _bq_tab_list() -> Array:
 	match _bq_mode:
 		"salon": return [["hair", "ทรงผม"], ["tint", "สีผม"]]
-		"vip": return Game.GOLD_STYLES.map(func(t): return [t, Game.STYLE_TH[t]])
-	return Game.STYLE_ORDER.map(func(t): return [t, Game.STYLE_TH[t]])
+		"vip": return Game.shop_tiers("gold", ["hair"] + BQ_SLOTS).map(func(t): return [t, Game.STYLE_TH[t]])
+	return Game.shop_tiers("coins", BQ_SLOTS).map(func(t): return [t, Game.STYLE_TH[t]])
+
+## what this shop sells: the clothes shop and the salon for coins, the VIP boutique for gold (as the team set it)
+func _bq_cur() -> String:
+	return "gold" if _bq_mode == "vip" else "coins"
 
 ## the pieces in the open tab, cheapest first
 func _bq_items() -> Array:
 	var sex: String = main.player.sex
 	var out: Array = []
 	if _bq_tab == "hair":
-		out = Catalog.items[sex]["hair"].duplicate()
-	else:
+		# the salon: hairstyles sold for coins, and any the player already has (to wear again)
+		out = Catalog.items[sex]["hair"].filter(func(id): return Game.owns(id) or Game.item_price(id).cur == "coins")
+	elif _bq_tab != "":
 		var slots: Array = (["hair"] + BQ_SLOTS) if _bq_mode == "vip" else BQ_SLOTS
 		for sl in slots:
 			for id in Catalog.items[sex][sl]:
-				if Game.style_of(id) == _bq_tab:
+				if Game.style_of(id) == _bq_tab and Game.item_price(id).cur == _bq_cur():
 					out.append(id)
 	out.sort_custom(func(a, b):
 		var pa := Game.item_price(a)
@@ -1237,8 +1256,8 @@ func _sync_boutique_now() -> void:
 		_bq_note.text = "ชิ้นที่ยังไม่ได้ซื้อบนหุ่น จะยังไม่ถูกใส่ (%d ชิ้น)" % _bq_unbought()
 	elif _bq_mode == "salon":
 		_bq_note.text = "แตะเพื่อลองบนตัวละคร · สีผม %d เหรียญ" % Game.TINT_PRICE
-	elif Game.OBT:
-		_bq_note.text = "หรู · รวย · พรีเมี่ยม ต้องเติมเงินก่อนซื้อ"
+	elif _bq_mode == "vip":
+		_bq_note.text = "ชุดพรีเมียม ราคาเป็นโกลด์ · มี %s โกลด์" % Game.comma(Game.gold)
 	else:
 		_bq_note.text = "แตะเพื่อลองบนตัวละคร · ราคาเป็นเหรียญ"
 	_bq_place()
@@ -1251,7 +1270,7 @@ func _sync_boutique_now() -> void:
 		var lst := _bq_items()
 		if lst.is_empty():
 			var l := Label.new()
-			l.text = "ยังไม่มีแบบนี้สำหรับตัวละคร%s" % ("ชาย" if pl.sex == "male" else "หญิง")
+			l.text = "ยังไม่มีชุดวางขายในร้านนี้" if _bq_tab == "" else "ยังไม่มีแบบนี้สำหรับตัวละคร%s" % ("ชาย" if pl.sex == "male" else "หญิง")
 			l.add_theme_color_override("font_color", Color("#8a7f88"))
 			_bq_grid.add_child(l)
 		for id in lst:
@@ -1330,8 +1349,8 @@ func _bq_item_tile(id: String) -> Button:
 	if Game.owns(id):
 		var on: bool = main.player.outfit.get(Catalog.slot_of(id), "") == id
 		_bq_tag(c, "ใส่อยู่" if on else "มีแล้ว", "#7be0a8")
-	elif Game.needs_topup(id):
-		_bq_tag(c, "เติมเงิน", "#ff9ab4")
+	elif Game.is_premium(id):
+		_bq_tag(c, "%s โกลด์" % Game.comma(Game.item_price(id).amount), "#ffc94a")
 	else:
 		_bq_tag(c, Game.comma(Game.item_price(id).amount), "#ffe066")      # coins: the number alone fits the tile
 	return c
@@ -1367,8 +1386,7 @@ func _pill_on(b: Button) -> void:
 		b.add_theme_color_override(k, Color("#a8304a"))
 
 func _price_short(id: String) -> String:
-	var p := Game.item_price(id)
-	return "%s เหรียญ" % Game.comma(p.amount)
+	return _price_text(id)
 
 func _bq_try_on(id: String) -> void:
 	var slot := Catalog.slot_of(id)
@@ -1424,14 +1442,14 @@ func _bq_sync_action() -> void:
 		else:
 			_bq_buy.text = "ใส่อยู่" if on else "ใส่ชุดนี้"
 			_bq_buy.disabled = on
-	elif Game.needs_topup(id):
-		_bq_price.text = "%s · ต้องเติมเงิน" % tier
-		_bq_buy.text = "เติมเงิน"
 	else:
 		var p := Game.item_price(id)
 		_bq_price.text = "%s · เสน่ห์ +%d" % [_price_short(id), Game.item_fashion(id)]
-		_bq_buy.text = "ซื้อและใส่"
-		_bq_buy.disabled = not Game.can_pay(p.cur, p.amount)
+		if p.cur == "gold" and not Game.can_pay("gold", p.amount):
+			_bq_buy.text = "เติมโกลด์"          # not enough gold: the button opens the top-up window
+		else:
+			_bq_buy.text = "ซื้อและใส่"
+			_bq_buy.disabled = p.cur == "none" or not Game.can_pay(p.cur, p.amount)
 
 func _bq_act() -> void:
 	var pl: Avatar = main.player
@@ -1446,8 +1464,8 @@ func _bq_act() -> void:
 	else:
 		var id := _bq_pick
 		var slot := Catalog.slot_of(id)
-		if Game.needs_topup(id):
-			open_bank()
+		if not Game.owns(id) and Game.is_premium(id) and not Game.can_pay("gold", Game.item_price(id).amount):
+			open_topup()
 			return
 		if Game.owns(id) and pl.outfit.get(slot, "") == id and slot in Catalog.OPTIONAL and not _bq_differs():
 			pl.outfit.erase(slot)          # worn and nothing else changed: the button takes it off
@@ -1689,7 +1707,7 @@ func _bank_do() -> void:
 
 func _bank_packs(box: Control) -> void:
 	_header(box, "บัตร")
-	_row(box, Game.item_icon("vip_pass"), "บัตรผ่านย่าน VIP (ถาวร)\n%s เหรียญ" % Game.comma(Game.VIP_PASS_COINS), [["มีแล้ว" if Game.vip_pass else "ซื้อ", _buy_vip_pass, not Game.vip_pass and Game.coins >= Game.VIP_PASS_COINS]])
+	_vip_card_row(box)
 
 func _bank_log(box: Control) -> void:
 	if _bank_hist.is_empty():
@@ -1734,20 +1752,219 @@ func _build_bank(box: Control) -> void:
 		"log":
 			_bank_log(box)
 
+## the VIP card: 99 gold (99 baht), for life; the only way into the VIP area. Not enough gold: top up first
 func _buy_vip_pass() -> void:
-	if Game.pay("coins", Game.VIP_PASS_COINS):
+	if Game.vip_pass:
+		return
+	if not Game.can_pay("gold", Game.VIP_PASS_GOLD):
+		open_topup()
+		return
+	if Game.pay("gold", Game.VIP_PASS_GOLD):
 		Net.act("vip_pass")
 		Game.vip_pass = true
-		show_toast("ได้บัตร VIP แล้ว เข้าย่านหรูได้เลย")
+		Sfx.play("reward")
+		show_toast("ได้บัตรประชาชน VIP แล้ว เข้าย่าน VIP ได้ตลอดชีพ")
+
+func _vip_card_row(box: Control) -> void:
+	var btn := "มีแล้ว" if Game.vip_pass else ("ซื้อ" if Game.can_pay("gold", Game.VIP_PASS_GOLD) else "เติมโกลด์")
+	_row(box, Game.item_icon("vip_pass"), "บัตรประชาชน VIP (ตลอดชีพ)\n%d โกลด์ · มีอยู่ %s โกลด์" % [Game.VIP_PASS_GOLD, Game.comma(Game.gold)],
+		[[btn, _buy_vip_pass, not Game.vip_pass]])
 
 func open_vip_gate() -> void:
 	open_sheet("ย่านหรู VIP", _build_vip_gate)
 
 func _build_vip_gate(box: Control) -> void:
-	_note(box, "เข้าได้เมื่อเสน่ห์ถึง %d (ตอนนี้ %d) หรือมีบัตร VIP" % [Game.VIP_CHARM, Game.charm()])
-	_note(box, "เพิ่มเสน่ห์: ใส่ชุดแพง, คุยกับคนอื่น, มีเพื่อน, ชนะเกม OX")
-	_row(box, Game.item_icon("vip_pass"), "บัตร VIP %s เหรียญ" % Game.comma(Game.VIP_PASS_COINS), [["ซื้อ", _buy_vip_pass, Game.coins >= Game.VIP_PASS_COINS and not Game.vip_pass]])
-	_row(box, null, "", [["ไปย่าน VIP", main.travel.bind("vip"), Game.vip_pass or Game.charm() >= Game.VIP_CHARM]])
+	_note(box, "ย่าน VIP เข้าได้เฉพาะคนที่มีบัตรประชาชน VIP")
+	_note(box, "บัตรใช้ได้ตลอดชีพ ในย่านมีบูติก VIP ขายชุดพรีเมียม (ซื้อด้วยโกลด์)")
+	_vip_card_row(box)
+	_row(box, null, "", [["ไปย่าน VIP", main.travel.bind("vip"), Game.vip_pass]])
+
+# ================================================================ top-up (gold)
+
+var _tu_info := {}         # GET /api/topup: open, bank, number, name, promptpay, rate, history
+var _tu_busy := false      # a slip is with the server (it asks the slip checker; can take a few seconds)
+var _tu_msg := ""
+var _tu_ok := false
+var _tu_copied := ""       # which line was just copied (its button says so)
+
+## gold = real money: the player transfers to the game's account and sends the slip's picture. The server checks the
+## slip with the bank-slip service and adds the gold itself (1 baht = 1 gold); the game never decides the amount
+func open_topup() -> void:
+	if not Game.onboarded:      # a new character still at the checkpoint window: that comes first
+		return
+	_tu_msg = ""
+	_tu_copied = ""
+	if not _tu_busy:
+		_tu_info = {}
+	open_sheet("เติมโกลด์", _build_topup)
+	if Net.online() and not _tu_busy:
+		_load_topup()
+
+func _load_topup() -> void:
+	var d: Dictionary = await Net.topup_info()
+	_tu_info = d if d.get("ok", false) else {"ok": false, "open": false, "net": d.get("net", false)}
+	if sheet.visible and _sheet_title.text == "เติมโกลด์":
+		refresh_sheet()
+
+func _build_topup(box: Control) -> void:
+	_topup_card(box)
+	if not Net.online():
+		_note(box, "เติมโกลด์ได้เฉพาะตอนเล่นออนไลน์", "#a8304a")
+		return
+	if _tu_info.is_empty():
+		_note(box, "กำลังโหลด...", "#8a7f88")
+		return
+	if not _tu_info.get("ok", false):
+		_note(box, "โหลดไม่สำเร็จ เน็ตหลุดหรือเปล่า" if _tu_info.get("net", false) else "โหลดไม่สำเร็จ", "#a8304a")
+		var again := _text_button("ลองใหม่", func(): _tu_info = {}; refresh_sheet(); _load_topup())
+		again.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		box.add_child(again)
+		return
+	if not _tu_info.get("open", false):
+		_note(box, "ตอนนี้ยังเติมโกลด์ไม่ได้ ทีมงานกำลังเตรียมระบบ", "#a8304a")
+		_note(box, "ถ้าโอนเงินไปแล้วแต่ยังไม่ได้โกลด์ แจ้งทีมงานพร้อมรูปสลิปได้ที่ ตั้งค่า > แจ้งปัญหา")
+		_topup_history(box)
+		return
+	if _tu_info.get("guest", false):
+		_note(box, "ผูกบัญชี Google ก่อนเติมโกลด์ ตัวละครและโกลด์จะได้ไม่หายถ้าล้างเบราว์เซอร์หรือเปลี่ยนเครื่อง", "#a8304a")
+		var lg := _text_button("ผูกบัญชี Google", Net.link_google)
+		lg.name = "TopupLink"
+		lg.custom_minimum_size = Vector2(170, 34)
+		lg.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		box.add_child(lg)
+		_topup_history(box)
+		return
+	_header(box, "1. โอนเงินเข้าบัญชีนี้")
+	var bank := str(_tu_info.get("bank", ""))
+	var number := str(_tu_info.get("number", ""))
+	var pp := str(_tu_info.get("promptpay", ""))
+	if number != "":
+		_topup_copy_row(box, "%s\n%s" % [bank if bank != "" else "เลขบัญชี", number], number, "acc")
+	if pp != "":
+		_topup_copy_row(box, "พร้อมเพย์\n%s" % pp, pp, "pp")
+	if str(_tu_info.get("name", "")) != "":
+		_note(box, "ชื่อบัญชี: %s" % _tu_info.get("name", ""))
+	_note(box, "โอนกี่บาทก็ได้ ได้โกลด์เท่ากับยอดที่โอน (1 บาท = 1 โกลด์ เศษสตางค์ไม่นับ)")
+	_header(box, "2. ส่งรูปสลิป")
+	_note(box, "ใช้รูปสลิปจากแอปธนาคารที่เห็น QR ชัดๆ ส่งภายใน 3 วันหลังโอน ระบบตรวจกับธนาคารแล้วเพิ่มโกลด์ให้ทันที")
+	if WebInput.can_pick_image():
+		var b := _text_button("กำลังตรวจสลิป..." if _tu_busy else "แนบรูปสลิป", _topup_pick)
+		b.name = "TopupPick"
+		b.custom_minimum_size = Vector2(170, 34)
+		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		b.disabled = _tu_busy
+		box.add_child(b)
+	else:
+		_note(box, "แนบสลิปได้เมื่อเล่นผ่านเว็บเบราว์เซอร์", "#a8304a")
+	if _tu_msg != "":
+		var m := Label.new()
+		m.name = "TopupMsg"
+		m.text = _tu_msg
+		m.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		m.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		m.custom_minimum_size.x = 290
+		m.add_theme_color_override("font_color", Color("#2f8a5a") if _tu_ok else Color("#a8304a"))
+		box.add_child(m)
+	_note(box, "สลิปปลอม สลิปของคนอื่น หรือสลิปที่ใช้ไปแล้ว ระบบไม่รับ และอาจถูกระงับบัญชี", "#8a7f88")
+	_note(box, "โอนแล้วมีปัญหา แจ้งทีมงานพร้อมรูปสลิปได้ที่ ตั้งค่า > แจ้งปัญหา", "#8a7f88")
+	_topup_history(box)
+
+## the gold the player has, and what it is for
+func _topup_card(box: Control) -> void:
+	var card := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("#fff4d6")
+	sb.border_color = Color("#e6b74a")
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(10)
+	sb.content_margin_left = 10
+	sb.content_margin_right = 10
+	sb.content_margin_top = 6
+	sb.content_margin_bottom = 6
+	card.add_theme_stylebox_override("panel", sb)
+	card.custom_minimum_size.x = 290
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 2)
+	card.add_child(v)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 6)
+	v.add_child(h)
+	var ic := TextureRect.new()
+	ic.texture = Catalog.ui("ui_icon_gold_normal")
+	ic.custom_minimum_size = Vector2(24, 24)
+	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	h.add_child(ic)
+	var n := Label.new()
+	n.name = "TopupGold"
+	n.text = "%s โกลด์" % Game.comma(Game.gold)
+	n.add_theme_font_size_override("font_size", Prefs.fs(14))
+	n.add_theme_color_override("font_color", Color("#8a5a00"))
+	h.add_child(n)
+	var t := Label.new()
+	t.text = "โกลด์ใช้ซื้อบัตรประชาชน VIP (%d โกลด์ ตลอดชีพ) และชุดพรีเมียมในบูติก VIP" % Game.VIP_PASS_GOLD
+	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	t.custom_minimum_size.x = 266
+	t.add_theme_color_override("font_color", Color("#6b5a3a"))
+	v.add_child(t)
+	box.add_child(card)
+
+func _topup_copy_row(box: Control, text: String, value: String, key: String) -> void:
+	_row(box, null, text, [["คัดลอกแล้ว" if _tu_copied == key else "คัดลอก", func():
+		DisplayServer.clipboard_set(value)
+		_tu_copied = key
+		Sfx.play("tap")]])
+
+func _topup_pick() -> void:
+	if _tu_busy:
+		return
+	WebInput.pick_image(func(b64: String) -> void:
+		if b64 == "":
+			_tu_msg = "เปิดรูปนี้ไม่ได้ ลองเลือกรูปสลิปใหม่อีกครั้ง"
+			_tu_ok = false
+			refresh_sheet()
+			return
+		_topup_send(b64))
+
+func _topup_send(b64: String) -> void:
+	_tu_busy = true
+	_tu_msg = ""
+	refresh_sheet()
+	var r: Dictionary = await Net.topup_send(b64)
+	_tu_busy = false
+	if r.get("ok", false):
+		var add := int(r.get("gold_added", 0))
+		Game.gold = int(r.get("gold", Game.gold))
+		refresh_money()
+		_tu_msg = "เติมสำเร็จ ได้ %s โกลด์" % Game.comma(add)
+		_tu_ok = true
+		Sfx.play("reward")
+		show_toast("เติมโกลด์สำเร็จ +%s โกลด์" % Game.comma(add))
+		_load_topup()          # the new line in the history
+	else:
+		_tu_msg = str(r.get("msg", "ส่งสลิปไม่สำเร็จ ลองใหม่อีกครั้ง"))
+		_tu_ok = false
+		if str(r.get("code", "")) == "closed":
+			_tu_info["open"] = false
+		if str(r.get("code", "")) == "GUEST":
+			_tu_info["guest"] = true
+	refresh_sheet()
+
+func _topup_history(box: Control) -> void:
+	var hist: Array = _tu_info.get("history", [])
+	if hist.is_empty():
+		return
+	_header(box, "ประวัติการเติม")
+	for e in hist:
+		var when := Time.get_datetime_string_from_unix_time(int(float(e.get("at", 0)) / 1000.0) + _tz_offset(), true).substr(5, 11).replace("T", " ")
+		var g := int(e.get("gold", 0))
+		var team := int(e.get("team", 0)) == 1
+		var l := Label.new()
+		l.text = "%s  +%s โกลด์  %s" % [when, Game.comma(g), "(ทีมงานเติมให้)" if team else "(โอน %s บาท)" % Game.comma(int(float(e.get("satang", 0)) / 100.0))]
+		l.add_theme_color_override("font_color", Color("#2f8a6e"))
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size.x = 290
+		box.add_child(l)
 
 ## the doctor: the only way to get rid of the lumps from fights
 func _build_doctor(box: Control) -> void:
@@ -2583,6 +2800,11 @@ func _build_settings(box: Control) -> void:
 		rp.custom_minimum_size = Vector2(220, 32)
 		rp.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		box.add_child(rp)
+		var tu := _text_button("เติมโกลด์ (มี %s โกลด์)" % Game.comma(Game.gold), open_topup)
+		tu.name = "TopupOpen"
+		tu.custom_minimum_size = Vector2(220, 32)
+		tu.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		box.add_child(tu)
 	# a guest sees this first: the character lives only in this browser until it is linked
 	if Net.enabled and Net.is_guest:
 		_note(box, "ตอนนี้เล่นแบบแขก ถ้าล้างเบราว์เซอร์หรือเปลี่ยนเครื่อง ตัวละครจะหาย ผูก Google ไว้ก่อนนะ", "#a8304a")
@@ -4213,7 +4435,7 @@ func _zone_card(z: String, tsize: Vector2, suffix: String) -> Button:
 	var badge := ""
 	if here:
 		badge = "คุณอยู่ที่นี่"
-	elif z == "vip" and not Game.vip_pass and Game.charm() < Game.VIP_CHARM:
+	elif z == "vip" and not Game.vip_pass:
 		badge = "ต้องมีบัตร VIP"
 	if badge != "":
 		var t := _outlined(Label.new(), 10, "#ffe066" if here else "#ff7b8a")
