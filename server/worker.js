@@ -551,6 +551,19 @@ async function adminApi(req, env, url, acc) {
       ]);
       return json({ ok: true });
     }
+    // everyone waiting, first come first in, up to the seats left; the rest keep waiting
+    if (b.approve_all) {
+      const free = WL_MAX - (await wlCount(env));
+      if (free <= 0) return json({ error: 'full', max: WL_MAX }, 409);
+      const res = await DB.batch([
+        DB.prepare(`INSERT OR IGNORE INTO whitelist (account, added, note) SELECT account, ?, 'สมัคร ' || COALESCE(platform, '') FROM applications
+                    WHERE account NOT IN (SELECT account FROM whitelist) ORDER BY at, account LIMIT ?`).bind(now, free),
+        DB.prepare('DELETE FROM applications WHERE account IN (SELECT account FROM whitelist)'),
+      ]);
+      const waiting = await DB.prepare('SELECT COUNT(*) AS n FROM applications').first();
+      await addLog(env, 'news', 'whitelist approve all: ' + changes(res[0]), '', acc.id, null);
+      return json({ ok: true, approved: changes(res[0]), waiting: waiting ? waiting.n : 0 });
+    }
     if (b.remove_id) { await DB.prepare('DELETE FROM whitelist WHERE account = ?').bind(Number(b.remove_id) || 0).run(); return json({ ok: true }); }
     if (b.remove_invite) { await DB.prepare('DELETE FROM wl_emails WHERE substr(hash, 1, 10) = ?').bind(String(b.remove_invite).slice(0, 10)).run(); return json({ ok: true }); }
     if ((await wlCount(env)) >= WL_MAX) return json({ error: 'full', max: WL_MAX }, 409);

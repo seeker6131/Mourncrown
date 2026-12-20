@@ -84,6 +84,12 @@ if (process.env.BOTS) for (const [i, b] of JSON.parse(readFileSync(process.env.B
   db.prepare('INSERT INTO sessions (token, account, expires) VALUES (?,?,?)').run(createHash('sha256').update(b.token).digest('hex'), id, Date.now() + 1e9);
   db.prepare('INSERT INTO whitelist (account, added) VALUES (?, 1)').run(id);
 }
+// APPS=N: N players waiting for a CBT seat (made-up masked addresses), to look at the whitelist tab
+for (let i = 0; i < Number(process.env.APPS || 0); i++) {
+  const id = db.prepare('INSERT INTO accounts (google, created, seen) VALUES (?,?,?)').run('app:' + i, 1, 1).lastInsertRowid;
+  db.prepare('INSERT INTO ahint (account, hint) VALUES (?, ?)').run(id, 'p' + i + '***@gmail.com');
+  db.prepare('INSERT INTO applications (account, at, platform) VALUES (?, ?, ?)').run(id, Date.now() - (Number(process.env.APPS) - i) * 60e3, ['iOS', 'Android', 'PC'][i % 3]);
+}
 // a hook for tests: GET /__state reads account 1's state, POST /__state?k=v changes it (e.g. a grown plot)
 const port = Number(process.argv[2] || 8787);
 if (process.env.ADMIN) db.exec('INSERT INTO devs (account) VALUES (1)');   // to look at the back office

@@ -54,6 +54,8 @@ main { max-width: 1200px; margin: 0 auto; padding: 14px; display: flex; flex-dir
 .btn.ghost { border: 2px solid var(--line); border-image: none; border-radius: 10px; background: #fff; padding: 4px 12px; color: var(--soft); }
 .btn.ghost:hover { border-color: var(--pink); color: var(--pink); }
 .btn.tiny { padding: 0 8px; font-size: 12px; }
+.btn:disabled { filter: grayscale(1); opacity: .55; cursor: not-allowed; }
+.btn:disabled:active { border-image-source: url(img/btn.png); }
 input, textarea { font: inherit; color: var(--ink); border: 2px solid var(--line); border-radius: 10px; padding: 6px 10px; background: #fff; }
 input:focus, textarea:focus { outline: none; border-color: var(--mint); }
 .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

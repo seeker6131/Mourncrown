@@ -90,6 +90,12 @@ async function loadWl() {
   $('#wl-apply-toggle').textContent = d.apply ? 'ปิดรับสมัคร' : 'เปิดรับสมัคร';
   $('#wl-apply-toggle').dataset.to = d.apply ? 'off' : 'on';
   $('#wl-apps-n').textContent = d.apps.length + ' คน';
+  const free = Math.max(0, d.max - d.used), all = $('#wl-approve-all');
+  all.hidden = !d.apps.length;
+  all.disabled = !free;
+  all.textContent = !free ? 'ที่นั่งเต็มแล้ว' : d.apps.length <= free ? `อนุมัติทั้งหมด (${d.apps.length} คน)` : `อนุมัติ ${free} คนแรก (ที่นั่งเหลือ ${free})`;
+  all.dataset.n = Math.min(free, d.apps.length);
+  all.dataset.rest = Math.max(0, d.apps.length - free);
   $('#wl-apps tbody').innerHTML = d.apps.map(a => `<tr><td class="num">${a.account}</td><td>${esc(a.hint || '-')}</td><td>${esc(a.platform || '-')}</td><td title="${stamp(a.at)}">${ago(a.at)}</td>
     <td><button class="btn tiny" data-app-ok="${a.account}">อนุมัติ</button> <button class="btn ghost tiny" data-app-no="${a.account}">ไม่อนุมัติ</button></td></tr>`).join('') || '<tr><td colspan="5" class="small">ยังไม่มีผู้สมัครใหม่</td></tr>';
   $('#wl-inv').innerHTML = d.invites.map(i => `<span class="tag pink">${esc(i.note || 'ไม่มีบันทึก')} · ${ago(i.added)} <button class="btn ghost tiny" data-inv-del="${i.id}">ยกเลิก</button></span>`).join(' ') || 'ไม่มี';
@@ -450,6 +456,15 @@ $('#wl-toggle').onclick = async e => {
   wlPost({ gate: to }, to === 'off' ? 'ปลดล็อกแล้ว' : 'ล็อกแล้ว');
 };
 $('#wl-apply-toggle').onclick = e => { const to = e.target.dataset.to; wlPost({ apply: to }, to === 'off' ? 'ปิดรับสมัครแล้ว' : 'เปิดรับสมัครแล้ว'); };
+$('#wl-approve-all').onclick = async e => {
+  const { n, rest } = e.target.dataset;
+  if (!confirm(`อนุมัติ ${n} คน ตามลำดับคนที่สมัครก่อนเลยไหม?` + (+rest ? `\nที่นั่งไม่พอ อีก ${rest} คนจะยังรออยู่` : ''))) return;
+  e.target.disabled = true;
+  const r = await fetch('/api/admin/whitelist', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: JSON.stringify({ approve_all: true }) });
+  const d = await r.json().catch(() => ({}));
+  toast(d.ok ? `อนุมัติแล้ว ${d.approved} คน` + (d.waiting ? ` · ยังรออีก ${d.waiting} คน` : '') : d.error === 'full' ? 'ที่นั่งเต็มแล้ว' : 'ทำไม่สำเร็จ');
+  loadWl();
+};
 $('#wl-apps').onclick = e => {
   const ds = e.target.dataset || {};
   if (ds.appOk) wlPost({ approve_id: ds.appOk }, 'อนุมัติ #' + ds.appOk + ' แล้ว');

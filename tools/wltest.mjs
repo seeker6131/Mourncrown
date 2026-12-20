@@ -99,6 +99,25 @@ ok(r.code === 403 && r.d.error === 'closed', 'applications closed -> ' + r.code)
 await call(tokA, 'POST', '/api/admin/whitelist', JSON.stringify({ apply: 'on' }));
 r = await call('', 'GET', '/api/config');
 ok(r.d.gate === true && r.d.apply === true, 'config tells the game the gate is on -> ' + JSON.stringify(r.d));
+// approve all: first come first in, up to the seats left, the rest keep waiting
+const mkApp = async (cred, at) => { const t = (await call('', 'POST', '/api/auth/google', JSON.stringify({ credential: cred }))).d.token;
+  await call(t, 'POST', '/api/cbt/apply', '{}', { 'user-agent': 'Mozilla/5.0 (Linux; Android 14)' });
+  const id = (await call(t, 'GET', '/api/me')).d.id; db.prepare('UPDATE applications SET at = ? WHERE account = ?').run(at, id); return { t, id }; };
+const appsA = [await mkApp('late1', 3000), await mkApp('early1', 1000), await mkApp('mid1', 2000)];
+r = await call(tokB, 'POST', '/api/admin/whitelist', JSON.stringify({ approve_all: true }));
+ok(r.code === 403 || r.code === 401, 'a player cannot approve everyone -> ' + r.code);
+const used0 = (await call(tokA, 'GET', '/api/admin/whitelist')).d.used;
+for (let i = used0; i < 98; i++) await call(tokA, 'POST', '/api/admin/whitelist', JSON.stringify({ add_email: 'fill' + i + '@gmail.com' }));
+r = await call(tokA, 'POST', '/api/admin/whitelist', JSON.stringify({ approve_all: true }));
+ok(r.d.ok && r.d.approved === 2 && r.d.waiting === 1, '2 seats left: the 2 who applied first get in, 1 keeps waiting -> ' + JSON.stringify(r.d));
+ok((await call(appsA[1].t, 'GET', '/api/me')).code === 200 && (await call(appsA[2].t, 'GET', '/api/me')).code === 200, 'the earliest two play');
+ok((await call(appsA[0].t, 'GET', '/api/me')).code === 403, 'the latest still waits');
+r = await call(tokA, 'GET', '/api/admin/whitelist');
+ok(r.d.used === 100 && r.d.apps.length === 1 && r.d.apps[0].account === appsA[0].id, 'seats full, the waiting one is still listed');
+r = await call(tokA, 'POST', '/api/admin/whitelist', JSON.stringify({ approve_all: true }));
+ok(r.code === 409 && r.d.error === 'full', 'no seats: approve all is refused -> ' + r.code);
+for (let i = used0; i < 98; i++) await call(tokA, 'POST', '/api/admin/whitelist', JSON.stringify({ remove_invite: (await call(tokA, 'GET', '/api/admin/whitelist')).d.invites[0].id }));
+for (const a of appsA.slice(1)) await call(tokA, 'POST', '/api/admin/whitelist', JSON.stringify({ remove_id: a.id }));
 // at most 100 (developers not counted)
 for (let i = 0; i < 98; i++) await call(tokA, 'POST', '/api/admin/whitelist', JSON.stringify({ add_email: 'p' + i + '@gmail.com' }));
 r = await call(tokA, 'POST', '/api/admin/whitelist', JSON.stringify({ add_email: 'one-more@gmail.com' }));
