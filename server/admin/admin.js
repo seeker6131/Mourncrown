@@ -73,6 +73,7 @@ async function load() {
   if (tab === 'logs') await loadLogs();
   if (tab === 'chat') await loadChat();
   if (tab === 'wl') await loadWl();
+  if (tab === 'topup') await loadThunder();
 }
 
 async function loadWl() {
@@ -404,6 +405,64 @@ async function loadChat() {
       <span>${esc(ZONE_TH[z.zone])}</span><b>${z.chat.length} ข้อความ</b></div>
       ${z.chat.length ? `<ul>${z.chat.slice().reverse().map(c => `<li><b>${esc(c.name)}</b> ${esc(c.text)}<span class="when">${ago(c.at)}</span></li>`).join('')}</ul>` : '<div class="empty">ยังไม่มีใครคุย</div>'}</div>`).join('');
 }
+
+// ---------------------------------------------------------------- top-up: the Thunder slip-check key
+// the key goes to the server once and never comes back: the page only hears whether one is set and its last 4 characters
+function showThunder(th) {
+  const s = $('#th-state');
+  s.className = 'pill ' + (th && th.set ? 'good' : 'warn');
+  s.innerHTML = th && th.set ? `มีคีย์แล้ว <i>ลงท้าย ${esc(th.tail)}</i>` : '<i>ยังไม่ได้ใส่คีย์</i>';
+  s.title = th && th.set && th.at ? 'ตั้งเมื่อ ' + stamp(th.at) + (th.by ? ' โดยผู้เล่น #' + th.by : '') : '';
+  $('#th-remove').hidden = !(th && th.set);
+  $('#th-save').textContent = th && th.set ? 'เปลี่ยนคีย์' : 'บันทึกคีย์';
+}
+function thunderMsg(text, good) { const m = $('#th-msg'); m.textContent = text; m.className = 'small ' + (good ? 'good' : 'bad'); }
+function thunderInfoRows(i) {
+  const box = $('#th-info');
+  if (!i) { box.hidden = true; return; }
+  const q = i.max === null ? (i.used === null ? '-' : num(i.used) + ' ครั้ง (ไม่จำกัด)') : `${num(i.used)} / ${num(i.max)} ครั้ง` + (i.remaining === null ? '' : ` · เหลือ ${num(i.remaining)}`);
+  const exp = i.expires ? new Date(i.expires).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' }) + (i.expired ? ' (หมดอายุแล้ว)' : '') : '-';
+  const rows = [['แอป', i.app || '-'], ['สาขา (branch)', (i.branch || '-') + (i.active ? '' : ' (ปิดอยู่)')], ['แพ็กเกจ', i.product || '-'],
+    ['ใช้ตรวจไปเดือนนี้', q], ['หมดอายุ', exp]];
+  if (i.credit !== null) rows.push(['เครดิต', num(i.credit)]);
+  box.querySelector('tbody').innerHTML = rows.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('');
+  box.hidden = false;
+}
+async function loadThunder() { showThunder((await api('/api/admin/thunder')).thunder); }
+async function thunderPost(body, busy) {
+  const btn = busy; const was = btn.textContent;
+  btn.disabled = true; btn.textContent = 'กำลังถาม Thunder...';
+  try { return await api('/api/admin/thunder', { method: 'POST', body: JSON.stringify(body) }); }
+  catch (e) { return { ok: false, msg: e.message === 'auth' ? '' : 'ส่งไม่สำเร็จ ลองใหม่อีกครั้ง' }; }
+  finally { btn.disabled = false; btn.textContent = was; }
+}
+$('#th-form').onsubmit = async e => {
+  e.preventDefault();
+  const key = $('#th-key').value.trim();
+  if (!key) { thunderMsg('วางคีย์จากหน้า Thunder ลงในช่องก่อน', false); $('#th-key').focus(); return; }
+  const d = await thunderPost({ key }, $('#th-save'));
+  if (d.thunder) showThunder(d.thunder);
+  if (d.ok) {
+    $('#th-key').value = ''; $('#th-key').type = 'password'; $('#th-eye').textContent = 'แสดง';
+    thunderMsg('บันทึกแล้ว คีย์ใช้ได้', true); thunderInfoRows(d.info); toast('บันทึกคีย์ Thunder แล้ว');
+  } else { thunderMsg('ยังไม่ได้บันทึก: ' + (d.msg || 'คีย์ใช้ไม่ได้'), false); thunderInfoRows(null); }
+};
+$('#th-eye').onclick = () => {
+  const k = $('#th-key'); const show = k.type === 'password';
+  k.type = show ? 'text' : 'password'; $('#th-eye').textContent = show ? 'ซ่อน' : 'แสดง';
+};
+$('#th-test').onclick = async () => {
+  const d = await thunderPost({ test: true }, $('#th-test'));
+  if (d.thunder) showThunder(d.thunder);
+  if (d.ok) { thunderMsg('เชื่อมต่อ Thunder ได้ คีย์ใช้งานได้', true); thunderInfoRows(d.info); }
+  else { thunderMsg(d.msg || 'ทดสอบไม่สำเร็จ', false); thunderInfoRows(null); }
+};
+$('#th-remove').onclick = async () => {
+  if (!confirm('ลบคีย์ Thunder ออกจากเซิร์ฟเวอร์เกมไหม?\nหลังลบ ระบบจะตรวจสลิปอัตโนมัติไม่ได้จนกว่าจะใส่คีย์ใหม่')) return;
+  const d = await thunderPost({ remove: true }, $('#th-remove'));
+  if (d.thunder) showThunder(d.thunder);
+  if (d.ok) { thunderMsg('ลบคีย์แล้ว', true); thunderInfoRows(null); }
+};
 
 // ---------------------------------------------------------------- events
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {

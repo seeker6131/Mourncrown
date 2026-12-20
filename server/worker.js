@@ -407,6 +407,73 @@ async function zonesLive(env) {
   }));
 }
 
+// ---------------------------------------------------------------- Thunder (bank slip checks for top-ups)
+// The team types the API key from the Thunder developer portal into the back office. It is kept here on the server
+// (settings 'thunder') and never sent back to any browser: the form only learns whether one is set, its last
+// 4 characters, when and by whom. A key is checked with Thunder (GET /info) before it is saved.
+const THUNDER_KEY_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const THUNDER_ERR = {
+  INVALID_API_KEY: 'คีย์นี้ใช้ไม่ได้ (Thunder ไม่รู้จัก) ก๊อปมาใหม่จากหน้า Thunder อีกครั้ง',
+  MISSING_API_KEY: 'ยังไม่ได้ใส่คีย์',
+  IP_NOT_ALLOWED: 'Thunder ไม่ให้เซิร์ฟเวอร์เกมเข้า เพราะตั้งจำกัด IP ไว้ ให้ปิดการจำกัด IP ในหน้า Thunder ก่อน',
+  BRANCH_INACTIVE: 'สาขา (branch) ของคีย์นี้ถูกปิดอยู่ในหน้า Thunder',
+  QUOTA_EXCEEDED: 'โควต้าตรวจสลิปของเดือนนี้หมดแล้ว',
+  SERVICE_BANNED: 'บัญชี Thunder ถูกระงับ ติดต่อ Thunder',
+  USER_BANNED: 'บัญชี Thunder ถูกระงับ ติดต่อ Thunder',
+  SERVICE_DELETED: 'แอปใน Thunder ถูกลบไปแล้ว สร้างใหม่แล้วเอาคีย์ใหม่มาใส่',
+  RATE_LIMIT_EXCEEDED: 'ถาม Thunder ถี่เกินไป รอสักครู่แล้วลองใหม่',
+};
+const thunderBase = env => String(env.THUNDER_BASE || 'https://api.thunder.in.th/v2').replace(/\/+$/, '');
+async function thunderKey(env) {
+  const r = await env.DB.prepare("SELECT v FROM settings WHERE k = 'thunder'").first();
+  try { return r ? JSON.parse(r.v) : null; } catch (e) { return null; }
+}
+// GET /info with a key: what the form shows (the account's e-mail address in the answer is left out)
+async function thunderInfo(env, key) {
+  let r, d;
+  try {
+    r = await fetch(thunderBase(env) + '/info', { headers: { authorization: 'Bearer ' + key }, signal: AbortSignal.timeout(10000) });
+    d = await r.json().catch(() => null);
+  } catch (e) { return { ok: false, code: 'UNREACHABLE', msg: 'ติดต่อ Thunder ไม่ได้ตอนนี้ ลองใหม่อีกครั้ง' }; }
+  if (!d || d.success !== true || !d.data) {
+    const code = String((d && d.error && d.error.code) || 'HTTP_' + r.status).slice(0, 40);
+    return { ok: false, code, msg: THUNDER_ERR[code] || 'Thunder ตอบว่าใช้ไม่ได้ (' + code + ')' };
+  }
+  const a = d.data.application || {}, q = a.quota || {}, ar = a.autoRenew || {}, b = d.data.branch || {};
+  const n = v => (v === null || v === undefined || !Number.isFinite(Number(v))) ? null : Number(v);
+  return { ok: true, info: {
+    app: clip(a.name, 60), branch: clip(b.name, 60), active: b.isActive !== false, product: clip((d.data.product || {}).name, 60),
+    used: n(q.used), max: n(q.max), remaining: n(q.remaining), expires: clip(ar.expiresAt, 40), expired: !!ar.expired,
+    credit: n((d.data.account || {}).credit),
+  } };
+}
+async function thunderAdmin(req, env, acc) {
+  const DB = env.DB;
+  const cur = await thunderKey(env);
+  const view = k => k && k.key ? { set: true, tail: String(k.key).slice(-4), at: k.at || 0, by: k.by || null } : { set: false };
+  if (req.method === 'GET') return json({ thunder: view(cur) });
+  if (req.method !== 'POST') return json({ error: 'method' }, 405);
+  const b = await req.json().catch(() => ({}));
+  if (b.remove) {
+    await DB.prepare("DELETE FROM settings WHERE k = 'thunder'").run();
+    await addLog(env, 'news', 'ลบคีย์ตรวจสลิป Thunder', '', acc.id, null);
+    return json({ ok: true, thunder: { set: false } });
+  }
+  if (b.test) {
+    if (!cur || !cur.key) return json({ ok: false, code: 'MISSING_API_KEY', msg: THUNDER_ERR.MISSING_API_KEY, thunder: view(cur) });
+    return json({ ...(await thunderInfo(env, cur.key)), thunder: view(cur) });
+  }
+  const key = String(b.key ?? '').trim();
+  if (!THUNDER_KEY_RE.test(key)) return json({ ok: false, code: 'FORMAT', msg: 'คีย์ของ Thunder หน้าตาแบบนี้ xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx (ตัวเลขกับ a-f 36 ตัว)', thunder: view(cur) }, 400);
+  const t = await thunderInfo(env, key);
+  // a key Thunder turns down is not saved; one it cannot be asked about now is not either (try again later)
+  if (!t.ok) return json({ ...t, thunder: view(cur) }, 400);
+  const k = { key, at: Date.now(), by: acc.id };   // exactly as pasted (only the spaces around it trimmed)
+  await DB.prepare("INSERT INTO settings (k, v) VALUES ('thunder', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(JSON.stringify(k)).run();
+  await addLog(env, 'news', 'ตั้งคีย์ตรวจสลิป Thunder ใหม่', '', acc.id, null);
+  return json({ ...t, saved: true, thunder: view(k) });
+}
+
 async function adminApi(req, env, url, acc) {
   const p = url.pathname;
   const DB = env.DB;
@@ -415,6 +482,7 @@ async function adminApi(req, env, url, acc) {
     const r = await reportsAdmin(req, env, url, acc, p);
     if (r) return r;
   }
+  if (p === '/api/admin/thunder') return thunderAdmin(req, env, acc);
   if (p === '/api/admin/overview') {
     const t0 = Date.now();
     const one = async (sql, ...b) => (await DB.prepare(sql).bind(...b).first()) || {};

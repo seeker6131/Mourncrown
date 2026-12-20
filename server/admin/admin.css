@@ -51,6 +51,7 @@ main { max-width: 1200px; margin: 0 auto; padding: 14px; display: flex; flex-dir
 
 .btn { font: inherit; font-weight: 700; color: #234; padding: 5px 16px; cursor: pointer; border: 10px solid transparent; border-width: 10px 10px 12px; border-image: url(img/btn.png) 10 10 12 10 fill stretch; background: none; }
 .btn:active { border-image-source: url(img/btn_down.png); }
+.btn { -webkit-tap-highlight-color: transparent; }
 .btn.ghost { border: 2px solid var(--line); border-image: none; border-radius: 10px; background: #fff; padding: 4px 12px; color: var(--soft); }
 .btn.ghost:hover { border-color: var(--pink); color: var(--pink); }
 .btn.tiny { padding: 0 8px; font-size: 12px; }
@@ -164,3 +165,8 @@ pre.raw { max-height: 320px; overflow: auto; font-size: 12px; background: var(--
 .lightbox p { color: #fff; margin: 0; font-size: 13px; }
 /* a phone: the top bar scrolls away with the page (stuck, it would hide a third of the screen and the report's heading) */
 @media (max-width: 700px) { .top { position: static; } }
+/* the Thunder key form: the key box takes the row, buttons wrap under it on a phone */
+.thunder form.row { flex-wrap: wrap; }
+.thunder #th-key { flex: 1 1 260px; min-width: 0; min-height: 40px; font-family: ui-monospace, Menlo, Consolas, monospace; letter-spacing: .5px; }
+.thunder .btn { min-height: 40px; }
+.thunder #th-msg.good { color: var(--good); } .thunder #th-msg.bad { color: var(--bad); }

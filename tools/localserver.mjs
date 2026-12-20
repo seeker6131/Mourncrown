@@ -71,7 +71,7 @@ const zoneFetch = async (name, req) => {
 };
 const env = { DB, GOOGLE_CLIENT_ID: '', WEB: { async getWithMetadata() { return { value: null }; }, async get() { return null; } },
   ZONE: { idFromName: z => z, get: id => ({ fetch: req => zoneFetch(id, req) }) },
-  ZONE_IDLE_MS: process.env.ZONE_IDLE_MS || '', ZONE_SWEEP_MS: process.env.ZONE_SWEEP_MS || '' };
+  ZONE_IDLE_MS: process.env.ZONE_IDLE_MS || '', ZONE_SWEEP_MS: process.env.ZONE_SWEEP_MS || '', THUNDER_BASE: process.env.THUNDER_BASE || '' };
 db.prepare('INSERT INTO accounts (google, name, name_key, created, seen) VALUES (?,?,?,?,?)').run('g1', 'Tester', 'tester', 1, 1);
 db.exec('INSERT INTO whitelist (account, added) VALUES (1, 1)');
 // the test player plays now: the CBT opening day is already past here (WAITING=1 keeps the real date)

@@ -55,6 +55,7 @@
     <button data-tab="chat"><img src="img/chat.png" alt="">แชท</button>
     <button data-tab="news"><img src="img/emote.png" alt="">ประกาศ</button>
     <button data-tab="wl"><img src="img/id.png" alt="">Whitelist</button>
+    <button data-tab="topup"><img src="img/gold.png" alt="">เติมเงิน</button>
   </nav>
 
   <section data-page="home">
@@ -167,6 +168,23 @@
       <div class="tablewrap"><table id="wl-table"><thead><tr><th>#</th><th>ชื่อ</th><th>บันทึก</th><th>Google</th><th>เห็นล่าสุด</th><th>เพิ่มเมื่อ</th><th></th></tr></thead><tbody></tbody></table></div>
       <h4>คำเชิญที่ยังไม่มีคนเข้า</h4>
       <div id="wl-inv" class="small"></div>
+    </div>
+  </section>
+  <section data-page="topup" hidden>
+    <div class="panel thunder">
+      <div class="row"><h3 style="margin:0">ตรวจสลิปอัตโนมัติ (Thunder)</h3><span class="spacer"></span><span id="th-state" class="pill"></span></div>
+      <p class="small">ใส่ API key จากหน้า Thunder Developer Portal (เมนูแอปของคุณ &gt; Credentials) เซิร์ฟเวอร์จะลองถาม Thunder ก่อน ถ้าคีย์ใช้ได้ถึงจะบันทึก
+        คีย์เก็บไว้ที่เซิร์ฟเวอร์เกมเท่านั้น หน้านี้จะไม่แสดงคีย์เต็มอีก (เห็นแค่ 4 ตัวท้าย)</p>
+      <form id="th-form" class="row" autocomplete="off">
+        <input id="th-key" type="password" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" maxlength="64" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Thunder API key">
+        <button type="button" class="btn ghost" id="th-eye">แสดง</button>
+        <button type="submit" class="btn" id="th-save">บันทึกคีย์</button>
+      </form>
+      <div class="row"><button class="btn ghost" id="th-test">ทดสอบการเชื่อมต่อ</button><span class="spacer"></span><button class="btn ghost" id="th-remove" hidden>ลบคีย์</button></div>
+      <p id="th-msg" class="small" role="status"></p>
+      <table id="th-info" class="kv" hidden><tbody></tbody></table>
+      <p class="small">ถ้าในหน้า Thunder ตั้งจำกัด IP ไว้ เซิร์ฟเวอร์เกมจะเรียกไม่ได้ (IP ของ Cloudflare เปลี่ยนไปเรื่อยๆ) ให้ปิดการจำกัด IP ไว้
+        ระบบเติมเงินในเกมจะเปิดวัน OBT 1 ม.ค. 2027 ตอนนี้ใส่คีย์เตรียมไว้ก่อนได้เลย</p>
     </div>
   </section>
 </main>
