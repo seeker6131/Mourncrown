@@ -40,6 +40,14 @@ export function fresh(now, rnd = Math.random) {
   };
 }
 
+// ---------------------------------------------------------------- the roadmap
+// a system of a later update is refused until its day, whatever the game asks: the closed beta has no lottery.
+// econ_data.js opens: unix seconds, 0 = its update is not out yet; a system not listed is always open
+export function isOpen(sys, now) {
+  const t = (D.opens || {})[sys];
+  return t === undefined || (t > 0 && now >= t * 1000);
+}
+
 // ---------------------------------------------------------------- helpers on a state
 const day = s => Math.floor(s.t / 1440) + 1;
 const total = s => Object.values(s.storage).reduce((a, b) => a + b, 0);
@@ -459,6 +467,7 @@ export function act(s, op, a, ctx) {
 
     // ------------------------------------------------ lottery
     case 'lotto': {
+      if (!isOpen('lotto', now)) return no('closed', 'ร้านหวยเปิด 1 ม.ค. 2027');
       const n = int(a.n, 0, 99);
       if (n === null) return no('n', 'เลขไม่ถูกต้อง');
       if (s.lotto.length >= K.LOTTO_MAX_TICKETS) return no('max', 'ซื้อได้งวดละ ' + K.LOTTO_MAX_TICKETS + ' ใบ');

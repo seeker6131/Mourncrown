@@ -202,14 +202,14 @@ func _build_apply(box: Control, hud) -> void:
 	box.add_child(h)
 	_note(box, "ช่วงทดสอบเปิดให้เฉพาะผู้ได้รับสิทธิ์ 100 คน")
 	if Net.cbt_approved:
-		_note(box, "✓ ได้รับสิทธิ์ทดสอบแล้ว!", "#2f8a6a")
+		_note(box, "ได้รับสิทธิ์ทดสอบแล้ว!", "#2f8a6a")
 		_note(box, "เข้าเล่นได้ตั้งแต่ %s\nใช้บัญชี Google นี้เข้าเกมได้เลยในวันเปิด" % _open_text())
 		var again: Button = hud._text_button("เช็กอีกครั้ง", func(): _busy = true; build(); Net.start_login())
 		again.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		again.disabled = _busy
 		box.add_child(again)
 	elif Net.cbt_applied:
-		_note(box, "✓ สมัครเรียบร้อยแล้ว รอทีมงานอนุมัติ\nได้รับสิทธิ์แล้วกลับมาเข้าเกมได้ทันที", "#2f8a6a")
+		_note(box, "สมัครเรียบร้อยแล้ว รอทีมงานอนุมัติ\nได้รับสิทธิ์แล้วกลับมาเข้าเกมได้ทันที", "#2f8a6a")
 		var again: Button = hud._text_button("เช็กสถานะอีกครั้ง", func(): _busy = true; build(); Net.start_login())
 		again.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		again.disabled = _busy

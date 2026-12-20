@@ -18,6 +18,8 @@ func _run() -> void:
 		await get_tree().create_timer(1.0).timeout
 		var period: int = main.world_w
 		for sp in main.ZONES[z].spots:
+			if not Game.is_open(sp[1]):
+				continue        # a place of a later update of the roadmap is not there yet (tests/roadmapcheck.gd)
 			for k in (1 if sp.size() > 3 else main.world_w / period):
 				main.hud.close_panels()
 				main.player.position = Vector2(sp[0] + k * period, 262)

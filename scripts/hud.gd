@@ -609,7 +609,7 @@ func on_spot_changed(sp: Array) -> void:
 
 func use_spot() -> void:
 	var sp: Array = main.spot
-	if sp.is_empty():
+	if sp.is_empty() or not Game.is_open(sp[1]):
 		return
 	if sp[1] in ["shop_clothes", "salon", "vip_shop", "bait_shop", "farm_shop", "cakeshop", "bakery", "icecream", "restaurant"]:
 		Sfx.play("shop", -6.0)
@@ -973,6 +973,7 @@ func _sync_boutique_now() -> void:
 	_bq_model.setup(pl.sex, _bq_try, "", _bq_tint, pl.top_tint)
 	_bq_model.refresh()
 	for c in _bq_tabs.get_children():
+		_bq_tabs.remove_child(c)       # out of the grid now, so it is measured with the new tabs only
 		c.queue_free()
 	for t in _bq_tab_list():
 		var key: String = t[0]
@@ -990,6 +991,7 @@ func _sync_boutique_now() -> void:
 		_bq_note.text = "หรู · รวย · พรีเมี่ยม ต้องเติมเงินก่อนซื้อ"
 	else:
 		_bq_note.text = "แตะเพื่อลองบนตัวละคร · ราคาเป็นเหรียญ"
+	_bq_place()
 	for c in _bq_grid.get_children():
 		c.queue_free()
 	if _bq_tab == "tint":
@@ -1005,6 +1007,39 @@ func _sync_boutique_now() -> void:
 		for id in lst:
 			_bq_grid.add_child(_bq_item_tile(id))
 	_bq_sync_action()
+
+## the note and the pieces go under the tabs, however many rows of tabs there are: the clothes shop has seven
+## (three rows), the salon and the VIP boutique one row. Bigger text takes a column less rather than running past
+## the window's right side.
+func _bq_place() -> void:
+	var tabs: Array = _bq_tabs.get_children()
+	if tabs.is_empty():
+		return
+	var room := _bq_scroll.position.x + _bq_scroll.size.x - _bq_tabs.position.x   # as wide as the pieces under it
+	var sep := float(_bq_tabs.get_theme_constant("h_separation"))
+	var cols := mini(3, tabs.size())
+	while cols > 1:
+		var need := (cols - 1) * sep
+		for c in cols:
+			var w := 0.0
+			for i in range(c, tabs.size(), cols):
+				w = maxf(w, tabs[i].get_combined_minimum_size().x)
+			need += w
+		if need <= room:
+			break
+		cols -= 1
+	_bq_tabs.columns = cols
+	var h := 0.0
+	for b in tabs:
+		h = maxf(h, b.get_combined_minimum_size().y)
+	var rows := ceili(tabs.size() / float(cols))
+	var bottom := _bq_tabs.position.y + rows * h + (rows - 1) * float(_bq_tabs.get_theme_constant("v_separation"))
+	_bq_tabs.size = Vector2.ZERO       # shrinks back to its rows (it stayed as big as the biggest set of tabs)
+	var nh := maxf(14.0, _bq_note.get_combined_minimum_size().y)
+	_bq_note.size = Vector2(_bq_note.size.x, nh)   # one line: an earlier text can have left it taller
+	_bq_note.position.y = bottom + 3
+	_bq_scroll.position.y = bottom + 3 + nh + 3
+	_bq_scroll.size.y = boutique.size.y - PAD - 4 - _bq_scroll.position.y
 
 func _bq_tile_base(icon: Texture2D, picked: bool, cb: Callable) -> Button:
 	var c := _tile(icon, cb, "", true)

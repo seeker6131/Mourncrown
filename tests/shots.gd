@@ -128,13 +128,19 @@ func _run() -> void:
 	# park: lottery + OX
 	await goto("park")
 	await shot("05_park")
+	# the lottery opens with the open beta (Game.OPENS): the clock goes there for its shot
+	Net._clock_off = float(Game.OPENS.lotto) + 60.0 - Time.get_unix_time_from_system()
+	main.travel("downtown")
+	await wait(0.3)
+	await goto("park")
 	main.player.position.x = 188
 	await wait(0.2)
 	hud.use_spot()
 	Game.buy_ticket(42)
 	hud.refresh_sheet()
 	await wait(0.3)
-	await shot("06_lotto")
+	await shot("06_lotto_obt")
+	Net._clock_off = 0.0
 	hud.on_ox({"t": "ox", "g": {"b": ["X", "", "", "", "O", "", "", "", "X"], "turn": "O", "x": "ผู้เล่น", "o": "มะปราง", "bet": 50, "you": "X", "over": "", "left": 21000}})
 	await wait(0.3)
 	await shot("07_ox")

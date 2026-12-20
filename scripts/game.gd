@@ -290,6 +290,20 @@ const LOTTO_MAX_TICKETS := 5
 const LOTTO_PRIZE_2 := 2000         # both digits
 const LOTTO_PRIZE_1 := 160           # last digit
 
+# ---------------------------------------------------------------- the roadmap
+## systems of a later update stay out of the game until their day: their place, sign and talk are not there,
+## and the server refuses them whatever the game asks (server/econ.js isOpen, from econ_data.js).
+## Unix seconds; 0 = its update is not out yet. The closed beta (25-30 Dec 2026) has neither.
+const OPENS := {
+	"lotto": 1798736400,     # the lottery: 1 Jan 2027 00:00 Thai time, the open beta
+	"house": 0,              # houses: the village update, end of January 2027
+}
+
+## a system not in OPENS is always open; the time is the server's (Net.now)
+func is_open(sys: String) -> bool:
+	var t: int = OPENS.get(sys, -1)
+	return t < 0 or (t > 0 and Net.now() >= t)
+
 # ================================================================ state
 var coins := 1000
 var gold := 0
@@ -883,6 +897,9 @@ func roll_fish() -> String:
 
 # ================================================================ lottery
 func buy_ticket(n: int) -> void:
+	if not is_open("lotto"):
+		toast.emit("ร้านหวยเปิด 1 ม.ค. 2027")
+		return
 	if lotto_tickets.size() >= LOTTO_MAX_TICKETS:
 		toast.emit("ซื้อได้งวดละ %d ใบ" % LOTTO_MAX_TICKETS)
 		return

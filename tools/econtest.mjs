@@ -263,6 +263,19 @@ x = await act('A', [['tick']]);
 ok(x.state.bumps === 1 && Math.round(x.state.aggro) === 30 && r.d.state.bumps === 1 && r.d.state.aggro === 0, 'both have a lump, only A is aggressive');
 ok(!(await W.default._brawl(env, 1, 2)), 'right away again: refused (one fight at a time)');
 
+// the roadmap: the lottery opens with the open beta (1 Jan 2027 00:00 Thai time) whatever the game asks,
+// houses only with their update (not out yet)
+{
+  const s = E.fresh(Date.parse('2026-12-25T00:00:00+07:00'));
+  s.coins = 1000;
+  const before = E.act(s, 'lotto', { n: 7 }, { now: Date.parse('2026-12-31T23:59:59+07:00') });
+  ok(!before.ok && before.err === 'closed' && before.msg.includes('1 ม.ค. 2027') && s.coins === 1000 && !s.lotto.length,
+    'closed beta: the lottery is refused, nothing paid');
+  const after = E.act(s, 'lotto', { n: 7 }, { now: Date.parse('2027-01-01T00:00:00+07:00') });
+  ok(after.ok && s.coins === 1000 - E.K.LOTTO_PRICE && s.lotto.length === 1, 'from 1 Jan 2027 00:00 Thai time: the lottery sells');
+  ok(!E.isOpen('house', Date.parse('2030-01-01T00:00:00Z')) && E.isOpen('fish', 0), 'houses stay closed until their update; other systems are open');
+}
+
 // flooding: past 300 requests a minute the actions are refused
 let last;
 for (let i = 0; i < 305; i++) last = await act('B', [['tick']]);

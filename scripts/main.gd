@@ -532,7 +532,7 @@ func _add_signs(d: Dictionary) -> void:
 	_signs.clear()
 	var period: int = world_w
 	for sp in d.spots:
-		if not SIGNS.has(sp[1]) or sp[1] in NO_HANGING_SIGN:
+		if not SIGNS.has(sp[1]) or sp[1] in NO_HANGING_SIGN or not Game.is_open(sp[1]):
 			continue
 		var t: Texture2D = Catalog.ui("ui_sign_" + SIGNS[sp[1]])
 		if t == null:
@@ -733,6 +733,8 @@ func _check_spot() -> void:
 	var bd := 56.0
 	var period: int = world_w
 	for sp in ZONES[zone].spots:
+		if not Game.is_open(sp[1]):
+			continue        # a place of a later update (Game.OPENS) is not there yet
 		for k in (1 if sp.size() > 3 else world_w / period):
 			var x: float = sp[0] + k * period
 			var dd: float = abs(player.position.x - x)
@@ -874,8 +876,9 @@ func _update_npcs(delta: float) -> void:
 		if leg != int(n.get_meta("leg", leg)):
 			n.set_meta("leg", leg)
 			var key := "%s|%d|%d" % [zone, n.get_meta("i"), leg]
-			if _h(key + "say") < 0.3 and LINES.has(zone) and not LINES[zone].is_empty():
-				n.say(LINES[zone][int(_h(key + "line") * LINES[zone].size()) % LINES[zone].size()])
+			var ls := zone_lines(zone)
+			if _h(key + "say") < 0.3 and not ls.is_empty():
+				n.say(ls[int(_h(key + "line") * ls.size()) % ls.size()])
 			_maybe_compliment(n)
 		if t < float(n.get_meta("hold", 0.0)):
 			n.set_motion(n.dir, false)
@@ -1011,10 +1014,15 @@ func player_say(text: String) -> void:
 			if is_instance_valid(near):
 				npc_say(near, ["จริงดิ", "555", "เห็นด้วย!", "อะไรนะ?", "ใช่ๆ", "ว้าว", "ยินดีที่ได้รู้จักนะ"].pick_random())
 
+## lines about a place of a later update (Game.OPENS) are not said before it is there
+const LINE_NEEDS := {"ซื้อหวยยัง": "lotto", "บ้านหลังนั้นขายอยู่นะ": "house"}
+func zone_lines(z: String) -> Array:
+	return LINES.get(z, []).filter(func(x): return not LINE_NEEDS.has(x) or Game.is_open(LINE_NEEDS[x]))
+
 ## a passer-by's line for this zone, never the same as the last one said here (twice in a row looks broken)
 var _last_line := ""
 func _npc_line() -> String:
-	var lines: Array = LINES[zone].filter(func(x): return x != _last_line)
+	var lines: Array = zone_lines(zone).filter(func(x): return x != _last_line)
 	_last_line = lines.pick_random() if not lines.is_empty() else _last_line
 	return _last_line
 
