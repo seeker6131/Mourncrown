@@ -1,5 +1,5 @@
 extends Node
-## a finger tap on a map card that moves a few pixels (what an iPhone tap does) still travels,
+## a finger tap on a taxi card that moves a few pixels (what an iPhone tap does) still travels,
 ## in portrait (the card list scrolls) and landscape; with the old setting (deadzone 0) it would not
 var main
 func wait(s: float) -> void:
@@ -15,10 +15,10 @@ func _mv(p: Vector2) -> void:
 func _scroll() -> ScrollContainer:
 	return main.hud.map_panel.find_children("*", "ScrollContainer", true, false)[0]
 func _card(z: String) -> Button:
-	var names := ["plaza", "downtown", "park", "fishing", "farm", "suburb", "vip", "immigration"]
 	var grid: GridContainer = _scroll().get_child(0)
-	return grid.get_child(names.find(z))
+	return grid.get_child(main.hud.ZONE_ORDER.find(z))
 func _try(z: String, wiggle: Vector2, deadzone: int) -> String:
+	Game.coins = 1000                # the fare
 	main.hud._open_map()
 	await wait(0.3)
 	_scroll().scroll_deadzone = deadzone

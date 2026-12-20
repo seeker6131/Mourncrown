@@ -1,5 +1,6 @@
 extends Node
-## the bottom-bar taxi: costs a fare, refuses when broke (and does not move you), the edge picker stays free
+## the bottom-bar taxi: costs a fare, refuses when broke (and does not move you); it is the only list of places
+## (walking off the end of the street goes to the zone next door, tests/edgewalk.gd)
 var main
 func wait(s: float) -> void:
 	await get_tree().create_timer(s).timeout
@@ -31,13 +32,7 @@ func _run() -> void:
 	print("broke: zone=", main.zone, " coins=", Game.coins)
 	ok = ok and main.zone == "park" and Game.coins == 3
 	main.hud.close_panels()
-	main.hud.open_zone_picker()
-	await wait(0.4)
-	_shot("taxi_free_picker")
-	_card("farm").pressed.emit()
-	await wait(1.2)
-	print("edge picker: zone=", main.zone, " coins=", Game.coins)
-	ok = ok and main.zone == "farm" and Game.coins == 3
+	ok = ok and not main.hud.has_method("open_zone_picker")
 	get_window().size = Vector2i(720, 1280)
 	await wait(0.5)
 	Game.coins = 1234

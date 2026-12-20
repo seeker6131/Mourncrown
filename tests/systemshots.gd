@@ -1,7 +1,7 @@
 extends Node
 ## clean gameplay pictures for the promo images of each system (user://shots/sys_*.png, 1280x720): the clothes
 ## shop and the salon, fishing, the farm and its pen, O-X, food, the bank, fainting and the ambulance, the cage,
-## the taxi, and the open beta's lottery stall and the suburb's houses for the roadmap. The chat log is hidden (it would cover the street), money looks like a real player's, no test names.
+## the taxi, the sign at the end of the street, and the open beta's lottery stall and the suburb's houses for the roadmap. The chat log is hidden (it would cover the street), money looks like a real player's, no test names.
 ## Everything shown is the real game's own screens; only the moment is set up (a bite, a catch, a game of O-X).
 const LINES := ["หวัดดีทุกคน", "ชุดสวยมาก!", "ไปตกปลากัน", "มาเป็นเพื่อนกันนะ", "555", "เจอกันที่สวน", "ว้าว", "ขายผักจ้า", "ใครไปฟาร์มบ้าง"]
 ## not the townsfolk's names (main.NPC_NAMES): two people with one name in a picture would look like a bug
@@ -101,6 +101,7 @@ func _run() -> void:
 		await wait(0.4)
 		await _bq_tap(1)
 		await _bq_tap(3)
+		_hush()                      # a townsperson's bubble cut off by the frame would look broken
 		await _shot("shop_" + t)
 		h.close_panels()
 	# ---- the salon: hair styles and colours
@@ -112,7 +113,7 @@ func _run() -> void:
 	h._bq_tab = "tint"
 	h._sync_boutique()
 	await wait(0.4)
-	await _bq_tap(5)
+	await _bq_tap(1)
 	await _shot("salon_tint")
 	h.close_panels()
 
@@ -252,6 +253,15 @@ func _run() -> void:
 	await wait(0.8)
 	await _shot("taxi")
 	h.close_panels()
+
+	# ---- walking on: the end of the street, its arrow naming the zone next door that way (no list to choose from)
+	await _go("plaza", 1196)
+	await _zoom(2)
+	await _people(3, 976, 1076, false, 44)     # left of the part the promo crops, so nobody stands half in it
+	_hush()
+	pl.set_motion("east", false)
+	await wait(0.4)
+	await _shot("edge_sign")
 
 	# ---- hungry to the last drop: faint on the street, the ambulance comes
 	await _go("downtown", 320)

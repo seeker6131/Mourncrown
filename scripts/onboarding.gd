@@ -243,7 +243,7 @@ func _sync_now() -> void:
 			for id in Catalog.STARTER[p.sex][_tab]:
 				var pid: String = id
 				var on: bool = p.outfit.get(_tab, "") == pid
-				var c: Button = hud._bq_tile_base(hud._x2(hud.clothes_icon(pid, p.sex)), on, func(): _set_piece(_tab, pid))
+				var c: Button = hud._bq_tile_base(hud._x2(hud.clothes_icon_worn(pid, p.sex, p.hair_tint, p.top_tint)), on, func(): _set_piece(_tab, pid))
 				c.tooltip_text = Catalog.item_name(pid)
 				hud._bq_tag(c, "ใส่อยู่" if on else "ฟรี", "#7be0a8" if on else "#ffe066")
 				_grid.add_child(c)

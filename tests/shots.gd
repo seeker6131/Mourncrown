@@ -308,18 +308,19 @@ func _run() -> void:
 	await wait(0.2)
 	await shot("26_id_card")
 	hud.close_panels()
-	# walk into the right edge → zone picker
+	# walk into the right edge → straight on to the zone next door on that side (no list of places)
+	var was: String = main.zone
 	main.player.position.x = main.world_w - 40
 	main.target = Vector2(main.world_w + 50, main.player.position.y)
-	await wait(0.8)
-	print("zone picker open: ", hud.map_panel.visible)
-	await shot("27_zone_picker")
+	await wait(1.4)
+	print("walked off the right edge: ", was, " -> ", main.zone, " (list of places open: ", hud.map_panel.visible, ")")
+	await shot("27_next_zone")
 	hud.close_panels()
 	get_window().size = Vector2i(720, 1280)
 	await wait(0.4)
 	hud._open_map()
 	await wait(0.2)
-	await shot("28_zone_picker_portrait")
+	await shot("28_taxi_portrait")
 	hud.close_panels()
 	get_window().size = Vector2i(1280, 720)
 	# display settings: zoom 2x, big UI + big text, forced portrait on a landscape window

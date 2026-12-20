@@ -39,7 +39,8 @@ func _run() -> void:
 							print("NOT STANDING ", item, " ", l)
 							bad += 1
 				pl.action = ""
-	var menu: Array = main.hud.emote_box.get_children().map(func(b): return b.text)
+	var menu: Array = main.hud.emote_win.find_children("*", "Button", true, false) \
+		.filter(func(b): return b.has_meta("label")).map(func(b): return b.get_meta("label"))
 	print("waved ", waved, " greeted instead ", spoke, " menu ", menu)
 	if menu.has("หัวปูด") or menu.has("เลือดกำเดา"):
 		bad += 1

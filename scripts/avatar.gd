@@ -181,8 +181,11 @@ func refresh() -> void:
 	var tt := top_tint if outfit.get("top", "") in Catalog.STARTER.get(sex, {}).get("top", []) else Color.WHITE
 	for pair in [["hair", hair_tint], ["top", tt]]:
 		var m: ShaderMaterial = _sprites[pair[0]].material
-		m.set_shader_parameter("on", pair[1] != Color.WHITE)
+		var piece: String = outfit.get(pair[0], "")
+		var on: bool = pair[1] != Color.WHITE and piece != ""
+		m.set_shader_parameter("amount", 1.0 if on else 0.0)
 		m.set_shader_parameter("tint", pair[1])
+		m.set_shader_parameter("base", base_light(piece) if on else 0.5)
 	var fx_t: Texture2D = null
 	var lump_t: Texture2D = null
 	if dir != "north":        # the faces are drawn from the front and the side only
@@ -201,6 +204,45 @@ func refresh() -> void:
 	_aura.texture = Catalog.tex("%sfx/fx_aura_%s.png" % [Catalog.SPRITES, aura]) if aura != "" and not fainted else null
 	_aura.visible = _aura.texture != null
 	_update_frames()
+
+## How light a piece is drawn: the middle brightness of its pixels in the standing frame (0..1). The recolour turns
+## that brightness into the colour picked, so a blonde and a black hairstyle both come out in the swatch's colour,
+## shaded the way they were drawn (assets/shaders/recolor.gdshader)
+static var _base_l := {}
+static func base_light(item: String) -> float:
+	if item == "":
+		return 0.5
+	if _base_l.has(item):
+		return _base_l[item]
+	var v := 0.5
+	var t := Catalog.tex("%soutfit/%s_idle_south.png" % [Catalog.SPRITES, item])
+	var img: Image = t.get_image() if t else null
+	if img:
+		if img.is_compressed():
+			img.decompress()
+		var ls: Array[float] = []
+		for y in mini(64, img.get_height()):
+			for x in mini(48, img.get_width()):
+				var c := img.get_pixel(x, y)
+				if c.a > 0.5:
+					ls.append(c.r * 0.299 + c.g * 0.587 + c.b * 0.114)
+		if not ls.is_empty():
+			ls.sort()
+			v = ls[ls.size() / 2]
+	_base_l[item] = clampf(v, 0.05, 0.95)
+	return _base_l[item]
+
+## the recolour of one pixel, the same steps as the shader: icons in the shops show the colour the body will wear
+static func recolor_rgb(c: Color, tint: Color, base: float) -> Color:
+	var l := c.r * 0.299 + c.g * 0.587 + c.b * 0.114
+	var b := clampf(base, 0.05, 0.95)
+	var t := Color(tint.r, tint.g, tint.b)
+	var r: Color
+	if l < b:
+		r = Color(t.r * 0.25, t.g * 0.25, t.b * 0.25).lerp(t, clampf(l / b, 0.0, 1.0))
+	else:
+		r = t.lerp(Color.WHITE, clampf((l - b) / (1.0 - b), 0.0, 1.0) * 0.5)
+	return Color(r.r, r.g, r.b, c.a)
 
 func _apply(s: Sprite2D, t: Texture2D, flip: bool) -> void:
 	s.texture = t
@@ -325,6 +367,13 @@ func _process(delta: float) -> void:
 	if walking or action != "":
 		_anim_t += delta
 		_update_frames()
+
+## keep a face effect on until told otherwise ("" takes it off): the pictures in the emote window
+func hold_fx(kind: String) -> void:
+	_fx_timer = null
+	if _fx != kind:
+		_fx = kind
+		refresh()
 
 ## Show a face effect (angry / bump / nosebleed) for a few seconds
 func show_fx(kind: String, secs := 3.0) -> void:

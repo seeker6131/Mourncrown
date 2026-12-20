@@ -442,3 +442,28 @@ Actual cost: the 36 pieces took $1.82 → about $0.0084 per generation (more tha
     - แต่งบ้าน `roadmap_decor` เก้าอี้นวมไม้หมอนชมพูกับต้นไม้ในกระถาง (seed 3); โซฟา seed 1, 2 ไม่ใช้ (ดูเป็นก้อนสีชมพู), เก้าอี้ seed 4 กับเตียง seed 1 ไม่ใช้ (เล็กไป / ไม่สื่อการแต่งบ้าน)
     - แต่งงาน `roadmap_rings` แหวนทองสองวงกับหัวใจชมพู (seed 1); seed 2 ไม่ใช้ เพราะกรอบสีทองไม่เข้าชุด
   - รวม 11 gens ประมาณ $0.068 เครดิตเหลือประมาณ $0.14
+
+## อัปเดตภาพโปรโมท 02 แฟชั่น และ 07 เที่ยวทั่วเมือง — 2026-12-20
+- ไม่ได้เจนภาพใหม่ ใช้หน้าจอเกมจริงที่ถ่ายใหม่เท่านั้น
+- 02: ภาพร้านทำผม `sys_salon_tint` ถ่ายใหม่หลังแก้สีผม (ชิ้นเดิมถ่ายตอนสีผมยังเพี้ยน) เลือกสีชมพู ช่องที่เลือกไอคอนเล็กลงให้เห็น
+- 07: เลิกการ์ด "เดินออกขอบถนน เลือกที่ไปได้ฟรี" (ไม่มีหน้าเลือกแล้ว) เปลี่ยนเป็น "เดินสุดถนนซ้าย-ขวา ไปแมพที่ติดกัน"
+  ภาพเล็กเป็นป้ายสุดถนนของลานกลางเมือง `sys_edge_sign` (ป้ายชื่อ "สวนสาธารณะ" กับลูกศร ใช้ `ui_nametag_pink_normal` และ `ui_arrow_normal` ที่เจนไว้แล้ว)
+  ภาพใหญ่หน้าแท็กซี่ `social_09_taxi_counts_land` ถ่ายใหม่จาก `socialui` (ฉากหลังของชิ้นเดิมยังเป็นลูกศร "ไปที่อื่น" แบบเก่า)
+
+## เบ็ดตกปลาใหม่ (ผู้ใช้: "เบ็ดมันไม่สมจริง" / "เบ็ดที่คนถือ") — 2026-12-20
+- ของเดิม `items/item_fishing_rod.png` 16x16 เป็น placeholder ใช้ทั้งเป็นเบ็ดในมือตอนตกปลาและไอคอนในร้าน ในมือเลยเหลือแค่แท่งสั้นเท่ามือ ดูคล้ายธนู
+- PixelLab `create_image_pixen` no_background, outline "single color black outline" 4 gens (ประมาณ $0.025):
+  - เบ็ดในมือ 48x48 พรอมต์ "a long thin fishing rod lying diagonally from the bottom left corner to the top right corner,
+    cork grip and a small silver spinning reel at the bottom left end, slim dark brown rod tapering to a thin tip at the top right,
+    no fishing line, simple game item sprite"
+    - **ใช้ seed 1** (job 2117730f) → `fish/fish_rod_held.png`: คันเรียวยาว ด้ามไม้ก๊อก รอกเงินเล็ก สะอาดตา
+    - seed 2 (job 6c4b175f) ไม่ใช้: มีสายเบ็ดวาดติดมาด้วย (เกมวาดสายเองจากปลายคันถึงทุ่น)
+  - ไอคอน 32x32 พรอมต์ "a fishing rod with a silver spinning reel, drawn diagonally, brown rod, a red and white bobber hanging from
+    the tip on a thin line, cute cozy game item icon"
+    - **ใช้ seed 1** (job fbcf1ec5) → `items/item_fishing_rod.png` (ร้านเหยื่อ กระเป๋า การ์ดของเริ่มต้น)
+    - seed 2 (job ec3ef266) ไม่ใช้: สายมีสีเขียวแปลกๆ ทุ่นใหญ่เกิน
+  - ต้นฉบับทั้ง 4 ชิ้นเก็บไว้ที่ `_src_pixen/rod/` (ไม่ถูก export)
+- ในเกม: มือจับที่ด้ามเหนือรอก (`ROD_GRIP` 12,38) ถือเฉียงยื่นไปทางซ้าย (สุดสะพานซ้ายสลับเป็นมือขวา) ปลายคันสูงกว่าหัว
+  สายห้อยจากปลายคัน (`ROD_TIP` 47,1) ลงถึงทุ่นในน้ำ ถ้าปุ่มด้านล่างจะบังทุ่น ทุ่นจะลอยเข้ามาใกล้สะพานหรือเหวี่ยงเฉียงไปกลางจอ
+  ซูมใกล้แล้วกล้องเลื่อนลงให้เห็นทุ่น ตรวจด้วย `tests/rodcheck.tscn`
+

@@ -11,12 +11,16 @@ var chat_edit: LineEdit
 var chat_bar: HBoxContainer
 var chat_feed: VBoxContainer
 const FEED_LINES := 5
+const FEED_LEFT := 48.0
+const FEED_W := 230.0
+const FEED_MIN_W := 120.0
+var _feed_w := FEED_W         # the log's width now: narrower when the screen is (portrait with the biggest UI size)
 var coin_lbl: Label
 var id_card: Control
 var chrome: Control            # scaled by the UI size setting
 var clock_lbl: Label
 var toast_lbl: Label
-var emote_box: HBoxContainer
+var emote_win: Control           # the emotes: a window in the middle of the screen (tap outside it to close)
 var action_box: VBoxContainer
 var _bail_btn: Button
 var _service_btn: Button
@@ -80,9 +84,9 @@ func _ready() -> void:
 	chat_feed = VBoxContainer.new()
 	chat_feed.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	chat_feed.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	chat_feed.offset_left = 48        # clear of the "ไปที่อื่น" arrow at the left edge of the street
+	chat_feed.offset_left = FEED_LEFT  # clear of the arrow to the next zone at the left end of the street (and see _feed_clear_of_sign)
 	chat_feed.offset_bottom = -84
-	chat_feed.custom_minimum_size = Vector2(230, 0)
+	chat_feed.custom_minimum_size = Vector2(FEED_W, 0)
 	chat_feed.add_theme_constant_override("separation", 0)
 	chat_feed.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	chrome.add_child(chat_feed)
@@ -150,21 +154,6 @@ func _ready() -> void:
 	spot_btn.visible = false
 	action_box.add_child(spot_btn)
 
-	# --- emote choices ---
-	emote_box = HBoxContainer.new()
-	emote_box.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	emote_box.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	emote_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	emote_box.offset_right = -4
-	emote_box.offset_bottom = -54
-	emote_box.visible = false
-	chrome.add_child(emote_box)
-	# bump / nosebleed only come from fights
-	for e in [["โบกมือ", "wave"], ["โกรธ", "angry"]]:
-		var k: String = e[1]
-		var b := _text_button(e[0], func(): main.player_emote(k); emote_box.visible = false)
-		emote_box.add_child(b)
-
 	# --- chat input: at the top of the screen (a phone keyboard comes up from the bottom) with a send button.
 	# In the browser the page's own text box is used instead (WebInput), so Thai typing works properly ---
 	chat_bar = HBoxContainer.new()
@@ -203,6 +192,8 @@ func _ready() -> void:
 	social_win.hud = self
 	social_win.main = main
 	root.add_child(social_win)
+	emote_win = _build_emote_win()       # last: over every other window while it is up
+	root.add_child(emote_win)
 	_build_guide_pill()
 	Net.social_changed.connect(_on_social_changed)
 	Game.changed.connect(_on_state_changed)
@@ -216,6 +207,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_ox_process(delta)
+	_feed_clear_of_sign()
 	_meter_t += delta
 	if _meter_t >= 0.5:          # fullness drops slowly: twice a second is plenty
 		_meter_t = 0.0
@@ -272,12 +264,60 @@ func _layout() -> void:
 	# portrait: action buttons go one row above the icon bar
 	# under the zone name and clock (two lines, their height follows the text size); portrait: also under the money row
 	var fh: float = clock_lbl.get_theme_font("font").get_height(clock_lbl.get_theme_font_size("font_size"))
-	farm_bar.offset_top = maxf(fh * 2.0 + 10.0, 80.0 if portrait else 0.0)   # portrait: under the meters too
+	_place_under_meters()
+	_fit_bar()
+	_place_toast()
+	farm_bar.offset_top = maxf(fh * 2.0 + 10.0, meters_bottom() + TOP_GAP if portrait else 0.0)   # portrait: under the meters too
 	farm_bar.offset_bottom = farm_bar.offset_top          # the box grows down from there (else it is pushed up over the clock)
-	emote_box.offset_bottom = -54 if not portrait else -96
 	# the farm tools: as many per row as fit the screen width
 	if _farm_grid:
 		_farm_grid.columns = clampi(int((chrome.size.x - 12) / (TILE + 2)), 5, 10)
+		# the line under the tools: never wider than the screen (it held the tools 300 px wide, past the left edge
+		# of a phone held upright at the bigger UI sizes)
+		farm_info.custom_minimum_size.x = minf(300.0, chrome.size.x - 12.0)
+
+## the message line: at the top in the middle, as wide as the screen allows. It never runs over the money and the
+## meters, the first-steps button, the jail / fainted note or the farm tools: on a narrow screen (a phone held upright,
+## the biggest UI sizes) it first gets narrower, then goes under whatever it would cover
+const TOAST_W := 340.0
+const TOAST_MIN_W := 220.0
+func _place_toast() -> void:
+	if _meters_col == null:
+		return
+	var inv := chrome.get_global_transform_with_canvas().affine_inverse()
+	var meters: Rect2 = inv * _meters_col.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, _meters_col.size)
+	var cover := [meters]
+	for c: Control in [guide_pill, jail_box, faint_box, farm_bar]:
+		if c and c.is_visible_in_tree():
+			cover.append(inv * c.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, c.size))
+	var cx := chrome.size.x / 2.0
+	var w := minf(TOAST_W, chrome.size.x - 12.0)
+	if cx - w / 2.0 < meters.end.x + 4.0 and 2.0 * (cx - meters.end.x - 4.0) >= TOAST_MIN_W:
+		w = 2.0 * (cx - meters.end.x - 4.0)       # narrower, still in the middle, beside the meters
+	var fh: float = toast_lbl.get_theme_font("font").get_height(toast_lbl.get_theme_font_size("font_size"))
+	var y := 56.0
+	for i in 6:
+		var box := Rect2(cx - w / 2.0, y, w, fh * 2.0)
+		var moved := false
+		for r: Rect2 in cover:
+			if r.intersects(box):
+				y = r.end.y + TOP_GAP
+				box.position.y = y
+				moved = true
+		if not moved:
+			break
+	toast_lbl.offset_left = -w / 2.0
+	toast_lbl.offset_right = w / 2.0
+	toast_lbl.offset_top = y
+
+## the icon bar: every button on the screen whatever the UI size. A phone held upright with the biggest UI size is
+## narrower than the bar (the chat button at its left end was cut off): then the bar is shrunk just enough to fit,
+## from its bottom-right corner, and its buttons stay well over thumb size (36 x 1.5 x 0.88 = 47 px)
+func _fit_bar() -> void:
+	var bw := bar.get_combined_minimum_size()
+	var k := minf(1.0, (chrome.size.x - 8.0) / maxf(1.0, bw.x))
+	bar.pivot_offset = bw
+	bar.scale = Vector2(k, k)
 
 func typing() -> bool:
 	return chat_edit.has_focus() or (_name_edit and _name_edit.has_focus()) or WebInput.is_open() \
@@ -296,11 +336,31 @@ func _meter_track() -> float:
 var _top_meters := {}          # "hunger" / "aggro" -> [fill, number label]
 var _meter_t := 0.0
 
+## the top-left corner from the top down: the coin and the money, the two meters, then whichever of the first-steps
+## button / jail note / fainted note is up. Each starts a few px under the one above, measured from what is drawn,
+## so nothing touches whatever the text size, the UI size or the screen.
+const COIN_BOTTOM := 48       # the money row is at y 4: the coin art's circle ends 44 px down its 46 px picture
+const TOP_GAP := 3            # px between the coin, the meters and what comes under them
+var _meters_col: VBoxContainer
+
+## where the first-steps button, the jail note and the fainted note go: just under the meters
+func meters_bottom() -> float:
+	if _meters_col == null:
+		return 80.0
+	return _meters_col.position.y + _meters_col.get_combined_minimum_size().y
+
+func _place_under_meters() -> void:
+	var y := meters_bottom() + TOP_GAP + 1.0
+	for c in [guide_pill, jail_box, faint_box]:
+		if c:
+			c.position.y = y
+
 func _build_top_meters(parent: Control) -> void:
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 1)
-	col.position = Vector2(6, 42)        # under the money row, top left
+	col.add_theme_constant_override("separation", TOP_GAP)   # two meter frames side by side would read as one
+	col.position = Vector2(6, COIN_BOTTOM + TOP_GAP - 1)   # under the coin's circle, top left
 	col.mouse_filter = Control.MOUSE_FILTER_STOP
+	_meters_col = col
 	col.tooltip_text = "แตะดูบัตรประชาชน"
 	col.gui_input.connect(func(e):   # tap the meters: the ID card shows the details
 		if (e is InputEventMouseButton or e is InputEventScreenTouch) and e.pressed:
@@ -317,10 +377,12 @@ func _build_top_meters(parent: Control) -> void:
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.custom_minimum_size = Vector2(16, 16)
+		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(icon)
 		var holder := Control.new()
 		holder.custom_minimum_size = Vector2(METER_W, 16)
+		holder.size_flags_vertical = Control.SIZE_SHRINK_CENTER   # a taller number keeps the frame in the row's middle
 		holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(holder)
 		var inner := Control.new()
@@ -346,6 +408,8 @@ func _build_top_meters(parent: Control) -> void:
 		inner.add_child(fill)
 		var num := _outlined(Label.new(), 8, "#ffffff")
 		num.custom_minimum_size.x = 18
+		num.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		num.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		num.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(num)
 		_top_meters[k] = [fill, num]
@@ -371,6 +435,7 @@ func _sync_top_meters() -> void:
 func show_toast(t: String) -> void:
 	toast_lbl.text = t
 	toast_lbl.modulate.a = 1.0
+	_place_toast()
 	if _toast_tw:
 		_toast_tw.kill()
 	_toast_tw = create_tween()
@@ -380,7 +445,8 @@ func show_toast(t: String) -> void:
 func close_panels() -> void:
 	if id_card:
 		id_card.visible = false
-	if sheet.visible or wardrobe.visible or map_panel.visible or boutique.visible or (social_win and social_win.is_open()):
+	if sheet.visible or wardrobe.visible or map_panel.visible or boutique.visible or (social_win and social_win.is_open()) \
+			or (emote_win and emote_win.visible):
 		Sfx.play("close", -4.0)
 	if social_win:
 		social_win.close()
@@ -389,7 +455,7 @@ func close_panels() -> void:
 	boutique.visible = false
 	map_panel.visible = false
 	sheet.visible = false
-	emote_box.visible = false
+	close_emotes()
 
 func on_zone_changed() -> void:
 	close_panels()
@@ -618,7 +684,7 @@ func use_spot() -> void:
 		"salon": open_boutique("salon")
 		"vip_shop": open_boutique("vip")
 		"atm": open_bank()
-		"bus": _open_map()
+		"bus": _take_bus()
 		"lotto": open_sheet("ร้านหวย (ใช้เหรียญในเกมเท่านั้น)", _build_lotto, true)
 		"ox":
 			open_ox()
@@ -631,6 +697,20 @@ func use_spot() -> void:
 		"restaurant": open_sheet("ร้านอาหาร", _build_shop_items.bind(["food_meatball", "food_sticky_pork", "food_chicken_rice", "food_pad_thai", "food_pizza", "food_steak"]))
 		"house": open_sheet("บ้านของฉัน", _build_house)
 		"doctor": open_sheet("โรงพยาบาล", _build_doctor)
+
+## the bus runs one line, free: the suburb's stop into town (downtown) and downtown's stop out to the suburb.
+## It never offers a list of places: going anywhere at once is the taxi's job.
+const BUS_LINE := {"suburb": "downtown", "downtown": "suburb"}
+func _take_bus() -> void:
+	var to: String = BUS_LINE.get(main.zone, "")
+	if to == "":
+		return
+	var why: String = main.travel_block(to)
+	if why != "":
+		show_toast(why)
+		return
+	show_toast("ขึ้นรถเมล์ไป%s" % main.ZONES[to].name)
+	main.travel(to)
 
 func _bench() -> void:
 	# sit and chat: people nearby come over to talk
@@ -661,6 +741,7 @@ func _build_sheet() -> NinePatchRect:
 
 ## open the shared panel; builder(vbox) fills it. live = rebuild every second (timers, growing values)
 func open_sheet(title: String, builder: Callable, live := false) -> void:
+	close_emotes()
 	if social_win:
 		social_win.close()
 	wardrobe.visible = false
@@ -774,6 +855,34 @@ func clothes_icon(id: String, sex := "") -> Texture2D:
 	at.region = Rect2(bb) if slot in Catalog.OPTIONAL else Rect2(8, y, 32, 24)
 	return at
 
+## the piece's icon in the colour it will be worn in: a hairstyle in the hair colour (on the salon's model: the
+## colour tried on), a starter top in the top colour. Other pieces keep the colours they were drawn in.
+var _worn_cache := {}
+func clothes_icon_worn(id: String, sex: String, hair_tint: Color, top_tint: Color) -> Texture2D:
+	var icon := clothes_icon(id, sex)
+	var slot := Catalog.slot_of(id)
+	var tint := Color.WHITE
+	if slot == "hair":
+		tint = hair_tint
+	elif slot == "top" and id in Catalog.STARTER.get(sex, {}).get("top", []):
+		tint = top_tint
+	if icon == null or tint == Color.WHITE:
+		return icon
+	var key := "%s|%s" % [id, tint.to_html()]
+	if not _worn_cache.has(key):
+		var img := icon.get_image()
+		if img.is_compressed():
+			img.decompress()
+		img.convert(Image.FORMAT_RGBA8)
+		var base := Avatar.base_light(id)
+		for y in img.get_height():
+			for x in img.get_width():
+				var c := img.get_pixel(x, y)
+				if c.a > 0.0:
+					img.set_pixel(x, y, Avatar.recolor_rgb(c, tint, base))
+		_worn_cache[key] = ImageTexture.create_from_image(img)
+	return _worn_cache[key]
+
 func _price_text(id: String) -> String:
 	var p := Game.item_price(id)
 	return "%s เหรียญ" % Game.comma(p.amount)
@@ -879,8 +988,8 @@ func _build_boutique() -> NinePatchRect:
 		row.add_child(b)
 	_bq_buy = _text_button("", _bq_act)
 	_bq_buy.theme_type_variation = "SmallButton"
-	_bq_buy.position = Vector2(PAD, PAD + 228)
-	_bq_buy.size = Vector2(104, 26)
+	_bq_buy.position = Vector2(PAD, PAD + 232)
+	_bq_buy.size = Vector2(104, 28)
 	_bq_buy.add_theme_color_override("font_color", Color("#3b2d3f"))
 	p.add_child(_bq_buy)
 
@@ -913,6 +1022,7 @@ func _build_boutique() -> NinePatchRect:
 
 ## mode: "shop" (every style, no hair), "vip" (the gold styles, hair too) or "salon" (hair styles and colours)
 func open_boutique(mode: String) -> void:
+	close_emotes()
 	wardrobe.visible = false
 	map_panel.visible = false
 	sheet.visible = false
@@ -1041,10 +1151,12 @@ func _bq_place() -> void:
 	_bq_scroll.position.y = bottom + 3 + nh + 3
 	_bq_scroll.size.y = boutique.size.y - PAD - 4 - _bq_scroll.position.y
 
+const PICKED_ICON := 28         # px wide: the icon of the picked tile in a shop / salon / checkpoint grid (others 38)
 func _bq_tile_base(icon: Texture2D, picked: bool, cb: Callable) -> Button:
 	var c := _tile(icon, cb, "", true)
 	c.custom_minimum_size = Vector2(62, 66)
-	c.add_theme_constant_override("icon_max_width", 38)
+	# the picked one's icon is drawn smaller (and its tile darker): it stands out from the rest at a glance
+	c.add_theme_constant_override("icon_max_width", PICKED_ICON if picked else 38)
 	c.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	c.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER
 	# the icon sits in the top part, clear of the tile's frame; the price goes underneath
@@ -1073,7 +1185,7 @@ func _bq_tag(c: Button, text: String, color: String) -> void:
 
 func _bq_item_tile(id: String) -> Button:
 	var sex: String = main.player.sex
-	var c := _bq_tile_base(_x2(clothes_icon(id, sex)), id == _bq_pick, func(): _bq_try_on(id))
+	var c := _bq_tile_base(_x2(clothes_icon_worn(id, sex, _bq_tint, main.player.top_tint)), id == _bq_pick, func(): _bq_try_on(id))
 	c.tooltip_text = Catalog.item_name(id)
 	if Game.owns(id):
 		var on: bool = main.player.outfit.get(Catalog.slot_of(id), "") == id
@@ -1593,6 +1705,7 @@ func _build_bag(box: Control) -> void:
 # ================================================================ friends
 
 func open_friends() -> void:
+	close_emotes()
 	if social_win.is_open():
 		social_win.close()
 		Sfx.play("close", -4.0)
@@ -1688,7 +1801,7 @@ var _star_seen := -1
 func _build_guide_pill() -> void:
 	guide_pill = Button.new()
 	guide_pill.focus_mode = Control.FOCUS_NONE
-	guide_pill.position = Vector2(6, 79)        # under the fullness / aggression meters
+	guide_pill.position = Vector2(6, meters_bottom() + TOP_GAP + 1.0)   # under the fullness / aggression meters
 	guide_pill.custom_minimum_size = Vector2(0, 30)
 	guide_pill.add_theme_font_size_override("font_size", Prefs.fs(10))
 	guide_pill.add_theme_constant_override("h_separation", 3)
@@ -1718,7 +1831,10 @@ func _sync_guide() -> void:
 		return
 	var show: bool = Net.online() and Game.onboarded and int(Game.guide.get("all", 0)) < 2 and main.zone != "immigration" \
 		and not jail_box.visible and not faint_box.visible and not fish_box.visible
+	var was := guide_pill.visible
 	guide_pill.visible = show
+	if show and not was and toast_lbl.modulate.a > 0.0:
+		_place_toast()          # a message is up: it moves out of the button's way
 	if not show:
 		return
 	var total := Game.GUIDE.size()
@@ -2343,7 +2459,7 @@ func _build_farm_bar() -> void:
 	h.add_child(_tile("all", _farm_all, "ทำทุกแปลง"))
 	h.add_child(_tile("plot", ask_buy_plot, "ซื้อแปลง"))
 	var help := _text_button("?", open_farm_help)       # how farming works, any time
-	help.custom_minimum_size = Vector2(30, TILE)
+	help.custom_minimum_size = Vector2(TILE, TILE)           # as big as the other tiles (a thumb)
 	help.add_theme_font_size_override("font_size", Prefs.fs(15))
 	h.add_child(help)
 	farm_info = _outlined(Label.new(), 12, "#ffffff")
@@ -2741,7 +2857,7 @@ func _build_fish_sell(box: Control) -> void:
 
 func _build_jail_box() -> void:
 	jail_box = VBoxContainer.new()       # short status under the money; the bail button is on the right
-	jail_box.position = Vector2(6, 80)      # under the fullness / aggression meters
+	jail_box.position = Vector2(6, meters_bottom() + TOP_GAP + 1.0)      # under the fullness / aggression meters
 	jail_box.custom_minimum_size.x = 250
 	jail_box.visible = false
 	chrome.add_child(jail_box)
@@ -2767,7 +2883,7 @@ var _amb_btn: Button
 
 func _build_faint_box() -> void:
 	faint_box = VBoxContainer.new()
-	faint_box.position = Vector2(6, 80)
+	faint_box.position = Vector2(6, meters_bottom() + TOP_GAP + 1.0)
 	faint_box.custom_minimum_size.x = 260
 	faint_box.visible = false
 	chrome.add_child(faint_box)
@@ -2787,7 +2903,8 @@ func _make_theme() -> Theme:
 	# Noto Sans Thai (OFL) bundled in assets/fonts: latin subset first, thai subset as fallback
 	th.default_font = Catalog.font
 	th.default_font_size = Prefs.fs(10)
-	# small buttons in rows (ซื้อ, x1, x10, ใช้ ...): a clean round pill with room around the text
+	# small buttons in rows (ซื้อ, x1, x10, ใช้ ...): a clean round pill with room around the text,
+	# 28 px tall (was 23: about 25 points on a phone, too small for a thumb in a list)
 	th.set_type_variation("SmallButton", "Button")
 	var pill := {"normal": "#8fe3cf", "hover": "#a6ecdb", "pressed": "#5fc7b0", "hover_pressed": "#5fc7b0", "disabled": "#d9d2d6"}
 	for st in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
@@ -2802,11 +2919,11 @@ func _make_theme() -> Theme:
 		sb.anti_aliasing = false   # crisp pixel edge like the rest of the art
 		sb.content_margin_left = 12
 		sb.content_margin_right = 12
-		sb.content_margin_top = 3
-		sb.content_margin_bottom = 4
+		sb.content_margin_top = 6
+		sb.content_margin_bottom = 6
 		if st in ["pressed", "hover_pressed"]:
-			sb.content_margin_top = 4      # the label sinks 1px when pressed
-			sb.content_margin_bottom = 3
+			sb.content_margin_top = 7      # the label sinks 1px when pressed
+			sb.content_margin_bottom = 5
 		th.set_stylebox(st, "SmallButton", sb)
 	th.set_constant("h_separation", "SmallButton", 4)
 	th.set_color("font_disabled_color", "SmallButton", Color("#8a7f88"))
@@ -2945,7 +3062,8 @@ func _win_title(p: Control, w: int) -> Label:
 	p.add_child(t)
 	return t
 
-func _panel(w: int, h: int) -> NinePatchRect:
+## a window in the middle of the screen: the generated pink frame, 9-sliced, with its X (on_close, or just hide it)
+func _panel(w: int, h: int, on_close := Callable()) -> NinePatchRect:
 	var p := NinePatchRect.new()
 	p.texture = Catalog.ui("ui_panel_window_normal")
 	p.patch_margin_left = 14
@@ -2961,10 +3079,21 @@ func _panel(w: int, h: int) -> NinePatchRect:
 	p.offset_bottom = h / 2
 	p.visible = false
 	p.mouse_filter = Control.MOUSE_FILTER_STOP   # a finger on the window never reaches the walk stick or the street under it
-	var close := _icon_button("close", func(): p.visible = false; main.save_player())
+	var close := _icon_button("close", on_close if on_close.is_valid() else func(): p.visible = false; main.save_player())
 	close.position = Vector2(w - 40, -6)
 	p.add_child(close)
+	# the X sits on the top-right corner, a little outside the frame. A window about as wide as a phone held upright
+	# reaches the screen's edge: the X then comes in just enough to stay whole on the screen
+	var keep := func() -> void:
+		if not is_instance_valid(p) or not p.is_inside_tree():
+			return
+		var right := p.get_viewport().get_visible_rect().end.x - 2.0
+		close.position.x = minf(w - 40.0, right - X_ART_RIGHT - p.get_global_transform_with_canvas().origin.x)
+	p.item_rect_changed.connect(keep, CONNECT_DEFERRED)
+	p.visibility_changed.connect(keep, CONNECT_DEFERRED)
 	return p
+
+const X_ART_RIGHT := 44.0     # the close button's circle ends 44 px into its 46 px picture
 
 # ================================================================ chat / emote
 
@@ -2984,8 +3113,120 @@ func _send_chat(t: String) -> void:
 	chat_edit.text = ""
 	chat_edit.grab_focus()            # stay open for the next line, like the chat of any big game
 
+# ---------------------------------------------------------------- emotes: a window in the middle of the screen
+## Tapping the emote button opens a window in the middle of the screen (not a small row in the corner, which a
+## thumb or the place buttons could hide): one big button per emote, each showing your own character doing it.
+## Tap one to do it; tap outside the window, its X or the emote button's spot again to close.
+
+## the emotes anyone can do (the bump and the nosebleed only come from fights)
+const EMOTES := [["โบกมือ", "wave"], ["โกรธ", "angry"]]
+const EMOTE_CARD := Vector2(112, 136)   # one button: the picture, its name under it
+const EMOTE_PIC := Vector2(96, 104)     # your character at 2x (the art is 48x64: 2x keeps the pixels square)
+const EMOTE_GAP := 10
+var _emote_pics := {}                   # kind -> Avatar doing that emote
+var _emote_opened := 0
+
+func _build_emote_win() -> Control:
+	var shade := Control.new()            # catches every tap while the window is up: outside the window = close
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_STOP
+	shade.visible = false
+	shade.process_mode = Node.PROCESS_MODE_DISABLED     # the little characters stand still while it is shut
+	shade.gui_input.connect(func(e: InputEvent) -> void:
+		# the tap that opened it can come again as a mouse click (phone browsers): not in the first moment
+		if (e is InputEventMouseButton or e is InputEventScreenTouch) and e.pressed \
+				and Time.get_ticks_msec() - _emote_opened > 300:
+			close_emotes(true))
+	var n := EMOTES.size()
+	var w := PAD * 2 + int(EMOTE_CARD.x) * n + EMOTE_GAP * (n - 1)
+	var h := PAD * 2 + 22 + int(EMOTE_CARD.y)
+	var p := _panel(w, h, func(): close_emotes(true))
+	p.visible = true                      # the shade shows and hides it
+	p.name = "EmotePanel"
+	_win_title(p, w).text = "อีโมต  แตะเพื่อทำท่า"
+	shade.add_child(p)
+	var row := HBoxContainer.new()
+	row.position = Vector2(PAD, PAD + 22)
+	row.add_theme_constant_override("separation", EMOTE_GAP)
+	p.add_child(row)
+	for e in EMOTES:
+		row.add_child(_emote_card(e[0], e[1]))
+	return shade
+
+func _emote_card(label: String, kind: String) -> Button:
+	var b := Button.new()
+	b.custom_minimum_size = EMOTE_CARD
+	b.focus_mode = Control.FOCUS_NONE
+	b.set_meta("emote", kind)
+	b.set_meta("label", label)
+	var up := _tile_box(Color.WHITE, 0)               # the HUD's generated tile frame, a little darker while held
+	var down := _tile_box(Color(0.86, 0.8, 0.86), 1)
+	for st in ["normal", "hover", "focus", "disabled"]:
+		b.add_theme_stylebox_override(st, up)
+	b.add_theme_stylebox_override("pressed", down)
+	b.add_theme_stylebox_override("hover_pressed", down)
+	b.pressed.connect(func():
+		close_emotes()
+		main.player_emote(kind))
+	var pic := Control.new()
+	pic.position = Vector2((EMOTE_CARD.x - EMOTE_PIC.x) / 2.0, 6)
+	pic.size = EMOTE_PIC
+	pic.clip_contents = true
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(pic)
+	var a := Avatar.new()
+	a.position = Vector2(EMOTE_PIC.x / 2.0 - 3.0, EMOTE_PIC.y - 6.0)   # the feet; the art leans a little right
+	a.scale = Vector2(2, 2)
+	pic.add_child(a)
+	_emote_pics[kind] = a
+	var l := Label.new()
+	l.text = label
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size", Prefs.fs(13))
+	l.add_theme_color_override("font_color", Color("#a8304a"))
+	l.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	l.grow_vertical = Control.GROW_DIRECTION_BEGIN      # a bigger text size grows it upwards, inside the button
+	l.offset_left = 4
+	l.offset_right = -4
+	l.offset_top = -6
+	l.offset_bottom = -6
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(l)
+	return b
+
 func _toggle_emotes() -> void:
-	emote_box.visible = not emote_box.visible
+	if emote_win.visible:
+		close_emotes(true)
+	else:
+		open_emotes()
+
+func open_emotes() -> void:
+	close_panels()
+	_emote_opened = Time.get_ticks_msec()
+	emote_win.process_mode = Node.PROCESS_MODE_INHERIT
+	emote_win.visible = true
+	var pl: Avatar = main.player
+	for k in _emote_pics:
+		var a: Avatar = _emote_pics[k]
+		a.setup(pl.sex, pl.outfit, "", pl.hair_tint, pl.top_tint)
+		a.hold_fx("")
+		a.action = ""
+		a.lump = pl.lump
+		a.set_motion("south", false)
+		a.refresh()
+	var wave: Avatar = _emote_pics["wave"]
+	if wave.has_pose("wave"):          # an outfit without waving frames greets in words: it stands here
+		wave.play_action("wave")        # no time limit: waves for as long as the window is up
+	(_emote_pics["angry"] as Avatar).hold_fx("angry")
+	Sfx.play("open", -4.0)
+
+func close_emotes(sound := false) -> void:
+	if emote_win == null or not emote_win.visible:
+		return
+	emote_win.visible = false
+	emote_win.process_mode = Node.PROCESS_MODE_DISABLED
+	if sound:
+		Sfx.play("close", -4.0)
 
 func _unhandled_key_input(e: InputEvent) -> void:
 	if e.pressed and not e.echo and (e as InputEventKey).physical_keycode == KEY_ENTER and not chat_edit.visible:
@@ -3112,7 +3353,7 @@ func _sync_wardrobe_now() -> void:
 			var own: Array = Catalog.items[pl.sex][sl].filter(func(x): return Game.owns(x))
 			it = own[0] if not own.is_empty() else ""
 		var t: Button = _ward_tabs[sl]
-		t.icon = clothes_icon(it, pl.sex) if it != "" else Catalog.ui("ui_glyph_wardrobe_normal")
+		t.icon = clothes_icon_worn(it, pl.sex, pl.hair_tint, pl.top_tint) if it != "" else Catalog.ui("ui_glyph_wardrobe_normal")
 		t.modulate.a = 1.0 if pl.outfit.has(sl) else 0.6
 		t.set_pressed_no_signal(sl == _ward_slot)
 	var cur: String = pl.outfit.get(_ward_slot, "")
@@ -3126,7 +3367,7 @@ func _sync_wardrobe_now() -> void:
 		lst.push_front("")   # "" = take it off
 	for id in lst:
 		var item: String = id
-		var icon: Texture2D = _x2(clothes_icon(item, pl.sex)) if item != "" else Catalog.ui("ui_icon_close_normal")
+		var icon: Texture2D = _x2(clothes_icon_worn(item, pl.sex, pl.hair_tint, pl.top_tint)) if item != "" else Catalog.ui("ui_icon_close_normal")
 		var c := _tile(icon, func():
 			if item == "":
 				pl.outfit.erase(_ward_slot)
@@ -3136,13 +3377,14 @@ func _sync_wardrobe_now() -> void:
 			Sfx.play("wear")
 			_sync_wardrobe(), Catalog.item_name(item) if item != "" else "ไม่ใส่", true)
 		c.custom_minimum_size = Vector2(66, 56)
-		c.add_theme_constant_override("icon_max_width", 64)
+		c.add_theme_constant_override("icon_max_width", 46 if item == cur else 64)   # the one worn: smaller, easy to spot
 		c.set_pressed_no_signal(item == cur)
 		_ward_grid.add_child(c)
 	main.save_player()
 	refresh_money()
 
 func _open_wardrobe() -> void:
+	close_emotes()
 	map_panel.visible = false
 	boutique.visible = false
 	sheet.visible = false
@@ -3248,7 +3490,7 @@ func _build_id_card() -> Control:
 func open_id_card() -> void:
 	close_panels()
 	var pl: Avatar = main.player
-	_card_photo.setup(pl.sex, pl.outfit.duplicate(), "", pl.hair_tint)
+	_card_photo.setup(pl.sex, pl.outfit.duplicate(), "", pl.hair_tint, pl.top_tint)
 	_card_photo.tag = ""
 	_card_photo.set_motion("south", false)
 	if Game.citizen.is_empty():
@@ -3277,20 +3519,13 @@ func _build_map() -> Control:
 	c.visible = false
 	return c
 
-func open_zone_picker() -> void:
-	if not map_panel.visible:
-		_open_map()
-
-## the taxi: go anywhere at once, for a fare. Walking off the edge of the street or the bus stop stay free
-var _taxi := false
-
+## the taxi: go anywhere at once, for a fare (the only way to pick a place from a list). Walking off the end of the
+## street to the zone next door and the bus line stay free.
 func call_taxi() -> void:
-	_open_map(true)
+	_open_map()
 
-func _open_map(taxi := false) -> void:
-	if map_panel.visible and _taxi != taxi:
-		map_panel.visible = false      # switch straight from the free picker to the taxi (or back)
-	_taxi = taxi
+func _open_map() -> void:
+	close_emotes()
 	wardrobe.visible = false
 	boutique.visible = false
 	sheet.visible = false
@@ -3316,7 +3551,7 @@ func _open_map(taxi := false) -> void:
 	map_panel = _panel(w, h)
 	old.add_sibling(map_panel)
 	old.queue_free()
-	_win_title(map_panel, w).text = ("เรียกแท็กซี่ · ค่ารถ 35-100 เหรียญ  (มีอยู่ %s)" % Game.comma(Game.coins)) if taxi else "ไปที่ไหนดี?  แตะเพื่อเดินทาง"
+	_win_title(map_panel, w).text = "เรียกแท็กซี่ · ค่ารถ 35-100 เหรียญ  (มีอยู่ %s)" % Game.comma(Game.coins)
 	var scroll := ScrollContainer.new()
 	TouchScroll.attach(scroll)   # drag the list even when the finger starts on a button
 	scroll.position = Vector2(PAD, PAD + 20)
@@ -3393,7 +3628,7 @@ func _zone_card(z: String, tsize: Vector2, suffix: String) -> Button:
 		t.position = Vector2(8, 6)
 		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(t)
-	elif _taxi:
+	else:
 		var fare := _outlined(Label.new(), 10, "#ffe066")
 		fare.text = "%d เหรียญ" % Game.taxi_fare(z)
 		fare.position = Vector2(8, 6)
@@ -3421,10 +3656,6 @@ func _zone_card(z: String, tsize: Vector2, suffix: String) -> Button:
 	return b
 
 func _go_zone(z: String) -> void:
-	if not _taxi:
-		map_panel.visible = false
-		main.travel(z)
-		return
 	var why: String = main.travel_block(z)
 	if why == "vip":
 		map_panel.visible = false
@@ -3434,7 +3665,7 @@ func _go_zone(z: String) -> void:
 		show_toast(why)
 		return
 	if not Game.pay("coins", Game.taxi_fare(z)):
-		show_toast("ค่าแท็กซี่ %d เหรียญ เหรียญไม่พอ เดินออกขอบถนนไปได้ฟรีนะ" % Game.taxi_fare(z))
+		show_toast("ค่าแท็กซี่ %d เหรียญ เหรียญไม่พอ เดินไปทีละแมพได้ฟรีนะ" % Game.taxi_fare(z))
 		return
 	Net.act("taxi", {"to": z})
 	map_panel.visible = false
@@ -3442,13 +3673,42 @@ func _go_zone(z: String) -> void:
 	main.travel(z)
 
 
+## the chat log sits at the left over the street: while the sign at the left end of the street would be under its
+## lines it moves right of the sign, so both can be read, and back when the lines are gone or the sign is away.
+## It stays on the screen: narrower when there is little room (portrait with the biggest UI size), and if even
+## that does not fit right of the sign, the screen wins
+func _feed_clear_of_sign() -> void:
+	if not is_instance_valid(chat_feed):
+		return
+	var room := chrome.size.x - 6.0
+	var want := FEED_LEFT
+	if chat_feed.get_child_count() > 0 and main:
+		var sr: Rect2 = main.left_sign_rect()
+		if sr.has_area():
+			var fx := chat_feed.get_global_transform_with_canvas()
+			var k := fx.get_scale().x
+			var fr := fx * Rect2(Vector2.ZERO, chat_feed.size)
+			var base_left := fr.position.x - (chat_feed.offset_left - FEED_LEFT) * k
+			if k > 0.0 and sr.end.y > fr.position.y and sr.position.y < fr.end.y and sr.end.x > base_left:
+				want = FEED_LEFT + (sr.end.x - base_left) / k + 4.0
+	var w := clampf(room - want, FEED_MIN_W, FEED_W)
+	want = maxf(FEED_LEFT, minf(want, room - w))
+	if absf(w - _feed_w) > 0.5:
+		_feed_w = w
+		for l in chat_feed.get_children():
+			(l as Control).custom_minimum_size.x = w
+		chat_feed.custom_minimum_size.x = w
+	if absf(chat_feed.offset_left - want) > 0.5 or absf(chat_feed.offset_right - (want + w)) > 0.5:
+		chat_feed.offset_left = want
+		chat_feed.offset_right = want + w
+
 ## one line in the chat feed: "name: text", fades out after a while
 func add_feed_line(who: String, text: String) -> void:
 	if not is_instance_valid(chat_feed):
 		return
 	var l := _outlined(Label.new(), 9, "#ffffff")
 	l.text = "%s: %s" % [who, text]
-	l.custom_minimum_size.x = 230
+	l.custom_minimum_size.x = _feed_w
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.max_lines_visible = 2
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE

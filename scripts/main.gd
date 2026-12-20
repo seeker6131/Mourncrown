@@ -12,7 +12,8 @@ var release_at := 0                # msec: back in the cage after service, free 
 const RELEASE_WAIT := 10.0         # seconds in the cage after the service before the door opens
 var started := false          # false while the start screen is up
 var start_screen: CanvasLayer
-var _edge_armed := true      # walking into the left/right edge opens the map picker once
+var _edge_armed := true      # walking into the left/right edge goes on to the next zone once (again after a step back)
+var travelling := false      # fading out to another zone: walking on into the edge does not set off a second trip
 var walk_max := WALK_MAX_Y
 var world_w := 640             # a zone is exactly its backdrop: one 640 px picture, never repeated (the plaza is 1280)
 const SPEED := 70.0
@@ -37,7 +38,7 @@ const LINES := {
 const ZONES := {
 	"downtown": {"name": "ใจกลางเมือง", "main": "zones/zone_downtown_main.png", "ground": "zones/zone_downtown_ground.png", "sky": "#79a7d8", "far": false, "npcs": 6,
 		"walk_max": 312, "fore_y": 322,
-		"spots": [[100, "shop_clothes", "ร้านเสื้อผ้า"], [247, "atm", "ธนาคาร"], [422, "salon", "ร้านทำผม"]]},
+		"spots": [[100, "shop_clothes", "ร้านเสื้อผ้า"], [247, "atm", "ธนาคาร"], [422, "salon", "ร้านทำผม"], [548, "bus", "รถเมล์ไปชานเมือง"]]},
 	"park": {"name": "สวนสาธารณะ", "main": "zones/zone_park_main.png", "ground": "zones/zone_park_ground.png", "sky": "#7ba3da", "far": false, "npcs": 4,
 		"walk_max": 310, "fore_y": 342,
 		"spots": [[146, "lotto", "ร้านหวย"], [515, "ox", "โต๊ะ OX"], [590, "bench", "ม้านั่ง"]]},
@@ -52,7 +53,7 @@ const ZONES := {
 		"spots": [[138, "vip_shop", "บูติก VIP"]]},
 	"suburb": {"name": "ชานเมือง", "main": "zones/zone_suburb_main.png", "ground": "zones/zone_suburb_ground.png", "sky": "#74a3e0", "far": false, "npcs": 2,
 		"walk_max": 318, "fore_y": 332,
-		"spots": [[548, "house", "บ้านของฉัน"], [76, "bus", "ป้ายรถเมล์"]]},
+		"spots": [[548, "house", "บ้านของฉัน"], [76, "bus", "รถเมล์เข้าเมือง"]]},
 	"jail": {"name": "ห้องกรง", "main": "zones/zone_jail_main.png", "ground": "zones/zone_jail_ground.png", "sky": "#1a1221", "far": false, "npcs": 1,
 		"walk_max": 302, "spots": []},
 	# new players arrive here (ด่านตรวจคนเข้าเมือง)
@@ -86,6 +87,20 @@ func sit_down() -> void:
 const NO_HANGING_SIGN := ["bus"]   # the bus stops already have their own sign drawn on the shelter
 const SIGN_Y := 98            # signs hang at awning height, well above the heads of people in the street
 const SIGN_Y_AT := {"lotto": 146, "ox": 168, "pen": 196}   # places out in the open: just over the stall / table / fence
+
+## The city from left to right. Walking off a zone's left or right edge takes you straight to the zone next to it on
+## that side, one at a time, with no list to choose from: picking any place at once is what the taxi is for. The
+## checkpoint and the VIP quarter are the two ends; the farm and the fishing pier come right after the checkpoint,
+## so a new player sent off with seeds or a rod has a short walk.
+const ROUTE := ["immigration", "farm", "fishing", "downtown", "plaza", "park", "hospital", "suburb", "vip"]
+const EDGE := 16              # px from the zone's end: walking into it goes on to the next zone
+const ARRIVE := 40            # px from the end you come in at (more than EDGE: turning round takes a step first)
+
+## the zone next door on that side (side -1 = left, 1 = right); "" past either end of the city
+func neighbour(z: String, side: int) -> String:
+	var i := ROUTE.find(z)
+	var j := i + side
+	return ROUTE[j] if i >= 0 and j >= 0 and j < ROUTE.size() else ""
 
 const MAP_ZONE := {"zone_downtown": "downtown", "zone_park": "park", "zone_fishing": "fishing", "zone_farm": "farm", "zone_vip": "vip", "zone_suburb": "suburb"}
 
@@ -257,7 +272,9 @@ func travel_block(to: String) -> String:
 		return "vip"
 	return ""
 
-func travel(to: String) -> void:
+## side: 1 = walked off the right edge (you come in at the left end of the new zone), -1 = the left edge,
+## 0 = taxi, bus and the rest (you arrive in the middle of the street)
+func travel(to: String, side := 0) -> void:
 	if to == zone or brawling:
 		return
 	if not Game.onboarded:
@@ -278,10 +295,12 @@ func travel(to: String) -> void:
 	stop_fishing()
 	hud.close_panels()
 	Sfx.play("travel", -2.0)
+	travelling = true
 	var tw := create_tween()
 	tw.tween_property(_fade, "modulate:a", 1.0, 0.25)
 	await tw.finished
-	_build_zone(to)
+	_build_zone(to, side)
+	travelling = false
 	tw = create_tween()
 	tw.tween_property(_fade, "modulate:a", 0.0, 0.25)
 	Game.save_game()
@@ -295,7 +314,7 @@ func _net_enter(z: String) -> void:
 	else:
 		Net.join(z, _net_hi())
 
-func _build_zone(z: String) -> void:
+func _build_zone(z: String, side := 0) -> void:
 	zone = z
 	zone_gen += 1
 	for c in _brawl_clouds:      # a fight between others still going in the zone left behind stays there
@@ -375,7 +394,10 @@ func _build_zone(z: String) -> void:
 		p.add_child(s)
 		front.add_child(p)
 
-	player.position = Vector2(330, 262)
+	# walked in from the next zone: at the end you came in from, still walking the same way, on the same line
+	var y := clampf(player.position.y, WALK_MIN_Y, walk_max)
+	player.position = Vector2(ARRIVE, y) if side > 0 else (Vector2(world_w - ARRIVE, y) if side < 0 else Vector2(330, 262))
+	_edge_armed = true
 	refresh_my_tag()
 	target = null
 	_spawn_npcs(z, d.npcs)
@@ -386,8 +408,9 @@ func _build_zone(z: String) -> void:
 		_net_enter(z)
 	hud.on_zone_changed()
 
-## small bobbing arrows at both ends of the zone: walk that way to pick another map
-## (only the right one at the checkpoint, and none until a new player has finished there)
+## A bobbing arrow at each end of the zone with the name of the zone next door that way: walk off the edge there
+## to go to it. None past the ends of the city, in the cage, on community service or before the checkpoint is done.
+## On the way to the place a new player was sent, the arrow pointing there says so too.
 func _add_exit_arrows() -> void:
 	for n in front.get_children():
 		if n.has_meta("exit_arrow"):
@@ -395,28 +418,92 @@ func _add_exit_arrows() -> void:
 	if zone == "jail" or serving or not Game.onboarded:
 		return
 	var tex := Catalog.ui("ui_arrow_normal")
-	for right in ([true] if zone == "immigration" else [false, true]):
+	var gi := ROUTE.find(guide)
+	var here := ROUTE.find(zone)
+	for side: int in [-1, 1]:
+		var to := neighbour(zone, side)
+		if to == "":
+			continue
+		var right: bool = side > 0
 		var a := Node2D.new()
 		a.set_meta("exit_arrow", true)
-		var x := world_w - 22.0 if right else 22.0
-		a.position = Vector2(x, 244)
+		a.set_meta("to", to)
+		a.position = Vector2(world_w - 22.0 if right else 22.0, 244)
 		front.add_child(a)
 		var s := Sprite2D.new()
 		s.texture = tex
 		s.flip_h = not right
 		s.modulate.a = 0.9
 		a.add_child(s)
-		var lbl := Label.new()
-		lbl.text = ("ไป" + ZONES[guide].name) if guide != "" else "ไปที่อื่น"
-		Catalog.world_label(lbl, 8, "#ffffff", "#7a3a10", 3)
-		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		lbl.size = Vector2(90, 12)
-		lbl.position = Vector2(-45 + (-16 if right else 16), -24)
-		a.add_child(lbl)
+		var on_way: bool = gi >= 0 and here >= 0 and gi != here and signi(gi - here) == side
+		# the next zone's name on the pink name-tag plate (mint: it is where a new player was sent); further on
+		# towards that place, a mint plate over it says "ทางไป..."; plates stay inside the street
+		var mint: bool = on_way and guide == to
+		var name_plate := _sign_plate(ZONES[to].name, "ui_button_mint2_normal" if mint else "ui_nametag_pink_normal",
+			"#2f6e5c" if mint else "#a8304a", 9)
+		_place_plate(name_plate, a.position.x, -18.0 if right else 18.0, -32.0)
+		a.add_child(name_plate)
+		if on_way and not mint:
+			var g := _sign_plate("ทางไป" + ZONES[guide].name, "ui_button_mint2_normal", "#2f6e5c", 8)
+			_place_plate(g, a.position.x, -18.0 if right else 18.0, name_plate.position.y - float(g.get_meta("h")) - 1.0)
+			a.add_child(g)
+		# the whole sign (bobbing arrow and plates), for the chat log at the left to keep clear of
+		var tsz: Vector2 = tex.get_size() if tex else Vector2(24, 20)
+		var box := Rect2(-tsz / 2.0 - Vector2(4, 0), tsz + Vector2(8, 0))
+		for p in a.get_children():
+			if p.has_meta("w"):
+				box = box.merge(Rect2(p.position, Vector2(p.get_meta("w"), p.get_meta("h"))))
+		a.set_meta("box", box)
 		var dx := 4.0 if right else -4.0
 		var tw := s.create_tween().set_loops()
 		tw.tween_property(s, "position:x", dx, 0.45).set_trans(Tween.TRANS_SINE)
 		tw.tween_property(s, "position:x", 0.0, 0.45).set_trans(Tween.TRANS_SINE)
+
+## where the sign at the left end of the street is on the screen (canvas pixels), or an empty rect if there is
+## none: the chat log at the left keeps clear of it
+func left_sign_rect() -> Rect2:
+	if not is_instance_valid(front):
+		return Rect2()
+	for a in front.get_children():
+		if a.has_meta("box") and a.position.x < world_w * 0.5 and not a.is_queued_for_deletion():
+			return a.get_global_transform_with_canvas() * (a.get_meta("box") as Rect2)
+	return Rect2()
+
+## a sign's words on a generated plate (the pink name tag, or the mint button for a new player's way), drawn over
+## the names of people walking past the end of the street; its size is in the metas "w" and "h"
+func _sign_plate(text: String, art: String, ink: String, size: int) -> Node2D:
+	var box := Node2D.new()
+	box.z_index = 45
+	var f: Font = Catalog.font_world
+	var ts := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size)
+	var pad := Vector2(8, 3)
+	var plate := NinePatchRect.new()
+	plate.texture = Catalog.ui(art)
+	plate.patch_margin_left = 12
+	plate.patch_margin_right = 12
+	plate.patch_margin_top = 9
+	plate.patch_margin_bottom = 9
+	plate.size = Vector2(maxf(ts.x + pad.x * 2.0, 26.0), maxf(f.get_height(size) + pad.y * 2.0, 18.0))
+	plate.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(plate)
+	var l := Label.new()
+	l.text = text
+	Catalog.world_label(l, size, ink, "")
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	# fills the plate once in the tree: a size set before that is measured in the default font and sticks too big
+	l.set_anchors_preset(Control.PRESET_FULL_RECT)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	plate.add_child(l)
+	box.set_meta("w", plate.size.x)
+	box.set_meta("h", plate.size.y)
+	return box
+
+## a plate centred dx from its arrow (at world x ax), top at y, kept 2 px inside the street's ends
+func _place_plate(p: Node2D, ax: float, dx: float, y: float) -> void:
+	var w: float = p.get_meta("w")
+	p.position = Vector2(clampf(dx - w / 2.0, 2.0 - ax, world_w - 2.0 - ax - w), y)
 
 ## a fish that leaps out of the sea now and then (generated 9-frame jump, played once per leap)
 func _add_fish_jumper() -> void:
@@ -692,7 +779,12 @@ func _physics_process(delta: float) -> void:
 	var vs := get_viewport().get_visible_rect().size
 	# keep the ground at the bottom; zoomed in closer than the screen height, follow the player instead
 	var half := vs.y / (2.0 * cam.zoom.y)
-	cam.position = Vector2(round(player.position.x), round(minf(360.0 - half, maxf(half, player.position.y - 40.0)) if half < 180.0 else 360.0 - half))
+	var fy := player.position.y - 40.0
+	if fishing:                 # zoomed in while fishing: down at the sea, the bobber in view
+		fy = 360.0 - half
+	cam.position = Vector2(round(player.position.x), round(minf(360.0 - half, maxf(half, fy)) if half < 180.0 else 360.0 - half))
+	if fishing:
+		_place_bobber()
 	_check_spot()
 	_update_peers(delta)
 	if serving:
@@ -780,18 +872,24 @@ func _update_player(delta: float) -> void:
 		v = v.limit_length(1.0) if target == null else v.normalized()   # a half-pushed stick walks slower
 		player.position += v * SPEED * (0.6 if Game.hunger <= 0.0 else 1.0) * delta   # starving = slow
 		player.position.y = clamp(player.position.y, WALK_MIN_Y, walk_max)
-		player.position.x = clamp(player.position.x, 16, world_w - 16)
+		player.position.x = clamp(player.position.x, EDGE, world_w - EDGE)
 		player.set_motion(_dir_of(v), true)
-		# walk into the left or right edge of the zone: pick where to go
-		var at_edge := (player.position.x <= 16 and v.x < 0) or (player.position.x >= world_w - 16 and v.x > 0)
-		if at_edge and _edge_armed and zone != "jail" and not serving:
-			_edge_armed = false
-			target = null
-			hud.open_zone_picker()
+		# walk into the left or right edge of the zone: on to the zone next door on that side
+		var side := 0
+		if player.position.x <= EDGE and v.x < 0:
+			side = -1
+		elif player.position.x >= world_w - EDGE and v.x > 0:
+			side = 1
+		if side != 0 and _edge_armed and not travelling and zone != "jail" and not serving:
+			var to := neighbour(zone, side)
+			if to != "":
+				_edge_armed = false
+				target = null
+				travel(to, side)
 	else:
 		player.set_motion(player.dir, false)
-	# walked back away from the edge: the next time it opens the map picker again
-	if not _edge_armed and player.position.x > 60 and player.position.x < world_w - 60:
+	# stepped back from the edge (a trip that could not go, such as the VIP gate): walking into it tries again
+	if not _edge_armed and player.position.x > ARRIVE + 8 and player.position.x < world_w - ARRIVE - 8:
 		_edge_armed = true
 
 func _dir_of(v: Vector2) -> String:
@@ -849,7 +947,7 @@ func _npc_point(n: Avatar, k: int) -> Vector2:
 	var key := "%s|%d|%d" % [zone, n.get_meta("i"), k]
 	var ax: float = n.get_meta("ax")
 	var r: float = n.get_meta("r")
-	return Vector2(clampf(ax + (_h(key + "x") * 2.0 - 1.0) * r, 30.0, world_w - 30.0),
+	return Vector2(clampf(ax + (_h(key + "x") * 2.0 - 1.0) * r, 64.0, world_w - 64.0),   # the ends: the way out, signs
 		lerpf(WALK_MIN_Y, walk_max, _h(key + "y")))
 
 ## where an NPC should be at time t: [position, walking, facing, stretch number]
@@ -1261,6 +1359,15 @@ func save_player() -> void:
 var _bobber: Sprite2D
 var _line: Line2D
 var _rod: Sprite2D
+## the rod held while fishing (generated, 48x48: cork grip and reel at the bottom left, tip at the top right): the
+## grip in the hand at the side, the rod out over the water, the line hanging from its tip to the bobber
+const ROD_GRIP := Vector2(12, 38)     # where the hand holds it, in the picture's own pixels
+const ROD_TIP := Vector2(47, 1)
+const ROD_HAND := Vector2(11, -12)    # the standing body's right hand, from the feet
+const BOBBER_Y := 336.0                # out on the sea; never nearer the pier than BOBBER_Y_MIN
+const BOBBER_Y_MIN := 312.0
+var _bob_dip := 0.0
+var _bob_x := 0.0                      # under the rod's tip
 
 func start_fishing() -> bool:
 	if fishing or zone != "fishing":
@@ -1274,27 +1381,77 @@ func start_fishing() -> bool:
 	fishing = true
 	target = null
 	player.set_motion("south", false)
+	# the rod in the hand, held out at the side over the water: to the left, away from the buttons at the bottom
+	# right that would hide the bobber, but to the right at the left end of the pier (the line stays in the
+	# picture); the bobber under its tip, the line from the tip down to the bobber
+	var side := 1.0 if player.position.x - 56.0 < 0.0 else -1.0
+	_rod = Sprite2D.new()
+	_rod.texture = Catalog.tex(S + "fish/fish_rod_held.png")
+	var half: Vector2 = _rod.texture.get_size() / 2.0 if _rod.texture else Vector2(24, 24)
+	_rod.flip_h = side < 0.0
+	_rod.position = Vector2((ROD_HAND.x - (ROD_GRIP.x - half.x)) * side, ROD_HAND.y - (ROD_GRIP.y - half.y))
+	player.add_child(_rod)
+	var tip := _rod.position + Vector2((ROD_TIP.x - half.x) * side, ROD_TIP.y - half.y)
 	_bobber = Sprite2D.new()
 	_bobber.texture = Catalog.tex(S + "fish/fish_bobber.png")
-	_bobber.position = Vector2(player.position.x + 12, 336)
+	_bob_x = player.position.x + tip.x
+	_bobber.position = Vector2(_bob_x, BOBBER_Y)
 	add_child(_bobber)
-	# the rod in the player's hand, the line from its tip to the bobber
-	_rod = Sprite2D.new()
-	_rod.texture = Catalog.tex(S + "items/item_fishing_rod.png")
-	_rod.position = Vector2(10, -26)
-	player.add_child(_rod)
 	_line = Line2D.new()
 	var lt := Catalog.tex(S + "fish/fish_line.png")
 	_line.texture = lt
 	_line.texture_mode = Line2D.LINE_TEXTURE_TILE
 	_line.width = lt.get_height()
-	_line.points = [player.position + Vector2(17, -33), _bobber.position + Vector2(0, -3)]
+	_line.points = [player.position + tip, _bobber.position + Vector2(0, -3)]
 	add_child(_line)
+	_bob_dip = 0.0
+	_place_bobber()
 	return true
 
 func bobber_bite(on: bool) -> void:
-	if _bobber:
-		_bobber.position.y = 340 if on else 336
+	_bob_dip = 4.0 if on else 0.0
+	_place_bobber()
+
+## the bobber floats out on the sea under the rod's tip (its dip is the bite), so it must not be under a button at
+## the bottom of the screen: nearer the pier, or failing that cast a little towards the middle of the screen; the
+## line goes from the tip to it
+func _place_bobber() -> void:
+	if not _bobber:
+		return
+	var inv := get_viewport().get_canvas_transform().affine_inverse()     # screen -> world
+	var rects := []
+	for c in [hud.bar, hud.action_box, hud.fish_box]:
+		if c is Control and is_instance_valid(c) and c.is_visible_in_tree():
+			rects.append(inv * ((c as Control).get_global_transform_with_canvas() * Rect2(Vector2.ZERO, (c as Control).size)))
+	var mid: float = (inv * get_viewport().get_visible_rect().get_center()).x
+	var step := 8.0 if mid > _bob_x else -8.0
+	var x := _bob_x
+	var y := -1.0
+	for k in 9:
+		y = _bobber_y_at(_bob_x + step * k, rects)
+		if y >= 0.0:
+			x = _bob_x + step * k
+			break
+	if y < 0.0:
+		x = _bob_x
+		y = BOBBER_Y_MIN
+	_bobber.position = Vector2(x, y + _bob_dip)
+	if _line and _line.get_point_count() > 1:     # the line goes down with it
+		_line.set_point_position(1, _bobber.position + Vector2(0, -3))
+
+## how far out a bobber at x floats with no button over it (rects: the buttons, in the world): BOBBER_Y, or lifted
+## towards the pier; -1 if even by the pier one would be over it
+func _bobber_y_at(x: float, rects: Array) -> float:
+	var y := BOBBER_Y
+	for i in 3:              # lifting it over one button can bring it under another
+		var moved := false
+		for r: Rect2 in rects:
+			if r.position.x < x + 4.0 and r.end.x > x - 4.0 and r.position.y < y + 11.0 and r.end.y > y - 6.0:
+				y = r.position.y - 11.0
+				moved = true
+		if not moved:
+			break
+	return y if y >= BOBBER_Y_MIN else -1.0
 
 func stop_fishing() -> void:
 	fishing = false

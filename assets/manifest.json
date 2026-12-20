@@ -3369,18 +3369,17 @@
     {
       "id": "item_fishing_rod",
       "category": "items",
-      "frame_size": [
-        16,
-        16
+      "source": "pixellab",
+      "size": [
+        32,
+        32
       ],
+      "note": "rod icon for the shop, the bag and the starter card: a rod with a silver spinning reel and a red and white bobber (create_image_pixen seed 1, job fbcf1ec5); replaces the 16x16 placeholder",
       "files": {
         "default": {
-          "path": "assets/sprites/items/item_fishing_rod.png",
-          "frames": 1
+          "path": "assets/sprites/items/item_fishing_rod.png"
         }
-      },
-      "note": "drawn by tools/gen_placeholder_art.py (no AI credits)",
-      "source": "pixen (_src_pixen/fix_rod.png)"
+      }
     },
     {
       "id": "item_lottery",
@@ -6704,6 +6703,21 @@
       "files": {
         "default": {
           "path": "assets/sprites/fish/fish_line.png"
+        }
+      }
+    },
+    {
+      "id": "fish_rod_held",
+      "category": "fish",
+      "source": "pixellab",
+      "size": [
+        48,
+        48
+      ],
+      "note": "the rod in the hand while fishing: long slim rod with a cork grip and a small silver spinning reel, diagonal, grip at (12,38), tip at (47,1) (create_image_pixen seed 1, job 2117730f); main.gd ROD_GRIP / ROD_TIP",
+      "files": {
+        "default": {
+          "path": "assets/sprites/fish/fish_rod_held.png"
         }
       }
     },
