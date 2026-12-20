@@ -421,7 +421,9 @@ function thunderInfoRows(i) {
   const box = $('#th-info');
   if (!i) { box.hidden = true; return; }
   const q = i.max === null ? (i.used === null ? '-' : num(i.used) + ' ครั้ง (ไม่จำกัด)') : `${num(i.used)} / ${num(i.max)} ครั้ง` + (i.remaining === null ? '' : ` · เหลือ ${num(i.remaining)}`);
-  const exp = i.expires ? new Date(i.expires).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' }) + (i.expired ? ' (หมดอายุแล้ว)' : '') : '-';
+  const end = Date.parse(i.expires), days = Math.ceil((end - Date.now()) / 864e5);
+  const exp = Number.isFinite(end) ? new Date(end).toLocaleDateString('th-TH-u-ca-gregory', { day: 'numeric', month: 'short', year: 'numeric' })
+    + (i.expired || days <= 0 ? ' (หมดอายุแล้ว)' : ` (อีก ${days} วัน)`) : '-';
   const rows = [['แอป', i.app || '-'], ['สาขา (branch)', (i.branch || '-') + (i.active ? '' : ' (ปิดอยู่)')], ['แพ็กเกจ', i.product || '-'],
     ['ใช้ตรวจไปเดือนนี้', q], ['หมดอายุ', exp]];
   if (i.credit !== null) rows.push(['เครดิต', num(i.credit)]);

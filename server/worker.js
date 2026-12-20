@@ -443,7 +443,9 @@ async function thunderInfo(env, key) {
   const n = v => (v === null || v === undefined || !Number.isFinite(Number(v))) ? null : Number(v);
   return { ok: true, info: {
     app: clip(a.name, 60), branch: clip(b.name, 60), active: b.isActive !== false, product: clip((d.data.product || {}).name, 60),
-    used: n(q.used), max: n(q.max), remaining: n(q.remaining), expires: clip(ar.expiresAt, 40), expired: !!ar.expired,
+    used: n(q.used), max: n(q.max), remaining: n(q.remaining), expires: clip(ar.expiresAt, 40),
+    // autoRenew.expired is Thunder's auto-renew switch for the end date, not "has run out": that comes from the date itself
+    expired: Number.isFinite(Date.parse(ar.expiresAt)) && Date.parse(ar.expiresAt) < Date.now(),
     credit: n((d.data.account || {}).credit),
   } };
 }

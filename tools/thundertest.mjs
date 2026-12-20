@@ -37,7 +37,7 @@ globalThis.fetch = async (u, opt = {}) => {
   if (down) throw new TypeError('fetch failed');
   const key = String((opt.headers || {}).authorization || '').replace('Bearer ', '');
   if (key === GOOD) return new Response(JSON.stringify({ success: true, message: 'ok', data: {
-    application: { name: 'Life City', autoRenew: { expired: false, quota: true, createdAt: '2026-12-01T00:00:00Z', expiresAt: '2027-01-31T00:00:00Z' }, quota: { used: 12, max: 3500, remaining: 3488, totalUsed: 40 } },
+    application: { name: 'Life City', autoRenew: { expired: true, quota: true, createdAt: '2026-12-01T00:00:00Z', expiresAt: new Date(Date.now() + 24 * 864e5).toISOString() }, quota: { used: 12, max: 3500, remaining: 3488, totalUsed: 40 } },
     branch: { name: 'main', isActive: true, quota: { used: 12, totalUsed: 40 } }, account: { email: 'owner-secret@example.com', credit: 0 }, product: { name: 'Basic' } } }), { status: 200 });
   if (key === IPKEY) return new Response(JSON.stringify({ success: false, error: { code: 'IP_NOT_ALLOWED', message: 'no' } }), { status: 403 });
   return new Response(JSON.stringify({ success: false, error: { code: 'INVALID_API_KEY', message: 'bad' } }), { status: 401 });
@@ -70,6 +70,7 @@ r = await call(tokA, 'POST', { key: '  ' + GOOD + ' \n' });
 ok(r.code === 200 && r.d.ok && r.d.saved, 'a good key (spaces around it) is checked and saved');
 ok(asked.length === 1 && asked[0].url === 'https://api.thunder.in.th/v2/info' && asked[0].auth === 'Bearer ' + GOOD, 'asked GET https://api.thunder.in.th/v2/info with Bearer key -> ' + JSON.stringify(asked[0] && asked[0].url));
 ok(r.d.info.app === 'Life City' && r.d.info.used === 12 && r.d.info.max === 3500 && r.d.info.remaining === 3488 && r.d.info.active, 'shows the app and quota');
+ok(r.d.info.expired === false, 'autoRenew.expired true (auto-renew on) with a later end date: not called expired');
 ok(r.d.thunder.set && r.d.thunder.tail === GOOD.slice(-4) && r.d.thunder.by === 1, 'answer: set, last 4 characters, who');
 ok(!r.text.includes(GOOD) && !r.text.includes(GOOD.slice(0, 30)), 'the answer does not carry the key');
 ok(!r.text.includes('owner-secret'), "the Thunder account's e-mail address is not passed on");
