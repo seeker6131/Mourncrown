@@ -1,10 +1,33 @@
 // The game server on this machine for end-to-end tests: node --no-warnings tools/localserver.mjs [port]
-// Same worker.js + econ.js, SQLite in memory instead of D1, no zone sockets. Prints a session token for
-// account 1 (a whitelisted player named Tester) so a test can sign in with it.
+// Same worker.js + econ.js, SQLite in memory instead of D1; zone sockets too with WS_MODULE (below). Prints a
+// session token for account 1 (a whitelisted player named Tester) so a test can sign in with it.
+// ZONE_IDLE_MS / ZONE_SWEEP_MS: a zone lets quiet connections go sooner (tests); NO_AUTORESPONSE=1: the zone
+// answers the keepalive itself (as when Cloudflare does not); POST /__test/mute?zone=&id= cuts one connection's
+// way back to its game (the zone's messages and the keepalive answers), as a phone that lost its network.
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import http from 'node:http';
+// Cloudflare's socket pair as a zone sees it: the zone keeps the server end (its attachment, send, close) and
+// answers the upgrade with status 101; the upgrade handler below ties that end to the game client's real socket.
+// So joining a zone runs the zone's own code here, as on Cloudflare (the same account coming back included).
+class ZoneSocket {
+  constructor() { this.att = null; this.ws = null; this.ended = false; this.autoAt = 0; this.muted = false; }
+  serializeAttachment(v) { this.att = JSON.parse(JSON.stringify(v)); }
+  deserializeAttachment() { return this.att; }
+  send(t) { if (this.ws && !this.muted) try { this.ws.send(t); } catch (e) {} }
+  // the client still has to answer: a phone that went quiet keeps this end in the zone's list for a while
+  close(code, why) { if (this.ws) try { this.ws.close(code >= 1000 && code < 5000 ? code : 1000, why); } catch (e) {} }
+}
+globalThis.WebSocketPair = class { constructor() { const server = new ZoneSocket(); this[0] = { server }; this[1] = server; } };
+// Cloudflare answers a zone's keepalive for it without waking it, and remembers when (see Zone.heard)
+globalThis.WebSocketRequestResponsePair = class { constructor(request, response) { this.request = request; this.response = response; } };
+const NodeResponse = globalThis.Response;
+globalThis.Response = class extends NodeResponse {       // Node refuses status 101: carried as 200 with the socket
+  constructor(body, init) {
+    if (init && init.status === 101) { super(null, { status: 200 }); this.upgraded = init.webSocket; } else super(body, init);
+  }
+};
 const W = await import(new URL('../server/worker.js', import.meta.url).href);
 const db = new DatabaseSync(':memory:');
 for (const s of readFileSync(new URL('../server/schema.sql', import.meta.url), 'utf8').split(';').map(x => x.trim()).filter(Boolean)) db.exec(s);
@@ -17,30 +40,38 @@ class Stmt { constructor(sql) { this.sql = sql; this.args = []; }
 const DB = { prepare: s => new Stmt(s),
   // like D1: one transaction, and each statement's rows (a SELECT) or its changes
   async batch(list) { db.exec('BEGIN'); try { const out = list.map(s => /^\s*SELECT/i.test(s.sql) ? { results: s._st().all(...s.args), meta: { changes: 0 } } : { meta: { changes: s._st().run(...s.args).changes } }); db.exec('COMMIT'); return out; } catch (e) { db.exec('ROLLBACK'); throw e; } } };
-// each zone is the real Zone class over stand-ins for Cloudflare's socket list and storage. The worker asks a zone
-// for its lists (who, push, stats) exactly as on Cloudflare; a socket join is answered here with the account the
-// worker chose (x-join-key), and the upgrade below makes the socket with it
-const zones = new Map(), joins = new Map();
+// each zone is the real Zone class over stand-ins for Cloudflare's socket list, storage (with its alarm) and the
+// keepalive answer. The worker asks a zone for its lists (who, push, stats) and joins exactly as on Cloudflare;
+// the upgrade below ties the zone's end of a new socket to the game's real one
+const zones = new Map();
 const zoneOf = name => {
   if (!zones.has(name)) {
     const socks = [], store = new Map();
-    const state = { getWebSockets: () => socks.filter(w => !w.closed), acceptWebSocket: () => {},
-      storage: { get: async k => store.get(k), put: async (k, v) => { store.set(k, JSON.parse(JSON.stringify(v))); }, delete: async k => { store.delete(k); } } };
-    zones.set(name, { z: new W.Zone(state, env), socks });
+    const zn = { socks, auto: null, alarmAt: null, alarmTimer: null, alarms: 0 };
+    // a socket stays in the list until its connection has really ended (as on Cloudflare), not when close is asked
+    const state = { getWebSockets: () => socks.filter(w => !w.ended), acceptWebSocket: w => { socks.push(w); },
+      setWebSocketAutoResponse: p => { if (!process.env.NO_AUTORESPONSE) zn.auto = p; },
+      getWebSocketAutoResponseTimestamp: w => (w.autoAt ? new Date(w.autoAt) : null),
+      storage: { get: async k => store.get(k), put: async (k, v) => { store.set(k, JSON.parse(JSON.stringify(v))); }, delete: async k => { store.delete(k); },
+        getAlarm: async () => zn.alarmAt,
+        setAlarm: async t => {
+          clearTimeout(zn.alarmTimer);
+          zn.alarmAt = +t;
+          zn.alarmTimer = setTimeout(() => { zn.alarmAt = null; zn.alarms++; zn.z.alarm().catch(e => console.error('alarm', e)); }, Math.max(0, +t - Date.now()));
+        },
+        deleteAlarm: async () => { clearTimeout(zn.alarmTimer); zn.alarmAt = null; } } };
+    zn.z = new W.Zone(state, env);
+    zones.set(name, zn);
   }
   return zones.get(name);
 };
 const zoneFetch = async (name, req) => {
-  const key = req.headers.get('x-join-key');
-  if (req.headers.get('x-uid')) {
-    if (!key || !process.env.WS_MODULE) return new Response('no', { status: 503 });
-    joins.set(key, { zone: name, uid: req.headers.get('x-uid'), name: decodeURIComponent(req.headers.get('x-name') || ''), dev: req.headers.get('x-dev') === '1', star: Number(req.headers.get('x-star')) || 0 });
-    return new Response('joined', { status: 200 });
-  }
+  if (req.headers.get('x-uid') && !process.env.WS_MODULE) return new Response('no', { status: 503 });
   return zoneOf(name).z.fetch(req);
 };
 const env = { DB, GOOGLE_CLIENT_ID: '', WEB: { async getWithMetadata() { return { value: null }; }, async get() { return null; } },
-  ZONE: { idFromName: z => z, get: id => ({ fetch: req => zoneFetch(id, req) }) } };
+  ZONE: { idFromName: z => z, get: id => ({ fetch: req => zoneFetch(id, req) }) },
+  ZONE_IDLE_MS: process.env.ZONE_IDLE_MS || '', ZONE_SWEEP_MS: process.env.ZONE_SWEEP_MS || '' };
 db.prepare('INSERT INTO accounts (google, name, name_key, created, seen) VALUES (?,?,?,?,?)').run('g1', 'Tester', 'tester', 1, 1);
 db.exec('INSERT INTO whitelist (account, added) VALUES (1, 1)');
 // the test player plays now: the CBT opening day is already past here (WAITING=1 keeps the real date)
@@ -79,6 +110,19 @@ const server = http.createServer(async (req, res) => {
     const q = new URL(req.url, 'http://x').searchParams;
     db.prepare('UPDATE accounts SET seen = ? WHERE id = ?').run(Date.now() - Number(q.get('ago') || 0), idOf(q.get('name')));
     res.writeHead(200); res.end('{}');
+    return;
+  }
+  if (req.url.startsWith('/__test/mute')) {      // a phone that lost its network: nothing reaches its game any more
+    const q = new URL(req.url, 'http://x').searchParams, zn = zones.get(q.get('zone') || '');
+    const w = zn && zn.socks.find(x => !x.ended && x.att && x.att.id === q.get('id'));
+    if (w) w.muted = true;
+    res.writeHead(200); res.end(JSON.stringify({ muted: !!w }));
+    return;
+  }
+  if (req.url.startsWith('/__test/zone')) {      // what a zone holds now (its alarm, the connections listed)
+    const zn = zones.get(new URL(req.url, 'http://x').searchParams.get('zone') || '');
+    res.writeHead(200);
+    res.end(JSON.stringify(zn ? { alarmAt: zn.alarmAt, alarms: zn.alarms, socks: zn.socks.filter(x => !x.ended).map(x => ({ id: x.att && x.att.id, name: x.att && x.att.name, gone: !!(x.att && x.att.gone), hi: !!(x.att && x.att.hi) })) } : {}));
     return;
   }
   if (req.url.startsWith('/__lastweek')) {
@@ -124,20 +168,21 @@ if (process.env.WS_MODULE) {
   const { WebSocketServer } = await import(process.env.WS_MODULE);
   const wss = new WebSocketServer({ noServer: true });
   server.on('upgrade', async (req, sock, head) => {
-    // the worker's own /api/ws decides (sign-in, whitelist, name, zone, title, first steps), as on Cloudflare
-    const key = Math.random().toString(16).slice(2);
-    const r = await W.default.fetch(new Request('http://127.0.0.1:' + port + req.url, { headers: { upgrade: 'websocket', 'x-join-key': key } }), env, { waitUntil() {} }).catch(() => null);
-    const j = joins.get(key);
-    joins.delete(key);
-    if (!r || r.status !== 200 || !j) { sock.destroy(); return; }
-    const zn = zoneOf(j.zone);
+    // the worker's own /api/ws decides (sign-in, whitelist, name, zone, title, first steps) and the zone's own
+    // fetch takes the socket in (a full zone, the same account already there), as on Cloudflare
+    const r = await W.default.fetch(new Request('http://127.0.0.1:' + port + req.url, { headers: { upgrade: 'websocket' } }), env, { waitUntil() {} }).catch(() => null);
+    const w = r && r.upgraded && r.upgraded.server;
+    const zn = w && [...zones.values()].find(z => z.socks.includes(w));
+    if (!zn) { sock.destroy(); return; }
     wss.handleUpgrade(req, sock, head, ws => {
-      const w = { att: { uid: j.uid, name: j.name, dev: j.dev, star: j.star, id: Math.random().toString(16).slice(2, 10), hi: false, x: 330, y: 262, dir: 'south', w: false, look: null, lastSay: 0, lastFeed: 0 },
-        serializeAttachment(v) { this.att = JSON.parse(JSON.stringify(v)); }, deserializeAttachment() { return this.att; },
-        send(t) { try { ws.send(t); } catch (e) {} }, close() { this.closed = true; try { ws.close(); } catch (e) {} } };
-      zn.socks.push(w);
-      ws.on('message', d => zn.z.webSocketMessage(w, d.toString()));
-      ws.on('close', () => { if (!w.closed) { w.closed = true; zn.z.webSocketClose(w); } });
+      w.ws = ws;
+      ws.on('message', d => {
+        const t = d.toString();
+        if (zn.auto && t === zn.auto.request) { if (!w.muted) { w.autoAt = Date.now(); w.send(zn.auto.response); } return; }
+        if (!w.muted) zn.z.webSocketMessage(w, t);
+      });
+      // the runtime tells the zone when a connection has ended, whoever closed it
+      ws.on('close', (code, why) => { if (!w.ended) { w.ended = true; zn.z.webSocketClose(w, code, String(why || ''), true); } });
     });
   });
 }

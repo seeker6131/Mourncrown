@@ -51,11 +51,12 @@ def kv_put(kv, key, body):
     import hashlib
     import tempfile
     etag = hashlib.sha256(body).hexdigest()[:24]
+    meta = {"etag": etag, "size": len(body)}     # size: the worker sends it as the length of a file sent as stored
     with tempfile.NamedTemporaryFile(delete=False) as t:
         t.write(body)
     try:
         cmd = ["curl", "-s", "-X", "PUT", API + "/storage/kv/namespaces/%s/values/%s" % (kv, urllib.parse.quote(key, safe="")),
-               "-F", "value=@%s;type=application/octet-stream" % t.name, "-F", "metadata=" + json.dumps({"etag": etag})]
+               "-F", "value=@%s;type=application/octet-stream" % t.name, "-F", "metadata=" + json.dumps(meta)]
         if os.environ.get("CF_API_TOKEN"):
             cmd += ["-H", "Authorization: Bearer " + os.environ["CF_API_TOKEN"]]
         r = json.loads(subprocess.run(cmd, capture_output=True).stdout or b"{}")

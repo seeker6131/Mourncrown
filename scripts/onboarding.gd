@@ -15,7 +15,7 @@ var _name := ""
 
 func _ready() -> void:
 	layer = 25
-	get_window().size_changed.connect(_build)
+	get_window().size_changed.connect(_build, CONNECT_DEFERRED)   # after main has set the new base size
 	_name = "" if Game.player.get("name", "") == "ผู้เล่น" else str(Game.player.get("name", ""))
 	_build()
 
@@ -156,7 +156,7 @@ func _build_look_window(vs: Vector2) -> void:
 	_name_edit.position = Vector2(pad, top + 178)
 	_name_edit.size = Vector2(104, 24)
 	_name_edit.text_submitted.connect(func(_t): _confirm_look())
-	WebInput.attach(_name_edit)
+	WebInput.attach(_name_edit, "onb_name")
 	p.add_child(_name_edit)
 	var ok: Button = hud._text_button("ยืนยัน", _confirm_look)
 	ok.position = Vector2(pad, top + 208)

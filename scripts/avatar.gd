@@ -4,7 +4,7 @@ extends Node2D
 ## → glasses → hat → back (in front, when facing away) → face fx
 ## The node's origin is the point at the feet (pivot 24,54 of the 48x64 frame)
 
-const LAYERS := ["back_b", "base", "bottom", "shoes", "top", "hair", "glasses", "hat", "back_f", "fx"]
+const LAYERS := ["back_b", "base", "bottom", "shoes", "top", "hair", "glasses", "hat", "back_f", "fx", "lump"]
 const WALK_FPS := 13.0  # 8 walk frames; keeps the stride cycle about as quick as the old 6-frame one
 
 var sex := "male"
@@ -54,7 +54,8 @@ var action := ""            # "wave" (plays once) or "sit" (holds its last frame
 var _action_hold := false
 const ACTION_FPS := 8.0
 var _fx := ""
-## a lump on the head from a fight: stays until the doctor treats it (shown when no other face effect is on)
+## a lump on the head from a fight: stays until the doctor treats it, also while another face is shown
+## (angry, nosebleed), which has a layer of its own; the bump face has its own lump drawn in
 var lump := false:
 	set(v):
 		if lump != v:
@@ -63,6 +64,25 @@ var lump := false:
 var _fx_timer: SceneTreeTimer
 var _bubble: Node2D
 var _name_label: Label
+
+## The face effects (lump, bump, angry, nosebleed) are drawn once, over the standing frame. These say where the
+## head is in each frame of a pose, measured from the art by tools/head_offsets.py, so the effect stays on the
+## head while waving, sitting down or walking instead of floating where the standing head was.
+const HEAD_AT := {
+	"male_wave_south": [Vector2(-8, -8), Vector2(-8, -9), Vector2(-8, -10), Vector2(-8, -10), Vector2(-8, -10), Vector2(-8, -10)],
+	"male_sit_west": [Vector2(-5, -6), Vector2(-6, -6), Vector2(-7, -6), Vector2(-8, -3), Vector2(-9, -2), Vector2(-7, -4), Vector2(-5, -6)],
+	"male_walk_south": [Vector2(0, -1), Vector2(0, 0), Vector2(0, 0), Vector2(0, -1), Vector2(0, -1), Vector2(0, -1), Vector2(0, 0), Vector2(0, -1)],
+	"male_walk_west": [Vector2(0, 0), Vector2(0, 0), Vector2(0, 1), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 1), Vector2(0, 0)],
+	"female_wave_south": [Vector2(-6, -6), Vector2(-6, -7), Vector2(-6, -9), Vector2(-6, -9), Vector2(-6, -9), Vector2(-6, -9)],
+	"female_sit_west": [Vector2(-5, -6), Vector2(-6, -7), Vector2(-6, -6), Vector2(-6, -5), Vector2(-7, -4), Vector2(-6, -5), Vector2(-5, -6)],
+	"female_walk_west": [Vector2(0, 0), Vector2(0, 0), Vector2(0, 1), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 1), Vector2(0, 0)],
+}
+## the waving frames were drawn higher and further left than the standing one: the whole body is moved back by
+## this much while waving, so the feet stay where they stood instead of the character hopping up and aside.
+## (Sitting keeps its own place: the seats in main.SEATS were fitted to the sitting frames as they are.)
+const POSE_SHIFT := {"male_wave_south": Vector2(8, 8), "female_wave_south": Vector2(6, 6)}
+var _pose_key := ""
+var _flip := false
 
 ## Crowd rules for chat bubbles, shared by every character on screen
 const MAX_BUBBLES := 8          # more than this on screen and nobody can read them
@@ -140,6 +160,9 @@ func refresh() -> void:
 		action = ""
 		anim = "idle"
 		bt = Catalog.tex("%scharacters/characters_base_%s_idle_%s.png" % [Catalog.SPRITES, sex, fdir])
+	_pose_key = "%s_%s_%s" % [sex, anim, fdir]
+	_flip = flip
+	_place_body()
 	_apply(_sprites["base"], bt, flip)
 	for slot in ["bottom", "shoes", "top", "hair", "glasses", "hat", "back"]:
 		var item: String = outfit.get(slot, "")
@@ -161,10 +184,15 @@ func refresh() -> void:
 		m.set_shader_parameter("on", pair[1] != Color.WHITE)
 		m.set_shader_parameter("tint", pair[1])
 	var fx_t: Texture2D = null
-	var fx := _fx if _fx != "" else ("lump" if lump else "")
-	if fx != "" and dir != "north":
-		fx_t = Catalog.tex("%sfx/fx_face_%s_%s.png" % [Catalog.SPRITES, fx, "south" if dir == "south" else "west"])
+	var lump_t: Texture2D = null
+	if dir != "north":        # the faces are drawn from the front and the side only
+		var side := "south" if dir == "south" else "west"
+		if _fx != "":
+			fx_t = Catalog.tex("%sfx/fx_face_%s_%s.png" % [Catalog.SPRITES, _fx, side])
+		if lump and _fx != "bump":
+			lump_t = Catalog.tex("%sfx/fx_face_lump_%s.png" % [Catalog.SPRITES, side])
 	_apply(_sprites["fx"], fx_t, flip)
+	_apply(_sprites["lump"], lump_t, flip)
 	var aura := ""
 	for slot in ["top", "hair", "back", "hat"]:
 		aura = Catalog.AURA.get(outfit.get(slot, ""), "")
@@ -190,6 +218,21 @@ func _update_frames() -> void:
 			s.frame = mini(f, s.hframes - 1) if _action_hold else f % s.hframes
 		else:
 			s.frame = f % s.hframes
+	# the face effects follow the head of the frame on screen
+	var at: Array = HEAD_AT.get(_pose_key, [])
+	var head := Vector2.ZERO
+	if not at.is_empty():
+		var o: Vector2 = at[clampi(_sprites["base"].frame, 0, at.size() - 1)]
+		head = Vector2(-o.x if _flip else o.x, o.y)
+	_sprites["fx"].position = head
+	_sprites["lump"].position = head
+
+## the body's place for the pose on screen (see POSE_SHIFT); lying fainted has its own place
+func _place_body() -> void:
+	if _body == null or fainted:
+		return
+	var s: Vector2 = POSE_SHIFT.get(_pose_key, Vector2.ZERO)
+	_body.position = Vector2(-s.x if _flip else s.x, s.y)
 
 ## wave hello (once, about a second) or sit down (stays seated until the character walks)
 ## every layer worn has frames for this pose: a piece without them would sit where the standing
@@ -255,6 +298,7 @@ func _apply_faint() -> void:
 	else:
 		_body.rotation = 0.0
 		_body.position = Vector2.ZERO
+		_place_body()
 		if _zzz:
 			_zzz.queue_free()
 			_zzz = null

@@ -200,8 +200,9 @@ ok(r.d.res[0].ok, 'wake when not fainted: nothing to do');
   ok(coins(1) === 1030 && coins(2) === 850, 'O-X: 50 each held');
   await Z.webSocketClose(wb);
   ok(last(wa, 'ox').g.win === 'X' && coins(1) === 1030 + 90 && coins(2) === 850, 'O-X: B walked away, A gets 90');
-  // not enough money: no game, nobody pays
-  wb.closed = false; wa.att.lastOx = 0; setState(2, s => { s.coins = 10; });
+  // not enough money: no game, nobody pays (B is back: a new connection, a fresh attachment; the old one is gone)
+  wb.closed = false; wb.att = { uid: '2', name: 'B', id: 'pb', hi: true, x: 340, y: 262, look: null };
+  wa.att.lastOx = 0; setState(2, s => { s.coins = 10; });
   await say(wa, { t: 'ox_ask', to: 'pb', bet: 500 });
   await say(wb, { t: 'ox_yes', from: 'pa' });
   ok(/ไม่พอ/.test(last(wa, 'ox_msg').text) && coins(1) === 1120 && coins(2) === 10, 'O-X: B cannot cover 500: no game, nothing taken');

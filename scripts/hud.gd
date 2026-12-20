@@ -1363,7 +1363,7 @@ func _bank_move(box: Control) -> void:
 				digits += ch
 		_bank_amt = int(digits) if digits != "" else 0
 		_bank_update())
-	WebInput.attach(le)
+	WebInput.attach(le, "bank_amt")
 	box.add_child(le)
 	if _bank_tab == "wd":
 		var fee := Label.new()
@@ -1514,7 +1514,7 @@ func _build_report(box: Control) -> void:
 	e.text = _report_text
 	e.custom_minimum_size = Vector2(260, 24)
 	e.text_changed.connect(func(t): _report_text = t)
-	WebInput.attach(e)
+	WebInput.attach(e, "report")
 	box.add_child(e)
 	var b := _text_button("ส่งให้ทีมงาน", _send_report)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -1950,6 +1950,18 @@ func build_display_settings(box: Control, refresh: Callable, with_screen: bool) 
 		var rp := _text_button("แจ้งปัญหา / เจอบัค", func(): open_sheet("แจ้งปัญหา", _build_report))
 		rp.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		box.add_child(rp)
+
+## this account came into the game from another device or tab, so this one went offline (one of you in town)
+func show_replaced() -> void:
+	open_sheet("เล่นอยู่อีกเครื่อง", _build_replaced)
+
+func _build_replaced(box: Control) -> void:
+	_note(box, "บัญชีนี้เพิ่งเข้าเกมจากอีกเครื่องหรืออีกแท็บ\nเครื่องนี้เลยหยุดออนไลน์ไว้ก่อน จะได้ไม่มีตัวเราซ้ำสองตัว")
+	# the one thing to do here: a big button, easy for a thumb
+	var b := _text_button("เล่นที่เครื่องนี้", func(): close_panels(); Net.rejoin())
+	b.custom_minimum_size = Vector2(200, 36)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.add_child(b)
 
 func _confirm_reset() -> void:
 	open_sheet("ลบเซฟจริงไหม", _build_reset)
@@ -2903,7 +2915,7 @@ func _build_wardrobe() -> Control:
 	_name_edit.max_length = 16
 	_name_edit.placeholder_text = "ชื่อ"
 	_name_edit.text_changed.connect(func(t): main.player.display_name = t; _preview.display_name = t)
-	WebInput.attach(_name_edit)
+	WebInput.attach(_name_edit, "ward_name")
 	p.add_child(_name_edit)
 	var holder := Control.new()
 	holder.position = Vector2(72, 184)

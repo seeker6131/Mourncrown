@@ -108,6 +108,9 @@ var cam: Camera2D
 var target = null
 var hud: Node
 var brawling := false
+## goes up with every zone built: a fight, a sound or a timer started in the zone before sees it is over
+var zone_gen := 0
+var _brawl_clouds: Array[Node2D] = []    # fight dust clouds on screen now (cleared with the zone)
 var _pending_foe: Avatar   # walking over to fight this one
 var fishing := false
 var spot := []              # the spot the player stands next to: [x, action, label] or []
@@ -178,6 +181,7 @@ func _ready() -> void:
 	Net.npc_event.connect(_on_npc_event)
 	Net.peer_emo.connect(_on_peer_emo)
 	Net.peer_brawl.connect(_on_peer_brawl)
+	Net.replaced.connect(_on_net_replaced)
 	Net.peer_look.connect(_on_peer_look)
 	Net.peer_leave.connect(_remove_peer)
 	Net.social_changed.connect(_on_social_changed)
@@ -293,6 +297,14 @@ func _net_enter(z: String) -> void:
 
 func _build_zone(z: String) -> void:
 	zone = z
+	zone_gen += 1
+	for c in _brawl_clouds:      # a fight between others still going in the zone left behind stays there
+		if is_instance_valid(c):
+			c.queue_free()
+	_brawl_clouds.clear()
+	if is_instance_valid(_ambulance):   # the ambulance driving off after waking you stays there too
+		_ambulance.queue_free()
+	_ambulance = null
 	WebInput.state(z)
 	var d: Dictionary = ZONES[z]
 	for n in bg.get_children() + floor_layer.get_children() + front.get_children():
@@ -446,7 +458,10 @@ func _add_fish_jumper() -> void:
 		var cam_x := get_viewport().get_canvas_transform().affine_inverse().origin.x
 		if absf(x - (cam_x + 320.0)) < 360.0:      # only when the leap is on screen: a hop, then the splash
 			Sfx.play("jump", -14.0, 0.12)
-			get_tree().create_timer(0.45).timeout.connect(func(): Sfx.play("splash", -10.0, 0.1)))
+			var gen := zone_gen                     # (not heard in the next zone if the player just left)
+			get_tree().create_timer(0.45).timeout.connect(func():
+				if gen == zone_gen:
+					Sfx.play("splash", -10.0, 0.1)))
 	t.start()
 
 ## waves rolling over the sea under the boardwalk (a generated 9-frame wave crest, many copies at
@@ -1086,6 +1101,7 @@ const BRAWL_HITS := [
 ]
 
 func _brawl_sounds(mid: Vector2) -> void:
+	var gen := zone_gen
 	var side := 1.0 if randf() < 0.5 else -1.0
 	for hit in BRAWL_HITS:
 		var at: float = hit[0] + randf_range(-0.05, 0.05)
@@ -1095,13 +1111,19 @@ func _brawl_sounds(mid: Vector2) -> void:
 			var n: String = names[i]
 			var pos := mid + Vector2(side * randf_range(18.0, 40.0), -20.0)
 			var db := randf_range(-8.0, -3.0) - 3.0 * i    # a stacked hit: the second sound a bit softer
-			get_tree().create_timer(at + 0.025 * i).timeout.connect(func(): Sfx.play_at(n, world, pos, db, 0.14))
+			get_tree().create_timer(at + 0.025 * i).timeout.connect(_brawl_hit.bind(gen, n, pos, db))
+
+## one hit of a fight's sound, unless the player has gone to another zone since the fight began
+func _brawl_hit(gen: int, n: String, pos: Vector2, db: float) -> void:
+	if gen == zone_gen:
+		Sfx.play_at(n, world, pos, db, 0.14)
 
 ## the fight itself, as everyone sees it: a dust cloud over the two, punches, then who won
 func _brawl_show(a: Avatar, b: Avatar, a_wins: bool) -> void:
+	var gen := zone_gen      # the fight belongs to this zone: if the player moves on, it does not follow them
 	b.say("มาดิ!", 1.0)
 	await get_tree().create_timer(0.6).timeout
-	if not is_instance_valid(a) or not is_instance_valid(b):
+	if gen != zone_gen or not is_instance_valid(a) or not is_instance_valid(b):
 		return
 	var mid := (a.position + b.position) / 2.0
 	a.visible = false
@@ -1118,12 +1140,16 @@ func _brawl_show(a: Avatar, b: Avatar, a_wins: bool) -> void:
 	cloud.sprite_frames = frames
 	cloud.position = mid + Vector2(0, -28)
 	world.add_child(cloud)
+	_brawl_clouds.append(cloud)
 	cloud.play()
 	_brawl_sounds(mid)
 	await get_tree().create_timer(2.4).timeout
-	cloud.queue_free()
-	if not is_instance_valid(a) or not is_instance_valid(b):
-		# the other player left mid-fight: whoever is still here shows up again
+	if is_instance_valid(cloud):      # (gone already if the zone was left: it went with the zone)
+		_brawl_clouds.erase(cloud)
+		cloud.queue_free()
+	if gen != zone_gen or not is_instance_valid(a) or not is_instance_valid(b):
+		# someone left mid-fight, or we are in another zone now: whoever is still here shows up again, and
+		# nothing of this fight (who won, the faces, the lumps) plays out where it did not happen
 		for v in [a, b]:
 			if is_instance_valid(v):
 				v.visible = true
@@ -1383,13 +1409,22 @@ func call_ambulance() -> void:
 	_ambulance.z_index = 20
 	add_child(_ambulance)
 	Sfx.play("travel")
+	# the wake-up is on this node's tween, so it happens even if the ambulance is gone by then; the ambulance
+	# itself may be gone (the player went to another zone while it drove off)
+	var amb := _ambulance
+	var amb_id := amb.get_instance_id()
 	var tw := create_tween()
-	tw.tween_property(_ambulance, "position:x", player.position.x + 40.0, 1.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(amb, "position:x", player.position.x + 40.0, 1.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_interval(0.6)
 	tw.tween_callback(func(): Game.revive("ambulance"))
 	tw.tween_interval(0.5)
-	tw.tween_property(_ambulance, "position:x", player.position.x - 520.0, 1.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.tween_callback(func(): _ambulance.queue_free(); _ambulance = null)
+	tw.tween_property(amb, "position:x", player.position.x - 520.0, 1.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func():
+		var car := instance_from_id(amb_id)
+		if car:
+			car.queue_free()
+		if is_instance_valid(_ambulance) and _ambulance.get_instance_id() == amb_id:
+			_ambulance = null)
 
 # ================================================================ online players
 
@@ -1422,6 +1457,12 @@ func _net_look() -> Dictionary:
 func _net_hi() -> Dictionary:
 	return {"x": player.position.x, "y": player.position.y, "dir": player.dir, "look": _net_look()}
 
+## another device (or tab) of this account came into the zone: the people here go, and the game asks
+func _on_net_replaced() -> void:
+	for id in peers.keys():
+		_remove_peer(id)
+	hud.show_replaced()
+
 func _on_peers_welcome(list: Array) -> void:
 	for id in peers.keys():
 		_remove_peer(id)
@@ -1437,6 +1478,9 @@ func _on_peers_welcome(list: Array) -> void:
 func _on_peer_join(p: Dictionary) -> void:
 	var id := str(p.get("id", ""))
 	if id == "" or id == Net.my_id:
+		return
+	# names are one per account: someone here with my name is an old connection of mine, never draw a second me
+	if Net.account_name != "" and str(p.get("name", "")) == Net.account_name:
 		return
 	if peers.has(id):
 		_remove_peer(id)

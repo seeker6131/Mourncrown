@@ -28,18 +28,41 @@ static func close() -> void:
 static func is_open() -> bool:
 	return available() and bool(JavaScriptBridge.get_interface("clInput").isOpen())
 
-## a LineEdit that, in the browser, is filled through the page's text box when tapped
-static func attach(le: LineEdit) -> void:
+## a LineEdit that, in the browser, is filled through the page's text box when tapped. key names the field
+## (e.g. "onb_name"): if its window is built again while the player types (a phone's keyboard or browser bar
+## changes the screen size, the phone turns), the text goes to the new field of that name, not to the old one
+static func attach(le: LineEdit, key := "") -> void:
+	if key != "":
+		le.set_meta("web_key", key)
 	if not OS.has_feature("web"):
 		return
 	le.focus_mode = Control.FOCUS_NONE
 	le.virtual_keyboard_enabled = false
+	var id := le.get_instance_id()
 	le.gui_input.connect(func(e: InputEvent) -> void:
 		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and not e.pressed and available():
 			le.accept_event()
-			ask(le.text, le.max_length, "ตกลง", le.placeholder_text, false, func(t: String) -> void:
-				le.text = t
-				le.text_changed.emit(t)))
+			ask(le.text, le.max_length, "ตกลง", le.placeholder_text, false, func(t: String) -> void: fill(id, key, t)))
+
+## the typed text into the field it was typed for, or (built again meanwhile) the field with the same key
+static func fill(id: int, key: String, t: String) -> void:
+	var le := instance_from_id(id) as LineEdit
+	if key != "" and (le == null or going(le)):   # gone, or going this frame (its window is being built again)
+		for n in (Engine.get_main_loop() as SceneTree).root.find_children("*", "LineEdit", true, false):
+			if n.get_meta("web_key", "") == key and not going(n):
+				le = n
+				break
+	if le:
+		le.text = t
+		le.text_changed.emit(t)
+
+## the node, or a window it sits in, is to be freed at the end of this frame
+static func going(n: Node) -> bool:
+	while n:
+		if n.is_queued_for_deletion():
+			return true
+		n = n.get_parent()
+	return false
 
 ## what the player is doing right now (zone, open window), sent along with error reports from the page
 static func state(text: String) -> void:

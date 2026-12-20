@@ -45,6 +45,9 @@ var is_dev := false        # a developer account (the server says so): everythin
 signal cbt_changed
 signal social_event(m: Dictionary)   # pushed to us: a friend request / accepted, a private message, a heart for our outfit
 signal social_changed                # Net.social was fetched again (friends, requests, head counts)
+## this account just came into the zone from another device or tab: that one plays now, this one waits
+## (reconnecting on its own would push the other out, and it would push this one out again, every few seconds)
+signal replaced
 var cbt_gate := false        # the whitelist is on (no guest accounts then)
 var cbt_apply_open := true   # applications are taken
 var cbt_blocked := false     # signed in, but not (yet) on the whitelist
@@ -68,6 +71,14 @@ var _ws_zone := ""
 var _ws_hi := {}
 var _ws_open := false
 var _retry_at := -1.0
+## keepalive: 'ping' every ping_every s, answered 'pong' (by Cloudflare). The zone lets a connection go after about
+## 70 s of nothing; this end gives up on one that has said nothing for dead_after s and joins again (a phone that
+## lost its network: otherwise it would keep waiting on a connection that is gone, everyone frozen)
+var ping_every := 20.0
+var dead_after := 45.0
+var _ping_t := 0.0
+var _heard_at := 0.0
+var _frame_at := 0.0
 var _last_state := PackedByteArray()
 var social := {}            # the last /api/social: friends [{name, zone, online, unread, look}], asks, sent, counts
 var social_at := -100.0     # when it was fetched (seconds since start)
@@ -501,6 +512,11 @@ func _connect() -> void:
 func update_hi(hi: Dictionary) -> void:
 	_ws_hi = hi
 
+## play online on this device again after another one took over (that one is the one that waits then)
+func rejoin() -> void:
+	if _ws_zone != "" and ready_to_play and _ws == null:
+		_connect()
+
 func send(m: Dictionary) -> void:
 	if _ws and _ws_open:
 		_ws.send_text(JSON.stringify(m))
@@ -590,20 +606,44 @@ func _process(delta: float) -> void:
 		return
 	_ws.poll()
 	var st := _ws.get_ready_state()
+	var t := Time.get_ticks_msec() / 1000.0
 	if st == WebSocketPeer.STATE_OPEN:
 		if not _ws_open:
 			_ws_open = true
 			_last_state = PackedByteArray()
 			_ws.send_text(JSON.stringify({"t": "hi", "x": _ws_hi.get("x", 330), "y": _ws_hi.get("y", 262), "dir": _ws_hi.get("dir", "south"), "look": _ws_hi.get("look", {})}))
+			_heard_at = t
+			_ping_t = 0.0     # the first keepalive at once: from then on the zone knows this connection is looked after
+		if t - _frame_at > 5.0:
+			_heard_at = t     # the page was hidden and the game asleep: ask again before judging the connection
+			_ping_t = 0.0
+		_frame_at = t
 		while _ws.get_available_packet_count() > 0:
+			_heard_at = t
 			_handle(_ws.get_packet().get_string_from_utf8())
+		_ping_t -= delta
+		if _ping_t <= 0.0:
+			_ping_t = ping_every
+			_ws.send_text("ping")
+		if t - _heard_at > dead_after:
+			_ws.close()       # nothing for too long: this connection is gone, join again (the zone replaces it)
+			_ws = null
+			_ws_open = false
+			_retry_at = 0.5
 	elif st == WebSocketPeer.STATE_CLOSED:
+		var code := _ws.get_close_code()
 		_ws_open = false
 		_ws = null
-		if _ws_zone != "" and ready_to_play:
-			_retry_at = 3.0   # dropped: reconnect (the server sends everyone again on welcome)
+		if code == 4000:
+			replaced.emit()   # the zone took a newer connection of this account: wait for the player (rejoin)
+		elif _ws_zone != "" and ready_to_play:
+			# dropped: reconnect (the server sends everyone again on welcome); at once when the zone let a quiet
+			# connection go (4001: the page was hidden a while), the player is back now
+			_retry_at = 0.5 if code == 4001 else 3.0
 
 func _handle(raw: String) -> void:
+	if raw == "pong":
+		return
 	var m = JSON.parse_string(raw)
 	if typeof(m) != TYPE_DICTIONARY:
 		return

@@ -17,6 +17,12 @@ const FRESH = /(^|\/)(index\.html|version\.json|manifest\.webmanifest|admin\.js|
 const ZONES = ['downtown', 'park', 'fishing', 'vip', 'suburb', 'jail', 'immigration', 'plaza', 'hospital'];   // not the farm: everyone has their own
 const WORLD_MAX_X = 2560;   // the plaza is four screens wide
 const ZONE_CAP = 150;
+// Keepalive: every game says 'ping' about every 20 s and Cloudflare answers 'pong' for the zone without waking it.
+// A connection that has said nothing for this long is gone (a phone that lost its network never says goodbye,
+// and Cloudflare may notice only minutes later): its player leaves for everyone, so nobody keeps seeing them
+// frozen where they stood. A zone with players looks for such connections every ZONE_SWEEP_MS.
+const ZONE_IDLE_MS = 70000;
+const ZONE_SWEEP_MS = 30000;
 
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 
@@ -829,8 +835,9 @@ async function serveStatic(req, env, ctx, url) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('method', { status: 405 });
   let key = decodeURIComponent(url.pathname).replace(/^\/+/, '');
   if (key === '' || key.endsWith('/')) key += 'index.html';
-  // big files are kept gzipped in KV (a KV value is at most 25 MB): unzip here and let Cloudflare
-  // compress for the browser as usual (sending the gzip through as-is got it compressed twice)
+  // big files are kept gzipped in KV (a KV value is at most 25 MB). They go out as stored, marked as gzip
+  // (encodeBody 'manual', so Cloudflare does not zip them a second time); unzipped here only for a client that
+  // does not take gzip
   let got = await env.WEB.getWithMetadata(key, { type: 'stream' });
   let body = got.value, gz = false;
   if (!body) {
@@ -838,6 +845,10 @@ async function serveStatic(req, env, ctx, url) {
     body = got.value; gz = !!body;
   }
   if (!body) return new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain' } });
+  // a big file goes out still zipped, as stored, when the browser takes gzip (every browser does): nothing to
+  // unzip here, and with its exact length a download cut short fails as a network error the page can retry,
+  // instead of arriving shorter than it is (a game file that "does not parse")
+  const asIs = gz && /\bgzip\b/i.test(req.headers.get('accept-encoding') || '');
   // the game's own files are checked with the server on every visit (an unchanged file is not downloaded
   // again: ETag + 304), so an update reaches everyone at once; pictures and fonts may be kept 10 minutes
   const etag = got.metadata && got.metadata.etag ? '"' + got.metadata.etag + '"' : '';
@@ -847,7 +858,9 @@ async function serveStatic(req, env, ctx, url) {
     'cache-control': revalidate ? 'no-cache' : 'public, max-age=600',
     'x-content-type-options': 'nosniff',
     'cross-origin-opener-policy': 'same-origin-allow-popups',
+    'strict-transport-security': 'max-age=31536000',   // the browser goes straight to https next time
   };
+  if (gz) headers.vary = 'accept-encoding';
   if (etag) {
     headers.etag = etag;
     // (Cloudflare may weaken the tag to W/"..." when it compresses the file: either form matches)
@@ -856,7 +869,12 @@ async function serveStatic(req, env, ctx, url) {
       return new Response(null, { status: 304, headers });
     }
   }
-  if (req.method === 'HEAD') { body.cancel(); return new Response(null, { headers }); }
+  if (asIs) {
+    headers['content-encoding'] = 'gzip';
+    if (got.metadata && got.metadata.size) headers['content-length'] = String(got.metadata.size);
+  }
+  if (req.method === 'HEAD') { body.cancel(); return new Response(null, { headers, encodeBody: asIs ? 'manual' : 'automatic' }); }
+  if (asIs) return new Response(body, { headers, encodeBody: 'manual' });     // (manual: Cloudflare does not zip it again)
   if (gz) body = body.pipeThrough(new DecompressionStream('gzip'));
   return new Response(body, { headers });
 }
@@ -870,6 +888,13 @@ export default {
   _likeOutfit: likeOutfit,   // tests only
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
+    // plain http (an address typed or linked without https, as chat apps do): the game cannot start there (the
+    // browser allows it only on a secure page), so send the browser to the https address. Not this machine's own
+    // test server.
+    if (url.protocol === 'http:' && !/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(url.host)) {
+      url.protocol = 'https:';
+      return Response.redirect(url.toString(), 301);
+    }
     try {
       if (url.pathname.startsWith('/api/')) return await api(req, env, url);
       if (url.pathname === '/admin') return Response.redirect(url.origin + '/admin/', 302);
@@ -900,7 +925,35 @@ export default {
 //                   {t:"welcome", you, peers:[...]}  {t:"join", p}  {t:"mvs", l:[[id, x, y, dir, w], ...]}  {t:"say", id, text}  {t:"emo", id, k}  {t:"look", id, look}  {t:"leave", id}
 //                   {t:"fed", from, food}
 export class Zone {
-  constructor(state, env) { this.state = state; this.env = env; }
+  constructor(state, env) {
+    this.state = state; this.env = env;
+    try { state.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong')); } catch (e) {}
+  }
+  idleMs() { return Number(this.env.ZONE_IDLE_MS) || ZONE_IDLE_MS; }      // shorter in the local tests only
+  sweepMs() { return Number(this.env.ZONE_SWEEP_MS) || ZONE_SWEEP_MS; }
+  // when this connection last said something: its last keepalive (answered by Cloudflare, or here as a fallback)
+  // 0 = it never sent one (a game from before the keepalive): it is left to Cloudflare as before
+  heard(ws, a) {
+    let t = a.seen || 0;
+    try { const r = this.state.getWebSocketAutoResponseTimestamp(ws); if (r) t = Math.max(t, +r); } catch (e) {}
+    return t;
+  }
+  // players whose connection went quiet leave; the number still here
+  async sweep() {
+    const now = Date.now(), idle = this.idleMs();
+    let live = 0;
+    for (const ws of this.state.getWebSockets()) {
+      const a = ws.deserializeAttachment();
+      if (!a || a.gone) continue;
+      const t = this.heard(ws, a);
+      if (t && now - t > idle) await this.drop(ws, 4001, 'idle');
+      else live++;
+    }
+    return live;
+  }
+  async alarm() {
+    if (await this.sweep()) await this.state.storage.setAlarm(Date.now() + this.sweepMs());
+  }
 
   async fetch(req) {
     const path = new URL(req.url).pathname;
@@ -933,16 +986,21 @@ export class Zone {
     const uid = req.headers.get('x-uid'), dev = req.headers.get('x-dev') === '1';
     let name = req.headers.get('x-name') || '';
     try { name = decodeURIComponent(name); } catch (e) {}
+    await this.sweep();     // quiet connections leave first: they hold no place here and are not listed to a newcomer
     const socks = this.state.getWebSockets();
-    if (socks.length >= ZONE_CAP) return new Response('full', { status: 503 });
-    for (const ws of socks) {   // the same account opened a second tab: the old one goes
+    if (socks.filter(ws => !(ws.deserializeAttachment() || {}).gone).length >= ZONE_CAP) return new Response('full', { status: 503 });
+    // the same account is already here: a second tab, or a phone that came back before this end noticed its
+    // old connection had died. The old one leaves for everyone now (not when that dead connection finally
+    // times out), so nobody sees a copy of this player standing where they were, the player included.
+    for (const ws of socks) {
       const a = ws.deserializeAttachment();
-      if (a && a.uid === uid) { try { ws.close(4000, 'replaced'); } catch (e) {} }
+      if (a && a.uid === uid) await this.drop(ws, 4000, 'replaced');
     }
     const [client, server] = Object.values(new WebSocketPair());
     this.state.acceptWebSocket(server);
     const star = Math.min(3, Math.max(0, Number(req.headers.get('x-star')) || 0));
     server.serializeAttachment({ uid, name, dev, star, id: randomHex(4), hi: false, x: 330, y: 262, dir: 'south', w: false, look: null, lastSay: 0, lastFeed: 0 });
+    if ((await this.state.storage.getAlarm()) == null) await this.state.storage.setAlarm(Date.now() + this.sweepMs());
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -978,9 +1036,14 @@ export class Zone {
 
   async webSocketMessage(ws, raw) {
     if (typeof raw !== 'string' || raw.length > 2048) return;
+    if (raw === 'ping') {         // the keepalive, when Cloudflare did not answer it for the zone
+      const a = ws.deserializeAttachment();
+      if (a && !a.gone) { a.seen = Date.now(); ws.serializeAttachment(a); this.send(ws, 'pong'); }
+      return;
+    }
     let m; try { m = JSON.parse(raw); } catch (e) { return; }
     const a = ws.deserializeAttachment();
-    if (!a) return;
+    if (!a || a.gone) return;     // a connection this player already replaced: it can do nothing here any more
     const num = (v, lo, hi, d) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
     const dir = d => (['south', 'north', 'west', 'east'].includes(d) ? d : 'south');
     const look = l => {
@@ -1006,7 +1069,7 @@ export class Zone {
       for (const o of this.state.getWebSockets()) {
         if (o === ws) continue;
         const b = o.deserializeAttachment();
-        if (b && b.hi) peers.push(this.pub(b));
+        if (b && b.hi && !b.gone && b.uid !== a.uid) peers.push(this.pub(b));   // never this player's own old connection
       }
       this.send(ws, { t: 'welcome', you: a.id, peers, now: Date.now() });
       this.others(ws, { t: 'join', p: this.pub(a) });
@@ -1184,16 +1247,25 @@ export class Zone {
     }
   }
 
-  async webSocketClose(ws) { await this.leave(ws); }
-  async webSocketError(ws) { await this.leave(ws); }
-  async leave(ws) {
+  async webSocketClose(ws) { await this.drop(ws, 1000, 'bye'); }
+  async webSocketError(ws) { await this.drop(ws, 1000, 'bye'); }
+  // a player's connection ends (closed, broken, or replaced by a new one of the same account): everyone here
+  // is told once, and the connection is marked gone so it is never listed or sent anything again, even while
+  // the runtime still holds it
+  async drop(ws, code, why) {
     const a = ws.deserializeAttachment();
-    if (a && a.ox) {      // walking away mid-game loses it
-      const g = await this.state.storage.get('ox:' + a.ox);
-      if (g) await this.oxEnd(g, g.x.id === a.id ? 'O' : 'X', 'left');
+    if (a && !a.gone) {
+      const was = a.hi;
+      a.hi = false;
+      a.gone = true;      // at once: never listed, sent to or heard from again, and a second close does nothing
+      try { ws.serializeAttachment(a); } catch (e) {}
+      if (this.moves) this.moves.delete(a.id);
+      if (a.ox) {         // walking away mid-game loses it
+        const g = await this.state.storage.get('ox:' + a.ox);
+        if (g) await this.oxEnd(g, g.x.id === a.id ? 'O' : 'X', 'left').catch(() => {});
+      }
+      if (was) this.others(ws, { t: 'leave', id: a.id });
     }
-    if (a && this.moves) this.moves.delete(a.id);
-    if (a && a.hi) this.others(ws, { t: 'leave', id: a.id });
-    try { ws.close(1000, 'bye'); } catch (e) {}
+    try { ws.close(code, why); } catch (e) {}
   }
 }
