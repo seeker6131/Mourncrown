@@ -319,8 +319,10 @@ func _fit_bar() -> void:
 	bar.pivot_offset = bw
 	bar.scale = Vector2(k, k)
 
+## the keys are going into a text box (then WASD / arrows / E / Space do nothing in the game). In the browser:
+## the page's box has them; a box left open after a click or tap on the game does not count
 func typing() -> bool:
-	return chat_edit.has_focus() or (_name_edit and _name_edit.has_focus()) or WebInput.is_open() \
+	return chat_edit.has_focus() or (_name_edit and _name_edit.has_focus()) or WebInput.has_focus() \
 		or (social_win != null and social_win.typing())
 
 func refresh_money() -> void:
@@ -441,6 +443,12 @@ func show_toast(t: String) -> void:
 	_toast_tw = create_tween()
 	_toast_tw.tween_interval(2.2)
 	_toast_tw.tween_property(toast_lbl, "modulate:a", 0.0, 0.6)
+
+## a window of the game is open (bag, settings, shops, map, friends, emotes, ID card, the menu of a person)
+func window_open() -> bool:
+	return sheet.visible or wardrobe.visible or map_panel.visible or boutique.visible \
+		or (social_win != null and social_win.is_open()) or (emote_win != null and emote_win.visible) \
+		or (id_card != null and id_card.visible) or (person_menu != null and person_menu.visible)
 
 func close_panels() -> void:
 	if id_card:
@@ -2708,6 +2716,7 @@ func _fish_button(icon: String, text: String, cb: Callable) -> Control:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 0)
 	var b := TextureButton.new()
+	b.focus_mode = Control.FOCUS_NONE      # a clicked button must not catch Space / Enter afterwards (PC)
 	b.texture_normal = Catalog.ui("ui_fish_%s_normal" % icon)
 	b.ignore_texture_size = true
 	b.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
@@ -3033,6 +3042,7 @@ func _tile_box(tint: Color, sink: int) -> StyleBoxTexture:
 
 func _icon_button(name: String, cb: Callable) -> TextureButton:
 	var b := TextureButton.new()
+	b.focus_mode = Control.FOCUS_NONE
 	b.texture_normal = Catalog.ui("ui_icon_%s_normal" % name)
 	b.texture_pressed = Catalog.ui("ui_icon_%s_pressed" % name)
 	b.button_down.connect(func(): b.modulate = Color(0.85, 0.85, 0.85))
@@ -3102,7 +3112,7 @@ func _open_chat() -> void:
 		if WebInput.is_open():
 			WebInput.close()
 		else:
-			WebInput.ask("", 60, "ส่ง", "พิมพ์ข้อความ...", true, func(t: String) -> void: main.player_say(t))
+			WebInput.ask("", 60, "ส่ง", "พิมพ์ข้อความ...", true, func(t: String) -> void: main.player_say(t), true)
 		return
 	chat_bar.visible = not chat_bar.visible
 	if chat_bar.visible:
@@ -3228,10 +3238,29 @@ func close_emotes(sound := false) -> void:
 	if sound:
 		Sfx.play("close", -4.0)
 
+## Enter on a PC keyboard opens the chat box; if the box is already up but a click on the game took the keys
+## away from it, Enter goes back to it (with what was typed so far). Not before the game has started or
+## while the first dress-up is on.
 func _unhandled_key_input(e: InputEvent) -> void:
-	if e.pressed and not e.echo and (e as InputEventKey).physical_keycode == KEY_ENTER and not chat_edit.visible:
+	var k := e as InputEventKey
+	if k == null or not k.pressed or k.echo:
+		return
+	if k.physical_keycode == KEY_ESCAPE:      # Esc shuts the open window, as on any PC program
+		if window_open():
+			close_panels()
+			get_viewport().set_input_as_handled()
+		return
+	if not (k.physical_keycode in [KEY_ENTER, KEY_KP_ENTER]):
+		return
+	if main == null or not main.started or not Game.onboarded:
+		return
+	if WebInput.is_open():
+		WebInput.focus()
+	elif chat_bar.visible:
+		chat_edit.grab_focus()
+	else:
 		_open_chat()
-		get_viewport().set_input_as_handled()
+	get_viewport().set_input_as_handled()
 
 # ================================================================ wardrobe (only clothes you own)
 

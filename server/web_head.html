@@ -364,22 +364,27 @@ addEventListener('webglcontextlost', e => {
 #cl-type .x { color: #a8304a; padding: 1px 6px; }
 </style>
 <script>
-// window.clInput.open({value, max, ok, hint, keep}, cb): cb(text) on send; keep = stay open after sending (chat)
+// window.clInput.open({value, max, ok, hint, keep, enterCloses}, cb): cb(text) on send; keep = stay open after
+// sending (chat). enterCloses (the town chat): on a PC (a mouse, no touch screen) the Enter key sends and gives the
+// keys back to the game, as in other online games (WASD / arrows walk again; Enter opens the box for the next line);
+// on a phone or tablet the box stays up with its keyboard for the next line
 (() => {
-  let box, inp, ok, cb = null, keep = false;
+  let box, inp, ok, cb = null, keep = false, enterCloses = false;
+  const pc = () => !!(window.matchMedia && matchMedia('(pointer: fine)').matches);
   const place = () => {
     const vv = window.visualViewport;
     if (box && vv) box.style.top = 'calc(' + Math.round(vv.offsetTop + 6) + 'px + env(safe-area-inset-top, 0px))';
   };
   const close = () => { if (!box) return; box.classList.remove('on'); inp.blur(); cb = null;
     const c = document.getElementById('canvas'); if (c) c.focus(); };
-  const send = () => { const t = inp.value.trim(); const f = cb; if (t && f) f(t); if (keep) { inp.value = ''; inp.focus(); } else close(); };
+  const send = (byKey) => { const t = inp.value.trim(); const f = cb; if (t && f) f(t);
+    if (keep && !(byKey === true && enterCloses && pc())) { inp.value = ''; inp.focus(); } else close(); };
   const make = () => {
     box = document.createElement('div'); box.id = 'cl-type';
     inp = document.createElement('input'); inp.type = 'text'; inp.enterKeyHint = 'send'; inp.autocomplete = 'off';
-    ok = document.createElement('button'); ok.onclick = send;
+    ok = document.createElement('button'); ok.onclick = () => send(false);
     const x = document.createElement('button'); x.className = 'x'; x.textContent = '✕'; x.setAttribute('aria-label', 'ปิด'); x.onclick = close;
-    inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); send(); } if (e.key === 'Escape') close(); });
+    inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); send(true); } if (e.key === 'Escape') close(); });
     inp.addEventListener('keyup', e => e.stopPropagation());
     box.append(inp, ok, x); document.body.append(box);
     if (window.visualViewport) { visualViewport.addEventListener('resize', place); visualViewport.addEventListener('scroll', place); }
@@ -387,13 +392,15 @@ addEventListener('webglcontextlost', e => {
   window.clInput = {
     open(o, f) {
       if (!box) make();
-      o = o || {}; cb = f; keep = !!o.keep;
+      o = o || {}; cb = f; keep = !!o.keep; enterCloses = !!o.enterCloses;
       inp.value = o.value || ''; inp.maxLength = o.max || 60; inp.placeholder = o.hint || '';
       ok.textContent = o.ok || 'ส่ง';
       box.classList.add('on'); place();
       inp.focus(); try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch (e) {}
     },
     close, isOpen: () => !!box && box.classList.contains('on'),
+    focus() { if (box && box.classList.contains('on')) inp.focus(); },
+    hasFocus: () => !!box && box.classList.contains('on') && document.activeElement === inp,
   };
 })();
 </script>

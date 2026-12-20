@@ -9,8 +9,9 @@ static var _cb: JavaScriptObject     # keep the callback alive while the box is 
 static func available() -> bool:
 	return OS.has_feature("web") and JavaScriptBridge.get_interface("clInput") != null
 
-## open the box; on_text(text) is called when the player sends. keep = stay open for the next line (chat)
-static func ask(value: String, max_len: int, ok_text: String, hint: String, keep: bool, on_text: Callable) -> void:
+## open the box; on_text(text) is called when the player sends. keep = stay open for the next line (chat).
+## enter_closes (the town chat): on a PC the Enter key sends and hands the keys back to the game (see web_head.html)
+static func ask(value: String, max_len: int, ok_text: String, hint: String, keep: bool, on_text: Callable, enter_closes := false) -> void:
 	var js: JavaScriptObject = JavaScriptBridge.get_interface("clInput")
 	_cb = JavaScriptBridge.create_callback(func(args: Array) -> void: on_text.call(str(args[0])))
 	var o: JavaScriptObject = JavaScriptBridge.create_object("Object")
@@ -19,6 +20,8 @@ static func ask(value: String, max_len: int, ok_text: String, hint: String, keep
 	o.ok = ok_text
 	o.hint = hint
 	o.keep = keep
+	o.enterCloses = enter_closes
+	_let_go_keys()
 	js.open(o, _cb)
 
 static func close() -> void:
@@ -27,6 +30,28 @@ static func close() -> void:
 
 static func is_open() -> bool:
 	return available() and bool(JavaScriptBridge.get_interface("clInput").isOpen())
+
+## put the typing back in the open box (a click on the game took it away), keeping what was typed
+static func focus() -> void:
+	if available():
+		_let_go_keys()
+		JavaScriptBridge.get_interface("clInput").focus()
+
+## the box is open and has the keys (the player is typing in it). Open but left for the game (a click or tap on
+## the game): the keys and the walk stick work the game again
+static func has_focus() -> bool:
+	return available() and bool(JavaScriptBridge.get_interface("clInput").hasFocus())
+
+## a key still held when the box takes the typing sends its "up" to the box, never to the game: let go of the
+## game's keys now, or the player would walk on by itself once the box is left
+static func _let_go_keys() -> void:
+	for k in [KEY_W, KEY_A, KEY_S, KEY_D, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_SPACE, KEY_E]:
+		if Input.is_physical_key_pressed(k):
+			var e := InputEventKey.new()
+			e.physical_keycode = k
+			e.keycode = k
+			e.pressed = false
+			Input.parse_input_event(e)
 
 ## a LineEdit that, in the browser, is filled through the page's text box when tapped. key names the field
 ## (e.g. "onb_name"): if its window is built again while the player types (a phone's keyboard or browser bar

@@ -844,13 +844,13 @@ func _update_player(delta: float) -> void:
 	if brawling or fishing or not started or Game.fainted:
 		return
 	var v := Vector2.ZERO
-	if not hud.typing():
+	if not hud.typing():          # keys typed into a text box are not for walking
 		v = Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
 		if Input.is_physical_key_pressed(KEY_A): v.x -= 1
 		if Input.is_physical_key_pressed(KEY_D): v.x += 1
 		if Input.is_physical_key_pressed(KEY_W): v.y -= 1
 		if Input.is_physical_key_pressed(KEY_S): v.y += 1
-		v += hud.joystick.vector
+	v += hud.joystick.vector      # a finger on the walk stick always walks, chat box open or not
 	if v != Vector2.ZERO:
 		target = null
 		_pending_foe = null

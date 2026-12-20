@@ -1290,6 +1290,7 @@ func _defaults() -> void:
 	bank_applied = []
 	bank_history = []
 	coins = 0                    # everyone arrives with nothing and earns their first coins
+	time_scale = 1.0             # a new game runs at normal speed (a sped-up clock from before must not carry over)
 	onboarded = false
 	fainted = false
 	faint_left = 0.0

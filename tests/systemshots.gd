@@ -50,6 +50,18 @@ func _people(count: int, x0: float, x1: float, fancy := false, gap := 0.0) -> vo
 		a.set_motion(["south", "east", "west"].pick_random(), false)
 		extra.append(a)
 	await wait(0.3)
+## the townsfolk near the player step aside and stay there a while: a rod held out over the pier needs the room
+func _room(r: float) -> void:
+	var px: float = main.player.position.x
+	for n in main.npcs:
+		if not is_instance_valid(n):
+			continue
+		if absf(n.position.x - px) < r:
+			var side := 1.0 if n.position.x >= px else -1.0
+			n.position.x = clampf(px + side * randf_range(r + 10.0, r + 160.0), 30.0, main.world_w - 30.0)
+			if absf(n.position.x - px) < r:            # pushed against the end of the street: the other side
+				n.position.x = px - side * randf_range(r + 10.0, r + 160.0)
+		main.npc_hold(n, 30.0, false)
 func _go(z: String, x: float) -> void:
 	_clear()
 	main.hud.close_panels()
@@ -123,7 +135,8 @@ func _run() -> void:
 		await _zoom(zz)
 		Game.add_item("rod", 1)
 		Game.add_item("bait", 20)
-		await _people(6, pl.position.x - 250, pl.position.x + 250, false, 0.0 if zz == 1 else 60.0)
+		await _people(6, pl.position.x - 250, pl.position.x + 250, false, 90.0)   # nobody in front of the rod
+		_room(90.0)
 		extra[1].say("วันนี้ปลากินดี", 3.0)
 		extra[4].say("ได้ปลาทองยัง", 3.0)
 		h._fish_cast()
