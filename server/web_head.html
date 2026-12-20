@@ -69,17 +69,24 @@ window.mcLogin = { state: '', cred: '', show(clientId) {
 /* phones: a finger drag in the game never scrolls, bounces or swipes the page itself (iOS rubber band, Android pull-to-refresh) */
 html, body { overscroll-behavior: none; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 #canvas { touch-action: none; }
-#cl-load { position: fixed; inset: 0; z-index: 5; background: #fbd1dc url(load_land.webp) center / cover no-repeat; overflow: hidden; font-family: 'Noto Sans Thai', 'Sarabun', system-ui, sans-serif; }
-@media (orientation: portrait) { #cl-load { background-image: url(load_port.webp); background-position: center bottom; } }
-#cl-bar { position: absolute; left: 50%; bottom: 7%; transform: translateX(-50%); width: min(72vw, 620px); aspect-ratio: 773 / 140; background: url(load_frame.png) center / 100% 100% no-repeat; }
+/* the picture (logo at the top, friends in the middle, paving below them for the bar) fills the screen and keeps
+   its logo: a screen a bit wider than it loses some paving, a taller one its sides. A screen much wider than the
+   picture (a phone on its side) or, upright, wider than it (a tablet) shows all of it, over a blurred copy of itself */
+#cl-load { position: fixed; inset: 0; z-index: 5; background: url(load_land.webp) center top / cover no-repeat, #f8a8c0; overflow: hidden; font-family: 'Noto Sans Thai', 'Sarabun', system-ui, sans-serif; }
+@media (orientation: portrait) { #cl-load { background-image: url(load_port.webp); background-position: center 20%; } }
+@media (orientation: landscape) and (min-aspect-ratio: 15/8) {
+  #cl-load { background: url(load_land.webp) center / auto 100% no-repeat, url(load_land_bg.webp) center / cover no-repeat, #f8a8c0; } }
+@media (orientation: portrait) and (min-aspect-ratio: 3/5) {
+  #cl-load { background: url(load_port.webp) center / auto 100% no-repeat, url(load_port_bg.webp) center / cover no-repeat, #f8a8c0; } }
+#cl-bar { position: absolute; left: 50%; bottom: 7%; transform: translateX(-50%); width: min(72vw, 620px, 60vh); aspect-ratio: 773 / 140; background: url(load_frame.png) center / 100% 100% no-repeat; }
 #cl-in { position: absolute; left: 10.2%; top: 33.9%; width: 79.1%; height: 38.9%; }
 #cl-fill { width: 100%; height: 100%; display: block; clip-path: inset(0 100% 0 0); transition: clip-path .25s linear; }
 #cl-run { position: absolute; bottom: 50%; height: 330%; left: 0%; transform: translateX(-55%); transition: left .25s linear; animation: cl-hop .32s ease-in-out infinite alternate; }
 #cl-heart { position: absolute; right: 1%; bottom: 72%; height: 38%; animation: cl-beat .8s ease-in-out infinite; }
-#cl-text { position: absolute; left: 0; right: 0; top: 104%; text-align: center; color: #fff; font-weight: 700; font-size: clamp(13px, 2.2vw, 20px); text-shadow: 0 0 3px #6b3a55, 0 1px 0 #6b3a55, 1px 0 0 #6b3a55, -1px 0 0 #6b3a55, 0 -1px 0 #6b3a55; }
+#cl-text { position: absolute; left: 0; right: 0; top: 104%; text-align: center; color: #fff; font-weight: 700; font-size: clamp(11px, min(2.2vw, 3.6vh), 20px); text-shadow: 0 0 3px #6b3a55, 0 1px 0 #6b3a55, 1px 0 0 #6b3a55, -1px 0 0 #6b3a55, 0 -1px 0 #6b3a55; }
 @keyframes cl-hop { from { margin-bottom: 0; } to { margin-bottom: 4%; } }
 @keyframes cl-beat { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
-@media (orientation: portrait) { #cl-bar { width: 88vw; bottom: 4%; } #cl-text { font-size: 16px; } }
+@media (orientation: portrait) { #cl-bar { width: min(88vw, 50vh); bottom: 4%; } #cl-text { font-size: 16px; } }
 /* the game could not start: what happened and what to do, in Thai, over the loading picture */
 #cl-fail, #cl-lost > div { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(92vw, 460px); box-sizing: border-box;
   border: 14px solid transparent; border-image: url(cl_panel.png) 14 fill stretch; image-rendering: pixelated; text-align: center;

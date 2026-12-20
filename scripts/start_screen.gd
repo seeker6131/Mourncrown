@@ -56,9 +56,17 @@ func build() -> void:
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_theme_constant_override("separation", 4)
 	_root.add_child(col)
-	var title: Label = hud._outlined(Label.new(), 30, "#ff7b8a")
-	title.text = "Life City"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	# the game's logo (generated art, the same as on the web page's loading picture), a little bigger with the
+	# player's bigger text choice, never wider than the screen
+	var title := TextureRect.new()
+	title.texture = load("res://assets/sprites/ui/title/logo.png")
+	title.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	title.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	title.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR    # a big picture shown smaller: smooth, not jagged
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tw := minf(220.0 * clampf(Prefs.fs(30) / 30.0, 0.85, 1.25), _root.size.x - 24.0)
+	title.custom_minimum_size = Vector2(tw, tw * title.texture.get_height() / title.texture.get_width())
+	title.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	col.add_child(title)
 
 	var panel := PanelContainer.new()
