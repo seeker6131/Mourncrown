@@ -419,6 +419,24 @@ func bank_fetch() -> Array:
 	return r.data.get("history", [])
 
 ## a bug report written by the player (settings > แจ้งปัญหา); returns true when the server took it
+## a bug report with up to 3 pictures (base64 JPEG / PNG) and what the game knows about itself (see hud.report_context):
+## {"id": the report's number} or {"error": why}. Pictures make it big: a slow phone network gets a minute and a half
+func send_report(cat: String, text: String, ctx: Dictionary, imgs: Array) -> Dictionary:
+	if not enabled:
+		return {"error": "offline"}
+	var r := await _request("/api/report", HTTPClient.METHOD_POST, JSON.stringify({"cat": cat, "msg": text, "ctx": ctx, "imgs": imgs}),
+		"application/json", PackedStringArray(), 90.0)
+	if r.code == 200 and r.data.has("id"):
+		return {"id": int(r.data.id)}
+	return {"error": str(r.data.get("error", "net" if r.code == 0 else str(r.code)))}
+
+## the player's own last reports and how far the team got: [{id, at, cat, status, msg}]
+func my_reports() -> Array:
+	if not online():
+		return []
+	var r := await _request("/api/report/mine", HTTPClient.METHOD_GET)
+	return r.data.get("reports", []) if r.code == 200 else []
+
 func report(text: String) -> bool:
 	if not enabled:
 		return false
@@ -688,9 +706,9 @@ func _handle(raw: String) -> void:
 
 # ================================================================ http
 
-func _request(path: String, method: int, body := "", ctype := "application/json", extra := PackedStringArray()) -> Dictionary:
+func _request(path: String, method: int, body := "", ctype := "application/json", extra := PackedStringArray(), wait := 20.0) -> Dictionary:
 	var h := HTTPRequest.new()
-	h.timeout = 20.0
+	h.timeout = wait
 	add_child(h)
 	var headers := PackedStringArray(["Content-Type: " + ctype])
 	headers.append_array(extra)

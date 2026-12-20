@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # Every automatic test of Life City in one go, before every deploy:
-#   1. the server's own tests (economy, whitelist, friends, serving the game's files) and that its item data
+#   1. the server's own tests (economy, whitelist, friends, serving the game's files, bug reports) and that its item data
 #      matches the game's
 #   2. every game script loads without an error
 #   3. every test scene of the game, offline (each system: farm, fishing, food, fights, jail, bank, taxi, poses...)
 #   4. the online ones, each against a fresh local server: two real game clients meeting, O-X, clothes, friends
 #      and chat, the same account on two devices, a phone coming back after its connection died, connections
-#      that went quiet (page hidden, network lost) leaving the zone instead of standing there frozen
+#      that went quiet (page hidden, network lost) leaving the zone instead of standing there frozen, the bug
+#      report form (pictures and all) as the team then sees it
 # One line per test, then a summary; exit 1 if anything failed. Logs and screenshots stay for a look.
 #   GODOT=<Godot 4.3 binary> WS_MODULE=<node_modules/ws/wrapper.mjs> tools/testall.sh [quick]
 #   quick: leaves out the slow ones (the monkey test, the screenshot sets)
@@ -57,7 +58,7 @@ node -e 'const n=["มะปราง","ต้นกล้า","Mint","Bank","�
   console.log(JSON.stringify(n.map((name,i)=>({name,token:String(i+1).padStart(2,"0").repeat(32)}))))' > "$OUT/bots.json"
 
 echo "1. server"
-for t in econtest wltest socialtest statictest apptest; do
+for t in econtest wltest socialtest statictest apptest reporttest; do
   timeout 300 node --no-warnings "tools/$t.mjs" > "$OUT/$t.log" 2>&1
   verdict "$t" $? "$OUT/$t.log"
 done
@@ -74,7 +75,7 @@ echo "3. game systems (offline)"
 SLOW="monkey shots postershots promoshot premiumshot systemshots"
 for f in tests/*.tscn; do
   n=$(basename "$f" .tscn)
-  case " loadall econexport online onlinecheck dressonline linkcheck oxonline socialui replaced keepalive " in *" $n "*) continue;; esac
+  case " loadall econexport online onlinecheck dressonline linkcheck oxonline socialui replaced keepalive reportform " in *" $n "*) continue;; esac
   [ -n "$QUICK" ] && case " $SLOW " in *" $n "*) continue;; esac
   scene "$n"
 done
@@ -84,6 +85,7 @@ echo "4. online (a fresh local server each)"
 server_up && scene onlinecheck CITYLIFE_SERVER=$URL CITYLIFE_TOKEN=$TOKEN
 server_up && scene dressonline CITYLIFE_SERVER=$URL CITYLIFE_TOKEN=$TOKEN
 server_up && scene replaced CITYLIFE_SERVER=$URL
+server_up ADMIN=1 && scene reportform CITYLIFE_SERVER=$URL CITYLIFE_TOKEN=$TOKEN     # the bug report form, read back as the team
 server_up && { timeout 60 env WS_MODULE="$WS" node --no-warnings tools/ghosttest.mjs "$URL" "$OUT/bots.json" > "$OUT/ghosttest.log" 2>&1; verdict ghosttest $? "$OUT/ghosttest.log"; }
 # quiet connections leave the zone: the keepalive answered by Cloudflare, then by the zone itself
 for mode in idletest idletest_self; do

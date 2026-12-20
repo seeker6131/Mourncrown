@@ -123,3 +123,42 @@ tr:hover td { background: #fff0f5; }
 
 .tip { position: fixed; pointer-events: none; background: var(--ink); color: #fff; font-size: 13px; padding: 4px 10px; border-radius: 8px; z-index: 20; }
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 8px 18px; border-radius: 999px; z-index: 20; }
+
+/* player bug reports: the list on the left, the one picked on the right (one column on a phone) */
+.tag.warn { background: #fff1d6; color: var(--warn); }
+.repwrap { display: grid; grid-template-columns: minmax(280px, 2fr) 3fr; gap: 12px; margin-top: 10px; align-items: start; }
+@media (max-width: 900px) { .repwrap { grid-template-columns: 1fr; } }
+.replist { display: flex; flex-direction: column; gap: 8px; max-height: 78vh; overflow: auto; padding-right: 2px; }
+.rep { border: 2px solid var(--line); border-radius: 12px; padding: 8px 10px; background: #fff; cursor: pointer; }
+.rep:hover { border-color: var(--pink); }
+.rep.on { border-color: var(--mint); background: var(--mint-l); }
+.rep .h { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 13px; }
+.rep .by { font-size: 13px; margin-top: 2px; }
+.rep .msg { font-size: 14px; margin-top: 4px; white-space: pre-wrap; word-break: break-word; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.rep.mini { margin-top: 6px; }
+.rep.mini .msg { -webkit-line-clamp: 2; }
+.repdetail { background: #fff; border: 2px solid var(--mint); border-radius: 14px; padding: 12px 14px; min-width: 0; }
+.repdetail h4 { margin: 14px 0 6px; font-size: 14px; color: var(--pink); }
+.repmsg { margin: 8px 0; padding: 10px 12px; background: var(--paper); border: 2px dashed var(--line); border-radius: 10px;
+  white-space: pre-wrap; word-break: break-word; font: 15px/1.6 'CL', system-ui, sans-serif; }
+.pics { display: flex; gap: 8px; flex-wrap: wrap; }
+.pic { border: 2px solid var(--line); border-radius: 10px; background: #f6eef2; padding: 0; cursor: zoom-in; width: 200px; height: 140px;
+  display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.pic:hover { border-color: var(--pink); }
+.pic img { max-width: 100%; max-height: 100%; image-rendering: auto; }
+.st { margin-top: 10px; }
+.note textarea { width: 100%; resize: vertical; margin-top: 6px; }
+table.kv { font-size: 13px; }
+table.kv th { position: static; background: none; color: var(--soft); font-weight: 400; vertical-align: top; width: 1%; }
+table.kv td { white-space: normal; word-break: break-word; }
+.trail { margin: 0; padding-left: 20px; font-size: 13px; }
+.trail li { margin: 2px 0; word-break: break-word; }
+.trail code { font-size: 12px; color: var(--bad); }
+.chips-s { gap: 6px; }
+.chips-s .pill { font-size: 13px; padding: 1px 10px; }
+pre.raw { max-height: 320px; overflow: auto; font-size: 12px; background: var(--paper); border-radius: 8px; padding: 8px; white-space: pre-wrap; word-break: break-word; }
+.lightbox { position: fixed; inset: 0; background: rgba(40, 30, 45, .88); z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; cursor: zoom-out; padding: 12px; }
+.lightbox img { max-width: 100%; max-height: calc(100% - 40px); image-rendering: auto; border-radius: 6px; }
+.lightbox p { color: #fff; margin: 0; font-size: 13px; }
+/* a phone: the top bar scrolls away with the page (stuck, it would hide a third of the screen and the report's heading) */
+@media (max-width: 700px) { .top { position: static; } }

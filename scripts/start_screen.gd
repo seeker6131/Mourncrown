@@ -9,6 +9,10 @@ var _gear_view := false
 var _status := ""
 var _busy := false
 var _install_view := ""   # showing how to install the game as an app (the browser kind), "" = not
+var _fs_help := false     # showing why this browser has no fullscreen and what works instead (an iPhone)
+var _report_view := false # the bug report form (from the settings: the HUD and its windows are hidden here)
+var _rep_scroll: ScrollContainer
+var _rep_scroll_y := 0
 
 ## a desktop browser may say a little later that it can install the game: look again for a while
 var _install_tries := 0
@@ -86,6 +90,7 @@ func build() -> void:
 	var tw := minf(220.0 * clampf(Prefs.fs(30) / 30.0, 0.85, 1.25), _root.size.x - 24.0)
 	title.custom_minimum_size = Vector2(tw, tw * title.texture.get_height() / title.texture.get_width())
 	title.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	title.visible = not _report_view       # the form needs the height
 	col.add_child(title)
 
 	var panel := PanelContainer.new()
@@ -94,7 +99,43 @@ func build() -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 4)
 	panel.add_child(box)
-	if _install_view != "":
+	if _report_view:
+		var h: Label = hud._outlined(Label.new(), 12, "#ffffff")
+		h.text = "แจ้งปัญหา / เจอบัค"
+		box.add_child(h)
+		var sc := ScrollContainer.new()
+		TouchScroll.attach(sc)
+		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		sc.custom_minimum_size = Vector2(302, clampf(_root.size.y - 110.0, 140.0, 420.0))
+		var form := VBoxContainer.new()
+		form.add_theme_constant_override("separation", 3)
+		sc.add_child(form)
+		box.add_child(sc)
+		hud.build_report(form, build, false)
+		_rep_scroll = sc
+		# the form is built again on each choice (and when sign-in news comes): it keeps its place. Followed as it
+		# moves, so a second build before the first one is laid out does not lose it
+		sc.get_v_scroll_bar().value_changed.connect(func(v: float): _rep_scroll_y = int(v))
+		var keep := _rep_scroll_y
+		var sid := sc.get_instance_id()      # by id: the screen can be built again (turned) before the next frame
+		get_tree().process_frame.connect(func():
+			var s2 := instance_from_id(sid) as ScrollContainer
+			if s2 and not s2.is_queued_for_deletion():
+				s2.scroll_vertical = keep, CONNECT_ONE_SHOT)   # once laid out
+		var back: Button = hud._text_button("กลับ", func(): _report_view = false; _rep_scroll_y = 0; build())
+		back.custom_minimum_size = Vector2(96, 30)      # easy for a thumb
+		back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		box.add_child(back)
+	elif _fs_help:
+		var h: Label = hud._outlined(Label.new(), 12, "#ffffff")
+		h.text = "เต็มจอ"
+		box.add_child(h)
+		hud.build_full_screen_help(box)
+		var back: Button = hud._text_button("กลับ", func(): _fs_help = false; build())
+		back.custom_minimum_size = Vector2(96, 30)      # easy for a thumb
+		back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		box.add_child(back)
+	elif _install_view != "":
 		var h: Label = hud._outlined(Label.new(), 12, "#ffffff")
 		h.text = "ติดตั้งเป็นแอป"
 		box.add_child(h)
@@ -107,7 +148,8 @@ func build() -> void:
 		var h: Label = hud._outlined(Label.new(), 12, "#ffffff")
 		h.text = "ตั้งค่า"
 		box.add_child(h)
-		hud.build_display_settings(box, build, false, func(st: String): _install_view = st; build())
+		hud.build_display_settings(box, build, false, func(st: String): _install_view = st; build(),
+			func(): _report_view = true; _rep_scroll_y = 0; build())
 		var back: Button = hud._text_button("กลับ", func(): _gear_view = false; build())
 		back.custom_minimum_size = Vector2(96, 30)
 		back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -168,18 +210,32 @@ func build() -> void:
 	gear.offset_bottom = 50
 	_root.add_child(gear)
 	# fullscreen (top left): hides the browser's address bar and tabs on phones and PCs
-	var fs: TextureButton = full_screen_button(hud)
+	var fs: TextureButton = full_screen_button(hud, func(): _fs_help = true; build())
 	fs.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	fs.offset_left = 4
 	fs.offset_top = 4
 	fs.visible = not preload("res://scripts/hud.gd").phone_app()      # the installed app on a phone already has the whole screen
 	_root.add_child(fs)
 
-## a round generated button that turns fullscreen on/off (shared with the in-game settings)
-static func full_screen_button(hud) -> TextureButton:
-	var b: TextureButton = hud._icon_button("fullscreen", toggle_full_screen)
+## a round generated button that turns fullscreen on/off. A browser that has no fullscreen for pages (an iPhone)
+## gets the way that works there instead (the game's own button at the top does the same: hud.full_screen_pressed)
+static func full_screen_button(hud, show_help: Callable) -> TextureButton:
+	var b: TextureButton = hud._icon_button("fullscreen", func(): hud.full_screen_pressed(show_help))
 	b.tooltip_text = "เต็มจอ"
 	return b
+
+## this browser can show the page fullscreen. Not an iPhone (Safari there has no fullscreen for pages), nor a
+## built-in browser that turned it off (some in-app browsers); the downloaded game always can
+static func can_full_screen() -> bool:
+	if not OS.has_feature("web"):
+		return true
+	return str(JavaScriptBridge.eval("""(function(){var d=document,e=d.documentElement;
+		return (d.fullscreenEnabled||d.webkitFullscreenEnabled)&&(e.requestFullscreen||e.webkitRequestFullscreen)?'y':''})()""", true)) == "y"
+
+static func is_full_screen() -> bool:
+	if OS.has_feature("web"):
+		return str(JavaScriptBridge.eval("(document.fullscreenElement||document.webkitFullscreenElement)?'y':''", true)) == "y"
+	return DisplayServer.window_get_mode() in [DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]
 
 static func toggle_full_screen() -> void:
 	if OS.has_feature("web"):

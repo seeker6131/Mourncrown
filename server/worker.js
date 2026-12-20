@@ -191,6 +191,163 @@ async function addLog(env, kind, msg, ctx, accountId, src) {
   }
 }
 
+// ---------------------------------------------------------------- bug reports from players
+// The report window in the game (settings > แจ้งปัญหา): a kind, what happened in the player's words, up to 3 pictures
+// (the game's screen or a photo from the device) and what the game knew at that moment (version, device, screen, zone,
+// position, the last messages and errors). Only the team sees them (/api/admin/report*). Pictures must really be
+// JPEG / PNG / WebP (their first bytes are checked) and are served back with that type only. Kept 90 days, pictures
+// of the newest 400 reports. Floods: 6 an hour from one player or one connection, and strangers (not signed in)
+// stop once there are 300 in a day.
+const REPORT_CATS = ['bug', 'stuck', 'display', 'money', 'other'];
+const REPORT_STATUS = ['new', 'fixing', 'done', 'wontfix'];
+const REPORT_IMGS = 3, REPORT_IMG_B64 = 960000, REPORT_BODY = 3200000;
+// what reports may take of the database, so a flood can never fill it (the game's saves live there too): the pictures
+// of the newest reports up to REPORT_PIC_BUDGET characters in all (older reports keep their words, not their
+// pictures), at most REPORT_KEEP reports, and at most REPORT_HOUR_ALL new reports an hour from everyone together
+const REPORT_PIC_BUDGET = 150e6, REPORT_KEEP = 5000, REPORT_HOUR_ALL = 200;
+
+function imageMime(b) {
+  if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
+  if (b.length > 8 && [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every((v, i) => b[i] === v)) return 'image/png';
+  if (b.length > 12 && String.fromCharCode(...b.slice(0, 4)) === 'RIFF' && String.fromCharCode(...b.slice(8, 12)) === 'WEBP') return 'image/webp';
+  return '';
+}
+function b64bytes(s) {
+  if (typeof s !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(s)) return null;
+  try {
+    const bin = atob(s);
+    const u = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    return u;
+  } catch (e) { return null; }
+}
+
+async function postReport(req, env, url) {
+  if (Number(req.headers.get('content-length') || 0) > REPORT_BODY) return json({ error: 'big' }, 413);
+  const raw = await req.text();
+  if (raw.length > REPORT_BODY) return json({ error: 'big' }, 413);
+  let body;
+  try { body = JSON.parse(raw); } catch (e) { return json({ error: 'json' }, 400); }
+  if (!body || typeof body !== 'object') return json({ error: 'json' }, 400);
+  const msg = clip(body.msg, 2000).trim();
+  if (msg.length < 4) return json({ error: 'msg' }, 400);
+  const cat = REPORT_CATS.includes(body.cat) ? body.cat : 'other';
+  const imgs = Array.isArray(body.imgs) ? body.imgs : [];
+  if (imgs.length > REPORT_IMGS) return json({ error: 'imgs' }, 400);
+  const pics = [];
+  for (const s of imgs) {
+    if (typeof s !== 'string' || s.length > REPORT_IMG_B64) return json({ error: 'img_big' }, 413);
+    const mime = imageMime(b64bytes(s) || []);
+    if (!mime) return json({ error: 'img' }, 400);
+    pics.push({ mime, data: s });
+  }
+  const who = await account(env, req, url);
+  const now = Date.now();
+  const src = await sha256('report:' + (req.headers.get('cf-connecting-ip') || '') + ':' + new Date(now).toISOString().slice(0, 10));
+  const recent = await env.DB.prepare('SELECT COUNT(*) AS n FROM reports WHERE at > ? AND (src = ? OR account = ?)').bind(now - 3600e3, src, who ? who.id : -1).first();
+  if (recent && recent.n >= 6) return json({ error: 'busy' }, 429);
+  if (!who) {
+    const day = await env.DB.prepare('SELECT COUNT(*) AS n FROM reports WHERE at > ?').bind(now - 864e5).first();
+    if (day && day.n >= 300) return json({ error: 'busy' }, 429);
+  }
+  const hour = await env.DB.prepare('SELECT COUNT(*) AS n FROM reports WHERE at > ?').bind(now - 3600e3).first();
+  if (hour && hour.n >= REPORT_HOUR_ALL) return json({ error: 'busy' }, 429);
+  // what the game sent about itself, and what the server sees (the browser, the kind of device)
+  const ctx = body.ctx && typeof body.ctx === 'object' && !Array.isArray(body.ctx) ? body.ctx : {};
+  ctx.ua = clip(req.headers.get('user-agent'), 300);
+  ctx.platform = platformOf(req);
+  let ctxs = JSON.stringify(ctx);
+  if (ctxs.length > 12000) ctxs = JSON.stringify({ cut: ctxs.slice(0, 10000), ua: ctx.ua, platform: ctx.platform });
+  const r = await env.DB.prepare('INSERT INTO reports (at, account, src, cat, msg, ctx, imgs, status, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id')
+    .bind(now, who ? who.id : null, src, cat, msg, ctxs, pics.length, 'new', now).first();
+  try {
+    for (let i = 0; i < pics.length; i++) {
+      await env.DB.prepare('INSERT INTO report_imgs (report, n, mime, size, data) VALUES (?, ?, ?, ?, ?)').bind(r.id, i, pics[i].mime, pics[i].data.length, pics[i].data).run();
+    }
+  } catch (e) {
+    await env.DB.prepare('DELETE FROM report_imgs WHERE report = ?').bind(r.id).run();
+    await env.DB.prepare('DELETE FROM reports WHERE id = ?').bind(r.id).run();
+    throw e;
+  }
+  if (pics.length || Math.random() < 0.05) await trimReports(env);
+  return json({ ok: true, id: r.id });
+}
+
+async function trimReports(env) {
+  const DB = env.DB;
+  const old = Date.now() - 90 * 864e5;
+  await DB.prepare('DELETE FROM report_imgs WHERE report IN (SELECT id FROM reports WHERE at < ?)').bind(old).run();
+  await DB.prepare('DELETE FROM reports WHERE at < ?').bind(old).run();
+  const keep = await DB.prepare('SELECT MIN(id) AS id FROM (SELECT id FROM reports ORDER BY id DESC LIMIT ?)').bind(REPORT_KEEP).first();
+  if (keep && keep.id) {
+    await DB.prepare('DELETE FROM report_imgs WHERE report < ?').bind(keep.id).run();
+    await DB.prepare('DELETE FROM reports WHERE id < ?').bind(keep.id).run();
+  }
+  // the newest report whose pictures, added to all newer ones, go over the budget: it and older ones lose theirs
+  const cut = await DB.prepare('SELECT MAX(report) AS id FROM (SELECT report, SUM(size) OVER (ORDER BY report DESC) AS run FROM report_imgs) WHERE run > ?')
+    .bind(REPORT_PIC_BUDGET).first();
+  if (cut && cut.id) {
+    await DB.prepare('DELETE FROM report_imgs WHERE report <= ?').bind(cut.id).run();
+    await DB.prepare('UPDATE reports SET imgs = 0 WHERE id <= ? AND imgs > 0').bind(cut.id).run();
+  }
+}
+
+// the team's side: the list, one report in full (with what was logged for that player around then), its pictures,
+// and its status and notes
+async function reportsAdmin(req, env, url, acc, p) {
+  const DB = env.DB;
+  if (p === '/api/admin/reports' && req.method === 'GET') {
+    const st = REPORT_STATUS.includes(url.searchParams.get('status')) ? url.searchParams.get('status') : '';
+    const q = clip(url.searchParams.get('q'), 40).trim().toLowerCase();
+    const rows = (await DB.prepare(
+      `SELECT r.id, r.at, r.account, r.cat, substr(r.msg, 1, 300) AS msg, r.imgs, r.status, r.updated, a.name,
+              json_extract(r.ctx, '$.game.zone') AS zone, json_extract(r.ctx, '$.game.started') AS started, json_extract(r.ctx, '$.ver') AS ver, json_extract(r.ctx, '$.platform') AS platform,
+              json_extract(r.ctx, '$.ua') AS ua, (SELECT COUNT(*) FROM logs l WHERE l.account = r.account AND l.at BETWEEN r.at - 3600000 AND r.at + 600000) AS near
+       FROM reports r LEFT JOIN accounts a ON a.id = r.account
+       WHERE (? = '' OR r.status = ?) AND (? = '' OR lower(r.msg) LIKE ? OR lower(a.name) LIKE ? OR CAST(r.id AS TEXT) = ? OR CAST(r.account AS TEXT) = ?)
+       ORDER BY r.id DESC LIMIT 200`).bind(st, st, q, '%' + q + '%', '%' + q + '%', q.replace('#', ''), q.replace('#', '')).all()).results;
+    const counts = (await DB.prepare('SELECT status, COUNT(*) AS n FROM reports GROUP BY status').all()).results;
+    return json({ reports: rows, counts: Object.fromEntries(counts.map(c => [c.status, c.n])) });
+  }
+  if (p === '/api/admin/report' && req.method === 'GET') {
+    const id = Number(url.searchParams.get('id')) || 0;
+    const r = await DB.prepare('SELECT r.id, r.at, r.account, r.cat, r.msg, r.ctx, r.imgs, r.status, r.note, r.updated, a.name, h.name AS handler FROM reports r LEFT JOIN accounts a ON a.id = r.account LEFT JOIN accounts h ON h.id = r.handler WHERE r.id = ?').bind(id).first();
+    if (!r) return json({ error: 'none' }, 404);
+    const near = r.account ? (await DB.prepare('SELECT id, at, kind, msg, ctx FROM logs WHERE account = ? AND at BETWEEN ? AND ? ORDER BY at DESC LIMIT 40')
+      .bind(r.account, r.at - 3600e3, r.at + 600e3).all()).results : [];
+    const others = r.account ? (await DB.prepare('SELECT id, at, cat, status, substr(msg, 1, 120) AS msg FROM reports WHERE account = ? AND id != ? ORDER BY id DESC LIMIT 10')
+      .bind(r.account, id).all()).results : [];
+    const pics = (await DB.prepare('SELECT n, mime, LENGTH(data) AS b64 FROM report_imgs WHERE report = ? ORDER BY n').bind(id).all()).results;
+    const st = r.account ? await DB.prepare('SELECT data FROM gstate WHERE account = ?').bind(r.account).first() : null;
+    return json({ report: r, near, others, pics, now_state: st ? summary(JSON.parse(st.data)) : null });
+  }
+  if (p === '/api/admin/report_img' && req.method === 'GET') {
+    const row = await DB.prepare('SELECT mime, data FROM report_imgs WHERE report = ? AND n = ?')
+      .bind(Number(url.searchParams.get('id')) || 0, Number(url.searchParams.get('n')) || 0).first();
+    const b = row && b64bytes(row.data);
+    if (!b || imageMime(b) !== row.mime) return json({ error: 'none' }, 404);
+    return new Response(b, { headers: { 'content-type': row.mime, 'cache-control': 'private, max-age=86400', 'x-content-type-options': 'nosniff',
+      'content-security-policy': "default-src 'none'; sandbox" } });
+  }
+  if (p === '/api/admin/report' && req.method === 'POST') {
+    const body = await req.json().catch(() => ({}));
+    const id = Number(body.id) || 0;
+    if (!(await DB.prepare('SELECT 1 AS x FROM reports WHERE id = ?').bind(id).first())) return json({ error: 'none' }, 404);
+    if (body.delete) {
+      await DB.prepare('DELETE FROM report_imgs WHERE report = ?').bind(id).run();
+      await DB.prepare('DELETE FROM reports WHERE id = ?').bind(id).run();
+      return json({ ok: true });
+    }
+    const status = REPORT_STATUS.includes(body.status) ? body.status : null;
+    const note = typeof body.note === 'string' ? clip(body.note, 2000) : null;
+    if (status === null && note === null) return json({ error: 'nothing' }, 400);
+    await DB.prepare('UPDATE reports SET status = COALESCE(?, status), note = COALESCE(?, note), updated = ?, handler = ? WHERE id = ?')
+      .bind(status, note, Date.now(), acc.id, id).run();
+    return json({ ok: true });
+  }
+  return null;
+}
+
 // ---------------------------------------------------------------- closed beta whitelist
 // While the gate is on, only developer accounts and whitelisted accounts can play (every game call and the
 // zone sockets are refused for anyone else). A Google address can be invited before its account exists.
@@ -254,6 +411,10 @@ async function adminApi(req, env, url, acc) {
   const p = url.pathname;
   const DB = env.DB;
   const now = Date.now();
+  if (p.startsWith('/api/admin/report')) {
+    const r = await reportsAdmin(req, env, url, acc, p);
+    if (r) return r;
+  }
   if (p === '/api/admin/overview') {
     const t0 = Date.now();
     const one = async (sql, ...b) => (await DB.prepare(sql).bind(...b).first()) || {};
@@ -267,6 +428,7 @@ async function adminApi(req, env, url, acc) {
     const devs = await one('SELECT COUNT(*) AS n FROM devs');
     const sessions = await one('SELECT COUNT(*) AS n FROM sessions WHERE expires > ?', now);
     const logs = (await DB.prepare('SELECT kind, COUNT(*) AS n FROM logs WHERE at > ? GROUP BY kind').bind(now - 864e5).all()).results;
+    const reps = await one("SELECT SUM(at > ?) AS day, SUM(status = 'new') AS fresh, SUM(status = 'fixing') AS fixing FROM reports", now - 864e5);
     const days = (await DB.prepare("SELECT CAST((created - ?) / 86400000 AS INTEGER) AS d, COUNT(*) AS n FROM accounts WHERE created > ? GROUP BY d").bind(now - 14 * 864e5, now - 14 * 864e5).all()).results;
     const t1 = Date.now();
     const kvOk = !!(await env.WEB.get('index.html', 'stream').then(s => { if (s) s.cancel(); return s; }));
@@ -276,6 +438,7 @@ async function adminApi(req, env, url, acc) {
       accounts: accounts.n || 0, named: accounts.named || 0, active24: active24.n || 0, active7: active7.n || 0, new24: new24.n || 0,
       saves: saves.n || 0, save_bytes: saves.bytes || 0, coins_all: money.coins || 0, gold_all: money.gold || 0, jailed: money.jailed || 0, devs: devs.n || 0, sessions: sessions.n || 0,
       logs24: Object.fromEntries(logs.map(r => [r.kind, r.n])), signups14: days,
+      reports24: reps.day || 0, reports_new: reps.fresh || 0, reports_fixing: reps.fixing || 0,
       zones: zones.map(z => ({ zone: z.zone, players: z.players, error: z.error })) });
   }
   if (p === '/api/admin/players') {
@@ -817,6 +980,9 @@ async function api(req, env, url) {
     return json({ ok: true });
   }
 
+  // a bug report: also from a player who cannot sign in (that may be the bug), with tighter limits then
+  if (p === '/api/report' && req.method === 'POST') return postReport(req, env, url);
+
   const acc = await account(env, req, url);
   if (!acc) return json({ error: 'auth' }, 401);
   if (p.startsWith('/api/admin/')) {
@@ -837,6 +1003,12 @@ async function api(req, env, url) {
     const gl = await env.DB.prepare('SELECT 1 AS g FROM glinks WHERE account = ?').bind(acc.id).first();
     return json({ error: 'whitelist', id: acc.id, applied: !!ap, google: !!gl, apply_open: await applyOpen(env),
       approved: acc.waiting, open_at: acc.open_at }, 403);
+  }
+
+  // the player's own last reports and how far the team got with each
+  if (p === '/api/report/mine' && req.method === 'GET') {
+    const rows = (await env.DB.prepare('SELECT id, at, cat, status, substr(msg, 1, 60) AS msg FROM reports WHERE account = ? ORDER BY id DESC LIMIT 5').bind(acc.id).all()).results;
+    return json({ reports: rows });
   }
 
   if (p === '/api/me' && req.method === 'GET') {

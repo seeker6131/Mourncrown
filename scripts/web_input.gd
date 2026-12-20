@@ -11,7 +11,8 @@ static func available() -> bool:
 
 ## open the box; on_text(text) is called when the player sends. keep = stay open for the next line (chat).
 ## enter_closes (the town chat): on a PC the Enter key sends and hands the keys back to the game (see web_head.html)
-static func ask(value: String, max_len: int, ok_text: String, hint: String, keep: bool, on_text: Callable, enter_closes := false) -> void:
+## multi (a bug report): several lines, Enter starts a new line and the button sends
+static func ask(value: String, max_len: int, ok_text: String, hint: String, keep: bool, on_text: Callable, enter_closes := false, multi := false) -> void:
 	var js: JavaScriptObject = JavaScriptBridge.get_interface("clInput")
 	_cb = JavaScriptBridge.create_callback(func(args: Array) -> void: on_text.call(str(args[0])))
 	var o: JavaScriptObject = JavaScriptBridge.create_object("Object")
@@ -21,6 +22,7 @@ static func ask(value: String, max_len: int, ok_text: String, hint: String, keep
 	o.hint = hint
 	o.keep = keep
 	o.enterCloses = enter_closes
+	o.multi = multi
 	_let_go_keys()
 	js.open(o, _cb)
 
@@ -69,17 +71,73 @@ static func attach(le: LineEdit, key := "") -> void:
 			le.accept_event()
 			ask(le.text, le.max_length, "ตกลง", le.placeholder_text, false, func(t: String) -> void: fill(id, key, t)))
 
+## a TextEdit (several lines: a bug report) filled the same way, through the page's box in its several-lines form
+static func attach_area(te: TextEdit, max_len: int, key := "") -> void:
+	if key != "":
+		te.set_meta("web_key", key)
+	if not OS.has_feature("web"):
+		return
+	te.focus_mode = Control.FOCUS_NONE
+	te.virtual_keyboard_enabled = false
+	te.context_menu_enabled = false
+	var id := te.get_instance_id()
+	te.gui_input.connect(func(e: InputEvent) -> void:
+		if not (e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT):
+			return
+		if e.pressed:
+			te.set_meta("web_down", e.global_position)
+			return
+		# a finger that went down here and slid the list (the box is big in its window) did not mean to type
+		var down: Vector2 = te.get_meta("web_down", e.global_position)
+		if down.distance_to(e.global_position) > 14.0 or not available():
+			return
+		te.accept_event()
+		ask(te.text, max_len, "ตกลง", te.placeholder_text, false, func(t: String) -> void: fill(id, key, t), false, true))
+
 ## the typed text into the field it was typed for, or (built again meanwhile) the field with the same key
 static func fill(id: int, key: String, t: String) -> void:
-	var le := instance_from_id(id) as LineEdit
+	var le := instance_from_id(id) as Control
 	if key != "" and (le == null or going(le)):   # gone, or going this frame (its window is being built again)
-		for n in (Engine.get_main_loop() as SceneTree).root.find_children("*", "LineEdit", true, false):
-			if n.get_meta("web_key", "") == key and not going(n):
+		for n in (Engine.get_main_loop() as SceneTree).root.find_children("*", "Control", true, false):
+			if (n is LineEdit or n is TextEdit) and n.get_meta("web_key", "") == key and not going(n):
 				le = n
 				break
-	if le:
+	if le is LineEdit:
 		le.text = t
 		le.text_changed.emit(t)
+	elif le is TextEdit:
+		le.text = t
+		le.text_changed.emit()
+
+# ---------------------------------------------------------------- a picture from the device (bug reports)
+static var _pick_cb: JavaScriptObject
+
+## the browser can hand over a picture from the device (window.clPickImage in server/web_head.html)
+static func can_pick_image() -> bool:
+	return OS.has_feature("web") and JavaScriptBridge.get_interface("clPickImage") != null
+
+## the picker (from a tap: the browser allows it only then); on_picture(base64 JPEG) once picked, "" if it could not
+## be read. A cancelled picker never answers
+static func pick_image(on_picture: Callable) -> void:
+	if not can_pick_image():
+		return
+	_pick_cb = JavaScriptBridge.create_callback(func(args: Array) -> void: on_picture.call(str(args[0]) if args.size() > 0 and args[0] != null else ""))
+	JavaScriptBridge.get_interface("clPickImage").open(_pick_cb)
+
+static func close_pick() -> void:
+	if can_pick_image():
+		JavaScriptBridge.get_interface("clPickImage").close()
+
+## what the page knows that the game does not: the game's version, the browser window, the screen's pixel ratio,
+## and the last errors of this visit (seconds ago, text). {} outside the browser
+static func page_info() -> Dictionary:
+	if not OS.has_feature("web"):
+		return {}
+	var s = JavaScriptBridge.eval("""JSON.stringify({ver: window.CL_VERSION || '', css: [innerWidth, innerHeight], dpr: devicePixelRatio || 1,
+		screen: [screen.width, screen.height], lang: navigator.language || '', online: navigator.onLine,
+		mem: navigator.deviceMemory || 0, errs: (window.clErrs || []).map(e => [Math.round((Date.now() - e[0]) / 1000), e[1]])})""", true)
+	var d = JSON.parse_string(str(s)) if s != null else null
+	return d if d is Dictionary else {}
 
 ## the node, or a window it sits in, is to be freed at the end of this frame
 static func going(n: Node) -> bool:

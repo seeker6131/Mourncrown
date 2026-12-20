@@ -8373,6 +8373,19 @@
       }
     },
     {
+      "id": "ui_glyph_fullscreen_normal",
+      "source": "pixellab",
+      "size": [
+        24,
+        24
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/ui/ui_glyph_fullscreen_normal.png"
+        }
+      }
+    },
+    {
       "id": "ui_glyph_harvest_normal",
       "source": "pixellab",
       "size": [

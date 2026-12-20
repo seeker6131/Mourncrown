@@ -98,11 +98,11 @@ window.mcLogin = { state: '', cred: '', show(clientId, linking) {
     box.id = 'mc-login';
     box.style.cssText = 'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(26,20,35,.6);z-index:99';
     const p = document.createElement('div');
-    p.style.cssText = 'background:#fff5ea;border:3px solid #7fd6c0;border-radius:14px;padding:18px 22px;display:flex;flex-direction:column;gap:12px;align-items:center;font:16px sans-serif;color:#3a3040';
+    p.style.cssText = 'background:rgba(255,245,234,.99);border:3px solid #7fd6c0;border-radius:14px;padding:18px 22px;display:flex;flex-direction:column;gap:12px;align-items:center;font:16px sans-serif;color:#3a3040';
     const t = document.createElement('div'); t.textContent = 'เข้าสู่ระบบ Life City';
     const b = document.createElement('div'); b.id = 'mc-gbtn';
     const c = document.createElement('button'); c.textContent = 'ยกเลิก';
-    c.style.cssText = 'font:14px sans-serif;padding:4px 14px;border-radius:8px;border:2px solid #c8b8c8;background:#fff';
+    c.style.cssText = 'font:14px sans-serif;padding:4px 14px;border-radius:8px;border:2px solid #c8b8c8;background:rgba(255,255,255,.99)';
     c.onclick = () => { box.remove(); mcLogin.state = 'cancel'; };
     p.append(t, b, c); box.append(p); document.body.append(box);
   }
@@ -252,10 +252,14 @@ document.addEventListener('DOMContentLoaded', () => {
 // errors in the game page go to the team's back office (/admin): deduplicated, at most 15 per visit
 (() => {
   const seen = new Set(); let sent = 0;
+  window.clErrs = [];     // the last errors of this visit (time, text): a bug report sends them along
   const send = (msg) => {
     msg = String(msg || '').slice(0, 800);
-    if (!msg || seen.has(msg) || sent >= 15) return;
+    if (!msg) return;
     if (/favicon|ResizeObserver loop|gsi\/|accounts\.google|run dependencies|^dependency:|^\(end of list\)|Failed to save IDB|^Script error\.?$/i.test(msg.trim())) return;   // browser / loader noise, not the game
+    window.clErrs.push([Date.now(), msg.slice(0, 300)]);
+    if (window.clErrs.length > 12) window.clErrs.shift();
+    if (seen.has(msg) || sent >= 15) return;
     seen.add(msg); sent++;
     const tok = localStorage.getItem('mc_token') || '';
     fetch('/api/log', { method: 'POST', headers: Object.assign({ 'content-type': 'application/json' }, tok ? { authorization: 'Bearer ' + tok } : {}),
@@ -265,6 +269,71 @@ document.addEventListener('DOMContentLoaded', () => {
   console.error = (...a) => { ce(...a); try { send(a.map(x => x && x.stack ? x.stack : String(x)).join(' ')); } catch (e) {} };
   addEventListener('error', e => send((e.message || 'error') + (e.filename ? ' @ ' + e.filename.split('/').pop() + ':' + e.lineno : '')));
   addEventListener('unhandledrejection', e => send('promise: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason)));
+})();
+</script>
+<style>
+/* a picture from the device for a bug report: the bar at the top holds the browser's own picker button (an iPhone
+   opens its picker only from a real tap on it); other browsers open the picker straight away as well */
+#cl-pick { position: fixed; z-index: 61; left: 50%; top: calc(6px + env(safe-area-inset-top, 0px)); transform: translateX(-50%);
+  display: none; align-items: center; gap: 8px; box-sizing: border-box; max-width: 94vw;
+  border: 14px solid transparent; border-image: url(cl_panel.png) 14 fill stretch; image-rendering: pixelated;
+  font: 700 16px/1.3 'CLB', 'Noto Sans Thai', system-ui, sans-serif; color: #3a3040; }
+#cl-pick.on { display: flex; }
+#cl-pick label, #cl-pick button { font: inherit; color: #1f3d36; white-space: nowrap; cursor: pointer; background: none; padding: 1px 8px;
+  border-style: solid; border-width: 10px 10px 12px; border-color: transparent; border-image: url(cl_btn.png) 10 10 12 10 fill stretch; touch-action: manipulation; }
+#cl-pick label:active, #cl-pick button:active { border-image-source: url(cl_btn_down.png); }
+#cl-pick button { color: #a8304a; padding: 1px 6px; }
+#cl-pick input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+#cl-pick span { font-weight: 400; font-size: 14px; }
+</style>
+<script>
+// window.clPickImage.open(cb): the player picks a picture on the device (or takes one); it is made at most 1280 px on
+// its long side and turned into a JPEG under ~650 KB, cb(base64) ('' if it could not be read). close() drops the bar.
+(() => {
+  let bar, inp, note, cb = null;
+  const hide = () => { if (bar) bar.classList.remove('on'); };
+  const done = s => { const f = cb; cb = null; hide(); if (f) f(s || ''); };
+  const read = file => {
+    if (!file) return;
+    note.textContent = 'กำลังเปิดรูป...';
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const k = Math.min(1, 1280 / Math.max(img.naturalWidth, img.naturalHeight));
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+        const g = c.getContext('2d');
+        g.fillStyle = '#ffffff'; g.fillRect(0, 0, c.width, c.height);      // a see-through PNG gets a white back
+        g.drawImage(img, 0, 0, c.width, c.height);
+        let q = 0.82, d = c.toDataURL('image/jpeg', q);
+        while (d.length > 880000 && q > 0.35) { q -= 0.15; d = c.toDataURL('image/jpeg', q); }
+        URL.revokeObjectURL(url);
+        done(d.startsWith('data:image/jpeg') ? d.slice(d.indexOf(',') + 1) : '');
+      } catch (e) { URL.revokeObjectURL(url); done(''); }
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); done(''); };
+    img.src = url;
+  };
+  const make = () => {
+    bar = document.createElement('div'); bar.id = 'cl-pick';
+    inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.id = 'cl-pick-file';
+    inp.onchange = () => { const f = inp.files && inp.files[0]; inp.value = ''; read(f); };
+    inp.addEventListener('cancel', () => { if (!note.textContent) hide(); });
+    const lab = document.createElement('label'); lab.htmlFor = 'cl-pick-file'; lab.textContent = 'เลือกรูปจากเครื่อง';
+    note = document.createElement('span');
+    const x = document.createElement('button'); x.textContent = '✕'; x.setAttribute('aria-label', 'ปิด'); x.onclick = () => { cb = null; hide(); };
+    bar.append(inp, lab, note, x); document.body.append(bar);
+  };
+  window.clPickImage = {
+    open(f) {
+      if (!bar) make();
+      cb = f; note.textContent = ''; bar.classList.add('on');
+      try { inp.click(); } catch (e) {}       // straight to the picker where the browser allows it from here
+    },
+    close() { cb = null; hide(); },
+    isOpen: () => !!bar && bar.classList.contains('on'),
+  };
 })();
 </script>
 <script>
@@ -354,22 +423,32 @@ addEventListener('webglcontextlost', e => {
   border: 14px solid transparent; border-image: url(cl_panel.png) 14 fill stretch; image-rendering: pixelated;
   font: 700 16px/1.3 'CLB', 'Noto Sans Thai', system-ui, sans-serif; color: #3a3040; }
 #cl-type.on { display: flex; }
+/* boxes over the game are never fully opaque (.99): Chrome skips drawing the game under an opaque box and, for the
+   game's upside-down canvas, skips the wrong strip, which then shows as a hole at the mirrored place */
 #cl-type input { flex: 1; min-width: 0; font: 400 16px/1.4 'Noto Sans Thai', system-ui, sans-serif; color: #3a3040;
-  background: #fff8f2; border: 2px solid #e6a8bd; border-radius: 8px; padding: 6px 8px; outline: none;
+  background: rgba(255, 248, 242, .99); border: 2px solid #e6a8bd; border-radius: 8px; padding: 6px 8px; outline: none;
   -webkit-user-select: text; user-select: text; touch-action: manipulation; }
-#cl-type input:focus { border-color: #d9608c; }
+#cl-type input:focus, #cl-type textarea:focus { border-color: #d9608c; }
+#cl-type input::placeholder, #cl-type textarea::placeholder { color: #a3949f; }
+#cl-type textarea { flex: 1; min-width: 0; height: 7.2em; resize: none; font: 400 16px/1.4 'Noto Sans Thai', system-ui, sans-serif; color: #3a3040;
+  background: rgba(255, 248, 242, .99); border: 2px solid #e6a8bd; border-radius: 8px; padding: 6px 8px; outline: none; box-sizing: border-box;
+  -webkit-user-select: text; user-select: text; touch-action: manipulation; }
+#cl-type.multi { align-items: flex-end; }
+#cl-type .n { position: absolute; right: 4px; bottom: -14px; font: 400 11px/1 'Noto Sans Thai', system-ui, sans-serif; color: #8a7a8e; }
+#cl-type.multi .n { top: 2px; bottom: auto; right: 6px; font-size: 12px; }
 #cl-type button { font: inherit; color: #1f3d36; white-space: nowrap; cursor: pointer; background: none; padding: 1px 8px;
   border-style: solid; border-width: 10px 10px 12px; border-color: transparent; border-image: url(cl_btn.png) 10 10 12 10 fill stretch; touch-action: manipulation; }
 #cl-type button:active { border-image-source: url(cl_btn_down.png); }
 #cl-type .x { color: #a8304a; padding: 1px 6px; }
 </style>
 <script>
-// window.clInput.open({value, max, ok, hint, keep, enterCloses}, cb): cb(text) on send; keep = stay open after
+// window.clInput.open({value, max, ok, hint, keep, enterCloses, multi}, cb): cb(text) on send; keep = stay open after
 // sending (chat). enterCloses (the town chat): on a PC (a mouse, no touch screen) the Enter key sends and gives the
 // keys back to the game, as in other online games (WASD / arrows walk again; Enter opens the box for the next line);
-// on a phone or tablet the box stays up with its keyboard for the next line
+// on a phone or tablet the box stays up with its keyboard for the next line. multi (a bug report): several lines,
+// Enter starts a new line, the button (or Ctrl / Cmd + Enter) sends
 (() => {
-  let box, inp, ok, cb = null, keep = false, enterCloses = false;
+  let box, inp, one, area, ok, cnt, cb = null, keep = false, enterCloses = false, multi = false;
   const pc = () => !!(window.matchMedia && matchMedia('(pointer: fine)').matches);
   const place = () => {
     const vv = window.visualViewport;
@@ -377,24 +456,39 @@ addEventListener('webglcontextlost', e => {
   };
   const close = () => { if (!box) return; box.classList.remove('on'); inp.blur(); cb = null;
     const c = document.getElementById('canvas'); if (c) c.focus(); };
-  const send = (byKey) => { const t = inp.value.trim(); const f = cb; if (t && f) f(t);
+  const send = (byKey) => { const t = multi ? inp.value.replace(/[ \t]+$/gm, '').trim() : inp.value.trim(); const f = cb; if (t && f) f(t);
     if (keep && !(byKey === true && enterCloses && pc())) { inp.value = ''; inp.focus(); } else close(); };
+  const count = () => { cnt.textContent = multi ? inp.value.length + '/' + inp.maxLength : ''; };
+  const keys = el => {
+    el.addEventListener('keydown', e => {
+      e.stopPropagation();
+      if (e.key === 'Enter' && !e.isComposing && (!multi || e.ctrlKey || e.metaKey)) { e.preventDefault(); send(true); }
+      if (e.key === 'Escape') close();
+    });
+    el.addEventListener('keyup', e => e.stopPropagation());
+    el.addEventListener('input', count);
+  };
   const make = () => {
     box = document.createElement('div'); box.id = 'cl-type';
-    inp = document.createElement('input'); inp.type = 'text'; inp.enterKeyHint = 'send'; inp.autocomplete = 'off';
+    one = document.createElement('input'); one.type = 'text'; one.enterKeyHint = 'send'; one.autocomplete = 'off';
+    area = document.createElement('textarea'); area.rows = 4; area.autocomplete = 'off';
     ok = document.createElement('button'); ok.onclick = () => send(false);
     const x = document.createElement('button'); x.className = 'x'; x.textContent = '✕'; x.setAttribute('aria-label', 'ปิด'); x.onclick = close;
-    inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); send(true); } if (e.key === 'Escape') close(); });
-    inp.addEventListener('keyup', e => e.stopPropagation());
-    box.append(inp, ok, x); document.body.append(box);
+    cnt = document.createElement('span'); cnt.className = 'n';
+    keys(one); keys(area);
+    box.append(one, area, ok, x, cnt); document.body.append(box);
     if (window.visualViewport) { visualViewport.addEventListener('resize', place); visualViewport.addEventListener('scroll', place); }
   };
   window.clInput = {
     open(o, f) {
       if (!box) make();
-      o = o || {}; cb = f; keep = !!o.keep; enterCloses = !!o.enterCloses;
+      o = o || {}; cb = f; keep = !!o.keep; enterCloses = !!o.enterCloses; multi = !!o.multi;
+      inp = multi ? area : one;
+      one.style.display = multi ? 'none' : ''; area.style.display = multi ? '' : 'none';
+      box.classList.toggle('multi', multi);
       inp.value = o.value || ''; inp.maxLength = o.max || 60; inp.placeholder = o.hint || '';
       ok.textContent = o.ok || 'ส่ง';
+      count();
       box.classList.add('on'); place();
       inp.focus(); try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch (e) {}
     },

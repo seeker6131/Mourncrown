@@ -150,7 +150,16 @@ const server = http.createServer(async (req, res) => {
   if (req.url.startsWith('/admin/')) {     // the back office files straight from the repo
     try {
       const f = req.url.split('?')[0].replace(/^\/admin\//, '') || 'index.html';
-      const body = readFileSync(new URL('../server/admin/' + f, import.meta.url));
+      // its pictures and font come from the game's assets (as tools/deploy_cbt.py puts them up)
+      const ui = { coin: 'ui_icon_coin_normal', gold: 'ui_icon_gold_normal', map: 'ui_icon_map_normal', friends: 'ui_icon_friends_normal',
+        bag: 'ui_icon_bag_normal', settings: 'ui_icon_settings_normal', chat: 'ui_icon_chat_normal', emote: 'ui_icon_emote_normal',
+        id: 'ui_id_card_normal', panel: 'ui_panel_window_normal', btn: 'ui_button_mint_normal', btn_down: 'ui_button_mint_pressed', look: 'ui_glyph_look_normal' };
+      const fonts = { th400: 'thai-400', th700: 'thai-700', la400: 'latin-400', la700: 'latin-700' };
+      const m = f.match(/^img\/(\w+)\.(png|woff)$/);
+      const src = !m ? '../server/admin/' + f
+        : m[2] === 'woff' ? `../assets/fonts/noto-sans-thai-${fonts[m[1]]}-normal.woff`
+        : m[1].startsWith('zone_') ? `../assets/sprites/ui/zone_thumbs/zone_thumb_${m[1].slice(5)}.png` : `../assets/sprites/ui/${ui[m[1]]}.png`;
+      const body = readFileSync(new URL(src, import.meta.url));
       res.writeHead(200, { 'content-type': ADMIN_TYPES[f.split('.').pop()] || 'application/octet-stream' });
       res.end(body);
     } catch (e) { res.writeHead(404); res.end(); }

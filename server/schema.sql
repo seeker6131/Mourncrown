@@ -99,3 +99,14 @@ CREATE INDEX IF NOT EXISTS flike_week ON flike (week, other);
 CREATE INDEX IF NOT EXISTS flike_day ON flike (account, day);
 -- each finished week's fashion top 3 (rank 0 = the week was settled), written with the prize in one transaction
 CREATE TABLE IF NOT EXISTS fwin (week INTEGER NOT NULL, rank INTEGER NOT NULL, account INTEGER NOT NULL, likes INTEGER NOT NULL, prize INTEGER NOT NULL, PRIMARY KEY (week, rank));
+-- bug reports from players (the report window in the game): the kind, what happened in their words, what the game
+-- knew then (ctx, JSON: version, device, screen, zone, position, recent messages and errors) and the team's work on it
+CREATE TABLE IF NOT EXISTS reports (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, account INTEGER, src TEXT, cat TEXT NOT NULL,
+  msg TEXT NOT NULL, ctx TEXT, imgs INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'new', note TEXT, updated INTEGER, handler INTEGER);
+CREATE INDEX IF NOT EXISTS reports_status ON reports (status, id);
+CREATE INDEX IF NOT EXISTS reports_account ON reports (account, at);
+CREATE INDEX IF NOT EXISTS reports_src ON reports (src, at);
+-- a report's pictures (the game's screen or a photo from the device), base64, JPEG / PNG / WebP checked by their first bytes.
+-- size = the length of data, kept so the server can hold all pictures under a budget without reading them
+CREATE TABLE IF NOT EXISTS report_imgs (report INTEGER NOT NULL, n INTEGER NOT NULL, mime TEXT NOT NULL, size INTEGER NOT NULL DEFAULT 0, data TEXT NOT NULL,
+  PRIMARY KEY (report, n));

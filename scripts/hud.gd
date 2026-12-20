@@ -79,6 +79,7 @@ func _ready() -> void:
 	clock_lbl.offset_top = 4
 	clock_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	chrome.add_child(clock_lbl)
+	_build_full_screen()      # fullscreen (top right corner; the zone + clock sit just left of it)
 
 	# --- chat feed (left, above the chat box): every message heard, even when its bubble had no room ---
 	chat_feed = VBoxContainer.new()
@@ -207,6 +208,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_ox_process(delta)
+	_trail_add(_open_window_name())
 	_feed_clear_of_sign()
 	_meter_t += delta
 	if _meter_t >= 0.5:          # fullness drops slowly: twice a second is plenty
@@ -266,9 +268,13 @@ func _layout() -> void:
 	var fh: float = clock_lbl.get_theme_font("font").get_height(clock_lbl.get_theme_font_size("font_size"))
 	_place_under_meters()
 	_fit_bar()
-	_place_toast()
+	_full_screen_text()       # going in or out of fullscreen resizes the page: the button's word follows
+	_place_full_screen()
 	farm_bar.offset_top = maxf(fh * 2.0 + 10.0, meters_bottom() + TOP_GAP if portrait else 0.0)   # portrait: under the meters too
+	if fs_box.visible:        # and under the fullscreen button (the tools reach across to the right edge)
+		farm_bar.offset_top = maxf(farm_bar.offset_top, fs_box.position.y + fs_box.size.y + TOP_GAP)
 	farm_bar.offset_bottom = farm_bar.offset_top          # the box grows down from there (else it is pushed up over the clock)
+	_place_toast()
 	# the farm tools: as many per row as fit the screen width
 	if _farm_grid:
 		_farm_grid.columns = clampi(int((chrome.size.x - 12) / (TILE + 2)), 5, 10)
@@ -287,7 +293,7 @@ func _place_toast() -> void:
 	var inv := chrome.get_global_transform_with_canvas().affine_inverse()
 	var meters: Rect2 = inv * _meters_col.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, _meters_col.size)
 	var cover := [meters]
-	for c: Control in [guide_pill, jail_box, faint_box, farm_bar]:
+	for c: Control in [guide_pill, jail_box, faint_box, farm_bar, fs_box]:
 		if c and c.is_visible_in_tree():
 			cover.append(inv * c.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, c.size))
 	var cx := chrome.size.x / 2.0
@@ -310,6 +316,127 @@ func _place_toast() -> void:
 	toast_lbl.offset_right = w / 2.0
 	toast_lbl.offset_top = y
 
+# ---------------------------------------------------------------- fullscreen (top right)
+## the fullscreen button at the top: one tap, no trip to the settings. The tile (generated frame + generated glyph)
+## and the small word under it ("เต็มจอ"; "ย่อจอ" while the game has the whole screen) are one button, so a thumb
+## on either works. Not on a phone running the installed app: that already has the whole screen
+var fs_box: Button
+var _fs_tile: Panel
+var _fs_glyph: TextureRect
+var _fs_lbl: Label
+var _fs_up: StyleBoxTexture
+var _fs_down: StyleBoxTexture
+const FS_GLYPH := 24          # the glyph's size: the same as the icon bar's
+
+func _build_full_screen() -> void:
+	fs_box = Button.new()
+	fs_box.focus_mode = Control.FOCUS_NONE
+	fs_box.tooltip_text = "เต็มจอ"
+	for st in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+		fs_box.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	_fs_up = _tile_box(Color.WHITE, 0)
+	_fs_down = _tile_box(Color(0.86, 0.8, 0.86), 1)
+	_fs_tile = Panel.new()
+	_fs_tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fs_tile.size = Vector2(TILE, TILE)
+	_fs_tile.add_theme_stylebox_override("panel", _fs_up)
+	fs_box.add_child(_fs_tile)
+	_fs_glyph = TextureRect.new()
+	_fs_glyph.texture = Catalog.ui("ui_glyph_fullscreen_normal")
+	_fs_glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fs_glyph.position = Vector2(TILE - FS_GLYPH, TILE - FS_GLYPH) / 2.0
+	_fs_tile.add_child(_fs_glyph)
+	_fs_lbl = _outlined(Label.new(), 8, "#ffffff")
+	_fs_lbl.text = "เต็มจอ"
+	_fs_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_fs_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fs_box.add_child(_fs_lbl)
+	# held: the tile darkens a little and the glyph sinks a pixel, like the icon bar's tiles
+	fs_box.button_down.connect(func():
+		_fs_tile.add_theme_stylebox_override("panel", _fs_down)
+		_fs_glyph.position.y = (TILE - FS_GLYPH) / 2.0 + 1.0)
+	fs_box.button_up.connect(func():
+		_fs_tile.add_theme_stylebox_override("panel", _fs_up)
+		_fs_glyph.position.y = (TILE - FS_GLYPH) / 2.0)
+	fs_box.pressed.connect(full_screen_pressed)
+	fs_box.visible = not phone_app()
+	chrome.add_child(fs_box)
+
+## the button in the top right corner and the zone + clock just left of it. A narrow screen (a phone held upright
+## with the bigger UI or text sizes) where the zone + clock would then run into the money: the button goes under
+## them instead, and they keep the corner. Decided on the longest zone name and clock, so it never jumps about as
+## the minutes tick or the zone changes. True when the button moved
+func _place_full_screen() -> bool:
+	if not fs_box.visible:
+		clock_lbl.offset_right = -6
+		return false
+	var was := fs_box.position
+	var ls := _fs_lbl.get_combined_minimum_size()
+	var w := maxf(TILE, ls.x)
+	var h := TILE - 3.0 + ls.y          # the word tucks into the tile's bottom shadow a little
+	fs_box.custom_minimum_size = Vector2(w, h)
+	fs_box.size = Vector2(w, h)
+	_fs_tile.position = Vector2((w - TILE) / 2.0, 0.0)
+	_fs_lbl.position = Vector2((w - ls.x) / 2.0, TILE - 3.0)
+	_fs_lbl.size = ls
+	var font := clock_lbl.get_theme_font("font")
+	var fsz := clock_lbl.get_theme_font_size("font_size")
+	var cw := font.get_string_size("วันที่ 888  88:88", HORIZONTAL_ALIGNMENT_LEFT, -1, fsz).x
+	for z in main.ZONES.values():
+		cw = maxf(cw, font.get_string_size(str(z.name), HORIZONTAL_ALIGNMENT_LEFT, -1, fsz).x)
+	cw += 6.0                           # the text's outline on both sides
+	var money: Control = coin_lbl.get_parent()
+	var money_end := money.position.x + money.get_combined_minimum_size().x
+	var corner := chrome.size.x - 4.0 - w
+	if corner - 6.0 - cw >= money_end + 8.0:
+		fs_box.position = Vector2(corner, 2.0)
+		clock_lbl.offset_right = -(chrome.size.x - corner) - 6.0
+	else:
+		clock_lbl.offset_right = -6
+		fs_box.position = Vector2(corner, clock_lbl.offset_top + font.get_height(fsz) * 2.0 + 4.0)
+	return not fs_box.position.is_equal_approx(was)
+
+## the button's word follows whether the game has the whole screen (also after Esc or the phone's back button)
+func _full_screen_text() -> void:
+	var full := preload("res://scripts/start_screen.gd").is_full_screen()
+	_fs_lbl.text = "ย่อจอ" if full else "เต็มจอ"
+	fs_box.tooltip_text = "ออกจากเต็มจอ" if full else "เต็มจอ"
+
+## after a tap on the button (the page may not have resized, so _layout may not run by itself)
+func _sync_full_screen() -> void:
+	if not is_instance_valid(fs_box):
+		return
+	_full_screen_text()
+	if _place_full_screen():
+		_layout()
+
+## fullscreen on / off (the button at the top, the one in the settings, the start screen's). A browser with no
+## fullscreen for pages (an iPhone; some apps' built-in browsers) shows what works there instead: the game installed
+## as an app has the whole screen. `show_help` shows that somewhere else than a window (the start screen)
+func full_screen_pressed(show_help := Callable()) -> void:
+	var ss := preload("res://scripts/start_screen.gd")
+	if not ss.can_full_screen():
+		if show_help.is_valid():
+			show_help.call()
+		else:
+			open_sheet("เต็มจอ", build_full_screen_help)
+		return
+	ss.toggle_full_screen()
+	_sync_full_screen.call_deferred()
+	get_tree().create_timer(0.7).timeout.connect(_sync_full_screen)    # the browser can take a moment
+
+func build_full_screen_help(box: Control) -> void:
+	var st := install_state()
+	match st:
+		"ios":
+			_note(box, "iPhone เปิดเกมบนเว็บแบบเต็มจอไม่ได้\nติดตั้งเกมเป็นแอปแทน เปิดจากไอคอนแล้วเต็มจอเลย")
+		"ios_inapp", "android_inapp":
+			_note(box, "แอปที่เปิดอยู่ (เช่น LINE หรือ Facebook) เปิดเต็มจอไม่ได้")
+		_:
+			_note(box, "เบราว์เซอร์นี้เปิดเต็มจอไม่ได้\nลองเปิดเกมใน Chrome, Edge หรือ Safari")
+	if st != "none" and st != "app":
+		build_install_steps(box, st)
+
 ## the icon bar: every button on the screen whatever the UI size. A phone held upright with the biggest UI size is
 ## narrower than the bar (the chat button at its left end was cut off): then the bar is shrunk just enough to fit,
 ## from its bottom-right corner, and its buttons stay well over thumb size (36 x 1.5 x 0.88 = 47 px)
@@ -328,6 +455,8 @@ func typing() -> bool:
 func refresh_money() -> void:
 	coin_lbl.text = str(Game.coins)
 	_sync_top_meters()
+	if fs_box and _place_full_screen():     # more money, a longer row: the fullscreen button may have moved
+		_layout()
 
 # ---------------------------------------------------------------- fullness + aggression meters (top of the screen)
 const METER_W := 72
@@ -435,6 +564,9 @@ func _sync_top_meters() -> void:
 	_top_meters.aggro[1].add_theme_color_override("font_color", Color("#ff7b8a") if aggro >= 70.0 else Color.WHITE)
 
 func show_toast(t: String) -> void:
+	_toast_log.append([Time.get_ticks_msec(), t])
+	if _toast_log.size() > 20:
+		_toast_log.pop_front()
 	toast_lbl.text = t
 	toast_lbl.modulate.a = 1.0
 	_place_toast()
@@ -1659,33 +1791,435 @@ func _build_link_used(box: Control, used_name: String) -> void:
 	box.add_child(k)
 
 # ================================================================ bug report (goes to the team's back office)
-var _report_text := ""
+## kinds of problem: [what the server files it under, what the player reads]
+const REPORT_CATS := [["bug", "เกมทำงานผิด"], ["stuck", "ค้าง / หลุด / เข้าไม่ได้"], ["display", "ภาพ / ปุ่ม / ตัวหนังสือ"],
+	["money", "เงิน / ของหาย"], ["other", "อื่นๆ / อยากแนะนำ"]]
+const REPORT_STATUS_TH := {"new": "ทีมงานได้รับแล้ว", "fixing": "กำลังแก้", "done": "แก้แล้ว", "wontfix": "ปิดเรื่องแล้ว"}
+const REPORT_MAX := 1000        # letters the player can type (the server keeps up to 2000)
+const REPORT_PICS := 3          # pictures in one report (the server takes up to 3)
+const REPORT_SIDE := 1280       # a picture is sent no bigger than this on its long side
+const REPORT_JPG := 640000      # bytes: a picture is squeezed under this (the server takes up to 960000 base64 letters)
+# the draft outlives the window (closed by mistake, a shot being taken) and the HUD being built again (UI size)
+static var _rep_text := ""
+static var _rep_cat := ""
+static var _rep_imgs: Array[String] = []          # base64 JPEG, as sent
+static var _rep_thumbs: Array[Texture2D] = []     # the same pictures, small, for the form
+static var _rep_opened := 0                       # msec the form was first opened for this draft
+static var _rep_msg := ""                         # the form's own line about the last send (the start screen has no toasts)
+static var _rep_msg_ok := false
+var _rep_sending := false
+var _rep_mine: Array = []                         # the player's own last reports and how far the team got
+var _rep_mine_at := -1                            # msec they were loaded (-1 = not yet)
+var _rep_refresh := Callable()                    # builds the form again (the settings window, or the start screen)
+var _capture_bar: Control                         # "set up the screen, then take the shot"
+var _rep_show_pics := false        # the form comes back from a game shot showing its pictures, not its top
+static var _toast_log := []                       # [msec, text]: the last messages the player saw
+static var _trail := []                           # [msec, what]: the last windows and zones, for the team
+static var _trail_last := ""
 
-func _build_report(box: Control) -> void:
-	_note(box, "เล่าสั้นๆ ว่าเจออะไร อยู่ตรงไหน ทำอะไรอยู่ ทีมงานจะเห็นในระบบหลังบ้าน")
-	var e := LineEdit.new()
-	e.max_length = 200
-	e.placeholder_text = "เช่น เดินไปลานกลางเมืองแล้วตัวละครติดกำแพง"
-	e.text = _report_text
-	e.custom_minimum_size = Vector2(260, 24)
-	e.text_changed.connect(func(t): _report_text = t)
-	WebInput.attach(e, "report")
+func open_report() -> void:
+	if is_instance_valid(_capture_bar):
+		_capture_bar.queue_free()
+	_capture_bar = null
+	open_sheet("แจ้งปัญหา / เจอบัค", func(b: Control): build_report(b, refresh_sheet))
+
+## the report form: what kind of problem, what happened (several lines), up to 3 pictures (a shot of the game, or one
+## from the device on the web), then send. The game's version, the device, the screen, where the player is and what
+## they did just before go along by themselves. `refresh` builds the form again; `can_capture` = the game is behind
+## the form (not the start screen)
+func build_report(box: Control, refresh: Callable, can_capture := true) -> void:
+	_rep_refresh = refresh
+	if _rep_opened == 0:
+		_rep_opened = Time.get_ticks_msec()
+	_note(box, "เล่าให้ละเอียด ทีมงานจะแก้ได้ตรงจุด: ทำอะไรอยู่ เกิดอะไรขึ้น และควรเป็นแบบไหน")
+	_report_step(box, "1. ปัญหาแบบไหน")
+	var cats := HFlowContainer.new()
+	cats.custom_minimum_size.x = 290
+	cats.add_theme_constant_override("h_separation", 3)
+	cats.add_theme_constant_override("v_separation", 3)
+	for c in REPORT_CATS:
+		var id: String = c[0]
+		var b := _text_button(c[1], func(): _rep_cat = id; refresh.call())
+		b.theme_type_variation = "SmallButton"
+		b.custom_minimum_size.y = 30          # a finger can hit it
+		b.set_meta("report_cat", id)
+		if _rep_cat == id:                    # the picked one in pink, like the other choices of the game
+			_pill_on(b)
+			b.set_meta("picked", true)
+		cats.add_child(b)
+	box.add_child(cats)
+	_report_step(box, "2. เกิดอะไรขึ้น")
+	var e := TextEdit.new()
+	e.name = "ReportText"
+	e.custom_minimum_size = Vector2(290, 84)
+	e.placeholder_text = "เช่น ซื้อเสื้อแล้วเงินหาย แต่ไม่ได้เสื้อ\nเกิดตอนกดซื้อครั้งที่สอง"
+	e.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	e.text = _rep_text
+	var count := Label.new()
+	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	count.custom_minimum_size.x = 290
+	count.add_theme_font_size_override("font_size", Prefs.fs(9))
+	count.add_theme_color_override("font_color", Color("#8a7f88"))
+	count.text = "%d / %d" % [_rep_text.length(), REPORT_MAX]
+	e.text_changed.connect(func():
+		if e.text.length() > REPORT_MAX:
+			e.text = e.text.substr(0, REPORT_MAX)
+			e.set_caret_line(e.get_line_count() - 1)
+			e.set_caret_column(e.get_line(e.get_line_count() - 1).length())
+		_rep_text = e.text
+		count.text = "%d / %d" % [e.text.length(), REPORT_MAX])
+	WebInput.attach_area(e, REPORT_MAX, "report")
 	box.add_child(e)
-	var b := _text_button("ส่งให้ทีมงาน", _send_report)
-	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	box.add_child(b)
+	box.add_child(count)
+	_report_step(box, "3. รูปประกอบ (ไม่ใส่ก็ได้ สูงสุด %d รูป)" % REPORT_PICS)
+	if _rep_show_pics:
+		_rep_show_pics = false
+		_scroll_to_later(box.get_child(box.get_child_count() - 1))
+	if not _rep_imgs.is_empty():
+		var pics := HBoxContainer.new()
+		pics.add_theme_constant_override("separation", 6)
+		for i in _rep_imgs.size():
+			var cell := VBoxContainer.new()
+			cell.add_theme_constant_override("separation", 2)
+			var frame := PanelContainer.new()
+			var fsb := StyleBoxFlat.new()
+			fsb.bg_color = Color("#3b2d3f")
+			fsb.set_border_width_all(1)
+			fsb.border_color = Color("#ca3969")
+			fsb.set_content_margin_all(1)
+			frame.add_theme_stylebox_override("panel", fsb)
+			var t := TextureRect.new()
+			t.texture = _rep_thumbs[i] if i < _rep_thumbs.size() else null
+			t.custom_minimum_size = Vector2(80, 60)
+			t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			t.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR     # a shrunk photo: smooth, not jagged
+			frame.add_child(t)
+			cell.add_child(frame)
+			var k: int = i
+			var rm := _text_button("ลบรูปนี้", func(): _rep_imgs.remove_at(k); _rep_thumbs.remove_at(k); refresh.call())
+			rm.theme_type_variation = "SmallButton"
+			rm.custom_minimum_size.y = 28
+			cell.add_child(rm)
+			pics.add_child(cell)
+		box.add_child(pics)
+	var full := _rep_imgs.size() >= REPORT_PICS
+	var acts := HFlowContainer.new()
+	acts.custom_minimum_size.x = 290
+	acts.add_theme_constant_override("h_separation", 4)
+	acts.add_theme_constant_override("v_separation", 3)
+	if can_capture:
+		var cap := _text_button("ถ่ายภาพหน้าจอเกม", start_report_capture)
+		cap.name = "ReportCapture"
+		cap.custom_minimum_size = Vector2(140, 32)
+		cap.disabled = full
+		acts.add_child(cap)
+	if WebInput.can_pick_image():
+		var pk := _text_button("เลือกรูปจากเครื่อง", _pick_report_image)
+		pk.name = "ReportPick"
+		pk.custom_minimum_size = Vector2(140, 32)
+		pk.disabled = full
+		acts.add_child(pk)
+	if acts.get_child_count() > 0:
+		box.add_child(acts)
+	if full:
+		_note(box, "ครบ %d รูปแล้ว ลบรูปเดิมก่อนถ้าจะใส่รูปใหม่" % REPORT_PICS, "#8a7f88")
+	_note(box, "ส่งไปให้ทีมงานเองด้วย: เวอร์ชันเกม อุปกรณ์ ขนาดจอ ตำแหน่งในเกม และสิ่งที่ทำก่อนหน้านี้", "#8a7f88")
+	var send := _text_button("กำลังส่ง..." if _rep_sending else "ส่งให้ทีมงาน", _send_report)
+	send.name = "ReportSend"
+	send.custom_minimum_size = Vector2(150, 32)
+	send.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	send.disabled = _rep_sending
+	box.add_child(send)
+	if _rep_msg != "":
+		var m := Label.new()
+		m.name = "ReportMsg"
+		m.text = _rep_msg
+		m.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		m.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		m.custom_minimum_size.x = 290
+		m.add_theme_color_override("font_color", Color("#2f8a5a") if _rep_msg_ok else Color("#a8304a"))
+		box.add_child(m)
+	_build_my_reports(box)
+
+func _report_step(box: Control, text: String) -> void:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_color_override("font_color", Color("#a8304a"))
+	box.add_child(l)
+
+## what the player sent before and how far the team got (loaded once a minute at most)
+func _build_my_reports(box: Control) -> void:
+	if not Net.online():
+		return
+	var now := Time.get_ticks_msec()
+	if _rep_mine_at < 0 or now - _rep_mine_at > 60000:
+		_rep_mine_at = now
+		_load_my_reports()
+	if _rep_mine.is_empty():
+		return
+	_report_step(box, "ที่เคยแจ้งไว้")
+	for r in _rep_mine:
+		var st: String = str(r.get("status", "new"))
+		var l := Label.new()
+		l.text = "#%d  %s\n%s" % [int(r.get("id", 0)), REPORT_STATUS_TH.get(st, st), str(r.get("msg", "")).replace("\n", " ")]
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size.x = 290
+		l.add_theme_font_size_override("font_size", Prefs.fs(10))
+		l.add_theme_color_override("font_color", Color("#2f8a5a") if st == "done" else Color("#5a4e5e"))
+		box.add_child(l)
+
+func _load_my_reports() -> void:
+	var list: Array = await Net.my_reports()
+	if not is_instance_valid(self):
+		return
+	_rep_mine = list
+	if not list.is_empty() and _rep_refresh.is_valid():
+		_rep_refresh.call()
 
 func _send_report() -> void:
-	var t := _report_text.strip_edges()
-	if t.length() < 4:
-		show_toast("พิมพ์รายละเอียดอีกนิดนะ")
+	if _rep_sending:
 		return
-	if await Net.report(t):
-		_report_text = ""
-		close_panels()
-		show_toast("ส่งแล้ว ขอบคุณที่ช่วยแจ้งนะ")
+	var t := _rep_text.strip_edges()
+	if _rep_cat == "":
+		_report_said("เลือกก่อนว่าเป็นปัญหาแบบไหน (ข้อ 1)", false)
+		return
+	if t.length() < 8:
+		_report_said("เล่าอีกนิดนะ ว่าเกิดอะไรขึ้น (ข้อ 2)", false)
+		return
+	_rep_sending = true
+	_rep_msg = ""
+	_rep_refresh.call()
+	var r: Dictionary = await Net.send_report(_rep_cat, t, report_context(), _rep_imgs)
+	_rep_sending = false
+	if r.has("id"):
+		_rep_text = ""
+		_rep_cat = ""
+		_rep_imgs.clear()
+		_rep_thumbs.clear()
+		_rep_opened = 0
+		_rep_mine_at = -1
+		_report_said("ส่งแล้ว เลขแจ้ง #%d ขอบคุณที่ช่วยนะ" % int(r.id), true)
 	else:
-		show_toast("ส่งไม่ได้ ลองใหม่อีกครั้ง")
+		_report_said({"busy": "แจ้งถี่เกินไป รอสักพักแล้วส่งใหม่นะ", "big": "รูปใหญ่เกินไป ลองลบรูปแล้วแนบใหม่",
+			"img_big": "รูปใหญ่เกินไป ลองลบรูปแล้วแนบใหม่", "img": "เปิดรูปที่แนบไม่ได้ ลองรูปอื่นนะ",
+			"msg": "เล่าอีกนิดนะ ว่าเกิดอะไรขึ้น"}.get(str(r.get("error", "")), "ส่งไม่ได้ ลองใหม่อีกครั้ง"), false)
+
+## a word about the report: in the form (also on the start screen, which has no toasts) and as a toast in the game
+func _report_said(text: String, ok: bool) -> void:
+	_rep_msg = text
+	_rep_msg_ok = ok
+	if main.started:
+		show_toast(text)
+	if _rep_refresh.is_valid():
+		_rep_refresh.call()
+
+## the form steps aside so the player can set up the screen (walk to the spot, open the window that is wrong), then
+## a bar at the top takes the shot (without itself in it) and brings the form back with the picture
+func start_report_capture() -> void:
+	if _rep_imgs.size() >= REPORT_PICS:
+		return
+	close_panels()
+	if is_instance_valid(_capture_bar):
+		_capture_bar.queue_free()
+	var bar := PanelContainer.new()
+	bar.name = "CaptureBar"
+	bar.add_theme_stylebox_override("panel", _capture_style())
+	bar.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	bar.offset_top = 4
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 4)
+	bar.add_child(col)
+	var l := Label.new()
+	l.text = "จัดหน้าจอให้เห็นปัญหา แล้วกดถ่าย\n(เดินไปที่จุดนั้น หรือเปิดหน้าต่างที่ผิดได้)"
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(l)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 8)
+	var shot := _text_button("ถ่ายภาพนี้", _take_report_shot)
+	shot.name = "CaptureShot"
+	shot.custom_minimum_size = Vector2(96, 32)
+	row.add_child(shot)
+	var no := _text_button("ยกเลิก", func(): _end_report_capture())
+	no.name = "CaptureCancel"
+	no.custom_minimum_size = Vector2(72, 32)
+	row.add_child(no)
+	col.add_child(row)
+	root.add_child(bar)
+	_capture_bar = bar
+
+func _capture_style() -> StyleBoxTexture:
+	var sb := _style("ui_panel_window_normal")
+	sb.texture_margin_left = 14
+	sb.texture_margin_right = 14
+	sb.texture_margin_top = 14
+	sb.texture_margin_bottom = 14
+	sb.content_margin_left = 18       # the frame itself is 15 px: the words stay inside it
+	sb.content_margin_right = 18
+	sb.content_margin_top = 16
+	sb.content_margin_bottom = 14
+	return sb
+
+func capturing_report() -> bool:
+	return is_instance_valid(_capture_bar)
+
+func _take_report_shot() -> void:
+	if not is_instance_valid(_capture_bar):
+		return
+	_capture_bar.visible = false
+	await RenderingServer.frame_post_draw      # one whole frame drawn without the bar
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	if img == null or img.is_empty() or not _add_report_image(img):
+		_rep_msg = "ถ่ายภาพไม่ได้ ลองใหม่ หรือเลือกรูปจากเครื่องแทน"
+		_rep_msg_ok = false
+		show_toast(_rep_msg)
+	else:
+		_rep_msg = ""
+		Sfx.play("tap")
+	_end_report_capture()
+
+func _end_report_capture() -> void:
+	if is_instance_valid(_capture_bar):
+		_capture_bar.queue_free()
+	_capture_bar = null
+	_rep_show_pics = true
+	open_report()
+
+## scrolls the list the control is in so the control is at its top: two frames later, once the sheet has set its own
+## scroll and the new rows have their sizes
+func _scroll_to_later(node: Control) -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if not is_instance_valid(node):
+		return
+	var y := 0.0
+	var n: Node = node
+	while n.get_parent() != null and not (n.get_parent() is ScrollContainer):
+		if n is Control:
+			y += (n as Control).position.y
+		n = n.get_parent()
+	var sc := n.get_parent() as ScrollContainer
+	if sc != null:
+		sc.scroll_vertical = maxi(0, int(y) - 4)
+
+## a picture into the draft: shrunk to REPORT_SIDE, JPEG, squeezed under REPORT_JPG
+func _add_report_image(src: Image) -> bool:
+	if _rep_imgs.size() >= REPORT_PICS:
+		return false
+	var img := src.duplicate() as Image
+	if img.is_compressed():
+		img.decompress()
+	img.convert(Image.FORMAT_RGB8)            # JPEG has no see-through parts
+	var side := maxi(img.get_width(), img.get_height())
+	if side > REPORT_SIDE:
+		var k := float(REPORT_SIDE) / side
+		img.resize(maxi(1, roundi(img.get_width() * k)), maxi(1, roundi(img.get_height() * k)), Image.INTERPOLATE_BILINEAR)
+	var q := 0.8
+	var buf := img.save_jpg_to_buffer(q)
+	while buf.size() > REPORT_JPG and q > 0.3:
+		q -= 0.15
+		buf = img.save_jpg_to_buffer(q)
+	if buf.is_empty() or buf.size() > REPORT_JPG:
+		return false
+	_rep_imgs.append(Marshalls.raw_to_base64(buf))
+	_rep_thumbs.append(_report_thumb(img))
+	return true
+
+func _report_thumb(img: Image) -> Texture2D:
+	var t := img.duplicate() as Image
+	var k := minf(160.0 / t.get_width(), 120.0 / t.get_height())
+	if k < 1.0:
+		t.resize(maxi(1, roundi(t.get_width() * k)), maxi(1, roundi(t.get_height() * k)), Image.INTERPOLATE_BILINEAR)
+	return ImageTexture.create_from_image(t)
+
+## a picture from the device (the web page's file picker; the page has already shrunk it to a JPEG)
+func _pick_report_image() -> void:
+	WebInput.pick_image(func(b64: String) -> void:
+		var img := Image.new()
+		if b64 == "" or img.load_jpg_from_buffer(Marshalls.base64_to_raw(b64)) != OK or b64.length() > 960000:
+			_report_said("เปิดรูปนี้ไม่ได้ ลองรูปอื่นนะ", false)
+			return
+		if _rep_imgs.size() >= REPORT_PICS:
+			return
+		_rep_imgs.append(b64)
+		_rep_thumbs.append(_report_thumb(img))
+		_rep_msg = ""
+		if _rep_refresh.is_valid():
+			_rep_refresh.call())
+
+## what the team needs to find the problem: the game's version and the device, the screen and the settings, where the
+## player is and what they did just before (windows, zones, messages), and the page's last errors
+func report_context() -> Dictionary:
+	var page := WebInput.page_info()
+	var now := Time.get_ticks_msec()
+	var win := DisplayServer.window_get_size()
+	var vis := get_viewport().get_visible_rect().size
+	var ss := preload("res://scripts/start_screen.gd")
+	var ago := func(list: Array) -> Array:
+		var out := []
+		for x in list:
+			out.append([roundi((now - int(x[0])) / 1000.0), x[1]])
+		return out
+	var c := {
+		"ver": str(page.get("ver", "")) if str(page.get("ver", "")) != "" else "dev",
+		"engine": Engine.get_version_info().string,
+		"os": OS.get_name(),
+		"screen": {"window": [win.x, win.y], "base": [roundi(vis.x), roundi(vis.y)], "portrait": main.is_portrait(),
+			"full": ss.is_full_screen(), "install": install_state(), "touch": DisplayServer.is_touchscreen_available(),
+			"ui": Prefs.ui_size, "font": Prefs.font_size, "zoom": Prefs.zoom, "orient": Prefs.orientation},
+		"game": {"started": main.started, "zone": main.zone, "name": str(Game.player.get("name", "")),
+			"pos": [roundi(main.player.position.x), roundi(main.player.position.y)] if main.player else [],
+			"coins": Game.coins, "gold": Game.gold, "bank": [Game.bank_coins, Game.bank_gold],
+			"hunger": roundi(Game.hunger), "aggro": roundi(Game.aggression), "jailed": Game.jailed, "fainted": Game.fainted,
+			"serving": main.serving, "fishing": main.fishing, "fight": main.brawling, "onboarded": Game.onboarded,
+			"day": Game.day(), "clock": Game.clock_text(), "peers": main.peers.size(),
+			"fps": roundi(Engine.get_frames_per_second())},
+		"net": {"online": Net.online(), "guest": Net.is_guest},
+		"trail": ago.call(_trail.slice(-12)),
+		"toasts": ago.call(_toast_log.slice(-8)),
+		"form_s": roundi((now - _rep_opened) / 1000.0) if _rep_opened > 0 else 0,
+	}
+	if not page.is_empty():
+		page.erase("ver")
+		c["page"] = page
+	return c
+
+## the windows and zones the player went through, newest last (sent with a report)
+func _trail_add(what: String) -> void:
+	if what == "" or what == _trail_last:
+		return
+	_trail_last = what
+	_trail.append([Time.get_ticks_msec(), what])
+	if _trail.size() > 20:
+		_trail.pop_front()
+
+## which window is open now (for the trail): checked every frame, a change is written down. The report form and
+## its shot bar are left out: the team wants what came before them ("" = not written down)
+func _open_window_name() -> String:
+	if not main.started:            # the world loads behind the start screen: the player has not gone anywhere yet
+		return "หน้าแรก (ยังไม่เข้าเกม)"
+	if sheet.visible:
+		return "" if _sheet_title.text == "แจ้งปัญหา / เจอบัค" else "หน้าต่าง: " + _sheet_title.text
+	if wardrobe.visible:
+		return "หน้าต่าง: แต่งตัว"
+	if boutique.visible:
+		return "หน้าต่าง: ร้านเสื้อผ้า"
+	if map_panel.visible:
+		return "หน้าต่าง: แผนที่"
+	if social_win != null and social_win.is_open():
+		return "หน้าต่าง: เพื่อน"
+	if emote_win != null and emote_win.visible:
+		return "หน้าต่าง: อีโมต"
+	if id_card != null and id_card.visible:
+		return "หน้าต่าง: บัตรประชาชน"
+	if person_menu != null and person_menu.visible:
+		return "เมนูผู้เล่นอื่น"
+	if is_instance_valid(_capture_bar):
+		return ""
+	return "โซน: " + str(main.zone)
 
 # ================================================================ bag (storage)
 
@@ -2042,6 +2576,13 @@ func open_settings() -> void:
 	open_sheet("ตั้งค่า", _build_settings)
 
 func _build_settings(box: Control) -> void:
+	# a problem in the game: the way to tell the team, first thing in the settings (easy to find)
+	if Net.enabled:
+		var rp := _text_button("แจ้งปัญหา / เจอบัค (แนบรูปได้)", func(): _rep_msg = ""; open_report())
+		rp.name = "ReportOpen"
+		rp.custom_minimum_size = Vector2(220, 32)
+		rp.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		box.add_child(rp)
 	# a guest sees this first: the character lives only in this browser until it is linked
 	if Net.enabled and Net.is_guest:
 		_note(box, "ตอนนี้เล่นแบบแขก ถ้าล้างเบราว์เซอร์หรือเปลี่ยนเครื่อง ตัวละครจะหาย ผูก Google ไว้ก่อนนะ", "#a8304a")
@@ -2082,8 +2623,9 @@ func _choice_row(box: Control, title: String, names: Array, current: int, pick: 
 
 ## screen, zoom, sound, UI and text size. Shared by the settings window and the start screen.
 ## `with_screen` adds the orientation and zoom rows. `show_steps(state)` shows how to install the game as an app
-## where the browser has no install box of its own (default: a sheet here)
-func build_display_settings(box: Control, refresh: Callable, with_screen: bool, show_steps := Callable()) -> void:
+## where the browser has no install box of its own (default: a sheet here); `show_report` opens the bug report form
+## in the start screen's own panel (the HUD is hidden there; in the game the settings window has its own button)
+func build_display_settings(box: Control, refresh: Callable, with_screen: bool, show_steps := Callable(), show_report := Callable()) -> void:
 	if with_screen:
 		var ori := ["auto", "landscape", "portrait"]
 		_choice_row(box, "หน้าจอ", ["อัตโนมัติ", "แนวนอน", "แนวตั้ง"], ori.find(Prefs.orientation), func(i):
@@ -2103,7 +2645,7 @@ func build_display_settings(box: Control, refresh: Callable, with_screen: bool, 
 		Prefs.ui_size = i; Prefs.save(); main.rebuild_hud())
 	_choice_row(box, "ตัวอักษร", Prefs.SIZE_TH, Prefs.font_size, func(i):
 		Prefs.font_size = i; Prefs.save(); main.rebuild_hud())
-	var fs := _text_button("เต็มจอ (ซ่อนแถบเว็บ)", preload("res://scripts/start_screen.gd").toggle_full_screen)
+	var fs := _text_button("เต็มจอ (ซ่อนแถบเว็บ)", func(): full_screen_pressed())
 	fs.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	fs.visible = not phone_app()      # the installed app on a phone already has the whole screen
 	box.add_child(fs)
@@ -2112,8 +2654,9 @@ func build_display_settings(box: Control, refresh: Callable, with_screen: bool, 
 	var inst := install_button(show_steps)
 	if inst:
 		box.add_child(inst)
-	if Net.enabled:
-		var rp := _text_button("แจ้งปัญหา / เจอบัค", func(): open_sheet("แจ้งปัญหา", _build_report))
+	if Net.enabled and show_report.is_valid():       # the start screen (in the game it is the settings' first button)
+		var rp := _text_button("แจ้งปัญหา / เจอบัค", func(): _rep_msg = ""; show_report.call())
+		rp.name = "ReportOpen"
 		rp.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		box.add_child(rp)
 
@@ -2961,6 +3504,24 @@ func _make_theme() -> Theme:
 	th.set_stylebox("normal", "LineEdit", le)
 	th.set_stylebox("focus", "LineEdit", le)
 	th.set_color("font_color", "LineEdit", Color("#3b2d3f"))
+	# several lines (the bug report): the same pink frame as a one-line box
+	var ta := _style("ui_nametag_pink_normal")
+	ta.texture_margin_left = 10
+	ta.texture_margin_right = 10
+	ta.texture_margin_top = 8
+	ta.texture_margin_bottom = 8
+	ta.content_margin_left = 9
+	ta.content_margin_right = 9
+	ta.content_margin_top = 6
+	ta.content_margin_bottom = 6
+	for st in ["normal", "focus", "read_only"]:
+		th.set_stylebox(st, "TextEdit", ta)
+	th.set_color("font_color", "TextEdit", Color("#3b2d3f"))
+	th.set_color("font_readonly_color", "TextEdit", Color("#3b2d3f"))
+	th.set_color("font_placeholder_color", "TextEdit", Color("#9a8f98"))
+	th.set_color("caret_color", "TextEdit", Color("#3b2d3f"))
+	th.set_color("selection_color", "TextEdit", Color("#ffb3c6"))
+	th.set_color("background_color", "TextEdit", Color(0, 0, 0, 0))
 	# scrollbar
 	var grab := _style("ui_bar_green_normal")
 	grab.texture_margin_left = 4
@@ -3248,6 +3809,9 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	if k.physical_keycode == KEY_ESCAPE:      # Esc shuts the open window, as on any PC program
 		if window_open():
 			close_panels()
+			get_viewport().set_input_as_handled()
+		elif capturing_report():              # no shot after all: back to the report form
+			_end_report_capture()
 			get_viewport().set_input_as_handled()
 		return
 	if not (k.physical_keycode in [KEY_ENTER, KEY_KP_ENTER]):

@@ -69,6 +69,7 @@ async function start() {
 async function load() {
   if (tab === 'home' || tab === 'online' || !last) await loadOverview();
   if (tab === 'players') await loadPlayers();
+  if (tab === 'reports') await loadReports();
   if (tab === 'logs') await loadLogs();
   if (tab === 'chat') await loadChat();
   if (tab === 'wl') await loadWl();
@@ -111,6 +112,7 @@ async function loadOverview() {
   const l = d.logs24 || {};
   const bugs = (l.error || 0) + (l.server || 0) + (l.report || 0);
   $('#bug-badge').hidden = !bugs; $('#bug-badge').textContent = bugs;
+  $('#rep-badge').hidden = !d.reports_new; $('#rep-badge').textContent = d.reports_new;
   const badZones = d.zones.filter(z => z.error).length;
   const pill = (cls, label, val) => `<span class="pill ${cls}">${label} <i>${val}</i></span>`;
   $('#status').innerHTML = [
@@ -131,7 +133,9 @@ async function loadOverview() {
     tile(d.accounts, `บัญชีทั้งหมด (ตั้งชื่อแล้ว ${num(d.named)})`, 'bag'),
     tile(d.sessions, 'ล็อกอินที่ยังไม่หมดอายุ', 'settings'),
     tile(l.error || 0, 'บัคในเกม 24 ชม.', '', l.error),
-    tile(l.report || 0, 'ผู้เล่นแจ้งปัญหา 24 ชม.', '', l.report),
+    tile(d.reports_new || 0, 'แจ้งปัญหาใหม่ รอทีมงานดู', 'look', d.reports_new),
+    tile(d.reports24 || 0, 'ผู้เล่นแจ้งปัญหา 24 ชม.', '', 0),
+    tile(d.reports_fixing || 0, 'แจ้งปัญหาที่กำลังแก้', '', 0),
     tile(l.server || 0, 'เซิร์ฟเวอร์พัง 24 ชม.', '', l.server),
     tile(d.coins_all, 'เหรียญทั้งเกม (กระเป๋า+ธนาคาร ไม่นับทีมงาน)', 'coin'),
     tile(d.jailed, 'ติดคุกอยู่', '', d.jailed),
@@ -233,6 +237,160 @@ async function loadLogs() {
       <pre>${esc(l.msg)}</pre>${l.ctx ? `<div class="ctx">${esc(l.ctx)}</div>` : ''}</div>`;
   }).join('') || '<p class="small">ไม่มีรายการ เยี่ยมเลย</p>';
 }
+
+// ---------------------------------------------------------------- player bug reports
+// what a player sent from the game (the kind, their words, up to 3 pictures, what the game knew about itself), what
+// the server logged for that player around then, and the team's status and note. Everything the player wrote or the
+// game sent is shown through esc() (it is the player's text, never markup)
+const CAT_TH = { bug: 'เกมทำงานผิด', stuck: 'ค้าง / หลุด / เข้าไม่ได้', display: 'ภาพ / ปุ่ม / ตัวหนังสือ', money: 'เงิน / ของหาย', other: 'อื่นๆ / แนะนำ' };
+const ST_TH = { new: ['ใหม่', 'pink'], fixing: ['กำลังแก้', 'warn'], done: ['แก้แล้ว', ''], wontfix: ['ปิดเรื่อง', 'gray'] };
+const INSTALL_TH = { app: 'เปิดจากแอปที่ติดตั้ง', prompt: 'เบราว์เซอร์ (ติดตั้งได้)', ios: 'Safari บน iPhone', ios_inapp: 'เปิดในแอปอื่น (iPhone)',
+  android: 'Chrome บน Android', android_inapp: 'เปิดในแอปอื่น (Android)', none: 'เบราว์เซอร์' };
+let repSt = '', repId = 0, repUrls = [];
+const stTag = st => { const [t, c] = ST_TH[st] || [st, 'gray']; return `<span class="tag ${c}">${esc(t)}</span>`; };
+// a short name for the browser and system from its user agent
+function uaShort(ua) {
+  ua = String(ua || '');
+  const os = /iPhone|iPad|iPod/.test(ua) ? 'iOS ' + ((ua.match(/OS (\d+)[._](\d+)/) || []).slice(1, 3).join('.') || '')
+    : /Android/.test(ua) ? 'Android ' + ((ua.match(/Android (\d+(\.\d+)?)/) || [])[1] || '')
+    : /Windows NT 10/.test(ua) ? 'Windows 10/11' : /Windows/.test(ua) ? 'Windows' : /Mac OS X/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : '';
+  const app = /\bLine\//.test(ua) ? 'LINE' : /FBAN|FBAV|FB_IAB/.test(ua) ? 'Facebook' : /Instagram/.test(ua) ? 'Instagram' : /TikTok|musical_ly|BytedanceWebview/.test(ua) ? 'TikTok'
+    : /EdgA?\/(\d+)/.test(ua) ? 'Edge ' + ua.match(/EdgA?\/(\d+)/)[1] : /SamsungBrowser\/(\d+)/.test(ua) ? 'Samsung Internet ' + ua.match(/SamsungBrowser\/(\d+)/)[1]
+    : /CriOS\/(\d+)/.test(ua) ? 'Chrome ' + ua.match(/CriOS\/(\d+)/)[1] : /Chrome\/(\d+)/.test(ua) ? 'Chrome ' + ua.match(/Chrome\/(\d+)/)[1]
+    : /Firefox\/(\d+)/.test(ua) ? 'Firefox ' + ua.match(/Firefox\/(\d+)/)[1] : /Safari\//.test(ua) ? 'Safari' : '';
+  return [os.trim(), app].filter(Boolean).join(' · ') || 'ไม่ทราบ';
+}
+const yes = v => v ? 'ใช่' : 'ไม่';
+const secsAgo = s => { s = Number(s) || 0; return s < 60 ? s + ' วิก่อน' : s < 3600 ? Math.floor(s / 60) + ' นาทีก่อน' : Math.floor(s / 3600) + ' ชม.ก่อน'; };
+const rel = ms => { const m = Math.round(ms / 60000); return m === 0 ? 'เวลาเดียวกัน' : m < 0 ? (-m) + ' นาทีก่อนแจ้ง' : m + ' นาทีหลังแจ้ง'; };
+
+async function loadReports() {
+  const q = $('#rep-q').value.trim();
+  const d = await api('/api/admin/reports?status=' + repSt + '&q=' + encodeURIComponent(q));
+  const c = d.counts || {};
+  const all = Object.values(c).reduce((a, b) => a + b, 0);
+  document.querySelectorAll('#rep-status [data-st]').forEach(b => { b.querySelector('i').textContent = b.dataset.st ? (c[b.dataset.st] || 0) : all; });
+  $('#rep-list').innerHTML = d.reports.map(r => `<div class="rep${r.id === repId ? ' on' : ''}" data-rep="${r.id}">
+      <div class="h"><b>#${r.id}</b> ${stTag(r.status)} <span class="tag pink">${esc(CAT_TH[r.cat] || r.cat)}</span>
+        ${r.imgs ? `<span class="tag">รูป ${Number(r.imgs)}</span>` : ''}${r.near ? `<span class="tag gray">log ${Number(r.near)}</span>` : ''}
+        <span class="when" title="${stamp(r.at)}">${ago(r.at)}</span></div>
+      <div class="by">${r.account ? `${esc(r.name || '(ยังไม่ตั้งชื่อ)')} <span class="small">#${Number(r.account)}</span>` : '<span class="small">ไม่ได้เข้าสู่ระบบ</span>'}
+        · ${r.started === 0 ? 'หน้าแรก (ยังไม่เข้าเกม)' : esc(ZONE_TH[r.zone] || r.zone || '-')} · ${esc(uaShort(r.ua))}${r.ver ? ` · <span class="small">${esc(String(r.ver).slice(0, 16))}</span>` : ''}</div>
+      <div class="msg">${esc(r.msg)}</div></div>`).join('') || `<p class="small">${q || repSt ? 'ไม่พบรายการที่ตรงกับที่เลือก' : 'ยังไม่มีใครแจ้งปัญหา'}</p>`;
+}
+
+async function openReport(id) {
+  repId = id;
+  document.querySelectorAll('#rep-list .rep').forEach(x => x.classList.toggle('on', Number(x.dataset.rep) === id));
+  const d = await api('/api/admin/report?id=' + id);
+  if (!d.report) { toast('ไม่พบรายการนี้ (อาจถูกลบไปแล้ว)'); $('#rep-detail').hidden = true; return; }
+  const r = d.report;
+  let ctx = {};
+  try { ctx = JSON.parse(r.ctx || '{}') || {}; } catch (e) { ctx = { cut: String(r.ctx || '') }; }
+  const g = ctx.game || {}, sc = ctx.screen || {}, pg = ctx.page || {}, nt = ctx.net || {};
+  const row = (k, v) => v === undefined || v === null || v === '' ? '' : `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`;
+  const xy = a => Array.isArray(a) && a.length === 2 ? `${Number(a[0])} x ${Number(a[1])}` : '';
+  const list = (a, f) => Array.isArray(a) && a.length ? `<ol class="trail">${a.slice().reverse().map(f).join('')}</ol>` : '<p class="small">ไม่มี</p>';
+  const ns = d.now_state;
+  $('#rep-detail').hidden = false;
+  $('#rep-detail').innerHTML = `
+    <div class="row"><h3 style="margin:0">#${r.id} ${esc(CAT_TH[r.cat] || r.cat)}</h3>${stTag(r.status)}<span class="spacer"></span>
+      <button class="btn ghost tiny" id="rep-close">ปิด</button></div>
+    <p class="small">แจ้งเมื่อ ${stamp(r.at)} (${ago(r.at)}) · ${r.account ? `โดย <b>${esc(r.name || '(ยังไม่ตั้งชื่อ)')}</b> #${Number(r.account)}
+      <button class="btn ghost tiny" data-player="${Number(r.account)}">ดูผู้เล่น</button>` : 'ผู้เล่นยังไม่ได้เข้าสู่ระบบ'}</p>
+    <pre class="repmsg">${esc(r.msg)}</pre>
+    ${d.pics.length ? `<div class="pics">${d.pics.map(p => `<button class="pic" data-n="${Number(p.n)}"><span class="small">กำลังโหลดรูป ${Number(p.n) + 1}...</span></button>`).join('')}</div>
+      <p class="small">กดที่รูปเพื่อดูเต็มจอ</p>` : '<p class="small">ไม่ได้แนบรูป</p>'}
+    <div class="row st">สถานะ: ${Object.keys(ST_TH).map(k => `<button class="btn ${k === r.status ? '' : 'ghost'} tiny" data-setst="${k}">${ST_TH[k][0]}</button>`).join('')}</div>
+    <div class="note"><textarea id="rep-note" rows="2" maxlength="2000" placeholder="บันทึกของทีมงาน เช่น สาเหตุ แก้ในเวอร์ชันไหน ชดเชยอะไรไปแล้ว">${esc(r.note || '')}</textarea>
+      <div class="row"><span class="small">${r.handler ? `แก้ล่าสุดโดย ${esc(r.handler)} ${ago(r.updated)}` : ''}</span><span class="spacer"></span>
+      <button class="btn tiny" id="rep-note-save">บันทึกโน้ต</button></div></div>
+    <div class="grid2">
+      <div><h4>เครื่องและหน้าจอ</h4><table class="kv">
+        ${row('เวอร์ชันเกม', ctx.ver)}${row('อุปกรณ์', uaShort(ctx.ua) === 'ไม่ทราบ' ? (ctx.platform || 'ไม่ทราบ') : uaShort(ctx.ua))}${row('เปิดเกมแบบ', INSTALL_TH[sc.install] || sc.install)}
+        ${row('หน้าต่างเกม (px)', xy(sc.window))}${row('ขนาดเกม (base)', xy(sc.base))}${row('แนว', sc.portrait === undefined ? '' : sc.portrait ? 'แนวตั้ง' : 'แนวนอน')}
+        ${row('เต็มจอ', sc.full === undefined ? '' : yes(sc.full))}${row('จอสัมผัส', sc.touch === undefined ? '' : yes(sc.touch))}
+        ${row('หน้าเว็บ (CSS px)', xy(pg.css))}${row('ความละเอียดจอ', pg.dpr ? pg.dpr + 'x · จอ ' + xy(pg.screen) : '')}
+        ${row('ตั้งค่า', sc.ui === undefined ? '' : `UI ${['ปกติ', 'ใหญ่', 'ใหญ่มาก'][sc.ui] || sc.ui} · ตัวอักษร ${['ปกติ', 'ใหญ่', 'ใหญ่มาก'][sc.font] || sc.font} · ซูม ${['อัตโนมัติ', '1x', '2x', '3x'][sc.zoom] || sc.zoom} · จอ ${sc.orient || ''}`)}
+        ${row('ภาษา / แรม', pg.lang ? pg.lang + (pg.mem ? ' · แรม ' + pg.mem + ' GB' : '') : '')}${row('เน็ต', nt.online === undefined ? '' : (nt.online ? 'ออนไลน์' : 'ออฟไลน์') + (nt.guest ? ' · บัญชีแขก' : '') + (pg.online === false ? ' · เบราว์เซอร์บอกว่าไม่มีเน็ต' : ''))}
+        ${row('เกมเดินที่', g.fps ? g.fps + ' fps' : '')}${row('เปิดฟอร์มแจ้งนาน', ctx.form_s ? ctx.form_s + ' วินาที' : '')}
+        ${row('เบราว์เซอร์เต็ม', ctx.ua)}</table></div>
+      <div><h4>ในเกมตอนแจ้ง</h4><table class="kv">
+        ${row('อยู่ที่', (g.started === false ? 'หน้าแรก (ยังไม่เข้าเกม)' + (g.zone ? ' · ตัวละครเซฟไว้ที่ ' : '') : '') + (g.zone ? (ZONE_TH[g.zone] || g.zone) + (Array.isArray(g.pos) && g.pos.length ? ` (x ${Number(g.pos[0])}, y ${Number(g.pos[1])})` : '') : ''))}
+        ${row('ชื่อตัวละคร', g.name)}${row('เข้าเกมแล้ว', g.started === undefined ? '' : yes(g.started))}${row('วันในเกม', g.clock ? String(g.clock).replace(/\s+/g, ' ') : g.day ? 'วันที่ ' + g.day : '')}
+        ${row('เงิน', g.coins === undefined ? '' : num(g.coins) + ' เหรียญ' + (g.gold ? ' · ' + num(g.gold) + ' ทอง' : '') + (Array.isArray(g.bank) ? ' · ธนาคาร ' + num(g.bank[0]) : ''))}
+        ${row('อิ่ม / ก้าวร้าว', g.hunger === undefined ? '' : g.hunger + '% / ' + g.aggro)}
+        ${row('สถานะ', [g.jailed && 'ติดคุก', g.serving && 'บำเพ็ญประโยชน์', g.fainted && 'สลบ', g.fishing && 'ตกปลาอยู่', g.fight && 'ต่อยกันอยู่', g.onboarded === false && 'ยังไม่ผ่าน ตม.'].filter(Boolean).join(', ') || (g.zone ? 'ปกติ' : ''))}
+        ${row('คนอื่นในโซน', g.peers === undefined ? '' : g.peers + ' คน')}</table>
+        ${ns ? `<h4>ตัวละครตอนนี้ (จากเซิร์ฟเวอร์)</h4><div class="row chips-s">${[['เหรียญ', num(ns.coins)], ['ธนาคาร', num(ns.bank_coins)], ['อิ่ม', ns.hunger + '%'], ['ของ', num(ns.items)], ['ชุด', num(ns.clothes)],
+          ['วันในเกม', ns.day], ns.jailed ? ['สถานะ', 'ติดคุก'] : null, ns.fainted ? ['สถานะ', 'สลบ'] : null].filter(Boolean).map(([k, v]) => `<span class="pill">${esc(k)} <i>${esc(v)}</i></span>`).join('')}</div>` : ''}</div>
+    </div>
+    <div class="grid2">
+      <div><h4>ทำอะไรมาก่อนแจ้ง (ล่าสุดอยู่บน)</h4>${list(ctx.trail, t => `<li><span class="small">${secsAgo(t[0])}</span> ${esc(t[1])}</li>`)}
+        <h4>ข้อความที่เด้งในเกม</h4>${list(ctx.toasts, t => `<li><span class="small">${secsAgo(t[0])}</span> ${esc(t[1])}</li>`)}</div>
+      <div><h4>error ในหน้าเว็บของผู้เล่น</h4>${list(pg.errs, t => `<li><span class="small">${secsAgo(t[0])}</span> <code>${esc(t[1])}</code></li>`)}
+        <h4>log ของผู้เล่นช่วงนั้น (1 ชม.ก่อน ถึง 10 นาทีหลัง)</h4>${d.near.length ? d.near.map(l => { const [kn, kc] = KIND_TH[l.kind] || [l.kind, 'gray'];
+          return `<div class="log"><div class="h"><span class="tag ${kc}">${esc(kn)}</span><span class="when" title="${stamp(l.at)}">${rel(l.at - r.at)}</span></div><pre>${esc(l.msg)}</pre>${l.ctx ? `<div class="ctx">${esc(l.ctx)}</div>` : ''}</div>`; }).join('') : '<p class="small">ไม่มี</p>'}</div>
+    </div>
+    ${d.others.length ? `<h4>เรื่องอื่นที่ผู้เล่นคนนี้แจ้ง</h4>${d.others.map(o => `<div class="rep mini" data-rep="${o.id}"><b>#${o.id}</b> ${stTag(o.status)} <span class="tag pink">${esc(CAT_TH[o.cat] || o.cat)}</span>
+      <span class="when">${ago(o.at)}</span><div class="msg">${esc(o.msg)}</div></div>`).join('')}` : ''}
+    <details><summary class="small">ข้อมูลทั้งหมดที่เกมส่งมา (JSON)</summary><pre class="raw">${esc(JSON.stringify(ctx, null, 2))}</pre></details>
+    <div class="row"><span class="spacer"></span><button class="btn ghost tiny" id="rep-del">ลบรายการนี้</button></div>`;
+  // the pictures come with the team's sign-in, so they are fetched and shown from memory
+  for (const u of repUrls) URL.revokeObjectURL(u);
+  repUrls = [];
+  for (const p of d.pics) {
+    const el = $(`#rep-detail .pic[data-n="${Number(p.n)}"]`);
+    try {
+      const res = await fetch(`/api/admin/report_img?id=${r.id}&n=${Number(p.n)}`, { headers: { authorization: 'Bearer ' + token } });
+      if (!res.ok) throw new Error(res.status);
+      const u = URL.createObjectURL(await res.blob());
+      repUrls.push(u);
+      if (repId !== r.id || !el) continue;
+      el.innerHTML = `<img src="${u}" alt="รูปที่ ${Number(p.n) + 1}">`;
+      el.dataset.url = u;
+    } catch (e) { if (el) el.innerHTML = '<span class="small">โหลดรูปไม่ได้</span>'; }
+  }
+}
+async function repPost(body, okMsg) {
+  const d = await api('/api/admin/report', { method: 'POST', body: JSON.stringify(body) });
+  if (d.ok) toast(okMsg); else toast('ทำไม่สำเร็จ');
+  return !!d.ok;
+}
+$('#rep-list').onclick = e => { const c = e.target.closest('[data-rep]'); if (c) openReport(Number(c.dataset.rep)).then(() => { if (innerWidth < 900) $('#rep-detail').scrollIntoView({ behavior: 'smooth' }); }).catch(() => {}); };
+$('#rep-detail').onclick = async e => {
+  const t = e.target;
+  const pic = t.closest('.pic');
+  if (pic && pic.dataset.url) { $('#lb-img').src = pic.dataset.url; $('#lightbox').hidden = false; return; }
+  const other = t.closest('[data-rep]');
+  if (other) return openReport(Number(other.dataset.rep)).then(() => $('#rep-detail').scrollIntoView({ behavior: 'smooth' })).catch(() => {});
+  if (t.id === 'rep-close') { $('#rep-detail').hidden = true; repId = 0; document.querySelectorAll('#rep-list .rep').forEach(x => x.classList.remove('on')); return; }
+  if (t.dataset.player) {
+    document.querySelector('.tabs [data-tab="players"]').click();
+    return loadPlayer(Number(t.dataset.player)).then(() => $('#pd').scrollIntoView({ behavior: 'smooth' })).catch(() => {});
+  }
+  if (t.dataset.setst) {
+    if (await repPost({ id: repId, status: t.dataset.setst }, 'เปลี่ยนเป็น "' + ST_TH[t.dataset.setst][0] + '" แล้ว')) { openReport(repId).catch(() => {}); loadReports().catch(() => {}); loadOverview().catch(() => {}); }
+    return;
+  }
+  if (t.id === 'rep-note-save') {
+    if (await repPost({ id: repId, note: $('#rep-note').value }, 'บันทึกโน้ตแล้ว')) openReport(repId).catch(() => {});
+    return;
+  }
+  if (t.id === 'rep-del') {
+    if (!confirm(`ลบรายการแจ้ง #${repId} และรูปของมันเลยไหม? ลบแล้วเอาคืนไม่ได้`)) return;
+    if (await repPost({ id: repId, delete: true }, 'ลบแล้ว')) { $('#rep-detail').hidden = true; repId = 0; loadReports().catch(() => {}); loadOverview().catch(() => {}); }
+  }
+};
+document.querySelectorAll('#rep-status [data-st]').forEach(b => b.onclick = () => {
+  repSt = b.dataset.st;
+  document.querySelectorAll('#rep-status [data-st]').forEach(x => x.classList.toggle('on', x === b));
+  loadReports().catch(() => {});
+});
+$('#rep-go').onclick = () => loadReports().catch(() => {});
+$('#rep-q').onkeydown = e => { if (e.key === 'Enter') loadReports().catch(() => {}); };
+$('#lightbox').onclick = () => { $('#lightbox').hidden = true; };
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('#lightbox').hidden = true; });
 
 async function loadChat() {
   const d = await api('/api/admin/chat');

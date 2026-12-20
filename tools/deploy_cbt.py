@@ -86,7 +86,8 @@ def admin_files():
     ui = os.path.join(ROOT, "assets", "sprites", "ui")
     pics = {"coin": "ui_icon_coin_normal", "gold": "ui_icon_gold_normal", "map": "ui_icon_map_normal", "friends": "ui_icon_friends_normal",
             "bag": "ui_icon_bag_normal", "settings": "ui_icon_settings_normal", "chat": "ui_icon_chat_normal", "emote": "ui_icon_emote_normal",
-            "id": "ui_id_card_normal", "panel": "ui_panel_window_normal", "btn": "ui_button_mint_normal", "btn_down": "ui_button_mint_pressed"}
+            "id": "ui_id_card_normal", "panel": "ui_panel_window_normal", "btn": "ui_button_mint_normal", "btn_down": "ui_button_mint_pressed",
+            "look": "ui_glyph_look_normal"}
     out += [(os.path.join(ui, v + ".png"), "admin/img/%s.png" % k) for k, v in pics.items()]
     for z in ["downtown", "park", "fishing", "farm", "vip", "suburb", "immigration", "plaza"]:
         out.append((os.path.join(ui, "zone_thumbs", "zone_thumb_%s.png" % z), "admin/img/zone_%s.png" % z))

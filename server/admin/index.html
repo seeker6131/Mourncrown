@@ -50,7 +50,8 @@
     <button data-tab="home" class="on"><img src="img/map.png" alt="">ภาพรวม</button>
     <button data-tab="online"><img src="img/friends.png" alt="">คนออนไลน์</button>
     <button data-tab="players"><img src="img/bag.png" alt="">ผู้เล่น</button>
-    <button data-tab="logs"><img src="img/settings.png" alt="">บัคและแจ้งปัญหา <b id="bug-badge" class="badge" hidden></b></button>
+    <button data-tab="reports"><img src="img/look.png" alt="">ผู้เล่นแจ้งปัญหา <b id="rep-badge" class="badge" hidden></b></button>
+    <button data-tab="logs"><img src="img/settings.png" alt="">บัคในเกม (log) <b id="bug-badge" class="badge" hidden></b></button>
     <button data-tab="chat"><img src="img/chat.png" alt="">แชท</button>
     <button data-tab="news"><img src="img/emote.png" alt="">ประกาศ</button>
     <button data-tab="wl"><img src="img/id.png" alt="">Whitelist</button>
@@ -92,6 +93,25 @@
           <div class="row"><input id="pd-why" placeholder="เหตุผล (บังคับ) เช่น ชดเชยบัค" maxlength="80" size="30"><button class="btn" id="pd-save">บันทึก</button></div>
           <h4>ประวัติธนาคาร</h4><div id="pd-bank" class="small"></div>
           <h4>ทีมงานแก้ไข</h4><div id="pd-audit" class="small"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section data-page="reports" hidden>
+    <div class="panel">
+      <div class="row chips" id="rep-status">
+        <button data-st="" class="on">ทั้งหมด <i></i></button>
+        <button data-st="new">ใหม่ <i></i></button>
+        <button data-st="fixing">กำลังแก้ <i></i></button>
+        <button data-st="done">แก้แล้ว <i></i></button>
+        <button data-st="wontfix">ปิดเรื่อง <i></i></button>
+        <span class="spacer"></span>
+        <input id="rep-q" placeholder="ค้นหา: ข้อความ ชื่อผู้เล่น #เลขแจ้ง หรือเลขบัญชี" maxlength="40">
+        <button class="btn" id="rep-go">ค้นหา</button>
+      </div>
+      <div class="repwrap">
+        <div id="rep-list" class="replist"></div>
+        <div id="rep-detail" class="repdetail" hidden></div>
       </div>
     </div>
   </section>
@@ -150,6 +170,7 @@
     </div>
   </section>
 </main>
+<div id="lightbox" class="lightbox" hidden><img id="lb-img" alt="รูปที่ผู้เล่นแนบ"><p>แตะที่ไหนก็ได้เพื่อปิด</p></div>
 <div id="tip" class="tip" hidden></div>
 <div id="toast" class="toast" hidden></div>
 <script src="admin.js"></script>
