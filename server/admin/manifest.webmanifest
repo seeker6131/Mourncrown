@@ -1,0 +1,19 @@
+{
+  "id": "/admin/",
+  "name": "Life City หลังบ้าน",
+  "short_name": "LC หลังบ้าน",
+  "description": "หลังบ้าน Life City สำหรับทีมงาน",
+  "lang": "th",
+  "dir": "ltr",
+  "start_url": "/admin/?app=1",
+  "scope": "/admin/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#fff5ea",
+  "theme_color": "#63c7ae",
+  "icons": [
+    { "src": "/admin/app_icon_192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/admin/app_icon_512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/admin/app_icon_maskable_512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

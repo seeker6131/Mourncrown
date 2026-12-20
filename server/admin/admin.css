@@ -30,7 +30,9 @@ h3 { font-size: 16px; margin-bottom: 10px; }
 .mascot.heart { height: 22px; align-self: flex-start; margin-left: -14px; animation: beat .8s ease-in-out infinite; }
 @keyframes beat { 50% { transform: scale(1.15); } }
 @keyframes hop { to { transform: translateY(-4px); } }
-.who { display: flex; align-items: center; gap: 8px; }
+.who { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.install-help { max-width: 520px; margin: 12px auto 0; text-align: center; }
+.install-help p { margin: 6px 0; }
 .auto { font-size: 13px; color: var(--soft); display: flex; gap: 4px; align-items: center; }
 
 .panel { background: none; border: 14px solid transparent; border-image: url(img/panel.png) 14 fill stretch; padding: 6px 8px; }

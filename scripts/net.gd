@@ -202,7 +202,7 @@ func link_google() -> void:
 		link_done.emit(false, "ตอนนี้ยังผูก Google ไม่ได้ ลองใหม่ภายหลังนะ", "")
 		return
 	_linking = true
-	JavaScriptBridge.eval("window.mcLogin && window.mcLogin.show(%s)" % JSON.stringify(_client_id))
+	JavaScriptBridge.eval("window.mcLogin && window.mcLogin.show(%s, true)" % JSON.stringify(_client_id))
 	_waiting_google = true
 
 func _finish_link(cred: String) -> void:

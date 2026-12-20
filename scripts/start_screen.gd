@@ -8,6 +8,10 @@ var _gear_view := false
 
 var _status := ""
 var _busy := false
+var _install_view := ""   # showing how to install the game as an app (the browser kind), "" = not
+
+## a desktop browser may say a little later that it can install the game: look again for a while
+var _install_tries := 0
 
 func _ready() -> void:
 	layer = 30
@@ -22,6 +26,21 @@ func _ready() -> void:
 			_busy = true
 			Net.start_login()
 	build()
+	if OS.has_feature("web") and hud_install_state() == "none":
+		var t := Timer.new()
+		t.wait_time = 2.0
+		t.timeout.connect(func():
+			_install_tries += 1
+			if hud_install_state() != "none":
+				t.queue_free()
+				build()
+			elif _install_tries >= 30:
+				t.queue_free())
+		add_child(t)
+		t.start()
+
+func hud_install_state() -> String:
+	return preload("res://scripts/hud.gd").install_state()
 
 func _on_logged_in() -> void:
 	_busy = false
@@ -75,12 +94,22 @@ func build() -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 4)
 	panel.add_child(box)
-	if _gear_view:
+	if _install_view != "":
+		var h: Label = hud._outlined(Label.new(), 12, "#ffffff")
+		h.text = "ติดตั้งเป็นแอป"
+		box.add_child(h)
+		hud.build_install_steps(box, _install_view)
+		var back: Button = hud._text_button("กลับ", func(): _install_view = ""; build())
+		back.custom_minimum_size = Vector2(96, 30)      # easy for a thumb
+		back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		box.add_child(back)
+	elif _gear_view:
 		var h: Label = hud._outlined(Label.new(), 12, "#ffffff")
 		h.text = "ตั้งค่า"
 		box.add_child(h)
-		hud.build_display_settings(box, build, false)
+		hud.build_display_settings(box, build, false, func(st: String): _install_view = st; build())
 		var back: Button = hud._text_button("กลับ", func(): _gear_view = false; build())
+		back.custom_minimum_size = Vector2(96, 30)
 		back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		box.add_child(back)
 	else:
@@ -115,6 +144,11 @@ func build() -> void:
 			go.custom_minimum_size = Vector2(140, 34)
 			go.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 			box.add_child(go)
+		# install the game as an app (phones: an icon on the home screen that opens straight into the game)
+		var inst: Button = hud.install_button(func(st: String): _install_view = st; build())
+		if inst:
+			inst.theme_type_variation = "SmallButton"
+			box.add_child(inst)
 		if _status != "":
 			var st := Label.new()
 			st.text = _status
@@ -138,6 +172,7 @@ func build() -> void:
 	fs.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	fs.offset_left = 4
 	fs.offset_top = 4
+	fs.visible = not preload("res://scripts/hud.gd").phone_app()      # the installed app on a phone already has the whole screen
 	_root.add_child(fs)
 
 ## a round generated button that turns fullscreen on/off (shared with the in-game settings)

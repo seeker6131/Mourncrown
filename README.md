@@ -32,6 +32,9 @@
   (เซิร์ฟเวอร์, กันโกง, ทุกระบบในเกม, ออนไลน์หลายเครื่อง; บัคที่เจอทุกตัวมีเทสต์ของมันเอง)
 - หลัง export เว็บ: `WS_MODULE=<ws/wrapper.mjs> tools/webtests.sh` เปิดหน้าเกมจริงใน Chromium แบบมือถือ (แตะจริง)
   และ PC: หน้าจอตอนโหลดเกมไม่ได้ และตอนเครื่องดึงระบบภาพคืนกลางเกม
+- ติดตั้งเป็นแอปได้ทั้งเกม (`server/web/manifest.webmanifest`) และหลังบ้าน (`server/admin/manifest.webmanifest`):
+  service worker `server/web/sw.js` ดูแลแค่การเปิดหน้าเว็บ (ไม่มีเน็ตก็ขึ้นหน้าภาษาไทย `offline.html`) ไม่เก็บไฟล์เกมไว้
+  ปุ่ม "ติดตั้งเป็นแอป" ในเกมและหลังบ้านใช้กล่องติดตั้งของ Chrome/Edge (Android, Windows) หรือบอกขั้นตอนบน iPhone
 
 ## โครงสร้าง
 - `scripts/catalog.gd` อ่าน `assets/manifest.json` เป็นรายการชุด (autoload `Catalog`)

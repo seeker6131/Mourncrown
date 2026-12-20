@@ -418,3 +418,11 @@ Actual cost: the 36 pieces took $1.82 → about $0.0084 per generation (more tha
 
 ## 2026-12-19 fishing junk icons
 - item_fish_junk_can / _bottle / _paper: pixel copies of the generated item_trash_can / _bottle / _paper (no new generation)
+
+## ไอคอนแอป (ติดตั้งเกมและหลังบ้านเป็นแอป) — 2026-12-20
+- ไม่ได้เจนใหม่ ใช้ภาพที่เจนไว้แล้ว: `assets/icon.png` (หน้าน้องผู้หญิง 256x256) และ `ui_icon_settings_normal.png` (ปุ่มฟันเฟือง) สคริปต์ `tools/app_icons.py`
+- เกม: `server/web/app_icon_512.png` (ขยาย 2 เท่าแบบ nearest), `app_icon_192.png` (ย่อ), `app_icon_maskable_512.png`
+  (ย่อเหลือ 80% ชิดขอบล่าง เติมสีพื้นชมพูเดิมรอบๆ ให้หน้าอยู่ในวงกลมที่ Android อาจตัดไอคอน)
+- หลังบ้าน: `server/admin/app_icon_{180,192,512,maskable_512}.png` ภาพเดียวกัน เปลี่ยนเฉพาะสีพื้นหลังเป็นมิ้นต์
+  (เติมจากขอบภาพ เฉดที่ห่างจากสีพื้นไม่เกิน 12 นับเป็นพื้น ส่วนขอบนุ่มระหว่างผมกับพื้นแยกสีชมพูเดิมออกแล้วใส่สีมิ้นต์)
+  แล้ววางปุ่มฟันเฟืองมุมขวาบน (บนผมและพื้น ไม่ทับหน้า) ตรวจภาพแล้วไม่มีขอบชมพูเหลือ

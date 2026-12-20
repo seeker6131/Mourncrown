@@ -6,6 +6,14 @@
 <meta name="robots" content="noindex">
 <title>Life City · หลังบ้าน</title>
 <link rel="icon" href="img/coin.png">
+<!-- installable as an app (Android/PC: the browser's install box; iPhone: Share > Add to Home Screen) -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="app_icon_180.png">
+<meta name="theme-color" content="#63c7ae">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="LC หลังบ้าน">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="stylesheet" href="admin.css">
 <script src="https://accounts.google.com/gsi/client" async></script>
 </head>
@@ -17,16 +25,23 @@
   </div>
   <div class="who">
     <label class="auto"><input type="checkbox" id="auto" checked> อัปเดตเองทุก 10 วิ</label>
+    <button class="btn ghost" id="install" hidden>ติดตั้งเป็นแอป</button>
     <button class="btn" id="refresh">รีเฟรช</button>
     <button class="btn ghost" id="logout" hidden>ออกจากระบบ</button>
   </div>
 </header>
+<div id="install-help" class="panel install-help" hidden>
+  <b>ติดตั้งหลังบ้านเป็นแอป</b>
+  <p id="install-steps"></p>
+  <button class="btn tiny" id="install-close">ปิด</button>
+</div>
 
 <section id="login" class="panel login" hidden>
   <img src="/load_runner.png" alt="" class="big-mascot">
   <h2>เข้าสู่ระบบทีมงาน</h2>
   <p>ใช้บัญชี Google ของทีมงานเท่านั้น</p>
   <div id="gbtn"></div>
+  <p class="small" id="login-ios" hidden>ถ้ากดแล้วไม่เข้าสู่ระบบ ให้เปิดหน้านี้ใน Safari แทนไปก่อน</p>
   <p class="err" id="login-err"></p>
 </section>
 

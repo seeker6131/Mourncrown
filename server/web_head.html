@@ -12,6 +12,57 @@
 <meta name="twitter:title" content="Life City">
 <meta name="twitter:image" content="https://lifecityth.com/og.jpg?v=20261220">
 <meta name="theme-color" content="#ffb3c6">
+<!-- installable as an app (Android/PC: the browser's install box; iPhone: Share > Add to Home Screen) -->
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Life City">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<script>
+// Installing the game as an app. The browser's own install box is kept for the game's "ติดตั้งเป็นแอป" button
+// (scripts/hud.gd asks window.clInstall what this browser can do, and the button shows the right steps)
+(function () {
+  let saved = null;
+  const ua = navigator.userAgent;
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); saved = e; });   // not over the game by itself
+  addEventListener('appinstalled', () => { saved = null; });
+  // running as the installed app (opened from its icon), not in a browser tab
+  const app = () => {
+    if (navigator.standalone === true || /[?&]app=1(&|$)/.test(location.search)) return true;
+    try {
+      if (matchMedia('(display-mode: standalone)').matches) return true;
+      // (a tab put in fullscreen by the game's own button also reads as "fullscreen": not the app)
+      return matchMedia('(display-mode: fullscreen)').matches && !document.fullscreenElement && !document.webkitFullscreenElement && /Android|iPhone|iPad/.test(ua);
+    } catch (e) { return false; }
+  };
+  const ios = () => /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  // LINE, Facebook, Instagram, TikTok and other apps' own browsers cannot install: open the link in a browser first
+  const inApp = () => /\bLine\/|FBAN|FBAV|FB_IAB|Instagram|TikTok|musical_ly|BytedanceWebview|; wv\)/.test(ua);
+  window.clInstall = {
+    // 'app' (already one) | 'prompt' (the browser's install box is ready) | 'ios' | 'ios_inapp' | 'android' |
+    // 'android_inapp' | 'none' (nothing to offer, e.g. a desktop browser that cannot install)
+    state() {
+      if (app()) return 'app';
+      if (saved) return 'prompt';
+      if (ios()) return inApp() ? 'ios_inapp' : 'ios';
+      if (/Android/.test(ua)) return inApp() ? 'android_inapp' : 'android';
+      return 'none';
+    },
+    // the browser's install box; only right after a tap. true when it opened
+    go() {
+      if (!saved) return false;
+      const e = saved;
+      saved = null;
+      try { e.prompt(); return true; } catch (x) { return false; }
+    },
+    ios: ios,
+    app: app,
+  };
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname))) {
+    addEventListener('load', () => { navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {}); });
+  }
+})();
+</script>
 <script>
 // The game moved to its own domain: the old address sends players there, carrying their session (kept per
 // site by the browser) in the part of the address after # (never sent to any server), so nobody starts over
@@ -39,8 +90,8 @@
 </script>
 <script src="https://accounts.google.com/gsi/client" async></script>
 <script>
-// Google sign-in for the game (scripts/net.gd): Godot calls mcLogin.show(clientId) and polls mcLogin.state
-window.mcLogin = { state: '', cred: '', show(clientId) {
+// Google sign-in for the game (scripts/net.gd): Godot calls mcLogin.show(clientId, linking) and polls mcLogin.state
+window.mcLogin = { state: '', cred: '', show(clientId, linking) {
   let box = document.getElementById('mc-login');
   if (!box) {
     box = document.createElement('div');
@@ -55,12 +106,32 @@ window.mcLogin = { state: '', cred: '', show(clientId) {
     c.onclick = () => { box.remove(); mcLogin.state = 'cancel'; };
     p.append(t, b, c); box.append(p); document.body.append(box);
   }
-  const go = () => {
-    if (!window.google || !google.accounts) { setTimeout(go, 200); return; }
-    google.accounts.id.initialize({ client_id: clientId, callback: r => { mcLogin.cred = r.credential; mcLogin.state = 'ok'; box.remove(); } });
+  const go = away => {
+    if (!window.google || !google.accounts) { setTimeout(() => go(away), 200); return; }
+    const opt = { client_id: clientId, callback: r => { mcLogin.cred = r.credential; mcLogin.state = 'ok'; box.remove(); } };
+    if (away) {
+      // the iPhone Home Screen app: the whole app goes to Google and comes back signed in (a pop-up would open
+      // apart from the app and could not hand the sign-in back). The server's page puts the session in place.
+      document.cookie = 'cl_back=game; Path=/api/auth/; Max-Age=900; Secure; SameSite=None';
+      opt.ux_mode = 'redirect';
+      opt.login_uri = location.origin + '/api/auth/google/redirect';
+    }
+    google.accounts.id.initialize(opt);
     google.accounts.id.renderButton(document.getElementById('mc-gbtn'), { theme: 'outline', size: 'large', text: 'signin_with' });
+    if (!away && navigator.standalone === true && !document.getElementById('mc-ios-note')) {
+      const n = document.createElement('div');
+      n.id = 'mc-ios-note';
+      n.style.cssText = 'max-width:260px;font:13px/1.4 sans-serif;color:#6e6274;text-align:center';
+      n.textContent = 'ถ้ากดแล้วไม่เข้าสู่ระบบ ให้เปิด lifecityth.com ใน Safari แทนไปก่อน';
+      document.getElementById('mc-gbtn').after(n);
+    }
   };
-  go();
+  // (linking a guest to Google needs the guest's own session, so it always uses the pop-up)
+  if (!linking && navigator.standalone === true) {
+    fetch('/api/auth/redirect_ok').then(r => r.json()).then(d => go(!!d.ok)).catch(() => go(false));
+  } else {
+    go(false);
+  }
 } };
 </script>
 <style>

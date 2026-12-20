@@ -87,7 +87,7 @@ if (process.env.BOTS) for (const [i, b] of JSON.parse(readFileSync(process.env.B
 // a hook for tests: GET /__state reads account 1's state, POST /__state?k=v changes it (e.g. a grown plot)
 const port = Number(process.argv[2] || 8787);
 if (process.env.ADMIN) db.exec('INSERT INTO devs (account) VALUES (1)');   // to look at the back office
-const ADMIN_TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', png: 'image/png', woff: 'font/woff' };
+const ADMIN_TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', png: 'image/png', woff: 'font/woff', webmanifest: 'application/manifest+json' };
 const server = http.createServer(async (req, res) => {
   const chunks = []; for await (const c of req) chunks.push(c);
   const body = Buffer.concat(chunks);
@@ -136,7 +136,7 @@ const server = http.createServer(async (req, res) => {
   // does), so a browser test plays the real web game against this server: http://127.0.0.1:<port>/?online=1
   if (process.env.STATIC && req.method === 'GET' && !req.url.startsWith('/api/') && !req.url.startsWith('/admin/')) {
     const f = decodeURIComponent(req.url.split('?')[0]).replace(/^\/+/, '') || 'index.html';
-    const types = { html: 'text/html; charset=utf-8', js: 'text/javascript', wasm: 'application/wasm', png: 'image/png', webp: 'image/webp', woff: 'font/woff', json: 'application/json' };
+    const types = { html: 'text/html; charset=utf-8', js: 'text/javascript', wasm: 'application/wasm', png: 'image/png', webp: 'image/webp', woff: 'font/woff', json: 'application/json', webmanifest: 'application/manifest+json', jpg: 'image/jpeg' };
     for (const dir of [process.env.STATIC, new URL('../server/web/', import.meta.url).pathname]) {
       if (f.includes('..')) break;
       let body;

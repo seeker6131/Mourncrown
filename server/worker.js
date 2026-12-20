@@ -1,6 +1,7 @@
-// City Life online server (Cloudflare Worker): https://lifecityth.com (also citylife.<subdomain>.workers.dev, which sends players on)
+// Life City online server (Cloudflare Worker): https://lifecityth.com (also citylife.<subdomain>.workers.dev, which sends players on)
 //  - serves the web build from KV (WEB): big files are stored gzipped and unzipped on the way out
-//  - /api/auth/google: Google sign-in (ID token checked with Google), gives a session token
+//  - /api/auth/google: Google sign-in (ID token checked with Google), gives a session token;
+//    /api/auth/google/redirect: the same sign-in posted back by Google itself, for the iPhone Home Screen app
 //  - /api/auth/guest: a beta account without Google (only this browser keeps its token); off when GUEST = "off"
 //  - /api/auth/link: a guest account links a Google sign-in and keeps its character
 //  - /api/me, /api/name: the account and its character name; /api/state, /api/act: the game state, kept and
@@ -58,6 +59,71 @@ async function googleSub(env, credential) {
   const email = String(t.email_verified) === 'true' ? String(t.email || '').toLowerCase() : '';
   const dev = email !== '' && DEV_EMAIL_HASHES.includes(await sha256('citylife-dev:' + email));
   return { sub: String(t.sub), dev, wl: email ? await sha256('citylife-wl:' + email) : '', hint: maskEmail(email) };
+}
+
+// a Google sign-in becomes a session: the account (made on first sign-in), team grant, invite and applicant hint
+async function googleSession(env, g) {
+  const gid = await sha256('g:' + g.sub);   // the Google id itself is not stored
+  let acc = await env.DB.prepare('SELECT id, name FROM accounts WHERE google = ?').bind(gid).first();
+  if (!acc) {
+    await env.DB.prepare('INSERT INTO accounts (google, created, seen) VALUES (?, ?, ?)').bind(gid, Date.now(), Date.now()).run();
+    acc = await env.DB.prepare('SELECT id, name FROM accounts WHERE google = ?').bind(gid).first();
+  }
+  if (g.dev) await env.DB.prepare('INSERT OR IGNORE INTO devs (account) VALUES (?)').bind(acc.id).run();
+  await env.DB.prepare('INSERT OR IGNORE INTO glinks (account) VALUES (?)').bind(acc.id).run();
+  await claimInvite(env, acc.id, g.wl);
+  if (g.hint) await env.DB.prepare('INSERT INTO ahint (account, hint) VALUES (?, ?) ON CONFLICT(account) DO UPDATE SET hint = excluded.hint').bind(acc.id, g.hint).run();
+  const tok = randomHex(32);
+  await env.DB.prepare('INSERT INTO sessions (token, account, expires) VALUES (?, ?, ?)').bind(await sha256(tok), acc.id, Date.now() + 60 * 864e5).run();
+  return { token: tok, name: acc.name || '' };
+}
+
+// Sign-in by going to Google and back, for the game or back office installed on an iPhone's Home Screen: there,
+// Google's pop-up window opens apart from the app and cannot hand the sign-in back. Google posts it to this
+// address as a form, which works once the address is one of the OAuth client's "Authorized redirect URIs"
+// (Google Cloud Console). Until then the apps keep the pop-up.
+const GOOGLE_BACK = '/api/auth/google/redirect';
+async function googleBackReady(env, origin) {
+  if (!env.GOOGLE_CLIENT_ID) return false;
+  const key = 'gredirect:' + origin;
+  const row = await env.DB.prepare('SELECT v FROM settings WHERE k = ?').bind(key).first();
+  if (row) {
+    try { const c = JSON.parse(row.v); if (Date.now() - c.at < (c.ok ? 6 * 3600e3 : 600e3)) return !!c.ok; } catch (e) { /* asked again below */ }
+  }
+  // ask Google: an address it accepts gets the browser sent back to it (here "not signed in", as nobody is),
+  // one it does not know goes to Google's own error page
+  let ok = false;
+  try {
+    const back = origin + GOOGLE_BACK;
+    const r = await fetch('https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({
+      client_id: env.GOOGLE_CLIENT_ID, redirect_uri: back, response_type: 'id_token', scope: 'openid', nonce: randomHex(8), prompt: 'none' }), { redirect: 'manual' });
+    ok = (r.headers.get('location') || '').startsWith(back);
+  } catch (e) { ok = false; }
+  await env.DB.prepare('INSERT INTO settings (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v').bind(key, JSON.stringify({ ok, at: Date.now() })).run();
+  return ok;
+}
+function cookiesOf(req) {
+  const out = {};
+  for (const c of (req.headers.get('cookie') || '').split(/;\s*/)) {
+    const i = c.indexOf('=');
+    if (i < 1) continue;
+    try { out[c.slice(0, i)] = decodeURIComponent(c.slice(i + 1)); } catch (e) { /* a broken cookie is skipped */ }
+  }
+  return out;
+}
+// the page Google's form lands on: keeps the session where the app looks for it, then opens the app again
+function googleBackPage(app, token) {
+  const key = app === 'admin' ? 'cl_admin_token' : 'mc_token';
+  const home = app === 'admin' ? '/admin/?app=1' : '/?app=1';
+  const body = '<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
+    '<title>Life City</title></head><body style="margin:0;padding:48px 16px;text-align:center;background:#ffd6e2;color:#3a3040;font:17px/1.5 system-ui,sans-serif">' +
+    (token
+      ? '<p>กำลังเข้าสู่ระบบ...</p><script>try{localStorage.setItem(' + JSON.stringify(key) + ',' + JSON.stringify(token) + ')}catch(e){}location.replace(' + JSON.stringify(home) + ')</script>'
+      : '<p><b>เข้าสู่ระบบไม่สำเร็จ</b></p><p>ลองกดเข้าสู่ระบบอีกครั้งนะ</p><p><a href="' + home + '" style="display:inline-block;padding:12px 28px;border-radius:12px;background:#9fe3cf;color:#1f3d36;font-weight:700;text-decoration:none">กลับ</a></p>') +
+    '</body></html>';
+  return new Response(body, { status: token ? 200 : 400, headers: {
+    'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'x-content-type-options': 'nosniff',
+    'set-cookie': 'cl_back=; Path=/api/auth/; Max-Age=0; Secure; SameSite=None' } });
 }
 
 // "abcdef@gmail.com" -> "ab***@gmail.com": enough for the team to tell applicants apart, not the address
@@ -703,19 +769,22 @@ async function api(req, env, url) {
     const body = await req.json().catch(() => ({}));
     const g = await googleSub(env, body.credential);
     if (!g) return json({ error: 'google' }, 401);
-    const gid = await sha256('g:' + g.sub);   // the Google id itself is not stored
-    let acc = await env.DB.prepare('SELECT id, name FROM accounts WHERE google = ?').bind(gid).first();
-    if (!acc) {
-      await env.DB.prepare('INSERT INTO accounts (google, created, seen) VALUES (?, ?, ?)').bind(gid, Date.now(), Date.now()).run();
-      acc = await env.DB.prepare('SELECT id, name FROM accounts WHERE google = ?').bind(gid).first();
-    }
-    if (g.dev) await env.DB.prepare('INSERT OR IGNORE INTO devs (account) VALUES (?)').bind(acc.id).run();
-    await env.DB.prepare('INSERT OR IGNORE INTO glinks (account) VALUES (?)').bind(acc.id).run();
-    await claimInvite(env, acc.id, g.wl);
-    if (g.hint) await env.DB.prepare('INSERT INTO ahint (account, hint) VALUES (?, ?) ON CONFLICT(account) DO UPDATE SET hint = excluded.hint').bind(acc.id, g.hint).run();
-    const tok = randomHex(32);
-    await env.DB.prepare('INSERT INTO sessions (token, account, expires) VALUES (?, ?, ?)').bind(await sha256(tok), acc.id, Date.now() + 60 * 864e5).run();
-    return json({ token: tok, name: acc.name || '' });
+    return json(await googleSession(env, g));
+  }
+  // the iPhone Home Screen app: can it sign in by going to Google and back yet? (see googleBackReady)
+  if (p === '/api/auth/redirect_ok' && req.method === 'GET') return json({ ok: await googleBackReady(env, url.origin) });
+  // ...and here Google posts that sign-in back, as a form
+  if (p === GOOGLE_BACK && req.method === 'POST') {
+    const c = cookiesOf(req);
+    const app = c.cl_back === 'admin' ? 'admin' : 'game';
+    const form = await req.formData().catch(() => null);
+    const cred = form ? String(form.get('credential') || '') : '';
+    const csrf = form ? String(form.get('g_csrf_token') || '') : '';
+    // Google's own check against a forged form: the token in the form must match the cookie its script set here
+    if (!cred || !csrf || csrf !== (c.g_csrf_token || '')) return googleBackPage(app, '');
+    const g = await googleSub(env, cred);
+    if (!g) return googleBackPage(app, '');
+    return googleBackPage(app, (await googleSession(env, g)).token);
   }
 
   if (p === '/api/auth/guest' && req.method === 'POST') {

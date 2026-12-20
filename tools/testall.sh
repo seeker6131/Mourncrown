@@ -57,7 +57,7 @@ node -e 'const n=["มะปราง","ต้นกล้า","Mint","Bank","�
   console.log(JSON.stringify(n.map((name,i)=>({name,token:String(i+1).padStart(2,"0").repeat(32)}))))' > "$OUT/bots.json"
 
 echo "1. server"
-for t in econtest wltest socialtest statictest; do
+for t in econtest wltest socialtest statictest apptest; do
   timeout 300 node --no-warnings "tools/$t.mjs" > "$OUT/$t.log" 2>&1
   verdict "$t" $? "$OUT/$t.log"
 done

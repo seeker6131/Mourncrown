@@ -33,15 +33,26 @@ async function showLogin(err = '') {
   $('#login-err').textContent = err;
   if (err) { token = ''; localStorage.removeItem(TOKEN_KEY); }
   const cfg = await fetch('/api/config').then(r => r.json()).catch(() => ({}));
+  // the back office added to an iPhone's Home Screen: Google's pop-up opens apart from the app and cannot hand
+  // the sign-in back, so the app goes to Google and comes back signed in (once the server says it can)
+  let away = false;
+  if (navigator.standalone === true) away = !!(await fetch('/api/auth/redirect_ok').then(r => r.json()).catch(() => ({}))).ok;
   const go = () => {
     if (!window.google || !google.accounts) return setTimeout(go, 200);
-    google.accounts.id.initialize({ client_id: cfg.google_client_id, callback: async r => {
+    const opt = { client_id: cfg.google_client_id, callback: async r => {
       const res = await fetch('/api/auth/google', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ credential: r.credential }) });
       const d = await res.json().catch(() => ({}));
       if (!d.token) { $('#login-err').textContent = 'เข้าสู่ระบบไม่สำเร็จ ลองอีกครั้ง'; return; }
       token = d.token; localStorage.setItem(TOKEN_KEY, token); start();
-    } });
+    } };
+    if (away) {
+      document.cookie = 'cl_back=admin; Path=/api/auth/; Max-Age=900; Secure; SameSite=None';
+      opt.ux_mode = 'redirect';
+      opt.login_uri = location.origin + '/api/auth/google/redirect';
+    }
+    google.accounts.id.initialize(opt);
     google.accounts.id.renderButton($('#gbtn'), { theme: 'outline', size: 'large', text: 'signin_with', shape: 'pill' });
+    $('#login-ios').hidden = away || navigator.standalone !== true;
   };
   go();
 }
@@ -289,6 +300,34 @@ $('#wl-apps').onclick = e => {
 $('#wl-table').onclick = e => { const id = e.target.dataset && e.target.dataset.wlDel; if (id && confirm('เอา #' + id + ' ออกจาก Whitelist?')) wlPost({ remove_id: id }, 'เอาออกแล้ว'); };
 $('#wl-inv').onclick = e => { const id = e.target.dataset && e.target.dataset.invDel; if (id) wlPost({ remove_invite: id }, 'ยกเลิกคำเชิญแล้ว'); };
 $('#refresh').onclick = () => load().then(() => toast('อัปเดตแล้ว')).catch(() => {});
+// ---------------------------------------------------------------- install as an app
+// Android / PC Chrome and Edge: the browser's own install box (kept from its event for the button);
+// iPhone: Share > Add to Home Screen, shown as steps; already running as the app: no button
+const install = (() => {
+  let saved = null;
+  const ua = navigator.userAgent;
+  const ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const inApp = /\bLine\/|FBAN|FBAV|FB_IAB|Instagram|TikTok|musical_ly|BytedanceWebview|; wv\)/.test(ua);
+  const isApp = () => navigator.standalone === true || /[?&]app=1(&|$)/.test(location.search) ||
+    matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches;
+  const show = () => { $('#install').hidden = isApp() || !(saved || ios || /Android/.test(ua)); };
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); saved = e; show(); });
+  addEventListener('appinstalled', () => { saved = null; $('#install-help').hidden = true; show(); toast('ติดตั้งแล้ว เปิดจากไอคอน LC หลังบ้าน ได้เลย'); });
+  $('#install').onclick = () => {
+    if (saved) { const e = saved; saved = null; e.prompt(); show(); return; }
+    $('#install-steps').textContent = inApp
+      ? 'แอปนี้ (เช่น LINE หรือ Facebook) ติดตั้งไม่ได้ กดเมนูของแอปแล้วเลือกเปิดในเบราว์เซอร์ (' + (ios ? 'Safari' : 'Chrome') + ') ก่อน แล้วกดปุ่มนี้อีกครั้ง'
+      : ios
+        ? 'ใน Safari กดปุ่มแชร์ (สี่เหลี่ยมมีลูกศรชี้ขึ้น) แล้วเลือก "เพิ่มไปยังหน้าจอโฮม"'
+        : 'กดเมนูของ Chrome (จุดสามจุดมุมขวาบน) แล้วเลือก "ติดตั้งแอป" หรือ "เพิ่มลงในหน้าจอหลัก"';
+    $('#install-help').hidden = false;
+  };
+  $('#install-close').onclick = () => { $('#install-help').hidden = true; };
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname))) navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
+  show();
+  return { show };
+})();
+
 $('#logout').onclick = () => { token = ''; localStorage.removeItem(TOKEN_KEY); clearInterval(timer); showLogin(); };
 // hover tips for the bars
 document.addEventListener('mousemove', e => {

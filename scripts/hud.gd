@@ -1922,8 +1922,9 @@ func _choice_row(box: Control, title: String, names: Array, current: int, pick: 
 	box.add_child(h)
 
 ## screen, zoom, sound, UI and text size. Shared by the settings window and the start screen.
-## `with_screen` adds the orientation and zoom rows.
-func build_display_settings(box: Control, refresh: Callable, with_screen: bool) -> void:
+## `with_screen` adds the orientation and zoom rows. `show_steps(state)` shows how to install the game as an app
+## where the browser has no install box of its own (default: a sheet here)
+func build_display_settings(box: Control, refresh: Callable, with_screen: bool, show_steps := Callable()) -> void:
 	if with_screen:
 		var ori := ["auto", "landscape", "portrait"]
 		_choice_row(box, "หน้าจอ", ["อัตโนมัติ", "แนวนอน", "แนวตั้ง"], ori.find(Prefs.orientation), func(i):
@@ -1945,11 +1946,72 @@ func build_display_settings(box: Control, refresh: Callable, with_screen: bool) 
 		Prefs.font_size = i; Prefs.save(); main.rebuild_hud())
 	var fs := _text_button("เต็มจอ (ซ่อนแถบเว็บ)", preload("res://scripts/start_screen.gd").toggle_full_screen)
 	fs.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	fs.visible = not phone_app()      # the installed app on a phone already has the whole screen
 	box.add_child(fs)
+	if not show_steps.is_valid():
+		show_steps = func(st: String): open_sheet("ติดตั้งเป็นแอป", func(b: Control): build_install_steps(b, st))
+	var inst := install_button(show_steps)
+	if inst:
+		box.add_child(inst)
 	if Net.enabled:
 		var rp := _text_button("แจ้งปัญหา / เจอบัค", func(): open_sheet("แจ้งปัญหา", _build_report))
 		rp.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		box.add_child(rp)
+
+# ================================================================ install as an app
+
+## what this browser can do to install the game (window.clInstall in server/web_head.html): "prompt" (its own
+## install box is ready), "ios", "ios_inapp", "android", "android_inapp" (LINE, Facebook... cannot install),
+## "app" (already running as the app) or "none" (nothing to offer)
+static func install_state() -> String:
+	if not OS.has_feature("web"):
+		return "none"
+	var s = JavaScriptBridge.eval("window.clInstall ? clInstall.state() : 'none'", true)
+	return str(s) if s != null else "none"
+
+## a phone running the installed app (opened from its icon): the screen is the game's alone
+static func phone_app() -> bool:
+	if not OS.has_feature("web"):
+		return false
+	return str(JavaScriptBridge.eval("window.clInstall && clInstall.app() && /Android|iPhone|iPad/.test(navigator.userAgent) ? 'y' : ''", true)) == "y"
+
+## the "ติดตั้งเป็นแอป" button, or null when this browser has nothing to offer. A browser with its own install box
+## opens it (only right after a tap, which is when this runs); otherwise `show_steps(state)` shows the steps
+func install_button(show_steps: Callable) -> Button:
+	var st := install_state()
+	if st == "app" or st == "none":
+		return null
+	var b := _text_button("ติดตั้งเป็นแอป", func():
+		var now := install_state()
+		if now == "prompt" and str(JavaScriptBridge.eval("clInstall.go() ? 'y' : ''", true)) == "y":
+			return
+		show_steps.call(now))
+	b.custom_minimum_size.y = 28
+	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	return b
+
+## how to install, for each kind of browser (shared by the settings sheet and the start screen)
+func build_install_steps(box: Control, st: String) -> void:
+	match st:
+		"ios":
+			_note(box, "1. กดปุ่มแชร์ของ Safari (สี่เหลี่ยมมีลูกศรชี้ขึ้น)\n2. เลือก \"เพิ่มไปยังหน้าจอโฮม\" แล้วกด \"เพิ่ม\"\n3. เปิดเกมจากไอคอน Life City")
+			_note(box, "ในแอปต้องเข้าสู่ระบบ Google อีกครั้ง ตัวละครเดิมอยู่ครบ")
+			if Net.enabled and Net.is_guest:
+				_note(box, "ตอนนี้เล่นแบบแขก ผูก Google ก่อนติดตั้ง ไม่งั้นตัวละครนี้จะไม่ตามไปในแอป", "#a8304a")
+		"android":
+			_note(box, "กดเมนูของ Chrome (จุดสามจุดมุมขวาบน)\nแล้วเลือก \"ติดตั้งแอป\" หรือ \"เพิ่มลงในหน้าจอหลัก\"")
+		"ios_inapp", "android_inapp":
+			_note(box, "ตอนนี้เปิดอยู่ในแอปอื่น (เช่น LINE หรือ Facebook) ซึ่งติดตั้งไม่ได้")
+			_note(box, "กดเมนูของแอปนั้น แล้วเลือกเปิดใน %s ก่อน\nหรือคัดลอกลิงก์ไปเปิดเอง" % ("Safari" if st == "ios_inapp" else "Chrome"))
+			var cp := _text_button("คัดลอกลิงก์", func(): pass)
+			cp.pressed.connect(func(): DisplayServer.clipboard_set("https://lifecityth.com/"); cp.text = "คัดลอกแล้ว")
+			cp.custom_minimum_size = Vector2(120, 30)
+			cp.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			box.add_child(cp)
+		"prompt":
+			_note(box, "กดปุ่มติดตั้งอีกครั้ง แล้วกด \"ติดตั้ง\" ในกล่องที่ขึ้นมา")
+		_:
+			_note(box, "เปิดเกมใน Chrome หรือ Edge แล้วกดปุ่มติดตั้งที่ช่องที่อยู่เว็บ")
 
 ## this account came into the game from another device or tab, so this one went offline (one of you in town)
 func show_replaced() -> void:
