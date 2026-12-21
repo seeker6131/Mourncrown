@@ -1,0 +1,106 @@
+{
+ "name": "topup_edge150",
+ "size": {
+  "width": 1280,
+  "height": 620
+ },
+ "mobile": false,
+ "dsf": 1.5,
+ "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0",
+ "setup": [
+  [
+   "/api/act",
+   {
+    "ops": []
+   }
+  ],
+  [
+   "/api/admin/thunder",
+   {
+    "key": "0f1e2d3c-4b5a-4978-8a6b-5c4d3e2f1a0b"
+   }
+  ],
+  [
+   "/api/admin/topup",
+   {
+    "to": {
+     "bank": "กสิกรไทย",
+     "number": "123-4-56789-0",
+     "name": "บจก. ไลฟ์ซิตี้ ทดสอบ",
+     "promptpay": "0812345678"
+    }
+   }
+  ],
+  [
+   "/api/admin/topup",
+   {
+    "on": true
+   }
+  ]
+ ],
+ "state": {
+  "onboarded": true
+ },
+ "boot": 28000,
+ "do": [
+  {
+   "tap": [
+    640,
+    415
+   ],
+   "wait": 4500,
+   "name": "entered"
+  },
+  {
+   "tap": [
+    244,
+    44
+   ],
+   "wait": 3000,
+   "name": "window"
+  },
+  {
+   "tap": [
+    681,
+    314
+   ],
+   "wait": 2500,
+   "name": "picked99",
+   "qr": true,
+   "want": "00020101021229370016A000000677010111011300668123456785802TH5303764540599.0063047551"
+  },
+  {
+   "wheel": [
+    640,
+    300,
+    200,
+    2
+   ],
+   "wait": 1200,
+   "name": "scrolled"
+  },
+  {
+   "tap": [
+    632,
+    468
+   ],
+   "wait": 1500,
+   "name": "save_overlay",
+   "saveimg": true,
+   "want": "00020101021229370016A000000677010111011300668123456785802TH5303764540599.0063047551"
+  },
+  {
+   "download": "#cl-save button:not(.x)",
+   "wait": 800,
+   "name": "downloaded",
+   "want": "00020101021229370016A000000677010111011300668123456785802TH5303764540599.0063047551"
+  },
+  {
+   "click": "#cl-save button.x",
+   "wait": 800,
+   "name": "closed",
+   "saveimg": true,
+   "want": "closed"
+  }
+ ]
+}

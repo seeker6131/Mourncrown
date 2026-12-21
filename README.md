@@ -1,7 +1,7 @@
 # Life City
 
 เกมเมืองแชทออนไลน์ แนวโรลเพลย์ แฟชั่น พูดคุย อวดของ ภาพพิกเซลมุมข้าง ทำด้วย Godot 4 (GDScript)
-ตอนนี้อยู่เฟส 0: ต้นแบบออฟไลน์ เล่นคนเดียวกับ NPC
+ออนไลน์ที่ https://lifecityth.com (CBT 25-30 ธ.ค. 2026, OBT 1 ม.ค. 2027)
 
 ## วิธีเล่น
 1. ติดตั้ง Godot 4.3 ขึ้นไป (รุ่นธรรมดา ไม่ต้องใช้ .NET)
@@ -34,6 +34,9 @@
   (เซิร์ฟเวอร์, กันโกง, ทุกระบบในเกม, ออนไลน์หลายเครื่อง; บัคที่เจอทุกตัวมีเทสต์ของมันเอง)
 - หลัง export เว็บ: `WS_MODULE=<ws/wrapper.mjs> tools/webtests.sh` เปิดหน้าเกมจริงใน Chromium แบบมือถือ (แตะจริง)
   และ PC: หน้าจอตอนโหลดเกมไม่ได้ และตอนเครื่องดึงระบบภาพคืนกลางเกม
+- หน้าต่างเติมโกลด์ (QR, บันทึกรูป, ส่งสลิป) และหลังบ้าน: `tools/web/gamecheck.js` + `tools/web/steps/*.json`,
+  `tools/web/admincheck.js` กับตัวแทน Thunder `tools/web/fakethunder.mjs` (วิธีรันอยู่บนหัวไฟล์ และใน `docs/HANDOFF.md`)
+- ทำงานต่อจากคนก่อน / Claude บัญชีอื่น: อ่าน `docs/HANDOFF.md` (กฎ, สถานะเซิร์ฟเวอร์จริง, คำสั่ง, งานค้าง) และ `CLAUDE.md`
 - ภาพโปรโมทระบบในเกมและ roadmap (`promo/systems/*.jpg`, 1080x1350) ทำจากหน้าจอเกมจริง: `tests/systemshots.tscn` ถ่ายภาพ
   แล้ว `NODE_PATH=$(npm root -g) node tools/promo/render.js` จัดหน้าจาก `tools/promo/promo.html` และตรวจว่าไม่มีอะไรล้น
 - ระบบของอัปเดตถัดไปตาม roadmap (`promo/systems/10_roadmap.jpg`) ไม่อยู่ใน CBT: `Game.OPENS` บอกวันเปิดของแต่ละระบบ

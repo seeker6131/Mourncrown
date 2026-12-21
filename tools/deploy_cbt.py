@@ -7,6 +7,9 @@ game's own OAuth client id (set below, override with GOOGLE_CLIENT_ID).
 
     python3 tools/deploy_cbt.py build/cbt        # after exporting the "Web" preset to build/cbt/index.html
     python3 tools/deploy_cbt.py --worker-only    # only server/worker.js changed
+
+It refuses to deploy when the live game was built from a commit this branch does not have (someone deployed
+newer work) or when what it deploys has uncommitted changes; --force skips that check (only when you are sure).
 """
 import gzip
 import time
@@ -100,14 +103,54 @@ def admin_files():
     return out
 
 
-def main(build, worker_only=False):
+def git(*args):
+    return subprocess.run(["git"] + list(args), cwd=ROOT, capture_output=True, text=True)
+
+
+def guard(kv):
+    """Never deploy over work this copy does not have. The live game names the commit it was built from
+    (version.json); that commit must be in this branch's history, or another session (or another account) has
+    deployed newer work that this deploy would wipe. Uncommitted changes to what gets deployed are refused too,
+    since the version is named after HEAD. --force skips both checks."""
+    dirty = git("status", "--porcelain", "--", "server", "scripts", "scenes", "assets", "project.godot", "export_presets.cfg").stdout.strip()
+    if dirty:
+        raise SystemExit("not deployed: commit these first (the live version is named after the commit):\n" + dirty)
+    cmd = ["curl", "-s", API + "/storage/kv/namespaces/%s/values/version.json" % kv]
+    if os.environ.get("CF_API_TOKEN"):
+        cmd += ["-H", "Authorization: Bearer " + os.environ["CF_API_TOKEN"]]
+    out = subprocess.run(cmd, capture_output=True).stdout
+    try:
+        r = json.loads(out)
+    except Exception:
+        raise SystemExit("not deployed: could not read the live version: %r" % out[:200])
+    if "v" not in r:
+        if any(e.get("code") == 10009 for e in r.get("errors") or []):     # no version yet: the first deploy
+            print("  no live version yet")
+            return
+        raise SystemExit("not deployed: could not read the live version: %s" % r.get("errors"))
+    live = r["v"]
+    commit = live.split("-")[0]
+    if git("cat-file", "-e", commit + "^{commit}").returncode != 0:
+        git("fetch", "-q", "origin")
+    if git("cat-file", "-e", commit + "^{commit}").returncode != 0:
+        raise SystemExit("not deployed: the live game (%s) was built from commit %s, which this copy does not have.\n"
+                         "Someone deployed work that is not here: find its branch, merge it, then deploy." % (live, commit))
+    if git("merge-base", "--is-ancestor", commit, "HEAD").returncode != 0:
+        raise SystemExit("not deployed: the live game (%s) has commit %s that this branch does not.\n"
+                         "Merge it first (git merge %s), test, then deploy." % (live, commit, commit))
+    print("  live", live, "is in this branch's history")
+
+
+def main(build, worker_only=False, force=False):
+    kv = kv_id()
+    print("KV", kv)
+    if not force:
+        guard(kv)
     db, new_db = d1_id()
     print("D1", db, "(new)" if new_db else "")
     schema = open(os.path.join(ROOT, "server", "schema.sql")).read()
     for stmt in [s.strip() for s in schema.split(";") if s.strip()]:
         cf("POST", "/d1/database/%s/query" % db, json.dumps({"sql": stmt}))
-    kv = kv_id()
-    print("KV", kv)
 
     # web files: the login script goes into index.html, big files are stored gzipped
     head = open(os.path.join(ROOT, "server", "web_head.html")).read()
@@ -162,4 +205,4 @@ def main(build, worker_only=False):
 
 if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    main(args[0] if args else os.path.join(ROOT, "build", "cbt"), "--worker-only" in sys.argv)
+    main(args[0] if args else os.path.join(ROOT, "build", "cbt"), "--worker-only" in sys.argv, "--force" in sys.argv)

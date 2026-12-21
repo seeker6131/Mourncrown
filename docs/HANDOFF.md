@@ -1,0 +1,241 @@
+# ส่งต่องาน Life City (สำหรับ Claude บัญชีอื่นที่มาทำต่อ)
+
+อ่านไฟล์นี้ให้จบก่อนแก้อะไร ทุกข้อในหัวข้อ "กฎ" มาจากเจ้าของเกมโดยตรง ต้องทำตามทุกครั้ง
+ไฟล์นี้อัปเดตล่าสุด 21 ธ.ค. 2026 (ตรงกับ commit ที่เพิ่มไฟล์นี้) ถ้าทำงานต่อ ให้แก้ไฟล์นี้ให้ตรงกับของจริงด้วย
+
+## 1. เกมนี้คืออะไร อยู่ที่ไหน
+
+- **Life City** เกมโซเชียลออนไลน์ภาพพิกเซลมุมข้าง (โรลเพลย์ แฟชั่น แชท ฟาร์ม ตกปลา) Godot 4.3 / GDScript ส่งออกเป็นเว็บ
+- เกมจริง: https://lifecityth.com (มีอีกที่ https://citylife.egowenit.workers.dev ซึ่งส่งต่อไปโดเมนหลัก)
+- หลังบ้าน (ทีมงาน, ติดตั้งเป็นแอปได้): https://lifecityth.com/admin/
+- เซิร์ฟเวอร์: Cloudflare Worker ชื่อ `citylife` + D1 `citylife` + KV `citylife-web` + Durable Object `Zone` (ห้องออนไลน์ของแต่ละโซน)
+- กำหนดการ:
+  - CBT (ทดสอบปิด, whitelist 100 คน): 25-30 ธ.ค. 2026 เปิด 25 ธ.ค. 00:00 เวลาไทย (`CBT_OPEN` ใน `server/worker.js`)
+  - OBT (ทดสอบเปิด): 1 ม.ค. 2027 ร้านหวยเปิดวันนี้ (`Game.OPENS` ใน `scripts/game.gd` และ `opens` ใน `server/econ_data.js`)
+  - หมู่บ้าน/บ้าน และระบบแต่งงาน: ปลาย ม.ค. 2027 (ยังไม่ได้ทำ)
+
+## 2. ก่อนเริ่มทำงานทุกครั้ง (กันทับงานกัน กันทำซ้ำ)
+
+1. งานทั้งหมดอยู่ใน branch **`claude/pixellab-mcp-setup-kje729`** ส่วน `main` ยังเป็น commit แรก ห้ามเริ่มจาก main
+   ```
+   git fetch origin claude/pixellab-mcp-setup-kje729
+   git checkout -B claude/pixellab-mcp-setup-kje729 FETCH_HEAD   # หรือ merge เข้า branch ของ session ตัวเอง
+   git log --oneline | head -20                                   # ดูว่าล่าสุดทำอะไรไปแล้ว
+   ```
+   ถ้า session ได้ branch ชื่ออื่นมา ให้สร้างจาก FETCH_HEAD ข้างบน ห้ามสร้างจาก main และบอกเจ้าของว่าใช้ branch ไหน
+2. ดูว่าเกมบนเว็บตอนนี้ deploy จาก commit ไหน แล้วเทียบกับ branch:
+   ```
+   curl -s https://lifecityth.com/version.json          # {"v": "<commit>-<เวลา>"}
+   git merge-base --is-ancestor <commit> HEAD && echo ok
+   ```
+   ถ้าไม่ ok แปลว่ามีคนอื่น deploy งานที่ branch นี้ไม่มี ให้หางานนั้นมา merge ก่อน `tools/deploy_cbt.py` เช็กข้อนี้เองด้วย
+   และจะไม่ยอม deploy ถ้าไม่ผ่าน หรือมีไฟล์ใน server/ scripts/ scenes/ assets/ ที่ยังไม่ commit (`--force` ข้ามได้ ใช้เมื่อแน่ใจเท่านั้น)
+3. อ่าน `assets/generation_log.md` ก่อนเจนภาพใหม่ทุกครั้ง ภาพที่ต้องการอาจมีอยู่แล้ว (ห้ามเจนซ้ำ เปลืองเครดิต)
+4. ห้ามทำงานพร้อมกันสอง session บน branch เดียวกัน ถ้าเจ้าของเปิดหลายบัญชี ให้ถามก่อนว่าบัญชีไหนทำอะไร
+
+## 3. กฎจากเจ้าของ (ทำตามทุกข้อ)
+
+**การคุย**
+- ตอบเจ้าของเป็น **ภาษาไทยเสมอ** รวมถึงข้อความสั้นๆ ระหว่างทำงาน
+- ห้ามพูดถึงหรือใช้ชื่อเกมเก่าของเจ้าของ (ชื่อ repo และ Thunder app ของเจ้าของเป็นชื่อเกมเก่า: เรียกว่า "แอป/สาขาของเกมเก่า" พอ)
+- เจ้าของสั่งไว้ว่าให้ทำจนจบโดยไม่ต้องรออนุมัติ ("ไม่ต้องรออนุมัติ ทำให้จบ", "ไล่บัคต่อ ทำให้จบไม่ต้องถาม")
+  แต่ยกเว้นเรื่องในหัวข้อ "ความปลอดภัย" ด้านล่าง ที่ต้องรอเจ้าของสั่งเอง
+- "เสจแล้วอัพ" = ทำเสร็จแล้ว commit, deploy, push
+- อย่าส่งงานที่มีปัญหาโดยไม่บอก บอกเสมอว่าทดสอบบนอะไรจริง และอะไรทดสอบไม่ได้ (เช่น iPhone จริง แอปธนาคารจริง)
+
+**ภาพ**
+- ภาพในเกมต้อง **เจนด้วย PixelLab เท่านั้น ห้ามวาดด้วยโค้ด** ที่ทำได้: StyleBox ของ UI, NinePatch จากภาพที่เจนแล้ว, CSS จัดหน้า,
+  ตัด/ย้อมสี/ซ้อนพิกเซลของภาพที่เจนแล้ว ภาพโปรโมท = ภาพหน้าจอเกมจริง + HTML จัดหน้า QR code ที่ใช้จ่ายเงินเป็นข้อมูล ไม่ใช่ภาพ
+- ห้ามเลียนแบบหรือใช้ชื่อ/ภาพของเกมอื่น
+- ไม่ต้องมีธงที่ด่าน ตม.
+- ฉาก: 2D หน้าตรงแบน ฐาน 640x360, ตัวละคร chibi 48x64, filter แบบ nearest
+- ดูภาพที่เจนมาทุกครั้งก่อนใช้ จด `assets/generation_log.md` และ `assets/manifest.json` ทุกชิ้น
+- ห้ามใช้ emoji ในข้อความในเกม (ฟอนต์ไม่มี)
+
+**ทุกแพลตฟอร์ม** (skill `citylife-all-platforms` ใน `.claude/skills/` อ่านก่อนแก้ UI/อินพุต/หน้าเว็บ)
+- iPhone (Safari), Android (Chrome), PC (Windows ก่อน, Edge ที่สเกล 125%/150%)
+- ScrollContainer ทุกตัว `scroll_deadzone = 14`, ไม่มีอะไรที่ต้อง hover, ปุ่มสูง 32 px ขึ้นไป, แนวตั้งและแนวนอน,
+  จัดหน้าใหม่ตอน `size_changed` ด้วย `CONNECT_DEFERRED`, iPhone ไม่มี fullscreen API
+- เช็ก Playwright: 412x860 แตะจริง, หมุนเป็น 860x412, 915x330, 1280x720, UA Edge ที่ 1.25 และ 1.5
+
+**กันโกง**
+- อะไรที่มีค่า (เงิน โกลด์ ของ ชุด เวลา ผลผลิต) **เซิร์ฟเวอร์ต้องจัดการเองทั้งหมด** ผู้เล่นส่งได้แค่ "อยากทำอะไร"
+  (`server/econ.js` คือกติกาที่เซิร์ฟเวอร์ใช้ ตัวเกมคำนวณแค่ให้เห็นทันที แล้วเชื่อค่าที่เซิร์ฟเวอร์ส่งกลับ)
+- เพิ่มระบบใหม่ที่มีค่า: ใส่ใน econ.js + ข้อมูลใน `econ_data.js` (สร้างจากเกมด้วย `tests/econexport.tscn` ห้ามแก้มือ) + เทสใน `tools/econtest.mjs`
+
+## 4. ความปลอดภัย (ห้ามพลาด)
+
+- **Cloudflare**: แตะได้แค่ของเกมนี้ = worker `citylife`, D1 `citylife` (id 64d39e08-4bf1-4b7c-b643-a4944dff9ed2),
+  KV `citylife-web` (id 712a67d57a564cc8bd3519215830fcd2), zone `lifecityth.com` (account 2a23c3f4cabf7dee140f122ac5876004)
+  **ทุกอย่างที่ไม่ได้ขึ้นต้นด้วย `citylife` ในบัญชีนี้เป็นของเกมอื่น ห้ามแก้ ห้ามลบ ห้าม deploy ทับ** (รวม worker/D1 ที่ขึ้นต้น `sfc-`)
+  ห้ามลบเกมเก่า ถ้าเจ้าของสั่งลบอะไร ส่ง backup ให้ก่อน
+- **อีเมลผู้ใช้เป็นข้อมูลส่วนตัว**: ห้ามมีอีเมลในโค้ด ห้ามส่งไปบริการภายนอก
+  - อีเมล dev เก็บเป็น SHA-256 ของ `"citylife-dev:" + email` (`DEV_EMAIL_HASHES` ใน worker.js)
+  - เชิญเข้า whitelist เก็บเป็น SHA-256 ของ `"citylife-wl:" + email`, คนสมัครเก็บแค่อีเมลแบบปิดบางส่วน
+  - repo นี้เป็น **public** ทุกคนอ่านได้ ห้าม commit ความลับใดๆ
+- **API key**: ห้ามขอ key ในแชท key ต้องใส่ใน network secret ของ environment (ดูหัวข้อ 5) หรือในหลังบ้าน
+  - Thunder key (ตรวจสลิป) เจ้าของใส่เองในหลังบ้าน เซิร์ฟเวอร์ไม่ส่ง key กลับไปที่ browser (ส่งแค่ 4 ตัวท้าย)
+  - ค่า `settings` k='thunder' ใน D1 จริงคือ key ของเจ้าของ **ห้ามอ่าน ห้ามแก้**
+  - ห้ามพิมพ์ key ที่เห็นในภาพหน้าจอของเจ้าของซ้ำ ไม่ว่าที่ไหน
+  - Google client secret ไม่ใช้และไม่เก็บ (client id เป็นค่าสาธารณะ อยู่ใน `tools/deploy_cbt.py`)
+- **ข้อมูลบนเซิร์ฟเวอร์จริง** (D1 production): แก้เมื่อเจ้าของสั่งเท่านั้น backup ก่อนทุกครั้ง แก้แบบมีเงื่อนไข
+  (UPDATE ... WHERE ค่าเดิมตรงกับ backup) และใส่บรรทัดบันทึกในข่าว/ล็อก อ่านเพื่อตรวจได้ (SELECT)
+- **ห้ามอนุมัติคนสมัคร CBT บนเซิร์ฟเวอร์จริง** เป็นงานของเจ้าของ (มีปุ่ม "อนุมัติทั้งหมด" ในหลังบ้าน)
+- ห้ามปิดการตรวจ TLS ตรวจเว็บจริงด้วย curl ไม่ใช่ Playwright WebSocket ผ่าน proxy ของ sandbox ไม่ได้: บอกเจ้าของ ไม่ต้องหาทางอ้อม
+- ห้ามใส่ชื่อรุ่นโมเดลใน commit/โค้ด
+
+## 5. เตรียมเครื่อง (environment ของบัญชีใหม่)
+
+ให้เจ้าของตั้งใน environment ของ Claude Code (Settings ของ environment ไม่ใช่ในแชท):
+1. **GitHub**: เชื่อม GitHub บัญชีที่มี repo นี้ และติดตั้ง Claude GitHub App ให้ repo นี้
+2. **Network secret** (ใส่ใน environment ไม่ใช่แชท):
+   - `api.cloudflare.com`: Cloudflare API token ที่มีสิทธิ์ Workers Scripts, D1, Workers KV Storage แบบ Edit ใน account ข้างบน
+     (ถ้าสร้าง token ใหม่ ให้จำกัดสิทธิ์เท่าที่จำเป็น) ไม่ต้องตั้ง `CF_API_TOKEN` เพราะ proxy ใส่ header ให้
+   - `api.pixellab.ai`: PixelLab API key (ใช้เจนภาพ)
+3. **Network hosts** ที่ต้องเข้าได้: api.cloudflare.com, api.pixellab.ai, lifecityth.com, citylife.egowenit.workers.dev, github.com
+   และ registry ของ npm (ปกติเปิดอยู่แล้ว)
+4. ติดตั้งในเครื่อง (ทำในแต่ละ session ใหม่ หรือใส่ใน setup script ของ environment):
+   ```
+   # Godot 4.3-stable linux + export templates (จาก GitHub releases ของ godotengine)
+   mkdir -p $HOME/godot && cd $HOME/godot
+   curl -LO https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip
+   curl -LO https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz
+   unzip -o Godot_v4.3-stable_linux.x86_64.zip
+   mkdir -p $HOME/.local/share/godot/export_templates/4.3.stable
+   unzip -o Godot_v4.3-stable_export_templates.tpz -d /tmp/tpl && cp /tmp/tpl/templates/* $HOME/.local/share/godot/export_templates/4.3.stable/
+   export G=$HOME/godot/Godot_v4.3-stable_linux.x86_64
+   # node modules สำหรับเทส (นอก repo)
+   mkdir -p $HOME/nodemods && cd $HOME/nodemods && npm install ws jsqr
+   export WS_MODULE=$HOME/nodemods/node_modules/ws/wrapper.mjs
+   ```
+   ต้องมี `xvfb-run` (apt install xvfb ถ้าไม่มี) Playwright + Chromium มีมาให้แล้วในเครื่อง cloud ห้ามติดตั้งซ้ำ
+   ครั้งแรกที่เปิดโปรเจกต์ ให้ import ก่อน: `$G --headless --path . --import` (สร้าง .godot/)
+5. ทดสอบว่าเข้าได้: `curl -s https://lifecityth.com/api/health` ต้องได้ `{"ok":true,"game":"citylife",...}`
+   และอ่าน D1 ได้:
+   ```
+   curl -s -X POST "https://api.cloudflare.com/client/v4/accounts/2a23c3f4cabf7dee140f122ac5876004/d1/database/64d39e08-4bf1-4b7c-b643-a4944dff9ed2/query" \
+     -H "Content-Type: application/json" -H "Authorization: Bearer x" --data '{"sql":"SELECT COUNT(*) AS n FROM accounts"}'
+   ```
+   (`Bearer x` เป็นค่าหลอก proxy ใส่ token จริงให้เอง)
+
+## 6. คำสั่งที่ใช้ประจำ
+
+```
+# เทสเกมทีละอัน (offline)
+timeout 300 xvfb-run -a -s "-screen 0 1280x1280x24" $G --path . --rendering-driver opengl3 res://tests/goldcheck.tscn
+
+# เทสเซิร์ฟเวอร์ (เร็ว)
+for t in econtest wltest socialtest statictest apptest reporttest thundertest topuptest; do node --no-warnings tools/$t.mjs || echo "FAIL $t"; done
+# topuptest อ่าน QR กลับด้วย jsQR ถ้าตั้ง JSQR=$HOME/nodemods/node_modules/jsqr/dist/jsQR.js
+
+# เทสทั้งหมด (~25 นาที, ก่อน deploy ทุกครั้งที่แก้เกมหรือเซิร์ฟเวอร์) ระหว่างรันห้ามแก้ไฟล์ใน repo
+GODOT=$G WS_MODULE=$WS_MODULE OUT=/tmp/citylife-tests tools/testall.sh       # tools/testall.sh quick = ข้ามอันช้า
+# ถ้าแก้ข้อมูลของ/ราคาในเกม ให้รัน tests/econexport.tscn เพื่อสร้าง server/econ_data.js ใหม่ (testall เช็กว่าตรงกัน)
+
+# ส่งออกเว็บ
+$G --headless --path . --export-release "Web" build/cbt/index.html
+
+# เทสหน้าเว็บจริงใน Chromium (หลัง export)
+WS_MODULE=$WS_MODULE tools/webtests.sh
+# หน้าต่างเติมโกลด์ (QR, บันทึกรูป, ส่งสลิป) แบบมือถือแตะจริง / แนวนอน / PC / Edge 150%:
+node tools/web/fakethunder.mjs &                                          # ตัวแทน Thunder (พอร์ต 8796)
+env WS_MODULE=$WS_MODULE ADMIN=1 LINKED=1 STATIC=build/cbt THUNDER_BASE=http://127.0.0.1:8796/v2 node --no-warnings tools/localserver.mjs 8800 &
+NODE_PATH=$(npm root -g):$HOME/nodemods/node_modules node tools/web/gamecheck.js tools/web/steps/topup_phone.json   # GAMECHECK PASS
+#   เซิร์ฟเวอร์ใหม่ทุกครั้งต่อไฟล์ steps (topup_landscape / topup_desktop / topup_edge150)
+# หลังบ้าน: เซิร์ฟเวอร์ใหม่ (ไม่ต้อง STATIC) แล้ว node tools/web/admincheck.js http://127.0.0.1:8790              # TUCHECK PASS
+
+# เซิร์ฟเวอร์ในเครื่อง (SQLite ในหน่วยความจำ, บัญชี 1 "Tester" token = 'c' x 64)
+env WS_MODULE=$WS_MODULE ADMIN=1 [LINKED=1] [STATIC=build/cbt] [GATE_OFF=1] node --no-warnings tools/localserver.mjs 8790
+
+# deploy (commit ก่อนเสมอ: เวอร์ชันบนเว็บ = commit + เวลา)
+git add -A && git commit -m "..."      # ต่อท้าย commit ด้วย Co-Authored-By ตามที่ session กำหนด
+python3 tools/deploy_cbt.py build/cbt  # ทั้งเกม + เซิร์ฟเวอร์ + หลังบ้าน
+python3 tools/deploy_cbt.py --worker-only   # แก้แค่ server/worker.js / econ.js
+for i in 1 2 3 4; do git push -u origin claude/pixellab-mcp-setup-kje729 && break; sleep $((2**i)); done
+
+# ตรวจเว็บจริงหลัง deploy (curl เท่านั้น)
+curl -s https://lifecityth.com/version.json
+curl -s -o /dev/null -w "%{http_code}\n" https://lifecityth.com/ https://lifecityth.com/admin/ https://lifecityth.com/api/clothes
+```
+
+ข้อควรรู้:
+- `server/schema.sql` ถูกแยกด้วย `;` ตอน deploy: ห้ามมี `;` ในคอมเมนต์ ใช้ `CREATE TABLE IF NOT EXISTS` / ALTER ที่รันซ้ำได้
+- บรรทัด ALSA `ERR_CANT_OPEN` ในล็อก Godot เป็นเรื่องปกติของเครื่องไม่มีการ์ดเสียง (testall ไม่นับ)
+- deploy ใส่ `server/web_head.html` เข้าไปใน `<head>` ของ index.html (สคริปต์ล็อกอิน, บันทึกรูป, ติดตั้งแอป, OG)
+- เกมที่เปิดค้างอยู่จะรู้เองว่ามีเวอร์ชันใหม่จาก `/version.json`
+
+## 7. แผนผังโค้ด
+
+| ไฟล์ | หน้าที่ |
+|---|---|
+| `scripts/game.gd` (autoload Game) | กติกาและข้อมูลทั้งหมดฝั่งเกม: ของ ราคา ฟาร์ม ปลา อาหาร หวย กรง `OPENS` (วันเปิดของระบบ) |
+| `scripts/main.gd` | โซน NPC กล้อง การต่อย ตกปลา ฟาร์มในฉาก เดินข้ามแมพ |
+| `scripts/hud.gd` | UI และหน้าต่างทั้งหมด (ร้าน กระเป๋า แผนที่ เพื่อน อีโมต แจ้งปัญหา เติมโกลด์ ฯลฯ) ไฟล์ใหญ่สุด |
+| `scripts/net.gd` | คุยกับเซิร์ฟเวอร์ (HTTP + WebSocket ของโซน) |
+| `scripts/web_input.gd` | ส่วนที่ใช้ JS ของหน้าเว็บ (ช่องพิมพ์, เลือกไฟล์, บันทึกรูป, เต็มจอ) |
+| `scripts/avatar.gd`, `catalog.gd`, `sfx.gd` | ตัวละครซ้อนเลเยอร์, รายการชุดจาก `assets/manifest.json`, เสียง |
+| `server/worker.js` | เซิร์ฟเวอร์: ล็อกอิน Google/guest, whitelist CBT, `/api/act` (ทุกการกระทำที่มีค่า), เพื่อน/แชท, แฟชั่น, แจ้งปัญหา, เติมโกลด์ (QR พร้อมเพย์ + ตรวจสลิป Thunder), หลังบ้าน `/api/admin/*`, ห้องโซน (Durable Object `Zone`) |
+| `server/econ.js` | กติกาเศรษฐกิจที่เซิร์ฟเวอร์ใช้ (กันโกง) |
+| `server/econ_data.js` | ข้อมูลของ/ราคา สร้างจากเกม (`tests/econexport.tscn`) ห้ามแก้มือ |
+| `server/qrcode.js` | qrcode-generator 2.0.4 (MIT) สำหรับ QR พร้อมเพย์ |
+| `server/schema.sql` | ตาราง D1 |
+| `server/web_head.html`, `server/web/` | ส่วนหัวหน้าเว็บเกม, ภาพตอนโหลด, manifest, service worker, หน้า offline |
+| `server/admin/` | หลังบ้าน (index.html, admin.js, admin.css) |
+| `tools/deploy_cbt.py` | deploy (มีตัวกันทับงาน) |
+| `tools/localserver.mjs` | worker เดียวกันรันในเครื่อง (SQLite) สำหรับเทส |
+| `tools/testall.sh`, `tools/webtests.sh`, `tools/web/*` | ชุดเทส |
+| `tests/*.tscn` | เทสแต่ละระบบในเกม (มีภาพหน้าจอ) |
+| `docs/game_design.md` | กติกาทุกระบบ (อัปเดตเมื่อเพิ่ม/แก้ระบบ) |
+| `assets/generation_log.md`, `assets/manifest.json` | บันทึกภาพที่เจนทุกชิ้น และรายการ asset |
+| `promo/` , `tools/promo/`, `tools/og/` | ภาพโปรโมท (จากหน้าจอจริง), roadmap, แคปชั่น, ภาพแชร์ลิงก์ |
+
+## 8. ที่ทำเสร็จแล้ว (อย่าทำซ้ำ)
+
+- เกมหลัก: 9 โซนเดินข้ามขอบจอได้ แท็กซี่ รถเมล์ แผนที่บอกคนในโซน จอยสติ๊กลอย หน้าเริ่ม (เลือกแนวจอ ซูม ขนาด UI/ฟอนต์ เสียง) ปุ่มเต็มจอ
+- ตัวละคร: แต่งตัว เปลี่ยนเพศ ชื่อ สีผม ร้านเสื้อผ้า ร้านทำผม บูติก VIP บัตรประชาชน (แตะตัวเอง)
+- ชีวิต: ความหิว ความโมโห อาหาร โรงพยาบาล การต่อย กรง (บริการสังคม / ประกันตัว) อีโมต (หน้าต่างกลางจอ)
+- กิจกรรม: ฟาร์มพืช/สัตว์ ตกปลา (เบ็ดใหม่) O-X ธนาคาร/ATM หวย (เปิด 1 ม.ค.)
+- สังคม: ออนไลน์หลายคนในโซน แชท เพื่อน (ขอ/ตอบรับ/วาป/แชทส่วนตัว) แฟชั่นรายสัปดาห์ (กดไลก์ ตำแหน่ง) คู่มือมือใหม่
+- เซิร์ฟเวอร์คุมเศรษฐกิจทั้งหมด (กันโกง) ล้างตัวค้างจากการเชื่อมต่อที่หลุด บัญชีเดียวสองเครื่อง
+- CBT: whitelist 100 คน, หน้าสมัคร, หลังบ้านอนุมัติทีละคน/ทั้งหมด, ระบบที่ยังไม่ถึงวันตาม roadmap ซ่อนไว้
+- แจ้งปัญหาแนบรูปได้ หลังบ้านอ่านเต็ม
+- ติดตั้งเป็นแอปได้ทั้งเกมและหลังบ้าน (Android/Windows มีกล่องติดตั้ง, iPhone บอกขั้นตอน)
+- เติมโกลด์: 1 บาท = 1 โกลด์ QR พร้อมเพย์ที่มียอดในตัว (29-999 หรือยอดอื่นถึง 10,000) บันทึกรูป QR ส่งสลิป ตรวจกับ Thunder
+  ไม่รีเซ็ตตอน OBT, ชุดเติมเงินขายในบูติกย่าน VIP, เข้าย่าน VIP ต้องมีบัตร VIP 99 โกลด์ตลอดชีพ
+- หลังบ้าน: ภาพรวม ผู้เล่น ล็อก แชท ประกาศ whitelist แจ้งปัญหา ฟอร์ม Thunder ฟอร์มบัญชีรับเงิน+QR ตัวอย่าง
+  ฟอร์มชุดและราคา (เทียร์ D-SSS / ร้าน / ราคา ต่อชิ้น) รายการเติมเงิน เติม/หักโกลด์ให้ผู้เล่น (ต้องใส่เหตุผล)
+- โปรโมท: ภาพระบบ 10 ภาพ roadmap แคปชั่นพร้อมลิงก์สมัคร ภาพแชร์ลิงก์ โลโก้/ภาพโหลดใหม่
+
+รายละเอียดแต่ละงานดูได้จาก `git log` (ข้อความ commit บอกว่าทำอะไร) และ `docs/game_design.md`
+
+## 9. สถานะบนเซิร์ฟเวอร์จริง (21 ธ.ค. 2026)
+
+- deploy ล่าสุด: `0484cea-1797810853` (QR พร้อมเพย์) commit หลังจากนั้นแก้แค่เอกสาร/เครื่องมือเทส/ตัวกันใน deploy ยังไม่ต้อง deploy
+- CBT gate เปิดอยู่ (ต้องอยู่ใน whitelist หรือเป็น dev) รับสมัครเปิดอยู่ มีคนสมัครรอ 65 คน ยังไม่ได้อนุมัติ (งานของเจ้าของ)
+  บัญชี 93 บัญชี, dev 3 บัญชี
+- เติมโกลด์: **ยังปิดอยู่** รอเจ้าของใส่พร้อมเพย์ + ชื่อบัญชีในหลังบ้าน แล้วเปิดเอง Thunder key ใส่แล้ว
+  โควต้าตรวจสลิปเหลือประมาณ 397/400 และใช้ร่วมกับแอปของเกมเก่า (บัญชีรับเงิน KBank ลงทะเบียนใน Thunder แล้ว
+  พร้อมเพย์ที่ใส่ต้องผูกกับบัญชี KBank นั้น ไม่งั้นสลิปจะไม่ตรงบัญชี) ยังไม่มีรายการเติมเงินจริง
+- ชุดและราคา: settings 'clothes' v=1797836556903 ปรับ 52 ชิ้น
+  - 21 ธ.ค. แก้ตามที่เจ้าของขอ: ฟองหัวใจ (bubble_heart) SSS 149 โกลด์ (เดิม 6), ชุดฟรี 15 ชิ้นที่ได้เทียร์สูง → D
+    (ชุดฟรีทุกคนมีอยู่แล้ว ราคาไม่มีผล มีผลแค่คะแนนแฟชั่น)
+  - ค่าเดิมก่อนแก้: `docs/backups/clothes_before_20261221.json`
+  - ที่ยังไม่ได้แก้ (อาจตั้งใจ): ชุดราตรีแดงเทียร์ S ราคา 89, ฟองแชท SS ราคา 49 ถามเจ้าของก่อนแก้
+- หวย: ปิดถึง 1 ม.ค. 2027 00:00 เวลาไทย บ้าน: รออัปเดตหมู่บ้าน (เปิดเองตาม `OPENS`)
+
+## 10. งานที่ค้าง / รอเจ้าของ
+
+- เจ้าของ: ใส่พร้อมเพย์ + ชื่อบัญชีในหลังบ้าน > เติมเงิน, สแกน QR ตัวอย่างด้วยแอปธนาคารดูว่าชื่อถูก, เปิดระบบ, ลองเติม 29 บาทจริง
+- เจ้าของ: อนุมัติคนสมัคร CBT (ก่อน 25 ธ.ค.)
+- ยังไม่ได้ทดสอบบนเครื่องจริง: iPhone (ปุ่มบันทึกรูป QR ใช้ share sheet / กดค้างที่รูป), การสแกนด้วยแอปธนาคารจริง, สลิปจริงกับ Thunder
+- ปลาย ม.ค. 2027: หมู่บ้าน/บ้าน (ตกแต่งบ้าน) และระบบแต่งงาน ยังไม่ได้เริ่ม ออกแบบก่อนแล้วถามเจ้าของ
+- ช่วง CBT: ดูล็อกข้อผิดพลาด (หลังบ้าน > ล็อก) และแจ้งปัญหาจากผู้เล่น แล้วไล่แก้ ทุกบัคที่แก้ต้องมีเทสของมัน
+
+## 11. ลำดับการทำงานที่ใช้มาตลอด
+
+1. อ่านโค้ดส่วนที่เกี่ยว + `docs/game_design.md`
+2. แก้ เพิ่มเทส (ทุกบัคมีเทสของมันเอง ใน `tests/` หรือ `tools/*test.mjs`)
+3. เทสทีละอัน แล้ว `tools/testall.sh` ทั้งชุด, export, `tools/webtests.sh`, เช็ก Playwright ตามขนาดจอในหัวข้อ 3 และดูภาพหน้าจอเอง
+4. อัปเดต `docs/game_design.md` / `README.md` / `assets/generation_log.md` / ไฟล์นี้
+5. commit → deploy → push → curl เช็กเว็บจริง
+6. รายงานเจ้าของเป็นภาษาไทย: ทำอะไร ทดสอบอะไรบนอะไร อะไรยังทดสอบไม่ได้ เจ้าของต้องทำอะไรต่อ

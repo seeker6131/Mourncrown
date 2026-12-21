@@ -1,0 +1,132 @@
+{
+ "name": "topup_phone",
+ "size": {
+  "width": 412,
+  "height": 860
+ },
+ "mobile": true,
+ "dsf": 2.625,
+ "ua": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
+ "setup": [
+  [
+   "/api/act",
+   {
+    "ops": []
+   }
+  ],
+  [
+   "/api/admin/thunder",
+   {
+    "key": "0f1e2d3c-4b5a-4978-8a6b-5c4d3e2f1a0b"
+   }
+  ],
+  [
+   "/api/admin/topup",
+   {
+    "to": {
+     "bank": "กสิกรไทย",
+     "number": "123-4-56789-0",
+     "name": "บจก. ไลฟ์ซิตี้ ทดสอบ",
+     "promptpay": "0812345678"
+    }
+   }
+  ],
+  [
+   "/api/admin/topup",
+   {
+    "on": true
+   }
+  ]
+ ],
+ "state": {
+  "onboarded": true
+ },
+ "boot": 28000,
+ "want_gold": 99,
+ "do": [
+  {
+   "tap": [
+    206,
+    499
+   ],
+   "wait": 4500,
+   "name": "entered"
+  },
+  {
+   "tap": [
+    162,
+    29
+   ],
+   "wait": 3000,
+   "name": "window"
+  },
+  {
+   "tap": [
+    232,
+    434
+   ],
+   "wait": 2500,
+   "name": "picked99",
+   "qr": true,
+   "want": "00020101021229370016A000000677010111011300668123456785802TH5303764540599.0063047551"
+  },
+  {
+   "drag": [
+    200,
+    560,
+    200,
+    470,
+    300
+   ],
+   "wait": 1200,
+   "name": "below_qr"
+  },
+  {
+   "tap": [
+    200,
+    527
+   ],
+   "wait": 1500,
+   "name": "save_overlay",
+   "saveimg": true,
+   "want": "00020101021229370016A000000677010111011300668123456785802TH5303764540599.0063047551"
+  },
+  {
+   "download": "#cl-save button:not(.x)",
+   "wait": 800,
+   "name": "downloaded",
+   "want": "00020101021229370016A000000677010111011300668123456785802TH5303764540599.0063047551"
+  },
+  {
+   "click": "#cl-save button.x",
+   "wait": 1000,
+   "name": "closed",
+   "saveimg": true,
+   "want": "closed"
+  },
+  {
+   "drag": [
+    200,
+    560,
+    200,
+    330,
+    300
+   ],
+   "wait": 1200,
+   "name": "step3"
+  },
+  {
+   "tap": [
+    200,
+    465
+   ],
+   "wait": 1200,
+   "name": "pick_bar"
+  },
+  {
+   "file": "screenshot",
+   "wait": 5000,
+   "name": "sent"
+  }
+ ]
+}
