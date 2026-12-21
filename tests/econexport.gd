@@ -20,7 +20,7 @@ func _ready() -> void:
 		"starter_pieces": Catalog.STARTER, "hair_tints": Catalog.HAIR_TINTS.size(), "top_tints": Catalog.TOP_TINTS.size(),
 		"slots": Catalog.SLOTS, "optional": Catalog.OPTIONAL, "npcs": npcs,
 		"guide": Game.GUIDE.map(func(g): return {"id": g.id, "reward": g.reward}), "guide_bonus": Game.GUIDE_BONUS,
-		"opens": Game.OPENS, "tiers": Game.STYLE_ORDER, "tier_fashion": Game.TIER_FASHION,
+		"opens": Game.OPENS, "tiers": Game.STYLE_ORDER, "tier_fashion": Game.TIER_FASHION, "gifts": {"xmas": Game.GIFT_XMAS},
 		"mine_rocks": Game.MINE_ROCKS, "stocks": Game.STOCKS.map(func(c): return {"sym": c.sym, "name": c.name, "base": c.base, "vol": c.vol}),
 		"k": {"PLOTS_START": Game.PLOTS_START, "PLOTS_MAX": Game.PLOTS_MAX, "STORAGE_MAX": Game.STORAGE_MAX, "QUALITY_MIN_FULL": Game.QUALITY_MIN_FULL,
 			"PEN_SLOTS": Game.PEN_SLOTS, "TINT_PRICE": Game.TINT_PRICE, "VIP_PASS_GOLD": Game.VIP_PASS_GOLD,

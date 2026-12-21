@@ -529,3 +529,69 @@ Actual cost: the 36 pieces took $1.82 → about $0.0084 per generation (more tha
   (`ui_sign_farmshop`, `ui_sign_bait`, `ui_sign_clothes`, `ui_sign_taxi`, `ui_sign_restaurant`, `ui_sign_mineshop`)
 - ภาพย่อแท็กซี่ `ui/zone_thumbs/zone_thumb_mine(_small).png` ทำด้วย `tools/build_thumbs.py` จากฉาก+พื้นที่เจนข้างบน
 - กราฟราคาหุ้นในเกมเป็นเส้นข้อมูล (Line2D จากราคาจริงของเซิร์ฟเวอร์) ไม่ใช่ภาพประกอบ
+
+## ชุดหรู SSS / SSSS + ออร่า + ชุด Secret คริสต์มาส + เงาใต้ตัวละคร — 2026-12-21
+งบที่เจ้าของให้ $6 (เครดิต PixelLab ก่อนเริ่ม $10.10 หลังจบ $6.14 = ใช้ไปประมาณ $3.96 รวมของที่ลองแล้วไม่ได้ใช้)
+ทุกชิ้นเจนด้วย PixelLab MCP `character_equipment` (make_item บนตัวเปล่า แล้ว dress_animation ลงท่าเดิน/โบกมือ/นั่งของตัวนั้น)
+ตัวชาย `52385f22-778a-4910-9c0d-d4c1f48ecc85` (เดิน walk_t_skel `4fbef81c`, โบกมือ `c544cd02`, นั่ง sitdown2 `d6d2d062`)
+ตัวหญิง `2eddd3ec-4acf-493d-ac7d-c74caf09fedd` (เดิน walk8 `27b6bac2`, โบกมือ `a3771052`, นั่ง sitdown3 `cb3a8e6e`)
+ดาวน์โหลดทุกชั้นจาก `https://api.pixellab.ai/mcp/characters/<id>/outfit` แล้ววางลงกรอบเกมด้วย `tools/outfit_export.py`
+(เท้าอยู่กลาง สูงจากขอบล่าง 10 px) ติดตั้ง + เขียน manifest ด้วย `tools/outfit_install.py` ดูทุกท่าด้วย `tools/outfit_sheet.py`
+ชิ้นที่กว้าง/สูงกว่า 48x64 ใช้กรอบใหญ่ขึ้น (ปีก 80x64, ผมไฟนรก/เขาจอมมาร 48x72, มงกุฎวงแหวน 48x72, หมวกคริสต์มาส 48x68)
+make_item ชิ้นละ 6 gens (use_palette false), dress_animation ตามที่ระบบคิด (ท่าเดิน 3 ทิศ ~11 gens ต่อชิ้น)
+
+ชาย SSS อัศวินศักดิ์สิทธิ์ (slot ใน PixelLab: hair / head / top / back)
+- `hair_silver_long` "long flowing platinum silver hair tied in a low ponytail, with loose strands framing the face"
+- `hat_halo_crown` "an ornate golden laurel crown with a glowing golden halo ring floating above the head"
+- `top_holy_paladin` "radiant white and gold holy paladin armor with golden trim, round golden shoulder plates, a flowing white tabard and a glowing blue gem on the chest"
+- `wings_seraph_gold` "huge majestic white feathered angel wings spread wide behind the back, with shining golden feather tips"
+ชาย SSSS จอมมาร
+- `hair_hellfire` "wild spiky jet black hair with blazing crimson red flame shaped tips sweeping upward"
+- `hat_demon_horns` "a pair of large curved black demon horns with glowing red cracks, rising from the top of the head"
+- `top_demon_lord` "a menacing black obsidian demon lord armor with huge jagged spiked shoulder plates, glowing red runes on the chest, a high dark crimson collar and a tattered black cloth skirt at the waist"
+- `wings_shadow_dragon` "enormous black dragon wings spread wide behind the back, with torn dark crimson membranes and sharp bone claws"
+หญิง SSS เทพธิดาจันทรา
+- `hair_starlight_wave` "very long wavy silvery lavender hair with tiny sparkling star clips"
+- `hat_moon_tiara` "an ornate silver crescent moon tiara with sparkling blue crystals"
+- `top_moon_goddess` "an elegant flowing white and silver celestial gown with crescent moon and star embroidery, sheer pale blue sleeves and pearl beads"
+- `wings_moon_butterfly` "huge translucent glowing pale blue and lavender butterfly wings with silver star patterns"
+หญิง SSSS ราชินีแวมไพร์
+- `hair_vampire_raven` "very long flowing raven black hair with blood red streaks and blunt bangs"
+- `hat_blood_tiara` "a dark iron crown of thorns set with glowing blood red rubies and small bat wing ornaments"
+- `top_vampire_queen` "a gothic black and blood red vampire queen ball gown with a tall lace collar, ruby jewels and a long flowing skirt"
+- `wings_bat_queen` "enormous dark purple and black bat wings with glowing blood red veins, spread wide"
+- ปีกใหญ่ 3 ชิ้น (`wings_shadow_dragon`, `wings_seraph_gold`, `wings_moon_butterfly`) dress_animation ท่าเดินแล้วได้ปีกขาด/พับครึ่ง/เฟรมว่าง
+  (ลองซ้ำอีกรอบ ชิ้นละ 11 gens ก็ยังพัง) จึงใช้ภาพปีกตอนยืนของแต่ละทิศ (ที่เจนมา) เลื่อนตามจังหวะตัวในท่าเดิน
+  (`tools/outfit_rigid_walk.py`: จับคู่หัว/อกของท่าเดินกับท่ายืน เลื่อนได้ไม่เกิน 3 px ไม่ได้วาดพิกเซลใหม่)
+  ท่าโบกมือและนั่งของปีกทั้ง 3 ชิ้นใช้ของที่ PixelLab แต่งให้ตามปกติ `wings_bat_queen` ใช้ท่าเดินของ PixelLab ได้ตามปกติ
+
+ชุด Secret คริสต์มาส (แจกผู้สมัคร CBT ไม่ขาย)
+- ชาย `top_xmas_santa` "a festive red velvet Santa coat with fluffy white fur trim, a black belt with a shiny gold buckle and a small green holly brooch"
+- ชาย `bottom_xmas_santa` (slot bottoms) "red velvet Christmas trousers with fluffy white fur cuffs at the ankles"
+- ชาย `hat_xmas_santa` "a red Santa hat with thick white fur trim and a fluffy white pom-pom, slightly tilted"
+- หญิง `top_xmas_dress` "a cute red velvet Christmas party dress with fluffy white fur trim, a green satin ribbon bow at the chest and tiny gold bells"
+- หญิง `bottom_xmas_skirt` "a short flared red velvet Christmas skirt with a fluffy white fur hem"
+- หญิง `hat_xmas_beret` "a cute red velvet Santa beret with white fur trim, a fluffy white pom-pom and a sprig of green holly with red berries"
+
+ออร่า (เสื้อและปีกชุดหรู) ประกายเล็กๆ `fx/fx_aura_{dark,blood,holy,moon}.png` 384x64 (8 เฟรม 48x64)
+- `create_image_pixen` 48x64 no_background (seed 8 และ 13 ต่อสี) แล้ว `animate_image` 8 เฟรม (ภาพแรก = ภาพสุดท้าย, seed 8)
+  - dark (seed 8) "a few tiny dark purple flame wisps and tiny glowing crimson embers floating, very sparse, scattered near the left and right edges, empty middle, no person"
+    ขยับ "the small dark flames flickering and drifting slowly upward, the embers floating up, seamless loop"
+  - blood (seed 13) "a few tiny glowing blood red sparks and small red light droplets floating upward, very sparse, scattered near the left and right edges, empty middle, no person"
+    ขยับ "the red sparks pulsing and twinkling, tiny red droplets drifting upward, seamless loop"
+  - holy (seed 8) "a few tiny golden sparkles and two small white feathers floating, very sparse, scattered near the left and right edges, empty middle, no person"
+    ขยับ "the golden sparkles twinkling and the feathers floating gently, seamless loop" (ลบจุดสีเข้มและฝุ่นที่พื้น y>=47 ออก)
+  - moon (seed 8) "a few tiny pale blue and lavender star sparkles twinkling, very sparse, scattered near the left and right edges, empty middle, no person"
+    ขยับ "the tiny stars twinkling on and off gently, seamless loop"
+- แสงตามขอบตัวละครเป็น shader (`assets/shaders/aura_rim.gdshader`) ระบายสีบางๆ 1-2 px รอบขอบภาพที่เจนมา ไม่ได้วาดรูปใหม่
+- ไม่ได้ใช้ (เจ้าของบอกว่าวงใหญ่เกะกะเมื่อคน 100 คนอยู่ในแมพ): ออร่าวงรีใหญ่ 72x88 `create_image_pixen` 3 seed x 4 สี
+  พร้อม animate ของ dark seed 8, blood seed 3, holy seed 3, moon seed 3 (prompt ใน `aura_gen.py` ของ session นี้: "dark magic aura vfx,
+  tall column of black and deep purple flames ...", "sinister vampire aura vfx ...", "holy divine aura vfx ...", "celestial moonlight aura vfx ...")
+
+เงาใต้ตัวละคร `fx/fx_shadow.png` 22x6 (ต้นฉบับ `_src_pixen/fx_shadow_src.png`)
+- `create_image_pixflux` 64x32 no_background view "high top-down" outline "lineless" shading "detailed shading" detail "low detail" seed 27
+  "a soft blurry oval ground shadow seen from above, smooth gradient from dark grey centre to very light grey edges, concentric rings of shading, wide flat ellipse filling the canvas, nothing else"
+  ย่อเป็น 22x6 แล้วแปลงความเข้มของสีเทาที่เจนมาเป็นความโปร่ง 4 ระดับ (กลางเข้ม ขอบจาง) เกมวาดจางลงอีก 42%
+- ลองแล้วไม่ใช้: pixen 32x32 seed 2/5/9/14 "a small flat dark oval drop shadow ..." (ได้ตัวละคร/ฉากติดมา),
+  pixflux 64x32 seed 1/7/21 "a flat solid dark grey oval drop shadow ..." (seed 21 วงรีเรียบไม่ไล่ระดับ, seed 7 มีจุดรอบๆ, seed 1 ภาพว่าง ไม่คิดเงิน),
+  seed 3/11 ของ prompt ไล่ระดับ (สีเดียว ไม่มีวงไล่ระดับ)

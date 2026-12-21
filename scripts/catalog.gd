@@ -34,6 +34,14 @@ const ITEM_TH := {
 	"cape_hero_red": "ผ้าคลุมฮีโร่", "cape_wizard_blue": "เสื้อคลุมพ่อมด", "cape_princess_pink": "ผ้าคลุมเจ้าหญิง", "cape_fluffy_white": "เสื้อคลุมขนฟู",
 	"wings_angel_white": "ปีกนางฟ้า", "wings_angel_white_f": "ปีกนางฟ้า", "wings_devil_black": "ปีกปีศาจดำ", "wings_devil_purple": "ปีกปีศาจม่วง",
 	"wings_fairy_blue": "ปีกภูตฟ้า", "wings_fairy_pink": "ปีกภูตชมพู",
+	"hair_silver_long": "ผมยาวสีเงิน", "hat_halo_crown": "มงกุฎวงแหวนเทวา", "top_holy_paladin": "เกราะอัศวินศักดิ์สิทธิ์",
+	"wings_seraph_gold": "ปีกเทวดาทองคำ", "hair_starlight_wave": "ผมลอนแสงดาว", "hat_moon_tiara": "มงกุฎจันทรา",
+	"top_moon_goddess": "ชุดเทพธิดาจันทรา", "wings_moon_butterfly": "ปีกผีเสื้อแสงจันทร์",
+	"hair_hellfire": "ผมไฟนรก", "hat_demon_horns": "เขาจอมมาร", "top_demon_lord": "เกราะจอมมาร", "wings_shadow_dragon": "ปีกมังกรเงา",
+	"hair_vampire_raven": "ผมยาวราชินีแวมไพร์", "hat_blood_tiara": "มงกุฎหนามโลหิต", "top_vampire_queen": "ชุดราชินีแวมไพร์",
+	"wings_bat_queen": "ปีกค้างคาวราชินี",
+	"top_xmas_santa": "โค้ตซานต้า", "bottom_xmas_santa": "กางเกงซานต้า", "hat_xmas_santa": "หมวกซานต้า",
+	"top_xmas_dress": "เดรสคริสต์มาส", "bottom_xmas_skirt": "กระโปรงคริสต์มาส", "hat_xmas_beret": "เบเร่ต์คริสต์มาส",
 }
 
 ## which slot a piece goes in, from its id (cape_* and wings_* share the back slot)
@@ -47,8 +55,26 @@ const HAIR_TINTS := [Color(1, 1, 1), Color("#ff9ab4"), Color("#6f9ff0"), Color("
 const TOP_TINTS := [Color(1, 1, 1), Color("#ff9ab4"), Color("#6f9ff0"), Color("#6fd6a0"), Color("#ffd85a"), Color("#a070e0"),
 	Color("#e84a4a"), Color("#ff9a4a"), Color("#4a4a5a")]
 ## the pieces a new player can choose from at the checkpoint (free, not sold)
-## premium pieces with a generated effect around the wearer (fx/fx_aura_<kind>.png, 8 looping frames)
-const AURA := {"top_royal_crimson": "gold", "top_starlight_navy": "gold", "top_crystal_gown": "gold", "top_phoenix_gown": "flame"}
+## premium pieces with a generated effect around the wearer (fx/fx_aura_<kind>.png, 8 looping frames side by side;
+## any frame size: the feet are 10 px above the bottom of the frame, in the middle)
+const AURA := {"top_royal_crimson": "gold", "top_starlight_navy": "gold", "top_crystal_gown": "gold", "top_phoenix_gown": "flame",
+	"top_holy_paladin": "holy", "wings_seraph_gold": "holy", "top_moon_goddess": "moon", "wings_moon_butterfly": "moon",
+	"top_demon_lord": "dark", "wings_shadow_dragon": "dark", "top_vampire_queen": "blood", "wings_bat_queen": "blood"}
+## each aura's glow along the wearer's outline (assets/shaders/aura_rim.gdshader): the colour right on the outline,
+## the fainter one a pixel further out, how fast it breathes. Thin on purpose: a crowded map stays readable
+const AURA_RIM := {
+	"gold": [Color(1.0, 0.93, 0.55, 0.85), Color(1.0, 0.72, 0.18, 0.5), 2.0],
+	"flame": [Color(1.0, 0.78, 0.3, 0.9), Color(1.0, 0.32, 0.08, 0.55), 3.2],
+	"holy": [Color(1.0, 0.97, 0.75, 0.95), Color(1.0, 0.8, 0.25, 0.6), 1.8],
+	"moon": [Color(0.86, 0.93, 1.0, 0.9), Color(0.62, 0.52, 1.0, 0.6), 1.6],
+	"dark": [Color(0.75, 0.12, 0.28, 0.95), Color(0.3, 0.05, 0.42, 0.75), 2.6],
+	"blood": [Color(0.95, 0.1, 0.16, 0.95), Color(0.42, 0.0, 0.06, 0.75), 2.8],
+}
+## the luxury pieces the town's people (NPCs) never wear, so they stay special
+const NPC_SKIP := ["hair_silver_long", "hat_halo_crown", "top_holy_paladin", "wings_seraph_gold", "hair_starlight_wave",
+	"hat_moon_tiara", "top_moon_goddess", "wings_moon_butterfly", "hair_hellfire", "hat_demon_horns", "top_demon_lord",
+	"wings_shadow_dragon", "hair_vampire_raven", "hat_blood_tiara", "top_vampire_queen", "wings_bat_queen",
+	"top_xmas_santa", "bottom_xmas_santa", "hat_xmas_santa", "top_xmas_dress", "bottom_xmas_skirt", "hat_xmas_beret"]
 
 const STARTER := {
 	"male": {"hair": ["hair_messy_brown", "hair_bowlcut", "hair_slick_black", "hair_spiky_blonde"], "top": ["top_tshirt_white", "top_hoodie_yellow", "top_flannel_red"]},
@@ -56,6 +82,9 @@ const STARTER := {
 }
 
 var items := {"male": {}, "female": {}}  # sex -> slot -> Array[String]
+## pieces drawn bigger than the body's 48x64 frame (wings spread wide, horns, a halo): id -> frame size in px. The feet
+## are always in the middle across and 10 px above the bottom of the frame, as on the body (24, 54)
+var frame := {}
 ## chat bubble styles (a fashion item too): id -> {name, margins, size, inside, particle}
 var bubbles := {}
 var _tex_cache := {}
@@ -92,6 +121,9 @@ func _ready() -> void:
 		var slot: String = a.get("slot", "")
 		if slot in SLOTS:
 			items[sex][slot].append(id.trim_suffix("_idle"))
+			var fs: Array = a.get("frame_size", [48, 64])
+			if int(fs[0]) != 48 or int(fs[1]) != 64:
+				frame[id.trim_suffix("_idle")] = Vector2i(int(fs[0]), int(fs[1]))
 	var bf := FileAccess.open("res://assets/bubbles.json", FileAccess.READ)
 	if bf:
 		bubbles = JSON.parse_string(bf.get_as_text())
@@ -114,7 +146,7 @@ func default_outfit(sex: String) -> Dictionary:
 func seeded_outfit(sex: String, rng: RandomNumberGenerator) -> Dictionary:
 	var o := {}
 	for s in SLOTS:
-		var lst: Array = items[sex][s]
+		var lst: Array = items[sex][s].filter(func(id): return not id in NPC_SKIP)
 		var pick := rng.randi_range(0, maxi(0, lst.size() - 1))
 		if lst.size() > 0 and (not s in OPTIONAL or rng.randf() < 0.3):
 			o[s] = lst[pick]
@@ -123,7 +155,7 @@ func seeded_outfit(sex: String, rng: RandomNumberGenerator) -> Dictionary:
 func random_outfit(sex: String) -> Dictionary:
 	var o := {}
 	for s in SLOTS:
-		var lst: Array = items[sex][s]
+		var lst: Array = items[sex][s].filter(func(id): return not id in NPC_SKIP)
 		if lst.size() > 0 and (not s in OPTIONAL or randf() < 0.3):
 			o[s] = lst.pick_random()
 	return o

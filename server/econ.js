@@ -68,6 +68,10 @@ export function wipeCbt(s, now, rnd = Math.random) {
   n.vip = !!s.vip;
   n.paid = [...new Set((Array.isArray(s.paid) ? s.paid : []).filter(id => CLOTHES[id]))];
   for (const id of n.paid) if (!n.owned.includes(id)) n.owned.push(id);
+  // the gifts for the closed beta's players (the Christmas Secret set) stay too
+  n.gift = [...new Set((Array.isArray(s.gift) ? s.gift : []).filter(id => CLOTHES[id]))];
+  for (const id of n.gift) if (!n.owned.includes(id)) n.owned.push(id);
+  if (s.gifts && typeof s.gifts === 'object') n.gifts = { ...s.gifts };
   const old = s.player && typeof s.player === 'object' ? s.player : {};
   const sex = old.sex === 'female' ? 'female' : 'male';
   n.player = { ...n.player, sex, name: String(old.name || n.player.name), outfit: { ...D.default_outfit[sex] } };
@@ -341,6 +345,23 @@ export function fedBy(s, food, who, ev) {
   s.hunger = Math.min(100, Math.max(s.hunger, 0) + Math.max(food, 20));
   wake(s, 'friend', ev);
   toast(ev, (who ? who : 'มีคน') + 'เอาของกินมาให้ ฟื้นแล้ว!');
+  return true;
+}
+
+// ---------------------------------------------------------------- gifts
+// The Christmas Secret set (owner, 2026-12-21): never sold, given once to everyone who applied for the closed beta
+// (an application or the whitelist, before the open beta opened: worker.js account() works that out). Both sexes'
+// pieces, so a player who changes sex later still has theirs. Kept through the closed-beta wipe (s.gift).
+export const GIFTS = D.gifts || {};
+export function giftCbt(s, now, ev) {
+  if (!s.gifts || typeof s.gifts !== 'object') s.gifts = {};
+  if (s.gifts.xmas) return false;
+  const ids = (GIFTS.xmas || []).filter(id => CLOTHES[id]);
+  if (!ids.length) return false;
+  s.gifts.xmas = now;
+  s.gift = [...new Set([...(Array.isArray(s.gift) ? s.gift : []), ...ids])];
+  for (const id of ids) if (!s.owned.includes(id)) s.owned.push(id);
+  if (ev) toast(ev, 'ของขวัญสำหรับผู้สมัคร CBT: ชุด Secret คริสต์มาส อยู่ในตู้เสื้อผ้าแล้ว');
   return true;
 }
 

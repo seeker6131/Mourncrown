@@ -1029,8 +1029,10 @@ func clothes_icon(id: String, sex := "") -> Texture2D:
 	at.atlas = t
 	var slot := Catalog.slot_of(id)
 	var y: int = {"hair": 2, "top": 22, "bottom": 34, "shoes": 42, "hat": 0, "glasses": 8, "back": 16}.get(slot, 0)
-	var bb := t.get_image().get_used_rect() if slot in Catalog.OPTIONAL else Rect2i(8, y, 32, 24)
-	at.region = Rect2(bb) if slot in Catalog.OPTIONAL else Rect2(8, y, 32, 24)
+	# a bigger frame (tall hair) has the body's 48x64 at the bottom middle of it
+	var fs: Vector2i = Catalog.frame.get(id, Vector2i(48, 64))
+	var at_body := Vector2((fs.x - 48) / 2, fs.y - 64)
+	at.region = Rect2(t.get_image().get_used_rect()) if slot in Catalog.OPTIONAL else Rect2(at_body + Vector2(8, y), Vector2(32, 24))
 	return at
 
 ## the piece's icon in the colour it will be worn in: a hairstyle in the hair colour (on the salon's model: the
@@ -1114,6 +1116,8 @@ var _bq_buy: Button
 var _bq_pending := false
 
 const BQ_SLOTS := ["top", "bottom", "shoes", "hat", "glasses", "back", "bubble"]
+const BQ_STAGE_W := 104.0     # the model's stage in the boutique
+const WARD_ROOM_W := 112.0    # the wardrobe's left column, round the model (the tabs start at x 132)
 
 func _build_boutique() -> NinePatchRect:
 	var p := _panel(356, 318)
@@ -1127,7 +1131,7 @@ func _build_boutique() -> NinePatchRect:
 	sb.set_corner_radius_all(12)
 	stage.add_theme_stylebox_override("panel", sb)
 	stage.position = Vector2(PAD, PAD + 20)
-	stage.size = Vector2(104, 140)
+	stage.size = Vector2(BQ_STAGE_W, 140)
 	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_child(stage)
 	var holder := Control.new()
@@ -1266,6 +1270,7 @@ func _sync_boutique_now() -> void:
 	var pl: Avatar = main.player
 	_bq_model.setup(pl.sex, _bq_try, "", _bq_tint, pl.top_tint)
 	_bq_model.refresh()
+	(_bq_model.get_parent() as Control).scale = Vector2.ONE * _bq_model.fit_scale(BQ_STAGE_W)   # spread wings stay on the stage
 	for c in _bq_tabs.get_children():
 		_bq_tabs.remove_child(c)       # out of the grid now, so it is measured with the new tabs only
 		c.queue_free()
@@ -4612,6 +4617,7 @@ func open_emotes() -> void:
 		a.lump = pl.lump
 		a.set_motion("south", false)
 		a.refresh()
+		a.scale = Vector2.ONE * a.fit_scale(EMOTE_PIC.x)    # spread wings fit the picture instead of being cut
 	var wave: Avatar = _emote_pics["wave"]
 	if wave.has_pose("wave"):          # an outfit without waving frames greets in words: it stands here
 		wave.play_action("wave")        # no time limit: waves for as long as the window is up
@@ -4764,6 +4770,7 @@ func _sync_wardrobe_now() -> void:
 	var pl: Avatar = main.player
 	_preview.setup(pl.sex, pl.outfit, pl.display_name, pl.hair_tint, pl.top_tint)
 	_preview.refresh()
+	(_preview.get_parent() as Control).scale = Vector2.ONE * _preview.fit_scale(WARD_ROOM_W)   # spread wings stay in the left column
 	_ward_sex.text = "เพศ: " + ("ชาย" if pl.sex == "male" else "หญิง")
 	_ward_tint.text = "สีผม: แบบ %d" % (Catalog.HAIR_TINTS.find(pl.hair_tint) + 1)
 	# each tab shows the piece worn there (or the first one you own)

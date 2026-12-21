@@ -1871,11 +1871,11 @@
       "slot": "hair",
       "frame_size": [
         48,
-        64
+        68
       ],
       "pivot": [
         24,
-        54
+        58
       ],
       "files": {
         "south": {
@@ -2150,11 +2150,11 @@
       "slot": "hair",
       "frame_size": [
         48,
-        64
+        68
       ],
       "pivot": [
         24,
-        54
+        58
       ],
       "files": {
         "south": {
@@ -4384,11 +4384,11 @@
       "slot": "hair",
       "frame_size": [
         48,
-        64
+        68
       ],
       "pivot": [
         24,
-        54
+        58
       ],
       "files": {
         "south": {
@@ -4681,11 +4681,11 @@
       "slot": "hair",
       "frame_size": [
         48,
-        64
+        68
       ],
       "pivot": [
         24,
-        54
+        58
       ],
       "files": {
         "south": {
@@ -5335,11 +5335,11 @@
       "slot": "hat",
       "frame_size": [
         48,
-        64
+        68
       ],
       "pivot": [
         24,
-        54
+        58
       ],
       "files": {
         "south": {
@@ -5366,11 +5366,11 @@
       "slot": "hat",
       "frame_size": [
         48,
-        64
+        68
       ],
       "pivot": [
         24,
-        54
+        58
       ],
       "files": {
         "south": {
@@ -5718,11 +5718,11 @@
       "layer_of": "characters_base_male",
       "slot": "back",
       "frame_size": [
-        48,
+        52,
         64
       ],
       "pivot": [
-        24,
+        26,
         54
       ],
       "files": {
@@ -5749,11 +5749,11 @@
       "layer_of": "characters_base_male_walk",
       "slot": "back",
       "frame_size": [
-        48,
+        52,
         64
       ],
       "pivot": [
-        24,
+        26,
         54
       ],
       "files": {
@@ -5782,11 +5782,11 @@
       "layer_of": "characters_base_male",
       "slot": "back",
       "frame_size": [
-        48,
+        56,
         64
       ],
       "pivot": [
-        24,
+        28,
         54
       ],
       "files": {
@@ -5813,11 +5813,11 @@
       "layer_of": "characters_base_male_walk",
       "slot": "back",
       "frame_size": [
-        48,
+        56,
         64
       ],
       "pivot": [
-        24,
+        28,
         54
       ],
       "files": {
@@ -5846,11 +5846,11 @@
       "layer_of": "characters_base_male",
       "slot": "back",
       "frame_size": [
-        48,
+        52,
         64
       ],
       "pivot": [
-        24,
+        26,
         54
       ],
       "files": {
@@ -5877,11 +5877,11 @@
       "layer_of": "characters_base_male_walk",
       "slot": "back",
       "frame_size": [
-        48,
+        52,
         64
       ],
       "pivot": [
-        24,
+        26,
         54
       ],
       "files": {
@@ -6614,11 +6614,11 @@
       "layer_of": "characters_base_female",
       "slot": "back",
       "frame_size": [
-        48,
+        56,
         64
       ],
       "pivot": [
-        24,
+        28,
         54
       ],
       "files": {
@@ -6645,11 +6645,11 @@
       "layer_of": "characters_base_female_walk",
       "slot": "back",
       "frame_size": [
-        48,
+        56,
         64
       ],
       "pivot": [
-        24,
+        28,
         54
       ],
       "files": {
@@ -9387,6 +9387,1414 @@
           "path": "assets/sprites/mine/mine_rock_gem.png"
         }
       }
+    },
+    {
+      "id": "top_demon_lord_idle",
+      "layer_of": "characters_base_male",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_demon_lord_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_demon_lord_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_demon_lord_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      }
+    },
+    {
+      "id": "top_demon_lord_walk",
+      "layer_of": "characters_base_male_walk",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_demon_lord_walk_south.png",
+          "frames": 8
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_demon_lord_walk_west.png",
+          "frames": 8
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_demon_lord_walk_north.png",
+          "frames": 8
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 13,
+      "loop": true
+    },
+    {
+      "id": "hair_hellfire_idle",
+      "layer_of": "characters_base_male",
+      "slot": "hair",
+      "frame_size": [
+        48,
+        72
+      ],
+      "pivot": [
+        24,
+        62
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/hair_hellfire_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/hair_hellfire_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/hair_hellfire_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      }
+    },
+    {
+      "id": "hair_hellfire_walk",
+      "layer_of": "characters_base_male_walk",
+      "slot": "hair",
+      "frame_size": [
+        48,
+        72
+      ],
+      "pivot": [
+        24,
+        62
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/hair_hellfire_walk_south.png",
+          "frames": 8
+        },
+        "west": {
+          "path": "assets/sprites/outfit/hair_hellfire_walk_west.png",
+          "frames": 8
+        },
+        "north": {
+          "path": "assets/sprites/outfit/hair_hellfire_walk_north.png",
+          "frames": 8
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 13,
+      "loop": true
+    },
+    {
+      "id": "hat_demon_horns_idle",
+      "layer_of": "characters_base_male",
+      "slot": "hat",
+      "frame_size": [
+        48,
+        72
+      ],
+      "pivot": [
+        24,
+        62
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/hat_demon_horns_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/hat_demon_horns_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/hat_demon_horns_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      }
+    },
+    {
+      "id": "hat_demon_horns_walk",
+      "layer_of": "characters_base_male_walk",
+      "slot": "hat",
+      "frame_size": [
+        48,
+        72
+      ],
+      "pivot": [
+        24,
+        62
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/hat_demon_horns_walk_south.png",
+          "frames": 8
+        },
+        "west": {
+          "path": "assets/sprites/outfit/hat_demon_horns_walk_west.png",
+          "frames": 8
+        },
+        "north": {
+          "path": "assets/sprites/outfit/hat_demon_horns_walk_north.png",
+          "frames": 8
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 13,
+      "loop": true
+    },
+    {
+      "id": "top_holy_paladin_idle",
+      "layer_of": "characters_base_male",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_holy_paladin_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_holy_paladin_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_holy_paladin_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      }
+    },
+    {
+      "id": "top_holy_paladin_walk",
+      "layer_of": "characters_base_male_walk",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_holy_paladin_walk_south.png",
+          "frames": 8
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_holy_paladin_walk_west.png",
+          "frames": 8
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_holy_paladin_walk_north.png",
+          "frames": 8
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 13,
+      "loop": true
+    },
+    {
+      "id": "hair_silver_long_idle",
+      "layer_of": "characters_base_male",
+      "slot": "hair",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/hair_silver_long_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/hair_silver_long_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/hair_silver_long_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      }
+    },
+    {
+      "id": "hair_silver_long_walk",
+      "layer_of": "characters_base_male_walk",
+      "slot": "hair",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/hair_silver_long_walk_south.png",
+          "frames": 8
+        },
+        "west": {
+          "path": "assets/sprites/outfit/hair_silver_long_walk_west.png",
+          "frames": 8
+        },
+        "north": {
+          "path": "assets/sprites/outfit/hair_silver_long_walk_north.png",
+          "frames": 8
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 13,
+      "loop": true
+    },
+    {
+      "id": "hat_halo_crown_idle",
+      "layer_of": "characters_base_male",
+      "slot": "hat",
+      "frame_size": [
+        48,
+        72
+      ],
+      "pivot": [
+        24,
+        62
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/hat_halo_crown_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/hat_halo_crown_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/hat_halo_crown_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      }
+    },
+    {
+      "id": "hat_halo_crown_walk",
+      "layer_of": "characters_base_male_walk",
+      "slot": "hat",
+      "frame_size": [
+        48,
+        72
+      ],
+      "pivot": [
+        24,
+        62
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/hat_halo_crown_walk_south.png",
+          "frames": 8
+        },
+        "west": {
+          "path": "assets/sprites/outfit/hat_halo_crown_walk_west.png",
+          "frames": 8
+        },
+        "north": {
+          "path": "assets/sprites/outfit/hat_halo_crown_walk_north.png",
+          "frames": 8
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 13,
+      "loop": true
+    },
+    {
+      "id": "top_xmas_santa_idle",
+      "layer_of": "characters_base_male",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_xmas_santa_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_xmas_santa_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_xmas_santa_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      }
+    },
+    {
+      "id": "top_xmas_santa_walk",
+      "layer_of": "characters_base_male_walk",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_xmas_santa_walk_south.png",
+          "frames": 8
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_xmas_santa_walk_west.png",
+          "frames": 8
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_xmas_santa_walk_north.png",
+          "frames": 8
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 13,
+      "loop": true
+    },
+    {
+      "id": "bottom_xmas_santa_idle",
+      "layer_of": "characters_base_male",
+      "slot": "bottom",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/bottom_xmas_santa_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/bottom_xmas_santa_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/bottom_xmas_santa_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      }
+    },
+    {
+      "id": "bottom_xmas_santa_walk",
+      "layer_of": "characters_base_male_walk",
+      "slot": "bottom",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/bottom_xmas_santa_walk_south.png",
+          "frames": 8
+        },
+        "west": {
+          "path": "assets/sprites/outfit/bottom_xmas_santa_walk_west.png",
+          "frames": 8
+        },
+        "north": {
+          "path": "assets/sprites/outfit/bottom_xmas_santa_walk_north.png",
+          "frames": 8
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 13,
+      "loop": true
+    },
+    {
+      "id": "hat_xmas_santa_idle",
+      "layer_of": "characters_base_male",
+      "slot": "hat",
+      "frame_size": [
+        48,
+        68
+      ],
+      "pivot": [
+        24,
+        58
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/hat_xmas_santa_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/hat_xmas_santa_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/hat_xmas_santa_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      }
+    },
+    {
+      "id": "hat_xmas_santa_walk",
+      "layer_of": "characters_base_male_walk",
+      "slot": "hat",
+      "frame_size": [
+        48,
+        68
+      ],
+      "pivot": [
+        24,
+        58
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/hat_xmas_santa_walk_south.png",
+          "frames": 8
+        },
+        "west": {
+          "path": "assets/sprites/outfit/hat_xmas_santa_walk_west.png",
+          "frames": 8
+        },
+        "north": {
+          "path": "assets/sprites/outfit/hat_xmas_santa_walk_north.png",
+          "frames": 8
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 13,
+      "loop": true
+    },
+    {
+      "id": "top_vampire_queen_idle",
+      "layer_of": "characters_base_female",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_vampire_queen_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_vampire_queen_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_vampire_queen_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "path": "assets/sprites/outfit/top_vampire_queen_idle_east.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "top_vampire_queen_walk",
+      "layer_of": "characters_base_female_walk",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_vampire_queen_walk_south.png",
+          "frames": 8
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_vampire_queen_walk_west.png",
+          "frames": 8
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_vampire_queen_walk_north.png",
+          "frames": 8
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 13,
+      "loop": true
+    },
+    {
+      "id": "hair_vampire_raven_idle",
+      "layer_of": "characters_base_female",
+      "slot": "hair",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/hair_vampire_raven_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/hair_vampire_raven_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/hair_vampire_raven_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "path": "assets/sprites/outfit/hair_vampire_raven_idle_east.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "hair_vampire_raven_walk",
+      "layer_of": "characters_base_female_walk",
+      "slot": "hair",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/hair_vampire_raven_walk_south.png",
+          "frames": 8
+        },
+        "west": {
+          "path": "assets/sprites/outfit/hair_vampire_raven_walk_west.png",
+          "frames": 8
+        },
+        "north": {
+          "path": "assets/sprites/outfit/hair_vampire_raven_walk_north.png",
+          "frames": 8
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 13,
+      "loop": true
+    },
+    {
+      "id": "hat_blood_tiara_idle",
+      "layer_of": "characters_base_female",
+      "slot": "hat",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/hat_blood_tiara_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/hat_blood_tiara_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/hat_blood_tiara_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "path": "assets/sprites/outfit/hat_blood_tiara_idle_east.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "hat_blood_tiara_walk",
+      "layer_of": "characters_base_female_walk",
+      "slot": "hat",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/hat_blood_tiara_walk_south.png",
+          "frames": 8
+        },
+        "west": {
+          "path": "assets/sprites/outfit/hat_blood_tiara_walk_west.png",
+          "frames": 8
+        },
+        "north": {
+          "path": "assets/sprites/outfit/hat_blood_tiara_walk_north.png",
+          "frames": 8
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 13,
+      "loop": true
+    },
+    {
+      "id": "wings_bat_queen_idle",
+      "layer_of": "characters_base_female",
+      "slot": "back",
+      "frame_size": [
+        80,
+        64
+      ],
+      "pivot": [
+        40,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/wings_bat_queen_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/wings_bat_queen_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/wings_bat_queen_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "path": "assets/sprites/outfit/wings_bat_queen_idle_east.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "wings_bat_queen_walk",
+      "layer_of": "characters_base_female_walk",
+      "slot": "back",
+      "frame_size": [
+        80,
+        64
+      ],
+      "pivot": [
+        40,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/wings_bat_queen_walk_south.png",
+          "frames": 8
+        },
+        "west": {
+          "path": "assets/sprites/outfit/wings_bat_queen_walk_west.png",
+          "frames": 8
+        },
+        "north": {
+          "path": "assets/sprites/outfit/wings_bat_queen_walk_north.png",
+          "frames": 8
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 13,
+      "loop": true
+    },
+    {
+      "id": "top_moon_goddess_idle",
+      "layer_of": "characters_base_female",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_moon_goddess_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_moon_goddess_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_moon_goddess_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "path": "assets/sprites/outfit/top_moon_goddess_idle_east.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "top_moon_goddess_walk",
+      "layer_of": "characters_base_female_walk",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_moon_goddess_walk_south.png",
+          "frames": 8
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_moon_goddess_walk_west.png",
+          "frames": 8
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_moon_goddess_walk_north.png",
+          "frames": 8
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 13,
+      "loop": true
+    },
+    {
+      "id": "hair_starlight_wave_idle",
+      "layer_of": "characters_base_female",
+      "slot": "hair",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/hair_starlight_wave_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/hair_starlight_wave_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/hair_starlight_wave_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "path": "assets/sprites/outfit/hair_starlight_wave_idle_east.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "hair_starlight_wave_walk",
+      "layer_of": "characters_base_female_walk",
+      "slot": "hair",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/hair_starlight_wave_walk_south.png",
+          "frames": 8
+        },
+        "west": {
+          "path": "assets/sprites/outfit/hair_starlight_wave_walk_west.png",
+          "frames": 8
+        },
+        "north": {
+          "path": "assets/sprites/outfit/hair_starlight_wave_walk_north.png",
+          "frames": 8
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 13,
+      "loop": true
+    },
+    {
+      "id": "hat_moon_tiara_idle",
+      "layer_of": "characters_base_female",
+      "slot": "hat",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/hat_moon_tiara_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/hat_moon_tiara_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/hat_moon_tiara_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "path": "assets/sprites/outfit/hat_moon_tiara_idle_east.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "hat_moon_tiara_walk",
+      "layer_of": "characters_base_female_walk",
+      "slot": "hat",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/hat_moon_tiara_walk_south.png",
+          "frames": 8
+        },
+        "west": {
+          "path": "assets/sprites/outfit/hat_moon_tiara_walk_west.png",
+          "frames": 8
+        },
+        "north": {
+          "path": "assets/sprites/outfit/hat_moon_tiara_walk_north.png",
+          "frames": 8
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 13,
+      "loop": true
+    },
+    {
+      "id": "top_xmas_dress_idle",
+      "layer_of": "characters_base_female",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_xmas_dress_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_xmas_dress_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_xmas_dress_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "path": "assets/sprites/outfit/top_xmas_dress_idle_east.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "top_xmas_dress_walk",
+      "layer_of": "characters_base_female_walk",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_xmas_dress_walk_south.png",
+          "frames": 8
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_xmas_dress_walk_west.png",
+          "frames": 8
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_xmas_dress_walk_north.png",
+          "frames": 8
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 13,
+      "loop": true
+    },
+    {
+      "id": "bottom_xmas_skirt_idle",
+      "layer_of": "characters_base_female",
+      "slot": "bottom",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/bottom_xmas_skirt_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/bottom_xmas_skirt_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/bottom_xmas_skirt_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "path": "assets/sprites/outfit/bottom_xmas_skirt_idle_east.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "bottom_xmas_skirt_walk",
+      "layer_of": "characters_base_female_walk",
+      "slot": "bottom",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/bottom_xmas_skirt_walk_south.png",
+          "frames": 8
+        },
+        "west": {
+          "path": "assets/sprites/outfit/bottom_xmas_skirt_walk_west.png",
+          "frames": 8
+        },
+        "north": {
+          "path": "assets/sprites/outfit/bottom_xmas_skirt_walk_north.png",
+          "frames": 8
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 13,
+      "loop": true
+    },
+    {
+      "id": "hat_xmas_beret_idle",
+      "layer_of": "characters_base_female",
+      "slot": "hat",
+      "frame_size": [
+        48,
+        68
+      ],
+      "pivot": [
+        24,
+        58
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/hat_xmas_beret_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/hat_xmas_beret_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/hat_xmas_beret_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "path": "assets/sprites/outfit/hat_xmas_beret_idle_east.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "hat_xmas_beret_walk",
+      "layer_of": "characters_base_female_walk",
+      "slot": "hat",
+      "frame_size": [
+        48,
+        68
+      ],
+      "pivot": [
+        24,
+        58
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/hat_xmas_beret_walk_south.png",
+          "frames": 8
+        },
+        "west": {
+          "path": "assets/sprites/outfit/hat_xmas_beret_walk_west.png",
+          "frames": 8
+        },
+        "north": {
+          "path": "assets/sprites/outfit/hat_xmas_beret_walk_north.png",
+          "frames": 8
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 13,
+      "loop": true
+    },
+    {
+      "id": "wings_seraph_gold_idle",
+      "layer_of": "characters_base_male",
+      "slot": "back",
+      "frame_size": [
+        80,
+        64
+      ],
+      "pivot": [
+        40,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/wings_seraph_gold_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/wings_seraph_gold_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/wings_seraph_gold_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      }
+    },
+    {
+      "id": "wings_seraph_gold_walk",
+      "layer_of": "characters_base_male_walk",
+      "slot": "back",
+      "frame_size": [
+        80,
+        64
+      ],
+      "pivot": [
+        40,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/wings_seraph_gold_walk_south.png",
+          "frames": 8
+        },
+        "west": {
+          "path": "assets/sprites/outfit/wings_seraph_gold_walk_west.png",
+          "frames": 8
+        },
+        "north": {
+          "path": "assets/sprites/outfit/wings_seraph_gold_walk_north.png",
+          "frames": 8
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 13,
+      "loop": true
+    },
+    {
+      "id": "wings_shadow_dragon_idle",
+      "layer_of": "characters_base_male",
+      "slot": "back",
+      "frame_size": [
+        80,
+        64
+      ],
+      "pivot": [
+        40,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/wings_shadow_dragon_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/wings_shadow_dragon_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/wings_shadow_dragon_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      }
+    },
+    {
+      "id": "wings_shadow_dragon_walk",
+      "layer_of": "characters_base_male_walk",
+      "slot": "back",
+      "frame_size": [
+        80,
+        64
+      ],
+      "pivot": [
+        40,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/wings_shadow_dragon_walk_south.png",
+          "frames": 8
+        },
+        "west": {
+          "path": "assets/sprites/outfit/wings_shadow_dragon_walk_west.png",
+          "frames": 8
+        },
+        "north": {
+          "path": "assets/sprites/outfit/wings_shadow_dragon_walk_north.png",
+          "frames": 8
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 13,
+      "loop": true
+    },
+    {
+      "id": "wings_moon_butterfly_idle",
+      "layer_of": "characters_base_female",
+      "slot": "back",
+      "frame_size": [
+        80,
+        64
+      ],
+      "pivot": [
+        40,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/wings_moon_butterfly_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/wings_moon_butterfly_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/wings_moon_butterfly_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "path": "assets/sprites/outfit/wings_moon_butterfly_idle_east.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "wings_moon_butterfly_walk",
+      "layer_of": "characters_base_female_walk",
+      "slot": "back",
+      "frame_size": [
+        80,
+        64
+      ],
+      "pivot": [
+        40,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/wings_moon_butterfly_walk_south.png",
+          "frames": 8
+        },
+        "west": {
+          "path": "assets/sprites/outfit/wings_moon_butterfly_walk_west.png",
+          "frames": 8
+        },
+        "north": {
+          "path": "assets/sprites/outfit/wings_moon_butterfly_walk_north.png",
+          "frames": 8
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 13,
+      "loop": true
     }
   ],
   "layer_order": [

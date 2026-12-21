@@ -92,17 +92,42 @@ static var _live: Array = []    # bubbles on screen now
 static var focus: Node2D        # the local player: bubbles near them win
 static var chat_feed: Callable  # (name, text) -> void, the HUD's chat feed (every message, shown or not)
 
+var _shadow: Sprite2D           # the ground shadow under the feet (hidden while lying fainted)
+const SHADOW_ALPHA := 0.42
 var _aura: Sprite2D             # premium pieces: generated sparkles / embers behind the body, looping
 var _aura_t := 0.0
 const AURA_FPS := 7.0
+## the aura's glow along the outline: a copy of every layer worn, drawn behind the body with aura_rim.gdshader
+const RIM := preload("res://assets/shaders/aura_rim.gdshader")
+const RIM_LAYERS := ["back_b", "base", "bottom", "shoes", "top", "hair", "glasses", "hat", "back_f"]
+var _rim: Node2D
+var _rim_sprites := {}
+static var _rim_mats := {}      # one material per aura colour, shared by everyone wearing it
 
 func _ready() -> void:
+	# a soft oval on the ground under the feet (generated art, drawn see-through): added first, under everything
+	_shadow = Sprite2D.new()
+	_shadow.texture = Catalog.tex(Catalog.SPRITES + "fx/fx_shadow.png")
+	_shadow.centered = false
+	if _shadow.texture:
+		_shadow.offset = Vector2(-_shadow.texture.get_width() / 2, -_shadow.texture.get_height() / 2 - 1)
+	_shadow.modulate = Color(1, 1, 1, SHADOW_ALPHA)
+	_shadow.visible = not fainted
+	add_child(_shadow)
 	_aura = Sprite2D.new()
 	_aura.centered = false
 	_aura.offset = Vector2(-24, -54)
 	_aura.hframes = 8
 	_aura.visible = false
 	add_child(_aura)               # added first: drawn behind the body
+	_rim = Node2D.new()
+	_rim.visible = false
+	add_child(_rim)                # behind the body too: only its glowing edge shows around it
+	for l in RIM_LAYERS:
+		var r := Sprite2D.new()
+		r.centered = false
+		_rim.add_child(r)
+		_rim_sprites[l] = r
 	_body = Node2D.new()
 	add_child(_body)
 	for l in LAYERS:
@@ -173,10 +198,11 @@ func refresh() -> void:
 				t = Catalog.tex("%soutfit/%s_idle_%s.png" % [Catalog.SPRITES, item, fdir])
 		if slot == "back":
 			# a cape or wings hang behind the body, but cover it when the character walks away
-			_apply(_sprites["back_f"], t if dir == "north" else null, flip)
-			_apply(_sprites["back_b"], null if dir == "north" else t, flip)
+			var fs: Vector2i = Catalog.frame.get(item, BODY_FRAME)
+			_apply(_sprites["back_f"], t if dir == "north" else null, flip, fs)
+			_apply(_sprites["back_b"], null if dir == "north" else t, flip, fs)
 		else:
-			_apply(_sprites[slot], t, flip)
+			_apply(_sprites[slot], t, flip, Catalog.frame.get(item, BODY_FRAME))
 	# the top colour belongs to the starter tops (chosen at the checkpoint); shop tops keep their own colours
 	var tt := top_tint if outfit.get("top", "") in Catalog.STARTER.get(sex, {}).get("top", []) else Color.WHITE
 	for pair in [["hair", hair_tint], ["top", tt]]:
@@ -203,7 +229,59 @@ func refresh() -> void:
 			break
 	_aura.texture = Catalog.tex("%sfx/fx_aura_%s.png" % [Catalog.SPRITES, aura]) if aura != "" and not fainted else null
 	_aura.visible = _aura.texture != null
+	if _aura.texture:     # 8 frames of any size, the feet 10 px above the bottom and in the middle (48x64 for the first ones)
+		_aura.offset = Vector2(-_aura.texture.get_width() / 16, -(_aura.texture.get_height() - 10))
+	_rim.visible = aura != "" and not fainted and Catalog.AURA_RIM.has(aura)
+	if _rim.visible:
+		var m := rim_material(aura)
+		for l in RIM_LAYERS:
+			var r: Sprite2D = _rim_sprites[l]
+			var src: Sprite2D = _sprites[l]
+			r.material = m
+			r.texture = src.texture
+			r.hframes = src.hframes
+			r.flip_h = src.flip_h
+			r.offset = src.offset
 	_update_frames()
+
+## the outline glow's material for an aura colour (Catalog.AURA_RIM: the colour on the outline, the one a pixel out)
+static func rim_material(kind: String) -> ShaderMaterial:
+	if not _rim_mats.has(kind):
+		var m := ShaderMaterial.new()
+		m.shader = RIM
+		var c: Array = Catalog.AURA_RIM[kind]
+		m.set_shader_parameter("inner", c[0])
+		m.set_shader_parameter("outer", c[1])
+		m.set_shader_parameter("speed", c[2] if c.size() > 2 else 2.2)
+		_rim_mats[kind] = m
+	return _rim_mats[kind]
+
+## How wide the outfit is drawn, in pixels of the art: the body, or wings spread wider than it (the luxury wings
+## are 68 px across). A picture of the character in a panel uses fit_scale, so spread wings are never cut or spill out.
+const BODY_SPAN := 34
+static var _spans := {}
+func span() -> int:
+	var back: String = outfit.get("back", "")
+	if back == "":
+		return BODY_SPAN
+	if not _spans.has(back):
+		var w := BODY_SPAN
+		var t := Catalog.tex("%soutfit/%s_idle_south.png" % [Catalog.SPRITES, back])
+		var img: Image = t.get_image() if t else null
+		if img:
+			if img.is_compressed():
+				img.decompress()
+			w = maxi(w, img.get_used_rect().size.x)
+		_spans[back] = w
+	return _spans[back]
+
+## the scale to draw this outfit at in a box `room` px wide: `want` (2 keeps the pixels square) when it fits,
+## else a quarter step smaller at a time (never under 1)
+func fit_scale(room: float, want := 2.0) -> float:
+	var s := want
+	while s > 1.0 and span() * s > room:
+		s -= 0.25
+	return s
 
 ## How light a piece is drawn: the middle brightness of its pixels in the standing frame (0..1). The recolour turns
 ## that brightness into the colour picked, so a blonde and a black hairstyle both come out in the swatch's colour,
@@ -221,8 +299,8 @@ static func base_light(item: String) -> float:
 		if img.is_compressed():
 			img.decompress()
 		var ls: Array[float] = []
-		for y in mini(64, img.get_height()):
-			for x in mini(48, img.get_width()):
+		for y in img.get_height():          # the standing frame is one frame, whatever its size
+			for x in img.get_width():
 				var c := img.get_pixel(x, y)
 				if c.a > 0.5:
 					ls.append(c.r * 0.299 + c.g * 0.587 + c.b * 0.114)
@@ -244,10 +322,14 @@ static func recolor_rgb(c: Color, tint: Color, base: float) -> Color:
 		r = t.lerp(Color.WHITE, clampf((l - b) / (1.0 - b), 0.0, 1.0) * 0.5)
 	return Color(r.r, r.g, r.b, c.a)
 
-func _apply(s: Sprite2D, t: Texture2D, flip: bool) -> void:
+## fs: the piece's frame size (48x64 like the body; bigger for wings spread wide, horns, a halo). The feet are in the
+## middle across and 10 px above the bottom of every frame
+const BODY_FRAME := Vector2i(48, 64)
+func _apply(s: Sprite2D, t: Texture2D, flip: bool, fs := BODY_FRAME) -> void:
 	s.texture = t
 	s.flip_h = flip
-	s.hframes = max(1, t.get_width() / 48) if t else 1
+	s.hframes = max(1, t.get_width() / fs.x) if t else 1
+	s.offset = Vector2(-fs.x / 2, -(fs.y - 10))
 	s.frame = 0
 
 func _update_frames() -> void:
@@ -260,6 +342,9 @@ func _update_frames() -> void:
 			s.frame = mini(f, s.hframes - 1) if _action_hold else f % s.hframes
 		else:
 			s.frame = f % s.hframes
+	if _rim and _rim.visible:
+		for l in RIM_LAYERS:
+			_rim_sprites[l].frame = mini(_sprites[l].frame, _rim_sprites[l].hframes - 1)
 	# the face effects follow the head of the frame on screen
 	var at: Array = HEAD_AT.get(_pose_key, [])
 	var head := Vector2.ZERO
@@ -275,6 +360,8 @@ func _place_body() -> void:
 		return
 	var s: Vector2 = POSE_SHIFT.get(_pose_key, Vector2.ZERO)
 	_body.position = Vector2(-s.x if _flip else s.x, s.y)
+	if _rim:
+		_rim.position = _body.position
 
 ## wave hello (once, about a second) or sit down (stays seated until the character walks)
 ## every layer worn has frames for this pose: a piece without them would sit where the standing
@@ -317,6 +404,8 @@ const ZZZ_AT := Vector2(30, -26)
 func _apply_faint() -> void:
 	if _body == null:
 		return
+	if _shadow:
+		_shadow.visible = not fainted
 	if fainted:
 		# the side view turned a quarter clockwise: lying on the back, face up, head to the right
 		dir = "east"

@@ -165,13 +165,16 @@ async function account(env, req, url) {
   // one trip to the database: the account, whether it is on the team or the whitelist, the gate, and its game state
   const row = await env.DB.prepare(`SELECT a.id, a.name, a.seen, (SELECT 1 FROM devs d WHERE d.account = a.id) AS dev,
       (SELECT 1 FROM whitelist w WHERE w.account = a.id) AS wl, (SELECT v FROM settings WHERE k = 'gate') AS gate,
+      (SELECT 1 FROM applications p WHERE p.account = a.id AND p.at < ?3
+        UNION ALL SELECT 1 FROM whitelist w WHERE w.account = a.id AND w.added < ?3 LIMIT 1) AS cbt,
       (SELECT v FROM settings WHERE k = 'open_at') AS open_at, (SELECT v FROM settings WHERE k = 'maint') AS maint,
       g.ver AS gver, g.data AS gdata
-    FROM sessions s JOIN accounts a ON a.id = s.account LEFT JOIN gstate g ON g.account = a.id WHERE s.token = ? AND s.expires > ?`)
-    .bind(await sha256(tok), Date.now()).first();
+    FROM sessions s JOIN accounts a ON a.id = s.account LEFT JOIN gstate g ON g.account = a.id WHERE s.token = ?1 AND s.expires > ?2`)
+    .bind(await sha256(tok), Date.now(), OBT_OPEN).first();
   if (!row) return null;
   const { gver, gdata, ...acc } = row;
   acc.dev = !!acc.dev;
+  acc.cbt = !!acc.cbt;      // applied for the closed beta (before the open beta): gets its gifts (econ.js giftCbt)
   // the whitelist plays from the opening day only (the team plays any time)
   const openAt = Number(acc.open_at) || CBT_OPEN;
   acc.open_at = openAt;
@@ -1061,6 +1064,7 @@ async function mutate(env, uid, fn, opts = {}) {
     const s = row ? row.s : E.fresh(now);
     const ev = E.catchUp(s, now);
     if (opts.dev) E.grantDev(s);
+    if (opts.gift) E.giftCbt(s, now, ev);
     const out = (await fn(s, now, ev)) || {};
     const nv = row ? row.ver + 1 : 1;
     const data = JSON.stringify(s);
@@ -1123,7 +1127,7 @@ async function stocksView(env, acc) {
   return { open: true, t: m.t, now, next: (m.t + 1) * tick, px: m.px, h: m.h, news: m.news || [] };
 }
 
-async function runActs(env, uid, dev, body, pre, seenAt = 0) {
+async function runActs(env, uid, dev, body, pre, seenAt = 0, gift = false) {
   const cv = (await clothesCfg(env)).v;     // the clothes as the team set them, for this request's buying
   const ops = Array.isArray(body.ops) ? body.ops.slice(0, MAX_OPS) : [];
   // a trade: the market as it is now (read once for the whole batch, before the state)
@@ -1147,7 +1151,7 @@ async function runActs(env, uid, dev, body, pre, seenAt = 0) {
     // "last seen" for the back office rides on the same write, at most once a minute (fewer database writes)
     const seen = now - (Number(seenAt) || 0) > 60000 ? [env.DB.prepare('UPDATE accounts SET seen = ? WHERE id = ?').bind(now, uid)] : [];
     return { stmts: nv => [...bank(nv), ...seen] };
-  }, { dev, pre });
+  }, { dev, pre, gift });
   return { ok: true, res, ev: r.ev, state: E.view(r.s, r.now), now: r.now, cv };
 }
 // one player gives food from their bag to a fainted player (asked by the zone, which knows both)
@@ -1530,7 +1534,7 @@ async function api(req, env, url) {
   if (p === '/api/me' && req.method === 'GET') {
     const dev = acc.dev;
     const linked = await env.DB.prepare('SELECT 1 AS g FROM glinks WHERE account = ?').bind(acc.id).first();
-    const st = await runActs(env, acc.id, dev, {}, acc.state);
+    const st = await runActs(env, acc.id, dev, {}, acc.state, 0, acc.cbt);
     const cc = await clothesCfg(env);
     return json({ id: acc.id, name: acc.name || '', dev, guest: !linked, state: st.state, ev: st.ev, now: st.now, clothes: { v: cc.v, over: cc.over } });
   }
@@ -1550,11 +1554,11 @@ async function api(req, env, url) {
     return json({ ok: true, dev: g.dev });
   }
   // the game state: read it, or send actions (buy, sell, harvest, cast...) and get the server's answer
-  if (p === '/api/state' && req.method === 'GET') return json(await runActs(env, acc.id, acc.dev, {}, acc.state, acc.seen));
+  if (p === '/api/state' && req.method === 'GET') return json(await runActs(env, acc.id, acc.dev, {}, acc.state, acc.seen, acc.cbt));
   if (p === '/api/act' && req.method === 'POST') {
     const body = await req.json().catch(() => null);
     if (!body || typeof body !== 'object') return json({ error: 'body' }, 400);
-    return json(await runActs(env, acc.id, acc.dev, body, acc.state, acc.seen));
+    return json(await runActs(env, acc.id, acc.dev, body, acc.state, acc.seen, acc.cbt));
   }
   if (p === '/api/bank' && req.method === 'GET') {
     const t = await loadState(env, acc.id);

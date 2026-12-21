@@ -128,7 +128,7 @@
 timeout 300 xvfb-run -a -s "-screen 0 1280x1280x24" $G --path . --rendering-driver opengl3 res://tests/goldcheck.tscn
 
 # เทสเซิร์ฟเวอร์ (เร็ว)
-for t in econtest wltest socialtest statictest apptest reporttest thundertest topuptest obtwipetest; do node --no-warnings tools/$t.mjs || echo "FAIL $t"; done
+for t in econtest wltest socialtest statictest apptest reporttest thundertest topuptest obtwipetest gifttest; do node --no-warnings tools/$t.mjs || echo "FAIL $t"; done
 # topuptest อ่าน QR กลับด้วย jsQR ถ้าตั้ง JSQR=$HOME/nodemods/node_modules/jsqr/dist/jsQR.js
 
 # เทสทั้งหมด (~25 นาที, ก่อน deploy ทุกครั้งที่แก้เกมหรือเซิร์ฟเวอร์) ระหว่างรันห้ามแก้ไฟล์ใน repo
@@ -219,6 +219,13 @@ curl -s -o /dev/null -w "%{http_code}\n" https://lifecityth.com/ https://lifecit
 - หลังบ้าน: ภาพรวม ผู้เล่น ล็อก แชท ประกาศ whitelist แจ้งปัญหา ฟอร์ม Thunder ฟอร์มบัญชีรับเงิน+QR ตัวอย่าง
   ฟอร์มชุดและราคา (เทียร์ D-SSS / ร้าน / ราคา ต่อชิ้น) รายการเติมเงิน เติม/หักโกลด์ให้ผู้เล่น (ต้องใส่เหตุผล)
 - โปรโมท: ภาพระบบ 10 ภาพ roadmap แคปชั่นพร้อมลิงก์สมัคร ภาพแชร์ลิงก์ โลโก้/ภาพโหลดใหม่
+- ชุดหรู (21 ธ.ค.): เทียร์ใหม่ SSSS เหนือ SSS ชุดละ 4 ชิ้น (ผม หมวก เสื้อ ปีก) ชาย SSS อัศวินศักดิ์สิทธิ์ / SSSS จอมมาร
+  หญิง SSS เทพธิดาจันทรา / SSSS ราชินีแวมไพร์ ขายในบูติก VIP 99-249 โกลด์ ออร่าแบบแสงบางตามขอบตัว (shader `aura_rim`)
+  + ประกายเล็ก ปีกและผม/มงกุฎที่เคยขาดใช้กรอบใหญ่ขึ้น (manifest `frame_size`) เทส: `tests/luxurycheck.tscn`
+  เครื่องมือนำชุดจาก PixelLab เข้าเกม: `tools/outfit_export.py`, `tools/outfit_install.py`, `tools/outfit_sheet.py`, `tools/outfit_rigid_walk.py`
+- ชุด Secret คริสต์มาส (ชาย 3 ชิ้น หญิง 3 ชิ้น ไม่ขาย): เซิร์ฟเวอร์แจกครั้งเดียวให้บัญชีที่สมัคร CBT (applications/whitelist ก่อน OBT)
+  ตอนเรียก /api/me /api/state /api/act ไม่หายตอนล้างข้อมูล CBT (`s.gift`) เทส: `tools/gifttest.mjs`
+- เงาใต้ตัวละคร (21 ธ.ค.): วงรีจางไล่ระดับใต้เท้าทุกตัว (`Avatar._shadow`, `fx/fx_shadow.png`) ซ่อนตอนสลบ
 
 รายละเอียดแต่ละงานดูได้จาก `git log` (ข้อความ commit บอกว่าทำอะไร) และ `docs/game_design.md`
 
@@ -264,6 +271,9 @@ curl -s -o /dev/null -w "%{http_code}\n" https://lifecityth.com/ https://lifecit
 - สิ่งที่เห็นใน Chromium จำลอง (SwiftShader): หลังหมุนจอ/เปลี่ยนขนาดหลายรอบ ตัวหนังสือบางทีกลายเป็นขอบกลวงๆ เบลอๆ
   จนจอเปลี่ยนขนาดอีกครั้งก็หาย เป็นมาตั้งแต่ก่อนงานเหมือง/หุ้น (ลองกับ build ของ 0484cea แล้วเป็นเหมือนกัน)
   ยังไม่รู้ว่าเกิดบนมือถือจริงไหม ถามเจ้าของว่าเคยเห็นไหมก่อนไล่แก้
+- ชุดหรู/ออร่า/เงา/ชุดคริสต์มาส: เทสแล้วแค่ Godot + Chromium จำลอง (มือถือแตะจอ แนวตั้ง/นอน/จอเตี้ย, PC, Edge 125%/150%)
+  ยังไม่ได้ดูบน iPhone/Android จริง โดยเฉพาะ shader ออร่าบน iPhone (WebGL) และคน 100 คนพร้อมกัน
+  ปีกนางฟ้าชาย SSS 99 vs หญิง SS 89 ยังรอเจ้าของตัดสิน
 - ยังไม่ได้ทดสอบบนเครื่องจริง: เหมืองแร่และหุ้น ป้ายปิดเซิร์ฟ (เทสแล้วแค่ Chromium จำลองมือถือ/PC/Edge), iPhone (ปุ่มบันทึกรูป QR ใช้ share sheet / กดค้างที่รูป), การสแกนด้วยแอปธนาคารจริง, สลิปจริงกับ Thunder
 - ปลาย ม.ค. 2027: หมู่บ้าน/บ้าน (ตกแต่งบ้าน) และระบบแต่งงาน ยังไม่ได้เริ่ม ออกแบบก่อนแล้วถามเจ้าของ
 - ช่วง CBT: ดูล็อกข้อผิดพลาด (หลังบ้าน > ล็อก) และแจ้งปัญหาจากผู้เล่น แล้วไล่แก้ ทุกบัคที่แก้ต้องมีเทสของมัน

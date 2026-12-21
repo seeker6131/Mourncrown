@@ -143,13 +143,17 @@ const FISH_LINES := {
 }
 
 # ---------------------------------------------------------------- clothes prices
-## every piece's tier (SSS best .. D) and price, from the owner's tier list (2026-12-18). D to A are sold for coins
+## every piece's tier (SSSS best .. D) and price, from the owner's tier list (2026-12-18). D to A are sold for coins
 ## (the clothes shop, hair in the salon); S, SS and SSS for gold, the top-up money, only in the VIP boutique (2026-12-21:
 ## the dearest 99 gold, the rest lower). These are the defaults: the team sets each piece's tier, shop and price in
 ## the back office (price_over, from the server), and that is what the game and the server use.
-const STYLE_ORDER := ["D", "C", "B", "A", "S", "SS", "SSS"]
-const STYLE_TH := {"D": "เทียร์ D", "C": "เทียร์ C", "B": "เทียร์ B", "A": "เทียร์ A", "S": "เทียร์ S", "SS": "เทียร์ SS", "SSS": "เทียร์ SSS"}
-const TIER_FASHION := {"D": 1, "C": 2, "B": 4, "A": 8, "S": 16, "SS": 30, "SSS": 50}
+## SSSS (2026-12-21): the luxury sets with wings and an aura, the top of the VIP boutique. SECRET: never sold, only
+## given (the Christmas set for the closed beta's players, GIFT_XMAS)
+const STYLE_ORDER := ["D", "C", "B", "A", "S", "SS", "SSS", "SSSS", "SECRET"]
+const STYLE_TH := {"D": "เทียร์ D", "C": "เทียร์ C", "B": "เทียร์ B", "A": "เทียร์ A", "S": "เทียร์ S", "SS": "เทียร์ SS", "SSS": "เทียร์ SSS", "SSSS": "เทียร์ SSSS", "SECRET": "ชุดลับ Secret"}
+const TIER_FASHION := {"D": 1, "C": 2, "B": 4, "A": 8, "S": 16, "SS": 30, "SSS": 50, "SSSS": 80, "SECRET": 50}
+## the Christmas Secret set: given once by the server to everyone who applied for the closed beta (server/econ.js giftCbt)
+const GIFT_XMAS := ["top_xmas_santa", "bottom_xmas_santa", "hat_xmas_santa", "top_xmas_dress", "bottom_xmas_skirt", "hat_xmas_beret"]
 const PRICES := {
 	"hair_bowlcut": ["C", "coins", 290],
 	"hair_messy_brown": ["B", "coins", 890],
@@ -226,6 +230,30 @@ const PRICES := {
 	"wings_angel_white_f": ["SS", "gold", 69],
 	"wings_fairy_pink": ["SSS", "gold", 99],
 	"wings_devil_purple": ["SSS", "gold", 99],
+	# the luxury sets (2026-12-21): SSS holy paladin (male) and moon goddess (female), SSSS demon lord and vampire queen
+	"hair_silver_long": ["SSS", "gold", 99],
+	"hat_halo_crown": ["SSS", "gold", 99],
+	"top_holy_paladin": ["SSS", "gold", 149],
+	"wings_seraph_gold": ["SSS", "gold", 149],
+	"hair_starlight_wave": ["SSS", "gold", 99],
+	"hat_moon_tiara": ["SSS", "gold", 99],
+	"top_moon_goddess": ["SSS", "gold", 149],
+	"wings_moon_butterfly": ["SSS", "gold", 149],
+	"hair_hellfire": ["SSSS", "gold", 149],
+	"hat_demon_horns": ["SSSS", "gold", 149],
+	"top_demon_lord": ["SSSS", "gold", 249],
+	"wings_shadow_dragon": ["SSSS", "gold", 249],
+	"hair_vampire_raven": ["SSSS", "gold", 149],
+	"hat_blood_tiara": ["SSSS", "gold", 149],
+	"top_vampire_queen": ["SSSS", "gold", 249],
+	"wings_bat_queen": ["SSSS", "gold", 249],
+	# the Christmas Secret set: not sold (GIFT_XMAS)
+	"top_xmas_santa": ["SECRET", "none", 0],
+	"bottom_xmas_santa": ["SECRET", "none", 0],
+	"hat_xmas_santa": ["SECRET", "none", 0],
+	"top_xmas_dress": ["SECRET", "none", 0],
+	"bottom_xmas_skirt": ["SECRET", "none", 0],
+	"hat_xmas_beret": ["SECRET", "none", 0],
 	"bubble_cloud": ["C", "coins", 390],
 	"bubble_flower": ["B", "coins", 990],
 	"bubble_ice": ["B", "coins", 990],
