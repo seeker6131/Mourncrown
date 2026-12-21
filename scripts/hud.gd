@@ -253,6 +253,7 @@ func _process(delta: float) -> void:
 	_service_btn.visible = Game.is_jailed() and main.zone == "jail" and not main.serving and main.release_at == 0
 	_bail_btn.visible = Game.is_jailed() and main.zone == "jail" and main.release_at == 0
 	_fish_process(delta)
+	_stock_tick(delta)
 	_person_menu_process()
 	faint_box.visible = Game.fainted
 	_amb_btn.visible = Game.fainted and not main._ambulance
@@ -830,7 +831,7 @@ func use_spot() -> void:
 	var sp: Array = main.spot
 	if sp.is_empty() or not Game.is_open(sp[1]):
 		return
-	if sp[1] in ["shop_clothes", "salon", "vip_shop", "bait_shop", "farm_shop", "cakeshop", "bakery", "icecream", "restaurant"]:
+	if sp[1] in ["shop_clothes", "salon", "vip_shop", "bait_shop", "farm_shop", "cakeshop", "bakery", "icecream", "restaurant", "mine_shop"]:
 		Sfx.play("shop", -6.0)
 	match sp[1]:
 		"shop_clothes": open_boutique("shop")
@@ -850,6 +851,8 @@ func use_spot() -> void:
 		"restaurant": open_sheet("ร้านอาหาร", _build_shop_items.bind(["food_meatball", "food_sticky_pork", "food_chicken_rice", "food_pad_thai", "food_pizza", "food_steak"]))
 		"house": open_sheet("บ้านของฉัน", _build_house)
 		"doctor": open_sheet("โรงพยาบาล", _build_doctor)
+		"mine_dig": open_mine()
+		"mine_shop": open_sheet("ร้านอุปกรณ์เหมือง", _build_mine_shop)
 
 ## the bus runs one line, free: the suburb's stop into town (downtown) and downtown's stop out to the suburb.
 ## It never offers a list of places: going anywhere at once is the taxi's job.
@@ -1555,6 +1558,8 @@ func open_bank() -> void:
 	_bank_amt = 0
 	_bank_hist = Game.bank_history
 	open_sheet("ธนาคาร", _build_bank)
+	if _bank_tab == "stock":
+		_stock_load()
 	_bank_hist = await Net.bank_fetch()
 	refresh_sheet()
 
@@ -1608,7 +1613,10 @@ func _bank_card(box: Control) -> void:
 func _bank_tabs(box: Control) -> void:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 4)
-	for tb in [["dep", "ฝาก"], ["wd", "ถอน"], ["pack", "บัตร"], ["log", "ประวัติ"]]:
+	var tabs := [["dep", "ฝาก"], ["wd", "ถอน"], ["pack", "บัตร"], ["log", "ประวัติ"]]
+	if Game.is_open("stocks"):
+		tabs.append(["stock", "หุ้น"])
+	for tb in tabs:
 		var k: String = tb[0]
 		var b := Button.new()
 		b.text = tb[1]
@@ -1617,7 +1625,10 @@ func _bank_tabs(box: Control) -> void:
 		b.focus_mode = Control.FOCUS_NONE
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.custom_minimum_size.y = 34
-		b.pressed.connect(func(): _bank_tab = k; _bank_amt = 0; Sfx.play("menu", -6.0); refresh_sheet())
+		b.pressed.connect(func():
+			_bank_tab = k; _bank_amt = 0; Sfx.play("menu", -6.0); refresh_sheet()
+			if k == "stock":
+				_stock_load())
 		_bank_mark(b, _bank_tab == k)
 		h.add_child(b)
 	box.add_child(h)
@@ -1773,6 +1784,264 @@ func _build_bank(box: Control) -> void:
 			_bank_packs(box)
 		"log":
 			_bank_log(box)
+		"stock":
+			_build_stocks(box)
+
+# ---------------------------------------------------------------- the stock market (a tab of the bank)
+## One market for the whole city, run by the server: every 5 minutes each company's price takes a step, news moves
+## one now and then. Buying and selling happen at the price on screen (the server refuses a price it no longer has:
+## the window then loads the new one), 1% fee each way, at most STOCK_MAX shares of a company.
+var _stock := {}                # the market as last read (Net.stocks_fetch)
+var _stock_pick := ""           # the company whose buy / sell row is open
+var _stock_n := 1
+var _stock_busy := false
+var _stock_loading := false
+var _stock_clock: Label
+
+var _stock_try_at := 0.0
+func _stock_load() -> void:
+	if _stock_loading or not Net.online():
+		return
+	_stock_loading = true
+	_stock_try_at = Net.now()
+	var d := await Net.stocks_fetch()
+	_stock_loading = false
+	if not d.is_empty():
+		_stock = d
+		_stock["got_at"] = Net.now()
+	if sheet.visible and _bank_tab == "stock":
+		refresh_sheet()
+
+## seconds to the next price move (by the server's clock)
+func _stock_left() -> int:
+	if _stock.is_empty():
+		return 0
+	var srv_now := float(_stock.get("now", 0)) / 1000.0 + (Net.now() - float(_stock.get("got_at", Net.now())))
+	return maxi(0, int(ceil(float(_stock.get("next", 0)) / 1000.0 - srv_now)))
+
+func _stock_tick(_delta: float) -> void:
+	if not (sheet.visible and _bank_tab == "stock" and _sheet_title.text == "ธนาคาร") or _stock.is_empty():
+		return
+	var left := _stock_left()
+	if is_instance_valid(_stock_clock):
+		_stock_clock.text = "ราคาขยับทุก 5 นาที  รอบถัดไปอีก %d:%02d" % [left / 60, left % 60]
+	# the next move is due: read the market again (not more than every 3 s, should the server not answer)
+	if left <= 0 and not _stock_loading and not _stock_busy and Net.now() - _stock_try_at > 3.0:
+		_stock_load()
+
+func _build_stocks(box: Control) -> void:
+	_stock_clock = null
+	if not Net.online():
+		_note(box, "ตลาดหุ้นต้องเชื่อมต่อเซิร์ฟเวอร์ (เข้าสู่ระบบก่อนนะ)", "#a8304a")
+		return
+	if _stock.is_empty():
+		_note(box, "กำลังโหลดราคาหุ้น...")
+		_stock_load()
+		return
+	if not bool(_stock.get("open", false)):
+		_note(box, "ตลาดหุ้นเปิด 1 ม.ค. 2027")
+		return
+	_stock_clock = Label.new()
+	_stock_clock.add_theme_color_override("font_color", Color("#2f8a6e"))
+	box.add_child(_stock_clock)
+	_stock_tick(0.0)
+	var px: Dictionary = _stock.get("px", {})
+	# what I hold, all together
+	var worth := 0
+	var cost := 0
+	for c in Game.STOCKS:
+		var n := Game.stock_held(c.sym)
+		if n > 0 and px.has(c.sym):
+			worth += Game.stock_sell_gets(int(px[c.sym]), n)
+			cost += int(Game.stocks[c.sym].get("cost", 0))
+	if cost > 0:
+		var pl := worth - cost
+		_note(box, "หุ้นที่ถือ ขายตอนนี้ได้ %s เหรียญ (ลงทุน %s  %s%s)" % [Game.comma(worth), Game.comma(cost), "กำไร +" if pl >= 0 else "ขาดทุน -", Game.comma(absi(pl))],
+			"#2f8a6e" if pl >= 0 else "#a8304a")
+	else:
+		_note(box, "ซื้อตอนราคาต่ำ ขายตอนราคาสูง ราคาขึ้นลงตามโชคและข่าว ค่าธรรมเนียม %d%% ทั้งซื้อและขาย (อย่างน้อย 1 เหรียญ)" % Game.STOCK_FEE_PCT)
+	for c in Game.STOCKS:
+		if px.has(c.sym):
+			_stock_card(box, c, int(px[c.sym]))
+	var news: Array = _stock.get("news", [])
+	if not news.is_empty():
+		_header(box, "ข่าวตลาด")
+		for nw in news:
+			var t := Time.get_datetime_dict_from_unix_time(int(float(nw.get("at", 0)) / 1000.0) + 7 * 3600)
+			_note(box, "%02d:%02d  %s" % [t.hour, t.minute, str(nw.get("text", ""))], "#2f8a6e" if nw.get("up", false) else "#a8304a")
+
+func _stock_card(box: Control, c: Dictionary, p: int) -> void:
+	var sym: String = c.sym
+	var hist: Array = _stock.get("h", {}).get(sym, [])
+	var first := int(hist[0]) if not hist.is_empty() else p
+	var ch := (p - first) * 100.0 / maxf(1.0, first)
+	var card := PanelContainer.new()
+	card.name = "stock_" + sym
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("#fff7fa")
+	sb.border_color = Color("#e7a3bb") if sym == _stock_pick else Color("#efd3dd")
+	sb.set_border_width_all(2 if sym == _stock_pick else 1)
+	sb.set_corner_radius_all(8)
+	sb.content_margin_left = 6
+	sb.content_margin_right = 6
+	sb.content_margin_top = 4
+	sb.content_margin_bottom = 4
+	card.add_theme_stylebox_override("panel", sb)
+	card.custom_minimum_size.x = 290
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 2)
+	card.add_child(v)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 6)
+	v.add_child(top)
+	var ic := TextureRect.new()
+	ic.texture = Catalog.ui(c.icon)
+	ic.custom_minimum_size = Vector2(32, 32)
+	ic.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	top.add_child(ic)
+	var name := Label.new()
+	name.text = "%s\n%s เหรียญ  %s%.1f%% (8 ชม.)" % [c.name, Game.satang_text(p), "+" if ch >= 0 else "", ch]
+	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name.add_theme_color_override("font_color", Color("#3a3040"))
+	top.add_child(name)
+	top.add_child(_stock_chart(hist, ch >= 0))
+	var held := Game.stock_held(sym)
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 4)
+	v.add_child(line)
+	var hl := Label.new()
+	hl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if held > 0:
+		var gets := Game.stock_sell_gets(p, held)
+		var hc := int(Game.stocks[sym].get("cost", 0))
+		hl.text = "ถือ %s หุ้น  ทุน %s  ขายได้ %s" % [Game.comma(held), Game.comma(hc), Game.comma(gets)]
+		hl.add_theme_color_override("font_color", Color("#2f8a6e") if gets >= hc else Color("#a8304a"))
+	else:
+		hl.text = "ยังไม่มีหุ้นตัวนี้"
+		hl.add_theme_color_override("font_color", Color("#8a7a8e"))
+	line.add_child(hl)
+	var tb := Button.new()
+	tb.text = "ปิด" if sym == _stock_pick else "ซื้อ / ขาย"
+	tb.theme_type_variation = "SmallButton"
+	tb.focus_mode = Control.FOCUS_NONE
+	tb.custom_minimum_size.y = 32
+	tb.pressed.connect(func():
+		_stock_pick = "" if _stock_pick == sym else sym
+		_stock_n = 1
+		Sfx.play("menu", -6.0)
+		sheet_show("stock_" + sym, false)
+		refresh_sheet())
+	line.add_child(tb)
+	if sym == _stock_pick:
+		_stock_trade(v, sym, p, held)
+	box.add_child(card)
+
+## the price line of the last hours (the market's own numbers, drawn as a plain line)
+func _stock_chart(hist: Array, up: bool) -> Control:
+	var w := 76.0
+	var h := 30.0
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(w, h)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if hist.size() < 2:
+		return c
+	var lo := float(hist.min())
+	var hi := float(hist.max())
+	var span := maxf(1.0, hi - lo)
+	var line := Line2D.new()
+	line.width = 1.5
+	line.default_color = Color("#2f8a6e") if up else Color("#c0405a")
+	line.antialiased = false
+	for i in hist.size():
+		line.add_point(Vector2(i * w / (hist.size() - 1), 2.0 + (h - 4.0) * (1.0 - (float(hist[i]) - lo) / span)))
+	c.add_child(line)
+	return c
+
+func _stock_trade(v: Control, sym: String, p: int, held: int) -> void:
+	var max_buy := mini(Game.STOCK_MAX - held, Game.coins * 100 / maxi(1, p + p * Game.STOCK_FEE_PCT / 100 + 1))
+	var chips := HFlowContainer.new()
+	chips.add_theme_constant_override("h_separation", 4)
+	chips.add_theme_constant_override("v_separation", 4)
+	v.add_child(chips)
+	var amt := Label.new()
+	amt.text = "จำนวน %s หุ้น" % Game.comma(_stock_n)
+	amt.custom_minimum_size.x = 266
+	amt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	amt.add_theme_font_size_override("font_size", Prefs.fs(16))
+	amt.add_theme_color_override("font_color", Color("#3a3040"))
+	chips.add_child(amt)
+	for st in [["-100", -100], ["-10", -10], ["-1", -1], ["+1", 1], ["+10", 10], ["+100", 100]]:
+		chips.add_child(_stock_chip(st[0], st[1]))
+	var go := HBoxContainer.new()
+	go.add_theme_constant_override("separation", 4)
+	v.add_child(go)
+	var cost := Game.stock_buy_cost(p, _stock_n)
+	var gets := Game.stock_sell_gets(p, mini(_stock_n, held))
+	var bb := Button.new()
+	bb.text = "ซื้อ %s เหรียญ" % Game.comma(cost)
+	bb.disabled = _stock_busy or _stock_n > Game.STOCK_MAX - held or cost > Game.coins
+	bb.custom_minimum_size = Vector2(0, 36)
+	bb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bb.focus_mode = Control.FOCUS_NONE
+	bb.pressed.connect(_stock_do.bind("stock_buy", sym, p))
+	go.add_child(bb)
+	var sbn := Button.new()
+	sbn.text = "ขาย ได้ %s" % Game.comma(gets) if held >= _stock_n else "มีไม่พอขาย"
+	sbn.disabled = _stock_busy or held < _stock_n
+	sbn.custom_minimum_size = Vector2(0, 36)
+	sbn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sbn.focus_mode = Control.FOCUS_NONE
+	sbn.pressed.connect(_stock_do.bind("stock_sell", sym, p))
+	go.add_child(sbn)
+	var hint := Label.new()
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.custom_minimum_size.x = 270
+	hint.add_theme_color_override("font_color", Color("#8a6a3a"))
+	hint.text = "ซื้อได้อีก %s หุ้น (ถือได้ไม่เกิน %s)  ค่าธรรมเนียม %d%% อย่างน้อย 1 เหรียญ" % [Game.comma(maxi(0, max_buy)), Game.comma(Game.STOCK_MAX), Game.STOCK_FEE_PCT]
+	v.add_child(hint)
+
+func _stock_chip(text: String, step: int) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.theme_type_variation = "SmallButton"
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(36, 32)
+	b.pressed.connect(func():
+		_stock_n = clampi(_stock_n + step, 1, Game.STOCK_MAX)
+		Sfx.play("tap", -10.0)
+		refresh_sheet())
+	return b
+
+func _stock_do(op: String, sym: String, p: int) -> void:
+	if _stock_busy:
+		return
+	var n := _stock_n
+	_stock_busy = true
+	refresh_sheet()
+	var r: Dictionary = await Net.act_wait(op, {"sym": sym, "n": n, "p": p})
+	_stock_busy = false
+	if r.get("ok", false):
+		# the server's state comes with the answer; until then show the trade (the same sums as the server's)
+		var h: Dictionary = Game.stocks.get(sym, {"n": 0, "cost": 0}).duplicate()
+		if op == "stock_buy":
+			Game.coins -= int(r.get("paid", 0))
+			Game.stocks[sym] = {"n": int(h.n) + n, "cost": int(h.cost) + int(r.get("paid", 0))}
+			show_toast("ซื้อหุ้น%s %s หุ้น จ่าย %s เหรียญ" % [Game.stock_info(sym).get("name", sym), Game.comma(n), Game.comma(int(r.get("paid", 0)))])
+		else:
+			Game.coins += int(r.get("got", 0))
+			var left := int(h.n) - n
+			if left > 0:
+				Game.stocks[sym] = {"n": left, "cost": int(round(float(h.cost) * left / float(h.n)))}
+			else:
+				Game.stocks.erase(sym)
+			show_toast("ขายหุ้น%s %s หุ้น ได้ %s เหรียญ" % [Game.stock_info(sym).get("name", sym), Game.comma(n), Game.comma(int(r.get("got", 0)))])
+		Sfx.play("coin")
+		Game.changed.emit()
+		_stock_n = 1
+	elif str(r.get("err", "")) == "price":
+		_stock_load()          # the price moved: the new one (the server already said so)
+	refresh_sheet()
 
 ## the VIP card: 99 gold (99 baht), for life; the only way into the VIP area. Not enough gold: top up first
 func _buy_vip_pass() -> void:
@@ -2777,6 +3046,8 @@ func _sync_guide() -> void:
 
 ## the server's state came in: a step just done gets a word, last week's fashion title goes over our head
 func _on_state_changed() -> void:
+	if _mine_showing():
+		_mine_update()
 	if _guide_seen:
 		for g in Game.GUIDE:
 			if int(Game.guide.get(g.id, 0)) >= 1 and int(_guide_prev.get(g.id, 0)) == 0:
@@ -3789,6 +4060,178 @@ func _build_fish_sell(box: Control) -> void:
 		_row(box, Game.item_icon(id), "%s x%d\nตัวละ %d เหรียญ" % [Game.item_name(id), Game.count(id), Game.ITEMS[id].sell],
 			[["ขาย 1", func(): Game.sell_item(it, 1)], ["ขายหมด", func(): Game.sell_item(it, Game.count(it))]])
 
+# ================================================================ the mine
+## The tunnel: six rocks on the rock face. Tap a rock to swing the pickaxe at it (a swing a second); each kind takes
+## a few swings, a broken rock drops its ore into the bag and a new rock takes its place (the server rolls them,
+## what a rock holds is never the game's word). Every swing costs a little fullness and wears the pickaxe. Ore sells
+## at the tools shop next door.
+const ROCK_NAMES := {"stone": "หินธรรมดา", "coal": "หินถ่าน", "copper": "หินแร่ทองแดง", "iron": "หินแร่เหล็ก",
+	"silver": "หินแร่เงิน", "gold": "หินแร่ทองคำ", "gem": "หินประกายเพชร"}
+const MINE_TITLE := "อุโมงค์ขุดแร่"
+var _mine_status: Label
+var _mine_tiles := []       # one per rock: {"btn", "lbl", "kind"}
+var _mine_busy := {}        # rock index -> its breaking swing is waiting for the server
+
+func open_mine() -> void:
+	_mine_busy.clear()
+	open_sheet(MINE_TITLE, _build_mine)
+	await Game.mine_open()          # online: the server's rocks (the first time)
+	if _mine_showing():
+		refresh_sheet()
+
+func _mine_showing() -> bool:
+	return sheet.visible and _sheet_title.text == MINE_TITLE
+
+func _build_mine(box: Control) -> void:
+	_mine_tiles.clear()
+	_mine_status = Label.new()
+	_mine_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_mine_status.custom_minimum_size.x = 290
+	box.add_child(_mine_status)
+	var rocks := Game.mine_rocks()
+	if rocks.size() != Game.MINE_SLOTS:
+		_note(box, "กำลังเตรียมหน้าหิน..." if Game.is_open("mine") else "เหมืองเปิด 1 ม.ค. 2027")
+		_mine_update()
+		return
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 2)
+	box.add_child(grid)
+	for i in rocks.size():
+		var k := str(rocks[i][0])
+		var v := VBoxContainer.new()
+		v.add_theme_constant_override("separation", 0)
+		var face := PanelContainer.new()
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color("#5b4a44")
+		sb.border_color = Color("#3b2d3f")
+		sb.set_border_width_all(1)
+		sb.set_corner_radius_all(8)
+		face.add_theme_stylebox_override("panel", sb)
+		face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var hold := Control.new()
+		hold.custom_minimum_size = Vector2(88, 52)
+		hold.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		face.add_child(hold)
+		var b := TextureButton.new()
+		b.name = "rock%d" % i
+		b.texture_normal = Catalog.tex("res://assets/sprites/mine/mine_rock_%s.png" % k)
+		b.ignore_texture_size = true
+		b.stretch_mode = TextureButton.STRETCH_KEEP_CENTERED
+		b.set_anchors_preset(Control.PRESET_FULL_RECT)
+		b.focus_mode = Control.FOCUS_NONE
+		b.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS     # a swing the moment the finger lands
+		var at := i
+		b.pressed.connect(func(): _mine_swing(at))
+		hold.add_child(b)
+		# swings left, in the rock's corner
+		var hits := _outlined(Label.new(), 12, "#ffffff")
+		hits.position = Vector2(4, 1)
+		hits.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hold.add_child(hits)
+		v.add_child(face)
+		var l := Label.new()
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.custom_minimum_size.x = 88
+		l.clip_text = true
+		l.text = ROCK_NAMES.get(k, k)
+		l.add_theme_font_size_override("font_size", Prefs.fs(11))
+		l.add_theme_color_override("font_color", Color("#5a4e5e"))
+		v.add_child(l)
+		grid.add_child(v)
+		_mine_tiles.append({"btn": b, "lbl": hits, "kind": k})
+	var ores: Array = Game.storage.keys().filter(func(id): return Game.ITEMS.get(id, {}).get("kind", "") == "ore")
+	ores.sort_custom(func(x, y): return Game.ITEMS[x].sell > Game.ITEMS[y].sell)
+	var bag := ", ".join(ores.map(func(id): return "%s x%d" % [Game.item_name(id), Game.count(id)]))
+	_note(box, ("แร่ในกระเป๋า: " + bag if bag != "" else "แตะก้อนหินเพื่อทุบ ทุบได้วินาทีละครั้ง") + "  (ขายแร่ที่ร้านอุปกรณ์เหมือง)")
+	_mine_update()
+
+## the numbers on the window as they are now (no rebuild: a rock shaking keeps shaking)
+func _mine_update() -> void:
+	if not is_instance_valid(_mine_status):
+		return
+	var rocks := Game.mine_rocks()
+	for i in _mine_tiles.size():
+		var t: Dictionary = _mine_tiles[i]
+		if i >= rocks.size() or str(rocks[i][0]) != t.kind:
+			refresh_sheet()           # new rocks from the server: draw them
+			return
+		if is_instance_valid(t.lbl):
+			var hp := int(rocks[i][1])
+			t.lbl.text = "..." if _mine_busy.has(i) or hp <= 0 else "ทุบ %d" % hp
+	var why := Game.mine_block()
+	var picks := Game.count("pickaxe")
+	var line := "อีเต้อ %d อัน%s   อิ่ม %d   โกดัง %d/%d" % [picks,
+		" (สึก %d%%)" % (int(Game.mine.get("wear", 0)) * 100 / Game.PICK_HITS) if picks > 0 else "",
+		int(Game.hunger), Game.storage_total(), Game.STORAGE_MAX]
+	_mine_status.text = line + ("\n" + why if why != "" else "")
+	_mine_status.add_theme_color_override("font_color", Color("#a8304a") if why != "" else Color("#5a4e5e"))
+
+func _mine_swing(i: int) -> void:
+	if _mine_busy.has(i) or i >= _mine_tiles.size():
+		return
+	var why := Game.mine_block()
+	if why != "":
+		show_toast(why)
+		Sfx.play("error", -8.0)
+		_mine_update()
+		return
+	var rocks := Game.mine_rocks()
+	if i >= rocks.size() or int(rocks[i][1]) <= 0:
+		return
+	var breaking := int(rocks[i][1]) <= 1
+	var btn: TextureButton = _mine_tiles[i].btn
+	var r: Dictionary
+	if breaking:
+		_mine_busy[i] = true
+	r = await Game.mine_hit(i)
+	_mine_busy.erase(i)
+	if not r.get("ok", false):
+		if r.get("msg", "") == "busy" and is_instance_valid(_mine_status):
+			_mine_status.text = "ค่อยๆ ทุบ วินาทีละครั้งนะ"
+		_mine_update()
+		return
+	Sfx.play("punch3", -10.0)
+	if is_instance_valid(btn):       # the rock shakes with every swing
+		var tw := btn.create_tween()
+		btn.pivot_offset = btn.size / 2
+		tw.tween_property(btn, "rotation", 0.12, 0.04)
+		tw.tween_property(btn, "rotation", -0.1, 0.06)
+		tw.tween_property(btn, "rotation", 0.0, 0.05)
+	var got := str(r.get("got", ""))
+	if got != "":
+		var rare := got == "ore_gem" or got == "ore_gold"
+		Sfx.play("reward" if rare else "harvest", -4.0)
+		show_toast("ได้%s! (ขายได้ %d เหรียญ)" % [Game.item_name(got), int(Game.ITEMS[got].sell)])
+		if rare and is_instance_valid(main.player):
+			main.player.say("ได้%sแล้ว!" % Game.item_name(got))
+	if r.get("broke", false) or got != "":
+		refresh_sheet()
+	else:
+		_mine_update()
+
+## the tools shop: pickaxes, and the ore bought back at its price
+func _build_mine_shop(box: Control) -> void:
+	_build_shop_items(box, ["pickaxe"])
+	_note(box, "อีเต้อ 1 อันทุบได้ %d ครั้ง" % Game.PICK_HITS)
+	var ores: Array = Game.storage.keys().filter(func(id): return Game.ITEMS.get(id, {}).get("kind", "") == "ore")
+	ores.sort_custom(func(x, y): return Game.ITEMS[x].sell > Game.ITEMS[y].sell)
+	_header(box, "รับซื้อแร่")
+	if ores.is_empty():
+		_note(box, "ยังไม่มีแร่ ไปขุดที่อุโมงค์ก่อนนะ")
+		return
+	var total := 0
+	for id in ores:
+		total += int(Game.ITEMS[id].sell) * Game.count(id)
+	_row(box, Game.item_icon("ore_gold"), "ขายแร่ทั้งหมด ได้ %d เหรียญ" % total, [["ขายหมดเลย", func():
+		for id in ores:
+			Game.sell_item(id, Game.count(id))]])
+	for id in ores:
+		var it: String = id
+		_row(box, Game.item_icon(id), "%s x%d\nก้อนละ %d เหรียญ" % [Game.item_name(id), Game.count(id), int(Game.ITEMS[id].sell)],
+			[["ขาย 1", func(): Game.sell_item(it, 1)], ["ขายหมด", func(): Game.sell_item(it, Game.count(it))]])
+
 # ================================================================ jail
 
 func _build_jail_box() -> void:
@@ -4487,7 +4930,10 @@ func open_id_card() -> void:
 
 # ================================================================ travel (map button, bus stop, walking into a screen edge)
 
-const ZONE_ORDER := ["plaza", "downtown", "park", "fishing", "farm", "suburb", "vip", "hospital", "immigration"]
+const ZONE_ORDER := ["plaza", "downtown", "park", "fishing", "farm", "suburb", "vip", "hospital", "immigration", "mine"]
+## the places the taxi goes to now (the mine only from its opening day)
+func zone_order() -> Array:
+	return ZONE_ORDER.filter(func(z): return Game.zone_open(z))
 const THUMB := Vector2(160, 90)     # zone_thumb_*.png, made by tools/build_thumbs.py from the scene layers
 const THUMB_SMALL := Vector2(144, 81)   # zone_thumb_*_small.png, so two columns fit a portrait screen
 
@@ -4516,7 +4962,8 @@ func _open_map() -> void:
 		return
 	var portrait: bool = main.is_portrait()
 	var cols := 2 if portrait else 3
-	var rows := ceili(ZONE_ORDER.size() / float(cols))
+	var places := zone_order()
+	var rows := ceili(places.size() / float(cols))
 	var thumb := THUMB_SMALL if portrait else THUMB
 	var card := Vector2(thumb.x + 8, thumb.y + 30)
 	var w := int(cols * (card.x + 6) - 6 + PAD * 2 + 8)   # + room for the scroll bar
@@ -4528,7 +4975,8 @@ func _open_map() -> void:
 	map_panel = _panel(w, h)
 	old.add_sibling(map_panel)
 	old.queue_free()
-	_win_title(map_panel, w).text = "เรียกแท็กซี่ · ค่ารถ 35-100 เหรียญ  (มีอยู่ %s)" % Game.comma(Game.coins)
+	var fares: Array = places.map(func(z): return Game.taxi_fare(z))
+	_win_title(map_panel, w).text = "เรียกแท็กซี่ · ค่ารถ %d-%d เหรียญ  (มีอยู่ %s)" % [fares.min(), fares.max(), Game.comma(Game.coins)]
 	var scroll := ScrollContainer.new()
 	TouchScroll.attach(scroll)   # drag the list even when the finger starts on a button
 	scroll.position = Vector2(PAD, PAD + 20)
@@ -4541,7 +4989,7 @@ func _open_map() -> void:
 	grid.add_theme_constant_override("v_separation", 6)
 	scroll.add_child(grid)
 	_zone_count_lbls.clear()
-	for z in ZONE_ORDER:
+	for z in places:
 		grid.add_child(_zone_card(z, thumb, "_small" if portrait else ""))
 	map_panel.visible = true
 	_zone_counts_update()

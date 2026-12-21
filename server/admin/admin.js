@@ -1,6 +1,6 @@
 // Life City back office: developer accounts only (the server checks every /api/admin call)
 'use strict';
-const ZONE_TH = { downtown: 'ใจกลางเมือง', park: 'สวนสาธารณะ', fishing: 'เขตตกปลา', farm: 'ฟาร์ม', vip: 'ย่านหรู VIP', suburb: 'ชานเมือง', jail: 'ห้องกรง', immigration: 'ด่าน ตม.', plaza: 'ลานกลางเมือง' };
+const ZONE_TH = { downtown: 'ใจกลางเมือง', park: 'สวนสาธารณะ', fishing: 'เขตตกปลา', farm: 'ฟาร์ม', vip: 'ย่านหรู VIP', suburb: 'ชานเมือง', jail: 'ห้องกรง', immigration: 'ด่าน ตม.', plaza: 'ลานกลางเมือง', hospital: 'โรงพยาบาล', mine: 'เหมืองแร่' };
 const KIND_TH = { error: ['บัคในเกม', 'red'], report: ['ผู้เล่นแจ้ง', 'pink'], server: ['เซิร์ฟเวอร์พัง', 'red'], news: ['ประกาศ', ''] };
 const TOKEN_KEY = 'cl_admin_token';
 const $ = s => document.querySelector(s);

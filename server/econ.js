@@ -7,6 +7,8 @@ import D from './econ_data.js';
 export const K = D.k;
 export const DATA = D;
 const ITEMS = D.items, CROPS = D.crops, ANIMALS = D.animals, CLOTHES = D.clothes;
+const ROCKS = D.mine_rocks || [];
+export const STOCKS = Object.fromEntries((D.stocks || []).map(c => [c.sym, c]));
 // the clothes as the team set them in the back office (tier, where sold, price): the game's own table with the
 // team's changes on top (setClothes, from settings 'clothes'). cur: coins (clothes shop / salon), gold (the VIP
 // boutique, top-up money) or none (not sold). Buying and fashion points both go by this.
@@ -56,10 +58,11 @@ export function fresh(now, rnd = Math.random) {
 
 // ---------------------------------------------------------------- the roadmap
 // a system of a later update is refused until its day, whatever the game asks: the closed beta has no lottery.
-// econ_data.js opens: unix seconds, 0 = its update is not out yet; a system not listed is always open
-export function isOpen(sys, now) {
+// econ_data.js opens: unix seconds, 0 = its update is not out yet; a system not listed is always open.
+// The team (dev) may use a dated system before its day, to try it on the real server; an undated one stays shut.
+export function isOpen(sys, now, dev = false) {
   const t = (D.opens || {})[sys];
-  return t === undefined || (t > 0 && now >= t * 1000);
+  return t === undefined || (t > 0 && (now >= t * 1000 || !!dev));
 }
 
 // ---------------------------------------------------------------- helpers on a state
@@ -223,6 +226,87 @@ function drawLotto(s, ev, rnd) {
   s.lotto = [];
 }
 
+// ---------------------------------------------------------------- the mine
+// six rocks at the rock face; the server rolls every rock (a new one where one was broken), so what a rock holds
+// is never the game's word. [kind, hits left]
+export function rollRock(rnd) {
+  const tot = ROCKS.reduce((a, r) => a + r[2], 0);
+  let x = Math.floor(rnd() * tot);
+  for (const r of ROCKS) { x -= r[2]; if (x < 0) return [r[0], r[1]]; }
+  return [ROCKS[0][0], ROCKS[0][1]];
+}
+function ensureMine(s, rnd) {
+  const m = s.mine;
+  if (m && Array.isArray(m.r) && m.r.length === K.MINE_SLOTS) return m;
+  s.mine = { r: Array.from({ length: K.MINE_SLOTS }, () => rollRock(rnd)), wear: m && m.wear > 0 ? m.wear : 0, n: m && m.n || 0 };
+  return s.mine;
+}
+
+// ---------------------------------------------------------------- the stock market
+// One market for everyone, kept by the worker in the database (settings 'stocks') and moved only here: every
+// STOCK_TICK seconds each price takes a random step that is fair on average (nobody can earn by a rule like "buy
+// after a fall", tools/econtest.mjs plays such bots against it), drawn back toward its company's starting price only
+// over weeks; now and then a piece of news moves one company more, up or down alike. Prices are whole satang.
+// m = { t: tick, px: {sym: satang}, h: {sym: [last HIST prices]}, news: [{at, sym, up, text}] }
+export const MARKET = { HIST: 96, KAPPA: 0.00005, NEWS: 0.03, LO: 0.15, HI: 6, CATCH_UP: 576 };
+const NEWS = {
+  up: ['{n} กำไรดีเกินคาด', '{n} ได้ลูกค้ารายใหญ่', 'คนในเมืองแห่ใช้บริการ{n}'],
+  down: ['{n} ยอดขายตก', 'ข่าวลือไม่ดีเรื่อง{n}', '{n} ต้นทุนพุ่ง กำไรหด'],
+  FARM: [['ฝนดี ผักงาม {n}ยิ้มรับ'], ['แมลงลงไร่ {n}เจ็บหนัก']],
+  FISH: [['ปลาทูเข้าฝั่งเพียบ {n}จับได้เต็มลำ'], ['คลื่นลมแรง เรือของ{n}ออกไม่ได้']],
+  STYLE: [['ชุดใหม่ของ{n}ขายหมดเกลี้ยง'], ['คอลเลกชันใหม่ของ{n}ไม่ปัง']],
+  TAXI: [['รถติดหนัก คนหันมาเรียก{n}'], ['ราคาน้ำมันขึ้น {n}ต้นทุนพุ่ง']],
+  FOOD: [['เมนูใหม่ของ{n}ดังทั่วเมือง'], ['วัตถุดิบแพง {n}กำไรหด']],
+  MINE: [['{n}ขุดเจอสายแร่ทองคำ'], ['อุโมงค์ของ{n}ปิดซ่อม']],
+};
+function gauss(rnd) {
+  let u = 0;
+  while (u <= 1e-12) u = rnd();
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rnd());
+}
+const pxClamp = (c, v) => Math.round(clamp(v, c.base * MARKET.LO, c.base * MARKET.HI));
+export function newMarket(t, rnd, now = 0) {
+  const m = { t, px: {}, h: {}, news: [] };
+  for (const c of Object.values(STOCKS)) { m.px[c.sym] = c.base; m.h[c.sym] = []; }
+  // the first day starts with eight hours behind it, so the charts are not flat lines
+  for (let i = 0; i < MARKET.HIST; i++) stepMarket(m, rnd, now - (MARKET.HIST - i) * K.STOCK_TICK * 1000, false);
+  return m;
+}
+// one tick of the market (at = its time, ms; news = may a piece of news come)
+export function stepMarket(m, rnd, at, news = true) {
+  for (const c of Object.values(STOCKS)) {
+    const k = c.sym;
+    if (!(m.px[k] > 0)) { m.px[k] = c.base; m.h[k] = []; }
+    const x = Math.log(m.px[k]);
+    m.px[k] = pxClamp(c, Math.exp(x + MARKET.KAPPA * (Math.log(c.base) - x) + c.vol * gauss(rnd) - c.vol * c.vol / 2));
+  }
+  if (news && rnd() < MARKET.NEWS) {
+    const syms = Object.keys(STOCKS);
+    const k = syms[Math.floor(rnd() * syms.length) % syms.length], c = STOCKS[k];
+    const up = rnd() < 0.5, size = 0.06 + rnd() * 0.1;
+    m.px[k] = pxClamp(c, m.px[k] * (up ? 1 + size : 1 - size));
+    const lines = [...NEWS[up ? 'up' : 'down'], ...((NEWS[k] || [[], []])[up ? 0 : 1])];
+    m.news.unshift({ at, sym: k, up, text: pick(lines, rnd).replace('{n}', c.name) });
+    m.news.length = Math.min(m.news.length, 8);
+  }
+  for (const k of Object.keys(STOCKS)) {
+    if (!Array.isArray(m.h[k])) m.h[k] = [];
+    m.h[k].push(m.px[k]);
+    if (m.h[k].length > MARKET.HIST) m.h[k].splice(0, m.h[k].length - MARKET.HIST);
+  }
+}
+// bring the market up to tick `cur` (a long quiet spell only plays its last two days: the older steps would not show)
+export function advanceMarket(m, cur, rnd) {
+  const tickMs = K.STOCK_TICK * 1000;
+  if (cur - m.t > MARKET.CATCH_UP) m.t = cur - MARKET.CATCH_UP;
+  while (m.t < cur) { m.t += 1; stepMarket(m, rnd, m.t * tickMs); }
+  return m;
+}
+// coins for n shares at px satang: the same sums as the game's (whole numbers only)
+export const stockFee = g => Math.max(1, Math.floor((g * K.STOCK_FEE_PCT + 9999) / 10000));
+export const stockBuyCost = (px, n) => Math.floor((px * n + 99) / 100) + stockFee(px * n);
+export const stockSellGets = (px, n) => Math.max(0, Math.floor(px * n / 100) - stockFee(px * n));
+
 function wake(s, how, ev) {
   if (how === 'ambulance') { s.hunger = Math.max(s.hunger, K.AMBULANCE_HUNGER); toast(ev, 'รถพยาบาลมารับแล้ว ฟื้นแล้ว!'); }
   else if (how === 'friend') { /* hunger set by the caller */ }
@@ -302,6 +386,7 @@ export function act(s, op, a, ctx) {
       const id = String(a.id || ''), n = int(a.n ?? 1, 1, 999);
       const it = ITEMS[id];
       if (!it || !it.buy || n === null) return no('item', 'ซื้อไม่ได้');
+      if (id === 'pickaxe' && !isOpen('mine', now, dev)) return no('closed', 'เหมืองเปิด 1 ม.ค. 2027');
       const room = K.STORAGE_MAX - total(s);
       const got = Math.min(n, room);
       if (got <= 0) return no('full', 'โกดังเต็มแล้ว (' + K.STORAGE_MAX + ' ชิ้น)');
@@ -363,6 +448,7 @@ export function act(s, op, a, ctx) {
       if (!cool(s, 'taxi', 1500, now)) return no('busy', 'รอสักครู่');
       const fare = K.TAXI_FARES[a.to];
       if (!fare) return no('zone', 'ไม่มีที่นี้');
+      if (a.to === 'mine' && !isOpen('mine', now, dev)) return no('closed', 'เหมืองเปิด 1 ม.ค. 2027');
       if (!pay(s, 'coins', fare)) return no('coins', 'เหรียญไม่พอ');
       return { ok: true };
     }
@@ -489,13 +575,75 @@ export function act(s, op, a, ctx) {
 
     // ------------------------------------------------ lottery
     case 'lotto': {
-      if (!isOpen('lotto', now)) return no('closed', 'ร้านหวยเปิด 1 ม.ค. 2027');
+      if (!isOpen('lotto', now, dev)) return no('closed', 'ร้านหวยเปิด 1 ม.ค. 2027');
       const n = int(a.n, 0, 99);
       if (n === null) return no('n', 'เลขไม่ถูกต้อง');
       if (s.lotto.length >= K.LOTTO_MAX_TICKETS) return no('max', 'ซื้อได้งวดละ ' + K.LOTTO_MAX_TICKETS + ' ใบ');
       if (!pay(s, 'coins', K.LOTTO_PRICE)) return no('coins', 'เหรียญไม่พอ');
       s.lotto.push(n);
       return { ok: true };
+    }
+
+    // ------------------------------------------------ the mine: one swing at a time, the server rolls the rocks
+    case 'mine_open': {
+      if (!isOpen('mine', now, dev)) return no('closed', 'เหมืองเปิด 1 ม.ค. 2027');
+      const m = ensureMine(s, rnd);
+      return { ok: true, r: m.r, wear: m.wear || 0 };
+    }
+    case 'mine_hit': {
+      if (!isOpen('mine', now, dev)) return no('closed', 'เหมืองเปิด 1 ม.ค. 2027');
+      const m = ensureMine(s, rnd);
+      const i = int(a.i, 0, K.MINE_SLOTS - 1);
+      if (i === null) return no('rock', '');
+      if (s.fainted) return no('fainted', 'เป็นลมอยู่');
+      if (count(s, 'pickaxe') <= 0) return no('pickaxe', 'ต้องมีอีเต้อก่อน ซื้อได้ที่ร้านอุปกรณ์เหมือง');
+      if (s.hunger < K.MINE_MIN_HUNGER) return no('hungry', 'หิวจนไม่มีแรงขุด กินอะไรก่อนนะ');
+      if (total(s) >= K.STORAGE_MAX) return no('full', 'โกดังเต็มแล้ว (' + K.STORAGE_MAX + ' ชิ้น) ขายของก่อนนะ');
+      // a swing every MINE_HIT_MS at most; a few may wait (a batch from a slow connection)
+      m.tok = Math.min(K.MINE_TOKENS, (m.tok ?? K.MINE_TOKENS) + Math.max(0, now - (m.at || 0)) / K.MINE_HIT_MS);
+      m.at = now;
+      if (m.tok < 1) return no('busy', '');
+      m.tok -= 1;
+      const rock = m.r[i];
+      rock[1] -= 1;
+      s.hunger = Math.max(0, s.hunger - K.MINE_HUNGER);
+      m.wear = (m.wear || 0) + 1;
+      let worn = false;
+      if (m.wear >= K.PICK_HITS) { m.wear = 0; useItem(s, 'pickaxe'); worn = true; }
+      if (rock[1] > 0) return { ok: true, hp: rock[1], worn };
+      const ore = 'ore_' + rock[0];
+      addItem(s, ore, 1);
+      m.r[i] = rollRock(rnd);
+      m.n = (m.n || 0) + 1;
+      return { ok: true, hp: 0, got: ore, rock: m.r[i], worn };
+    }
+
+    // ------------------------------------------------ stocks: at the price the market has now, the one the game showed
+    case 'stock_buy': case 'stock_sell': {
+      if (!isOpen('stocks', now, dev)) return no('closed', 'ตลาดหุ้นเปิด 1 ม.ค. 2027');
+      const mk = ctx.market;
+      if (!mk || !mk.px) return no('market', 'ตลาดหุ้นยังไม่พร้อม ลองใหม่อีกครั้ง');
+      const sym = String(a.sym || ''), px = mk.px[sym];
+      if (!STOCKS[sym] || !(px > 0)) return no('sym', 'ไม่มีหุ้นตัวนี้');
+      const n = int(a.n, 1, K.STOCK_MAX);
+      if (n === null) return no('n', 'จำนวนไม่ถูกต้อง');
+      if (Number(a.p) !== px) return no('price', 'ราคาเพิ่งเปลี่ยน ดูราคาใหม่แล้วกดอีกครั้ง');
+      if (!s.stocks || typeof s.stocks !== 'object') s.stocks = {};
+      const h = s.stocks[sym] || { n: 0, cost: 0 };
+      if (op === 'stock_buy') {
+        if (h.n + n > K.STOCK_MAX) return no('max', 'ถือหุ้นตัวหนึ่งได้ไม่เกิน ' + comma(K.STOCK_MAX) + ' หุ้น');
+        const cost = stockBuyCost(px, n);
+        if (!pay(s, 'coins', cost)) return no('coins', 'เหรียญไม่พอ');
+        s.stocks[sym] = { n: h.n + n, cost: h.cost + cost };
+        return { ok: true, n, paid: cost, px };
+      }
+      if (h.n < n) return no('none', 'มีหุ้นไม่พอ');
+      const got = stockSellGets(px, n);
+      earn(s, got);
+      const left = h.n - n;
+      if (left > 0) s.stocks[sym] = { n: left, cost: Math.round(h.cost * left / h.n) };
+      else delete s.stocks[sym];
+      return { ok: true, n, got, px };
     }
 
     // ------------------------------------------------ O-X: the board lives here, the house plays O
@@ -643,8 +791,10 @@ export function act(s, op, a, ctx) {
 
 // what the game gets back (everything except the server's own bookkeeping)
 export function view(s, now) {
-  const { rl, fish, gp_day, gp_used, next_id, faint_until, rid, rres, rq_w, rq_n, ...rest } = s;
-  return { ...rest, faint_left: s.fainted ? Math.max(0, (faint_until - now) / 1000) : 0 };
+  const { rl, fish, gp_day, gp_used, next_id, faint_until, rid, rres, rq_w, rq_n, mine, ...rest } = s;
+  const out = { ...rest, faint_left: s.fainted ? Math.max(0, (faint_until - now) / 1000) : 0 };
+  if (mine) out.mine = { r: mine.r, wear: mine.wear || 0 };      // not the swing clock
+  return out;
 }
 
 export { day, comma };

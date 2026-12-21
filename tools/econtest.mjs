@@ -281,6 +281,182 @@ ok(!(await W.default._brawl(env, 1, 2)), 'right away again: refused (one fight a
   ok(!E.isOpen('house', Date.parse('2030-01-01T00:00:00Z')) && E.isOpen('fish', 0), 'houses stay closed until their update; other systems are open');
 }
 
+// the mine (opens with the open beta): the server rolls every rock, a swing a second at most, the pickaxe wears out,
+// hunger and a full storage stop the digging
+{
+  let seed = 5;
+  const rnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const CBT = Date.parse('2026-12-31T23:59:59+07:00'), OBT = Date.parse('2027-01-01T00:00:00+07:00');
+  const s = E.fresh(CBT, rnd);
+  s.coins = 5000; s.hunger = 100;
+  let x1 = E.act(s, 'buy_item', { id: 'pickaxe' }, { now: CBT, rnd });
+  let x2 = E.act(s, 'mine_open', {}, { now: CBT, rnd });
+  let x3 = E.act(s, 'mine_hit', { i: 0 }, { now: CBT, rnd });
+  ok(!x1.ok && !x2.ok && !x3.ok && x2.err === 'closed' && x3.msg.includes('1 ม.ค. 2027') && s.coins === 5000 && !s.mine,
+    'closed beta: no pickaxe sold, the mine does not open, no swing');
+  ok(E.act(s, 'mine_open', {}, { now: CBT, rnd, dev: true }).ok, 'a developer can try the mine before it opens');
+  delete s.mine;
+  ok(E.act(s, 'mine_open', {}, { now: OBT, rnd }).ok && s.mine.r.length === E.K.MINE_SLOTS && s.mine.r.every(r => r[1] > 0),
+    'from 1 Jan 2027: the mine opens with ' + E.K.MINE_SLOTS + ' rocks');
+  let t = OBT + 60000;
+  x1 = E.act(s, 'mine_hit', { i: 0 }, { now: t, rnd });
+  ok(!x1.ok && x1.err === 'pickaxe', 'no pickaxe: no swing');
+  x1 = E.act(s, 'buy_item', { id: 'pickaxe' }, { now: t, rnd });
+  ok(x1.ok && s.storage.pickaxe === 1 && s.coins === 5000 - E.DATA.items.pickaxe.buy, 'the pickaxe is sold from the open beta on');
+  const bad = [-1, E.K.MINE_SLOTS, 'x', undefined, {}].map(i => E.act(s, 'mine_hit', { i }, { now: t, rnd }));
+  ok(bad.every(v => !v.ok), 'a rock that is not there: refused');
+  // the swing clock: MINE_TOKENS at once, then one a second
+  const hp0 = s.mine.r[1][1];
+  const burst = [];
+  for (let k = 0; k < E.K.MINE_TOKENS + 2; k++) burst.push(E.act(s, 'mine_hit', { i: 1 }, { now: t, rnd }));
+  const done = burst.filter(v => v.ok).length;
+  ok(done <= E.K.MINE_TOKENS && burst.some(v => v.err === 'busy'), 'swings faster than one a second: only ' + E.K.MINE_TOKENS + ' go through, then busy');
+  ok(E.act(s, 'mine_hit', { i: 1 }, { now: t + E.K.MINE_HIT_MS, rnd }).ok, 'a second later the next swing works');
+  ok(Math.abs(s.hunger - (100 - (done + 1) * E.K.MINE_HUNGER)) < 1e-9 && s.mine.wear === done + 1, 'every swing costs hunger and wears the pickaxe');
+  ok(hp0 > 0, 'rocks need swings');
+  // breaking rocks: the ore is the rock's, a new rock takes its place; the kinds come out about as often as weighted
+  const got = {};
+  let swings = 0, ores = 0;
+  t += 100000;
+  s.mine.wear = 0; s.storage = { pickaxe: 1 };
+  for (let k = 0; k < 4000; k++) {
+    t += E.K.MINE_HIT_MS; s.hunger = 100; s.mine.wear = 0;
+    const before = s.mine.r[2].slice();
+    const v = E.act(s, 'mine_hit', { i: 2 }, { now: t, rnd });
+    swings++;
+    if (!v.ok) { ok(false, 'a swing refused: ' + v.err); break; }
+    if (v.hp === 0) {
+      ores++; got[v.got] = (got[v.got] || 0) + 1;
+      if (v.got !== 'ore_' + before[0] || before[1] !== 1 || s.mine.r[2] === before) { ok(false, 'the ore is not the rock\'s'); break; }
+      delete s.storage[v.got];
+    }
+  }
+  const W = Object.fromEntries(E.DATA.mine_rocks.map(r => [r[0], r[2]])), WT = Object.values(W).reduce((a, b) => a + b, 0);
+  const off = Object.entries(W).filter(([k, w]) => Math.abs((got['ore_' + k] || 0) / ores - w / WT) > 0.06);
+  ok(ores > 500 && !off.length, ores + ' rocks broken, every kind about as often as weighted (gems ' + (got.ore_gem || 0) + ')');
+  // what a swing earns on average stays near fishing's (ores sold, the pickaxe and the food paid)
+  const avgHits = E.DATA.mine_rocks.reduce((a, r) => a + r[1] * r[2], 0) / WT;
+  const avgSell = E.DATA.mine_rocks.reduce((a, r) => a + E.DATA.items['ore_' + r[0]].sell * r[2], 0) / WT;
+  const perHour = 3600000 / E.K.MINE_HIT_MS * (avgSell / avgHits - E.DATA.items.pickaxe.buy / E.K.PICK_HITS);
+  ok(perHour > 500 && perHour < 2500, 'mining earns about ' + Math.round(perHour) + ' coins an hour, ' + Math.round(perHour - 3600000 / E.K.MINE_HIT_MS * E.K.MINE_HUNGER * 1.43) + ' after the cheapest food (fishing: 1,200-1,500)');
+  // the pickaxe breaks after PICK_HITS swings
+  s.storage = { pickaxe: 2 }; s.mine.wear = E.K.PICK_HITS - 1; t += 10000;
+  x1 = E.act(s, 'mine_hit', { i: 3 }, { now: t, rnd });
+  ok(x1.ok && x1.worn && s.storage.pickaxe === 1 && s.mine.wear === 0, 'after ' + E.K.PICK_HITS + ' swings the pickaxe breaks (one used up)');
+  // hungry, fainted, full storage
+  t += 10000; s.hunger = E.K.MINE_MIN_HUNGER - 0.1;
+  ok(E.act(s, 'mine_hit', { i: 3 }, { now: t, rnd }).err === 'hungry', 'too hungry: no swing');
+  s.hunger = 100; s.fainted = true; t += 10000;
+  ok(E.act(s, 'mine_hit', { i: 3 }, { now: t, rnd }).err === 'fainted', 'fainted: no swing');
+  s.fainted = false; s.storage = { pickaxe: 1, ore_stone: E.K.STORAGE_MAX - 1 }; t += 10000;
+  ok(E.act(s, 'mine_hit', { i: 3 }, { now: t, rnd }).err === 'full', 'a full storage: no swing');
+  // selling ore at the shop's price; the game never sees the swing clock
+  s.storage = { pickaxe: 1, ore_gold: 2 }; const c0 = s.coins;
+  ok(E.act(s, 'sell_item', { id: 'ore_gold', n: 2 }, { now: t, rnd }).ok && s.coins === c0 + 2 * E.DATA.items.ore_gold.sell, 'ore sells at its price');
+  const v = E.view(s, t);
+  ok(v.mine && v.mine.r.length === E.K.MINE_SLOTS && v.mine.tok === undefined && v.mine.at === undefined, 'the game sees the rocks, not the swing clock');
+}
+
+// the stock market (opens with the open beta): one price for everyone, trades only at the price the game showed,
+// fees both ways, a cap per company; the prices are fair (bots that buy dips or chase rises lose)
+{
+  let seed = 11;
+  const rnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const CBT = Date.parse('2026-12-31T23:59:59+07:00'), OBT = Date.parse('2027-01-01T00:00:00+07:00');
+  const market = E.newMarket(Math.floor(OBT / 300000), rnd, OBT);
+  const px = market.px.FARM;
+  const s = E.fresh(CBT, rnd);
+  s.coins = 1000000;
+  let x1 = E.act(s, 'stock_buy', { sym: 'FARM', n: 10, p: px }, { now: CBT, rnd, market });
+  ok(!x1.ok && x1.err === 'closed' && s.coins === 1000000, 'closed beta: no trading');
+  ok(E.act(s, 'stock_buy', { sym: 'FARM', n: 10, p: px }, { now: OBT, rnd }).err === 'market', 'no market read: no trade');
+  const wrong = [
+    { sym: 'FARM', n: 10, p: px + 1 }, { sym: 'FARM', n: 10 }, { sym: 'FARM', n: 10, p: String(px) + 'x' },
+    { sym: 'NOPE', n: 10, p: px }, { sym: 'FARM', n: 0, p: px }, { sym: 'FARM', n: -5, p: px },
+    { sym: 'FARM', n: E.K.STOCK_MAX + 1, p: px }, { sym: 'FARM', n: 'many', p: px }, { sym: '__proto__', n: 1, p: px }, { sym: 'toString', n: 1, p: px }];
+  const wr = wrong.map(a => E.act(s, 'stock_buy', a, { now: OBT, rnd, market }));
+  ok(wr.every(v => !v.ok) && s.coins === 1000000 && !Object.keys(s.stocks || {}).length, 'a price the market does not have, a fake company, silly amounts: refused, nothing paid');
+  ok(wr[0].err === 'price' && wr[0].msg.includes('ราคา'), 'a changed price says so in Thai');
+  x1 = E.act(s, 'stock_buy', { sym: 'FARM', n: 10, p: px }, { now: OBT, rnd, market });
+  const cost = E.stockBuyCost(px, 10);
+  ok(x1.ok && s.coins === 1000000 - cost && s.stocks.FARM.n === 10 && s.stocks.FARM.cost === cost && cost > px * 10 / 100,
+    'buy 10 at ' + px + ' satang: pays ' + cost + ' coins (price + fee)');
+  ok(E.act(s, 'stock_buy', { sym: 'FARM', n: E.K.STOCK_MAX - 9, p: px }, { now: OBT, rnd, market }).err === 'max', 'no more than ' + E.K.STOCK_MAX + ' shares of a company');
+  ok(E.act(s, 'stock_sell', { sym: 'FARM', n: 11, p: px }, { now: OBT, rnd, market }).err === 'none', 'cannot sell shares you do not have');
+  const c1 = s.coins;
+  x1 = E.act(s, 'stock_sell', { sym: 'FARM', n: 4, p: px }, { now: OBT, rnd, market });
+  ok(x1.ok && s.coins === c1 + E.stockSellGets(px, 4) && s.stocks.FARM.n === 6 && s.stocks.FARM.cost === Math.round(cost * 6 / 10), 'sell 4: gets price - fee, the rest keeps its share of the cost');
+  x1 = E.act(s, 'stock_sell', { sym: 'FARM', n: 6, p: px }, { now: OBT, rnd, market });
+  ok(x1.ok && !s.stocks.FARM && s.coins < 1000000, 'sold out: gone from the list, and a round trip at one price costs the fees');
+  // no rounding trick earns: selling n always gets less than buying n costs, at any price
+  let leak = 0;
+  for (let k = 0; k < 20000; k++) { const p = 1 + Math.floor(rnd() * 100000), n = 1 + Math.floor(rnd() * E.K.STOCK_MAX); if (E.stockSellGets(p, n) >= E.stockBuyCost(p, n)) leak++; }
+  ok(!leak, 'buying then selling at the same price never earns (20,000 prices and amounts)');
+  // the market: prices stay in their bounds, the history and the news stay short
+  const m = E.newMarket(0, rnd, 0);
+  let inside = true, newsN = 0;
+  for (let k = 1; k <= 20000; k++) {
+    E.stepMarket(m, rnd, k * 300000);
+    for (const c of Object.values(E.STOCKS)) { const p = m.px[c.sym]; if (!(Number.isInteger(p) && p >= c.base * E.MARKET.LO - 1 && p <= c.base * E.MARKET.HI + 1)) inside = false; }
+    if (m.news[0] && m.news[0].at === k * 300000) newsN++;
+  }
+  ok(inside && Object.values(m.h).every(h => h.length === E.MARKET.HIST) && m.news.length <= 8 && newsN > 300 && newsN < 900,
+    '20,000 ticks: whole-satang prices inside their bounds, ' + E.MARKET.HIST + ' kept for the charts, ' + newsN + ' pieces of news');
+  ok(m.news.every(n => E.STOCKS[n.sym] && n.text.includes(E.STOCKS[n.sym].name) && !/[\u{1F300}-\u{1FAFF}]/u.test(n.text)), 'the news names its company in Thai');
+  // a long quiet spell plays only the last two days
+  const m2 = E.newMarket(0, rnd, 0);
+  E.advanceMarket(m2, 1e6, rnd);
+  ok(m2.t === 1e6 && m2.h.FARM.length === E.MARKET.HIST, 'a long quiet spell: caught up in at most ' + E.MARKET.CATCH_UP + ' steps');
+  // bots against 120 days of market, 1000 shares each: buying dips, chasing rises, buying under the starting price
+  const days = 120, out = { dip: 0, chase: 0, under: 0 };
+  for (let run = 0; run < 6; run++) {
+    const mm = E.newMarket(0, rnd, 0), held = {}, hist = {};
+    for (let k = 0; k < days * 288; k++) {
+      E.stepMarket(mm, rnd, k * 300000);
+      for (const c of Object.values(E.STOCKS)) {
+        const p = mm.px[c.sym], h = hist[c.sym] = hist[c.sym] || [];
+        h.push(p); if (h.length > 288) h.shift();
+        const avg = h.reduce((a, b) => a + b, 0) / h.length;
+        const rule = { dip: [p < avg * 0.9, p > avg], chase: [h.length > 12 && p > h[h.length - 13] * 1.05, h.length > 12 && p < h[h.length - 13]], under: [p < c.base * 0.7, p > c.base * 0.95] };
+        for (const b of Object.keys(rule)) {
+          const key = b + c.sym;
+          if (!held[key] && rule[b][0]) { out[b] -= E.stockBuyCost(p, 1000); held[key] = 1; }
+          else if (held[key] && rule[b][1]) { out[b] += E.stockSellGets(p, 1000); held[key] = 0; }
+        }
+      }
+    }
+    for (const key of Object.keys(held)) if (held[key]) { const sym = key.replace(/^(dip|chase|under)/, ''); out[key.match(/^(dip|chase|under)/)[1]] += E.stockSellGets(mm.px[sym], 1000); }
+  }
+  const perDay = Object.fromEntries(Object.entries(out).map(([k, v]) => [k, Math.round(v / 6 / days)]));
+  ok(perDay.dip < 1500 && perDay.chase < 1500 && perDay.under < 4000, 'trading bots with all six companies earn little or lose (coins a day: buy dips ' + perDay.dip + ', chase rises ' + perDay.chase + ', buy under the starting price ' + perDay.under + ')');
+}
+
+// through the worker: the market lives in the database, the same for everyone, and moves by itself
+{
+  r = await call('A', 'GET', '/api/stocks');
+  ok(r.code === 200 && r.d.open === false && r.d.opens === E.DATA.opens.stocks, 'closed beta: the market is not shown to players');
+  x = await act('A', [['stock_buy', { sym: 'FARM', n: 1, p: 1 }], ['mine_open'], ['taxi', { to: 'mine' }]]);
+  ok(x.res.every(v => !v.ok && v.err === 'closed'), 'closed beta: no trading, no mine, no taxi to the mine');
+  r = await call('Dev', 'GET', '/api/stocks');
+  ok(r.d.open && r.d.px.FARM > 0 && r.d.h.FARM.length === E.MARKET.HIST && r.d.next > r.d.now, 'a developer sees the market before it opens');
+  const p = r.d.px.FARM, t0 = r.d.t;
+  x = await act('Dev', [['stock_buy', { sym: 'FARM', n: 5, p: p + 1 }], ['stock_buy', { sym: 'FARM', n: 5, p }]]);
+  ok(!x.res[0].ok && x.res[0].err === 'price' && x.res[1].ok && x.state.stocks.FARM.n === 5, 'trading through the worker: at the price it has, not another');
+  // an hour without anyone looking: the next look moves it on; two looks at once agree
+  const row = db.prepare("SELECT v FROM settings WHERE k = 'stocks'").get();
+  const mk = JSON.parse(row.v); mk.t -= 12;
+  db.prepare("UPDATE settings SET v = ? WHERE k = 'stocks'").run(JSON.stringify(mk));
+  const [a1, a2] = await Promise.all([call('Dev', 'GET', '/api/stocks'), call('Dev', 'GET', '/api/stocks')]);
+  ok(a1.d.t === t0 && a2.d.t === t0 && JSON.stringify(a1.d.px) === JSON.stringify(a2.d.px), 'an hour late: caught up once, both looks see the same prices');
+  const saved = JSON.parse(db.prepare("SELECT v FROM settings WHERE k = 'stocks'").get().v);
+  ok(saved.t === t0 && JSON.stringify(saved.px) === JSON.stringify(a1.d.px), 'the database keeps that one market');
+  db.prepare("UPDATE settings SET v = 'not json' WHERE k = 'stocks'").run();
+  r = await call('Dev', 'GET', '/api/stocks');
+  ok(r.d.open && r.d.px.MINE > 0, 'a broken market row is started again, not a crash');
+  x = await act('Dev', [['buy_item', { id: 'pickaxe' }], ['mine_open'], ['mine_hit', { i: 0 }]]);
+  ok(x.res.every(v => v.ok) && x.state.mine.r.length === E.K.MINE_SLOTS && x.state.mine.wear === 1 && x.state.mine.tok === undefined, 'a developer can dig before the mine opens');
+}
+
 // flooding: past 300 requests a minute the actions are refused
 let last;
 for (let i = 0; i < 305; i++) last = await act('B', [['tick']]);

@@ -7,7 +7,8 @@
 //   3. NODE_PATH=$(npm root -g):<dir with node_modules/jsqr> node tools/web/gamecheck.js tools/web/steps/topup_phone.json
 // Ends with GAMECHECK PASS / FAIL. A fresh local server for each run (the state it starts from matters).
 // steps file: {name, size:{width,height}, mobile, dsf, ua, setup:[[path, body]...] (POSTs as the tester), state:{...}
-//   (written into the tester's saved state), boot (ms to wait for the game), want_gold, do:[step...]}
+//   (written into the tester's saved state), boot (ms to wait for the game), want_gold, want_state {path: n | ">n"},
+//   do:[step...]}
 // a step: {tap:[x,y]} (CSS px; a finger on a phone) | {drag:[x0,y0,x1,y1,ms]} | {wheel:[x,y,dy,times]} | {key} |
 //   {type} | {hold:[key,ms]} | {size} | {file: path | "screenshot"} (a picture for the page's picker) | {click: css} |
 //   {qr:true} | {saveimg:true} | {download: css} | {eval: js} ; with {want: text} for qr / saveimg / download,
@@ -111,6 +112,12 @@ const check = (s, what, got) => { if (s.want !== undefined) ok(got === s.want, (
   const st = await (await fetch(BASE + '/__state')).json();
   console.log('state gold', st.gold, 'vip', st.vip, 'coins', st.coins);
   if (S.want_gold !== undefined) ok(st.gold === S.want_gold, 'gold in the saved state: ' + st.gold + ' (want ' + S.want_gold + ')');
+  // want_state: {"mine.wear": ">0", "stocks.FARM.n": 2}: a path into the saved state and the number it must be (or ">n")
+  for (const [path, want] of Object.entries(S.want_state || {})) {
+    const got = path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), st);
+    const pass = typeof want === 'string' && want[0] === '>' ? Number(got) > Number(want.slice(1)) : got === want;
+    ok(pass, 'saved state ' + path + ' = ' + JSON.stringify(got) + ' (want ' + want + ')');
+  }
   console.log('LOGS', JSON.stringify(logs.slice(0, 20), null, 1));
   ok(!logs.some(l => /pageerror|SCRIPT ERROR/.test(l)), 'no script errors on the page');
   await b.close();

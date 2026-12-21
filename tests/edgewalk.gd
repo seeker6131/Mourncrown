@@ -52,7 +52,7 @@ func _run() -> void:
 	await wait(0.8)
 	get_window().size = Vector2i(1280, 720)
 	await wait(0.5)
-	var R: Array = main.ROUTE
+	var R: Array = main.route()
 	ok(main.zone == "downtown", "the game starts downtown")
 	var ar := _arrows()
 	ok(ar.get(-1, []) == ["เขตตกปลา"] and ar.get(1, []) == ["ลานกลางเมือง"], "downtown's arrows: left %s, right %s" % [ar.get(-1), ar.get(1)])
@@ -98,7 +98,10 @@ func _run() -> void:
 		ok(absf(arrive_x - (main.world_w - main.ARRIVE)) < 8.0, "  in at the right end (x %.0f of %d)" % [arrive_x, main.world_w])
 		at = got
 	var got_start := await _walk_off(-1, 1.5)
-	ok(got_start == "immigration" and not _arrows().has(-1), "the checkpoint is the end on the left: no arrow, walking on stays")
+	ok(got_start == R[0] and not _arrows().has(-1), "%s is the end on the left: no arrow, walking on stays" % R[0])
+	ok(R[0] == ("mine" if Game.zone_open("mine") else "immigration"), "the left end: the mine from its opening day, the checkpoint before")
+	if main.zone != "immigration":       # the mine is open: back one to the checkpoint
+		await _walk_off(1)
 	# a new player sent to the pier: the arrows on the way say so
 	main.guide = "fishing"
 	main._add_exit_arrows()

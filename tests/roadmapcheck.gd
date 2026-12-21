@@ -1,5 +1,6 @@
 extends Node
-## the roadmap: a system of a later update is not in the closed beta (Game.OPENS). Before its day its place has
+## the roadmap: a system of a later update is not in the closed beta (Game.OPENS): the lottery, the mine (a zone
+## of its own) and the stock market (a tab of the bank) open with the open beta. Before its day its place has
 ## no sign, standing there gives no place button, NPCs do not talk about it and the game does not sell it;
 ## from its day (the server's clock, Net.now) it is all there. Houses wait for their update in any case.
 var main
@@ -71,6 +72,27 @@ func _check(open: bool, tag: String) -> void:
 	await _shot(tag + "_suburb")
 	await _stand(76)
 	_ok(_at("bus"), "%s: the bus stop is there" % tag)
+	# the mine, past the checkpoint on the left: on the way, in the taxi, reachable only from its day
+	_ok((main.neighbour("immigration", -1) == "mine") == open, "%s: left of the checkpoint the mine is %s" % [tag, yes])
+	_ok(("mine" in main.hud.zone_order()) == open, "%s: the taxi goes to the mine: %s" % [tag, open])
+	main.travel("mine")
+	await get_tree().create_timer(1.0).timeout
+	_ok((main.zone == "mine") == open, "%s: travelling to the mine %s" % [tag, "works" if open else "is refused"])
+	if open:
+		await _stand(76)
+		_ok(_at("mine_dig") and _signs_of("mine_dig") == 2 and _signs_of("mine_shop") == 1, "%s: the tunnels and the tools shop with their signs" % tag)
+		await _shot(tag + "_mine")
+	# the stock market: a tab of the bank
+	main.travel("downtown")
+	await get_tree().create_timer(1.0).timeout
+	main.hud.open_bank()
+	await get_tree().create_timer(0.4).timeout
+	var tab := false
+	for b in main.hud._sheet_rows.find_children("*", "Button", true, false):
+		if b.text == "หุ้น":
+			tab = true
+	_ok(tab == open, "%s: the bank's stock tab %s" % [tag, yes])
+	main.hud.close_panels()
 
 func _run() -> void:
 	await get_tree().create_timer(0.5).timeout
@@ -79,12 +101,13 @@ func _run() -> void:
 	# the closed beta: 25 Dec 2026, noon Thai time
 	Net._clock_off = 1798174800.0 - Time.get_unix_time_from_system()
 	_ok(not Game.is_open("lotto") and not Game.is_open("house") and Game.is_open("fish"), "closed beta: lottery and houses closed, the rest open")
+	_ok(not Game.is_open("mine") and not Game.is_open("stocks") and not Game.is_open("mine_dig") and not Game.zone_open("mine"), "closed beta: the mine and the stock market closed")
 	await _check(false, "cbt")
 	# a second before the open beta, then the open beta: 1 Jan 2027 00:00 Thai time
 	Net._clock_off = float(Game.OPENS.lotto) - 1.0 - Time.get_unix_time_from_system()
 	_ok(not Game.is_open("lotto"), "31 Dec 2026 23:59:59: still closed")
 	Net._clock_off = float(Game.OPENS.lotto) + 1.0 - Time.get_unix_time_from_system()
-	_ok(Game.is_open("lotto") and not Game.is_open("house"), "1 Jan 2027 00:00:01: the lottery opens, houses still wait")
+	_ok(Game.is_open("lotto") and Game.is_open("mine") and Game.is_open("stocks") and not Game.is_open("house"), "1 Jan 2027 00:00:01: the lottery, the mine and the stock market open, houses still wait")
 	await _check(true, "obt")
 	Net._clock_off = 0.0
 	print("ROADMAPCHECK ", "PASS" if bad == 0 else "FAIL %d" % bad)

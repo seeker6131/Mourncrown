@@ -73,6 +73,15 @@ const ITEMS := {
 	"food_cake": {"name": "เค้กสตรอว์เบอร์รี", "kind": "food", "buy": 95, "sell": 47, "food": 30},
 	"food_pizza": {"name": "พิซซ่าถาด", "kind": "food", "buy": 299, "sell": 149, "food": 90},
 	"food_steak": {"name": "สเต๊กจานใหญ่", "kind": "food", "buy": 259, "sell": 129, "food": 90},
+	# the mine (the open beta): the pickaxe wears out after PICK_HITS swings; ores are sold at the mine shop
+	"pickaxe": {"name": "อีเต้อขุดแร่", "kind": "tool", "buy": 220},
+	"ore_stone": {"name": "ก้อนหิน", "kind": "ore", "sell": 1},
+	"ore_coal": {"name": "ถ่านหิน", "kind": "ore", "sell": 2},
+	"ore_copper": {"name": "แร่ทองแดง", "kind": "ore", "sell": 3},
+	"ore_iron": {"name": "แร่เหล็ก", "kind": "ore", "sell": 5},
+	"ore_silver": {"name": "แร่เงิน", "kind": "ore", "sell": 8},
+	"ore_gold": {"name": "แร่ทองคำ", "kind": "ore", "sell": 15},
+	"ore_gem": {"name": "เพชรดิบ (หายาก)", "kind": "ore", "sell": 150},
 }
 
 func item_icon(id: String) -> Texture2D:
@@ -101,7 +110,7 @@ const PLOT_BASE := 1500
 const PLOT_STEP := 750
 ## taxi fare by where you go (35-100, like a Bangkok meter from the city centre). Set by the destination only,
 ## so the fare does not depend on anything the player could fake
-const TAXI_FARES := {"downtown": 35, "plaza": 40, "park": 55, "vip": 60, "hospital": 50, "suburb": 80, "fishing": 85, "farm": 95, "immigration": 100, "jail": 100}
+const TAXI_FARES := {"downtown": 35, "plaza": 40, "park": 55, "vip": 60, "hospital": 50, "suburb": 80, "fishing": 85, "farm": 95, "immigration": 100, "jail": 100, "mine": 110}
 const PLOTS_MAX := 28
 const STORAGE_MAX := 32000
 const QUALITY_MIN_FULL := 10.0      # below this the harvest is only 1
@@ -320,19 +329,61 @@ const LOTTO_MAX_TICKETS := 5
 const LOTTO_PRIZE_2 := 2000         # both digits
 const LOTTO_PRIZE_1 := 160           # last digit
 
+# ---------------------------------------------------------------- the mine (the open beta, 1 Jan 2027)
+## Six rocks at the rock face (the mine zone, left of the checkpoint). One tap = one swing of the pickaxe = one hit off
+## that rock. A rock broken gives its ore, and a new rock, rolled by the server, takes its place: you see what each rock
+## holds, so you choose, but a rock left alone stays there until it is broken. A swing at most every MINE_HIT_MS (up to
+## MINE_TOKENS may wait), and each swing wears the pickaxe (broken after PICK_HITS) and costs a little hunger.
+## About 1.3 coins of ore a swing less 0.7 pickaxe and 0.2 food: some 1,300 coins an hour of digging, near fishing.
+const MINE_ROCKS := [["stone", 2, 30], ["coal", 3, 25], ["copper", 4, 18], ["iron", 5, 13], ["silver", 6, 8], ["gold", 8, 5], ["gem", 10, 1]]   # kind, hits, weight
+const MINE_SLOTS := 6
+const MINE_HIT_MS := 1000
+const MINE_TOKENS := 4
+const PICK_HITS := 300
+const MINE_HUNGER := 0.15            # hunger a swing
+const MINE_MIN_HUNGER := 5.0          # too hungry to dig below this
+
+# ---------------------------------------------------------------- stocks (the open beta, 1 Jan 2027)
+## Six companies of the city. Prices are the same for everyone and only the server moves them (server/econ.js
+## stepMarket, every STOCK_TICK real seconds, kept in the database): the game shows them and asks to buy or sell at the
+## price it showed. Prices are in satang (1/100 coin); what you pay or get is in whole coins, with a 1% fee each way.
+## icon: the generated shop sign of the business the company is about
+const STOCKS := [
+	{"sym": "FARM", "name": "ฟาร์มสุขใจ", "icon": "ui_sign_farmshop", "base": 4000, "vol": 0.005},
+	{"sym": "FISH", "name": "ประมงท่าเรือทอง", "icon": "ui_sign_bait", "base": 2500, "vol": 0.006},
+	{"sym": "STYLE", "name": "ไลฟ์ซิตี้แฟชั่น", "icon": "ui_sign_clothes", "base": 12000, "vol": 0.007},
+	{"sym": "TAXI", "name": "แท็กซี่เมืองหลวง", "icon": "ui_sign_taxi", "base": 6000, "vol": 0.004},
+	{"sym": "FOOD", "name": "ครัวลานเมือง", "icon": "ui_sign_restaurant", "base": 8000, "vol": 0.005},
+	{"sym": "MINE", "name": "เหมืองแร่ผาหิน", "icon": "ui_sign_mineshop", "base": 15000, "vol": 0.008},
+]
+const STOCK_TICK := 300               # real seconds between price moves
+const STOCK_MAX := 1000               # shares of one company a player may hold
+const STOCK_FEE_PCT := 1              # % of the trade, at least 1 coin, both when buying and selling
+
 # ---------------------------------------------------------------- the roadmap
 ## systems of a later update stay out of the game until their day: their place, sign and talk are not there,
 ## and the server refuses them whatever the game asks (server/econ.js isOpen, from econ_data.js).
 ## Unix seconds; 0 = its update is not out yet. The closed beta (25-30 Dec 2026) has neither.
 const OPENS := {
 	"lotto": 1798736400,     # the lottery: 1 Jan 2027 00:00 Thai time, the open beta
+	"mine": 1798736400,      # the mine zone (digging, the mine shop): the open beta
+	"stocks": 1798736400,    # the stock market (at the bank): the open beta
 	"house": 0,              # houses: the village update, end of January 2027
 }
+## places (spot actions) and zones that belong to a system of OPENS
+const OPEN_OF := {"mine_dig": "mine", "mine_shop": "mine"}
+const ZONE_SYS := {"mine": "mine"}
 
-## a system not in OPENS is always open; the time is the server's (Net.now)
+## a system not in OPENS is always open; the time is the server's (Net.now). The team (a developer account) sees a
+## dated system before its day, to try it on the real server; one with no date yet (0) stays closed for everyone
 func is_open(sys: String) -> bool:
+	sys = OPEN_OF.get(sys, sys)
 	var t: int = OPENS.get(sys, -1)
-	return t < 0 or (t > 0 and Net.now() >= t)
+	return t < 0 or (t > 0 and (Net.now() >= t or Net.is_dev))
+
+## a zone of a later update is not on the map, the taxi list or the road before its day
+func zone_open(z: String) -> bool:
+	return is_open(ZONE_SYS.get(z, ""))
 
 # ================================================================ state
 var coins := 1000
@@ -350,6 +401,8 @@ var animals := []                   # Array of Dictionary
 var lotto_tickets := []             # Array[int]
 var lotto_next := 0.0
 var lotto_last := -1
+var mine := {}                      # the rock face: {"r": [[kind, hits left] x MINE_SLOTS], "wear": swings on this pickaxe}
+var stocks := {}                    # sym -> {"n": shares, "cost": coins paid for them} (from the server)
 var jailed := false
 var aggression := 0.0               # 0..100, fights raise it, community service lowers it
 var bumps := 0                      # lumps on the head from fights (the doctor heals them)
@@ -965,6 +1018,151 @@ func _draw_lotto() -> void:
 	lotto_tickets.clear()
 	changed.emit()
 
+# ================================================================ the mine
+## one rock kind: [kind, hits, weight]
+func mine_rock(kind: String) -> Array:
+	for r in MINE_ROCKS:
+		if r[0] == kind:
+			return r
+	return MINE_ROCKS[0]
+
+## a new rock (offline: online the server rolls every rock)
+func mine_roll() -> Array:
+	var total := 0
+	for r in MINE_ROCKS:
+		total += r[2]
+	var x := randi() % total
+	for r in MINE_ROCKS:
+		x -= r[2]
+		if x < 0:
+			return [r[0], r[1]]
+	return [MINE_ROCKS[0][0], MINE_ROCKS[0][1]]
+
+func mine_rocks() -> Array:
+	return mine.get("r", [])
+
+## the rock face is there (online: asked from the server once, it rolls the rocks)
+func mine_open() -> void:
+	if not is_open("mine") or mine_rocks().size() == MINE_SLOTS:
+		return
+	if Net.online():
+		var a: Dictionary = await Net.act_wait("mine_open")
+		if a.get("ok", false) and typeof(a.get("r")) == TYPE_ARRAY:
+			mine = {"r": a.r, "wear": int(a.get("wear", 0))}
+			changed.emit()
+		return
+	var r := []
+	for i in MINE_SLOTS:
+		r.append(mine_roll())
+	mine = {"r": r, "wear": 0}
+	changed.emit()
+
+## swings ready: the server's bucket (one back every MINE_HIT_MS) but holding one less, so a swing that reaches the
+## server a little early (a slow phone network, then a quick one) still finds one there
+var _mine_tok := float(MINE_TOKENS - 1)
+var _mine_tok_at := 0
+
+func _mine_tokens() -> float:
+	var t := Time.get_ticks_msec()
+	_mine_tok = minf(float(MINE_TOKENS - 1), _mine_tok + float(t - _mine_tok_at) / MINE_HIT_MS)
+	_mine_tok_at = t
+	return _mine_tok
+
+## why a swing cannot be made now ("" = it can)
+func mine_block() -> String:
+	if not is_open("mine"):
+		return "เหมืองเปิด 1 ม.ค. 2027"
+	if fainted:
+		return "เป็นลมอยู่"
+	if count("pickaxe") <= 0:
+		return "ต้องมีอีเต้อก่อน ซื้อได้ที่ร้านอุปกรณ์เหมือง"
+	if hunger < MINE_MIN_HUNGER:
+		return "หิวจนไม่มีแรงขุด กินอะไรก่อนนะ"
+	if storage_total() >= STORAGE_MAX:
+		return "โกดังเต็มแล้ว (%d ชิ้น) ขายของก่อนนะ" % STORAGE_MAX
+	return ""
+
+## one swing at rock i (await it). Returns {"ok", "broke", "got" (the ore, "" if none), "worn", "msg"}.
+## Online the swing is sent to the server; the ore of a broken rock and the rock that takes its place are the
+## server's answer (the game waits for it on the swing that breaks a rock, the others go on without waiting).
+func mine_hit(i: int) -> Dictionary:
+	var why := mine_block()
+	if why != "":
+		toast.emit(why)
+		return {"ok": false, "msg": why}
+	var rocks := mine_rocks()
+	if i < 0 or i >= rocks.size() or int(rocks[i][1]) <= 0:
+		return {"ok": false, "msg": ""}
+	if _mine_tokens() < 1.0:
+		return {"ok": false, "msg": "busy"}
+	_mine_tok -= 1.0
+	var rock: Array = rocks[i]
+	rock[1] = int(rock[1]) - 1
+	hunger = maxf(0.0, hunger - MINE_HUNGER)
+	mine["wear"] = int(mine.get("wear", 0)) + 1
+	var out := {"ok": true, "broke": int(rock[1]) <= 0, "got": "", "worn": false}
+	if int(mine.wear) >= PICK_HITS:
+		mine.wear = 0
+		use_item("pickaxe")
+		out.worn = true
+		toast.emit("อีเต้อพังแล้ว" + (" ยังมีอีก %d อัน" % count("pickaxe") if count("pickaxe") > 0 else " ซื้ออันใหม่ที่ร้านอุปกรณ์เหมือง"))
+	if Net.online():
+		if not out.broke:
+			Net.act("mine_hit", {"i": i})
+			changed.emit()
+			return out
+		changed.emit()
+		var r: Dictionary = await Net.act_wait("mine_hit", {"i": i})
+		var now_rocks := mine_rocks()
+		if r.get("ok", false) and int(r.get("hp", -1)) == 0:
+			out.got = str(r.get("got", ""))
+			if out.got != "":
+				add_item(out.got, 1)
+			if typeof(r.get("rock")) == TYPE_ARRAY and i < now_rocks.size():
+				now_rocks[i] = r.rock
+		else:
+			out.broke = false
+			if r.get("ok", false) and i < now_rocks.size():     # the server's rock still stands (a swing it did not count)
+				now_rocks[i][1] = int(r.get("hp", 1))
+			else:
+				out.ok = false
+				Net.refresh()      # take the server's rocks again
+		changed.emit()
+		return out
+	if out.broke:
+		var ore := "ore_" + str(rock[0])
+		if add_item(ore, 1) > 0:
+			out.got = ore
+		rocks[i] = mine_roll()
+	changed.emit()
+	return out
+
+# ================================================================ stocks
+## a company of STOCKS by its symbol ({} if none)
+func stock_info(sym: String) -> Dictionary:
+	for c in STOCKS:
+		if c.sym == sym:
+			return c
+	return {}
+
+func stock_held(sym: String) -> int:
+	return int(stocks.get(sym, {}).get("n", 0))
+
+## coins for n shares at a price in satang: [coins before the fee, fee]. The same sums as the server's (whole numbers)
+func stock_fee(gross_satang: int) -> int:
+	return maxi(1, (gross_satang * STOCK_FEE_PCT + 9999) / 10000)
+
+func stock_buy_cost(px: int, n: int) -> int:
+	var g := px * n
+	return (g + 99) / 100 + stock_fee(g)
+
+func stock_sell_gets(px: int, n: int) -> int:
+	var g := px * n
+	return maxi(0, g / 100 - stock_fee(g))
+
+static func satang_text(px: int) -> String:
+	return "%s.%02d" % [comma(px / 100), px % 100]
+
 # ================================================================ jail
 func is_jailed() -> bool:
 	return jailed
@@ -1172,7 +1370,7 @@ func save_dict() -> Dictionary:
 		"v": 2, "time": minutes, "real": Time.get_unix_time_from_system(),
 		"coins": coins, "gold": gold, "social": social, "owned": owned, "tints": tints, "vip": vip_pass,
 		"friends": friends, "acquaint": acquaint, "storage": storage, "plots": plots, "pen_dirt": pen_dirt,
-		"animals": animals, "lotto": lotto_tickets, "lotto_next": lotto_next, "jailed": jailed, "aggro": aggression, "bumps": bumps, "jail_fights": jail_fights, "hunger": hunger,
+		"animals": animals, "lotto": lotto_tickets, "lotto_next": lotto_next, "mine": mine, "jailed": jailed, "aggro": aggression, "bumps": bumps, "jail_fights": jail_fights, "hunger": hunger,
 		"player": player, "log": log_lines, "citizen": citizen, "scale": time_scale, "steal": steal_cd,
 		"onboarded": onboarded, "fainted": fainted, "faint_left": faint_left, "dev_granted": dev_granted,
 		"bank_coins": bank_coins, "bank_gold": bank_gold, "bank_outbox": bank_outbox, "bank_applied": bank_applied, "bank_history": bank_history,
@@ -1218,6 +1416,7 @@ func apply_save(d: Dictionary) -> void:
 	animals = d.get("animals", [])
 	lotto_tickets = d.get("lotto", [])
 	lotto_next = d.get("lotto_next", 0.0)
+	mine = d.get("mine", {})
 	jailed = d.get("jailed", false)
 	aggression = d.get("aggro", 0.0)
 	bumps = int(d.get("bumps", 0))
@@ -1281,6 +1480,20 @@ func apply_server(v: Dictionary, _full: bool) -> void:
 	lotto_tickets = Array(v.get("lotto", [])).map(func(x): return int(x))
 	lotto_next = float(v.get("lotto_next", 0.0))
 	lotto_last = int(v.get("lotto_last", -1))
+	mine = {}
+	var mn = v.get("mine")
+	if typeof(mn) == TYPE_DICTIONARY:
+		var rs := []
+		for r in mn.get("r", []):
+			if r is Array and r.size() == 2:
+				rs.append([str(r[0]), int(r[1])])
+		mine = {"r": rs, "wear": int(mn.get("wear", 0))}
+	stocks = {}
+	var sk = v.get("stocks")
+	if typeof(sk) == TYPE_DICTIONARY:
+		for k in sk:
+			if typeof(sk[k]) == TYPE_DICTIONARY and int(sk[k].get("n", 0)) > 0:
+				stocks[str(k)] = {"n": int(sk[k].get("n", 0)), "cost": int(sk[k].get("cost", 0))}
 	jailed = bool(v.get("jailed", false))
 	aggression = float(v.get("aggro", 0.0))
 	bumps = int(v.get("bumps", 0))
@@ -1342,6 +1555,8 @@ func _defaults() -> void:
 		plots.append(new_plot())
 	storage = {}
 	animals = []
+	mine = {}
+	stocks = {}
 	pen_dirt = 70.0
 	friends = {}
 	acquaint = {}

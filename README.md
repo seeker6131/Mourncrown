@@ -40,7 +40,8 @@
 - ภาพโปรโมทระบบในเกมและ roadmap (`promo/systems/*.jpg`, 1080x1350) ทำจากหน้าจอเกมจริง: `tests/systemshots.tscn` ถ่ายภาพ
   แล้ว `NODE_PATH=$(npm root -g) node tools/promo/render.js` จัดหน้าจาก `tools/promo/promo.html` และตรวจว่าไม่มีอะไรล้น
 - ระบบของอัปเดตถัดไปตาม roadmap (`promo/systems/10_roadmap.jpg`) ไม่อยู่ใน CBT: `Game.OPENS` บอกวันเปิดของแต่ละระบบ
-  (ร้านหวยเปิด 1 ม.ค. 2027 00:00 เวลาไทย, บ้านรออัปเดตหมู่บ้าน) ก่อนถึงวันเกมไม่แสดงป้าย/จุดกด/บทพูด NPC ของระบบนั้น
+  (ร้านหวย เหมืองแร่ ตลาดหุ้น เปิด 1 ม.ค. 2027 00:00 เวลาไทย, บ้านรออัปเดตหมู่บ้าน; ทีมงาน dev ลองได้ก่อน)
+  ก่อนถึงวันเกมไม่แสดงป้าย/จุดกด/บทพูด NPC/โซน/แท็บของระบบนั้น
   และเซิร์ฟเวอร์ปฏิเสธเอง (`isOpen` ใน `server/econ.js`) เทส `tests/roadmapcheck.tscn`
 - ติดตั้งเป็นแอปได้ทั้งเกม (`server/web/manifest.webmanifest`) และหลังบ้าน (`server/admin/manifest.webmanifest`):
   service worker `server/web/sw.js` ดูแลแค่การเปิดหน้าเว็บ (ไม่มีเน็ตก็ขึ้นหน้าภาษาไทย `offline.html`) ไม่เก็บไฟล์เกมไว้
@@ -49,7 +50,7 @@
 ## โครงสร้าง
 - `scripts/catalog.gd` อ่าน `assets/manifest.json` เป็นรายการชุด (autoload `Catalog`)
 - `scripts/avatar.gd` ตัวละครแบบซ้อนเลเยอร์ (base, bottom, shoes, top, hair, face fx) พร้อมบอลลูนแชทและป้ายชื่อ
-- `scripts/game.gd` กติกาและข้อมูลทั้งหมด: เงิน เสน่ห์ เพื่อน ร้านค้า ฟาร์ม สัตว์ ตกปลา หวย ห้องกรง เวลา เซฟ (autoload `Game`)
+- `scripts/game.gd` กติกาและข้อมูลทั้งหมด: เงิน เสน่ห์ เพื่อน ร้านค้า ฟาร์ม สัตว์ ตกปลา หวย เหมือง หุ้น ห้องกรง เวลา เซฟ (autoload `Game`)
 - `scripts/main.gd` โซนต่างๆ, NPC, กล้อง, ฟาร์มในฉาก, การต่อย, ตกปลา
 - `tools/gen_placeholder_art.py` วาดภาพชั่วคราวของระบบใหม่ (ไม่ใช้เครดิต)
 - `scripts/hud.gd` UI และหน้าต่างทั้งหมด

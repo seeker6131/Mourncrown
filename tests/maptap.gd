@@ -16,7 +16,7 @@ func _scroll() -> ScrollContainer:
 	return main.hud.map_panel.find_children("*", "ScrollContainer", true, false)[0]
 func _card(z: String) -> Button:
 	var grid: GridContainer = _scroll().get_child(0)
-	return grid.get_child(main.hud.ZONE_ORDER.find(z))
+	return grid.get_child(main.hud.zone_order().find(z))
 func _try(z: String, wiggle: Vector2, deadzone: int) -> String:
 	Game.coins = 1000                # the fare
 	main.hud._open_map()

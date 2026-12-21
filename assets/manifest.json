@@ -9101,6 +9101,292 @@
           "path": "assets/sprites/items/item_fish_junk_paper.png"
         }
       }
+    },
+    {
+      "id": "zone_mine_main",
+      "source": "pixellab create-image-pixen 640x216 seed 41 (_src_pixen/mine/bd_mine_s41.png)",
+      "size": [
+        640,
+        216
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/zones/zone_mine_main.png"
+        }
+      }
+    },
+    {
+      "id": "zone_mine_ground",
+      "source": "pixellab create-image-pixen 640x148 seed 41 (_src_pixen/mine/g_mine_s41.png)",
+      "size": [
+        640,
+        148
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/zones/zone_mine_ground.png"
+        }
+      }
+    },
+    {
+      "id": "item_pickaxe",
+      "source": "pixellab create-image-pixen 32x32 seed 1 (_src_pixen/mine/pickaxe_s1.png)",
+      "size": [
+        32,
+        32
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/items/item_pickaxe.png"
+        }
+      }
+    },
+    {
+      "id": "ui_sign_mine",
+      "source": "pixellab create-image-pixen 32x32 seed 1 (_src_pixen/mine/sign_cart_s1.png)",
+      "size": [
+        32,
+        32
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/ui/ui_sign_mine.png"
+        }
+      }
+    },
+    {
+      "id": "ui_sign_mineshop",
+      "source": "pixellab (copy of promo/icons/roadmap_mining.png)",
+      "size": [
+        32,
+        32
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/ui/ui_sign_mineshop.png"
+        }
+      }
+    },
+    {
+      "id": "ui_sign_stocks",
+      "source": "pixellab (copy of promo/icons/roadmap_stocks.png)",
+      "size": [
+        32,
+        32
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/ui/ui_sign_stocks.png"
+        }
+      }
+    },
+    {
+      "id": "zone_thumb_mine",
+      "source": "made by tools/build_thumbs.py from zone_mine_main + zone_mine_ground",
+      "size": [
+        160,
+        90
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/ui/zone_thumbs/zone_thumb_mine.png"
+        }
+      }
+    },
+    {
+      "id": "zone_thumb_mine_small",
+      "source": "made by tools/build_thumbs.py from zone_mine_main + zone_mine_ground",
+      "size": [
+        144,
+        81
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/ui/zone_thumbs/zone_thumb_mine_small.png"
+        }
+      }
+    },
+    {
+      "id": "item_ore_stone",
+      "source": "pixellab create-image-pixen 224x32 seed 1, one chunk of _src_pixen/mine/ores_sheet_s1.png",
+      "size": [
+        24,
+        24
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/items/item_ore_stone.png"
+        }
+      }
+    },
+    {
+      "id": "mine_rock_stone",
+      "source": "pixellab: the same chunk as item_ore_stone scaled 3x nearest",
+      "size": [
+        72,
+        72
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/mine/mine_rock_stone.png"
+        }
+      }
+    },
+    {
+      "id": "item_ore_coal",
+      "source": "pixellab create-image-pixen 224x32 seed 1, one chunk of _src_pixen/mine/ores_sheet_s1.png",
+      "size": [
+        24,
+        24
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/items/item_ore_coal.png"
+        }
+      }
+    },
+    {
+      "id": "mine_rock_coal",
+      "source": "pixellab: the same chunk as item_ore_coal scaled 3x nearest",
+      "size": [
+        72,
+        72
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/mine/mine_rock_coal.png"
+        }
+      }
+    },
+    {
+      "id": "item_ore_copper",
+      "source": "pixellab create-image-pixen 224x32 seed 1, one chunk of _src_pixen/mine/ores_sheet_s1.png",
+      "size": [
+        24,
+        24
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/items/item_ore_copper.png"
+        }
+      }
+    },
+    {
+      "id": "mine_rock_copper",
+      "source": "pixellab: the same chunk as item_ore_copper scaled 3x nearest",
+      "size": [
+        72,
+        72
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/mine/mine_rock_copper.png"
+        }
+      }
+    },
+    {
+      "id": "item_ore_iron",
+      "source": "pixellab create-image-pixen 224x32 seed 1, one chunk of _src_pixen/mine/ores_sheet_s1.png",
+      "size": [
+        24,
+        24
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/items/item_ore_iron.png"
+        }
+      }
+    },
+    {
+      "id": "mine_rock_iron",
+      "source": "pixellab: the same chunk as item_ore_iron scaled 3x nearest",
+      "size": [
+        72,
+        72
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/mine/mine_rock_iron.png"
+        }
+      }
+    },
+    {
+      "id": "item_ore_silver",
+      "source": "pixellab create-image-pixen 224x32 seed 1, one chunk of _src_pixen/mine/ores_sheet_s1.png",
+      "size": [
+        24,
+        24
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/items/item_ore_silver.png"
+        }
+      }
+    },
+    {
+      "id": "mine_rock_silver",
+      "source": "pixellab: the same chunk as item_ore_silver scaled 3x nearest",
+      "size": [
+        72,
+        72
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/mine/mine_rock_silver.png"
+        }
+      }
+    },
+    {
+      "id": "item_ore_gold",
+      "source": "pixellab create-image-pixen 224x32 seed 1, one chunk of _src_pixen/mine/ores_sheet_s1.png",
+      "size": [
+        24,
+        24
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/items/item_ore_gold.png"
+        }
+      }
+    },
+    {
+      "id": "mine_rock_gold",
+      "source": "pixellab: the same chunk as item_ore_gold scaled 3x nearest",
+      "size": [
+        72,
+        72
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/mine/mine_rock_gold.png"
+        }
+      }
+    },
+    {
+      "id": "item_ore_gem",
+      "source": "pixellab create-image-pixen 224x32 seed 1, one chunk of _src_pixen/mine/ores_sheet_s1.png",
+      "size": [
+        24,
+        24
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/items/item_ore_gem.png"
+        }
+      }
+    },
+    {
+      "id": "mine_rock_gem",
+      "source": "pixellab: the same chunk as item_ore_gem scaled 3x nearest",
+      "size": [
+        72,
+        72
+      ],
+      "files": {
+        "default": {
+          "path": "assets/sprites/mine/mine_rock_gem.png"
+        }
+      }
     }
   ],
   "layer_order": [

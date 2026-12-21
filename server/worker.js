@@ -16,7 +16,9 @@ import qrcode from './qrcode.js';
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', json: 'application/json; charset=utf-8', png: 'image/png', webp: 'image/webp', jpg: 'image/jpeg', wasm: 'application/wasm', pck: 'application/octet-stream', ico: 'image/x-icon', webmanifest: 'application/manifest+json', txt: 'text/plain; charset=utf-8', woff: 'font/woff', css: 'text/css; charset=utf-8' };
 const typeOf = k => TYPES[(k.split('.').pop() || '').toLowerCase()] || 'application/octet-stream';
 const FRESH = /(^|\/)(index\.html|version\.json|manifest\.webmanifest|admin\.js|admin\.css)$/;
-const ZONES = ['downtown', 'park', 'fishing', 'vip', 'suburb', 'jail', 'immigration', 'plaza', 'hospital'];   // not the farm: everyone has their own
+const ZONES = ['downtown', 'park', 'fishing', 'vip', 'suburb', 'jail', 'immigration', 'plaza', 'hospital', 'mine'];   // not the farm: everyone has their own
+// zones of a later update (econ_data opens): nobody gets in before the day, except the team (to try it out)
+const ZONE_SYS = { mine: 'mine' };
 const WORLD_MAX_X = 2560;   // the plaza is four screens wide
 const ZONE_CAP = 150;
 // Keepalive: every game says 'ping' about every 20 s and Cloudflare answers 'pong' for the zone without waking it.
@@ -990,9 +992,47 @@ const MAX_OPS = 30;
 const MOVE_EVERY_MS = 100;    // how often a zone sends everyone's steps
 let lastBusyLog = 0;     // see the 503 in fetch()
 // a batch of actions from the game. rid makes a resend (lost answer) safe: the same rid is answered from memory
+// ---------------------------------------------------------------- the stock market (one for everyone)
+// Kept in settings 'stocks' and moved forward only when someone looks or trades (econ.js advanceMarket). Moving it
+// is a conditional write on the tick it was read at: two requests at the turn of a tick cannot both move it, the
+// second one reads the first one's prices. The game never sends a price: it sends the one it showed (to be checked).
+async function marketNow(env, now) {
+  const cur = Math.floor(now / (E.K.STOCK_TICK * 1000));
+  let m = null;
+  for (let tries = 0; tries < 4; tries++) {
+    const row = await env.DB.prepare("SELECT v FROM settings WHERE k = 'stocks'").first();
+    m = null;
+    try { m = row ? JSON.parse(row.v) : null; } catch (e) { m = null; }
+    if (!m || typeof m.t !== 'number' || !m.px) {
+      const fresh = E.newMarket(cur, Math.random, now);
+      const r = row
+        ? await env.DB.prepare("UPDATE settings SET v = ? WHERE k = 'stocks' AND v = ?").bind(JSON.stringify(fresh), row.v).run()
+        : await env.DB.prepare("INSERT OR IGNORE INTO settings (k, v) VALUES ('stocks', ?)").bind(JSON.stringify(fresh)).run();
+      if (changes(r) === 1) return fresh;
+      continue;                      // someone else made it at the same moment: take theirs
+    }
+    if (m.t >= cur) return m;
+    const old = m.t;
+    E.advanceMarket(m, cur, Math.random);
+    const r = await env.DB.prepare("UPDATE settings SET v = ? WHERE k = 'stocks' AND json_extract(v, '$.t') = ?").bind(JSON.stringify(m), old).run();
+    if (changes(r) === 1) return m;
+  }
+  return m;
+}
+// what the stock window shows: prices, the last hours of each, the news, when the next move comes
+async function stocksView(env, acc) {
+  const now = Date.now();
+  if (!E.isOpen('stocks', now, acc.dev)) return { open: false, opens: (E.DATA.opens || {}).stocks || 0 };
+  const m = await marketNow(env, now);
+  const tick = E.K.STOCK_TICK * 1000;
+  return { open: true, t: m.t, now, next: (m.t + 1) * tick, px: m.px, h: m.h, news: m.news || [] };
+}
+
 async function runActs(env, uid, dev, body, pre, seenAt = 0) {
   const cv = (await clothesCfg(env)).v;     // the clothes as the team set them, for this request's buying
   const ops = Array.isArray(body.ops) ? body.ops.slice(0, MAX_OPS) : [];
+  // a trade: the market as it is now (read once for the whole batch, before the state)
+  const market = ops.some(o => o && /^stock_/.test(String(o.op))) && E.isOpen('stocks', Date.now(), dev) ? await marketNow(env, Date.now()) : null;
   const rid = /^[a-z0-9]{6,32}$/.test(String(body.rid || '')) ? String(body.rid) : '';
   let res = [], logs = [];
   const r = await mutate(env, uid, (s, now, ev) => {
@@ -1003,7 +1043,7 @@ async function runActs(env, uid, dev, body, pre, seenAt = 0) {
     if (s.rq_w !== win) { s.rq_w = win; s.rq_n = 0; }
     if (++s.rq_n > 300 && ops.length) { res = ops.map(() => ({ ok: false, err: 'busy', msg: '' })); return; }
     for (const o of ops) {
-      const x = E.act(s, String(o && o.op || ''), o && o.a, { now, dev, ev });
+      const x = E.act(s, String(o && o.op || ''), o && o.a, { now, dev, ev, market });
       if (x.log) { logs.push(x.log); delete x.log; }
       res.push(x);
     }
@@ -1438,11 +1478,13 @@ async function api(req, env, url) {
   }
   if (p === '/api/dm' && req.method === 'GET') return json(await dmThread(env, acc, url.searchParams.get('with') || ''));
   if (p === '/api/fashion' && req.method === 'GET') return json(await fashionBoard(env, acc));
+  if (p === '/api/stocks' && req.method === 'GET') return json(await stocksView(env, acc));
   if (p === '/api/ws') {
     if (req.headers.get('upgrade') !== 'websocket') return json({ error: 'ws' }, 426);
     if (!acc.name) return json({ error: 'name' }, 403);
     const zone = url.searchParams.get('zone') || '';
     if (!ZONES.includes(zone)) return json({ error: 'zone' }, 400);
+    if (ZONE_SYS[zone] && !E.isOpen(ZONE_SYS[zone], Date.now(), acc.dev)) return json({ error: 'closed' }, 403);
     // the VIP area: only with the VIP card (bought with gold, for life), whatever the game asks
     const vs = acc.state && acc.state.s;
     if (zone === 'vip' && !acc.dev && !(vs && vs.vip)) return json({ error: 'vip' }, 403);

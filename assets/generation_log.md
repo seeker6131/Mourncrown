@@ -495,3 +495,37 @@ Actual cost: the 36 pieces took $1.82 → about $0.0084 per generation (more tha
 - ไม่ได้เจนภาพใหม่ QR เป็นข้อมูลการจ่ายเงิน ไม่ใช่ภาพประกอบ: เซิร์ฟเวอร์สร้างข้อความพร้อมเพย์ (EMVCo) แล้วแปลงเป็นตาราง 0/1
   ด้วย `server/qrcode.js` (qrcode-generator 2.0.4, MIT) เกมและหลังบ้านแค่ระบายช่องดำบนพื้นขาวตามตารางนั้น (`hud.qr_image`, `drawQr`)
 - หน้าต่างและปุ่มใช้กรอบ/ปุ่มที่เจนไว้แล้ว (`cl_panel.png`, `cl_btn.png` บนหน้าเว็บ, กรอบหน้าต่างเดิมในเกม)
+
+## เหมืองแร่ (ระบบขุดเหมือง เปิดพร้อม OBT 1 ม.ค. 2027) — 2026-12-21
+- PixelLab API v2 `create-image-pixen` (เรียกตรงผ่าน HTTP) 5 gens รวมประมาณ $0.034 เครดิตเหลือประมาณ $0.10
+  ต้นฉบับทั้ง 5 ชิ้นเก็บไว้ที่ `assets/sprites/_src_pixen/mine/` (ไม่ถูก export) แปลงเป็นภาพเกมด้วย `tools/build_mine_art.py`
+  (ตัด/ย้าย/ขยายแบบ nearest เท่านั้น ไม่ได้วาดเพิ่ม alpha เป็น 0/255)
+  - ฉากโซน `bd_mine_s41.png` 640x216 seed 41 ($0.0074) → `zones/zone_mine_main.png` ใช้ทั้งภาพ (ชิ้นเดียว ไม่มีรอยต่อ)
+    พรอมต์ "flat 2D front view side-scrolling game background, a row along a street at the edge of a mining town: on the left
+    a grey rocky cliff with a big mine tunnel entrance framed by thick wooden beams, rail tracks going into the tunnel with a small
+    mine cart full of ore, a wooden mining tools shop with a striped awning and a lantern, wooden crates, barrels and piles of
+    rocks, pine trees and rocky mountains behind, bright daytime blue sky with small white clouds, cozy cute pixel art, no text,
+    no letters, no people"
+    ได้อุโมงค์ 2 ช่อง (x 20-135 มีราง, x 320-410 มีรถแร่) ร้าน 2 หลัง (หลังขวา x 425-515 แขวนเครื่องมือ = ร้านอุปกรณ์เหมือง)
+  - พื้น `g_mine_s41.png` 640x148 seed 41 ($0.0064) → `zones/zone_mine_ground.png`
+    พรอมต์ "flat 2D side-scrolling game ground strip seen from the front at a slight top-down angle, a wide packed light brown
+    dirt road of a mining camp with small grey pebbles, gravel and a few small flat stones, subtle cracks, even daylight, evenly
+    repeating texture across the whole width, no objects, no rails, no plants, no text"
+  - แร่ `ores_sheet_s1.png` 224x32 seed 1 no_background outline "single color black outline" ($0.0072)
+    พรอมต์ "a horizontal row of exactly 7 separate small mining ore chunk icons, evenly spaced, each centered in its own square:
+    plain grey stone, black coal lump, rock with orange copper ore, rock with grey iron ore, rock with shiny white silver ore,
+    rock with yellow gold nuggets, sparkling light blue diamond gem, cute cozy game item icons"
+    ได้ 11 ก้อน (ไม่ใช่ 7) เลือกใช้ ก้อนที่ 5 = หิน, 0 = ถ่านหิน, 7 = ทองแดง, 3 = เหล็ก, 8 = เงิน, 9 = ทอง, 10 = เพชร
+    → `items/item_ore_<ชนิด>.png` (วางกลาง 24x24) และ `mine/mine_rock_<ชนิด>.png` (ขยาย 3 เท่าบน 72x72 ใช้เป็นก้อนหินให้แตะทุบ)
+    ก้อนที่ 1, 2, 4, 6 ไม่ใช้ (ซ้ำสีกับที่เลือก)
+  - อีเต้อ `pickaxe_s1.png` 32x32 seed 1 no_background outline ดำ ($0.0065) → `items/item_pickaxe.png`
+    พรอมต์ "a mining pickaxe with a light brown wooden handle and a grey iron double pointed head, drawn diagonally, cute cozy
+    game item icon"
+  - ป้ายอุโมงค์ `sign_cart_s1.png` 32x32 seed 1 no_background ($0.0068) → `ui/ui_sign_mine.png`
+    พรอมต์ "a round shop sign badge with a thick pink ring frame and a cream circle inside, in the middle a small mine cart full
+    of grey rocks and gold ore, cute cozy game icon" (รถแร่ดูออกยากนิดหน่อยแต่เข้าชุดกับป้ายร้านอื่น)
+- ใช้ของที่เจนไว้แล้ว ไม่ได้เจนใหม่: ป้ายร้านอุปกรณ์เหมือง `ui/ui_sign_mineshop.png` = `promo/icons/roadmap_mining.png`,
+  ป้าย/ไอคอนตลาดหุ้น `ui/ui_sign_stocks.png` = `promo/icons/roadmap_stocks.png`, ไอคอนบริษัทในตลาดหุ้นใช้ป้ายร้านเดิม
+  (`ui_sign_farmshop`, `ui_sign_bait`, `ui_sign_clothes`, `ui_sign_taxi`, `ui_sign_restaurant`, `ui_sign_mineshop`)
+- ภาพย่อแท็กซี่ `ui/zone_thumbs/zone_thumb_mine(_small).png` ทำด้วย `tools/build_thumbs.py` จากฉาก+พื้นที่เจนข้างบน
+- กราฟราคาหุ้นในเกมเป็นเส้นข้อมูล (Line2D จากราคาจริงของเซิร์ฟเวอร์) ไม่ใช่ภาพประกอบ

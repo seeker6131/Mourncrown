@@ -92,7 +92,7 @@ def admin_files():
             "id": "ui_id_card_normal", "panel": "ui_panel_window_normal", "btn": "ui_button_mint_normal", "btn_down": "ui_button_mint_pressed",
             "look": "ui_glyph_look_normal"}
     out += [(os.path.join(ui, v + ".png"), "admin/img/%s.png" % k) for k, v in pics.items()]
-    for z in ["downtown", "park", "fishing", "farm", "vip", "suburb", "immigration", "plaza"]:
+    for z in ["downtown", "park", "fishing", "farm", "vip", "suburb", "immigration", "plaza", "hospital", "mine"]:
         out.append((os.path.join(ui, "zone_thumbs", "zone_thumb_%s.png" % z), "admin/img/zone_%s.png" % z))
     # each piece of clothing's picture, for the clothes form (made by tests/adminicons.tscn from the game's own art)
     icons = os.path.join(ROOT, "server", "admin_icons")
@@ -158,7 +158,7 @@ def main(build, worker_only=False, force=False):
     version = "%s-%d" % (subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip(), int(time.time()))
     head = "<script>window.CL_VERSION = %s;</script>\n" % json.dumps(version) + head
     web_extra = os.path.join(ROOT, "server", "web")     # loading-screen art, served next to the game files
-    files = [] if worker_only else [os.path.join(build, f) for f in sorted(os.listdir(build))] + [os.path.join(web_extra, f) for f in sorted(os.listdir(web_extra)) if not f.endswith(".import")]
+    files = [] if worker_only else [os.path.join(build, f) for f in sorted(os.listdir(build)) if not f.endswith(".import")] + [os.path.join(web_extra, f) for f in sorted(os.listdir(web_extra)) if not f.endswith(".import")]
     # the back office (/admin/): its page, plus the game's own icons, panel frame, zone pictures and font
     admin = [] if worker_only else admin_files()
     for p, key in [(p, os.path.basename(p)) for p in files] + admin:

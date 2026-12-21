@@ -28,6 +28,7 @@ const LINES := {
 	"suburb": ["รถไฟมาแล้ว", "บ้านหลังนั้นขายอยู่นะ", "เดินเล่นแถวบ้าน"],
 	"jail": ["อดทนนะ เดี๋ยวก็ได้ออก", "ทะเลาะบ่อยเลยโดนจับ", "สำนึกแล้วครับ"],
 	"immigration": ["ยินดีต้อนรับนะ", "มาใหม่เหรอ", "ไปตกปลาก่อนเลย ได้เงินไว", "ฟาร์มก็ดีนะ ปลูกผักขาย"],
+	"mine": ["ขุดเจอทองคำแล้ว!", "อีเต้อพังอีกแล้ว", "หิวจัง ขุดมาทั้งวัน", "ใครเคยเจอเพชรบ้าง", "หินก้อนนี้แข็งมาก"],
 	"hospital": ["หัวปูดอีกแล้วเหรอ", "อย่าไปต่อยกับใครอีกนะ", "รอคิวหมออยู่", "หายไวๆ นะ"],
 	"plaza": ["มาเจอกันที่น้ำพุนะ", "ใครขึ้นเวทีบ้าง", "ชุดนี้สวยมั้ย", "นัดเพื่อนไว้ตรงนี้", "วันนี้คนเยอะจัง"],
 }
@@ -68,11 +69,16 @@ const ZONES := {
 	"plaza": {"name": "ลานกลางเมือง", "main": "zones/zone_plaza_main.png", "ground": "zones/zone_plaza_ground.png", "sky": "#74aae0", "far": false, "npcs": 8,
 		"walk_max": 312, "fore_y": 325, "w": 1280,
 		"spots": [[70, "bench", "โต๊ะนั่งเล่น"], [238, "bench", "โต๊ะนั่งเล่น"], [455, "bench", "นั่งริมน้ำพุ"], [756, "bench", "ดูเวที"], [890, "bakery", "ร้านขนมและของหวาน"], [1170, "restaurant", "ร้านอาหาร"]]},
+	# the mine at the far left of the city (opens with the open beta): two tunnels to dig in, the tools shop
+	"mine": {"name": "เหมืองแร่", "main": "zones/zone_mine_main.png", "ground": "zones/zone_mine_ground.png", "sky": "#79a7d8", "far": false, "npcs": 2,
+		"walk_max": 304,
+		"spots": [[76, "mine_dig", "อุโมงค์ขุดแร่"], [370, "mine_dig", "อุโมงค์ขุดแร่"], [470, "mine_shop", "ร้านอุปกรณ์เหมือง"]]},
 }
 ## the generated sign shown over the place for each action (ui_sign_<id>); benches have none
 const SIGNS := {"shop_clothes": "clothes", "atm": "atm", "salon": "salon", "bakery": "bakery",
 	"icecream": "icecream", "restaurant": "restaurant", "lotto": "lotto", "ox": "ox", "bait_shop": "bait",
-	"farm_shop": "farmshop", "pen": "pen", "vip_shop": "vip", "house": "house", "bus": "bus", "doctor": "hospital"}
+	"farm_shop": "farmshop", "pen": "pen", "vip_shop": "vip", "house": "house", "bus": "bus", "doctor": "hospital",
+	"mine_dig": "mine", "mine_shop": "mineshop"}
 ## where each bench spot's seat is in the scene art: [x of the seat, y of the seat's top]. Sitting puts the
 ## seated pose's thighs on it (they sit 13 px above the feet point), so nobody sits in the air in front of it
 const SEATS := {"park:590": [577, 199], "plaza:70": [86, 173], "plaza:238": [248, 173], "plaza:455": [455, 199], "plaza:756": [776, 179]}
@@ -86,21 +92,26 @@ func sit_down() -> void:
 	player.play_action("sit")
 const NO_HANGING_SIGN := ["bus"]   # the bus stops already have their own sign drawn on the shelter
 const SIGN_Y := 98            # signs hang at awning height, well above the heads of people in the street
-const SIGN_Y_AT := {"lotto": 146, "ox": 168, "pen": 196}   # places out in the open: just over the stall / table / fence
+const SIGN_Y_AT := {"lotto": 146, "ox": 168, "pen": 196,   # places out in the open: just over the stall / table / fence
+	"mine_dig": 48}                                         # on the rock face above the tunnel's beam
 
 ## The city from left to right. Walking off a zone's left or right edge takes you straight to the zone next to it on
 ## that side, one at a time, with no list to choose from: picking any place at once is what the taxi is for. The
 ## checkpoint and the VIP quarter are the two ends; the farm and the fishing pier come right after the checkpoint,
-## so a new player sent off with seeds or a rod has a short walk.
-const ROUTE := ["immigration", "farm", "fishing", "downtown", "plaza", "park", "hospital", "suburb", "vip"]
+## so a new player sent off with seeds or a rod has a short walk. The mine lies past the checkpoint on the left,
+## there only from its opening day (route() leaves out what is not open yet).
+const ROUTE := ["mine", "immigration", "farm", "fishing", "downtown", "plaza", "park", "hospital", "suburb", "vip"]
+func route() -> Array:
+	return ROUTE.filter(func(z): return Game.zone_open(z))
 const EDGE := 16              # px from the zone's end: walking into it goes on to the next zone
 const ARRIVE := 40            # px from the end you come in at (more than EDGE: turning round takes a step first)
 
 ## the zone next door on that side (side -1 = left, 1 = right); "" past either end of the city
 func neighbour(z: String, side: int) -> String:
-	var i := ROUTE.find(z)
+	var r := route()
+	var i := r.find(z)
 	var j := i + side
-	return ROUTE[j] if i >= 0 and j >= 0 and j < ROUTE.size() else ""
+	return r[j] if i >= 0 and j >= 0 and j < r.size() else ""
 
 const MAP_ZONE := {"zone_downtown": "downtown", "zone_park": "park", "zone_fishing": "fishing", "zone_farm": "farm", "zone_vip": "vip", "zone_suburb": "suburb"}
 
@@ -270,6 +281,8 @@ func travel_block(to: String) -> String:
 		return "ติดกรงอยู่ กดไปบำเพ็ญประโยชน์ หรือประกันตัวก่อน"
 	if to == "vip" and not Game.vip_pass:
 		return "vip"
+	if not Game.zone_open(to):
+		return "ยังไม่เปิด"
 	return ""
 
 ## side: 1 = walked off the right edge (you come in at the left end of the new zone), -1 = the left edge,
@@ -291,6 +304,9 @@ func travel(to: String, side := 0) -> void:
 		return
 	if to == "vip" and not Game.vip_pass:
 		hud.open_vip_gate()
+		return
+	if not Game.zone_open(to):
+		hud.show_toast("ยังไม่เปิด")
 		return
 	stop_fishing()
 	hud.close_panels()
@@ -418,8 +434,8 @@ func _add_exit_arrows() -> void:
 	if zone == "jail" or serving or not Game.onboarded:
 		return
 	var tex := Catalog.ui("ui_arrow_normal")
-	var gi := ROUTE.find(guide)
-	var here := ROUTE.find(zone)
+	var gi := route().find(guide)
+	var here := route().find(zone)
 	for side: int in [-1, 1]:
 		var to := neighbour(zone, side)
 		if to == "":

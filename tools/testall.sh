@@ -19,6 +19,8 @@ OUT=${OUT:-/tmp/citylife-tests}
 PORT=${PORT:-8799}
 QUICK=${1:-}
 mkdir -p "$OUT"
+# the scenes save their screenshots under user://shots (a fresh machine does not have it yet)
+mkdir -p "${XDG_DATA_HOME:-$HOME/.local/share}/citylife/shots"
 rm -f "$OUT"/*.log
 pass=0; failed=()
 t0=$(date +%s)
@@ -75,7 +77,7 @@ echo "3. game systems (offline)"
 SLOW="monkey shots postershots promoshot premiumshot systemshots"
 for f in tests/*.tscn; do
   n=$(basename "$f" .tscn)
-  case " loadall econexport adminicons online onlinecheck dressonline linkcheck oxonline socialui replaced keepalive reportform " in *" $n "*) continue;; esac
+  case " loadall econexport adminicons online onlinecheck dressonline linkcheck oxonline socialui replaced keepalive reportform obtonline " in *" $n "*) continue;; esac
   [ -n "$QUICK" ] && case " $SLOW " in *" $n "*) continue;; esac
   scene "$n"
 done
@@ -86,6 +88,7 @@ server_up && scene onlinecheck CITYLIFE_SERVER=$URL CITYLIFE_TOKEN=$TOKEN
 server_up && scene dressonline CITYLIFE_SERVER=$URL CITYLIFE_TOKEN=$TOKEN
 server_up && scene replaced CITYLIFE_SERVER=$URL
 server_up ADMIN=1 && scene reportform CITYLIFE_SERVER=$URL CITYLIFE_TOKEN=$TOKEN     # the bug report form, read back as the team
+server_up ADMIN=1 && scene obtonline CITYLIFE_SERVER=$URL CITYLIFE_TOKEN=$TOKEN      # the open beta's mine and stocks, tried as the team
 server_up && { timeout 60 env WS_MODULE="$WS" node --no-warnings tools/ghosttest.mjs "$URL" "$OUT/bots.json" > "$OUT/ghosttest.log" 2>&1; verdict ghosttest $? "$OUT/ghosttest.log"; }
 # quiet connections leave the zone: the keepalive answered by Cloudflare, then by the zone itself
 for mode in idletest idletest_self; do

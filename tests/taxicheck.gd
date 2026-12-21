@@ -10,7 +10,7 @@ func _shot(n: String) -> void:
 	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [d, n])
 func _card(z: String) -> Button:
 	var sc: ScrollContainer = main.hud.map_panel.find_children("*", "ScrollContainer", true, false)[0]
-	return sc.get_child(0).get_child(main.hud.ZONE_ORDER.find(z))
+	return sc.get_child(0).get_child(main.hud.zone_order().find(z))
 func _run() -> void:
 	await wait(0.5)
 	main.start_screen.enter()

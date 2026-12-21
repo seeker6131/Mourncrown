@@ -424,6 +424,16 @@ func bank_fetch() -> Array:
 	Game.bank_changed.emit()
 	return r.data.get("history", [])
 
+## the stock market as the server has it now: {open, t, now, next (ms), px {sym: satang}, h {sym: [satang...]},
+## news [{at, sym, up, text}]}; {} offline or when it could not be read
+func stocks_fetch() -> Dictionary:
+	if not online():
+		return {}
+	var r := await _request("/api/stocks", HTTPClient.METHOD_GET)
+	if r.code != 200 or typeof(r.data) != TYPE_DICTIONARY:
+		return {}
+	return r.data
+
 ## the clothes as the team set them (tier, where sold, price)
 var _clothes_busy := false
 func _fetch_clothes() -> void:
