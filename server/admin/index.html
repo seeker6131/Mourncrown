@@ -55,6 +55,7 @@
     <button data-tab="chat"><img src="img/chat.png" alt="">แชท</button>
     <button data-tab="news"><img src="img/emote.png" alt="">ประกาศ</button>
     <button data-tab="wl"><img src="img/id.png" alt="">Whitelist</button>
+    <button data-tab="obt"><img src="img/settings.png" alt="">ปิดเซิร์ฟ / OBT</button>
     <button data-tab="topup"><img src="img/gold.png" alt="">เติมเงิน</button>
     <button data-tab="clothes"><img src="img/c/top_royal_crimson.png" alt="">ชุดและราคา</button>
   </nav>
@@ -169,6 +170,28 @@
       <div class="tablewrap"><table id="wl-table"><thead><tr><th>#</th><th>ชื่อ</th><th>บันทึก</th><th>Google</th><th>เห็นล่าสุด</th><th>เพิ่มเมื่อ</th><th></th></tr></thead><tbody></tbody></table></div>
       <h4>คำเชิญที่ยังไม่มีคนเข้า</h4>
       <div id="wl-inv" class="small"></div>
+    </div>
+  </section>
+  <section data-page="obt" hidden>
+    <div class="panel">
+      <div class="row"><h3 style="margin:0">ปิดเซิร์ฟ</h3><span class="spacer"></span><span id="mt-state" class="pill"></span></div>
+      <p class="small">ตอนปิด ผู้เล่นเข้าเกมไม่ได้ จะเห็นป้ายแจ้งพร้อมเวลาเปิดและนับถอยหลัง คนที่เล่นอยู่จะถูกพากลับหน้าแรกภายใน 20 วินาที
+        ทีมงานยังเข้าเล่นได้ตามปกติ แจ้งปัญหาและหลังบ้านยังใช้ได้</p>
+      <p class="small" id="mt-auto"></p>
+      <div class="row"><label class="small">ข้อความบนป้าย (ไม่ใส่ก็ได้)</label><input id="mt-msg" class="grow" maxlength="120" placeholder="เช่น ปิดปรับปรุงเซิร์ฟเวอร์ชั่วคราว"></div>
+      <div class="row"><label class="small">เปิดเองเวลา (เวลาไทย, ไม่ใส่ = ปิดจนกว่าจะกดเปิด)</label><input id="mt-until" type="datetime-local"></div>
+      <div class="row"><button class="btn" id="mt-on">ปิดเซิร์ฟตอนนี้</button><button class="btn ghost" id="mt-off">เปิดเซิร์ฟ</button>
+        <button class="btn ghost" id="mt-auto-btn">ใช้เวลาที่ตั้งไว้ (31 ธ.ค. 00:00 ถึง 1 ม.ค. 00:00)</button></div>
+    </div>
+    <div class="panel">
+      <div class="row"><h3 style="margin:0">ล้างข้อมูล CBT</h3><span class="spacer"></span><span id="wp-state" class="pill"></span></div>
+      <p class="small">ล้างทุกบัญชีที่สร้างก่อน OBT ครั้งเดียว ทำได้เฉพาะตอนปิดเซิร์ฟ (เช่น วันที่ 31 ธ.ค.) <b>เก็บไว้:</b> โกลด์ (กระเป๋าและธนาคาร)
+        บัตร VIP ชุดที่ซื้อด้วยโกลด์ ชื่อ เพศ เลขบัตรประชาชน เพื่อนผู้เล่นและข้อความส่วนตัว
+        <b>ล้าง:</b> เหรียญ เงินฝากเหรียญ ของในโกดัง ฟาร์ม สัตว์ ชุดที่ซื้อด้วยเหรียญ สีผม ภารกิจมือใหม่ เพื่อน NPC เสน่ห์ หุ้น เหมือง หวย
+        ประวัติธนาคารที่เป็นเหรียญ ไลก์ชุด ผู้เล่นจะเริ่มที่ด่าน ตม. ใหม่ (เลือกลุคและของขวัญเริ่มต้นใหม่)</p>
+      <p class="small">ก่อนล้าง ระบบสำรองข้อมูลเดิมไว้ในตาราง gstate_cbt และ bank_log_cbt ถ้ามีบัญชีค้าง (มีทีมงานเล่นอยู่) กดอีกครั้งได้ จะล้างเฉพาะบัญชีที่ยังไม่ได้ล้าง</p>
+      <div id="wp-info" class="tiles"></div>
+      <div class="row"><input id="wp-word" placeholder="พิมพ์ ล้างข้อมูล CBT" maxlength="30"><button class="btn" id="wp-go">ล้างข้อมูล CBT</button><span id="wp-msg" class="small"></span></div>
     </div>
   </section>
   <section data-page="topup" hidden>

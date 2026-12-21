@@ -181,6 +181,11 @@ const server = http.createServer(async (req, res) => {
 // zone sockets too when WS_MODULE points at the 'ws' package (npm i ws): each zone is the real Zone class
 // over stand-ins for Cloudflare's socket and storage, so two game clients can meet, chat and play O-X here
 if (process.env.GATE_OFF) db.exec("INSERT OR REPLACE INTO settings (k, v) VALUES ('gate', 'off')");
+// MAINT=<minutes>: the server is closed (ปิดเซิร์ฟ) for that long from now, MAINT=0 until opened again, MAINT=obt until
+// the open beta (as on 31 Dec), to see the notice
+if (process.env.MAINT !== undefined) db.prepare("INSERT OR REPLACE INTO settings (k, v) VALUES ('maint', ?)")
+  .run(JSON.stringify({ mode: 'on', msg: process.env.MAINT_MSG || '', until: process.env.MAINT === 'obt' ? Date.UTC(2026, 11, 31, 17)
+    : Number(process.env.MAINT) > 0 ? Date.now() + Number(process.env.MAINT) * 60e3 : 0 }));
 if (process.env.WS_MODULE) {
   const { WebSocketServer } = await import(process.env.WS_MODULE);
   const wss = new WebSocketServer({ noServer: true });

@@ -412,6 +412,7 @@ var steal_cd := {}                  # friend name -> game minute when you may st
 var player := {"sex": "male", "outfit": {}, "name": "ผู้เล่น", "tint": 0}
 var log_lines := []
 var onboarded := false            # finished the immigration checkpoint (dressed, named, took a starter)
+var cbt_wiped := false            # this character was reset for the open beta (the server keeps the paid things)
 var fainted := false
 var faint_left := 0.0               # real seconds until waking up alone
 var _autosave := 0.0
@@ -1514,6 +1515,7 @@ func apply_server(v: Dictionary, _full: bool) -> void:
 	var cz: Dictionary = v.get("citizen", {})
 	citizen = {"no": str(cz.get("no", "")), "day": int(cz.get("day", 1))}
 	onboarded = bool(v.get("onboarded", false))
+	cbt_wiped = float(v.get("cbt_wiped", 0)) > 0
 	dev_granted = bool(v.get("dev_granted", false))
 	guide = {}
 	var gd = v.get("guide", {})

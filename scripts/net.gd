@@ -48,6 +48,7 @@ signal social_changed                # Net.social was fetched again (friends, re
 ## this account just came into the zone from another device or tab: that one plays now, this one waits
 ## (reconnecting on its own would push the other out, and it would push this one out again, every few seconds)
 signal replaced
+signal closed_now                    # the server closed while playing (Net.maint says until when)
 var cbt_gate := false        # the whitelist is on (no guest accounts then)
 var cbt_apply_open := true   # applications are taken
 var cbt_blocked := false     # signed in, but not (yet) on the whitelist
@@ -55,6 +56,11 @@ var cbt_applied := false     # applied, waiting for the team
 var cbt_google := false      # this account signs in with Google (needed to apply)
 var cbt_approved := false    # on the whitelist, but the closed beta has not opened yet
 var cbt_open_at := 0         # when it opens (unix ms, from the server)
+## the server is closed for players (ปิดเซิร์ฟ, e.g. between the closed and the open beta): the start screen shows
+## the notice and when it opens again; a game being played goes back to the start screen at its next tick
+var maint := false
+var maint_msg := ""
+var maint_until := 0         # unix ms, 0 = until the team opens it again
 
 var _waiting_google := false
 var _client_id := ""
@@ -110,7 +116,7 @@ func start_login() -> void:
 			cbt_blocked = false
 			_got_account(r.data)
 			return
-		if _whitelist_block(r):
+		if _maint_block(r) or _whitelist_block(r):
 			return
 		_set_token("")
 	status.emit("")
@@ -123,7 +129,24 @@ func fetch_config() -> void:
 	_client_id = str(c.data.get("google_client_id", ""))
 	cbt_gate = bool(c.data.get("gate", false))
 	cbt_apply_open = bool(c.data.get("apply", true))
+	var m = c.data.get("maint", {})
+	if typeof(m) == TYPE_DICTIONARY:
+		_set_maint(m)
 	cbt_changed.emit()
+
+func _set_maint(m: Dictionary) -> void:
+	maint = bool(m.get("closed", false))
+	maint_msg = str(m.get("msg", ""))
+	maint_until = int(m.get("until", 0))
+
+## the server said it is closed: keep the sign-in (it opens again by itself) and show the notice
+func _maint_block(r: Dictionary) -> bool:
+	if r.code != 403 or typeof(r.data) != TYPE_DICTIONARY or str(r.data.get("error", "")) != "maint":
+		return false
+	_set_maint({"closed": true, "msg": r.data.get("msg", ""), "until": r.data.get("until", 0)})
+	login_failed.emit("")
+	cbt_changed.emit()
+	return true
 
 ## apply for the closed beta with the Google account signed in now
 func apply_cbt() -> void:
@@ -160,7 +183,7 @@ func guest_login() -> void:
 		return
 	_set_token(str(r.data.get("token", "")))
 	var me := await _request("/api/me", HTTPClient.METHOD_GET)
-	if _whitelist_block(me):
+	if _maint_block(me) or _whitelist_block(me):
 		return
 	if me.code != 200:
 		login_failed.emit("โหลดข้อมูลตัวละครไม่สำเร็จ")
@@ -255,7 +278,7 @@ func _poll_google() -> void:
 			return
 		_set_token(str(r.data.get("token", "")))
 		var me := await _request("/api/me", HTTPClient.METHOD_GET)
-		if _whitelist_block(me):
+		if _maint_block(me) or _whitelist_block(me):
 			return
 		if me.code != 200:
 			login_failed.emit("โหลดข้อมูลตัวละครไม่สำเร็จ")
@@ -269,6 +292,7 @@ func _got_account(d: Dictionary) -> void:
 	is_guest = bool(d.get("guest", false))
 	is_dev = bool(d.get("dev", false))
 	ready_to_play = true
+	maint = false              # in: open, or this account is on the team
 	_queue.clear()
 	if typeof(d.get("clothes")) == TYPE_DICTIONARY and typeof(d.clothes.get("over")) == TYPE_DICTIONARY:
 		Game.set_price_over(d.clothes.over, float(d.clothes.get("v", 0)))
@@ -364,6 +388,18 @@ func _flush() -> void:
 	if r.code == 401 or (r.code == 403 and typeof(r.data) == TYPE_DICTIONARY and str(r.data.get("error", "")) == "whitelist"):
 		# signed out by the server, or no longer allowed to play: straight back to the sign-in screen
 		logout()
+		return
+	if r.code == 403 and typeof(r.data) == TYPE_DICTIONARY and str(r.data.get("error", "")) == "maint":
+		# the server closed while playing: back to the start screen, still signed in, which shows the notice
+		_set_maint({"closed": true, "msg": r.data.get("msg", ""), "until": r.data.get("until", 0)})
+		for o in batch:
+			_results[o.id] = {"ok": false, "err": "maint", "msg": maint_msg}
+		_answered.emit()
+		_queue.clear()
+		ready_to_play = false
+		closed_now.emit()
+		if OS.has_feature("web"):
+			JavaScriptBridge.eval("location.reload()")
 		return
 	if r.code != 200:
 		Game.toast.emit("ติดต่อเซิร์ฟเวอร์ไม่ได้ ลองใหม่อีกครั้ง")

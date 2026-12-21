@@ -16,6 +16,9 @@ var _rep_scroll_y := 0
 
 ## a desktop browser may say a little later that it can install the game: look again for a while
 var _install_tries := 0
+## the server is closed: the countdown to its reopening, and when it was last asked again
+var _maint_lbl: Label
+var _maint_asked := -100.0
 
 func _ready() -> void:
 	layer = 30
@@ -30,6 +33,11 @@ func _ready() -> void:
 			_busy = true
 			Net.start_login()
 	build()
+	var tick := Timer.new()
+	tick.wait_time = 1.0
+	tick.timeout.connect(_maint_tick)
+	add_child(tick)
+	tick.start()
 	if OS.has_feature("web") and hud_install_state() == "none":
 		var t := Timer.new()
 		t.wait_time = 2.0
@@ -163,7 +171,9 @@ func build() -> void:
 			Prefs.orientation = ori[i]; Prefs.save(); main.apply_display(); build())
 		hud._choice_row(box, "ซูม", ["อัตโนมัติ", "1x", "2x", "3x"], Prefs.zoom, func(i):
 			Prefs.zoom = i; main.pinch_zoom = 0.0; Prefs.save(); main.apply_display(); build())
-		if Net.enabled and not Net.ready_to_play and Net.cbt_blocked:
+		if Net.enabled and not Net.ready_to_play and Net.maint:
+			_build_maint(box, hud)
+		elif Net.enabled and not Net.ready_to_play and Net.cbt_blocked:
 			_build_apply(box, hud)
 		elif Net.enabled and not Net.ready_to_play:
 			# online: sign in first (Google, or a guest account when there is no whitelist)
@@ -291,11 +301,72 @@ func _build_apply(box: Control, hud) -> void:
 	out.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(out)
 
+## the server is closed (ปิดเซิร์ฟ): what the team wrote, when it opens again and a countdown. Signed in: check
+## again (it also checks by itself when the time comes). Not signed in: the team can still sign in and play
+func _build_maint(box: Control, hud) -> void:
+	var h := Label.new()
+	h.text = Net.maint_msg if Net.maint_msg != "" else "ปิดเซิร์ฟเวอร์ชั่วคราว"
+	h.add_theme_font_size_override("font_size", Prefs.fs(14))
+	h.add_theme_color_override("font_color", Color("#a8304a"))
+	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	h.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	h.custom_minimum_size.x = 250
+	box.add_child(h)
+	if Net.maint_until > 0:
+		_note(box, "เปิดอีกครั้ง " + _thai_time(Net.maint_until))
+		_maint_lbl = Label.new()
+		_maint_lbl.add_theme_font_size_override("font_size", Prefs.fs(16))
+		_maint_lbl.add_theme_color_override("font_color", Color("#2f8a6a"))
+		_maint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		box.add_child(_maint_lbl)
+		_maint_tick()
+	else:
+		_note(box, "ทีมงานกำลังปรับปรุงเซิร์ฟเวอร์ เปิดอีกครั้งเร็วๆ นี้")
+	if Net.maint_until == int(Game.OPENS.get("lotto", 0)) * 1000:
+		_note(box, "เปิด OBT แล้วทุกคนเริ่มใหม่ที่ด่าน ตม. โกลด์ บัตร VIP และชุดที่ซื้อด้วยโกลด์ยังอยู่ครบ", "#2f8a6a")
+	if Net.token != "":
+		var again: Button = hud._text_button("เช็กอีกครั้ง", func(): _busy = true; build(); Net.start_login())
+		again.custom_minimum_size = Vector2(140, 32)
+		again.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		again.disabled = _busy
+		box.add_child(again)
+	else:
+		# the team can still sign in and play while it is closed
+		var g: Button = hud._text_button("เข้าสู่ระบบด้วย Google", func(): _busy = true; Net.google_login())
+		g.theme_type_variation = "SmallButton"
+		g.custom_minimum_size = Vector2(0, 32)
+		g.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		g.disabled = _busy
+		box.add_child(g)
+
+## every second: the countdown; once the time has come, ask the server again (at most every 15 s)
+func _maint_tick() -> void:
+	if not Net.maint or Net.maint_until <= 0:
+		return
+	var left := int(Net.maint_until / 1000) - int(Time.get_unix_time_from_system())
+	if is_instance_valid(_maint_lbl):
+		_maint_lbl.text = "อีก " + _left_text(left) if left > 0 else "กำลังเปิด..."
+	if left <= 0 and Time.get_ticks_msec() / 1000.0 - _maint_asked > 15.0 and not Net.ready_to_play:
+		_maint_asked = Time.get_ticks_msec() / 1000.0
+		if Net.token != "":
+			Net.start_login()
+		else:
+			Net.fetch_config()
+
+## seconds left as "2 วัน 03:04:05" / "03:04:05"
+static func _left_text(sec: int) -> String:
+	sec = maxi(0, sec)
+	var hms := "%02d:%02d:%02d" % [sec / 3600 % 24, sec / 60 % 60, sec % 60]
+	return ("%d วัน %s" % [sec / 86400, hms]) if sec >= 86400 else hms
+
 ## the opening time in Thai time (UTC+7), e.g. "25 ธ.ค. 2026 เวลา 00:00 น."
 func _open_text() -> String:
 	if Net.cbt_open_at <= 0:
 		return "วันเปิด 25 ธ.ค. 2026"
-	var d := Time.get_datetime_dict_from_unix_time(int(Net.cbt_open_at / 1000) + 7 * 3600)
+	return _thai_time(Net.cbt_open_at)
+
+static func _thai_time(ms: int) -> String:
+	var d := Time.get_datetime_dict_from_unix_time(int(ms / 1000) + 7 * 3600)
 	var months := ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."]
 	return "%d %s %d เวลา %02d:%02d น." % [d.day, months[d.month - 1], d.year, d.hour, d.minute]
 

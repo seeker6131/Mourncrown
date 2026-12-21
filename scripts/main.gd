@@ -231,6 +231,8 @@ func start_game() -> void:
 		var ob := preload("res://scripts/onboarding.gd").new()
 		ob.main = self
 		add_child(ob)
+		if Game.cbt_wiped:     # a closed-beta player starting over in the open beta
+			Game.toast.emit("เริ่มใหม่ช่วง OBT: โกลด์ บัตร VIP และชุดที่ซื้อด้วยโกลด์ยังอยู่ครบ")
 
 ## after signing in: the server's save replaced the local one, so dress the player and pick the zone again
 func reload_from_game() -> void:

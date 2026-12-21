@@ -165,7 +165,7 @@ async function account(env, req, url) {
   // one trip to the database: the account, whether it is on the team or the whitelist, the gate, and its game state
   const row = await env.DB.prepare(`SELECT a.id, a.name, a.seen, (SELECT 1 FROM devs d WHERE d.account = a.id) AS dev,
       (SELECT 1 FROM whitelist w WHERE w.account = a.id) AS wl, (SELECT v FROM settings WHERE k = 'gate') AS gate,
-      (SELECT v FROM settings WHERE k = 'open_at') AS open_at,
+      (SELECT v FROM settings WHERE k = 'open_at') AS open_at, (SELECT v FROM settings WHERE k = 'maint') AS maint,
       g.ver AS gver, g.data AS gdata
     FROM sessions s JOIN accounts a ON a.id = s.account LEFT JOIN gstate g ON g.account = a.id WHERE s.token = ? AND s.expires > ?`)
     .bind(await sha256(tok), Date.now()).first();
@@ -177,6 +177,7 @@ async function account(env, req, url) {
   acc.open_at = openAt;
   acc.waiting = !acc.dev && !!acc.wl && acc.gate !== 'off' && Date.now() < openAt;
   acc.allowed = acc.dev || acc.gate === 'off' || (!!acc.wl && !acc.waiting);
+  acc.maint = maintOf(acc.maint, Date.now());
   acc.state = gdata ? { ver: gver, s: JSON.parse(gdata) } : null;   // used once by the first try of mutate()
   return acc;
 }
@@ -368,6 +369,98 @@ async function allowed(env, accId) {
   if (Date.now() < (Number(o && o.v) || CBT_OPEN)) return false;
   return !!(await env.DB.prepare('SELECT 1 AS ok FROM whitelist WHERE account = ?').bind(accId).first());
 }
+// ---------------------------------------------------------------- server closed (ปิดเซิร์ฟ)
+// While closed, only developer accounts play: every game call and zone socket of anyone else gets 'maint' (the
+// game shows a notice with the reopening time). Bug reports and the back office stay open. By itself it closes
+// from the end of the closed beta (31 Dec 2026 00:00 Thai time) to the open beta (1 Jan 2027 00:00); the back office
+// can close it now (until a time, or until opened again), open it, or go back to that schedule: settings 'maint'
+// = {"mode": "auto" | "on" | "off", "until": ms or 0, "msg": text}
+const MAINT_FROM = Date.UTC(2026, 11, 30, 17, 0, 0);
+const OBT_OPEN = Date.UTC(2026, 11, 31, 17, 0, 0);
+function maintOf(v, now) {
+  let c = {};
+  try { c = v ? JSON.parse(v) : {}; } catch (e) { c = {}; }
+  const mode = ['on', 'off'].includes(c.mode) ? c.mode : 'auto';
+  const msg = clip(c.msg, 120).trim() || (now < OBT_OPEN ? 'ปิดเซิร์ฟเวอร์ชั่วคราว เตรียมเปิด OBT' : 'ปิดปรับปรุงเซิร์ฟเวอร์ชั่วคราว');
+  if (mode === 'off') return { mode, closed: false, until: 0, msg, from: MAINT_FROM, to: OBT_OPEN };
+  if (mode === 'on') {
+    const until = Number(c.until) || 0;
+    return { mode, closed: !(until && now >= until), until, msg, from: MAINT_FROM, to: OBT_OPEN };
+  }
+  return { mode, closed: now >= MAINT_FROM && now < OBT_OPEN, until: OBT_OPEN, msg, from: MAINT_FROM, to: OBT_OPEN };
+}
+async function maintNow(env) {
+  const r = await env.DB.prepare("SELECT v FROM settings WHERE k = 'maint'").first();
+  return maintOf(r && r.v, Date.now());
+}
+const maintSay = m => ({ closed: m.closed, until: m.closed ? m.until : 0, msg: m.closed ? m.msg : '' });
+async function maintAdmin(req, env, acc) {
+  if (req.method === 'POST') {
+    const b = await req.json().catch(() => ({}));
+    const mode = ['on', 'off', 'auto'].includes(b.mode) ? b.mode : '';
+    if (!mode) return json({ error: 'mode' }, 400);
+    const until = mode === 'on' ? Math.max(0, Math.floor(Number(b.until) || 0)) : 0;
+    if (until && until <= Date.now()) return json({ error: 'until', msg: 'เวลาเปิดต้องเป็นเวลาข้างหน้า' }, 400);
+    const msg = mode === 'on' ? clip(b.msg, 120).trim() : '';
+    await env.DB.prepare("INSERT INTO settings (k, v) VALUES ('maint', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v")
+      .bind(JSON.stringify({ mode, until, msg })).run();
+    await addLog(env, 'news', 'ปิดเซิร์ฟ: ' + { on: 'ปิดตอนนี้', off: 'เปิดเซิร์ฟ', auto: 'ตามเวลาที่ตั้งไว้' }[mode], '', acc.id, null);
+  }
+  return json({ ...(await maintNow(env)), now: Date.now(), wipe: await wipeInfo(env) });
+}
+
+// ---------------------------------------------------------------- the open beta starts clean (ล้างข้อมูล CBT)
+// The back office wipes every closed-beta account (made before the open beta) once, while the server is closed:
+// econ.js wipeCbt keeps only what real money bought. First the closed beta is copied to gstate_cbt / bank_log_cbt
+// (a second run adds only accounts not copied yet), then each state is rewritten if nobody wrote it in between
+// (a dev playing meanwhile: run it again for the rest). The bank history of coins and the outfit likes go too.
+const WIPE_WORD = 'ล้างข้อมูล CBT';
+async function wipeInfo(env) {
+  const DB = env.DB;
+  const done = await DB.prepare("SELECT v FROM settings WHERE k = 'cbt_wipe'").first();
+  const rows = (await DB.prepare(`SELECT json_extract(g.data, '$.cbt_wiped') AS w, json_extract(g.data, '$.gold') AS gold,
+      json_extract(g.data, '$.bank_g') AS bank_g, json_extract(g.data, '$.vip') AS vip, json_array_length(g.data, '$.paid') AS paid
+      FROM gstate g JOIN accounts a ON a.id = g.account WHERE a.created < ?`).bind(OBT_OPEN).all()).results || [];
+  const todo = rows.filter(r => !r.w);
+  let last = null;
+  try { last = done ? JSON.parse(done.v) : null; } catch (e) { last = null; }
+  return { word: WIPE_WORD, last, accounts: todo.length, already: rows.length - todo.length,
+    gold: todo.reduce((a, r) => a + (Number(r.gold) || 0) + (Number(r.bank_g) || 0), 0),
+    vip: todo.filter(r => Number(r.vip) === 1).length, paid: todo.reduce((a, r) => a + (Number(r.paid) || 0), 0) };
+}
+async function wipeAdmin(req, env, acc) {
+  const DB = env.DB;
+  const b = await req.json().catch(() => ({}));
+  if (!(await maintNow(env)).closed) return json({ error: 'open', msg: 'ปิดเซิร์ฟก่อน ระหว่างล้างต้องไม่มีผู้เล่นอยู่ในเกม' }, 409);
+  if (String(b.confirm || '').trim() !== WIPE_WORD) return json({ error: 'confirm', msg: 'พิมพ์ "' + WIPE_WORD + '" ให้ตรงก่อน' }, 400);
+  const now = Date.now();
+  await DB.batch([
+    DB.prepare(`INSERT OR IGNORE INTO gstate_cbt (account, ver, data, updated, at)
+      SELECT g.account, g.ver, g.data, g.updated, ? FROM gstate g JOIN accounts a ON a.id = g.account WHERE a.created < ?`).bind(now, OBT_OPEN),
+    DB.prepare(`INSERT OR IGNORE INTO bank_log_cbt (op, account, kind, coins, gold, fee_coins, fee_gold, at, posted, applied)
+      SELECT op, account, kind, coins, gold, fee_coins, fee_gold, at, posted, applied FROM bank_log WHERE at < ?`).bind(OBT_OPEN),
+  ]);
+  const rows = (await DB.prepare(`SELECT g.account, g.ver, g.data FROM gstate g JOIN accounts a ON a.id = g.account
+      WHERE a.created < ? AND json_extract(g.data, '$.cbt_wiped') IS NULL`).bind(OBT_OPEN).all()).results || [];
+  let n = 0, busy = 0;
+  for (let i = 0; i < rows.length; i += 25) {
+    const res = await DB.batch(rows.slice(i, i + 25).map(r =>
+      DB.prepare('UPDATE gstate SET ver = ver + 1, data = ?, updated = ? WHERE account = ? AND ver = ?')
+        .bind(JSON.stringify(E.wipeCbt(JSON.parse(r.data), now)), now, r.account, r.ver)));
+    for (const x of res) { if (changes(x) === 1) n++; else busy++; }
+  }
+  const before = (await wipeInfo(env)).last;
+  await DB.batch([
+    // coins only: a row that moved gold stays with the gold it explains
+    DB.prepare('DELETE FROM bank_log WHERE at < ? AND gold = 0 AND fee_gold = 0 AND account IN (SELECT id FROM accounts WHERE created < ?)').bind(OBT_OPEN, OBT_OPEN),
+    DB.prepare('DELETE FROM flike WHERE at < ?').bind(OBT_OPEN),
+    DB.prepare("INSERT INTO settings (k, v) VALUES ('cbt_wipe', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v")
+      .bind(JSON.stringify({ at: now, by: acc.id, n: n + ((before && before.n) || 0) })),
+  ]);
+  await addLog(env, 'news', 'ล้างข้อมูล CBT ' + n + ' บัญชี' + (busy ? ' (ค้าง ' + busy + ' บัญชี กดอีกครั้ง)' : ''), '', acc.id, null);
+  return json({ ok: true, n, busy, wipe: await wipeInfo(env) });
+}
+
 // a Google sign-in whose address was invited: the account joins the whitelist
 async function claimInvite(env, accId, wl) {
   if (!wl) return;
@@ -774,6 +867,8 @@ async function adminApi(req, env, url, acc) {
   if (p === '/api/admin/thunder') return thunderAdmin(req, env, acc);
   if (p === '/api/admin/clothes') return clothesAdmin(req, env, acc);
   if (p === '/api/admin/topup') return topupAdmin(req, env, acc);
+  if (p === '/api/admin/maint') return maintAdmin(req, env, acc);
+  if (p === '/api/admin/wipe' && req.method === 'POST') return wipeAdmin(req, env, acc);
   if (p === '/api/admin/overview') {
     const t0 = Date.now();
     const one = async (sql, ...b) => (await DB.prepare(sql).bind(...b).first()) || {};
@@ -1345,7 +1440,8 @@ async function api(req, env, url) {
   if (p === '/api/health') return json({ ok: true, game: 'citylife', google: !!env.GOOGLE_CLIENT_ID });
   // the clothes as the team set them (tier, where sold, price): the game's shops show these
   if (p === '/api/clothes' && req.method === 'GET') { const cc = await clothesCfg(env); return json({ v: cc.v, over: cc.over }); }
-  if (p === '/api/config') return json({ google_client_id: env.GOOGLE_CLIENT_ID || '', gate: await gateOn(env), apply: await applyOpen(env) });
+  if (p === '/api/config') return json({ google_client_id: env.GOOGLE_CLIENT_ID || '', gate: await gateOn(env), apply: await applyOpen(env),
+    maint: maintSay(await maintNow(env)) });
 
   if (p === '/api/auth/google' && req.method === 'POST') {
     const body = await req.json().catch(() => ({}));
@@ -1403,6 +1499,8 @@ async function api(req, env, url) {
     if (!acc.dev) return json({ error: 'not_dev' }, 403);
     return adminApi(req, env, url, acc);
   }
+  // the server is closed: the team only (403, so the game does not send it again)
+  if (acc.maint.closed && !acc.dev) return json({ error: 'maint', ...maintSay(acc.maint) }, 403);
   // closed beta: apply with the Google account you are signed in with (one tap, no form)
   if (p === '/api/cbt/apply' && req.method === 'POST') {
     if (acc.allowed || acc.waiting) return json({ ok: true, approved: true, waiting: acc.waiting, open_at: acc.open_at });

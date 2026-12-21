@@ -73,6 +73,7 @@ async function load() {
   if (tab === 'logs') await loadLogs();
   if (tab === 'chat') await loadChat();
   if (tab === 'wl') await loadWl();
+  if (tab === 'obt') await loadObt();
   if (tab === 'topup') await Promise.all([loadThunder(), loadTopup()]);
   if (tab === 'clothes' && !clo) await loadClothes();
 }
@@ -102,6 +103,35 @@ async function loadWl() {
     <td><button class="btn tiny" data-app-ok="${a.account}">อนุมัติ</button> <button class="btn ghost tiny" data-app-no="${a.account}">ไม่อนุมัติ</button></td></tr>`).join('') || '<tr><td colspan="5" class="small">ยังไม่มีผู้สมัครใหม่</td></tr>';
   $('#wl-inv').innerHTML = d.invites.map(i => `<span class="tag pink">${esc(i.note || 'ไม่มีบันทึก')} · ${ago(i.added)} <button class="btn ghost tiny" data-inv-del="${i.id}">ยกเลิก</button></span>`).join(' ') || 'ไม่มี';
 }
+// ---------------------------------------------------------------- server closed (ปิดเซิร์ฟ) and the CBT wipe
+const thai = t => new Date(t).toLocaleString('th-TH-u-ca-gregory', { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+let obt = null;
+async function loadObt() {
+  const d = await api('/api/admin/maint');
+  obt = d;
+  const state = d.closed ? 'ปิดอยู่' + (d.until ? ' เปิดเอง ' + thai(d.until) : ' จนกว่าจะกดเปิด') : 'เปิดอยู่';
+  $('#mt-state').className = 'pill ' + (d.closed ? 'warn' : 'good');
+  $('#mt-state').innerHTML = 'สถานะ <i>' + esc(state) + '</i>';
+  $('#mt-auto').textContent = { auto: 'ตอนนี้: ตามเวลาที่ตั้งไว้ ปิดเอง ' + thai(d.from) + ' เปิดเอง ' + thai(d.to) + ' (OBT)',
+    on: 'ตอนนี้: ทีมงานกดปิดไว้', off: 'ตอนนี้: ทีมงานกดเปิดไว้ (ไม่ปิดตามเวลาที่ตั้ง)' }[d.mode];
+  const w = d.wipe, tile = (label, val) => `<div class="tile"><div class="n">${val}</div><div class="l">${label}</div></div>`;
+  $('#wp-info').innerHTML = tile('บัญชีที่จะล้าง', num(w.accounts)) + tile('ล้างแล้ว', num(w.already)) + tile('โกลด์ที่จะเก็บไว้', num(w.gold))
+    + tile('บัตร VIP ที่จะเก็บไว้', num(w.vip)) + tile('ชุดโกลด์ที่จะเก็บไว้', num(w.paid));
+  $('#wp-state').className = 'pill ' + (w.last ? 'good' : '');
+  $('#wp-state').innerHTML = w.last ? 'ล้างแล้ว <i>' + esc(thai(w.last.at)) + ' (' + num(w.last.n) + ' บัญชี)</i>' : 'ยังไม่ได้ล้าง';
+  $('#wp-go').disabled = !d.closed || !w.accounts;
+  $('#wp-msg').textContent = !d.closed ? 'ต้องปิดเซิร์ฟก่อน' : !w.accounts ? 'ไม่มีบัญชีที่ต้องล้าง' : '';
+}
+async function obtPost(path, body) {
+  const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: JSON.stringify(body) });
+  return r.json().catch(() => ({}));
+}
+async function maintPost(body, okMsg) {
+  const d = await obtPost('/api/admin/maint', body);
+  toast(d.error ? (d.msg || 'ทำไม่สำเร็จ') : okMsg);
+  loadObt().catch(() => {});
+}
+
 async function wlPost(body, okMsg) {
   const r = await fetch('/api/admin/whitelist', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: JSON.stringify(body) });
   const d = await r.json().catch(() => ({}));
@@ -755,6 +785,27 @@ $('#wl-apps').onclick = e => {
 };
 $('#wl-table').onclick = e => { const id = e.target.dataset && e.target.dataset.wlDel; if (id && confirm('เอา #' + id + ' ออกจาก Whitelist?')) wlPost({ remove_id: id }, 'เอาออกแล้ว'); };
 $('#wl-inv').onclick = e => { const id = e.target.dataset && e.target.dataset.invDel; if (id) wlPost({ remove_invite: id }, 'ยกเลิกคำเชิญแล้ว'); };
+$('#mt-on').onclick = () => {
+  const v = $('#mt-until').value;            // the picker's time is read as Thai time (UTC+7), whatever this device says
+  const until = v ? Date.parse(v + ':00+07:00') : 0;
+  if (v && !(until > Date.now())) return toast('เวลาเปิดต้องเป็นเวลาข้างหน้า');
+  if (!confirm('ปิดเซิร์ฟตอนนี้เลยไหม? ผู้เล่นทุกคนจะเข้าเกมไม่ได้' + (until ? ' จนถึง ' + thai(until) : ' จนกว่าจะกดเปิด'))) return;
+  maintPost({ mode: 'on', until, msg: $('#mt-msg').value.trim() }, 'ปิดเซิร์ฟแล้ว');
+};
+$('#mt-off').onclick = () => { if (confirm('เปิดเซิร์ฟให้ทุกคนเข้าได้เลยไหม? (ไม่ปิดตามเวลาที่ตั้งไว้ด้วย)')) maintPost({ mode: 'off' }, 'เปิดเซิร์ฟแล้ว'); };
+$('#mt-auto-btn').onclick = () => maintPost({ mode: 'auto' }, 'ใช้เวลาที่ตั้งไว้แล้ว');
+$('#wp-go').onclick = async e => {
+  if (!obt) return;
+  const w = obt.wipe;
+  if ($('#wp-word').value.trim() !== w.word) return toast('พิมพ์ "' + w.word + '" ให้ตรงก่อน');
+  if (!confirm(`ล้างข้อมูล CBT ${num(w.accounts)} บัญชีเลยไหม?\nเก็บไว้: โกลด์ ${num(w.gold)} บัตร VIP ${num(w.vip)} ใบ ชุดที่ซื้อด้วยโกลด์ ${num(w.paid)} ชิ้น\nนอกนั้นล้างทั้งหมด (มีสำรองไว้ในฐานข้อมูล)`)) return;
+  e.target.disabled = true;
+  $('#wp-msg').textContent = 'กำลังล้าง...';
+  const d = await obtPost('/api/admin/wipe', { confirm: $('#wp-word').value.trim() });
+  toast(d.ok ? `ล้างแล้ว ${num(d.n)} บัญชี` + (d.busy ? ` ค้าง ${d.busy} บัญชี กดอีกครั้ง` : '') : (d.msg || 'ล้างไม่สำเร็จ'));
+  if (d.ok) $('#wp-word').value = '';
+  loadObt().catch(() => {});
+};
 $('#refresh').onclick = () => { if (tab === 'clothes') clo = null; return load().then(() => toast('อัปเดตแล้ว')).catch(() => {}); };
 // ---------------------------------------------------------------- install as an app
 // Android / PC Chrome and Edge: the browser's own install box (kept from its event for the button);

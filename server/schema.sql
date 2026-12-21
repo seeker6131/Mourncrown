@@ -123,4 +123,8 @@ CREATE TABLE IF NOT EXISTS topup_tries (id INTEGER PRIMARY KEY AUTOINCREMENT, at
   code TEXT NOT NULL, msg TEXT, ref TEXT, satang INTEGER, asked INTEGER NOT NULL DEFAULT 0);
 CREATE INDEX IF NOT EXISTS topup_tries_account ON topup_tries (account, at);
 CREATE INDEX IF NOT EXISTS topup_tries_img ON topup_tries (img, at);
-CREATE INDEX IF NOT EXISTS topup_tries_at ON topup_tries (at)
+CREATE INDEX IF NOT EXISTS topup_tries_at ON topup_tries (at);
+-- the closed beta as it was just before the wipe for the open beta (back office: ล้างข้อมูล CBT), one copy per account
+CREATE TABLE IF NOT EXISTS gstate_cbt (account INTEGER PRIMARY KEY, ver INTEGER NOT NULL, data TEXT NOT NULL, updated INTEGER NOT NULL, at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS bank_log_cbt (op TEXT PRIMARY KEY, account INTEGER NOT NULL, kind TEXT NOT NULL, coins INTEGER NOT NULL, gold INTEGER NOT NULL,
+  fee_coins INTEGER NOT NULL DEFAULT 0, fee_gold INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL, posted INTEGER NOT NULL DEFAULT 0, applied INTEGER NOT NULL DEFAULT 0);

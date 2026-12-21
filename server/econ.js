@@ -56,6 +56,26 @@ export function fresh(now, rnd = Math.random) {
   };
 }
 
+// ---------------------------------------------------------------- the open beta starts clean
+// Everything from the closed beta goes, except what real money bought: gold (in the wallet and the bank), the VIP
+// card and the pieces bought with gold (s.paid). The name, sex and citizen card number stay; the player goes through
+// the checkpoint again (look, free hair colour, the starter gift) like everyone new. The back office runs it once,
+// while the server is closed (worker.js wipeCbt); s.cbt_wiped marks a state already done.
+export function wipeCbt(s, now, rnd = Math.random) {
+  const n = fresh(now, rnd);
+  n.gold = Math.max(0, Math.floor(Number(s.gold) || 0));
+  n.bank_g = Math.max(0, Math.floor(Number(s.bank_g) || 0));
+  n.vip = !!s.vip;
+  n.paid = [...new Set((Array.isArray(s.paid) ? s.paid : []).filter(id => CLOTHES[id]))];
+  for (const id of n.paid) if (!n.owned.includes(id)) n.owned.push(id);
+  const old = s.player && typeof s.player === 'object' ? s.player : {};
+  const sex = old.sex === 'female' ? 'female' : 'male';
+  n.player = { ...n.player, sex, name: String(old.name || n.player.name), outfit: { ...D.default_outfit[sex] } };
+  if (s.citizen && s.citizen.no) n.citizen = { no: String(s.citizen.no), day: 1 };
+  n.cbt_wiped = now;
+  return n;
+}
+
 // ---------------------------------------------------------------- the roadmap
 // a system of a later update is refused until its day, whatever the game asks: the closed beta has no lottery.
 // econ_data.js opens: unix seconds, 0 = its update is not out yet; a system not listed is always open.
@@ -427,6 +447,8 @@ export function act(s, op, a, ctx) {
       if (c.cur === 'gold' && !s.vip) return no('vip', 'ชุดนี้ขายในย่าน VIP ต้องมีบัตร VIP ก่อน');
       if (!pay(s, c.cur, c.amount)) return no(c.cur, c.cur === 'coins' ? 'เหรียญไม่พอ' : 'โกลด์ไม่พอ เติมโกลด์ก่อนนะ');
       s.owned.push(id);
+      // bought with real money: kept when the closed beta is wiped (wipeCbt), whatever the piece costs later
+      if (c.cur === 'gold') (s.paid = s.paid || []).push(id);
       guideMark(s, 'clothes');
       return { ok: true };
     }
