@@ -595,3 +595,45 @@ make_item ชิ้นละ 6 gens (use_palette false), dress_animation ตา�
 - ลองแล้วไม่ใช้: pixen 32x32 seed 2/5/9/14 "a small flat dark oval drop shadow ..." (ได้ตัวละคร/ฉากติดมา),
   pixflux 64x32 seed 1/7/21 "a flat solid dark grey oval drop shadow ..." (seed 21 วงรีเรียบไม่ไล่ระดับ, seed 7 มีจุดรอบๆ, seed 1 ภาพว่าง ไม่คิดเงิน),
   seed 3/11 ของ prompt ไล่ระดับ (สีเดียว ไม่มีวงไล่ระดับ)
+
+## กลางวัน / กลางคืน (ภาพกลางคืนของทุกโซน + แสงไฟ) — 2026-12-21
+- เครดิตก่อนเริ่ม $5.82 (รวมภาพถ้ำข้างล่าง) เหลือ $5.65 ภาพกลางคืนทั้งหมดประมาณ $0.33
+- ภาพกลางคืน 10 โซน `zones/zone_<z>_night.png` (ขนาดเท่าภาพกลางวัน 640x216, ลานกลางเมือง 1280x216) ไม่มีห้องกรง (ในร่ม)
+  - PixelLab MCP `edit_image_pixen` ทีละช่อง 216x216 ซ้อนกัน 4 ช่องต่อ 640 px (x 0, 141, 283, 424), ลาน 8 ช่อง, 1 gen ต่อช่อง
+    รวม 46 gens (40 ช่อง + ลองใหม่ 3 + ทดลองใจกลางเมืองรอบแรก 3) seed 5 ทุกช่อง ยกเว้นที่บอกไว้
+  - พรอมต์ "the same scene at night: deep navy blue night sky with a few small stars, everything darker and bluish in moonlight,
+    warm yellow light glowing in every window and shop window, lanterns and lamps lit with a warm glow, keep every building,
+    sign, tree and shape exactly where it is"
+  - ต้นฉบับทุกช่องเก็บที่ `assets/sprites/_src_pixen/night/<z>_t<i>.png` ต่อเป็นภาพด้วย `tools/night_stitch.py`
+    (ปรับสีแต่ละช่องให้เข้ากับช่องก่อนหน้าตรงที่ซ้อนกัน แล้วตัดต่อตรงแนวที่ต่างกันน้อยที่สุด ไม่ได้วาดเพิ่ม)
+  - เหมือง ช่องสุดท้าย seed 5 ฟ้าสีอ่อนกว่าช่องอื่น → เจนใหม่ seed 9 (ใช้)
+  - ด่าน ตม. ช่องสุดท้าย seed 5 และ seed 9 ทำตึกขาวเป็นสีเทาสว่าง (ไม่เปิดไฟ) ขณะที่ช่องข้างๆ เปิดไฟ → ย้ายช่องที่ 3 ไปที่ x 344
+    ให้ตึกขาวอยู่ในช่องเดียว (seed 5, ใช้) ช่องสุดท้ายใช้ seed 9 ตัดต่อตรงช่องว่างขวาตึก
+  - ทดลองรอบแรก (ไม่ใช้): ใจกลางเมือง 3 ช่องไม่ซ้อนกัน (x 0, 212, 424) เห็นรอยต่อชัด
+- แสงไฟ `fx/fx_glow.png` 24x24 และแอ่งแสงบนพื้น `fx/fx_lightpool.png` 40x12 (ต้นฉบับ `_src_pixen/night/glow_src.png`, `lightpool_src.png`)
+  - `create_image_pixflux` no_background outline "lineless" shading "detailed shading" detail "low detail"
+  - แสง 64x64 seed 11 (ใช้) "a soft round warm yellow lamp light glow, smooth gradient from bright pale yellow centre to faint orange edges, concentric rings of light, nothing else"
+  - แอ่งแสง 64x32 seed 11 (ใช้) "a soft warm yellow oval pool of lamplight on the ground seen from above, smooth gradient from bright centre to faint edges, concentric rings, wide flat ellipse filling the canvas, nothing else"
+  - ตัดขอบแล้วย่อแบบ nearest ทำวงสีที่เจนมา 3 วงเป็นความโปร่ง 3 ระดับ (นอก 30% กลาง 60% ใน 95%) เกมวาดแบบบวกแสง
+  - ลองแล้วไม่ใช้: แสง seed 23 (สีเหลืองจัด 6 สี ไล่วงไม่เป็นระเบียบ), แอ่งแสง seed 27 (ขอบน้ำตาลเข้ม)
+- ตำแหน่งตะเกียง/เสาไฟในภาพกลางคืนเลือกด้วยตาจากภาพ (`tools/night_lights.py` ตาราง LAMPS) และหัวเสาไฟแถวหน้า (FORE_LAMPS)
+  สีพื้นตอนกลางคืนคำนวณจากภาพที่เจน (ขอบบนของพื้นให้มืดเท่าทางเท้าในภาพกลางคืน) → `assets/night_lights.json`
+- เอฟเฟกต์ที่เป็น shader บนภาพที่เจน ไม่ได้วาดใหม่: หน้าต่าง/ตะเกียงสีอุ่นในภาพกลางคืนสว่างหรี่เบาๆ (`night_lights.gdshader`),
+  แก้วตะเกียงของเสาไฟแถวหน้าคงสีเดิมตอนกลางคืน (`night_street.gdshader`)
+
+## เหมืองในถ้ำ (เจนไว้แล้ว ยังไม่ได้ใส่ในเกม) — 2026-12-21
+ต้นฉบับเก็บที่ `assets/sprites/_src_pixen/cave/` (PixelLab MCP `create_image_pixen`, 1 gen ต่อภาพ)
+- ฉากในถ้ำ 640x216 seed 3 และ seed 8 "flat 2D front view side-scrolling game background, inside a deep underground mine cave:
+  dark brown and grey rocky cave walls, sturdy wooden support beams and planks holding up the rocky ceiling, warm hanging oil
+  lanterns glowing on the beams, glittering veins of gold, silver and blue gems in the rock walls, a rail track along the back
+  with a small mine cart full of ore, wooden crates and a ladder, cozy cute pixel art, warm lantern light, no text, no letters,
+  no people" (จะใช้ seed 8)
+- พื้นถ้ำ 640x148 seed 3 และ seed 8 "flat 2D side-scrolling game ground strip seen from the front at a slight top-down angle,
+  the dusty dark brown rocky floor of an underground mine cave with small pebbles, gravel and a few flat stones, dim warm
+  lantern light, evenly repeating texture across the whole width, no objects, no rails, no plants, no text" (จะใช้ seed 3;
+  seed 8 มีแถวกำแพงหินด้านบนทับที่เดิน)
+- ก้อนหินแร่ 48x48 no_background seed 4 ทั้ง 7 ชนิด `rock_<ชนิด>.png`: "a single large rough rock boulder to mine, <ชนิด>,
+  sitting on the ground, cute cozy pixel art game sprite, side view, nothing else" ชนิด: plain grey stone / grey stone with big
+  black coal lumps / ... orange copper ore chunks / ... rusty reddish brown iron ore chunks / ... shiny white silver ore veins /
+  ... shiny yellow gold nuggets / ... sparkling light blue diamond crystals
+- ลองแล้วไม่ใช้: ก้อนหิน 32x32 seed 4 สองรอบ (รอบแรกมีหญ้าเขียวที่ฐาน, รอบสองใส่ "no grass" แล้วยังมีดิน/หญ้าที่ฐาน) 14 gens

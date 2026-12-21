@@ -103,6 +103,7 @@ const RIM_LAYERS := ["back_b", "base", "bottom", "shoes", "top", "hair", "glasse
 var _rim: Node2D
 var _rim_sprites := {}
 static var _rim_mats := {}      # one material per aura colour, shared by everyone wearing it
+var _light := Color.WHITE       # the light of the street on the body (night: darker and bluer, see DayNight.PEOPLE)
 
 func _ready() -> void:
 	# a soft oval on the ground under the feet (generated art, drawn see-through): added first, under everything
@@ -129,6 +130,7 @@ func _ready() -> void:
 		_rim.add_child(r)
 		_rim_sprites[l] = r
 	_body = Node2D.new()
+	_body.modulate = _light
 	add_child(_body)
 	for l in LAYERS:
 		var s := Sprite2D.new()
@@ -457,6 +459,13 @@ func _process(delta: float) -> void:
 	if walking or action != "":
 		_anim_t += delta
 		_update_frames()
+
+## the light of the street on this person: only the body takes it; the name, chat bubbles, the aura and its glow
+## around the outline stay as they are, so people and their names are always easy to see at night
+func set_light(c: Color) -> void:
+	_light = c
+	if _body:
+		_body.modulate = c
 
 ## keep a face effect on until told otherwise ("" takes it off): the pictures in the emote window
 func hold_fx(kind: String) -> void:

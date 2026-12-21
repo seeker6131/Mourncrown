@@ -154,6 +154,14 @@ var peers := {}             # online players in this zone: id -> Avatar
 var _peer_target := {}      # id -> Vector2 they are walking to
 var _net_cd := 0.0
 var _ambulance: Sprite2D
+# day and night (DayNight): the zone's night picture fades in over the day one on the player's own clock
+var _night := {}                # DayNight.zone(zone): {} in a zone with no night (indoors)
+var _day_sprite: Sprite2D       # the zone's main picture
+var _night_sprite: Sprite2D     # its night twin, in the same layer, over it
+var _night_fx := []             # lamp glows and pools of light: [sprite, phase, alpha at full night]
+var _night_n := -1.0            # how dark the street was last coloured for (-1: colour it now)
+var _night_w := 0.0             # the sunset warmth then
+var _night_t := 0.0
 
 func _ready() -> void:
 	bg = Node2D.new()
@@ -165,6 +173,10 @@ func _ready() -> void:
 	add_child(world)
 	front = Node2D.new()
 	add_child(front)
+	# anything put in the street takes the light of the moment as it arrives (people walking in at night);
+	# deferred: once whoever added it has set it up (its meta, its own material) and its _ready has run
+	for layer: Node in [bg, floor_layer, world, front]:
+		layer.child_entered_tree.connect(_light_node, CONNECT_DEFERRED)
 	cam = Camera2D.new()
 	cam.limit_left = 0
 	cam.limit_right = world_w
@@ -372,6 +384,10 @@ func _build_zone(z: String, side := 0) -> void:
 	if mid:
 		_add_layer(mid, Vector2(0.6, 1.0), GROUND_TOP + 4)
 	_add_layer(Catalog.tex(S + d.main), Vector2(1, 1), GROUND_TOP + 4)
+	var main_layer: Node = bg.get_child(bg.get_child_count() - 1)
+	main_layer.set_meta("night_main", true)
+	_day_sprite = main_layer.get_child(0)
+	_build_night(z)
 	if z == "fishing":
 		_add_fish_jumper()
 		_add_sea_waves()
@@ -392,6 +408,15 @@ func _build_zone(z: String, side := 0) -> void:
 	var fore := Catalog.tex(S + "zones/zone_%s_fore.png" % z)
 	if fore and d.has("fore_y"):
 		_add_layer(fore, Vector2(1, 1), d.fore_y, front)
+		var fs: Sprite2D = front.get_child(front.get_child_count() - 1).get_child(0)
+		var fm := ShaderMaterial.new()
+		fm.shader = load("res://assets/shaders/night_street.gdshader")      # its lamps stay lit at night
+		fm.set_shader_parameter("px_w", float(fore.get_width()))
+		fm.set_shader_parameter("px_h", float(fore.get_height()))
+		var fl: Array = DayNight.zone(z).get("fore_lamps", [])
+		for i in mini(fl.size(), 2):
+			fm.set_shader_parameter(["lamp_a", "lamp_b"][i], Vector2(float(fl[i][0]), float(fl[i][1])))
+		fs.material = fm
 
 	if z == "farm":
 		_build_farm()
@@ -629,6 +654,132 @@ func _add_layer(t: Texture2D, scroll: Vector2, bottom_y: int, parent: Node = nul
 	p.add_child(s)
 	(parent if parent else bg).add_child(p)
 
+# ================================================================ day and night (DayNight)
+
+## the zone's night picture in the main layer over the day one, a glow over each lamp in it and a pool of light
+## on the pavement in front; all hidden by day
+func _build_night(z: String) -> void:
+	_night = DayNight.zone(z)
+	_night_sprite = null
+	_night_fx.clear()
+	_night_n = -1.0
+	if _night.is_empty() or _day_sprite == null:
+		return
+	var nt := Catalog.tex(S + "zones/zone_%s_night.png" % z)
+	_night_sprite = Sprite2D.new()
+	_night_sprite.texture = nt
+	_night_sprite.centered = false
+	_night_sprite.position = _day_sprite.position
+	_night_sprite.visible = false
+	var m := ShaderMaterial.new()
+	m.shader = load("res://assets/shaders/night_lights.gdshader")
+	m.set_shader_parameter("px_w", float(nt.get_width()))
+	m.set_shader_parameter("px_h", float(nt.get_height()))
+	_night_sprite.material = m
+	_day_sprite.get_parent().add_child(_night_sprite)
+	var add := CanvasItemMaterial.new()
+	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	var top := _day_sprite.position.y
+	for l in _night.lamps:
+		var g := Sprite2D.new()
+		g.texture = Catalog.tex(S + "fx/fx_glow.png")
+		g.modulate = DayNight.LAMP
+		g.material = add
+		g.position = Vector2(float(l[0]), top + float(l[1]))
+		g.visible = false
+		g.set_meta("night_fx", true)
+		bg.add_child(g)
+		_night_fx.append([g, randf() * TAU, DayNight.GLOW_ALPHA])
+		if float(l[1]) < 110.0:
+			continue          # a light high up a wall lights no pavement
+		var p := Sprite2D.new()
+		p.texture = Catalog.tex(S + "fx/fx_lightpool.png")
+		p.modulate = DayNight.LAMP
+		p.material = add
+		p.position = Vector2(float(l[0]), GROUND_TOP + 7)
+		p.visible = false
+		p.set_meta("night_fx", true)
+		floor_layer.add_child(p)
+		_night_fx.append([p, randf() * TAU, DayNight.POOL_ALPHA])
+	# the lamp posts in the foreground row: a glow over the head (in front, over the post) and light at its foot
+	var fy: float = float(ZONES[z].get("fore_y", 0)) - 150.0
+	for l in _night.get("fore_lamps", []) if ZONES[z].has("fore_y") else []:
+		var g := Sprite2D.new()
+		g.texture = Catalog.tex(S + "fx/fx_glow.png")
+		g.modulate = DayNight.LAMP
+		g.material = add
+		g.position = Vector2(float(l[0]), fy + float(l[1]))
+		g.visible = false
+		g.z_index = 1                # over the foreground row (added after this)
+		g.set_meta("night_fx", true)
+		front.add_child(g)
+		_night_fx.append([g, randf() * TAU, DayNight.FORE_GLOW_ALPHA])
+		var p := Sprite2D.new()
+		p.texture = Catalog.tex(S + "fx/fx_lightpool.png")
+		p.modulate = DayNight.LAMP
+		p.material = add
+		p.position = Vector2(float(l[0]), fy + 146.0)
+		p.visible = false
+		p.set_meta("night_fx", true)
+		floor_layer.add_child(p)
+		_night_fx.append([p, randf() * TAU, DayNight.POOL_ALPHA])
+
+## how dark it is in the zone now (0 day .. 1 night; always 0 indoors)
+func night_amount() -> float:
+	return 0.0 if _night.is_empty() else DayNight.amount(Game.minutes)
+
+## every frame: the glows breathe; the street is coloured again only when the light has changed
+func _update_night(delta: float) -> void:
+	var n := night_amount()
+	var w := 0.0 if _night.is_empty() else DayNight.warmth(Game.minutes)
+	_night_t += delta
+	for f in _night_fx:
+		var s: Sprite2D = f[0]
+		s.visible = n > 0.01
+		if s.visible:
+			s.modulate.a = n * float(f[2]) * (0.8 + 0.2 * sin(_night_t * 1.6 + float(f[1])))
+	if _night_n >= 0.0 and absf(n - _night_n) < 0.004 and absf(w - _night_w) < 0.004:
+		return
+	_night_n = n
+	_night_w = w
+	var sky := Color(ZONES[zone].sky)
+	if not _night.is_empty():
+		sky = sky.lerp(DayNight.SUNSET * sky, w * 0.5).lerp(_night.sky, n)
+	RenderingServer.set_default_clear_color(sky)
+	if is_instance_valid(_day_sprite):
+		_day_sprite.modulate = Color.WHITE.lerp(DayNight.SUNSET, w * 0.55)
+	if is_instance_valid(_night_sprite):
+		_night_sprite.visible = n > 0.0
+		_night_sprite.modulate.a = n
+	for layer: Node in [bg, floor_layer, world, front]:
+		for c in layer.get_children():
+			_light_node(c)
+
+## the light of the moment on one thing in the street: people barely darkened (always easy to see), things in the
+## street a little more, the street itself (ground, the kerb row in front, the sea) as dark as the night picture
+## made its pavement. The main picture, the glows and the exit arrows are left alone.
+func _light_node(c: Node) -> void:
+	if not is_instance_valid(c) or not c is CanvasItem or c.is_queued_for_deletion():
+		return
+	if c.has_meta("night_fx") or c.has_meta("night_main") or c.has_meta("exit_arrow"):
+		return
+	var n := maxf(_night_n, 0.0)
+	var w := _night_w
+	if c is Avatar:
+		(c as Avatar).set_light(Color.WHITE.lerp(DayNight.SUNSET, w * 0.3).lerp(DayNight.PEOPLE, n))
+		return
+	var col: Color
+	if _night.is_empty():
+		col = Color.WHITE
+	elif c.get_parent() == world or c.get_parent() == floor_layer:     # crops, animals, plots, trash to pick up
+		col = Color.WHITE.lerp(DayNight.SUNSET, w * 0.4).lerp(DayNight.THINGS, n)
+	elif c.has_meta("spot"):
+		col = Color.WHITE.lerp(DayNight.SIGNS, n)
+	else:
+		col = DayNight.street(n, w, _night.tint)
+	var ci := c as CanvasItem
+	ci.modulate = Color(col.r, col.g, col.b, ci.modulate.a)
+
 ## a small sign over every shop / place, so you can see from afar what each building is for;
 ## it bobs gently and grows a little while you stand in front of it
 var _signs := []
@@ -786,6 +937,7 @@ func _update_animals(delta: float) -> void:
 # ================================================================ update
 
 func _physics_process(delta: float) -> void:
+	_update_night(delta)
 	_update_player(delta)
 	_update_npcs(delta)
 	if zone == "farm":

@@ -4,6 +4,10 @@ shader_type canvas_item;
 uniform float px_w = 640.0;
 uniform float px_h = 53.0;
 uniform float speed = 1.6;
+varying vec4 tint;      // the sprite's modulate (the night darkens the sea too)
+void vertex() {
+	tint = COLOR;
+}
 void fragment() {
 	float row = floor(UV.y * px_h / 2.0);
 	float depth = UV.y;                                   // deeper rows (nearer to the viewer) swing more
@@ -11,5 +15,5 @@ void fragment() {
 	float off = round(s * (0.6 + 1.6 * depth)) / px_w;
 	vec4 c = texture(TEXTURE, UV + vec2(off, 0.0));
 	vec4 me = texture(TEXTURE, UV);
-	COLOR = (c.a < 0.5 || me.a < 0.5) ? me : c;
+	COLOR = ((c.a < 0.5 || me.a < 0.5) ? me : c) * tint;
 }
