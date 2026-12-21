@@ -114,6 +114,14 @@ func _run() -> void:
 	ok(not sh.visible, "lying fainted: no shadow")
 	b.fainted = false
 	ok(sh.visible, "up again: the shadow is back")
+	# a hair colour picked at the salon does not dye the luxury hairstyles (their flame tips, silver, streaks stay)
+	ob["hair"] = "hair_hellfire"
+	b.setup("male", ob, "", Catalog.HAIR_TINTS[3])
+	var hm: ShaderMaterial = b._sprites["hair"].material
+	ok(float(hm.get_shader_parameter("amount")) == 0.0, "a dyed player in the hellfire hair: drawn in its own colours")
+	ob["hair"] = "hair_messy_brown"
+	b.setup("male", ob, "", Catalog.HAIR_TINTS[3])
+	ok(float(hm.get_shader_parameter("amount")) == 1.0, "an ordinary hairstyle still takes the dye")
 	# a picture of the character in a panel: spread wings fit the boutique stage, the wardrobe and the emote cards
 	ok(b.span() == b.BODY_SPAN and b.fit_scale(104) == 2.0, "a cape: drawn at 2x (span %d)" % b.span())
 	ob["back"] = "wings_shadow_dragon"

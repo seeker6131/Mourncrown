@@ -75,6 +75,9 @@ const NPC_SKIP := ["hair_silver_long", "hat_halo_crown", "top_holy_paladin", "wi
 	"hat_moon_tiara", "top_moon_goddess", "wings_moon_butterfly", "hair_hellfire", "hat_demon_horns", "top_demon_lord",
 	"wings_shadow_dragon", "hair_vampire_raven", "hat_blood_tiara", "top_vampire_queen", "wings_bat_queen",
 	"top_xmas_santa", "bottom_xmas_santa", "hat_xmas_santa", "top_xmas_dress", "bottom_xmas_skirt", "hat_xmas_beret"]
+## hairstyles drawn in their own colours (flame tips, silver, lavender, red streaks): a hair colour picked at the salon
+## does not dye them, or the design would be lost
+const OWN_COLOUR_HAIR := ["hair_hellfire", "hair_silver_long", "hair_starlight_wave", "hair_vampire_raven"]
 
 const STARTER := {
 	"male": {"hair": ["hair_messy_brown", "hair_bowlcut", "hair_slick_black", "hair_spiky_blonde"], "top": ["top_tshirt_white", "top_hoodie_yellow", "top_flannel_red"]},

@@ -23,7 +23,7 @@ func _ready() -> void:
 					img.decompress()
 				img.convert(Image.FORMAT_RGBA8)
 				# a hairstyle is drawn in a neutral grey and coloured as worn: shown here in a plain brown
-				if slot == "hair":
+				if slot == "hair" and not id in Catalog.OWN_COLOUR_HAIR:
 					var base := Avatar.base_light(id)
 					for y in img.get_height():
 						for x in img.get_width():

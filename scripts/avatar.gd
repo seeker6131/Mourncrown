@@ -205,7 +205,8 @@ func refresh() -> void:
 			_apply(_sprites[slot], t, flip, Catalog.frame.get(item, BODY_FRAME))
 	# the top colour belongs to the starter tops (chosen at the checkpoint); shop tops keep their own colours
 	var tt := top_tint if outfit.get("top", "") in Catalog.STARTER.get(sex, {}).get("top", []) else Color.WHITE
-	for pair in [["hair", hair_tint], ["top", tt]]:
+	var ht := Color.WHITE if outfit.get("hair", "") in Catalog.OWN_COLOUR_HAIR else hair_tint
+	for pair in [["hair", ht], ["top", tt]]:
 		var m: ShaderMaterial = _sprites[pair[0]].material
 		var piece: String = outfit.get(pair[0], "")
 		var on: bool = pair[1] != Color.WHITE and piece != ""
