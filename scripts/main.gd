@@ -29,6 +29,7 @@ const LINES := {
 	"jail": ["อดทนนะ เดี๋ยวก็ได้ออก", "ทะเลาะบ่อยเลยโดนจับ", "สำนึกแล้วครับ"],
 	"immigration": ["ยินดีต้อนรับนะ", "มาใหม่เหรอ", "ไปตกปลาก่อนเลย ได้เงินไว", "ฟาร์มก็ดีนะ ปลูกผักขาย"],
 	"mine": ["ขุดเจอทองคำแล้ว!", "อีเต้อพังอีกแล้ว", "หิวจัง ขุดมาทั้งวัน", "ใครเคยเจอเพชรบ้าง", "หินก้อนนี้แข็งมาก"],
+	"mine_cave": ["ระวังหัวนะ เพดานต่ำ", "ได้แร่เงินมาสองก้อนแล้ว", "หินก้อนนั้นแข็งชะมัด", "ตะเกียงตรงนี้สว่างดี", "ขุดอีกนิดแล้วไปขายกัน"],
 	"hospital": ["หัวปูดอีกแล้วเหรอ", "อย่าไปต่อยกับใครอีกนะ", "รอคิวหมออยู่", "หายไวๆ นะ"],
 	"plaza": ["มาเจอกันที่น้ำพุนะ", "ใครขึ้นเวทีบ้าง", "ชุดนี้สวยมั้ย", "นัดเพื่อนไว้ตรงนี้", "วันนี้คนเยอะจัง"],
 }
@@ -69,16 +70,20 @@ const ZONES := {
 	"plaza": {"name": "ลานกลางเมือง", "main": "zones/zone_plaza_main.png", "ground": "zones/zone_plaza_ground.png", "sky": "#74aae0", "far": false, "npcs": 8,
 		"walk_max": 312, "fore_y": 325, "w": 1280,
 		"spots": [[70, "bench", "โต๊ะนั่งเล่น"], [238, "bench", "โต๊ะนั่งเล่น"], [455, "bench", "นั่งริมน้ำพุ"], [756, "bench", "ดูเวที"], [890, "bakery", "ร้านขนมและของหวาน"], [1170, "restaurant", "ร้านอาหาร"]]},
-	# the mine at the far left of the city (opens with the open beta): two tunnels to dig in, the tools shop
+	# the mine at the far left of the city (opens with the open beta): two tunnels into the cave, the tools shop
 	"mine": {"name": "เหมืองแร่", "main": "zones/zone_mine_main.png", "ground": "zones/zone_mine_ground.png", "sky": "#79a7d8", "far": false, "npcs": 2,
 		"walk_max": 304,
-		"spots": [[76, "mine_dig", "อุโมงค์ขุดแร่"], [370, "mine_dig", "อุโมงค์ขุดแร่"], [470, "mine_shop", "ร้านอุปกรณ์เหมือง"]]},
+		"spots": [[76, "mine_dig", "เข้าถ้ำขุดแร่"], [370, "mine_dig", "เข้าถ้ำขุดแร่"], [470, "mine_shop", "ร้านอุปกรณ์เหมือง"]]},
+	# inside the mine: the rocks are dug here (in through either tunnel, out at the left end). Not on the map or the
+	# road: only the mine's tunnels lead in. Lit by its lanterns, day and night (DayNight.INDOOR)
+	"mine_cave": {"name": "ถ้ำเหมือง", "main": "zones/zone_mine_cave_main.png", "ground": "zones/zone_mine_cave_ground.png", "sky": "#1c1416", "far": false, "npcs": 1,
+		"walk_max": 304, "spots": []},
 }
 ## the generated sign shown over the place for each action (ui_sign_<id>); benches have none
 const SIGNS := {"shop_clothes": "clothes", "atm": "atm", "salon": "salon", "bakery": "bakery",
 	"icecream": "icecream", "restaurant": "restaurant", "lotto": "lotto", "ox": "ox", "bait_shop": "bait",
 	"farm_shop": "farmshop", "pen": "pen", "vip_shop": "vip", "house": "house", "bus": "bus", "doctor": "hospital",
-	"mine_dig": "mine", "mine_shop": "mineshop"}
+	"mine_dig": "mine", "mine_shop": "mineshop", "cave_rock": "mine"}
 ## where each bench spot's seat is in the scene art: [x of the seat, y of the seat's top]. Sitting puts the
 ## seated pose's thighs on it (they sit 13 px above the feet point), so nobody sits in the air in front of it
 const SEATS := {"park:590": [577, 199], "plaza:70": [86, 173], "plaza:238": [248, 173], "plaza:455": [455, 199], "plaza:756": [776, 179]}
@@ -106,12 +111,25 @@ func route() -> Array:
 const EDGE := 16              # px from the zone's end: walking into it goes on to the next zone
 const ARRIVE := 40            # px from the end you come in at (more than EDGE: turning round takes a step first)
 
-## the zone next door on that side (side -1 = left, 1 = right); "" past either end of the city
+## the zone next door on that side (side -1 = left, 1 = right); "" past either end of the city.
+## The cave's left end is the way out, back to the mine (in at its tunnel)
 func neighbour(z: String, side: int) -> String:
+	if z == "mine_cave":
+		return "mine" if side < 0 else ""
 	var r := route()
 	var i := r.find(z)
 	var j := i + side
 	return r[j] if i >= 0 and j >= 0 and j < r.size() else ""
+
+# the mine's cave: in through either tunnel of the mine (walk up into its mouth, or the button there), out at the
+# cave's left end. Six rocks stand on its floor (Game.mine_rocks(), each player's own, rolled by the server)
+const CAVE_DOORS := [78, 372]     # x of the two tunnel mouths in the mine
+const DOOR_ARROW_Y := 204         # the arrow over the rails at each mouth
+const DOOR_REACH := 24.0          # this close to a mouth (across), walking up at the back of the street: in
+const CAVE_ROCKS := [Vector2(150, 248), Vector2(232, 292), Vector2(318, 246), Vector2(404, 292), Vector2(488, 248), Vector2(572, 292)]
+const CAVE_STAND_DX := 30.0       # where you stand to swing at a rock: this far to its side, the pick lands on it
+const ROCK_BASE := {"stone": 47, "coal": 42, "copper": 42, "iron": 42, "silver": 44, "gold": 44, "gem": 47}   # lowest row of each rock picture
+const CAVE_REACH := 40.0          # this close to a rock's standing place: its button shows
 
 const MAP_ZONE := {"zone_downtown": "downtown", "zone_park": "park", "zone_fishing": "fishing", "zone_farm": "farm", "zone_vip": "vip", "zone_suburb": "suburb"}
 
@@ -140,6 +158,9 @@ var _brawl_clouds: Array[Node2D] = []    # fight dust clouds on screen now (clea
 var _pending_foe: Avatar   # walking over to fight this one
 var fishing := false
 var spot := []              # the spot the player stands next to: [x, action, label] or []
+var _cave_rocks: Array[Sprite2D] = []   # the rocks on the cave floor, one per Game.mine_rocks()
+var _pending_rock := -1     # walking over to swing at this rock
+var _door_armed := false    # walking up into a tunnel mouth takes you in (again once you have stepped away from it)
 
 var _plot_nodes := []       # [{soil, crop, pests, toxin, water}]
 var _animal_nodes := {}     # animal id -> Node2D
@@ -345,6 +366,7 @@ func _net_enter(z: String) -> void:
 		Net.join(z, _net_hi())
 
 func _build_zone(z: String, side := 0) -> void:
+	var from := zone
 	zone = z
 	zone_gen += 1
 	for c in _brawl_clouds:      # a fight between others still going in the zone left behind stays there
@@ -420,6 +442,10 @@ func _build_zone(z: String, side := 0) -> void:
 
 	if z == "farm":
 		_build_farm()
+	_cave_rocks.clear()
+	_pending_rock = -1
+	if z == "mine_cave":
+		_build_cave()
 	_trash.clear()
 	if serving and z == SERVICE_ZONE:
 		for i in maxi(1, Game.trash_needed()):
@@ -440,6 +466,10 @@ func _build_zone(z: String, side := 0) -> void:
 	# walked in from the next zone: at the end you came in from, still walking the same way, on the same line
 	var y := clampf(player.position.y, WALK_MIN_Y, walk_max)
 	player.position = Vector2(ARRIVE, y) if side > 0 else (Vector2(world_w - ARRIVE, y) if side < 0 else Vector2(330, 262))
+	if z == "mine" and from == "mine_cave":     # out of the cave: at the mouth of the tunnel, stepping out of it
+		player.position = Vector2(CAVE_DOORS[0], WALK_MIN_Y + 12)
+		player.set_motion("south", false)
+	_door_armed = false
 	_edge_armed = true
 	refresh_my_tag()
 	target = null
@@ -501,6 +531,30 @@ func _add_exit_arrows() -> void:
 		var tw := s.create_tween().set_loops()
 		tw.tween_property(s, "position:x", dx, 0.45).set_trans(Tween.TRANS_SINE)
 		tw.tween_property(s, "position:x", 0.0, 0.45).set_trans(Tween.TRANS_SINE)
+
+	if zone == "mine" and Game.zone_open("mine_cave"):
+		for x: int in CAVE_DOORS:
+			_add_door_arrow(x, ZONES.mine_cave.name)
+
+## the mine's tunnels lead into the cave: an arrow over the rails at each mouth points in (walk up into it),
+## with the cave's name on the pink plate above it, inside the dark of the tunnel
+func _add_door_arrow(x: float, text: String) -> void:
+	var a := Node2D.new()
+	a.set_meta("exit_arrow", true)
+	a.set_meta("to", "mine_cave")
+	a.position = Vector2(x, DOOR_ARROW_Y)
+	front.add_child(a)
+	var s := Sprite2D.new()
+	s.texture = Catalog.ui("ui_arrow_normal")
+	s.rotation = -PI / 2.0       # the generated arrow points right: turned to point up, into the tunnel
+	s.modulate.a = 0.9
+	a.add_child(s)
+	var plate := _sign_plate(text, "ui_nametag_pink_normal", "#a8304a", 9)
+	_place_plate(plate, x, 0.0, -38.0)
+	a.add_child(plate)
+	var tw := s.create_tween().set_loops()
+	tw.tween_property(s, "position:y", -4.0, 0.45).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(s, "position:y", 0.0, 0.45).set_trans(Tween.TRANS_SINE)
 
 ## where the sign at the left end of the street is on the screen (canvas pixels), or an empty rect if there is
 ## none: the chat log at the left keeps clear of it
@@ -1005,6 +1059,10 @@ func _check_spot() -> void:
 				best = sp
 	if zone == "fishing" and best.is_empty():
 		best = [0, "fish", "ตกปลา"]
+	var ri := rock_near()
+	if ri >= 0:           # in the cave, at a rock: its button names it and the swings it still takes
+		var rk: Array = Game.mine_rocks()[ri]
+		best = [CAVE_ROCKS[ri].x, "cave_rock", "ทุบ%s (อีก %d)" % [hud.ROCK_NAMES.get(str(rk[0]), str(rk[0])), maxi(int(rk[1]), 1)], "once", ri]
 	if best != spot:
 		spot = best
 		hud.on_spot_changed(spot)
@@ -1024,10 +1082,17 @@ func _update_player(delta: float) -> void:
 	if v != Vector2.ZERO:
 		target = null
 		_pending_foe = null
+		_pending_rock = -1
 	elif target != null:
 		var d: Vector2 = target - player.position
 		if d.length() < 2.0:
 			target = null
+			if _pending_rock >= 0:         # walked over to a tapped rock: swing at it
+				var ri := _pending_rock
+				_pending_rock = -1
+				player.set_motion(player.dir, false)
+				cave_swing(ri)
+				return
 			if _pending_foe:
 				var f := _pending_foe
 				_pending_foe = null
@@ -1056,11 +1121,28 @@ func _update_player(delta: float) -> void:
 				_edge_armed = false
 				target = null
 				travel(to, side)
+		# walk up into a tunnel mouth of the mine: into the cave
+		if zone == "mine" and v.y < 0.0 and _door_armed and not travelling and player.position.y <= WALK_MIN_Y + 1.0 \
+				and _door_dx() < DOOR_REACH:
+			_door_armed = false
+			enter_cave()
 	else:
 		player.set_motion(player.dir, false)
+	# stepped away from the tunnel mouth (down the street or along it): walking up into it goes in again
+	if not _door_armed and (player.position.y > WALK_MIN_Y + 20.0 or _door_dx() > DOOR_REACH + 4.0):
+		_door_armed = true
 	# stepped back from the edge (a trip that could not go, such as the VIP gate): walking into it tries again
 	if not _edge_armed and player.position.x > ARRIVE + 8 and player.position.x < world_w - ARRIVE - 8:
 		_edge_armed = true
+
+## how far across the player is from the nearest tunnel mouth of the mine (far away anywhere else)
+func _door_dx() -> float:
+	if zone != "mine":
+		return 9999.0
+	var best := 9999.0
+	for x: int in CAVE_DOORS:
+		best = minf(best, absf(player.position.x - x))
+	return best
 
 func _dir_of(v: Vector2) -> String:
 	if abs(v.x) >= abs(v.y) * 0.8:
@@ -1246,6 +1328,11 @@ func tap_at(screen_pos: Vector2) -> bool:
 		hud.open_person_menu(who)
 		return true
 	hud.close_person_menu()
+	if zone == "mine_cave":
+		var ri := _rock_at(p)
+		if ri >= 0:
+			_tap_rock(ri)
+			return true
 	if zone == "farm":
 		for i in Game.plots.size():
 			var pp := plot_pos(i)
@@ -1262,6 +1349,133 @@ func tap_at(screen_pos: Vector2) -> bool:
 				hud.open_animal(n.get_meta("data"))
 				return true
 	return false
+
+# ================================================================ the cave
+
+func enter_cave() -> void:
+	var why := travel_block("mine_cave")
+	if why != "":
+		if why != "-":
+			hud.show_toast(why)
+		return
+	travel("mine_cave", 1)          # in at the cave's left end, where the tunnel comes in
+
+func _build_cave() -> void:
+	for i in CAVE_ROCKS.size():
+		var r := Sprite2D.new()
+		r.centered = false
+		r.offset = Vector2(-24, -42)       # the rock's base on the floor at its position (y-sorted with people), see _cave_refresh
+		r.position = CAVE_ROCKS[i]
+		r.set_meta("rock", i)
+		world.add_child(r)
+		_cave_rocks.append(r)
+	_cave_refresh()
+	var gen := zone_gen
+	await Game.mine_open()              # online: the server's rocks, the first time
+	if gen == zone_gen:
+		_cave_refresh()
+
+## the rocks as they are in Game.mine (a broken one is already the new rock the server rolled)
+func _cave_refresh() -> void:
+	var rocks := Game.mine_rocks()
+	for i in _cave_rocks.size():
+		var r := _cave_rocks[i]
+		if not is_instance_valid(r):
+			continue
+		var kind: String = str(rocks[i][0]) if i < rocks.size() else ""
+		r.visible = kind != ""
+		if kind != "" and r.get_meta("kind", "") != kind:
+			r.set_meta("kind", kind)
+			r.texture = Catalog.tex(S + "mine/cave_rock_%s.png" % kind)
+			r.offset = Vector2(-24, 2 - int(ROCK_BASE.get(kind, 44)))
+	hud.update_cave_info()
+
+## where to stand to swing at rock i: on the side of it nearer to the player, facing it
+func rock_stand(i: int) -> Vector2:
+	var c: Vector2 = CAVE_ROCKS[i]
+	var side := 1.0 if player.position.x >= c.x else -1.0
+	return Vector2(c.x + side * CAVE_STAND_DX, clampf(c.y + 2.0, WALK_MIN_Y, walk_max))
+
+## the rock whose standing place the player is at (-1 if none)
+func rock_near() -> int:
+	if zone != "mine_cave":
+		return -1
+	var best := -1
+	var bd := CAVE_REACH
+	for i in mini(_cave_rocks.size(), Game.mine_rocks().size()):
+		var d := player.position.distance_to(rock_stand(i))
+		if d < bd:
+			bd = d
+			best = i
+	return best
+
+## one swing at rock i: face it, the pickaxe pose (everyone here sees it), the rock shakes; a broken rock gives its ore
+## and the server's new rock takes its place. Game.mine_hit decides everything that has a value
+var _rock_busy := {}
+func cave_swing(i: int) -> void:
+	if zone != "mine_cave" or i < 0 or i >= _cave_rocks.size() or _rock_busy.has(i) or Game.fainted:
+		return
+	var why := Game.mine_block()
+	if why != "":
+		hud.show_toast(why)
+		Sfx.play("error", -8.0)
+		hud.update_cave_info(why)
+		return
+	var rocks := Game.mine_rocks()
+	if i >= rocks.size() or int(rocks[i][1]) <= 0:
+		return
+	var breaking := int(rocks[i][1]) <= 1
+	if Game._mine_tokens() >= 1.0:      # the swing will count: show it now (a breaking one waits for the server)
+		player.set_motion("east" if CAVE_ROCKS[i].x > player.position.x else "west", false)
+		player.play_action("mine", 0.7)
+		Net.emote("mine")
+	if breaking:
+		_rock_busy[i] = true
+	var r: Dictionary = await Game.mine_hit(i)
+	_rock_busy.erase(i)
+	if zone != "mine_cave":
+		return
+	if not r.get("ok", false):
+		hud.update_cave_info("ค่อยๆ ทุบ วินาทีละครั้งนะ" if r.get("msg", "") == "busy" else "")
+		return
+	_shake_rock(i)
+	Sfx.play("punch3", -10.0)
+	var got := str(r.get("got", ""))
+	if got != "":
+		var rare := got == "ore_gem" or got == "ore_gold"
+		Sfx.play("reward" if rare else "harvest", -4.0)
+		hud.show_toast("ได้%s! (ขายได้ %d เหรียญ)" % [Game.item_name(got), int(Game.ITEMS[got].sell)])
+		if rare:
+			player.say("ได้%sแล้ว!" % Game.item_name(got))
+	_cave_refresh()
+	_check_spot()
+
+func _shake_rock(i: int) -> void:
+	var r := _cave_rocks[i]
+	if not is_instance_valid(r):
+		return
+	var home: Vector2 = CAVE_ROCKS[i]
+	var tw := r.create_tween()
+	tw.tween_property(r, "position", home + Vector2(1, 0), 0.04)
+	tw.tween_property(r, "position", home + Vector2(-1, 0), 0.06)
+	tw.tween_property(r, "position", home, 0.05)
+
+## a tap on a rock: walk over to it, then swing (a tap there again = another swing)
+func _rock_at(p: Vector2) -> int:
+	for i in _cave_rocks.size():
+		var r := _cave_rocks[i]
+		if is_instance_valid(r) and r.visible and Rect2(r.position + Vector2(-22, -40), Vector2(44, 42)).has_point(p):
+			return i
+	return -1
+
+func _tap_rock(i: int) -> void:
+	var at := rock_stand(i)
+	if player.position.distance_to(at) < 6.0:
+		cave_swing(i)
+		return
+	target = at
+	_pending_rock = i
+	_pending_foe = null
 
 # ================================================================ actions called from the HUD
 
@@ -1846,6 +2060,8 @@ func _on_peer_emo(id: String, k: String) -> void:
 		peers[id].play_action("wave", 1.4)
 	elif k == "sit":
 		peers[id].play_action("sit")
+	elif k == "mine":
+		peers[id].play_action("mine", 0.7)
 	else:
 		peers[id].show_fx(k)
 

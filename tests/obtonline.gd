@@ -86,7 +86,9 @@ func _run() -> void:
 	ok(Game.count("pickaxe") == 1 and Game.coins == 60000 - Game.ITEMS.pickaxe.buy, "a pickaxe bought from the server")
 	main.player.position = Vector2(76, 262)
 	await wait(0.4)
-	h.use_spot()
+	h.use_spot()                 # the tunnel: into the cave, its own zone on the server
+	await wait(1.2)
+	ok(main.zone == "mine_cave" and Net._ws_zone == "mine_cave", "through the tunnel into the cave, and in its zone on the server")
 	for i in 30:
 		if Game.mine_rocks().size() == Game.MINE_SLOTS:
 			break
@@ -94,7 +96,9 @@ func _run() -> void:
 	await wait(0.3)
 	var srv := await server_state()
 	ok(Game.mine_rocks().size() == Game.MINE_SLOTS and str(srv.get("mine", {}).get("r", [])) == str(Game.mine_rocks()),
-		"the tunnel's rocks are the server's: %s" % [Game.mine_rocks()])
+		"the cave's rocks are the server's: %s" % [Game.mine_rocks()])
+	ok(main._cave_rocks.size() == Game.MINE_SLOTS and main._cave_rocks.all(func(r): return r.get_meta("kind", "") != ""),
+		"the cave floor shows them")
 	await shot("tunnel")
 	# break rock 0, a swing a second
 	var kind := str(Game.mine_rocks()[0][0])
@@ -102,7 +106,7 @@ func _run() -> void:
 	var ore := "ore_" + kind
 	var had := Game.count(ore)
 	for k in need:
-		h._mine_swing(0)
+		main.cave_swing(0)
 		await wait(1.05)
 	await wait(0.6)
 	ok(Game.count(ore) == had + 1, "the %s rock broke after %d swings: the server's ore %s in the bag" % [kind, need, Game.item_name(ore)])
@@ -112,9 +116,9 @@ func _run() -> void:
 	ok(int(srv.mine.get("wear", 0)) == need and int(Game.mine.get("wear", 0)) == need, "the pickaxe wore %d swings on both" % need)
 	# a burst of taps on one rock, then a calm swing: the game never shows rocks the server does not have
 	for k in 6:
-		h._mine_swing(1)
+		main.cave_swing(1)
 	await wait(1.2)
-	h._mine_swing(2)
+	main.cave_swing(2)
 	await wait(1.5)
 	await synced()
 	srv = await server_state()

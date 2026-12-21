@@ -621,7 +621,7 @@ make_item ชิ้นละ 6 gens (use_palette false), dress_animation ตา�
 - เอฟเฟกต์ที่เป็น shader บนภาพที่เจน ไม่ได้วาดใหม่: หน้าต่าง/ตะเกียงสีอุ่นในภาพกลางคืนสว่างหรี่เบาๆ (`night_lights.gdshader`),
   แก้วตะเกียงของเสาไฟแถวหน้าคงสีเดิมตอนกลางคืน (`night_street.gdshader`)
 
-## เหมืองในถ้ำ (เจนไว้แล้ว ยังไม่ได้ใส่ในเกม) — 2026-12-21
+## เหมืองในถ้ำ — 2026-12-21 (ใส่ในเกมแล้ว: `zone_mine_cave_main.png` = cave_main_s8, `zone_mine_cave_ground.png` = cave_ground_s3)
 ต้นฉบับเก็บที่ `assets/sprites/_src_pixen/cave/` (PixelLab MCP `create_image_pixen`, 1 gen ต่อภาพ)
 - ฉากในถ้ำ 640x216 seed 3 และ seed 8 "flat 2D front view side-scrolling game background, inside a deep underground mine cave:
   dark brown and grey rocky cave walls, sturdy wooden support beams and planks holding up the rocky ceiling, warm hanging oil
@@ -632,8 +632,32 @@ make_item ชิ้นละ 6 gens (use_palette false), dress_animation ตา�
   the dusty dark brown rocky floor of an underground mine cave with small pebbles, gravel and a few flat stones, dim warm
   lantern light, evenly repeating texture across the whole width, no objects, no rails, no plants, no text" (จะใช้ seed 3;
   seed 8 มีแถวกำแพงหินด้านบนทับที่เดิน)
-- ก้อนหินแร่ 48x48 no_background seed 4 ทั้ง 7 ชนิด `rock_<ชนิด>.png`: "a single large rough rock boulder to mine, <ชนิด>,
+- ก้อนหินแร่ 48x48 no_background seed 4 ทั้ง 7 ชนิด: "a single large rough rock boulder to mine, <ชนิด>,
   sitting on the ground, cute cozy pixel art game sprite, side view, nothing else" ชนิด: plain grey stone / grey stone with big
   black coal lumps / ... orange copper ore chunks / ... rusty reddish brown iron ore chunks / ... shiny white silver ore veins /
   ... shiny yellow gold nuggets / ... sparkling light blue diamond crystals
+  **ไม่ใช้แล้ว**: ออกมาเหมือนตัวโกเลมมีตามีปาก (ผู้เล่นจะนึกว่าเป็นมอนสเตอร์) เจนใหม่ข้างล่าง
+- ก้อนหินแร่ชุดที่ใช้ (`_src_pixen/cave/rock_<ชนิด>.png` = `mine/cave_rock_<ชนิด>.png`) 48x48 no_background:
+  "a pile of rough mineral rocks to mine: <ชนิด>, an inanimate lifeless stone object, no face, no eyes, no mouth, not a creature,
+  not a golem, pixel art game sprite, side view, lying on the ground, nothing else"
+  ชนิด: stone "plain grey stone boulders" seed 11, coal "grey stone with big black coal lumps" seed 11,
+  copper "grey stone with orange copper ore chunks" seed 11, gem "grey stone with sparkling light blue diamond crystals" seed 11
+  เงิน/ทอง seed 11 ยังมีหน้า, เหล็ก seed 11 สีเหมือนทองแดง → เจนใหม่ด้วย "a low wide flat heap of rough mineral rocks ..." (ที่เหลือเหมือนเดิม)
+  silver "grey stone with shiny white silver ore veins" seed 23, gold "grey stone with shiny yellow gold nuggets" seed 23,
+  iron "dark bluish grey stone with dark metallic iron ore chunks and deep red rust streaks" seed 23
+  ลองแล้วไม่ใช้: stone/copper seed 5 (ทองแดงมีหม้อทองแดงแปลกๆ), silver/gold/iron seed 7 (ตัวคล้ายช้าง/คนมีสายรัด) รวม 17 gens
 - ลองแล้วไม่ใช้: ก้อนหิน 32x32 seed 4 สองรอบ (รอบแรกมีหญ้าเขียวที่ฐาน, รอบสองใส่ "no grass" แล้วยังมีดิน/หญ้าที่ฐาน) 14 gens
+
+## ท่าเหวี่ยงอีเต้อในถ้ำ (mine) — 2026-12-21
+- ท่าต้นทางจาก `edit_image_pixen` บนภาพตัวเปล่าหันซ้าย (1 gen ต่อภาพ): ท่าฟาดลง "down" และท่าง้างข้างหลัง "up2" ชายหญิง seed 3 และ 7
+  เลือก seed 7 ทั้งคู่ (ชาย "up" seed 3/7 หันหน้าตรง ไม่ใช้ เลยทำ up2 จากท่าฟาด)
+- อนิเมชัน: `animate_character` v3 custom ทิศ west 7 เฟรม 68x88 ต้น = ท่าง้าง ท้าย = ท่าฟาด คำสั่ง "swinging a pickaxe down hard ..."
+  1 gen ต่อตัว ชายกลุ่ม `c1355119-90d3-45ca-ba3f-c99e8a4dfd6a` หญิงกลุ่ม `d040b1ad-d9de-40b9-8771-11fbb84d6534` (ชื่อ mine_swing)
+  ออกมามีเส้นวงสวิงสีขาวและเศษดินตอนฟาด ใช้ทั้ง 7 เฟรม
+- ใส่ชุดด้วย `character_equipment(action="dress_animation")` 6 gen ต่อชิ้น: ชาย top_tshirt_white, top_hoodie_yellow, top_flannel_red,
+  bottom_shorts_jeans, shoes_sneakers_red / หญิง top_blouse_pink, top_sundress_yellow, top_sailor_white, bottom_skirt_blue,
+  shoes_maryjane_red (10 ชิ้น 60 gens) ชิ้นอื่นในร้านยังไม่ได้ใส่ (รอโควต้ารีเซ็ต 8 ม.ค. 2027)
+- เข้าเกมด้วย `tools/mine_pose.py <repo> <เพศ> <outfit.zip จาก /mcp/characters/<id>/outfit> <กลุ่ม 8 ตัวแรก> <out> key=โฟลเดอร์ ...`:
+  วางเฟรมลงกรอบ 48x64 ตามที่ภาพหมุนหันซ้ายของ PixelLab ตรงกับภาพยืนของเกม, ชิ้นที่ PixelLab ใส่ให้ใช้ layer ของมัน,
+  ผม/หมวก/แว่น/ปีก/ผ้าคลุมทุกชิ้นใช้ภาพยืนหันซ้ายที่เจนไว้ เลื่อนตามตำแหน่งหัวในแต่ละเฟรม (ไม่วาดใหม่)
+- ค่าใช้จ่ายงานถ้ำทั้งหมดราว $0.6 (เครดิตเหลือ $4.98)

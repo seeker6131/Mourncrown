@@ -11,7 +11,7 @@ const DUSK_END := 19.5
 const DAWN_START := 5.0
 const DAWN_END := 6.5
 ## no night in these: indoors
-const INDOOR := ["jail"]
+const INDOOR := ["jail", "mine_cave"]   # lit by their own lamps day and night
 ## the warm light on the daytime picture while the sun goes down / comes up
 const SUNSET := Color(1.0, 0.8, 0.66)
 ## people at night (body only: names, chat bubbles, auras stay as they are)

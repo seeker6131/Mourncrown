@@ -50,9 +50,10 @@ var _zzz: Sprite2D
 const RECOLOR := preload("res://assets/shaders/recolor.gdshader")
 var _tag_label: Label
 var _anim_t := 0.0
-var action := ""            # "wave" (plays once) or "sit" (holds its last frame) instead of idle
+var action := ""            # "wave" (plays once), "sit" (holds its last frame) or "mine" (a pickaxe swing) instead of idle
 var _action_hold := false
 const ACTION_FPS := 8.0
+const ACTION_FPS_OF := {"mine": 10.0}   # the pickaxe swing: 7 frames in 0.7 s, one swing a second at most
 var _fx := ""
 ## a lump on the head from a fight: stays until the doctor treats it, also while another face is shown
 ## (angry, nosebleed), which has a layer of its own; the bump face has its own lump drawn in
@@ -76,6 +77,9 @@ const HEAD_AT := {
 	"female_wave_south": [Vector2(-6, -6), Vector2(-6, -7), Vector2(-6, -9), Vector2(-6, -9), Vector2(-6, -9), Vector2(-6, -9)],
 	"female_sit_west": [Vector2(-5, -6), Vector2(-6, -7), Vector2(-6, -6), Vector2(-6, -5), Vector2(-7, -4), Vector2(-6, -5), Vector2(-5, -6)],
 	"female_walk_west": [Vector2(0, 0), Vector2(0, 0), Vector2(0, 1), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 1), Vector2(0, 0)],
+	# the pickaxe swing (tools/mine_pose.py prints these: the head pieces follow the same offsets)
+	"male_mine_west": [Vector2(2, 2), Vector2(2, 2), Vector2(2, 2), Vector2(1, 4), Vector2(1, 4), Vector2(1, 4), Vector2(2, 2)],
+	"female_mine_west": [Vector2(3, 1), Vector2(2, 2), Vector2(2, 3), Vector2(2, 3), Vector2(2, 2), Vector2(2, 2), Vector2(3, 1)],
 }
 ## the waving frames were drawn higher and further left than the standing one: the whole body is moved back by
 ## this much while waving, so the feet stay where they stood instead of the character hopping up and aside.
@@ -336,7 +340,7 @@ func _apply(s: Sprite2D, t: Texture2D, flip: bool, fs := BODY_FRAME) -> void:
 	s.frame = 0
 
 func _update_frames() -> void:
-	var f := int(_anim_t * (WALK_FPS if walking else ACTION_FPS))
+	var f := int(_anim_t * (WALK_FPS if walking else ACTION_FPS_OF.get(action, ACTION_FPS)))
 	for l in LAYERS:
 		var s: Sprite2D = _sprites[l]
 		if s.hframes <= 1:
@@ -384,22 +388,37 @@ func play_action(a: String, secs := 0.0) -> void:
 	if a == "wave" and not has_pose(a):
 		say("หวัดดี~", 2.0)   # this outfit has no waving frames yet: greet with words, keep standing whole
 		return
+	if a == "mine" and not has_pose(a, "west"):
+		_lean()              # this outfit has no swing frames yet: stand whole and lean into the blow
+		return
+	_action_seq += 1
+	var seq := _action_seq
 	action = a
 	_action_hold = a == "sit"
 	_anim_t = 0.0
-	# waving faces the camera; sitting down is drawn side-on (it reads as sitting only from the side):
-	# keep facing right if already facing right, otherwise face left
-	if a == "sit":
+	# waving faces the camera; sitting down and the pickaxe swing are drawn side-on (they read only from the
+	# side): keep facing right if already facing right, otherwise face left
+	if a == "sit" or a == "mine":
 		dir = "east" if dir == "east" else "west"
 	else:
 		dir = "south"
 	refresh()
 	if secs > 0.0:
-		var my := a
 		await get_tree().create_timer(secs).timeout
-		if action == my:
+		if action == a and _action_seq == seq:     # not a newer swing started meanwhile
 			action = ""
 			refresh()
+
+var _action_seq := 0
+## a quick lean toward where the character faces and back (a swing for an outfit without swing frames)
+func _lean() -> void:
+	if _body == null:
+		return
+	var home := _body.position
+	var dx := 2.0 if dir == "east" else -2.0
+	var tw := _body.create_tween()
+	tw.tween_property(_body, "position", home + Vector2(dx, 1), 0.12)
+	tw.tween_property(_body, "position", home, 0.18)
 
 ## fainted: lying on the ground, a "zzz" bobbing over the head
 const FAINT_AT := Vector2(-22, -6)   # where the turned body sits so it rests on the ground, centred on the spot

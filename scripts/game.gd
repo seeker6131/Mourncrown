@@ -358,7 +358,7 @@ const LOTTO_PRIZE_2 := 2000         # both digits
 const LOTTO_PRIZE_1 := 160           # last digit
 
 # ---------------------------------------------------------------- the mine (the open beta, 1 Jan 2027)
-## Six rocks at the rock face (the mine zone, left of the checkpoint). One tap = one swing of the pickaxe = one hit off
+## Six rocks in the cave (in through the mine's tunnels, left of the checkpoint). One swing of the pickaxe = one hit off
 ## that rock. A rock broken gives its ore, and a new rock, rolled by the server, takes its place: you see what each rock
 ## holds, so you choose, but a rock left alone stays there until it is broken. A swing at most every MINE_HIT_MS (up to
 ## MINE_TOKENS may wait), and each swing wears the pickaxe (broken after PICK_HITS) and costs a little hunger.
@@ -399,8 +399,8 @@ const OPENS := {
 	"house": 0,              # houses: the village update, end of January 2027
 }
 ## places (spot actions) and zones that belong to a system of OPENS
-const OPEN_OF := {"mine_dig": "mine", "mine_shop": "mine"}
-const ZONE_SYS := {"mine": "mine"}
+const OPEN_OF := {"mine_dig": "mine", "mine_shop": "mine", "cave_rock": "mine"}
+const ZONE_SYS := {"mine": "mine", "mine_cave": "mine"}
 
 ## a system not in OPENS is always open; the time is the server's (Net.now). The team (a developer account) sees a
 ## dated system before its day, to try it on the real server; one with no date yet (0) stays closed for everyone

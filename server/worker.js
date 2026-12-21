@@ -16,9 +16,9 @@ import qrcode from './qrcode.js';
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', json: 'application/json; charset=utf-8', png: 'image/png', webp: 'image/webp', jpg: 'image/jpeg', wasm: 'application/wasm', pck: 'application/octet-stream', ico: 'image/x-icon', webmanifest: 'application/manifest+json', txt: 'text/plain; charset=utf-8', woff: 'font/woff', css: 'text/css; charset=utf-8' };
 const typeOf = k => TYPES[(k.split('.').pop() || '').toLowerCase()] || 'application/octet-stream';
 const FRESH = /(^|\/)(index\.html|version\.json|manifest\.webmanifest|admin\.js|admin\.css)$/;
-const ZONES = ['downtown', 'park', 'fishing', 'vip', 'suburb', 'jail', 'immigration', 'plaza', 'hospital', 'mine'];   // not the farm: everyone has their own
+const ZONES = ['downtown', 'park', 'fishing', 'vip', 'suburb', 'jail', 'immigration', 'plaza', 'hospital', 'mine', 'mine_cave'];   // not the farm: everyone has their own
 // zones of a later update (econ_data opens): nobody gets in before the day, except the team (to try it out)
-const ZONE_SYS = { mine: 'mine' };
+const ZONE_SYS = { mine: 'mine', mine_cave: 'mine' };
 const WORLD_MAX_X = 2560;   // the plaza is four screens wide
 const ZONE_CAP = 150;
 // Keepalive: every game says 'ping' about every 20 s and Cloudflare answers 'pong' for the zone without waking it.
@@ -1868,7 +1868,7 @@ export class Zone {
       if (log.length > 60) log.splice(0, log.length - 60);
       await this.state.storage.put('chat', log);
     } else if (m.t === 'emo') {
-      if (['angry', 'bump', 'nosebleed', 'happy', 'love', 'wave', 'sit'].includes(m.k)) this.others(ws, { t: 'emo', id: a.id, k: m.k });
+      if (['angry', 'bump', 'nosebleed', 'happy', 'love', 'wave', 'sit', 'mine'].includes(m.k)) this.others(ws, { t: 'emo', id: a.id, k: m.k });
     } else if (m.t === 'feed') {
       // the food comes out of the giver's bag on the server and wakes the other player there too
       const now = Date.now();

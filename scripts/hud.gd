@@ -613,11 +613,16 @@ func close_panels() -> void:
 
 func on_zone_changed() -> void:
 	close_panels()
-	farm_bar.visible = main.zone == "farm"
+	farm_bar.visible = main.zone in ["farm", "mine_cave"]    # in the cave: its status line, no farm tools
+	if _farm_grid:
+		_farm_grid.visible = main.zone == "farm"
 	fish_box.visible = false
 	_fish_state = ""
 	_fish_sync()
+	_cave_note = ""
+	update_cave_info()
 	if main.zone == "farm":
+		farm_info.add_theme_color_override("font_color", Color.WHITE)   # the cave line may have left it pink
 		_update_farm_info()
 		if not _farm_help_seen:      # the first visit each time the game is opened: how farming works
 			_farm_help_seen = true
@@ -851,7 +856,8 @@ func use_spot() -> void:
 		"restaurant": open_sheet("ร้านอาหาร", _build_shop_items.bind(["food_meatball", "food_sticky_pork", "food_chicken_rice", "food_pad_thai", "food_pizza", "food_steak"]))
 		"house": open_sheet("บ้านของฉัน", _build_house)
 		"doctor": open_sheet("โรงพยาบาล", _build_doctor)
-		"mine_dig": open_mine()
+		"mine_dig": main.enter_cave()
+		"cave_rock": main.cave_swing(int(sp[4]))
 		"mine_shop": open_sheet("ร้านอุปกรณ์เหมือง", _build_mine_shop)
 
 ## the bus runs one line, free: the suburb's stop into town (downtown) and downtown's stop out to the suburb.
@@ -3051,8 +3057,7 @@ func _sync_guide() -> void:
 
 ## the server's state came in: a step just done gets a word, last week's fashion title goes over our head
 func _on_state_changed() -> void:
-	if _mine_showing():
-		_mine_update()
+	update_cave_info(_cave_note)
 	if _guide_seen:
 		for g in Game.GUIDE:
 			if int(Game.guide.get(g.id, 0)) >= 1 and int(_guide_prev.get(g.id, 0)) == 0:
@@ -4066,155 +4071,30 @@ func _build_fish_sell(box: Control) -> void:
 			[["ขาย 1", func(): Game.sell_item(it, 1)], ["ขายหมด", func(): Game.sell_item(it, Game.count(it))]])
 
 # ================================================================ the mine
-## The tunnel: six rocks on the rock face. Tap a rock to swing the pickaxe at it (a swing a second); each kind takes
-## a few swings, a broken rock drops its ore into the bag and a new rock takes its place (the server rolls them,
-## what a rock holds is never the game's word). Every swing costs a little fullness and wears the pickaxe. Ore sells
-## at the tools shop next door.
+## The cave (main.gd, in through the mine's tunnels): six rocks on its floor. Walk to a rock (or tap it) and swing the
+## pickaxe at it (a swing a second); each kind takes a few swings, a broken rock drops its ore into the bag and a new
+## rock takes its place (the server rolls them, what a rock holds is never the game's word). Every swing costs a little
+## fullness and wears the pickaxe. Ore sells at the tools shop outside. In the cave the line under the clock (where the
+## farm tools are on the farm) says how the pickaxe, fullness and storage stand.
 const ROCK_NAMES := {"stone": "หินธรรมดา", "coal": "หินถ่าน", "copper": "หินแร่ทองแดง", "iron": "หินแร่เหล็ก",
 	"silver": "หินแร่เงิน", "gold": "หินแร่ทองคำ", "gem": "หินประกายเพชร"}
-const MINE_TITLE := "อุโมงค์ขุดแร่"
-var _mine_status: Label
-var _mine_tiles := []       # one per rock: {"btn", "lbl", "kind"}
-var _mine_busy := {}        # rock index -> its breaking swing is waiting for the server
+var _cave_note := ""        # a word after a swing (too fast, why not), until the next change
 
-func open_mine() -> void:
-	_mine_busy.clear()
-	open_sheet(MINE_TITLE, _build_mine)
-	await Game.mine_open()          # online: the server's rocks (the first time)
-	if _mine_showing():
-		refresh_sheet()
-
-func _mine_showing() -> bool:
-	return sheet.visible and _sheet_title.text == MINE_TITLE
-
-func _build_mine(box: Control) -> void:
-	_mine_tiles.clear()
-	_mine_status = Label.new()
-	_mine_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_mine_status.custom_minimum_size.x = 290
-	box.add_child(_mine_status)
-	var rocks := Game.mine_rocks()
-	if rocks.size() != Game.MINE_SLOTS:
-		_note(box, "กำลังเตรียมหน้าหิน..." if Game.is_open("mine") else "เหมืองเปิด 1 ม.ค. 2027")
-		_mine_update()
+## the cave's status line; note: a word to show under it ("" = the reason a swing cannot be made, if any)
+func update_cave_info(note := "") -> void:
+	if main == null or main.zone != "mine_cave" or farm_info == null:
 		return
-	var grid := GridContainer.new()
-	grid.columns = 3
-	grid.add_theme_constant_override("h_separation", 8)
-	grid.add_theme_constant_override("v_separation", 2)
-	box.add_child(grid)
-	for i in rocks.size():
-		var k := str(rocks[i][0])
-		var v := VBoxContainer.new()
-		v.add_theme_constant_override("separation", 0)
-		var face := PanelContainer.new()
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color("#5b4a44")
-		sb.border_color = Color("#3b2d3f")
-		sb.set_border_width_all(1)
-		sb.set_corner_radius_all(8)
-		face.add_theme_stylebox_override("panel", sb)
-		face.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var hold := Control.new()
-		hold.custom_minimum_size = Vector2(88, 52)
-		hold.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		face.add_child(hold)
-		var b := TextureButton.new()
-		b.name = "rock%d" % i
-		b.texture_normal = Catalog.tex("res://assets/sprites/mine/mine_rock_%s.png" % k)
-		b.ignore_texture_size = true
-		b.stretch_mode = TextureButton.STRETCH_KEEP_CENTERED
-		b.set_anchors_preset(Control.PRESET_FULL_RECT)
-		b.focus_mode = Control.FOCUS_NONE
-		b.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS     # a swing the moment the finger lands
-		var at := i
-		b.pressed.connect(func(): _mine_swing(at))
-		hold.add_child(b)
-		# swings left, in the rock's corner
-		var hits := _outlined(Label.new(), 12, "#ffffff")
-		hits.position = Vector2(4, 1)
-		hits.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		hold.add_child(hits)
-		v.add_child(face)
-		var l := Label.new()
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.custom_minimum_size.x = 88
-		l.clip_text = true
-		l.text = ROCK_NAMES.get(k, k)
-		l.add_theme_font_size_override("font_size", Prefs.fs(11))
-		l.add_theme_color_override("font_color", Color("#5a4e5e"))
-		v.add_child(l)
-		grid.add_child(v)
-		_mine_tiles.append({"btn": b, "lbl": hits, "kind": k})
-	var ores: Array = Game.storage.keys().filter(func(id): return Game.ITEMS.get(id, {}).get("kind", "") == "ore")
-	ores.sort_custom(func(x, y): return Game.ITEMS[x].sell > Game.ITEMS[y].sell)
-	var bag := ", ".join(ores.map(func(id): return "%s x%d" % [Game.item_name(id), Game.count(id)]))
-	_note(box, ("แร่ในกระเป๋า: " + bag if bag != "" else "แตะก้อนหินเพื่อทุบ ทุบได้วินาทีละครั้ง") + "  (ขายแร่ที่ร้านอุปกรณ์เหมือง)")
-	_mine_update()
-
-## the numbers on the window as they are now (no rebuild: a rock shaking keeps shaking)
-func _mine_update() -> void:
-	if not is_instance_valid(_mine_status):
-		return
-	var rocks := Game.mine_rocks()
-	for i in _mine_tiles.size():
-		var t: Dictionary = _mine_tiles[i]
-		if i >= rocks.size() or str(rocks[i][0]) != t.kind:
-			refresh_sheet()           # new rocks from the server: draw them
-			return
-		if is_instance_valid(t.lbl):
-			var hp := int(rocks[i][1])
-			t.lbl.text = "..." if _mine_busy.has(i) or hp <= 0 else "ทุบ %d" % hp
+	_cave_note = note
 	var why := Game.mine_block()
 	var picks := Game.count("pickaxe")
 	var line := "อีเต้อ %d อัน%s   อิ่ม %d   โกดัง %d/%d" % [picks,
 		" (สึก %d%%)" % (int(Game.mine.get("wear", 0)) * 100 / Game.PICK_HITS) if picks > 0 else "",
 		int(Game.hunger), Game.storage_total(), Game.STORAGE_MAX]
-	_mine_status.text = line + ("\n" + why if why != "" else "")
-	_mine_status.add_theme_color_override("font_color", Color("#a8304a") if why != "" else Color("#5a4e5e"))
-
-func _mine_swing(i: int) -> void:
-	if _mine_busy.has(i) or i >= _mine_tiles.size():
-		return
-	var why := Game.mine_block()
-	if why != "":
-		show_toast(why)
-		Sfx.play("error", -8.0)
-		_mine_update()
-		return
-	var rocks := Game.mine_rocks()
-	if i >= rocks.size() or int(rocks[i][1]) <= 0:
-		return
-	var breaking := int(rocks[i][1]) <= 1
-	var btn: TextureButton = _mine_tiles[i].btn
-	var r: Dictionary
-	if breaking:
-		_mine_busy[i] = true
-	r = await Game.mine_hit(i)
-	_mine_busy.erase(i)
-	if not r.get("ok", false):
-		if r.get("msg", "") == "busy" and is_instance_valid(_mine_status):
-			_mine_status.text = "ค่อยๆ ทุบ วินาทีละครั้งนะ"
-		_mine_update()
-		return
-	Sfx.play("punch3", -10.0)
-	if is_instance_valid(btn):       # the rock shakes with every swing
-		var tw := btn.create_tween()
-		btn.pivot_offset = btn.size / 2
-		tw.tween_property(btn, "rotation", 0.12, 0.04)
-		tw.tween_property(btn, "rotation", -0.1, 0.06)
-		tw.tween_property(btn, "rotation", 0.0, 0.05)
-	var got := str(r.get("got", ""))
-	if got != "":
-		var rare := got == "ore_gem" or got == "ore_gold"
-		Sfx.play("reward" if rare else "harvest", -4.0)
-		show_toast("ได้%s! (ขายได้ %d เหรียญ)" % [Game.item_name(got), int(Game.ITEMS[got].sell)])
-		if rare and is_instance_valid(main.player):
-			main.player.say("ได้%sแล้ว!" % Game.item_name(got))
-	if r.get("broke", false) or got != "":
-		refresh_sheet()
-	else:
-		_mine_update()
+	var extra := note if note != "" else why
+	if extra == "" and main.rock_near() < 0:
+		extra = "เดินไปที่ก้อนหิน หรือแตะก้อนหิน เพื่อทุบ"
+	farm_info.text = line + ("\n" + extra if extra != "" else "")
+	farm_info.add_theme_color_override("font_color", Color("#ffb3c0") if why != "" or note != "" else Color.WHITE)
 
 ## the tools shop: pickaxes, and the ore bought back at its price
 func _build_mine_shop(box: Control) -> void:
@@ -4224,7 +4104,7 @@ func _build_mine_shop(box: Control) -> void:
 	ores.sort_custom(func(x, y): return Game.ITEMS[x].sell > Game.ITEMS[y].sell)
 	_header(box, "รับซื้อแร่")
 	if ores.is_empty():
-		_note(box, "ยังไม่มีแร่ ไปขุดที่อุโมงค์ก่อนนะ")
+		_note(box, "ยังไม่มีแร่ เข้าถ้ำไปขุดก่อนนะ")
 		return
 	var total := 0
 	for id in ores:
@@ -4938,6 +4818,8 @@ func open_id_card() -> void:
 # ================================================================ travel (map button, bus stop, walking into a screen edge)
 
 const ZONE_ORDER := ["plaza", "downtown", "park", "fishing", "farm", "suburb", "vip", "hospital", "immigration", "mine"]
+## places inside another one (not on the map: you walk in from there)
+const INSIDE_OF := {"mine_cave": "mine"}
 ## the places the taxi goes to now (the mine only from its opening day)
 func zone_order() -> Array:
 	return ZONE_ORDER.filter(func(z): return Game.zone_open(z))
@@ -5007,10 +4889,14 @@ var _zone_count_lbls := {}     # zone -> [people label, friends label]
 
 ## how many players are in each place right now, and how many of them are friends (from /api/social)
 func _zone_counts_update() -> void:
-	var counts: Dictionary = Net.social.get("counts", {})
+	var counts: Dictionary = Net.social.get("counts", {}).duplicate()
+	for inner in INSIDE_OF:       # people in the cave are counted at the mine (the cave is not on the map)
+		if counts.has(inner):
+			counts[INSIDE_OF[inner]] = int(counts.get(INSIDE_OF[inner], 0)) + int(counts[inner])
+			counts.erase(inner)
 	var fr := {}
 	for f in Net.social.get("friends", []):
-		var fz := str(f.get("zone", ""))
+		var fz: String = INSIDE_OF.get(str(f.get("zone", "")), str(f.get("zone", "")))
 		if fz != "":
 			fr[fz] = int(fr.get(fz, 0)) + 1
 	var most := 0
