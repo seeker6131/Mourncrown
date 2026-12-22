@@ -4683,18 +4683,23 @@ func _build_wardrobe() -> Control:
 	scroll.add_child(_ward_grid)
 	return p
 
+var _sex_outfit := {}     # sex -> the outfit last worn as that sex (the sex button brings it back)
 func _cycle(key: String, d: int) -> void:
 	var pl: Avatar = main.player
 	if key == "sex":
 		var to := "female" if pl.sex == "male" else "male"
-		var o: Dictionary = Catalog.default_outfit(to)
-		if Game.on_island:
-			# the swimwear stays on here: the other sex in the swimwear of that sex the player has
+		# back to the other sex: the clothes worn as that sex before (this visit), else its usual ones
+		var o: Dictionary = _sex_outfit.get(to, Catalog.default_outfit(to)).duplicate()
+		var swim_now: bool = str(pl.outfit.get("top", "")) in Game.SWIM_WEAR and str(pl.outfit.get("bottom", "")) in Game.SWIM_WEAR
+		var swim_then: bool = str(o.get("top", "")) in Game.SWIM_WEAR and str(o.get("bottom", "")) in Game.SWIM_WEAR
+		if (Game.on_island or swim_now) and not swim_then:
+			# in swimwear (on the island it must stay on; at the port it is for the ferry): that sex's swimwear the player has
 			var sw := Game.swim_outfit(to)
-			if sw.is_empty():
+			if sw.is_empty() and Game.on_island:
 				show_toast("ยังไม่มีชุดว่ายน้ำ%s (เสื้อและท่อนล่าง) ซื้อได้ที่ร้านชุดว่ายน้ำ ท่าเรือ" % ("ผู้หญิง" if to == "female" else "ผู้ชาย"))
 				return
 			o.merge(sw, true)
+		_sex_outfit[pl.sex] = pl.outfit.duplicate()
 		pl.sex = to
 		pl.outfit = o
 	elif key == "tint":

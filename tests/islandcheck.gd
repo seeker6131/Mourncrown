@@ -127,6 +127,13 @@ func _run() -> void:
 	main.player.outfit["top"] = Game.SWIM_SHOP[sex][0]
 	main.player.refresh()
 	main.save_player()
+	# in swimwear at the port, the sex button gives the other sex's swimwear too when it is owned (else its usual clothes)
+	var oth: String = "female" if sex == "male" else "male"
+	h._cycle("sex", 1)
+	ok(main.player.sex == oth and not main.player.outfit.top in Game.SWIM_WEAR, "at the port, no swimwear of the other sex: its usual clothes")
+	h._cycle("sex", 1)
+	ok(main.player.sex == sex and main.player.outfit.top == Game.SWIM_SHOP[sex][0] and main.player.outfit.bottom == Game.SWIM_SHOP[sex][2],
+		"and back in swimwear: this sex's swimwear on again")
 	await _stand(Vector2(282, 260))
 	h.use_spot()
 	await wait(0.4)
