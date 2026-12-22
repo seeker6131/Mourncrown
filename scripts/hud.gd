@@ -275,25 +275,32 @@ func _layout() -> void:
 	root.size = vs
 	chrome.scale = Vector2(f, f)
 	chrome.size = vs / f
-	var portrait: bool = main.is_portrait()
-	# portrait: action buttons go one row above the icon bar
-	# under the zone name and clock (two lines, their height follows the text size); portrait: also under the money row
-	var fh: float = clock_lbl.get_theme_font("font").get_height(clock_lbl.get_theme_font_size("font_size"))
 	_place_under_meters()
 	_fit_bar()
 	_full_screen_text()       # going in or out of fullscreen resizes the page: the button's word follows
 	_place_full_screen()
-	farm_bar.offset_top = maxf(fh * 2.0 + 10.0, meters_bottom() + TOP_GAP if portrait else 0.0)   # portrait: under the meters too
-	if fs_box.visible:        # and under the fullscreen button (the tools reach across to the right edge)
-		farm_bar.offset_top = maxf(farm_bar.offset_top, fs_box.position.y + fs_box.size.y + TOP_GAP)
-	farm_bar.offset_bottom = farm_bar.offset_top          # the box grows down from there (else it is pushed up over the clock)
-	_place_toast()
 	# the farm tools: as many per row as fit the screen width
 	if _farm_grid:
 		_farm_grid.columns = clampi(int((chrome.size.x - 12) / (TILE + 2)), 5, 10)
 		# the line under the tools: never wider than the screen (it held the tools 300 px wide, past the left edge
 		# of a phone held upright at the bigger UI sizes)
 		farm_info.custom_minimum_size.x = minf(300.0, chrome.size.x - 12.0)
+	_place_farm_bar()
+	_place_toast()
+
+## the farm tools (in the cave: its status line) at the top right: under the zone name and clock (two lines, their
+## height follows the text size), and in portrait under the meters.
+## They reach across to the left on a narrow screen: then under the first-steps button too, which lay over the first
+## tools of a new player on a phone held upright
+func _place_farm_bar() -> void:
+	var fh: float = clock_lbl.get_theme_font("font").get_height(clock_lbl.get_theme_font_size("font_size"))
+	var y := maxf(fh * 2.0 + 10.0, meters_bottom() + TOP_GAP if main.is_portrait() else 0.0)
+	if fs_box.visible:        # and under the fullscreen button (the tools reach across to the right edge)
+		y = maxf(y, fs_box.position.y + fs_box.size.y + TOP_GAP)
+	if guide_pill.visible and chrome.size.x - 6.0 - farm_bar.get_combined_minimum_size().x < guide_pill.position.x + guide_pill.size.x + 4.0:
+		y = maxf(y, guide_pill.position.y + guide_pill.size.y + TOP_GAP)
+	farm_bar.offset_top = y
+	farm_bar.offset_bottom = y          # the box grows down from there (else it is pushed up over the clock)
 
 ## the message line: at the top in the middle, as wide as the screen allows. It never runs over the money and the
 ## meters, the first-steps button, the jail / fainted note or the farm tools: on a narrow screen (a phone held upright,
@@ -3119,6 +3126,8 @@ func _sync_guide() -> void:
 		and not jail_box.visible and not faint_box.visible and not fish_box.visible
 	var was := guide_pill.visible
 	guide_pill.visible = show
+	if farm_bar.visible:
+		_place_farm_bar()       # the farm tools make room for the button, and take it back when it is gone
 	if show and not was and toast_lbl.modulate.a > 0.0:
 		_place_toast()          # a message is up: it moves out of the button's way
 	if not show:

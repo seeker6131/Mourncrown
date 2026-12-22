@@ -4,6 +4,7 @@ extends Node
 ## 2. a new player just done at the checkpoint always sees where to go: the sign on their way is on the screen
 ##    (also on a phone held upright, where the end of the street is not), the button says it in words until they
 ##    walk out, a tap on it walks there, and it all ends at the place they were sent to
+## 3. the first-steps button is never over the farm tools
 var main
 var bad := 0
 
@@ -95,6 +96,39 @@ func _run() -> void:
 				var fr: Rect2 = h.chat_feed.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, h.chat_feed.size)
 				ok(not fr.intersects(_sign_box()) or h._feed_w <= h.FEED_MIN_W, "%s: the chat log %s is clear of the sign %s" % [tag, fr, _sign_box()])
 				await _shot("%s_%dx%d_ui%d" % [sent, shape.x, shape.y, u])
+	# --- 3. the first-steps button and the farm tools: a new player on a phone held upright had it over the first tools
+	for shape in [Vector2i(412, 860), Vector2i(360, 640), Vector2i(860, 412), Vector2i(915, 330), Vector2i(1366, 768)]:
+		get_window().size = shape
+		await wait(0.3)
+		for u in [0, 1, 2]:
+			Prefs.ui_size = u
+			main.rebuild_hud()
+			main._build_zone("farm")
+			main.hud.close_panels()
+			await wait(0.2)
+			var h = main.hud
+			h._meter_t = -1000.0                 # (offline the game hides the button: up by hand and left alone)
+			h.guide_pill.text = "ภารกิจมือใหม่ 1/8"
+			h.guide_pill.visible = true
+			h.guide_pill.reset_size()
+			await get_tree().process_frame
+			h._place_farm_bar()
+			await wait(0.1)
+			var tag := "farm %dx%d ui%d" % [shape.x, shape.y, u]
+			var pr := Rect2(h.guide_pill.global_position, h.guide_pill.size * h.chrome.scale)
+			var hit := []
+			var off := []
+			for t in h._farm_grid.get_children():
+				var r := Rect2(t.global_position, t.size * h.chrome.scale)
+				if r.intersects(pr):
+					hit.append(t.get_index())
+				if not get_viewport().get_visible_rect().grow(1.0).encloses(r):
+					off.append(t.get_index())
+			ok(h.farm_bar.visible and hit.is_empty() and off.is_empty(), "%s: every tool is on the screen and clear of the button (under it %s, off %s)" % [tag, hit, off])
+			await _shot("tools_%dx%d_ui%d" % [shape.x, shape.y, u])
+			h.guide_pill.visible = false
+			h._place_farm_bar()
+			ok(h.farm_bar.offset_top <= h.guide_pill.position.y or not main.is_portrait() or h.fs_box.visible, "%s: without the button the tools are back up" % tag)
 	Prefs.ui_size = 0
 	get_window().size = Vector2i(412, 860)
 	main.rebuild_hud()
