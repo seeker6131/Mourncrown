@@ -824,6 +824,7 @@ func _person_menu_process() -> void:
 
 # ================================================================ places (spots)
 
+var _spot_tick := 0
 func on_spot_changed(sp: Array) -> void:
 	# the fishing pier (and the island's fishing place) has its own big buttons (cast / pull / sell)
 	spot_btn.visible = not sp.is_empty() and sp[1] != "fish" and sp[1] != "sea_fish"
@@ -831,7 +832,15 @@ func on_spot_changed(sp: Array) -> void:
 	if not sp.is_empty():
 		# on a phone there is no E key: the hint only makes sense with a keyboard
 		var price: int = {"sunbed": Game.SUNBED_PRICE, "surf": Game.SURF_PRICE}.get(sp[1], 0)
-		spot_btn.text = sp[2] + (" %d เหรียญ" % price if price > 0 else "") + ("" if DisplayServer.is_touchscreen_available() else " (E)")
+		var paid := int(Game.beach_left(sp[1])) if price > 0 else 0     # rented already: back on it is free
+		var cost := (" ฟรีอีก %d วิ" % paid if paid > 0 else " %d เหรียญ" % price) if price > 0 else ""
+		spot_btn.text = sp[2] + cost + ("" if DisplayServer.is_touchscreen_available() else " (E)")
+		_spot_tick += 1
+		var tick := _spot_tick
+		if paid > 0:     # the seconds count down while standing here (one countdown at a time)
+			get_tree().create_timer(1.0).timeout.connect(func():
+				if tick == _spot_tick and main.spot == sp:
+					on_spot_changed(sp))
 		spot_btn.icon = Catalog.ui("ui_sign_" + main.SIGNS[sp[1]]) if main.SIGNS.has(sp[1]) else null
 
 func use_spot() -> void:
@@ -4676,12 +4685,18 @@ func _build_wardrobe() -> Control:
 
 func _cycle(key: String, d: int) -> void:
 	var pl: Avatar = main.player
-	if key == "sex" and Game.on_island:
-		show_toast("บนเกาะต้องใส่ชุดว่ายน้ำ กลับท่าเรือก่อนนะ")
-		return
 	if key == "sex":
-		pl.sex = "female" if pl.sex == "male" else "male"
-		pl.outfit = Catalog.default_outfit(pl.sex)
+		var to := "female" if pl.sex == "male" else "male"
+		var o: Dictionary = Catalog.default_outfit(to)
+		if Game.on_island:
+			# the swimwear stays on here: the other sex in the swimwear of that sex the player has
+			var sw := Game.swim_outfit(to)
+			if sw.is_empty():
+				show_toast("ยังไม่มีชุดว่ายน้ำ%s (เสื้อและท่อนล่าง) ซื้อได้ที่ร้านชุดว่ายน้ำ ท่าเรือ" % ("ผู้หญิง" if to == "female" else "ผู้ชาย"))
+				return
+			o.merge(sw, true)
+		pl.sex = to
+		pl.outfit = o
 	elif key == "tint":
 		var i: int = Game.tints.find(Catalog.HAIR_TINTS.find(pl.hair_tint))
 		pl.hair_tint = Catalog.HAIR_TINTS[Game.tints[(i + d + Game.tints.size()) % Game.tints.size()]]
@@ -4732,8 +4747,12 @@ func _sync_wardrobe_now() -> void:
 	for c in _ward_grid.get_children():
 		c.queue_free()
 	var lst: Array = Catalog.items[pl.sex][_ward_slot].filter(func(x): return Game.owns(x) and _ward_allowed(_ward_slot, x))
+	if main.zone == "port" and _ward_slot in ["top", "bottom"]:
+		# at the port the swimwear comes first (the ferry takes only people in it)
+		var sw: Array = lst.filter(func(x): return x in Game.SWIM_WEAR)
+		lst = sw + lst.filter(func(x): return not x in Game.SWIM_WEAR)
 	if Game.on_island and _ward_slot in ["top", "bottom"]:
-		_ward_info.text += "  (บนเกาะใส่ได้แค่ชุดว่ายน้ำ)"
+		_ward_info.text = "บนเกาะใส่ได้แค่ชุดว่ายน้ำ"
 	elif lst.size() <= 1:
 		_ward_info.text += "  (ซื้อเพิ่มที่ร้าน)"
 	if _ward_slot in Catalog.OPTIONAL:

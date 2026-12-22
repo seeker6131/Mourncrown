@@ -19,8 +19,8 @@ function client(token, zone, x) {
   ws.on('message', d => {
     const m = JSON.parse(d.toString());
     c.msgs.push(m);
-    if (m.t === 'welcome') { c.you = m.you; c.peers.clear(); for (const p of m.peers) c.peers.set(p.id, p.name); }
-    if (m.t === 'join') c.peers.set(m.p.id, m.p.name);
+    if (m.t === 'welcome') { c.you = m.you; c.peers.clear(); c.pose = {}; for (const p of m.peers) { c.peers.set(p.id, p.name); c.pose[p.name] = p.pose; } }
+    if (m.t === 'join') { c.peers.set(m.p.id, m.p.name); (c.pose || (c.pose = {}))[m.p.name] = m.p.pose; }
     if (m.t === 'leave') c.peers.delete(m.id);
   });
   ws.on('close', code => { c.closed = code || 1; });
@@ -80,6 +80,26 @@ c3.ws.close();
 await until(() => copies(obs, 'Tester') === 0);
 ok(copies(obs, 'Tester') === 0 && copies(late, 'Tester') === 0, 'Tester leaves: nobody sees a Tester');
 
-for (const c of [obs, late, a, b, c2, c3]) try { c.ws.terminate(); } catch (e) {}
+// a pose that lasts (on a sun lounger, on a bench, on the waves) is seen by someone who comes in later; walking ends it
+const lier = client(TESTER, 'downtown', 360);
+await until(() => lier.you);
+lier.ws.send(JSON.stringify({ t: 'emo', k: 'lie' }));
+await sleep(300);
+const late2 = client(bots[2] ? bots[2].token : bots[1].token, 'downtown', 380);
+await until(() => late2.you && late2.pose && 'Tester' in late2.pose);
+ok(late2.pose && late2.pose.Tester === 'lie', 'someone coming in sees the one on the lounger lying, not standing (' + (late2.pose && late2.pose.Tester) + ')');
+lier.ws.send(JSON.stringify({ t: 'mv', x: 400, y: 262, dir: 'east', w: true }));
+await sleep(300);
+const late3 = client(bots[0].token, 'downtown', 420);
+await until(() => late3.you && late3.pose && 'Tester' in late3.pose);
+ok(late3.pose && late3.pose.Tester === '', 'after walking off: standing for whoever comes next');
+lier.ws.send(JSON.stringify({ t: 'emo', k: 'sit' }));
+lier.ws.send(JSON.stringify({ t: 'emo', k: 'up' }));
+await sleep(300);
+const late4 = client(bots[1].token, 'downtown', 440);
+await until(() => late4.you && late4.pose && 'Tester' in late4.pose);
+ok(late4.pose && late4.pose.Tester === '', 'up again: standing for whoever comes next');
+
+for (const c of [obs, late, a, b, c2, c3, lier, late2, late3, late4]) try { c.ws.terminate(); } catch (e) {}
 console.log(fails ? 'GHOSTTEST FAIL ' + fails : 'GHOSTTEST PASS');
 process.exit(fails ? 1 : 0);

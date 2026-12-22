@@ -114,7 +114,7 @@ const NO_HANGING_SIGN := ["bus"]   # the bus stops already have their own sign d
 const SIGN_Y := 98            # signs hang at awning height, well above the heads of people in the street
 const SIGN_Y_AT := {"lotto": 146, "ox": 168, "pen": 196,   # places out in the open: just over the stall / table / fence
 	"mine_dig": 48,                                         # on the rock face above the tunnel's beam
-	"sunbed": 150, "surf": 156, "sea_fish": 176, "ferry_back": 120}   # the island: by the umbrellas, the pier, the boat
+	"sunbed": 118, "surf": 156, "sea_fish": 176, "ferry_back": 120}   # the island: by the umbrellas, the pier, the boat
 
 ## The city from left to right. Walking off a zone's left or right edge takes you straight to the zone next to it on
 ## that side, one at a time, with no list to choose from: picking any place at once is what the taxi is for. The
@@ -1797,26 +1797,45 @@ func save_player() -> void:
 
 # ================================================================ the island
 const SURF_Y := 330.0                       # out on the waves: the sea strip in front of the island's beach
-## the lounger at the left end of the beach (its back is up at the left): lying on it. The other sunbathing
-## place lies down on the sand where you stand
-const SUNBED_AT := {38: Vector2(40, 190)}
+## the sun loungers in the island's picture, all side-on with the backrest up on the left: where the feet go to
+## recline on each. The place at the left end (spot 38) has one, the middle place (spot 272) two side by side
+const LOUNGERS := {38: [Vector2(45, 175)], 272: [Vector2(248, 176), Vector2(311, 176)]}
 
-## lie in the sun for a while (paid): walking gets you up
+## the lounger to lie on from where we stand: of this place's, the nearest nobody here is lying on
+func free_lounger() -> Vector2:
+	var at: Array = LOUNGERS.get(int(spot[0]), []) if spot.size() > 1 else []
+	var best := Vector2.ZERO
+	var bd := INF
+	for l in at:
+		var taken := false
+		for a in peers.values():
+			if a.lying and a.position.distance_to(l) < 8.0:
+				taken = true
+		var d: float = absf(l.x - player.position.x) + (1000.0 if taken else 0.0)
+		if d < bd:
+			bd = d
+			best = l
+	return best
+
+## lie in the sun on a lounger (rented for Game.SUNBED_SECS): walking gets you up, and back on it in that time is free
 func sunbathe() -> void:
-	if player.lying or player.surfing or not Game.beach("sunbed"):
+	if player.lying or player.surfing:
+		return
+	var again := Game.beach_left("sunbed") > 0.5
+	if not Game.beach("sunbed"):
 		return
 	stop_fishing()
 	target = null
-	var at: Vector2 = SUNBED_AT.get(int(spot[0]), Vector2.ZERO) if spot.size() > 1 else Vector2.ZERO
+	var at := free_lounger()
 	if at != Vector2.ZERO and not player.has_meta("stand_at"):
 		player.set_meta("stand_at", player.position)
 		player.position = at
 	player.lying = true
 	_show_pose("lie")
-	player.say("แดดดีจัง")
-	_island_timer(Game.SUNBED_SECS, "lie")
+	player.say("นอนต่ออีกหน่อย" if again else "แดดดีจัง")
+	_island_timer(Game.beach_left("sunbed"), "lie")
 
-## ride a surfboard on the waves for a while (paid): out on the sea in front, back on the sand after
+## ride a surfboard on the waves (rented for Game.SURF_SECS): out on the sea in front, back on the sand after
 func go_surf() -> void:
 	if player.lying or player.surfing or not Game.beach("surf"):
 		return
@@ -1828,7 +1847,7 @@ func go_surf() -> void:
 	player.surfing = true
 	player.play_action("surf")
 	_show_pose("surf")
-	_island_timer(Game.SURF_SECS, "surf")
+	_island_timer(Game.beach_left("surf"), "surf")
 
 ## a drink at the beach bar: a sip, the glass over the head
 func drink(id: String) -> void:
@@ -1861,6 +1880,8 @@ func _get_up() -> void:
 		player.remove_meta("stand_at")
 	if was and Net.in_zone():
 		Net.emote("up")
+	if was:
+		hud.on_spot_changed(spot)     # the button says what getting back on costs now (free in the time paid for)
 
 # ================================================================ fishing
 
@@ -2178,6 +2199,9 @@ func _on_peer_join(p: Dictionary) -> void:
 		a.tag = STAR_TAGS[int(p.star) - 1]     # last week's fashion top 3 (from the server)
 		a.tag_outline = "#b07a12"
 	a.friend = str(p.get("name", "")) in Net.friend_names()
+	# already sitting, lying on a lounger or out on the waves when we came: shown so at once, not standing
+	if str(p.get("pose", "")) in ["sit", "lie", "surf"]:
+		_on_peer_emo(id, str(p.pose))
 
 func _on_peer_emo(id: String, k: String) -> void:
 	if k == "love" and id == Net.my_id:     # someone liked our outfit: everyone here sees the hearts

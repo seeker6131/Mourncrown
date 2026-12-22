@@ -11,7 +11,11 @@ made the way tools/mine_pose.py makes the pickaxe swing. order: which of PixelLa
   with it, a chest match would follow the arms, which move).
   No pixel is drawn: generated ones are moved.
 Writes characters_base_<sex>_<pose>_<dir>.png and <item>_<pose>_<dir>.png into out_dir, prints HEAD_AT for avatar.gd.
-Shoes are not needed: everyone is barefoot on the island."""
+Shoes are not needed: everyone is barefoot on the island.
+GROW=24,16 (environment): every frame of the pose that much wider (the feet still in the middle) and taller at the
+bottom (the top stays where it was) than the piece's own frame, so pieces moved far with the head (a cape's hem, wings)
+stay whole. For the reclined pose on a sun lounger, which reaches further across and lower than a standing body; the
+game reads the frames the same way (avatar.gd POSE_GROW)."""
 import io, json, os, sys, zipfile
 from PIL import Image
 
@@ -22,6 +26,9 @@ z = zipfile.ZipFile(zp)
 names = z.namelist()
 S = os.path.join(repo, "assets/sprites/")
 UP = 0                      # these poses were made on the rotation canvas itself (68x68)
+GX, DN = [int(v) for v in os.environ.get("GROW", "0,0").split(",")]
+CW, CH = 48 + GX, 64 + DN
+P = GX // 2                 # the 48 px wide game frame's place in the wider one
 
 
 def img(n):
@@ -41,7 +48,7 @@ def offset(bare, game):
     best = None
     for dx in range(gb[0] - bb[0] - 4, gb[0] - bb[0] + 5):
         for dy in range(gb[3] - bb[3] - 4, gb[3] - bb[3] + 5):
-            c = Image.new("RGBA", (48, 64))
+            c = Image.new("RGBA", game.size)
             c.paste(bare, (dx, dy), bare)
             diff = sum(1 for a, b in zip(c.getchannel("A").getdata(), ga) if (a > 0) != b)
             if best is None or diff < best[0]:
@@ -50,12 +57,12 @@ def offset(bare, game):
 
 
 def place(f, o):
-    c = Image.new("RGBA", (48, 64))
+    c = Image.new("RGBA", (CW, CH))
     c.paste(f, (o[0], o[1] - UP), f)
     return c
 
 
-idle = Image.open(S + "characters/characters_base_%s_idle_%s.png" % (sex, fdir)).convert("RGBA").crop((0, 0, 48, 64))
+idle = Image.open(S + "characters/characters_base_%s_idle_%s.png" % (sex, fdir)).convert("RGBA").crop((-P, 0, 48 + P, CH))
 o = offset(img("bare/rotations/%s.png" % fdir), idle)
 print("rotation -> game offset", o)
 base = [place(f, o) for f in frames("bare")]
@@ -74,7 +81,7 @@ def sheet(cells, W=48, H=64):
     return s
 
 
-sheet(base).save(os.path.join(out, "characters_base_%s_%s_%s.png" % (sex, pose, fdir)))
+sheet(base, CW, CH).save(os.path.join(out, "characters_base_%s_%s_%s.png" % (sex, pose, fdir)))
 
 # ---- the pieces PixelLab dressed on the pose
 for key, folder in pairs:
@@ -86,7 +93,7 @@ for key, folder in pairs:
     if len(fr) != len(order):
         print("FRAME COUNT", key, len(fr))
         continue
-    sheet([place(f, o) for f in fr]).save(os.path.join(out, "%s_%s_%s.png" % (key, pose, fdir)))
+    sheet([place(f, o) for f in fr], CW, CH).save(os.path.join(out, "%s_%s_%s.png" % (key, pose, fdir)))
     print("dressed", key)
 
 
@@ -94,8 +101,8 @@ for key, folder in pairs:
 def head_box(fr):
     """the standing frame's head: from the top of the body down to the narrowest row of the neck"""
     a = fr.getchannel("A")
-    rows = [[x for x in range(48) if a.getpixel((x, y)) > 0] for y in range(64)]
-    top = next(y for y in range(64) if rows[y])
+    rows = [[x for x in range(fr.width) if a.getpixel((x, y)) > 0] for y in range(fr.height)]
+    top = next(y for y in range(fr.height) if rows[y])
     widths = [(max(r) - min(r) + 1) if r else 0 for r in rows]
     neck = min(range(top + 10, top + 24), key=lambda y: widths[y])
     xs = [x for y in range(top, neck) for x in rows[y]]
@@ -113,7 +120,7 @@ def match(tpl, box, fr, rng=16):
                 for x in range(x0, x1):
                     px, py = x + dx, y + dy
                     t = tp[x, y]
-                    f = fp[px, py] if 0 <= px < 48 and 0 <= py < 64 else (0, 0, 0, 0)
+                    f = fp[px, py] if 0 <= px < fr.width and 0 <= py < fr.height else (0, 0, 0, 0)
                     if t[3] > 0:
                         cost += 765 if f[3] == 0 else abs(t[0] - f[0]) + abs(t[1] - f[1]) + abs(t[2] - f[2])
                     elif f[3] > 0:
@@ -138,9 +145,10 @@ for e in m["assets"]:
     W, H = e.get("frame_size", [48, 64])
     src = Image.open(os.path.join(repo, e["files"][fdir]["path"])).convert("RGBA").crop((0, 0, W, H))
     cells = []
+    OW = W + GX
     for dx, dy in head:
-        c = Image.new("RGBA", (W, H))
-        c.paste(src, (dx, dy), src)
+        c = Image.new("RGBA", (OW, H + DN))
+        c.paste(src, (dx + (OW - W) // 2, dy), src)
         cells.append(c)
-    sheet(cells, W, H).save(os.path.join(out, "%s_%s_%s.png" % (key, pose, fdir)))
+    sheet(cells, OW, H + DN).save(os.path.join(out, "%s_%s_%s.png" % (key, pose, fdir)))
     print("follows the head:", key, W, H)

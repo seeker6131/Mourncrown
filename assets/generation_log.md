@@ -731,3 +731,23 @@ make_item ชิ้นละ 6 gens (use_palette false), dress_animation ตา�
 - ท่าอื่นตรวจด้วยตาแล้ว (ยืน เดิน โบกมือ นั่ง โต้คลื่น ดื่ม ทุกชิ้น) ไม่มีชิ้นเบี้ยว
 - เครดิตก่อนเริ่ม $3.43 เหลือ $0.93 (300 gens ราว $2.5 แพงกว่าที่ประเมิน)
 
+
+## เตียงอาบแดดบนเกาะ: ท่านอนเอน + เตียงหันข้าง + ลบเปลือกหอยที่ดูเหมือนแร่ — 2026-12-22
+เจ้าของแจ้ง "ในแมพเกาะ นอนไม่ได้ ขึ้นรอสักครู่ แถมมีแร่" และ "ท่านอนขอดีๆ นอนบนเตียง เจนรูปเพิ่มได้เลย"
+- ท่านอนเอน `animate_character` v3 west 7 เฟรม ชื่อท่า "recline" (ชาย กลุ่ม `e87c6846-8ed2-4a6a-b409-048c1af360fd`,
+  หญิง `a08852ff-f3b1-4c8c-980b-8f2836bd9c8e`) คำสั่งแนวนั่งเอนบนเตียงชายหาด หลังพิงพนัก หัวตั้ง ขาเหยียด ใช้เฟรม 4,5,6
+  (ท่าเอนเสร็จแล้ว หายใจช้าๆ) ลองแล้วไม่ใช้: "lounge" west+south (ชายหัวเอียง หญิงนอนราบ south ยืนเอามือไว้หลังหัว) และ
+  "recline_front" south (ยืนเฉยๆ) รวมท่า 8 gens
+- ใส่ชุดว่ายน้ำบนท่า recline `dress_animation`: ชาย 5 ชิ้น (เสื้อชายหาด 2 สี กางเกงเซิร์ฟ 2 สี เชิ้ตฮาวาย) 30 gens
+  หญิง 4 ชิ้น (แทงกินี 2 สี กระโปรงว่ายน้ำ 2 สี) 24 gens เข้าเกมด้วย `tools/island_pose.py` ตัวใหม่ `GROW=24,16`
+  (เฟรมท่านี้กว้างกว่าชิ้นเดิม 24 สูงกว่า 16 ด้านล่าง ผม ปีก ผ้าคลุมที่เลื่อนตามหัวไม่โดนตัด เกมอ่านด้วย `Avatar.POSE_GROW`)
+  ผม หมวก แว่น ปีก ผ้าคลุมเลื่อนภาพยืนตามหัวเหมือนท่าอื่น ตรวจด้วยตาทุกชิ้นแล้ว
+- ฉากเกาะ `inpaint_image` (ภาพเดิมนอก mask ไม่เปลี่ยนสักพิกเซล ตัดเป็นชิ้น 256 px เพราะ Tier 1 แก้ได้ไม่เกิน 256):
+  เตียง 2 ตัวใต้ร่มกลางที่หันหน้าเข้ากล้อง เปลี่ยนเป็นหันข้างแบบเตียงซ้ายสุด "a wooden beach sun lounger seen from the side,
+  its slatted backrest raised up at the left end..." seed 1 (กลางวัน) และภาพกลางคืนใช้คำสั่ง "two dark unlit wooden beach sun
+  loungers ... deep night shadow ... no warm light" seed 7 (ครั้งแรก seed 1 ออกมาสีกลางวันสว่างเกิน ไม่ใช้)
+  เปลือกหอยมีขอบ 3 อันบนพื้นทรายที่ดูเหมือนแร่ "plain smooth light golden beach sand with a few soft footprints, no shells,
+  no stones, no objects" seed 1 สองชิ้น ไฟล์ต้นฉบับ `_src_pixen/island/island_main_beds_inpaint.png`,
+  `island_night_beds_inpaint.png`, `island_ground_shells_a.png`, `_b.png` ประกอบด้วย `tools/build_island_art.py` และ
+  `tools/night_stitch.py` (PATCH) inpaint 5 ครั้ง $0.40
+- เครดิตก่อนเริ่ม $4.93 (เจ้าของเติม) เหลือ $4.06

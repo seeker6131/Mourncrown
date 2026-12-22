@@ -16,7 +16,8 @@ var fainted := false:
 	set(v):
 		fainted = v
 		_apply_faint()
-## lying on a sun lounger on the island: on the back like fainted, without the "zzz"
+## lying on a sun lounger on the island: reclined on it in the generated "recline" pose, facing right (the loungers'
+## backrests are up on the left); a piece without those frames: on the back like fainted, without the "zzz"
 var lying := false:
 	set(v):
 		if lying != v:
@@ -69,10 +70,10 @@ const RECOLOR := preload("res://assets/shaders/recolor.gdshader")
 var _tag_label: Label
 var _anim_t := 0.0
 var action := ""            # "wave" (plays once), "sit" (holds its last frame), "mine" (a pickaxe swing), "surf" (the sway on
-                            # the board, looped) or "drink" (a sip, once) instead of idle
+                            # the board, looped), "drink" (a sip, once) or "recline" (on a sun lounger, a slow breath, looped)
 var _action_hold := false
 const ACTION_FPS := 8.0
-const ACTION_FPS_OF := {"mine": 10.0, "surf": 5.0, "drink": 6.0}   # the pickaxe swing: 7 frames in 0.7 s, one swing a second at most
+const ACTION_FPS_OF := {"mine": 10.0, "surf": 5.0, "drink": 6.0, "recline": 1.2}   # the pickaxe swing: 7 frames in 0.7 s, one swing a second at most
 var _fx := ""
 ## a lump on the head from a fight: stays until the doctor treats it, also while another face is shown
 ## (angry, nosebleed), which has a layer of its own; the bump face has its own lump drawn in
@@ -104,11 +105,17 @@ const HEAD_AT := {
 	"female_surf_west": [Vector2(-4, 3), Vector2(-5, 4), Vector2(-4, 3), Vector2(-1, 1), Vector2(-4, 3), Vector2(-5, 4)],
 	"male_drink_south": [Vector2(0, 0), Vector2(0, 1), Vector2(0, -1), Vector2(0, -2), Vector2(0, -3), Vector2(0, -2), Vector2(0, -1)],
 	"female_drink_south": [Vector2(0, 0), Vector2(0, 0), Vector2(0, -1), Vector2(0, -3), Vector2(0, -3), Vector2(0, -1), Vector2(0, -2)],
+	"male_recline_west": [Vector2(11, 11), Vector2(11, 12), Vector2(11, 12)],
+	"female_recline_west": [Vector2(10, 11), Vector2(11, 12), Vector2(12, 13)],
 }
 ## the waving frames were drawn higher and further left than the standing one: the whole body is moved back by
 ## this much while waving, so the feet stay where they stood instead of the character hopping up and aside.
 ## (Sitting keeps its own place: the seats in main.SEATS were fitted to the sitting frames as they are.)
 const POSE_SHIFT := {"male_wave_south": Vector2(8, 8), "female_wave_south": Vector2(6, 6)}
+## poses whose frames are bigger than the piece's own frame: this much wider (the feet still in the middle) and taller
+## at the bottom (the top where it was). Reclined on a lounger the body reaches further across and lower, and the
+## pieces moved with the head (wings, a cape's hem) stay whole (tools/island_pose.py GROW=24,16)
+const POSE_GROW := {"recline": Vector2i(24, 16)}
 var _pose_key := ""
 var _flip := false
 
@@ -218,7 +225,8 @@ func refresh() -> void:
 	_pose_key = "%s_%s_%s" % [sex, anim, fdir]
 	_flip = flip
 	_place_body()
-	_apply(_sprites["base"], bt, flip)
+	var grow: Vector2i = POSE_GROW.get(anim, Vector2i.ZERO)
+	_apply(_sprites["base"], bt, flip, BODY_FRAME, grow)
 	for slot in ["bottom", "shoes", "top", "hair", "glasses", "hat", "back"]:
 		var item: String = outfit.get(slot, "")
 		var t: Texture2D = null
@@ -231,10 +239,10 @@ func refresh() -> void:
 		if slot == "back":
 			# a cape or wings hang behind the body, but cover it when the character walks away
 			var fs: Vector2i = Catalog.frame.get(item, BODY_FRAME)
-			_apply(_sprites["back_f"], t if dir == "north" else null, flip, fs)
-			_apply(_sprites["back_b"], null if dir == "north" else t, flip, fs)
+			_apply(_sprites["back_f"], t if dir == "north" else null, flip, fs, grow)
+			_apply(_sprites["back_b"], null if dir == "north" else t, flip, fs, grow)
 		else:
-			_apply(_sprites[slot], t, flip, Catalog.frame.get(item, BODY_FRAME))
+			_apply(_sprites[slot], t, flip, Catalog.frame.get(item, BODY_FRAME), grow)
 	# the top colour belongs to the starter tops (chosen at the checkpoint); shop tops keep their own colours
 	var tt := top_tint if outfit.get("top", "") in Catalog.STARTER.get(sex, {}).get("top", []) else Color.WHITE
 	var ht := Color.WHITE if outfit.get("hair", "") in Catalog.OWN_COLOUR_HAIR else hair_tint
@@ -260,7 +268,7 @@ func refresh() -> void:
 		aura = Catalog.AURA.get(outfit.get(slot, ""), "")
 		if aura != "":
 			break
-	_aura.texture = Catalog.tex("%sfx/fx_aura_%s.png" % [Catalog.SPRITES, aura]) if aura != "" and not fainted else null
+	_aura.texture = Catalog.tex("%sfx/fx_aura_%s.png" % [Catalog.SPRITES, aura]) if aura != "" and not fainted and not lying else null
 	_aura.visible = _aura.texture != null
 	if _aura.texture:     # 8 frames of any size, the feet 10 px above the bottom and in the middle (48x64 for the first ones)
 		_aura.offset = Vector2(-_aura.texture.get_width() / 16, -(_aura.texture.get_height() - 10))
@@ -356,13 +364,14 @@ static func recolor_rgb(c: Color, tint: Color, base: float) -> Color:
 	return Color(r.r, r.g, r.b, c.a)
 
 ## fs: the piece's frame size (48x64 like the body; bigger for wings spread wide, horns, a halo). The feet are in the
-## middle across and 10 px above the bottom of every frame
+## middle across and 10 px above the bottom of every frame. grow: the pose's frames are this much bigger (POSE_GROW)
 const BODY_FRAME := Vector2i(48, 64)
-func _apply(s: Sprite2D, t: Texture2D, flip: bool, fs := BODY_FRAME) -> void:
+func _apply(s: Sprite2D, t: Texture2D, flip: bool, fs := BODY_FRAME, grow := Vector2i.ZERO) -> void:
+	var w := fs.x + grow.x
 	s.texture = t
 	s.flip_h = flip
-	s.hframes = max(1, t.get_width() / fs.x) if t else 1
-	s.offset = Vector2(-fs.x / 2, -(fs.y - 10))
+	s.hframes = max(1, t.get_width() / w) if t else 1
+	s.offset = Vector2(-w / 2, -(fs.y - 10))
 	s.frame = 0
 
 func _update_frames() -> void:
@@ -457,6 +466,25 @@ func _apply_faint() -> void:
 	var down := fainted or lying
 	if _shadow:
 		_shadow.visible = not down and not surfing
+	if lying and not fainted and has_pose("recline", "west"):
+		# on a sun lounger: reclined, facing right (the west frames mirrored), breathing slowly
+		_body.rotation = 0.0
+		_body.scale = Vector2.ONE
+		walking = false
+		dir = "east"
+		action = "recline"
+		_action_hold = false
+		_anim_t = 0.0
+		refresh()
+		if _zzz:
+			_zzz.queue_free()
+			_zzz = null
+		if _name_label:
+			_name_label.position.y = -42
+		return
+	var was_reclined := action == "recline"
+	if was_reclined:
+		action = ""         # off the lounger: standing again (or fainted, below)
 	if down:
 		# the side view turned a quarter clockwise: lying on the back, face up, head to the right
 		dir = "east"
@@ -490,6 +518,8 @@ func _apply_faint() -> void:
 		_body.rotation = 0.0
 		_body.position = Vector2.ZERO
 		_body.scale = Vector2.ONE
+		if was_reclined:
+			refresh()
 		_place_body()
 		if _zzz:
 			_zzz.queue_free()
@@ -659,7 +689,7 @@ func say(text: String, secs := 4.0) -> void:
 	lbl.position = Vector2(inside.position.x, inside.position.y + (h - inside.position.y - inside.size.y - ls.y) / 2)
 	lbl.size = Vector2(w - inside.position.x - inside.size.x, ls.y)
 	# the tail's point sits right on the speaker's head, always: a bubble is never pushed up away from its owner
-	b.position = Vector2(-tip_x, HEAD_Y - h)
+	b.position = Vector2(-tip_x, HEAD_Y + (15 if action == "recline" else 0) - h)   # reclined: the head is lower
 	b.z_index = 50
 	# overlapping an older bubble: the nearer speaker keeps the spot, the other one stays in the chat feed only
 	var r := Rect2(global_position + b.position, Vector2(w, h))

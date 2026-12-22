@@ -1087,6 +1087,17 @@ func swim_block(outfit: Dictionary) -> String:
 	var miss := "เสื้อและท่อนล่าง" if not top_ok and not bottom_ok else ("เสื้อ" if not top_ok else "ท่อนล่าง")
 	return "ต้องใส่ชุดว่ายน้ำก่อนขึ้นเรือ (ยังขาด%s) ซื้อได้ที่ร้านชุดว่ายน้ำ แล้วใส่ที่ตู้เสื้อผ้า" % miss
 
+## the swim top and bottom of this sex the player owns (the first of each), {} when one of them is missing:
+## changing sex on the island puts these on (the swimwear stays on there)
+func swim_outfit(sex: String) -> Dictionary:
+	var out := {}
+	for slot in ["top", "bottom"]:
+		for id in Catalog.items[sex][slot]:
+			if id in SWIM_WEAR and owns(id):
+				out[slot] = id
+				break
+	return out if out.size() == 2 else {}
+
 ## take the ferry: "island" (pays the fare, only in swimwear) or "port" (back, free). Online it waits for the
 ## server's yes (the island's zone lets in only those the server has on the island). Call with await
 func ferry(to: String) -> bool:
@@ -1115,8 +1126,11 @@ func ferry(to: String) -> bool:
 	save_game()
 	return true
 
-var _beach_cd := {}       # "drink" / "beach" -> msec when the next one may start
-## paid fun on the island: "drink" (id of DRINKS), "sunbed" or "surf". False if it could not be paid
+var _beach_cd := {}       # "drink" -> msec when the next sip may start
+var _beach_until := {}    # "sunbed" / "surf" -> msec when the rented lounger / board is due back
+## paid fun on the island: "drink" (id of DRINKS), "sunbed" or "surf". False if it could not be paid.
+## A lounger or a board is rented for SUNBED_SECS / SURF_SECS: getting up early and back on in that time is free
+## (nothing paid, nothing asked of the server), see beach_left
 func beach(what: String, id := "") -> bool:
 	if not on_island:
 		toast.emit("ต้องอยู่บนเกาะ")
@@ -1135,15 +1149,17 @@ func beach(what: String, id := "") -> bool:
 			price = SURF_PRICE
 		_:
 			return false
-	# one at a time, like the server: a lounger / board until its time is up, a drink every 1.5 s
-	var key := "drink" if what == "drink" else "beach"
-	var wait_ms: int = 1500 if what == "drink" else int((SURF_SECS if what == "surf" else SUNBED_SECS) * 1000.0) - 2000
-	if Time.get_ticks_msec() < int(_beach_cd.get(key, 0)):
-		toast.emit("รอสักครู่นะ")
+	if what != "drink" and beach_left(what) > 0.5:
+		return true                 # still rented: back on it, free
+	if what == "drink" and Time.get_ticks_msec() < int(_beach_cd.get("drink", 0)):
+		toast.emit("รอสักครู่นะ")    # a drink every 1.5 s, like the server
 		return false
 	if not pay("coins", price):
 		return false
-	_beach_cd[key] = Time.get_ticks_msec() + wait_ms
+	if what == "drink":
+		_beach_cd["drink"] = Time.get_ticks_msec() + 1500
+	else:
+		_beach_until[what] = Time.get_ticks_msec() + int((SURF_SECS if what == "surf" else SUNBED_SECS) * 1000.0)
 	Net.act("beach", {"what": what, "id": id})
 	if what == "drink":
 		hunger = minf(100.0, hunger + DRINKS[id].food)
@@ -1151,6 +1167,10 @@ func beach(what: String, id := "") -> bool:
 		social += BEACH_CHARM
 	changed.emit()
 	return true
+
+## seconds left on the lounger / board rented ("sunbed" / "surf"), 0 when none is
+func beach_left(what: String) -> float:
+	return maxf(0.0, float(int(_beach_until.get(what, 0)) - Time.get_ticks_msec()) / 1000.0)
 
 # ================================================================ lottery
 func buy_ticket(n: int) -> void:

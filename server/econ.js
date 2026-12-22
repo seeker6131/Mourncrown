@@ -657,10 +657,12 @@ export function act(s, op, a, ctx) {
         return { ok: true, hunger: s.hunger };
       }
       if (what !== 'sunbed' && what !== 'surf') return no('what', '');
-      // one at a time: a new one only once the last has had its time
+      // a lounger / a board is rented for its time (getting up and back on in that time costs nothing, the game
+      // does not ask again); a new rental of the same thing only once the last has had its time. The two apart:
+      // off the lounger early, the board can be rented at once
       const price = what === 'surf' ? K.SURF_PRICE : K.SUNBED_PRICE;
       if (s.coins < price) return no('coins', 'เหรียญไม่พอ');
-      if (!cool(s, 'beach', (what === 'surf' ? K.SURF_SECS : K.SUNBED_SECS) * 1000 - 2000, now)) return no('busy', 'ยังเล่นอยู่');
+      if (!cool(s, 'beach_' + what, (what === 'surf' ? K.SURF_SECS : K.SUNBED_SECS) * 1000 - 2000, now)) return no('busy', 'ยังเช่าอยู่');
       pay(s, 'coins', price);
       s.social += K.BEACH_CHARM;
       return { ok: true };

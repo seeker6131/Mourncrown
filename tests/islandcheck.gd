@@ -3,8 +3,10 @@ extends Node
 ## downtown and on the taxi map, the island on neither (no road off it, no arrows); swimwear is sold only in the port's
 ## swim shop (not in the clothes shop); the ferry refuses anyone without a swim top and a swim bottom on, and takes the
 ## fare once; on the island everyone is barefoot, its people in swimwear, the wardrobe offers only swimwear, the taxi
-## and the road do not leave; the beach bar's drinks (paid, fuller, the sip), the lounger (lying on it, up on walking),
-## the surfboard (out on the waves, back after), the sea fish off the pier; the ferry back is free; a reload on the island
+## and the road do not leave; changing sex there puts on the swimwear of that sex the player has (none: no change);
+## the beach bar's drinks (paid, fuller, the sip), the lounger (reclined on it, up on walking, back on it free in its
+## time, the nearest free one of two), the surfboard (out on the waves, back after, right off the lounger), the sea fish
+## off the pier; the ferry back is free; a reload on the island
 ## opens there; the cage takes you off it. Both sexes have every island pose. Landscape and portrait shots.
 var main
 var h
@@ -149,6 +151,19 @@ func _run() -> void:
 	ok(main.zone == "island" and main.travel_block("plaza") != "", "the taxi does not leave the island")
 	ok(not h._ward_allowed("top", Catalog.default_outfit(sex).top) and h._ward_allowed("top", Game.SWIM_SHOP[sex][0]),
 		"the wardrobe offers only swimwear on the island")
+	# ---- changing sex on the island: into the swimwear of the other sex (owner: could not change into a bikini there)
+	var other: String = "female" if sex == "male" else "male"
+	h._cycle("sex", 1)
+	ok(main.player.sex == sex, "no swimwear of the other sex yet: the sex stays (a word says where to buy it)")
+	Game.owned.append(Game.SWIM_SHOP[other][1])
+	Game.owned.append(Game.SWIM_SHOP[other][3])
+	h._cycle("sex", 1)
+	ok(main.player.sex == other and main.player.outfit.top == Game.SWIM_SHOP[other][1] and main.player.outfit.bottom == Game.SWIM_SHOP[other][3]
+		and main.player.has_pose("recline", "west"), "with it: the other sex in its swimwear (%s)" % [main.player.outfit])
+	await shot("other_sex")
+	h._cycle("sex", 1)
+	ok(main.player.sex == sex and main.player.outfit.top in Game.SWIM_WEAR and main.player.outfit.bottom in Game.SWIM_WEAR,
+		"and back, still in swimwear (%s)" % [main.player.outfit])
 	# ---- the beach bar
 	await _stand(Vector2(133, 262))
 	ok(main.spot.size() > 1 and main.spot[1] == "beach_bar", "at the beach bar: its button")
@@ -174,16 +189,41 @@ func _run() -> void:
 	c0 = Game.coins
 	h.use_spot()
 	await wait(0.4)
-	ok(main.player.lying and main.player.position == main.SUNBED_AT[38] and Game.coins == c0 - Game.SUNBED_PRICE,
-		"lying on the lounger, paid")
+	ok(main.player.lying and main.player.position == main.LOUNGERS[38][0] and main.player.action == "recline"
+		and main.player._body.rotation == 0.0 and Game.coins == c0 - Game.SUNBED_PRICE,
+		"reclined on the lounger (pose %s), paid" % main.player.action)
 	await shot("sunbed")
 	Input.action_press("ui_right")
 	await wait(0.3)
 	Input.action_release("ui_right")
 	await wait(0.2)
-	ok(not main.player.lying and main.player.position.y > 240.0, "walking gets up off the lounger, back on the sand")
-	# ---- the surfboard (the wait between rides cut short for the test)
-	Game._beach_cd.clear()
+	ok(not main.player.lying and main.player.position.y > 240.0 and main.player.action == "",
+		"walking gets up off the lounger, back on the sand, standing")
+	await _stand(Vector2(40, 262))
+	c0 = Game.coins
+	h.use_spot()
+	await wait(0.4)
+	ok(main.player.lying and Game.coins == c0, "back on the lounger in the time paid for: free, no waiting")
+	main._get_up()
+	# the two in the middle: the nearest one nobody lies on
+	await _stand(Vector2(272, 262))
+	ok(main.spot.size() > 1 and main.spot[1] == "sunbed", "at the middle loungers: their button")
+	var other_guest := Avatar.new()
+	other_guest.position = main.LOUNGERS[272][0]
+	other_guest.lying = true
+	main.peers["test_guest"] = other_guest
+	main.sunbathe()
+	await wait(0.3)
+	ok(main.player.lying and main.player.position == main.LOUNGERS[272][1], "someone on the nearer lounger: the other one")
+	await shot("sunbed_middle")
+	main._get_up()
+	main.peers.erase("test_guest")
+	other_guest.free()
+	main.sunbathe()
+	await wait(0.3)
+	ok(main.player.position == main.LOUNGERS[272][0], "both free: the nearer one")
+	main._get_up()
+	# ---- the surfboard: a rental of its own, right off the lounger
 	await _stand(Vector2(356, 264))
 	ok(main.spot.size() > 1 and main.spot[1] == "surf", "at the surf place: its button")
 	c0 = Game.coins

@@ -1698,7 +1698,7 @@ export default {
 // Server -> client: {t:"news", text} (announcement from the team)
 //                   {t:"liked", ok, msg, left, name, to}  {t:"like", from, total}  (hearts for outfits)
 //                   {t:"social", k:"ask"|"yes", name}  {t:"dm", name, text, at}  (friends, pushed by the worker)
-//                   {t:"welcome", you, peers:[...]}  {t:"join", p}  {t:"mvs", l:[[id, x, y, dir, w], ...]}  {t:"say", id, text}  {t:"emo", id, k}  {t:"look", id, look}  {t:"leave", id}
+//                   {t:"welcome", you, peers:[...]}  {t:"join", p}  (p.pose: "sit" / "lie" / "surf" held now, or "")  {t:"mvs", l:[[id, x, y, dir, w], ...]}  {t:"say", id, text}  {t:"emo", id, k}  {t:"look", id, look}  {t:"leave", id}
 //                   {t:"fed", from, food}
 export class Zone {
   constructor(state, env) {
@@ -1785,7 +1785,7 @@ export class Zone {
     return this.chat;
   }
 
-  pub(a) { return { id: a.id, name: a.name, dev: !!a.dev, star: a.star || 0, x: a.x, y: a.y, dir: a.dir, w: a.w, look: a.look }; }
+  pub(a) { return { id: a.id, name: a.name, dev: !!a.dev, star: a.star || 0, x: a.x, y: a.y, dir: a.dir, w: a.w, look: a.look, pose: a.pose || '' }; }
 
   send(ws, m) { try { ws.send(typeof m === 'string' ? m : JSON.stringify(m)); } catch (e) {} }
 
@@ -1853,6 +1853,7 @@ export class Zone {
       return;
     } else if (m.t === 'mv') {
       a.x = num(m.x, 0, WORLD_MAX_X, a.x); a.y = num(m.y, 0, 360, a.y); a.dir = dir(m.dir); a.w = !!m.w;
+      if (a.w) a.pose = '';          // walking ends sitting / lying / surfing
       ws.serializeAttachment(a);
       // steps are gathered and sent to everyone together 10 times a second: with 100 people walking in one zone
       // that is 10 messages a second to each phone instead of about 300 (and a tenth of the work here)
@@ -1870,7 +1871,13 @@ export class Zone {
       if (log.length > 60) log.splice(0, log.length - 60);
       await this.state.storage.put('chat', log);
     } else if (m.t === 'emo') {
-      if (['angry', 'bump', 'nosebleed', 'happy', 'love', 'wave', 'sit', 'mine', 'surf', 'lie', 'drink', 'up'].includes(m.k)) this.others(ws, { t: 'emo', id: a.id, k: m.k });
+      if (['angry', 'bump', 'nosebleed', 'happy', 'love', 'wave', 'sit', 'mine', 'surf', 'lie', 'drink', 'up'].includes(m.k)) {
+        // a pose that lasts is kept, so someone who comes into the zone later sees it too (pub: pose)
+        if (['sit', 'lie', 'surf'].includes(m.k)) a.pose = m.k;
+        else if (['up', 'drink', 'wave', 'mine'].includes(m.k)) a.pose = '';
+        ws.serializeAttachment(a);
+        this.others(ws, { t: 'emo', id: a.id, k: m.k });
+      }
     } else if (m.t === 'feed') {
       // the food comes out of the giver's bag on the server and wakes the other player there too
       const now = Date.now();

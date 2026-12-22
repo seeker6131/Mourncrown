@@ -96,8 +96,16 @@ def stitch(z):
     alpha = np.asarray(day)[..., 3]
     arr = np.asarray(out).copy()
     arr[..., 3] = alpha
-    Image.fromarray(arr, "RGBA").save(f"{ZDIR}/zone_{z}_night.png")
+    night = Image.fromarray(arr, "RGBA")
+    # PixelLab inpaint_image repairs made on the finished night picture, pasted back where they were cut from
+    for name, at in PATCH.get(z, []):
+        night.paste(Image.open(os.path.join(ROOT, "assets/sprites/_src_pixen", name)).convert("RGBA"), at)
+    night.save(f"{ZDIR}/zone_{z}_night.png")
     print("stitched", z, w, h)
+
+
+# the island's two middle loungers turned side-on (as in its day picture, see tools/build_island_art.py)
+PATCH = {'island': [("island/island_night_beds_inpaint.png", (160, 0))]}
 
 
 if __name__ == "__main__":

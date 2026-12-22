@@ -1,7 +1,8 @@
 extends Node
 ## Every piece of clothing in every pose it can be worn in (owner, 2026-12-22: "ทุกท่า ทุกกิจกรรม เสื้อ หมวก แฟชั่นต่างๆ ต้องเป๊ะ"):
 ## each piece has its own frames for standing, walking, waving, sitting and the pickaxe swing, and the pieces worn on the
-## island (swimwear, hair, hats, glasses, wings, capes) for surfing and drinking too, in as many frames as the body,
+## island (swimwear, hair, hats, glasses, wings, capes) for surfing, drinking and reclining on a sun lounger too (the
+## reclined frames are bigger than the piece's own, Avatar.POSE_GROW), in as many frames as the body,
 ## so no pose falls back to standing or leaning for anyone. In the first frames of the swing the arms are over the head:
 ## the hair, hats and glasses leave those pixels to the arms and the pickaxe (tools/pose_front.py).
 var fails := 0
@@ -11,16 +12,20 @@ func ok(c: bool, what: String) -> void:
 		fails += 1
 
 const POSES := ["idle_south", "idle_west", "idle_north", "walk_south", "walk_west", "walk_north", "wave_south", "sit_west", "mine_west"]
-const ISLAND_POSES := ["surf_west", "drink_south"]
+const ISLAND_POSES := ["surf_west", "drink_south", "recline_west"]
 const ISLAND_SLOTS := ["hair", "hat", "glasses", "back"]
+
+func _grow(pose: String) -> Vector2i:
+	return Avatar.POSE_GROW.get(pose.get_slice("_", 0), Vector2i.ZERO)
 
 func _frames(sex: String, pose: String) -> int:
 	var t := Catalog.tex("%scharacters/characters_base_%s_%s.png" % [Catalog.SPRITES, sex, pose])
-	return t.get_width() / 48 if t else 0
+	var g := _grow(pose)
+	return t.get_width() / (48 + g.x) if t and t.get_height() == 64 + g.y else 0
 
 ## "" when the piece's file has the body's frames for the pose
 func _bad(id: String, sex: String, pose: String) -> String:
-	var fs: Vector2i = Catalog.frame.get(id, Vector2i(48, 64))
+	var fs: Vector2i = Catalog.frame.get(id, Vector2i(48, 64)) + _grow(pose)
 	var t := Catalog.tex("%soutfit/%s_%s.png" % [Catalog.SPRITES, id, pose])
 	if t == null:
 		return "%s %s: missing" % [id, pose]
@@ -51,7 +56,7 @@ func _ready() -> void:
 						if b != "":
 							island_missing.append(b)
 		ok(n > 40 and missing.is_empty(), "%s: all %d pieces stand, walk, wave, sit and swing the pickaxe in their own frames %s" % [sex, n, missing])
-		ok(island_missing.is_empty(), "%s: every piece worn on the island surfs and drinks in its own frames %s" % [sex, island_missing])
+		ok(island_missing.is_empty(), "%s: every piece worn on the island surfs, drinks and reclines in its own frames %s" % [sex, island_missing])
 		# as the game decides it: a shop outfit swings the pickaxe (not the lean), swimwear surfs and drinks
 		var a := Avatar.new()
 		add_child(a)
@@ -77,9 +82,21 @@ func _ready() -> void:
 				oo["bottom"] = bottom
 				a.setup(sex, oo, "")
 				a.barefoot = true
-				if not (a.has_pose("surf", "west") and a.has_pose("drink", "south")):
+				if not (a.has_pose("surf", "west") and a.has_pose("drink", "south") and a.has_pose("recline", "west")):
 					no_beach.append(top + "+" + bottom)
-		ok(no_beach.is_empty(), "%s: every swim top with every swim bottom surfs and drinks %s" % [sex, no_beach])
+		ok(no_beach.is_empty(), "%s: every swim top with every swim bottom surfs, drinks and reclines %s" % [sex, no_beach])
+		# on a lounger: the reclined pose itself, not the old turned-over standing body, and up again after
+		var oo := o.duplicate()
+		oo["top"] = Game.SWIM_SHOP[sex][0]
+		oo["bottom"] = Game.SWIM_SHOP[sex][2]
+		a.setup(sex, oo, "")
+		a.barefoot = true
+		a.lying = true
+		ok(a.action == "recline" and a.dir == "east" and a._body.rotation == 0.0 and a._sprites["base"].hframes == _frames(sex, "recline_west"),
+			"%s: lying on a lounger reclines (pose %s, %d frames)" % [sex, a.action, a._sprites["base"].hframes])
+		a.lying = false
+		ok(a.action == "" and a._sprites["base"].hframes == _frames(sex, "idle_west"),
+			"%s: up again: standing" % sex)
 		a.queue_free()
 		_arms_in_front(sex)
 	print("EVERYPOSE ", "PASS" if fails == 0 else "FAIL %d" % fails)
