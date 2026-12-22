@@ -548,5 +548,19 @@ let last;
 for (let i = 0; i < 305; i++) last = await act('B', [['tick']]);
 ok(last.res[0].err === 'busy', 'more than 300 requests a minute: refused');
 
+// ------------------------------------------------ balance (owner, 22 Dec: "ราคาและรายได้ทั้งเกมให้สมดุล ไม่รวยไวหรือจนเกิน")
+// 1 game hour = 1 real minute. Fed each time the trough runs dry (100 / 0.12 a game minute), every animal must pay
+// back (pigs and cows lost money when their feed cost 60); every crop makes about the same per plot per real hour
+{
+  const D = E.DATA, trough = 100 / 0.12;
+  for (const [k, a] of Object.entries(D.animals)) {
+    if (k === 'dog') continue;
+    const mins = a.days * 1440, feeds = Math.ceil(mins / trough) * D.items[a.feed].buy;
+    const made = (a.per_hours > 0 ? Math.floor(mins / (a.per_hours * 60)) * D.items[a.product].sell : 0) + a.sell - a.buy;
+    ok(made - feeds > 0, k + ' pays back when fed: +' + (made - feeds) + ' over ' + (mins / 60).toFixed(0) + ' real minutes (feed ' + feeds + ')');
+  }
+  const perHour = Object.entries(D.crops).map(([k, c]) => [k, (c.yield * D.items['crop_' + k].sell - D.items['seed_' + k].buy) / c.hours * 60]);
+  ok(perHour.every(([, v]) => v >= 70 && v <= 130), 'every crop about 70-130 coins per plot per real hour ' + JSON.stringify(perHour.map(([k, v]) => k + ' ' + Math.round(v))));
+}
 console.log(bad ? 'ECONTEST FAIL ' + bad : 'ECONTEST PASS');
 process.exit(bad ? 1 : 0);
