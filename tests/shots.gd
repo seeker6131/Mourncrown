@@ -13,6 +13,7 @@ func _ready() -> void:
 	Game.storage = {"seed_spinach": 6, "bait": 10, "cleaner": 1, "rod": 1}
 	seed(3)
 	main = load("res://scenes/main.tscn").instantiate()
+	main.npcs_on = true     # with the townsfolk (off in the game)
 	add_child(main)
 	hud = main.hud
 	_run()

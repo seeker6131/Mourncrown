@@ -55,7 +55,7 @@ func _ready() -> void:
 	Game.reset_game(); Game.onboarded = true; Game.coins = 5000; Game.hunger = 40.0
 	Prefs.orientation = "auto"; Prefs.zoom = 0; Prefs.ui_size = 0; Prefs.font_size = 0
 	get_window().size = Vector2i(1280, 720)
-	main = load("res://scenes/main.tscn").instantiate(); add_child(main); _run()
+	main = load("res://scenes/main.tscn").instantiate(); main.npcs_on = true; add_child(main); _run()   # with the townsfolk (off in the game)
 
 func _run() -> void:
 	await wait(0.5)

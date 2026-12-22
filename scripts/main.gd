@@ -162,6 +162,9 @@ const PEN_RECT := Rect2(398, 246, 140, 50)
 var zone := "downtown"
 var player: Avatar
 var npcs: Array[Avatar] = []
+## the townsfolk (people run by the game) are off: only real players in the city (owner, 22 Dec: "เอาบอทออกจากเกม
+## ทั้งหมด ห้ามมีสักตัว"). Their code stays: the tests that look at them switch it on before the game starts
+var npcs_on := false
 var world: Node2D           # y-sorted: people, crops, animals
 var bg: Node2D              # backgrounds of the current zone
 var floor_layer: Node2D     # flat things on the ground (plots, fence, dirt)
@@ -525,7 +528,7 @@ func _build_zone(z: String, side := 0) -> void:
 	_edge_armed = true
 	refresh_my_tag()
 	target = null
-	_spawn_npcs(z, d.npcs)
+	_spawn_npcs(z, d.npcs if npcs_on else 0)
 	if z == guide:
 		guide = ""
 	_add_exit_arrows()

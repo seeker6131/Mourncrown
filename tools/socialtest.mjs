@@ -192,7 +192,7 @@ r = await act(A, [{ op: 'guide_claim', a: { k: 'plaza' } }, { op: 'guide_claim',
 ok(r.res[0].ok && !r.res[1].ok && !r.res[2].ok && !r.res[3].ok, 'claim: plaza paid once, fish not done yet, the bonus not yet -> ' + JSON.stringify(r.res.map(x => x.ok)));
 ok(state(A).coins === c0 + 20, 'plaza reward 20 -> ' + (state(A).coins - c0));
 r = await act(A, [{ op: 'dev_grant' }, { op: 'talk', a: { npc: 'มะปราง' } }, { op: 'buy_item', a: { id: 'food_candy', n: 1 } }, { op: 'eat', a: { id: 'food_candy' } }]);
-ok(state(A).guide.talk === 1 && state(A).guide.eat === 1, 'talking and eating mark their steps');
+ok(state(A).guide.talk === undefined && state(A).guide.eat === 1, 'eating marks its step; greeting the townsfolk is not a step any more (22 Dec: no townsfolk)');
 
 // ------------------------------------------------ unfriend
 r = await call(B, 'POST', '/api/social', { op: 'remove', name: A.name });

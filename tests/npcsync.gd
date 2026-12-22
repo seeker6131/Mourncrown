@@ -3,7 +3,7 @@ extends Node
 var main
 func _ready() -> void:
 	Game.reset_game(); Game.onboarded = true
-	main = load("res://scenes/main.tscn").instantiate(); add_child(main); _run()
+	main = load("res://scenes/main.tscn").instantiate(); main.npcs_on = true; add_child(main); _run()   # with the townsfolk (off in the game)
 func _snap() -> Array:
 	var out := []
 	for n in main.npcs:

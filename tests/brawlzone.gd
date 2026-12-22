@@ -10,7 +10,7 @@ func ok(c: bool, what: String) -> void:
 func _ready() -> void:
 	get_tree().create_timer(60.0).timeout.connect(func(): print("BRAWLZONE TIMEOUT"); get_tree().quit(1))
 	Game.reset_game(); Game.onboarded = true; Game.coins = 5000
-	main = load("res://scenes/main.tscn").instantiate(); add_child(main); _run()
+	main = load("res://scenes/main.tscn").instantiate(); main.npcs_on = true; add_child(main); _run()   # with the townsfolk (off in the game)
 func _shot(n: String) -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("user://shots/brawlzone_%s.png" % n)

@@ -91,7 +91,10 @@ func _build() -> void:
 	tabs.add_theme_constant_override("separation", 3)
 	panel.add_child(tabs)
 	var asks: int = Net.social.get("asks", []).size()
-	for t in [["friends", "เพื่อน"], ["asks", "คำขอ" + (" %d" % asks if asks > 0 else "")], ["town", "ชาวเมือง"], ["fashion", "แฟชั่น"]]:
+	var names := [["friends", "เพื่อน"], ["asks", "คำขอ" + (" %d" % asks if asks > 0 else "")], ["town", "ชาวเมือง"], ["fashion", "แฟชั่น"]]
+	if not main.npcs_on and Game.friends.is_empty():
+		names.remove_at(2)       # no townsfolk in the city any more (main.npcs_on): no tab for them
+	for t in names:
 		var k: String = t[0]
 		var b := _btn(t[1], func(): _switch(k))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL

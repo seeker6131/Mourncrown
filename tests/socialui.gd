@@ -69,7 +69,7 @@ func _ready() -> void:
 func _run() -> void:
 	await Net.logged_in
 	# a player a little way in: onboarded, some coins, three first steps done (one already paid)
-	await server({"onboarded": true, "coins": 1200, "guide": {"plaza": 2, "talk": 1, "fish": 1}})
+	await server({"onboarded": true, "coins": 1200, "guide": {"plaza": 2, "eat": 1, "fish": 1}})
 	await settle()
 	main.reload_from_game()
 	main.start_screen.enter()
@@ -77,6 +77,7 @@ func _run() -> void:
 	await wait(0.5)
 	main.travel("plaza")
 	await wait(2.5)
+	ok(main.npcs.is_empty(), "no townsfolk in the plaza, only real players (%d)" % main.npcs.size())
 	await Net.social_fetch()
 	var s: Dictionary = Net.social
 	ok(s.friends.size() == 3 and s.asks.size() == 1 and s.sent.size() == 1, "3 friends, 1 request in, 1 out (%d %d %d)" % [s.friends.size(), s.asks.size(), s.sent.size()])
@@ -128,9 +129,10 @@ func _run() -> void:
 		h.social_win._scroll.scroll_vertical = 400
 		await wait(0.3)
 		await shot("06_fashion_more_" + tag)
-		h.social_win._switch("town")
-		await wait(0.3)
-		await shot("07_town_" + tag)
+		var tab_names := []
+		for b in h.social_win.find_children("*", "Button", true, false):
+			tab_names.append(b.text)
+		ok(not tab_names.has("ชาวเมือง"), "no townsfolk tab (only real players in the city)")
 		h.close_panels()
 		await wait(0.2)
 		ok(not h.social_win.is_open(), "closed")
@@ -156,9 +158,9 @@ func _run() -> void:
 	var c0 := Game.coins
 	h.open_guide()
 	await wait(0.2)
-	await h._guide_claim("talk")
+	await h._guide_claim("eat")
 	await wait(0.6)
-	ok(Game.coins == c0 + 20 and int(Game.guide.get("talk", 0)) == 2, "first step paid by the server: +20 (%d -> %d)" % [c0, Game.coins])
+	ok(Game.coins == c0 + 20 and int(Game.guide.get("eat", 0)) == 2, "first step paid by the server: +20 (%d -> %d)" % [c0, Game.coins])
 	await shot("10_guide_claimed")
 	h.close_panels()
 	# another player's menu: like their outfit, ask to be friends

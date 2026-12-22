@@ -498,10 +498,10 @@ var citizen := {}                 # game ID card: {"no": "MC-1234-5678", "day": 
 const FRIEND_AT := 3
 
 ## first steps in the city: each is marked done by the server when the player really does it, and its reward
-## is paid by the server when claimed (op guide_claim). Shown as a checklist by the HUD
+## is paid by the server when claimed (op guide_claim). Shown as a checklist by the HUD. ("talk", greeting one of the
+## townsfolk, went with them on 22 Dec: there is nobody to greet now)
 const GUIDE := [
 	{"id": "plaza", "text": "ไปลานกลางเมือง", "hint": "เดินตามป้ายลูกศรที่สุดถนน ไปทีละแมพ หรือนั่งแท็กซี่", "reward": 20, "zone": "plaza"},
-	{"id": "talk", "text": "ทักทายชาวเมือง 1 คน", "hint": "แตะตัวคนในเมือง แล้วกด ทักทาย", "reward": 20, "zone": ""},
 	{"id": "fish", "text": "ตกปลาให้ได้ 1 ตัว", "hint": "ไปเขตตกปลา เดินไปสุดท่าน้ำ แล้วกดเหวี่ยงเบ็ด", "reward": 30, "zone": "fishing"},
 	{"id": "plant", "text": "ปลูกผัก 1 แปลง", "hint": "ไปฟาร์ม ซื้อเมล็ดที่ร้านเมล็ดพันธุ์ แล้วแตะแปลงว่าง", "reward": 20, "zone": "farm"},
 	{"id": "sell", "text": "ขายของ 1 อย่าง", "hint": "เปิดกระเป๋า แล้วกด ขาย ปลาหรือผัก", "reward": 20, "zone": ""},

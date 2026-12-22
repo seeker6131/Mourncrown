@@ -54,7 +54,7 @@ func _window(tag: String, what: String, win: Control) -> void:
 func _ready() -> void:
 	Game.reset_game(); Game.onboarded = true; Game.coins = 5000
 	Prefs.orientation = "auto"; Prefs.zoom = 0; Prefs.ui_size = 0; Prefs.font_size = 0
-	main = load("res://scenes/main.tscn").instantiate(); add_child(main); _run()
+	main = load("res://scenes/main.tscn").instantiate(); main.npcs_on = true; add_child(main); _run()   # with the townsfolk (off in the game)
 func _run() -> void:
 	await wait(0.6)
 	main.start_screen.enter()
