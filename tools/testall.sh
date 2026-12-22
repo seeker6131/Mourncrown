@@ -11,6 +11,7 @@
 # One line per test, then a summary; exit 1 if anything failed. Logs and screenshots stay for a look.
 #   GODOT=<Godot 4.3 binary> WS_MODULE=<node_modules/ws/wrapper.mjs> tools/testall.sh [quick]
 #   quick: leaves out the slow ones (the monkey test, the screenshot sets)
+# Several of these can share the work, each in its own copy of the project: tools/testpar.sh (about 3 times as fast)
 set -u
 cd "$(dirname "$0")/.."
 G=${GODOT:?set GODOT to the Godot 4.3 binary}
@@ -59,6 +60,10 @@ TOKEN=$(printf 'c%.0s' $(seq 64))
 node -e 'const n=["มะปราง","ต้นกล้า","Mint","Bank","ข้าวหอม","Nine","ใบเตย","Krit"];
   console.log(JSON.stringify(n.map((name,i)=>({name,token:String(i+1).padStart(2,"0").repeat(32)}))))' > "$OUT/bots.json"
 
+# CLAIM=<dir> (tools/testpar.sh): the workers share the list, each test is run by the one that claims it first
+claim() { [ -z "${CLAIM:-}" ] || mkdir "$CLAIM/$1" 2>/dev/null; }
+
+server_part() {
 echo "1. server"
 for t in econtest wltest socialtest statictest apptest reporttest thundertest topuptest obtwipetest gifttest; do
   timeout 300 node --no-warnings "tools/$t.mjs" > "$OUT/$t.log" 2>&1
@@ -72,17 +77,23 @@ else echo "FAIL the game's items, prices or rewards changed: server/econ_data.js
 
 echo "2. every game script loads"
 scene loadall
+}
 
+scenes_part() {
 echo "3. game systems (offline)"
 SLOW="monkey shots postershots promoshot premiumshot systemshots"
-for f in tests/*.tscn; do
+LONG="emotewin btnaudit monkey fullscreenbtn systemshots shots waycheck edgewalk"      # first, so the workers end together
+for f in $(for n in $LONG; do echo "tests/$n.tscn"; done) tests/*.tscn; do
   n=$(basename "$f" .tscn)
   case " loadall econexport adminicons online onlinecheck dressonline linkcheck oxonline socialui replaced keepalive reportform obtonline " in *" $n "*) continue;; esac
   [ -n "$QUICK" ] && case " $SLOW " in *" $n "*) continue;; esac
-  scene "$n"
+  [ -f "$OUT/$n.log" ] && continue        # done already (the long ones are listed twice)
+  claim "$n" && scene "$n"
 done
-[ -z "$QUICK" ] && AS=monkey_portrait scene monkey PORTRAIT=1 SEED=11
+[ -z "$QUICK" ] && claim monkey_portrait && AS=monkey_portrait scene monkey PORTRAIT=1 SEED=11
+}
 
+online_part() {
 echo "4. online (a fresh local server each)"
 server_up && scene onlinecheck CITYLIFE_SERVER=$URL CITYLIFE_TOKEN=$TOKEN
 server_up && scene dressonline CITYLIFE_SERVER=$URL CITYLIFE_TOKEN=$TOKEN
@@ -110,6 +121,15 @@ if server_up; then
   scene socialui CITYLIFE_SERVER=$URL CITYLIFE_TOKEN=$TOKEN
 fi
 server_down
+}
+
+if [ -n "${CLAIM:-}" ]; then
+  claim server && server_part
+  claim online && online_part
+  scenes_part
+else
+  server_part; scenes_part; online_part
+fi
 
 echo
 echo "$pass passed, ${#failed[@]} failed, $(( $(date +%s) - t0 )) s   (logs and screenshots: $OUT, ~/.local/share/citylife/shots)"

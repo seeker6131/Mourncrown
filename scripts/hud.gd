@@ -3082,7 +3082,7 @@ func _build_guide_pill() -> void:
 	guide_pill.add_theme_constant_override("h_separation", 3)
 	guide_pill.icon = _x2(Catalog.tex(S + "fx/particles/particle_star.png"))
 	guide_pill.visible = false
-	guide_pill.pressed.connect(open_guide)
+	guide_pill.pressed.connect(_on_guide_pill)
 	chrome.add_child(guide_pill)
 	_guide_style(false)
 
@@ -3101,10 +3101,21 @@ func _guide_style(hot: bool) -> void:
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
 		guide_pill.add_theme_color_override(k, Color("#2f6e5c") if hot else Color("#a8304a"))
 
+## a new player just done at the checkpoint: the button says where to go until they walk out of it
+func _way_shown() -> bool:
+	return Game.onboarded and main.zone == "immigration" and main.guide != ""
+
+func _on_guide_pill() -> void:
+	if _way_shown():
+		main.follow_guide()
+	else:
+		open_guide()
+
 func _sync_guide() -> void:
 	if guide_pill == null:
 		return
-	var show: bool = Net.online() and Game.onboarded and int(Game.guide.get("all", 0)) < 2 and main.zone != "immigration" \
+	var way := _way_shown()
+	var show: bool = (way or (Net.online() and Game.onboarded and int(Game.guide.get("all", 0)) < 2 and main.zone != "immigration")) \
 		and not jail_box.visible and not faint_box.visible and not fish_box.visible
 	var was := guide_pill.visible
 	guide_pill.visible = show
@@ -3119,8 +3130,8 @@ func _sync_guide() -> void:
 			done += 1
 	var ready := Game.guide_ready()
 	var bonus := Game.guide_left() == 0
-	var hot := ready > 0 or bonus
-	var t := ("รับรางวัล %d อย่าง!" % ready) if ready > 0 else ("รับโบนัส %d!" % Game.GUIDE_BONUS if bonus else "ภารกิจมือใหม่ %d/%d" % [done, total])
+	var hot := way or ready > 0 or bonus
+	var t := ("เดินตามลูกศรไป%s" % main.ZONES[main.guide].name) if way else ("รับรางวัล %d อย่าง!" % ready) if ready > 0 else ("รับโบนัส %d!" % Game.GUIDE_BONUS if bonus else "ภารกิจมือใหม่ %d/%d" % [done, total])
 	if guide_pill.text != t or hot != _guide_hot:
 		guide_pill.text = t
 		_guide_hot = hot
@@ -5113,6 +5124,13 @@ func _feed_clear_of_sign() -> void:
 			var base_left := fr.position.x - (chat_feed.offset_left - FEED_LEFT) * k
 			if k > 0.0 and sr.end.y > fr.position.y and sr.position.y < fr.end.y and sr.end.x > base_left:
 				want = FEED_LEFT + (sr.end.x - base_left) / k + 4.0
+		var wr: Rect2 = main.right_way_rect()      # a new player's sign waiting at the right: narrower, left of it
+		if wr.has_area():
+			var gx := chat_feed.get_global_transform_with_canvas()
+			var gr := gx * Rect2(Vector2.ZERO, chat_feed.size)
+			var gk := gx.get_scale().x
+			if gk > 0.0 and wr.end.y > gr.position.y and wr.position.y < gr.end.y:
+				room = minf(room, chat_feed.offset_left + (wr.position.x - gr.position.x) / gk - 4.0)
 	var w := clampf(room - want, FEED_MIN_W, FEED_W)
 	want = maxf(FEED_LEFT, minf(want, room - w))
 	if absf(w - _feed_w) > 0.5:

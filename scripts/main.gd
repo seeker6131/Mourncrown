@@ -497,6 +497,9 @@ func _build_zone(z: String, side := 0) -> void:
 
 	if z == "farm":
 		_build_farm()
+	for r in _cave_rocks:        # the cave's rocks stand among the people (world): they stay in the cave
+		if is_instance_valid(r):
+			r.queue_free()
 	_cave_rocks.clear()
 	_pending_rock = -1
 	if z == "mine_cave":
@@ -538,8 +541,10 @@ func _build_zone(z: String, side := 0) -> void:
 
 ## A bobbing arrow at each end of the zone with the name of the zone next door that way: walk off the edge there
 ## to go to it. None past the ends of the city, in the cage, on community service or before the checkpoint is done.
-## On the way to the place a new player was sent, the arrow pointing there says so too.
+## On the way to the place a new player was sent, the arrow pointing there says so too, and stays in view at the
+## side of the screen until they reach it (_keep_way_in_view).
 func _add_exit_arrows() -> void:
+	_way_sign = null
 	for n in front.get_children():
 		if n.has_meta("exit_arrow"):
 			n.queue_free()
@@ -556,7 +561,8 @@ func _add_exit_arrows() -> void:
 		var a := Node2D.new()
 		a.set_meta("exit_arrow", true)
 		a.set_meta("to", to)
-		a.position = Vector2(world_w - 22.0 if right else 22.0, 244)
+		a.set_meta("side", side)
+		a.position = Vector2(world_w - WAY_IN if right else WAY_IN, 244)
 		front.add_child(a)
 		var s := Sprite2D.new()
 		s.texture = tex
@@ -582,14 +588,36 @@ func _add_exit_arrows() -> void:
 			if p.has_meta("w"):
 				box = box.merge(Rect2(p.position, Vector2(p.get_meta("w"), p.get_meta("h"))))
 		a.set_meta("box", box)
+		if on_way:
+			_way_sign = a
 		var dx := 4.0 if right else -4.0
 		var tw := s.create_tween().set_loops()
 		tw.tween_property(s, "position:x", dx, 0.45).set_trans(Tween.TRANS_SINE)
 		tw.tween_property(s, "position:x", 0.0, 0.45).set_trans(Tween.TRANS_SINE)
 
+	_keep_way_in_view()
 	if zone == "mine" and Game.zone_open("mine_cave"):
 		for x: int in CAVE_DOORS:
 			_add_door_arrow(x, ZONES.mine_cave.name)
+
+const WAY_IN := 22.0          # px from the end of the street (or the side of the screen) to a sign's arrow
+var _way_sign: Node2D         # the sign towards the place a new player was sent, null when there is none
+
+## on a phone held upright the end of the street is off the screen, so a new player stood at the checkpoint with no
+## arrow to follow: the sign on their way waits at the side of the screen until its own place comes into view
+func _keep_way_in_view() -> void:
+	if not is_instance_valid(_way_sign) or cam == null:
+		return
+	var half := get_viewport().get_visible_rect().size.x / (2.0 * cam.zoom.x)
+	var mid := clampf(cam.position.x, minf(half, world_w * 0.5), maxf(world_w - half, world_w * 0.5))
+	_way_sign.position.x = minf(world_w - WAY_IN, mid + half - WAY_IN) if int(_way_sign.get_meta("side")) > 0 \
+		else maxf(WAY_IN, mid - half + WAY_IN)
+
+## a tap on "เดินตามลูกศรไป...": walks to that end of the street and on to the next zone
+func follow_guide() -> void:
+	if not is_instance_valid(_way_sign) or travelling or brawling or fishing or Game.fainted:
+		return
+	target = Vector2(world_w if int(_way_sign.get_meta("side")) > 0 else 0, player.position.y)
 
 ## the mine's tunnels lead into the cave: an arrow over the rails at each mouth points in (walk up into it),
 ## with the cave's name on the pink plate above it, inside the dark of the tunnel
@@ -617,9 +645,15 @@ func left_sign_rect() -> Rect2:
 	if not is_instance_valid(front):
 		return Rect2()
 	for a in front.get_children():
-		if a.has_meta("box") and a.position.x < world_w * 0.5 and not a.is_queued_for_deletion():
+		if a.has_meta("box") and int(a.get_meta("side")) < 0 and not a.is_queued_for_deletion():
 			return a.get_global_transform_with_canvas() * (a.get_meta("box") as Rect2)
 	return Rect2()
+
+## the same for the sign waiting at the right side of the screen for a new player (_keep_way_in_view)
+func right_way_rect() -> Rect2:
+	if not is_instance_valid(_way_sign) or int(_way_sign.get_meta("side")) < 0:
+		return Rect2()
+	return _way_sign.get_global_transform_with_canvas() * (_way_sign.get_meta("box") as Rect2)
 
 ## a sign's words on a generated plate (the pink name tag, or the mint button for a new player's way), drawn over
 ## the names of people walking past the end of the street; its size is in the metas "w" and "h"
@@ -1065,6 +1099,7 @@ func _physics_process(delta: float) -> void:
 	# gliding by stays in the middle
 	var cx := player.position.x + (player.ride_off.x if player.surfing else 0.0)
 	cam.position = Vector2(round(cx), round(minf(360.0 - half, maxf(half, fy)) if half < 180.0 else 360.0 - half))
+	_keep_way_in_view()
 	if fishing:
 		_place_bobber()
 	_check_spot()
