@@ -2060,6 +2060,7 @@ func is_portrait() -> bool:
 	return s.y > s.x
 
 func _on_window_resized() -> void:
+	_sharp_text.call_deferred()      # first in line, so whatever lays itself out after a resize measures the right letters
 	var w := get_window()
 	var portrait := is_portrait()
 	w.content_scale_size = Vector2i(360, 640) if portrait else Vector2i(640, 360)
@@ -2074,6 +2075,15 @@ func _on_window_resized() -> void:
 	if pinch_zoom > 0.0:
 		_set_zoom(pinch_zoom)
 	_fit_zoom()
+
+## the letters are drawn at the screen's own size (the engine's font oversampling). Turning the phone changes the base
+## size above in the middle of the engine's own resize: it then finishes with the size it had worked out before that, and
+## every letter was drawn at about half size and blown up, blurry until the next resize. Setting the scale (to what it
+## is already) once the resize is over makes the engine work it out again
+func _sharp_text() -> void:
+	var w := get_window()
+	if w:
+		w.content_scale_factor = w.content_scale_factor
 
 # ================================================================ free zoom: two-finger pinch, mouse wheel, trackpad
 
