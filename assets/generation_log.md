@@ -751,3 +751,11 @@ make_item ชิ้นละ 6 gens (use_palette false), dress_animation ตา�
   `island_night_beds_inpaint.png`, `island_ground_shells_a.png`, `_b.png` ประกอบด้วย `tools/build_island_art.py` และ
   `tools/night_stitch.py` (PATCH) inpaint 5 ครั้ง $0.40
 - เครดิตก่อนเริ่ม $4.93 (เจ้าของเติม) เหลือ $4.06
+
+## ละอองน้ำตอนกระโดดโต้คลื่น — 2026-12-22
+เจ้าของ: "ท่าโต้คลื่น ต้องขยับ โดดๆลอยๆไปมาตามคลื่นด้วย" (การขยับเป็นโค้ดเคลื่อนตำแหน่ง/เอียงภาพเดิม ไม่ได้วาดอะไรใหม่)
+- `island/island_surf_splash.png` 10 เฟรม 40x33 (เรียงเป็นแถวเดียว 400x33, 14 fps): เครื่องมือเอฟเฟกต์ของ PixelLab (`vfx_workbench`)
+  ชิ้น `water_splash` size 0.6, amount 1.4, height 0.8, สีตามทะเลเกาะ #3f8f8a #6cc3b4 #bdeee2 #ffffff
+  บันทึกใน My effects ของบัญชี PixelLab ชื่อ "surf landing splash" (effect 53001fde-f246-4296-be8a-49ba76407fd6) ปรับต่อบนเว็บได้
+  ฟรีสำหรับสมาชิก ไม่ใช้เครดิต (เครดิตยังเหลือ $4.06)
+- ท่านอน: ไม่ได้เจนใหม่ แก้ที่วาง (ภาพเกาะวางต่ำกว่าที่คิด 17 px ทุกคนเลยลอยเหนือเตียง) + เอียงทั้งตัว 12 องศาตามเบาะ

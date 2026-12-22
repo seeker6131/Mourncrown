@@ -92,7 +92,7 @@ func _ready() -> void:
 		a.setup(sex, oo, "")
 		a.barefoot = true
 		a.lying = true
-		ok(a.action == "recline" and a.dir == "east" and a._body.rotation == 0.0 and a._sprites["base"].hframes == _frames(sex, "recline_west"),
+		ok(a.action == "recline" and a.dir == "east" and is_equal_approx(a._body.rotation, Avatar.RECLINE_TILT) and a._sprites["base"].hframes == _frames(sex, "recline_west"),
 			"%s: lying on a lounger reclines (pose %s, %d frames)" % [sex, a.action, a._sprites["base"].hframes])
 		a.lying = false
 		ok(a.action == "" and a._sprites["base"].hframes == _frames(sex, "idle_west"),

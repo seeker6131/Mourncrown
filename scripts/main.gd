@@ -1797,16 +1797,24 @@ func save_player() -> void:
 
 # ================================================================ the island
 const SURF_Y := 330.0                       # out on the waves: the sea strip in front of the island's beach
-## the sun loungers in the island's picture, all side-on with the backrest up on the left: where the feet go to
-## recline on each. The place at the left end (spot 38) has one, the middle place (spot 272) two side by side
-const LOUNGERS := {38: [Vector2(45, 175)], 272: [Vector2(248, 176), Vector2(311, 176)]}
+## the sun loungers in the island's picture (in its own pixels), all side-on with the backrest up on the left and the
+## seat sloping down to the foot end: where the feet of the reclined frame go on each (the body turned
+## Avatar.RECLINE_TILT about them lies along it). The place at the left end (spot 38) has one, the middle place
+## (spot 272) two side by side. In the world they are lower by the picture's own place (lounger_at): the island's
+## picture stands on main_bottom, 17 px lower than its pixels (22 Dec: everyone floated over the loungers)
+const LOUNGERS := {38: [Vector2(42, 180)], 272: [Vector2(245, 181), Vector2(308, 181)]}
+
+## a lounger's place in the world (LOUNGERS are in the island picture's pixels)
+func lounger_at(p: Vector2) -> Vector2:
+	return p + (_day_sprite.position if _day_sprite else Vector2.ZERO)
 
 ## the lounger to lie on from where we stand: of this place's, the nearest nobody here is lying on
 func free_lounger() -> Vector2:
 	var at: Array = LOUNGERS.get(int(spot[0]), []) if spot.size() > 1 else []
 	var best := Vector2.ZERO
 	var bd := INF
-	for l in at:
+	for p in at:
+		var l := lounger_at(p)
 		var taken := false
 		for a in peers.values():
 			if a.lying and a.position.distance_to(l) < 8.0:

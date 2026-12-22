@@ -196,9 +196,22 @@ func _run() -> void:
 	c0 = Game.coins
 	h.use_spot()
 	await wait(0.4)
-	ok(main.player.lying and main.player.position == main.LOUNGERS[38][0] and main.player.action == "recline"
-		and main.player._body.rotation == 0.0 and Game.coins == c0,
-		"reclined on the lounger (pose %s), free" % main.player.action)
+	ok(main.player.lying and main.player.position == main.lounger_at(main.LOUNGERS[38][0]) and main.player.action == "recline"
+		and is_equal_approx(main.player._body.rotation, Avatar.RECLINE_TILT) and Game.coins == c0,
+		"reclined on the lounger (pose %s), along its seat, free" % main.player.action)
+	# on the chair, not over it (22 Dec: everyone floated 17 px over the loungers): under the feet of the reclined
+	# frame and a little above, the island's picture where it is on screen shows the lounger's wood, not the sand
+	# or the bushes behind (wood is a red brown: red well over green)
+	var pic: Image = main._day_sprite.texture.get_image()
+	for z in main.LOUNGERS:
+		for p in main.LOUNGERS[z]:
+			var w: Vector2 = main.lounger_at(p) - main._day_sprite.position
+			var wood := 0
+			for dy in [-8, -4, -2]:
+				var c := pic.get_pixel(int(w.x), int(w.y) + dy)
+				if c.r8 - c.g8 > 40 and c.g8 > c.b8 - 8 and c.a > 0.9:
+					wood += 1
+			ok(wood == 3, "the lounger at %s: the reclined body rests on its wood (%d of 3)" % [p, wood])
 	ok(h.spot_btn.text.contains("ฟรี"), "its button says it is free: %s" % h.spot_btn.text)
 	await shot("sunbed")
 	Input.action_press("ui_right")
@@ -219,19 +232,19 @@ func _run() -> void:
 	await _stand(Vector2(272, 262))
 	ok(main.spot.size() > 1 and main.spot[1] == "sunbed", "at the middle loungers: their button")
 	var other_guest := Avatar.new()
-	other_guest.position = main.LOUNGERS[272][0]
+	other_guest.position = main.lounger_at(main.LOUNGERS[272][0])
 	other_guest.lying = true
 	main.peers["test_guest"] = other_guest
 	main.sunbathe()
 	await wait(0.3)
-	ok(main.player.lying and main.player.position == main.LOUNGERS[272][1], "someone on the nearer lounger: the other one")
+	ok(main.player.lying and main.player.position == main.lounger_at(main.LOUNGERS[272][1]), "someone on the nearer lounger: the other one")
 	await shot("sunbed_middle")
 	main._get_up()
 	main.peers.erase("test_guest")
 	other_guest.free()
 	main.sunbathe()
 	await wait(0.3)
-	ok(main.player.position == main.LOUNGERS[272][0], "both free: the nearer one")
+	ok(main.player.position == main.lounger_at(main.LOUNGERS[272][0]), "both free: the nearer one")
 	main._get_up()
 	# ---- the surfboard: a rental of its own, right off the lounger
 	await _stand(Vector2(356, 264))
@@ -242,11 +255,52 @@ func _run() -> void:
 	ok(main.player.surfing and main.player.position.y == main.SURF_Y and main.player.action == "surf" and Game.coins == c0 - Game.SURF_PRICE,
 		"out on the waves on the board, paid")
 	await shot("surf")
+	# riding, not standing still (owner: "โดดๆลอยๆไปมาตามคลื่น"): along the sea and back, facing the way it goes, up in
+	# hops; the rider's own place stays put (the spot everyone else knows); the board and the name ride along
+	var at: Vector2 = main.player.position
+	var xs := []
+	var ys := []
+	var dirs := {}
+	var shots_taken := {}
+	var board_with := true
+	for i in 60:
+		await wait(0.1)
+		xs.append(main.player.ride_off.x)
+		ys.append(main.player.ride_off.y)
+		dirs[main.player.dir] = true
+		board_with = board_with and absf(main.player._board.position.x - main.player.ride_off.x) < 1.0 \
+			and main.player._name_label.position.x == -70.0 + main.player.ride_off.x
+		if i == 14:
+			await shot("surf_ride")
+		if main.player.ride_off.y < -8.0 and not shots_taken.has("hop"):
+			shots_taken["hop"] = true
+			await shot("surf_hop")
+
+	ok(xs.max() - xs.min() > 40.0 and dirs.has("east") and dirs.has("west"),
+		"glides along the sea and back (%d..%d px), facing the way it goes %s" % [xs.min(), xs.max(), dirs.keys()])
+	ok(ys.min() < -6.0 and main.player.hops >= 1, "hops up off the wave (%d px up, %d hops)" % [-ys.min(), main.player.hops])
+	# the landing splash, seen with the buttons out of the way
+	h.visible = false
+	var splashes: int = main.player.get_children().filter(func(c): return c is Sprite2D and c.texture \
+		and c.texture.resource_path.ends_with("island_surf_splash.png")).size()
+	main.player._splash(main.player.ride_off)
+	await wait(0.32)
+	ok(main.player.get_children().filter(func(c): return c is Sprite2D and c.texture \
+		and c.texture.resource_path.ends_with("island_surf_splash.png")).size() == splashes + 1, "a hop lands in a splash")
+	await shot("surf_splash")
+	h.visible = true
+	await wait(0.6)
+	ok(main.player.position == at and board_with, "the rider's place stays put (%s -> %s); the board and the name ride along (%s)" % [at, main.player.position, board_with])
+	main.player.set_motion("east", false)
+	main.player.set_motion("west", false)
+	ok(main.player.surfing, "told to face a way (what others hear) the ride keeps going")
 	c0 = Game.coins
 	main.sunbathe()
 	ok(Game.coins == c0 and main.player.surfing, "one at a time: no lounger while surfing")
 	main._get_up()
-	ok(not main.player.surfing and main.player.position == Vector2(356, 264) and main.player.action == "", "back on the sand after")
+	ok(not main.player.surfing and main.player.position == Vector2(356, 264) and main.player.action == ""
+		and main.player.ride_off == Vector2.ZERO and main.player._body.position == Vector2.ZERO and main.player._body.rotation == 0.0
+		and main.player._name_label.position == Vector2(-70, -57), "back on the sand after, standing where they stand")
 	ok(h.spot_btn.text.contains("ฟรีอีก"), "the button counts down the board's time left: %s" % h.spot_btn.text)
 	c0 = Game.coins
 	main.go_surf()

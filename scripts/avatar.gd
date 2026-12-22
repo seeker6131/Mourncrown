@@ -17,7 +17,8 @@ var fainted := false:
 		fainted = v
 		_apply_faint()
 ## lying on a sun lounger on the island: reclined on it in the generated "recline" pose, facing right (the loungers'
-## backrests are up on the left); a piece without those frames: on the back like fainted, without the "zzz"
+## backrests are up on the left), tilted RECLINE_TILT so the legs lie along the seat (the loungers are drawn sloping
+## down toward the foot end); a piece without those frames: on the back like fainted, without the "zzz"
 var lying := false:
 	set(v):
 		if lying != v:
@@ -116,6 +117,10 @@ const POSE_SHIFT := {"male_wave_south": Vector2(8, 8), "female_wave_south": Vect
 ## at the bottom (the top where it was). Reclined on a lounger the body reaches further across and lower, and the
 ## pieces moved with the head (wings, a cape's hem) stay whole (tools/island_pose.py GROW=24,16)
 const POSE_GROW := {"recline": Vector2i(24, 16)}
+## reclined on a lounger: the body turned this much clockwise about the feet of the frame (main.LOUNGERS are those
+## points), so the back rests on the backrest and the legs along the seat that slopes down to the foot end (owner,
+## 22 Dec: "ท่านอนยังไม่ดีไม่ตรงเก้าอี้")
+const RECLINE_TILT := deg_to_rad(12.0)
 var _pose_key := ""
 var _flip := false
 
@@ -467,8 +472,9 @@ func _apply_faint() -> void:
 	if _shadow:
 		_shadow.visible = not down and not surfing
 	if lying and not fainted and has_pose("recline", "west"):
-		# on a sun lounger: reclined, facing right (the west frames mirrored), breathing slowly
-		_body.rotation = 0.0
+		# on a sun lounger: reclined, facing right (the west frames mirrored), breathing slowly, along the seat
+		_body.rotation = RECLINE_TILT
+		_body.position = Vector2.ZERO
 		_body.scale = Vector2.ONE
 		walking = false
 		dir = "east"
@@ -480,7 +486,9 @@ func _apply_faint() -> void:
 			_zzz.queue_free()
 			_zzz = null
 		if _name_label:
-			_name_label.position.y = -42
+			_name_label.position.y = -40
+		if _rim:
+			_rim.rotation = _body.rotation
 		return
 	var was_reclined := action == "recline"
 	if was_reclined:
@@ -518,6 +526,8 @@ func _apply_faint() -> void:
 		_body.rotation = 0.0
 		_body.position = Vector2.ZERO
 		_body.scale = Vector2.ONE
+		if _rim:
+			_rim.rotation = 0.0
 		if was_reclined:
 			refresh()
 		_place_body()
@@ -531,6 +541,89 @@ func _apply_faint() -> void:
 ## pose rides it
 var _board: Sprite2D
 const BOARD_AT := Vector2(0, 2)
+## riding the waves, not standing still on them (owner, 22 Dec: "ท่าโต้คลื่น ต้องขยับ โดดๆลอยๆไปมาตามคลื่น"): gliding
+## along the sea and back facing the way it goes, bobbing and rocking on the swell, a hop now and then that lands
+## in a splash (PixelLab's effect tool, island/island_surf_splash.png). Only how it looks: where the person is (the
+## spot main and everyone else know) stays where they went out; the body, the board, the name and the chat bubble
+## ride together, all by one offset (ride_off)
+const RIDE_GLIDE := 34.0          # px either side of where they went out
+const RIDE_GLIDE_SECS := 5.6      # there and back
+const RIDE_BOB := 1.5             # px up and down on the swell
+const RIDE_BOB_SECS := 1.3
+const RIDE_ROCK := 0.07           # rad, the board rocking with the swell
+const RIDE_HOP := 10.0            # px high at the top of a hop
+const RIDE_HOP_SECS := 0.6
+const RIDE_HOP_EVERY := Vector2(1.8, 3.4)   # secs between hops, at random in this range
+const SPLASH_FRAMES := 10
+const SPLASH_FPS := 14.0
+var ride_off := Vector2.ZERO      # how far the rider is from their spot right now
+var hops := 0                     # hops landed since going out (a test counts them)
+var _ride_t := 0.0
+var _hop_t := -1.0                # into the hop now, < 0 when riding the water
+var _next_hop := 1.2
+
+func _ride(delta: float) -> void:
+	_ride_t += delta
+	var swing := _ride_t * TAU / RIDE_GLIDE_SECS
+	var off := Vector2(sin(swing) * RIDE_GLIDE, sin(_ride_t * TAU / RIDE_BOB_SECS) * RIDE_BOB)
+	var going := "east" if cos(swing) >= 0.0 else "west"
+	var tilt := cos(_ride_t * TAU / RIDE_BOB_SECS) * RIDE_ROCK
+	_next_hop -= delta
+	if _hop_t < 0.0 and _next_hop <= 0.0:
+		_hop_t = 0.0
+	if _hop_t >= 0.0:
+		_hop_t += delta
+		var k := _hop_t / RIDE_HOP_SECS
+		if k >= 1.0:
+			_hop_t = -1.0
+			_next_hop = randf_range(RIDE_HOP_EVERY.x, RIDE_HOP_EVERY.y)
+			hops += 1
+			_splash(off)
+		else:
+			off.y -= sin(k * PI) * RIDE_HOP
+			# the nose up off the wave, down to land: the front is the way it goes
+			tilt += sin(k * TAU) * -0.22 * (1.0 if going == "east" else -1.0)
+	if going != dir:
+		dir = going
+		refresh()
+	_set_ride(off.round(), tilt)
+
+## everything that rides moved by off, the body and the board turned by tilt about the feet
+func _set_ride(off: Vector2, tilt: float) -> void:
+	ride_off = off
+	_body.position = off
+	_body.rotation = tilt
+	if _rim:
+		_rim.position = off
+		_rim.rotation = tilt
+	if _aura:
+		_aura.position = off
+	if _board:
+		_board.position = off + BOARD_AT.rotated(tilt)
+		_board.rotation = tilt
+	if _name_label:
+		_name_label.position = Vector2(-70, -57) + off
+	if _tag_label:
+		_tag_label.position = Vector2(-70, -68) + off
+	if _bubble and is_instance_valid(_bubble) and _bubble.has_meta("at"):
+		_bubble.position = _bubble.get_meta("at") + Vector2(off.x, 0)
+
+## a splash where the board comes down (and its sound, for the player's own hops only: many surfers, little noise)
+func _splash(off: Vector2) -> void:
+	var t := Catalog.tex(Catalog.SPRITES + "island/island_surf_splash.png")
+	if t == null:
+		return
+	var s := Sprite2D.new()
+	s.texture = t
+	s.hframes = SPLASH_FRAMES
+	s.position = off + Vector2(0, BOARD_AT.y - 2)
+	s.z_index = 1
+	add_child(s)
+	var tw := s.create_tween()
+	tw.tween_property(s, "frame", SPLASH_FRAMES - 1, SPLASH_FRAMES / SPLASH_FPS).from(0)
+	tw.tween_callback(s.queue_free)
+	if focus == self:
+		Sfx.play("splash", -14.0, 0.1)
 
 ## a small picture (the drink just bought) rising over the head and fading, while the sip plays
 func pop_item(tex: Texture2D, secs := 1.6) -> void:
@@ -555,9 +648,15 @@ func _apply_surf() -> void:
 		_board.position = BOARD_AT
 		add_child(_board)
 		move_child(_board, 0)            # under the body
+		_ride_t = 0.0
+		_hop_t = -1.0
+		_next_hop = 1.2
+		hops = 0
 	elif not surfing and _board:
 		_board.queue_free()
 		_board = null
+		_set_ride(Vector2.ZERO, 0.0)     # back on the sand: everything where it stands
+		_place_body()
 		if action == "surf":
 			action = ""
 			refresh()
@@ -568,6 +667,8 @@ func set_motion(p_dir: String, p_walking: bool) -> void:
 	if p_walking and (lying or surfing):     # walking off the lounger / out of the sea
 		lying = false
 		surfing = false
+	if surfing:
+		return          # on the waves the ride faces the way it goes (not the way the rider last told everyone)
 	if p_dir == dir and p_walking == walking:
 		return
 	if p_walking != walking:
@@ -585,6 +686,8 @@ func _process(delta: float) -> void:
 	if walking or action != "":
 		_anim_t += delta
 		_update_frames()
+	if surfing and _board and not fainted:
+		_ride(delta)
 
 ## the light of the street on this person: only the body takes it; the name, chat bubbles, the aura and its glow
 ## around the outline stay as they are, so people and their names are always easy to see at night
@@ -689,7 +792,9 @@ func say(text: String, secs := 4.0) -> void:
 	lbl.position = Vector2(inside.position.x, inside.position.y + (h - inside.position.y - inside.size.y - ls.y) / 2)
 	lbl.size = Vector2(w - inside.position.x - inside.size.x, ls.y)
 	# the tail's point sits right on the speaker's head, always: a bubble is never pushed up away from its owner
-	b.position = Vector2(-tip_x, HEAD_Y + (15 if action == "recline" else 0) - h)   # reclined: the head is lower
+	b.position = Vector2(-tip_x, HEAD_Y + (17 if action == "recline" else 0) - h)   # reclined: the head is lower
+	b.set_meta("at", b.position)
+	b.position.x += ride_off.x           # out on the waves: over the rider where they are now
 	b.z_index = 50
 	# overlapping an older bubble: the nearer speaker keeps the spot, the other one stays in the chat feed only
 	var r := Rect2(global_position + b.position, Vector2(w, h))
