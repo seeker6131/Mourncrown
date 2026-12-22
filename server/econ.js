@@ -400,6 +400,10 @@ function cleanPlayer(s, a) {
   return { sex, outfit, name, tint, top_tint: top };
 }
 
+// swimwear on for the island: a swim top and a swim bottom (both sexes)
+const swimOk = o => !!o && (D.swim_wear || []).includes(o.top) && (D.swim_wear || []).includes(o.bottom);
+const SWIM_SHOP = new Set(Object.values(D.swim_shop || {}).flat());
+
 // ---------------------------------------------------------------- O-X against the house
 // withdrawal fee: 1% of coins (at least 1)
 export const bankFee = (c, g) => ({ c: c > 0 ? Math.max(1, Math.ceil(c / 100)) : 0, g: Math.floor(g / 100) });
@@ -462,6 +466,8 @@ export function act(s, op, a, ctx) {
       if (!c) return no('item', 'ไม่มีชุดนี้');
       if (s.owned.includes(id)) return { ok: true };
       if (c.cur === 'none') return no('off', 'ชุดนี้ไม่ได้ขายแล้ว');
+      // swimwear: the port's swim shop opens with the island
+      if (SWIM_SHOP.has(id) && !isOpen('island', now, dev)) return no('closed', 'ร้านชุดว่ายน้ำเปิด 1 ม.ค. 2027');
       // the price the player saw: if the team changed it meanwhile, nothing is charged and the game shows the new one
       if (a.c !== undefined && (String(a.c) !== c.cur || Number(a.p) !== c.amount)) return no('price', 'ราคาชุดนี้เพิ่งเปลี่ยน ดูราคาใหม่แล้วกดซื้ออีกครั้ง');
       // top-up pieces are sold only in the VIP boutique: only a VIP card holder gets in there
@@ -492,12 +498,17 @@ export function act(s, op, a, ctx) {
       const fare = K.TAXI_FARES[a.to];
       if (!fare) return no('zone', 'ไม่มีที่นี้');
       if (a.to === 'mine' && !isOpen('mine', now, dev)) return no('closed', 'เหมืองเปิด 1 ม.ค. 2027');
+      if (a.to === 'port' && !isOpen('island', now, dev)) return no('closed', 'ท่าเรือเปิด 1 ม.ค. 2027');
+      // the island has no road: the way off it is the ferry (the game offers no taxi there)
+      if (s.island) return no('island', 'อยู่บนเกาะ นั่งเรือกลับท่าเรือก่อนนะ');
       if (!pay(s, 'coins', fare)) return no('coins', 'เหรียญไม่พอ');
       return { ok: true };
     }
     case 'profile': {
       const p = cleanPlayer(s, a);
       if (!p) return no('outfit', 'ชุดนี้ยังไม่ได้ซื้อ');
+      // on the island the swimwear stays on: only one swim piece for another
+      if (s.island && !swimOk(p.outfit)) return no('swim', 'อยู่บนเกาะต้องใส่ชุดว่ายน้ำ');
       s.player = p;
       return { ok: true };
     }
@@ -599,7 +610,8 @@ export function act(s, op, a, ctx) {
       if (count(s, 'rod') <= 0) return no('rod', 'ต้องมีเบ็ดก่อน');
       if (s.fish && now - s.fish.at < 1500) return no('busy', 'รอสักครู่');
       if (!useItem(s, 'bait')) return no('bait', 'เหยื่อหมด');
-      s.fish = { at: now };
+      // off the island's pier the sea fish (the game says where it casts, the server knows who is on the island)
+      s.fish = { at: now, sea: !!(a.sea && s.island && isOpen('island', now, dev)) };
       return { ok: true };
     }
     case 'fish_pull': {
@@ -607,13 +619,51 @@ export function act(s, op, a, ctx) {
       s.fish = null;
       // a bite comes 8-18 s after the cast; pulling sooner than 6 s is not a catch
       if (!f || now - f.at < FISH_MIN_MS || now - f.at > 40000) return no('miss', 'ปลาหลุดไปแล้ว');
-      const tot = D.fish.reduce((x, r) => x + r[1], 0);
-      let r = Math.floor(rnd() * tot), id = D.fish[0][0];
-      for (const row of D.fish) { r -= row[1]; if (r < 0) { id = row[0]; break; } }
+      const table = f.sea ? D.fish_sea : D.fish;
+      const tot = table.reduce((x, r) => x + r[1], 0);
+      let r = Math.floor(rnd() * tot), id = table[0][0];
+      for (const row of table) { r -= row[1]; if (r < 0) { id = row[0]; break; } }
       if (id.startsWith('_')) return { ok: true, fish: '', miss: id.slice(1) };   // the line broke / the fish got away
       if (addItem(s, id, 1) <= 0) return no('full', 'โกดังเต็มแล้ว');
       if (D.items[id] && String(id).startsWith('fish_') && !String(id).startsWith('fish_junk')) guideMark(s, 'fish');
       return { ok: true, fish: id };
+    }
+
+    // ------------------------------------------------ the port and the island (the open beta)
+    case 'ferry': {
+      if (a.to === 'port') { s.island = false; return { ok: true }; }       // the way back is free
+      if (a.to !== 'island') return no('to', 'ไม่มีที่นี้');
+      if (!isOpen('island', now, dev)) return no('closed', 'เกาะเปิด 1 ม.ค. 2027');
+      if (s.island) return { ok: true };
+      if (s.jailed) return no('jail', 'ติดกรงอยู่');
+      if (!swimOk(s.player.outfit)) return no('swim', 'ต้องใส่ชุดว่ายน้ำ (เสื้อและท่อนล่าง) ก่อนขึ้นเรือ');
+      if (!pay(s, 'coins', K.FERRY_FARE)) return no('coins', 'เหรียญไม่พอ');
+      s.island = true;
+      return { ok: true };
+    }
+    case 'beach': {
+      // paid fun on the island: a drink at the bar (fuller at once), a sun lounger or a surfboard (a little charm)
+      if (!isOpen('island', now, dev)) return no('closed', 'เกาะเปิด 1 ม.ค. 2027');
+      if (!s.island) return no('island', 'ต้องอยู่บนเกาะ');
+      if (s.fainted) return no('fainted', 'เป็นลมอยู่');
+      const what = String(a.what || '');
+      if (what === 'drink') {
+        const d = (D.drinks || {})[String(a.id || '')];
+        if (!d) return no('drink', 'ไม่มีเครื่องดื่มนี้');
+        if (s.coins < d.price) return no('coins', 'เหรียญไม่พอ');
+        if (!cool(s, 'drink', 1500, now)) return no('busy', 'รอสักครู่');
+        pay(s, 'coins', d.price);
+        s.hunger = Math.min(100, s.hunger + d.food);
+        return { ok: true, hunger: s.hunger };
+      }
+      if (what !== 'sunbed' && what !== 'surf') return no('what', '');
+      // one at a time: a new one only once the last has had its time
+      const price = what === 'surf' ? K.SURF_PRICE : K.SUNBED_PRICE;
+      if (s.coins < price) return no('coins', 'เหรียญไม่พอ');
+      if (!cool(s, 'beach', (what === 'surf' ? K.SURF_SECS : K.SUNBED_SECS) * 1000 - 2000, now)) return no('busy', 'ยังเล่นอยู่');
+      pay(s, 'coins', price);
+      s.social += K.BEACH_CHARM;
+      return { ok: true };
     }
 
     // ------------------------------------------------ lottery
@@ -753,7 +803,7 @@ export function act(s, op, a, ctx) {
       s.bumps = Math.min(K.BUMPS_MAX, s.bumps + 1);
       s.aggro = Math.min(K.AGGRO_JAIL, s.aggro + K.AGGRO_PER_FIGHT);
       if (s.jailed) { s.jail_fights += 1; return { ok: true, jailed: true }; }
-      if (s.aggro >= K.AGGRO_JAIL) { s.jailed = true; s.jail_fights = 0; }
+      if (s.aggro >= K.AGGRO_JAIL) { s.jailed = true; s.jail_fights = 0; s.island = false; }
       return { ok: true, jailed: s.jailed };
     }
     case 'treat': {

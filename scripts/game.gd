@@ -82,6 +82,11 @@ const ITEMS := {
 	"ore_silver": {"name": "แร่เงิน", "kind": "ore", "sell": 8},
 	"ore_gold": {"name": "แร่ทองคำ", "kind": "ore", "sell": 15},
 	"ore_gem": {"name": "เพชรดิบ (หายาก)", "kind": "ore", "sell": 150},
+	# sea fish, caught only off the island's pier (FISH_SEA); sold like any other fish
+	"fish_tuna": {"name": "ปลาทูน่า (หายาก)", "kind": "fish", "sell": 60, "food": 45},
+	"fish_grouper": {"name": "ปลาเก๋าแดง", "kind": "fish", "sell": 30, "food": 35},
+	"fish_parrot": {"name": "ปลานกแก้ว", "kind": "fish", "sell": 18, "food": 25},
+	"fish_octopus": {"name": "หมึกสาย", "kind": "fish", "sell": 22, "food": 30},
 }
 
 func item_icon(id: String) -> Texture2D:
@@ -110,7 +115,7 @@ const PLOT_BASE := 1500
 const PLOT_STEP := 750
 ## taxi fare by where you go (35-100, like a Bangkok meter from the city centre). Set by the destination only,
 ## so the fare does not depend on anything the player could fake
-const TAXI_FARES := {"downtown": 35, "plaza": 40, "park": 55, "vip": 60, "hospital": 50, "suburb": 80, "fishing": 85, "farm": 95, "immigration": 100, "jail": 100, "mine": 110}
+const TAXI_FARES := {"downtown": 35, "plaza": 40, "park": 55, "vip": 60, "hospital": 50, "suburb": 80, "fishing": 85, "farm": 95, "immigration": 100, "jail": 100, "mine": 110, "port": 90}
 const PLOTS_MAX := 28
 const STORAGE_MAX := 32000
 const QUALITY_MIN_FULL := 10.0      # below this the harvest is only 1
@@ -132,6 +137,10 @@ const PEN_SLOTS := 10
 ## "_snap" (the line breaks) and "_escape" (the fish wriggles off) catch nothing; the junk sells for next to nothing
 const FISH_TABLE := [["fish_tilapia", 30], ["fish_mackerel", 20], ["fish_catfish", 10], ["fish_snapper", 4], ["fish_goldfish", 1],
 	["fish_junk_boot", 5], ["fish_junk_can", 5], ["fish_junk_bottle", 4], ["fish_junk_paper", 3], ["_snap", 6], ["_escape", 12]]
+## off the island's pier: bigger sea fish, about 11 coins a cast (half as much again as the town's pier) for
+## those who came over in swimwear and paid the ferry
+const FISH_SEA := [["fish_tuna", 2], ["fish_grouper", 6], ["fish_parrot", 12], ["fish_octopus", 10], ["fish_snapper", 6],
+	["fish_mackerel", 22], ["fish_junk_boot", 4], ["fish_junk_can", 4], ["fish_junk_bottle", 4], ["_snap", 8], ["_escape", 15]]
 ## what the player hears for each funny outcome (one picked at random)
 const FISH_LINES := {
 	"_snap": ["เปรี๊ยะ! สายเบ็ดขาด ปลาพาเหยื่อไปเที่ยวแล้ว", "สายขาด! ตัวนี้ต้องใหญ่แน่ๆ (ปลอบใจตัวเอง)", "ฟึ่บ! สายขาด ปลาคงเข้ายิมมา"],
@@ -264,6 +273,15 @@ const PRICES := {
 	"bubble_flame": ["S", "gold", 39],
 	"bubble_night": ["S", "gold", 39],
 	"bubble_vip": ["SS", "gold", 69],
+	# swimwear (2026-12-21): sold only in the swim shop at the port (SWIM_SHOP), for coins
+	"top_swim_aloha": ["B", "coins", 890],
+	"top_swim_aloha_teal": ["B", "coins", 890],
+	"bottom_swim_board": ["C", "coins", 490],
+	"bottom_swim_board_blue": ["C", "coins", 490],
+	"top_swim_tankini": ["B", "coins", 890],
+	"top_swim_tankini_blue": ["B", "coins", 890],
+	"bottom_swim_skirt": ["C", "coins", 490],
+	"bottom_swim_skirt_blue": ["C", "coins", 490],
 }
 const STYLE := PRICES        # older callers iterate the pieces through STYLE
 
@@ -388,6 +406,33 @@ const STOCK_TICK := 300               # real seconds between price moves
 const STOCK_MAX := 1000               # shares of one company a player may hold
 const STOCK_FEE_PCT := 1              # % of the trade, at least 1 coin, both when buying and selling
 
+# ---------------------------------------------------------------- the port and the island (the open beta)
+## the ferry from the port to the island: one fare there, the way back is free. Only in swimwear, both sexes: a swim
+## top and a swim bottom (SWIM_WEAR) on. The server checks the outfit it keeps, and while on the island (on_island,
+## the server's) the swimwear stays on: the wardrobe there only swaps one swim piece for another
+const FERRY_FARE := 60
+## sold only in the port's swim shop (not in the clothes shop or the VIP boutique)
+const SWIM_SHOP := {"male": ["top_swim_aloha", "top_swim_aloha_teal", "bottom_swim_board", "bottom_swim_board_blue"],
+	"female": ["top_swim_tankini", "top_swim_tankini_blue", "bottom_swim_skirt", "bottom_swim_skirt_blue"]}
+## what counts as swimwear for the ferry: the swim shop's pieces and the beach shirt of the clothes shop
+const SWIM_WEAR := ["top_swim_aloha", "top_swim_aloha_teal", "bottom_swim_board", "bottom_swim_board_blue",
+	"top_swim_tankini", "top_swim_tankini_blue", "bottom_swim_skirt", "bottom_swim_skirt_blue", "top_hawaii_orange"]
+## the beach bar: drunk at the counter at once (never kept in the bag), each a little fuller. No brands
+const DRINKS := {
+	"drink_orange": {"name": "น้ำส้มคั้นสด", "price": 35, "food": 10},
+	"drink_coconut": {"name": "น้ำมะพร้าวสด", "price": 45, "food": 14},
+	"drink_mango": {"name": "สมูทตี้มะม่วง", "price": 65, "food": 18},
+	"drink_punch": {"name": "พันช์ผลไม้รวม", "price": 89, "food": 22},
+	"drink_blue": {"name": "ค็อกเทลฟ้าทะเล", "price": 129, "food": 25},
+}
+## a sun lounger (lie in the sun for SUNBED_SECS) and a surfboard (ride the waves for SURF_SECS): paid each time,
+## a little charm each (fun to be seen doing); one at a time
+const SUNBED_PRICE := 40
+const SURF_PRICE := 60
+const BEACH_CHARM := 2
+const SUNBED_SECS := 60.0
+const SURF_SECS := 20.0
+
 # ---------------------------------------------------------------- the roadmap
 ## systems of a later update stay out of the game until their day: their place, sign and talk are not there,
 ## and the server refuses them whatever the game asks (server/econ.js isOpen, from econ_data.js).
@@ -396,11 +441,14 @@ const OPENS := {
 	"lotto": 1798736400,     # the lottery: 1 Jan 2027 00:00 Thai time, the open beta
 	"mine": 1798736400,      # the mine zone (digging, the mine shop): the open beta
 	"stocks": 1798736400,    # the stock market (at the bank): the open beta
+	"island": 1798736400,    # the port (swim shop, ferry) and the island: the open beta
 	"house": 0,              # houses: the village update, end of January 2027
 }
 ## places (spot actions) and zones that belong to a system of OPENS
-const OPEN_OF := {"mine_dig": "mine", "mine_shop": "mine", "cave_rock": "mine"}
-const ZONE_SYS := {"mine": "mine", "mine_cave": "mine"}
+const OPEN_OF := {"mine_dig": "mine", "mine_shop": "mine", "cave_rock": "mine",
+	"swim_shop": "island", "ferry": "island", "ferry_back": "island", "beach_bar": "island", "sunbed": "island",
+	"surf": "island", "sea_fish": "island"}
+const ZONE_SYS := {"mine": "mine", "mine_cave": "mine", "port": "island", "island": "island"}
 
 ## a system not in OPENS is always open; the time is the server's (Net.now). The team (a developer account) sees a
 ## dated system before its day, to try it on the real server; one with no date yet (0) stays closed for everyone
@@ -429,6 +477,7 @@ var animals := []                   # Array of Dictionary
 var lotto_tickets := []             # Array[int]
 var lotto_next := 0.0
 var lotto_last := -1
+var on_island := false              # came over on the ferry and not back yet (the server's word online)
 var mine := {}                      # the rock face: {"r": [[kind, hits left] x MINE_SLOTS], "wear": swings on this pickaxe}
 var stocks := {}                    # sym -> {"n": shares, "cost": coins paid for them} (from the server)
 var jailed := false
@@ -1016,6 +1065,93 @@ func roll_fish() -> String:
 			return f[0]
 	return FISH_TABLE[0][0]
 
+## a sea fish off the island's pier (offline: online the server rolls it)
+func roll_sea_fish() -> String:
+	var total := 0
+	for f in FISH_SEA:
+		total += f[1]
+	var r := randi() % total
+	for f in FISH_SEA:
+		r -= f[1]
+		if r < 0:
+			return f[0]
+	return FISH_SEA[0][0]
+
+# ================================================================ the port and the island
+## why this outfit may not board the ferry ("" = it may): a swim top and a swim bottom on
+func swim_block(outfit: Dictionary) -> String:
+	var top_ok: bool = str(outfit.get("top", "")) in SWIM_WEAR
+	var bottom_ok: bool = str(outfit.get("bottom", "")) in SWIM_WEAR
+	if top_ok and bottom_ok:
+		return ""
+	var miss := "เสื้อและท่อนล่าง" if not top_ok and not bottom_ok else ("เสื้อ" if not top_ok else "ท่อนล่าง")
+	return "ต้องใส่ชุดว่ายน้ำก่อนขึ้นเรือ (ยังขาด%s) ซื้อได้ที่ร้านชุดว่ายน้ำ แล้วใส่ที่ตู้เสื้อผ้า" % miss
+
+## take the ferry: "island" (pays the fare, only in swimwear) or "port" (back, free). Online it waits for the
+## server's yes (the island's zone lets in only those the server has on the island). Call with await
+func ferry(to: String) -> bool:
+	if to == "island":
+		if not is_open("island"):
+			toast.emit("เกาะเปิด 1 ม.ค. 2027")
+			return false
+		var why := swim_block(player.get("outfit", {}))
+		if why != "":
+			toast.emit(why)
+			Sfx.play("error")
+			return false
+		if not can_pay("coins", FERRY_FARE):
+			toast.emit("เหรียญไม่พอ")
+			return false
+	if Net.online():
+		var r: Dictionary = await Net.act_wait("ferry", {"to": to})
+		if not r.get("ok", false):       # (Net shows the server's reason)
+			if str(r.get("msg", "")) == "":
+				toast.emit("ขึ้นเรือไม่ได้ ลองอีกครั้งนะ")
+			return false
+	if to == "island":
+		pay("coins", FERRY_FARE)
+	on_island = to == "island"
+	changed.emit()
+	save_game()
+	return true
+
+var _beach_cd := {}       # "drink" / "beach" -> msec when the next one may start
+## paid fun on the island: "drink" (id of DRINKS), "sunbed" or "surf". False if it could not be paid
+func beach(what: String, id := "") -> bool:
+	if not on_island:
+		toast.emit("ต้องอยู่บนเกาะ")
+		return false
+	if fainted:
+		return false
+	var price := 0
+	match what:
+		"drink":
+			if not DRINKS.has(id):
+				return false
+			price = DRINKS[id].price
+		"sunbed":
+			price = SUNBED_PRICE
+		"surf":
+			price = SURF_PRICE
+		_:
+			return false
+	# one at a time, like the server: a lounger / board until its time is up, a drink every 1.5 s
+	var key := "drink" if what == "drink" else "beach"
+	var wait_ms: int = 1500 if what == "drink" else int((SURF_SECS if what == "surf" else SUNBED_SECS) * 1000.0) - 2000
+	if Time.get_ticks_msec() < int(_beach_cd.get(key, 0)):
+		toast.emit("รอสักครู่นะ")
+		return false
+	if not pay("coins", price):
+		return false
+	_beach_cd[key] = Time.get_ticks_msec() + wait_ms
+	Net.act("beach", {"what": what, "id": id})
+	if what == "drink":
+		hunger = minf(100.0, hunger + DRINKS[id].food)
+	else:
+		social += BEACH_CHARM
+	changed.emit()
+	return true
+
 # ================================================================ lottery
 func buy_ticket(n: int) -> void:
 	if not is_open("lotto"):
@@ -1399,7 +1535,7 @@ func save_dict() -> Dictionary:
 		"v": 2, "time": minutes, "real": Time.get_unix_time_from_system(),
 		"coins": coins, "gold": gold, "social": social, "owned": owned, "tints": tints, "vip": vip_pass,
 		"friends": friends, "acquaint": acquaint, "storage": storage, "plots": plots, "pen_dirt": pen_dirt,
-		"animals": animals, "lotto": lotto_tickets, "lotto_next": lotto_next, "mine": mine, "jailed": jailed, "aggro": aggression, "bumps": bumps, "jail_fights": jail_fights, "hunger": hunger,
+		"animals": animals, "lotto": lotto_tickets, "lotto_next": lotto_next, "mine": mine, "island": on_island, "jailed": jailed, "aggro": aggression, "bumps": bumps, "jail_fights": jail_fights, "hunger": hunger,
 		"player": player, "log": log_lines, "citizen": citizen, "scale": time_scale, "steal": steal_cd,
 		"onboarded": onboarded, "fainted": fainted, "faint_left": faint_left, "dev_granted": dev_granted,
 		"bank_coins": bank_coins, "bank_gold": bank_gold, "bank_outbox": bank_outbox, "bank_applied": bank_applied, "bank_history": bank_history,
@@ -1446,6 +1582,7 @@ func apply_save(d: Dictionary) -> void:
 	lotto_tickets = d.get("lotto", [])
 	lotto_next = d.get("lotto_next", 0.0)
 	mine = d.get("mine", {})
+	on_island = bool(d.get("island", false))
 	jailed = d.get("jailed", false)
 	aggression = d.get("aggro", 0.0)
 	bumps = int(d.get("bumps", 0))
@@ -1523,6 +1660,7 @@ func apply_server(v: Dictionary, _full: bool) -> void:
 		for k in sk:
 			if typeof(sk[k]) == TYPE_DICTIONARY and int(sk[k].get("n", 0)) > 0:
 				stocks[str(k)] = {"n": int(sk[k].get("n", 0)), "cost": int(sk[k].get("cost", 0))}
+	on_island = bool(v.get("island", false))
 	jailed = bool(v.get("jailed", false))
 	aggression = float(v.get("aggro", 0.0))
 	bumps = int(v.get("bumps", 0))
@@ -1586,6 +1724,7 @@ func _defaults() -> void:
 	storage = {}
 	animals = []
 	mine = {}
+	on_island = false
 	stocks = {}
 	pen_dirt = 70.0
 	friends = {}

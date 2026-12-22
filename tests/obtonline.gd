@@ -1,5 +1,5 @@
 extends Node
-## The open beta's mine and stock market against the local server, as a developer (they try both before
+## The open beta's mine, stock market, port and island against the local server, as a developer (they try both before
 ## 1 Jan 2027; run with ADMIN=1): the server rolls the rocks and the ore, quick taps never leave the game's rocks
 ## different from the server's, the pickaxe is bought from the server; the bank's stock tab shows the six companies
 ## with their prices and lines, buying and selling go through at the price on screen (the server's sums), a price
@@ -189,5 +189,48 @@ func _run() -> void:
 	ok(small.is_empty(), "portrait: every button of the market at least 32 px tall")
 	ok(win.size.x <= 720 and _rect(h._sheet_rows).size.x <= win.size.x, "portrait: the market fits the window's width")
 	get_window().size = Vector2i(1280, 720)
+	await wait(0.6)
+	# ---- the port and the island: swimwear from the server, the ferry waits for the server's yes before landing
+	h.close_panels()
+	main.travel("port")
+	await wait(1.2)
+	ok(main.zone == "port" and Net._ws_zone == "port", "at the port, and in its zone on the server")
+	var sx: String = main.player.sex
+	var top: String = Game.SWIM_SHOP[sx][0]
+	var bottom: String = Game.SWIM_SHOP[sx][2]
+	c0 = Game.coins
+	var ok_ferry: bool = await Game.ferry("island")
+	ok(not ok_ferry and not Game.on_island, "no swimwear on: the ferry refuses")
+	Game.buy_clothes(top)
+	Game.buy_clothes(bottom)
+	main.player.outfit["top"] = top
+	main.player.outfit["bottom"] = bottom
+	main.player.refresh()
+	main.save_player()
+	await synced()
+	srv = await server_state()
+	ok(srv.get("player", {}).get("outfit", {}).get("top", "") == top and top in srv.get("owned", []), "the swimwear bought and worn on the server")
+	c0 = Game.coins
+	await h._take_ferry("island")
+	await wait(1.4)
+	srv = await server_state()
+	ok(main.zone == "island" and Net._ws_zone == "island" and bool(srv.get("island", false)) and int(srv.coins) == c0 - Game.FERRY_FARE,
+		"the ferry: the server took the fare and has us on the island, its zone let us in")
+	main.player.position = Vector2(133, 262)
+	await wait(0.4)
+	c0 = Game.coins
+	main.drink("drink_punch")
+	await synced()
+	srv = await server_state()
+	ok(int(srv.coins) == c0 - Game.DRINKS.drink_punch.price and Game.coins == int(srv.coins), "a fruit punch paid on the server")
+	var bad_outfit: Dictionary = main.player.outfit.duplicate()
+	bad_outfit["top"] = Catalog.default_outfit(sx).top
+	r = await Net.act_wait("profile", {"sex": sx, "outfit": bad_outfit, "name": main.player.display_name})
+	ok(not r.get("ok", false) and str(r.get("err", "")) == "swim", "on the island the server keeps the swimwear on")
+	await shot("island_online")
+	await h._take_ferry("port")
+	await wait(1.4)
+	srv = await server_state()
+	ok(main.zone == "port" and not bool(srv.get("island", true)), "back at the port, off the island on the server too")
 	print("OBTONLINE ", "PASS" if bad == 0 else "FAIL %d" % bad)
 	get_tree().quit()

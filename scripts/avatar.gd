@@ -16,6 +16,24 @@ var fainted := false:
 	set(v):
 		fainted = v
 		_apply_faint()
+## lying on a sun lounger on the island: on the back like fainted, without the "zzz"
+var lying := false:
+	set(v):
+		if lying != v:
+			lying = v
+			_apply_faint()
+## on the island everyone is barefoot: the shoes worn stay in the outfit but are not drawn there
+var barefoot := false:
+	set(v):
+		if barefoot != v:
+			barefoot = v
+			refresh()
+## riding a surfboard on the waves of the island: the board under the feet, the crouched sway (action "surf")
+var surfing := false:
+	set(v):
+		if surfing != v:
+			surfing = v
+			_apply_surf()
 var dir := "south"          # south / north / west / east
 var walking := false
 var display_name := "":
@@ -50,10 +68,11 @@ var _zzz: Sprite2D
 const RECOLOR := preload("res://assets/shaders/recolor.gdshader")
 var _tag_label: Label
 var _anim_t := 0.0
-var action := ""            # "wave" (plays once), "sit" (holds its last frame) or "mine" (a pickaxe swing) instead of idle
+var action := ""            # "wave" (plays once), "sit" (holds its last frame), "mine" (a pickaxe swing), "surf" (the sway on
+                            # the board, looped) or "drink" (a sip, once) instead of idle
 var _action_hold := false
 const ACTION_FPS := 8.0
-const ACTION_FPS_OF := {"mine": 10.0}   # the pickaxe swing: 7 frames in 0.7 s, one swing a second at most
+const ACTION_FPS_OF := {"mine": 10.0, "surf": 5.0, "drink": 6.0}   # the pickaxe swing: 7 frames in 0.7 s, one swing a second at most
 var _fx := ""
 ## a lump on the head from a fight: stays until the doctor treats it, also while another face is shown
 ## (angry, nosebleed), which has a layer of its own; the bump face has its own lump drawn in
@@ -80,6 +99,11 @@ const HEAD_AT := {
 	# the pickaxe swing (tools/mine_pose.py prints these: the head pieces follow the same offsets)
 	"male_mine_west": [Vector2(2, 2), Vector2(2, 2), Vector2(2, 2), Vector2(1, 4), Vector2(1, 4), Vector2(1, 4), Vector2(2, 2)],
 	"female_mine_west": [Vector2(3, 1), Vector2(2, 2), Vector2(2, 3), Vector2(2, 3), Vector2(2, 2), Vector2(2, 2), Vector2(3, 1)],
+	# the island's poses (tools/island_pose.py prints these)
+	"male_surf_west": [Vector2(-3, 3), Vector2(-4, 5), Vector2(-3, 4), Vector2(-2, 2), Vector2(-3, 4), Vector2(-4, 5)],
+	"female_surf_west": [Vector2(-4, 3), Vector2(-5, 4), Vector2(-4, 3), Vector2(-1, 1), Vector2(-4, 3), Vector2(-5, 4)],
+	"male_drink_south": [Vector2(0, 0), Vector2(0, 1), Vector2(0, -1), Vector2(0, -2), Vector2(0, -3), Vector2(0, -2), Vector2(0, -1)],
+	"female_drink_south": [Vector2(0, 0), Vector2(0, 0), Vector2(0, -1), Vector2(0, -3), Vector2(0, -3), Vector2(0, -1), Vector2(0, -2)],
 }
 ## the waving frames were drawn higher and further left than the standing one: the whole body is moved back by
 ## this much while waving, so the feet stay where they stood instead of the character hopping up and aside.
@@ -198,6 +222,8 @@ func refresh() -> void:
 	for slot in ["bottom", "shoes", "top", "hair", "glasses", "hat", "back"]:
 		var item: String = outfit.get(slot, "")
 		var t: Texture2D = null
+		if slot == "shoes" and barefoot:
+			item = ""
 		if item != "":
 			t = Catalog.tex("%soutfit/%s_%s_%s.png" % [Catalog.SPRITES, item, anim, fdir])
 			if t == null:  # this piece has no walk frames yet, so use its standing frame
@@ -378,12 +404,14 @@ func has_pose(a: String, fdir := "south") -> bool:
 		return false
 	for slot in ["bottom", "shoes", "top", "hair", "glasses", "hat", "back"]:
 		var item: String = outfit.get(slot, "")
+		if slot == "shoes" and barefoot:
+			continue
 		if item != "" and Catalog.tex("%soutfit/%s_%s_%s.png" % [Catalog.SPRITES, item, a, fdir]) == null:
 			return false
 	return true
 
 func play_action(a: String, secs := 0.0) -> void:
-	if fainted or walking:
+	if fainted or lying or walking:
 		return
 	if a == "wave" and not has_pose(a):
 		say("หวัดดี~", 2.0)   # this outfit has no waving frames yet: greet with words, keep standing whole
@@ -396,9 +424,9 @@ func play_action(a: String, secs := 0.0) -> void:
 	action = a
 	_action_hold = a == "sit"
 	_anim_t = 0.0
-	# waving faces the camera; sitting down and the pickaxe swing are drawn side-on (they read only from the
-	# side): keep facing right if already facing right, otherwise face left
-	if a == "sit" or a == "mine":
+	# waving and drinking face the camera; sitting down, the pickaxe swing and surfing are drawn side-on (they read
+	# only from the side): keep facing right if already facing right, otherwise face left
+	if a == "sit" or a == "mine" or a == "surf":
 		dir = "east" if dir == "east" else "west"
 	else:
 		dir = "south"
@@ -426,9 +454,10 @@ const ZZZ_AT := Vector2(30, -26)
 func _apply_faint() -> void:
 	if _body == null:
 		return
+	var down := fainted or lying
 	if _shadow:
-		_shadow.visible = not fainted
-	if fainted:
+		_shadow.visible = not down and not surfing
+	if down:
 		# the side view turned a quarter clockwise: lying on the back, face up, head to the right
 		dir = "east"
 		walking = false
@@ -436,7 +465,16 @@ func _apply_faint() -> void:
 		refresh()
 		_body.rotation = PI / 2
 		_body.position = FAINT_AT
-		if _zzz == null:
+		_body.scale = Vector2.ONE
+		if lying and not fainted:
+			# on a sun lounger: the same, mirrored (head to the left, where the lounger's back is up)
+			_body.rotation = -PI / 2
+			_body.position = Vector2(-FAINT_AT.x, FAINT_AT.y)
+			_body.scale = Vector2(-1, 1)
+		if _zzz and not fainted:
+			_zzz.queue_free()
+			_zzz = null
+		if _zzz == null and fainted:
 			_zzz = Sprite2D.new()
 			_zzz.texture = Catalog.tex(Catalog.SPRITES + "fx/fx_zzz.png")
 			_zzz.scale = Vector2(0.6, 0.6)
@@ -451,6 +489,7 @@ func _apply_faint() -> void:
 	else:
 		_body.rotation = 0.0
 		_body.position = Vector2.ZERO
+		_body.scale = Vector2.ONE
 		_place_body()
 		if _zzz:
 			_zzz.queue_free()
@@ -458,9 +497,47 @@ func _apply_faint() -> void:
 		if _name_label:
 			_name_label.position.y = -57
 
+## the surfboard under the feet while surfing (generated, island/island_surfboard.png); the crouched sway of the
+## pose rides it
+var _board: Sprite2D
+const BOARD_AT := Vector2(0, 2)
+
+## a small picture (the drink just bought) rising over the head and fading, while the sip plays
+func pop_item(tex: Texture2D, secs := 1.6) -> void:
+	if tex == null:
+		return
+	var s := Sprite2D.new()
+	s.texture = tex
+	s.scale = Vector2.ONE * minf(1.0, 20.0 / maxf(1.0, float(tex.get_height())))
+	s.position = Vector2(14, -44)
+	s.z_index = 41
+	add_child(s)
+	var tw := s.create_tween()
+	tw.tween_property(s, "position:y", -54.0, secs).set_trans(Tween.TRANS_SINE)
+	tw.parallel().tween_property(s, "modulate:a", 0.0, secs).set_delay(secs * 0.6)
+	tw.tween_callback(s.queue_free)
+func _apply_surf() -> void:
+	if _shadow:
+		_shadow.visible = not (fainted or lying) and not surfing
+	if surfing and _board == null:
+		_board = Sprite2D.new()
+		_board.texture = Catalog.tex(Catalog.SPRITES + "island/island_surfboard.png")
+		_board.position = BOARD_AT
+		add_child(_board)
+		move_child(_board, 0)            # under the body
+	elif not surfing and _board:
+		_board.queue_free()
+		_board = null
+		if action == "surf":
+			action = ""
+			refresh()
+
 func set_motion(p_dir: String, p_walking: bool) -> void:
 	if fainted:
 		return
+	if p_walking and (lying or surfing):     # walking off the lounger / out of the sea
+		lying = false
+		surfing = false
 	if p_dir == dir and p_walking == walking:
 		return
 	if p_walking != walking:

@@ -825,18 +825,21 @@ func _person_menu_process() -> void:
 # ================================================================ places (spots)
 
 func on_spot_changed(sp: Array) -> void:
-	# the fishing pier has its own big buttons (cast / pull / sell)
-	spot_btn.visible = not sp.is_empty() and sp[1] != "fish"
+	# the fishing pier (and the island's fishing place) has its own big buttons (cast / pull / sell)
+	spot_btn.visible = not sp.is_empty() and sp[1] != "fish" and sp[1] != "sea_fish"
+	_fish_sync()
 	if not sp.is_empty():
 		# on a phone there is no E key: the hint only makes sense with a keyboard
-		spot_btn.text = sp[2] + ("" if DisplayServer.is_touchscreen_available() else " (E)")
+		var price: int = {"sunbed": Game.SUNBED_PRICE, "surf": Game.SURF_PRICE}.get(sp[1], 0)
+		spot_btn.text = sp[2] + (" %d เหรียญ" % price if price > 0 else "") + ("" if DisplayServer.is_touchscreen_available() else " (E)")
 		spot_btn.icon = Catalog.ui("ui_sign_" + main.SIGNS[sp[1]]) if main.SIGNS.has(sp[1]) else null
 
 func use_spot() -> void:
 	var sp: Array = main.spot
 	if sp.is_empty() or not Game.is_open(sp[1]):
 		return
-	if sp[1] in ["shop_clothes", "salon", "vip_shop", "bait_shop", "farm_shop", "cakeshop", "bakery", "icecream", "restaurant", "mine_shop"]:
+	if sp[1] in ["shop_clothes", "salon", "vip_shop", "bait_shop", "farm_shop", "cakeshop", "bakery", "icecream", "restaurant", "mine_shop",
+			"swim_shop", "beach_bar"]:
 		Sfx.play("shop", -6.0)
 	match sp[1]:
 		"shop_clothes": open_boutique("shop")
@@ -859,6 +862,52 @@ func use_spot() -> void:
 		"mine_dig": main.enter_cave()
 		"cave_rock": main.cave_swing(int(sp[4]))
 		"mine_shop": open_sheet("ร้านอุปกรณ์เหมือง", _build_mine_shop)
+		"swim_shop": open_boutique("swim")
+		"ferry": open_sheet("เรือข้ามฟากไปเกาะ", _build_ferry)
+		"ferry_back": open_sheet("เรือกลับท่าเรือ", _build_ferry_back)
+		"beach_bar": open_sheet(str(sp[2]), _build_beach_bar)
+		"sunbed": main.sunbathe()
+		"surf": main.go_surf()
+		"sea_fish": _fish_cast()
+
+# ================================================================ the port and the island
+## the ferry's ticket window at the port: the fare, and swimwear on or the way to the swim shop
+func _build_ferry(box: Control) -> void:
+	_note(box, "ค่าเรือไปเกาะ %d เหรียญ ขากลับฟรี" % Game.FERRY_FARE)
+	_note(box, "บนเกาะมีบาร์ชายหาด เตียงอาบแดด โต้คลื่น และตกปลาทะเล")
+	var why := Game.swim_block(main.player.outfit)
+	if why != "":
+		_note(box, why, "#a8304a")
+		_row(box, Catalog.ui("ui_sign_swim"), "ร้านชุดว่ายน้ำอยู่ข้างๆ ลองก่อนซื้อได้", [["ดูชุดว่ายน้ำ", func(): open_boutique("swim")]])
+		return
+	_row(box, Catalog.ui("ui_sign_ferry"), "ขึ้นเรือไปเกาะ\n%d เหรียญ" % Game.FERRY_FARE, [["ขึ้นเรือ", _take_ferry.bind("island")]])
+
+func _build_ferry_back(box: Control) -> void:
+	_note(box, "เรือกลับท่าเรือ ไม่เสียค่าเรือ")
+	_row(box, Catalog.ui("ui_sign_ferry"), "กลับท่าเรือ", [["ขึ้นเรือ", _take_ferry.bind("port")]])
+
+func _take_ferry(to: String) -> void:
+	if Game.fainted or Game.is_jailed() or main.brawling or main.travelling:
+		return
+	if not await Game.ferry(to):
+		return
+	close_panels()
+	show_toast("ขึ้นเรือไป%s" % main.ZONES[to].name)
+	main.travel(to)
+
+## the beach bar: drinks, drunk at the counter at once (never in the bag), and a stool to sit and talk on
+func _build_beach_bar(box: Control) -> void:
+	_note(box, "ความอิ่ม %d / 100" % int(Game.hunger), "#a8304a" if Game.hunger <= 25.0 else "#5a4e5e")
+	for id in Game.DRINKS:
+		var it: String = id
+		var d: Dictionary = Game.DRINKS[id]
+		_row(box, Catalog.tex(main.S + "items/item_%s.png" % id), "%s\n%d เหรียญ  อิ่ม +%d" % [d.name, d.price, d.food],
+			[["ดื่ม", func():
+				close_panels()
+				main.drink(it)]])
+	_row(box, null, "นั่งเก้าอี้บาร์ คุยกับคนอื่น", [["นั่ง", func():
+		close_panels()
+		_bench()]])
 
 ## the bus runs one line, free: the suburb's stop into town (downtown) and downtown's stop out to the suburb.
 ## It never offers a list of places: going anywhere at once is the taxi's job.
@@ -1215,7 +1264,8 @@ func open_boutique(mode: String) -> void:
 	map_panel.visible = false
 	sheet.visible = false
 	_bq_mode = mode
-	_bq_title.text = {"shop": "ร้านเสื้อผ้า · ลองก่อนซื้อ", "vip": "บูติก VIP", "salon": "ร้านทำผม · ลองก่อนทำ"}[mode]
+	_bq_title.text = {"shop": "ร้านเสื้อผ้า · ลองก่อนซื้อ", "vip": "บูติก VIP", "salon": "ร้านทำผม · ลองก่อนทำ",
+		"swim": "ร้านชุดว่ายน้ำ · ลองก่อนซื้อ"}[mode]
 	var tabs := _bq_tab_list()
 	_bq_tab = tabs[0][0] if not tabs.is_empty() else ""
 	WebInput.state("%s / %s" % [main.zone, _bq_title.text])
@@ -1235,6 +1285,7 @@ func _bq_reset() -> void:
 func _bq_tab_list() -> Array:
 	match _bq_mode:
 		"salon": return [["hair", "ทรงผม"], ["tint", "สีผม"]]
+		"swim": return [["swim", "ชุดว่ายน้ำ"]]
 		"vip": return Game.shop_tiers("gold", ["hair"] + BQ_SLOTS).map(func(t): return [t, Game.STYLE_TH[t]])
 	return Game.shop_tiers("coins", BQ_SLOTS).map(func(t): return [t, Game.STYLE_TH[t]])
 
@@ -1249,11 +1300,13 @@ func _bq_items() -> Array:
 	if _bq_tab == "hair":
 		# the salon: hairstyles sold for coins, and any the player already has (to wear again)
 		out = Catalog.items[sex]["hair"].filter(func(id): return Game.owns(id) or Game.item_price(id).cur == "coins")
+	elif _bq_tab == "swim":
+		out = Game.SWIM_SHOP[sex].duplicate()     # the port's swim shop: swimwear, sold nowhere else
 	elif _bq_tab != "":
 		var slots: Array = (["hair"] + BQ_SLOTS) if _bq_mode == "vip" else BQ_SLOTS
 		for sl in slots:
 			for id in Catalog.items[sex][sl]:
-				if Game.style_of(id) == _bq_tab and Game.item_price(id).cur == _bq_cur():
+				if Game.style_of(id) == _bq_tab and Game.item_price(id).cur == _bq_cur() and not id in Game.SWIM_SHOP[sex]:
 					out.append(id)
 	out.sort_custom(func(a, b):
 		var pa := Game.item_price(a)
@@ -1294,6 +1347,8 @@ func _sync_boutique_now() -> void:
 		_bq_note.text = "แตะเพื่อลองบนตัวละคร · สีผม %d เหรียญ" % Game.TINT_PRICE
 	elif _bq_mode == "vip":
 		_bq_note.text = "ชุดพรีเมียม ราคาเป็นโกลด์ · มี %s โกลด์" % Game.comma(Game.gold)
+	elif _bq_mode == "swim":
+		_bq_note.text = "ใส่เสื้อและท่อนล่างชุดว่ายน้ำ ถึงขึ้นเรือไปเกาะได้"
 	else:
 		_bq_note.text = "แตะเพื่อลองบนตัวละคร · ราคาเป็นเหรียญ"
 	_bq_place()
@@ -3946,8 +4001,14 @@ func _fish_enable(btn: Control, on: bool) -> void:
 	b.disabled = not on
 	btn.modulate = Color.WHITE if on else Color(1, 1, 1, 0.45)
 
+## the fishing buttons show on the fishing pier, and on the island at its fishing place (or while the line is out)
+func _fish_here() -> bool:
+	return main.zone == "fishing" or (main.zone == "island" and (main.can_fish() or _fish_state != ""))
+
 func _fish_sync() -> void:
-	var here: bool = main.zone == "fishing"
+	if _fish_bar == null:
+		return
+	var here: bool = _fish_here()
 	_fish_bar.visible = here
 	_fish_bait.visible = here
 	_fish_bait.text = "เหยื่อ %d   เบ็ด %s" % [Game.count("bait"), "มี" if Game.count("rod") > 0 else "ไม่มี"]
@@ -3987,7 +4048,7 @@ func _fish_pull() -> void:
 				if f == "":
 					f = "_" + str(r.get("miss", "escape"))
 			else:
-				f = Game.roll_fish()
+				f = Game.roll_sea_fish() if main.zone == "island" else Game.roll_fish()
 			var lines: Array = Game.FISH_LINES.get(f, [])
 			if f.begins_with("_"):          # the line broke / the fish got away: nothing in the bag
 				var m: String = lines.pick_random() if not lines.is_empty() else "ปลาหลุดไปแล้ว"
@@ -4011,7 +4072,7 @@ func _fish_hold(on: bool) -> void:
 		_fish_pull()
 
 func _fish_process(delta: float) -> void:
-	if main.zone != "fishing":
+	if not _fish_here():
 		return
 	var key := Input.is_physical_key_pressed(KEY_SPACE) and not typing()   # space: cast, then pull
 	if key and not _key_hold:
@@ -4615,6 +4676,9 @@ func _build_wardrobe() -> Control:
 
 func _cycle(key: String, d: int) -> void:
 	var pl: Avatar = main.player
+	if key == "sex" and Game.on_island:
+		show_toast("บนเกาะต้องใส่ชุดว่ายน้ำ กลับท่าเรือก่อนนะ")
+		return
 	if key == "sex":
 		pl.sex = "female" if pl.sex == "male" else "male"
 		pl.outfit = Catalog.default_outfit(pl.sex)
@@ -4622,7 +4686,7 @@ func _cycle(key: String, d: int) -> void:
 		var i: int = Game.tints.find(Catalog.HAIR_TINTS.find(pl.hair_tint))
 		pl.hair_tint = Catalog.HAIR_TINTS[Game.tints[(i + d + Game.tints.size()) % Game.tints.size()]]
 	else:
-		var lst: Array = Catalog.items[pl.sex][key].filter(func(x): return Game.owns(x))
+		var lst: Array = Catalog.items[pl.sex][key].filter(func(x): return Game.owns(x) and _ward_allowed(key, x))
 		if key in Catalog.OPTIONAL:
 			lst.push_front("")   # "" = not wearing anything there
 		if lst.is_empty():
@@ -4667,8 +4731,10 @@ func _sync_wardrobe_now() -> void:
 	_ward_info.text = "%s: %s" % [Catalog.SLOT_TH[_ward_slot], Catalog.item_name(cur) if cur != "" else "ไม่ใส่"]
 	for c in _ward_grid.get_children():
 		c.queue_free()
-	var lst: Array = Catalog.items[pl.sex][_ward_slot].filter(func(x): return Game.owns(x))
-	if lst.size() <= 1:
+	var lst: Array = Catalog.items[pl.sex][_ward_slot].filter(func(x): return Game.owns(x) and _ward_allowed(_ward_slot, x))
+	if Game.on_island and _ward_slot in ["top", "bottom"]:
+		_ward_info.text += "  (บนเกาะใส่ได้แค่ชุดว่ายน้ำ)"
+	elif lst.size() <= 1:
 		_ward_info.text += "  (ซื้อเพิ่มที่ร้าน)"
 	if _ward_slot in Catalog.OPTIONAL:
 		lst.push_front("")   # "" = take it off
@@ -4689,6 +4755,10 @@ func _sync_wardrobe_now() -> void:
 		_ward_grid.add_child(c)
 	main.save_player()
 	refresh_money()
+
+## on the island the swimwear stays on: only swim tops and bottoms are offered there (the server refuses the rest)
+func _ward_allowed(slot: String, item: String) -> bool:
+	return not (Game.on_island and slot in ["top", "bottom"] and not item in Game.SWIM_WEAR)
 
 func _open_wardrobe() -> void:
 	close_emotes()
@@ -4817,9 +4887,9 @@ func open_id_card() -> void:
 
 # ================================================================ travel (map button, bus stop, walking into a screen edge)
 
-const ZONE_ORDER := ["plaza", "downtown", "park", "fishing", "farm", "suburb", "vip", "hospital", "immigration", "mine"]
+const ZONE_ORDER := ["plaza", "downtown", "park", "fishing", "farm", "suburb", "vip", "hospital", "immigration", "mine", "port"]
 ## places inside another one (not on the map: you walk in from there)
-const INSIDE_OF := {"mine_cave": "mine"}
+const INSIDE_OF := {"mine_cave": "mine", "island": "port"}
 ## the places the taxi goes to now (the mine only from its opening day)
 func zone_order() -> Array:
 	return ZONE_ORDER.filter(func(z): return Game.zone_open(z))

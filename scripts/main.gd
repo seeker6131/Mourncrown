@@ -32,6 +32,8 @@ const LINES := {
 	"mine_cave": ["ระวังหัวนะ เพดานต่ำ", "ได้แร่เงินมาสองก้อนแล้ว", "หินก้อนนั้นแข็งชะมัด", "ตะเกียงตรงนี้สว่างดี", "ขุดอีกนิดแล้วไปขายกัน"],
 	"hospital": ["หัวปูดอีกแล้วเหรอ", "อย่าไปต่อยกับใครอีกนะ", "รอคิวหมออยู่", "หายไวๆ นะ"],
 	"plaza": ["มาเจอกันที่น้ำพุนะ", "ใครขึ้นเวทีบ้าง", "ชุดนี้สวยมั้ย", "นัดเพื่อนไว้ตรงนี้", "วันนี้คนเยอะจัง"],
+	"port": ["เรือรอบหน้ากี่โมงนะ", "ซื้อชุดว่ายน้ำก่อนสิ", "ไปเกาะกันมั้ย", "ลมทะเลเย็นดีจัง", "ไม่ใส่ชุดว่ายน้ำเขาไม่ให้ขึ้นเรือนะ"],
+	"island": ["น้ำใสมาก", "ไปโต้คลื่นกัน", "ขอน้ำมะพร้าวแก้วนึง", "แดดดีจัง นอนอาบแดดดีกว่า", "ใครตกปลาทะเลได้ทูน่าบ้าง", "ถ่ายรูปกันมั้ย"],
 }
 
 ## each zone: textures, sky colour, NPC count and the spots the player can use: [x, action, name] with x inside
@@ -78,15 +80,28 @@ const ZONES := {
 	# road: only the mine's tunnels lead in. Lit by its lanterns, day and night (DayNight.INDOOR)
 	"mine_cave": {"name": "ถ้ำเหมือง", "main": "zones/zone_mine_cave_main.png", "ground": "zones/zone_mine_cave_ground.png", "sky": "#1c1416", "far": false, "npcs": 1,
 		"walk_max": 304, "spots": []},
+	# the port (opens with the island): swimwear is sold only here, and the ferry leaves for the island from here
+	"port": {"name": "ท่าเรือ", "main": "zones/zone_port_main.png", "ground": "zones/zone_port_ground.png", "sky": "#88d9ee", "far": false, "npcs": 3,
+		"walk_max": 290,
+		"spots": [[282, "ferry", "เรือไปเกาะ"], [440, "swim_shop", "ร้านชุดว่ายน้ำ"]]},
+	# the island: only by the ferry and only in swimwear, barefoot. Not on the road or the taxi's map. Its picture
+	# stands lower ("main_bottom"): the strip of sea under its beach is hidden under the sand in front
+	"island": {"name": "เกาะกลางทะเล", "main": "zones/zone_island_main.png", "ground": "zones/zone_island_ground.png", "sky": "#65b9ed", "far": false, "npcs": 4,
+		"walk_max": 292, "main_bottom": GROUND_TOP + 20,
+		"spots": [[38, "sunbed", "เตียงอาบแดด"], [133, "beach_bar", "บาร์ชายหาด"], [272, "sunbed", "นอนอาบแดด"], [356, "surf", "โต้คลื่น"],
+			[440, "beach_bar", "บาร์ผลไม้"], [540, "sea_fish", "ตกปลาทะเล"], [606, "ferry_back", "เรือกลับท่าเรือ"]]},
 }
 ## the generated sign shown over the place for each action (ui_sign_<id>); benches have none
 const SIGNS := {"shop_clothes": "clothes", "atm": "atm", "salon": "salon", "bakery": "bakery",
 	"icecream": "icecream", "restaurant": "restaurant", "lotto": "lotto", "ox": "ox", "bait_shop": "bait",
 	"farm_shop": "farmshop", "pen": "pen", "vip_shop": "vip", "house": "house", "bus": "bus", "doctor": "hospital",
-	"mine_dig": "mine", "mine_shop": "mineshop", "cave_rock": "mine"}
+	"mine_dig": "mine", "mine_shop": "mineshop", "cave_rock": "mine",
+	"swim_shop": "swim", "ferry": "ferry", "ferry_back": "ferry", "beach_bar": "beachbar", "sunbed": "sunbed", "surf": "surf",
+	"sea_fish": "bait"}
 ## where each bench spot's seat is in the scene art: [x of the seat, y of the seat's top]. Sitting puts the
 ## seated pose's thighs on it (they sit 13 px above the feet point), so nobody sits in the air in front of it
-const SEATS := {"park:590": [577, 199], "plaza:70": [86, 173], "plaza:238": [248, 173], "plaza:455": [455, 199], "plaza:756": [776, 179]}
+const SEATS := {"park:590": [577, 199], "plaza:70": [86, 173], "plaza:238": [248, 173], "plaza:455": [455, 199], "plaza:756": [776, 179],
+	"island:133": [135, 189], "island:440": [440, 189]}      # a stool at each beach bar
 const SEAT_HIPS := 13
 func sit_down() -> void:
 	var seat: Array = SEATS.get("%s:%d" % [zone, int(spot[0])], []) if spot.size() > 1 else []
@@ -98,24 +113,27 @@ func sit_down() -> void:
 const NO_HANGING_SIGN := ["bus"]   # the bus stops already have their own sign drawn on the shelter
 const SIGN_Y := 98            # signs hang at awning height, well above the heads of people in the street
 const SIGN_Y_AT := {"lotto": 146, "ox": 168, "pen": 196,   # places out in the open: just over the stall / table / fence
-	"mine_dig": 48}                                         # on the rock face above the tunnel's beam
+	"mine_dig": 48,                                         # on the rock face above the tunnel's beam
+	"sunbed": 150, "surf": 156, "sea_fish": 176, "ferry_back": 120}   # the island: by the umbrellas, the pier, the boat
 
 ## The city from left to right. Walking off a zone's left or right edge takes you straight to the zone next to it on
 ## that side, one at a time, with no list to choose from: picking any place at once is what the taxi is for. The
 ## checkpoint and the VIP quarter are the two ends; the farm and the fishing pier come right after the checkpoint,
 ## so a new player sent off with seeds or a rod has a short walk. The mine lies past the checkpoint on the left,
 ## there only from its opening day (route() leaves out what is not open yet).
-const ROUTE := ["mine", "immigration", "farm", "fishing", "downtown", "plaza", "park", "hospital", "suburb", "vip"]
+const ROUTE := ["mine", "immigration", "farm", "fishing", "port", "downtown", "plaza", "park", "hospital", "suburb", "vip"]
 func route() -> Array:
 	return ROUTE.filter(func(z): return Game.zone_open(z))
 const EDGE := 16              # px from the zone's end: walking into it goes on to the next zone
 const ARRIVE := 40            # px from the end you come in at (more than EDGE: turning round takes a step first)
 
 ## the zone next door on that side (side -1 = left, 1 = right); "" past either end of the city.
-## The cave's left end is the way out, back to the mine (in at its tunnel)
+## The cave's left end is the way out, back to the mine (in at its tunnel). The island has no road: the ferry only
 func neighbour(z: String, side: int) -> String:
 	if z == "mine_cave":
 		return "mine" if side < 0 else ""
+	if z == "island":
+		return ""
 	var r := route()
 	var i := r.find(z)
 	var j := i + side
@@ -231,7 +249,7 @@ func _ready() -> void:
 
 	Game.jail_changed.connect(_on_jail_changed)
 	Game.faint_changed.connect(_on_faint_changed)
-	_build_zone("jail" if Game.is_jailed() else ("downtown" if Game.onboarded else "immigration"))
+	_build_zone(_start_zone())
 	player.fainted = Game.fainted
 	Net.zone_welcome.connect(_on_peers_welcome)
 	Net.peer_join.connect(_on_peer_join)
@@ -273,8 +291,19 @@ func reload_from_game() -> void:
 	player.setup(pd.sex, pd.outfit, pd.name, Catalog.HAIR_TINTS[clampi(pd.get("tint", 0), 0, Catalog.HAIR_TINTS.size() - 1)],
 		Catalog.TOP_TINTS[clampi(pd.get("top_tint", 0), 0, Catalog.TOP_TINTS.size() - 1)])
 	player.fainted = Game.fainted
-	_build_zone("jail" if Game.is_jailed() else ("downtown" if Game.onboarded else "immigration"))
+	_build_zone(_start_zone())
 	hud.refresh_money()
+
+## where the game opens: the cage while jailed, the island if the ferry took you there and you never came back,
+## the checkpoint for a new player, otherwise downtown
+func _start_zone() -> String:
+	if Game.is_jailed():
+		return "jail"
+	if not Game.onboarded:
+		return "immigration"
+	if Game.on_island and Game.zone_open("island"):
+		return "island"
+	return "downtown"
 
 ## the checkpoint is done: arrows lead out of the zone
 func onboarding_done() -> void:
@@ -314,6 +343,9 @@ func travel_block(to: String) -> String:
 		return "เป็นลมอยู่ ไปไหนไม่ได้"
 	if Game.is_jailed() and to != "jail" and not (serving and to == SERVICE_ZONE):
 		return "ติดกรงอยู่ กดไปบำเพ็ญประโยชน์ หรือประกันตัวก่อน"
+	var isl := island_block(to)
+	if isl != "":
+		return isl
 	if to == "vip" and not Game.vip_pass:
 		return "vip"
 	if not Game.zone_open(to):
@@ -337,6 +369,12 @@ func travel(to: String, side := 0) -> void:
 	if Game.is_jailed() and to != "jail" and not (serving and to == SERVICE_ZONE):
 		hud.show_toast("ติดกรงอยู่ กดไปบำเพ็ญประโยชน์ หรือประกันตัวก่อน")
 		return
+	var isl := island_block(to)
+	if isl != "":
+		hud.show_toast(isl)
+		return
+	if to == "jail":
+		Game.on_island = false       # taken off the island to the cage (the server does the same)
 	if to == "vip" and not Game.vip_pass:
 		hud.open_vip_gate()
 		return
@@ -355,6 +393,17 @@ func travel(to: String, side := 0) -> void:
 	tw = create_tween()
 	tw.tween_property(_fade, "modulate:a", 0.0, 0.25)
 	Game.save_game()
+
+## the island is reached and left by the ferry only (Game.ferry sets on_island first): no taxi, road or bus.
+## The cage is the one way off it besides the ferry
+func island_block(to: String) -> String:
+	if to == "jail":
+		return ""
+	if Game.on_island and to != "island":
+		return "อยู่บนเกาะ นั่งเรือกลับท่าเรือก่อนนะ"
+	if to == "island" and not Game.on_island:
+		return "ไปเกาะได้ทางเรือที่ท่าเรือเท่านั้น"
+	return ""
 
 ## zones everyone shares, except these: each player has their own (your own farm, nobody else in it)
 const PRIVATE_ZONES := ["farm"]
@@ -393,6 +442,9 @@ func _build_zone(z: String, side := 0) -> void:
 	_plot_nodes.clear()
 	_dirt_nodes.clear()
 	RenderingServer.set_default_clear_color(Color(d.sky))
+	player.lying = false
+	player.surfing = false
+	player.barefoot = z == "island"      # barefoot on the beach (the shoes stay in the outfit)
 
 	walk_max = d.get("walk_max", WALK_MAX_Y)
 	world_w = d.get("w", 640)
@@ -405,7 +457,7 @@ func _build_zone(z: String, side := 0) -> void:
 	var mid := Catalog.tex(S + "zones/zone_%s_mid.png" % z)
 	if mid:
 		_add_layer(mid, Vector2(0.6, 1.0), GROUND_TOP + 4)
-	_add_layer(Catalog.tex(S + d.main), Vector2(1, 1), GROUND_TOP + 4)
+	_add_layer(Catalog.tex(S + d.main), Vector2(1, 1), d.get("main_bottom", GROUND_TOP + 4))
 	var main_layer: Node = bg.get_child(bg.get_child_count() - 1)
 	main_layer.set_meta("night_main", true)
 	_day_sprite = main_layer.get_child(0)
@@ -1175,8 +1227,13 @@ func _spawn_npcs(z: String, count: int) -> void:
 		world.add_child(n)
 		var sx: String = "female" if rng.randf() < 0.5 else "male"
 		var outfit := Catalog.seeded_outfit(sx, rng)
+		if z == "island":       # swimwear on the island, like everyone else there
+			var sw: Array = Game.SWIM_SHOP[sx]
+			outfit["top"] = sw[rng.randi_range(0, 1)]
+			outfit["bottom"] = sw[rng.randi_range(2, 3)]
 		var tint: Color = Catalog.HAIR_TINTS[rng.randi_range(0, Catalog.HAIR_TINTS.size() - 1)] if rng.randf() < 0.3 else Color.WHITE
 		n.setup(sx, outfit, names[i % names.size()], tint)
+		n.barefoot = z == "island"
 		n.set_meta("i", i)
 		n.set_meta("phase", rng.randf() * NPC_LEG)
 		# where each one hangs about
@@ -1738,6 +1795,73 @@ func save_player() -> void:
 	Game.save_game()
 	Net.look(_net_look())
 
+# ================================================================ the island
+const SURF_Y := 330.0                       # out on the waves: the sea strip in front of the island's beach
+## the lounger at the left end of the beach (its back is up at the left): lying on it. The other sunbathing
+## place lies down on the sand where you stand
+const SUNBED_AT := {38: Vector2(40, 190)}
+
+## lie in the sun for a while (paid): walking gets you up
+func sunbathe() -> void:
+	if player.lying or player.surfing or not Game.beach("sunbed"):
+		return
+	stop_fishing()
+	target = null
+	var at: Vector2 = SUNBED_AT.get(int(spot[0]), Vector2.ZERO) if spot.size() > 1 else Vector2.ZERO
+	if at != Vector2.ZERO and not player.has_meta("stand_at"):
+		player.set_meta("stand_at", player.position)
+		player.position = at
+	player.lying = true
+	_show_pose("lie")
+	player.say("แดดดีจัง")
+	_island_timer(Game.SUNBED_SECS, "lie")
+
+## ride a surfboard on the waves for a while (paid): out on the sea in front, back on the sand after
+func go_surf() -> void:
+	if player.lying or player.surfing or not Game.beach("surf"):
+		return
+	stop_fishing()
+	target = null
+	if not player.has_meta("stand_at"):
+		player.set_meta("stand_at", player.position)
+	player.position = Vector2(player.position.x, SURF_Y)
+	player.surfing = true
+	player.play_action("surf")
+	_show_pose("surf")
+	_island_timer(Game.SURF_SECS, "surf")
+
+## a drink at the beach bar: a sip, the glass over the head
+func drink(id: String) -> void:
+	if not Game.beach("drink", id):
+		return
+	_get_up()
+	player.play_action("drink", 7.0 / Avatar.ACTION_FPS_OF["drink"])
+	player.pop_item(Catalog.tex(S + "items/item_%s.png" % id))
+	Net.emote("drink")
+
+## people here see us lie down / surf right where we are (the spot first, so they do not glide off the pose)
+func _show_pose(k: String) -> void:
+	if Net.in_zone():
+		Net.move(player.position.x, player.position.y, player.dir, false)
+		Net.emote(k)
+
+func _island_timer(secs: float, what: String) -> void:
+	var gen := zone_gen
+	await get_tree().create_timer(secs).timeout
+	if gen == zone_gen and ((what == "lie" and player.lying) or (what == "surf" and player.surfing)):
+		_get_up()
+
+## off the lounger / out of the sea: back where they were standing
+func _get_up() -> void:
+	var was := player.lying or player.surfing
+	player.lying = false
+	player.surfing = false
+	if player.has_meta("stand_at"):
+		player.position = player.get_meta("stand_at")
+		player.remove_meta("stand_at")
+	if was and Net.in_zone():
+		Net.emote("up")
+
 # ================================================================ fishing
 
 var _bobber: Sprite2D
@@ -1754,14 +1878,16 @@ var _bob_dip := 0.0
 var _bob_x := 0.0                      # under the rod's tip
 
 func start_fishing() -> bool:
-	if fishing or zone != "fishing":
+	if fishing or not can_fish():
 		return false
 	if Game.count("rod") <= 0:
-		hud.show_toast("ต้องมีเบ็ดก่อน ซื้อได้ที่ร้านเหยื่อ")
+		hud.show_toast("ต้องมีเบ็ดก่อน ซื้อได้ที่ร้านเหยื่อ (เขตตกปลา)")
 		return false
 	if not Game.use_item("bait"):
 		return false
-	Net.act("fish_cast")
+	player.lying = false
+	player.surfing = false
+	Net.act("fish_cast", {"sea": zone == "island"})    # off the island's beach: the sea fish
 	fishing = true
 	target = null
 	player.set_motion("south", false)
@@ -1791,6 +1917,12 @@ func start_fishing() -> bool:
 	_bob_dip = 0.0
 	_place_bobber()
 	return true
+
+## where the rod can be cast: anywhere on the fishing pier, and on the island at its fishing place by the pier
+func can_fish() -> bool:
+	if zone == "fishing":
+		return true
+	return zone == "island" and spot.size() > 1 and spot[1] == "sea_fish"
 
 func bobber_bite(on: bool) -> void:
 	_bob_dip = 4.0 if on else 0.0
@@ -2062,6 +2194,16 @@ func _on_peer_emo(id: String, k: String) -> void:
 		peers[id].play_action("sit")
 	elif k == "mine":
 		peers[id].play_action("mine", 0.7)
+	elif k in ["lie", "surf", "drink", "up"]:
+		var a: Avatar = peers[id]
+		a.position = _peer_target.get(id, a.position)     # at the lounger / out on the waves already
+		a.set_motion(a.dir, false)
+		a.lying = k == "lie"
+		a.surfing = k == "surf"
+		if k == "surf":
+			a.play_action("surf")
+		elif k == "drink":
+			a.play_action("drink", 7.0 / Avatar.ACTION_FPS_OF["drink"])
 	else:
 		peers[id].show_fx(k)
 
@@ -2076,6 +2218,7 @@ func _on_peer_look(id: String, l: Dictionary) -> void:
 		Catalog.TOP_TINTS[clampi(int(l.get("top_tint", 0)), 0, Catalog.TOP_TINTS.size() - 1)])
 	a.fainted = bool(l.get("faint", false))
 	a.lump = bool(l.get("bump", false))
+	a.barefoot = zone == "island"
 
 func _on_peer_move(id: String, x: float, y: float, dir: String, walking: bool) -> void:
 	if not peers.has(id):

@@ -16,6 +16,10 @@ const ITEM_TH := {
 	"top_tshirt_white": "เสื้อยืดขาว", "top_hoodie_yellow": "ฮู้ดเหลือง", "top_biker_black": "แจ็กเก็ตหนัง",
 	"top_flannel_red": "เชิ้ตสก็อตแดง", "top_blazer_navy": "เบลเซอร์นักเรียน", "top_varsity_white": "แจ็กเก็ตวาร์ซิตี้",
 	"top_hoodie_camo": "ฮู้ดลายพราง", "top_sweater_lavender": "สเวตเตอร์ม่วง", "top_hawaii_orange": "เชิ้ตฮาวาย",
+	"top_swim_aloha": "เสื้อชายหาดลายดอกฟ้า", "top_swim_aloha_teal": "เสื้อชายหาดลายดอกเขียวน้ำทะเล",
+	"bottom_swim_board": "กางเกงเซิร์ฟส้ม", "bottom_swim_board_blue": "กางเกงเซิร์ฟน้ำเงิน",
+	"top_swim_tankini": "ชุดว่ายน้ำแทงกินีสีปะการัง", "top_swim_tankini_blue": "ชุดว่ายน้ำแทงกินีสีฟ้า",
+	"bottom_swim_skirt": "กระโปรงว่ายน้ำสีปะการัง", "bottom_swim_skirt_blue": "กระโปรงว่ายน้ำสีฟ้า",
 	"top_tuxedo_black": "ทักซิโด้", "top_royal_crimson": "เสื้อคลุมราชันย์แดงทอง", "top_starlight_navy": "ทักซิโด้ดวงดาว",
 	"top_crystal_gown": "ชุดราตรีคริสตัล", "top_phoenix_gown": "ชุดราตรีฟีนิกซ์", "top_blouse_pink": "เสื้อชมพูคอบัว", "top_sailor_white": "ชุดกะลาสี",
 	"top_sundress_yellow": "เดรสเหลือง", "top_crophoodie_black": "ฮู้ดครอปดำ", "top_cardigan_lavender": "คาร์ดิแกนม่วง",
@@ -74,7 +78,10 @@ const AURA_RIM := {
 const NPC_SKIP := ["hair_silver_long", "hat_halo_crown", "top_holy_paladin", "wings_seraph_gold", "hair_starlight_wave",
 	"hat_moon_tiara", "top_moon_goddess", "wings_moon_butterfly", "hair_hellfire", "hat_demon_horns", "top_demon_lord",
 	"wings_shadow_dragon", "hair_vampire_raven", "hat_blood_tiara", "top_vampire_queen", "wings_bat_queen",
-	"top_xmas_santa", "bottom_xmas_santa", "hat_xmas_santa", "top_xmas_dress", "bottom_xmas_skirt", "hat_xmas_beret"]
+	"top_xmas_santa", "bottom_xmas_santa", "hat_xmas_santa", "top_xmas_dress", "bottom_xmas_skirt", "hat_xmas_beret",
+	# swimwear: on the island's people only (main.gd dresses them in it there)
+	"top_swim_aloha", "top_swim_aloha_teal", "bottom_swim_board", "bottom_swim_board_blue",
+	"top_swim_tankini", "top_swim_tankini_blue", "bottom_swim_skirt", "bottom_swim_skirt_blue"]
 ## hairstyles drawn in their own colours (flame tips, silver, lavender, red streaks): a hair colour picked at the salon
 ## does not dye them, or the design would be lost
 const OWN_COLOUR_HAIR := ["hair_hellfire", "hair_silver_long", "hair_starlight_wave", "hair_vampire_raven"]

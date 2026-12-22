@@ -10795,6 +10795,518 @@
       },
       "fps": 13,
       "loop": true
+    },
+    {
+      "id": "top_swim_aloha_idle",
+      "layer_of": "characters_base_male",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_swim_aloha_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_swim_aloha_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_swim_aloha_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      }
+    },
+    {
+      "id": "top_swim_aloha_walk",
+      "layer_of": "characters_base_male_walk",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_swim_aloha_walk_south.png",
+          "frames": 8
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_swim_aloha_walk_west.png",
+          "frames": 8
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_swim_aloha_walk_north.png",
+          "frames": 8
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 13,
+      "loop": true
+    },
+    {
+      "id": "top_swim_aloha_teal_idle",
+      "layer_of": "characters_base_male",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_swim_aloha_teal_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_swim_aloha_teal_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_swim_aloha_teal_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      }
+    },
+    {
+      "id": "top_swim_aloha_teal_walk",
+      "layer_of": "characters_base_male_walk",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_swim_aloha_teal_walk_south.png",
+          "frames": 8
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_swim_aloha_teal_walk_west.png",
+          "frames": 8
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_swim_aloha_teal_walk_north.png",
+          "frames": 8
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 13,
+      "loop": true
+    },
+    {
+      "id": "bottom_swim_board_idle",
+      "layer_of": "characters_base_male",
+      "slot": "bottom",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/bottom_swim_board_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/bottom_swim_board_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/bottom_swim_board_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      }
+    },
+    {
+      "id": "bottom_swim_board_walk",
+      "layer_of": "characters_base_male_walk",
+      "slot": "bottom",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/bottom_swim_board_walk_south.png",
+          "frames": 8
+        },
+        "west": {
+          "path": "assets/sprites/outfit/bottom_swim_board_walk_west.png",
+          "frames": 8
+        },
+        "north": {
+          "path": "assets/sprites/outfit/bottom_swim_board_walk_north.png",
+          "frames": 8
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 13,
+      "loop": true
+    },
+    {
+      "id": "bottom_swim_board_blue_idle",
+      "layer_of": "characters_base_male",
+      "slot": "bottom",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/bottom_swim_board_blue_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/bottom_swim_board_blue_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/bottom_swim_board_blue_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      }
+    },
+    {
+      "id": "bottom_swim_board_blue_walk",
+      "layer_of": "characters_base_male_walk",
+      "slot": "bottom",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/bottom_swim_board_blue_walk_south.png",
+          "frames": 8
+        },
+        "west": {
+          "path": "assets/sprites/outfit/bottom_swim_board_blue_walk_west.png",
+          "frames": 8
+        },
+        "north": {
+          "path": "assets/sprites/outfit/bottom_swim_board_blue_walk_north.png",
+          "frames": 8
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 13,
+      "loop": true
+    },
+    {
+      "id": "top_swim_tankini_idle",
+      "layer_of": "characters_base_female",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_swim_tankini_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_swim_tankini_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_swim_tankini_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "path": "assets/sprites/outfit/top_swim_tankini_idle_east.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "top_swim_tankini_walk",
+      "layer_of": "characters_base_female_walk",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_swim_tankini_walk_south.png",
+          "frames": 8
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_swim_tankini_walk_west.png",
+          "frames": 8
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_swim_tankini_walk_north.png",
+          "frames": 8
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 13,
+      "loop": true
+    },
+    {
+      "id": "top_swim_tankini_blue_idle",
+      "layer_of": "characters_base_female",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_swim_tankini_blue_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_swim_tankini_blue_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_swim_tankini_blue_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "path": "assets/sprites/outfit/top_swim_tankini_blue_idle_east.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "top_swim_tankini_blue_walk",
+      "layer_of": "characters_base_female_walk",
+      "slot": "top",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/top_swim_tankini_blue_walk_south.png",
+          "frames": 8
+        },
+        "west": {
+          "path": "assets/sprites/outfit/top_swim_tankini_blue_walk_west.png",
+          "frames": 8
+        },
+        "north": {
+          "path": "assets/sprites/outfit/top_swim_tankini_blue_walk_north.png",
+          "frames": 8
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 13,
+      "loop": true
+    },
+    {
+      "id": "bottom_swim_skirt_idle",
+      "layer_of": "characters_base_female",
+      "slot": "bottom",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/bottom_swim_skirt_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/bottom_swim_skirt_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/bottom_swim_skirt_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "path": "assets/sprites/outfit/bottom_swim_skirt_idle_east.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "bottom_swim_skirt_walk",
+      "layer_of": "characters_base_female_walk",
+      "slot": "bottom",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/bottom_swim_skirt_walk_south.png",
+          "frames": 8
+        },
+        "west": {
+          "path": "assets/sprites/outfit/bottom_swim_skirt_walk_west.png",
+          "frames": 8
+        },
+        "north": {
+          "path": "assets/sprites/outfit/bottom_swim_skirt_walk_north.png",
+          "frames": 8
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 13,
+      "loop": true
+    },
+    {
+      "id": "bottom_swim_skirt_blue_idle",
+      "layer_of": "characters_base_female",
+      "slot": "bottom",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/bottom_swim_skirt_blue_idle_south.png",
+          "frames": 1
+        },
+        "west": {
+          "path": "assets/sprites/outfit/bottom_swim_skirt_blue_idle_west.png",
+          "frames": 1
+        },
+        "north": {
+          "path": "assets/sprites/outfit/bottom_swim_skirt_blue_idle_north.png",
+          "frames": 1
+        },
+        "east": {
+          "path": "assets/sprites/outfit/bottom_swim_skirt_blue_idle_east.png",
+          "frames": 1
+        }
+      }
+    },
+    {
+      "id": "bottom_swim_skirt_blue_walk",
+      "layer_of": "characters_base_female_walk",
+      "slot": "bottom",
+      "frame_size": [
+        48,
+        64
+      ],
+      "pivot": [
+        24,
+        54
+      ],
+      "files": {
+        "south": {
+          "path": "assets/sprites/outfit/bottom_swim_skirt_blue_walk_south.png",
+          "frames": 8
+        },
+        "west": {
+          "path": "assets/sprites/outfit/bottom_swim_skirt_blue_walk_west.png",
+          "frames": 8
+        },
+        "north": {
+          "path": "assets/sprites/outfit/bottom_swim_skirt_blue_walk_north.png",
+          "frames": 8
+        },
+        "east": {
+          "mirror_of": "west",
+          "flip_h": true
+        }
+      },
+      "fps": 13,
+      "loop": true
     }
   ],
   "layer_order": [

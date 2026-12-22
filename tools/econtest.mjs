@@ -357,6 +357,89 @@ ok(!(await W.default._brawl(env, 1, 2)), 'right away again: refused (one fight a
   ok(v.mine && v.mine.r.length === E.K.MINE_SLOTS && v.mine.tok === undefined && v.mine.at === undefined, 'the game sees the rocks, not the swing clock');
 }
 
+// the port and the island (open with the open beta): swimwear only from the port's shop, on to board the ferry (both
+// sexes), the fare paid once, the way back free; paid fun only on the island, one at a time; the swimwear stays on
+// there; no taxi off it; off its pier the sea fish; the cage takes you off it
+{
+  let seed = 7;
+  const rnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const CBT = Date.parse('2026-12-31T23:59:59+07:00'), OBT = Date.parse('2027-01-01T00:00:00+07:00');
+  for (const sex of ['male', 'female']) {
+    const s = E.fresh(CBT, rnd);
+    s.coins = 5000; s.hunger = 40; s.onboarded = true;
+    const [top, top2, bottom] = E.DATA.swim_shop[sex];
+    let x = E.act(s, 'buy_clothes', { id: top }, { now: CBT, rnd });
+    ok(!x.ok && x.err === 'closed' && s.coins === 5000, sex + ': closed beta: no swimwear sold');
+    x = E.act(s, 'ferry', { to: 'island' }, { now: CBT, rnd });
+    ok(!x.ok && x.err === 'closed' && !s.island, sex + ': closed beta: no ferry');
+    ok(E.act(s, 'taxi', { to: 'port' }, { now: CBT, rnd }).err === 'closed', sex + ': closed beta: no taxi to the port');
+    let t = OBT;
+    x = E.act(s, 'ferry', { to: 'island' }, { now: t, rnd });
+    ok(!x.ok && x.err === 'swim' && !s.island && s.coins === 5000, sex + ': no swimwear on: the ferry refuses, nothing paid');
+    ok(E.act(s, 'buy_clothes', { id: top }, { now: t, rnd }).ok && E.act(s, 'buy_clothes', { id: bottom }, { now: t, rnd }).ok
+      && s.coins === 5000 - E.DATA.clothes[top].amount - E.DATA.clothes[bottom].amount, sex + ': the swim shop sells at its prices');
+    const c0 = s.coins;
+    const swim = { ...E.DATA.default_outfit[sex], top, bottom };
+    ok(E.act(s, 'profile', { sex, outfit: { ...swim, top: E.DATA.default_outfit[sex].top } }, { now: t, rnd }).ok, sex + ': a swim bottom alone may be worn in town');
+    x = E.act(s, 'ferry', { to: 'island' }, { now: t, rnd });
+    ok(!x.ok && x.err === 'swim' && !s.island, sex + ': half a swimsuit: still refused');
+    ok(E.act(s, 'profile', { sex, outfit: swim }, { now: t, rnd }).ok, sex + ': swimwear on');
+    x = E.act(s, 'ferry', { to: 'island' }, { now: t, rnd });
+    ok(x.ok && s.island && s.coins === c0 - E.K.FERRY_FARE, sex + ': on the ferry for ' + E.K.FERRY_FARE + ' coins');
+    ok(E.act(s, 'ferry', { to: 'island' }, { now: t, rnd }).ok && s.coins === c0 - E.K.FERRY_FARE, sex + ': asked twice: paid once');
+    ok(E.view(s, t).island === true, sex + ': the game sees it is on the island');
+    // the swimwear stays on
+    x = E.act(s, 'profile', { sex, outfit: { ...swim, top: E.DATA.default_outfit[sex].top } }, { now: t, rnd });
+    ok(!x.ok && x.err === 'swim' && s.player.outfit.top === top, sex + ': on the island the swimwear cannot come off');
+    if (!s.owned.includes(top2)) { s.owned.push(top2); }
+    ok(E.act(s, 'profile', { sex, outfit: { ...swim, top: top2 } }, { now: t, rnd }).ok, sex + ': one swim top for another is fine');
+    ok(E.act(s, 'taxi', { to: 'downtown' }, { now: t + 5000, rnd }).err === 'island', sex + ': no taxi off the island');
+    // the bar, the lounger, the board
+    const c1 = s.coins, h1 = s.hunger, so1 = s.social;
+    x = E.act(s, 'beach', { what: 'drink', id: 'drink_coconut' }, { now: t, rnd });
+    ok(x.ok && s.coins === c1 - E.DATA.drinks.drink_coconut.price && s.hunger === h1 + E.DATA.drinks.drink_coconut.food, sex + ': a drink: paid, fuller at once');
+    ok(E.act(s, 'beach', { what: 'drink', id: 'drink_coconut' }, { now: t + 500, rnd }).err === 'busy' && s.coins === c1 - E.DATA.drinks.drink_coconut.price, sex + ': drinks: one every 1.5 s, nothing paid when refused');
+    ok(E.act(s, 'beach', { what: 'drink', id: 'drink_whisky' }, { now: t + 2000, rnd }).err === 'drink', sex + ': only the bar\'s drinks');
+    const c2 = s.coins;
+    ok(E.act(s, 'beach', { what: 'sunbed' }, { now: t, rnd }).ok && s.coins === c2 - E.K.SUNBED_PRICE && s.social === so1 + E.K.BEACH_CHARM, sex + ': a lounger: paid, a little charm');
+    x = E.act(s, 'beach', { what: 'surf' }, { now: t + 10000, rnd });
+    ok(!x.ok && x.err === 'busy' && s.coins === c2 - E.K.SUNBED_PRICE, sex + ': one at a time: no surfing from the lounger, nothing paid');
+    t += E.K.SUNBED_SECS * 1000;
+    ok(E.act(s, 'beach', { what: 'surf' }, { now: t, rnd }).ok && s.coins === c2 - E.K.SUNBED_PRICE - E.K.SURF_PRICE, sex + ': after the lounger: the surfboard');
+    const poor = { ...s, coins: 10, rl: {} };
+    ok(E.act(poor, 'beach', { what: 'surf' }, { now: t + 60000, rnd }).err === 'coins' && !poor.rl.beach, sex + ': too little money: refused, no wait set');
+    // the sea fish off the pier
+    s.storage = { rod: 1, bait: 30 };
+    const seen = new Set();
+    for (let i = 0; i < 300; i++) {
+      t += 20000;
+      ok(E.act(s, 'fish_cast', { sea: true }, { now: t, rnd }).ok || false, 'cast');
+      const r = E.act(s, 'fish_pull', {}, { now: t + 9000, rnd });
+      if (r.ok && r.fish) seen.add(r.fish);
+      s.storage = { rod: 1, bait: 30 };
+      if (seen.has('fish_tuna') && seen.has('fish_octopus')) break;
+    }
+    ok(seen.has('fish_grouper') || seen.has('fish_parrot') || seen.has('fish_octopus'), sex + ': off the island the sea fish bite');
+    ok(![...seen].some(f => ['fish_goldfish', 'fish_tilapia', 'fish_catfish'].includes(f)), sex + ': no pond fish in the sea');
+    // the way back is free
+    const c3 = s.coins;
+    ok(E.act(s, 'ferry', { to: 'port' }, { now: t, rnd }).ok && !s.island && s.coins === c3, sex + ': back to the port for free');
+    x = E.act(s, 'beach', { what: 'drink', id: 'drink_orange' }, { now: t + 5000, rnd });
+    ok(!x.ok && x.err === 'island', sex + ': no beach bar off the island');
+    s.storage = { rod: 1, bait: 30 };
+    E.act(s, 'fish_cast', { sea: true }, { now: t + 10000, rnd });
+    ok(s.fish && !s.fish.sea, sex + ': not on the island: a cast is not at sea whatever the game says');
+    ok(E.act(s, 'profile', { sex, outfit: { ...swim, top: E.DATA.default_outfit[sex].top } }, { now: t, rnd }).ok, sex + ': back at the port the clothes change again');
+  }
+  // a developer can take the ferry before the day; the cage takes you off the island
+  const d = E.fresh(CBT, rnd);
+  d.coins = 5000; d.onboarded = true;
+  const [top, , bottom] = E.DATA.swim_shop.male;
+  d.owned.push(top, bottom);
+  E.act(d, 'profile', { sex: 'male', outfit: { ...E.DATA.default_outfit.male, top, bottom } }, { now: CBT, rnd });
+  ok(E.act(d, 'ferry', { to: 'island' }, { now: CBT, rnd, dev: true }).ok && d.island, 'a developer can take the ferry before it opens');
+}
+
 // the stock market (opens with the open beta): one price for everyone, trades only at the price the game showed,
 // fees both ways, a cap per company; the prices are fair (bots that buy dips or chase rises lose)
 {

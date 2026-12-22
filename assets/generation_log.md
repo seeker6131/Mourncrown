@@ -661,3 +661,59 @@ make_item ชิ้นละ 6 gens (use_palette false), dress_animation ตา�
   วางเฟรมลงกรอบ 48x64 ตามที่ภาพหมุนหันซ้ายของ PixelLab ตรงกับภาพยืนของเกม, ชิ้นที่ PixelLab ใส่ให้ใช้ layer ของมัน,
   ผม/หมวก/แว่น/ปีก/ผ้าคลุมทุกชิ้นใช้ภาพยืนหันซ้ายที่เจนไว้ เลื่อนตามตำแหน่งหัวในแต่ละเฟรม (ไม่วาดใหม่)
 - ค่าใช้จ่ายงานถ้ำทั้งหมดราว $0.6 (เครดิตเหลือ $4.98)
+
+## ท่าเรือและเกาะกลางทะเล — 2026-12-21/22
+ต้นฉบับเก็บที่ `assets/sprites/_src_pixen/island/` (PixelLab MCP `create_image_pixen`, 1 gen ต่อภาพ) แปลงเข้าเกมด้วย
+`tools/build_island_art.py` (ตัด/จัดกลาง/ความโปร่งใส 0-255 เท่านั้น ไม่วาด)
+- ฉากท่าเรือ 640x216 seed 3, 8, 41 "flat 2D front view side-scrolling game background, a row along a sunny seaside harbour
+  street: on the left a small ferry ticket office with a blue roof and a timetable board, a wooden pier going out to the sea with
+  a white passenger ferry boat moored at it, in the middle a colourful beach shop with a striped awning, swim rings, beach balls,
+  flip-flops and sun hats on display, on the right a white lighthouse and palm trees, turquoise sea and a far tropical island on
+  the horizon, bright daytime blue sky with small white clouds, cozy cute pixel art, no text, no letters, no people" ใช้ seed 8
+- พื้นท่าเรือ 640x148 seed 3, 41 "flat 2D side-scrolling game ground strip seen from the front at a slight top-down angle, a sunny
+  harbour quay of light grey stone paving with a yellow painted safety line and mooring bollards along the front edge, turquoise
+  sea water with small waves below it at the bottom, evenly repeating texture across the whole width, no boats, no people,
+  no text" ใช้ seed 41
+- ฉากเกาะ 640x216 seed 3, 8, 41 "flat 2D front view side-scrolling game background, a sunny tropical island beach: tall coconut
+  palm trees, a cute thatched roof beach bar hut with bamboo stools and colourful fruit drinks on the counter, colourful beach
+  umbrellas and wooden sun loungers on the sand, a small wooden pier on the right with a moored white ferry boat, turquoise sea
+  and gentle waves behind, bright daytime blue sky with small white clouds, cozy cute pixel art, no text, no letters, no people"
+  ใช้ seed 8 (วางต่ำลง 16 px ในเกม แถบทะเลใต้ชายหาดของภาพจึงอยู่ใต้พื้นทราย)
+- พื้นเกาะ 640x148 seed 3, 5, 9, 41 "flat 2D side-scrolling game ground strip seen from the front at a slight top-down angle,
+  soft light golden beach sand with small shells in the upper two thirds, clear turquoise shallow sea water with white foamy
+  waves along the bottom third, evenly repeating across the whole width, no objects, no people, no text" ใช้ seed 9
+  (seed 3/5 สีทรายไม่เข้ากับฉาก)
+- ป้าย 32x32 no_background outline ดำ "a round shop sign badge with a thick pink ring frame and a cream circle inside, in the
+  middle <ภาพ>, cute cozy game icon": ร้านชุดว่ายน้ำ "a colourful striped swim ring and a small beach ball" seed 1-3 ใช้ seed 2,
+  เรือ "a small white passenger ferry boat with a blue stripe on blue waves" seed 1, บาร์ "a tropical fruit drink in a tall glass
+  with a straw, a small paper umbrella and an orange slice" seed 1, โต้คลื่น "a bright surfboard standing upright with a curling
+  blue wave behind it" seed 1, อาบแดด "a striped beach umbrella over a wooden sun lounger with a smiling yellow sun" seed 1
+- เครื่องดื่ม 128x32 seed 1 "a horizontal row of exactly 4 separate small tropical drink icons, evenly spaced, each centered in
+  its own square: a green coconut with a straw, a tall glass of orange mango smoothie, a glass of red and yellow fruit punch with a
+  lemon slice, a tall glass of bright blue fruit cocktail with a paper umbrella, cute cozy game item icons" ออกมา 5 แก้ว
+  ใช้ทั้ง 5 (น้ำส้ม มะพร้าว มะม่วง พันช์ ค็อกเทลฟ้า) ไม่มียี่ห้อ
+- ปลาทะเล 128x32 seed 1 "a horizontal row of exactly 4 separate small sea fish icons seen from the side, evenly spaced, each
+  centered in its own square: a blue and silver tuna, a red grouper with dark spots, a yellow and blue striped parrotfish, a small
+  pink squid, cute cozy game item icons" (ทูน่า เก๋าแดง นกแก้ว หมึกสาย)
+- กระดานโต้คลื่น 64x32 seed 1-3 "a single bright surfboard perfectly horizontal, lying level from the left edge to the right
+  edge, seen exactly from the side, very long thin flat rounded shape, white with a red and yellow stripe along its length, cute
+  cozy game item, nothing else" ใช้ seed 3 (seed 1 เอียง) ลอง 64x16 ไม่ได้ (ต่ำกว่า 32 ต้องเป็นสี่เหลี่ยมจัตุรัส)
+- ชุดว่ายน้ำ `character_equipment(action="make_item", use_palette=false)` บนตัวเปล่า (ร่างพื้นฐานใส่เสื้อกล้าม ชายจึงไม่ถอดเสื้อ):
+  ชาย top "swim-aloha-blue" "an open short sleeve hawaiian beach shirt in sky blue with a white hibiscus flower print, worn
+  unbuttoned over a white tank top", bottoms "swim-boardshorts-orange" "knee length surf board shorts in bright orange with a white
+  stripe down each side and a drawstring waist" / หญิง top "swim-tankini-coral" "a cute modest sporty swimsuit top: a coral pink
+  tankini top with ruffled edges and wide shoulder straps, covering the tummy", bottoms "swim-skirt-coral" "cute coral pink swim
+  shorts with a short ruffled swim skirt over them, matching a swimsuit" — ตั้งใจให้เป็นชุดเล่นน้ำทั่วไป ไม่โป๊
+  (ตัวละครหน้าเด็ก) ใส่บนท่า walk/wave/sit (`dress_animation`) แล้วเข้าเกมด้วย `tools/outfit_export.py` + `outfit_install.py`
+- สีที่ 2 ใช้ `recolour` (ฟรี ใส่ทุกท่าที่ชิ้นนั้นมีให้เอง): เสื้อชายหาดเขียวน้ำทะเล (top_swim_aloha_teal #3fae5a), กางเกงเซิร์ฟ
+  น้ำเงิน (#3a7bd5), แทงกินีฟ้า และกระโปรงว่ายน้ำฟ้า (#3a9ad5) ทำหลังใส่ชุดครบทุกท่าแล้ว
+- ท่าใหม่ `animate_character` v3 1 gen ต่อท่าต่อตัว: โต้คลื่น west 7 เฟรม "surfing on a board: crouched low with knees bent and
+  both arms stretched out to the sides for balance, swaying forward and back" (ชาย `844f65a2-8724-4efc-ab13-57c541ddad8e`,
+  หญิง `19436b14-677e-49e7-9a4f-6dae71c25fd6`) ใช้เฟรม 3,4,5,6,5,4 วนไปมา, ดื่ม south 7 เฟรม "standing relaxed, raising one
+  hand up to the mouth to take a sip of a drink, then lowering the hand again" (ชาย `1cf903f6-33d6-4f66-9976-fa852f5ad734`,
+  หญิง `47cb3515-7feb-4aa3-b65e-41b04e0c5abe`) ไม่มีแก้วในมือ เกมแสดงรูปแก้วที่ซื้อลอยเหนือหัวแทน
+- ใส่ชุดว่ายน้ำบนท่าโต้คลื่น/ดื่ม (`dress_animation` 4 ชิ้น 48 gens) แล้วเข้าเกมด้วย `tools/island_pose.py` (แบบเดียวกับ
+  `mine_pose.py`: ผม หมวก แว่น ปีก ผ้าคลุมใช้ภาพยืนเลื่อนตามหัว) นอนอาบแดด = ท่าเป็นลมกลับซ้ายขวา (ไม่ต้องเจน)
+- ภาพกลางคืนท่าเรือ/เกาะ: `edit_image_pixen` 4 ชิ้น 216x216 ต่อฉาก seed 5 คำสั่งเดียวกับฉากอื่น ต่อด้วย `tools/night_stitch.py`
+  (8 gens) โคมไฟใน `tools/night_lights.py`
+- ค่าใช้จ่ายงานท่าเรือ+เกาะทั้งหมดราว $1.5 (เครดิตเหลือ $3.43, โควต้ารายเดือนรีเซ็ต 8 ม.ค. 2027)

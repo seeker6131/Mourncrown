@@ -160,6 +160,16 @@ r = await call('Dev', 'POST', '/api/admin/wipe', { confirm: 'ล้างข้�
 ok(r.d.ok && r.d.n === 0 && db.prepare('SELECT data FROM gstate_cbt WHERE account = 2').get().data === bOld, 'pressed again: nothing to do, the copy is the closed beta\'s');
 ok(r.d.wipe.last.n === 3, 'the count stays 3');
 
+// the port and the island open with the open beta: before it only the team gets in (to try them)
+NOW = thai(2026, 12, 30, 12);
+{
+  const before = zoneHits;
+  r = await call('B', 'GET', '/api/ws?zone=port', undefined, { upgrade: 'websocket' });
+  ok(r.code === 403 && r.d.error === 'closed' && zoneHits === before, 'closed beta: the port is not open yet -> ' + r.code);
+  r = await call('Dev', 'GET', '/api/ws?zone=island', undefined, { upgrade: 'websocket' });
+  ok(r.code === 200 && zoneHits === before + 1, 'closed beta: the team can look at the island -> ' + r.code);
+}
+
 // ---- 1 Jan: open by itself; B starts at the checkpoint with the gold; N is new
 NOW = OBT + 60e3;
 r = await call('B', 'GET', '/api/me');
@@ -169,6 +179,21 @@ const sv = r.d.state;
 ok(sv && sv.gold === 120 && sv.vip === true && sv.onboarded === false && sv.owned.includes(goldPiece), '1 Jan: B\'s state from the server: gold, VIP, the gold piece, the checkpoint');
 r = await call('', 'GET', '/api/config');
 ok(r.d.maint.closed === false, '1 Jan: config says open');
+// the island's zone lets in only those the server has on the island (taken over by the ferry), whatever the game asks
+{
+  const before = zoneHits;
+  r = await call('B', 'GET', '/api/ws?zone=island', undefined, { upgrade: 'websocket' });
+  ok(r.code === 403 && r.d.error === 'island' && zoneHits === before, '1 Jan: B did not take the ferry: the island refuses -> ' + r.code);
+  r = await call('B', 'GET', '/api/ws?zone=port', undefined, { upgrade: 'websocket' });
+  ok(r.code === 200 && zoneHits === before + 1, '1 Jan: the port is open to all -> ' + r.code);
+  const bs = stateOf(2);
+  bs.island = true;
+  db.prepare('UPDATE gstate SET data = ? WHERE account = 2').run(JSON.stringify(bs));
+  r = await call('B', 'GET', '/api/ws?zone=island', undefined, { upgrade: 'websocket' });
+  ok(r.code === 200 && zoneHits === before + 2, 'B on the island (the server says so): in -> ' + r.code);
+  bs.island = false;
+  db.prepare('UPDATE gstate SET data = ? WHERE account = 2').run(JSON.stringify(bs));
+}
 db.prepare('INSERT INTO gstate (account, ver, data, updated) VALUES (4, 1, ?, ?)').run(JSON.stringify({ ...E.fresh(NOW), coins: 777 }), NOW);
 db.prepare("UPDATE settings SET v = ? WHERE k = 'maint'").run(JSON.stringify({ mode: 'on', until: 0, msg: '' }));
 r = await call('Dev', 'GET', '/api/admin/maint');

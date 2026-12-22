@@ -1,0 +1,271 @@
+extends Node
+## The port and the island (open with the open beta), offline: the port is on the road between the fishing pier and
+## downtown and on the taxi map, the island on neither (no road off it, no arrows); swimwear is sold only in the port's
+## swim shop (not in the clothes shop); the ferry refuses anyone without a swim top and a swim bottom on, and takes the
+## fare once; on the island everyone is barefoot, its people in swimwear, the wardrobe offers only swimwear, the taxi
+## and the road do not leave; the beach bar's drinks (paid, fuller, the sip), the lounger (lying on it, up on walking),
+## the surfboard (out on the waves, back after), the sea fish off the pier; the ferry back is free; a reload on the island
+## opens there; the cage takes you off it. Both sexes have every island pose. Landscape and portrait shots.
+var main
+var h
+var bad := 0
+func ok(c: bool, m: String) -> void:
+	print(("ok   " if c else "FAIL ") + m)
+	if not c:
+		bad += 1
+func wait(s: float) -> void:
+	await get_tree().create_timer(s).timeout
+func shot(n: String) -> void:
+	await wait(0.3)
+	await RenderingServer.frame_post_draw
+	var d := OS.get_user_data_dir() + "/shots"
+	DirAccess.make_dir_recursive_absolute(d)
+	get_viewport().get_texture().get_image().save_png("%s/island_%s.png" % [d, n])
+func _stand(p: Vector2) -> void:
+	h.close_panels()
+	main.target = null
+	main.player.position = p
+	await wait(0.4)
+func _signs() -> Dictionary:
+	var out := {}
+	for s in main._signs:
+		if is_instance_valid(s):
+			out[s.get_meta("spot")[1]] = int(out.get(s.get_meta("spot")[1], 0)) + 1
+	return out
+func _arrows() -> int:
+	return main.front.get_children().filter(func(n): return n.has_meta("exit_arrow") and not n.is_queued_for_deletion()).size()
+## 23:00 for a moment: the zone's night picture and lamps, a shot, then the time as it was
+func _night_shot(z: String) -> void:
+	var m0: float = Game.minutes
+	Game.minutes = floorf(Game.minutes / 1440.0) * 1440.0 + 23 * 60.0
+	await wait(0.5)
+	ok(main._night_sprite != null and main._night_sprite.visible and main._night_sprite.modulate.a > 0.99, "%s at night: its night picture" % z)
+	await shot(z + "_night")
+	Game.minutes = m0
+	await wait(0.4)
+func _swim_on(sex: String) -> Dictionary:
+	var o: Dictionary = Catalog.default_outfit(sex)
+	o["top"] = Game.SWIM_SHOP[sex][0]
+	o["bottom"] = Game.SWIM_SHOP[sex][2]
+	return o
+
+func _ready() -> void:
+	Game.reset_game(); Game.onboarded = true; Game.coins = 5000; Game.hunger = 40.0
+	Prefs.orientation = "auto"; Prefs.zoom = 0; Prefs.ui_size = 0; Prefs.font_size = 0
+	get_window().size = Vector2i(1280, 720)
+	main = load("res://scenes/main.tscn").instantiate(); add_child(main); _run()
+
+func _run() -> void:
+	await wait(0.5)
+	main.start_screen.enter()
+	await wait(0.8)
+	h = main.hud
+	var opens: int = Game.OPENS.island
+	# ---- the closed beta: no port, no island
+	Net._clock_off = float(opens) - 86400.0 - Time.get_unix_time_from_system()
+	ok(not Game.zone_open("port") and not Game.zone_open("island") and not "port" in main.route() and not "port" in h.zone_order(),
+		"the closed beta: the port is not on the road or the taxi map")
+	ok(main.travel_block("port") == "ยังไม่เปิด", "the closed beta: nobody gets to the port")
+	# ---- the open beta
+	Net._clock_off = float(opens) + 10 * 3600 - Time.get_unix_time_from_system()
+	var r: Array = main.route()
+	ok(r.find("port") == r.find("fishing") + 1 and r.find("downtown") == r.find("port") + 1 and not "island" in r,
+		"the open beta: the port lies between the fishing pier and downtown, the island is off the road: %s" % [r])
+	ok("port" in h.zone_order() and not "island" in h.zone_order(), "the port is on the taxi map, the island is not")
+	ok(main.neighbour("island", -1) == "" and main.neighbour("island", 1) == "", "the island has no road on either side")
+	ok(main.travel_block("island") != "", "no taxi or road to the island: the ferry only")
+	main.travel("port")
+	await wait(1.0)
+	ok(main.zone == "port" and _signs().get("swim_shop", 0) == 1 and _signs().get("ferry", 0) == 1,
+		"the port: the swim shop and the ferry have their signs: %s" % _signs())
+	ok(not main.player.barefoot, "shoes on at the port")
+	await shot("port")
+	await _night_shot("port")
+	# ---- the ferry refuses without swimwear
+	await _stand(Vector2(282, 260))
+	ok(main.spot.size() > 1 and main.spot[1] == "ferry", "at the ticket window: its button")
+	h.use_spot()
+	await wait(0.4)
+	ok(h.sheet.visible, "the ferry's window opens")
+	await shot("ferry_refused")
+	var c0: int = Game.coins
+	ok(not await Game.ferry("island") and not Game.on_island and Game.coins == c0, "no swimwear on: the ferry refuses, nothing paid")
+	# ---- swimwear only in the swim shop
+	h.close_panels()
+	h.open_boutique("shop")
+	var in_shop := false
+	for t in h._bq_tab_list():
+		h._bq_tab = t[0]
+		for id in h._bq_items():
+			if id in Game.SWIM_SHOP.male or id in Game.SWIM_SHOP.female:
+				in_shop = true
+	ok(not in_shop, "the clothes shop does not sell swimwear")
+	h.close_panels()
+	await _stand(Vector2(440, 260))
+	ok(main.spot.size() > 1 and main.spot[1] == "swim_shop", "at the swim shop: its button")
+	h.use_spot()
+	await wait(0.5)
+	var listed: Array = h._bq_items()
+	listed.sort()
+	var sold: Array = Game.SWIM_SHOP[main.player.sex].duplicate()
+	sold.sort()
+	ok(h.boutique.visible and h._bq_mode == "swim" and listed == sold,
+		"the swim shop sells its swimwear for this sex: %s" % [h._bq_items()])
+	await shot("swim_shop")
+	h.close_panels()
+	var sex: String = main.player.sex
+	for id in [Game.SWIM_SHOP[sex][0], Game.SWIM_SHOP[sex][2]]:
+		ok(Game.buy_clothes(id) and Game.owns(id), "bought %s" % id)
+	# half a swimsuit: still refused
+	main.player.outfit["bottom"] = Game.SWIM_SHOP[sex][2]
+	main.player.refresh()
+	main.save_player()
+	c0 = Game.coins
+	ok(not await Game.ferry("island") and not Game.on_island and Game.coins == c0, "only the swim bottom on: still refused")
+	main.player.outfit["top"] = Game.SWIM_SHOP[sex][0]
+	main.player.refresh()
+	main.save_player()
+	await _stand(Vector2(282, 260))
+	h.use_spot()
+	await wait(0.4)
+	await shot("ferry_ok")
+	await h._take_ferry("island")
+	await wait(1.2)
+	ok(Game.on_island and Game.coins == c0 - Game.FERRY_FARE and main.zone == "island", "in swimwear: the ferry takes the fare and lands on the island")
+	ok(main.player.barefoot, "barefoot on the island")
+	ok(_arrows() == 0, "no road arrows on the island")
+	var npcs_ok: bool = not main.npcs.is_empty()
+	for n in main.npcs:
+		npcs_ok = npcs_ok and n.barefoot and str(n.outfit.get("top", "")) in Game.SWIM_WEAR and str(n.outfit.get("bottom", "")) in Game.SWIM_WEAR
+	ok(npcs_ok, "the island's people are barefoot in swimwear")
+	var sg := _signs()
+	ok(sg.get("beach_bar", 0) == 2 and sg.get("sunbed", 0) == 2 and sg.get("surf", 0) == 1 and sg.get("ferry_back", 0) == 1,
+		"the island's places have their signs: %s" % sg)
+	await shot("island")
+	await _night_shot("island")
+	# ---- no way off but the ferry
+	main.travel("downtown")
+	await wait(1.0)
+	ok(main.zone == "island" and main.travel_block("plaza") != "", "the taxi does not leave the island")
+	ok(not h._ward_allowed("top", Catalog.default_outfit(sex).top) and h._ward_allowed("top", Game.SWIM_SHOP[sex][0]),
+		"the wardrobe offers only swimwear on the island")
+	# ---- the beach bar
+	await _stand(Vector2(133, 262))
+	ok(main.spot.size() > 1 and main.spot[1] == "beach_bar", "at the beach bar: its button")
+	h.use_spot()
+	await wait(0.5)
+	ok(h.sheet.visible, "the bar's menu opens")
+	await shot("bar_menu")
+	h.close_panels()
+	c0 = Game.coins
+	var h0: float = Game.hunger
+	main.drink("drink_coconut")
+	await wait(0.3)
+	ok(Game.coins == c0 - Game.DRINKS.drink_coconut.price and absf(Game.hunger - minf(100.0, h0 + Game.DRINKS.drink_coconut.food)) < 0.5
+		and main.player.action == "drink", "a coconut: paid, fuller, the sip (%d -> %d coins, %.1f -> %.1f full, pose %s)" % [c0, Game.coins, h0, Game.hunger, main.player.action])
+	await shot("drink")
+	c0 = Game.coins
+	main.drink("drink_mango")
+	ok(Game.coins == c0, "a second drink at once: wait a moment, nothing paid")
+	await wait(1.6)
+	# ---- the lounger
+	await _stand(Vector2(40, 262))
+	ok(main.spot.size() > 1 and main.spot[1] == "sunbed", "at the lounger: its button")
+	c0 = Game.coins
+	h.use_spot()
+	await wait(0.4)
+	ok(main.player.lying and main.player.position == main.SUNBED_AT[38] and Game.coins == c0 - Game.SUNBED_PRICE,
+		"lying on the lounger, paid")
+	await shot("sunbed")
+	Input.action_press("ui_right")
+	await wait(0.3)
+	Input.action_release("ui_right")
+	await wait(0.2)
+	ok(not main.player.lying and main.player.position.y > 240.0, "walking gets up off the lounger, back on the sand")
+	# ---- the surfboard (the wait between rides cut short for the test)
+	Game._beach_cd.clear()
+	await _stand(Vector2(356, 264))
+	ok(main.spot.size() > 1 and main.spot[1] == "surf", "at the surf place: its button")
+	c0 = Game.coins
+	h.use_spot()
+	await wait(0.6)
+	ok(main.player.surfing and main.player.position.y == main.SURF_Y and main.player.action == "surf" and Game.coins == c0 - Game.SURF_PRICE,
+		"out on the waves on the board, paid")
+	await shot("surf")
+	c0 = Game.coins
+	main.sunbathe()
+	ok(Game.coins == c0 and main.player.surfing, "one at a time: no lounger while surfing")
+	main._get_up()
+	ok(not main.player.surfing and main.player.position == Vector2(356, 264) and main.player.action == "", "back on the sand after")
+	# ---- the sea fish off the pier
+	Game.add_item("rod", 1)
+	Game.add_item("bait", 10)
+	await _stand(Vector2(540, 262))
+	ok(main.spot.size() > 1 and main.spot[1] == "sea_fish" and h._fish_bar.visible and not h.spot_btn.visible,
+		"by the pier: the fishing buttons")
+	h._fish_cast()
+	await wait(0.3)
+	ok(main.fishing, "cast off the island")
+	await shot("sea_fish")
+	var sea_ids: Array = Game.FISH_SEA.map(func(f): return f[0])
+	var before: Dictionary = Game.storage.duplicate()
+	h._fish_state = "bite"
+	await h._fish_pull()
+	var got := ""
+	for id in Game.storage:
+		if int(Game.storage[id]) > int(before.get(id, 0)) and id != "bait":
+			got = id
+	ok(got == "" or got in sea_ids, "the catch is a sea fish: %s" % got)
+	await wait(0.5)
+	main.stop_fishing()
+	h._fish_state = ""
+	await _stand(Vector2(300, 262))
+	ok(not h._fish_bar.visible, "away from the pier: no fishing buttons")
+	# ---- portrait
+	get_window().size = Vector2i(412, 860)
+	await wait(0.8)
+	await _stand(Vector2(440, 262))
+	await shot("portrait_bar")
+	get_window().size = Vector2i(1280, 720)
+	await wait(0.6)
+	# ---- a reload on the island opens there; the ferry back is free
+	ok(main._start_zone() == "island", "a reload on the island opens on the island")
+	await _stand(Vector2(606, 262))
+	ok(main.spot.size() > 1 and main.spot[1] == "ferry_back", "at the boat: its button")
+	c0 = Game.coins
+	await h._take_ferry("port")
+	await wait(1.2)
+	ok(main.zone == "port" and not Game.on_island and Game.coins == c0 and not main.player.barefoot, "back to the port for free, shoes on")
+	ok(main._start_zone() == "downtown", "a reload off the island opens downtown")
+	# ---- the cage takes you off the island
+	Game.on_island = true
+	main._build_zone("island")
+	await wait(0.6)
+	main.travel("jail")
+	await wait(1.0)
+	ok(main.zone == "jail" and not Game.on_island, "the cage takes you off the island")
+	# ---- every island pose for both sexes, with any hair or hat
+	for sx in ["male", "female"]:
+		var a := Avatar.new()
+		add_child(a)
+		var missing := []
+		for hair in Catalog.items[sx]["hair"]:
+			var o := _swim_on(sx)
+			o["hair"] = hair
+			a.setup(sx, o, "x")
+			a.barefoot = true
+			if not a.has_pose("surf", "west") or not a.has_pose("drink", "south"):
+				missing.append(hair)
+		for top in Game.SWIM_SHOP[sx].slice(0, 2):
+			for bottom in Game.SWIM_SHOP[sx].slice(2, 4):
+				var o2 := _swim_on(sx)
+				o2["top"] = top
+				o2["bottom"] = bottom
+				a.setup(sx, o2, "x")
+				a.barefoot = true
+				if not a.has_pose("surf", "west") or not a.has_pose("drink", "south") or not a.has_pose("walk", "west"):
+					missing.append(top + "+" + bottom)
+		a.queue_free()
+		ok(missing.is_empty(), "%s: surf and drink frames for every hair and swim piece: missing %s" % [sx, missing])
+	print("ISLANDCHECK " + ("PASS" if bad == 0 else "FAIL %d" % bad))
+	get_tree().quit(1 if bad else 0)
