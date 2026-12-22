@@ -3,6 +3,7 @@
 # against the web build in build/cbt served by the local server. Run after every export, before a deploy:
 #   - the screens shown when the game cannot start (no WebGL2, a game file cut short, a download that fails,
 #     an http address), each with what to do in Thai and a button that works
+#   - a browser that gets the server's answers gzipped: the game reads them and signs in
 #   - the notice when the phone takes the game's graphics away mid-game (no English alert from the engine)
 # One line per test, then a summary; exit 1 if anything failed. Screenshots and logs stay in OUT.
 #   WS_MODULE=<node_modules/ws/wrapper.mjs> tools/webtests.sh
@@ -34,6 +35,7 @@ run cut_phone        tools/web/pagefail.js cut mobile
 run cut_desktop      tools/web/pagefail.js cut desktop
 run net_phone        tools/web/pagefail.js net mobile
 run http_phone       tools/web/pagefail.js http mobile
+run gzip_phone       tools/web/gzipcheck.js
 run lost_portrait    tools/web/lostctx.js mobile
 run lost_landscape   tools/web/lostctx.js landscape
 run lost_desktop     tools/web/lostctx.js desktop

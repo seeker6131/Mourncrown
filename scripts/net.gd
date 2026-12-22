@@ -804,6 +804,8 @@ func _handle(raw: String) -> void:
 func _request(path: String, method: int, body := "", ctype := "application/json", extra := PackedStringArray(), wait := 20.0) -> Dictionary:
 	var h := HTTPRequest.new()
 	h.timeout = wait
+	if OS.has_feature("web"):     # the browser has unpacked the answer already: unpacking it again here left nothing to
+		h.accept_gzip = false     # read, on every browser that gets gzip from the server (a player's tablet, 22 Dec)
 	add_child(h)
 	var headers := PackedStringArray(["Content-Type: " + ctype])
 	headers.append_array(extra)
