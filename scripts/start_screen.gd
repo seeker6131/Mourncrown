@@ -19,6 +19,9 @@ var _install_tries := 0
 ## the server is closed: the countdown to its reopening, and when it was last asked again
 var _maint_lbl: Label
 var _maint_asked := -100.0
+## approved for the closed beta before it opens: the countdown, then in by itself (no "check again" needed)
+var _open_lbl: Label
+var _open_asked := -100.0
 
 func _ready() -> void:
 	layer = 30
@@ -36,6 +39,7 @@ func _ready() -> void:
 	var tick := Timer.new()
 	tick.wait_time = 1.0
 	tick.timeout.connect(_maint_tick)
+	tick.timeout.connect(_open_tick)
 	add_child(tick)
 	tick.start()
 	if OS.has_feature("web") and hud_install_state() == "none":
@@ -261,7 +265,7 @@ static func toggle_full_screen() -> void:
 ## closed beta: signed in but not on the whitelist yet. One tap applies with this Google account
 func _build_apply(box: Control, hud) -> void:
 	var h := Label.new()
-	h.text = "CBT 25 – 30 ธ.ค. 2026"
+	h.text = "CBT 22 – 30 ธ.ค. 2026"
 	h.add_theme_font_size_override("font_size", Prefs.fs(14))
 	h.add_theme_color_override("font_color", Color("#a8304a"))
 	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -269,7 +273,14 @@ func _build_apply(box: Control, hud) -> void:
 	_note(box, "ช่วงทดสอบเปิดให้เฉพาะผู้ได้รับสิทธิ์ 100 คน")
 	if Net.cbt_approved:
 		_note(box, "ได้รับสิทธิ์ทดสอบแล้ว!", "#2f8a6a")
-		_note(box, "เข้าเล่นได้ตั้งแต่ %s\nใช้บัญชี Google นี้เข้าเกมได้เลยในวันเปิด" % _open_text())
+		_note(box, "เข้าเล่นได้ตั้งแต่ %s\nเปิดแล้วเข้าเกมให้เอง ไม่ต้องกดอะไร" % _open_text())
+		if Net.cbt_open_at > 0:
+			_open_lbl = Label.new()
+			_open_lbl.add_theme_font_size_override("font_size", Prefs.fs(16))
+			_open_lbl.add_theme_color_override("font_color", Color("#2f8a6a"))
+			_open_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			box.add_child(_open_lbl)
+			_open_tick()
 		var again: Button = hud._text_button("เช็กอีกครั้ง", func(): _busy = true; build(); Net.start_login())
 		again.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		again.disabled = _busy
@@ -353,16 +364,28 @@ func _maint_tick() -> void:
 		else:
 			Net.fetch_config()
 
+## approved, before the closed beta opens: every second the countdown; once the time has come, in by itself (asks the
+## server again at most every 15 s: a phone's clock a little ahead only means one more try)
+func _open_tick() -> void:
+	if not Net.cbt_approved or Net.cbt_open_at <= 0 or Net.ready_to_play or Net.token == "":
+		return
+	var left := int(Net.cbt_open_at / 1000) - int(Time.get_unix_time_from_system())
+	if is_instance_valid(_open_lbl):
+		_open_lbl.text = "อีก " + _left_text(left) if left > 0 else "กำลังเข้าเกม..."
+	if left <= 0 and Time.get_ticks_msec() / 1000.0 - _open_asked > 15.0:
+		_open_asked = Time.get_ticks_msec() / 1000.0
+		Net.start_login()
+
 ## seconds left as "2 วัน 03:04:05" / "03:04:05"
 static func _left_text(sec: int) -> String:
 	sec = maxi(0, sec)
 	var hms := "%02d:%02d:%02d" % [sec / 3600 % 24, sec / 60 % 60, sec % 60]
 	return ("%d วัน %s" % [sec / 86400, hms]) if sec >= 86400 else hms
 
-## the opening time in Thai time (UTC+7), e.g. "25 ธ.ค. 2026 เวลา 00:00 น."
+## the opening time in Thai time (UTC+7), e.g. "22 ธ.ค. 2026 เวลา 20:00 น."
 func _open_text() -> String:
 	if Net.cbt_open_at <= 0:
-		return "วันเปิด 25 ธ.ค. 2026"
+		return "วันเปิด 22 ธ.ค. 2026 เวลา 20:00 น."
 	return _thai_time(Net.cbt_open_at)
 
 static func _thai_time(ms: int) -> String:

@@ -75,7 +75,9 @@ const env = { DB, GOOGLE_CLIENT_ID: '', WEB: { async getWithMetadata() { return 
 db.prepare('INSERT INTO accounts (google, name, name_key, created, seen) VALUES (?,?,?,?,?)').run('g1', 'Tester', 'tester', 1, 1);
 db.exec('INSERT INTO whitelist (account, added) VALUES (1, 1)');
 // the test player plays now: the CBT opening day is already past here (WAITING=1 keeps the real date)
-if (!process.env.WAITING) db.exec("INSERT INTO settings (k, v) VALUES ('open_at', '1')");
+// OPEN_IN=<s>: it opens that many seconds after the server starts (the start screen's countdown, then in by itself)
+if (process.env.OPEN_IN) db.prepare("INSERT INTO settings (k, v) VALUES ('open_at', ?)").run(String(Date.now() + Number(process.env.OPEN_IN) * 1000));
+else if (!process.env.WAITING) db.exec("INSERT INTO settings (k, v) VALUES ('open_at', '1')");
 const tok = 'c'.repeat(64);
 db.prepare('INSERT INTO sessions (token, account, expires) VALUES (?,?,?)').run(createHash('sha256').update(tok).digest('hex'), 1, Date.now() + 1e9);
 // BOTS=<tokens.json> (from tools/loadbots.py): those bot players exist here too, for the zone load test

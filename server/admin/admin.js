@@ -92,6 +92,10 @@ async function loadWl() {
   $('#wl-apply').innerHTML = d.apply ? 'รับสมัคร <i>✔ เปิดรับ</i>' : 'รับสมัคร <i>✖ ปิดรับแล้ว</i>';
   $('#wl-apply-toggle').textContent = d.apply ? 'ปิดรับสมัคร' : 'เปิดรับสมัคร';
   $('#wl-apply-toggle').dataset.to = d.apply ? 'off' : 'on';
+  $('#wl-auto').className = 'pill ' + (d.auto ? 'good' : 'warn');
+  $('#wl-auto').innerHTML = d.auto ? 'สมัครแล้ว <i>✔ เข้าเล่นได้เลย (จนครบ ' + d.max + ' คน)</i>' : 'สมัครแล้ว <i>รอทีมงานอนุมัติ</i>';
+  $('#wl-auto-toggle').textContent = d.auto ? 'ให้รออนุมัติ' : 'ให้เข้าได้เลย';
+  $('#wl-auto-toggle').dataset.to = d.auto ? 'off' : 'on';
   $('#wl-apps-n').textContent = d.apps.length + ' คน';
   const free = Math.max(0, d.max - d.used), all = $('#wl-approve-all');
   all.hidden = !d.apps.length;
@@ -769,6 +773,7 @@ $('#wl-toggle').onclick = async e => {
   wlPost({ gate: to }, to === 'off' ? 'ปลดล็อกแล้ว' : 'ล็อกแล้ว');
 };
 $('#wl-apply-toggle').onclick = e => { const to = e.target.dataset.to; wlPost({ apply: to }, to === 'off' ? 'ปิดรับสมัครแล้ว' : 'เปิดรับสมัครแล้ว'); };
+$('#wl-auto-toggle').onclick = e => { const to = e.target.dataset.to; wlPost({ auto: to }, to === 'off' ? 'คนสมัครใหม่ต้องรออนุมัติ' : 'คนสมัครใหม่เข้าเล่นได้เลย'); };
 $('#wl-approve-all').onclick = async e => {
   const { n, rest } = e.target.dataset;
   if (!confirm(`อนุมัติ ${n} คน ตามลำดับคนที่สมัครก่อนเลยไหม?` + (+rest ? `\nที่นั่งไม่พอ อีก ${rest} คนจะยังรออยู่` : ''))) return;

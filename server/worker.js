@@ -359,8 +359,9 @@ async function reportsAdmin(req, env, url, acc, p) {
 // While the gate is on, only developer accounts and whitelisted accounts can play (every game call and the
 // zone sockets are refused for anyone else). A Google address can be invited before its account exists.
 const WL_MAX = 100;
-// CBT opens 25 Dec 2026 00:00 Thai time (UTC+7); settings 'open_at' (ms) can move it
-const CBT_OPEN = Date.UTC(2026, 11, 24, 17, 0, 0);
+// CBT opens 22 Dec 2026 20:00 Thai time (UTC+7) (owner, 22 Dec: "จะเปิด cbt ให้ก่อนเลย วันนี้ 20:00"; it was 25 Dec
+// 00:00); settings 'open_at' (ms) can move it
+const CBT_OPEN = Date.UTC(2026, 11, 22, 13, 0, 0);
 async function gateOn(env) {
   const r = await env.DB.prepare("SELECT v FROM settings WHERE k = 'gate'").first();
   return !r || r.v !== 'off';
@@ -476,6 +477,12 @@ async function claimInvite(env, accId, wl) {
 }
 async function applyOpen(env) {
   const r = await env.DB.prepare("SELECT v FROM settings WHERE k = 'apply'").first();
+  return !r || r.v !== 'off';
+}
+// applying puts the account straight on the whitelist while there are seats (owner, 22 Dec: everyone who applies plays
+// at once, up to WL_MAX); settings 'auto_wl' = 'off' (the back office) sends new ones to the waiting list again
+async function autoWl(env) {
+  const r = await env.DB.prepare("SELECT v FROM settings WHERE k = 'auto_wl'").first();
   return !r || r.v !== 'off';
 }
 async function wlCount(env) {
@@ -983,7 +990,7 @@ async function adminApi(req, env, url, acc) {
     const apps = (await DB.prepare(
       `SELECT p.account, p.at, p.platform, h.hint FROM applications p LEFT JOIN ahint h ON h.account = p.account
        WHERE p.account NOT IN (SELECT account FROM whitelist) ORDER BY p.at`).all()).results;
-    return json({ gate: await gateOn(env), apply: await applyOpen(env), max: WL_MAX, used: await wlCount(env), list, invites, apps });
+    return json({ gate: await gateOn(env), apply: await applyOpen(env), auto: await autoWl(env), max: WL_MAX, used: await wlCount(env), list, invites, apps });
   }
   if (p === '/api/admin/whitelist' && req.method === 'POST') {
     const b = await req.json().catch(() => ({}));
@@ -995,6 +1002,11 @@ async function adminApi(req, env, url, acc) {
     }
     if (b.apply === 'on' || b.apply === 'off') {
       await DB.prepare("INSERT INTO settings (k, v) VALUES ('apply', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(b.apply).run();
+      return json({ ok: true });
+    }
+    if (b.auto === 'on' || b.auto === 'off') {
+      await DB.prepare("INSERT INTO settings (k, v) VALUES ('auto_wl', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(b.auto).run();
+      await addLog(env, 'news', 'whitelist auto approve ' + b.auto, '', acc.id, null);
       return json({ ok: true });
     }
     if (b.reject_id) { await DB.prepare('DELETE FROM applications WHERE account = ?').bind(Number(b.reject_id) || 0).run(); return json({ ok: true }); }
@@ -1510,7 +1522,19 @@ async function api(req, env, url) {
     if (acc.allowed || acc.waiting) return json({ ok: true, approved: true, waiting: acc.waiting, open_at: acc.open_at });
     if (!(await env.DB.prepare('SELECT 1 AS g FROM glinks WHERE account = ?').bind(acc.id).first())) return json({ error: 'google' }, 403);
     if (!(await applyOpen(env))) return json({ error: 'closed' }, 403);
-    await env.DB.prepare('INSERT OR IGNORE INTO applications (account, at, platform) VALUES (?, ?, ?)').bind(acc.id, Date.now(), platformOf(req)).run();
+    const now = Date.now(), plat = platformOf(req);
+    if (await autoWl(env)) {
+      // straight in while a seat is free: one statement, so two people applying at once cannot both take the last seat
+      const res = await env.DB.prepare(`INSERT OR IGNORE INTO whitelist (account, added, note) SELECT ?1, ?2, ?3
+          WHERE (SELECT COUNT(*) FROM whitelist WHERE account NOT IN (SELECT account FROM devs)) + (SELECT COUNT(*) FROM wl_emails) < ?4`)
+        .bind(acc.id, now, 'สมัคร ' + plat + ' (อัตโนมัติ)', WL_MAX).run();
+      if (changes(res)) {
+        await env.DB.prepare('DELETE FROM applications WHERE account = ?').bind(acc.id).run();
+        const openAt = Number(acc.open_at) || CBT_OPEN;
+        return json({ ok: true, approved: true, waiting: now < openAt, open_at: openAt });
+      }
+    }
+    await env.DB.prepare('INSERT OR IGNORE INTO applications (account, at, platform) VALUES (?, ?, ?)').bind(acc.id, now, plat).run();
     return json({ ok: true, applied: true });
   }
   // closed beta: not on the whitelist = no game at all (linking Google stays open: it may carry an invite)

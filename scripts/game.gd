@@ -435,7 +435,7 @@ const SURF_SECS := 20.0
 # ---------------------------------------------------------------- the roadmap
 ## systems of a later update stay out of the game until their day: their place, sign and talk are not there,
 ## and the server refuses them whatever the game asks (server/econ.js isOpen, from econ_data.js).
-## Unix seconds; 0 = its update is not out yet. The closed beta (25-30 Dec 2026) has neither.
+## Unix seconds; 0 = its update is not out yet. The closed beta (22-30 Dec 2026) has neither.
 const OPENS := {
 	"lotto": 1798736400,     # the lottery: 1 Jan 2027 00:00 Thai time, the open beta
 	"mine": 1798736400,      # the mine zone (digging, the mine shop): the open beta

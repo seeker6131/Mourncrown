@@ -41,6 +41,7 @@ r = await call(tokB, 'GET', '/api/admin/whitelist');
 ok(r.code === 403, 'a player cannot open the whitelist admin -> ' + r.code);
 r = await call(tokA, 'POST', '/api/admin/whitelist', JSON.stringify({ add_id: 2, note: 'friend' }));
 ok(r.d.ok, 'developer adds #2');
+db.prepare("INSERT OR REPLACE INTO settings (k, v) VALUES ('open_at', ?)").run(String(Date.now() + 86400e3));   // not the real clock: the day before it opens
 r = await call(tokB, 'GET', '/api/me');
 ok(r.code === 403 && r.d.approved === true && r.d.open_at > Date.now(), 'whitelisted #2 before the opening day: approved, but no game yet -> ' + r.code);
 db.prepare("INSERT OR REPLACE INTO settings (k, v) VALUES ('open_at', '1')").run();
@@ -65,6 +66,8 @@ ok(r.code === 403, 'an uninvited Google account is refused -> ' + r.code);
 r = await call('', 'POST', '/api/auth/guest', '{}');
 ok(r.code === 403 && !r.d.token, 'no new guest accounts while the gate is on -> ' + r.code);
 // one-tap application: a Google account applies, the team approves, it plays; a guest cannot apply
+// (with automatic approval off: the team approves by hand; automatic approval is checked at the end)
+await call(tokA, 'POST', '/api/admin/whitelist', JSON.stringify({ auto: 'off' }));
 r = await call('', 'POST', '/api/auth/google', JSON.stringify({ credential: 'applicant' }));
 const tokD = r.d.token;
 r = await call(tokD, 'GET', '/api/me');
@@ -122,6 +125,34 @@ for (const a of appsA.slice(1)) await call(tokA, 'POST', '/api/admin/whitelist',
 for (let i = 0; i < 98; i++) await call(tokA, 'POST', '/api/admin/whitelist', JSON.stringify({ add_email: 'p' + i + '@gmail.com' }));
 r = await call(tokA, 'POST', '/api/admin/whitelist', JSON.stringify({ add_email: 'one-more@gmail.com' }));
 ok(r.code === 409 && r.d.error === 'full', 'the 101st is refused -> ' + r.code);
+// automatic approval (owner, 22 Dec: everyone who applies plays at once, up to 100 seats)
+r = await call(tokB, 'POST', '/api/admin/whitelist', JSON.stringify({ auto: 'on' }));
+ok(r.code === 403 || r.code === 401, 'a player cannot switch automatic approval -> ' + r.code);
+await call(tokA, 'POST', '/api/admin/whitelist', JSON.stringify({ auto: 'on' }));
+ok((await call(tokA, 'GET', '/api/admin/whitelist')).d.auto === true, 'the back office shows automatic approval on');
+const freeSeat = async () => call(tokA, 'POST', '/api/admin/whitelist', JSON.stringify({ remove_invite: (await call(tokA, 'GET', '/api/admin/whitelist')).d.invites[0].id }));
+const newGoogle = async cred => { const t = (await call('', 'POST', '/api/auth/google', JSON.stringify({ credential: cred }))).d.token;
+  return { t, id: (await call(t, 'GET', '/api/me')).d.id }; };
+let au = await newGoogle('auto-full');
+r = await call(au.t, 'POST', '/api/cbt/apply', '{}');
+ok(r.d.applied === true && !r.d.approved && db.prepare('SELECT 1 AS a FROM applications WHERE account = ?').get(au.id), 'all seats taken: applying waits for a seat -> ' + JSON.stringify(r.d));
+await freeSeat();
+au = await newGoogle('auto-in');
+r = await call(au.t, 'POST', '/api/cbt/apply', '{}', { 'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' });
+ok(r.d.approved === true && r.d.waiting === false, 'a seat free: approved at once -> ' + JSON.stringify(r.d));
+ok((await call(au.t, 'GET', '/api/me')).code === 200, 'and plays at once');
+const wl = db.prepare('SELECT note FROM whitelist WHERE account = ?').get(au.id);
+ok(wl && wl.note.includes('อัตโนมัติ') && !db.prepare('SELECT 1 AS a FROM applications WHERE account = ?').get(au.id), 'on the whitelist marked automatic, not on the waiting list -> ' + JSON.stringify(wl));
+await freeSeat();
+db.prepare("INSERT OR REPLACE INTO settings (k, v) VALUES ('open_at', ?)").run(String(Date.now() + 3600e3));
+au = await newGoogle('auto-early');
+r = await call(au.t, 'POST', '/api/cbt/apply', '{}');
+ok(r.d.approved === true && r.d.waiting === true && r.d.open_at > Date.now(), 'before the opening: approved, told when it opens -> ' + JSON.stringify(r.d));
+ok((await call(au.t, 'GET', '/api/me')).code === 403, 'no game before the opening');
+db.prepare("INSERT OR REPLACE INTO settings (k, v) VALUES ('open_at', '1')").run();
+ok((await call(au.t, 'GET', '/api/me')).code === 200, 'in once it opens');
+r = await call(tokA, 'GET', '/api/admin/whitelist');
+ok(r.d.used === 100, 'automatic approval never goes over the seats -> ' + r.d.used);
 // gate off: everyone plays
 await call(tokA, 'POST', '/api/admin/whitelist', JSON.stringify({ gate: 'off' }));
 r = await call(tokB, 'GET', '/api/me');

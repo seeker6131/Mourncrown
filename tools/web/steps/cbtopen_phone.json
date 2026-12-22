@@ -1,0 +1,13 @@
+{
+ "name": "cbtopen_phone",
+ "size": {"width": 412, "height": 860},
+ "mobile": true,
+ "dsf": 2.625,
+ "ua": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1",
+ "boot": 20000,
+ "do": [
+  {"wait": 8000, "name": "countdown"},
+  {"wait": 30000, "name": "in_by_itself"}
+ ],
+ "want_state": {"gifts.xmas": ">0"}
+}
