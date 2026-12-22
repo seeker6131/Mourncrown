@@ -399,7 +399,7 @@ func travel(to: String, side := 0) -> void:
 func island_block(to: String) -> String:
 	if to == "jail":
 		return ""
-	if Game.on_island and to != "island":
+	if zone == "island" and Game.on_island and to != "island":
 		return "อยู่บนเกาะ นั่งเรือกลับท่าเรือก่อนนะ"
 	if to == "island" and not Game.on_island:
 		return "ไปเกาะได้ทางเรือที่ท่าเรือเท่านั้น"
