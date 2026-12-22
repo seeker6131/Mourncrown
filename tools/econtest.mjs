@@ -60,8 +60,23 @@ do {
 const fish = x.res[0].fish;
 ok(x.res[0].ok && fish && x.state.storage[fish] === 1, 'a pull after the bite: the server picks the catch -> ' + fish + (misses.size ? ' (before that: ' + [...misses].join(', ') + ')' : ''));
 let seen = new Set();
-for (let i = 0; i < 300; i++) { const o = E.act({ fish: { at: 0 }, storage: {} }, 'fish_pull', {}, { now: 9000 }); seen.add(o.fish || '_' + o.miss); }
+for (let i = 0; i < 300; i++) { const o = E.act({ fish: { at: 0 }, storage: {}, guide: { fish: 1 } }, 'fish_pull', {}, { now: 9000 }); seen.add(o.fish || '_' + o.miss); }
 ok(['_snap', '_escape', 'fish_junk_can', 'fish_junk_bottle', 'fish_tilapia'].every(k => seen.has(k)), '300 pulls: line snaps, fish escape, cans, bottles and fish all happen');
+// a new player's first fish: it bites after 3-4.5 s and is always a real fish; once it is in the bag, the usual rules
+{
+  const kinds = new Set();
+  let all = true;
+  for (let i = 0; i < 400; i++) {
+    const s = { fish: { at: 0 }, storage: {}, guide: {} };
+    const o = E.act(s, 'fish_pull', {}, { now: 3100 });
+    all = all && o.ok && String(o.fish).startsWith('fish_') && !String(o.fish).startsWith('fish_junk') && s.guide.fish === 1 && s.storage[o.fish] === 1;
+    kinds.add(o.fish);
+  }
+  ok(all, 'the first fish: 400 of 400 pulls after 3 s are a real fish -> ' + [...kinds].join(', '));
+  ok(!E.act({ fish: { at: 0 }, storage: {}, guide: {} }, 'fish_pull', {}, { now: 500 }).ok, 'the first fish too: a pull half a second after the cast is no catch');
+  ok([1, 2].every(m => !E.act({ fish: { at: 0 }, storage: {}, guide: { fish: m } }, 'fish_pull', {}, { now: 3100 }).ok), 'after the first fish: 3 s is too soon again');
+  ok(!E.act({ fish: { at: 0, sea: true }, storage: {}, guide: {} }, 'fish_pull', {}, { now: 3100 }).ok, 'off the island: no such help');
+}
 x = await act('A', [['fish_pull']]);
 ok(!x.res[0].ok, 'a second pull on the same cast catches nothing');
 // sell it: the price is the server's

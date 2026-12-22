@@ -191,6 +191,7 @@ var _compliment_cd := 0.0
 var _chat_cd := 0.0
 var _names_cd := 0.0
 var _fade: ColorRect
+var checkpoint: Node         # the new player's windows at the checkpoint (onboarding.gd), while they are open
 var guide := ""             # the zone a new player was told to go to: the exit arrows say so until they get there
 var peers := {}             # online players in this zone: id -> Avatar
 var _peer_target := {}      # id -> Vector2 they are walking to
@@ -284,9 +285,14 @@ func start_game() -> void:
 		player.position = Vector2(200, 262)
 		var ob := preload("res://scripts/onboarding.gd").new()
 		ob.main = self
+		checkpoint = ob
 		add_child(ob)
 		if Game.cbt_wiped:     # a closed-beta player starting over in the open beta
 			Game.toast.emit("เริ่มใหม่ช่วง OBT: โกลด์ บัตร VIP และชุดที่ซื้อด้วยโกลด์ยังอยู่ครบ")
+
+## the checkpoint's windows (dressing, the free tools) are still up
+func checkpoint_open() -> bool:
+	return is_instance_valid(checkpoint) and not checkpoint.is_queued_for_deletion()
 
 ## after signing in: the server's save replaced the local one, so dress the player and pick the zone again
 func reload_from_game() -> void:
@@ -618,6 +624,10 @@ func follow_guide() -> void:
 	if not is_instance_valid(_way_sign) or travelling or brawling or fishing or Game.fainted:
 		return
 	target = Vector2(world_w if int(_way_sign.get_meta("side")) > 0 else 0, player.position.y)
+
+## which way that is: 1 right, -1 left (right when there is no such sign)
+func way_side() -> int:
+	return int(_way_sign.get_meta("side")) if is_instance_valid(_way_sign) else 1
 
 ## the mine's tunnels lead into the cave: an arrow over the rails at each mouth points in (walk up into it),
 ## with the cave's name on the pink plate above it, inside the dark of the tunnel
@@ -1161,9 +1171,8 @@ func _check_spot() -> void:
 		hud.on_spot_changed(spot)
 		_light_signs()
 
-func _update_player(delta: float) -> void:
-	if brawling or fishing or not started or Game.fainted:
-		return
+## where the player pushes to walk: the keys and the stick
+func walk_input() -> Vector2:
 	var v := Vector2.ZERO
 	if not hud.typing():          # keys typed into a text box are not for walking
 		v = Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
@@ -1171,8 +1180,14 @@ func _update_player(delta: float) -> void:
 		if Input.is_physical_key_pressed(KEY_D): v.x += 1
 		if Input.is_physical_key_pressed(KEY_W): v.y -= 1
 		if Input.is_physical_key_pressed(KEY_S): v.y += 1
-	v += hud.joystick.vector      # a finger on the walk stick always walks, chat box open or not
+	return v + hud.joystick.vector      # a finger on the walk stick always walks, chat box open or not
+
+func _update_player(delta: float) -> void:
+	if brawling or fishing or not started or Game.fainted:
+		return
+	var v := walk_input()
 	if v != Vector2.ZERO:
+		hud.walking(delta)
 		target = null
 		_pending_foe = null
 		_pending_rock = -1

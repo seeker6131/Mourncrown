@@ -208,6 +208,7 @@ func _ready() -> void:
 	emote_win = _build_emote_win()       # last: over every other window while it is up
 	root.add_child(emote_win)
 	_build_guide_pill()
+	_build_walk_tip()
 	Net.social_changed.connect(_on_social_changed)
 	Game.changed.connect(_on_state_changed)
 
@@ -227,6 +228,9 @@ func _process(delta: float) -> void:
 		_meter_t = 0.0
 		_sync_top_meters()
 		_sync_guide()
+		offer_gift()
+		offer_news()
+	_walk_tip_process(delta)
 	if guide_pill.visible and _guide_hot:      # a reward is waiting: the button glows softly
 		_guide_t += delta
 		var k := (sin(_guide_t * 4.0) + 1.0) * 0.5
@@ -631,9 +635,192 @@ func on_zone_changed() -> void:
 	if main.zone == "farm":
 		farm_info.add_theme_color_override("font_color", Color.WHITE)   # the cave line may have left it pink
 		_update_farm_info()
-		if not _farm_help_seen:      # the first visit each time the game is opened: how farming works
-			_farm_help_seen = true
+		# how farming works, on the first visit each time the game is opened: only for someone here to plant (never
+		# planted yet, seeds in the bag). A new player on the way to the pier had it opened in their face
+		if not _farm_help_seen and _farm_new() and _any_seed() != "":
 			open_farm_help()
+
+# ================================================================ a new player's first minute
+## how to walk (owner, 22 Dec: nothing in the game said it): the walk stick itself, being pushed the way to go, with the
+## words, in the part of the screen where a finger brings it up. It lets every touch through to the real stick, and goes
+## for good on this device once they have walked. Not for someone who has done any of the first steps
+const WALK_LEARNED := 0.4         # seconds of walking
+var walk_tip: Control
+var _walk_knob: TextureRect
+var _walk_lbl: Label
+var _walk_t := 0.0
+var _walk_done := 0.0
+
+func _build_walk_tip() -> void:
+	walk_tip = Control.new()
+	walk_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	walk_tip.visible = false
+	chrome.add_child(walk_tip)
+	var base := TextureRect.new()
+	base.texture = Catalog.ui("ui_joystick_base_normal")
+	base.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	base.position = -(base.texture.get_size() / 2).round()
+	walk_tip.add_child(base)
+	_walk_knob = TextureRect.new()
+	_walk_knob.texture = Catalog.ui("ui_joystick_knob_normal")
+	_walk_knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	walk_tip.add_child(_walk_knob)
+	_walk_lbl = _outlined(Label.new(), 14, "#ffffff")
+	_walk_lbl.add_theme_constant_override("outline_size", 6)      # read at a glance on the light pavement
+	_walk_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_walk_lbl.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	_walk_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_walk_lbl.text = _walk_words()
+	walk_tip.add_child(_walk_lbl)
+
+func _walk_words() -> String:
+	if not DisplayServer.is_touchscreen_available():
+		return "กดปุ่มลูกศร หรือ A D\nเพื่อเดิน"
+	if OS.has_feature("web_windows"):       # a laptop with a touch screen: both work
+		return "ลากนิ้วตรงนี้ หรือกด\nปุ่มลูกศร เพื่อเดิน"
+	return "ลากนิ้วตรงนี้\nเพื่อเดิน"
+
+func _walk_lesson() -> bool:
+	if Prefs.walked or not main.started or not Game.onboarded or main.checkpoint_open() or main.zone == "jail" or main.travelling \
+			or main.fishing or main.brawling or Game.fainted or window_open() or typing() or joystick.held():
+		return false
+	return main.guide != "" or (Net.online() and Game.guide.is_empty())
+
+func _walk_tip_process(delta: float) -> void:
+	if walk_tip == null:
+		return
+	walk_tip.visible = _walk_lesson()
+	if not walk_tip.visible:
+		return
+	var cs := chrome.size
+	var x := minf(cs.x * 0.25, 90.0 / Prefs.ui_scale())
+	walk_tip.position = Vector2(x, cs.y * 0.8 if main.is_portrait() else cs.y - 46.0 / Prefs.ui_scale()).round()
+	walk_tip.scale = Vector2.ONE / Prefs.ui_scale()      # the same size at every UI size: there is room for it beside the character
+	x *= Prefs.ui_scale()
+	var lh := _walk_lbl.get_combined_minimum_size()
+	_walk_lbl.size = lh
+	_walk_lbl.position = Vector2(maxf(-lh.x / 2.0, 4.0 - x), -40.0 - lh.y).round()
+	# pushed over, held there, let go: the way the arrow points
+	_walk_t = fmod(_walk_t + delta, 1.8)
+	var k := smoothstep(0.2, 0.7, _walk_t) - smoothstep(1.4, 1.6, _walk_t)
+	_walk_knob.position = (Vector2(Joystick.RADIUS * k * main.way_side(), 0) - _walk_knob.texture.get_size() / 2).round()
+
+## the player is walking with the stick or the keys (main.gd, every step)
+func walking(delta: float) -> void:
+	if Prefs.walked:
+		return
+	_walk_done += delta
+	if _walk_done >= WALK_LEARNED:
+		Prefs.walked = true
+		Prefs.save()
+
+## the Christmas set, given to everyone who applied for the closed beta: a window says so, once, with the player
+## wearing it and a button that puts it on (the server's own line about it came while the start screen was still up)
+func offer_gift() -> void:
+	if not Game.gift_waiting() or Game.on_island or main.zone in ["jail", "island"] or main.serving or not _free_for_news():
+		return
+	var set_: Dictionary = Game.gift_outfit(main.player.sex)
+	if set_.is_empty():
+		return
+	Game.gift_seen()
+	if set_.keys().all(func(sl): return main.player.outfit.get(sl, "") == set_[sl]):
+		return                  # found it on their own and has it on
+	open_sheet("ของขวัญคริสต์มาส", _build_gift)
+
+## a window may open by itself now: in the game, past the checkpoint, nothing else going on
+func _free_for_news() -> bool:
+	return Net.online() and main.started and Game.onboarded and not main.checkpoint_open() and not window_open() and not typing() \
+		and not Game.fainted and not main.fishing and not main.brawling and not main.travelling and not joystick.held()
+
+## what changed since this device's last visit (updates.gd), once, when they come in. Nothing for a new player: it is
+## all new to them, and their first minutes are full enough
+func offer_news() -> void:
+	if Prefs.news_seen == Updates.newest() or not Net.online() or not main.started:
+		return
+	if not Game.onboarded:
+		_news_read()
+		return
+	if Game.gift_waiting() or not _free_for_news():       # the gift's window first
+		return
+	var news := Updates.since(Prefs.news_seen)
+	_news_read()
+	if not news.is_empty():
+		open_sheet("มีอะไรใหม่", _build_news.bind(news))
+
+func _news_read() -> void:
+	Prefs.news_seen = Updates.newest()
+	Prefs.save()
+
+func _build_news(box: Control, news: Array) -> void:
+	for u in news:
+		_header(box, "อัปเดต %s" % u.date)
+		for line in u.lines:
+			_note(box, "- " + str(line))
+	var ok := _text_button("รับทราบ", close_panels)
+	ok.name = "NewsOk"
+	ok.custom_minimum_size = Vector2(150, 34)
+	ok.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.add_child(ok)
+
+func _build_gift(box: Control) -> void:
+	var pl: Avatar = main.player
+	var set_: Dictionary = Game.gift_outfit(pl.sex)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	box.add_child(row)
+	var stage := Panel.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("#ffe9f0")
+	sb.border_color = Color("#e7a3bb")
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(12)
+	stage.add_theme_stylebox_override("panel", sb)
+	stage.custom_minimum_size = Vector2(104, 140)
+	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stage.clip_contents = true
+	row.add_child(stage)
+	var holder := Control.new()
+	holder.position = Vector2(52, 130)
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stage.add_child(holder)
+	var av := Avatar.new()
+	holder.add_child(av)
+	av.setup(pl.sex, pl.outfit.merged(set_, true), "", pl.hair_tint, pl.top_tint)
+	av.refresh()
+	holder.scale = Vector2.ONE * av.fit_scale(104.0)
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_theme_constant_override("separation", 6)
+	row.add_child(col)
+	for t in [["คุณได้ชุด Secret คริสต์มาส ฟรีทั้งชุด!", "#a8304a"],
+			["ขอบคุณที่สมัคร CBT ชุดนี้ไม่มีขาย มีเฉพาะผู้เล่นรุ่นแรก", "#5a4e5e"]]:
+		var l := Label.new()
+		l.text = t[0]
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size.x = 150
+		l.add_theme_color_override("font_color", Color(t[1]))
+		col.add_child(l)
+	var on := _text_button("ใส่เลย", _wear_gift)
+	on.name = "GiftWear"
+	on.custom_minimum_size = Vector2(150, 34)
+	_pill_on(on)
+	col.add_child(on)
+	var later := _text_button("ไว้ทีหลัง", func():
+		close_panels()
+		show_toast("ชุดคริสต์มาสอยู่ในตู้เสื้อผ้าแล้ว ใส่ได้ทุกเมื่อ"))
+	later.name = "GiftLater"
+	later.custom_minimum_size = Vector2(150, 32)
+	col.add_child(later)
+
+func _wear_gift() -> void:
+	var pl: Avatar = main.player
+	pl.outfit.merge(Game.gift_outfit(pl.sex), true)
+	pl.refresh()
+	Sfx.play("wear")
+	main.save_player()
+	close_panels()
+	show_toast("ใส่ชุดคริสต์มาสแล้ว เท่มาก! เปลี่ยนชุดได้ที่ตู้เสื้อผ้า")
 
 # ================================================================ tap another character → menu over their head
 
@@ -3342,6 +3529,11 @@ func _build_settings(box: Control) -> void:
 		tu.custom_minimum_size = Vector2(220, 32)
 		tu.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		box.add_child(tu)
+	var nw := _text_button("มีอะไรใหม่ในเกม", func(): open_sheet("มีอะไรใหม่", _build_news.bind(Updates.LIST)))
+	nw.name = "NewsOpen"
+	nw.custom_minimum_size = Vector2(220, 32)
+	nw.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.add_child(nw)
 	# a guest sees this first: the character lives only in this browser until it is linked
 	if Net.enabled and Net.is_guest:
 		_note(box, "ตอนนี้เล่นแบบแขก ถ้าล้างเบราว์เซอร์หรือเปลี่ยนเครื่อง ตัวละครจะหาย ผูก Google ไว้ก่อนนะ", "#a8304a")
@@ -3816,6 +4008,9 @@ func _auto_tap(i: int) -> void:
 	var p: Dictionary = Game.plots[i]
 	if p.crop == "":
 		var sd := seed_crop if Game.count("seed_" + seed_crop) > 0 else _any_seed()
+		if sd == "" and not _farm_help_seen and _farm_new():      # the first plot ever tapped, no seeds: how it all works
+			open_farm_help()
+			return
 		if sd == "":
 			_farm_need(Game.item_icon("seed_spinach"), "ยังไม่มีเมล็ดพันธุ์",
 				"เดินไปทางขวา ที่ร้านเมล็ดพันธุ์ (ป้ายถุงเมล็ด) กดปุ่มร้าน แล้วซื้อเมล็ด\nจากนั้นกลับมาแตะแปลงดินว่างเพื่อปลูก")
@@ -3867,7 +4062,12 @@ func _farm_need(icon: Texture2D, title: String, what: String) -> void:
 		box.add_child(ok))
 
 var _farm_help_seen := false
+## has not planted anything yet
+func _farm_new() -> bool:
+	return int(Game.guide.get("plant", 0)) == 0
+
 func open_farm_help() -> void:
+	_farm_help_seen = true
 	open_sheet("วิธีปลูกผัก", func(box):
 		_note(box, "ง่ายที่สุด: แค่แตะแปลงดิน เกมจะทำให้เองว่าต้อง ปลูก / รดน้ำ / เก็บ")
 		_row(box, Game.item_icon("seed_spinach"), "1. ซื้อเมล็ดที่ร้านเมล็ดพันธุ์ (เดินไปทางขวา ป้ายถุงเมล็ด)")
@@ -3985,6 +4185,13 @@ var _fish_bait: Label
 var _fish_btn: Control            # kept for older callers: the pull button
 var _key_hold := false
 const BITE_TIME := 1.6            # how long the bobber stays under before the fish gets away
+const BITE_FIRST := 20.0          # a new player's first fish waits for them (Game.first_fish, the server's rule)
+const REEL_WALK := 0.5            # walking this long with the line out, before a bite, takes it in
+var _fish_first := false          # this cast is for the first fish
+var _fish_still := false          # nobody pushes to walk since the cast (a stick still held from walking does not count)
+var _fish_walk := 0.0
+var _fish_teach := ""             # the button a new player is shown: "cast" / "sell"
+var _fish_teach_t := 0.0
 
 func _build_fish_box() -> void:
 	fish_box = VBoxContainer.new()
@@ -4052,7 +4259,10 @@ func _fish_sync() -> void:
 	_fish_bait.visible = here
 	_fish_bait.text = "เหยื่อ %d   เบ็ด %s" % [Game.count("bait"), "มี" if Game.count("rod") > 0 else "ไม่มี"]
 	_fish_enable(_fish_cast_btn, _fish_state == "")
-	_fish_enable(_fish_pull_btn, _fish_state != "")
+	# lit only while a fish is on; dim before that, but it still answers a tap (with "not yet")
+	_fish_enable(_fish_pull_btn, _fish_state == "bite")
+	if _fish_state == "wait":
+		(_fish_pull_btn.get_node("btn") as TextureButton).disabled = false
 	_fish_enable(_fish_sell_btn, _fish_state == "")
 	_fish_pull_btn.scale = Vector2.ONE
 
@@ -4064,17 +4274,22 @@ func _fish_cast() -> void:
 		return
 	if not main.start_fishing():
 		return
+	_fish_teach_show("")
 	_fish_state = "wait"
 	Sfx.play("cast")
-	_fish_t = randf_range(8.0, 18.0)     # the server refuses a pull sooner than 6 s after the cast
+	_fish_first = main.zone == "fishing" and Game.first_fish()
+	_fish_still = false
+	_fish_walk = 0.0
+	# the server refuses a pull sooner than 6 s after the cast (1 s for the first fish)
+	_fish_t = randf_range(3.0, 4.5) if _fish_first else randf_range(8.0, 18.0)
 	fish_box.visible = true
-	_fish_label.text = "รอปลากินเบ็ด..."
+	_fish_label.text = "รอแป๊บเดียว พอปลากินเบ็ด\nปุ่ม ดึง! จะสว่าง" if _fish_first else "รอปลากินเบ็ด..."
 	_fish_sync()
 
 func _fish_pull() -> void:
 	match _fish_state:
-		"wait":
-			_fish_end("ดึงเร็วไป ปลาตกใจหนี")
+		"wait":            # too soon: nothing is lost (the line used to come in, the bait gone)
+			_fish_label.text = "ปลายังไม่กินเบ็ด\nรอให้ปุ่ม ดึง! สว่างก่อน"
 		"bite":
 			var f := ""
 			if Net.online():          # the server says whether it bit and which fish it is
@@ -4120,6 +4335,7 @@ func _fish_process(delta: float) -> void:
 		else:
 			_fish_pull()
 	_key_hold = key
+	_fish_teach_process(delta)
 	if _fish_state == "":
 		return
 	_fish_t -= delta
@@ -4127,10 +4343,21 @@ func _fish_process(delta: float) -> void:
 		"wait":
 			if _fish_t <= 0.0:
 				_fish_state = "bite"
-				_fish_t = BITE_TIME
-				_fish_label.text = "ปลากินเบ็ด! กด ดึง! เร็ว!"
+				_fish_t = BITE_FIRST if _fish_first else BITE_TIME
+				_fish_label.text = "ปลากินเบ็ดแล้ว!\nกด ดึง! ได้เลย" if _fish_first else "ปลากินเบ็ด! กด ดึง! เร็ว!"
 				Sfx.play("bite")
 				main.bobber_bite(true)
+				_fish_sync()
+				return
+			# off to somewhere else: a new push on the stick (or the keys) takes the line in and lets them walk
+			var push: bool = main.walk_input() != Vector2.ZERO
+			if not push:
+				_fish_still = true
+				_fish_walk = 0.0
+			elif _fish_still:
+				_fish_walk += delta
+				if _fish_walk >= REEL_WALK:
+					_fish_end("เก็บเบ็ดแล้ว", "")
 		"bite":
 			# the pull button throbs while the fish is on
 			var k := 1.0 + 0.12 * absf(sin(_fish_t * 12.0))
@@ -4139,9 +4366,38 @@ func _fish_process(delta: float) -> void:
 			if _fish_t <= 0.0:
 				_fish_end("ปลาหลุดไปแล้ว ช้าไปนิด")
 
-func _fish_end(msg: String) -> void:
-	if not msg.begins_with("ได้"):
-		Sfx.play("miss")
+## a new player at the pier: the button to press next throbs, the cast (until their first fish) and then the sale
+## (until their first), with a line that says so for the cast
+func _fish_teach_process(delta: float) -> void:
+	var t := ""
+	if _fish_state == "" and main.zone == "fishing" and Net.online() and not window_open():
+		if Game.first_fish():
+			t = "cast" if Game.count("rod") > 0 and Game.count("bait") > 0 else ""
+		elif int(Game.guide.get("sell", 0)) == 0 and Game.storage.keys().any(func(id): return Game.ITEMS.get(id, {}).get("kind", "") == "fish"):
+			t = "sell"
+	if t != _fish_teach:
+		_fish_teach_show(t)
+	if t == "":
+		return
+	# the words, unless a message is up there or the button with a reward (it hides behind them)
+	fish_box.visible = t == "cast" and Game.guide_ready() == 0 and toast_lbl.modulate.a <= 0.01
+	_fish_teach_t += delta
+	var b := _fish_cast_btn if t == "cast" else _fish_sell_btn
+	var k := 1.0 + 0.1 * absf(sin(_fish_teach_t * 4.0))
+	b.pivot_offset = b.size / 2
+	b.scale = Vector2(k, k)
+
+func _fish_teach_show(t: String) -> void:
+	_fish_teach = t
+	for b in [_fish_cast_btn, _fish_sell_btn]:
+		b.scale = Vector2.ONE
+	if _fish_state == "":
+		fish_box.visible = false
+		_fish_label.text = "ถึงท่าน้ำแล้ว!\nกดปุ่ม โยนเบ็ด ได้เลย"
+
+func _fish_end(msg: String, sound := "miss") -> void:
+	if not msg.begins_with("ได้") and sound != "":
+		Sfx.play(sound)
 	_fish_state = ""
 	_key_hold = Input.is_physical_key_pressed(KEY_SPACE)
 	show_toast(msg)

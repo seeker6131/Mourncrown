@@ -365,6 +365,13 @@ export function giftCbt(s, now, ev) {
   return true;
 }
 
+// the gift's window was shown to the player (hud.gd offer_gift): once per character, on whichever device
+export function giftSeen(s, now) {
+  if (!s.gifts || typeof s.gifts !== 'object' || !s.gifts.xmas) return false;
+  if (!s.gifts.seen) s.gifts.seen = now;
+  return true;
+}
+
 // ---------------------------------------------------------------- developer accounts
 export function grantDev(s) {
   if (!s.dev_granted) { s.coins = K.DEV_MONEY; s.dev_granted = true; }
@@ -420,6 +427,10 @@ export function guideMark(s, k) {
   return false;
 }
 export const FISH_MIN_MS = 6000;      // the client waits 8-18 s; 2 s of slack for a cast that left late on a slow phone
+// a new player's first fish at the pier (owner, 2026-12-22): it bites after 3-4.5 s and is always a real fish, until
+// the first one is in the bag (the first-steps mark, kept by the server: once per character)
+export const FISH_FIRST_MS = 1000;
+export const firstFish = s => !(s.guide && s.guide.fish);
 export function act(s, op, a, ctx) {
   a = a && typeof a === 'object' ? a : {};
   const { now, dev = false, ev = [], rnd = Math.random } = ctx;
@@ -523,6 +534,9 @@ export function act(s, op, a, ctx) {
       return { ok: true };
     }
 
+    case 'gift_seen':
+      return giftSeen(s, now) ? { ok: true } : no('gift', 'ไม่มีของขวัญ');
+
     // ------------------------------------------------ farm plots
     case 'buy_plot': {
       if (s.plots.length >= K.PLOTS_MAX) return no('max', 'ครบ ' + K.PLOTS_MAX + ' แปลงแล้ว');
@@ -617,9 +631,11 @@ export function act(s, op, a, ctx) {
     case 'fish_pull': {
       const f = s.fish;
       s.fish = null;
+      const first = !!f && !f.sea && firstFish(s);
       // a bite comes 8-18 s after the cast; pulling sooner than 6 s is not a catch
-      if (!f || now - f.at < FISH_MIN_MS || now - f.at > 40000) return no('miss', 'ปลาหลุดไปแล้ว');
-      const table = f.sea ? D.fish_sea : D.fish;
+      if (!f || now - f.at < (first ? FISH_FIRST_MS : FISH_MIN_MS) || now - f.at > 40000) return no('miss', 'ปลาหลุดไปแล้ว');
+      const all = f.sea ? D.fish_sea : D.fish;
+      const table = first ? all.filter(r => !r[0].startsWith('_') && !r[0].startsWith('fish_junk')) : all;
       const tot = table.reduce((x, r) => x + r[1], 0);
       let r = Math.floor(rnd() * tot), id = table[0][0];
       for (const row of table) { r -= row[1]; if (r < 0) { id = row[0]; break; } }

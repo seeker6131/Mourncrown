@@ -10,12 +10,15 @@ game's own OAuth client id (set below, override with GOOGLE_CLIENT_ID).
 
 It refuses to deploy when the live game was built from a commit this branch does not have (someone deployed
 newer work) or when what it deploys has uncommitted changes; --force skips that check (only when you are sure).
+It also refuses a game whose newest entry in scripts/updates.gd is the one already live: players are told about every
+update in the game's "what is new" window (the owner's rule). --same-news: the same game put up once more.
 """
 import gzip
 import time
 import urllib.parse
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -107,7 +110,21 @@ def git(*args):
     return subprocess.run(["git"] + list(args), cwd=ROOT, capture_output=True, text=True)
 
 
-def guard(kv):
+def news_id():
+    """The newest entry of the game's "what is new" window (scripts/updates.gd)."""
+    m = re.search(r'const LIST := \[\s*\{"id": "([^"]+)"', open(os.path.join(ROOT, "scripts", "updates.gd")).read())
+    if not m:
+        raise SystemExit("not deployed: no update found in scripts/updates.gd")
+    return m.group(1)
+
+
+def news_guard(live_news, mine):
+    if live_news == mine:
+        raise SystemExit('not deployed: players would not be told what changed. Add an entry on top of LIST in scripts/updates.gd\n'
+                         '(the newest one, "%s", is already live), export again, then deploy. Only the same game once more: --same-news' % mine)
+
+
+def guard(kv, check_news=True):
     """Never deploy over work this copy does not have. The live game names the commit it was built from
     (version.json); that commit must be in this branch's history, or another session (or another account) has
     deployed newer work that this deploy would wipe. Uncommitted changes to what gets deployed are refused too,
@@ -139,13 +156,15 @@ def guard(kv):
         raise SystemExit("not deployed: the live game (%s) has commit %s that this branch does not.\n"
                          "Merge it first (git merge %s), test, then deploy." % (live, commit, commit))
     print("  live", live, "is in this branch's history")
+    if check_news:
+        news_guard(r.get("news"), news_id())
 
 
-def main(build, worker_only=False, force=False):
+def main(build, worker_only=False, force=False, same_news=False):
     kv = kv_id()
     print("KV", kv)
     if not force:
-        guard(kv)
+        guard(kv, check_news=not worker_only and not same_news)
     db, new_db = d1_id()
     print("D1", db, "(new)" if new_db else "")
     schema = open(os.path.join(ROOT, "server", "schema.sql")).read()
@@ -173,7 +192,7 @@ def main(build, worker_only=False, force=False):
         print("  kv", key, len(body))
 
     if not worker_only:
-        kv_put(kv, "version.json", json.dumps({"v": version}).encode())
+        kv_put(kv, "version.json", json.dumps({"v": version, "news": news_id()}).encode())
         print("  version", version)
 
     meta = {
@@ -205,4 +224,4 @@ def main(build, worker_only=False, force=False):
 
 if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    main(args[0] if args else os.path.join(ROOT, "build", "cbt"), "--worker-only" in sys.argv, "--force" in sys.argv)
+    main(args[0] if args else os.path.join(ROOT, "build", "cbt"), "--worker-only" in sys.argv, "--force" in sys.argv, "--same-news" in sys.argv)

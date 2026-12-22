@@ -85,7 +85,7 @@ SLOW="monkey shots postershots promoshot premiumshot systemshots"
 LONG="emotewin btnaudit monkey fullscreenbtn systemshots shots waycheck edgewalk"      # first, so the workers end together
 for f in $(for n in $LONG; do echo "tests/$n.tscn"; done) tests/*.tscn; do
   n=$(basename "$f" .tscn)
-  case " loadall econexport adminicons online onlinecheck dressonline linkcheck oxonline socialui replaced keepalive reportform obtonline " in *" $n "*) continue;; esac
+  case " loadall econexport adminicons online onlinecheck dressonline linkcheck oxonline socialui replaced keepalive reportform obtonline firstminutes " in *" $n "*) continue;; esac
   [ -n "$QUICK" ] && case " $SLOW " in *" $n "*) continue;; esac
   [ -f "$OUT/$n.log" ] && continue        # done already (the long ones are listed twice)
   claim "$n" && scene "$n"
@@ -96,6 +96,7 @@ done
 online_part() {
 echo "4. online (a fresh local server each)"
 server_up && scene onlinecheck CITYLIFE_SERVER=$URL CITYLIFE_TOKEN=$TOKEN
+server_up && scene firstminutes CITYLIFE_SERVER=$URL CITYLIFE_TOKEN=$TOKEN      # a new player's first minutes, the gift, what is new
 server_up && scene dressonline CITYLIFE_SERVER=$URL CITYLIFE_TOKEN=$TOKEN
 server_up && scene replaced CITYLIFE_SERVER=$URL
 server_up ADMIN=1 && scene reportform CITYLIFE_SERVER=$URL CITYLIFE_TOKEN=$TOKEN     # the bug report form, read back as the team

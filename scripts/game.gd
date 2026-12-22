@@ -502,7 +502,7 @@ const FRIEND_AT := 3
 ## townsfolk, went with them on 22 Dec: there is nobody to greet now)
 const GUIDE := [
 	{"id": "plaza", "text": "ไปลานกลางเมือง", "hint": "เดินตามป้ายลูกศรที่สุดถนน ไปทีละแมพ หรือนั่งแท็กซี่", "reward": 20, "zone": "plaza"},
-	{"id": "fish", "text": "ตกปลาให้ได้ 1 ตัว", "hint": "ไปเขตตกปลา เดินไปสุดท่าน้ำ แล้วกดเหวี่ยงเบ็ด", "reward": 30, "zone": "fishing"},
+	{"id": "fish", "text": "ตกปลาให้ได้ 1 ตัว", "hint": "ไปเขตตกปลา กดโยนเบ็ด พอปลากินเบ็ดแล้วกดดึง!", "reward": 30, "zone": "fishing"},
 	{"id": "plant", "text": "ปลูกผัก 1 แปลง", "hint": "ไปฟาร์ม ซื้อเมล็ดที่ร้านเมล็ดพันธุ์ แล้วแตะแปลงว่าง", "reward": 20, "zone": "farm"},
 	{"id": "sell", "text": "ขายของ 1 อย่าง", "hint": "เปิดกระเป๋า แล้วกด ขาย ปลาหรือผัก", "reward": 20, "zone": ""},
 	{"id": "eat", "text": "กินอะไรสักอย่าง", "hint": "ซื้อขนมหรืออาหารที่ลานกลางเมือง แล้วกด กิน ในกระเป๋า", "reward": 20, "zone": "plaza"},
@@ -512,7 +512,30 @@ const GUIDE := [
 ]
 const GUIDE_BONUS := 200            # all steps claimed
 var guide := {}                     # step id -> 1 done / 2 reward taken ("all" = the bonus taken), from the server
+var gifts := {}                     # gifts from the team: "xmas" when it was given, "seen" once its window was shown (server)
+var gift_shown := false             # its window was shown in this visit (an answer already on its way must not open it again)
 var star := {}                      # last week's fashion top 3: {"week": n, "rank": 1..3}, from the server
+
+## the Christmas set was given and the player has not been told yet
+func gift_waiting() -> bool:
+	return not gift_shown and int(gifts.get("xmas", 0)) > 0 and int(gifts.get("seen", 0)) == 0
+
+## the pieces of the Christmas set for this sex: {slot: id}, only those the player has
+func gift_outfit(sex: String) -> Dictionary:
+	var out := {}
+	for id in GIFT_XMAS:
+		var sl := Catalog.slot_of(id)
+		if owns(id) and id in Catalog.items[sex].get(sl, []):
+			out[sl] = id
+	return out
+
+func gift_seen() -> void:
+	gift_shown = true
+	Net.act("gift_seen")
+
+## online, at the pier, no fish caught yet: it bites quickly and does not get away (the server sees to it, econ.js firstFish)
+func first_fish() -> bool:
+	return Net.online() and onboarded and int(guide.get("fish", 0)) == 0
 
 ## the week number the server uses (Monday to Sunday, Thai time)
 func thai_week() -> int:
@@ -1700,6 +1723,7 @@ func apply_server(v: Dictionary, _full: bool) -> void:
 	onboarded = bool(v.get("onboarded", false))
 	cbt_wiped = float(v.get("cbt_wiped", 0)) > 0
 	dev_granted = bool(v.get("dev_granted", false))
+	gifts = _ints(v.get("gifts", {}))
 	guide = {}
 	var gd = v.get("guide", {})
 	if typeof(gd) == TYPE_DICTIONARY:
@@ -1731,6 +1755,8 @@ func _defaults() -> void:
 	onboarded = false
 	fainted = false
 	faint_left = 0.0
+	gifts = {}
+	gift_shown = false
 	hunger = 100.0
 	gold = 0
 	social = 0

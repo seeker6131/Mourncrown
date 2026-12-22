@@ -70,6 +70,14 @@ r = await call('A', 'POST', '/api/act', { ops: [{ op: 'profile', a: { sex: 'male
 ok(r.d.res && r.d.res[0] && r.d.res[0].ok && stateOf(1).player.outfit.hat === 'hat_xmas_santa', 'A wears the Santa set -> ' + JSON.stringify(r.d.res && r.d.res[0]));
 r = await call('X', 'POST', '/api/act', { ops: [{ op: 'profile', a: { sex: 'male', name: 'เอ็กซ์', outfit: { top: 'top_xmas_santa', bottom: 'bottom_xmas_santa', shoes: 'shoes_sneakers_red', hair: 'hair_messy_brown' } } }] });
 ok(r.d.res && r.d.res[0] && !r.d.res[0].ok, 'X cannot wear what it does not own');
+// its window is shown once per character: the server remembers, and nobody without the gift can say they saw it
+{
+  const s = E.fresh(NOW);
+  ok(!E.act(s, 'gift_seen', {}, { now: NOW }).ok && !(s.gifts || {}).seen, 'no gift: nothing to have seen');
+  E.giftCbt(s, NOW, []);
+  ok(E.view(s, NOW).gifts.xmas === NOW && !E.view(s, NOW).gifts.seen, 'the game is told about a gift not seen yet');
+  ok(E.act(s, 'gift_seen', {}, { now: NOW + 5 }).ok && E.act(s, 'gift_seen', {}, { now: NOW + 9 }).ok && s.gifts.seen === NOW + 5, 'seen, once');
+}
 // the closed-beta wipe keeps the gift (and does not give it again)
 {
   const s = stateOf(1);
