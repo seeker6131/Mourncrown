@@ -3,8 +3,8 @@ extends Node
 ## up into one (or its button) goes into the cave, the cave's left end comes back out at the tunnel; six rocks on the
 ## cave floor; no pickaxe, no swing; a swing a second at most, with the pickaxe pose; a rock takes its kind's swings,
 ## then its ore is in the bag and a new rock stands there; every swing costs fullness and wears the pickaxe (it breaks
-## after PICK_HITS); too hungry or a full storage stops the digging, the status line says why; an outfit without swing
-## frames leans instead; a tap on a rock from afar walks there and swings; the shop sells pickaxes and buys the ore
+## after PICK_HITS); too hungry or a full storage stops the digging, the status line says why; shop clothes swing too, a
+## piece without swing frames leans instead; a tap on a rock from afar walks there and swings; the shop sells pickaxes and buys the ore
 ## back. Portrait and landscape; shots of each.
 var main
 var h
@@ -198,11 +198,22 @@ func _run() -> void:
 	await wait(0.2)
 	ok(int(Game.mine_rocks()[4][1]) == hp and "โกดังเต็ม" in _status(), "a full storage: no swing, the line says so")
 	Game.storage.erase("crop_corn")
-	# an outfit without swing frames: the swing counts, the body leans, no pose
+	# a shop outfit swings too (every piece has the swing frames since 22 Dec)
 	var o0: Dictionary = main.player.outfit.duplicate()
 	main.player.outfit["top"] = "top_biker_black"
+	main.player.outfit["bottom"] = "bottom_suit_black"
 	main.player.refresh()
-	ok(not main.player.has_pose("mine", "west"), "a shop top has no swing frames yet")
+	ok(main.player.has_pose("mine", "west"), "a shop jacket and trousers have the swing frames")
+	await wait(1.1)
+	hp = int(Game.mine_rocks()[4][1])
+	await _stand(main.rock_stand(4))
+	main.cave_swing(4)
+	await wait(0.1)
+	ok(main.player.action == "mine" and (int(Game.mine_rocks()[4][1]) == hp - 1 or str(Game.mine_rocks()[4][0]) != "" and hp == 1), "it digs with the swing")
+	# a piece that has no swing frames (a new one some day): the swing counts, the body leans, no pose
+	main.player.outfit["top"] = "top_not_drawn_yet"
+	main.player.refresh()
+	ok(not main.player.has_pose("mine", "west"), "a piece without swing frames")
 	await wait(1.1)
 	hp = int(Game.mine_rocks()[4][1])
 	await _stand(main.rock_stand(4))
