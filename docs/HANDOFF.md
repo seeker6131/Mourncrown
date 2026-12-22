@@ -134,6 +134,8 @@ for t in econtest wltest socialtest statictest apptest reporttest thundertest to
 
 # เทสทั้งหมด (~25 นาที, ก่อน deploy ทุกครั้งที่แก้เกมหรือเซิร์ฟเวอร์) ระหว่างรันห้ามแก้ไฟล์ใน repo
 GODOT=$G WS_MODULE=$WS_MODULE OUT=/tmp/citylife-tests tools/testall.sh       # tools/testall.sh quick = ข้ามอันช้า
+# ชุดเดียวกันแต่แบ่งให้ 3 ตัวทำพร้อมกัน เร็วกว่ามาก (แต่ละตัวใช้สำเนาโปรเจกต์ของตัวเอง อันที่ไม่ผ่านรันซ้ำเดี่ยวๆ อีกรอบแล้วบอกไว้):
+GODOT=$G WS_MODULE=$WS_MODULE WORK=<โฟลเดอร์ชั่วคราว> tools/testpar.sh      # จบด้วยบรรทัด TESTPAR PASS / FAIL
 # ถ้าแก้ข้อมูลของ/ราคาในเกม ให้รัน tests/econexport.tscn เพื่อสร้าง server/econ_data.js ใหม่ (testall เช็กว่าตรงกัน)
 
 # ส่งออกเว็บ (เครื่องใหม่ต้อง mkdir -p build/cbt ก่อน)
@@ -190,7 +192,7 @@ curl -s -o /dev/null -w "%{http_code}\n" https://lifecityth.com/ https://lifecit
 | `server/admin/` | หลังบ้าน (index.html, admin.js, admin.css) |
 | `tools/deploy_cbt.py` | deploy (มีตัวกันทับงาน) |
 | `tools/localserver.mjs` | worker เดียวกันรันในเครื่อง (SQLite) สำหรับเทส |
-| `tools/testall.sh`, `tools/webtests.sh`, `tools/web/*` | ชุดเทส |
+| `tools/testall.sh`, `tools/testpar.sh`, `tools/webtests.sh`, `tools/web/*` | ชุดเทส |
 | `tests/*.tscn` | เทสแต่ละระบบในเกม (มีภาพหน้าจอ) |
 | `docs/game_design.md` | กติกาทุกระบบ (อัปเดตเมื่อเพิ่ม/แก้ระบบ) |
 | `assets/generation_log.md`, `assets/manifest.json` | บันทึกภาพที่เจนทุกชิ้น และรายการ asset |
@@ -269,6 +271,9 @@ curl -s -o /dev/null -w "%{http_code}\n" https://lifecityth.com/ https://lifecit
     ที่มี added เวลานั้นกลับไป applications
   - คนสมัครใหม่: ได้ที่นั่งทันทีถ้ายังไม่ครบ 100 (`settings` k='auto_wl' ไม่มี = เปิด, 'off' = กลับไปรออนุมัติ) ครบแล้วไปรอในรายชื่อ
   - ทุกคนใน whitelist ได้ชุด Secret คริสต์มาสตอนเข้าเกมครั้งแรก (econ.js giftCbt, acc.cbt)
+- 22 ธ.ค. คืนเปิด CBT: คนแรกเข้า 20:04 สร้างตัวละครเสร็จแล้วเงียบไป 20:05 ในด่าน ตม. (มือถือแนวตั้งมองไม่เห็นลูกศรที่สุดถนน)
+  แก้แล้ว: ป้ายลูกศรของคนใหม่รออยู่ขอบจอจนถึงที่ + ปุ่ม "เดินตามลูกศรไป..." ในด่าน ตม. (`main._keep_way_in_view`, `hud._way_shown`)
+  และก้อนแร่ในถ้ำไม่ค้างไปแมพอื่นแล้ว (`_build_zone` ลบ `_cave_rocks`) เทสทั้งสองเรื่อง: `tests/waycheck`
 - ไม่มีบอท/NPC ในเกมแล้ว (เจ้าของสั่ง 22 ธ.ค.) `main.npcs_on = false` เทสที่ต้องใช้ NPC ตั้ง `main.npcs_on = true` ก่อน add_child
   `tests/nobots` เช็กว่าทุกแมพไม่มีตัวละครที่เกมคุมเอง บน D1 จริงไม่มีบัญชีบอท (loadbot) เช็กแล้ว 22 ธ.ค.
   บัญชี 94 บัญชี, dev 3 บัญชี (นับ 21 ธ.ค. ช่วงบ่าย)
@@ -299,10 +304,6 @@ curl -s -o /dev/null -w "%{http_code}\n" https://lifecityth.com/ https://lifecit
   ล้างข้อมูล CBT: ยังไม่ได้กด (`settings` k='cbt_wipe' ยังไม่มี) ห้าม session ไหนกดเองถ้าเจ้าของไม่ได้สั่ง
 
 ## 10. งานที่ค้าง / รอเจ้าของ
-
-- **บั๊ก (เจ้าของบอก 22 ธ.ค. "เดี๋ยวค่อยแก้" ยังไม่ได้แก้):** ออกจากถ้ำเหมืองแล้วก้อนแร่ค้างไปโผล่แมพถัดไป รีเกมแล้วหาย
-  สาเหตุ: `scripts/main.gd` `_build_zone` ทำ `_cave_rocks.clear()` แต่ไม่ได้ queue_free (ก้อนแร่เป็นลูกของ `world`)
-  ตอนนี้เข้าถ้ำได้แค่ทีมงาน (เหมืองเปิด 1 ม.ค.) ต้องแก้ก่อน OBT พร้อมเทสเข้า-ออกถ้ำแล้วไม่มีอะไรค้าง
 
 - เจ้าของ: สแกน QR ตัวอย่างด้วยแอปธนาคารดูว่าชื่อถูก, ลองเติม 29 บาทจริง (ระบบเปิดแล้ว)
 - เจ้าของตอบแล้ว (21 ธ.ค.):
