@@ -1058,7 +1058,10 @@ func _physics_process(delta: float) -> void:
 	var fy := player.position.y - 40.0
 	if fishing:                 # zoomed in while fishing: down at the sea, the bobber in view
 		fy = 360.0 - half
-	cam.position = Vector2(round(player.position.x), round(minf(360.0 - half, maxf(half, fy)) if half < 180.0 else 360.0 - half))
+	# out on the waves the camera rides along (across only, not the bobbing and hops): on a narrow phone the surfer
+	# gliding by stays in the middle
+	var cx := player.position.x + (player.ride_off.x if player.surfing else 0.0)
+	cam.position = Vector2(round(cx), round(minf(360.0 - half, maxf(half, fy)) if half < 180.0 else 360.0 - half))
 	if fishing:
 		_place_bobber()
 	_check_spot()
@@ -1838,6 +1841,7 @@ func sunbathe() -> void:
 	player.lying = true
 	_show_pose("lie")
 	player.say("แดดดีจัง")
+	hud.on_spot_changed(spot)     # its button gets up now
 
 ## ride a surfboard on the waves (rented for Game.SURF_SECS): out on the sea in front, back on the sand after
 func go_surf() -> void:
@@ -1851,6 +1855,7 @@ func go_surf() -> void:
 	player.surfing = true
 	player.play_action("surf")
 	_show_pose("surf")
+	hud.on_spot_changed(spot)     # no button over the rider
 	_island_timer(Game.beach_left("surf"), "surf")
 
 ## a drink at the beach bar: a sip, the glass over the head

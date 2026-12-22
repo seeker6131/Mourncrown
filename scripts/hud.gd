@@ -828,6 +828,10 @@ var _spot_tick := 0
 func on_spot_changed(sp: Array) -> void:
 	# the fishing pier (and the island's fishing place) has its own big buttons (cast / pull / sell)
 	spot_btn.visible = not sp.is_empty() and sp[1] != "fish" and sp[1] != "sea_fish"
+	# out on the waves the button would cover the rider gliding by (and there is nothing to buy): none; walking or the
+	# end of the board's time brings them back to the sand
+	if main.player.surfing:
+		spot_btn.visible = false
 	_fish_sync()
 	if not sp.is_empty():
 		# on a phone there is no E key: the hint only makes sense with a keyboard
@@ -836,7 +840,11 @@ func on_spot_changed(sp: Array) -> void:
 		var cost := (" ฟรีอีก %d วิ" % paid if paid > 0 else " %d เหรียญ" % price) if price > 0 else ""
 		if sp[1] == "sunbed":
 			cost = " (ฟรี)"     # the loungers are free
-		spot_btn.text = sp[2] + cost + ("" if DisplayServer.is_touchscreen_available() else " (E)")
+		var label: String = sp[2]
+		if sp[1] == "sunbed" and main.player.lying:
+			label = "ลุกจากเตียง"     # on it: the button gets up (walking does too)
+			cost = ""
+		spot_btn.text = label + cost + ("" if DisplayServer.is_touchscreen_available() else " (E)")
 		_spot_tick += 1
 		var tick := _spot_tick
 		if paid > 0:     # the seconds count down while standing here (one countdown at a time)
@@ -877,7 +885,7 @@ func use_spot() -> void:
 		"ferry": open_sheet("เรือข้ามฟากไปเกาะ", _build_ferry)
 		"ferry_back": open_sheet("เรือกลับท่าเรือ", _build_ferry_back)
 		"beach_bar": open_sheet(str(sp[2]), _build_beach_bar)
-		"sunbed": main.sunbathe()
+		"sunbed": main._get_up() if main.player.lying else main.sunbathe()
 		"surf": main.go_surf()
 		"sea_fish": _fish_cast()
 
