@@ -98,6 +98,44 @@ const c1 = x.state.coins;
 x = await act('A', [['buy_item', { id: 'bait', n: 10 }]], 'rid0001');
 ok(x.state.coins === c1 && x.state.storage.bait === 39, 'same rid again: answered, not charged twice');
 
+// one starter set (owner, 2026-12-22): the look chosen at the checkpoint and nothing else
+{
+  const T = Date.parse('2026-12-22T22:00:00+07:00'), F = E.FREE, free = s => s.owned.filter(id => F.includes(id)).sort();
+  const s = E.fresh(T), look = { hair: 'hair_bowlcut', top: 'top_flannel_red', bottom: 'bottom_shorts_jeans', shoes: 'shoes_sneakers_red' };
+  const set = Object.values(look).sort().join();
+  ok(!s.owned.length && F.length === 17, 'before the checkpoint: no clothes of their own (17 free pieces to choose from)');
+  ok(E.act(s, 'profile', { sex: 'male', outfit: { ...look, top: 'top_hoodie_yellow' }, name: 'A' }, { now: T }).ok && E.act(s, 'profile', { sex: 'male', outfit: look, name: 'A' }, { now: T }).ok, 'at the checkpoint: any free piece can be tried on');
+  E.act(s, 'starter', { kind: 'rod' }, { now: T });
+  ok(s.owned.slice().sort().join() === set, 'after it: only the chosen look, 4 pieces -> ' + s.owned.join(' '));
+  ok(E.act(s, 'profile', { sex: 'male', outfit: look, name: 'A' }, { now: T }).ok && !E.act(s, 'profile', { sex: 'male', outfit: { ...look, top: 'top_hoodie_yellow' }, name: 'A' }, { now: T }).ok, 'the look can be worn, a piece not chosen cannot');
+  s.coins = 1000;
+  ok(E.act(s, 'buy_clothes', { id: 'top_hoodie_yellow' }, { now: T }).ok && s.coins === 1000 - E.DATA.clothes.top_hoodie_yellow.amount && E.act(s, 'profile', { sex: 'male', outfit: { ...look, top: 'top_hoodie_yellow' }, name: 'A' }, { now: T }).ok, 'it is bought like everything else, then worn');
+  const plain = E.DATA.default_outfit.female;
+  ok(E.act(s, 'profile', { sex: 'female', outfit: plain, name: 'A' }, { now: T }).ok && free(s).length === 9, 'changing sex: the plain set of the other sex, once');
+  ok(E.act(s, 'profile', { sex: 'male', outfit: look, name: 'A' }, { now: T }).ok && E.act(s, 'profile', { sex: 'female', outfit: plain, name: 'A' }, { now: T }).ok && free(s).length === 9, 'and back and forth: nothing more');
+  ok(!E.act(s, 'profile', { sex: 'female', outfit: { ...plain, hair: 'hair_long_black' }, name: 'A' }, { now: T }).ok, 'the other sex has only its plain set too');
+  E.catchUp(s, T + 1000);
+  ok(free(s).length === 9 && s.owned.includes('top_hoodie_yellow'), 'the next visit takes nothing bought away');
+  // characters from before the rule owned all 17
+  const old = (o, more = {}) => { const x = { ...E.fresh(T), onboarded: true, ...more }; delete x.set1; x.owned = [...F, ...(more.owned || [])]; x.player = { ...x.player, ...o }; E.catchUp(x, T + 1000); return x; };
+  let x = old({ sex: 'male', outfit: look });
+  ok(x.owned.slice().sort().join() === set, 'an older character keeps the set it wears -> ' + x.owned.join(' '));
+  x = old({ sex: 'male', outfit: { ...look, top: 'top_xmas_santa', bottom: 'bottom_xmas_santa', hat: 'hat_xmas_santa' } }, { gift: E.GIFTS.xmas, owned: E.GIFTS.xmas });
+  ok(free(x).join() === ['hair_bowlcut', 'shoes_sneakers_red', 'bottom_shorts_jeans', 'top_tshirt_white'].sort().join() && E.GIFTS.xmas.every(id => x.owned.includes(id)) && x.player.outfit.top === 'top_xmas_santa', 'in the Christmas set: that stays (and stays on), with plain clothes under it');
+  x = old({ sex: 'female', outfit: plain }, { paid: ['hair_long_black'] });
+  ok(free(x).length === 5 && x.owned.includes('hair_long_black'), 'a piece paid for with gold stays');
+  x = old({ sex: 'male', outfit: look }, { onboarded: false });
+  ok(!x.owned.length, 'still at the checkpoint: nothing yet');
+  x = old({ sex: 'male', outfit: look }); E.grantDev(x);
+  ok(F.every(id => x.owned.includes(id)), 'the team still has everything');
+  x = { ...E.fresh(T), onboarded: true }; E.catchUp(x, T + 1000); E.catchUp(x, T + 2000);
+  ok(x.owned.slice().sort().join() === Object.values(E.DATA.default_outfit.male).sort().join(), 'past the checkpoint with nothing at all: the plain set, once');
+  // the wipe before the open beta: through the checkpoint again, with a paid piece of the free ones
+  x = E.wipeCbt(old({ sex: 'female', outfit: plain }, { paid: ['hair_long_black'] }), T + 2000);
+  ok(x.owned.join() === 'hair_long_black', 'after the wipe: only what was paid for');
+  ok(E.act(x, 'profile', { sex: 'female', outfit: plain, name: 'A' }, { now: T + 3000 }).ok && E.act(x, 'starter', { kind: 'rod' }, { now: T + 3000 }).ok && x.owned.length === 5 && E.act(x, 'profile', { sex: 'female', outfit: plain, name: 'A' }, { now: T + 3000 }).ok, 'and the look chosen again on top of it');
+}
+
 // clothes: price from the server, top-up pieces refused, wearing only what you own
 const cheap = Object.entries(E.DATA.clothes).find(([id, c]) => c.cur === 'coins' && c.sex.includes('male') && !E.DATA.default_outfit.male[c.slot] !== id && !Object.values(E.DATA.starter_pieces.male).flat().includes(id) && !Object.values(E.DATA.default_outfit.male).includes(id));
 const gold = Object.entries(E.DATA.clothes).find(([id, c]) => c.cur === 'gold' && c.sex.includes('male') && c.amount > 30);
@@ -381,7 +419,7 @@ ok(!(await W.default._brawl(env, 1, 2)), 'right away again: refused (one fight a
   const CBT = Date.parse('2026-12-31T23:59:59+07:00'), OBT = Date.parse('2027-01-01T00:00:00+07:00');
   for (const sex of ['male', 'female']) {
     const s = E.fresh(CBT, rnd);
-    s.coins = 5000; s.hunger = 40; s.onboarded = true;
+    s.coins = 5000; s.hunger = 40; s.onboarded = true; E.giveSet(s, 'male');
     const [top, top2, bottom] = E.DATA.swim_shop[sex];
     let x = E.act(s, 'buy_clothes', { id: top }, { now: CBT, rnd });
     ok(!x.ok && x.err === 'closed' && s.coins === 5000, sex + ': closed beta: no swimwear sold');
@@ -453,7 +491,7 @@ ok(!(await W.default._brawl(env, 1, 2)), 'right away again: refused (one fight a
   const d = E.fresh(CBT, rnd);
   d.coins = 5000; d.onboarded = true;
   const [top, , bottom] = E.DATA.swim_shop.male;
-  d.owned.push(top, bottom);
+  d.owned.push(top, bottom); E.giveSet(d, 'male');
   E.act(d, 'profile', { sex: 'male', outfit: { ...E.DATA.default_outfit.male, top, bottom } }, { now: CBT, rnd });
   ok(E.act(d, 'ferry', { to: 'island' }, { now: CBT, rnd, dev: true }).ok && d.island, 'a developer can take the ferry before it opens');
 }

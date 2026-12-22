@@ -795,6 +795,39 @@ func sell_item(id: String, n: int) -> void:
 func owns(id: String) -> bool:
 	return id in owned
 
+## the free clothes of the checkpoint: a player gets one set of them, the look chosen there (owner, 2026-12-22; the
+## server decides, econ.js giveSet), the others are sold in the shops
+func is_starter(id: String) -> bool:
+	for sex in Catalog.STARTER:
+		if id in Catalog.default_outfit(sex).values():
+			return true
+		for s in Catalog.STARTER[sex]:
+			if id in Catalog.STARTER[sex][s]:
+				return true
+	return false
+
+## the starter set of this sex the player has, the plain piece where there is none
+func starter_outfit(sex: String) -> Dictionary:
+	var out := Catalog.default_outfit(sex)
+	for sl in out:
+		for id in owned:
+			if is_starter(id) and id in Catalog.items[sex].get(sl, []):
+				out[sl] = id
+				break
+	return out
+
+## outfit: the look chosen at the checkpoint. Without it: the plain set of a sex they have no set of (changing sex)
+func give_set(sex: String, outfit := {}) -> void:
+	var set_ := starter_outfit(sex)
+	for sl in set_:
+		var id: String = outfit.get(sl, "")
+		if outfit.is_empty():
+			id = set_[sl]
+		elif not is_starter(id):
+			id = Catalog.default_outfit(sex)[sl]
+		if not id in owned:
+			owned.append(id)
+
 func buy_clothes(id: String) -> bool:
 	if owns(id):
 		return true
@@ -1474,6 +1507,9 @@ func revive(how: String, food := 0.0, who := "") -> bool:
 # ================================================================ new player
 func take_starter(kind: String) -> void:
 	Net.act("starter", {"kind": kind})
+	if not Net.online():
+		owned = owned.filter(func(id): return not is_starter(id))
+	give_set(str(player.get("sex", "male")), player.get("outfit", {}))
 	for id in STARTERS[kind].items:
 		add_item(id, STARTERS[kind].items[id])
 	onboarded = true
@@ -1773,15 +1809,7 @@ func _defaults() -> void:
 	friends = {}
 	acquaint = {}
 	owned = []
-	for sex in ["male", "female"]:
-		for s in Catalog.SLOTS:
-			var it: String = Catalog.default_outfit(sex).get(s, "")
-			if it != "":
-				owned.append(it)
-		for s in Catalog.STARTER[sex]:          # the free pieces at the checkpoint are yours too
-			for it in Catalog.STARTER[sex][s]:
-				if not it in owned:
-					owned.append(it)
+	give_set("male")
 	tints = [0]
 	player = {"sex": "male", "outfit": Catalog.default_outfit("male"), "name": "ผู้เล่น", "tint": 0}
 	log_lines = []

@@ -106,7 +106,7 @@ func _build_look_window(vs: Vector2) -> void:
 	p.mouse_filter = Control.MOUSE_FILTER_STOP
 	_root.add_child(p)
 	var title: Label = hud._outlined(Label.new(), 12, "#ffffff")
-	title.text = "ด่าน ตม. · แต่งตัวฟรี ตั้งชื่อ"
+	title.text = "ด่าน ตม. · เลือกชุดฟรี 1 ชุด ตั้งชื่อ"
 	title.position = Vector2(pad, 15)
 	title.size = Vector2(w - pad * 2, 18)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -179,7 +179,7 @@ func _build_look_window(vs: Vector2) -> void:
 	_err.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_err.add_theme_font_size_override("font_size", Prefs.fs(8))
 	_err.add_theme_color_override("font_color", Color("#8a7f88"))
-	_err.text = "ทุกแบบฟรี แตะเพื่อลองได้เลย"
+	_err.text = "เลือกไว้ 1 ชุดฟรี แตะลองได้ทุกแบบ"
 	p.add_child(_err)
 	_scroll = ScrollContainer.new()
 	_scroll.position = Vector2(rx - 2, top + th + 22)

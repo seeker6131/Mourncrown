@@ -38,15 +38,38 @@ export function newPlot() {
   return { crop: '', growth: 0, quality: 100, water: 100, pests: false, toxin: false, fert: false, stolen: 0 };
 }
 
-// the pieces everyone has: the default outfit and the free ones chosen at the checkpoint
+// The free pieces of the checkpoint, of which a player gets ONE set (owner, 2026-12-22: only the outfit chosen at the
+// checkpoint): a hairstyle, a top, a bottom and shoes. The others are sold in the shops like everything else. Someone who
+// changes sex gets the plain set of the other sex the first time, so there is something to wear.
 export const FREE = [...new Set(['male', 'female'].flatMap(sex => [...Object.values(D.default_outfit[sex]), ...Object.values(D.starter_pieces[sex]).flat()]))];
+const isFree = new Set(FREE);
+const SET_SLOTS = D.slots.filter(x => !D.optional.includes(x));
+const freeFor = (sex, slot, id) => isFree.has(id) && D.clothes[id].slot === slot && D.clothes[id].sex.includes(sex);
+const setPiece = (s, sex, slot) => s.owned.find(id => freeFor(sex, slot, id)) || '';
+// outfit: the look chosen at the checkpoint (its free pieces are theirs); without it only what is missing is filled in
+export function giveSet(s, sex, outfit = null) {
+  for (const slot of SET_SLOTS) {
+    if (!outfit && setPiece(s, sex, slot)) continue;
+    const id = outfit && freeFor(sex, slot, outfit[slot]) ? outfit[slot] : D.default_outfit[sex][slot];
+    if (!s.owned.includes(id)) s.owned.push(id);
+  }
+}
+// once per character from before that rule, when everyone owned all 17: down to the set they wear (a slot with something
+// else on: the plain piece). What was bought or given stays
+export function oneSet(s) {
+  if (s.set1) return false;
+  s.set1 = 1;
+  const keep = new Set([...(Array.isArray(s.paid) ? s.paid : []), ...(Array.isArray(s.gift) ? s.gift : [])]);
+  s.owned = s.owned.filter(id => !isFree.has(id) || keep.has(id));
+  if (s.onboarded) giveSet(s, s.player && s.player.sex === 'female' ? 'female' : 'male', (s.player && s.player.outfit) || {});
+  return true;
+}
 
 export function fresh(now, rnd = Math.random) {
-  const owned = [...FREE];
   const d4 = () => String(Math.floor(rnd() * 10000)).padStart(4, '0');
   return {
     v: 1, t: 8 * 60, real: now, scale: 1,
-    coins: 0, gold: 0, g2: 1, bank_c: 0, bank_g: 0, social: 0, owned, tints: [0], vip: false,
+    coins: 0, gold: 0, g2: 1, bank_c: 0, bank_g: 0, social: 0, owned: [], set1: 1, tints: [0], vip: false,
     friends: {}, acquaint: {}, storage: {}, plots: Array.from({ length: K.PLOTS_START }, newPlot),
     pen_dirt: 70, animals: [], next_id: 1, lotto: [], lotto_next: 0, lotto_last: -1,
     jailed: false, aggro: 0, bumps: 0, jail_fights: 0, hunger: 100, fainted: false, faint_until: 0, steal: {},
@@ -161,7 +184,8 @@ export function catchUp(s, now, rnd = Math.random) {
   // gold came back as the top-up money (2026-12-21): whatever the earlier tests left is cleared once, never again
   if (!s.g2) { s.gold = 0; s.bank_g = 0; s.g2 = 1; }
   const ev = [];
-  for (const id of FREE) if (!s.owned.includes(id)) s.owned.push(id);   // states made before the free pieces were owned
+  oneSet(s);
+  if (s.onboarded && s.player) giveSet(s, s.player.sex === 'female' ? 'female' : 'male');      // never without a set to wear
   if (s.bumps === undefined) { s.bumps = 0; s.jail_fights = 0; }
   const gap = Math.max(0, (now - s.real) / 1000);
   s.real = now;
@@ -393,10 +417,10 @@ function cleanPlayer(s, a) {
     if (!id) continue;
     const c = CLOTHES[id];
     if (!c || c.slot !== slot || !c.sex.includes(sex)) return null;
-    if (!s.owned.includes(id) && !free.has(id)) return null;
+    if (!s.owned.includes(id) && (s.onboarded || !free.has(id))) return null;      // free to try on only at the checkpoint
     outfit[slot] = id;
   }
-  for (const slot of D.slots) if (!D.optional.includes(slot) && !outfit[slot]) outfit[slot] = D.default_outfit[sex][slot];
+  for (const slot of D.slots) if (!D.optional.includes(slot) && !outfit[slot]) outfit[slot] = setPiece(s, sex, slot) || D.default_outfit[sex][slot];
   const tint = int(a.tint ?? 0, 0, D.hair_tints - 1);
   const top = int(a.top_tint ?? 0, 0, D.top_tints - 1);
   if (tint === null || top === null) return null;
@@ -516,6 +540,8 @@ export function act(s, op, a, ctx) {
       return { ok: true };
     }
     case 'profile': {
+      const sx = a.sex === 'female' ? 'female' : 'male';
+      if (s.onboarded && s.player && s.player.sex !== sx) giveSet(s, sx);
       const p = cleanPlayer(s, a);
       if (!p) return no('outfit', 'ชุดนี้ยังไม่ได้ซื้อ');
       // on the island the swimwear stays on: only one swim piece for another
@@ -531,6 +557,7 @@ export function act(s, op, a, ctx) {
       if (s.onboarded) return no('done', 'รับของขวัญไปแล้ว');
       for (const [id, n] of Object.entries(st.items)) addItem(s, id, n);
       s.onboarded = true;
+      giveSet(s, s.player.sex === 'female' ? 'female' : 'male', s.player.outfit || {});      // the look chosen just before
       return { ok: true };
     }
 

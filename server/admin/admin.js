@@ -644,7 +644,7 @@ function renderClothes() {
       <div class="pic-c"><img src="img/c/${esc(p.id)}.png" alt="" loading="lazy"></div>
       <div class="info"><b>${esc(p.name)}</b>
         <div class="tags"><span class="tag gray">${esc(SLOT_TH[p.slot] || p.slot)}</span><span class="tag gray">${sex}</span>
-          ${p.free ? '<span class="tag">ของเริ่มต้นฟรี</span>' : `<span class="tag gray">มีคนซื้อ ${num(p.owners)}</span>`}
+          ${p.free ? '<span class="tag">เลือกฟรีได้ที่ ตม.</span>' : ''}<span class="tag gray">มีคนมี ${num(p.owners)}</span>
           ${diff ? '<span class="tag pink">ปรับแล้ว</span>' : ''}</div>
         <div class="ctl">
           <select data-k="0" aria-label="เทียร์">${opt(clo.tiers.map(t => [t, 'เทียร์ ' + t]), n[0])}</select>

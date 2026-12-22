@@ -4975,7 +4975,7 @@ func _cycle(key: String, d: int) -> void:
 	if key == "sex":
 		var to := "female" if pl.sex == "male" else "male"
 		# back to the other sex: the clothes worn as that sex before (this visit), else its usual ones
-		var o: Dictionary = _sex_outfit.get(to, Catalog.default_outfit(to)).duplicate()
+		var o: Dictionary = _sex_outfit.get(to, Game.starter_outfit(to)).duplicate()
 		var swim_now: bool = str(pl.outfit.get("top", "")) in Game.SWIM_WEAR and str(pl.outfit.get("bottom", "")) in Game.SWIM_WEAR
 		var swim_then: bool = str(o.get("top", "")) in Game.SWIM_WEAR and str(o.get("bottom", "")) in Game.SWIM_WEAR
 		if (Game.on_island or swim_now) and not swim_then:
@@ -4986,6 +4986,7 @@ func _cycle(key: String, d: int) -> void:
 				return
 			o.merge(sw, true)
 		_sex_outfit[pl.sex] = pl.outfit.duplicate()
+		Game.give_set(to)        # the first time: the plain set of that sex, as the server gives it
 		pl.sex = to
 		pl.outfit = o
 	elif key == "tint":

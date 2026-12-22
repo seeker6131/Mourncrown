@@ -8,6 +8,11 @@ extends RefCounted
 ## id as the one that is live. Written for players: what they will notice, in plain Thai, short lines, no emoji.
 ## id: the date, with a letter from the second one that day on (2026-12-22, 2026-12-22b, ...)
 const LIST := [
+	{"id": "2026-12-22b", "date": "22 ธ.ค. 2026 (รอบดึก)", "lines": [
+		"ชุดฟรีที่ด่าน ตม. ได้ 1 ชุด คือชุดที่เลือกไว้ (ผม เสื้อ ท่อนล่าง รองเท้า)",
+		"ชิ้นอื่นหาซื้อได้ที่ร้านเสื้อผ้า ร้านทำผม และบูติก VIP",
+		"ชุดคริสต์มาสของคนที่สมัคร CBT ยังอยู่ครบ",
+	]},
 	{"id": "2026-12-22", "date": "22 ธ.ค. 2026", "lines": [
 		"ตกปลาง่ายขึ้น: ปุ่ม ดึง! สว่างตอนปลากินเบ็ด กดก่อนก็ไม่เสียเหยื่อแล้ว",
 		"ระหว่างรอปลา ลากเดินออกไปได้เลย เกมเก็บเบ็ดให้",

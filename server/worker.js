@@ -642,7 +642,7 @@ async function clothesAdmin(req, env, acc) {
   const free = new Set(E.FREE);
   const pieces = Object.entries(E.DATA.clothes).map(([id, c]) => ({
     id, name: c.name || id, slot: c.slot, sex: c.sex, base: [c.tier, c.cur, c.amount], now: [now[id].tier, now[id].cur, now[id].amount],
-    changed: !!cfg.over[id], free: free.has(id), owners: free.has(id) ? null : (owners[id] || 0),
+    changed: !!cfg.over[id], free: free.has(id), owners: owners[id] || 0,
   }));
   return json({ ok: true, v: cfg.v, tiers: E.DATA.tiers, tier_fashion: E.DATA.tier_fashion, vip_pass: E.K.VIP_PASS_GOLD, pieces });
 }
@@ -1227,15 +1227,12 @@ function oxWinner(b) {
   return b.every(v => v) ? '=' : '';
 }
 
-// what a player may wear in front of others: only pieces they own (or the free starter ones)
+// what a player may wear in front of others: only pieces they own (at the checkpoint, trying them on, the free ones)
 async function wearable(env, uid) {
   const t = await loadState(env, uid);
   const own = new Set(t ? t.s.owned : []);
   own.bumps = t ? (t.s.bumps || 0) : 0;
-  for (const sex of ['male', 'female']) {
-    for (const id of Object.values(E.DATA.default_outfit[sex])) own.add(id);
-    for (const l of Object.values(E.DATA.starter_pieces[sex])) for (const id of l) own.add(id);
-  }
+  if (!t || !t.s.onboarded) for (const id of E.FREE) own.add(id);
   return own;
 }
 
