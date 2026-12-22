@@ -273,7 +273,7 @@ func _build_apply(box: Control, hud) -> void:
 	_note(box, "ช่วงทดสอบเปิดให้เฉพาะผู้ได้รับสิทธิ์ 100 คน")
 	if Net.cbt_approved:
 		_note(box, "ได้รับสิทธิ์ทดสอบแล้ว!", "#2f8a6a")
-		_note(box, "เข้าเล่นได้ตั้งแต่ %s\nเปิดแล้วเข้าเกมให้เอง ไม่ต้องกดอะไร" % _open_text())
+		_note(box, "เข้าเล่นได้ตั้งแต่ %s\nถึงเวลาจะเข้าสู่ระบบให้เอง แล้วกด เข้าเกม ได้เลย" % _open_text())
 		if Net.cbt_open_at > 0:
 			_open_lbl = Label.new()
 			_open_lbl.add_theme_font_size_override("font_size", Prefs.fs(16))
