@@ -401,13 +401,14 @@ ok(!(await W.default._brawl(env, 1, 2)), 'right away again: refused (one fight a
     ok(E.act(s, 'beach', { what: 'drink', id: 'drink_coconut' }, { now: t + 500, rnd }).err === 'busy' && s.coins === c1 - E.DATA.drinks.drink_coconut.price, sex + ': drinks: one every 1.5 s, nothing paid when refused');
     ok(E.act(s, 'beach', { what: 'drink', id: 'drink_whisky' }, { now: t + 2000, rnd }).err === 'drink', sex + ': only the bar\'s drinks');
     const c2 = s.coins;
-    ok(E.act(s, 'beach', { what: 'sunbed' }, { now: t, rnd }).ok && s.coins === c2 - E.K.SUNBED_PRICE && s.social === so1 + E.K.BEACH_CHARM, sex + ': a lounger: paid, a little charm');
-    x = E.act(s, 'beach', { what: 'sunbed' }, { now: t + 10000, rnd });
-    ok(!x.ok && x.err === 'busy' && s.coins === c2 - E.K.SUNBED_PRICE, sex + ': the lounger is rented for its time: a second rental in it is refused, nothing paid');
-    ok(E.act(s, 'beach', { what: 'surf' }, { now: t + 10000, rnd }).ok && s.coins === c2 - E.K.SUNBED_PRICE - E.K.SURF_PRICE, sex + ': off the lounger early: the surfboard at once');
-    ok(E.act(s, 'beach', { what: 'surf' }, { now: t + 12000, rnd }).err === 'busy', sex + ': the board is rented for its time too');
-    t += E.K.SUNBED_SECS * 1000;
-    ok(E.act(s, 'beach', { what: 'sunbed' }, { now: t, rnd }).ok && s.coins === c2 - 2 * E.K.SUNBED_PRICE - E.K.SURF_PRICE, sex + ': after its time: the lounger again');
+    // the loungers are free and give nothing (an older game still asks): yes, nothing paid, no charm, as often as asked
+    for (let i = 0; i < 3; i++) ok(E.act(s, 'beach', { what: 'sunbed' }, { now: t + i * 100, rnd }).ok, sex + ': an older game asks for a lounger: yes');
+    ok(s.coins === c2 && s.social === so1 && E.K.SUNBED_PRICE === undefined, sex + ': the loungers are free: nothing paid, no charm to farm');
+    ok(E.act(s, 'beach', { what: 'surf' }, { now: t, rnd }).ok && s.coins === c2 - E.K.SURF_PRICE && s.social === so1 + E.K.BEACH_CHARM, sex + ': the surfboard: paid, a little charm');
+    x = E.act(s, 'beach', { what: 'surf' }, { now: t + 12000, rnd });
+    ok(!x.ok && x.err === 'busy' && s.coins === c2 - E.K.SURF_PRICE, sex + ': the board is rented for its time: a second rental in it is refused, nothing paid');
+    t += E.K.SURF_SECS * 1000;
+    ok(E.act(s, 'beach', { what: 'surf' }, { now: t, rnd }).ok && s.coins === c2 - 2 * E.K.SURF_PRICE, sex + ': after its time: the board again');
     const poor = { ...s, coins: 10, rl: {} };
     ok(E.act(poor, 'beach', { what: 'surf' }, { now: t + 60000, rnd }).err === 'coins' && !poor.rl.beach_surf, sex + ': too little money: refused, no wait set');
     // the sea fish off the pier

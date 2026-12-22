@@ -425,12 +425,11 @@ const DRINKS := {
 	"drink_punch": {"name": "พันช์ผลไม้รวม", "price": 89, "food": 22},
 	"drink_blue": {"name": "ค็อกเทลฟ้าทะเล", "price": 129, "food": 25},
 }
-## a sun lounger (lie in the sun for SUNBED_SECS) and a surfboard (ride the waves for SURF_SECS): paid each time,
-## a little charm each (fun to be seen doing); one at a time
-const SUNBED_PRICE := 40
+## the sun loungers are free, for as long as you like (owner, 22 Dec: "นอนฟรีนะ ไม่ต้องคิดตัง"); nothing goes to the
+## server, so no charm from them either (it could be farmed lying idle). A surfboard is rented for SURF_SECS: a little
+## charm (fun to be seen doing)
 const SURF_PRICE := 60
 const BEACH_CHARM := 2
-const SUNBED_SECS := 60.0
 const SURF_SECS := 20.0
 
 # ---------------------------------------------------------------- the roadmap
@@ -1127,10 +1126,10 @@ func ferry(to: String) -> bool:
 	return true
 
 var _beach_cd := {}       # "drink" -> msec when the next sip may start
-var _beach_until := {}    # "sunbed" / "surf" -> msec when the rented lounger / board is due back
-## paid fun on the island: "drink" (id of DRINKS), "sunbed" or "surf". False if it could not be paid.
-## A lounger or a board is rented for SUNBED_SECS / SURF_SECS: getting up early and back on in that time is free
-## (nothing paid, nothing asked of the server), see beach_left
+var _beach_until := {}    # "surf" -> msec when the rented board is due back
+## paid fun on the island: "drink" (id of DRINKS) or "surf". False if it could not be paid.
+## A board is rented for SURF_SECS: off it early and back on in that time is free (nothing paid, nothing asked of the
+## server), see beach_left. The loungers are free and need nothing from here (main.sunbathe)
 func beach(what: String, id := "") -> bool:
 	if not on_island:
 		toast.emit("ต้องอยู่บนเกาะ")
@@ -1143,8 +1142,6 @@ func beach(what: String, id := "") -> bool:
 			if not DRINKS.has(id):
 				return false
 			price = DRINKS[id].price
-		"sunbed":
-			price = SUNBED_PRICE
 		"surf":
 			price = SURF_PRICE
 		_:
@@ -1159,7 +1156,7 @@ func beach(what: String, id := "") -> bool:
 	if what == "drink":
 		_beach_cd["drink"] = Time.get_ticks_msec() + 1500
 	else:
-		_beach_until[what] = Time.get_ticks_msec() + int((SURF_SECS if what == "surf" else SUNBED_SECS) * 1000.0)
+		_beach_until[what] = Time.get_ticks_msec() + int(SURF_SECS * 1000.0)
 	Net.act("beach", {"what": what, "id": id})
 	if what == "drink":
 		hunger = minf(100.0, hunger + DRINKS[id].food)
@@ -1168,7 +1165,7 @@ func beach(what: String, id := "") -> bool:
 	changed.emit()
 	return true
 
-## seconds left on the lounger / board rented ("sunbed" / "surf"), 0 when none is
+## seconds left on the board rented ("surf"), 0 when none is
 func beach_left(what: String) -> float:
 	return maxf(0.0, float(int(_beach_until.get(what, 0)) - Time.get_ticks_msec()) / 1000.0)
 

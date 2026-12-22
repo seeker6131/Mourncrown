@@ -1817,12 +1817,9 @@ func free_lounger() -> Vector2:
 			best = l
 	return best
 
-## lie in the sun on a lounger (rented for Game.SUNBED_SECS): walking gets you up, and back on it in that time is free
+## lie in the sun on a lounger: free, for as long as you like (owner: "นอนฟรีนะ ไม่ต้องคิดตัง"); walking gets you up
 func sunbathe() -> void:
-	if player.lying or player.surfing:
-		return
-	var again := Game.beach_left("sunbed") > 0.5
-	if not Game.beach("sunbed"):
+	if player.lying or player.surfing or not Game.on_island or Game.fainted:
 		return
 	stop_fishing()
 	target = null
@@ -1832,8 +1829,7 @@ func sunbathe() -> void:
 		player.position = at
 	player.lying = true
 	_show_pose("lie")
-	player.say("นอนต่ออีกหน่อย" if again else "แดดดีจัง")
-	_island_timer(Game.beach_left("sunbed"), "lie")
+	player.say("แดดดีจัง")
 
 ## ride a surfboard on the waves (rented for Game.SURF_SECS): out on the sea in front, back on the sand after
 func go_surf() -> void:

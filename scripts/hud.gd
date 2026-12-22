@@ -831,9 +831,11 @@ func on_spot_changed(sp: Array) -> void:
 	_fish_sync()
 	if not sp.is_empty():
 		# on a phone there is no E key: the hint only makes sense with a keyboard
-		var price: int = {"sunbed": Game.SUNBED_PRICE, "surf": Game.SURF_PRICE}.get(sp[1], 0)
+		var price: int = {"surf": Game.SURF_PRICE}.get(sp[1], 0)
 		var paid := int(Game.beach_left(sp[1])) if price > 0 else 0     # rented already: back on it is free
 		var cost := (" ฟรีอีก %d วิ" % paid if paid > 0 else " %d เหรียญ" % price) if price > 0 else ""
+		if sp[1] == "sunbed":
+			cost = " (ฟรี)"     # the loungers are free
 		spot_btn.text = sp[2] + cost + ("" if DisplayServer.is_touchscreen_available() else " (E)")
 		_spot_tick += 1
 		var tick := _spot_tick

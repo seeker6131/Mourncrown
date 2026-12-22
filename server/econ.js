@@ -642,7 +642,7 @@ export function act(s, op, a, ctx) {
       return { ok: true };
     }
     case 'beach': {
-      // paid fun on the island: a drink at the bar (fuller at once), a sun lounger or a surfboard (a little charm)
+      // paid fun on the island: a drink at the bar (fuller at once) or a surfboard (a little charm)
       if (!isOpen('island', now, dev)) return no('closed', 'เกาะเปิด 1 ม.ค. 2027');
       if (!s.island) return no('island', 'ต้องอยู่บนเกาะ');
       if (s.fainted) return no('fainted', 'เป็นลมอยู่');
@@ -656,14 +656,15 @@ export function act(s, op, a, ctx) {
         s.hunger = Math.min(100, s.hunger + d.food);
         return { ok: true, hunger: s.hunger };
       }
-      if (what !== 'sunbed' && what !== 'surf') return no('what', '');
-      // a lounger / a board is rented for its time (getting up and back on in that time costs nothing, the game
-      // does not ask again); a new rental of the same thing only once the last has had its time. The two apart:
-      // off the lounger early, the board can be rented at once
-      const price = what === 'surf' ? K.SURF_PRICE : K.SUNBED_PRICE;
-      if (s.coins < price) return no('coins', 'เหรียญไม่พอ');
-      if (!cool(s, 'beach_' + what, (what === 'surf' ? K.SURF_SECS : K.SUNBED_SECS) * 1000 - 2000, now)) return no('busy', 'ยังเช่าอยู่');
-      pay(s, 'coins', price);
+      // the sun loungers are free (owner, 22 Dec): the game no longer asks; an older game still does: yes, nothing
+      // paid, no charm (lying idle must not farm it)
+      if (what === 'sunbed') return { ok: true };
+      if (what !== 'surf') return no('what', '');
+      // a board is rented for its time (off it and back on in that time costs nothing, the game does not ask
+      // again); a new rental only once the last has had its time
+      if (s.coins < K.SURF_PRICE) return no('coins', 'เหรียญไม่พอ');
+      if (!cool(s, 'beach_surf', K.SURF_SECS * 1000 - 2000, now)) return no('busy', 'ยังเช่าอยู่');
+      pay(s, 'coins', K.SURF_PRICE);
       s.social += K.BEACH_CHARM;
       return { ok: true };
     }

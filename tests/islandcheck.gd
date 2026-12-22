@@ -4,9 +4,9 @@ extends Node
 ## swim shop (not in the clothes shop); the ferry refuses anyone without a swim top and a swim bottom on, and takes the
 ## fare once; on the island everyone is barefoot, its people in swimwear, the wardrobe offers only swimwear, the taxi
 ## and the road do not leave; changing sex there puts on the swimwear of that sex the player has (none: no change);
-## the beach bar's drinks (paid, fuller, the sip), the lounger (reclined on it, up on walking, back on it free in its
-## time, the nearest free one of two), the surfboard (out on the waves, back after, right off the lounger), the sea fish
-## off the pier; the ferry back is free; a reload on the island
+## the beach bar's drinks (paid, fuller, the sip), the loungers (free, reclined on one, up on walking, as long as you
+## like, the nearest free one of two), the surfboard (rented: out on the waves, back after, back on it free in its time),
+## the sea fish off the pier; the ferry back is free; a reload on the island
 ## opens there; the cage takes you off it. Both sexes have every island pose. Landscape and portrait shots.
 var main
 var h
@@ -197,8 +197,9 @@ func _run() -> void:
 	h.use_spot()
 	await wait(0.4)
 	ok(main.player.lying and main.player.position == main.LOUNGERS[38][0] and main.player.action == "recline"
-		and main.player._body.rotation == 0.0 and Game.coins == c0 - Game.SUNBED_PRICE,
-		"reclined on the lounger (pose %s), paid" % main.player.action)
+		and main.player._body.rotation == 0.0 and Game.coins == c0,
+		"reclined on the lounger (pose %s), free" % main.player.action)
+	ok(h.spot_btn.text.contains("ฟรี"), "its button says it is free: %s" % h.spot_btn.text)
 	await shot("sunbed")
 	Input.action_press("ui_right")
 	await wait(0.3)
@@ -210,7 +211,9 @@ func _run() -> void:
 	c0 = Game.coins
 	h.use_spot()
 	await wait(0.4)
-	ok(main.player.lying and Game.coins == c0, "back on the lounger in the time paid for: free, no waiting")
+	ok(main.player.lying and Game.coins == c0, "back on the lounger: free again, no waiting")
+	await wait(1.0)
+	ok(main.player.lying, "it lasts as long as you like (no timer gets you up)")
 	main._get_up()
 	# the two in the middle: the nearest one nobody lies on
 	await _stand(Vector2(272, 262))
@@ -244,6 +247,11 @@ func _run() -> void:
 	ok(Game.coins == c0 and main.player.surfing, "one at a time: no lounger while surfing")
 	main._get_up()
 	ok(not main.player.surfing and main.player.position == Vector2(356, 264) and main.player.action == "", "back on the sand after")
+	ok(h.spot_btn.text.contains("ฟรีอีก"), "the button counts down the board's time left: %s" % h.spot_btn.text)
+	c0 = Game.coins
+	main.go_surf()
+	ok(main.player.surfing and Game.coins == c0, "back on the board in its time: free, no waiting")
+	main._get_up()
 	# ---- the sea fish off the pier
 	Game.add_item("rod", 1)
 	Game.add_item("bait", 10)
