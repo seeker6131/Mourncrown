@@ -1,0 +1,75 @@
+<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><style>
+/* "The city is open": the closed beta opened early. The pictures are real screens of the game (tests/cbtposter.tscn,
+   user://shots/cbt_*.png), shown at whole pixels; only the words and the layout are made here.
+   Render: NODE_PATH=$(npm root -g) node tools/promo/cbt.js     feed 1080x1350 (#feed), story 1080x1920 (#story) */
+@font-face { font-family: M; font-weight: 700; src: url(fonts/mitr-latin-700-normal.woff2); unicode-range: U+0-2FF, U+2000-206F; }
+@font-face { font-family: M; font-weight: 700; src: url(fonts/mitr-thai-700-normal.woff2); unicode-range: U+E00-E7F; }
+@font-face { font-family: M; font-weight: 500; src: url(fonts/mitr-latin-500-normal.woff2); unicode-range: U+0-2FF, U+2000-206F; }
+@font-face { font-family: M; font-weight: 500; src: url(fonts/mitr-thai-500-normal.woff2); unicode-range: U+E00-E7F; }
+:root { --night: #120b33; --ink: #1d1140; --lamp: #ffd85a; --cream: #fff4dd; --pink: #ff6fa3; }
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { width: 1080px; height: var(--H); position: relative; overflow: hidden; background: var(--night); font-family: M; font-weight: 500; color: var(--cream); }
+body.feed { --H: 1350px; --hero: 846px; --work: 328px; --foot: 176px; }
+body.story { --H: 1920px; --hero: 1236px; --work: 344px; --foot: 340px; }
+.pic { position: absolute; overflow: hidden; }
+.pic img { position: absolute; image-rendering: pixelated; }
+#hero { left: 0; top: 0; width: 1080px; height: calc(var(--hero) + 26px); }
+/* the dusk at the top that the headline stands on */
+#hero::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(18,11,51,.92) 0, rgba(18,11,51,.80) 300px, rgba(18,11,51,.42) 420px, rgba(18,11,51,0) 500px); }
+.story #hero::after { background: linear-gradient(180deg, rgba(18,11,51,.92) 0, rgba(18,11,51,.82) 480px, rgba(18,11,51,.40) 640px, rgba(18,11,51,0) 740px); }
+.work { top: var(--hero); height: var(--work); }
+#fish { left: 0; width: 560px; clip-path: polygon(0 26px, 100% 0, calc(100% - 40px) 100%, 0 100%); }
+#farm { left: 528px; width: 552px; clip-path: polygon(40px 0, 100% 0, 100% 100%, 0 100%); }
+svg.cut { position: absolute; left: 0; top: 0; width: 1080px; height: var(--H); }
+.head { position: absolute; left: 0; right: 0; top: 18px; text-align: center; }
+.story .head { top: 112px; }
+.hook, h1 { width: fit-content; margin-left: auto; margin-right: auto; }
+.logo { height: 98px; display: block; margin: 0 auto; }
+.story .logo { height: 150px; }
+.hook { margin-top: 4px; font-size: 41px; line-height: 1.3; }
+h1 { font-size: 152px; line-height: 1.16; font-weight: 700; color: var(--lamp); letter-spacing: -1px; margin-top: -8px;
+  text-shadow: 0 9px 0 #a8304a, 0 12px 34px rgba(255,178,60,.45); }
+.story h1 { font-size: 172px; }
+.story .hook { font-size: 47px; margin-top: 22px; }
+.now { display: inline-block; margin-top: -8px; background: var(--pink); color: #fff; font-weight: 700; font-size: 38px; line-height: 1.3; padding: 5px 30px 8px; border-radius: 16px; transform: rotate(-1.6deg); box-shadow: 0 6px 0 #a8304a; }
+.story .now { font-size: 46px; margin-top: -4px; }
+.tag { position: absolute; font-size: 32px; line-height: 1.25; font-weight: 700; color: var(--ink); background: var(--cream); padding: 4px 20px 7px; border-radius: 12px; white-space: nowrap; box-shadow: 0 5px 0 rgba(29,17,64,.85); }
+.foot { position: absolute; left: 0; right: 0; bottom: 0; height: var(--foot); background: var(--ink); display: flex; align-items: center; gap: 30px; padding: 0 40px; }
+.url { background: var(--lamp); color: var(--ink); font-weight: 700; font-size: 60px; line-height: 1.15; padding: 14px 32px 20px; border-radius: 20px; box-shadow: 0 8px 0 #c98a1c; flex: none; }
+.info { flex: 1; font-size: 29px; white-space: nowrap; line-height: 1.42; }
+.info b { color: var(--lamp); font-weight: 700; }
+.story .foot { flex-direction: column; justify-content: flex-start; gap: 18px; padding-top: 30px; text-align: center; }
+.story .info { flex: none; font-size: 34px; }
+.story .url { font-size: 74px; }
+</style></head><body>
+<div class="pic" id="hero"><img></div>
+<div class="pic work" id="fish"><img></div>
+<div class="pic work" id="farm"><img></div>
+<svg class="cut" id="cut"></svg>
+<div class="head"><img class="logo" src="../../promo/lifecity_logo.png">
+  <div class="hook">คิดถึงเกมเมืองออนไลน์ในตำนานไหม?</div>
+  <h1>เปิดเมืองแล้ว!</h1>
+  <div class="now">CBT เปิดก่อนกำหนด เข้าเล่นได้เลย</div></div>
+<div class="tag" id="t1">กลางคืน แต่งตัวออกมาคุย มาอวดชุด</div>
+<div class="tag" id="t2">กลางวัน ตกปลา</div>
+<div class="tag" id="t3">ทำฟาร์ม หาเงิน</div>
+<div class="foot"><div class="url">lifecityth.com</div>
+  <div class="info"><b>เล่นฟรีบนเว็บ ไม่ต้องโหลด</b><br>iPhone, Android, คอม ถึง 30 ธ.ค.<br>สมัครรับชุดคริสต์มาสฟรี จำกัดสิทธิ์</div></div>
+<script>
+const f = location.hash.slice(1) || 'feed', story = f === 'story', $ = i => document.getElementById(i);
+document.body.className = f;
+const shots = new URLSearchParams(location.search).get('shots');
+const css = getComputedStyle(document.body), px = v => parseFloat(css.getPropertyValue(v));
+const hero = px('--hero'), work = px('--work');
+// each picture: file, its width on the page (a whole number of screen pixels to a game pixel), the point of the
+// picture (in game pixels) that sits at the box's left top
+const put = (id, file, scale, x, y) => { const i = document.querySelector('#' + id + ' img'); i.src = shots + 'cbt_' + file + '.png'; i.style.width = 640 * scale + 'px'; i.style.left = -x * scale + 'px'; i.style.top = -y * scale + 'px'; };
+story ? put('hero', 'night4', 4, 320 - 118, 316 - (hero + 26) / 4) : put('hero', 'night3', 3, 320 - 172, 317 - (hero + 26) / 3);
+put('fish', 'fish', 3, 262, 285 - work / 3);
+put('farm', 'farm', 3, 190, 308 - work / 3);
+const place = (id, l, t) => { $(id).style.left = l + 'px'; $(id).style.top = t + 'px'; };
+place('t1', 34, hero - 34); place('t2', 252, hero + work - 66); place('t3', 1080 - 24, hero + work - 66); $('t3').style.transform = 'translateX(-100%)';
+// the comic's gutters: under the evening, between the two jobs
+const b = hero + work;
+$('cut').innerHTML = `<g stroke="#fff4dd" stroke-width="9" fill="none"><path d="M0 ${hero + 26}L560 ${hero}L1080 ${hero}"/><path d="M564 ${hero}L524 ${b}"/><path d="M0 ${b}L1080 ${b}"/></g>`;
+</script></body></html>
