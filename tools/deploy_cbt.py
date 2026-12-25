@@ -8,6 +8,7 @@ game's own OAuth client id (set below, override with GOOGLE_CLIENT_ID).
     python3 tools/deploy_cbt.py build/cbt        # after exporting the "Web" preset to build/cbt/index.html
     python3 tools/deploy_cbt.py --worker-only    # only server/worker.js changed
 
+The game was closed on 25 Dec 2026: it runs only with --reopen, on the owner's word.
 It refuses to deploy when the live game was built from a commit this branch does not have (someone deployed
 newer work) or when what it deploys has uncommitted changes; --force skips that check (only when you are sure).
 It also refuses a game whose newest entry in scripts/updates.gd is the one already live: players are told about every
@@ -223,5 +224,10 @@ def main(build, worker_only=False, force=False, same_news=False):
 
 
 if __name__ == "__main__":
+    if "--reopen" not in sys.argv:
+        # the owner closed the game on 25 Dec 2026 and its worker, D1 and KV were deleted: running this would
+        # create them again. Only with the owner's word that the game opens again.
+        raise SystemExit("not deployed: Life City was closed by its owner on 25 Dec 2026 (see CLAUDE.md). "
+                         "Add --reopen only when the owner asks to open it again.")
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     main(args[0] if args else os.path.join(ROOT, "build", "cbt"), "--worker-only" in sys.argv, "--force" in sys.argv, "--same-news" in sys.argv)
